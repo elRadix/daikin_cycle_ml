@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 111237)
-Total output lines: 7487
-
 # Changelog
 
 ## [Unreleased]
@@ -1745,7 +1742,3904 @@ Total output lines: 7487
 
 ### Changed
 
-- Refresh the pinned ESPAltherma beta snap…61237 tokens truncated….
+- Refresh the pinned ESPAltherma beta snapshots. Supported sensor labels and
+  model definitions are unchanged (#640).
+
+### Security
+
+- Manual database management now requires an active Home Assistant
+  administrator. Scheduled retention is unchanged.
+
+## [1.40.2] - 2026-12-12
+
+### Fixed
+
+- Efficiency card (1.17.0): **Change the heating curve** works with a
+  `number` entity, such as the leaving water offset of Daikin Onecta 6.2+
+  (and an `input_number`). The card reads its state and min / max / step
+  and calls `number.set_value`. It read only a climate entity and showed
+  "—" (#661).
+- Blueprints with Daikin Onecta: when the Onecta account also holds a Daikin
+  air conditioner, the room thermostat of the heat pump zone is used, not
+  the air conditioner. Both have a room temperature climate entity and the
+  first one found was taken. Air conditioners (fan only / dry modes) come
+  last, and the heat pump's own device comes first (#661, the reporter's
+  Onecta 6.2.4 install as fixture).
+- Efficiency card: no low-ΔT or high-flow warning when the flow needed for
+  the target ΔT is at or below the unit's minimum flow (`min_flow`). At low
+  load the pump cannot go slower, so the unit cannot reach the target ΔT
+  (#665).
+- Datasheets: the unverified A12/W35 part-load COP points of EVLQ05CV3 /
+  EVLQ08CV3 are removed. They were the only points above A10 and raised the
+  expected COP in mild weather (#664).
+- Room start / stop and the comfort trim run together. They steer
+  different things (heating on / off, water temperature), so there is no
+  more conflict warning, and the trim waits while start / stop has switched
+  the heating off (#663).
+- Room temperature start / stop blueprint 1.2.1 (#662):
+  - Below the turnover point it starts only when it is 0.5 K under that
+    point and after the minimum off time. This stops it from starting and
+    stopping at the boundary.
+  - The log shows the state before the change.
+  - Heating that a person turned off stays off as before, and the Control
+    log now says so once (*kept off*, report kind `user_off`).
+- Damped LWT comfort trim blueprint 1.5.1: on room thermostat control
+  ([C-07]=2) the trim now writes the water offset, which the P1/P2 bridge
+  and Onecta accept, and warns once that the room thermostat decides when
+  the heat pump heats. A fixed water temperature still writes nothing
+  (#666).
+- `buh_excessive`: the backup heater of the weekly legionella cycle (hot
+  water with the tank at 60 °C or higher) is not counted as overuse when
+  *Waive the BUH penalty for legionella* is on (default). The quality score
+  already did this; the 7-day BUH ratio now does too (#667).
+
+### Tests
+
+- `test_661_number_offset.py`, `test_661_onecta_detection.py` (fixture
+  `onecta/room_thermostat_offset_with_ac.json`), diagnostics corpus file
+  `erra08eav3_1_40_1_…`, `test_662_room_start_stop.py`,
+  `test_667_legionella_buh.py`, `test_efficiency_min_flow_dt.py`,
+  `test_evlq_datasheet_cop.py`.
+
+## [1.40.1] - 2026-12-07
+
+### Fixed
+
+- Hybrid (Altherma R Hybrid) quality (#648, discussion #647): during a
+  defrost the gas boiler heats the water while the compressor stops. The
+  boiler-only rule (#218) ended the run before the defrost hold (#454)
+  applied, so every defrost (25 a day at 0-2 °C) split the run. The hold
+  now comes first.
+- A forward merge (#131) takes back the short-run, short-pause, good and
+  bad counters of the pieces it absorbs. A hybrid showed 10 short pauses
+  and 5 bad cycles on a day with one run, and the inflated short-run ratio
+  cost later cycles up to 20 points.
+- A merged run is rescored on its full length (short run, ΔT, backup
+  heater, defrost). It kept the score of its first piece, short-run
+  penalty included, after it had grown to many hours. The pause before
+  the run stays as it was; today's short-run ratio is recomputed.
+- On a hybrid, a compressor stop of up to 20 min while the gas boiler
+  heats is the boiler's turn, not a short pause: the next run gets no
+  short-pause penalty and it is not counted as one. The closed run says
+  `ended_by: boiler`.
+- `daily_summary_recent` days get `quality_run`: the score of the run that
+  covered a day on which no cycle started. A run of several days left the
+  days after its start without a score.
+- Daily summary card 1.5.1: those days show the run's score as an open,
+  dashed point and in the day details, outside the average.
+
+### Tests
+
+- `test_648_hybrid_defrost_quality.py`: the reporter's attributes (P1/P2,
+  EVLQ08CV3) with boiler + defrost, merge counters and rescore on a real
+  database, the carried day score through the sensor and the card in
+  EN / NL / FR / IT, the boiler's turn. The diagnostics joined the corpus.
+
+## [1.40.0] - 2026-12-07
+
+### Added
+
+- Blueprints know how the unit is controlled (#629):
+  `controls.unit_control` gives the control method ([C-07]: leaving
+  water, external or room thermostat), the setpoint mode (weather
+  dependent or fixed) and whether the comfort trim can work. Read from
+  Daikin Onecta (its setpoints first, then its `controlmode` /
+  `setpointmode` sensors) or the P1/P2 bridge (RT/LWT and WD/ABS selects).
+  Onecta's absolute *Leaving water temperature* number of a fixed setpoint
+  is now the `lwt_absolute` role, never written as an offset.
+- Damped LWT comfort trim 1.4.0: on room thermostat control (for example a
+  Madoka as room thermostat) or a fixed water temperature it writes
+  nothing and says once what to change at the unit, or to use Room
+  start/stop (#629).
+- Damped LWT comfort trim 1.5.0: aims at the room setpoint Daikin Cycle ML
+  knows (Room setpoint option or Daikin thermostat) instead of its own
+  target, so it no longer works against the trim advice half a degree
+  away; new input *Follow the room setpoint* (on). The `automation`
+  attribute gains `room_setpoint_source` (#634).
+- Efficiency card 1.16.0: the Control tab warns on such a unit and
+  recommends Room start/stop under **Add a blueprint** (#629).
+- `tools/ingest_onecta_diagnostics.py`: trims a Daikin Onecta diagnostics
+  file into a control fixture (`tests/fixtures/onecta`, #629).
+
+### Changed
+
+- Efficiency card Control screenshot and thumbnail rendered again: they
+  show the house settings badge, Sync and Blueprint updates (#625).
+
+### Fixed
+
+- Control: the P1/P2 bridge reconnecting (its climate target unknown,
+  then back) and Onecta's offset catching up with the bridge more than
+  90 min after a write no longer count as outside changes, so the badge no
+  longer shows "Blueprint + manual" when nobody changed anything (#636).
+
+### Tests
+
+- `tests/test_636_control_false_external.py`: prod-1's control changes
+  replayed: the bridge reconnect is no change, the late Onecta value a
+  readback, a value nobody holds still external (#636).
+- `tests/test_629_unit_control.py`: both Onecta installs (room thermostat
+  with a fixed setpoint, LWT control with a curve and the Onecta 6.x
+  entities), a control mode that disagrees with the setpoints, P1/P2, the
+  comfort trim run and the Control tab in EN / NL / FR / IT (#629).
+- `tests/test_634_trim_room_setpoint.py`: the trim follows the thermostat
+  and the option's setpoint, not the profile reference; the input off and
+  a target entity keep the own target (#634).
+
+## [1.39.0] - 2026-12-06
+
+### Added
+
+- Blueprints take the house settings (#625). Comfort trim 1.3.0, room
+  start / stop 1.2.0 and mild-weather guard 1.4.0 have **Use the house
+  settings** (on by default): they read the control sensor's settings for
+  the house at every run instead of fixed values. Each automation gets its
+  own copy that widens one step when it keeps reversing itself (cooldown,
+  deadband, hysteresis, minimum times; once per 2 days, at most 4 steps)
+  and relaxes after two quiet weeks; the hunting alert names the new
+  values (EN / NL / FR / IT). New control attributes `tuned`,
+  `blueprint_catalog` and per blueprint `house` / `level` / `sync`.
+- Efficiency card 1.15.0 (Control): **Sync house settings** writes the
+  house settings into an automation with its own values (after a
+  confirmation that lists the changes), and **Blueprint updates** compares
+  the installed blueprints with this release and updates them
+  (blueprint/import of the release tag, version checked, blueprint/save)
+  (#625).
+
+### Fixed
+
+- Advice judged on a time frame, never on one reading (#623, HVAC review
+  replayed on the 61 runs of a real EPRA12 database). The old guard read
+  the live leaving water against its target and called the unit
+  *tracking behind* in 59 of the 61 runs, in every weather: half the runs
+  need 14 minutes or more to come within 1 K of their level, one in ten
+  an hour, the slowest almost three hours. The new window (last hour,
+  judged once 30 minutes of settled heating are in; settled leaves out
+  the first 30 minutes of a run, 20 minutes after a defrost and the
+  backup heater) flags none of them. Below the target at part speed is
+  the unit holding back, not a capacity limit (engine/lwt_tracking.py).
+- Heating-curve advice: a room settled more than 1 K above its setpoint
+  lowers the curve (1 °C per 0.5 K, max 3, reason `room_above_setpoint`)
+  even when the curve matches what ran before; a room more than 0.5 K
+  below raises it only when the water reaches its target
+  (`room_below_setpoint`). The room is the mean of the last hour.
+- Efficiency card 1.14.0: water and room judged on the same hour;
+  *Collecting* until the hour is in; the backup heater during a warm-up
+  *helps while warming up* instead of *must take over*; a cold room with
+  the water far above its target says the heat does not reach the room
+  (never a warmer curve, never "a lower curve helps"); the Curve tab says
+  to wait while the water warms up; a room entity set on the card is
+  judged on its own last hour.
+- Performance card 1.7.2: *At its limit* only over the settled hour.
+- Forecast trim: the room error is the mean of the last hour (15 minutes
+  at least, reason `collecting_room` until then).
+
+### Added
+
+- `heating_curve_advice` attributes `tracking_hold`, `tracking_window`,
+  `room_window`; `thermal_power_live` attribute `lwt_tracking`.
+- docs/ADVICE.md: the advice catalogue, situation by situation, with the
+  reasoning.
+
+### Tests
+
+- tests/test_623_advice_dynamics.py (replay of the database, the window,
+  room override, coordinator wiring) and tests/test_623_advice_catalog.py
+  (45 situations: frost / mild / warm, cold / comfortable / warm room,
+  five water states, through the real card).
+- tests/test_625_blueprint_settings.py (blueprint versions and defaults
+  pinned to the files, tuning, the fan-coil hunting replay, the trim run
+  with the house settings, Sync and Update in Node and Chromium).
+
+## [1.38.0] - 2026-12-06
+
+### Changed
+
+- ESPAltherma pin moved to beta 1d95523 (Part of #552): no definition,
+  label or v2 catalog name changed. Upstream added *Release a held target
+  after* (a held target goes back to the unit's curve when nobody sends it
+  again); the blueprint docs now name that setting and the working-memory
+  box as ESPAltherma shows them, with 30 minutes, above the blueprints'
+  10-minute refresh.
+- Getting started: tick `BUH Step2` in ESPAltherma (not selected by
+  default upstream; some units run step 2 alone, ESPAltherma #724). The
+  integration already counts either step as the backup heater on.
+- Docs say **Marketplace** instead of HACS: since Home Assistant 2026.11
+  HACS is built in as Settings → Marketplace. The README button opens the
+  repository in the Marketplace (`marketplace_repository`); install,
+  update and card steps point there, with HACS named only for Home
+  Assistant before 2026.11 (the minimum is still 2026.9).
+- Efficiency card 1.13.0 (Part of #617): shorter tabs that are easier to
+  follow. Details sit in rows that open and close (open by themselves when
+  they need attention, remembered per browser); Help starts closed. Live
+  keeps every graph and adds a now / min / avg / max table under each, and
+  6 h and 12 h ranges. Curve keeps its graph; the 24 h strip, Carnot and
+  balance, and the specifications move into rows. Control shows what is
+  active first, the forecast trim as one number with a bar per reason,
+  links to each blueprint's manual and to its automation (*Change its
+  settings*), a log of the last 10 changes (blueprint, by hand, from
+  outside) and *Add a blueprint* at the bottom, above Help. The
+  screenshots and tab tours are new.
+- Power sensor help text (Part of #613): it said "fallback when RPS is
+  unavailable"; a meter is the first source of the electrical power, the
+  energy and every COP. Renamed *Power meter (optional, recommended)*, in
+  every language, with the note not to add the backup-heater sensor when
+  the meter already measures it.
+- Room setpoint (Part of #613): the Efficiency card and the heating-curve
+  advice fall back to the home profile's reference indoor temperature, as
+  the option promises (only the blueprints did). One resolver: the *Room
+  setpoint* option, else the Daikin RT setpoint, else the home profile;
+  `thermal_power_live.room_setpoint_source` says which. Efficiency card
+  1.12.1 says where to set the room setpoint when there is none.
+- Efficiency card 1.12.0 (Part of #611): the Control tab lists every
+  official blueprint with what it does, what it needs and an *Add to Home
+  Assistant* import button (all five with *Start here* for new users).
+  The advice no longer says *Lower the heating curve by 2 °C* while the
+  comfort trim steers the water (*Room warm: the trim corrects it*), or
+  next to the integration's *Keep the curve* (wait a day, then 1 °C).
+- Heat forecast (Part of #605): hot water already used today (up to a
+  normal day's) is expected so far, the rest of the day expects only what
+  is left; a tank heated at night read as 16.5 % above the expected day.
+- Last month report sensor (Part of #605): `days_with_data` and
+  `days_in_period` next to `coverage_days` (a share, 1 = every day),
+  `cop_matched_vs_previous_pct` / `_last_year_pct` (the COP the verdict
+  judges) and `verdict_by_vs_previous` / `_last_year` (what made it watch
+  or act).
+
+- P1/P2: field settings and quiet mode are written only on unit types that
+  accept them (Part of #603). The P1/P2 bridge does not report an ignored
+  change back, so the unit type decides: split hybrids yes, EJHA monobloc
+  hybrids probably, full-electric units no. New `controls.p1p2_writes`
+  attribute (engine/p1p2_writes.py); turnover guard 1.3.0 (*Auto* skips
+  quiet mode on full-electric units), curve sync 1.2.0 (refuses there,
+  with an override; says the change is sent, not confirmed).
+
+### Tests
+
+- tests/test_marketplace_compliance.py: docs say Marketplace, not HACS
+- tests/test_617_efficiency_redesign.py
+- tests/test_615_p1p2_no_compressor_hz.py
+- tests/test_613_room_setpoint_fallback.py
+- tests/test_611_blueprint_onboarding.py
+- `tests/test_605_prod1_db.py`: the prod-1 database (72 days, anonymised
+  by the new `tools/ingest_db.py` into `tests/fixtures/db/`) replayed:
+  stored history consistent, schema bootstrap keeps every row, roll-up
+  window edge, v35 repair, short pause at the DHW hand-over, room drift,
+  COP-below-datasheet text, day rows without a closed run.
+- tests/test_603_p1p2_writes.py
+- tests/test_605_prod1_events.py (replays of the prod-1 records, fail on
+  1.37.0); test_596_forecast_alignment pins the wall clock (failed once
+  2026-12-05 had passed). Restart replay of the starts count and DST
+  day-key cases in the same file. tests/test_605_hunt.py (quiet hours
+  formats, report service dates, defrost dropout, backup heater energy,
+  COP samples while idle).
+
+### Added
+
+- Control sensor attribute `log` (Part of #617): the last 10 control events,
+  newest first: blueprint actions (automation, blueprint, kind, old → new,
+  reason) and changes by hand, from outside or read back.
+- Optional room setpoint entity (Part of #596): Configure → Device →
+  Sensors → *Room setpoint*, a thermostat (its target), an `input_number`,
+  a `number` or a sensor. For leaving-water control without a Daikin room
+  thermostat: the controller still reports an *RT setpoint* of 20 °C, and
+  the reference indoor temperature of the home profile is 20 °C too, so
+  the room was judged against 20 °C. The entity wins over both for the
+  curve advice, the comfort verdicts on the cards, the blueprints and the
+  forecast trim advice (the comfort trim's own target still comes first).
+  EN / NL / FR / IT.
+
+### Fixed
+
+- Model from the label (Part of #615): an indoor code without its suffix,
+  such as EHYHBH08AA (Altherma R Hybrid with EVLQ08CAV3), was not
+  recognised; a code now resolves when every known code that starts with
+  it belongs to one model.
+- P1/P2 setup blocked when the bridge publishes no compressor frequency
+  (Part of #615). An EVLQ hybrid's bridge has no `…_mode_compressor_rpm`,
+  and the setup refused to go on without it. The compressor on/off
+  (`…_mode_compressor`) now counts for the compressor: the setup accepts
+  either, and runs start and end on the on/off when there is no frequency
+  (the frequency wins when both are there).
+- COP hourly roll-up cut at its window edge (Part of #605). The 30-day
+  window started mid-hour, so the hour turning 30 days old was re-rolled
+  from its newest samples only (prod-1: 68 of 1348 hours lost up to 7 of
+  12 samples). The window starts at a whole hour; data migration v35
+  rebuilds the stored hours that differ from their samples.
+- Room drift across two sources (Part of #605). When the room sensor was
+  unavailable for a moment the unit's own reading (prod-1: a fixed 20.0)
+  became the day's last or first room value: drift -2.41 K and +2.09 K,
+  and both days were left out of the heat-loss check. Drift now compares
+  the day's best source with itself.
+- "COP below datasheet" text (Part of #605): shows the 1 h mean that
+  raised the alert (was the tick value, "differs 42.2 %") and the
+  datasheet COP (was always "(datasheet)").
+- Day rows without a closed run (Part of #605): shortest and longest run
+  are unknown, not 0.0 min.
+
+- Short pause alert for an old pause (Part of #605). A pause is judged
+  when the run after it starts, not when that run closes: prod-1 alerted a
+  4.5 min pause of 05:24 at 03:02 the next night ("after 1 min") and again
+  at 03:37 ("after 35 min (less than 5.0 min)"). The message gives the
+  measured pause; a transient pump pulse is not the short run of the pair;
+  one pause and one short run are alerted once, not again after the
+  aggregation window; the binary sensor and the alert share one rule
+  (engine/cycle_events.py).
+- 30 s update while handling alerts (Part of #605): the four 7-day
+  database views behind the defrost / backup-heater alerts were read on
+  every 30 s update without a time limit, and prod-1 waited 26 s behind a
+  call that held the database. They refresh every 5 min, bounded like the
+  other views. Diagnostics `database.slow_ops` lists calls of 2 s or more
+  with the calls already running when each started, to name the holder.
+- P1/P2 readback counted as an outside change (Part of #605): the bridge
+  reports a written offset 20-50 min later on the `number` entity next to
+  the bridge climate. A value written by a blueprint or a person in the
+  last 90 min coming back is a readback (`control.readbacks_24h`), not an
+  external change. A manual change of a thermostat temperature shows the
+  old temperature, not `heat/-2.0`.
+- Compressor starts today (Part of #605): the computed count and its
+  split per mode count runs that started today, the open run included; a
+  heating / hot-water split and a pump pulse are not starts (prod-1 at
+  09:06 counted the 03:02 split and missed the 05:45 start). A stored
+  transient flag "0" read as transient on the cycles-today attributes and
+  in the k-means training rows.
+- Compressor starts today after a restart (Part of #605): cycles read
+  back from the database have no `continued` flag, so a heating /
+  hot-water split counted as a start again after Home Assistant
+  restarted. A segment is now recognised by its gap to the record before
+  it (same timestamp for a split, the next tick after the 48 h cap).
+- Yesterday / tomorrow day keys across DST (Part of #605): the nightly
+  cycle-count feed, the report catch-up check, the daily thermal
+  baseline and the day-ahead forecast log used now +/- 86400 s, one day
+  off in the last hour of a 25 h day and of the day before a 23 h day.
+  They now step a calendar day.
+- Quiet hours typed in another format (Part of #605): only "HH:MM" was
+  read; "23:30:00" and "23.30" silently fell back to 22:00-07:00. Seconds,
+  a dot or "u" between hours and minutes and a bare hour are now read.
+- Reports service dates (Part of #605): a date that does not exist
+  ("2026-02-30") passed the pattern and made `get_report` (range) and
+  `export_reports` fail with an error instead of a validation message.
+- Defrost time across a source dropout (Part of #605): the defrost state
+  is kept through missing samples (#308), so a 30 min dropout during a
+  2 min defrost counted 32 min. A defrost not seen for 5 min now ends at
+  the last sample it was seen on.
+- Backup heater energy (Part of #605): the energy tick took the backup
+  heater as on only for the value True; ESPAltherma sends "ON" / "1", so
+  electricity used by the backup heater alone (compressor off) was never
+  booked. The sensors now also show it straight away (high-water mark).
+  With the compressor off the energy is the power meter's reading, else
+  the backup heater's own meter, else step 1 / step 2 x the kW set in
+  Configure (an estimate); before, there was often no reading at all (the
+  estimate needs inverter current) and the heater's own heat sent the
+  tick down the heat-pump path, which booked no electricity.
+- Backup heater meter energy (Part of #605): the BUH power sensor was read
+  only inside the main power meter's read. Without a main meter, or while
+  it read 0, the BUH meter kWh stayed 0 (shown as "power_meter"), and a
+  dropout of the main meter kept counting the last BUH watts. The BUH
+  meter is now read every tick.
+- COP samples with the compressor off (Part of #605): the pump's overrun
+  over the standby draw read as a COP of 5-10 (flow 15 l/min, dT 0.2 K,
+  25 W) and was stored; such rows also fed the lost-run rebuild. Samples
+  are now taken only while the compressor runs.
+
+- Dutch Configure text (#596): the forecast trim option pointed at the
+  tab "Sturing"; the Efficiency card names it "Regeling".
+- Forecast trim advice, follow mode (Part of #596): the advice is a change
+  from the water temperature now (−2 = 2 K lower), but the comfort trim
+  blueprint 1.2.0 read it as the offset to reach and could step up in a
+  warm room (prod-1: offset −3, advice −2, room 22.05 °C for 21.5 °C).
+  Blueprint 1.2.1 steps the way the advice points, 1 K per cooldown, and
+  never against a room that is off its target by more than the deadband
+  (then its room rule decides). The 7-day comparison counts a step as
+  *agree* when it went the way the advice pointed. Texts in Configure,
+  the Control tab and the docs say "change from now" (EN / NL / FR / IT).
+- The weather forecast is aligned to the outdoor sensor (Part of #596): a
+  forecast is a grid-cell value and often 1-2 K off the sensor at the wall
+  (prod-1: sensor 4.7 °C, Open-Meteo 3.6 °C falling to 3.1 °C), which the
+  advice read as about 1 K "colder ahead". Every forecast hour is shifted
+  by sensor − forecast for the current moment (smoothed over an hour, not
+  used above 6 K) for the trim advice, the turnover look-ahead and the day
+  forecast. Without an outdoor reading the forecast for this hour is used
+  as the outdoor temperature. The advice and the shift read the same
+  outdoor temperature the heat-loss model learns from: the home profile's
+  outdoor sensor when set (prod-1: a weather station), else the unit's
+  R1T. New advice attributes `forecast_shift_k`,
+  `outdoor_source`; diagnostics `lwt_trim_forecast.forecast_alignment`
+  show the shift and the first hours as given and aligned.
+- The backup heater during a defrost and the 15 minutes after it is part
+  of the defrost (Part of #596): the unit protects and reheats the water.
+  It no longer gives *Backup heater in use* or a backup-heater warning on
+  the Efficiency card, *Backup heater on* on the Performance card, the
+  `buh_excessive` alert, a worse backup-heater share in the reports or a
+  cycle-score penalty. `runtime_buh_today` gets `defrost_s` /
+  `outside_defrost_s`, `events_by_day` and the day reports
+  `buh_defrost_min`. The Efficiency card says *N defrosts … the backup
+  heater ran X min during them to keep the water warm: normal, nothing to
+  do*; the Reports card shows that part on its own line. When only the
+  water (or the curve's cold end) is above the backup-heater limit and the
+  heater did not run, the headline says *Water in the backup-heater range*
+  instead of *Backup heater in use*. Cards: Efficiency 1.11.1, Performance
+  1.7.1, Reports 1.6.1.
+
+### Tests
+
+- tests/test_596_forecast_alignment.py, tests/test_buh_defrost_split.py,
+  tests/test_room_setpoint_entity.py;
+  prod-1 replays in test_596_trim_follow.py (warm room never steps up),
+  test_596_lwt_trim_integration.py (agree by direction, outdoor from the
+  forecast) and the card tests (backup heater inside 3 defrosts).
+
+## [1.37.0] - 2026-12-05
+
+### Added
+
+- Forecast turnover for the mild-weather turnover guard (#596 PR 3): the
+  blueprints' `automation` attributes carry `mild_ahead`, `mild_ahead_h`
+  and `outdoor_min_ahead_c` (the forecast stays above the learned turnover
+  point over the floor's window, at least 3 h). Turnover guard 1.2.0: new
+  opt-in setting *Hold back early when the forecast stays mild*: it holds
+  back before a mild afternoon when the room is already warm and keeps
+  holding until the forecast turns colder.
+- Comfort trim follows the forecast advice (#596, opt-in): a third choice
+  *Follow* for the forecast trim advice (Configure → Home profile, or
+  **Let the trim follow it** on the Efficiency card's Control tab, card
+  1.11.0). The advice is then published under `recommended_lwt_trim` and
+  the damped LWT comfort trim blueprint (1.2.0) steps towards it: 1 K per
+  cooldown, same limits and blocks, its room rule while the advice is
+  unknown; new setting *Follow the forecast trim advice* (on by default)
+  keeps one automation on the room rule. Every step reports its `source`
+  (`advice` / `room`); the control sensor counts `followed` steps.
+- Forecast trim advice (#596, opt-in, shadow mode): sensor
+  `recommended_lwt_trim` (K) with the water offset that suits the coming
+  hours: it looks ahead over the emitters' response time (radiators 1 h,
+  underfloor the screed in cm as hours) with the weather forecast, the
+  sun's height and clouds and the measured heat loss, plus a room
+  correction (comfort wins). Off by default: Configure → Home profile →
+  *Forecast trim advice*, or **Turn on (advice only)** on the Efficiency
+  card's Control tab (card 1.10.0). Nothing follows it yet: the blueprints
+  find it under `recommended_lwt_trim_shadow`, every comfort-trim step is
+  logged next to the advice (control store, 14 days) and the control
+  sensor and diagnostics (`lwt_trim_forecast`) compare them over 7 days.
+- Blueprint guide (#574): a guide and a changelog per blueprint
+  (`docs/blueprints/<name>/`) with settings examples for underfloor heating
+  (thick and thin screed), radiators and fan coils, how to start, stop and
+  switch, what the verdicts mean and the alerts; in
+  [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md) a step-by-step start, *Start,
+  stop and switch*, *Monitoring and alerts* and *Best practice*, with
+  screenshots of the Control tab.
+- Control tab on the Efficiency card (#574, card 1.9.0): who controls the
+  heat pump, every blueprint automation with its verdict and reason, its
+  last change and an on / off switch (turning on one that steers the same
+  thing as others asks first, then turns those off; **Give it control**
+  for a paused one), the changes by hand or from outside in the last 24 h
+  and the blueprint settings that suit the house. While a blueprint steers
+  the water temperature, the Advice tab says so instead of offering − / +.
+  The two blueprint alerts link to this tab.
+- "Who controls" badge next to **⚙ Setup** on the five native cards
+  (#574): shown once a blueprint is used; orange when a blueprint needs a
+  look or a controlled setting was changed by hand. Daily summary 1.5.0,
+  Performance 1.7.0, Reports 1.6.0, Building 1.7.0.
+- Blueprint control (#574): `daikin_cycle_ml.report_action` (the
+  blueprints report every write) and a `control` sensor that shows who
+  controls the heat pump (manual / blueprint / mixed / external), a
+  verdict per blueprint (stabilizing, good, watch, act, blocked) and
+  settings suggested from the home profile. Changes a person makes in
+  Home Assistant to what a blueprint writes are recorded
+  (`context.user_id`), others as external. Two alerts in the setpoint
+  group: `blueprint_manual_change` and `blueprint_hunting`.
+- Several blueprints at once (#574): Daikin Cycle ML finds every
+  automation and script that uses an official blueprint and lets only
+  one of two conflicting ones write (the one on longest); the comfort
+  trim waits while the turnover guard holds back. New service
+  `daikin_cycle_ml.set_blueprint_active` turns one on and the conflicting
+  ones off.
+- Blueprints 1.1.0 (#574): report their actions, keep the cooldown, last
+  curve sync and paused automations in Daikin Cycle ML (no helpers
+  needed, the helper inputs stay optional) and step back while another
+  blueprint has control.
+- Blueprints (#574): five official blueprints with one-click import
+  (README and [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md)): damped LWT
+  comfort trim (P1/P2 offset, Daikin Onecta offset, ESPAltherma v2
+  absolute target in working memory), room temperature start / stop,
+  mild-weather turnover guard (P1/P2 quiet mode, thermostat, switch,
+  ESPAltherma v2 power limit or only a message; every method optional),
+  learning phase guard and a P1/P2 heating curve sync script (field
+  settings 1-00..1-03, by hand, at most every 7 days, write budget above
+  50). Every entity field is optional: they find Daikin Cycle ML, the
+  room temperature, the turnover point and the Onecta / P1/P2 /
+  ESPAltherma v2 control entities on their own, and send their messages
+  through the notify setup in Configure. Guards: 1 K per cooldown, an
+  absolute temperature is never written as an offset (the P1/P2
+  `..._lwt_abs_heating` holds the fixed water temperature), write
+  budgets, frost guard, minimum on / off times, states a person set by
+  hand are left alone, ESPAltherma writes only after confirming working
+  memory. The guide lists every setting and the risks.
+- `cycle_state` attributes for the blueprints (#574): `entity_map` (every
+  entity by key, any language), `controls` (Onecta, P1/P2 bridge and
+  ESPAltherma v2 control entities found, cached 5 minutes) and
+  `automation` (outdoor and room temperature, turnover point,
+  `above_turnover`, `safe_to_adjust`, `curve_learning`, ...);
+  `entity_map` and `controls` are kept out of the recorder.
+- Service `daikin_cycle_ml.notify` (#574): sends a message to Configure's
+  notify target with its quiet hours, else as a persistent notification.
+- Tests: `tests/test_574_blueprints.py` (every blueprint run as a real
+  automation or script), `tests/test_574_blueprint_support.py`.
+
+- Setup tab in every native card (#588): **⚙ Setup** under the card opens
+  the card's versions and model, the status of every input it needs with
+  what to do when one is missing (room sensor, weather forecast, floor
+  area, power meter, ...), the rules and numbers it judges by, its own
+  Configure settings (same labels and ranges; an administrator saves them
+  and the integration reloads), links to the card guide and related docs,
+  a bug report prefilled with card, versions and model, and the
+  diagnostics buttons. One shared file (frontend/dcm-setup.js), EN / NL /
+  FR / IT. The bug report's Area list now has the Reports and Building
+  cards. Cards: Daily summary 1.4.0, Efficiency 1.8.0, Performance 1.6.0,
+  Reports 1.5.0, Building 1.6.0.
+- Tests: `tests/test_588_setup_tab.py`.
+- Card setup services (#588): `get_card_setup` returns what a native
+  card's Setup tab shows (the card's own settings with the labels, help
+  and ranges of Configure, the status of each input it needs such as a
+  room sensor or weather forecast, and the rules it judges by);
+  `set_card_settings` saves that card's settings only, within Configure's
+  ranges, for administrators, and reloads the integration. The Setup tab
+  in the cards follows in the next change.
+- Tests: `tests/test_588_card_setup.py`.
+
+- Weather forecast (#585): the Building (Live), Efficiency (Today) and
+  Reports (Forecast) cards ask for a weather forecast when none is set
+  (the heat forecast then repeats today's weather, 20-25 % off in a warming
+  or cooling week) and name a free source; an entity that could not be
+  read gets its own note. The Home profile's *Weather forecast* field and
+  the docs recommend [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local):
+  free, no account or API key, hourly cloud coverage. Cards: Building
+  1.5.1, Efficiency 1.7.2, Reports 1.4.1.
+
+### Fixed
+
+- Diagnostics download from a native card (#572): the Home Assistant
+  Android app saved the file under a random name (it names a `blob:`
+  download after the blob's id). The file is now named
+  `daikin_cycle_ml_diagnostics_<date>_<time>.json`, and inside the Android
+  app it goes through the app's own `handleBlob` message, which keeps that
+  name. The message after *Download* shows the name. Cards: Daily summary
+  1.4.1, Efficiency 1.8.1, Performance 1.6.1, Reports 1.5.1, Building 1.6.1.
+- Home profile (#571): a profile saved on the Building card's Profile tab
+  was stored but never used and the tab showed the old values again: the
+  `set_home_profile` service wrote the options without reloading (only the
+  Configure flow reloads by itself on current Home Assistant), so the
+  coordinator kept its old profile. A change now reloads the integration.
+  The Profile tab is the Configure form: the same eleven fields in its
+  order (the weather forecast was missing), under four headings (Home,
+  Heating, Design and installer, Sensors and forecast); empty fields show
+  the value used instead (design -7 °C, indoor 20 °C). Building card 1.5.2.
+- Merged runs (#571 diagnostics): a run joined after a short stop kept the
+  BUH and defrost flags of the absorbed part but not their time (`buh_s`,
+  `defrost_s`), so it read "BUH used, 0 min" and lost the time-based
+  penalty. The seconds are now added up.
+- Heat loss (#571 diagnostics): a fit of a few days can come out negative
+  (-43.7 W/K); it was shown as the learning value on the Building card. A
+  heat loss is never below zero: no learning value is shown then.
+
+- Heat loss (#582): internal gains came out negative on an underfloor
+  install with a fixed flow temperature (-789 W), the fit stayed
+  unpublished and the heat forecast read unknown. Gains cannot be negative:
+  the line is fitted through zero (`gains_clamped`), and a heat loss known
+  within 5 % is published even when single days scatter (`scatter`). That
+  install now reads 182 W/K.
+- Heating-curve advice (#582): a room above the comfort maximum on mild
+  days (22.5 °C for a maximum of 22) read "keep, room warm enough". A day
+  mean more than 0.3 K above `comfort_max_c` in the last 3 days now advises
+  a cooler curve (`room_too_warm`). New attributes `overheating` and
+  `curve_flatness` (the same water temperature from frost to mild weather).
+- Building day (#582): the I/U mode kept reading "DHW" for 33 h while the
+  unit stood still after a tank run; the day kept 2.7 h of space-heat
+  coverage and left the heat-loss and forecast scoring. With the
+  compressor stopped and the 3-way valve on the space circuit the water
+  goes to the house and is measured.
+
+- Model check (#573): an EHBH08EF6V wall hydrobox with an ERGA08EVH7
+  outdoor unit, set up as ERGA08EVH7, got the "model does not match your
+  unit" repair. ERGA08EVH7 is now one of the outdoor units of the 08 kW
+  E-series indoor units (EHBH/EHBX, EHVH/EHVX/EHVZ, EHSH/EHSX); the repair
+  clears itself within an hour after the update.
+- Building days (#583): the expected-against-actual blocks were built at
+  the first start before the room temperature and space heat were rebuilt
+  from history, and never again: 11 days kept "no fit" / "no temperature"
+  while the heat-loss fit used them. They are judged again after a
+  rebuild, a room fill or `recompute_building`. The day before the update
+  lost its rebuilt values at its next build (no room, no space heat); a day
+  built again without live values now keeps them. The rebuild and room
+  fill run once more after the update, which brings that day back.
+
+- Reports (#570): a day whose COP samples all passed no longer fails as a
+  whole. The day check used Carnot with the curve advice's lift offsets, a
+  third below the per-sample ceiling (5.42 against 8.03 at A2.6/W28): 13 of
+  14 days lost their COP, `cop_el_kwh` read 0.0 and the forecast error
+  stayed null. Stored days are rechecked once after the update; their
+  weeks, months and expectations follow.
+- Day report (#570): the hours of a day were always empty (`cop_hourly`
+  holds epoch hours, the query used seconds).
+- Heat loss (#570): days rebuilt from history have no sun value; read as
+  0 against about 0.065 on live days, the sun gain absorbed the difference
+  between the two groups (11,792 W on one install, -4,312 W and a poor fit
+  on another). The sun term now needs 7 days with a measured sun, rebuilt
+  days do not steer it, and a negative sun gain drops it.
+- Forecast scoring (#570): a forecast logged the night before is scored
+  whenever the day's energy is valid, also when the heat-loss fit is not
+  published that day.
+- DST days (#570): the daily summary and the hourly COP of a 23 h or 25 h
+  day no longer drop or double-count an hour.
+- Reports (#570, prod-1 diagnostics of 12-05): with heating flagged and hot
+  water valid, the whole-day and month COP were the hot water's alone
+  (2026-11: 3.91 against 5.37 measured). The whole-day COP now needs its
+  valid modes to carry 90 % of the day's electricity, else it is unknown.
+- Reports (#570): kWh per degree day divided the electricity of the valid
+  days by the degree days of all days (0.259 instead of about 2, verdict
+  "act"). It now divides by the degree days of the counted days. Stored
+  days and periods are rebuilt once after the update.
+- COP degradation (#570): a run with one defrost or backup-heater event
+  excluded every hour of the run. On an install that runs 19 h at a stretch
+  157 of 168 hours were dropped and the sensor stayed invalid. Runs longer
+  than 3 h now drop only the hours the events happened in (plus 15 min of
+  recovery); shorter runs as before.
+- Slow ticks (#570): the alerts-today read waited 33 s behind a write that
+  held the database (36 s tick). It now has the same 2 s budget as the
+  other reads; a step that outruns its budget is timed in the diagnostics
+  (`coordinator_timing.late_tasks`) so the slow step is named.
+- Diagnostics (#570): the home profile (floor area, calculated heat loss)
+  was redacted in the options but shown in the building sensors'
+  attributes. Those keys are now redacted wherever they appear; the
+  corpus files are scrubbed the same way.
+
+- COP against the datasheet (#569): without a power meter the COP divides
+  by ESPAltherma's estimate (current x 230 V x power factor 1 + 100 W),
+  often 10-40 % above the real draw at low load. Such a COP, or one below
+  30 % of the rated output, is shown but no longer judged: the
+  `cop_vs_datasheet_low` alert stays quiet and `cop_vs_datasheet_pct` gets
+  `band` `power_estimated` / `low_output` (new attributes `not_judged`,
+  `power_estimated`, `reference_lwt_c`, `defrost_dip`).
+- Datasheet reference (#569): never carried below the lowest published
+  water temperature (a unit at W26.6 was compared with 5.29 instead of
+  4.5), and without an A2 point it includes the defrost dip (9 % at +2 °C,
+  tapering to 0 at -7 and +7 °C). The Efficiency card uses the same
+  reference.
+- Efficiency card 1.7.1 (#569): "not judged" verdicts with the reason and
+  what helps (EN/NL/FR/IT).
+- Daily summary YAML card 1.1.2 (#569): BUH and defrost per day instead of
+  a share per cycle (runs of almost 24 h read "BUH 78 % / Defrost 178 %").
+
+### Changed
+
+- Heat loss (#578): with underfloor heating and a floor area set, a day
+  whose room drifted is corrected for the heat the screed stored or gave
+  back (capacity x drift, up to 2 K) instead of being left out above
+  0.5 K.
+- Heat forecast (#578): a unit that hardly stops (mean duty 90 % or more)
+  is not forecast below its learned output at minimum compressor speed
+  (one install ran at 15 rps all day, 45 % above the forecast). New
+  attribute `min_output_floor`.
+- Water dT (#578): `dt_from_attrs` keeps the size, the new
+  `dt_signed_from_attrs` the sign. A defrost that cools the water during
+  hot water or heating is no longer booked as heat delivered by flow x dT
+  (`calculation_source` `reversed`).
+- CI (#575): the pull-request checks run in one workflow, `ci.yml`, with
+  the same required job names. Nothing runs again on the push to main
+  (squash merges of up-to-date green PRs); a weekly run on main and
+  `workflow_dispatch` remain. A newer push cancels the older PR run, the
+  suite runs on all runner cores (pytest-xdist, dependencies with uv),
+  ruff / pylint / mypy skip PRs without Python changes and a docs-only PR
+  runs only the tests that read Markdown. HACS, hassfest and model-compat
+  run weekly instead of daily.
+
+### Tests
+
+- `tests/test_596_forecast_turnover.py` (#596): `mild_ahead` over the floor's
+  window (unknown without turnover or a fresh forecast), the live flags, the
+  guard holds early, keeps holding while it stays mild, releases when it
+  turns colder, opt-in, notify-only method.
+- `tests/test_596_trim_follow.py` (#596): follow mode in the entity map and the
+  card setting, the blueprint steps towards the advice and falls back to the
+  room rule, limits, cooldown and blocks kept, step source reported, Control
+  tab buttons.
+- `tests/test_596_lwt_trim_forecast.py`, `test_596_lwt_trim_integration.py`,
+  `test_596_lwt_trim_card.py` (#596): window, sun, gating, hysteresis,
+  sensor, shadow key, shadow log, diagnostics, card setting, Control tab in
+  EN / NL / FR / IT and Chromium.
+- `tests/test_574_control.py`, `test_574_control_tracker.py`,
+  `test_574_blueprints_v11.py` (#574): `report_action`, the control sensor
+  and its verdicts, arbitration between blueprints, manual-change and
+  hunting alerts, and blueprints 1.1.0 run as real automations.
+- `tests/test_574_blueprint_docs.py` (#574): a guide and a changelog per blueprint,
+  newest changelog version = the blueprint's version, links and images resolve.
+- `tests/test_574_control_card.py` (#574): the Control tab and the badge from the
+  control sensor of the real integration, EN / NL / FR / IT, switches and Chromium.
+- `tests/test_571_profile_saved_from_card.py`, `tests/test_571_building_profile_form.py`,
+  `tests/test_571_merge_keeps_buh_defrost_time.py`, `tests/test_571_negative_learning_ua.py` (#571).
+
+- `tests/test_569_cop_vs_datasheet.py`: replay of the reporter's
+  diagnostics (ERGA08EVH7, no power meter, W26.6), added to the corpus.
+- `tests/test_570_reports_checks.py`, `test_570_heat_loss_sun.py`,
+  `test_570_dst_days.py`: replays of the #570 installs (day COP, stored-day
+  recheck, heat-loss points of the corpus file plus the live days, DST
+  days); `test_542_day_reports.py` and `test_547_weather_forecast.py` use
+  `cop_hourly` as production writes it and score an unpublished-fit day.
+- `tests/test_570_prod1_dec05.py`: replay of prod-1's diagnostics of
+  12-05 (added to the corpus): day check on its own COP bands, whole-day
+  and month COP, kWh per degree day, degradation hours of a 19 h run, the
+  bounded alerts-today read, redaction of the home profile.
+- `tests/test_578_enhancements.py`: signed dT and a DHW defrost, the
+  forecast floor with install 2's learned minimum output, heat-loss points
+  corrected for stored heat.
+- `tests/test_582_overheating.py`: replay of an underfloor install's
+  diagnostics of 12-05 (added to the corpus): fit through zero on its 32
+  heat-loss points, the overheated day and the curve advice, the flat
+  curve of its COP bands, an idle day behind a stale "DHW" label.
+- `tests/test_573_erga08evh7_model_check.py`: replay of the reporter's
+  diagnostics (EHBH08EF6V + ERGA08EVH7, added to the corpus): candidates,
+  model check and repair.
+- `tests/test_583_building_days_rejudged.py`: the same report's gaps: an
+  open day keeps its rebuilt values through its next build, the room fill
+  judges the days again, the service only judges again when days changed.
+- `tests/test_585_weather_hint_cards.py`: the weather note on the three
+  cards in EN / NL / FR / IT, without an entity, with an unreadable one
+  and with a working one.
+- `tests/test_575_ci_workflows.py`: the required checks stay reachable
+  (job names, no workflow path filter, docs-only tests found).
+
+## [1.36.1] - 2026-11-30
+
+### Changed
+- **License**: from MIT to a non-commercial license. Personal, educational
+  and non-commercial use, changes and sharing stay free (with attribution
+  and the same terms). Commercial use and AI / ML model training need
+  written permission. Versions up to v1.36.0 remain under MIT; the
+  ESPAltherma-derived definitions keep their MIT license. See LICENSE.
+- HACS validation skips its license check (`ignore: license`): GitHub cannot
+  identify a non-commercial license, and the check is for the HACS default
+  store. The integration stays installable as a custom repository.
+
+### Fixed
+- Heat forecast and expected electricity read about 40 % too low on an
+  install whose cold days often failed an energy check (#547). The COP
+  model only knew the warm bands from the meter and carried their COP flat
+  to colder weather (5.95 assumed at 1 °C, about 4.6 metered).
+  - Bands the meter does not cover now come from the hourly COP, scaled
+    to the meter.
+  - A day whose hot water failed a check is judged on heating alone,
+    instead of being skipped (13 of 14 days were skipped).
+  - History is recalculated once after the update.
+- Diagnostics show the forecast models (heat-loss fit, COP bands with
+  their source and scale, hot water per weekday, forecast quality, weather
+  read) and every recent day's expected values with the checks that
+  skipped it.
+
+### Tests
+- `tests/test_547_prod1_replay.py`: the prod-1 season replayed. The COP at
+  1 °C follows the hourly bands scaled to the meter (the old model assumed
+  more than 5.4), recent days are judged on heating, and the diagnostics show the
+  models and the skipped days. Fails on v1.36.0.
+
+## [1.36.0] - 2026-11-29
+
+### Added
+- Native cards show the forecast (#547 A):
+  - **Reports 1.4.0**: a new *Heat loss & forecast* tab. It shows heat
+    loss, heat needed against delivered, electricity expected against used,
+    and the forecast's error and hit rate, with per-day charts and the
+    reasons days were not judged; Compare gets the new metrics.
+  - **Building 1.5.0**: *Today so far* on the Live tab, used against
+    expected, with today's and tomorrow's totals.
+  - **Efficiency 1.7.0**: *Expected so far*, *Expected today* and
+    *Tomorrow* on the Today tab.
+- Heat forecast with a **weather forecast** (#547 A): Configure → Home
+  profile → *Weather forecast* (any `weather.*` entity with an hourly
+  forecast; also `set_home_profile`).
+  - Read once an hour. The rest of today and tomorrow use its hours and
+    cloud cover instead of today's temperature.
+  - The forecast made the evening before is stored and judges the day
+    (`forecast_source: weather`), next to the old forecast that only used
+    the day before, so you can see what the weather forecast adds.
+- New sensor **Heat forecast** (`sensor.daikin_cycle_ml_heat_forecast`,
+  #547 A).
+  - State: today's expected electricity.
+  - During the day: what the heat pump should have used by now (each hour
+    at its measured outdoor temperature) against what it used, with the
+    delta in kWh and %.
+  - Tomorrow: heat, electricity and COP.
+  - The forecast error of the last 14 days and a confidence.
+  - Per-hour rows for the cards (not recorded).
+- Every finished day now carries **expected against actual** (#547 A):
+  - the day's own heat loss (W/K);
+  - the heat the house should have needed with the heat-loss fit, against
+    the heat delivered;
+  - the electricity the heat pump should have used, against the actual.
+    This is the needed heat at the COP of earlier days at the same outdoor
+    temperature, plus the hot water of that weekday;
+  - a forecast made only from the day before, and its error.
+
+  Each day is judged with the 120 days before it only. Weeks, months,
+  years, seasons and date ranges add them up (UA, delta, forecast error and
+  hit rate), and the comparison shows their change. Existing history is
+  filled once after the update. Base for the forecast sensor and the cards
+  that follow.
+- Reports card 1.3.0: choose a **date** (the Day period has a date picker)
+  or a **date range** (*From* / *To*): the report of any dates is built on
+  the spot from the stored days, compared with the same number of days just
+  before it or the same dates last year. `get_report` takes
+  `period_type: range` with `start` and `end`.
+
+### Tests
+- `tests/test_547_forecast_cards.py`: Reports *Heat loss & forecast* tab
+  (month, day, first month, no block), Building *Today so far* and its
+  explanation, Efficiency Today tiles, in EN / NL / FR / IT; the Today row
+  opens in Chromium.
+- `tests/test_547_weather_forecast.py`:
+  - reading the hourly answer (bad rows, clouds, naive times) and the
+    windows with their 75 % coverage;
+  - the forecast with weather: colder rest of day, tomorrow, cloud cover
+    against clear sky, a partial window;
+  - the coordinator's hourly read: throttle, errors keep the last
+    forecast, empty answer, stale after 3 h, another entity;
+  - the day-ahead log and the day row judged by it;
+  - the Home profile field and the service.
+- `tests/test_435_model_catalog.py`: ETVX12S3EJ9W alone and with
+  EPRA12EAW1 (#558).
+- `tests/test_547_heat_forecast.py`: the arithmetic on a round-number
+  house: so far, rest of day, tomorrow, sun, hours without an outdoor
+  value, summer, confidence and learning. Then the whole path: day rows,
+  the coordinator's models refresh, hour ticks, restart, and the sensor
+  with `hourly` unrecorded.
+- `tests/test_547_day_expect.py`: a simulated house (UA, gains, sun, COP
+  rising with the outdoor temperature, hot water per weekday) fed through
+  the coordinator's day payloads.
+  - The backfill learns UA within 5 % and the expected electricity within
+    8 % per day.
+  - A day is never changed by later days.
+  - Frozen days and periods get the block once after the update, and a
+    restart runs it.
+  - The COP bands, the weekday hot water and every reason a day is not
+    judged.
+- `tests/test_reports_date_range.py`: a range equals the stored month over
+  the same days; the reference (days before, last year, 29 February); the
+  service with and without dates; the card's date pickers under Node and in
+  Chromium (a change asks for those dates).
+
+### Fixed
+- Model setup: an Altherma 3 H MT indoor code with a one-digit tank part
+  (**ETVX12S3EJ9W**, EJ series) was not recognised. It now offers the
+  EPRA 8-12 kW outdoor units, and with **EPRA12EAW1** (three-phase) it picks
+  EPRA12. Daikin's certification sheet 4D133543C covers EPRA08-12 EV and
+  EW with the same rated data. (#558)
+- Reports card: the **Day** period stayed empty after the update ("No report
+  yet"), although the card says the first reports are built right after the
+  update. The one-time backfill of #508 had run before, so a restart only
+  refreshed the summary; the day reports of #542 and any night Home Assistant
+  was down waited for 03:00. A restart now builds what is missing (day
+  reports of earlier days, missed nights) at once.
+- Reports card, Day period: choosing another day (the drop-down or ‹ ›) was
+  refused by `get_report`, whose `period` only accepted a year, week, month
+  or season key; a day key (`2026-11-28`) is accepted now.
+
+### Tests
+- `tests/test_508_period_reports_coordinator.py`: a restart after the update
+  builds the missing day reports; an up-to-date install only refreshes.
+
+## [1.35.0] - 2026-11-29
+
+### Added
+- Building card 1.4.0: a **Live** tab, first and default. A cross-section of
+  the house as it runs now: the outdoor unit (compressor speed at the fan,
+  model, ΔT and flow; green while solar power covers it), the water to the
+  heat emitters (underfloor loops in section, radiators, fan coils, a mix or
+  two storeys), heat loss through roof and walls, the floor battery, solar
+  panels (`pv_entity`), a gas boiler's chimney (hybrid or `boiler: on`) and
+  a night sky. Every part, tile and bar opens an explanation in EN / NL / FR
+  / IT. New card options `emitters`, `upstairs`, `pv_entity`, `boiler`,
+  `night`.
+
+### Tests
+- `tests/test_495_building_live.py`: the Live tab on the real-integration
+  fixture for every emitter layout, solar, hybrid, night and off; texts
+  complete in four languages; every button explained; every button clicked
+  in Chromium (and Enter).
+
+## [1.34.1] - 2026-11-29
+
+### Fixed
+- *Heat loss needs a flow measurement* right after the update on an install
+  with a working flow sensor (Tweakers report, ESPAltherma v2 at 7.1 l/min).
+  The heat-loss fit reads finished days, and right after the update those are
+  all rebuilt from history: their heat comes from the COP samples, which need
+  a valid COP, so they had a room temperature but no heat, read as "no flow".
+  Rebuilt days no longer count as proof of a missing flow, and the repair
+  waits while the source gives a flow or today's live day has measured heat.
+  The repair text names all three values the heat loss needs (flow, leaving
+  and return water) in EN / NL / FR / IT.
+
+### Tests
+- `tests/test_flow_repair_v2.py`: replay on a real ESPAltherma v2 entity set
+  (139 entities): the live heat measurement, rebuilt days without heat, the
+  repair with and without a flow now.
+
+## [1.34.0] - 2026-11-29
+
+### Added
+- Italian (#543, contributed by a user): `translations/it.json` (setup,
+  options, entities, services, repairs, errors) and every native card
+  (Daily summary 1.3.0, Efficiency 1.6.0, Performance 1.5.0, Reports
+  1.2.0, Building 1.3.0): texts, verdict lines and main advice, the visual
+  editor's *Italiano*, entity IDs created in Italian, the diagnostics
+  download. Notifications and status reports in Italian
+  (`notification_language: it`, or *Home Assistant* with HA in Italian),
+  with the decimal comma; heating-curve advice states in Italian.
+- Tab tours: animated GIFs of the Efficiency (English and Italian),
+  Reports and Building cards (`tabs.gif`, `tabs-it.gif`) and a fresh
+  Daily summary `showcase.gif`, rendered from the real-integration fixtures
+  with `tools/render_card_gifs.py`; the README lists all five native cards.
+
+### Changed
+- Home Assistant 2026.11 / 2026.12 developer changes:
+  - the integration no longer uses the `UNDEFINED` sentinel (deprecated in
+    2026.12): a reconfigure passes a new title only when it renames the entry;
+  - entities opt in to in-place `entity_id` changes (2026.11,
+    `async_entity_id_changed`; the remove-and-add path goes in 2027.11);
+  - the native cards read the device's `config_entry_id` first (the
+    `config_entries` list is removed in 2027.8; child devices have none):
+    Daily summary 1.2.1, Efficiency 1.5.1, Performance 1.4.1, Reports 1.1.1,
+    Building 1.2.2;
+  - README: GitHub-only parts (build badges, install steps, quality,
+    development) are left out of the Marketplace page from 2026.12
+    (`<!-- ha-marketplace:exclude-start/end -->`).
+
+### Added
+- Efficiency card 1.5.0: one **main advice** on top of Advice instead of a
+  flat list (Tweakers feedback: a red "Act" badge with no matching advice,
+  and "raise the curve" next to "comfortable"). Rules combine the checks
+  into one cause and one action with the checks behind it; measurement
+  doubt first, comfort before efficiency, no contradicting advice. The
+  Curve tab gets heating-curve advice: curve shape, bands away from the
+  curve and which end of the curve to move in the current weather.
+- Day reports (#542): "day" is a period type of its own (get_report,
+  export_reports, the Reports card), built with every day and once for the
+  days stored before; compared with the day before or the same date last
+  year; its report carries the hours of the day from cop_hourly.
+- Reports card 1.1.0: Day in the period drop-down, the header's Good /
+  Watch / Act explained under the controls, charts with gridlines, values,
+  a COP axis and averages on every tab, sparklines in the Overview tiles.
+
+### Fixed
+- P1/P2 bridge on a unit without backup heater (#533, EDLA04E2V3): BUH
+  step 1 / 2 left empty in the setup ("leave a field empty when your unit
+  has no such part") and R2T not fitted (the bridge reads −128 °C) were
+  reported as missing values, with an ESPAltherma repair and alert. A part
+  left empty is not missing, R2T at −128 °C is *not fitted* and R1T is
+  the leaving water (the setup accepts R1T without R2T). The repair and
+  the alert name the source (ESPAltherma or the P1/P2 bridge).
+- P1/P2 entries in Configure → Device: no ESPAltherma source choice any
+  more (saving it could switch the source away from the bridge); the
+  source shows as *P1/P2 bridge (prefix)* instead of `?`, also on the last
+  setup step. The bridge's room temperature is offered as the indoor
+  sensor, its own outdoor sensor (`…_sensors_temperature_outside`) as the
+  Home profile's outdoor sensor. Diagnostics: the source section describes
+  the bridge instead of a missing ESPAltherma sensor.
+- Setup texts of the P1/P2 map step reworded (EN / NL / FR).
+- Building card without heat loss for weeks on a heat pump that also makes
+  hot water (#495): hot-water time (3-way valve to the tank) counted as
+  missing heat measurement, so a day with 2 - 4 h of hot water stayed
+  below 90 % coverage and was left out (*Heat measured less than 90 %*).
+  Hot-water time and a stopped pump are now zero space heat for the house,
+  and earlier days get their hot-water runtime back from the day report:
+  their heat loss is measured on the next refresh.
+- Days rebuilt from history (#495 part 2) are judged against the day's
+  heating runtime: samples exist only while the compressor heats, so the
+  hours it stood still counted as unmeasured and left out most rebuilt
+  days. A rebuilt day counts when its heating runs were measured
+  (90 % of the runtime).
+- Rebuilt days without a room temperature (the room sensor was not stored
+  in the runs, or set later) get it from Home Assistant's long-term
+  statistics of the configured room sensor: the hourly means are kept for
+  months, as a whole-day mean (better than the run-time average a rebuilt
+  day had). Runs once after the update, again whenever the room sensor is
+  changed in Configure (the reload reads the new sensor's statistics and
+  replaces earlier rebuilt values; live days stay) and on every
+  *Recompute building* (`recorder` as after-dependency).
+- Building card 1.2.1: no provisional gains / r² while the heat loss is
+  still learning; *Per m²* says the floor area is set and waits for the
+  heat loss instead of asking for it; no *Same period last season* row in
+  the first season; the floor battery shows how far the learning is.
+
+### Tests
+- `tests/test_495_dhw_coverage.py`: replay of a reported install's day
+  rows (3 of 7 days valid before, 7 of 7 now) and its rebuilt days
+  (12 valid days of 12); `tests/test_495_room_statistics.py`: room temperature
+  from the statistics for rebuilt days.
+- `tests/test_533_p1p2_feedback.py`: replay of the reported P1/P2 entry
+  (map, values, Configure steps, setup wizard on the bridge dump).
+- `tests/test_42_efficiency_diagnosis.py`: the main advice on the newest
+  diagnostics (1.33.0 EPRA08 suspect COP, 1.33.0 EDLA04 P1/P2, 1.31.0
+  installs) and invariants over every corpus file; the reported cases.
+- `tests/test_542_day_reports.py`: day keys and references, the build and the
+  one-time build for older days, the hours of a day, the Reports card with a
+  real day report (EN / NL / FR).
+- `tests/test_ha_2026_12_compliance.py`: no UNDEFINED sentinel, the entity_id
+  hook with and without the base method, the cards' entry lookup on old,
+  current and child devices, the README sections left out of the Marketplace.
+- Italian (#543): `it` in every text-completeness test, an Italian render of
+  the Efficiency card with written-out verdicts and main advice, Italian
+  notifications (`test_463_alert_messages.py`).
+
+## [1.33.0] - 2026-11-28
+
+### Added
+- Daikin Altherma 3 M low capacity monobloc, heating only: EDLA04EV3,
+  EDLA06EV3 and EDLA08EV3 (#533), from Daikin's brochure (EN 14511 A7/W35
+  and A7/W45, SCOP 35 / 55 °C, 55 °C at −15 °C). The plate codes
+  EDLA0xE2V3 (no backup heater) and EDLA0xE3V3 (3 kW backup heater) resolve
+  to them when typed in the setup.
+- Building data per day, part 1 of the heat-loss tracker (#495): the day
+  report now also holds the room temperature (time-weighted, with its
+  drift and source: your room sensor, else the unit's own reading), the
+  space heat as signed flow x dT (a defrost counts negative; hot water,
+  cooling and boiler time left out) and the sun (hours at full height, from
+  Home Assistant's `sun`). All from values the integration already reads;
+  diagnostics `period_reports.building_day_last7`.
+- Building data for earlier days, part 2 (#495): on the first start, the
+  days recorded before part 1 get their space heat rebuilt from the COP
+  samples (flow x dT, heating only) and their room temperature from each
+  run's mean, spread over the days the run covers. Marked
+  `building_reconstructed`; days with live values are left alone. Runs once
+  (marker `data_migration_building_v1_completed`).
+- Degree-day sensors, part 3 (#495): `degree_days_today` (so far today,
+  live, in the scheme set for the reports; every scheme, yesterday and the
+  season as attributes) and `heat_per_degree_day` (heating kWh per degree
+  day over the last 7 complete days, plus 30 days and the season). Both
+  read the period-report day data, nothing new is recorded.
+- Heat-loss engine, part 4 (#495): the house's heat-loss coefficient UA
+  (W/K) fitted from the day rows (mean space-heat power against indoor -
+  outdoor difference, internal gains and sun; recent days weigh more).
+  Days with little measured heat, a drifting room, much defrost or no
+  heating need are left out. Published after 14 valid days with 6 K of
+  outdoor spread and a fit that explains the data; before that the
+  provisional value is an attribute. New sensors `building_heat_loss`
+  (W/K), `building_peak_load` (kW at the design temperature, option
+  `design_temp_c`, default -7 °C) and `building_specific_load` (W/m², only
+  with the option `floor_area_m2`; the class is shown once the fit is
+  precise enough).
+- Home profile, part 5 (#495): Configure -> Home profile (floor area, type
+  of home, build period, heat emitters, screed thickness, design and
+  reference temperature, the installer's calculated heat loss), all
+  optional. `building_peak_load` compares the measured peak load with the
+  installer's value (`installer_diff_pct`) and shows the profile; the
+  heat loss names a missing flow measurement (`no_flow_measurement`).
+- Building card, part 6 (#495): native `custom:daikin-building-card` with
+  the tabs Overview, Heat loss (every valid day with the fitted line),
+  Degree days and Profile, in English, Dutch and French. The Performance
+  card (1.4.0) shows what the house needs at today's outdoor temperature
+  next to what the heat pump gives. `building_heat_loss` carries one point
+  per valid day (not recorded).
+- Thermal battery, part 7 (#495): new sensor `building_heat_balance` (kW):
+  the heat pump's space heat now minus what the house loses now, with the
+  heat stored in the screed of an underfloor system (floor area x screed
+  thickness, kept between empty and full), how long it keeps the room warm
+  and the turnover point. The Building card (1.1.0) shows it on a new
+  Thermal battery tab.
+- Building, the rest of the #495 tracker: a steady-night check of the heat
+  loss (00:00-07:00, median over 5+ steady nights, `ua_night_w_k`); the
+  turnover point learned from the heat at minimum compressor speed
+  (`turnover_c`, `pmin`), the heating limit apart; home profile fields
+  *Outdoor sensor* (a sensor in the shade for the building values) and
+  *Room temperature from* (room sensor, the unit's or P1/P2 thermostat's
+  reading, or the mean of both); services `set_home_profile` and
+  `recompute_building`; repair notice `no_flow_heat_loss`; the P1/P2
+  thermostat's room temperature feeds the building values;
+  `heat_per_degree_day` gets `last_season`. Building card 1.2.0: the
+  profile is editable on the card, rebuilt and partly measured days are
+  marked on the chart, last season on Degree days, and every tab links to
+  the new guide `docs/BUILDING.md`.
+
+### Security
+- The floor area and the installer's heat loss are redacted in the
+  diagnostics (#495).
+
+### Changed
+- Setup texts (#533): the P1/P2 bridge gets its own model screen (no
+  ESPAltherma sensor wording); the first screen says the exact model comes
+  on a later screen and that a typed code is picked with *Add custom item*;
+  the data-source help covers ESPAltherma and the bridge; the EDLA family is
+  named for both series (EDLA04-08 M, EDLA09-16 H HT).
+- ESPAltherma pin moved from beta 3548ea2 to dcf3b48 (#511): the v1
+  definitions and the v2 catalog snapshot are regenerated. New upstream
+  definition *Altherma HT EKHBRD-ERRQ 11-16 kW, protocols I and S* (both
+  HT protocols in one pass): the same labels as the two HT variants, with
+  the same documented gaps. New v2 name `Boiler water pressure (bar)` (not
+  read by the integration). No name the integration reads was removed.
+
+### Documentation
+- Model compatibility (#533): *Your model is not listed* (what works
+  without a datasheet, what a wrong or larger model changes, what to send
+  to get a model added); the EDLA D3V3 and EBLA EV3 tables now label the
+  second COP column A7/W45 (it was shown as A7/W55) and the EBLA maximum
+  water temperature 55 °C (as bundled). P1/P2 setup (EN / NL / FR): the
+  three screens with screenshots, typing a plate code, the model screen.
+
+### Tests
+- `test_435_model_catalog.py`: EDLA04/06/08 E2V3 and E3V3 plate codes
+  resolve to the new datasheets (#533). `test_512_p1p2_config_flow.py`: the
+  P1/P2 wizard shows the `model_p1p2` screen with only the model field.
+- `test_495_building_day.py`: signed flow x dT (defrost, R1T fallback, hot
+  water / cooling / bad readings left out), room source and drift, sun
+  hours, persistence across a restart, the day row and diagnostics.
+- `test_495_building_history.py`: the rebuild on a real database (finalised
+  days filled, live days kept, hot water / boiler / bad samples left out,
+  runs spread over midnight), once only, never raises.
+- `test_495_degree_days.py`: week / 30-day / season windows on a real
+  database, today's degree days with the Belgian two-day weighting, the
+  sensors and the summary refresh.
+- `test_495_heat_loss.py`: two simulated houses (UA, gains and sun
+  recovered), every reason a day is left out, the publication gate, peak
+  and specific load with the class, the fit on a real database and the
+  sensors.
+- `test_495_home_profile.py`: the Configure step saves and reopens the
+  profile, every field and choice translated in EN / NL / FR, the
+  installer comparison and the missing-flow reason.
+- `test_495_building_card.py`: the Building card under Node in EN / NL /
+  FR (states from the sensors of a coordinator with a fitted house), while
+  learning, without a flow measurement, in Chromium (tabs, phone width,
+  dark, editor) and the Performance card's house line.
+- `test_495_thermal_battery.py`: screed capacity, the house loss, charging
+  and discharging between empty and full, every state, the coordinator's
+  tick, the sensor and the restore after a restart.
+- `test_495_finish.py`: steady nights, the night and outdoor-sensor day
+  fields, the room source choices, the heat at minimum speed and the
+  turnover point on a real database, last season, both services, the
+  no-flow repair, the P1/P2 room temperature, the diagnostics redaction
+  and the guide's anchors.
+
+## [1.32.0] - 2026-11-28
+
+### Added
+- P1/P2 MQTT bridge as a source, part 1: the adapter (#512, #309). A heat
+  pump read through Arnold Niessen's P1/P2 MQTT bridge, without
+  ESPAltherma, works like any other source: cycle detection, COP, alerts,
+  ML, cards and reports. Entities are matched on their name ending, so any
+  prefix works (`bridge0_`, `hc_`, several prefixes on one bridge); the
+  role map can be saved per heat pump, otherwise it is detected again every
+  10 minutes. The bridge's own heat and electrical power (heat pump +
+  backup heater, W → kW) feed the COP chain; its compressor value is Hz
+  although the entity is called `rpm`. Guards: the outdoor temperature
+  never comes from R1T (water on the bridge), a tank reading below −20 °C
+  (no tank) and an R9T of 0.000 (not connected) are left out, values
+  outside the plausible range of their role are rejected, and the unit of
+  every role is fixed instead of read from the entity. The gas boiler is
+  read from `mode_gasboiler_active`, not from its power. Diagnostics:
+  `source_resolution` shows the map, rejected values and the bridge's own
+  COP next to the one from power.
+- P1/P2 MQTT bridge, part 2: setup (#512). The first screen offers *P1/P2
+  MQTT bridge* as data source (and suggests it when a bridge and no
+  ESPAltherma is found); the next screen lists which bridge entity holds
+  which value, filled in from the names, with the value read now and its
+  fixed unit. Outdoor temperature from R1T (water) is refused, values the
+  runs depend on are required, and the model screen asks no ESPAltherma
+  sensor. Reconfigure accepts the bridge as well. README: data sources
+  (ESPAltherma or the bridge) with thanks to Arnold Niessen for the test
+  bridge.
+- P1/P2 MQTT bridge, part 3: hybrid and field settings (#512).
+  - No Daikin hot-water tank (tank sensor about −40 °C, or field setting
+    E-06 off): the 3-way valve on the bus is no longer taken as a
+    hot-water signal, so the EVLQ hybrid with an Intergas combi boiler is
+    recognised as having no tank.
+  - The gas boiler flag is split into heating and hot water by the 3-way
+    valve; on a non-hybrid unit with an external boiler (field setting
+    C-02 ≥ 1) it turns on the bivalent handling of #288.
+  - The installer's field settings read by the bridge (heating curve,
+    leaving-water limits, target ΔT, tank, bivalent temperatures, unit and
+    compressor type, …) are shown in diagnostics and in the `hp_specs`
+    attributes (`installer_settings`, `installer_target_dt_k` next to the
+    integration's own ΔT target). They are read every 10 minutes and never
+    change your settings.
+- Native card `custom:daikin-reports-card` 1.0.0 (#508): week, month, year
+  and heating-season reports per mode with drop-downs (period type, period
+  with ‹ ›, mode, compare with previous period / last year / none) and six
+  tabs (Overview, Energy & COP, Temperatures, Cycling, Events & ML,
+  Compare); verdict per metric; EN / NL / FR, dark mode, visual editor,
+  several heat pumps, Diagnostics footer. Reads through `get_report`.
+- Whole-day report rows carry quality, run length, compressor speed,
+  leaving / return water, ΔT and flow (weighted over the modes), so mode
+  *All* shows them too.
+- Period reports, part 2: comparison and services (#508).
+  - Every week / month / year / season is compared with the previous period
+    or the same period a year earlier: change per metric, energy per degree
+    day, and the COP over the outdoor bands both periods share, so a colder
+    month does not read as a worse heat pump.
+  - Trend (slope per period) of COP, kWh per degree day, quality, run length
+    and starts per hour; a verdict per metric (good / watch / act) and
+    overall; a period with under 80 % of its days recorded says
+    `incomplete`.
+  - Services `get_report` (one period with comparison, trend, history, the
+    split per mode and optionally its days; used by the Reports card),
+    `export_reports` (days or periods as JSON / CSV) and `rebuild_reports`
+    (now, or a full rebuild).
+  - Sensor `last_month_report`: the COP of the last finished month, with
+    kWh, kWh per degree day and the change against the month before and
+    the same month last year in its attributes.
+  - Option Configure → Advanced → Season → *Degree days*: the scheme for the
+    comparisons; *Automatic* follows the country of Home Assistant (NL, BE,
+    FR presets).
+  - Diagnostics: `period_reports` (counts, last build, backfill, last month,
+    scheme).
+- Period reports, part 1: storage (#508). Every local day gets one row per
+  mode (heating, DHW, cooling) and one for the whole day in the new table
+  `daily_stats`; weeks (ISO, Monday-Sunday), months, years and heating
+  seasons are aggregated from them into `period_reports`. Both are kept
+  forever (maintenance never prunes them). A day holds energy, COP,
+  runtime, starts and runs, quality, leaving / return water, ΔT, flow,
+  compressor speed, outdoor mean / min / max, degree days in every NL / BE /
+  FR scheme, backup heater, defrosts, alerts, ML anomalies and data
+  coverage. Built after the 03:00 maintenance; on the first start after the
+  update, once from all history still kept (marker
+  `data_migration_reports_v1_completed`). A day is final two days after it
+  ended and is not rewritten after that.
+- Day checks (#508): `no_energy`, `cop_out_of_range` (below 1 or above the
+  physics limit at the day's temperatures), `heat_mismatch` /
+  `power_mismatch` (meter against the COP samples), `outlier` (against 30+
+  days in the same outdoor band), `runtime_bounds`, `low_coverage`, `clock`.
+  Failing days are stored with their checks; the first four keep the day's
+  COP out of the week / month / year COP.
+- Whole-day outdoor temperature (time-weighted mean, min, max) and the
+  seconds with source data, tracked every tick and saved with the day's
+  runtime data (`runtime_acc.<day>`); days from before the update use the
+  running hours from `cop_hourly`.
+
+- Altherma 3 R MT split as a model (#522): ERRA08EAV3, ERRA10EAV3 and
+  ERRA12EAV3 (ELVX / ELVH / ELVZ / ELBH / ELBX / ELSX indoor units),
+  with Daikin values: A7/W35 6.17 kW, COP 4.92, maximum 7.95 / 9.25 /
+  9.97 kW, SCOP 4.79 / 4.79 / 4.82 (35 °C) and 3.37 / 3.38 / 3.47 (55 °C),
+  leaving water 15-65 °C, R-32 3.25 kg; all seven EN 14511 points (A7 /
+  A2 / A-7 at W35, A7 / A-2 at W45, A7 / A-7 at W55) from Daikin's
+  ERRA08-12EV3 databook, shared by the reporter. ERRA08EAV37 and ERRA08EV3 resolve
+  to it. Before, an ELVX12S23EJ6V unit was offered the EPRA sizes only.
+- The setup fills in the model from the unit code ESPAltherma reports
+  (#522): the v2 entity `sensor.espaltherma_unit_model` (any prefix) or the
+  `Unit model` attribute of the v1 sensor. A code that names one model
+  selects it; an indoor code sold with several outdoor sizes narrows the
+  next screen to those sizes.
+- Repair issue `model_mismatch` (#522): when the unit code ESPAltherma
+  reports does not fit the configured model (or a basic profile runs on a
+  unit with a datasheet), Home Assistant asks to correct the model, names
+  the models that fit and how to change it (Reconfigure). Checked once an
+  hour; it clears by itself once the model fits. Diagnostics show the same
+  check under `model_check`.
+### Documentation
+- New `docs/P1P2.md` (#512): what you need, setup with a screenshot of the
+  map step, which bridge entity is which value, hybrid and bivalent, field
+  settings, troubleshooting, thanks. P1/P2 sections with screenshots in the
+  Dutch and French setup guides; Getting started, CONFIGURATION (source
+  type), ENTITIES (`hp_specs` installer settings), FAQ ("Does it work
+  without ESPAltherma?" now yes), docs index and README link to it.
+- New `docs/REPORTS.md` (#508): what a report holds, periods, the day
+  checks, comparison and verdict thresholds, degree-day schemes, when
+  reports are built, sensor / services, limits. Reports added to the README,
+  the documentation index, ENTITIES (sensor `last_month_report`, services
+  `get_report`, `export_reports`, `rebuild_reports`), CONFIGURATION (option
+  `degree_day_scheme`; alert retention default 90) and RECIPES (monthly
+  report to your phone).
+
+### Fixed
+- Configure → Advanced: the alert retention default reads 90 days (was 30
+  in the help text; the default has been 90).
+- `docs/DATABASE.md`: COP samples are taken every 5 minutes (the code's
+  cadence, now `const.COP_SAMPLE_INTERVAL_S`), not every 10; the default
+  alert retention is 90 days, not 30.
+
+- COP heating today (`cop_today`) showed *unknown* whenever the
+  compressor was idle (#523): the live-value gate of #285 was applied to a
+  day value. It now keeps the day's COP between runs, like the other day
+  sensors.
+- ESPAltherma v2: a Stats sensor whose display unit was changed in Home
+  Assistant (electrical input in W instead of kW) was multiplied by 1000
+  again, so the COP read about 0.004 and electrical power 1,780,000 W
+  (#510). v2 values are now converted from the entity's own unit (W / kW /
+  MW, Wh / kWh / MWh, °F) to the unit the value expects.
+- Indoor units ELB / ELV / ELS (12 E) were paired with EPRA; Daikin sells
+  them with ERRA only (#522). ETB / ETV / ETS stay with EPRA.
+- Reconfigure that changes the model or the source now renames the entry
+  ("Daikin Cycle ML - model (source)"), unless you gave it a name of
+  your own (#522: the entry kept the first model in its title).
+- Prod audit (#515) and two more installs' diagnostics:
+  - The ML anomaly alert named the live mode with the closed run's
+    duration ("Mode: DHW, Last run: 918 min" for a heating run closed by
+    the switch to hot water); it now names the scored run's mode.
+  - Ticks of 4-26 s: the database reads of a tick (COP today, heating
+    curve, hourly COP, degradation, SPF) waited behind the accumulator
+    write or each other. They are skipped while that write runs (at most
+    10 ticks), and each may hold the tick 2 s; a slower one finishes in
+    the background.
+  - Backup-heater energy came from step time x the model's 3 kW, ignoring
+    the backup-heater meter and the step powers set in Configure. It is
+    now read from the meter when one is set (`buh_energy_source:
+    power_meter`, kept per day across restarts), else step time x the
+    configured kW.
+  - The mode COP sensors (`cop_heating_*`, `cop_dhw_*`, `cop_cooling_*`)
+    no longer repeat every mode's `by_mode`; `cop_mean_*` leaves out the
+    `unknown` bucket (samples from before the mode was known; still in
+    the totals).
+  - COP vs datasheet read -48 % "critical" while making hot water: the
+    datasheet points are space-heating points, so the sensor and its band
+    are space heating only.
+  - Diagnostics `sampling.sample_rate_pct` fell after the first day (26.5 %
+    reported for 2878 of 2880 samples): past a day it is the last 24 h
+    against what 24 h expects.
+  - The backup heater alone opened a 2 min "hot-water run" at 0 rps when
+    the power meter also carries the heater (one P1 phase): power is no
+    longer compressor evidence while the unit reports its speed at or
+    below the threshold and a backup-heater step is on.
+- Docs: native card "Custom element doesn't exist" in the dashboard and
+  troubleshooting tables (the integration must be set up; Companion App
+  frontend cache) (#356); ENTITIES: what `cycles_today`, `runs`, native
+  starts, `cop_today` and `cop_mean_*` count.
+
+### Tests
+- `test_515_prod1_audit.py`: three new corpus files (prod-1 EPRA12EAV3
+  v1.31.0; ERLA11DAV3 monolithic after 3.8 days; ERGA08EVH7 v2 with the
+  backup heater on the power meter, #514): mode COP attributes, backup
+  heater energy from meter and configured kW, the ML anomaly mode,
+  database refreshes skipped / bounded / finishing in the background, the
+  24 h sample rate, COP vs datasheet in hot water, the heater-only run;
+  every test fails on the old code.
+- `test_510_v2_stats_unit.py`: a real v2 entry with the Stats electrical
+  input in W and heat in kW gives COP 3.88 and 1780 W; kW, MW, Wh and °F
+  conversions; fails on the old code (1,780,000 W).
+- `test_523_cop_today_idle.py`: the reporter's two diagnostics files
+  (idle, 50 samples today, COP 2.83 while the sensor read unknown); fails
+  on the old code. Corpus: two new files (ERRA08EAV37 + ELVX12S23EJ6V on
+  the EPRA08 profile, v1.31.0).
+- `test_522_erra_model.py`: the reporter's unit code resolves to the ERRA
+  sizes, the bundled ERRA values, title on reconfigure (automatic and
+  pre-#504 titles renamed, own names kept), the model filled in from the v2
+  entity / v1 attribute in the real setup flow, `model_check` in
+  diagnostics and the `model_mismatch` repair on the real issue registry
+  in EN / NL / FR. The corpus check lists the #522 files as set up on the
+  wrong model.
+- `test_508_period_reports_engine.py`, `test_508_period_reports_store.py`,
+  `test_508_period_reports_coordinator.py`: ISO week / season edges, every
+  degree-day scheme, every check, aggregation, sources read through the real
+  write paths, frozen rows never rewritten, rebuild, DST day length,
+  maintenance never pruning the report tables, accumulator persist /
+  restore / reset, the backfill marker.
+- `test_512_p1p2_adapter.py`, `test_512_p1p2_e2e.py`: the two real bridge
+  dumps (EPRA12EAV3 monobloc with tank, `bridge0_`; EVLQ08CV3 hybrid with an
+  Intergas boiler and no tank, `hc_` / `wamtepomp_` / `warmtepomp_`) in
+  `tests/fixtures/p1p2`: every role detected, COP from the bridge's power
+  equal to its COP_Realtime, R1T / R5T / R9T guards, two bridges, a saved
+  map, the bridge going offline, the hybrid boiler flag.
+- `test_512_p1p2_config_flow.py`: the wizard through Home Assistant's flow
+  manager on both dumps without any ESPAltherma entity (suggestion, filled-in
+  map with preview, no ESPAltherma field, entry data, hybrid with three
+  prefixes, R1T / missing role / vanished entity refused).
+- `test_512_p1p2_fieldsettings.py`: the hybrid without tank (valve dropped,
+  no-tank detection), boiler heat / hot water and bivalent via C-02, the
+  239 field settings of the hybrid and their summary in diagnostics and
+  `hp_specs`.
+- `test_508_reports_card.py`: every tab in EN / NL / FR on `get_report`
+  responses from the real builder; Chromium: the service call, ‹ › stepping,
+  drop-downs, tabs, phone and desktop width, dark mode, editor.
+- `test_508_report_compare.py`, `test_508_report_services.py`: deltas, the
+  weather-matched COP (a colder month is not worse), every verdict grade,
+  incomplete periods, trends, previous / last-year keys (ISO week 53), the
+  services, export JSON / CSV, the sensor and the diagnostics section, on
+  reports built by the real builder.
+
+## [1.31.0] - 2026-11-23
+
+### Documentation
+- README rewritten short (915 -> about 215 lines): native cards first, what
+  it does, install, setup with wizard screenshots, supported heat pumps and
+  a documentation table. Stale figures removed (test and entity counts,
+  "12 required attributes", 51 datasheets, A7/W35 normalisation, ML v1
+  wording, the HT ERRQ-ERSQ unit listed as unsupported).
+- New `docs/GETTING_STARTED.md` (the ESPAltherma values to enable, every
+  setup-wizard screen with a screenshot from a real Home Assistant, the
+  options menu, first hour / day / week, hybrid and bivalent),
+  `docs/RECIPES.md` (automations) and `docs/FAQ.md` (answers and known
+  limitations), linked from the README and the docs index. The COP source
+  priority moved from the README into CONFIGURATION.md.
+- Setup guides in Dutch and French (`docs/setup/nl.md`, `docs/setup/fr.md`)
+  with screenshots of the wizard in that language; flag buttons in the
+  README. The rest of the documentation stays in English.
+- Every page in `docs/` rewritten for the current version: UPGRADE (how to
+  update, the three changes that ever needed action), ENTITIES (all 51 +
+  20 entities, 14 services, 11 repairs from the code), ML (ML v2),
+  ALERTS (21 alerts with level, group and repeat window), CONFIGURATION,
+  TROUBLESHOOTING, DATABASE (from the schema), DEVELOPMENT and the index;
+  stale v1.x text removed. Dashboard overview with native and YAML cards
+  apart.
+- `docs/DIAGNOSTICS.md`: how to get the file (card buttons or Home
+  Assistant), what is removed, what each section shows and helps to find,
+  and how a file you send is anonymised for the test set; linked from
+  README and TROUBLESHOOTING (#500).
+- DEVELOPMENT.md: the two local scripts, the pre-push hook as it really
+  works, and rules R813-R816 (#500).
+
+### Changed
+- `scripts/ci-fast.sh`: ruff and mypy strict on the changed files plus the
+  markdown check, in seconds; the pre-push hook runs it (#500).
+
+### Added
+- Native cards (daily summary 1.2.0, efficiency 1.4.0, performance 1.3.0):
+  "Diagnostics for a bug report" with *Download* and *Copy*. The card
+  fetches Home Assistant's diagnostics file for the heat pump it shows and
+  leaves out `custom_components`, `integration_manifest` and `setup_times`
+  (on an install with many custom integrations that list runs to hundreds
+  of lines). The bug report form points to it.
+- Setup wizard (#198): a typed model code also resolves on family and size
+  (`ERGA06`, `Altherma 3 R ERGA06`), a shortened suffix (`EPGA11DV`,
+  `ERLA11DV37`) and three-phase codes (`EPRA14DAW1` -> EPRA14DAW17,
+  `ERLA16DAW1` -> ERLA16DAV3); a given series letter must match. The typed
+  text is kept as `model_code` in the entry and shows in diagnostics.
+
+### Fixed
+- Setup wizard texts seen in a real Home Assistant: the family field no
+  longer shows the raw key `basisprofiel` (empty = basic profile); labels
+  and help for `short_cycling_window_min`, `short_cycling_min_cycles` and
+  `buh_penalty_legionella_waived`; "12 required attributes" (11 since #435)
+  and a Dutch word in the English text removed;
+  the attribute-mode choices, the Dutch first screen and the attribute
+  check's "none" are translated; the Advanced option *Hot-water tank*
+  (`dhw_present`) has a label; the confirm step, the entry
+  title and the device show the readable model ("Altherma 3 R - ERGA06EAV3
+  (Split)") instead of the key; "Model profile" in the options menu has a
+  description. English, Dutch and French.
+- COP samples with the backup heater on (#239): every sample now carries
+  `buh_active`. The heating-curve advice reads only samples without the BUH
+  and the COP-vs-datasheet window skips BUH ticks: with a BUH power sensor
+  the BUH's electricity counted without its heat (thermal side from R1T,
+  #423), so those samples read far too low for the heat pump. The day /
+  week / month COP means keep them (system COP). Older samples read 0.
+- Altherma HT (ERRQ + ERSQ, #189): the hydrobox water temperatures and
+  `INV Comp. Frequency(Hz)` are read, so an HT unit detects cycles. The
+  detection guard (#109) no longer pauses for a missing R2T while R1T is
+  published, for a missing flow sensor while the compressor speed is
+  published, or for a missing LW setpoint (the detector never reads it);
+  the repair still lists them.
+- COP vs datasheet (#175): the reference is the datasheet COP at the live
+  outdoor temperature and LWT, from the nearest datasheet points, instead
+  of A7/W35 carried over with a Carnot ratio. A heat pump exactly on its
+  datasheet read -13 to -32 % at LWT 45-55 °C or in frost, so
+  `cop_vs_datasheet_low` could fire on a healthy unit, and +12 to +20 % at
+  W65 on HT models, hiding a real loss. Models with only A7/W35 keep the
+  previous estimate. New sensor attributes `cop_datasheet_live`,
+  `reference_point`, `reference_distance_k`.
+- Diagnostics: six fields that were empty in every file are filled (#339):
+  - `adaptive.thresholds`: the learned values per mode with their sample
+    counts;
+  - `features`: the feature vector of the last closed cycle, from the
+    database;
+  - `detector`: start time, run duration, pending mode switch, continued
+    run, defrost hold and the rps threshold;
+  - `buh.step`: the backup heater's current step from the source, plus
+    today's seconds per step;
+  - `cop_analysis.bucket_edges`: derived from the outdoor bands;
+  - `source_resolution`: also for monolithic and individual sources.
+  The helpers that were excluded from coverage are now tested.
+
+### Tests
+- test_card_diagnostics_export: the same export block in every native
+  card; in Chromium, Download and Copy fetch the shown entry's file without
+  the three blocks, and the card says when the API refuses (no admin) or no
+  entry is found.
+- test_339_diagnostics_fields: every field above, the database read of the
+  feature vector, and the formerly uncovered helpers; `diagnostics.py` has
+  no `# pragma: no cover` left.
+- test_175_datasheet_reference: every point of every bundled datasheet with
+  more than one point (LT, HT, hybrid) reads 0 % when the COP equals the
+  datasheet; a 15 % loss reads -15 % at A7/W55 and at HT A7/W65; one-point
+  models keep the Carnot estimate (fails on the old code).
+- test_189_ht_hydrobox: an Altherma HT source with exactly the names of
+  the ESPAltherma ERRQ-ERSQ definition detects a heating run (fails on the
+  old code); stand-ins keep the freeze for a missing R4T or start signal.
+- test_198_model_codes: 15 typed codes (size only, shortened, three-phase,
+  series mismatch, flagged datasheets) and the wizard keeping the typed
+  code (fails on the old code).
+- test_wizard_texts: readable model names, labels and help for every
+  wizard field in all languages, no stale counts, an empty family field
+  means the basic profile.
+- test_239_buh_cop_samples: the sample flag from BUH Step1 / Step2, the
+  strict fetch, the heating-curve fetch and the datasheet window (fail on
+  the old code).
+
+## [1.30.1] - 2026-11-22
+
+### Fixed
+- Native cards (daily summary 1.1.2, efficiency 1.3.1, performance 1.2.2):
+  with several heat pumps on one Home Assistant and no `device_id`, every
+  sensor was looked up on its own and a card could mix two heat pumps; all
+  sensors now come from one device (or one entity-id prefix without the
+  registry).
+- Performance card 1.2.2: with several Daikin Cycle ML entries, saving the
+  model profile failed ("choose one with entry_id"); the card now passes
+  the entry of the heat pump it shows (entity -> device -> config entry).
+- Efficiency card 1.3.1: the defrost / backup-heater verdict judged
+  "good" without any data for today; it now says there is no data yet.
+  Found by replaying the four earlier diagnostics files below.
+
+### Tests
+- test_cards_several_heat_pumps: three heat pumps, registry order mixed,
+  with and without the registry and with `device_id`; every card resolves
+  one heat pump (fails on the old cards).
+- test_performance_card_entry_id: a save names the shown entry, none
+  when there is one entry (fails on the old card).
+- Diagnostics corpus: four earlier files from issues #218 (EVLQ08 hybrid
+  with gas boiler, 1.14.0), #311 (ERGA08EVH7, 1.22.0), #316 (ERGA08, no
+  power meter, 1.22.0) and #347 (ERGA08EAV3, 1.22.3), anonymised. These
+  diagnostics carry no source attributes or entity states (added in
+  v1.23): the engine replay runs on them, and the card replay checks that
+  the cards show their "entities not found" screen and judge nothing.
+
+## [1.30.0] - 2026-11-22
+
+### Added
+- Datasheets: ERGA04/06/08 EAV3 and ERGA08EVH7 gain the COP and capacity
+  at A-7/W35, A-7/W45, A7/W55 and A-7/W55 from Daikin's Altherma 3 R W
+  brochure (6 points instead of 2), so COP against the datasheet, the
+  Performance card and the normalised COP work in frost and at high water
+  temperatures. MODEL_COMPATIBILITY listed the W45 COP as W55; corrected
+  (discussion #493).
+- Efficiency card 1.3.0: `climate_entity` (your Daikin climate entity of
+  the leaving water or its offset: − / + and "Apply the advice" on the
+  Advice tab) and `room_entity` (room sensor or room thermostat for the
+  comfort check and the advice); the Advice tab asks for them when they
+  are missing. Every heating-curve dot has a pop-up that explains it; the
+  last 48 h are drawn as rings, one per hour, newest darkest (#491).
+
+### Fixed
+- Heating-curve advice said "raise the curve, the room stays below its
+  setpoint" while the room was comfortable (22.5 ° for 22 °). The advice
+  now gets the room setpoint (`RT setpoint`) and the controller's room
+  temperature, raises the curve only for a room more than 0.5 K below its
+  setpoint (or below `comfort_min_c` without one) and lowers it only when
+  the room is not that cold; new reason `room_warm_enough`. The card
+  checks the same against its live room (#491).
+- Efficiency card: liquid − leaving water below −3 K fell off the
+  advanced chart (axis now follows the values, round steps, "below the
+  leaving water" text for a negative difference); curve legend shows
+  every point colour as a dot (#491).
+- Efficiency card: the target ΔT ignored the integration's "Good dT
+  threshold" (set to 4 K for underfloor heating) and stayed at 5 K.
+  `hp_specs` now carries `target_dt_k`; the card uses it when its own
+  `target_dt` option is empty (#492).
+- Performance card 1.2.1: the compressor dial starts at 0 rps (8 rps under
+  a learned 10.4 rps minimum read 0 %); profile fields take decimals (10.4
+  failed validation); the add-point row has examples and an explanation
+  (#491).
+- Native cards: a sensor update made the page jump back to the top (phone
+  and tablet), reset tables scrolled sideways and wiped a number being
+  typed in the Performance card. The cards now update only the parts that
+  changed instead of being redrawn from scratch (daily summary 1.1.1,
+  efficiency 1.3.0, performance 1.2.1; #488).
+- Hot water inside a heating run was counted as heating on a source
+  without `I/U operation mode` (EDLA with an ESPAltherma v1 definition):
+  its `Operation Mode` is the outdoor unit's mode and stays "Heating" while
+  the tank is heated, so only the 3-way valve shows hot water. For such a
+  source the valve now splits a running run into hot water and back (60 s
+  debounce, only while the compressor runs; a valve resting ON after a
+  power loss has the compressor off), and `dhw_active` follows the
+  detected hot-water run. Sources with an indoor mode are unchanged
+  (Reported in #487).
+- `tools/ingest_diagnostics.py`: entity keys of a device with an area kept
+  the area name ("garden_...") and broke the card replay; keys now start
+  after `daikin_cycle_ml_` (Part of #487).
+- `runtime_compressor_today`: a run open across midnight is counted in its
+  mode (`heating_s` / `dhw_s` / `cooling_s`) like in the state; a heating
+  run open for 16 h showed 9.9 h as state and 0 s for heating (Part of #485).
+- `cop_trend_30d`: valid only when the weather fit explains at least 20 %
+  of the COP variation (r2 >= 0.2). A fit with r2 0.03 predicted the
+  baseline mean whatever the weather and showed -11.6 % on colder days as
+  degradation on the Efficiency card; the raw value stays in
+  `trend_30d_raw` (Part of #485).
+- Alerts: the stored severity now follows the action level of the alert
+  text (#463 review). A short run, short off, ML anomaly or setpoint
+  oscillation ("no action needed") was stored as a warning and shown as
+  one on the Daily summary card; database retention and energy anomaly
+  ("keep an eye on it") were info. Only critical alerts pass quiet hours,
+  unchanged (Part of #483).
+- `alerts_today` keeps the whole alert text (it cut every message at 400
+  characters, mid-word); a text over 1200 characters is cut at a line or
+  word end with an ellipsis. The attribute is not recorded (Part of #483).
+
+### Changed
+- Bug report form: the version list was frozen at "1.22.1 (latest)" and
+  the form had lost its description fields, so reports arrived without a
+  description (#487). The version list is now rebuilt from the manifest
+  and CHANGELOG by `tools/sync_issue_template.py` (a test fails when a
+  release forgets it); new fields: area, what happens, what you expected,
+  when, ESPAltherma version, log lines; a privacy note on diagnostics.
+  New feature request form.
+- Integration Quality Scale: Platinum (self-declared; Home Assistant grades
+  only core integrations). Every rule is now met in the code and checked by
+  tests/test_iqs_rules.py (Part of #481).
+- `aiosqlite>=0.20.0` declared in the manifest requirements: the database
+  layer needs it and Home Assistant core does not install it (Part of #481).
+- Error messages of the actions are translated (EN / NL / FR); invalid
+  input to `set_model_profile` raises a validation error (Part of #481).
+- Icons come from `icons.json` next to the manifest (it sat in
+  `translations/`, where Home Assistant never read it), for every entity and
+  the 14 actions; every entity keeps the icon it had (Part of #481).
+- New installs start with `dhw_installed`, `boiler_operation_demand` and
+  `boiler_dhw_demand` disabled (no card or alert uses them); existing
+  installs keep them enabled (Part of #481).
+
+### Fixed
+- Binary sensors: the diagnostic category set in their definitions was
+  never applied (Part of #481).
+- Unloading returns `False` when a platform does not unload instead of
+  raising; typed config entry for setup, platforms and diagnostics
+  (Part of #481).
+
+### Tests
+- test_493_erga_cop_points: all six brochure conditions per ERGA model,
+  labels, source reference, and COP falling with colder air and warmer
+  water.
+- test_492_target_dt: the reporter's 4 K threshold reaches `hp_specs`
+  and the card's flow verdict, target line and help (fails on the old
+  code); the card option still wins; out-of-range values fall back to 5.
+- test_491_card_feedback: the reporter's situations on the cards' code
+  (warm room with raise advice, liquid below −3 K, legend, 8 rps under a
+  10.4 rps minimum, profile inputs), the engine's raise/lower gate,
+  `climate_entity` / `room_entity` and the apply button in Chromium, and a
+  pop-up for every curve dot; fails on the old code.
+- test_488_card_patch: the three native cards carry the same patch block;
+  in Chromium an update in which every entity changed keeps the nodes,
+  the scroll position, the focus and a typed value, and equals a card
+  drawn from scratch (fails on the old cards).
+- test_487_dhw_valve_only: replay of the reporter's source (no I/U
+  operation mode) with the valve pattern of the issue's history, fails on
+  the old code; `dhw_active` truth table.
+- Corpus: edla09d3v3_1_29_1 (EDLA09D3V3, ESPAltherma v1, 32 values);
+  test_corpus_native_cards accepts a source without R3T (liquid
+  temperature) as long as the card then shows none.
+- test_issue_template: version list in sync with the manifest, required
+  description fields, feature request form.
+- test_erla11_open_run_and_trend: replay of the corpus file erla11dav3
+  v1.29.1 (open run across midnight, trend fit r2 0.03).
+- Corpus: erla11dav3_1_29_1 (ERLA11DAV3, 16 h run across midnight,
+  external COP sensor).
+- test_alert_severity_levels: severity = text level for every alert;
+  replay of the corpus file epra08eav3 v1.29.0 (short_run warning with
+  "Geen actie nodig", message cut at 400 characters).
+- Corpus: epra08eav3_1_29_0 (EPRA08EAV3, frost day, 24/7 heating + DHW).
+- test_iqs_rules: quality_scale.yaml claims checked in code (libraries,
+  icons, exception translations, disabled entities, typed entry).
+- test_v1228_compressor_runtime: native "today" tests no longer depend on
+  the time of day they run.
+
+## [1.29.1] - 2026-11-21
+
+### Fixed
+- Performance card 1.2.0 / model profile: the maximum heat took Daikin's
+  EN 14511 capacities as the maximum, so an EPRA12 at -1 °C / 30 °C making
+  5.7 kW at 36 rps showed 104 %, "no headroom" and "the backup heater has
+  to help". Those capacities are rating points (Daikin picks the
+  compressor speed per test point). For every model the maximum heat is
+  now estimated from Daikin's maximum at A7/W35 (`hc_max_a7`, EPRA12
+  9.97 kW) or else the nominal kW, 1 %/K lower below 7 °C outdoor and
+  0.5 %/K above 35 °C water, never below a datasheet or learned capacity
+  (they only raise it). Reviewed with a Daikin application engineer
+  (Part of #478).
+- "At its limit" only when the leaving water stays more than 2 K below its
+  target at a confirmed top speed (typed in the model profile; a learned
+  maximum is the highest speed seen so far); the backup heater is shown
+  from its own signal; heat above the maximum raises it to what the unit
+  delivers; electrical maximum = Daikin maximum power input where
+  published (Part of #478).
+- Datasheet EPRA08/10/12 EAV3: points corrected to Daikin certification
+  sheet 4D133543C (A-7/W35 7.49 kW was 4.8; A-2/W45, A-7/W55 per size;
+  A7/W45 and A7/W55 capacities added); maximum power input 1.69 / 2.04 /
+  2.28 kW; EPSK12/14AW1 maximum 11.99 / 13.34 kW (Part of #478).
+
+### Changed
+- Performance card: dials "Capacity used", "Electrical power", "COP vs
+  rating point"; "reserve" instead of "headroom"; source chip "Estimate";
+  README with three images (phone, model profile, dark).
+
+### Tests
+- test_478_performance_replay: the reported EPRA12 case (fails on the old
+  code: 5.43 kW maximum, "at its limit"); model profile estimate, lower
+  bounds and learned raise; card verdicts at its limit / backup heater
+  on with reserve / heat above the maximum.
+
+## [1.29.0] - 2026-11-21
+
+### Added
+- Maximum heat learned from your own runs (#473): heating samples at 90 %
+  of the maximum compressor speed or more, per 5 K outdoor / 5 K water
+  band, 95th percentile of the heat, after 30 samples on 3 days, fill the
+  conditions the datasheet does not list (source "learned"). cop_samples
+  store thermal_kw, power_w and rps; data migration v34 fills them for
+  existing samples (marker data_migration_v34_completed). hp_specs and
+  diagnostics expose hmax_learned; Performance card 1.1.0 says "Learned
+  from your runs at full speed".
+
+### Changed
+- Every datasheet capacity is the maximum heat at its point, for every
+  model, also the Hydrosplit EPRA (EPRA12: 6.17 kW at A7/W35 instead of
+  the nominal 12 kW of 1.28.1); the nominal kW at A7/W35 is only used when
+  the datasheet has no capacity at all (#473).
+- Datasheet: heating capacities from the Daikin product tables added for
+  EDLQ05/07CAV3, EBLQ/EDLQ011/014/016CAV3 (A7/W35 + A7/W45, nominal COP
+  corrected to the table: EDLQ011-016 4.61 / 4.30 / 4.26), EKHBRD011-016
+  (W35 / W65 / W80) and EPSK12/14AW1 (A7/W35 10.2 kW, COP 5.50). Values
+  not confirmed for the exact model are kept with their source in the
+  entry note: EPSK06-10AW1 (ARV3 table), EPGA11-16DAV3 (brochure A7/W35),
+  ERRQ011-016 (A7/W65). The Performance card now has a maximum heat from
+  the datasheet for these models (#473).
+
+### Fixed
+- Efficiency card 1.2.0: the header badge could say "⛔ Act" while Advice
+  only showed "Keep the curve" (the badge took checks of other tabs that
+  no tab listed). One list of actions now feeds the badge (with the count,
+  tap opens Advice), dots on the tabs and "What needs attention" at the
+  top of Advice, worst first, each with a link to its tab (Part of #475).
+- Efficiency card: backup-heater text rewritten in EN / NL / FR (1 kWh of
+  heat per kWh against 3 to 5 for the heat pump, and the usual causes).
+
+### Tests
+- test_475_efficiency_actions: replay of the report (Act badge with a
+  datasheet check on another tab) in EN / NL / FR, badge count = list,
+  tab dots, Chromium clicks on the badge and the links.
+- test_473_hmax_learning (bands, thresholds, migration v34, coordinator
+  refresh), test_473_card (learned point in EN / NL / FR).
+- test_392_datasheet_audit: capacities pinned per product table, unverified
+  capacities kept with a note; test_ht_profile_and_datasheet allows hc.
+
+## [1.28.1] - 2026-11-21
+
+### Fixed
+- Performance card / model profile: the maximum heat was empty for every
+  model, also when the datasheet lists full-capacity points (ERLA11DAV3:
+  10.6 kW at A7/W35 for an 11 kW unit, 9 points). A datasheet whose
+  A7/W35 capacity is at least 80 % of the nominal kW now fills the
+  maximum heat of every point (ERLA, EDLA, ERGA, EBLA, EBLQ, EVLQ); a
+  part-load datasheet (Hydrosplit EPRA) uses the nominal capacity
+  (EPRA12 = 12 kW) at A7/W35, and the card says so.
+  Every bundled model has a maximum; your own values still win (#467)
+
+### Tests
+- `test_467_model_profile`: full-capacity rule, nominal kW fallback,
+  every bundled model has a maximum heat, the reported ERLA11 gets all
+  9 points; `test_467_performance_card`: a datasheet-only install shows
+  its thermal load (#467)
+
+## [1.28.0] - 2026-11-21
+
+### Added
+- Native card **Performance** (`type: custom:daikin-performance-card`):
+  thermal load, compressor speed and electrical load against the limits of
+  the model chosen in setup at the current outdoor and water temperature,
+  COP against the datasheet and the headroom before the backup heater. The
+  model profile can be filled in or adjusted on the card. EN / NL / FR,
+  dark mode, phone to desktop (Part of #467)
+- **Model profile** (Configure -> Model profile, the Performance card, or the new service
+  `daikin_cycle_ml.set_model_profile`): fill in what the datasheet of the
+  model chosen in setup lacks (the maximum heat per point, `hmax`) or
+  adjust a value to your installation. Your values win over the datasheet
+  and are used by the whole integration: COP against the datasheet, the
+  normalised A7/W35 COP, the "COP below datasheet" alert and every card.
+  Every value shows its source on `hp_specs` (`value_sources`, `src` per
+  point: datasheet, learned or manual) (Part of #467)
+- Compressor speed range learned from your own runs (`rps_min`, `rps_max`
+  on `hp_specs`, `rps_learned` with the number of runs); a value in the
+  model profile replaces it. Diagnostics show the stored profile and the
+  learned range (Part of #467)
+
+### Fixed
+- "Today" counters far too high (110 starts, 531 h runtime, 2 h 20
+  backup heater, 33 defrosts at 14:24): ESPAltherma's own today counters
+  reset at midnight only when the ESP has a clock, and count since boot
+  otherwise. When the run or backup-heater minutes exceed the minutes
+  since midnight, the integration uses its own counts for all four; the
+  sensors show `native_daily: false` (#466)
+- Native cards on a wide desktop screen: graphs were scaled up about 3x
+  with very thick lines and large text; they are now drawn at the card's
+  own width. Efficiency card 1.1.0, Daily summary card 1.1.0 (#466)
+
+### Added
+- Efficiency card option **Target ΔT** (`target_dt`, default 5 K): the
+  ΔT your installer set, used by the flow graph and its verdicts. Units
+  on the graph axes and a full legend for the flow graph; the time axis
+  starts at the first sample when the history is shorter than the range.
+  Daily summary Trends show the last value and the range (#466)
+
+### Changed
+- "Many defrosts" now follows the weather and the running time: the
+  weekly limit is the running hours of the last 7 days times the highest
+  plausible defrost rate for the outdoor temperature of each hour (up to
+  2 per hour around 0 °C, 0.1 per hour at 10 °C or warmer), plus 50 %,
+  at least 10. It counts real defrost events instead of runs that
+  contained a defrost. A healthy unit in a humid winter week no longer
+  trips the fixed limit of 30, while defrosts on warm days are flagged.
+  Rates reviewed by an HVAC engineer (Part of #463)
+- Alert messages rewritten for home owners, in English, Dutch and French
+  alike: each alert says whether you need to do something (no action
+  needed / keep an eye on it / action needed), what happened with the
+  values, one concrete step, and where to look on the native cards
+  (card, tab, graph). Thresholds, z-scores and setting names are no
+  longer shown; at most four facts follow (outdoor, water now, water
+  target, mode). The texts were reviewed by an HVAC engineer for Daikin
+  Altherma: short runs and short pauses after hot water, a defrost or in
+  mild weather are called normal; repeated short runs first ask to open
+  radiator valves and floor circuits, then to lower the curve offset by
+  1-2 °C; never scrape ice off; the backup heater lists its normal uses
+  (very cold days, tank disinfection, powerful hot water) and points to
+  an error or emergency mode first; no filter advice (Part of #463)
+- Notification language: English stays the default for every install;
+  pick Nederlands or Français in Configure -> Notifications -> Content, or
+  the new value "Home Assistant" to follow the Home Assistant language.
+  Dutch and French use a decimal comma (Part of #463)
+
+### Fixed
+- docs/ALERTS.md: `high_cycle_rate` fires above 1.5 x
+  `pendulum_cycles_per_hour` (was described as a daily target / 24)
+  (Part of #463)
+
+### Tests
+- `test_467_performance_card` (loads against the profile limits computed
+  independently, verdicts, missing limits, every language, profile panel
+  saving through the service, phone / tablet / desktop in Chromium) and
+  `test_native_cards_responsive` (all three native cards at 360 to 1920
+  px: nothing sticks out of the card, no script errors, every tab)
+  (Part of #467)
+- `test_467_model_profile`: per-value merge with sources, manual over
+  datasheet over learned, profile of another model kept but not applied,
+  edits and resets, validation messages, learned range (robust to odd
+  runs, needs 20 runs), store round trip, the profile on the snapshot
+  datasheet, the DB query on the real schema, the service and the
+  Configure step (Part of #467)
+- `test_466_native_today_not_daily` (replay of the reported counters,
+  fails on the old code) and `test_466_native_cards` (target ΔT in EN /
+  NL / FR, chart width, units and legend, axis start, trend numbers)
+  (#466)
+- `test_463_defrost_limit`: rate bands, humid winter week (old limit
+  fired, new does not), too many for the weather, warm days, cold night
+  inside a mild day, cooling ignored, missing data, fallback to runs with
+  a defrost, coordinator wiring and option override (Part of #463)
+- `test_463_alert_messages`: same keys and placeholders in en / nl / fr,
+  every alert rendered in every language without placeholders, None or
+  jargon, at most four facts, language resolution, Telegram escaping,
+  HVAC review rules. Older text assertions updated to the new texts with
+  a #463 comment (Part of #463)
+
+## [1.27.1] - 2026-11-21
+
+### Fixed
+- A compressor stop inside a defrost ended the run: some units (EDLA
+  monobloc) stop the compressor for a few minutes while they defrost.
+  The run was closed as a poor cycle, a short-run alert fired and a new
+  run started after the defrost. While the unit reports defrost, a stop
+  now keeps the run open (up to 20 minutes); a stop without defrost ends
+  the run as before (Part of #455, discussion #454)
+- The "Missing attributes" alert repeated every hour for a setup gap that
+  only changes with the ESPAltherma definition; it now fires once a day
+  (the repair issue keeps showing it)
+- Telegram rejected alerts sent to a notify entity ("Can't parse
+  entities: can't find end of the entity"): the bot sends with its parse
+  mode (Markdown by default), and option names such as
+  `short_off_threshold_min` read as an unclosed italic. Text to a
+  `telegram_bot` notify entity is now escaped for the bot's parse mode
+  (Markdown, MarkdownV2, HTML; plain text unchanged). Other notify
+  entities are untouched (Part of #451)
+- Recorder warning "State attributes for
+  sensor.daikin_cycle_ml_daily_summary_recent exceed maximum size of
+  16384 bytes": the large attributes of `daily_summary_recent`,
+  `cop_curve_recent`, `alerts_today`, `hp_specs` and
+  `heating_curve_advice` are no longer written to the recorder (the
+  cards read the current state). `thermal_power_live`, used for the
+  Efficiency card graphs, is still recorded in full
+- The live score of an open run (`quality_today.live_score`) was null on
+  9 of every 10 updates: the coordinator builds a new snapshot every
+  30 s, and the score is recomputed every 5 minutes. The last score is now
+  carried between refreshes, with the run length advanced (Part of #435)
+- Efficiency card 1.0.1: outside the datasheet points (a model with A7
+  values only, at 3 °C outdoor) the expected COP is the nearest point
+  scaled with the Carnot ratio, not the A7 value as is (Part of #435)
+- Daily summary card 1.0.1: a run open since an earlier day names the day
+  in "since"; charts with a maximum of 1 no longer show the axis labels
+  0 / 1 / 1 (Part of #435)
+
+### Tests
+- `tests/test_454_defrost_compressor_stop.py`: the reporter's defrost
+  (0 rps inside Defrost Operation ON) keeps one run; a stop without
+  defrost still ends it; the hold is bounded and resets per defrost
+- `tests/test_corpus_native_cards.py`: every diagnostics file of the
+  corpus replays through the live temperatures, the recorder exclusion,
+  the Efficiency card and the Daily summary card; corpus file of the
+  #435 install on day 2 (one continuous 24 h run, no closed cycle)
+- `tests/test_451_telegram_parse_mode.py`, `tests/test_recorder_large_attributes.py`,
+  `tests/test_435_live_score_carry.py`; `test_435_long_open_run` in
+  `tests/test_daily_summary_native_card.py`
+
+## [1.27.0] - 2026-11-21
+
+### Fixed
+- Cycle detection paused forever when ESPAltherma does not send
+  `I/U operation mode` or `Water pump operation` (commented out in some
+  definitions, e.g. EBLA/EDLA monobloc on v1): the compressor read as off.
+  Both have a fallback (`Operation Mode` classifies the mode; a missing
+  pump state never blocks a run), so they no longer freeze detection; they
+  are still reported as missing so they can be enabled (Part of #455)
+- Power meter: a meter in kW was read as watts (0.85 kW counted as
+  0.85 W), and an energy meter (kWh / Wh, device class energy) picked as
+  power sensor was read as watts (3,200 kWh as 3,200 W). kW is now
+  converted; an energy sensor is skipped with one log line, so the
+  ESPAltherma estimate is used. The meter fields in the wizard offer power
+  sensors only. Diagnostics `coordinator.power_meter`: used, unit, reason
+  when skipped (Part of #435)
+- Notifications to notify entities (Telegram chats since HA 2025.11, and
+  other entity-based notify integrations) failed with "notify service
+  ... not found". A target that is a notify entity is now sent with
+  `notify.send_message` + `entity_id`; legacy notify services and other
+  domains are called as before. The notify dropdown in the wizard lists
+  notify entities first, then legacy services. Example target in the
+  notifications step text made neutral; EN, NL and FR show a notify
+  entity example (Part of #451)
+
+### Added
+- Native Lovelace card `custom:daikin-efficiency-card`, served by the
+  integration (no HACS frontend cards): merges the LWT fine-tuning, COP &
+  energy and heating-curve cards. Live hero (COP 10-min mean, power,
+  heat), tabs Live (setpoint tracker; water, compressor with start / stop
+  markers, flow / ΔT, comfort and refrigerant graphs over 30 min / 3 h /
+  24 h from the recorder), Today, Efficiency, Curve (heating curve,
+  Carnot efficiency, heat balance, defrost, specifications) and Advice.
+  Every graph and tab gets a verdict (good / watch / act / info) within
+  the datasheet limits of the model, and a help section explains it.
+  EN / NL / FR, dark theme, visual editor. Docs:
+  `dashboard/cards/daikin-efficiency-card/README.md` (Part of #457)
+- `thermal_power_live` attributes with the live temperatures for the
+  card's graphs: `lwt_c`, `lwt_after_buh_c`, `return_c`, `outdoor_c`,
+  `lw_setpoint_c`, `room_c` (the configured indoor sensor wins),
+  `room_setpoint_c`, `refrigerant_liquid_c` (v1 and v2 names) (Part of #457)
+- `tools/ingest_diagnostics.py` + `tests/fixtures/diagnostics/`: every
+  diagnostics file that is sent is stored the same way, for analysis,
+  simulations and tests:
+  - repaired when pasted;
+  - anonymised: stable anon id, entity ids replaced, no IP / MAC / mail
+    addresses, names or paths;
+  - trimmed to the data that matters;
+  - listed in `INDEX.json`.
+
+  `tests/test_diagnostics_corpus.py` scans every file for personal data
+  and replays it through the compat view, the model-code resolution, the
+  quality score and the stored ML state. First 7 files: 5 installs
+  (split HT, EVLQ hybrid, ERGA, basic profile without a DHW tank)
+
+### Tests
+- `tests/test_efficiency_native_card.py`: the seven card files load in
+  any order; states and 24 h history of the real integration in EN / NL /
+  FR (with and without the entity registry); every verdict pushed to
+  good / watch / act by scenario; texts complete in every language; pure
+  helpers (datasheet COP, curve fit, hold-until-next-sample history,
+  time-weighted 10-min mean); Chromium: history websocket call, tabs,
+  range, advanced, help, curve points, history refused, visual editor
+- `tests/test_efficiency_live_temps.py`: live temperature attributes on
+  v1 and v2 names, indoor sensor override
+- `tests/test_notify_entity_target.py`: notify entity targets via
+  `notify.send_message`, legacy services unchanged (#451)
+- `tests/test_435_power_meter_units.py`: kW meters converted, energy
+  sensors skipped (#435); `tests/test_435_no_dhw_detection.py` adds the
+  EDLA v1 source without I/U mode and pump state (#455)
+- `tests/fixtures/card_history_24h.json`: 24 h recorder history of the
+  card's entities, written by the fixture generator in
+  `tests/test_427_cards_live_states.py`
+
+## [1.26.1] - 2026-11-20
+
+### Fixed
+- k-means retrain reassigns every stored cycle, not only its 28-day
+  training window. Older cycles kept their v1 cluster ids 0-2, which
+  collide with the v2 ids of the first mode (prod-1 diagnostics: DHW
+  model sizes 33 / 1 / 2, stored counts 59 / 32 / 26). A cycle whose mode
+  has no model gets no cluster (#443)
+
+### Added
+- ML state check at every start: without a k-means v2 model (missing or
+  v1) the k-means is retrained; stored cluster ids that do not match the
+  current model are reassigned (only those rows). Works for any upgrade
+  path, also when releases are skipped or after a downgrade (#443)
+
+### Changed
+- ML simulation: the injected "filter clogging" fault is now named a
+  water-flow loss (17 -> 10 l/min), with its real causes listed: a
+  clogging water filter or dirt separator, air, a partly closed valve or
+  a weak pump (`FLOW_FAULT`, results key `flow_fault_alerts_and_delay_days`)
+  (#443)
+
+## [1.26.0] - 2026-11-20
+
+### Changed
+- ML v2: the `ml_anomaly` alert scores how the heat pump behaves (run
+  length, dT, compressor speed, COP, leaving water, heat output) per mode
+  and per 4 K outdoor band, with an unbiased warm-up, a std floor and a
+  Huber-clipped update. It alerts on z >= 4 on two cycles in a row or
+  z >= 6 once. Transients and boiler co-fire cycles are not scored; a
+  short run is left to short_run / pendulum. Winter simulation: 0.7
+  alerts per healthy week instead of 19, the filter fault still found
+  after 6 days. New advice for COP, leaving water and heat output (#443)
+- k-means: one model per mode on standardised behaviour values, without
+  transients or co-fire, labels by run length ("pendulum" = under the
+  short-run threshold, "long_cycle" = over 180 min), 28-day window
+  (service default 7 -> 28 days) (#443)
+- Adaptive short-run threshold learns p5 instead of p20; learned
+  history is bounded to 1,500 runs per mode and 90 days (#443)
+- `recompute_baseline` service relearns the baseline, the adaptive run
+  lengths and the k-means from the stored cycles (#443)
+
+### Fixed
+- Leaving water temperature never reached the cycle average (`lwt_avg`
+  always 0) and the status report: the ESPAltherma labels are read now
+  (#443)
+- Hybrid / bivalent: ticks with the boiler on are left out of the cycle
+  COP (the boiler's heat read as heat-pump output, +53..94 % in the
+  simulation); the per-cycle DB fallback and the cop_hourly rebuild drop
+  boiler samples like the live paths (#443)
+- Tests that build cycles at "now - 1 h" and roll up "today" failed
+  between 00:00 and 02:00 local (about 20 tests, and the 100 % coverage
+  gate): the cycle fell on yesterday. New `at_noon` fixture (freezegun,
+  ticking) pins 9 test files to midday; verified at 23:28, 00:28, 01:28
+  and 11:28 (#443)
+
+### Migration
+- One-time ML relearn on the first start (marker
+  `data_migration_ml_v2_completed`, rerun when the stored ML version
+  differs): replays the cycles table into the new baseline and adaptive
+  run lengths, retrains k-means and reassigns `cycles.cluster_id`,
+  rebuilds cop_hourly hours with boiler samples and recomputes the COP of
+  co-fire cycles from their pure-HP samples (#443)
+
+### Added
+- `tools/sim_ml_scenarios.py`: mild / normal / cold weather x heat pump /
+  hybrid / bivalent, 9 injected pendulum episodes each, through the real
+  alert detectors, CycleDB and the shipped ML v2 (#443)
+- `tools/sim_ml_winter.py` + `docs/design/ml-winter-simulation.md`: three
+  winter months (1,403 cycles, two injected faults) through the real ML
+  pipeline. Finds `ml_anomaly` noise (19 alerts per healthy week), the
+  relative "pendulum" cluster label and the k-means train / assign
+  mismatch; its v2 path runs the shipped ML v2 (#443)
+
+### Tests
+- `tests/test_443_behaviour_baseline.py`, `tests/test_443_ml_v2_wiring.py`;
+  tests pinning v1 ML internals (12-dim baseline, p20, relative cluster
+  labels, 7-day k-means) updated with the #443 values in a comment (#443)
+
+## [1.25.0] - 2026-11-19
+
+### Added
+- Setup wizard: the family field also takes the model code you know: the
+  indoor unit (EHBX08EF6V), the outdoor unit (ERGA06EAV3) or both. An
+  indoor size sold with several outdoor units (an 08 indoor unit runs an
+  ERGA06 or an ERGA08) narrows the model list to those; a known unit
+  without datasheet (ERGA D, Altherma LT, GEO, mini chiller) and an
+  unknown code get a clear message. Covers every indoor series in
+  ESPAltherma's indoor-unit table (beta 3548ea2), monobloc sub-variants
+  (EDLA09DA3W1, EBLQ011CAV3, Rotex RBLQ / RDLQ) and outdoor variants
+  (ERGA06EAV3H7, EPRA14DAV37). Family and model lists name the indoor
+  units sold with each outdoor unit (`engine/model_catalog.py`) (#435)
+- `daily_summary.runs`: runs with time on the day (the open run and runs
+  crossing midnight included); migration v33 re-rolls every day once.
+  `daily_summary_recent` rows carry `runs` (#436)
+- Native Lovelace card `custom:daikin-daily-summary-card`, served and
+  loaded by the integration (no HACS frontend cards, no Lovelace
+  resource; the URL carries the version so an update reaches the browser).
+  Tabs Today (live run, today's numbers, today's alerts, #425), Overview,
+  Quality, Cycles, Duration, Events; 7 / 15 / 30 days; day details on
+  tap; visual editor and card-picker entry; English / Dutch / French;
+  light and dark theme; entities through the entity registry (any
+  language, several heat pumps). Docs:
+  `dashboard/cards/daikin-daily-summary-card/README.md`
+
+### Fixed
+- A unit without a hot-water tank (no 3-way valve, e.g. EHBX + ERGA)
+  detected nothing: the missing valve counted as a missing required
+  value, which froze cycle detection on every tick (compressor at 16 rps
+  read as off, every sensor unknown, `dhw_installed` on). The 3-way valve
+  is now optional (absent = no DHW; no repair, the wizard check counts
+  11 values). Detection only pauses when a value it needs is gone (the
+  #109 restart guard), so a model without backup-heater steps also keeps
+  detecting cycles (#435)
+- Daily summary card: the quality of a day averaged heating and DHW
+  unweighted, so 2 DHW runs counted as much as 5 heating runs (17 Nov on
+  the #436 install: 85 % instead of 80 %). Days are now weighted by
+  cycles like the tabbed card, and both cards show the period quality as
+  the average of all cycles (84 % instead of 88 % and 86 %) (#436)
+- Average run per day exceeded the longest run while a run was open
+  (99.8 min next to 70.8 min): runtime is now divided by the runs on the
+  day (`dur_min_avg`, Daily summary tabbed, Pattern analysis) (#436)
+- Daily summary card: the trend label and the band labels inside the
+  quality chart covered the axis and the latest point; the trend moved to
+  the chart header, the bands are in the legend (#436)
+
+### Tests
+- `tests/test_435_no_dhw_detection.py`: the #435 reporter's source
+  (no valve), no BUH steps, the restart freeze still holds (#435)
+- `tests/test_435_model_catalog.py`: indoor / outdoor / combined codes
+  for every series, flagged datasheets never offered, wizard paths (#435)
+- `tests/test_436_quality_consistency.py`: both cards render the
+  #436 data with the same quality; runs per day; migration v33 (#436)
+- `tests/test_daily_summary_native_card.py`: the native card on the
+  states of the real integration (en / nl / fr, with and without entity
+  registry), #436 figures, escaping, first-cycle note; Chromium: tabs,
+  windows, day details, keyboard, alerts, editor
+- `tests/test_frontend_registration.py`: versioned URL, registered once,
+  no HTTP, failure logged
+
+### Changed
+- `docs/MODEL_ATTRIBUTES.json` re-pinned to ESPAltherma beta 3548ea2 (was
+  b613d10): the upstream commits in between changed the web UI, control
+  and translations only; the definition labels (424, 40 models) and the
+  v2 catalog are unchanged (#430)
+
+## [1.24.1] - 2026-11-19
+
+### Fixed
+- Pattern analysis card: touch did nothing (tabs could not be switched,
+  no pop-ups). button-card calls preventDefault on touchend, so a touch
+  never produces a click; taps are now handled on pointerup, with a
+  scroll guard (#431)
+- Heating curve card: tapping a bucket point opens a pop-up (bucket, COP,
+  average LWT, samples, current bucket), also on touch; the plot accepted
+  no taps before (#431)
+
+### Tests
+- `tests/test_427_cards_live_states.py`: pointerup handling in pattern
+  analysis, one pop-up per heating-curve point (EN / FR / dark) (#431)
+
+## [1.24.0] - 2026-11-19
+
+### Added
+- ESPAltherma v2 catalog: `docs/ESPALTHERMA_V2_CATALOG.json`, a pinned
+  snapshot of ESPAltherma's `data/catalog_names.txt` (the v2 MQTT keys
+  and Home Assistant ids per definition) with
+  `tools/parse_espaltherma_catalog.py`. CI checks the snapshot against
+  its commit; the weekly drift issue now lists v2 names removed upstream,
+  the ones the integration reads first. v1 keeps the definition names
+  (`MODEL_ATTRIBUTES.json`) (#413)
+- Diagnostics `coordinator.runtime_check`: today's runtime from the
+  cycles (closed + open cycle) against ESPAltherma's `Stats: Compressor
+  run today (min)`, with `coverage_pct` (#419)
+- One-time migration v32 rebuilds runs lost on an HA restart before #417
+  from the COP samples between stored cycles (`is_reconstructed = 1`) and
+  re-rolls those days (#419)
+- Documentation index `docs/README.md`: common questions mapped to the
+  right page, and every guide, reference page and data file described;
+  linked from the README (#427)
+- All dashboard cards unified (#427):
+  - one header on every card with the heat pump model, family, power and
+    refrigerant (button-card; mushroom-template-card is no longer needed)
+  - one `variables:` block in the header, reused by every part of the
+    card: `lang_override`, `theme_override`, `show_help` (+ the card's
+    own). Variables on the outer stack-in-card never reached the cards,
+    so `lang_override`, `default_tab` etc. had no effect before
+  - one language rule (override, HA UI language, integration language,
+    English) and one palette with dark mode for all cards
+  - shared code in `tools/card_common.js`, copied into every card by
+    `tools/sync_card_common.py`; `dashboard/cards/README.md` documents
+    the shared settings, every card folder has a CHANGELOG
+
+### Changed
+- ESPAltherma v2 side names: v2 publishes a name that exists on both
+  the outdoor and the indoor unit as `I/U <name>` / `O/U <name>`. The
+  v2 resolver and the attribute compat view now fall back to these names
+  (indoor first) after the label and its aliases (#413)
+- Quality score penalties are proportional instead of all-or-nothing
+  (docs/ML.md): short run, low dT and short pause scale with the
+  shortfall; the short-run ratio from half the threshold; backup heater
+  1 point per % of the run time (step 2 double, max 20, was a flat 10);
+  defrost (new) 1 point per % above 5 % of the run time (max 10). The
+  `last_cycle` sensor shows `quality_penalties`, `buh_min`, `defrost_min`.
+  All stored cycles are rescored once and the days re-rolled (#421)
+- `learned_thresholds` shows the short-run threshold in use as its state
+  (prod-1: 10) instead of the raw learned value (2); the learned value is
+  attribute `short_run_learned_min` (#423)
+- DEBUG log: `#388 gate-1 null` only when the missing inputs change and
+  the alert aggregation message once per window, instead of every 30 s;
+  diagnostics `non_numeric_attrs` no longer list alias copies; the v2
+  catalog snapshot includes the DIII `E0:` / `63:` and `RAM:` values (#423)
+
+### Fixed
+- Heating curve and LWT cards went empty while DHW (or the backup
+  heater) ran: the advice is still suppressed, but the measured buckets
+  and LWT values of the last computation are kept, and `suppressed_by`
+  is also set for DHW (#427)
+- Heating curve card: buckets are points only (no halo bubbles), the
+  live point blinks (#427)
+- Pattern analysis card: the first tab could be highlighted while
+  another tab was shown; clicks are now taken from the clicked element
+  and the tab is kept per card (#427)
+- LWT fine-tuning card: a state change no longer jumps back to the
+  first tab or closes an open pop-up (the card re-renders on every state
+  change); colours now read optimal = green, lower LWT = blue, raise LWT
+  = red (#427)
+- Sensor `daily_summary_recent` now exposes `events_by_day` (real
+  defrost events and BUH minutes per day, #400). The coordinator built it
+  but the sensor never published it, so the event charts of the cards fell
+  back to "cycles with a defrost" (#427)
+- Dashboard cards checked against the states the integration writes, in
+  English, Dutch and French (#427):
+  - simple-card: ΔT of the last cycle was always "—" (read `avg_dt_k`
+    instead of `dt_avg_k`); "Q" and "Quality" now show today's quality
+    score instead of the share of good cycles; cycle state, mode and
+    heating-curve advice are translated (were `running` / `heating` /
+    `keep`); the last-cycle header shows its score when there is no
+    cluster
+  - daily-summary: was always Dutch; it now follows the integration
+    language (or `LANG_OVERRIDE`), has French, a translated header, full
+    mode labels instead of "Verwa" / "Heati", and per-day defrost events
+    from `events_by_day`
+  - pattern-analysis: durations read "1u48" in every language ("1h48"
+    outside Dutch); the distribution buckets were Dutch in English; the
+    COP tab section titles and mode labels are translated
+  - daily-summary-tabbed: "cycli" in English, untranslated Today tiles
+    in French
+  - LWT fine-tuning: "very reliable" in French; the tracking error said
+    "very good" when there is no data yet
+  - heating-curve: the advice state is translated; cop-energy: "Flow"
+  - all cards: numbers use the decimal separator of the Home Assistant
+    number format (`5.27` in English, `5,27` in Dutch and French)
+- Installations without a DHW tank logged every cycle as heating,
+  cooling included: cooling runs are now classified as cooling (#413)
+- Operation modes `Auto Cool`, `Cooling Storage`, `Auto Heat` and
+  `Heating Storage` were classified `unknown`: a mode containing "cool"
+  is cooling and one containing "heat" is heating, as ESPAltherma's own
+  statistics do (#413)
+- `off_s` (pause before a cycle) included the cycle's own run time: it
+  was measured at close (prod-1 cycle 430: 1 170 + 17 987 = 19 158 s).
+  `short_off`, `short_offs_today` and the quality score's off-time now
+  see the real pause; the adaptive off-time samples are relearned once
+  from the cycles table (prod-1 had learned `good_off` 130 min) (#415)
+- Stale `cop_hourly` rows: one-time migration v31 rebuilds hours whose
+  count or mean differ from their samples (prod-1: two hours at 16.5 /
+  16.1 kept the month COP maximum); reads skip rows outside the COP
+  gates (#415)
+- Heating-curve advice compared the live LWT setpoint with the last
+  stored heating sample (prod-1: 36.9 from the previous run's stop ramp
+  vs 28.6, "unit tracking behind"). Tracking now uses the live R1T while
+  heating runs steadily, and the A7/W35 normalisation uses the live LWT
+  (#415)
+- `cop_vs_datasheet_low` judged every 30 s tick, so run start / stop
+  ramps and defrosts raised it. It now uses the mean of the last hour of
+  steady heating (#415)
+- Day / week / month COP `cop_p10` / `cop_p90` are the sample-weighted
+  mean of the hourly values instead of the lowest / highest hour (#415)
+- An HA restart during a run dropped the part of the cycle before the
+  restart: the detector state was restored after the first update, whose
+  tick had already opened (and saved) a new cycle. prod-1 lost 23:00-23:34
+  on 2026-11-18 and up to 11 h on other restart days (runtime per day
+  44-84 % on a heat pump running 24/7). The running cycle is now restored
+  before the first detection, saved after a heating <-> DHW split, and
+  saved every 15 min while running. The 6 h resume limit now counts the
+  time HA was down, not the run's age (a restart late in an 11 h run
+  dropped the whole run) (#417)
+- Quality score and counters treated a heating <-> DHW split (and the
+  48 h cap) as a compressor stop: since the `off_s` fix the continuing
+  cycle had a ~0 s pause (short-off penalty, `short_offs_today`,
+  `short_off` alert on every DHW switch) and the segments counted as short
+  runs. Cycles now carry `ended_by` / `continued`; segments get no
+  short-run or short-off penalty and do not feed the short-run counters or
+  learner (#419)
+- `quality_today` included a live score that penalised a running cycle's
+  length and start-up dT (prod-1: 70 while every closed cycle scored 90+);
+  the live score no longer judges values that can still grow (#419)
+- ESPAltherma values "0" / "1" were read as OFF / ON before the number
+  check, so a counter or measurement of exactly 0 or 1 was lost (v2
+  entities deliver every state as text; native counters reject booleans).
+  Numeric attributes (`Stats:`, `Unit meter:`, temperatures, flow, rps,
+  COP, ...) are now read as numbers first (#423)
+- dT (quality score, ML features) and the LWT the heating-curve advice
+  learns now use R1T (before the backup heater) instead of R2T, which
+  the backup heater raised while it ran (#423)
+- The accumulator write holds the update at most 2 s; a slower write
+  (prod-1: 3-10 s every night 02:30-04:00, host disk I/O) finishes in the
+  background (#423)
+
+### Tests
+- `tests/test_413_v2_catalog.py`: v2 contract against the catalog
+  (required values per definition, consumed values, card and doc entity
+  ids), side-name fallback, cooling classification, catalog tool
+- `tests/test_415_prod1_diag.py`: prod-1 v1.23.3 numbers for `off_s`,
+  off-time relearn, v31 on a real database, the read guard, weighted
+  p10 / p90, same-moment curve tracking and the steady datasheet window
+- `tests/test_417_restart_restore.py`: real detector + database restart
+  (prod-1 23:00 -> 23:34), split and periodic persistence
+- `tests/test_419_quality_runtime.py`: split / cap segments in the
+  detector and scoring, the live score, `runtime_check` on the prod-1
+  morning, lost-run rebuild rules and v32 on a real database
+- `tests/test_421_proportional_quality.py`: penalty formulas and caps,
+  BUH / defrost seconds in the detector, rescoring stored cycles (splits,
+  BUH shared by day minutes, rebuilt cycles), the rescore on a real
+  database, old-database columns, the last-cycle breakdown; scoring tests
+  updated to the proportional values
+- `tests/test_423_data_polish.py`: "0" / "1" as numbers (monolithic and
+  v2), dT and COP-sample LWT from R1T, `learned_thresholds` state, log on
+  change, alias copies, catalog HaSensor tables, the bounded write
+- `tests/test_427_lwt_card_state.py`: LWT card under Node: tab kept
+  over re-renders, open pop-up shown again, stable pop-up ids, colours
+- `tests/test_427_cards_live_states.py`: every card rendered under Node
+  in EN / NL / FR from `tests/fixtures/card_states_427.json` (states of
+  the real integration after ~38 h of simulated operation; opt-in
+  generator in the same file): no errors, no words of another language,
+  decimal separator, the data fixes above, `events_by_day` in the sensor
+  ; plus the shared header with the model in every card and language,
+  dark mode without light backgrounds, the shared block in sync, heating
+  curve points and DHW rendering, per-card clicks in pattern analysis
+
+## [1.23.3] - 2026-11-18
+
+### Added
+- Optional **BUH power sensor** (Configure → Device → Sensors): the meter
+  of a backup heater on its own circuit is added to the power sensor for
+  electrical power and COP. Before, BUH heat was counted but its
+  electricity was not, so COP read high while the BUH ran. Not used for
+  compressor detection
+- Diagnostics `coordinator.cop_cross_check`: COP in use vs measured
+  (flow x dT / power) vs ESPAltherma's estimate, so an external COP
+  sensor that reads high is visible (#408)
+
+### Fixed
+- AUTO source: when the ESPAltherma v2 entities win on a tie, the
+  remaining attributes of the monolithic sensor are kept (native
+  `Stats:` counters for compressor runtime, defrosts, BUH and starts no
+  longer fall back to computed values after the switch);
+  `source_resolution.supplemented_from_mono` in diagnostics
+- `cop_normalized_a7w35` and `cop_vs_datasheet_pct` stayed empty with
+  the individual (v2) source: the outdoor temperature is now read
+  through the attribute alias layer (#388)
+- `buh_excessive` now uses BUH minutes / compressor minutes over 7 days,
+  as documented, instead of the share of cycles with any BUH (a 20 h run
+  with 9 min of backup heater raised the alert)
+- Adaptive thresholds: the learned short-run threshold is never below
+  half of the configured value (prod-1 learned 2 min against 20 min, so
+  `short_run` never fired); `learned_thresholds` attribute
+  `short_run_effective_min` (#408)
+- One-time migration v30: COP samples stored before the COP gates
+  (above 11, or heating/DHW below 1.0) are flagged and their hours
+  rebuilt, so week/month COP no longer shows 0.47 / 16.5 (#408)
+- Daily summary `duration_min` uses the same within-day rule as
+  `duration_max` (never larger); all days are re-rolled once (#408)
+
+### Tests
+- `tests/test_buh_power_sensor.py` - sum with the power meter, kW
+  normalisation, invalid / idle BUH values, compressor detection
+  unchanged, COP with and without the BUH meter, options step and
+  translations
+- `tests/test_prod1_v1232_datasheet_buh_source.py` - prod-1 v1.23.2
+  diagnostics: AUTO tie supplement, normalisation with individual keys
+  and no `last_record`, time-based BUH ratio incl. fallback
+- `tests/test_408_diag_followups.py` - learned short-run floor, v30
+  outlier flagging + hourly/daily rebuild, min <= max, COP cross-check
+  with prod-1 values (#408)
+
+## [1.23.2] - 2026-11-18
+
+### Fixed
+- A run that is still going is now included in the per-day charts on
+  every day it covers (e.g. 22:00 -> now shows on both days after
+  midnight). Before, the daily summary showed nothing for it on either
+  day until the compressor stopped; the Today sensors were already
+  correct (#400)
+
+### Tests
+- `tests/test_open_cycle_live_rollup.py` - real detector run 22:00 ->
+  03:00 (no midnight split), daily summary at 01:00 and after close (#400)
+
+## [1.23.1] - 2026-11-18
+
+### Added
+- `docs/cycle-thresholds.json`: versioned, canonical list of the cycle
+  detection, pendulum and quality defaults, sanity gates and Carnot bands
+  (factor 0.65); a test fails CI when it drifts from the code (#193)
+- Diagnostics `coordinator_timing` records when the slowest tick happened
+  (`tick_duration_max_ts`, `tick_duration_max_tick`, 1 = startup) and its
+  three slowest steps (`tick_duration_max_phases_ms`), so a rare slow tick
+  can be attributed; `database.pending_cop_samples` and
+  `database.last_vacuum` (#353)
+
+### Changed
+- Nightly VACUUM runs only when at least 20 % of the database pages are
+  free; an explicit `run_maintenance` with `vacuum: true` always runs it
+  (#353)
+
+### Fixed
+- COP samples that hit `database is locked` (another connection holding
+  the write lock, e.g. VACUUM or an external sqlite3 session) are queued
+  and written on the next tick instead of being dropped (#353)
+- Daily summary with a run crossing midnight: the morning after no
+  longer shows quality 0 % (a day with only the overnight tail reports
+  no quality, shown as "—"), and "longest" is the longest within-day
+  portion so it can no longer exceed the day's total runtime (#400)
+- Merging two runs less than 2 minutes apart (typical around a defrost)
+  keeps the BUH / defrost flags and peak dT of the absorbed run instead
+  of dropping them (#400)
+- Events tab (Daily Summary Tabbed) and Pattern Analysis per-day counts
+  now use the real per-day defrost events and BUH minutes, the same
+  source as the Today block, instead of only cycle flags (#400)
+
+### Tests
+- `tests/test_193_cycle_thresholds.py` - JSON == code for every published
+  threshold, Carnot bands behave as documented (#193)
+- `tests/test_353_a3c_tick_attribution.py` - real write-lock reproduction
+  (no lost samples), queue bound/flush, conditional VACUUM, slow-tick
+  attribution, diagnostics fields (#353)
+- `tests/test_400_daily_summary_midnight.py` - cross-midnight longest /
+  quality, merge flag carry-over, per-day events, card rendering (#400)
+
+## [1.23.0] - 2026-11-18
+
+### Fixed
+- COP normalized A7/W35 no longer surfaces null when LWT or COP
+  comes from a transient gap in stooklijn-cache / snap.cop; raw
+  attribute fallbacks plus per-gate debug logging (#388, PR #389)
+- COP raw-attribute fallback now passes the same MAX_COP validity gate
+  as the primary COP path, closing a guard bypass (#388, PR #389)
+- Dashboard cards rendered empty on Dutch or French installs. HA derives
+  entity_ids from the translated name at creation time
+  (`sensor.daikin_cycle_ml_cyclus_status`, `..._etat_du_cycle`), but
+  Simple Card, Heating Curve, COP & Energie and Daily Summary hard-coded
+  the English ids. All cards now resolve entities language-independently:
+  English id if present, else HA entity registry by `translation_key`
+  (also survives user-renamed entity_ids), else NL/FR id. English installs
+  render byte-identical output. Pattern Analysis also had wrong Dutch
+  aliases for the DHW COP sensors (`cop_sww_*`) and `cop_degradatie_week`
+  (#347, #369)
+- A configured COP sensor (`cop_sensor_entity`) bypassed the COP validity
+  gate: values above MAX_COP (11.0) or `inf` became the live COP and
+  inflated thermal power and energy. Such values now fall back to the
+  computed COP (#388)
+- Classifier-flagged COP samples (`is_transition_artifact=1`) were still
+  counted in `cop_today`, the hourly COP rollup (`cop_mean_*`, per-mode
+  COP sensors), SPF season/YTD/365d, heating-curve advice and hybrid COP
+  means. On prod-1 a single flagged 14.0 sample lifted `cop_today` by
+  31 %. Flagged samples stay in the DB for audit but no longer feed any
+  COP aggregate. Hourly rows rolled up before this fix are not rebuilt
+  (#388)
+- Datasheet corrections from official Daikin product tables (EN14511 /
+  EN14825), each with a `ref` and `verified: true` (#392):
+  - EPRA08/10/12EAV3: `nom_cop` 4.92 (was 4.4/4.3/4.2), SCOP 4.79-4.82 /
+    3.47-3.48 (was copied from ERLA11), family `Altherma 3 H MT` (was
+    Monoblock), max capacity added, bogus `A7/W55 hc` removed
+  - ERGA04-08EAV3 and EBLA04-08EV3: the second point was labelled A7/W55
+    but held Daikin's LWC 45 C values; relabelled A7/W45, capacities and
+    SCOP added
+  - EDLA09-16D3V3: `nom_cop` per size (all were 4.91) and A7/W35 + A7/W45
+    points added
+  - ERLA11/14DAV3 SCOP, ERLA16 / EPRA14-18DAV3 nominal capacities,
+    EBLQ05/07CV3 points + SCOP
+  - `erga08evh7` (ERGA08EAV3H7) was a wizard choice without a datasheet
+  - EPRA04/06/11/14/16/18EAV3, ERLA04/06/08/12DAV3 and EPGA10DAV3 are not in
+    Daikin's or ESPAltherma's catalogue: flagged `verified: false` with a
+    note, not removed (existing config entries keep loading)
+- `docs/MODEL_ATTRIBUTES.json` regenerated at ESPAltherma beta `b613d10`
+  (+2 labels, none removed). The scheduled model-compat drift job failed
+  daily because the `model-compat` label did not exist; it now creates it
+  (#392)
+- Hybrid EVLQ05/08CV3: the A7/W35 datasheet reference was 5.85 / 5.75
+  (part-load figure) instead of Daikin's EN14511 nominal 5.04 / 4.45, so
+  `cop_vs_datasheet_pct` read 16-29 % low and `cop_vs_datasheet_low` fired.
+  Nominal capacity and max capacity added (#369, #392)
+- Hybrid indoor/kit codes from ESPAltherma's `Altherma(Hybrid)` definition
+  (EHYHBH05/08AAV3/AFV3, EHYHBX08AAV3/AFV3, RHYHBH/RHYHBX, CHYHBH05/08) and
+  EVLQ05/08CAV3 now resolve to their EVLQ outdoor unit. Non-hybrid models
+  are unchanged (#369)
+- Heating/DHW COP samples below 1.0 (compressor start-up transients; down to
+  0.35 on a reported install) are stored flagged and no longer pull down
+  `cop_today`, `cop_mean_*`, SPF and heating-curve advice. The Carnot
+  classifier is unchanged (#369)
+- Bivalent installs (heat pump + external boiler, #288): boiler demand
+  signals were ignored on every non-EVLQ model (v1.17.2 template-drift
+  guard), so boiler-only periods polluted HP COP samples, did not close HP
+  cycles cleanly and could raise short-run/pendulum alerts. When the source
+  publishes ESPAltherma's `Bivalent Operation` register (opt-in, commented
+  out by default; German `Bivalenter Betrieb` also accepted) the boiler
+  signals now get the same handling as a hybrid. Without that register
+  behaviour is unchanged. ERGA04/06/08 EVH(7) aliases added (#288)
+
+### Tests
+- `tests/test_347_dashboard_entity_resolution.py` — 32 tests: no bare
+  entity literals in card JS, alias tables match translations, Jinja
+  headers rendered by the real HA template engine for EN/NL/FR ids, and
+  every card JS block executed under Node for EN/NL/FR/renamed ids
+  (#347, #369)
+- `tests/test_388_cop_artifact_gate.py` — 14 tests: prod-1 reproduction
+  (COP sensor gate, flagged-sample exclusion, classifier verdicts at the
+  prod operating points, A7/W35 normalisation with prod inputs) plus DB
+  filter and rollup coverage (#388)
+- `tests/test_392_datasheet_audit.py` (279) and
+  `tests/test_392_config_flow_all_models_e2e.py` (66): datasheet
+  consistency, pinned Daikin values, ESPAltherma family mapping, and the
+  full wizard through HA's flow manager for every model plus setup,
+  options round-trip and unload (#392)
+- `tests/test_369_hybrid_cop_floor.py`: EVLQ nominal reference, hybrid
+  alias resolution (and non-hybrid models unchanged), COP floor through the
+  real collection path and `cop_today` (#369)
+- `tests/test_288_bivalent_boiler_signals.py` (23): opt-in detection,
+  trusted-signal matrix, alert kwargs and boiler-only COP skip for bivalent,
+  monovalent unchanged, ERGA EVH aliases (#288)
+
+## [1.22.10] - 2026-11-16
+
+### Fixed
+- `diagnostics` output now includes `notify_health` (fail_streak, fail_target_configured, fail_logged_count, currently_failing). Property added by PR #373 (Fixes #367) but never emitted (#384, PR #385)
+- `binary_sensor.source_stale` false positive at stable weather. Now uses `State.last_reported` (bumps on every publish) with `last_updated` fallback. Sensor was stuck `on` for hours while `sensor.source_health` reported healthy (#379, #380)
+- `diagnostics._device_registry` used deprecated `reg.devices`-as-mapping and `DeviceEntry.config_entries` — replaced with `async_entries_for_config_entry`. Prevents breakage in HA 2027.9/2027.10 (#381)
+- `sensor.alerts_today` attributes exceeded HA Recorder's 16 KB limit on busy days (24.3 KB / 27 alerts on prod-1), causing HA to silently drop ALL attributes from history. Now size-capped in 3 branches: full list if fits, capped to 10 if not, empty list with aggregates preserved if even 10 too big. `truncated_reason=attr_size_limit` marker added (#382)
+
+### Added
+- (none)
+
+### Changed
+- (none)
+
+### Tests
+- `tests/test_v1231_source_stale_recovery.py` — 10 tests covering `last_reported` preference, `last_updated` fallback, and prod-1 stable-value case (#379)
+- `tests/test_v1232_ha_deprecations.py` - 12 tests for HA 2027 device-registry + Recorder 16KB alerts_today (#381, #382)
+- `tests/test_v1233_notify_health_diag.py` - 5 tests for notify_health emit (#384)
+
+## [1.22.9] - 2026-11-16
+
+
+### Fixed
+- chore(scripts): fix resolve_issue.py typo (vunreleased) and false release/prod claims (#367)
+- test: fixed thread leak in live_rollup teardown by explicitly closing DB connections (#366)
+- notify: ServiceNotFound no longer spams logs (warning + dedupe per service), repair created, diagnostics notify_health exposed (#367)
+- Correct datasheet capacity for EPRA HT models (#370)
+
+
+## [1.22.8] - 2026-11-16
+
+### Fixed
+- **A1 — `runtime_compressor_today` undercount.** Was summing only completed cycles whose `start_ts` fell on today, missing (a) cross-midnight cycle tails and (b) the currently-open cycle. Prod-1 reported 3.4 h where ESPAltherma native said 10.3 h. Restored three-source agreement via `CycleStore.cycles_intersecting()` + open-cycle contribution.
+- **A2 — `heating_curve_advice` stale during BUH.** The 1-hour `_stooklijn_cache` was not invalidated when the backup heater activated, leaving the advice stuck on `lower_lwt` while the heat pump was not effectively running. 7-day production replay: 3 confirmed incidents (2026-11-13 03:59, 2026-11-14 01:43, 2026-11-14 05:00). Cache now writes `state=keep`, `reason=buh_active` while BUH Step1/Step2 is ON, exposed via a new `suppressed_by` attribute. After BUH-off, `_stooklijn_cache_ts = 0.0` forces recompute within one tick.
+- **A3a — Sample-rate label truthful.** `sampling` diagnostics now expose `samples_window` (`24h` / `since_start`) and `sample_rate_pct`. With uptime < 24 h, the old `samples_last_24h` label implied 6.9 % when the real rate was 95.7 % (prod-1).
+- **A3b — `_refresh_cop_today` throttled.** Was running 2 awaited DB queries per tick (5 760 queries/day). Now throttled to 60 s (2 880/day, −50 %). Throttle clock set before all return paths, so empty-row early return no longer skips the guard.
+- **BUH attribute leak.** `runtime_compressor_today` exposed `buh_step1_s` / `buh_step2_s` / `buh_total_s`. Those belong on `runtime_buh_today` only; leak removed.
+- **Native-first attrs resolution.** All runtime resolvers used an inline attrs-pick that preferred an empty `snapshot.attrs` over a populated `coordinator.last_attrs`, silently returning the computed fallback even when firmware counters were present. Consolidated into a single `_resolve_attrs()` helper.
+- **`_read_float` hardening.** Now rejects `bool`, `inf`, `NaN` (previously `True` coerced to `1.0`, `float("inf")` overflowed on `int(round(...))`, `NaN` bypassed range checks).
+- **`daily-summary-tabbed` card — saturated duty band.** Card fell to '—' label + gray colour when `duty_cycle_today.band == "saturated"`. A1's correct higher runtime exposes this pre-existing gap. Now renders saturated with proper EN/NL/FR label and red colour. `pattern-analysis` registers the entity but never renders `.band` — unaffected.
+
+### Added
+- **Native-first compressor counter.** `engine/runtime_source.py::read_native_compressor_minutes()` reads ESPAltherma v2 `Stats: Compressor run today (min)`.
+- **Native-first defrost + starts attrs.** `read_native_defrost_count()` and `read_native_compressor_starts()` expose the firmware count alongside the computed value.
+- **`source` attribute** on every native-aware counter — `runtime_buh_today`, `runtime_compressor_today`, `compressor_starts_today`, `defrost_count_today`, `defrost_duration_today`. Values: `native` / `computed`. Sub-fields without firmware equivalent are labelled `*_source: computed`.
+- **`CycleStore.cycles_intersecting(start_ts, end_ts)`** — overlap-window query attributes cross-midnight cycle tails to today. Excludes transient LWT pulses (mirrors `async_rollup_day`).
+- **`_resolve_attrs()` helper** — single canonical attrs resolver for all sensor value/attr functions.
+- **Defensive input handling** — `_read_float` rejects non-finite; `cycles_intersecting` guarded against store exceptions, malformed records, None returns.
+
+### Dashboard compatibility
+No entity IDs change, no new/removed entities. Two counters correct previously undercounted values:
+- `sensor.daikin_cycle_ml_runtime_compressor_today` — value corrected (prod-1: 3.4 h → 10.3 h). Fixed-scale cards should update `max: 5h` → `max: 12h` (or higher).
+- `sensor.daikin_cycle_ml_duty_cycle_today` — derived. Value corrected (prod-1: 33 % → 99.8 %); `band` moves `nominal` → `saturated` on continuous-compressor days. Card templates updated.
+- Unchanged (native values already correct since v1.22.7): `runtime_buh_today`, `compressor_starts_today`, `defrost_count_today`, `defrost_duration_today`.
+
+### Docs
+- `docs/design/a3-tick-metrics.md` — A3 decision record (A3a + A3b rationale, A3c residual).
+- `README.md` — BUH excessive troubleshooting (check filter, pump speed, dT ≥ 4 K).
+
+### Tests
+- **6 093 tests pass, 100 % coverage.**
+- New `test_v1228_a3_reproduction.py` — 11 tests: A3a repro + 3 branch arms, A3b throttle-active (5 windows × 2 queries = 10), A3b P4 regression guard (empty rows still set `ts`), A3b `db=None` early return, refute-hypothesis guard.
+- A1 reproduction test: exact prod-1 2026-11-14 undercount (12 388 s vs 37 881 s), converges native/computed to < 1 % delta.
+- A2 test: 7-day production replay — 3 confirmed incidents.
+- Red-team (~50 cases): `bool` / `NaN` / `inf` / negative native, `MagicMock` attrs, malformed cycles, store exceptions.
+- `CycleStore.cycles_intersecting` edge coverage: missing/invalid `start_ts`/`end_ts`, transient skip/include, boundary-touching windows, mixed records.
+- Sync integrity: BUH / starts / defrost counters — `source`, `native_count`, `computed_count`, `total_s` consistency.
+
+## [1.22.7] - 2026-11-14
+
+### Fixed
+- **BUH runtime double-count** — Step1+Step2 both active now counted as wall-time (1× dt) instead of sum (2× dt). `runtime_buh_today` was showing 90.6 min for 42.6 min actual BUH use. New `_buh_total_s` counter; `step1_s`/`step2_s` kept as diagnostic detail.
+- **Native counter fallback** — When ESPAltherma v2 exposes `Stats:` firmware counters, BUH / defrost-count / compressor-starts now prefer native values with computed fallback. New `engine/runtime_source.py` module with `read_native_*()` helpers. `source` attribute (`native` / `computed`) added to sensor attributes.
+- **Restore migration** — Pre-v1.22.7 payloads (no `buh_total_s`) auto-backfill via `max(step1, step2)` to prevent false inflation after upgrade.
+
+## [1.22.6] - 2026-11-14
+
+### Added
+- **French translations** (credit: [@azsono03](https://github.com/azsono03)) — full UI (`fr.json`, 873 keys parity with `en.json`), notification reports, state labels, config-flow selector, and dashboard cards (simple-card, heating-curve, cop-energy, pattern-analysis, daily-summary-tabbed, lwt-fine-tuning). Auto-locale detection picks FR from `hass.language` or `notification_language` setting.
+- **Daikin Altherma 3 H HT** models: EPRA14DAV3, EPRA16DAV3, EPRA18DAV3 (Daikin EN14511 datasheets).
+
+## [1.22.5] - 2026-11-13
+
+### Fixed
+- **Adaptive DHW tail** (#340): Suppress short_run/short_off for DHW tails.
+- **Defrost unknown state** (#308): Preserve state on sensor dropouts.
+- **DB exception handling**: `async_get_median_dhw_gap()` catches `_require()` errors.
+- **Status report**: Removed invalid Daikin advice texts.
+- **B1 time-bombed test** (#339): `test_sim_cross_midnight_heating_cycle` is now time-independent.
+
+
+## [1.22.4] - 2026-11-12
+
+### Added
+- **Diagnostics v2 complete**: 22 sections (was 5). New: `meta`, `source`
+  (full attrs + URL-cred redaction), `detector` FSM, `features`, `alerts`,
+  `bivalent`, `defrost`, `buh`, `entities`, `device`, `runtime`,
+  `sampling`, `coordinator_timing`, `transitions`, `repairs`.
+  Extended: `baseline` (mean/m2), `adaptive` (thresholds), `clusters`
+  (vectors+health), `cop_analysis` (state_mapped, bucket_edges),
+  `database` (integrity, retention), `coordinator` (tick timing, errors).
+- **Value-level redaction**: `notify.*` targets and `user:pass@` URL creds
+  scrubbed from any string. `meta.redaction_keys` documents it.
+
+### Changed
+- **`_async_update_data` decorated with `@_instrument_tick`** — captures
+  tick timing + exception trail. Uses `functools.wraps` to preserve the
+  AST contract `test_328_*` relies on.
+- **Coordinator defensive `getattr`** on 5 new trackers so `__new__`-
+  bypassed test fixtures keep working (per R808).
+
+### Changed
+- **Diagnostics: `dhw_present` resolution state now visible.** The coordinator
+  section of download-diagnostics now includes `dhw_present`,
+  `dhw_present_source` (`tier1_attrs` / `tier3_history` / `override_never` /
+  `tier4_default` / `fallback_on_error`), and `dhw_present_resolved`. Enables
+  verification of #328 auto-detection on production instances without DB queries.
+
+## [1.22.3] - 2026-11-12
+
+### Added
+- **`dhw_present` config option** (`auto` / `always` / `never`) in Options → Advanced.
+  Controls whether the integration expects a DHW tank. `auto` uses 3-tier detection
+  (3way valve attribute → DHW tank temp → historical DB cycles). Resolved state is
+  cached per coordinator lifecycle and re-resolved on options reload.
+- **`binary_sensor.daikin_cycle_ml_dhw_installed`** — exposes the resolved DHW state
+  (`on` = tank expected, `off` = bypassed).
+- **`dhw_missing_suspect` Repair issue** — raised when `dhw_present=False` but
+  historical DHW cycles exist in DB, pointing users to fix their config.
+- **Bivalent systems guide** in `docs/CONFIGURATION.md` §4.8 — decision matrix +
+  step-by-step for Bivalent Direct (SH-only) and Bivalent Indirect (DHW).
+- **Troubleshooting entries** for "COP shows Unknown" and "DHW recorded as heating"
+  in `docs/TROUBLESHOOTING.md` §3.4, §3.5, §4.5.4.
+
+### Fixed
+- **#167:** Boolean-valued `3way valve` attribute (`True` / `False`) now correctly
+  parsed as ON/OFF. Previously returned `None`, causing DHW cycles to be recorded
+  as heating on newer ESPAltherma firmware.
+- **#176:** Bivalent Direct (SH-only) installs no longer fail COP aggregation when
+  the 3way valve sensor is disabled in ESPAltherma. Previously this made all COP
+  values `Unknown` and fired `missing_attrs` alerts.
+- **#328:** DHW auto-detection via 3-tier resolution + override. Empty-attr ticks
+  (frozen source) no longer lock in the tier4 default before source data arrives,
+  preventing valve discovery from being permanently disabled.
+
+### Changed
+- Coordinator `_async_update_data` resolves `dhw_present` **before** cycle
+  detection so tick-1 classification uses the resolved value (was: after).
+- Detector consults the valve for DHW corroboration only when `dhw_present=True`;
+  bypasses valve entirely when `False` (enables Bivalent Direct).
+
+### Docs
+- `DATABASE.md`: `features` schema documented as `vector_json` + `v11` (previous
+  `v0..v11` description was stale). `cop_samples` column list corrected
+  (`outdoor` not `outdoor_temp`, plus 6 missing columns). `daily_summary` pro-rata
+  vs full-cycle aggregation semantics documented as by-design.
+
+## [1.22.2] - 2026-11-11
+
+### Fixed
+- **`last_cycle` sensor stale after forward-merge (#329).** `CycleStore.last_cycle()`
+  now refreshes from the DB after a merge extends the keeper cycle, so
+  `sensor.daikin_cycle_ml_last_cycle_duration`, `_ago_min`, and `_quality` match
+  the persisted `cycles` table. Pre-fix values could lag by 6h+ until the next
+  cycle close or HA restart.
+
+## [1.22.1] - 2026-11-11
+
+### Added
+- HT attribute aliases for `[Hydrobox]` LWT, R4T, and compressor frequency signals (#189).
+- Live quality score for the in-progress cycle, refreshed every 5 minutes and folded into `quality_today` (#320).
+  Long continuously-modulating cycles (prod-1 evidence: 22.5h, 19.9h, 21.8h) now show a running score instead of `0%` until close.
+  New attributes on `sensor.daikin_cycle_ml_quality_today`: `live_score`, `is_cycle_open`, `live_cycle_duration_s`.
+
+### Changed
+- Clarify that `duration_min` and `duration_max` in `DATABASE.md` are stored in **seconds** (#235).
+
+### Fixed
+- Defrost counter no longer stays at 0 on ESPAltherma v2 setups (#308).
+  All defrost / BUH on-detection now routes through a single tolerant `const.tolerant_on()` helper. Prod-1 evidence: `defrost_count_today` worked 2026-11-06, dropped to 0 after v1.20.0 (#281).
+- Prevent `setpoint_oscillating` alert from firing when the compressor is in `idle` state (#299).
+  Weather-dependent curve adjustments (0.5 °C steps) are no longer counted as oscillation when there is no heating demand.
+- Clear setpoint history upon entering `idle` state to prevent stale data from leaking into the next heating cycle.
+- Cycle detector no longer stuck in `IDLE` when `Water pump operation` reports `OFF` while the compressor is still running (#285).
+  Two real-world cases: DHW tank warmup (3-way valve diverts the circulation pump) and ESPAltherma template drift (stale pump attribute).
+  Prod-1 evidence: 11h48m IDLE gap with 68 `cop_samples` all showing `flow > 5` and `COP > 1.5` at `RPS = 26`.
+- Startup backfill now re-scores historical cycles with `quality_score=0` (pre-HACS legacy) and correctly applies the #289 legionella BUH waiver to historical DHW cycles (#313).
+  Prod-1 evidence: cycles #263 and #261 corrected from stale 0 to 70 and 40 respectively.
+- Live `daily_summary` refresh now runs every 15 minutes while a cycle is open (#323).
+  The #262 SQL already supported open cycles, but `async_rollup_day` was only called on cycle close, so a 20-hour heating cycle left `daily_summary` stale until it ended. Prod evidence (issue #316): `updated_ts` frozen at the previous cycle's close time.
+- Options flow saves no longer raise `ValueError: Config entry update listeners should not be used with OptionsFlowWithReload` on HA 2026.11.1+ (#311).
+  The manual reload listener is now conditional: skipped when the flow base is `OptionsFlowWithReload` (Core reloads automatically), kept for the older `OptionsFlow` fallback to preserve #286.
+- `power_sensor_entity` and `cop_sensor_entity` selectors now exclude the integration's own `sensor.daikin_cycle_ml_*` entities (#311).
+  Prevents feedback loops where a user points `cop_sensor_entity` at `sensor.daikin_cycle_ml_cop_today`, pinning all COP samples to a constant.
+- `daily-summary-tabbed` card no longer references `hass.language` from Jinja, fixing `UndefinedError: 'hass' is undefined` on HA 2026.11.1+ (#322).
+  Language detection now falls back to `state_attr('sensor.*_cycle_state', 'configured_language')`.
+
+## [1.22.0] - 2026-11-09
+
+### Added
+- Support for **EPRA14DAW17** (Daikin Altherma 3 H HT Hydrosplit) with R32, 5.9 kW heating capacity, and 70°C max LWT (#301). *(Special thanks to @nickveenhof for their first external contribution!)*
+- Safe `_BASE` model profile for the new HT model to prevent inheriting legacy R410A cycle behavior.
+- Regression tests for EPRA14DAW17 datasheet integrity and model resolution.
+
+## [1.21.0] - 2026-11-08
+
+### Added
+
+- **`cycles.dhw_tank_temp REAL` column (#289)**: new column in the
+  `cycles` table, populated for DHW cycle records with the R5T tank
+  temperature at close time. Idempotent ALTER guard in
+  `async_initialize` for existing DBs (pre-v30 installs). Historical
+  cycles stay `NULL`. Fresh installs get it from `schema.sql`.
+- **`daily_summary.transient_count INTEGER NOT NULL DEFAULT 0` column
+  (#292)**: new column tracking is_transient=1 LWT-sampling pulses
+  per (day, mode). Idempotent ALTER guard in `async_initialize` for
+  existing DBs (pre-v29 installs). Fresh installs get it from
+  `schema.sql`.
+- **`buh_penalty_legionella_waived` option (#289)**: new option
+  (default: enabled) that controls whether the BUH quality penalty is
+  waived during legionella runs. Wired into both the OptionsFlow
+  `quality_ml` step and the setup wizard's `quality` step, with
+  translations in strings.json, en.json, and nl.json.
+- **`_async_options_updated` options reload listener (#286)**: new
+  listener registered in `async_setup_entry` via
+  `entry.add_update_listener`. Triggers `config_entries.async_reload`
+  when the user saves OptionsFlow changes, rebuilding the coordinator
+  with fresh `entry.options`.
+- **`_wire_dhw_tank_temp` coordinator helper (#289)**: extracts DHW
+  tank temperature from attrs for DHW cycle records only. Handles
+  missing sensors and disconnected R5T probes (<-20°C → None) via
+  existing `dhw_tank_temp_from_attrs` helper.
+- **`async_migrate_to_v29` migration (#292)**: rebuilds all
+  `daily_summary` rows from the `cycles` table with the fixed
+  R709/R710 semantics. Idempotent via
+  `data_migration_v29_completed` marker. Runs automatically on startup
+  after v28.
+
+### Changed
+
+- **`async_rollup_day` cross-midnight attribution (#292, R709)**:
+  `cycles`, `quality_sum`, `duration_min/max`, `buh_count`,
+  `defrost_count`, `dt_max_sum`, and `rps_sum` are now attributed to
+  the **START day only** for cross-midnight cycles. `total_duration_s`
+  keeps the v1.19.7 #260 pro-rata overlap (preserves cross-midnight
+  split). Pre-fix, a cycle starting on day D and ending on D+1 was
+  attributed to BOTH days, producing +1 cycle per cross-midnight day
+  (7 mismatches on prod-3, 3 on prod-2 over Nov 1-8) and multi-day
+  `duration_max` on single-day rows (e.g. 84397s = 23.4h on Nov 5
+  while the cycle extended into Nov 6).
+- **`async_rollup_day` transient exclusion (#292, R710)**:
+  `is_transient=1` LWT-sampling pulses (29-30s) are no longer included
+  in any user-facing metric. Pre-fix, `duration_min` was 29s on every
+  day and `quality_sum` was dragged downward by transient score=10/30
+  samples. Transients are now tracked in `transient_count` only.
+- **`score_cycle` legionella BUH waiver (#289)**: the BUH penalty
+  (−10 points) is now waived when `mode == "dhw"` AND
+  `dhw_tank_temp >= 60.0`. Heating cycles and DHW below 60°C keep the
+  penalty. Rationale: DHW cycles at tank temp >= 60°C cannot complete
+  without BUH assistance; penalizing them false-flags a normal
+  maintenance operation.
+
+### Fixed
+
+- **Backfill respects user options (#284)**: `_async_backfill_quality`
+  previously called `score_cycle(record, None)`, forcing default
+  thresholds (45/5.0) regardless of user's `good_run_threshold_min` /
+  `good_dt_threshold_k`. Cycles re-scored via backfill (post-v1.4.2,
+  on integration setup) therefore reported incorrect quality. Prod
+  evidence: cycles id=278, 303 scored with defaults (45/5.0) instead
+  of user config (45/4.0) — visible in `quality_today`, `last_cycle`,
+  `daily_summary_recent.quality_avg`. One-line fix: pass
+  `getattr(coordinator, "options", None)` to `score_cycle`.
+- **Stale options after OptionsFlow save (#286)**: `coordinator.options`
+  is a snapshot taken at setup and never refreshed. When a user changed
+  `good_run_threshold_min` / `good_dt_threshold_k` via OptionsFlow,
+  `entry.options` updated but the running coordinator kept scoring with
+  old values until restart. Cycle-321 evidence: a stale `60/5.0`
+  fingerprint (never present in any current config) scored the cycle
+  at 50 while configured `45/4.0` would score 100. Fix: standard HA
+  pattern — `entry.add_update_listener(_async_options_updated)` triggers
+  `config_entries.async_reload`, which rebuilds the coordinator with
+  fresh options and refreshes every dependent threshold (detector,
+  alerts, scoring, notify).
+- **Snapshot/snapshot-heal tests use production ordering (#292)**:
+  `test_v1198_snapshot_heal.py`, `test_v1199_full_dev_db.py`, and
+  `test_v1199_snapshot_replay.py` now call `async_initialize()` on
+  fixture-loaded DBs to match production ordering (previously only
+  `async_open()`, missing v29 ALTER guard). No semantic changes to
+  those tests.
+
+### Tests
+
+- **Backfill reproducer (#284)**: `tests/test_v1201_score_drift.py`
+  (5 tests) confirms (a) cycle-321 record scores 100 with user options
+  and 50 with stale (60/5.0) options, (b) `score_cycle` honors options
+  vs defaults, (c) `_async_backfill_quality` must pass user options —
+  reproducer for the backfill bug above.
+- **Detector sequence guards (#285)**: `tests/test_v1201_detector_stuck.py`
+  (3 tests) covering reopen after single transient close, after transient
+  cascade, and via rps-only attrs. All pass — confirms CycleDetector
+  state machine is correct in isolation; prod stuck-IDLE bug (11h48m
+  gap 2026-11-07 20:25 → 2026-11-08 08:13) is coordinator-level, not
+  state-machine.
+- **daily_summary R709/R710 (#292)**:
+  `tests/test_v1201_daily_rollup_r709_r710.py` (13 tests) reproduces
+  prod evidence for R709 start-day attribution, R710 transient exclusion,
+  v29 migration idempotency, v29 empty DB, v29 ALTER on pre-v29 schema,
+  transient spanning midnight, NULL date guard, v1.19.7 #260 pro-rata
+  regression.
+- **Options reload listener (#286)**: `tests/test_v1201_options_reload.py`
+  (3 tests): reload listener registration, `_async_options_updated`
+  behaviour, structural AST check that `async_setup_entry` wires it.
+- **Legionella BUH exemption (#289)**:
+  `tests/test_v1201_buh_legionella.py` (13 tests):
+  - 3 legionella behaviour (skip at 60/65°C, skip at exact boundary)
+  - 4 regression guards (heating, DHW below 60, missing temp, no-tank)
+  - 4 `_wire_dhw_tank_temp` helper coverage (populate, missing, heating
+    ignored, disconnected probe)
+  - 2 hypothesis fuzz (250 + 200 cases): penalty invariants and
+    never-negative score
+- **Waiver UI wiring (#289)**: `tests/test_v1201_options_reload.py`
+  (3 additional tests): quality_ml section contains waiver field,
+  `_save` persists `waiver=False` to `async_create_entry.data`,
+  wizard quality step contains waiver field.
+- **Remove 4 stale xfails (#287)**: 4 tests previously marked
+  `xfail(strict=False)` in PR #284 were not caused by CI Python
+  3.13.17 → 3.13.18 drift. Root cause was a hardcoded date
+  (`c._runtime_day_key = "2026-11-07"`) in `_mk_coord_with_db`. On
+  2026-11-08 the calendar rolled over; `_restore_runtime_acc` computes
+  today's date dynamically → mismatch → `payload not dict (NoneType)`.
+  Fix: dynamic `strftime("%Y-%m-%d")` in the helper, and in
+  `test_restore_runtime_acc_handles_start_ts`. Tests now run (30
+  passed, was 29 passed + 1 xpassed), no xfail markers remain in the
+  codebase. Production code was correct all along (R636, R708).
+
+### Not in scope
+
+Historical recompute of pre-fix quality scores is out of scope:
+`score_cycle` uses two runtime-only inputs (`off_time_s`,
+`short_cycle_ratio`) that are not persisted in the DB. Existing scores
+are preserved as-is (R715 audit trail). Only future cycles benefit from
+the backfill fix (#284), the legionella exemption (#289), and the
+stale-options fix (#286).
+
+
+## [1.20.0] - 2026-11-07
+
+
+### Added
+
+- **ESPAltherma v2 beta native support** (#281): the integration accepts
+  ESPAltherma v2 beta's individual entity model (`sensor.espaltherma_*`
+  and `binary_sensor.espaltherma_*`) alongside the classic monolithic
+  entity (`sensor.althermasensors`). Config flow offers **Monolithic
+  entity**, **Individual entities**, or **Auto-detect**.
+- **`engine/espaltherma_v2/` package** (~340 lines): exact `makeJsonKey`
+  C++ replica (`slug.py`), prefix discovery across both `sensor.` and
+  `binary_sensor.` domains (`discovery.py`), and alias-aware v2 entities →
+  canonical attrs resolver (`resolver.py`) backed by
+  `docs/MODEL_ATTRIBUTES.json` (422 labels across 40 models, SHA 714ad016).
+- **`source_type` selector in setup wizard** (monolithic / individual /
+  auto) with discovery preview: `mono_found`, `v2_count`, `suggestion`.
+- **`individual_prefix` + `individual_review` wizard steps**: prompt and
+  confirm the ESPAltherma v2 entity prefix with matched/missing/collisions
+  reporting.
+- **`source_type` + `individual_prefix` in OptionsFlow device step**:
+  switch sources without re-adding the integration (DB preserved).
+- **`espaltherma_v2_missing_attrs` repair**: actionable repair listing
+  exactly which required v2 sensors aren't published.
+- **Coverage-based AUTO coexistence** (`_resolve_auto_source`): picks the
+  source with more required attributes matched. Per user decision: v2
+  wins on tie; freeze when both empty (preserve GAP-4 stale alert). Logs
+  INFO on first choice, WARNING on switch. Exposed via `source_resolution`
+  in HA Diagnostics.
+- **`CONSUMED_ATTRIBUTES` transparency contract** (25 labels): 12 required
+  + 13 optional/dynamic. Every unresolved consumed label lands in the
+  new `missing_consumed` field on `ResolveResult` — required-missing
+  labels appear in both lists (never hidden).
+- **`CONSUMED_ATTRIBUTE_FEATURES` mapping**: each consumed label mapped
+  to its downstream feature (cycle_detection, cop_calculation,
+  dhw_classification, v2_stats_cop_cascade, etc.).
+- **`V2_STATS_CONSUMED_LABELS`** (3 labels): `Stats: Heat output (kW)`,
+  `Stats: Electrical input estimated (kW)`, `Stats: Electricalinput
+  estimated (kW)` (firmware typo). Optional power-ups — when present the
+  COP cascade uses ESPAltherma's on-device computation (accurate within
+  ~0.5%); when absent the integration falls back to the internal
+  `compute_thermal_power_live` path (~6% COP drift).
+- **`docs/MODEL_COVERAGE.md`**: per-model coverage matrix for 34 real
+  Altherma models + HT exclusions. Documents which of the 21 operational
+  attributes resolve per model and why some legitimately don't.
+
+### Changed
+
+- **Config-flow wizard now has 19 steps** (was 17) — adds
+  `individual_prefix` and `individual_review`.
+- **Entry title** shows `(v2 sensor.espaltherma_)` or `(auto)` instead
+  of empty `()` in individual/auto modes.
+- **`_normalize()` filters `inf` / `infinity` / `-inf` / `+inf` as null**.
+- **`ALIAS_GROUPS` extended with 5 model-specific variant mappings**:
+  `Outlet Water BUH Temp. (R2T)`, `[HPSU] Tvbh inflow Temp after
+  Buffer/BUH (R2T)`, `Inlet water temp. (water heat exchanger)`,
+  `[HPSU] Tr return Temp (R4T)`, `Outdoor air temp.` — all resolve to
+  their canonical counterparts. Also `BE_COP` and `BECOP` resolve to
+  canonical `BE COP`.
+
+### Fixed
+
+- **P1: `resolve_attrs` limited to 12 labels** (#281): the v2 resolver
+  iterated only `REQUIRED_ATTRIBUTES`, silently dropping 10 downstream-
+  consumed labels (COP, INV frequency, DHW tank, target cond, indoor
+  ambient, boiler×2, hybrid mode, BE COP) in individual mode. Cycle
+  detection, COP calculation, DHW classification, stooklijn advice,
+  hybrid analytics, comfort analysis were all inactive for v2 users.
+  Now iterates `CONSUMED_ATTRIBUTES` (25).
+- **P1: AUTO mode froze when mono missing** (#281): `mono_cov` defaulted
+  to 12 when the entity was absent, incorrectly beating a partial v2
+  source. Now `mono_cov=0`.
+- **P3: `cop_source` was a dead variable** (pre-existing since v1.19.10
+  #273): `_read_cop_effective` assigned `_tsrc = "espaltherma_heat_output"`
+  when v2 heat output drove the COP but never returned it. Users with
+  ESPAltherma v2 heat output now see the correct source in HA
+  Diagnostics.
+- **Silent discovery failure** (R580): `except Exception: pass` on v2
+  entity probing now logs WARNING with exception type + message.
+- **Silent options-save failure** (R580): `_LOGGER.debug` on failed
+  source_type persist now logs WARNING with "change NOT persisted".
+- **v2 `binary_sensor.espaltherma_*` entities ignored**: discovery now
+  scans both `sensor.` and `binary_sensor.` domains. On/off values
+  (`"on"` / `"off"`) normalize to Python `bool` via existing `_normalize`.
+  Affected labels: `Defrost Operation`, `BUH Step1`, `BUH Step2`,
+  `Water pump operation`, `3way valve(On:DHW_Off:Space)`, boiler
+  demands.
+- **R1T-variant labels not resolving in v2**: models publishing
+  `R1T-Outdoor air temp.` (34 of 40) now resolve the canonical
+  `Outdoor air temp.(R1T)` via alias.
+- **Model-specific variant labels not resolving**: 5 additional aliases
+  added for ECH2O, EPSK and Hybrid models (see Changed above).
+- **Defrost counter stays at zero on non-BUH models** (#280): a freeze
+  gate paused the BUH/defrost tick whenever any required attribute
+  (including `BUH Step1`/`BUH Step2` on units without a backup heater)
+  was missing. The tick now runs during freeze — detector remains
+  frozen per #109 phantom protection, but counters increment.
+- **Defrost duration double-counted on OFF transition** (#280).
+- **Multi-defrost running tally showed max instead of sum** (#280).
+- **Defrost count double-counted after HA restart mid-defrost** (#280).
+- **BUH electrical power ignored when attrs arrive as bool** (#280).
+
+### Test suite
+
+- **635 v2 tests** across 27 test files (~9000 lines):
+  - 93 per-attribute matrix
+  - 468 discovery (422 upstream labels, 4 case-only collisions, 200-case fuzz)
+  - 3 resolver alias tests + 26 total
+  - 13 config-flow + 8 E2E
+  - 8 coordinator dispatch
+  - 8 repairs
+  - 18 full-support (6 GAPs)
+  - 12 HA lifecycle
+  - 12 flap recovery
+  - 8 restart with open cycle
+  - 7 services E2E
+  - 11 ML on v2 attrs
+  - 11 EPRA12EAV3 full-coverage (real 138-entity user install)
+  - 24 model-coverage matrix (34 real models + HT exclusions + Stats source check)
+  - 13 COP→daily E2E
+  - 12 prod-DB simulation (6023 samples, 215 cycles, live 2026-11-07)
+- **100% line coverage** maintained on all modules.
+- **HA 2026+ compliance** verified across 7 potential deprecation checks.
+
+### Known limitations
+
+- **Coexistence merge** (combine both sources simultaneously) not
+  implemented — coverage-based pick only. Planned for v1.21.0.
+- **HT models** (`Altherma(HT ERRQ-ERSQ)`, `Altherma(HT EKHBRD-ERRQ)`):
+  different register protocol, do not publish the 4 source attributes
+  needed for Stats. Out of current scope.
+- **ESPAltherma firmware requirement for Stats**: v2.0.0-beta.19 or
+  newer. Older firmware does not compute Stats; COP falls back to the
+  internal computation path (~6% drift).
+- **Per-model `not_applicable`**: legitimately absent labels (non-DHW
+  without R5T, non-hybrid without boiler, single-compressor without
+  INV freq 2) still show as missing in the repair issue. Planned for
+  v1.21.0 to distinguish misconfiguration from legitimately-absent.
+- **Custom-map UI in repair dialog** — currently requires Options →
+  Advanced → Custom Attribute Map. Planned for v1.21.0.
+
+## [1.19.10] - 2026-11-06
+
+### Added
+
+- **ESPAltherma `Stats: Heat output (kW)` consumption** (#273): The
+  integration now consumes the ESP32's pre-calculated thermal output when
+  available. This eliminates the ~6% COP drift caused by the R1T-vs-R2T
+  Δt choice between integration and ESPAltherma, verified against prod-1
+  data 2026-11-06 (integration COP 6.41 vs ESP32 COP 6.74).
+
+  Accuracy cascade (best available source wins):
+    1. User's own COP sensor (bypass — gold standard)
+    2. Power meter + ESP32 heat output
+    3. Power meter + integration heat (R1T)
+    4. ESP32 heat + ESP32 electrical
+    5. Integration heat + inverter estimate (legacy)
+
+- **ESPAltherma v2.0 beta support** (#267): Added compatibility aliases
+  for new upstream definitions (pinned to SHA `714ad016`).
+  - Mapped new diagnostic sensors: `R3T (suction 1)`, `R6T (subcool hex
+    gas)`, `SV (hot gas)`, `Auxiliary sensor (R6T)`, and `Heat exchanger
+    liquid temp.`.
+  - Added `V2_STATS_KEY_TYPO` for the upstream `Electricalinput` typo
+    (defensive — protects users who upgrade to the buggy beta).
+  - Mapped new `I/U` and `O/U` prefixed attributes used by the HT models.
+
+- **Daily model compatibility check**: The `model-compat.yml` CI workflow
+  now runs daily at 06:00 UTC instead of weekly (Monday-only). Detects
+  upstream attribute drift within 24 hours.
+
+- **34 new tests** (100% coverage on `_read_cop_effective` lines 1490-1550):
+  - Matrix (R641): 5 user-config combos + 1 invalid heat output
+  - Red-phase (R594): 9 boundary / parse / full-chain tests
+  - Fuzz (R640): 300 hypothesis cases on heat output parsing
+  - Branch (R643): 17 targeted tests for lines 1494, 1506-1507,
+    1522-1523, 1542
+
+### Changed
+
+- **`model-compat.yml` cron**: `0 6 * * 1` (Monday) → `0 6 * * *` (daily).
+- `docs/MODEL_ATTRIBUTES.json` pinned to upstream ESPAltherma beta
+  SHA `714ad016` (regenerated with 422 labels, 40 models).
+- `test_model_compat.py` `EXPECTED_CANONICAL_COUNT`: 11 → 16 to reflect
+  the 5 new v2.0 alias groups.
+
+- **Production snapshot replay validated** (#273, #275): All fixes were
+  verified against real prod-1 data captured 2026-11-06 (5,719 cop_samples,
+  210 cycles). 9-phase deep testing passed: DB health check (schema,
+  retention, orphans, data quality, growth, migrations), v28 migration
+  idempotency, defrost transition simulation, full 85-attribute payload,
+  alert E2E, KMeans retrain on real features, multi-day replay (Nov 3-6),
+  200 fuzz cases on real value ranges, and full 10-tick coordinator E2E.
+
+### Fixed
+
+- **CHANGELOG format compliance** (#268): `[1.19.9]` had duplicate
+  `### Added` and `### Fixed` sections, breaking Keep a Changelog 1.1.0
+  parsers. Reformatted and enforced category ordering across the last
+  5 releases.
+
+- **NaN/Inf slip-through in COP calculation** (#273): `float('nan')`
+  doesn't raise, and `nan <= 0` / `nan > MAX_COP` are both `False`, so
+  physically impossible COPs would pass guards and reach the database.
+  Found by hypothesis fuzz (200 cases). Now rejected at ESP32 parse
+  time AND at final COP computation via `math.isnan` / `math.isinf`.
+
+- **Round-to-zero COP corruption** (#273): `round(cop, 4)` on tiny
+  positive values (e.g. `5.77e-10`) returns `0.0`, a nonsensical value
+  for the DB. Now rejected via `cop_r <= 0` guard, keeping only
+  meaningfully positive COP samples in `cop_samples`.
+
+- **Defrost pollutes COP computation** (#272): `_read_cop_effective`
+  computed COP during defrost (compressor short-cycles, R2T/R4T
+  oscillate). This fed `snap.cop`, energy accumulators, and live
+  sensor attributes with meaningless values. Now returns
+  `(None, "defrost_active")` when `Defrost Operation` is `ON`/`True`.
+  User's own COP sensor is still authoritative (checked before the gate).
+
+- **`unknown`/`unavailable` heat output fell back to V1** (#272):
+  When ESPAltherma reported `Stats: Heat output (kW)` as `unknown` or
+  `unavailable`, the integration fell back to the V1 Δt calculation
+  with stale flow/R1T/R4T, producing a bogus COP. Now returns
+  `(None, "heat_unknown")`. Distinct from `invalid_data` (parse error)
+  which continues to fall back to V1 correctly.
+
+  Note: DB `cop_samples` inserts were already gated via
+  `_collect_source_attrs` (existing test `test_collect_source_attrs_defrost_on_skips`).
+  This fix closes the live-value leak (`snap.cop`, energy accumulators,
+  live sensor attributes).
+
+## [1.19.9] - 2026-11-06
+### Added
+- **v28 migration — historical re-classification (Bug #10 fix, #123):**
+  After v1.19.9 per-insert classifier is active for new samples, this
+  migration re-classifies all existing `cop_samples` with the new
+  0.65 Carnot factor (was 0.55) and 1.5x reject threshold. Retroactively
+  fixes impossible samples that entered between pre-v1.19.9 migrations.
+  Effect on prod-1 2026-11-05 snapshot (5295 heating+dhw samples):
+    unflagged=50  (0.55 was too strict, samples restored to aggregates)
+    flagged=22    (0.65 catches more, now correctly marked)
+    rejected=1    (real 154.7% Carnot sample gets marker)
+  Net: -27 false flags. COP averages become more accurate. Idempotent
+  via `data_migration_v28_completed` marker. Runs once at first HA
+  restart after upgrade, after v27 migration completes.
+- **SETTLE_S gate (#122, RFI #127 Q3):** COP samples taken within 300s
+  of a mode transition (heating <-> DHW) are now blocked. Real prod-1
+  evidence: RFI #127 Q4 sample id=148 had cop=19.5 immediately post
+  mode-switch -- well above Carnot ceiling. The 300s window matches
+  Daikin compressor ramp-time per RFI answer. Configurable via new
+  `cop_settle_time_s` option (default 300). Tracking: new
+  `_last_mode_change_ts` + `_last_observed_mode` fields updated on
+  every non-unknown mode transition in `_async_update_data`.
+- **dT >= 1.5K gate (#123, RFI #127 Q3):** `dt_from_attrs` now
+  rejects delta-T values below 1.5K in both the primary (R1T-R4T)
+  and fallback (R2T-R4T) paths. Pre-fix threshold was 0.5K; ESPAltherma
+  sensors have +/-0.3K tolerance, so below 1.5K the relative error on
+  COP calculation is >= 20%. Real prod-1 measurements: many samples at
+  dT=0.5-1.4K were being included with unreliable COP.
+- **3-tier Carnot COP classifier wired (#123, RFI #127 Q1):** every COP
+  sample now classified as `accept` (<= ceiling * 1.05), `flag`
+  (suspicious, stored with `is_transition_artifact=1`), or `reject`
+  (> 1.5x Carnot, physically impossible, not stored). Pre-fix the
+  classifier existed as a standalone primitive but was never called
+  from `_maybe_collect_cop_sample`. Real prod-1 evidence 2026-11-05:
+  4/148 samples classified (3 flag, 0 reject, 145 accept); the
+  borderline sample (cop=8.48 vs ceiling 8.46) preserved via the 1.05
+  sensor-noise margin. Alert wiring follows in phase 4.
+### Changed
+- **`_parse_float` dead branch removed (R637):** the `if len(parts)
+  == 2: ... else: return None` inside the EU-decimal handler was
+  unreachable (a `count(",") == 1` guard guarantees exactly 2 parts
+  from `split(",")`). Removed rather than masked with
+  `# pragma: no cover`.
+### Fixed
+- **3 alert-types missing group mapping (real prod gap, 2026-11-05):**
+  `db_retention_warning`, `energy_daily_anomaly`, and
+  `kmeans_retrain_stale` were present in `BINARY_ALERT_MAP` and fired
+  correctly, but were absent from `ALERT_GROUP_MAP`. Effect: their
+  notifications had no group, so UI sorting, grouping-with-related-
+  alerts, and dedup-grouping were silently broken for these 3 types.
+  Discovered by `test_alert_storm_grouping` (R645 simulation test).
+  Pre-existing since the alerts were introduced; fix is 3 entries in
+  `const.py`.
+- **Pre-v1.19.9 no per-insert classification (Bug #10, 2026-11-05):**
+  Historical snapshot analysis found 1 real physically-impossible
+  sample in prod-1 DB (`ts=1793613753 mode=dhw cop=19.29 lwt=34.8
+  out=10.1`, 154.7% of Carnot) with `is_transition_artifact=0`.
+  Root cause: pre-v1.19.9 `_flag_carnot_artifacts` only ran during
+  migrations (v25, v27), not on every insert. Any impossible sample
+  between migrations stayed unmarked. v1.19.9 fix: classifier runs
+  per-insert. v28 migration (phase 5) will retroactively re-flag
+  historical impossible samples.
+- **`_parse_float` data-integrity bugs (R635, discovered by R634
+  reproduction tests):**
+  - NaN and inf were passed through unchanged, poisoning COP
+    aggregates and ML anomaly scores. Now return None.
+  - EU decimal `"1,5"` was truncated to `1.0` (33% error) because
+    `_NUM_RE` stopped at the comma. Now pre-processed to `1.5`.
+  - Scientific notation `"5.0e2"` was truncated to `5.0` (100x
+    error) because `_NUM_RE` matched only the leading number. Now
+    attempted as `float(s)` first, with `_NUM_RE` as suffix fallback.
+  - Ambiguous commas (`"1,5,0"`, `"1,500"` with 3-digit tail) now
+    rejected instead of silently truncating to `1.0` or `1.5`.
+  - Suffix support (`"5.0 kW"` -> 5.0) preserved via hybrid strategy
+    (float first, `_NUM_RE` fallback) to avoid breaking existing
+    integrations.
+- **`_parse_bool` string variants (R635):** pre-fix only matched the
+  literal string `'ON'`. `TRUE`, `yes`, `1`, and other truthy
+  variants silently returned False. Now accepts `ON`, `TRUE`, `YES`,
+  `1` case-insensitively.
+- **`parse_global_cop_attrs` defrost (R635):** used inline string
+  comparison `str(v).upper() == 'ON'`, so `defrost_operation=True`
+  (bool), `1` (int), or `'on'` (lowercase) never triggered defrost
+  detection. Defrost samples passed the classifier as valid COP.
+  Now uses `_parse_bool` (same helper as `power_stable`).
+- **`source_stale` false positives (hourly pattern, real prod 2026-11-05):**
+  `_is_source_stale` and `_alert_binary_states` measured `last_success_ts`
+  (coordinator tick) rather than the source entity `last_updated`. A slow
+  tick (ML pipeline, rollup, datasheet refresh) made both paths fire a
+  `critical` alert at 120s even though the source was updating every
+  22-33s. Prod-1 evidence: alerts at 09:15, 10:16, 11:18 (61-62 min apart)
+  with healthy source throughout. Because `source_stale` bypasses quiet
+  hours, this hit every user with 1 alert/hour at night. Fix: check
+  `hass.states.get(source_entity).last_updated` with isinstance-guard,
+  fall back to tick-based only for unit tests / missing entity / malformed
+  state. `_alert_binary_states` now delegates to `_is_source_stale` — one
+  source of truth, no drift. Adds 7 regression tests (RED before fix).
+
+## [1.19.8] - 2026-11-05
+### Added
+- **`sensor.alerts_today`:** new sensor exposing today's alert count and
+  full-day alert list. State = total count since local midnight.
+  Attributes: `since` (ISO), `total`, `by_type`, `by_severity`, `alerts[]`
+  (max 30, newest first, each with time/type/severity/message/count),
+  `truncated` (>30 alerts). Cache refresh throttled 60s; dirty-flag
+  forces immediate refresh after each alert fires. Reads from existing
+  `alerts` DB table (no schema change). User-facing surface for the
+  alerts table which was write-only since v1.19.7. Adds 12 regression
+  tests.
+- **`async_backfill_daily_summary_recent(days=7)`:** startup heal for
+  `daily_summary`. Runs on every `async_setup_entry` (idempotent,
+  <=7 rollup queries, <100ms). Repairs rows left stale by the pre-fix
+  forward-merge bug and any future aggregate drift. Wired in
+  `__init__.py` right after `_async_setup_database`. On first restart
+  after upgrade, last 7 days are re-rolled automatically -- no manual
+  SQL, no data loss. Adds 3 regression tests plus 1 real-prod snapshot
+  test (`test_snapshot_heals_after_backfill`, skips in CI when the
+  fixture is absent).
+### Changed
+- **`source_stale` threshold 60s -> 120s:** raised `SOURCE_STALE_FACTOR`
+  from 2.0 to 4.0 to tolerate a single missed tick. Reduces false-positive
+  `source_stale` alerts (severity `critical`, bypasses quiet hours) on
+  healthy sources where a transient `hass.states.get()` miss triggers at
+  age 62.5s while the actual source cadence is 30.1s.
+- **Hybrid COP aggregation (issue #237):** `_maybe_refresh_cop_hourly`
+  now bypasses the `cop_hourly` rollup on hybrid (EVLQ) installs and
+  aggregates pure-HP `cop_samples` directly (`include_boiler=False`).
+  The rollup buckets by `(ts_hour, mode)` and has no `boiler_active`
+  dimension, so on co-fire days boiler-assisted samples would be mixed
+  with pure-HP samples in the same bucket, lowering `cop_mean_*` and
+  `cop_heating_*` / `cop_dhw_*` / `cop_cooling_*` sensor values. This
+  is a **latent** issue: on PROD-1 no boiler samples were recorded in
+  the last 7 days (1486 pure-HP samples, 0 co-fire), so current sensor
+  values are unaffected. The fix prevents distortion on future co-fire
+  days (cold snaps, defrost recovery, DHW peaks). Non-hybrid installs:
+  unchanged path, identical results.
+### Fixed
+- **`source_stale` false positive (prod-1, 2026-11-04 13:58:57):** alert
+  fired at age=62.5s vs threshold=60s. Recorder-proven source cadence was
+  30.1s with no gap; integration view was 2 beats stale from a single
+  missed `hass.states.get()` read -- not an actual source outage.
+  Regression tests added in `tests/test_v1198_source_stale_factor.py`.
+- **Hybrid COP sensors (issue #237):** latent bug. On hybrid installs,
+  `cop_mean_day/week/month`, `cop_heating_*`, `cop_dhw_*`,
+  `cop_cooling_*` sensors and their `by_mode` attributes now aggregate
+  from pure-HP `cop_samples` directly instead of the boiler-mixed
+  `cop_hourly` rollup. No user-visible change on installs without
+  co-fire events (verified: PROD-1 has 0 boiler samples in the last
+  7 days). Correction is automatic on first 300s refresh after upgrade
+  if co-fire samples exist. Regression tests added in
+  `tests/test_v1198_hybrid_cop_hourly_filter.py`.
+- **0-byte orphan DB cleanup on removal (issue #236):**
+  `async_remove_entry` now calls `_async_cleanup_orphan_dbs` in a
+  `finally` block. Pre-v1.10.0 orphan `daikin_cycle_ml_*.db` files are
+  cleaned up on integration setup (existing behavior) and now also on
+  permanent entry removal. Non-zero DBs, `.legacy-*` and backup files
+  untouched. WAL-sidecar guard (`.db-wal` > 0 or `.db-shm` present)
+  ensures active databases are never deleted. Adds 3 regression tests
+  in `tests/test_v1198_orphan_cleanup_on_remove.py`.
+- **Diagnostics crash on non-SQLite DB files:**
+  `_count_tables_sync` caught `sqlite3.OperationalError` but "file is
+  not a database" raises `sqlite3.DatabaseError` (parent class). A
+  stray 0-byte or corrupt `daikin_cycle_ml_*.db` file matching the
+  filename pattern could crash `async_get_config_entry_diagnostics`.
+  Pre-existing since diagnostics was added; surfaced by the #236
+  cleanup no longer leaving a valid placeholder behind. Change
+  `except OperationalError` -> `except DatabaseError` (still catches
+  all prior cases). Adds 2 regression tests in
+  `tests/test_v1198_diagnostics_db_guard.py`.
+- **`daily_summary` stale after forward-merge (real prod 2026-11-05):**
+  `_process_new_cycle` called `async_merge_cycle_forward()` and then
+  early-returned when a merge absorbed transient cycles. That return
+  was *before* `_maybe_rollup_day()`, so `daily_summary` was never
+  re-rolled after a merge. On real prod-1: cycle id=280 was extended
+  from 11.7h to 17.84h via ~15 forward-merges. `daily_summary[Nov 5]`
+  froze at `upd=00:59:30` with `total=0.98h` while the actual runtime
+  was `7.06h`. Every dashboard aggregate (`sensor.daily_summary_recent`,
+  `sensor.cycles_today`, `sensor.avg_duration_7d`) showed stale values
+  for hours. Fix: `await self._maybe_rollup_day(record)` before the
+  early return. Adds structural guard test that inspects the source.
+- **Open cycles invisible in `daily_summary`:** `async_rollup_day`
+  used `WHERE end_ts IS NOT NULL`, so a currently-running cycle (up to
+  8+ hours on mild weather) contributed nothing to today's summary.
+  Sensors showed "0 heating" while the compressor was running. Fix:
+  `COALESCE(end_ts, cap_ts)` where `cap_ts = min(now, day_end)`.
+  Open cycles contribute pro-rata runtime to today, but never accrue
+  past their own day boundary. Adds 2 regression tests.
+
+## [1.19.7] - 2026-11-04
+### Added
+- **`short_cycling_pattern` binary sensor + alert (#11):** new
+  `binary_sensor.daikin_cycle_ml_short_cycling_pattern` fires when
+  3+ short-run cycles occur within a rolling 60-minute window.
+  Distinct from single-cycle `short_run`: catches the structural
+  pendeling pattern that individual cycles miss. **Five diagnostic
+  attributes** on the sensor so dashboards retain context after the
+  state returns to OFF: `window_min`, `min_cycles_threshold`,
+  `short_run_threshold_min`, `pattern_count_60min`,
+  `recent_short_runs` (last 10 short runs with `start_ts` and
+  `duration_s`, newest first). Native notification auto-fires via
+  `_alert_binary_states` — no user automation required. New
+  registrations across 8 parallel layers: `BINARY_ALERT_MAP`,
+  `NOTIF_ID_BY_TYPE`, `ALERT_SCHEMA`, `ALERT_TITLES[en/nl]`,
+  `ALERT_ADVICE[en/nl]`, `ALERT_TYPE_EMOJI`, `ALERT_GROUP_MAP`
+  (`short_cycle`), `ALERT_DEDUP_DEFAULTS` (60 min). **2 new
+  OptionsFlow fields:** `short_cycling_window_min` (5-360, default 60)
+  and `short_cycling_min_cycles` (1-20, default 3). JSON updates in
+  `strings.json`, `translations/en.json`, `translations/nl.json`.
+- **+334 new tests across 14 new files:** E2E HVAC flow, edge cases
+  (COP extremes, outdoor -25 to +35C, dT 0-20K, seeded fuzz),
+  config-flow E2E (5 previously-untested wizard steps), dispatch E2E
+  for 3 alerts, migration v27 with fixture replay and resilience,
+  cross-midnight attribution, compressor detection via flow+COP with
+  69-sample real-data replay.
+### Changed
+- **`short_off` requires 2+ cycles (#259):** a lone cycle with a small
+  stored `off_s` is not a short-cycling pattern. Both layers now
+  require >= 2 cycles in the store.
+- **`thermal_kw_avg` is NULL for cycles <90s** where flow samples were
+  insufficient. Downstream consumers (`ml/features.py`,
+  `coordinator._build_alert_context`, sensor attributes) already coerce
+  `None -> 0.0`. `features.vector_json` may carry stale pre-migration
+  values for up to one K-means retrain cycle — self-correcting.
+- **Historical `daily_summary` days will read lower after v27 runs.**
+  Not a regression — it is the removal of double-counting. A day that
+  used to show 19.4h because it absorbed the incoming half of a
+  cross-midnight cycle now shows 18.3h, because the other 1.1h
+  correctly belongs to the previous day.
+- **`test_31b_thermal_kw.py`:** realistic sample cadence (2 -> 10
+  samples over 600s) so the test exercises the flow-sensor path, not
+  the sample-floor path. Discovered during #12 diagnosis.
+- **R596 gate parses JUnit XML.** Pytest 9.0.3 suppresses the
+  `N passed` summary line on stdout; the test-count check is now
+  source-independent.
+### Fixed
+- **Alerts — 6 consecutive alert-firing bugs (#1, #2, #3, #4, #10):**
+  `short_off` now skips transient pump-only LWT sampling pulses and
+  requires at least one short run in the pair (264min -> 60s -> 84min
+  is normal hysteresis restart, not short-cycling). `short_run` uses
+  numeric `_is_transient_int()` so a corrupt `is_transient="0"` no
+  longer silently disables the alert. `pendulum_hourly` counts
+  `MODE_HEATING`-only in the coordinator path. The coordinator dispatch
+  (`_alert_binary_states`) now mirrors `binary_sensor._is_*` semantics
+  exactly — three of these bugs were previously fixed only in the
+  entity layer (drift since v1.12.0). Net effect on the 39-day Prod-1
+  fixture: 31 -> 3-5 `short_off` fires (73% reduction), no more false
+  alerts after hysteresis restarts.
+- **Alerts — stale cycle false positives (#259):** a cycle ending more
+  than 1 hour ago is no longer treated as a live short-run or off-time.
+  After a reinstall or DB delete, HA hydrates the last completed cycle
+  from `.storage`; if it had a small `off_s` or short `duration_s`, the
+  corresponding alert fired even though `sensor.cycles_today = 0`.
+  `binary_sensor._is_short_run`, `binary_sensor._is_short_off`, and both
+  blocks in `coordinator._alert_binary_states` now require `end_ts` to
+  be within the last hour. Fresh cycles still fire.
+- **Cross-midnight attribution (#260):** `daily_summary` attributed a
+  cross-midnight cycle 100% to its `end_ts` day (a 16h run from Oct 26
+  13:31 -> Oct 27 05:46 counted as 16h on Oct 27, 0h on Oct 26),
+  producing days with 28.81h heating in a 24h day. `async_rollup_day`
+  now uses an overlap query (`start_ts < day_end AND end_ts > day_start`)
+  with pro-rata accumulation of the overlap per cycle.
+  `_rebuild_daily_summary_for_affected_days` also rebuilds source and
+  target days for cross-midnight cycles, and `_maybe_rollup_day`
+  rebuilds `start_day` when it differs from `end_day`.
+- **Compressor detection via flow+COP (#261):** `detect_compressor_on`
+  only accepted (RPS > threshold) OR (power_w > threshold). ESPAltherma
+  reports `INV frequency (rps)` as `"Invalid"` during low-modulation
+  segments (common after defrost). With RPS invalid and `power_w=None`,
+  the detector never triggered — a 6h heating run on Nov 2 with 69 COP
+  samples (COP 5-7, flow 17 L/min) recorded zero cycles. Third
+  detection signal added: **flow > 5 AND COP > 1.5**. Guarded against
+  defrost recovery (COP < 1.5) and pump sampling only (flow < 5). On
+  real prod data this captures 68 of 69 missed samples.
+- **`thermal_kw_avg` sample floor (#12):** `_apply_thermal_sanity_gate`
+  now accepts an optional `n_samples` parameter and NULLs
+  `thermal_kw_avg` when fewer than `MIN_THERMAL_SAMPLES` (3) flow
+  samples were collected. Pre-fix, a 30s cycle with 1 sample reported
+  the sample's peak as the average (33.79 kW observed on Prod 1 —
+  physically impossible but under the `MAX_THERMAL_KW` magnitude cap).
+- **Alerts DB table was dead code (#14):** the `alerts` table existed
+  since the initial commit but had zero call sites —
+  `db.async_insert_alert` was never called. Wired into
+  `_async_dispatch_alerts`. Existing rows stay empty on Prods 1/2/3;
+  new alerts land immediately after upgrade.
+- **Migration v26 — historic short-cycle NULLs:**
+  `CycleDB.async_migrate_to_v26()` NULLs `thermal_kw_avg` for every
+  cycle with `duration_s < 90`. Idempotent via
+  `data_migration_v26_completed` marker. Wired into `async_setup_entry`
+  after v25. On the 193-cycle Prod-1 fixture: 16 dirty rows NULLed,
+  76 clean rows preserved.
+- **Migration v27 — historical overlap cleanup (#260, #261):**
+  idempotent one-time migration that finds overlapping root cycles
+  produced by the dual-tracker bug during BUH/defrost transitions,
+  shortens the parent to `child.start_ts`, and rebuilds `daily_summary`
+  for every affected day. On Prod-1 fixture: **3 overlapping pairs
+  fixed, 5 days rebuilt**. Second run is a no-op (marker
+  `data_migration_v27_completed`).
+### Test suite
+- v1.19.6 baseline: 4158 passed, 4 skipped.
+- v1.19.7 final: **4492 passed, 4 skipped, 100% coverage**.
+### Known Limitations
+- **Historical pre-v1.19.7 low-modulation gaps are not retroactively
+  filled.** The #261 detection fix applies prospectively; COP samples
+  that were not converted to cycles at the time stay as gaps. v27
+  rebuilds attribution, not detection. Retroactive cycle synthesis
+  is tracked as a v1.20.0 investigation.
+
+## [1.19.6] - 2026-11-03
+### Changed
+- **`sensor.cycles_last_hour`:** now reflects only non-transient cycles
+  (was: all cycles). User-visible state change on transient-heavy days
+  (e.g. `5` -> `2`); the new behaviour is correct, because a 30-120s
+  pump-only LWT sampling pulse is not a real cycle.
+- **`store.cycles_in_window` / `store.cycles_in_window_mode`:** new
+  keyword-only parameters `exclude_transient: bool = True` and
+  `exclude_future: bool = True`. Existing call sites unaffected.
+### Fixed
+- **Alerts — transient leak in window counters:** `pendulum_hourly`,
+  `pendulum_daily`, `dhw_pendulum` and `high_cycle_rate` now exclude
+  transient pump-only LWT sampling pulses (`is_transient=1`) from their
+  cycle counts. Companion fix to #245 (`short_off`) and #246 (`short_run`),
+  but in the window and daily counters rather than the single-cycle
+  helpers. `store.cycles_in_window` and `store.cycles_in_window_mode`
+  gain `exclude_transient=True` (default); `_is_pendulum_daily` now calls
+  the existing `non_transient_today()` helper (introduced in v1.12.0 but
+  never wired). Confirmed on Prod 1 DB: 4 real false-positive alerts
+  (2026-10-07 17:35, 10-16 09:55, 10-16 10:24, 10-26 12:48) no longer fire.
+- **Alerts — mode-strict `pendulum_hourly`:** `_is_pendulum_hourly` now
+  counts `MODE_HEATING` cycles only. Pre-fix formula `all - dhw` treated
+  cooling and defrost as "heating", inflating the count and firing false
+  positives during shoulder seasons.
+- **Alerts — future-cycle guard (v1.14.0 parity):**
+  `store.cycles_in_window` and `store.cycles_in_window_mode` now skip
+  records whose `start_ts` is more than 60s in the future, matching the
+  `cycles_today` clock-skew guard added in v1.14.0. Previously HA-reboot +
+  NTP drift, DB-import corruption or multi-device skew could inflate the
+  counts with distant-future timestamps.
+- **Alerts — corrupt `is_transient` handling:** all `is_transient`
+  consumers now parse via `store._is_transient_int()`. Non-numeric values
+  (strings `"x"`, `"true"`, …) are treated as non-transient (0) instead
+  of raising `ValueError` (in `cycles_in_window*`) or being silently
+  truthy-skipped (`_is_short_run`, `non_transient_today`). A single
+  corrupt record in the deque could otherwise crash all four cycle
+  sensors after HA reboot, or — worse — silently DISABLE `pendulum_daily`
+  and `short_run` on a corrupted DB-import (false negatives).
+- **Alerts — R580 silent fallback removed:** `_is_pendulum_hourly` no
+  longer wraps its store call in `try/except Exception` and defaults
+  `dhw_n = 0`. That fallback INFLATED the count on store failure; errors
+  now propagate to the caller per R580.
+- **Alerts — `_is_short_run` numeric transient parse:** switched from
+  `if last.get("is_transient"):` (truthy) to `_is_transient_int()`
+  (numeric). String `"0"` or `"false"` from a corrupt import previously
+  silently disabled `short_run`.
+- **Alerts — non-dict `last_cycle()` guard:** `_is_short_run` and
+  `_is_short_off` now guard `isinstance(last, dict)` before `.get()`.
+  Corrupt hydration returning a non-dict no longer raises
+  `AttributeError`.
+- **Alerts — Optie B alert message consistency:** `_build_alert_context`
+  uses `non_transient_today` for the `cycles_today` key, matching
+  `_is_pendulum_daily`. Before the fix the trigger counted 30 real cycles
+  but the alert message displayed 40 (30 real + 10 transient), confusing
+  users on transient-heavy days.
+### Tests
+- +75 new tests across 9 new files (`test_v1196_*.py`), every fix proved
+  red -> green. Full suite: 4158 passed, 4 skipped, 100% coverage.
+
+## [1.19.5] - 2026-11-02
+### Fixed
+- **Alerts:** `short_run` now skips transient pump-only LWT sampling pulses
+  (`is_transient=1`). Previously these 30-120s pulses were treated as real
+  short cycles, firing `short_run` on every transient close. Because the
+  binary state stayed `True` until the next cycle, the dedup window allowed
+  re-firing every 30 min from a single transient cycle — up to 8 notifications
+  over 4 hours. Same class of bug as #245 (`short_off`), now fixed for
+  `short_run`. (#246)
+
+## [1.19.4] - 2026-11-02
+### Fixed
+- **Alerts:** `short_off` now uses the completed gap from the last cycle
+  record (`off_s`) instead of the live `off_time_since_last(now)`.
+  Previously the alert fired immediately after *any* cycle ended, because
+  live off-time resets to ~0 regardless of the actual gap before it. (#245)
+- **Alerts:** corrected backwards advice text for `short_off` — "decrease
+  threshold for false positives" instead of "increase" (which would have
+  caused more alerts). (#245)
+### Tests
+- 3 new reproduction tests in `test_issue_245_short_off.py` (pre-fix
+  fail, post-fix pass).
+- Updated `test_52b5_dhw_mode_gating.py` mock to include `off_s` in the
+  `last_cycle` record.
+
+## [1.19.3] - 2026-11-01
+### Fixed
+- **Adaptive data-availability gaps:** three independent gaps made
+  `learned_thresholds` partly useless. (1) `observe_cycle()` received
+  every closed cycle including `is_transient=1` startup pulses, so p20
+  of `_run_min` was far too low (2 min instead of ~14-15 min of real
+  heating runs). (2) `off_s` was computed in `score_and_count` but never
+  attached to the cycle record, so `_off_min` was always empty and
+  `good_off_min` always `None`. (3) `AdaptiveThresholds.observe_day()`
+  existed but had zero call sites, so `_daily_cycles` was always empty
+  and `target_cycles_per_day` always `None`. Now: transients skipped,
+  `off_s` attached to record, and `observe_day` called from the 03:00
+  maintenance callback using yesterday's `daily_summary.cycles`. (#249)
+### Note
+- PR #247 claimed "`good_off_min` attribute populated — no longer `null`
+  at idle". That was incorrect: mode resolution was fixed, but the
+  `_off_min` data bucket was empty regardless of mode. Corrected here.
+
+## [1.19.2] - 2026-11-01
+### Fixed
+- **`learned_thresholds` sensor permanently `unknown` when HP is idle:**
+  `sensor.daikin_cycle_ml_learned_thresholds` (and its `good_off_min`
+  attribute) always reported `unknown` whenever `snap.mode` was
+  `"unknown"` — i.e. 90-99% of the time. `learn_short_run_min(s.mode)`
+  looked up an always-empty `_run_min["unknown"]`, ignoring the recorded
+  heating/dhw samples. Also affected `_effective_threshold()`, so alerts
+  used hardcoded defaults instead of learned thresholds whenever
+  evaluated while idle. New `_resolve_adaptive_mode()` falls back:
+  current -> last cycle -> dominant adaptive mode. (#245)
+
+## [1.19.1] - 2026-11-01
+### Fixed
+- **OptionsFlow wiped sensor mappings on every non-sensor step:** saving
+  any step other than "Sensor mapping" (notifications, pendulum, advanced,
+  etc.) reset `power_sensor_entity`, `cop_sensor_entity` and
+  `indoor_temp_sensor` to `None`. `_save()` now takes a keyword-only
+  `sensor_step` flag; only the device step can explicitly clear them.
+  Explicit `None` submissions still clear (user intent preserved). (#244)
+
+## [1.19.0] - 2026-11-01
+### Added
+- **HP model in notification subtitle:** All notifications now show the full
+  heat-pump model SKU (e.g. `EPRA12EAV3`, `ERLA11DAV3`) as a subtitle line
+  beneath the title. Source: `config_entry.data['model']`, uppercased;
+  `basisprofiel`, `custom`, and empty values fall back to the previous
+  timestamp-only line. Backward compatible: `full_model=""` = byte-identical
+  output. (#241)
+### Fixed
+- **Per-type alert dedup defaults ignored:** `ALERT_DEDUP_DEFAULTS` was not
+  consulted in `evaluate_alerts`; 15 of 17 alert types fell back to the
+  global `alert_aggregation_minutes` (30 min) instead of their intended
+  window (up to 1440 min for `energy_daily_anomaly`, `cop_vs_datasheet_low`,
+  etc.). Runtime now uses `ALERT_DEDUP_DEFAULTS[alert_type]` as fallback;
+  an explicit `alert_agg_<type>_min` override still takes precedence. (#240)
+
+## [1.18.0] - 2026-11-01
+### Added
+- **Branding:** Added integration icons and logos (`brand/` directory) to satisfy HACS and HA Quality Scale requirements.
+- **Test Hardening:** Enforced strict pytest warnings (`RuntimeWarning`, `PytestUnraisableExceptionWarning`) in `pyproject.toml`.
+- **Quality Scale:** Updated `quality_scale.yaml` to mark `brands` as completed.
+### Fixed
+- **Hybrid indicators leak (diagnostics):** `snap.hybrid_mode`, `snap.boiler_efficiency_cop`, and `snap.inv_freq_secondary` are now only populated when `snap.is_hybrid` is True.
+- **Detector boiler-only close guard:** `detector.update()` now receives `boiler_active=False` on non-hybrid installs.
+- **Alert suppression leak:** `_boiler_kwargs_for_alerts()` returns `boiler_active=False` on non-hybrid.
+- **COP sample boiler flag:** `_maybe_collect_cop_sample()` gates boiler flags on `is_hybrid`.
+- **ML baseline co-fire exclusion:** Hybrid co-fire cycles no longer pollute the pure-HP baseline.
+- **Diagnostics boiler consistency:** `boiler_active`, `boiler_heat_active`, `boiler_dhw_active` now return `False` on non-hybrid.
+- **0-byte orphan DB cleanup:** New `_async_cleanup_orphan_dbs()` removes 0-byte databases at setup.
+- **R580 Compliance:** Replaced all `try/except Exception: pass` blocks in the test suite with `contextlib.suppress(Exception)` to prevent silent test failures.
+
+## [1.17.1] - 2026-11-01
+### Added
+- **7 new test suites:** `test_ha_contracts.py`, `test_diagnostics_redaction.py`, `test_services_validation.py`, `test_entity_lifecycle.py`, `test_migrations_idempotency.py`, `test_coordinator_resilience.py`, `test_db_concurrency.py`. Total: **3988 passed, 4 skipped, 100% coverage**.
+### Changed
+- **Test contract hardening (R580):** Removed `try/except Exception: pass` from `test_47_init_edges.py` and `test_49_misc_more.py`. Assertions now fail loudly on regressions.
+- **Deterministic rollup tests:** `test_multi_instance.py`, `test_rollup_concurrency.py`, and `test_rollup_e2e_real_db.py` now use a fixed mid-hour timestamp instead of `time.time()`, eliminating hour-boundary flakiness.
+- **Auto-fixed 221 ruff errors** (I001 import sorting, F401 unused imports) to eliminate pre-existing debt from v1.16.0's `fix=false` change.
+### Fixed
+- **`async_unload_entry` return type (HA 2026.10.4):** Explicitly returns `True` instead of implicit `None`. HA Core 2026.10.4 asserts `isinstance(result, bool)` in `config_entries.py:1132`, which failed on unload and prevented clean reload/removal.
+- **Coordinator `config_entry` (HA 2026.10.4):** `DaikinCycleMLCoordinator` now passes `config_entry=entry` to `DataUpdateCoordinator.__init__`. Without it, `async_config_entry_first_refresh()` raised `ConfigEntryError` on every setup and the integration failed to load.
+
+## [1.17.0] - 2026-11-01
+### Added
+- **Dashboard dynamic HP specs:** The heating-curve card now dynamically reads specs from `sensor.daikin_cycle_ml_hp_specs` instead of a hardcoded JS dictionary (Fixes #226). Falls back to the old table only when the sensor isn't configured.
+- **Comprehensive test coverage** for rollup orchestration, sensor-chain E2E, concurrency, marketplace compliance, migrations idempotency, multi-instance isolation, and dashboard card integrity. 10 new test files, ~1500 lines, `pytest` total: 3974 passed, 100% coverage.
+- **ML Clustering Labels:** Updated KMeans cluster labels from `pendulum`/`dhw_like`/`normal` to `pendulum`/`normal`/`long_cycle`. The previous `dhw_like` label incorrectly classified long heating cycles as DHW. Users with automations depending on `cluster == "dhw_like"` should update them to `long_cycle`.
+### Changed
+- **Ruff CI config:** `fix = true` was removed from `pyproject.toml`. CI now checks only (read-only). 20 additional style rules are ignored as they have no runtime impact.
+- **Dashboard `daily-summary-tabbed` card:** Added native Dark Mode support using HA CSS variables. Renamed misleading labels ("Longest" -> "Longest day", "Cap" -> "Y-axis max"). Added conditional Hybrid (Boiler) stats and mode indicator for EVLQ/EBLQ installations.
+- **Cycle duration clamping:** Removed the hardcoded 4-hour limit in `coordinator.py` that silently truncated long compressor cycles before database insertion. The integration now relies correctly on the 48-hour detector safety net, ensuring accurate cycle durations, daily summaries, and sensor values.
+### Fixed
+- **Rollup gap after HA restart:** Startup rollup now fills the gap between the last rollup before a restart and the first tick after it. Previously, up to 6 hours of `cop_hourly` data could be missing after a HA restart, leaving `cop_dhw_day` and `cop_heating_day` sensors showing stale data.
+- **6-hour delay in per-cycle COP visibility:** Post-cycle rollup with `window_hours=48` runs immediately after every completed cycle. Previously, DHW or heating data from the just-finished cycle would not appear in `cop_dhw_day` or `cop_heating_day` until the next 6-hour tick.
+- **Zero-variance baseline outlier detection:** When all training samples are identical (std=0), any deviating sample was silently accepted as non-outlier because z-scores returned 0. Now detected via direct mean-deviation check, so an outlier against a zero-variance baseline is properly skipped.
+- **`strings.json` missing error keys:** Added `config.error.source_offline` and `config.error.source_empty`. These existed in `translations/en.json` and `translations/nl.json` but were missing from `strings.json` (the HA-runtime source), causing users to see a generic error message instead of the specific ESPAltherma source guidance when the source was offline or empty.
+
+## [1.16.0] - 2026-10-31
+### Added
+- **Dashboard:** Native Dark Mode support, updated labels, and conditional Hybrid (Boiler) statistics for EVLQ/EBLQ installations.
+### Changed
+- **HA 2026+ Compliance:** Removed `try/except` blocks in `async_setup_entry` so errors bubble up correctly. `async_unload_entry` now raises `HomeAssistantError` instead of returning `False`.
+- **Marketplace Ready:** Added `quality_scale.yaml` (Gold tier), `icons.json`, `issue_tracker`, and `codeowners`.
+### Fixed
+- **Cycle duration:** Removed the 4-hour limit in `coordinator.py` that silently truncated long compressor cycles. The integration now relies on the 48-hour detector safety net, ensuring accurate cycle durations, daily summaries, and sensor values.
+
+## [1.15.2] - 2026-10-30
+### Fixed
+- **Version manifest correction.** v1.15.1 shipped with `manifest.json`, `const.py`, and `pyproject.toml` still reporting `1.15.0` despite the release tag being `v1.15.1`. HA and HACS displayed the integration as `1.15.0`. All three files now correctly report `1.15.2`. No functional code changes. The v1.15.1 tag has been reverted to its original commit `911898a` for accurate history.
+- Added **R576** (release-tag safety) and **R577** (force-push discipline) to `docs/DEVELOPMENT.md §11`.
+### Upgrade notes
+- HACS update to v1.15.2 + restart. No migrations, no DB changes.
+
+## [1.15.1] - 2026-10-30
+### Fixed
+- Hybrid-only entities (3 sensors + 2 binary_sensors: `hybrid_mode`, `boiler_efficiency_cop`, `boiler_contribution_today_pct`, `boiler_operation_demand`, `boiler_dhw_demand`) are no longer created on non-hybrid installs; stale registry entries purged on setup so upgrades no longer leave ghost `off`/`unknown` entities.
+- `cop_normalized_a7w35` and `cop_vs_datasheet_pct` now fall back to `snap.attrs['R1T-Outdoor air temp.']` when `snap.last_record.outdoor_temp` is absent, fixing `unknown` state on systems without a rolled last_record.
+- `MAX_CYCLE_DURATION_S` raised from 4h to 48h. The R315 hard-cap that force-closes cycles exceeding a fixed duration was truncating legitimate long modulating runs — real 18h 8min cycle was recorded as 4h. Reported via Tweakers forum. 48h still caps true runaway cycles but no longer interferes with steady winter operation.
+- DB migration v25 (idempotent, marker-guarded): merges pre-existing 4h capped-cycle artifacts left in the database from before the cap raise. Capped parents (duration_s==14400, end_ts-start_ts>14400) are chained with children starting within 60s in the same mode; aggregate fields (dT_max, rps_max, buh_used, defrost_used) combined via MAX; child features remapped to parent; affected daily_summary rows re-rolled. Standalone capped cycles (no adjacent child) left untouched. Existing DBs gain real 5-18h durations in Daily Summary on first restart.
+
+## [1.15.0] - 2026-10-30
+### Added
+- **#222** EBLA09DA3W1 9 kW 3-phase R32 monobloc datasheet:
+  - EN 14511 nominal heating points (A-7/W35, A2/W35, A7/W35, A7/W45)
+  - EN 14825 part-load: Average climate (Strasbourg) primary + Warmer (Keymark 011-1W0423) as separate reference
+  - SCOP: 4.82 (W35) / 3.44 (W55) Average · 6.20 / 4.26 Warmer
+  - Physical: 3.80 kg R32, 149 kg, 3 kW BUH, 15-60 °C LWT range
+  - `_meta.sources` records 4 canonical URLs; `_meta.climate_zone_note` prevents accidental Average+Warmer merge
+- **#218** Full Daikin Altherma R Hybrid (EVLQ05CV3 + EVLQ08CV3) support:
+  - Models: MODEL_EVLQ05CV3 + MODEL_EVLQ08CV3 with EN 14825 W35 datasheets (5 COP points each), R410A, bivalent=true
+  - Indoor-unit aliases: `ehyhbh05av32` → EVLQ05, `ehyhbh08av32`/`ehyhbx08av3` → EVLQ08
+  - Attribute aliases: `Outlet Water Heat Exch. Temp. (R1T)`, `Outlet Water BUH Temp. (R2T)`, `DHW tank temp (R5T)`
+  - 2 binary sensors: `boiler_operation_demand`, `boiler_dhw_demand`
+  - 3 sensors: `hybrid_mode` (enum), `boiler_efficiency_cop`, `boiler_contribution_today_pct`
+  - Hybrid-only: sensors return unavailable on non-hybrid installs
+  - Config flow: `hybrid_hint` warning when boiler attrs missing + reconfigure HP↔Hybrid detection
+  - Boiler-cycle guard prevents phantom short-cycle alerts during boiler-only operation
+  - COP isolation: `boiler_active` flag on cop_samples (v22 migration); `cop_today` and heating curve use pure HP samples only; co-fire samples stored with flag for future analytics
+  - Alert suppression: `short_run`, `short_off`, `pendulum_hourly`, `pendulum_daily` suppressed during boiler-only
+  - DB schema v22: `cop_samples.boiler_active`; `cycles.boiler_contribution_samples` (v21)
+  - Diagnostics: boiler_active, boiler_dhw_active, hybrid_mode, boiler_efficiency_cop, inv_freq_secondary
+### Fixed
+- **#217** IDLE state now forces RPS=0, thermal_power_live=0.0, and COP=None instead of showing stale values.
+- **#217** Add ERG04/06/08 model aliases mapping to ERGA profiles.
+- **#217** Heating Curve advice now requires 18+ samples; sets `reason=insufficient_samples` otherwise.
+### Docs
+- **#211 #207** Reconcile CONFIGURATION §2.1 vs README attribute lists (12 required, matching `const.REQUIRED_ATTRIBUTES`); move INV freq + R5T to §2.2 recommended, LW setpoint to §2.1 required.
+- **#211** Add R1T ambiguity warning (§2.1, `## Known limitations`) and external-sensor failure-mode section (§2.1.1, `## Known limitations`).
+- **#207** Cross-link §2.3 to MODEL_COMPATIBILITY §5 per-model matrix.
+- Remove stale `docs/v1.7.0-plan.md`.
+- #214 [docs] Reconcile README counts with confirmed state (47 sensors, 13 services, 63 entities, 9 repairs, 3729 tests, 8337 stmts / 2430 branches, 38 mypy files, 51 datasheets / 53 profiles); bump doc headers v1.9.0 → v1.14.0 in 8 docs + MODEL_COMPATIBILITY.md.
+- #214 [docs] Fix 3 logic contradictions: wizard step count, "contain all 12" vs Known-model-limitations, "published alongside each release" for static MODEL_COMPATIBILITY.md.
+- **#215** README structural pass: added `## Contents` TOC (19 auto-derived anchors), moved `## Why this exists` above `## What you get` for clearer narrative flow (Showcase position unchanged); blank-line and divider symmetry restored at section boundaries.
+- **#224 #218** Hybrid EVLQ documentation: README supported-models section, ENTITIES.md §2.13 hybrid sensors (3) + 2 boiler binary sensors, MODEL_COMPATIBILITY.md §6.6 hybrid (R5T sentinel, R561 guard, COP isolation), CONFIGURATION.md §3.3 six model families, DATABASE.md v21/v22 migrations, TROUBLESHOOTING.md §4.5 three hybrid scenarios.
+
+## [1.14.0] - 2026-10-29
+### Added
+- **#206** electrical input cascade: power meter > the upstream 2.0 `Stats: Electrical input estimated (kW)` > v1 inverter fallback (`INV_A x 230V x phases + BUH_step1_kW + BUH_step2_kW + 100W`). v2 detection with 300s hysteresis. Ref raomin/the upstream Discussion #599.
+- **#206** OptionsFlow step `cop_calc` (`supply_phases` 1|3, `buh_step1_kw`, `buh_step2_kw`).
+- **#206** sensor `electrical_power_estimated` (W) with `source` attribute (`power_meter`|`espaltherma_v2_stats`|`inverter_estimated_v1`|`none`).
+- **#206** coordinator `_read_cop_effective` fallback (cop_sensor > computed flow_dt / electrical power). MAX_COP (11.0) gate. DataSnapshot: `cop_source`, `electrical_power_w`, `electrical_power_source`.
+- **#206** const: `SUPPLY_PHASES_DEFAULT/ALLOWED`, `BUH_STEP1_KW_DEFAULT`, `BUH_STEP2_KW_DEFAULT`, `ELECTRICAL_OFFSET_W_V1`, `VOLTAGE_NOMINAL_V`, `V2_STATS_KEY`, `INV_PRIMARY_CURRENT_KEY`, `BUH_STEP1_KEY`, `BUH_STEP2_KEY`, `V2_STATS_HYSTERESIS_S`.
+### Fixed
+- **#206** `_errors_total` class-level default (partial fixtures via `object.__new__` no longer `AttributeError` in `_async_update_data` except-handler).
+- **#206** `_read_power` / `_read_power_w` use `getattr(self, "power_sensor", None)` (mirror of `_power_from_meter`).
+- **#206** `cycles_today()` skips `start_ts > now + 60s` (clock-skew tolerance, blocks DB-import corruption).
+- **#206** `_value_duty_cycle_today_pct` clamps [0, 100].
+### Tests
+- `test_205_electrical_power_cascade.py` (14), `test_206_cop_fallback.py` (6), `test_g1_defensive_guards.py` (6) - new.
+- `test_c5_sensors.py::test_duty_cycle_computes_pct` monkeypatches `_now` (wall-clock independence).
+- `test_c3a_integration.py`, `test_v160_spf.py`, `test_v160_per_mode_cop.py`, `test_v160_deep.py` - SENSOR_DEFS 46 -> 47.
+Suite: 3703 -> 3729 (+26).
+
+## [1.13.2] - 2026-10-28
+### Fixed
+- **#201 (v1.13.2)** - clearable optional sensor fields: OptionsFlow._save normalizes omitted keys to None before merge so clearing persists (HA core #154795 pattern). 5 tests.
+- **#188 + #184 (v1.13.2)** - thermal power physical delta T: mode-aware (heating/dhw: R1T-before-BUH minus R4T, cooling: R4T minus R1T), matching raomin the upstream commit 5382853; clamp negative to 0kW, drop >14kW. v20 migration adds cop_samples.r1t + r4t columns; sampler writes both. Historical pre-v1.13.2 samples fall back to legacy formula (no history rewrite).
+### Docs
+- **#191 + #195 (v1.13.2)** - the upstream data-source credit in README + reciprocal link; datasheets.json `_meta` (CC BY 4.0, attribution_required, permission_grant for raomin); MODEL_COMPATIBILITY.md sources section; permission granted both directions.
+
+## [1.13.1] - 2026-10-28
+### Added
+- **Model family wizard** (#197): two-step config flow. Step 1 picks the model family (EPRA, ERLA, ERGA, EPGA, EDLA, EBLA, EDLQ, EBLQ, EPSK, EKHBRD, ERRQ) or Basic/Custom. Step 2 lists only that family's models; Basic/Custom skip the model picker.
+- **Alias layer (phase 1)** (#198): `MODEL_ALIASES` maps commercial model names to base technical codes. Resolvers `resolve_model_key`, `family_for_model`, `models_in_family` in `const.py`. Aliasing applied transparently inside `engine.model_profiles.get_profile()` and `engine.model_datasheets.get_datasheet()`.
+- **ERGA08EVH7** commercial alias for ERGA08EAV3 - closes #197.
+### Changed
+- `config_flow._MODEL_SELECTOR` split into module-level `_FAMILY_SELECTOR` + `_build_model_selector(family)` factory. Reconfigure-basic keeps the flat picker.
+- i18n step count 16 -> 17 (strings.json, translations/en.json, translations/nl.json).
+- Legacy compat: `async_step_user` detects legacy payloads (`source_sensor` without `family`) and forwards to `async_step_model` so existing tests and programmatic callers keep working.
+### Fixed
+- **#196 cop_samples=0 on fresh installs** (v1.13.0 regression): `_maybe_collect_cop_sample` now reads source the upstream attributes via `build_compat_view` and overlays the COP value from `cop_sensor`. Previously read the cop_sensor's own attributes only (numeric template sensor with no synthetic keys like `leaving_temp`/`outdoor_temperature`), causing `data_quality='unknown'` -> hard reject -> 0 samples on fresh installs despite valid cycles. Legacy fallback preserved for callers without source attributes. Source path also correctly extracts `lwt`/`outdoor`/`flow_lmin` so samples are analytically complete. Confirmed root cause on 2 users (ERGA08EVH7 split + EPRA12EAV3 monoblock). 10 new tests cover the source path, legacy fallback, edge cases, and `data.cop` fallback.
+
+## [1.13.0] — 2026-10-27
+### Added
+- **CI guard: MODEL_CHOICES ↔ MODEL_LABELS surface contract** — `model-compat.yml` now fails the PR gate on wizard/label drift (the PR #166 class) or a choice without a behavioural profile. Path filter also triggers on `engine/model_profiles.py` and `data/datasheets.json` changes, which were previously silent. New test: `test_model_choices_match_labels`. No runtime behaviour change to the integration.
+- **#175 (partial) — HT profile + datasheet points**
+  - `_HT_PROFILE` in `model_profiles.py`: `good_dt_threshold_k=10.0` (vs 5.0 LT), `max_cycle_duration_min=300`, `defrost_interval_min=45`, `short_run_threshold_min=30`, `target_cycles_per_day=5`. Assigned to 6 HT models (EKHBRD011/014/016, ERRQ011/014/016). EBLQ remains LT (const.py:126).
+  - `datasheets.json`: 3-point COP curves (A7/W35, A7/W65, A7/W80) for the same 6 models, from official Daikin service-manual specs. No interpolation. `nom_cop` unchanged (W35, schema semantics preserved).
+  - Tuning remains open pending live HT field data (#127 RFI). Follow-up: `cop_vs_datasheet_pct` should pick the closest `t_lwc` point for HT models (separate PR).
+- **v19 thermal_kw_avg rebuild migration (#169)**: historical cycles with `thermal_kw_avg = 0.0` or NULL are recomputed from `cop_samples` via the flow_dt formula (R486: DHW prefers flow_dt, now uniform for heating due to missing power_w/rps in samples). Cycles with ≥3 eligible samples get a recomputed value; sparse <3 are NULLed. `features.vector_json[11]` overwritten from new values, `daily_summary` + `cop_hourly` rebuilt for touched days/hours. Idempotent via marker `data_migration_v19_completed` with `completed_ts`. Wiring is best-effort: failure does not block setup and does not write the marker (retried next boot).
+- **Bundled models expanded to 40** — Added 25 new models (ERGA, EPGA, EDLA, EBLA, EDLQ, EPSK, EPRA18) to support more Daikin Altherma devices in the config flow. Includes ERGA08EAV3H (Split) requested by community.
+- **Expand `MODEL_CHOICES` to cover EBLQ + HT families** — 11 new wizard entries (53 total). `docs/MODEL_ATTRIBUTES.json` remains at 40 def files (upstream contract unchanged).
+  - **LT monobloc** — `eblq05cv3` (4.40 kW, COP 5.00 A7/W35), `eblq07cv3` (7.00 kW, 4.52), `eblq11cv3` (11.2 kW, 4.61), `eblq14cv3` (14.5 kW, 4.30), `eblq16cv3` (16.0 kW, 4.26)
+  - **HT split** — `ekhbrd011+errq011` (11.3 kW, COP 2.97 A7/W55, up to 80 °C LWT), `ekhbrd014+errq014` (14.5 kW, 2.89), `ekhbrd016+errq016` (16.0 kW, 2.73)
+  - **HT outdoor** — `errq011-ersq011` (11.0 kW, 3.08), `errq014-ersq014` (14.0 kW, 3.00), `errq016-ersq016` (16.0 kW, 2.88)
+  - All 11 use `_BASE` behavioural profile (defaults) — HT units likely need per-family tuning (higher `good_dt_threshold_k`, `max_cycle_duration_min`) once live data is available; tracked as v1.13.0 follow-up.
+  - Zero test changes — `test_all_model_choices_present`, `test_no_model_expects_brine`, `test_all_profiles_have_same_keys` auto-cover via `MODEL_CHOICES` iteration.
+### Fixed
+- **#129 + #124 (v1.13.0)** — Sanity gate for `cop_avg` and `thermal_kw_avg`
+  - `_apply_cop_sanity_gate` (coordinator): NULL when `n < MIN_SAMPLES_FOR_AVG (3)` or `cop_avg > MAX_COP (11.0)`
+  - `_apply_thermal_sanity_gate` (cycle_detector): NULL when `thermal_kw_avg > MAX_THERMAL_KW (14.0)`
+  - Constants in `const.py` (single source of truth)
+  - `cop_sample_count` preserved after gate (real count kept for diagnostics)
+  - Gated value propagated to return-tuple (R488) — features-writer safe
+  - **v19-migration caveat:** `features.vector_json[11]=0.0` now means "gated/missing", NOT "zero heat". Do not treat as measurement during v19 recompute — recompute from `cop_samples` per #129.
+  - 11 tests in `tests/test_v1130_sanity_gate.py`
+### Docs
+- **Guide**: how to change your model via Reconfigure (`docs/MODEL_COMPATIBILITY.md` §"Changing your model"). Model is config entry data, not an option — per HA 2026+ guidelines.
+- **Datasheet runtime coverage** — bundled datasheet store extended to all 51 real models (was 40). 11 new entries (EBLQ05-16, EKHBRD011-016, ERRQ011-016). 12 partial curves (2 points) + 3 nom_cop-only from verified Daikin EN specs — no interpolated data.
+- **Validator** — `_T_LWC_MAX` 70 → 80 °C for HT models.
+- **Docs** — runtime coverage table + user_datasheets instructions.
+- EPSK12AW1/EPSK14AW1 COP A7/W35 filled from heatpumpkeymark + Daikin CH (5.50).
+- **Datasheet reference table** — `docs/MODEL_COMPATIBILITY.md` now lists public Daikin datasheet COP, capacity and LWT values for every bundled model family: EBLQ CV3, EKHBRD+ERRQ, ERRQ-ERSQ, EPSK AW1, EDLA D3V3, EBLA EV3, ERGA EAV3, EPGA DAV3, EPRA18. Excluded GEO2/GEO3 listed for reference only.
+
+## [1.12.9] — 2026-10-26
+### Added
+- **#155** — Model compatibility contract + drift gate
+  - `tools/parse_espaltherma_defs.py` + `tools/check_compat_contract.py`
+  - `MODEL_COMPATIBILITY.md` (40-model matrix + 3 decoy warnings)
+  - `.github/workflows/model-compat.yml` (PR path-gate) + `weekly-drift.yml` (signal-only)
+  - 130 tests in `tests/test_model_compat.py`
+- **#155 follow-up** — Adopt upstream beta drift @ `99ed8d19` (39→40 models, 401→421 labels; new HT ERRQ-ERSQ outdoor unit definition, refrigerant-circuit labels only, no runtime impact)
+### Fixed
+- **#131 (PR-1)** — Forward bridge-aware cycle merge (db primitive)
+  - Extracted `_apply_merge()` primitive shared with v18 R446b migration
+  - `async_merge_cycle_forward(new_id)` — detects transient-cycle-sandwiched-between-same-mode pattern, collapses to one keeper row
+  - Fixed: v18 R446b could not merge #131's exact case (`is_transient=0` required on both sides; 60s ghost classifies transient)
+  - Removed duplicate `_R446B_MERGE_GAP_S` constant definition
+  - 13 tests in `tests/test_v1129_131_forward_merge.py`; 10 v18 R446b regression tests still pass
+  - Coordinator wiring deferred to PR-2 (ships below)
+- **#131 (PR-2)** — Coordinator wiring for forward bridge-merge
+  - Hook in `_process_new_cycle` after `async_insert_cycle` now calls `async_merge_cycle_forward(cid)` on the live 30s tick
+  - `CycleStore.rollback_last_cycles(n)` pops `n` entries (n = `absorbed` ∈ {0,1,2}) and decrements `cycles_total`, `cycles_today`, `cycles_{mode}`
+  - `good_cycles_today` / `bad_cycles_today` intentionally untouched (`score_and_count` ran pre-merge)
+  - Keeper feature-vector not regenerated over extended span (optie A; candidate v1.13.0 improvement)
+  - 11 tests: 4 `rollback_last_cycles` unit + 7 coordinator integration (simple merge, bridge merge, no-merge, transient skip, exception path, cid-None guard, counter coherence across absorbed ∈ {0,1,2})
+- **#132** — DHW thermal cascade prefers `flow_dt` over `power_cop` (R486)
+  - `compute_thermal_power_live()` gains additive `mode` kwarg (default `"heating"`) — backward-compatible across all callers
+  - `mode == "dhw"` checks `flow_dt` first: R4T is the physical cold side for both heating and DHW; user-configured COP is heating-biased and overestimates DHW thermal (R486)
+  - heating / cooling / unknown keep original cascade order (`power_cop` first)
+  - Bug 1 (issue claims R5T is cold side) **refuted** by live prod 1 capture 2026-10-26 — R4T is correct
+  - Bug 2 **confirmed**: DHW cycle 84 evidence `thermal_kw=0.0` with `cop=1.985` (impossible) via `power_cop` path
+  - New `engine/physics.py`: `get_physical_cop_ceiling(mode, lwt, outdoor)` standalone Carnot primitive (R452); cascade wiring deferred to #123 (blocked by #127)
+  - 8 tests in `tests/test_v1129_132_thermal_mode.py`; 2 fixtures updated (`test_feat2_thermal_power_live.py` ×2, `test_r216_datasnapshot.py` ×1)
+- **#156** — Idempotent `_migrate_entity_ids` for partial migrations
+  - Safe re-run when only `entity_id` differs; unique_id + translation_key preserved
+  - 3 tests in `tests/test_v1129_entity_mig_idempotent.py`
+- **#157** — Historical `cop_sample_count` correction (#133b)
+  - Migration `async_migrate_to_v1_12_5_sample_count_fix` (after v18 data migrations)
+  - Heuristic: `stored > real_matched × 1.5` → UPDATE (relative, not duration-based)
+  - Marker `data_migration_v1_12_5_sample_count_fix` with `completed_ts`
+  - 5 tests in `tests/test_v1129_sample_count_fix.py`
+### Closed
+- **#133** (umbrella) — #133a (v1.12.5 forward COUNT) + #133b (v1.12.9 historical) both shipped
+- **#136** — tracked via PR #155
+
+## [1.12.8] — 2026-10-25
+### Fixed
+- **Reconfigure failure during source offline window** - when the user triggered reconfigure while `sensor.althermasensors` was momentarily `unavailable` or had empty attributes (e.g., during an the upstream reboot, WiFi/MQTT reconnect, or right after an HA restart), the code called `missing_required({})` which returned all 12 required attributes as missing. The resulting UX message was misleading - "required attributes missing" - when the real problem was "sensor is offline, try again in 30-60s".
+  - New guards: `source_offline` (state is unavailable/unknown) and `source_empty` (state is Online but attributes is empty).
+  - Existing `missing_attributes` path now includes `len(attrs)` and `last_updated` in the log for future diagnosis.
+  - `entity_not_found` path unchanged.
+  - **Not a v1/v2 the upstream compat issue** - v1 and v2 both publish all 12 required attributes when the sensor is online (verified against prod 2 v1 dump 2026-10-25).
+Refs: reported via prod 2 (v1 the upstream) log 2026-10-25T22:00:47 local. Setup wizard hardening deferred to #141 (v1.12.9).
+
+## [1.12.7] — 2026-10-25
+### Fixed
+- **the upstream beta compatibility (#150)** — `R1T-Outdoor air temp.` prefix format was bypassed by `cycle_detector.update()` and `coordinator._snap_attr()` when called with raw attrs (bypassing `read()`). Result: `outdoor_mean: None` in all `cop_curve_recent` points, `stooklijn_advies.buckets` stuck on `unknown`, `cop_degradatie_week.bins_used` empty. Fix: apply `build_compat_view()` at both entry points (idempotent, safe when `read()` already applied).
+- **ERGA D ECH2O config flow (#150)** — HPSU inlet label `[HPSU] Tr return Temp (R4T)` not aliased. Setup wizard raised `missing_attributes`. Alias added.
+- **EPRA D / ERGA D ECH2O lwt_before_buh (#150)** — HPSU label `[HPSU] Tv inflow Temp (R1T)` (double-space, handled by `normalize_key`) not aliased. Alias added.
+- **DEFAULT.h fallbacks (#150)** — `Inlet temperature(R4T)` and `DHW temperature(R5T)` shorter forms not aliased. Aliases added.
+### Docs
+- **README — Supported models & the upstream attributes** — new section documenting the 12 required attributes, how to enable them in the the upstream web UI, 39 supported model families, known limitations (Altherma 4, ERGA/EPRA D ECH2O HPSU, Hybrid, LT_EBLQ 5-7kW Monobloc, Mini chiller EWAQ), and not-supported (HT protocol S, PROTOCOL_S, PROTOCOL_S_ROTEX).
+- **README cleanup** — removed outdated `## What's new` and `## Version history` sections. Full version history now lives in `CHANGELOG.md` only.
+### Tests
+- 19 new tests in `tests/test_outdoor_temp_fallback.py` — prefix, suffix, HPSU inlet, HPSU lwt_before_buh, DEFAULT fallbacks, decoy rejection (R1T/R4T/R5T non-canonical labels), placeholder handling, detector runtime with prefix attrs.
+### Coverage source
+- 39 root the upstream beta model definitions indexed; 401 unique labels (active + commented templates)
+- 33/39 use `R1T-Outdoor air temp.` (prefix format)
+- 32/39 use `Inlet water temp.(R4T)` (suffix)
+- 34/39 use `DHW tank temp. (R5T)` (suffix)
+- ERGA D ECH2O is the only model using HPSU labels for both R4T and R1T
+Fixes #150 · Refs #117
+
+## [1.12.6] — 2026-10-25
+### Dashboard Cards
+- **New: Daily Summary Tabbed** — 5-tab Lovelace card (opt-in, no code changes)
+  - `Overview` — HP model hero, quality ring, mode split, best/worst day, sparkline trends
+  - `Quality` — adaptive Y-axis (auto-scales to 60-100 when all data high, removes dead space)
+  - `Cycles` — stacked per-mode daily bars, day totals, stats strip
+  - `Duration` — runtime bars with p95 capping and clipping markers
+  - `Events` — BUH/Defrost/Total counts (3 rows) + ratio chart with 15%/35% reference lines
+  - Popup details on every interactive element (bars, dots, tiles, stats, hero, best/worst)
+  - Persistent tab + window state across 30s tick updates
+  - 5 configurable variables: `lang_override`, `default_tab`, `default_window`, `chart_height`, `show_hints`
+  - Works with Dutch entity IDs (`recent_dagoverzicht`, `wp_specs`, `cyclus_status`, `ontdooiingen_vandaag`, ...)
+  - Works with custom entry names (`sensor.warmtepomp_recent_dagoverzicht`)
+  - Automatic `hass.language` detection with optional manual override
+- **Root README showcase redesign** — tabbed card now features as primary showcase with hero layout, 5 feature bullets, and CTA buttons (Download YAML + Full docs)
+- **dashboard/README.md** — split into Featured Card (tabbed, 480px) + Other cards (existing 3, 320px) sections
+- **Card README** — quick nav anchors, linked YAML download with Raw/save hint
+### Notes
+- **Dashboard-only release** — no integration code changes
+- **Backwards compatible** — dashboard cards are opt-in; no forced changes for existing users
+- **No fleet action required** — users can stay on v1.12.5 if they don't want the new card
+- **HACS notification** — version bump triggers update notification in HACS for v1.12.5 users
+### Still validating
+- **#125 kmeans scheduling** — fase A (scheduler wiring smoke-test) on Monday 2026-10-26 04:05 local; fase B (weekly retrain validation) on Sunday 2026-11-01 04:05 local. Neither is affected by this dashboard release.
+
+## [1.12.5] - 2026-10-25
+### Added
+- `_sample_aggregates(start, end, mode=None, exclude_artifacts=False)`:
+  optional mode filter and artifact exclusion. Backward-compatible —
+  existing migration callsites (which pass only start/end) unchanged.
+- `_cop_confidence` reformulated as pure count-based 4-tier scale:
+  `none` (0-2) / `low` (3-5) / `medium` (6-11) / `high` (12+).
+  12 samples at 300s cadence = 1h steady-state, statistically robust.
+### Changed
+- Forward cycle-close now writes real `COUNT(*)` from `cop_samples`
+  (mode-filtered) into `cycles.cop_sample_count`, replacing the
+  tick counter (`duration_s / 30`) that inflated counts ~10x (#133).
+- `cycles.cop_avg` on the forward path remains **power-weighted**
+  from live ticks (correct thermodynamic integration: sum Q / sum P
+  over the cycle). DB `AVG(cop)` is used only when no live ticks
+  were accumulated (fallback for restart/reload cases).
+### Fixed
+- `cop_sample_count` no longer mislabels short dense cycles as
+  "high" confidence and long sparse cycles as "low" — the previous
+  formula divided `duration_s` by 30 which conflated tick count
+  with statistical confidence (#133).
+- `cop_confidence` "medium" tier now reachable (was documented but
+  unreachable in code — only `none`/`low`/`high` could be produced).
+- Cycle detector stuck in wrong mode when restored from a stale
+  snapshot. `_should_split` unconditionally returned `False` when
+  `mode == "dhw"`, so DHW cycles could only close via compressor-off,
+  pump-off, or the 4h `MAX_CYCLE_DURATION_S` hard-cap. Added a
+  reverse-split for `dhw` -> `heating`/`cooling` after `MODE_DEBOUNCE_S`
+  (60s) when source reports steady-state heating/cooling. Reuses
+  existing `_pending_mode` / `_pending_mode_since` fields; no schema
+  change. (#144)
+### Corrections to prior release
+- v1.12.4 release notes stated "cop_sample_count and cop_avg now
+  computed from real COUNT(*)/AVG(cop)". That was true only for the
+  **backfill** path (Amend 7, R445a-c, R446b). The forward live path
+  in `_collect_cycle_averages` was not updated and continued using
+  tick-based `cop_sample_count`. v1.12.5 closes this gap.
+### Known limitations
+- Historical cycles with tick-inflated `cop_sample_count` require
+  the #133b one-shot migration to correct; tracked separately.
+- `DEFAULT_COP_SAMPLE_INTERVAL_SECONDS` = 600 but effective observed
+  cadence is ~340s due to `power_stable` + `data_quality` filters.
+  Cadence tuning deferred to v1.13.0.
+
+## [1.12.4] - 2026-10-24
+### Added
+- Schema v18: 6 new columns (mode_original + is_transition_artifact on
+  cop_samples; mode_original, parent_cycle_id, is_dhw_tail, is_reconstructed
+  on cycles) + 2 indices.
+- Migration async_migrate_to_v18: DHW historical backfill with 8 amendments:
+  - R445e: dynamic Carnot gate (0.55 x Carnot, not absolute > 11)
+  - R445a-c: 3-shape classifier (relabel/split/mark tail)
+  - R445d: in-cycle unknown samples relabeled to cycle mode
+  - R446: synthesis of orphan DHW runs (>=15min, gap <=15min)
+  - R446b: merge adjacent same-mode splits (gap < 120s)
+  - Amend 7: aggregate backfill for cycles with NULL cop_sample_count
+  - R447: cop_hourly DELETE+rebuild for affected hours (fixes partial-hour bug)
+  - R448: daily_summary rebuild for affected days
+- ATTR_DHW_TANK_TEMP constant ("DHW tank temp. (R5T)") - verbatim, no
+  substring match, protects against prod-1-only decoy key.
+### Changed
+- cop_sample_count and cop_avg now computed from real COUNT(*)/AVG(cop)
+  on cop_samples (never from cached tick count). Related to #133.
+- cop_hourly n_samples computed from real COUNT(*) (excludes transition
+  artifacts).
+### Fixed
+- Historical DHW samples reclassified (fleet: 68 in-cycle unknowns).
+- COP artifacts flagged by dynamic Carnot threshold (fleet: 247 samples).
+- Orphan DHW cycles synthesized (fleet: 13 events).
+- Split cycles merged (fleet: 100 total; 37+31+32 per prod).
 - cop_hourly partial-hour rows corrected (fixes #130).
 - daily_summary rebuilt from corrected cycles.
 ### Known limitations
