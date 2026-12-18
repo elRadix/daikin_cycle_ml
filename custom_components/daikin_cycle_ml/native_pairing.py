@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 import voluptuous as vol
@@ -42,7 +42,7 @@ _OPERATIONS = {
     ("espaltherma_v2", "heating_target"): ("mqtt", "number", "target"),
     ("espaltherma_v2", "hot_water_target"): ("mqtt", "number", "target"),
 }
-CHOICES = tuple(f"{backend}:{operation}" for backend, operation in _OPERATIONS)
+CHOICES = tuple(f"{backend}-{operation}" for backend, operation in _OPERATIONS)
 
 
 @dataclass
@@ -57,7 +57,7 @@ class Review:
 def _review(hass: HomeAssistant) -> Review:
     if KEY not in hass.data:
         hass.data[KEY] = Review(Store(hass, 1, KEY, private=True, atomic_writes=True))
-    return hass.data[KEY]
+    return cast(Review, hass.data[KEY])
 
 
 def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str]) -> dict[str, Any]:
@@ -138,9 +138,12 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
         else:
             pick = {field: request[field] for field in ("backend", "operation", "target", "feedback")}
             route = _snapshot(hass, entry, pick)
+            # A removed DCM installation no longer owns a read-only review.
+            # Keep disabled/reconfigured entries reserved until explicitly unlinked.
+            installations = {other.entry_id for other in hass.config_entries.async_entries(DOMAIN)}
             require(not any(
                 choice["device"] == route["device"]
-                for other, choices in data.items() if other != entry.entry_id
+                for other, choices in data.items() if other != entry.entry_id and other in installations
                 for choice in choices.values()), "another_installation_uses_route")
             if action == "review":
                 token = uuid4().hex

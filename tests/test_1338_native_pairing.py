@@ -1,11 +1,14 @@
 """Verify separately registered adapter reviews without equipment effects."""
+import json
+import re
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.const import DOMAIN
-from custom_components.daikin_cycle_ml.native_pairing import COMMAND, KEY, administer
+from custom_components.daikin_cycle_ml.native_pairing import CHOICES, COMMAND, KEY, administer
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.planner_automation import async_register_planner_automation
 from homeassistant.exceptions import Unauthorized
@@ -179,22 +182,58 @@ async def test_options_flow_checks_physical_connection_without_reload(hass):
     from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLOptionsFlow
 
     entry, _, _ = _setup(hass)
+    hass.config_entries.async_update_entry(entry, options={"retention_days": 14})
     _, _, pick = _onecta(hass)
     flow = DaikinCycleMLOptionsFlow()
     flow.hass, flow.handler, flow.flow_id = hass, entry.entry_id, "pairing-flow"
     assert "native_pairing" in (await flow.async_step_init())["menu_options"]
     assert (await flow.async_step_native_pairing_confirm())["reason"] == "native_pairing_expired"
     assert (await flow.async_step_native_pairing())["step_id"] == "native_pairing"
-    data = {"route": "onecta:heating_offset", "target": pick["target"], "feedback": pick["feedback"]}
+    data = {"route": "onecta-heating_offset", "target": pick["target"], "feedback": pick["feedback"]}
     result = await flow.async_step_native_pairing({**data, "feedback": data["target"]})
     assert result["errors"]["base"] == "native_pairing_unverified"
     assert (await flow.async_step_native_pairing(data))["step_id"] == "native_pairing_confirm"
     denied = await flow.async_step_native_pairing_confirm({"same_physical_pump": False})
     assert denied["errors"]["same_physical_pump"] == "native_pairing_confirm_required"
     result = await flow.async_step_native_pairing_confirm({"same_physical_pump": True})
-    assert result["type"] == "create_entry" and result["data"] is None
+    assert result["type"] == "create_entry" and result["data"] == entry.options == {"retention_days": 14}
     assert (await administer(hass, entry, "owner", {"action": "list"}))["routes"][0]["can_write"] is False
     await flow.async_step_native_pairing(data)
     hass.states.async_remove(data["feedback"])
     result = await flow.async_step_native_pairing_confirm({"same_physical_pump": True})
     assert result["reason"] == "native_pairing_expired"
+
+
+async def test_removed_installation_does_not_permanently_reserve_a_reviewed_adapter(hass):
+    original, _, _ = _setup(hass)
+    _, _, pick = _onecta(hass)
+    await administer(hass, original, "owner", await _choose(hass, original, pick))
+
+    replacement = MockConfigEntry(domain=DOMAIN, data=dict(original.data))
+    replacement.add_to_hass(hass)
+    with pytest.raises(Blocked, match="another_installation_uses_route"):
+        await _choose(hass, replacement, pick)
+
+    from homeassistant.config_entries import ConfigEntryDisabler
+
+    await hass.config_entries.async_set_disabled_by(original.entry_id, ConfigEntryDisabler.USER)
+    with pytest.raises(Blocked, match="another_installation_uses_route"):
+        await _choose(hass, replacement, pick)
+
+    await hass.config_entries.async_remove(original.entry_id)
+    assert hass.config_entries.async_get_entry(original.entry_id) is None
+    hass.data.pop(KEY)
+    fresh_review = await _choose(hass, replacement, pick)
+    confirmed = await administer(hass, replacement, "owner", fresh_review)
+    assert confirmed["routes"][0]["can_write"] is False
+    assert confirmed["routes"][0]["status"] == "needs_commissioning"
+
+
+def test_route_selector_has_valid_localized_values():
+    """The locale option keys must match the selector and be Hassfest-safe."""
+    root = Path(__file__).parents[1] / "custom_components" / "daikin_cycle_ml"
+    for path in (root / "strings.json", *(root / "translations" / f"{language}.json"
+                                         for language in ("en", "nl", "fr", "it"))):
+        options = json.loads(path.read_text(encoding="utf-8"))["selector"]["native_pairing_route"]["options"]
+        assert set(options) == set(CHOICES), path
+        assert all(re.fullmatch(r"[a-z0-9][a-z0-9_-]*[a-z0-9]", key) for key in options), path

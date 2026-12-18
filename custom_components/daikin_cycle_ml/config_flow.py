@@ -1459,7 +1459,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
 
         errors = {}
         if user_input is not None:
-            backend, operation = user_input["route"].split(":", 1)
+            backend, operation = user_input["route"].split("-", 1)
             pick = {"backend": backend, "operation": operation,
                     "target": user_input["target"], "feedback": user_input["feedback"]}
             try:
@@ -1503,7 +1503,9 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 except (ValueError, KeyError, TypeError, OSError, OverflowError):
                     return self.async_abort(reason="native_pairing_expired")
                 self._pairing_request = None
-                return self.async_create_entry(title="", data=None)
+                # Pairing lives in its private store; completing this options
+                # flow gives HA the unchanged options (no update or reload).
+                return self.async_create_entry(title="", data=dict(self.config_entry.options))
         return self.async_show_form(
             step_id="native_pairing_confirm", errors=errors, last_step=True,
             description_placeholders={"target": request["target"], "feedback": request["feedback"]},

@@ -2080,10 +2080,10 @@
   "selector": {
     "native_pairing_route": {
       "options": {
-        "onecta:heating_offset": "Onecta · Correzione curva climatica",
-        "onecta:hot_water_boost": "Onecta · Boost acqua calda",
-        "espaltherma_v2:heating_target": "ESPAltherma v2 · Temperatura acqua di mandata",
-        "espaltherma_v2:hot_water_target": "ESPAltherma v2 · Temperatura acqua calda"
+        "onecta-heating_offset": "Onecta · Correzione curva climatica",
+        "onecta-hot_water_boost": "Onecta · Boost acqua calda",
+        "espaltherma_v2-heating_target": "ESPAltherma v2 · Temperatura acqua di mandata",
+        "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Temperatura acqua calda"
       }
     },
     "alert_kind": {

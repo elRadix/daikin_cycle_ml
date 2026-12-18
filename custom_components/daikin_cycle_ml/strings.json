@@ -1368,10 +1368,10 @@
   "selector": {
     "native_pairing_route": {
       "options": {
-        "onecta:heating_offset": "Onecta · Heating curve offset",
-        "onecta:hot_water_boost": "Onecta · Hot-water boost",
-        "espaltherma_v2:heating_target": "ESPAltherma v2 · Leaving-water target",
-        "espaltherma_v2:hot_water_target": "ESPAltherma v2 · Hot-water target"
+        "onecta-heating_offset": "Onecta · Heating curve offset",
+        "onecta-hot_water_boost": "Onecta · Hot-water boost",
+        "espaltherma_v2-heating_target": "ESPAltherma v2 · Leaving-water target",
+        "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Hot-water target"
       }
     },
     "alert_kind": {

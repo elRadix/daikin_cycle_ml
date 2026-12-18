@@ -2080,10 +2080,10 @@
     "selector": {
     "native_pairing_route": {
       "options": {
-        "onecta:heating_offset": "Onecta · Décalage de la loi d’eau",
-        "onecta:hot_water_boost": "Onecta · Boost eau chaude",
-        "espaltherma_v2:heating_target": "ESPAltherma v2 · Consigne d’eau départ",
-        "espaltherma_v2:hot_water_target": "ESPAltherma v2 · Consigne eau chaude"
+        "onecta-heating_offset": "Onecta · Décalage de la loi d’eau",
+        "onecta-hot_water_boost": "Onecta · Boost eau chaude",
+        "espaltherma_v2-heating_target": "ESPAltherma v2 · Consigne d’eau départ",
+        "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Consigne eau chaude"
       }
     },
         "alert_kind": {

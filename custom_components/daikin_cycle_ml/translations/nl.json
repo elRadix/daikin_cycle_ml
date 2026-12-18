@@ -2080,10 +2080,10 @@
   "selector": {
     "native_pairing_route": {
       "options": {
-        "onecta:heating_offset": "Onecta · Stooklijncorrectie",
-        "onecta:hot_water_boost": "Onecta · Warmwaterboost",
-        "espaltherma_v2:heating_target": "ESPAltherma v2 · Doel aanvoerwater",
-        "espaltherma_v2:hot_water_target": "ESPAltherma v2 · Doel warm water"
+        "onecta-heating_offset": "Onecta · Stooklijncorrectie",
+        "onecta-hot_water_boost": "Onecta · Warmwaterboost",
+        "espaltherma_v2-heating_target": "ESPAltherma v2 · Doel aanvoerwater",
+        "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Doel warm water"
       }
     },
     "alert_kind": {
