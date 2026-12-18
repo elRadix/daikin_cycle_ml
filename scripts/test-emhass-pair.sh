@@ -22,12 +22,27 @@ DOCKER
 docker pull "$HA"
 common=(--cap-drop ALL --user "$(id -u):$(id -g)" -e HOME=/tmp -e PAIR_DIR=/pair
         -v "$PAIR_DIR:/pair:ro" -v "$PWD:/work:ro" -w /work --entrypoint python3)
+mkdir "$PAIR_DIR/replay"
 for variant in "" plain; do
 server=$(docker run -e EMHASS_PLAIN="$variant" -d --network none "${common[@]}" dcm-emhass:0.20.0 -B tests/emhass_live_server.py)
-docker run --rm -e EMHASS_PLAIN="$variant" --network "container:$server" "${common[@]}" -e PYTHONPATH=/work:/pair/deps "$HA" -B tests/ha_emhass_pair.py || {
+docker run --rm -e PUMP_REPLAY=/result/plan.json -v "$PAIR_DIR/replay:/result" -e EMHASS_PLAIN="$variant" --network "container:$server" "${common[@]}" -e PYTHONPATH=/work:/pair/deps "$HA" -B tests/ha_emhass_pair.py || {
   docker logs --tail 60 "$server"
   exit 1
 }
 docker rm -f "$server" >/dev/null
 server=
 done
+
+# Replay the real optimization against registered HA entities and mock drivers.
+docker build -t dcm-nco-replay -f - tests <<'DOCKER'
+FROM python:3.14
+COPY ha-native-overrides.txt /overrides.txt
+RUN pip install uv && uv pip install --system --override /overrides.txt \
+    pytest-homeassistant-custom-component==0.13.375 daikin-onecta==0.7.11 aiosqlite hypothesis
+DOCKER
+docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp -e TZ=UTC -e PUMP_REPLAY=/result/plan.json -v "$PAIR_DIR/replay:/result:ro" \
+  -v "$PWD:/work:ro" -w /work dcm-nco-replay python -B -c \
+  'from tests.run_ha_native_matrix import pytest; raise SystemExit(pytest.main())' \
+  -p no:cacheprovider --timeout=180 --tb=short \
+  -o addopts="" -q tests/test_emhass_loop.py

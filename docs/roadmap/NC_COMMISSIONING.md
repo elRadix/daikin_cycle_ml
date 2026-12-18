@@ -41,6 +41,14 @@ choose native control.
   If a command is uncertain, check the device locally. Do not retry or
   enable a second controller. See [recovery](NC_UNATTENDED.md).
 
+## EMHASS power feedback
+
+The optional [closed-loop heating setting](../EMHASS_BRIDGE.md#optional-closed-loop-heating)
+compares measured pump watts with a matched heating slot. It can request a
+single 1 K correction within the existing Comfort Trim limits. Ask binds approval
+to that solve and slot. Act requests a return when the demand ends. Independent
+device feedback remains required in addition to the electrical power meter.
+
 ## Reviewing a request in Planner
 
 Control refreshes private details for administrators while open. Verify

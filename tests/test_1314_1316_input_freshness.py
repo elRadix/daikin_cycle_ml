@@ -5,7 +5,7 @@ import pytest
 
 from custom_components.daikin_cycle_ml.coordinator import latest_source_report
 from custom_components.daikin_cycle_ml.const import (
-    ATTR_INV_FREQUENCY_RPS, V2_STATS_HEAT_KEY, V2_STATS_KEY, V2_STATS_KEY_TYPO,
+    ATTR_INLET_WATER_R4T, ATTR_INV_FREQUENCY_RPS, ATTR_LW_SETPOINT, V2_STATS_HEAT_KEY, V2_STATS_KEY, V2_STATS_KEY_TYPO,
 )
 from custom_components.daikin_cycle_ml.engine.espaltherma_v2.slug import make_json_key
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
@@ -43,6 +43,39 @@ async def test_auto_freshness(hass, split_age, mono_age, paired, mono_state, cho
         assert (V2_STATS_KEY_TYPO in choice.ind_attrs) is power
         if paired:
             assert choice.ind_attrs["Stats: Defrosts today"] == 4
+
+
+@pytest.mark.parametrize(("mono_age", "mono_state", "split_age", "missing", "paired", "chosen"), [
+    (600, "on", 0, ATTR_LW_SETPOINT, True, "individual"),
+    (-1, "on", 0, ATTR_LW_SETPOINT, True, "individual"),
+    (0, "unavailable", 0, ATTR_LW_SETPOINT, True, "individual"),
+    (600, "on", 0, ATTR_LW_SETPOINT, False, "monolithic"),
+    (600, "on", 600, ATTR_LW_SETPOINT, True, "monolithic"),
+    (600, "on", 0, ATTR_INLET_WATER_R4T, True, "monolithic"),
+    (0, "on", 0, ATTR_LW_SETPOINT, True, "monolithic"),
+])
+async def test_auto_stale_composite_does_not_win_on_coverage(
+    hass, mono_age, mono_state, split_age, missing, paired, chosen,
+):
+    c = _bare()
+    c.hass = hass
+    c._same_telemetry_device = lambda _: paired
+    now = float(int(time.time()))
+    attrs = {**_full_attrs(), ATTR_INV_FREQUENCY_RPS: 26}
+    assert missing in attrs
+    for label, value in attrs.items():
+        if label != missing:
+            hass.states.async_set(
+                c.individual_prefix + make_json_key(label), str(value), timestamp=now - split_age,
+            )
+    hass.states.async_set(c.source_entity, mono_state, {
+        **attrs, V2_STATS_HEAT_KEY: 6.0,
+    }, timestamp=now - mono_age)
+    choice = c._resolve_auto_source(now)
+    assert choice.chosen == chosen
+    if chosen == "individual":
+        assert missing not in choice.ind_attrs
+        assert V2_STATS_HEAT_KEY not in choice.ind_attrs
 
 
 async def test_external_cop_uses_its_own_report_for_history_and_cycle(hass):

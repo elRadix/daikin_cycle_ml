@@ -217,16 +217,23 @@ class NativeRuntime:
         async with self.lock:
             while self.dirty and self.current():
                 self.dirty = False
+                error_name = None
                 try:
-                    self.status = await self.scan()
+                    status = await self.scan()
                 except Exception as error:
                     # DB loss, cancellation of a device call or ambiguous ownership
                     # must never enable a second writer or leak private configuration.
-                    if self.status["phase"] != "recovery_required":
-                        _LOGGER.warning("Native control paused for recovery (%s)", type(error).__name__)
-                    self.status = {"mode": "off", "phase": "recovery_required"}
+                    error_name = type(error).__name__
+                    status = {"mode": "off", "phase": "recovery_required"}
 
-                self.ownership = native_notice.report(self.hass, self.entry.entry_id, self.ownership, self.status)
+                # The config entry starts unloading before HA cancels its tasks.
+                # A completed scan from that old generation owns no publication.
+                if not self.current():
+                    return
+                if error_name is not None and self.status["phase"] != "recovery_required":
+                    _LOGGER.warning("Native control paused for recovery (%s)", error_name)
+                self.status = status
+                self.ownership = native_notice.report(self.hass, self.entry.entry_id, self.ownership, status)
 
     async def inventory(self, cycle: Any) -> tuple[tuple[FeatureCopy, ...], dict[str, Any]]:
         from .control import discover_instances

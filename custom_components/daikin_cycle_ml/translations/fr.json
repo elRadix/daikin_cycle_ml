@@ -913,6 +913,8 @@
                     "mode": "Mode",
                     "dhw": "Inclure l’eau chaude",
                     "nco": "Limiter la régulation native",
+                    "closed_loop": "Suivre EMHASS avec la régulation NCO",
+                    "power": "Puissance de la pompe à chaleur",
                     "legacy_index": "Numéro de charge thermique",
                     "profile": "Inclure le puisage appris"
                 },
@@ -926,13 +928,15 @@
                     "mode": "Monitor lit les plans. Enrich adapte un modèle existant. Append ajoute une pompe absente pour une requête. Thermal battery utilise une charge numérotée. Reliez la programmation une fois sauf pour Monitor.",
                     "dhw": "Uniquement pour un ballon sanitaire confirmé en mode Enrich.",
                     "nco": "Autoriser seulement les corrections approuvées conformes au plan. Sans données, les nouvelles corrections sont bloquées.",
+                    "closed_loop": "Activez aussi la limitation native. Une correction de 1 K exige que puissance et confort concordent. Ask exige une approbation. Act peut rétablir la valeur automatiquement.",
+                    "power": "Choisissez le capteur en W ou kW du même appareil que le compteur dédié.",
                     "legacy_index": "Uniquement pour Thermal battery. Numérotation à partir de zéro. Seul le rendement change.",
                     "profile": "Nécessite un ballon sans profil de demande et l’eau chaude activée. Utilise 48 demi-heures."
                 }
             },
             "emhass_review": {
                 "title": "Vérifier la pompe à chaleur",
-                "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco}\n\n`{mapping}`\n\nValeurs initiales et proposées\n\n`{changes}`"
+                "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco} · Puissance de la pompe à chaleur {power}\n\n`{mapping}`\n\nValeurs initiales et proposées\n\n`{changes}`"
             },
             "emhass_test": {
                 "title": "Tester la connexion et configurer",

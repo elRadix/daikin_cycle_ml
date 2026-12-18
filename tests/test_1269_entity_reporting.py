@@ -69,18 +69,24 @@ async def test_delayed_individual_with_fresh_meter_and_composite(hass, freezer, 
         hass.states.async_set(c.power_sensor, "0.68", {"unit_of_measurement": "kW"})
         c._heat_loss = {"published": True, "ua_w_k": 360, "gains_w": 1600}
         c.data = snap = await c._async_update_data()
-        assert not snap.errors and snap.report_hold == "reports_out_of_window"
-        assert snap.quality_live is None and snap.quality_as_of == first.last_sample_ts
-        assert values["quality_today"](snap, c) == first.quality_live
+        assert not snap.errors
         assert values["electrical_power_estimated"](snap, c) == 680
         heat = values["thermal_power_live"](snap, c)
         balance = values["building_heat_balance"](snap, c)
         if linked:
-            assert heat > 0 and balance == pytest.approx(heat - 2.9, abs=0.01)
+            assert snap.report_hold is None
+            assert snap.source_entity_ids == (SRC,)
+            assert snap.last_success_ts > first.last_sample_ts
+            assert heat > 0 and balance is None
+            assert c._maybe_collect_cop_sample.await_count == 1
         else:
+            assert snap.report_hold == "reports_out_of_window"
+            assert snap.quality_live is None and snap.quality_as_of == first.last_sample_ts
+            assert values["quality_today"](snap, c) == first.quality_live
             assert heat is None and balance is None
-        assert snap.cop is None and snap.electrical_power_w is None
-        assert values["cop_degradation_status"](snap, c) is None
+            assert snap.cop is None and snap.electrical_power_w is None
+            assert values["cop_degradation_status"](snap, c) is None
+        c._maybe_collect_cop_sample.reset_mock()
         freezer.tick(150)
         c.data = stale = await c._async_update_data()
         assert stale.display_meter_w is None and not stale.display_balance

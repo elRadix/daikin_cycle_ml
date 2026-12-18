@@ -2774,18 +2774,26 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
         if now is None:
             now = time.time()
-        paired = (chosen == "individual" and bool(mono_attrs)
-                  and self._same_telemetry_device(ind_entity_ids))
+        paired = bool(mono_attrs) and self._same_telemetry_device(ind_entity_ids)
         mono_current = False
-        if paired and getattr(mono_state, "state", None) not in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        split_fallback = False
+        if paired:
             report = latest_source_report(self.hass.states, (self.source_entity,))
             age_limit = 4 * UPDATE_INTERVAL_SECONDS
-            mono_current = report > 0 and 0 <= now - report <= age_limit
-            if mono_current and not _detection_blocked(mono_missing, mono_attrs):
-                times = self._individual_report_times(ind_attrs, getattr(ind, "entity_ids", {}))
+            mono_available = getattr(mono_state, "state", None) not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+            mono_current = mono_available and report > 0 and 0 <= now - report <= age_limit
+            times = self._individual_report_times(ind_attrs, getattr(ind, "entity_ids", {}))
+            if chosen == "individual" and mono_current and not _detection_blocked(mono_missing, mono_attrs):
                 if any(t > 0 and not 0 <= now - t <= age_limit for t in times.values()):
                     chosen = "monolithic"
                     reason = "v2 reports outside freshness window; same-device composite is current"
+            elif (chosen == "monolithic"
+                  and (not mono_available or report > 0 and not mono_current)
+                  and not _detection_blocked(ind_missing, ind_attrs)
+                  and times and all(t > 0 and 0 <= now - t <= age_limit for t in times.values())):
+                chosen = "individual"
+                split_fallback = True
+                reason = "composite unavailable or outside freshness window; same-device v2 is current"
 
         # v2 wins on coverage tie unless the same-device fallback is needed.
         # Preserve native counters when both sources are verified to
@@ -2793,7 +2801,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # supplement the individual source, even on a coverage tie.
         supplemented = 0
         unavailable_hydraulic_inputs: list[str] = []
-        if chosen == "individual" and paired:
+        if chosen == "individual" and paired and not split_fallback:
             stale_power = () if mono_current else (V2_STATS_HEAT_KEY, V2_STATS_KEY, V2_STATS_KEY_TYPO)
             extra = {k: v for k, v in mono_attrs.items() if k not in ind_attrs and k not in stale_power}
             supplemented = len(extra)
