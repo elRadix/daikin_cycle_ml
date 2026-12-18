@@ -15,6 +15,7 @@ from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
 
+from .emhass_history import History
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
 from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_from_packets
 
@@ -113,6 +114,7 @@ class Bridge:
         self.scope = Scope(entry, cfg["load_index"], cfg["revision"])
         self.step = int(cfg["step_seconds"])
         self.counter: tuple[float, float, Any] | None = None
+        self.history = History(hass,entry,self.scope.revision,self.step)
         self.next_sync = 0.0
         self.synced_at: float | None = None
         self.latest: Plan | None = None
@@ -237,9 +239,12 @@ class Bridge:
             or state.attributes.get("restored")
         ):
             raise ValueError("unverified dedicated counter")
-        stamp = _utc_epoch(state.attributes["sample_utc"])
         value = float(state.state) / {"Wh": 1000, "kWh": 1}[state.attributes["unit_of_measurement"]]
         reset = state.attributes.get("last_reset")
+        if "sample_utc" not in state.attributes:
+            self.history.sample(state.last_reported.timestamp(),value,reset,now)
+            raise ValueError("HA report time supports estimates only")
+        stamp = _utc_epoch(state.attributes["sample_utc"])
         if not (
             0 <= value < 1e12
             and now - self.step <= stamp <= now
@@ -278,6 +283,8 @@ class Bridge:
                 pass
         try:
             start, value, stamp = self.meter(now)
+            if start not in self.conflicts:
+                self.history.add(start,value,True)
             if start in self.frozen:
                 sample = (value, stamp)
                 if self.readings.setdefault(start, sample) != sample:
@@ -323,12 +330,20 @@ class Bridge:
         if now >= self.last_clock:
             self.last_clock = now
             self.observe(now)
+        for key in self.conflicts:
+            self.history.rows.pop(int(key),None)
+            self.history.dirty = True
         planned = paired = studies = 0
+        series: list[dict[str, Any]] = []
         expected = actual = error = saved = euros = 0.0
         for start, (plan, slot) in self.frozen.items():
             if slot.end > now:
                 continue
             planned += 1
+            reading = self.history.rows.get(int(start))
+            series.append({"start":start,"plan":slot.power_w*self.step/3600000,
+                "meter":reading[0] if reading else None, "exact":bool(reading and reading[1]),
+                "reference":self.history.reference(start)})
             if start not in self.readings or start in self.conflicts:
                 continue
             kwh = self.readings[start][0]
@@ -345,7 +360,14 @@ class Bridge:
                 saved += baseline - kwh
                 euros += (baseline - kwh) * price
                 studies += 1
+        matched = [r for r in series if r["reference"] is not None and r["meter"] is not None]
         return {
+            "series":series,
+            "mapping": {"entry_id": self.scope.entry, "revision": self.scope.revision,
+                        "meter": self.cfg["meter"], "load_index": self.scope.load_index,
+                        "step_seconds": self.step},
+            "reference_slots":len(matched),
+            "reference_delta_kwh":sum(r["reference"]-r["meter"] for r in matched) if matched else None,
             "as_of": now,
             "planned_slots": planned,
             "paired_slots": paired,
@@ -378,6 +400,7 @@ class Bridge:
                 status = "unavailable"
             now = time.time()
             totals = self.report(now)
+            await self.history.flush()
             upcoming = [
                 {"start_utc": slot.start, "end_utc": slot.end, "watts": slot.power_w}
                 for slot in (self.latest.slots if self.latest else ())

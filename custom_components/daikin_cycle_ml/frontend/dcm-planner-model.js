@@ -13,13 +13,14 @@
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
-  const TABS = ["today", "plan", "water", "savings", "advice", "control", "settings"];     // #672 v2.0
+  const TABS = ["today", "plan", "water", "savings", "advice", "control", "emhass", "settings"];     // #672 v2.0
   const LEGACY = { actions: "plan" };                                  // YAML from 1.x keeps working
   const tabOf = (t) => LEGACY[t] || t;
   const PLANNED = ["dhw_reheat", "preheat", "coast", "solar_boost"];
   const BANDS = ["cheap", "expensive", "solar", "mild"];
   const SUFFIX = {
     plan: ["plan", "planning", "planification", "pianificazione"],
+    emhass: ["emhass"],
     savings: ["savings", "besparing", "economies", "risparmio"],
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
     dhw_usage: ["dhw_usage", "warmwaterverbruik", "consommation_d_eau_chaude", "consumo_di_acqua_calda"],   // #652 ph3
@@ -282,6 +283,11 @@
     m.waterClock = num(ui && ui.clock) ?? Date.now() / 1000;
     m.waterComfort = P.water ? P.water.comfortAdvice(
       ids.dhw_usage && hass.states[ids.dhw_usage], T.waterComfort, hass, lang, m.waterClock) : null;
+    const external = ids.emhass && hass.states[ids.emhass];
+    m.emhass = external?.attributes?.bridge;
+    if (m.emhass && ["unavailable", "unknown"].includes(external.state)) m.emhass = {status:"unavailable"};
+    if (m.emhass && (!st || num(st.attributes?.start)===null || num(st.attributes?.end)===null))
+      return Object.assign(m, {status:"external", tab:"emhass", tabs:["emhass"], hhmm:clock(hass,lang)});
     if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });
     const a = st.attributes || {};
     const control = ids.control && hass.states[ids.control];
@@ -307,6 +313,7 @@
     m.potential = P.views ? P.views.potentialModel(hass, ids) : null;
     if (rows.length || m.cost || m.potential) m.tabs.push("savings");
     if (m.advice.length) m.tabs.push("advice");
+    if (m.emhass) m.tabs.push("emhass");
     m.tabs.push("control");
     m.control = control && !["unknown", "unavailable"].includes(control.state) ? control : null;
     m.priceKind = a.price_kind;

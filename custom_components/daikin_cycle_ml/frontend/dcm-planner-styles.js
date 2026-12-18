@@ -9,6 +9,27 @@
 
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   P.styles = `
+    .em-section { padding: 4px 2px 12px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .em-section h3 { margin:20px 0 8px; font-size:1em; }
+    .em-section small,.em-section p,.em-axis { color:var(--secondary-text-color); line-height:1.55; }
+    .em-head,.em-axis,.em-key { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .em-head strong { font-size:1.2em; }
+    .em-key,.em-axis { font-size:.8em; margin:9px 0; }
+    .em-key span { border-left:8px solid var(--series,var(--primary-text-color)); padding-left:5px; }
+    .em-plan { --series:#3797df; }
+    .em-meter { --series:#139b81; }
+    .em-est { --series:#df932c; }
+    .em-bars { display:flex; align-items:stretch; height:132px; border-block:1px solid var(--divider-color); background:linear-gradient(transparent 49%,var(--divider-color) 50%,transparent 51%); }
+    .em-slot { flex:1; position:relative; display:flex; align-items:flex-end; justify-content:center; min-width:0; }
+    .em-slot i { width:42%; max-width:32px; border-radius:2px 2px 0 0; background:var(--series); }
+    .em-slot b { position:absolute; width:100%; border-top:2px solid var(--primary-text-color); }
+    .em-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr)); gap:8px; margin:8px 0; }
+    .em-grid div { padding:10px; border-radius:10px; background:var(--secondary-background-color); }
+    .em-grid strong { display:block; font-size:1.14em; }
+    .em-grid p { grid-column:1/-1; margin:0; }
+    .em-section summary { cursor:pointer; padding:10px 0; font-weight:600; }
+    .em-section table { width:100%; table-layout:fixed; font-size:.85em; text-align:right; }
+    .em-section td { border-bottom:1px solid var(--divider-color); padding-block:5px; }
     .head { display: flex; gap: 12px; align-items: center; padding: 12px 16px 10px; }
     .ic { width: 36px; height: 36px; border-radius: 10px; background: var(--dcm-accent, #0097E0); display: flex; align-items: center;
       justify-content: center; font-size: 18px; flex-shrink: 0; }

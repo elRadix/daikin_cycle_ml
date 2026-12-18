@@ -1,5 +1,7 @@
 # EMHASS external plan comparison (read-only verifier)
 
+See the [Home Assistant wizard](../EMHASS_BRIDGE.md#quick-start) for meter selection and setup. The historical median and approximate samples are display-only and cannot verify savings.
+
 Issue #656 separates optional learned-parameter export from plan comparison.
 The verifier compares a locally captured, pre-issued plan with independent,
 exactly paired observations. It does not own EMHASS, issue commands, count

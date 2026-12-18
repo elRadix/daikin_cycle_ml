@@ -346,7 +346,8 @@
                     "model_profile": "Profil du modèle",
                     "home_profile": "Profil du logement",
                     "energy": "Énergie",
-                    "trim_settings": "Préférences de confort (aperçu)"
+                    "trim_settings": "Préférences de confort (aperçu)",
+                    "emhass": "EMHASS"
                 },
                 "menu_option_descriptions": {
                     "device": "Capteurs, seuils de détection et confort",
@@ -360,7 +361,8 @@
                     "model_profile": "Vos valeurs de fiche technique et la plage compresseur apprise",
                     "home_profile": "Surface, type de logement, émetteurs, température de base",
                     "energy": "Solaire, prix, batterie, gaz et pointe P1, trouvés automatiquement",
-                    "trim_settings": "Consultez la copie P1/P2 séparée. La commande intégrée reste désactivée."
+                    "trim_settings": "Consultez la copie P1/P2 séparée. La commande intégrée reste désactivée.",
+                    "emhass": "Connecter EMHASS et comparer le plan au compteur"
                 }
             },
             "device": {
@@ -889,15 +891,48 @@
                     "notify_steps": "Préférence pour les messages relatifs à chaque réglage.",
                     "notify_problems": "Préférence pour les alertes en cas d’échec de la correction."
                 }
+            },
+            "emhass": {
+                "title": "EMHASS",
+                "menu_options": {
+                    "emhass_test": "Tester la connexion et configurer",
+                    "emhass_disconnect": "Déconnecter"
+                }
+            },
+            "emhass_test": {
+                "title": "Tester la connexion et configurer",
+                "description": "Vérifiez l’adresse HTTPS et confirmez que le compteur mesure uniquement cette pompe à chaleur. Suivant teste la connexion sans lancer de calcul. Réservez la synchronisation à un optimiseur isolé sans publication ni commande. Laissez les deux capteurs d’étude vides pour la comparaison historique.",
+                "data": {
+                    "origin": "Adresse HTTPS",
+                    "token": "Jeton API EMHASS",
+                    "meter": "Compteur électrique de la pompe à chaleur",
+                    "dedicated_meter_confirmed": "Ce compteur mesure uniquement cette pompe",
+                    "load_index": "Indice de charge de chauffage",
+                    "step_seconds": "Intervalle du plan",
+                    "sync": "Synchroniser le modèle toutes les 30 minutes",
+                    "isolated_optimizer": "Optimiseur isolé sans publication ni commande",
+                    "baseline": "Capteur de référence indépendant (facultatif)",
+                    "witness": "Capteur de contrôle et de confort (facultatif)"
+                }
+            },
+            "emhass_confirm": {
+                "title": "Connexion réussie",
+                "description": "Confirmez {origin}, charge {load}, compteur {meter}. Synchronisation active = {sync}. Enregistrer active le capteur EMHASS. La synchronisation remplace le dernier plan."
+            },
+            "emhass_disconnect": {
+                "title": "Déconnecter",
+                "description": "Supprimer la connexion, le jeton et l’historique de référence ? Le capteur d’export reste disponible."
             }
         },
         "error": {
             "invalid_profile": "Ces valeurs n'ont pas été enregistrées : {problem}",
-            "trim_limits": "Vérifiez les pas de réglage. La température minimale de départ ne peut pas dépasser le maximum."
+            "trim_limits": "Vérifiez les pas de réglage. La température minimale de départ ne peut pas dépasser le maximum.",
+            "emhass_failed": "Vérifiez HTTPS, le jeton, EMHASS 0.20.0 et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes."
         },
         "abort": {
             "trim_unavailable": "Aucune copie P1/P2 correspondante. Consultez le réglage de confort dans Planner et vérifiez que l’automatisation et la passerelle d’origine restent accessibles et inchangées.",
-            "trim_changed": "Impossible de vérifier ou d’enregistrer cette copie. Rouvrez les préférences et vérifiez les réglages actuels."
+            "trim_changed": "Impossible de vérifier ou d’enregistrer cette copie. Rouvrez les préférences et vérifiez les réglages actuels.",
+            "emhass_changed": "Le compteur a changé. Recommencez."
         }
     },
     "entity": {

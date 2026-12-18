@@ -13,7 +13,7 @@
  * Options (all optional):
  *   device_id:   heat pump device (when you have several)
  *   title:       card title
- *   default_tab: today | plan | water | savings | advice | control | settings (1.x "actions" = plan)
+ *   default_tab: today | plan | water | savings | advice | emhass | control | settings (1.x "actions" = plan)
  *   language:    '' (auto) | en | nl | fr | it
  */
 (function () {
@@ -146,7 +146,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.23.2";
+  const CARD_VERSION = "2.24.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];
@@ -270,7 +270,7 @@
         const cycle = ids.cycle_state && this._hass.states[ids.cycle_state];
         const liveFlags = ["source_stale", "defrost_active", "dhw_active"]
           .map((key) => this._hass.states[cycle?.attributes?.entity_map?.binary_sensor?.[key]]?.state);
-        const sig = JSON.stringify([this._hass.connected, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
+        const sig = JSON.stringify([this._hass.connected, ids.emhass, this._hass.states[ids.emhass]?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
           cycle?.last_reported, liveFlags, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (weather?.last_updated || "-") + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");

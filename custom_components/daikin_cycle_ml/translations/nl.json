@@ -346,7 +346,8 @@
           "model_profile": "Modelprofiel",
           "home_profile": "Woningprofiel",
           "energy": "Energie",
-          "trim_settings": "Comfortcorrectie (voorbeeld)"
+          "trim_settings": "Comfortcorrectie (voorbeeld)",
+          "emhass": "EMHASS"
         },
         "menu_option_descriptions": {
           "device": "Sensoren en cyclusdetectie-drempels",
@@ -360,7 +361,8 @@
           "model_profile": "Eigen datasheetwaarden en het geleerde compressorbereik",
           "home_profile": "Vloeroppervlakte, type woning, afgifte, ontwerptemperatuur",
           "energy": "Zonnepanelen, prijzen, thuisbatterij, gas en P1-piek, automatisch gevonden",
-          "trim_settings": "Bekijk de aparte P1/P2-kopie. De ingebouwde regeling blijft uit."
+          "trim_settings": "Bekijk de aparte P1/P2-kopie. De ingebouwde regeling blijft uit.",
+          "emhass": "EMHASS verbinden en het verwarmingsplan met de meter vergelijken"
         }
       },
       "device": {
@@ -889,15 +891,48 @@
           "notify_steps": "Voorkeur voor meldingen over afzonderlijke stappen.",
           "notify_problems": "Voorkeur voor waarschuwingen bij mislukte correcties."
         }
+      },
+      "emhass": {
+        "title": "EMHASS",
+        "menu_options": {
+          "emhass_test": "Verbinding testen en instellen",
+          "emhass_disconnect": "Verbinding verbreken"
+        }
+      },
+      "emhass_test": {
+        "title": "Verbinding testen en instellen",
+        "description": "Controleer het HTTPS-adres en bevestig dat de meter alleen deze warmtepomp meet. Volgende test de verbinding zonder optimalisatie. Synchroniseer alleen met een aparte optimizer zonder publicatie of aansturing. Laat beide studiesensoren leeg voor de automatische historische vergelijking.",
+        "data": {
+          "origin": "HTTPS-adres",
+          "token": "EMHASS API-token",
+          "meter": "Elektriciteitsmeter warmtepomp",
+          "dedicated_meter_confirmed": "Deze meter meet alleen deze warmtepomp",
+          "load_index": "Nummer van de verwarmingslast",
+          "step_seconds": "Tijdstap",
+          "sync": "Geleerd model elke 30 minuten synchroniseren",
+          "isolated_optimizer": "Aparte optimizer zonder publicatie of aansturing",
+          "baseline": "Onafhankelijke referentiesensor (optioneel)",
+          "witness": "Sensor voor uitvoering en comfort (optioneel)"
+        }
+      },
+      "emhass_confirm": {
+        "title": "Verbinding geslaagd",
+        "description": "Bevestig {origin}, last {load}, meter {meter}. Synchronisatie actief = {sync}. Opslaan activeert de EMHASS-sensor. Synchronisatie vervangt het laatste plan."
+      },
+      "emhass_disconnect": {
+        "title": "Verbinding verbreken",
+        "description": "Verbinding, token en lokale referentiehistoriek verwijderen? De exportsensor blijft beschikbaar."
       }
     },
     "error": {
       "invalid_profile": "Deze waarden zijn niet opgeslagen: {problem}",
-      "trim_limits": "Controleer de stapgrootte en zorg dat de minimale aanvoertemperatuur niet hoger is dan de maximale."
+      "trim_limits": "Controleer de stapgrootte en zorg dat de minimale aanvoertemperatuur niet hoger is dan de maximale.",
+      "emhass_failed": "Controleer HTTPS-adres, token, EMHASS 0.20.0, aparte meter en instellingen. Synchronisatie vereist een aparte optimizer met last 0 en stappen van 30 minuten."
     },
     "abort": {
       "trim_unavailable": "Geen overeenkomende P1/P2-kopie beschikbaar. Bekijk de comfortcorrectie in Planner en controleer of de oorspronkelijke automatisering en de bridge nog beschikbaar en ongewijzigd zijn.",
-      "trim_changed": "De kopie kon niet worden gecontroleerd of opgeslagen. Open de voorkeuren opnieuw en controleer de huidige instellingen."
+      "trim_changed": "De kopie kon niet worden gecontroleerd of opgeslagen. Open de voorkeuren opnieuw en controleer de huidige instellingen.",
+      "emhass_changed": "De meter is gewijzigd. Start opnieuw."
     }
   },
   "entity": {

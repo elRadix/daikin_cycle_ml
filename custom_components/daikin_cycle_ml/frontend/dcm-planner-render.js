@@ -277,9 +277,39 @@
       }).join("") + "</ul></section>";
   }
 
+  function emhassView(m) {
+    const b = m.emhass, t = m.T.em, fmt = (v, unit = " kWh") =>
+      Number.isFinite(v) ? v.toLocaleString(m.lang, {maximumFractionDigits: 3}) + unit : "—";
+    const metric = (label, value) => `<div><small>${label}</small><strong>${value}</strong></div>`;
+    const rows = Array.isArray(b.series) ? b.series.slice(-288) : [];
+    const hh = ts => Number.isFinite(ts) && Math.abs(ts)<1e11 ? m.hhmm(ts) : "—";
+    const max = Math.max(.001, ...rows.flatMap(r => [r.plan, r.meter, r.reference]).filter(Number.isFinite));
+    const bar = (v, cls) => Number.isFinite(v) ? `<i class="${cls}" style="height:${Math.max(1,100*v/max)}%"></i>` : "";
+    const graph = rows.map(r => {
+      const label = `${hh(r.start)} · ${t.plan} ${fmt(r.plan)} · ${r.exact ? t.actual : t.estimate} ${fmt(r.meter)} · ${t.base} ${fmt(r.reference)}`;
+      return `<div class="em-slot" title="${label}" aria-label="${label}" role="img">${bar(r.plan,"em-plan")}${bar(r.meter,r.exact ? "em-meter":"em-est")}${Number.isFinite(r.reference) ? `<b style="bottom:${100*r.reference/max}%"></b>` : ""}</div>`;
+    }).join("");
+    const head = `<div class="em-head"><strong>EMHASS</strong><span>${b.status==="captured" ? t.connected : t.offline}</span></div>`;
+    const totals = metric(t.plan,fmt(b.planned_paired_kwh)) + metric(t.actual,fmt(b.observed_paired_kwh))
+      + metric(t.pairs,fmt(b.paired_slots,"") + " / " + fmt(b.planned_slots,"")) + metric(t.error,fmt(b.energy_mae_kwh_per_slot));
+    const money = b.verified_slots>0 ? metric(t.verified,fmt(b.saved_kwh)) + metric(t.value,fmt(b.saved_eur," €"))
+      + metric(t.slots,fmt(b.verified_slots,"")) : `<p>${t.none}</p>`;
+    const series = graph ? `<div class="em-key"><span class="em-plan">${t.plan}</span><span class="em-meter">${t.actual}</span><span class="em-est">${t.estimate}</span><span>${t.base}</span></div>
+      <div class="em-bars">${graph}</div><div class="em-axis"><span>${hh(rows[0].start)}</span><span>${fmt(max)}</span><span>${hh(rows.at(-1).start)}</span></div>
+      <details><summary>${t.details}</summary><table><thead><tr><th></th><th>${t.plan}</th><th>${t.actual}*</th><th>${t.base}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${hh(r.start)}</td><td>${fmt(r.plan,"")}</td><td>${!r.exact && Number.isFinite(r.meter)?"≈ ":""}${fmt(r.meter,"")}</td><td>${fmt(r.reference,"")}</td></tr>`).join("")}</tbody></table><small>* ≈ ${t.estimate}</small></details>` : `<p>${t.wait}</p>`;
+    const next = b.status==="captured" && Array.isArray(b.plan) ? b.plan.slice(0,576).map(r =>
+      `<tr><td>${hh(r.start_utc)} – ${hh(r.end_utc)}</td><td>${fmt(r.watts," W")}</td></tr>`).join("") : "";
+    return `<section class="em-section">${head}<small>${b.sync_enabled ? t.sync : t.read} · ${t.last} ${hh(b.generated)}</small>
+      <h3>${t.title}</h3>${series}<div class="em-grid">${totals}</div>
+      <h3>${t.history}</h3><div class="em-grid">${metric(t.diff,fmt(b.reference_delta_kwh))}${metric(t.slots,fmt(b.reference_slots,""))}</div><small>${t.explain}</small>
+      <h3>${t.study}</h3><div class="em-grid">${money}</div>
+      ${next ? `<details><summary>${t.next}</summary><table><tbody>${next}</tbody></table></details>` : ""}</section>`;
+  }
+
   function render(m) {
     const T = m.T, esc = P.model.esc;
     let h = header(m);
+    if (m.status === "external") return h + emhassView(m);
     if (m.status === "no_entity") return h + `<div class="body"><div class="note warn">${esc(T.no_entity)}</div></div>`;
     if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
     // The slot stays mounted so an asynchronous invitation cannot replace a focused tab panel.
@@ -288,6 +318,7 @@
     if (m.tab === "today") h += m.today ? P.today.render(m) : tiles(m);
     else if (m.tab === "plan") h += m.plan ? (P.plan?.render(m) ?? P.views.renderPlan(m)) : actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);
+    else if (m.tab === "emhass") h += emhassView(m);
     else if (m.tab === "savings") h += m.sv ? P.views.renderSavings(m) : savingsTable(m);
     else if (m.tab === "advice") h += P.views.renderAdvice(m);
     else if (m.tab === "control") h += P.control.render(m);

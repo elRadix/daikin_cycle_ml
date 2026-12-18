@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.24.0] - Unreleased
+
+- Show the connected EMHASS schedule, metered intervals, historical reference
+  and independent savings evidence in a dedicated tab (#656, #877).
+
 ## [2.23.1] - 2026-12-18
 
 ### Fixed

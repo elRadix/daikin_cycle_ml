@@ -39,7 +39,7 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
         for sub in ("td", "pl", "s2"):
             assert set(out["i18n"][k][sub]) == set(out["i18n"]["en"][sub]), (k, sub)
         assert set(out["i18n"][k]["td"]["kind"]) == set(out["i18n"]["en"]["td"]["kind"]), k
-        assert set(out["i18n"][k]["tabs"]) == {"today", "plan", "water", "savings", "advice", "control", "settings"}, k
+        assert set(out["i18n"][k]["tabs"]) == {"today", "plan", "water", "savings", "advice", "control", "emhass", "settings"}, k
     html = out["cases"]["en"]["html"]["today"]
     t = card._text(html)
     assert "Advice only" in t and "updated 12:00" in t and "not updated" not in t       # fresh plan

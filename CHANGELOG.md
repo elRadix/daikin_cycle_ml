@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Connect EMHASS without YAML from the integration options. The Planner
+  compares consumption with the plan and a local historical reference,
+  keeping independently verified savings separate (#656, #877).
 - Optionally retrieve EMHASS 0.20.0 plans and sync learned house settings
   to an isolated optimizer. Compare completed slots with dedicated meter
   readings and show independent matched-study savings separately from
