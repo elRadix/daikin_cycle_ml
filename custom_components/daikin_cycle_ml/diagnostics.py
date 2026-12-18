@@ -399,10 +399,17 @@ def _source_full(hass: HomeAssistant, coord: Any) -> dict[str, Any]:  # # DIAG-V
 def _entities_registry(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:  # # DIAG-V1224
     reg = er.async_get(hass)
     owned = [e for e in reg.entities.values() if e.config_entry_id == entry.entry_id]
-    out = []
-    for ent in owned[:256]:
+    out: list[dict[str, Any]] = []
+    counts = dict.fromkeys(("reporting", "unknown", "unavailable", "missing", "disabled"), 0)
+    for ent in owned:
         st = hass.states.get(ent.entity_id)
+        status = ("disabled" if ent.disabled_by is not None else "missing" if st is None
+                  else st.state if st.state in ("unknown", "unavailable") else "reporting")
+        counts[status] += 1
+        if len(out) >= 256:
+            continue
         attrs = dict(st.attributes) if st else {}
+        reason = attrs.get("reason_unknown")
         encoded = json.dumps(attrs, default=str)
         if len(encoded) > 4096:
             attrs = {"_truncated": True, "_original_bytes": len(encoded)}
@@ -412,9 +419,12 @@ def _entities_registry(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any
             "name": ent.name,
             "platform": ent.platform,
             "state": st.state if st else None,
+            "reporting_status": status,
+            "reason_unknown": reason if status == "unknown" else None,
             "attributes": attrs,
         })
     return {
+        "reporting_counts": counts,
         "registered": len(owned),
         "listed": len(out),
         "truncated": len(owned) > 256,

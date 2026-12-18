@@ -358,6 +358,8 @@ def _attrs_cop_vs_datasheet_pct(
 def _value_thermal_power_live(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> float | None:
+    if getattr(s, "report_hold", None) in ("reports_out_of_window", "mixed_reports", "missing_reports", "missing_source"):
+        return s.display_balance.get("heat_pump_kw")
     if getattr(s, "state", "running") != "running":
         return 0.0
     kw, _ = _compute_thermal_power_live(
@@ -375,6 +377,10 @@ def _value_thermal_power_live(
 def _attrs_thermal_power_live(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> dict[str, Any]:
+    if getattr(s, "report_hold", None) in ("reports_out_of_window", "mixed_reports", "missing_reports", "missing_source"):
+        return {"calculation_source": s.display_balance.get("source", "none"),
+                "report_hold": s.report_hold, "heat_arrival_sample": None,
+                "hydraulics_source_unavailable": True}
     power_w = s.power_w
     cop = s.cop
     flow_lmin = _flow_from_attrs(s.attrs)
@@ -652,6 +658,8 @@ def _compute_quality_today(
         return None
     # The low-ΔT rule change only affects completed cycles.
     live = getattr(s, "quality_live", None)
+    if live is None:
+        live = getattr(s, "display_quality", None)
     scores = [cy["quality_score"] for cy in closed]
     if live is not None:
         scores.append(live)
@@ -666,6 +674,8 @@ def _attrs_quality_today(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[s
         "bad_cycles": bad,
         "good_ratio_pct": _ratio(good, good + bad),
         "live_score": getattr(s, "quality_live", None),
+        "last_confirmed_score": getattr(s, "display_quality", None),
+        "quality_as_of": getattr(s, "quality_as_of", None),
         "is_cycle_open": getattr(c.detector, "state", "idle") == "running",
         "live_cycle_duration_s": getattr(s, "quality_live_duration_s", None),
     }
@@ -679,6 +689,7 @@ def _attrs_source_health(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[s
             2.0 * UPDATE_INTERVAL_SECONDS,
         )
     return {
+        "report_hold": getattr(s, "report_hold", None),
         "missing_attrs_count": len(s.missing_attrs),
         "missing_attrs_list": list(s.missing_attrs),
         "last_sample_age_s": (
@@ -943,6 +954,33 @@ def _total_attrs(c: Any, key: str) -> dict[str, Any]:
             "through": acc.get("through")}
 
 
+def _balance_view(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
+    if getattr(s, "report_hold", None):
+        return getattr(s, "display_balance", {})
+    return getattr(c, "thermal_battery", None) or {}
+
+
+def _unknown_reason(key: str, snap: DataSnapshot, attrs: dict[str, Any]) -> str:
+    """Explain missing measurements without substituting a numeric state."""
+    if key == "savings":
+        return str(attrs.get("status") or "collecting")
+    if key in ("cop_degradation_status", "cop_degradation_week_pct", "cop_trend_30d"):
+        return "insufficient_comparable_history"
+    if key in ("cop_normalized_a7w35", "cop_vs_datasheet_pct"):
+        return snap.report_hold or ("no_datasheet" if not snap.datasheet else "no_valid_live_comparison")
+    if key.startswith(("cop_", "spf_", "scop_")):
+        return "no_eligible_samples_in_window"
+    if key == "quality_today":
+        return snap.report_hold or "no_eligible_cycle_score"
+    if key == "building_heat_balance":
+        if snap.display_balance.get("heat_pump_kw") is not None:
+            return "missing_room_temperature_or_loss_fit"
+        return snap.report_hold or "missing_heat_or_loss_inputs"
+    if key == "hp_specs":
+        return "model_not_configured"
+    return str(attrs.get("reason") or snap.report_hold or "insufficient_data")
+
+
 class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
     """Sensor backed by coordinator snapshot + cycle store."""
 
@@ -989,13 +1027,16 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        if self._attr_fn is None:
-            return None
         snap = self.snapshot()
         if snap is None:
             return None
         try:
-            return self._attr_fn(snap, self.coordinator)
+            attrs = self._attr_fn(snap, self.coordinator) if self._attr_fn else None
+            if self.native_value in (None, "unknown") and not (attrs or {}).get("reason_unknown"):
+                details = dict(attrs or {})
+                details["reason_unknown"] = _unknown_reason(self._key, snap, details)
+                return details
+            return attrs
         except Exception:
             _LOGGER.exception("Sensor %s attr_fn failed", self._key)
             return None
@@ -1004,6 +1045,8 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
 def _value_cop_degradation_status(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> Any:
+    if s.cop_degradation_status == "none" and not s.cop_degradation_detail.get("valid"):
+        return None
     return s.cop_degradation_status
 
 
@@ -1567,6 +1610,8 @@ def _value_electrical_power_estimated(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> float | None:
     """v1.14.0: electrical input estimate (raomin cascade)."""
+    if getattr(s, "display_meter_w", None) is not None:
+        return s.display_meter_w
     return getattr(s, "electrical_power_w", None)
 
 
@@ -1588,7 +1633,8 @@ def _attrs_electrical_power_estimated(
     buh1_kw = float(opts.get("buh_step1_kw", BUH_STEP1_KW_DEFAULT))
     buh2_kw = float(opts.get("buh_step2_kw", BUH_STEP2_KW_DEFAULT))
     return {
-        "source": getattr(s, "electrical_power_source", "none"),
+        "source": "power_meter" if getattr(s, "display_meter_w", None) is not None
+        else getattr(s, "electrical_power_source", "none"),
         "supply_phases": phases,
         "buh_step1_kw": buh1_kw,
         "buh_step2_kw": buh2_kw,
@@ -1925,8 +1971,8 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "key": "building_heat_balance", "name": "Building heat balance",
         "state_class": SensorStateClass.MEASUREMENT,
         "unit": "kW",
-        "value_fn": lambda s, c: (getattr(c, "thermal_battery", None) or {}).get("balance_kw"),
-        "attr_fn": lambda s, c: dict(getattr(c, "thermal_battery", None) or {}),
+        "value_fn": lambda s, c: _balance_view(s, c).get("balance_kw"),
+        "attr_fn": lambda s, c: dict(_balance_view(s, c)),
     },
     {
         # #495 PR 4: W/m² and class (needs the floor area, home profile)

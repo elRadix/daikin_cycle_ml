@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- Count reporting, unknown, unavailable, missing and disabled entities in
+  diagnostics. Explain unknown readings and stop showing an invalid COP
+  assessment as Normal. During gaps, keep historical reports and the last
+  confirmed score for the same open cycle. Show independent fresh meter data
+  and, in Auto mode, heat balance from a complete, recent report verified
+  to come from the same device. These readings are display-only (#1269).
+
 - Keep recorded COP, SPF, SCOP and heat pump specifications visible when
   individual ESPAltherma readings arrive at different times. Live COP and
   heating curve advice still require valid readings (#1267).

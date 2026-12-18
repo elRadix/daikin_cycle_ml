@@ -356,6 +356,12 @@ class DataSnapshot:
     quality_live: int | None = None
     quality_live_duration_s: float | None = None
     retained_individual: bool = False
+    # Presentation only. Never feed these values to sampling or control.
+    report_hold: str | None = None
+    display_balance: dict[str, Any] = field(default_factory=dict)
+    display_meter_w: float | None = None
+    display_quality: int | None = None
+    quality_as_of: float | None = None
     source_entity_ids: tuple[str, ...] | None = None
     # Explicit availability of the selected composite source, not a freshness proof.
     hydraulics_source_unavailable: bool = False
@@ -2885,6 +2891,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not reports:
             self._break_individual_interval(now)
             snap.retained_individual = True
+            snap.report_hold = "missing_reports"
             return False
         # Bound both endpoints, even when there were no intervening polls.
         age_limit = 4 * UPDATE_INTERVAL_SECONDS
@@ -2893,6 +2900,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 or any(not 0 <= now - t <= age_limit for t in previous.values())):
             self._break_individual_interval(now)
         if not valid or (previous and any(t <= previous.get(eid, 0) for eid, t in reports.items())):
+            snap.report_hold = ("reports_out_of_window" if not valid else
+                                "repeated_report" if reports == previous else "mixed_reports")
             # A second poll of the same recent report can still display its
             # power and COP. Never carry them across a gap or mixed update.
             prior = getattr(self, "data", None)
@@ -2945,6 +2954,77 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         await self._async_dispatch_alerts(snap, source_only=True)
         return snap
 
+    async def _frozen_with_history(
+        self, snap: DataSnapshot, *, sample_present: bool = True,
+        composite: _AutoSourceChoice | None = None,
+    ) -> DataSnapshot:
+        """Keep database reports available without advancing acquisition (#1269)."""
+        now = snap.last_sample_ts
+        snap.report_hold = snap.report_hold or ("partial_source" if sample_present else "missing_source")
+        await self._frozen_source_snapshot(snap, sample_present=sample_present)
+        await self._refresh_db_views(now, snap)
+        self._publish_cop_history(now, snap)
+        await self._refresh_datasheet_state(now, None, None, None)
+        snap.datasheet = self._datasheet_cache.get("datasheet")
+        snap.datasheet_model = self._datasheet_cache.get("model")
+        await self._bounded_refresh("alerts_today", self._refresh_alerts_today(now))
+        if self._report_day(self._alerts_today_cache_ts) == self._report_day(now):
+            snap.alerts_today = self._alerts_today_cache
+        prior = getattr(self, "data", None)
+        if (isinstance(prior, DataSnapshot) and snap.state == "running"
+                and prior.cycle_start_ts == snap.cycle_start_ts > 0
+                and self._report_day(prior.last_sample_ts) == self._report_day(now)):
+            snap.display_quality = prior.quality_live if prior.quality_live is not None else prior.display_quality
+            if snap.display_quality is not None:
+                snap.quality_as_of = prior.quality_as_of or prior.last_sample_ts
+        if snap.report_hold == "repeated_report":
+            snap.display_balance = dict(self.thermal_battery or {})
+        self._display_during_hold(snap, composite)
+        return snap
+
+    def _display_during_hold(self, snap: DataSnapshot, composite: _AutoSourceChoice | None) -> None:
+        """Use independent instruments for display only, never integrate across a gap."""
+        def recent(entity: str | None) -> bool:
+            if not entity:
+                return False
+            ts = latest_source_report(self.hass.states, (entity,))
+            return ts > 0 and 0 <= snap.last_sample_ts - ts <= 4 * UPDATE_INTERVAL_SECONDS
+
+        if recent(getattr(self, "power_sensor", None)) and (not self.buh_power_sensor or (
+                recent(self.buh_power_sensor) and self._power_from_buh_meter() is not None)):
+            watts = self._power_from_meter()
+            if watts is not None and math.isfinite(watts):
+                snap.display_meter_w = watts
+
+        # A complete, independently reported frame from the same registered
+        # unit can supply an instantaneous balance. Never splice partial frames.
+        if (composite is None or composite.mono_missing or not recent(self.source_entity)
+                or getattr(composite.mono_state, "state", None) in (None, STATE_UNKNOWN, STATE_UNAVAILABLE)
+                or not self._same_telemetry_device(composite.ind_entity_ids)):
+            return
+        frame = build_compat_view(composite.mono_attrs)
+        if (classify_mode(frame) != "heating" or tolerant_on(frame.get(ATTR_DEFROST_OPERATION))
+                or (_rps_from_attrs(frame) or 0) <= 0):
+            return
+        heat = _building_day.space_heat_kw(frame)
+        if heat is None or not math.isfinite(heat):
+            return
+        room = getattr(self, "indoor_temp_entity", None)
+        sensor = read_configured_temperature_c(self.hass, room) if recent(room) else None
+        indoor, _ = _pick_room(self.options.get(CONF_ROOM_SOURCE) or "auto", sensor,
+                               _safe_float_opt(frame.get(ATTR_INDOOR_AMBIENT_R1T)))
+        outside = self.options.get(CONF_OUTDOOR_SENSOR)
+        outdoor = self._building_outdoor(frame) if recent(outside) else _safe_float_opt(frame.get(ATTR_OUTDOOR_AIR_R1T))
+        if indoor is not None and not math.isfinite(indoor):
+            indoor = None
+        if outdoor is not None and not math.isfinite(outdoor):
+            outdoor = None
+        loss = _thermal_battery.house_loss_kw(getattr(self, "_heat_loss", None) or {}, indoor, outdoor)
+        snap.display_balance = {
+            "source": "same_device_composite", "heat_pump_kw": round(heat, 2),
+            "house_loss_kw": loss, "balance_kw": round(heat - loss, 2) if loss is not None else None,
+        }
+
     @_instrument_tick
     async def _async_update_data(self) -> DataSnapshot:
         now = time.time()
@@ -2980,11 +3060,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             attrs: dict[str, Any] = {}
             p1p2_run_signal_lost = False
             individual: Mapping[str, str] = {}
+            composite: _AutoSourceChoice | None = None
 
             if self.source_type == SOURCE_TYPE_AUTO:
                 # v1.20.0 #281 T8b: coverage-based AUTO selection.
                 choice = self._resolve_auto_source()
                 if choice.chosen == "individual":
+                    composite = choice
                     attrs = choice.ind_attrs
                     individual = choice.ind_attribute_entities
                     await self._report_esp_activity(attrs, now, individual=choice.ind_attribute_entities)
@@ -3000,7 +3082,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     snap.source_entity_ids = (self.source_entity,)
                     if choice.mono_state is None:
                         await self._report_esp_activity({}, now)
-                        return await self._frozen_source_snapshot(snap, sample_present=False)
+                        return await self._frozen_with_history(snap, sample_present=False)
                     state = choice.mono_state
                     attrs = choice.mono_attrs
                     snap.hydraulics_source_unavailable = getattr(choice.mono_state, "state", None) in (
@@ -3064,7 +3146,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 state = self.hass.states.get(self.source_entity)
                 if state is None:
                     await self._report_esp_activity({}, now)
-                    return await self._frozen_source_snapshot(snap, sample_present=False)
+                    return await self._frozen_with_history(snap, sample_present=False)
                 custom_map = (
                     self.options.get("custom_attribute_map")
                     or self.entry.data.get("custom_attribute_map")
@@ -3086,14 +3168,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 }
             if individual:
                 if not self._accept_individual_sample(snap, individual):
-                    await self._frozen_source_snapshot(snap, sample_present=False)
-                    await self._refresh_db_views(now, snap)
-                    self._publish_cop_history(now, snap)
-                    # Resolve the model without comparing a retained measurement.
-                    await self._refresh_datasheet_state(now, None, None, None)
-                    snap.datasheet = self._datasheet_cache.get("datasheet")
-                    snap.datasheet_model = self._datasheet_cache.get("model")
-                    return snap
+                    return await self._frozen_with_history(
+                        snap, sample_present=False, composite=composite,
+                    )
             elif self._individual_reports is not None:
                 self._break_individual_interval(now)
 
@@ -3109,13 +3186,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # ~60s off-gap -> short_off alert. last_success_ts is
                 # intentionally NOT frozen so source_stale still tracks
                 # real sensor liveness.
-                return await self._frozen_source_snapshot(snap)
+                return await self._frozen_with_history(snap)
             if p1p2_run_signal_lost:
                 snap.power_w = self._read_power_w()
                 if snap.power_w is not None and not math.isfinite(snap.power_w):
                     snap.power_w = None
                 if not detect_compressor_on(build_compat_view(attrs), self.options, snap.power_w):
-                    return await self._frozen_source_snapshot(snap)
+                    return await self._frozen_with_history(snap)
             await self._async_ensure_dhw_present(snap)
             self._track_setpoint(attrs)
             if not p1p2_run_signal_lost:
@@ -3849,7 +3926,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ("cop_degradation", self._maybe_refresh_cop_degradation),
             ("spf", self._maybe_refresh_spf),
         ):
-            if phase == "stooklijn" and snap is not None and snap.retained_individual:
+            if phase == "stooklijn" and snap is not None and snap.report_hold:
                 continue  # Live heating-curve advice needs an accepted observation.
             await self._bounded_refresh(phase, fn(now))
             self._tick_mark(phase)
