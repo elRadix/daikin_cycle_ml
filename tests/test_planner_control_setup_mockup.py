@@ -61,7 +61,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           window.calls.push(m);
           if (m.action === "read_profiles" || m.action === "save_profile") {
             return {revision:m.action === "save_profile" ? 5 : 4, profiles:{damped_lwt_comfort_trim:{
-              fields, values:m.values || {follow_room_setpoint:true,target_temp:21,deadband:.3,min_offset:-2,max_lwt:42},
+              fields, values:m.values || {follow_room_setpoint:!window.fresh,target_temp:21,deadband:.3,min_offset:-2,max_lwt:42},
               source:window.fresh ? "native" : "imported", scope:"bound", eligibility:"verified_settings", mode:m.mode || "advise",
               effective:m.mode || "advise"
             }},review:{}};
@@ -182,6 +182,10 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await editor.getByRole("heading", {name:"Comfortbijsturing",exact:true}).waitFor();
       await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
       await editor.getByText(/14 dagen advies/).waitFor();
+      assert.equal(await editor.getByRole("button",{name:"Automatisch",exact:true}).getAttribute("aria-pressed"),"true");
+      if (process.env.DCM_PROFILE_SHOTS) {
+        await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/native-act-"+width+".png"});
+      }
       await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
       await editor.getByText("Instellingen opgeslagen",{exact:true}).waitFor();
       assert.equal(await p.evaluate(() => calls.find(m => m.action === "save_profile").mode),"act");

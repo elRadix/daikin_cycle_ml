@@ -50,6 +50,10 @@ needs an existing profile that you do not have, leave it off.
    and blocks replay. If asked, restore the original value locally, wait for
    fresh reports and confirm recovery in Control.
 
+![Dutch Planner on mobile with Automatic selected, advice still effective and a fixed room target](images/control/native-act-nl.png)
+
+*Example with simulated data. Automatisch requests Act. The effective status at the top still shows Advies until authorization.*
+
 Only Comfort Trim offers this new-installation path. ESPAltherma v1 remains
 read-only. Existing installations with a linked automation follow the handover below.
 

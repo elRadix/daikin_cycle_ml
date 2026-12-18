@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.2.0";
+  const CARD_VERSION = "1.3.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -261,7 +261,7 @@
     [data-profile-form] .pf-tint{background:var(--secondary-background-color,#eef5fb)}
     [data-profile-form] .pf-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,32%);gap:8px;align-items:center;padding-top:5px}
     [data-profile-form] .pf-choices,[data-profile-form] .pf-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-    [data-profile-form] .pf-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+    [data-profile-form] .pf-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));gap:4px;
       padding:3px;background:var(--card-background-color,#fff);border-radius:8px}
     [data-profile-form] .pf-modes button{min-height:44px;padding:5px;font-size:12px}
     [data-profile-form] .pf-modes button[aria-pressed=true]{border-color:var(--primary-color,#05689d);
@@ -413,6 +413,7 @@
           const buttons = labels.map((label, index) => {
             const b = field("button", label, choices);
             b.type = "button";
+            for (const prop of ["background", "font", "padding", "border-color"]) b.style.removeProperty(prop);
             b.disabled = !modes[index];
             if (modes[index]) b.onclick = () => {
               mode.value = modes[index];
@@ -424,14 +425,14 @@
             buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === modes[i])));
           }
           updateMode();
-          add(modem, "small", policy[2]);
+          if (!canRequest) add(modem, "small", policy[2]);
         }
         if (canRequest) {
           const note = {
-            en: "Save Automatic to request Act. Confirm separately in Control after 14 days of advice and verified device feedback.",
-            nl: "Sla Automatisch op om Act aan te vragen. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
-            fr: "Enregistrez Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
-            it: "Salva Automatico e conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
+            en: "Use a fixed room target. Save Automatic to request Act. Confirm separately in Control after 14 days of advice and verified device feedback.",
+            nl: "Kies een vast kamerdoel. Sla Automatisch op om Act aan te vragen. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
+            fr: "Choisissez une consigne fixe. Enregistrez Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
+            it: "Scegli una temperatura fissa. Salva Automatico e conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
           };
           add(modem, "small", note[language] || note.en);
         } else add(modem, "small", w[6]);
