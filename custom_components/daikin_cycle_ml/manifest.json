@@ -5,6 +5,7 @@
     "automation",
     "blueprint",
     "energy",
+    "mqtt",
     "recorder"
   ],
   "categories": [
