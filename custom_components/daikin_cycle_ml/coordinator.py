@@ -2898,7 +2898,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self.detector.interrupt_interval()
 
     def _individual_report_times(
-        self, attrs: Mapping[str, Any], entities: Mapping[str, str],
+        self, attrs: dict[str, Any], entities: Mapping[str, str],
     ) -> dict[str, float]:
         # A fresh stop must still reach the detector if production sensors go quiet.
         roles = [ATTR_INV_FREQUENCY_RPS]
