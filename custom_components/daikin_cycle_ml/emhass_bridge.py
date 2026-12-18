@@ -128,6 +128,7 @@ class Bridge:
         self.synced_at: float | None = None
         self.latest: Plan | None = None
         self.heating: dict[float,float] = {}
+        self.directives: dict[float, dict[str, float]] = {}
         self.frozen: dict[float, tuple[Plan, Slot]] = {}
         self.readings: dict[float, tuple[float, float]] = {}
         self.baselines: dict[float, tuple[float, float, str]] = {}
@@ -248,9 +249,11 @@ class Bridge:
                 replace(slot, power_w=slot.power_w + other.power_w)
                 for slot, other in zip(plan.slots, extra, strict=True)
             ))
+        mapping = cfg.get("shared", {}).get("mapping", {})
+        directives = emhass_loop.directives(packet["plan"], mapping, list(heating))
         old = self.latest
         if old is not None and plan.generated_ts <= old.generated_ts:
-            if old.generated_ts != plan.generated_ts or old.slots != plan.slots or self.heating != heating:
+            if old.generated_ts != plan.generated_ts or old.slots != plan.slots or self.heating != heating or self.directives != directives:
                 raise ValueError("ambiguous or regressed plan")
             return
         if sync:
@@ -258,6 +261,7 @@ class Bridge:
         old_phase = self.grid_phase
         self.heating = heating
         self.comparison_scope = comparison_scope
+        self.directives = directives
         self.action = run["action"]
         self.latest = plan
         if self.grid_phase != old_phase:
@@ -561,7 +565,7 @@ class Bridge:
             await self.history.flush()
             upcoming = [
                 {"start_utc": slot.start, "end_utc": slot.end, "watts": slot.power_w,
-                 "heating_watts": self.heating[slot.start]}
+                 "heating_watts": self.heating[slot.start], **self.directives.get(slot.start, {})}
                 for slot in (self.latest.slots if self.latest else ())
                 if slot.end > now
             ]
@@ -587,6 +591,9 @@ class Bridge:
                 "sync_enabled": self.cfg["sync"],
                 **totals,
             }
+            if mapping.get("execute_dhw") or mapping.get("proactive"):
+                report["control"] = {"proactive": bool(mapping.get("proactive")),
+                                     "execute_dhw": bool(mapping.get("execute_dhw"))}
             if info.get("power"):
                 self.feedback.observe(self.hass, self.cfg, report, time.time())
             return report

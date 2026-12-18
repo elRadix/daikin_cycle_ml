@@ -16,6 +16,7 @@ from .native_device import discover_trim, enroll_trim, verify_trim
 from .native_execution import FEATURE, Feedback, ReturnPermit, Selection, route_id
 from .native_journal import Record, digest, encode
 from .native_prediction import defer
+from .engine.native_trim_advice import preheat
 from . import emhass_loop
 from .native_provider import Blocked, Provider, number, require
 
@@ -212,7 +213,14 @@ class Autonomous(Provider):
             # A confirmed Act trim belongs to one solve and slot. The usual
             # independent readback and return permit are mandatory even on loss.
             settled = self.demand != emhass_loop.current(self.hass, self.selected.entry_id)
-            release = requested or self.stopping() or due or settled or direction * error <= limits["deadband"]
+            # A normal correction must still return on entering the band.
+            # Only a step originally approved for preheat may remain inside.
+            band = limits["deadband"]
+            target = float(prefs["target_temp"])
+            holding = (preheat(self.before, target, band)
+                       and preheat(replace(self.before, room_c=target-error), target, band))
+            release = (requested or self.stopping() or due or settled
+                       or (direction * error <= band and not holding))
             if self.mandate.ask is not None:
                 release = time.monotonic() < self.allow_return_until
             if release:

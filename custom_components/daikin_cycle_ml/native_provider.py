@@ -265,7 +265,9 @@ class Provider:
                           number(auto.get("room_c")), number(auto.get("lw_setpoint_c")),
                           True, False, False, False, False, outdoor_c=_num(auto.get("outdoor_c")),
                           bridge_budget=self.budget(2), ram_only=self.backend == "espaltherma_v2",
-                          power_step=request.step if request is not None else None)
+                          power_step=request.step if request is not None else None,
+                          room_peak_c=request.peak_c if request else None,
+                          room_ceiling_c=request.ceiling_c if request else None)
 
     def approve(self) -> SensorCommission:
         require(self.approval is None and not self.undo and nc.within_window(self.issued, 90, self.now()),

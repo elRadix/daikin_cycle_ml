@@ -195,6 +195,8 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
     if phase == "restored":
         return "restored"
     if phase == "legacy":
+        if name == HOT and live.conditions.veto.startswith("emhass_dhw_"):
+            return live.conditions.veto
         require(profile["source"] == "imported" and not profile["reason"]
                 and profile["scope"] == live.scope, "profile_changed")
         require(live.mode == "advise" or live.permitted, "protected")
@@ -259,6 +261,10 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         steps = plan(item, c, now)
         if not steps:
             return c.veto or "idle"
+        if name == HOT:
+            if c.tank_request and state.last.startswith(c.tank_request.rsplit(":", 3)[0] + ":"):
+                return "already_applied"
+            state.last = c.tank_request
         state.changes = [asdict(step) for step in steps]
         state.until = c.slot.end if c.slot else 0
         if name == HOT and c.role == "schedule":
@@ -266,6 +272,9 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             state.until = dhw_move.decide(now=now, **c.move)["move"]["until_ts"]
     if state.count == len(state.changes):
         release = live.return_due or (state.until > 0 and now >= state.until)
+        if name == HOT and state.last.startswith("tank:"):
+            release = (release or state.last != c.tank_request or
+                       (c.slot is not None and c.slot.tank_c is not None and c.slot.tank_c >= state.changes[0]["after"]))
         if name == GUARD:
             release = not c.frame.learning and c.settled
         if name == ROOM:
@@ -296,7 +305,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     index = state.count - 1 if state.returning else state.count
     command = Change(**state.changes[index])
     ticket = digest(encode([state.binding, state.revision, state.changes, index, state.returning,
-                            c.frame.revision, c.frame.forecast, state.until, c.curve_request]))
+                            c.frame.revision, c.frame.forecast, state.until, c.curve_request, c.tank_request]))
     if live.mode == "ask" and (live.approved != ticket or not 0 <= now - live.approved_at <= 30):
         port.offer(ticket, command, state.returning)
         return "ask:" + ticket

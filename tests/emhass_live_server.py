@@ -66,9 +66,9 @@ async def run():
                 "volume": 0.19,
                 "start_temperature": 47,
                 "thermal_loss": 0.05,
-                "min_temperatures": [42.0] * 48,
+                "min_temperatures": [42.0] * 5 + [52.0] * 43,
                 "max_temperatures": [55.0] * 48,
-                "desired_temperatures": 48.0,
+                "desired_temperatures": 54.0,
             },
         ],
         "flows": [

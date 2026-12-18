@@ -49,6 +49,13 @@ single 1 K correction within the existing Comfort Trim limits. Ask binds approva
 to that solve and slot. Act requests a return when the demand ends. Independent
 device feedback remains required in addition to the electrical power meter.
 
+[Preheating and hot water](../EMHASS_BRIDGE.md#preheat-before-the-room-gets-cold)
+are separate opt-ins. Test the cool half of the comfort band under Comfort
+Trim. For Smart Hot Water Extra, verify the ESPAltherma v2 temporary target
+and its return under separate ownership. Do not start a trim handoff while
+a tank command still needs confirmation or recovery. Both paths retain
+all nine gates. Container replay cannot qualify a physical installation.
+
 ## Reviewing a request in Planner
 
 Control refreshes private details for administrators while open. Verify

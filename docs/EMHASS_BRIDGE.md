@@ -14,7 +14,7 @@ automation once. Saving the wizard alone does not change a scheduled request.
 
 > [!IMPORTANT]
 > Use a DCM build containing [#1318](https://github.com/elRadix/daikin_cycle_ml/pull/1318)
-> and Planner card **2.26.0** for power feedback. The published **beta.8** predates this
+> and Planner card **2.27.0** for preheat and tank details. The published **beta.8** predates this
 > wizard. The screenshots use demo data in Home Assistant and the Planner.
 > The bridge never sends a heating command. Physical operation and savings
 > still need verification on your installation.
@@ -90,6 +90,8 @@ and maximum temperatures. Ambiguous or missing limits can leave a plan unverifie
 | **Include hot water** | Enrich only. Confirm one domestic tank on this pump to supply its volume, standing heat loss and temperature. Existing temperature limits and draw schedules remain in place. |
 | **Restrict native control** | Leave off for initial testing. Unavailable in Monitor. An optional check can veto an already authorized native trim. It cannot grant permission to control the pump. [How the check works](#check-the-result-before-enabling-native-restrictions) |
 | **Follow EMHASS with NCO feedback** | Optional. Requires the restriction above and a live power sensor. [Check requirements and behavior](#optional-closed-loop-heating). |
+| **Preheat inside the comfort band** | Off by default. Requires NCO feedback and a matched temperature forecast. Allows a 1 K trim below your room target. |
+| **Follow EMHASS hot water slots** | Off by default. Requires Enrich, Include hot water and Restrict native control. Use the qualified ESPAltherma v2 Extra profile. |
 | **Dedicated heat pump power** | Select the measured W or kW sensor from the same device as the energy meter. Leave empty when feedback is off. |
 
 ### 5. Review and save
@@ -220,12 +222,11 @@ writes to the same actuator. Your EMHASS schedule still runs the optimization.
 In this example the pump draws 450 W below the scheduled 900 W. The Planner
 shows the direction requested by the power comparison. Check **Control** for
 authorization, blocking conditions and readback. The plan is an interval
-average. The controller cannot set compressor watts, force a start or stop,
-or control hot water.
+average. The controller cannot set compressor watts or force a start or stop.
 
 | Current space heating plan | Measured power | Request before native checks |
 |---|---|---|
-| Positive | Shortfall exceeds both 150 W and 15% of target | Increase by 1 K if the room is below its comfort band |
+| Positive | Shortfall exceeds both 150 W and 15% of target | Increase by 1 K below the band or during eligible preheating |
 | Zero | Above 150 W | Decrease by 1 K if the room is above its comfort band |
 | Positive | Above target | No reduction during a positive heating slot |
 | Other cases, including simultaneous tank demand | Any | No new trim |
@@ -234,7 +235,7 @@ DCM needs two readings 45–100 seconds apart in the same matched interval
 with the same requested direction. A power report older than 90 seconds,
 a bridge report older than two minutes, changed settings, mixed loads or
 less than a minute left in the slot blocks a new adjustment. The option
-does not bypass native authorization, the nine safety gates, room deadband,
+does not bypass native authorization, the nine safety gates, room limits,
 steady heating, cooldown, defrost, manual override, temperature limits or write budget.
 
 **Act** requests a verified return when the error settles, a new interval
@@ -243,9 +244,49 @@ independent actuator feedback and return checks still apply. If the device
 cannot be verified, inspect it locally. A missing signal does not guarantee
 a completed return. **Ask** still needs separate approval to return.
 
+#### Preheat before the room gets cold
+
+Select **Preheat inside the comfort band** with the feedback settings above.
+With a target of 21 °C and a ±0.3 °C band, a room at 20.8 °C can qualify
+while heating is already running. A measured power shortfall must persist.
+Both the measured temperature and the warmer of the two forecast boundaries
+must leave at least 0.1 °C below the tighter of the comfort ceiling and
+EMHASS limits. The forecast peak must also reach the lower band edge.
+A missing next boundary blocks preheating. The 1 K step adjusts the heating
+offset. The room target stays at 21 °C. Reaching it ends the preheat request.
+Thermal inertia can still cause overshoot.
+
+#### Heat the tank during an EMHASS interval
+
+1. In **Enrich**, map one pump serving the house and one tank. Select
+   **Include hot water**, **Restrict native control** and **Follow EMHASS hot water slots**.
+   Review the mapping, save and run your connected schedule. Power feedback
+   is optional for the tank. NCO checks actual tank temperature.
+2. Check **Planner → EMHASS → Connection details** for the selected options.
+   The tank plan shows electrical watts. A tank-only interval must match the
+   reviewed forecast, include at least 0.1 kWh and have at least a minute left.
+   Missing or mixed plans block the boost, including fallback to a local boost.
+3. In **Control**, use the qualified **Smart Hot Water → Extra** profile on
+   ESPAltherma v2 with a temporary RAM target. Start with **Ask**. No tank
+   writes are available through this option on P1/P2, Onecta or ESPAltherma v1.
+   Reserve, fresh tank readings, disinfection clearance, peak protection,
+   independent readback and all nine NCO gates still apply.
+4. For example, a 51 °C target with a 5 K boost and an EMHASS target of
+   54 °C can rise to 54 °C. The device maximum, solver maximum and 60 °C
+   cap also apply. NCO requests restoration to 51 °C when the tank reaches
+   the temporary target, the window expires, the plan changes or evidence
+   is lost. Verify both readings in **Control**. Ask needs separate approval
+   for the return. The same interval cannot trigger another boost.
+
+**Choose one control owner.** Both options can appear in the plan. While
+Comfort Trim owns the installation, Smart Hot Water cannot write. Finish
+and verify any pending return before switching. Enabling the options alone
+does not transfer ownership or change the EMHASS configuration, other loads,
+battery, PV settings or Daikin schedules.
+
 **To stop**, use **Stop automatic control** in Act or approve the return
 in Ask. Confirm restoration before editing the wizard or disconnecting.
-Clear **Follow EMHASS with NCO feedback** to use the directional restriction
+Clear the preheat and hot water options first. Clear **Follow EMHASS with NCO feedback** to use the directional restriction
 alone. Reauthorize native operation after changing the feedback configuration.
 Setting the preparation action to rollback withdraws the plan and blocks
 new restricted trims. It does not stop all native control.

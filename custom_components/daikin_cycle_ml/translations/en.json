@@ -915,6 +915,8 @@
           "dhw": "Include hot water",
           "nco": "Restrict native control",
           "closed_loop": "Follow EMHASS with NCO feedback",
+          "proactive": "Preheat inside the comfort band",
+          "execute_dhw": "Follow EMHASS hot water slots",
           "power": "Dedicated heat pump power",
           "legacy_index": "Thermal battery load number",
           "profile": "Include learned hot water use"
@@ -931,6 +933,8 @@
           "dhw": "Enable only for one confirmed domestic hot water tank in Enrich mode.",
           "nco": "Only allow approved heating trims consistent with the current plan. Missing data blocks new trims.",
           "closed_loop": "Also enable Restrict native control. Request a 1 K trim only when measured power and room comfort agree. Ask requires approval. Act can restore automatically.",
+          "proactive": "Requires NCO feedback. Allow a 1 K trim below room target when the forecast leaves room to warm up.",
+          "execute_dhw": "Requires Enrich, Include hot water and Restrict native control. Only for ESPAltherma v2 with the Extra profile.",
           "power": "Select the W or kW sensor on the same device as the dedicated energy meter.",
           "legacy_index": "Only for Thermal battery. Select the existing pump index starting at zero. DCM updates efficiency only.",
           "profile": "Requires Include hot water and a tank without a demand profile. Uses 48 half-hour estimates."

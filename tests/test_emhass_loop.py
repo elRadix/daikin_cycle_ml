@@ -66,6 +66,9 @@ async def test_loop_wizard(hass, freezer, monkeypatch):
             P_deferrable4=0,
             predicted_temp_heater3=20,
             predicted_temp_heater4=49,
+            max_temp_heater3=22,
+            max_temp_heater4=55,
+            target_temp_heater4=54,
         )
     wire = AsyncMock(side_effect=[CONFIG, run, packet, CONFIG, CONFIG])
     monkeypatch.setattr(ui, "model", AsyncMock(return_value=MODEL))
@@ -74,18 +77,50 @@ async def test_loop_wizard(hass, freezer, monkeypatch):
     assert not form(DATA)["closed_loop"]
     with pytest.raises(ValueError):
         await ui.review(hass, entry, DATA | dict(closed_loop=True))
-    cfg, _ = await ui.review(hass, entry, form(DATA | dict(closed_loop=True, power=POWER)))
+    for changes in (dict(proactive=True), dict(execute_dhw=True, dhw=False)):
+        with pytest.raises(ValueError):
+            await ui.review(hass, entry, DATA | changes)
+    cfg, _ = await ui.review(
+        hass,
+        entry,
+        form(DATA | dict(closed_loop=True, power=POWER, proactive=True, execute_dhw=True)),
+    )
+    mapping = cfg["shared"]["mapping"]
+    from custom_components.daikin_cycle_ml import emhass_validation as check
+
+    sig = check.signature(packet["plan"], mapping)
+    packet["plan"][0]["max_temp_heater4"] = 53
+    assert check.signature(packet["plan"], mapping) != sig
+    packet["plan"][0]["max_temp_heater4"] = None
+    with pytest.raises(ValueError):
+        check.signature(packet["plan"], mapping)
+    packet["plan"][0]["max_temp_heater4"] = 55
     assert cfg["shared"]["binding"] == binding
     options = await ui.save(hass, entry, cfg)
+    assert options[loop.DHW] == cfg["revision"]
     assert options[loop.LOOP] == options[shared.GUARD] == cfg["revision"]
     cfg["shared"]["binding"] = []
     with pytest.raises(ValueError):
         await ui.save(hass, entry, cfg)
     cfg["shared"]["binding"] = binding
     wire.side_effect = [CONFIG, run, packet, run]
+    await check.store(hass, entry.entry_id).async_save(dict(
+        revision=cfg["revision"], action=run["action"], issued=check._utc_epoch(run["timestamp"]),
+        previous="", signature=sig,
+    ))
+    hass.data.setdefault(check.STATE, {})[entry.entry_id] = "pending"
     bridge = api.Bridge(hass, entry.entry_id, cfg)
     report = await bridge.update(None)
     assert report["feedback"] == dict(power=POWER, watts=400, step=0)
+    assert report["plan"][0]["room_peak_c"] == 20
+    assert report["plan"][0]["tank_limit_c"] == 54
+    from copy import deepcopy
+    ambiguous = deepcopy(CONFIG)
+    ambiguous["heat_topology"]["storage"].append(dict(id="other"))
+    ambiguous["heat_topology"]["flows"].append({"from":"hp","to":"other"})
+    wire.side_effect = [ambiguous]
+    with pytest.raises(ValueError, match="single tank"):
+        await ui.review(hass, entry, DATA | dict(execute_dhw=True))
 
 
 async def test_feedback_fencing(hass, freezer):
@@ -148,11 +183,12 @@ async def test_feedback_fencing(hass, freezer):
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize(
-    ("backend", "coast"), [(P12, False), (V2, False), ("onecta", False), (P12, True)]
+    ("backend", "coast", "preheat"),
+    [(b, False, p) for b in (P12, V2, "onecta") for p in (False, True)] + [(P12, True, False)],
 )
 @pytest.mark.parametrize("mode", ["act", "ask"])
 async def test_feedback_roundtrip(
-    hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode, coast
+    hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode, coast, preheat
 ):
     from tests import test_1086_nc1_trim_shadow as fixture
     from freezegun.api import real_monotonic
@@ -192,6 +228,13 @@ async def test_feedback_roundtrip(
         entry.runtime_data.emhass_active_bridge = SimpleNamespace(feedback=f, cfg=cfg, closed=False)
         now = time.time()
         report = matched(entry, now)
+        if preheat and not coast:
+            cycle = fixture.pa._cycle_states(hass)[entry.entry_id]
+            attrs = dict(cycle.attributes)
+            attrs["automation"] = dict(attrs["automation"], room_c=20.8)
+            hass.states.async_set(cycle.entity_id, cycle.state, attrs)
+            cfg["shared"]["mapping"] = dict(proactive=True)
+            report["plan"][0].update(room_peak_c=21.1, room_ceiling_c=22)
         if coast:
             cycle = fixture.pa._cycle_states(hass)[entry.entry_id]
             attrs = dict(cycle.attributes)
@@ -201,10 +244,19 @@ async def test_feedback_roundtrip(
         elif path := os.getenv("PUMP_REPLAY"):
             # Align the synthetic HA clock with an actual clean heating slot.
             slot = max(
-                (s for s in json.loads(Path(path).read_text()) if s["watts"] == s["heating_watts"]),
+                (
+                    s
+                    for s in json.loads(Path(path).read_text())
+                    if s["watts"] == s["heating_watts"]
+                    and (not preheat or 20.7 <= s.get("room_peak_c", 99) <= 21.2)
+                ),
                 key=lambda s: s["watts"],
             )
             assert slot["watts"] > 150
+            if preheat:
+                report["plan"][0].update(
+                    room_peak_c=slot["room_peak_c"], room_ceiling_c=slot["room_ceiling_c"]
+                )
             report["plan"][0].update(
                 watts=slot["watts"],
                 heating_watts=slot["heating_watts"],
@@ -254,7 +306,12 @@ async def test_feedback_roundtrip(
             publish(wanted)
             await flush()
         assert (await runtime.journal.read()).phase == "held", runtime.status
-        if mode == "act" and backend == P12 and not coast:
+        if preheat and not coast:
+            await flush()
+            assert len(writes) == 1
+            attrs["automation"] = dict(attrs["automation"], room_c=21.0)
+            hass.states.async_set(cycle.entity_id, cycle.state, attrs)
+        elif mode == "act" and backend == P12 and not coast:
             entry.runtime_data.emhass_report = None
         else:
             hass.states.async_set(POWER, str(target), W)
@@ -291,8 +348,128 @@ def test_control_direction_and_comfort():
             plan, replace(sample, power_step=direction, room_c=room), sample.observed
         )
 
+    warm = replace(sample, power_step=1, room_c=20.8, room_peak_c=21.1, room_ceiling_c=22)
+    assert offset_advice(plan, warm, sample.observed)
+    for unsafe in (
+        dict(power_step=-1),
+        dict(room_peak_c=21.3),
+        dict(room_ceiling_c=20.8),
+        dict(room_c=21),
+        dict(room_c=21.1),
+        dict(defrost=True),
+        dict(dhw=True),
+        dict(steady_heating=False),
+        dict(room_peak_c=None),
+    ):
+        assert offset_advice(plan, replace(warm, **unsafe), sample.observed) is None
     assert step(0, 20) is None
     assert step(1, 21) is None
     assert step(1, 22) is None
     assert step(-1, 20) is None
     assert step(1, 20).magnitude == sample.offset.magnitude + 1
+
+
+@pytest.mark.parametrize("mode", ["ask", "act"])
+async def test_tank_execution(hass, tmp_path, freezer, mode):
+    from tests.test_1086_live_routes import site, HOT, async_mock_service
+
+    s = await site(hass, tmp_path, freezer, HOT, mode)
+    s.runtime.entry.options = OPTIONS | {loop.DHW: "r"}
+    coord = s.coordinator
+    now = time.time()
+    report = matched(s.runtime.entry, now)
+    slot = report["plan"][0]
+    slot.update(heating_watts=0, tank_watts=1200, tank_limit_c=54)
+    if path := os.getenv("PUMP_REPLAY"):
+        solved = next(
+            row
+            for row in json.loads(Path(path).read_text())
+            if row["tank_watts"] >= 200 and row["heating_watts"] == 0
+        )
+        slot.update({key: solved[key] for key in ("watts", "tank_watts", "tank_limit_c")})
+    mapping = dict(tank_load=3, other_hp_loads=[3], execute_dhw=True, step_seconds=1800)
+    cfg = dict(revision="r", shared=dict(mode="enrich", mapping=mapping, nco=True))
+    coord.emhass_active_bridge = SimpleNamespace(closed=False, cfg=cfg)
+    coord.emhass_report = report
+    # A qualified imported Extra route, no local boost request.
+    auto = dict(s.cycle.attributes["automation"], dhw_boost={"want": False})
+    hass.states.async_set("sensor.cycle", "ready", dict(s.cycle.attributes, automation=auto))
+    s.cycle = hass.states.get("sensor.cycle")
+    async_mock_service(hass, "automation", "turn_off")
+    coord.emhass_report = None
+    assert await s.scan() == "emhass_dhw_waiting"
+    coord.emhass_report = report
+    assert await s.scan() == "disabling"
+    s.legacy("off")
+    assert await s.scan() == "native"
+    calls = async_mock_service(hass, "number", "set_value")
+
+    def approve():
+        msg = dict(feature=HOT, action="function_status")
+        offer = s.owner.answer(msg)
+        s.owner.answer(dict(feature=HOT, action="function_approve", ticket=offer["ticket"]))
+
+    async def confirm(value):
+        freezer.tick(1)
+        coord.data.last_sample_ts = time.time()
+        s.publish([value])
+        assert await s.scan() == "confirmed"
+
+    for patch in (
+        dict(validation="pending"),
+        dict(status="unavailable"),
+        dict(as_of=now - 121),
+        dict(plan=[]),
+        dict(plan=[slot, slot]),
+        dict(plan=[dict(slot, heating_watts=400)]),
+        dict(plan=[dict(slot, tank_limit_c=80)]),
+        dict(plan=[dict(slot, watts=10, tank_watts=10)]),
+    ):
+        coord.emhass_report = report | patch
+        assert await s.scan() == "emhass_dhw_waiting"
+    coord.emhass_report = report
+    s.runtime.entry.options[loop.DHW] = "changed"
+    assert await s.scan() == "emhass_dhw_waiting"
+    s.runtime.entry.options[loop.DHW] = "r"
+    probe = coord.dhw_usage["comfort_plan"]
+    probe["tank_c"] = 54
+    assert await s.scan() == "emhass_dhw_satisfied"
+    probe["tank_c"] = 40
+    target = s.live.conditions.targets[0]
+    hass.states.async_set(target, "51", dict(min=30, max=60, step=0))
+    assert await s.scan() == "emhass_dhw_limits"
+    s.publish([51])
+    s.certify(disinfection_clear=False)
+    assert await s.scan() == "idle"
+    s.certify()
+    assert not calls
+    if mode == "ask":
+        assert (await s.scan()).startswith("ask:")
+        approve()
+        report["generated"] += 1
+        assert (await s.scan()).startswith("ask:")
+        assert not calls
+        approve()
+    assert await s.scan() == "sending"
+    assert calls[0].data["value"] == 54
+    from custom_components.daikin_cycle_ml.native_device import enroll_trim, Blocked
+    s.runtime.journal = s.journal
+    with pytest.raises(Blocked, match="hot_water_pending"):
+        await enroll_trim(s, "")
+    assert await s.scan() == "waiting_readback"
+    await confirm(54)
+    assert await s.scan() == "holding"
+    if mode == "ask":
+        coord.emhass_report = None
+        assert (await s.scan()).startswith("ask:")
+        approve()
+    else:
+        probe["tank_c"] = 54
+    assert await s.scan() == "returning"
+    assert calls[1].data["value"] == 51
+    await confirm(51)
+    coord.emhass_report = report
+    probe["tank_c"] = 40
+    report["generated"] += 1
+    assert await s.scan() == "already_applied"
+    assert len(calls) == 2

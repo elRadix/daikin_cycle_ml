@@ -9,7 +9,10 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
+from .engine.emhass_plan_compare import _finite
+
 LOOP = "emhass_feedback_revision"
+DHW = "emhass_dhw_revision"
 Json = dict[str, Any]
 
 
@@ -67,6 +70,8 @@ class Request:
     generated: float = 0
     start: float = 0
     target: float = 0
+    peak_c: float | None = None
+    ceiling_c: float | None = None
 
 
 WAIT = Request()
@@ -105,7 +110,13 @@ def demand(report: Json, now: float, watts: float, stamp: float) -> Request:
     else:
         return WAIT
     return Request(
-        step, report["mapping"]["revision"], report["generated"], slot["start_utc"], target
+        step,
+        report["mapping"]["revision"],
+        report["generated"],
+        slot["start_utc"],
+        target,
+        slot.get("room_peak_c"),
+        slot.get("room_ceiling_c"),
     )
 
 
@@ -152,6 +163,7 @@ def current(hass: HomeAssistant, entry_id: str) -> Request | None:
         if (
             request.step
             and request == bridge.feedback.ready
+            and (request.peak_c is None or info["mapping"].get("proactive") is True)
             and stamp >= bridge.feedback.stamp
             and binding == info["binding"]
             and report["mapping"]["entry_id"] == entry_id
@@ -165,3 +177,85 @@ def current(hass: HomeAssistant, entry_id: str) -> Request | None:
     except (ValueError, KeyError, TypeError, OverflowError):
         pass
     return WAIT
+
+
+def directives(
+    rows: list[Json], mapping: Json, starts: list[float]
+) -> dict[float, dict[str, float]]:
+    """Only fields covered by the preview signature. Never infer tank power by subtraction."""
+    result: dict[float, dict[str, float]] = {}
+    if mapping.get("proactive"):
+        index = mapping["load_index"]
+        # The solver reports temperatures at slot boundaries. No extrapolation
+        # past the last known boundary.
+        for start, left, right in zip(starts[:-1], rows[:-1], rows[1:], strict=True):
+            result[start] = dict(
+                room_peak_c=max(
+                    left[f"predicted_temp_heater{index}"], right[f"predicted_temp_heater{index}"]
+                ),
+                room_ceiling_c=min(
+                    left[f"max_temp_heater{index}"], right[f"max_temp_heater{index}"]
+                ),
+            )
+    if mapping.get("execute_dhw"):
+        index = mapping["tank_load"]
+        for start, row in zip(starts, rows, strict=True):
+            result.setdefault(start, {}).update(
+                tank_watts=row[f"P_deferrable{index}"],
+                tank_limit_c=min(
+                    row[f"target_temp_heater{index}"], row[f"max_temp_heater{index}"], 60.0
+                ),
+            )
+    return result
+
+
+@dataclass(frozen=True)
+class TankWindow:
+    start: float
+    end: float
+    limit: float
+    key: str
+
+
+def tank_window(coordinator: Any, entry_id: str, revision: str, now: float) -> TankWindow | None:
+    """Only an unambiguous tank-only slot may drive the native Extra profile."""
+    bridge = getattr(coordinator, "emhass_active_bridge", None)
+    report = getattr(coordinator, "emhass_report", None)
+    if not bridge or bridge.closed or not report:
+        return None
+    try:
+        info = bridge.cfg["shared"]
+        mapping = info["mapping"]
+        generated = report["generated"]
+        if (
+            not revision
+            or revision != bridge.cfg["revision"]
+            or report["mapping"]["entry_id"] != entry_id
+            or report["mapping"]["revision"] != revision
+            or info["mode"] != "enrich"
+            or not info["nco"]
+            or not mapping.get("execute_dhw")
+            or mapping["other_hp_loads"] != [mapping["tank_load"]]
+            or report["status"] != "captured"
+            or report["shared_status"] != "ready"
+            or report["validation"] != "matched"
+            or not _finite(generated)
+            or not generated <= report["as_of"] <= now <= report["as_of"] + 120
+        ):
+            return None
+        (slot,) = [s for s in report["plan"] if s["start_utc"] <= now < s["end_utc"]]
+        start, end = slot["start_utc"], slot["end_utc"]
+        watts, limit = slot["tank_watts"], slot["tank_limit_c"]
+        if (
+            not all(_finite(v) for v in (start, end, watts, limit))
+            or not 0 < limit <= 60
+            or end - start != mapping["step_seconds"]
+            or slot["heating_watts"] != 0
+            or watts != slot["watts"]
+            or watts * (end - start) < 360000
+            or end - now < 60
+        ):
+            return None
+        return TankWindow(start, end, limit, f"tank:{revision}:{start}:{generated}:{limit}:{watts}")
+    except (KeyError, TypeError, ValueError):
+        return None

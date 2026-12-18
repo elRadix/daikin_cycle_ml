@@ -2,6 +2,7 @@
 
 A native card of **Daikin Cycle ML**: `type: custom:daikin-planner-card`.
 See what the heat pump did, what the Planner recommends next, and why.
+- **Tank plan** shows scheduled hot water watts. Connection details show the preheat and tank options. Check [ownership and limits](../../../docs/EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval) before using Control.
 - **Power feedback** shows the optional [closed-loop request](../../../docs/EMHASS_BRIDGE.md#optional-closed-loop-heating). Check **Control** to see whether a trim was approved and verified.
 - **EMHASS** shows the optional [connected optimizer](../../../docs/EMHASS_BRIDGE.md), the next planned power interval and metered use against plan. Expand **Connection details** to verify the pump loads and meter. Household cost forecasts, historical comparisons and verified savings are separate. The tab appears only after setup. A broken chain (⛓️‍💥) indicates a connection problem. [Check the plan and forecast cost](../../../docs/EMHASS_BRIDGE.md#read-the-planner-chart) before interpreting savings.
 - **Today** answers what the heat pump is doing and what comes next.

@@ -36,6 +36,7 @@ class Conditions:
     veto: str = ""
     day: dict[str, Any] = field(default_factory=dict)
     move: dict[str, Any] = field(default_factory=dict)
+    tank_request: str = ""
 
 
 @dataclass(frozen=True)
