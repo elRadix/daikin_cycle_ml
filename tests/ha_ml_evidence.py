@@ -115,7 +115,7 @@ async def run(folder: str, phase: int):
         unsub = hass.bus.async_listen(EVENT_CALL_SERVICE, watch)
         await db.async_initialize()
         evidence = await check_recorder(hass, db, phase)
-        from tests.ha_emhass_smoke import exercise
+        from ha_emhass_smoke import exercise
         emhass = await exercise(hass, folder, phase)
         coord = object.__new__(DaikinCycleMLCoordinator)
         coord.hass = hass

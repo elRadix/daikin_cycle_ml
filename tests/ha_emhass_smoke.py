@@ -63,7 +63,7 @@ async def exercise(hass, folder, phase):
     meter = "sensor.docker_hp"
     reg = er.async_get(hass)
     if not hasattr(reg, "entities"):
-        if hasattr(dr, "async_setup"):
+        if hasattr(dr, "async_setup") and dr.DATA_REGISTRY not in hass.data:
             dr.async_setup(hass)
         await dr.async_get(hass).async_load()
         await reg.async_load()

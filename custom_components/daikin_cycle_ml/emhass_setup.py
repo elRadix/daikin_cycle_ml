@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from typing import Any, cast
 from uuid import uuid4
 
@@ -38,9 +39,11 @@ async def settings(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any] | 
 
 def origins(hass: HomeAssistant) -> list[str]:
     """Inspect only HA-discovered metadata. Never probe arbitrary LAN hosts."""
+    devices: Any = dr.async_get(hass).devices
+    # HA 2026.9 iterates entries directly. Older registries iterate IDs.
     candidates = [
         device.configuration_url
-        for device in dr.async_get(hass).devices.values()
+        for device in (devices.values() if isinstance(devices, Mapping) else devices)
         if "emhass" in f"{device.name} {device.model} {device.manufacturer}".lower()
     ]
     candidates.extend(

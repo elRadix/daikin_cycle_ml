@@ -44,6 +44,16 @@ async def test_ui(hass, monkeypatch):
             configuration_url=url,
         )
     assert ui.origins(hass) == [CFG["origin"]]
+    with monkeypatch.context() as patch:
+        from types import SimpleNamespace
+
+        devices = [
+            SimpleNamespace(
+                name="EMHASS", model=None, manufacturer=None, configuration_url=CFG["origin"]
+            )
+        ]
+        patch.setattr(dr, "async_get", lambda _: SimpleNamespace(devices=devices))
+        assert ui.origins(hass) == [CFG["origin"]]
     assert ui.meters(hass, entry) == {"sensor.hp": "hp1"}
     first = await start(hass, entry)
     flow = hass.config_entries.options
