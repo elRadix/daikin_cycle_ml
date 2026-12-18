@@ -155,6 +155,7 @@ from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
 from .engine import hybrid_activity as _hybrid_stats
+from .p1p2_mqtt_receipts import exact_binary_reports
 from .engine.lwt_tracking import LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
@@ -1412,6 +1413,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._daily_summary_recent: dict[str, Any] | None = None
         self._hybrid_activity: _hybrid_stats.Activity | None = None
         self._hybrid_activity_saved_ts: float = 0.0
+        self._hybrid_mqtt_started = time.monotonic()
         super().__init__(
             hass,
             _LOGGER,
@@ -2912,6 +2914,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
             raw = getattr(state, "attributes", None)
             metadata = raw.get(hydraulic_evidence.KEY) if isinstance(raw, Mapping) else None
+            if metadata is not None:
+                flow_watermark = getattr(self, "_hydraulic_flow_watermark", None)
+                if flow_watermark is None:
+                    flow_watermark = self._hydraulic_flow_watermark = hydraulic_evidence.FlowWatermark()
+                metadata = flow_watermark.qualify(snap, self.source_entity, metadata)
             if _should_freeze:
                 if metadata is not None:
                     snap.hydraulic_observation = hydraulic_evidence.Window().update(snap, self.source_entity, metadata)
@@ -3136,10 +3143,20 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         values: dict[str, Any] = {}
         evidence: dict[str, dict[str, Any]] = {}
+        started = getattr(self, "_hybrid_mqtt_started", None)
+        receipts = exact_binary_reports(
+            self.hass, mapping, p1.values, now=now, mono_now=time.monotonic(),
+            started=started, ttl=_hybrid_stats.EVIDENCE_TTL_S,
+        ) if started is not None else {}
         for role in (*_hybrid_stats.ROLES, "op_heating", "op_cooling", "threeway_valve"):
             eid = mapping.get(role)
             report = latest_source_report(self.hass.states, (eid,)) if eid else 0.0
             age = now - report if report > 0 else None
+            receipt = receipts.get(role)
+            supplemental = False
+            if receipt is not None and (age is None or age > _hybrid_stats.EVIDENCE_TTL_S):
+                report, age = receipt, now - receipt
+                supplemental = True
             if not eid:
                 status = "not_mapped"
             elif role not in p1.values:
@@ -3154,6 +3171,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 status = "fresh"
                 values[role] = p1.values[role]
             evidence[role] = {"status": status, "last_reported_ts": report or None, "age_s": age}
+            if supplemental:
+                evidence[role]["source"] = "exact_mqtt_receipt"
         if values.get("op_cooling") == "ON" or values.get("threeway_valve") == "ON":
             values["op_heating"] = "OFF"
         compressor, phase = _hybrid_stats.evidence(values)

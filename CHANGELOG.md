@@ -11,6 +11,12 @@ All notable changes to this project are documented here. The format is based on
   loses a previously available sensor. The alert waits for confirmed absence;
   the separate stale-measurement indicator is unchanged (#1104).
 
+- Keep canonical P1/P2 hybrid phase evidence fresh when Home Assistant
+  receives an identical, non-retained report for the exact selected role
+  without rewriting its entity state (#1138).
+- Do not show a new zero-flow verdict when a partial hydraulic reading changes
+  the flow value but reuses an older acquisition timestamp (#1173).
+
 ## [1.41.1] - 2026-12-17
 
 ### Fixed

@@ -45,6 +45,35 @@ def _heating(snap: DataSnapshot, acquired: float) -> bool:
     )
 
 
+class FlowWatermark:
+    """Reject changed flow under a reused acquisition timestamp, even while frozen."""
+
+    def __init__(self) -> None:
+        self.last: tuple[tuple[str, str], float, float | None] | None = None
+
+    def qualify(self, snap: DataSnapshot, source: str, raw: Any) -> Any:
+        if not isinstance(raw, Mapping) or raw.get("source") != source:
+            return raw
+        epoch = raw.get("epoch")
+        stamp = raw.get("flow_ts")
+        flow = snap.attrs.get(ATTR_FLOW_SENSOR)
+        now = snap.last_sample_ts
+        if not isinstance(epoch, str) or not epoch.strip():
+            return raw
+        if not _number(stamp, now - MAX_AGE, now) or not _number(flow, -1, 1000) or flow < 0:
+            return raw
+        identity = (source, epoch)
+        previous = self.last
+        if previous is None or previous[0] != identity or stamp > previous[1]:
+            self.last = (identity, stamp, flow)
+            return raw
+        if stamp == previous[1]:
+            if flow == previous[2]:
+                return raw
+            self.last = (identity, stamp, None)
+        return {**raw, "flow_ts": None}
+
+
 class Window:
     """One selected composite per coordinator. No recorder or HA receipt timestamps."""
 
