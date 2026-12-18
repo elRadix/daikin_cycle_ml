@@ -52,7 +52,11 @@ explicitly; Python does not guess it from configuration defaults or the
 last row. The packet parser deliberately does not map row temperature to an
 unverified end value.
 
-The pure verifier is available for tests/offline comparison; no live producer
-or savings integration is activated by this patch. A real EMHASS/Daikin
-installation must confirm meter scope, capture/interval pairing and temperature
-semantics before using this for field results.
+The [HA bridge](../EMHASS_BRIDGE.md#automatic-connection) polls plan and last-run
+and can submit the learned model as per-run settings on an isolated optimizer.
+The external study line requires separate precommitted baseline and post-slot
+evidence. The comparison alone never provides a savings figure. Each paired
+interval is checked against its own immutable run. Rolling totals aggregate
+completed comparisons without constructing an artificial composite plan.
+The API cannot validate physical meter scope, comfort or actuation by itself.
+Keep #877 open for installation evidence.

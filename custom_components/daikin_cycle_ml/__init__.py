@@ -10,7 +10,9 @@ from typing import Any, cast
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+import voluptuous as vol
+
+from .emhass_bridge import CONNECTION, KEY
 
 from .api import CopHourlyView
 from .config_flow import NEEDS_MANUAL_RELOAD
@@ -39,11 +41,14 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor"]
 
 
 
-CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+CONFIG_SCHEMA = vol.Schema({
+    vol.Optional(DOMAIN): vol.Schema({vol.Required("emhass"): {str: CONNECTION}}),
+}, extra=vol.ALLOW_EXTRA)
 
 
 async def async_setup(hass: HomeAssistant, _config: dict[str, Any]) -> bool:
     """Register integration-wide services + HTTP view once per HA."""
+    hass.data[KEY] = _config.get(DOMAIN, {}).get("emhass", {})
     await async_register_services(hass)
     async_register_planner_automation(hass)
     await async_register_frontend(hass)

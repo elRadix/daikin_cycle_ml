@@ -1172,6 +1172,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     hybrid_cost_now: dict[str, Any] | None = None   # #644 PR 2: the cheaper source now
     curve_2pt: dict[str, Any] | None = None     # #660: two-point heating curve advice
     curve_2pt_points: list[dict[str, Any]] | None = None
+    emhass_report: dict[str, Any] | None = None
     savings: dict[str, Any] | None = None       # #639: savings against the frozen baseline
     energy_totals: dict[str, Any] | None = None  # #646 §9: statistics totals
     backtest: dict[str, Any] | None = None       # #646 §4: blueprint backtest
