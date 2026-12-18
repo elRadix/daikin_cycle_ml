@@ -902,6 +902,18 @@
             "emhass_test": {
                 "title": "Tester la connexion et configurer",
                 "description": "Vérifiez l’adresse HTTPS et confirmez que le compteur mesure uniquement cette pompe à chaleur. Suivant teste la connexion sans lancer de calcul. Réservez la synchronisation à un optimiseur isolé sans publication ni commande. Laissez les deux capteurs d’étude vides pour la comparaison historique.",
+                "data_description": {
+                    "origin": "Utilisez une adresse HTTPS de confiance sans chemin. Vérifiez toute suggestion avant de saisir le jeton.",
+                    "token": "Utilisez un jeton EMHASS de 16 caractères minimum. N’utilisez pas de jeton Home Assistant.",
+                    "meter": "Choisissez un compteur cumulatif en Wh ou kWh. Un relevé par minute ou plus améliore les estimations.",
+                    "dedicated_meter_confirmed": "Excluez le compteur général, les panneaux solaires et la batterie.",
+                    "load_index": "Comptez à partir de zéro. Choisissez 0 pour P_deferrable0.",
+                    "step_seconds": "Reprenez le pas de temps EMHASS. La synchronisation automatique exige 30 minutes.",
+                    "sync": "Laissez désactivé pour lire les plans uniquement. Un nouveau calcul remplace le dernier plan sur le serveur.",
+                    "isolated_optimizer": "Confirmez uniquement si cette instance ne lance aucune autre tâche, ne publie rien automatiquement et ne pilote aucun appareil.",
+                    "baseline": "Pour les économies vérifiées, choisissez la prévision indépendante disponible avant l’intervalle. Sinon, laissez les deux champs vides.",
+                    "witness": "Associez ce capteur à la référence pour vérifier ensuite l’exécution, le confort et le tarif."
+                },
                 "data": {
                     "origin": "Adresse HTTPS",
                     "token": "Jeton API EMHASS",

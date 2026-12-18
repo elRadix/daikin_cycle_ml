@@ -902,6 +902,18 @@
       "emhass_test": {
         "title": "Verifica la connessione e configura",
         "description": "Controlla l’indirizzo HTTPS e conferma che il contatore misuri solo questa pompa di calore. Avanti verifica la connessione senza avviare calcoli. Sincronizza solo con un ottimizzatore isolato senza pubblicazione né comandi. Lascia vuoti entrambi i sensori dello studio per il confronto storico.",
+        "data_description": {
+          "origin": "Usa un indirizzo HTTPS attendibile senza percorso. Controlla ogni suggerimento prima di inserire il token.",
+          "token": "Usa il token EMHASS di almeno 16 caratteri. Non usare un token Home Assistant.",
+          "meter": "Scegli un contatore cumulativo in Wh o kWh. Almeno una lettura al minuto migliora le stime.",
+          "dedicated_meter_confirmed": "Escludi il contatore generale, il fotovoltaico e la batteria.",
+          "load_index": "Conta da zero. Scegli 0 per P_deferrable0.",
+          "step_seconds": "Usa il passo temporale di EMHASS. La sincronizzazione automatica richiede 30 minuti.",
+          "sync": "Lascia disattivato per leggere solo i piani. Un nuovo calcolo sostituisce il piano più recente sul server.",
+          "isolated_optimizer": "Conferma solo se questa istanza non esegue altri lavori, non pubblica automaticamente e non controlla apparecchi.",
+          "baseline": "Per i risparmi verificati scegli la previsione indipendente disponibile prima dell’intervallo. Altrimenti lascia vuoti entrambi i campi.",
+          "witness": "Abbina al riferimento per verificare esecuzione, comfort e tariffa dopo l’intervallo."
+        },
         "data": {
           "origin": "Indirizzo HTTPS",
           "token": "Token API EMHASS",

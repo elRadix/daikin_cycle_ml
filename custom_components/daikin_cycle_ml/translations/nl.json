@@ -902,6 +902,18 @@
       "emhass_test": {
         "title": "Verbinding testen en instellen",
         "description": "Controleer het HTTPS-adres en bevestig dat de meter alleen deze warmtepomp meet. Volgende test de verbinding zonder optimalisatie. Synchroniseer alleen met een aparte optimizer zonder publicatie of aansturing. Laat beide studiesensoren leeg voor de automatische historische vergelijking.",
+        "data_description": {
+          "origin": "Gebruik het vertrouwde HTTPS-adres zonder pad. Controleer het voorgestelde adres voordat je het token invoert.",
+          "token": "Gebruik het EMHASS-token van minstens 16 tekens. Gebruik geen Home Assistant-token.",
+          "meter": "Kies een oplopende energiemeter in Wh of kWh. Een meting per minuut of vaker geeft de beste schatting.",
+          "dedicated_meter_confirmed": "Sluit de hoofdmeter, zonnepanelen en batterij uit.",
+          "load_index": "Tel vanaf nul. Kies 0 voor P_deferrable0.",
+          "step_seconds": "Neem de tijdstap van EMHASS over. Automatische synchronisatie vereist 30 minuten.",
+          "sync": "Laat uit om alleen plannen te lezen. Een nieuwe berekening vervangt het laatste plan op de server.",
+          "isolated_optimizer": "Bevestig alleen als deze instantie geen andere taken uitvoert, niets automatisch publiceert en geen apparaten aanstuurt.",
+          "baseline": "Enkel voor geverifieerde besparingen. Kies de onafhankelijke voorspelling van vóór het interval of laat beide studievelden leeg.",
+          "witness": "Combineer met de referentie om achteraf de uitvoering, het comfort en het tarief te controleren."
+        },
         "data": {
           "origin": "HTTPS-adres",
           "token": "EMHASS API-token",
