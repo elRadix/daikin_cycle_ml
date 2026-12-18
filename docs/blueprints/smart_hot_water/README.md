@@ -1,6 +1,7 @@
 # Smart hot water (boost)
 
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsmart_hot_water.yaml)
+**Legacy reference for existing installations.** For beta and v2, use
+[native control](../../CONTROL.md). Check ownership before changing an automation.
 
 Heats the hot-water tank in a warmer hour. By default it **moves the
 reheat of your Daikin Onecta schedule** to that hour (same length, still
@@ -52,14 +53,15 @@ in kW for a capacity tariff (0 = no limit).
 
 ## Start and stop
 
-- **Start:** import it (button above), create an automation from it, save.
+- **Existing automation:** verify its current mode and owner in **Planner & Control**.
   It starts in **Advise**: it shows when it would boost and what that
   saves. **Act** and **Ask** open once the readiness checks pass and it has
   given advice with a score for 14 days.
 - **Stop for a while:** the Efficiency card's **Control** tab → **Turn
   off**, or toggle the automation off. A running boost is put back (the
   fail-safe release).
-- **Stop for good:** delete the automation; a running boost is put back.
+- **Before switching controllers**, verify the original setting and check
+  [ownership and recovery](../../CONTROL.md#existing-installations). Keep the source available.
 - A moved schedule is written back the same way (turned off, deleted,
   after 30 hours at most). If you change the moved day in the Onecta app
   yourself, your change stays and nothing is written back.
@@ -106,10 +108,8 @@ overridden. The blueprint keeps the normal schedule and disinfection intact.
 
 ## With other blueprints
 
-**Using both hot-water blueprints in beta?** Re-import this blueprint and
-[Solar Boost](../solar_boost/README.md) before running them together in Act
-or Ask. Updated copies coordinate before a shared tank write. Older copies
-can issue direct commands, so leave one in Advise until both are updated.
+**Two existing tank automations?** Older versions may issue competing commands.
+Verify the current owner and any pending return. Keep only one writer for the tank.
 
 - **Runs together with:** every other blueprint: it writes only the
   hot-water control.

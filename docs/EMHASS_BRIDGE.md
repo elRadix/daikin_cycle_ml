@@ -1,8 +1,26 @@
 # EMHASS in Home Assistant · one Daikin heat pump
 
-[Quick start](#quick-start) · [Connect a schedule](#connect-your-existing-schedule) · [Planner](#read-the-planner-chart) · [Power feedback](#optional-closed-loop-heating) · [Troubleshooting](#read-the-result-and-troubleshoot) · [Undo changes](#change-or-disconnect)
+[Quick start](#quick-start) · [Connect a schedule](#connect-your-existing-schedule) · [Planner](#read-the-planner-chart) · [Power feedback](#optional-closed-loop-heating) · [Preheat](#preheat-before-the-room-gets-cold) · [Hot water](#heat-the-tank-during-an-emhass-interval) · [Troubleshooting](#read-the-result-and-troubleshoot) · [Undo changes](#change-or-disconnect)
 
 [Nederlands](#nederlands) · [Français](#français) · [Italiano](#italiano)
+
+**No EMHASS installed?** Use the [built-in Planner](../dashboard/cards/daikin-planner-card/README.md#installation).
+If you already run EMHASS, choose how much of this flow you want to use.
+
+```mermaid
+flowchart TD
+    A["DCM learns from the heat pump"] -->|Enrich example| B["Existing schedule with DCM inputs"]
+    B --> C["EMHASS optimizes the household"]
+    D["Solar, battery, EV and tariffs"] --> C
+    E["Existing schedule in Monitor"] --> C
+    C --> F["DCM retrieves the plan"]
+    F --> G["Planner compares plan and meter"]
+    F --> H{"Eligible request and authorized native control?"}
+    H -->|No| I["No equipment change from this plan"]
+    H -->|Yes| J["NCO checks and applies the change"]
+    J --> K["Independent device feedback"]
+    K --> A
+```
 
 **Want to see your existing heating plan?** Start with **Monitor**. Home Assistant
 can connect and display the plan without YAML. You can leave your current
@@ -63,11 +81,12 @@ Choose **Existing installation · one heat pump** for the first four modes.
 | **HTTPS address** | The address Home Assistant can reach, such as `https://emhass.example.org:5000`. Verify any suggestion before entering the token. Use **Add custom item** if necessary. Omit dashboard links and paths such as `/api/v1/plan`. |
 | **EMHASS API token** | The token from your EMHASS server, at least 16 characters without spaces. Keep your Home Assistant access token out of this field. |
 | **Heat pump electricity meter** | A cumulative electricity sensor in Wh or kWh, such as `sensor.heat_pump_energy`. A live power reading in W, a solar meter or grid import cannot substitute for this. |
-| **This meter measures only this heat pump** | Confirm the meter covers the physical pump, including its hot water operation, and excludes other appliances. DCM cannot check the wiring. |
+| **This meter measures only this heat pump** | Confirm that this meter excludes every other appliance. DCM cannot check the wiring. |
+| **This meter measures space heating only** | Check only if the meter excludes hot water and all other uses. Leave off for a whole-pump meter. A space-only plan cannot verify a whole-pump total. [How comparisons work](#results-and-evidence) |
 | **Independent baseline sensor (optional)** | Leave blank for ordinary monitoring. A savings study needs a prediction of consumption without the intervention before each interval. |
 | **Execution and comfort witness (optional)** | Leave blank unless you also supply the baseline. This separate sensor confirms execution, comfort, tariff and metered use after each interval. [Evidence requirements](#results-and-evidence) |
 
-![Full Home Assistant form with Monitor selected and all optional switches off](images/emhass/shared.png)
+[Open the full Home Assistant form with Monitor selected](images/emhass/shared.png). The screenshot shows the form before meter confirmation.
 
 ### Existing installation with one heat pump
 
@@ -76,18 +95,27 @@ skip to [manual setup](#manual-connection-or-dedicated-optimizer).
 
 ### 4. Choose the mode and optional fields
 
-For a first **Monitor** connection, leave the load number empty and all
-switches off. DCM checks each pump flow against a unique set of minimum
+For a first **Monitor** connection, confirm the meter and its scope above.
+Leave the load number empty and the optional control switches off. DCM checks each pump flow against a unique set of minimum
 and maximum temperatures. Ambiguous or missing limits can leave a plan unverified.
 
 | Mode or field | What it does |
 |---|---|
+| **Monitor** | Reads your saved plan. Keep your schedule running as it is. No changes to the heating model or control permissions. |
 | **Enrich** | Offers learned heat loss, thermal mass, room temperature and pump efficiency for each request. When EMHASS already uses `building_demand`, DCM leaves heat loss to that model. |
 | **Append** | Adds a heating draft after existing electrical loads for this request only. Requires a complete DCM house model, a 30-minute interval and no existing pump model. Check the proposed power and comfort limits. Avoid duplicating an existing pump load. |
 | **Thermal battery** | Changes only the fitted Carnot efficiency of one heating load supplied by your automation. Existing volume, limits and demand stay in place. Constant-efficiency and cooling loads are unsupported. |
 | **Thermal battery load number** | Fill this in only for Thermal battery. Count from zero. For `P_deferrable1`, enter **1**. Confirm that the automation always puts the pump at that index. |
 | **Include learned hot water use** | Requires **Include hot water**, a learned profile and a tank with no other demand source. DCM checks the alignment of 48 half-hour estimates. Leave off if your automation already supplies demand. |
 | **Include hot water** | Enrich only. Confirm one domestic tank on this pump to supply its volume, standing heat loss and temperature. Existing temperature limits and draw schedules remain in place. |
+
+### Optional control settings
+
+Leave these off until you have [verified a scheduled result](#check-the-result-before-enabling-native-restrictions)
+and checked [who controls the pump](CONTROL.md).
+
+| Option | What it does |
+|---|---|
 | **Restrict native control** | Leave off for initial testing. Unavailable in Monitor. An optional check can veto an already authorized native trim. It cannot grant permission to control the pump. [How the check works](#check-the-result-before-enabling-native-restrictions) |
 | **Follow EMHASS with NCO feedback** | Optional. Requires the restriction above and a live power sensor. [Check requirements and behavior](#optional-closed-loop-heating). |
 | **Preheat inside the comfort band** | Off by default. Requires NCO feedback and a matched temperature forecast. Allows a 1 K trim below your room target. |
@@ -246,6 +274,8 @@ a completed return. **Ask** still needs separate approval to return.
 
 #### Preheat before the room gets cold
 
+![Heating only with restrictions, feedback and preheat selected in Home Assistant](images/emhass/preheat-options.png)
+
 Select **Preheat inside the comfort band** with the feedback settings above.
 With a target of 21 °C and a ±0.3 °C band, a room at 20.8 °C can qualify
 while heating is already running. A measured power shortfall must persist.
@@ -257,6 +287,8 @@ offset. The room target stays at 21 °C. Reaching it ends the preheat request.
 Thermal inertia can still cause overshoot.
 
 #### Heat the tank during an EMHASS interval
+
+![Enrich options for one tank with Include hot water, Restrict native control and Follow EMHASS hot water slots selected](images/emhass/tank-options.png)
 
 1. In **Enrich**, map one pump serving the house and one tank. Select
    **Include hot water**, **Restrict native control** and **Follow EMHASS hot water slots**.
@@ -275,6 +307,12 @@ Thermal inertia can still cause overshoot.
    separate approval for the return. Act requests restoration automatically.
    A changed plan, expired interval or lost plan also ends the request.
    The same interval cannot trigger another boost.
+
+**Read a tank slot.** From 12:00 to 12:30 the plan assigns all 634 W to
+hot water and 0 W to space heating. That gives 0.317 kWh of planned electricity
+over half an hour. Check **Control** for execution and the meter for actual use.
+
+![Planner showing a tank-only half-hour at 634 W](images/emhass/tank-plan.png)
 
 | Connection | Method | What NCO can change | When it returns |
 |---|---|---|---|
@@ -407,6 +445,12 @@ The screenshots use example data. The three comparisons answer different questio
 | Did the heat pump follow the plan? | 3.60 kWh planned, 3.63 kWh metered | The pump used **0.03 kWh more** than planned over 12 exact pairs. |
 | Did the household forecast improve? | 4.32 → 4.16 | Projected grid cost fell by **0.16** in the tariff currency, including export revenue. This appears with `compare: true` and a matching plan. |
 | Did the pump use less than usual? | Baseline minus use = 0.36 kWh | The pump used **0.36 kWh less** than the historical reference. Verified savings remain unknown. |
+
+For a tank setup, compare the load numbers with your own EMHASS configuration.
+Here space heating uses load 2 and the tank uses load 3. **Tank control option**
+is on and **Preheat option** is off. These settings alone do not authorize a boost.
+
+![Expanded connection details with heating load 2, other pump load 3 and the selected options](images/emhass/tank-details.png)
 
 ### Read the bars and exact pairs
 

@@ -3,8 +3,8 @@ blueprint, and keeps the advice in line with a blueprint that steers the
 water temperature.
 
 - Control tab: "Add a blueprint" with what each blueprint does, what it
-  needs and Home Assistant's import link (the same URLs as
-  docs/BLUEPRINTS.md); new users see all five with "Start here" on the
+  needs and Home Assistant's import link. The v2 documentation points to
+  legacy references without those import links. In the card, new users see all five with "Start here" on the
   comfort trim, others only the ones no automation uses yet.
 - Advice: with the comfort trim steering the water, a warm or cool room is
   the trim's job (no "lower the curve by 2 °C" next to it) unless the trim
@@ -68,7 +68,8 @@ def test_catalog_links_match_the_docs_and_the_blueprint_files() -> None:
     docs = (ROOT / "docs" / "BLUEPRINTS.md").read_text(encoding="utf-8")
     for bp, kind in BLUEPRINTS.items():
         assert (ROOT / "blueprints" / kind / "daikin_cycle_ml" / f"{bp}.yaml").is_file(), bp
-        assert _import_url(bp) in docs, bp
+        assert f"blueprints/{bp}/README.md" in docs, bp
+        assert _import_url(bp) not in docs, bp
 
 
 @pytest.mark.timeout(600)

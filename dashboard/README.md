@@ -7,7 +7,7 @@ Two kinds of cards show what Daikin Cycle ML measures.
 | Install | Nothing: served by the integration | Three frontend cards from the Marketplace, then paste the YAML |
 | Updates | With every release | Re-paste the YAML after an update |
 | Settings | Visual editor | `variables:` in the YAML |
-| Languages | English, Dutch, French | English, Dutch, French |
+| Languages | English, Dutch, French, Italian | English, Dutch, French |
 | Several heat pumps | Choose one in the editor | One heat pump |
 
 **Start with the native cards.** The YAML cards stay available for custom
@@ -23,8 +23,8 @@ In **Planner**, Today summarizes the current recommendation, Plan explains
 which blueprint matches it, and Hot water separates measured tank temperature
 from reserve estimates and the regular reheat schedule. Advice log is
 available when the selected heat pump has recent recommendations. Savings
-separates modelled opportunities from the control ledger. The card does not
-control equipment.
+separates modelled opportunities from the control ledger. [Add Planner](cards/daikin-planner-card/README.md#installation)
+to view recommendations. **Control** lets administrators [review and authorize equipment changes](../docs/CONTROL.md).
 
 
 | Daily summary | Efficiency | Performance | Reports | Building | Planner |

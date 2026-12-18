@@ -1,14 +1,27 @@
 # Documentation
 
-Guides and reference for Daikin Cycle ML. Start with the question you
-have; every page has its own table of contents.
-
 ## Where do I start?
+
+```mermaid
+flowchart TD
+    A{"Can you see live pump readings?"} -->|No| B{"Already installed?"}
+    B -->|No| C["Getting started"]
+    B -->|Yes| D["Troubleshooting"]
+    A -->|Yes| E{"What do you want to do?"}
+    E --> F["See a plan in Planner"]
+    E --> G["Connect an existing EMHASS plan"]
+    E --> H["Review native control (NCO)"]
+```
+
+Choose the matching guide below. The built-in Planner works on its own. You can use either plan without giving DCM permission to change the heat pump.
 
 | I want to... | Read |
 |---|---|
 | Install and set up, with screenshots | [Getting started](GETTING_STARTED.md) · [Nederlands](setup/nl.md) · [Français](setup/fr.md) |
 | Use the P1/P2 MQTT bridge instead of ESPAltherma | [P1/P2 MQTT bridge](P1P2.md) |
+| See the next recommendation, prices and hot water | [Add Planner & Control](../dashboard/cards/daikin-planner-card/README.md#installation) · [Read the timeline](../dashboard/cards/daikin-planner-card/README.md#reading-the-timeline) |
+| Check who controls the pump, approve a change or stop automatic control | [Native control with screenshots](CONTROL.md) |
+| Find out why a feature is missing in my release | [Beta versions](BETA.md) |
 | Connect EMHASS 0.20.0, select a mode and verify the heating plan | [Optional EMHASS bridge (beta)](EMHASS_BRIDGE.md) |
 | A quick answer | [FAQ](FAQ.md) |
 | Fix something that does not work | [Troubleshooting](TROUBLESHOOTING.md) |
@@ -18,7 +31,7 @@ have; every page has its own table of contents.
 | Know the heat loss of my house, its peak load or the heat in my floor | [Building](BUILDING.md) |
 | Understand a notification | [Alerts](ALERTS.md) |
 | Add a card to a dashboard | [Cards](../dashboard/README.md) |
-| Let the heat pump follow the room, stop in mild weather, write a heating curve | [Blueprints](BLUEPRINTS.md) |
+| Check an existing controller before switching | [Migration and recovery](CONTROL.md#existing-installations) |
 | Copy an automation | [Recipes](RECIPES.md) |
 | Update, or go back a version | [Upgrade](UPGRADE.md) and the [CHANGELOG](../CHANGELOG.md) |
 | Check my heat pump model | [Model compatibility](MODEL_COMPATIBILITY.md) |
@@ -38,7 +51,6 @@ have; every page has its own table of contents.
 | [Reports](REPORTS.md) | Week / month / year / season reports: contents, day checks, comparison and verdicts, degree days, when they are built |
 | [Building](BUILDING.md) | The heat loss of the house (UA) measured from the heat pump, the peak load and class, the home profile, the thermal battery of underfloor heating, the turnover point, the Building card |
 | [Advice](ADVICE.md) | Every advice of the cards and the heating-curve sensor by situation (room, water, weather, backup heater), the time frames they are judged on, and why |
-| [Blueprints](BLUEPRINTS.md) | Five blueprints with one-click import, auto-detection of Onecta / P1/P2 / ESPAltherma v2, every setting, the guards and the risks |
 | [Recipes](RECIPES.md) | Automations ready to paste |
 | [Upgrade](UPGRADE.md) | Updating, what migrates on its own, the changes that needed action, going back |
 

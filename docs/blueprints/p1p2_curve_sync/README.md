@@ -1,6 +1,7 @@
 # P1/P2 heating curve sync
 
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml)
+**Legacy reference for existing installations.** For beta and v2, use
+[native control](../../CONTROL.md). Check ownership before changing an automation.
 
 A **script** you run by hand: writes a new heating curve (two points) into
 the controller's field settings 1-00..1-03 through the P1/P2 bridge, and
@@ -41,12 +42,8 @@ offset into the curve with this script (offset back to 0).
 
 ## Start and stop
 
-- **Run:** import it (button above), create a script from it with your
-  curve points, then press **Run** (Settings → Automations & scenes →
-  Scripts). Run it again whenever you change the curve, at most every 7
-  days.
-- **Stop:** it stops by itself after each run; delete the script to
-  remove it.
+- **Existing script:** verify its saved curve points and last run. Allow at least seven days between writes.
+- **Stop:** the script stops by itself after each run.
 
 ## Propose first
 

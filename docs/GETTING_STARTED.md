@@ -1,8 +1,8 @@
 # Getting started
 
-From an ESPAltherma sensor to your first useful numbers: what the
-integration needs, the setup wizard screen by screen, and what to look at
-in the first hour, day and week.
+**Choose your data source.** Follow the screenshots below for ESPAltherma.
+If you use the [P1/P2 MQTT bridge](P1P2.md), start with that guide instead.
+Once you see live readings, continue at [First hour](#4-first-hour).
 
 🇬🇧 English · 🇳🇱 [Nederlands](setup/nl.md) · 🇫🇷 [Français](setup/fr.md)
 
@@ -118,6 +118,11 @@ calculation and your model profile.
 removing the integration. See [Configuration §4](CONFIGURATION.md).
 
 ## 4. First hour
+
+[Add Planner & Control](../dashboard/cards/daikin-planner-card/README.md#installation)
+and select your heat pump. Open **Today** and allow up to 15 minutes for
+the first plan. You can leave **Control** off and skip EMHASS. If the card
+is missing, [check the dashboard setup](TROUBLESHOOTING.md#9-cards).
 
 **Within a minute:**
 

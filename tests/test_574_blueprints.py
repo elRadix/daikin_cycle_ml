@@ -529,13 +529,13 @@ async def test_sync_refuses_within_seven_days_and_low_budget(hass: HomeAssistant
     assert not calls["number.set_value"]
 
 
-def test_import_badges_point_at_every_blueprint() -> None:
-    from urllib.parse import quote
-    for doc in (ROOT / "README.md", ROOT / "docs" / "BLUEPRINTS.md"):
-        text = doc.read_text()
-        for rel in FILES:
-            url = quote(f"https://github.com/elRadix/daikin_cycle_ml/blob/{BLUEPRINT_REF}/blueprints/{rel}", safe="")
-            assert f"redirect/blueprint_import/?blueprint_url={url})" in text, (doc.name, rel)
+def test_v2_onboarding_uses_native_control_and_preserves_legacy_risks() -> None:
+    for doc in (ROOT / "README.md", ROOT / "docs" / "README.md", ROOT / "docs" / "BETA.md",
+                ROOT / "dashboard" / "cards" / "daikin-planner-card" / "README.md"):
+        text = doc.read_text(encoding="utf-8")
+        assert "CONTROL.md" in text and "BLUEPRINTS.md" not in text, doc
+    for doc in (ROOT / "README.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "dashboard").rglob("README.md")):
+        assert "blueprint_import" not in doc.read_text(encoding="utf-8"), doc
     guide = (ROOT / "docs" / "BLUEPRINTS.md").read_text()
     assert "## Risks" in guide and "lwt_abs_heating" in guide and "working memory" in guide
 

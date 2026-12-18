@@ -6,7 +6,7 @@ A native card of **Daikin Cycle ML**:
 [COP & energy](../cop-energy/README.md) and
 [heating curve](../heating-curve/README.md) YAML cards into one card with
 a live hero and six tabs (the sixth, **Control**, shows who controls the heat
-pump and how the [blueprints](../../../docs/BLUEPRINTS.md) are doing). **Every graph and every tab tells you whether
+pump and links to [native control](../../../docs/CONTROL.md)). **Every graph and every tab tells you whether
 the current state is good, worth watching or needs action**, judged
 within the datasheet limits of your model. The integration serves the
 card itself: nothing to install, no YAML to paste.

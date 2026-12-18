@@ -1,6 +1,7 @@
 # Efficient Heating Timing
 
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fcheap_hours_preheat.yaml)
+**Legacy reference for existing installations.** For beta and v2, use
+[native control](../../CONTROL.md). Check ownership before changing an automation.
 
 Shows when making heat could cost less without leaving your comfort band.
 With a dynamic tariff this can mean pre-heating before a price peak and
@@ -40,7 +41,7 @@ Guards (collapsed section):
 
 ## Start and stop
 
-- **Start:** import it (button above), create an automation from it, save.
+- **Existing automation:** verify its current mode and owner in **Planner & Control**.
   It starts in **Advise**: it shows when it would pre-heat or coast. For a
   dynamic tariff, **Act** and **Ask** require readiness checks (import
   prices, heat loss, a control entity, enough history and a feasible plan
@@ -48,7 +49,8 @@ Guards (collapsed section):
 - **Stop for a while:** the Efficiency card's **Control** tab → **Turn
   off**, or toggle the automation off. A running shift is put back (the
   fail-safe release).
-- **Stop for good:** delete the automation; a running shift is put back.
+- **Before switching controllers**, verify the original setting and check
+  [ownership and recovery](../../CONTROL.md#existing-installations). Keep the source available.
 
 ## Advise first
 
