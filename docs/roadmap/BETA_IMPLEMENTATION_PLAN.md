@@ -15,7 +15,12 @@ was tracked in #1261. It includes the stable code through #1212 and keeps
 automatic evidence collection and the existing safety gates.
 [Beta.6](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.6)
 restores hourly energy readings (#1263, #1264). Release checklist #1265
-tracks verification and publication. The stable
+tracks verification and publication.
+[Beta.7](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.7)
+restores historical readings and explains sensor gaps (#1267, #1269).
+Nine automated reporting checks (#1271) cover upgrades and restarts.
+Release checklist #1273 tracks the prerelease. Hardware acceptance remains
+separate. The stable
 release remains [v1.41.1](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v1.41.1).
 
 Status keys: **todo**, **wip**, **done** (commit SHA), **blocked-hw** (needs

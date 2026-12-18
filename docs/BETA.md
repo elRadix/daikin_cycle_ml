@@ -21,20 +21,25 @@ stable version (v1.41.1) stays the default for everyone else.
 1. Open **Settings -> Marketplace -> Daikin Cycle ML** (HACS on Home
    Assistant before 2026.11).
 2. Open the menu (three dots) and choose **Redownload**.
-3. Pick **v2.0.0-beta.6** in the version list. If only stable versions
+3. Pick **v2.0.0-beta.7** in the version list. If only stable versions
    are listed, switch on **Show beta versions** first.
 4. **Restart Home Assistant.**
 5. **Refresh the browser once** with `Ctrl` + `Shift` + `R` (Companion
    App: Settings -> Companion App -> Troubleshooting -> Reset frontend
    cache). All native cards then load their new version.
 
-From beta.5, keep your cards and blueprints as they are. If upgrading from
+From beta.5 or beta.6, keep your cards and blueprints as they are. If upgrading from
 beta.4 with the optional [LWT fine-tuning YAML](../dashboard/cards/lwt-fine-tuning/card.yaml),
 re-paste it for the updated guidance. Native cards require no re-paste.
 
 ## Check that it works
 
-- Settings → Devices & Services → Daikin Cycle ML shows **2.0.0-beta.6**.
+- Settings → Devices & Services → Daikin Cycle ML shows **2.0.0-beta.7**.
+- If you have recorded COP samples, check COP today and seasonal SPF
+  after restart. A live reading can still be unknown while the integration
+  waits for fresh inputs. Download diagnostics and check
+  `entities.reporting_counts` and `reason_unknown` for details.
+  Keep your database and existing automations.
 - If you saw the hourly energy statistics warning in beta.5, check the
   Home Assistant log after restart. Check solar share and cost reports
   where you have cumulative energy meters. Keep your Recorder history.
@@ -90,7 +95,7 @@ for good, set its mode to Advise only. Details:
 ## Where the beta blueprints come from
 
 Use the [beta blueprint guide](BLUEPRINTS.md) when reviewing a specific
-blueprint. No blueprint file changes are required from beta.4 to beta.6.
+blueprint. No blueprint file changes are required from beta.4 to beta.7.
 Keep the existing automation owner and avoid duplicate writers.
 
 ## Updates during the beta
@@ -130,5 +135,5 @@ with:
 - the diagnostics file (Settings -> Devices & Services -> Daikin Cycle ML
   -> menu -> *Download diagnostics*);
 - "beta" and the beta version in the title, for example
-  `[2.0.0-beta.6] Control tab shows ...`;
+  `[2.0.0-beta.7] Control tab shows ...`;
 - what you expected and what happened.

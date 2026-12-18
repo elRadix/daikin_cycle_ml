@@ -242,7 +242,7 @@ MONITORING_ALIASES: dict[str, str] = {
 
 DOMAIN = "daikin_cycle_ml"
 NAME = "Daikin Cycle ML"
-VERSION = "2.0.0-beta.6"
+VERSION = "2.0.0-beta.7"
 
 # --- Coordinator ---
 UPDATE_INTERVAL_SECONDS = 30
