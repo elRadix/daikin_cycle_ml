@@ -14,6 +14,7 @@ from .engine import dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame
+from .engine.p1p2_writes import supports_native
 from .native_actions import Conditions
 from .native_decisions import finite, forecast, idle_room
 from .native_journal import digest, encode
@@ -32,26 +33,49 @@ class Route:
     binding: str
 
 
+_HEAT_WRITES = frozenset({("onecta", "offset", "number"), ("onecta", "room", "climate"),
+                          ("p1p2", "offset", "climate")})
+
+
+def _implemented(feature: str, backend: str, role: str, entity: str) -> bool:
+    """Only equivalents of the requested operation may be candidates."""
+    domain = entity.partition(".")[0]
+    if feature == ROOM:
+        return (role, domain) in (("climate", "climate"), ("switch", "switch"))
+    if feature == MILD:
+        return backend == "p1p2" and role == "quiet_mode" and domain == "select"
+    return (backend, role, domain) in _HEAT_WRITES
+
+
 def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, str, tuple[str, ...]]:
     p, name = dict(item.inputs), item.feature
     controls = cycle.attributes["controls"]
     if name == GUARD:
         return "ha", "pause", tuple(p["automations"])
     if name == CURVE:
-        extra = (controls["p1p2"]["lwt_offset"],) if p["reset_offset"] else ()
+        extra = ((controls.get("p1p2") or {}).get("lwt_offset", ""),) if p["reset_offset"] else ()
         return "p1p2", "curve", curve_channels(cycle) + extra
     if name == HOT:
         if p["strategy"] == "move":
             schedules = dhw_move.entity_schedules(coordinator.dhw_tank.schedule_raw)
             require(schedules, "schedule_unavailable")
             assert schedules
+            require(p.get("backend", "auto") in ("auto", "onecta")
+                    and p.get("control_entity", "") in ("", schedules[0]), "ambiguous_target")
             return "onecta", "schedule", (schedules[0],)
         choices = [(backend, method, (entity,)) for backend, method, key in (
             ("p1p2", "switch", "dhw_boost"), ("espaltherma_v2", "target", "dhw_target"),
             ("onecta", "performance", "dhw"))
-            if p["method"] in ("auto", method) and (entity := (controls.get(backend) or {}).get(key))]
-        require(len(choices) == 1 and not (p["method"] == "auto" and choices[0][1] == "performance"
-                                         and (controls.get("espaltherma_v2") or {}).get("dhw_boost")),
+            if p["method"] in ("auto", method) and p.get("backend", "auto") in ("auto", backend)
+            and (entity := (controls.get(backend) or {}).get(key))
+            and p.get("control_entity", "") in ("", entity)
+            and entity.partition(".")[0] == {"switch": "switch", "target": "number",
+                                               "performance": "water_heater"}[method]]
+        # The legacy Auto path can already own an ESP boost switch. There
+        # is no equivalent native port for that switch; do not silently
+        # migrate that schedule onto Onecta.
+        require(len(choices) == 1 and not (p["method"] == "auto" and not p.get("control_entity")
+                and choices[0][1] == "performance" and (controls.get("espaltherma_v2") or {}).get("dhw_boost")),
                 "ambiguous_target")
         return choices[0]
     roles = {"offset": "lwt_offset", "room": "room_climate"}
@@ -64,7 +88,9 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
                if backend in ("onecta", "p1p2", "espaltherma_v2") and isinstance(mapping, dict)
                for role, key in roles.items() if mapping.get(key) and method in ("auto", role)
                and p.get("backend", "auto") in ("auto", backend)
-               and p.get(role+"_entity", "") in ("", mapping[key])]
+               and p.get(role+"_entity", "") in ("", mapping[key])
+               and p.get("control_entity", "") in ("", mapping[key])
+               and _implemented(name, backend, role, mapping[key])]
     require(len(choices) == 1, "ambiguous_target")
     return choices[0]
 
@@ -72,6 +98,10 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
 def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
          coordinator: Any, local: set[str]) -> Route:
     backend, role, targets = channels(item, cycle, coordinator)
+    if backend == "p1p2" and role in ("curve", "quiet_mode"):
+        capability = "field_settings" if role == "curve" else "quiet_mode"
+        model = {**entry.data, **getattr(entry, "options", {})}.get("model")
+        require(supports_native(model, capability), "p1p2_capability_unverified")
     require(dict(item.inputs)["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
     require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"] and item.zone == "main"
             and targets and all(targets) and len(set(targets)) == len(targets), "invalid_binding")

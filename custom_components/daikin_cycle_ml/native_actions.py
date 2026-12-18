@@ -167,7 +167,8 @@ def supported(item: FeatureCopy, c: Conditions) -> bool:
         return (not p["house_settings"] and not p["forecast_hold"] and c.role == "quiet_mode"
                 and p["method"] in ("auto", "quiet_mode") and target.startswith("select.")
                 and p["control_entity"] in ("", target) and p["quiet_on_option"] != p["quiet_off_option"])
-    if p["peak_limit_kw"] or any(key != "dcm_sensor" for key, _ in item.references):
+    if p["peak_limit_kw"] or any(key != "dcm_sensor" and (key, ref) != ("control_entity", target)
+                                 for key, ref in item.references):
         return False
     if item.feature == HOT:
         if p["strategy"] == "move":

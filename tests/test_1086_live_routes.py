@@ -9,6 +9,7 @@ import pytest
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
+from custom_components.daikin_cycle_ml.native_actions import supported
 from custom_components.daikin_cycle_ml.native_fleet import sweep
 from custom_components.daikin_cycle_ml.native_live import Adapter, Live, Qualification
 from custom_components.daikin_cycle_ml.native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, transact
@@ -101,7 +102,7 @@ async def site(hass, tmp_path, freezer, name=ROOM, mode="act", move=False):
                        dhw_usage={"comfort_plan":dict(status="enough",tank_c=40,tank_sample_ts=now)},
                        dhw_tank=NS(schedule_raw=RAW,schedule_ts=now),
                        dhw_schedule={"move_plan":{"boost":_boost(now-28890,13)}, "current":{"id":SID,"mode":"heating"}})
-    s.runtime = NS(hass=hass, entry=NS(entry_id="one",data={"source_sensor":"sensor.origin"}),
+    s.runtime = NS(hass=hass, entry=NS(entry_id="one",data={"source_sensor":"sensor.origin", "model":"evlq08cv3"}),
                    tracker=NS(coordinator=s.coordinator, state={"changes":[]}, blocked=set))
     s.local = set(c.targets)
     s.stored = (await hass.async_add_executor_job(transact, s.journal, {}, {}))["profiles"]
@@ -409,3 +410,96 @@ async def test_runtime_import_and_automatic_handoff(hass, tmp_path, freezer, ret
             runtime.live.proofs.clear()
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+def with_controls(hass, site, controls):
+    attrs = {**site.cycle.attributes, "controls": controls}
+    hass.states.async_set(site.cycle.entity_id, site.cycle.state, attrs)
+    site.cycle = hass.states.get(site.cycle.entity_id)
+
+
+async def test_auto_uses_qualified_onecta_for_unsupported_p1p2_offset(hass, tmp_path, freezer):
+    s = await site(hass, tmp_path, freezer, PRICE)
+    registry = er.async_get(hass)
+    onecta = s.cycle.attributes["controls"]["onecta"]
+    with_controls(hass, s, {"onecta": onecta, "p1p2": {"lwt_offset": "number.unsupported"}})
+    disable = async_mock_service(hass, "automation", "turn_off")
+    write = async_mock_service(hass, "number", "set_value")
+    s.owner.proofs.clear()
+    assert await s.scan() == "qualification_required"
+    route = s.owner.routes[PRICE]
+    assert (route.backend, route.targets) == ("onecta", ("number.hp",))
+    assert not disable and not write
+    s.certify()
+    assert await s.scan() == "disabling"
+    assert len(disable) == 1 and not write
+    # A second supported writer is not selected by backend preference, even
+    # while the old route is awaiting its acknowledgement.
+    with_controls(hass, s, {"onecta": onecta, "p1p2": {"lwt_offset": "climate.same_unit"}})
+    assert await s.scan() == "ambiguous_target"
+    assert len(disable) == 1 and not write
+    selected = replace(s.item, inputs=tuple((key, "number.hp" if key == "control_entity" else val)
+                                          for key, val in s.item.inputs),
+                       references=(*s.item.references, ("control_entity", "number.hp")))
+    route = bind(hass, s.runtime.entry, s.cycle, selected, "scope", s.coordinator, s.local)
+    assert route.backend == "onecta"
+    assert supported(selected, s.live.conditions)
+    assert not supported(replace(selected, references=(*selected.references, ("control_entity", "number.other"))),
+                         s.live.conditions)
+    # Transport loss doesn't make the other transport an authorized route.
+    hass.states.async_set("number.hp", "unavailable")
+    with_controls(hass, s, {"onecta": onecta, "p1p2": {"lwt_offset": "number.unsupported"}})
+    assert await s.scan() == "target_offline"
+    assert len(disable) == 1 and not write
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    device_id = dr.async_get(hass).async_get_or_create(config_entry_id=mqtt.entry_id,
+                                                       identifiers={("mqtt", "verified_new_source")}).id
+    source = registry.async_get_or_create("sensor", "mqtt", "p1p2_lw_setpoint", config_entry=mqtt,
+                                          device_id=device_id)
+    s.runtime.entry.data["p1p2_map"] = {"lw_setpoint": source.entity_id}
+    for domain, uid in (("climate", "same_unit"), ("sensor", "same_unit_feedback"), ("number", "p1p2_budget")):
+        registry.async_get_or_create(domain, "mqtt", uid, config_entry=mqtt,
+                                     device_id=device_id, suggested_object_id=uid)
+    hass.states.async_set("climate.same_unit", "heat", {"temperature": 0, "min_temp": -5, "max_temp": 5})
+    hass.states.async_set("sensor.same_unit_feedback", "0", {"unit_of_measurement": "K"})
+    hass.states.async_set("number.p1p2_budget", "100")
+    with_controls(hass, s, {"p1p2": {"lwt_offset": "climate.same_unit", "write_budget": "number.p1p2_budget"}})
+    s.legacy("off")
+    switch = async_mock_service(hass, "climate", "set_temperature")
+    assert await s.scan() == "qualification_required"
+    s.certify()
+    assert await s.scan() == "route_changed"
+    assert len(disable) == 1 and not write and not switch
+
+
+async def test_esp_uses_supported_dhw_target_instead_of_wrong_domain_p1p2(hass, tmp_path, freezer):
+    s = await site(hass, tmp_path, freezer, HOT)
+    esp = s.cycle.attributes["controls"]["espaltherma_v2"]
+    with_controls(hass, s, {"p1p2": {"dhw_boost": "number.unimplemented"}, "espaltherma_v2": esp})
+    route = bind(hass, s.runtime.entry, s.cycle, s.item, "scope", s.coordinator, s.local)
+    assert (route.backend, route.role) == ("espaltherma_v2", "target")
+    inputs = tuple((k, "switch" if k == "method" else v) for k, v in s.item.inputs)
+    with pytest.raises(Blocked, match="ambiguous_target"):
+        bind(hass, s.runtime.entry, s.cycle, replace(s.item, inputs=inputs), "scope", s.coordinator, s.local)
+
+
+async def test_foreign_transport_never_borrows_a_physical_device_link(hass, tmp_path, freezer):
+    s = await site(hass, tmp_path, freezer, PRICE)
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "other")})
+    source = er.async_get(hass).async_get_or_create("sensor", "mqtt", "p1p2_lw_setpoint",
+                                                     config_entry=mqtt, device_id=device.id)
+    s.runtime.entry.data["p1p2_map"] = {"lw_setpoint": source.entity_id}
+    assert await s.scan() == "device_mismatch"
+
+
+@pytest.mark.parametrize("name", [MILD, CURVE])
+@pytest.mark.parametrize("model", ["", "evlq_fake", "epra12eav3", "ejha04av3"])
+async def test_p1p2_model_gate_never_trusts_global_capability(hass, tmp_path, freezer, name, model):
+    s = await site(hass, tmp_path, freezer, name)
+    s.runtime.entry.data["model"] = model
+    with_controls(hass, s, {**s.cycle.attributes["controls"],
+                            "p1p2_writes": {"field_settings": "yes", "quiet_mode": "yes"}})
+    assert await s.scan() == "p1p2_capability_unverified"

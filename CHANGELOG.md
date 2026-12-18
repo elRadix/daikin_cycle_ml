@@ -77,6 +77,10 @@ All notable changes to this project are documented here. The format is based on
 - Keep stale external COP readings out of learned history and cycle averages
   even when other telemetry is current (#1316).
 
+- Scope native control to the verified installation and require model
+  eligibility for P1/P2 quiet-mode and curve writes. Ignore unsupported
+  route shapes before admission without changing writers mid-action (#1334).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed

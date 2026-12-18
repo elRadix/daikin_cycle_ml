@@ -31,6 +31,7 @@ import voluptuous as vol
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -40,6 +41,7 @@ from .const import (
     CONF_HEATING_SYSTEM,
     CONF_INDIVIDUAL_PREFIX,
     CONF_LWT_TRIM_FORECAST,
+    CONF_P1P2_MAP,
     CONF_P1P2_PREFIX,
     CONF_SCREED_CM,
     CONF_SOURCE_TYPE,
@@ -50,7 +52,9 @@ from .const import (
     SOURCE_TYPE_AUTO,
     SOURCE_TYPE_DEFAULT,
     SOURCE_TYPE_INDIVIDUAL,
+    SOURCE_TYPE_MONOLITHIC,
     SOURCE_TYPE_P1P2,
+    family_for_model,
 )
 from . import onecta_heating
 from .engine import lwt_trim_forecast as _lwt_trim
@@ -61,6 +65,7 @@ from .engine import solar_boost as _solar_boost
 from .engine.timer_health import latest_source_report
 from .espaltherma_power_limit import SOURCE_MAX_AGE_S
 from .ha_clock import ha_timezone
+from .native_trim_discovery import device_belongs_to
 from .engine.alert_texts import resolve_language
 from .temperature_sensor import read_configured_temperature_c
 
@@ -122,7 +127,8 @@ _ESP_ROLES = (
     ("number", _ESP_DHW, "dhw_target"), ("switch", _ESP_POWERFUL, "dhw_boost"),
 )
 
-_ControlBinding = tuple[str | None, str | None, str | None, tuple[tuple[str, str], ...]]
+_RegistryScope = tuple[str, str]
+_ControlBinding = tuple[str | None, str | None, str | None, _RegistryScope | None, tuple[tuple[str, str], ...]]
 _cache: dict[str, tuple[float, _ControlBinding, dict[str, Any]]] = {}
 
 # #596: shadow mode. The comfort trim follows ``sensor.recommended_lwt_trim``
@@ -151,17 +157,73 @@ def _p1p2_prefix(object_id: str, ending: str) -> str:
     return object_id[: -len(ending)]
 
 
-def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict[str, Any]:
+def installation_entity_identity(hass: HomeAssistant, entity_id: str, platform: str) -> _RegistryScope | None:
+    """Verified (device, integration entry) identity from Home Assistant's registry."""
+    row = er.async_get(hass).async_get(entity_id)
+    if (row is None or row.platform != platform or row.disabled_by is not None
+            or not row.device_id or not row.config_entry_id):
+        return None
+    owner = hass.config_entries.async_get_entry(row.config_entry_id)
+    device = dr.async_get(hass).async_get(row.device_id)
+    if (owner is None or owner.domain != platform or owner.disabled_by is not None
+            or device is None or device.disabled_by is not None or not device_belongs_to(device, owner.entry_id)):
+        return None
+    return row.device_id, row.config_entry_id
+
+
+def installation_source_identity(hass: HomeAssistant, entry: Any) -> _RegistryScope | None:
+    """Bind the selected source; candidates, names and equal values are not proof."""
+    settings = {**entry.data, **entry.options}
+    mode = settings.get(CONF_SOURCE_TYPE, SOURCE_TYPE_MONOLITHIC)
+    if mode == SOURCE_TYPE_P1P2:
+        entity = (settings.get(CONF_P1P2_MAP) or {}).get("lw_setpoint")
+        return installation_entity_identity(hass, entity, "mqtt") if isinstance(entity, str) else None
+    mono = settings.get("source_sensor", SOURCE_SENSOR_ENTITY)
+    if mode == SOURCE_TYPE_MONOLITHIC:
+        sources = (mono,)
+    else:
+        coordinator = getattr(entry, "runtime_data", None)
+        sources = getattr(getattr(coordinator, "data", None), "source_entity_ids", None)
+        prefix = settings.get(CONF_INDIVIDUAL_PREFIX, DEFAULT_INDIVIDUAL_PREFIX)
+        if (mode not in (SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_AUTO) or not isinstance(sources, tuple)
+                or not sources or coordinator.source_type != mode or coordinator.source_entity != mono
+                or coordinator.individual_prefix != prefix):
+            return None
+        suffix = (prefix or "").split(".", 1)[-1]
+        if (mode != SOURCE_TYPE_AUTO or sources != (mono,)) and (not suffix or not all(
+                isinstance(eid, str) and eid.startswith(("sensor." + suffix, "binary_sensor." + suffix))
+                for eid in sources)):
+            return None
+    identities = {
+        (installation_entity_identity(hass, eid, "mqtt")
+         or installation_entity_identity(hass, eid, _ONECTA)) if isinstance(eid, str) else None
+        for eid in sources
+    }
+    return next(iter(identities)) if len(identities) == 1 else None
+
+
+def detect_controls(
+    hass: HomeAssistant, p1p2_prefix: str | None = None, *, scope: _RegistryScope | None = None,
+    scoped: bool = False, allow_p1p2: bool = True,
+) -> dict[str, Any]:
     """Control entities on this Home Assistant, per backend (pure registry scan)."""
     cands: dict[str, list[er.RegistryEntry]] = {}
     p1p2: dict[str, dict[str, str]] = {}
     esp: dict[str, str] = {}
     ratelimit: str | None = None
-    for ent in er.async_get(hass).entities.values():
+    onecta_owners: set[str] = set()
+    registry = er.async_get(hass)
+    candidates = (er.async_entries_for_device(registry, scope[0]) if scope else ()) if scoped else registry.entities.values()
+    for ent in candidates:
         if ent.disabled_by is not None:
             continue
         dom, obj = ent.entity_id.split(".", 1)
         if ent.platform == _ONECTA:
+            if scoped:
+                link = installation_entity_identity(hass, ent.entity_id, _ONECTA)
+                if scope is None or link is None or link[0] != scope[0]:
+                    continue
+                onecta_owners.add(link[1])
             if dom == "sensor" and ent.translation_key == "ratelimitremainingday":
                 ratelimit = ent.entity_id    # #646 §2: the account's calls left today (diagnostic, opt-in)
                 continue
@@ -171,7 +233,8 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
             if role:
                 cands.setdefault(role, []).append(ent)
             continue
-        if ent.platform != "mqtt":
+        if ent.platform != "mqtt" or (scoped and (not allow_p1p2 or scope is None or
+                installation_entity_identity(hass, ent.entity_id, "mqtt") != scope)):
             continue
         for want, ending, role in _P1P2_ENDINGS:
             if dom == want and obj.endswith(ending):
@@ -183,6 +246,11 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
             if dom == domain and pattern.search(obj):
                 esp.setdefault(key, ent.entity_id)
     onecta = _pick_onecta(cands)
+    if scoped:
+        if len(onecta_owners) != 1:
+            onecta, ratelimit = {}, None
+        else:
+            onecta = {role: entity for role, entity in onecta.items() if len(cands[role]) == 1}
     if p1p2_prefix is not None:
         # Match the configured bridge only. An empty prefix is a valid
         # prefixless bridge, not permission to guess a different one.
@@ -230,35 +298,17 @@ def paired_esp_controls(hass: HomeAssistant, entry: Any) -> dict[str, str]:
     sources = getattr(getattr(coordinator, "data", None), "source_entity_ids", None)
     if coordinator is None or not isinstance(sources, tuple) or not sources:
         return {}
-    settings = {**entry.data, **entry.options}
-    mode = settings.get(CONF_SOURCE_TYPE, SOURCE_TYPE_DEFAULT)
-    mono = settings.get("source_sensor", SOURCE_SENSOR_ENTITY)
-    prefix = settings.get(CONF_INDIVIDUAL_PREFIX, DEFAULT_INDIVIDUAL_PREFIX)
-    if (mode != coordinator.source_type or mode == SOURCE_TYPE_P1P2
-            or mono != coordinator.source_entity or prefix != coordinator.individual_prefix):
-        return {}  # Await the first matching snapshot after reconfiguration.
-    if sources != (mono,) or mode == SOURCE_TYPE_INDIVIDUAL:
-        suffix = (prefix or "").split(".", 1)[-1]
-        if mode not in (SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_AUTO) or not suffix or not all(
-            eid.startswith(("sensor." + suffix, "binary_sensor." + suffix)) for eid in sources
-        ):
-            return {}
-    registry = er.async_get(hass)
-    devices = set()
-    for eid in sources:
-        row = registry.async_get(eid)
-        if row is None or row.platform != "mqtt" or not row.device_id or row.disabled_by is not None:
-            return {}
-        devices.add(row.device_id)
-    if len(devices) != 1:
+    scope = installation_source_identity(hass, entry)
+    if scope is None or any(installation_entity_identity(hass, eid, "mqtt") != scope for eid in sources):
         return {}
+    registry = er.async_get(hass)
     live = tuple(eid for eid in sources if _state(hass, eid))
     if not live or not 0 <= time.time() - latest_source_report(hass.states, live) <= SOURCE_MAX_AGE_S:
         return {}
     # Count offline duplicates too. Availability alone cannot disambiguate zones.
     candidates: dict[str, list[str]] = {}
-    for ent in er.async_entries_for_device(registry, devices.pop()):
-        if ent.platform == "mqtt" and ent.disabled_by is None:
+    for ent in er.async_entries_for_device(registry, scope[0]):
+        if installation_entity_identity(hass, ent.entity_id, "mqtt") == scope:
             for domain, pattern, role in _ESP_ROLES:
                 if ent.domain == domain and pattern.search(ent.entity_id):
                     candidates.setdefault(role, []).append(ent.entity_id)
@@ -269,22 +319,26 @@ def controls_cached(hass: HomeAssistant, entry: Any) -> dict[str, Any]:
     """Reuse a registry scan only while its effective entry binding is unchanged."""
     now = time.monotonic()
     data = {**dict(entry.data or {}), **dict(entry.options or {})}
+    origin = installation_source_identity(hass, entry)
     esp = paired_esp_controls(hass, entry)
     binding: _ControlBinding = (data.get(CONF_P1P2_PREFIX), data.get(CONF_SOURCE_TYPE), data.get("model"),
-                                tuple(sorted(esp.items())))
+                                origin, tuple(sorted(esp.items())))
     hit = _cache.get(entry.entry_id)
-    if hit is not None and hit[1] == binding and now - hit[0] < CONTROLS_TTL_S:
-        return hit[2]
-    prefix, source, model, _ = binding
-    res = detect_controls(hass, prefix)
+    prefix, source, model, _, _ = binding
+    res = detect_controls(hass, prefix, scope=origin, scoped=True, allow_p1p2=source == SOURCE_TYPE_P1P2)
     res["espaltherma_v2"] = esp
     res["backends"] = [name for name in res["backends"] if name != "espaltherma_v2"]
     if "lwt_target" in esp:
         res["backends"].append("espaltherma_v2")
     if source == SOURCE_TYPE_P1P2 and "p1p2" in res["backends"]:
         res["backends"] = ["p1p2", *[b for b in res["backends"] if b != "p1p2"]]
-    res["p1p2_writes"] = p1p2_write_support(hass, model)
-    res["unit_control"] = unit_control(hass, res)
+    # The global first reported model is not evidence about the selected bridge.
+    res["p1p2_writes"] = _p1p2_writes.support(model, family=family_for_model(model) if model else None)
+    res["unit_control"] = unit_control(hass, {**res, "onecta": {}} if source == SOURCE_TYPE_P1P2 and res["p1p2"] else res)
+    # Revalidate the scoped registry before reusing a published payload: an
+    # entity can be reassigned to another device without changing its name.
+    if hit is not None and hit[1] == binding and now - hit[0] < CONTROLS_TTL_S and hit[2] == res:
+        return hit[2]
     _cache[entry.entry_id] = (now, binding, res)
     return res
 
