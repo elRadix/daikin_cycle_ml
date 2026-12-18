@@ -149,7 +149,7 @@ re-paste them after an update.
   and the turnover point where the heat pump starts cycling.
   [Building](docs/BUILDING.md)
 
-Monitoring leaves your settings unchanged. Existing automations keep their own permissions.
+Native control starts Off. Before upgrading from v1, [check the old controls and your local schedule](docs/CONTROL.md#existing-installations).
 
 ---
 

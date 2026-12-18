@@ -19,7 +19,7 @@ stable version (v1.41.1) stays the default for everyone else.
   *Backup now*. You need it to go back to stable (see
   [Going back to stable](#going-back-to-stable)).
 - Note your current version: Settings -> Marketplace -> Daikin Cycle ML.
-- **Keep your existing automations.** Do not delete anything.
+- **Review [existing controls](CONTROL.md#existing-installations).** Keep the YAML backup and check your pump’s own schedule. Legacy DCM control can stop before NCO is ready.
 
 ## Install the beta
 

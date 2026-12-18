@@ -16,7 +16,7 @@ flowchart TD
 [Add Planner & Control](../dashboard/cards/daikin-planner-card/README.md#installation)
 and select your heat pump. **Today** and **Plan** work without EMHASS.
 Native control (NCO) starts **Off**. **Advise** shows recommendations.
-Neither mode issues native commands. Existing automations keep their own permissions.
+Neither mode issues native commands. Check your pump’s local schedule before upgrading.
 
 ## Before you start
 
@@ -29,10 +29,24 @@ needs an existing profile that you do not have, leave it off.
 
 ## Existing installations
 
-**Already using a blueprint?** Keep it in place while you review **Control**.
-For example, the current Comfort Trim check compares the saved and loaded
-automation. EMHASS tank execution requires a compatible Smart Hot Water
-**Extra** profile. Removing a source can block verification or recovery.
+**Upgrading from v1?** Back up Home Assistant first. Check that the heat
+pump’s own schedule can maintain heating and hot water while NCO is Off.
+The v2 cards cannot install, activate or approve old DCM automations.
+DCM denies new legacy requests through its control sensor and services.
+A previous adjustment may still need a verified return.
+
+An automation can still appear **On** in Home Assistant for migration,
+advice or recovery. That switch does not grant NCO permission. DCM disables
+registered legacy writers that cannot use the current control checks when it
+can verify their installation. It leaves the YAML intact. Review custom
+copies, scripts and external schedules separately. They may call equipment
+services directly, outside DCM.
+
+**Fresh installation** means you can use Off and Advise without importing
+anything. The current live Comfort Trim handoff still compares a saved and
+loaded source. EMHASS tank execution needs a compatible Smart Hot Water
+**Extra** profile. If the required source is missing, live control stays
+blocked. Never create an automation just to clear a readiness warning.
 
 Back up Home Assistant before changing ownership. Review the saved and
 effective settings for each function. A settings copy alone never transfers

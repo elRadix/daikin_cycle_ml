@@ -515,11 +515,13 @@ def automation_attrs(s: Any, c: Any) -> dict[str, Any]:
     if entry is None or hass is None:
         return {}
     try:
-        from .control import tracker_of
+        from .control import tracker_of, discover_instances
+        from .native_retirement import registered
         tracker = tracker_of(c)
         live = live_flags(s, c)
         # #574: instances that may not write now (another blueprint has control)
-        live["blocked"] = tracker.blocked() if tracker is not None else []
+        live["blocked"] = sorted(set(tracker.blocked()).union(
+            name for name in discover_instances(hass) if registered(hass, name))) if tracker is not None else []
         live["season"] = season_of(c)       # #646 §8
         write = split_schedule_write(live)
         return {"entity_map": entity_map(hass, entry.entry_id),
