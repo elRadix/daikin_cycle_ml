@@ -223,12 +223,13 @@ async def test_storage_error_never_exposes_executable_request(hass, tmp_path, ha
 
 
 @HASS
-async def test_one_off_uses_real_shared_dispatch(hass, tmp_path, monkeypatch):
+@pytest.mark.parametrize("pre_upgrade", [False, True])
+async def test_one_off_uses_real_shared_dispatch(hass, tmp_path, monkeypatch, pre_upgrade):
     from unittest.mock import AsyncMock
 
     from tests.test_893_shared_dhw import SMART, SOLAR, SWITCH, _fixture, _trigger
 
-    tracker, on, _off, attrs = await _fixture(hass, tmp_path, monkeypatch, mode="advise")
+    tracker, on, _off, attrs = await _fixture(hass, tmp_path, monkeypatch, mode="advise", pre_upgrade=pre_upgrade)
     claim = AsyncMock(side_effect=[True, False])
     tracker.coordinator.dhw_tank = SimpleNamespace(one_off=SimpleNamespace(async_claim=claim, permits_dispatch=lambda *_: True))
     attrs["automation"]["dhw_one_off"] = {
@@ -239,6 +240,9 @@ async def test_one_off_uses_real_shared_dispatch(hass, tmp_path, monkeypatch):
     hass.states.async_set(DCM, "running", attrs)
 
     await _trigger(hass, SOLAR, SMART)
+    if not pre_upgrade:
+        assert not on and not tracker.state["held"] and not claim.await_count
+        return
     assert len(on) == 1
     assert tracker.state["held"][SWITCH]["dhw_request_id"] == "request-once"
     assert claim.await_count == 1 and claim.await_args.args[:3] == ("request-once", SMART, SWITCH)

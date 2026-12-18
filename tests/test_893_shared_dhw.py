@@ -31,7 +31,11 @@ SMART = "automation.smart"
 CTRL = "sensor.dcm_control"
 
 
-async def _fixture(hass, tmp_path, monkeypatch, *, mode="act", register=True):
+async def _fixture(hass, tmp_path, monkeypatch, *, mode="act", register=True, pre_upgrade=False):
+    # Recreate a pre-upgrade writer only for historical arbitration and
+    # recovery tests. Current policy is exercised with the same stale sensor.
+    if pre_upgrade:
+        monkeypatch.setattr(control, "registered", lambda _hass, name: False)
     hass.config.config_dir = str(tmp_path)
     dest = tmp_path / "blueprints" / "automation" / "daikin_cycle_ml"
     dest.mkdir(parents=True)
@@ -83,7 +87,7 @@ async def _trigger(hass, *autos):
 @pytest.mark.parametrize("order", [(SMART, SOLAR), (SOLAR, SMART)])
 async def test_real_blueprints_arbitrate_before_delayed_readback(hass: HomeAssistant, tmp_path: Path,
                                                                monkeypatch, order) -> None:
-    tracker, on, off, attrs = await _fixture(hass, tmp_path, monkeypatch)
+    tracker, on, off, attrs = await _fixture(hass, tmp_path, monkeypatch, pre_upgrade=True)
     await _trigger(hass, *order)
     assert [r.data["entity_id"] for r in on] == [SWITCH]
     assert hass.states.get(SWITCH).state == "off"  # mocked bridge has not replied
@@ -107,7 +111,7 @@ async def test_real_blueprints_arbitrate_before_delayed_readback(hass: HomeAssis
 @pytest.mark.parametrize("reason", ["advise", "closed_gate", "no_window"])
 async def test_not_eligible_solar_cannot_reserve_the_tank(hass: HomeAssistant, tmp_path: Path,
                                                         monkeypatch, reason: str) -> None:
-    tracker, on, _off, attrs = await _fixture(hass, tmp_path, monkeypatch,
+    tracker, on, _off, attrs = await _fixture(hass, tmp_path, monkeypatch, pre_upgrade=True,
                                               mode="advise" if reason == "advise" else "act")
     if reason == "closed_gate":
         hass.states.async_set(CTRL, "ok", {"act_gate": {SOLAR: {"allowed": False}, SMART: {"allowed": True}}})
@@ -177,9 +181,11 @@ async def test_bound_aliases_share_a_tank_but_distinct_entries_do_not(hass: Home
     assert [call.data["operation_mode"] for call in mode] == ["performance", "eco"]
 
 @HASS
-async def test_dispatch_denies_read_only_user_wrong_entry_and_closed_gate(hass: HomeAssistant, tmp_path: Path,
-                                                                        monkeypatch, hass_read_only_user) -> None:
-    tracker, on, _, _ = await _fixture(hass, tmp_path, monkeypatch)
+@pytest.mark.parametrize("pre_upgrade", [False, True])
+async def test_dispatch_denies_read_only_user_wrong_entry_and_closed_gate(
+    hass: HomeAssistant, tmp_path: Path, monkeypatch, hass_read_only_user, pre_upgrade,
+) -> None:
+    tracker, on, _, _ = await _fixture(hass, tmp_path, monkeypatch, pre_upgrade=pre_upgrade)
     wrong = MockConfigEntry(domain=DOMAIN, state=ConfigEntryState.LOADED)
     wrong.add_to_hass(hass)
     wrong.runtime_data = SimpleNamespace(control=control.ControlTracker(hass, SimpleNamespace(), wrong.entry_id))
@@ -198,7 +204,7 @@ async def test_dispatch_denies_read_only_user_wrong_entry_and_closed_gate(hass: 
 
 @HASS
 async def test_incomplete_dispatch_keeps_readback_safe(hass: HomeAssistant, tmp_path: Path, monkeypatch) -> None:
-    tracker, on, off, _ = await _fixture(hass, tmp_path, monkeypatch)
+    tracker, on, off, _ = await _fixture(hass, tmp_path, monkeypatch, pre_upgrade=True)
     data = {"entity": SWITCH, "method": "switch", "operation": "start", "automation": SOLAR,
             "blueprint": "solar_boost", "kind": "hold", "old": "off", "new": "on", "max_hold_h": 2}
     ctx = Context()
@@ -239,7 +245,7 @@ async def test_incomplete_dispatch_keeps_readback_safe(hass: HomeAssistant, tmp_
 async def test_owner_reconciles_unchanged_value_only_after_pending_readback_expires(
     hass: HomeAssistant, tmp_path: Path, monkeypatch,
 ) -> None:
-    tracker, on, off, _ = await _fixture(hass, tmp_path, monkeypatch)
+    tracker, on, off, _ = await _fixture(hass, tmp_path, monkeypatch, pre_upgrade=True)
     await _trigger(hass, SOLAR)
     assert len(on) == 1 and hass.states.get(SWITCH).state == "off"
     assert not await tracker.async_release([SWITCH], "shutdown")
@@ -274,7 +280,7 @@ def test_active_target_matches_installed_backend(hass, blueprint, backend, state
 
 @HASS
 async def test_api_requires_matching_approved_ask_and_enabled_act(hass, tmp_path, monkeypatch):
-    tracker, on, _, _ = await _fixture(hass, tmp_path, monkeypatch, mode="ask")
+    tracker, on, _, _ = await _fixture(hass, tmp_path, monkeypatch, mode="ask", pre_upgrade=True)
     payload = {"entry_id": tracker.entry_id, "automation": SOLAR, "blueprint": "solar_boost",
                "entity": SWITCH, "method": "switch", "operation": "start", "old": "off", "new": "on"}
 
@@ -370,3 +376,11 @@ async def test_manual_command_during_unscoped_release_wins(hass):
     assert dhw_actuator.cooling(tr.state, SWITCH, time.time())
     tr.report({"automation": SOLAR, "blueprint": "solar_boost", "entity": SWITCH, "kind": "observe"})
     assert tr.state["controllers"][SOLAR]["last"].get("observe") is not None
+
+@HASS
+@pytest.mark.parametrize("order", [(SMART, SOLAR), (SOLAR, SMART)])
+async def test_v2_stale_legacy_grants_never_start_either_writer(hass, tmp_path, monkeypatch, order):
+    tracker, on, off, _ = await _fixture(hass, tmp_path, monkeypatch)
+    assert all(hass.states.get(CTRL).attributes["act_gate"][name]["allowed"] for name in order)
+    await _trigger(hass, *order)
+    assert not on and not off and not tracker.state["held"]

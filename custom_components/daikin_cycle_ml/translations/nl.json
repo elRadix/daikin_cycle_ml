@@ -2205,6 +2205,9 @@
     "setting_invalid": {
       "message": "{value} is geen geldige waarde voor {key}."
     },
+    "native_only": {
+      "message": "DCM v2 gebruikt de ingebouwde regeling. Open Planner om de instellingen te bekijken."
+    },
     "not_a_blueprint": {
       "message": "{entity} gebruikt geen officiële Daikin Cycle ML-blueprint."
     },

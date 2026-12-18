@@ -432,8 +432,10 @@ class NativeRuntime:
 
 
 def watch(hass: HomeAssistant, entry: ConfigEntry, tracker: Any) -> None:
+    from . import native_retirement
     runtime = NativeRuntime(hass, entry, tracker)
     tracker.native = runtime
+    native_retirement.watch(runtime)
     entry.async_on_unload(runtime.stop)
     entry.async_on_unload(async_at_started(hass, runtime.schedule))
     entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, runtime.schedule))

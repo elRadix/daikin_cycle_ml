@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **v2 upgrade** — DCM blocks new commands through legacy control services and
+  the public automation gate. Verify heating and hot-water schedules before
+  switching. Preserve existing settings for recovery. See [upgrade guidance](docs/CONTROL.md#existing-installations).
+
 ### Added
 
 - Planner can request automatic Comfort Trim on a new installation without a

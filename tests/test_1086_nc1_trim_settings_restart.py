@@ -1,5 +1,6 @@
 """Reopen inert Comfort Trim preferences in a fresh HA context."""
 
+from functools import partial
 import json
 import sqlite3
 from contextlib import asynccontextmanager, closing
@@ -89,16 +90,16 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
     (tmp_path / "custom_components").symlink_to(Path("custom_components").resolve(), target_is_directory=True)
     (tmp_path / ".storage").mkdir()
     async with offline_context(tmp_path) as first:
-        entry, cycle, row = await prepare(first, tmp_path)
+        # Seed the saved preferences before the v2 reload, using the actual
+        # installed version from the first load (including its defaults).
+        from custom_components.daikin_cycle_ml import planner_automation as pa
+        setup = None if installed == "current_explicit" else partial(install_without_explicit_mode, archived=archived)
+        entry, cycle, row = await prepare(first, tmp_path, source_setup=setup)
         first.config.language = language
-        if installed != "current_explicit":
-            await first.async_add_executor_job(install_without_explicit_mode, tmp_path, row, archived)
-            await first.services.async_call("automation", "reload", {}, blocking=True)
-            await first.async_block_till_done(wait_background_tasks=True)
+        await pa._trim_status(first, pa._cycle_states(first), cycle, AUTO, capture=entry)
         # MockConfigEntry setup is synthetic on first boot only; this genuine HA
         # entry update schedules persistence of the real config-entry registry.
         first.config_entries.async_update_entry(entry, title="Comfort Trim restart fixture")
-        first.bus.async_fire(EVENT_AUTOMATION_RELOADED)
         await first.async_block_till_done(wait_background_tasks=True)
         edit = await form(first, entry)
         displayed = edit["data_schema"]({})
@@ -165,6 +166,17 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
             assert json.loads(current.saved)["data"]["effective"] == "off"
             assert identities(second, cycle_id) == stable
             assert second.states.get(AUTO).state == "on"
+            assert not events
+            second.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+            await second.async_block_till_done(wait_background_tasks=True)
+            after = er.async_get(second).async_get(AUTO)
+            if installed == "current_explicit":
+                assert not after.disabled_by
+            else:
+                assert after.disabled_by == er.RegistryEntryDisabler.INTEGRATION
+                assert not second.states.get(AUTO)
+            assert await second.async_add_executor_job(preference_row, db) == saved_preference
+            assert await second.async_add_executor_job(config_path.read_bytes) == config
             assert not events
         finally:
             unsubscribe()

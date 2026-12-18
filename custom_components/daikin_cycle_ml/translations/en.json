@@ -2205,6 +2205,9 @@
     "setting_invalid": {
       "message": "{value} is not a valid value for {key}."
     },
+    "native_only": {
+      "message": "DCM v2 uses native control. Open Planner to review control settings."
+    },
     "not_a_blueprint": {
       "message": "{entity} does not use an official Daikin Cycle ML blueprint."
     },
