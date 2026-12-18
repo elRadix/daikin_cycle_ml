@@ -181,9 +181,11 @@ async def test_bound_aliases_share_a_tank_but_distinct_entries_do_not(hass: Home
     assert [call.data["operation_mode"] for call in mode] == ["performance", "eco"]
 
 @HASS
-async def test_dispatch_denies_read_only_user_wrong_entry_and_closed_gate(hass: HomeAssistant, tmp_path: Path,
-                                                                        monkeypatch, hass_read_only_user) -> None:
-    tracker, on, _, _ = await _fixture(hass, tmp_path, monkeypatch)
+@pytest.mark.parametrize("pre_upgrade", [False, True])
+async def test_dispatch_denies_read_only_user_wrong_entry_and_closed_gate(
+    hass: HomeAssistant, tmp_path: Path, monkeypatch, hass_read_only_user, pre_upgrade,
+) -> None:
+    tracker, on, _, _ = await _fixture(hass, tmp_path, monkeypatch, pre_upgrade=pre_upgrade)
     wrong = MockConfigEntry(domain=DOMAIN, state=ConfigEntryState.LOADED)
     wrong.add_to_hass(hass)
     wrong.runtime_data = SimpleNamespace(control=control.ControlTracker(hass, SimpleNamespace(), wrong.entry_id))
