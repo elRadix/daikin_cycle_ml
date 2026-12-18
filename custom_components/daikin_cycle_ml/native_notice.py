@@ -28,9 +28,9 @@ def report(hass: HomeAssistant, entry: str, prior: str, status: dict[str, Any]) 
         return prior
     key = f"dcm_ownership_{entry}"
     messages = {
-        "recovery": "Ownership could not be verified. Check the original automation, device and pending commands before intervening.",
-        "native": "Comfort Trim handoff verified. Native control owns the selected channel. The original automation is disabled.",
-        "restored": "Comfort Trim rollback verified. The original automation is enabled again.",
+        "recovery": "Ownership could not be verified. Check the device and pending commands before intervening.",
+        "native": "Comfort Trim handoff verified. Native control owns the selected channel.",
+        "restored": "Comfort Trim rollback verified. Native control has stopped.",
     }
     # Reopening an old restored record does not prove a new rollback.
     if current == "unclaimed" or (current == "restored" and prior not in ("native", "recovery")):

@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.2.0";
+  const CARD_VERSION = "1.3.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -198,7 +198,7 @@
       "Water correction, temperature limits and wait time", "Minimum water correction", "Maximum water correction",
       "Minimum leaving-water temperature", "Maximum leaving-water temperature", "Wait between adjustments",
       "Example based on the displayed target and saved margin; safeguards may narrow the effective limits.",
-      "Room target unavailable", "Save advice preferences", "Effective status", "No separate blueprint import is needed.",
+      "Room target unavailable", "Save settings", "Effective status", "No separate blueprint import is needed.",
       "Configured margin preview", "Default", "Saved preference", "Fixed room target"],
     nl: ["Comfortbijsturing", "Past het aanvoerwater bij, niet je kamerthermostaat.", "Adviesmodus", "Kamercomfort",
       "Basis: overgenomen blueprint", "Volg kamerthermostaat", "Vast setpunt", "Huidig kamerdoel",
@@ -261,7 +261,7 @@
     [data-profile-form] .pf-tint{background:var(--secondary-background-color,#eef5fb)}
     [data-profile-form] .pf-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,32%);gap:8px;align-items:center;padding-top:5px}
     [data-profile-form] .pf-choices,[data-profile-form] .pf-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-    [data-profile-form] .pf-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+    [data-profile-form] .pf-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));gap:4px;
       padding:3px;background:var(--card-background-color,#fff);border-radius:8px}
     [data-profile-form] .pf-modes button{min-height:44px;padding:5px;font-size:12px}
     [data-profile-form] .pf-modes button[aria-pressed=true]{border-color:var(--primary-color,#05689d);
@@ -367,12 +367,15 @@
         const row = profiles[feature];
         if (!row) { field("button",w[5]).onclick = () => this.load(); return; }
         const isTrim = feature === trim, summary = review?.coordination || {};
+        const policy = permissions[language] || permissions.en;
+        const canRequest = isTrim && row.source === "native" && !row.reason;
+        const modeName = value => value === "act" ? policy[1] : value === "advise" ? w[2] : w[1];
         const words = window.DaikinPlannerCardParts?.control?.detailText;
         const l = words?.[language] || words?.en;
         if (isTrim) add(card, "span", text[1]);
         const status = add(card, "div");
         status.className = "pf-toolbar";
-        add(status, "small", text[20] + " · " + (row.effective === "advise" ? w[2] : w[1]));
+        add(status, "small", text[20] + " · " + (modeName(row.effective)));
         add(status, "small", row.source === "imported" ? text[4] : row.eligibility === "verified_settings" ? text[24] : text[23]);
         if (this.view.ownership) {
           const owner = this.view.ownership;
@@ -391,37 +394,48 @@
           add(section, "h3", title);
           return section;
         };
-        const modem = panel(text[2], form, true);
+        const modeTitle = canRequest ? ({nl:"Regelmodus",fr:"Mode de commande",it:"Modalità di controllo"}[language] || "Control mode") : text[2];
+        const modem = panel(modeTitle, form, true);
         const mode = field("select", "", modem);
         mode.setAttribute("aria-label", "Mode");
         add(mode,"option",w[1]).value = "off";
         add(mode,"option",w[2]).value = "advise";
+        if (canRequest) add(mode,"option",policy[1]).value = "act";
         mode.value = row.mode;
         if (this.fixedFeature) {
-          const policy = permissions[language] || permissions.en;
+          const modes = ["off", "advise", null, canRequest ? "act" : null];
           mode.hidden = true;
           const choices = add(modem, "div");
           choices.className = "pf-modes";
           choices.setAttribute("role", "group");
-          choices.setAttribute("aria-label", text[2]);
+          choices.setAttribute("aria-label", modeTitle);
           const labels = [w[1], w[2], policy[0], policy[1]];
           const buttons = labels.map((label, index) => {
             const b = field("button", label, choices);
             b.type = "button";
-            b.disabled = index > 1;
-            if (index < 2) b.onclick = () => {
-              mode.value = index ? "advise" : "off";
+            for (const prop of ["background", "font", "padding", "border-color"]) b.style.removeProperty(prop);
+            b.disabled = !modes[index];
+            if (modes[index]) b.onclick = () => {
+              mode.value = modes[index];
               updateMode();
             };
             return b;
           });
           function updateMode() {
-            buttons.slice(0,2).forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === (i ? "advise" : "off"))));
+            buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === modes[i])));
           }
           updateMode();
-          add(modem, "small", policy[2]);
+          if (!canRequest) add(modem, "small", policy[2]);
         }
-        add(modem, "small", w[6]);
+        if (canRequest) {
+          const note = {
+            en: "Use a fixed room target. Save Automatic to request Act. Confirm separately in Control after 14 days of advice and verified device feedback.",
+            nl: "Kies een vast kamerdoel. Sla Automatisch op om Act aan te vragen. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
+            fr: "Choisissez une consigne fixe. Enregistrez Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
+            it: "Scegli una temperatura fissa. Salva Automatico e conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
+          };
+          add(modem, "small", note[language] || note.en);
+        } else add(modem, "small", w[6]);
         const basics = panel(isTrim ? text[3] : name(feature));
         const more = add(form, "details");
         more.className = "pf-panel";
@@ -514,8 +528,8 @@
           const read = add(form, "details");
           read.className = "pf-panel";
           add(read, "summary", w[9]);
-          if (l) add(read,"span",l[10] + " " + (row.mode === "advise" ? w[2] : w[1])
-            + " · " + l[11] + " " + (row.effective === "advise" ? w[2] : w[1]));
+          if (l) add(read,"span",l[10] + " " + (modeName(row.mode))
+            + " · " + l[11] + " " + (modeName(row.effective)));
           const decision = summary.decisions?.[feature];
           if (decision) add(this.fixedFeature ? read : card, "span", display(decision));
           if (summary.priority) add(read, "span", w[9] + " · " + display(summary.priority));
