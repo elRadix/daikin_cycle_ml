@@ -59,14 +59,16 @@ class FlowWatermark:
         flow = snap.attrs.get(ATTR_FLOW_SENSOR)
         now = snap.last_sample_ts
         if not isinstance(epoch, str) or not epoch.strip():
-            return raw
+            return {**raw, "flow_ts": None}
         if not _number(stamp, now - MAX_AGE, now) or not _number(flow, -1, 1000) or flow < 0:
             return raw
         identity = (source, epoch)
         previous = self.last
-        if previous is None or previous[0] != identity or stamp > previous[1]:
+        if previous is None or previous[0][0] != source or stamp > previous[1]:
             self.last = (identity, stamp, flow)
             return raw
+        if identity != previous[0]:
+            return {**raw, "flow_ts": None}
         if stamp == previous[1]:
             if flow == previous[2]:
                 return raw

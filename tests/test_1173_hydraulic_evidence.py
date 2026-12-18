@@ -233,7 +233,9 @@ def test_flow_watermark_with_conflict_and_recovery():
     different, _ = _reading(flow=0)
     assert w.qualify(good, SOURCE, None) is None
     assert w.qualify(good, "sensor.other", meta) is meta
-    for changes in ({"epoch": ""}, {"flow_ts": None}, {"flow_ts": END - 90}, {"flow_ts": END + 1}):
+    for epoch in ("", None):
+        assert w.qualify(good, SOURCE, {**meta, "epoch": epoch})["flow_ts"] is None
+    for changes in ({"flow_ts": None}, {"flow_ts": END - 90}, {"flow_ts": END + 1}):
         bad_meta = {**meta, **changes}
         assert w.qualify(good, SOURCE, bad_meta) is bad_meta
     for value in (None, True, -0.5, 1001):
@@ -247,5 +249,12 @@ def test_flow_watermark_with_conflict_and_recovery():
     assert w.qualify(good, SOURCE, meta)["flow_ts"] is None
     newer, new_meta = _reading(END + 30, flow=0)
     assert w.qualify(newer, SOURCE, new_meta) is new_meta
-    other_epoch = {**new_meta, "epoch": "b"}
-    assert w.qualify(newer, SOURCE, other_epoch) is other_epoch
+    assert w.qualify(newer, SOURCE, {**new_meta, "epoch": "b"})["flow_ts"] is None
+    latest, latest_meta = _reading(END + 60)
+    other_epoch = {**latest_meta, "epoch": "b"}
+    assert w.qualify(latest, SOURCE, other_epoch) is other_epoch
+    assert w.qualify(latest, SOURCE, {**other_epoch, "epoch": "a"})["flow_ts"] is None
+    assert w.qualify(latest, SOURCE, {**other_epoch, "epoch": "a", "flow_ts": END + 30})["flow_ts"] is None
+    assert w.qualify(latest, SOURCE, other_epoch) is other_epoch
+    other_source = {**meta, "source": "sensor.other"}
+    assert w.qualify(good, "sensor.other", other_source) is other_source
