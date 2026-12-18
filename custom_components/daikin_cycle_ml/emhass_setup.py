@@ -16,7 +16,7 @@ import voluptuous as vol
 
 from . import emhass_bridge as api
 from .const import DOMAIN
-from .engine.emhass_plan_packet import SCHEMA, VERSION
+from .engine.emhass_plan_packet import SCHEMA, VERSION, plan_slots
 from .emhass_history import history_store
 
 LINK = "emhass_link"
@@ -137,6 +137,10 @@ async def test_connection(
         or packet.get("status") not in ("ok", "no-run")
     ):
         raise ValueError("unexpected optimizer")
+    if packet.get("status") == "ok":
+        slots = plan_slots(packet, load_index=cfg["load_index"], step_seconds=cfg["step_seconds"])
+        if len(slots) < 2:
+            raise ValueError("not enough slots to verify the configured time grid")
     return cfg
 
 

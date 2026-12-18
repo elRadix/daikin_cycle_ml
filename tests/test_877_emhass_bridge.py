@@ -220,6 +220,34 @@ async def test_meter_study(hass, freezer, monkeypatch):
     assert not obj.baselines and not obj.readings
 
 
+@pytest.mark.parametrize("retraction", [{"complete": False}, {"reset": True}])
+async def test_same_interval_retraction_revokes_savings(hass, freezer, monkeypatch, retraction):
+    obj = await prepare(hass, freezer, monkeypatch, baseline="sensor.base", witness="sensor.proof")
+    evidence(hass, role="base", value=0.8)
+    obj.report(T - 60)
+    clock(freezer, T + 1800)
+    evidence(hass, value=0.5)
+    evidence(hass, role="proof", value=0.5)
+    assert obj.report(T + 1800)["saved_kwh"] == pytest.approx(0.3)
+
+    # Unavailable or unrelated reports are not retractions of the accepted interval.
+    hass.states.async_set("sensor.proof", "unavailable")
+    assert obj.report(T + 1800)["verified_slots"] == 1
+    evidence(hass, role="proof", t=T + 1800, **retraction)
+    assert obj.report(T + 1800)["verified_slots"] == 1
+    evidence(hass, role="proof", study="unrelated", **retraction)
+    assert obj.report(T + 1800)["verified_slots"] == 1
+    evidence(hass, role="proof", generated_at=iso(T - 61), **retraction)
+    assert obj.report(T + 1800)["verified_slots"] == 1
+
+    clock(freezer, T + 1801)
+    evidence(hass, role="proof", value=0.5, **retraction)
+    result = obj.report(T + 1801)
+    assert result["verified_slots"] == 0
+    assert result["saved_kwh"] is None and result["saved_eur"] is None
+    assert result["paired_slots"] == 1 and result["observed_paired_kwh"] == 0.5
+
+
 async def test_meter_rejections(hass, freezer, monkeypatch):
     obj = await prepare(hass, freezer, monkeypatch)
     clock(freezer, T + 1800)

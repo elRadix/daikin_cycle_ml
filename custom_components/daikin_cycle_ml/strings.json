@@ -1277,7 +1277,7 @@
       },
       "emhass_confirm": {
         "title": "Connection successful",
-        "description": "Confirm {origin}, load {load}, meter {meter}. Runtime sync enabled = {sync}. Saving enables the EMHASS sensor. Sync replaces the optimizer’s latest plan."
+        "description": "Confirm {origin}, load {load}, meter {meter}. Runtime sync enabled = {sync}. Saving enables the EMHASS sensor. Sync replaces the optimizer’s latest plan. If EMHASS has not run yet, only the connection was tested, not the load or timestep."
       },
       "emhass_disconnect": {
         "title": "Disconnect",
@@ -1287,6 +1287,7 @@
     "error": {
       "invalid_profile": "These values were not saved: {problem}",
       "trim_limits": "Check the step sizes and make sure the minimum water temperature does not exceed the maximum.",
+      "emhass_mapping": "The current EMHASS plan does not match this setting.",
       "emhass_failed": "Check the HTTPS address, token, EMHASS 0.20.0, dedicated meter and settings. Sync requires an isolated optimizer with load 0 and 30-minute slots."
     },
     "abort": {

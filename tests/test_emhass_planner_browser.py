@@ -1,0 +1,108 @@
+"""Mounted regression for gaps, zero values and live refresh in the EMHASS tab."""
+import subprocess
+
+import pytest
+
+from tests.test_native_cards_responsive import FRONT, _playwright
+
+
+BROWSER = r"""
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+const front = process.argv[1];
+const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "today", "views",
+  "settings", "control", "tour", "plan"].map(s => "dcm-planner-" + s), "daikin-planner-card"];
+(async () => {
+  const b = await chromium.launch(process.env.DCM_TEST_CHROMIUM
+    ? {executablePath: process.env.DCM_TEST_CHROMIUM} : {});
+  try {
+    const p = await b.newPage({viewport: {width: 390, height: 900}});
+    const errors = [];
+    p.on("pageerror", e => errors.push(e.message));
+    await p.setContent("<style>daikin-planner-card,ha-card{display:block}</style><div id='fixture'></div>");
+    await p.addScriptTag({content: "customElements.define('ha-card',class extends HTMLElement{});"
+      + "customElements.define('ha-form',class extends HTMLElement{});"});
+    for (const part of parts) await p.addScriptTag({content: fs.readFileSync(path.join(front, part + ".js"), "utf8")});
+    const now = Date.parse("2026-12-18T18:00:00Z");
+    await p.clock.setFixedTime(new Date(now));
+    await p.evaluate(now => {
+      const t = now / 1000, activation = "sensor.dcm_emhass";
+      const plan = {start: t-20*3600, end: t+4*3600, actions: []};
+      const bridge = {
+        status: "captured", mapping: {entry_id: "a", revision: "r", step_seconds: 900}, generated: t-3600,
+        series: [
+          {start: t-3600, plan: 0, meter: null, exact: false, reference: null},
+          {start: t-2700, plan: 0.6, meter: 0, exact: true, reference: 0.4},
+          {start: t-900, plan: 0.5, meter: 0.3, exact: true, reference: 0.4},
+        ],
+        plan: [{start_utc: t, end_utc: t+900, watts: 900}],
+      };
+      const entry = {platform: "daikin_cycle_ml", device_id: "a", config_entry_id: "a"};
+      const card = document.createElement("daikin-planner-card");
+      card.setConfig({language: "en", default_tab: "emhass"});
+      document.getElementById("fixture").append(card);
+      card.hass = {
+        states: {"sensor.dcm_plan": {state: "ready", attributes: plan},
+          [activation]: {state: "captured", attributes: {bridge}, last_updated: "first"}},
+        entities: {"sensor.dcm_plan": {...entry, translation_key: "plan"}, [activation]: {...entry, translation_key: "emhass"}},
+        devices: {a: {config_entry_id: "a"}}, config: {time_zone: "UTC", currency: "EUR"},
+        connected: true, user: {id: "review", is_admin: false}, callWS: async () => ({value: true}),
+      };
+    }, now);
+    const card = p.locator("daikin-planner-card");
+    const slots = card.locator(".em-slot");
+    assert.equal(await slots.count(), 3);
+    const graph = await slots.evaluateAll(nodes => nodes.map(n => ({
+      x: n.offsetLeft, width: n.offsetWidth,
+      name: n.getAttribute("aria-label"),
+      zero: n.querySelectorAll("i.em-zero").length,
+      positive: n.querySelectorAll("i[style]").length,
+      meter: n.querySelectorAll("i.em-meter,i.em-est").length,
+    })));
+    assert.equal(graph[0].zero, 1);
+    assert.equal(graph[0].positive, 0);
+    assert.equal(graph[0].meter, 0);
+    assert.match(graph[0].name, /Planned 0 kWh/);
+    assert.equal(graph[1].zero, 1);
+    assert.equal(graph[1].positive, 1);
+    assert.ok(Math.abs(graph[1].x - graph[0].x - graph[0].width) <= 1, JSON.stringify(graph));
+    assert.ok(Math.abs(graph[2].x - graph[1].x - 2*graph[1].width) <= 1, JSON.stringify(graph));
+    const details = card.locator("details[data-emhass-disclosure]");
+    await details.nth(0).locator("summary").click();
+    await details.nth(1).locator("summary").click();
+    assert.equal(await card.locator("details[open][data-emhass-disclosure]").count(), 2);
+
+    await card.evaluate(el => {
+      const h = el.hass, key = "sensor.dcm_emhass", old = h.states[key];
+      const bridge = {...old.attributes.bridge, series: old.attributes.bridge.series.map(
+        (row, i) => i === 2 ? {...row, meter: 0.777} : row)};
+      el.hass = {...h, states: {...h.states,
+        [key]: {...old, attributes: {bridge}, last_updated: "refreshed"}}};
+    });
+    assert.equal(await card.locator("details[open][data-emhass-disclosure]").count(), 2);
+    assert.match(await details.nth(0).locator("tbody").innerText(), /0\.777/);
+
+    /* A registry reassignment can use the same entity IDs and state timestamps. */
+    await card.evaluate(el => {
+      const h = el.hass;
+      const entities = Object.fromEntries(Object.entries(h.entities).map(([id, entity]) => [
+        id, {...entity, config_entry_id: "b", device_id: "b"},
+      ]));
+      el.hass = {...h, entities, devices: {b: {config_entry_id: "b"}}};
+    });
+    assert.equal(await details.count(), 2);
+    assert.equal(await card.locator("details[open][data-emhass-disclosure]").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally { await b.close(); }
+})().catch(err => { console.error(err); process.exit(1); });
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+def test_mounted_emhass_timeline_and_disclosures() -> None:
+    result = subprocess.run(
+        ["node", "-e", BROWSER, str(FRONT)], capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr

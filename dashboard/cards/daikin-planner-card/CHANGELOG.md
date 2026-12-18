@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.24.1] - Unreleased
+
+- Keep the EMHASS interval and upcoming-plan tables expanded while readings
+  refresh. Plot intervals at their actual times and show zero separately
+  from missing data (#1300, #1301).
+
 ## [2.24.0] - Unreleased
 
 - Show the connected EMHASS schedule, metered intervals, historical reference
