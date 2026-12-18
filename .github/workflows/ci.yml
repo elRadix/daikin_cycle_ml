@@ -176,7 +176,7 @@ jobs:
           persist-credentials: false
       - name: Boot the official image twice with the same local database
         env:
-          IMAGE: ghcr.io/home-assistant/home-assistant:2026.12.2
+          IMAGE: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
         run: |
           set -euo pipefail
           docker pull "$IMAGE"
@@ -188,7 +188,7 @@ jobs:
               --user "$(id -u):$(id -g)" -e HOME=/config -e PYTHONPATH=/work:/deps \
               -v "$GITHUB_WORKSPACE:/work:ro" -w /work \
               -v "$RUNNER_TEMP/ha-state:/config" -v "$RUNNER_TEMP/ha-deps:/deps:ro" \
-              --entrypoint python3 "$IMAGE" -B -m tests.ha_ml_evidence /config "$phase" \
+              --entrypoint python3 "$IMAGE" -B /work/tests/ha_ml_evidence.py /config "$phase" \
               | tee -a ml-simulation.jsonl
           done
       - uses: actions/upload-artifact@v4
