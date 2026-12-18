@@ -81,7 +81,7 @@ async def test_export_outage_retries_without_recounting_other_totals(tmp_path, h
         start = datetime.fromisoformat(day).replace(tzinfo=UTC).timestamp()
         meter = {"heat_pump": "hp", "solar": ["pv"], "export": ["export"]}
         c = SimpleNamespace(db=db, energy_setup={"lines":{"import_price":{"number":.2}}})
-        stats = {"hp": {start: 3.}, "pv": {start: 5.}, "export": {}}
+        stats = {"hp": {start - 3600: 0., start: 3.}, "pv": {start: 5.}, "export": {}}
         by_day = {day: {"all": {"data": {"el_kwh": 3}}}}
 
         async def hourly(*args):
@@ -108,7 +108,7 @@ async def test_partial_pv_retries_after_restart_without_recounting_other_totals(
         start = datetime.fromisoformat(day).replace(tzinfo=UTC).timestamp()
         meter = {"heat_pump": "hp", "solar": ["pv_a", "pv_b"], "export": []}
         c = SimpleNamespace(db=db, energy_setup={"lines":{"import_price":{"number":.2}}})
-        stats = {"hp": {start: 4., start + 3600: 0.}, "pv_a": {start: 1.}}
+        stats = {"hp": {start - 3600: 0., start: 4., start + 3600: 0.}, "pv_a": {start: 1.}}
         by_day = {day: {"all": {"data": {"el_kwh": 4}}}}
 
         async def hourly(*args):

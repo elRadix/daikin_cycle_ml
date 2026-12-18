@@ -289,6 +289,20 @@
     const rows = Array.isArray(b.series) ? b.series.slice(-288)
       .filter(r => validTime(r?.start)).sort((a, b) => a.start - b.start) : [];
     const hh = ts => validTime(ts) ? m.hhmm(ts) : "—";
+    const historyTimes = new Map();
+    for (const {start} of rows) {
+      const hour = hh(start);
+      const entry = historyTimes.get(hour) || {count:0, days:new Set()};
+      entry.count++;
+      entry.days.add(m.hhmm.day(start));
+      historyTimes.set(hour,entry);
+    }
+    const historyLabel = ts => {
+      const hour = hh(ts), entry = historyTimes.get(hour);
+      if (!entry || entry.count <= 1) return hour;
+      const date = entry.days.size > 1 ? m.hhmm.day(ts) + " · " : "";
+      return P.model.esc(date + hour + " " + m.hhmm.offset(ts));
+    };
     const step = [300,600,900,1800,3600].includes(b.mapping?.step_seconds) ? b.mapping.step_seconds : 1800;
     const first = rows[0]?.start, span = rows.at(-1)?.start - first + step;
     const max = Math.max(.001, ...rows.flatMap(r => [r.plan, r.meter, r.reference]).filter(Number.isFinite));
@@ -296,7 +310,7 @@
       : v === 0 ? `<i class="${cls} em-zero"></i>` : "";
     const disclosure = id => `data-emhass-disclosure="${id}"${m.emhassOpen?.has(id) ? " open" : ""}`;
     const graph = rows.map(r => {
-      const label = `${hh(r.start)} · ${t.plan} ${fmt(r.plan)} · ${r.exact ? t.actual : t.estimate} ${fmt(r.meter)} · ${t.base} ${fmt(r.reference)}`;
+      const label = `${historyLabel(r.start)} · ${t.plan} ${fmt(r.plan)} · ${r.exact ? t.actual : t.estimate} ${fmt(r.meter)} · ${t.base} ${fmt(r.reference)}`;
       return `<div class="em-slot" style="left:${100*(r.start-first)/span}%;width:${100*step/span}%" title="${label}" aria-label="${label}" role="img">${bar(r.plan,"em-plan")}${bar(r.meter,r.exact ? "em-meter":"em-est")}${Number.isFinite(r.reference) ? `<b style="bottom:${100*r.reference/max}%"></b>` : ""}</div>`;
     }).join("");
     const broken = connectionBroken(b), drift = b.shared_status === "changed";
@@ -339,8 +353,7 @@
         <div class="em-scroll"><table><thead><tr><th>${t.slots}</th><th>${t.power}</th>${split ? `<th>${t.space}</th>` : ""}</tr></thead><tbody>${schedule}</tbody></table></div></details></div>`;
     }
     const signal = b.feedback;
-    const asking = matched && Number.isFinite(signal?.watts) && Number.isFinite(b.as_of)
-      && m.waterClock >= b.as_of && m.waterClock - b.as_of <= 120;
+    const asking = Number.isFinite(m.emhassFeedbackExpiry);
     const direction = asking ? signal.step : 0;
     const feedback = signal ? `<div class="em-feedback"><div class="em-head"><b>${t.feedback}</b>
       <strong>${asking ? fmt(signal.watts," W") : "—"}</strong></div>
@@ -358,8 +371,8 @@
     const money = b.verified_slots>0 ? metric(t.verified,fmt(b.saved_kwh)) + metric(t.value,fmt(b.saved_eur," €"))
       + metric(t.slots,fmt(b.verified_slots,"")) : `<p>${t.none}</p>`;
     const series = graph ? `<div class="em-key"><span class="em-plan">${t.plan}</span><span class="em-meter">${t.actual}</span><span class="em-est">${t.estimate}</span><span>${t.base}</span></div>
-      <div class="em-bars">${graph}</div><div class="em-axis"><span>${hh(rows[0].start)}</span><span>${fmt(max)}</span><span>${hh(rows.at(-1).start)}</span></div>
-      <details ${disclosure("intervals")}><summary>${t.details}</summary><div class="em-scroll"><table><thead><tr><th></th><th>${t.plan}</th><th>${t.actual}*</th><th>${t.base}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${hh(r.start)}</td><td>${fmt(r.plan,"")}</td><td>${!r.exact && Number.isFinite(r.meter)?"≈ ":""}${fmt(r.meter,"")}</td><td>${fmt(r.reference,"")}</td></tr>`).join("")}</tbody></table></div><small>* ≈ ${t.estimate}</small></details>` : `<p>${t.wait}</p>`;
+      <div class="em-bars">${graph}</div><div class="em-axis"><span>${historyLabel(rows[0].start)}</span><span>${fmt(max)}</span><span>${historyLabel(rows.at(-1).start)}</span></div>
+      <details ${disclosure("intervals")}><summary>${t.details}</summary><div class="em-scroll"><table><thead><tr><th></th><th>${t.plan}</th><th>${t.actual}*</th><th>${t.base}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${historyLabel(r.start)}</td><td>${fmt(r.plan,"")}</td><td>${!r.exact && Number.isFinite(r.meter)?"≈ ":""}${fmt(r.meter,"")}</td><td>${fmt(r.reference,"")}</td></tr>`).join("")}</tbody></table></div><small>* ≈ ${t.estimate}</small></details>` : `<p>${t.wait}</p>`;
     const toggle = v => v ? t.on : t.off;
     const setup = typeof map?.meter === "string" ? `<details ${disclosure("setup")}><summary>${t.setup}</summary>
       <div class="em-grid">${metric(t.load,fmt(map.load_index,""))}${others.length ? metric(t.extra,others.join(", ")) : ""}
