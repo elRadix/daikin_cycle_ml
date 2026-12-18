@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Optionally retrieve EMHASS 0.20.0 plans and sync learned house settings
+  to an isolated optimizer. Compare completed slots with dedicated meter
+  readings and show independent matched-study savings separately from
+  blueprint totals. See the [setup guide](docs/EMHASS_BRIDGE.md) (#656, #877).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed

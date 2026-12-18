@@ -132,4 +132,9 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
             entry[ptype] = cs.aggregate([r for r in mine if lo <= r["day"] <= hi])
         entry["total"] = cs.aggregate(mine)
         out[name] = entry
-    return {"controllers": out, "price": src, "rows_written": len(rows)}
+    result: dict[str, Any] = {"controllers": out, "price": src, "rows_written": len(rows)}
+    # Separate rolling study. Never add external results to blueprint totals.
+    external = getattr(coordinator, "emhass_report", None)
+    if isinstance(external, dict):
+        result["external"] = {"emhass": {k: v for k, v in external.items() if k != "plan"}}
+    return result

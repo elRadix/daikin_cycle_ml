@@ -5,7 +5,8 @@
 
 Daikin Cycle ML's native Planner keeps working without EMHASS. This optional
 bridge helps you use locally learned Daikin values in your own EMHASS model.
-It does not install EMHASS, change its configuration, or control the heat pump.
+An optional [automatic connection](#automatic-connection) can also read plans
+and submit runtime settings to a dedicated optimizer.
 
 Target: [EMHASS 0.20.0](https://github.com/davidusb-geek/emhass/releases/tag/v0.20.0)
 and the [Home Assistant app/add-on 0.20.0](https://github.com/davidusb-geek/emhass-add-on/releases/tag/v0.20.0).
@@ -104,16 +105,99 @@ remain under their existing controls.
 | Infeasible solve | Check the starting room reading, units, rated limits, comfort bounds and number of slots. Use the existing native schedule; do not bypass equipment limits. |
 | Plan visible but no measured result | EMHASS's published `p_deferrable{k}` and `temp_predicted{k}` are plans, not proof of dispatch. Keep missing comparison data, cost and savings unscored. |
 
-This beta does not watch EMHASS plans on a live installation or add a line to
-the Savings ledger. The [comparison verifier](roadmap/EMHASS_PLAN_COMPARISON.md)
-is tested offline against the 0.20.0 API shape. A real meter and a verified plan
-received **before** its slot are both needed for field results.
+## Automatic connection
+
+The export works without any connection. To read plans, enable the sensor
+above, configure one mapping per DCM config entry in Home Assistant's
+`configuration.yaml`, then restart Home Assistant. Replace the sample entry ID
+with the actual config entry ID, available from the HA template function
+`config_entry_id('sensor.daikin_cycle_ml_emhass')`. Store the **EMHASS** API
+token in `secrets.yaml`. Use a trusted HTTPS origin with a valid certificate.
+DCM sends the token only to that origin and refuses redirects.
+
+```yaml
+daikin_cycle_ml:
+  emhass:
+    "REPLACE_WITH_ENTRY_ID":
+      origin: https://optimizer.example.org:5000
+      token: !secret emhass_api_token
+      revision: "living-room-v1"
+      load_index: 0
+      step_seconds: 1800
+      meter: sensor.heat_pump_energy
+      dedicated_meter_confirmed: true
+      counter_id: "REPLACE_WITH_HARDWARE_UNIQUE_ID"
+      sync: false
+```
+
+Check the actual load mapping and dedicated electricity meter before enabling.
+Use the hardware unique ID from the entity registry. Change the revision and
+restart when the mapping, meter or optimizer changes. Use 300, 600, 900, 1800
+or 3600 seconds matching the run. The server must serialize runs. Its API has
+second-resolution timestamps and cannot prove identity across simultaneous
+optimizers. Never use a whole-home, estimated or shared meter.
+
+### Optional automatic model sync
+
+For a **dedicated, isolated EMHASS 0.20.0 instance only**, set both
+`sync: true` and `isolated_optimizer: true` in the mapping. First disable
+continual publishing, other optimization jobs and dispatch automations on
+that instance. Verify its saved forecasting and tariff settings and review
+the exported power limits. A solve **replaces the latest EMHASS plan**.
+Keep the existing instance read-only if anything uses its plan for control.
+
+With a ready, house-only model DCM submits fresh runtime heat topology to
+`/action/dayahead-optim` at most every 30 minutes per session. This uses load
+0 and 48 half-hour slots. Saved EMHASS settings stay intact. DCM checks the
+new run timestamp and returned grid. No tank, hybrid, whole-home or device
+mapping is pushed. Partial exports suppress submissions. No equipment command,
+publish-data action or blueprint change is issued.
+
+### Results and evidence
+
+The sensor's `bridge` attribute refreshes every minute. Check `status`, `last_sync`,
+`generated` and `plan` (UTC epoch seconds and W). A failed read clears the displayed
+schedule. A previously captured slot can still be scored. The rolling 24-hour
+comparison lists eligible and paired slots, coverage, paired kWh totals and
+mean absolute error. Each slot belongs to the last run captured before it
+began. A reload, restart or disabling the sensor clears the local window.
+No plan, token or study input is saved to the DCM database.
+
+- **Counter mode** requires a dedicated HA energy sensor with state class
+  `total_increasing`, Wh or kWh and a hardware `sample_utc` timestamp at each
+  exact boundary. Keep each boundary available until the next poll. Missing
+  samples, counter decreases or a changed reset marker invalidate the interval.
+  A counter without timestamps cannot provide this evidence.
+- **Interval mode** omits `counter_id`. The bound sensor must publish completed
+  interval kWh with UTC ISO timestamps `start` and `end`, plus `entry_id`,
+  `load_index`, `revision`, `meter` (the configured entity ID), `complete: true`
+  and `reset: false`. Use an independent producer that checks continuity.
+- **Savings studies** optionally add two distinct sensor IDs, `baseline` and
+  `witness`. Both use the same interval fields. The independent baseline must
+  publish expected kWh before the slot with `independent: true`, a `study` ID
+  and `eur_per_kwh`. The first accepted value is frozen. After the slot the
+  witness must report the metered kWh, same study and marginal tariff, the
+  exact run's UTC `generated_at` and true flags for `executed`, `exclusive`,
+  `matched_conditions`, `comfort_met` and `tariff_verified`. These attestations
+  must come from an independent monitoring system. DCM validates their
+  consistency and cannot establish their physical accuracy. Never hard-code them.
+  For PV, batteries or variable prices, leave savings unavailable unless the
+  same marginal rate genuinely applies to both cases for the full slot.
+
+Only matched study slots contribute to `saved_kwh` (baseline minus metered)
+and `saved_eur` (the signed difference times the slot tariff). Losses remain
+negative. With no valid study these values stay null. The Savings ledger
+exposes this snapshot under `external.emhass` at its next refresh, separately
+from blueprint totals. See the [verification contract](roadmap/EMHASS_PLAN_COMPARISON.md).
+Physical field verification remains open in #877.
 
 Turn the diagnostic sensor off again if you no longer want to export these
 values. Nothing needs to be removed from Daikin's native Planner. Keep any
 home-specific model, entity identifiers, tariffs and credentials private.
 
 ## Nederlands
+
+Automatisch plannen ophalen is optioneel. Gebruik synchronisatie alleen op een aparte EMHASS-installatie zonder aansturing. Besparingen vereisen onafhankelijke meetgegevens. [Configuration](#automatic-connection)
 
 1. Open in Home Assistant **Instellingen → Apparaten en diensten → Entiteiten**.
    Toon uitgeschakelde entiteiten en schakel de EMHASS-sensor van de juiste
@@ -130,6 +214,8 @@ home-specific model, entity identifiers, tariffs and credentials private.
 
 ## Français
 
+La lecture des plans est facultative. Réservez la synchronisation à une instance EMHASS isolée sans commande des appareils. Les économies exigent des mesures indépendantes. [Configuration](#automatic-connection)
+
 1. Dans Home Assistant, ouvrez **Paramètres → Appareils et services → Entités**.
    Affichez les entités désactivées et activez le capteur EMHASS du bon appareil
    Daikin. Consultez `status` et `missing` dans **Outils de développement →
@@ -144,6 +230,8 @@ home-specific model, entity identifiers, tariffs and credentials private.
    pas le fonctionnement du planificateur natif.
 
 ## Italiano
+
+Il recupero dei piani è facoltativo. Attiva la sincronizzazione solo su una istanza EMHASS isolata senza comandi ai dispositivi. I risparmi richiedono misure indipendenti. [Configuration](#automatic-connection)
 
 1. In Home Assistant apri **Impostazioni → Dispositivi e servizi → Entità**.
    Mostra le entità disabilitate e attiva il sensore EMHASS del dispositivo

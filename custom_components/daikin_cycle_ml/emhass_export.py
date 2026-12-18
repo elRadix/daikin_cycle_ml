@@ -1,4 +1,4 @@
-"""Opt-in local EMHASS model export. No outbound calls or control writes."""
+"""EMHASS export with optional, explicitly configured runtime sync."""
 from __future__ import annotations
 
 import datetime as dt
@@ -12,6 +12,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.const import EntityCategory
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import dhw_usage
@@ -20,6 +21,7 @@ from .engine import dhw_profile
 from .engine.dhw_comfort import FRESH_S
 from .engine.heat_model import tank_capacity_kwh_k
 from .engine.timer_health import latest_source_report
+from .emhass_bridge import KEY, Bridge
 from .entity import DaikinCycleMLEntity
 from .plan_builder import band_k
 from .temperature_sensor import temperature_to_celsius
@@ -207,17 +209,36 @@ class EMHASSExportSensor(DaikinCycleMLEntity, SensorEntity):
 
     _attr_entity_registry_enabled_default = False
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_should_poll = True
-    _unrecorded_attributes = frozenset({"house", "tank", "heat_pump", "heat_topology", "heat_topology_json", "draw_profile"})
+    _unrecorded_attributes = frozenset({"house", "tank", "heat_pump", "heat_topology", "heat_topology_json", "draw_profile", "bridge"})
 
     def __init__(self, coordinator: DaikinCycleMLCoordinator) -> None:
         super().__init__(coordinator, "emhass")
+        self._bridge: Bridge | None = None
         self._model: dict[str, Any] | None = None
         self._updated_at: float | None = None
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
+        cfg = self.hass.data.get(KEY, {}).get(self.coordinator.entry.entry_id)
+        if cfg is not None:
+            self._bridge = Bridge(self.hass, self.coordinator.entry.entry_id, cfg)
+        # CoordinatorEntity suppresses platform polling, including _attr_should_poll.
+        self.async_on_remove(async_track_time_interval(
+            self.hass, self._refresh_export, dt.timedelta(minutes=1)
+        ))
+        self.async_on_remove(self._detach)
         await self.async_update()
+
+    def _detach(self) -> None:
+        if self._bridge is not None:
+            self._bridge.closed = True
+        self._bridge = None
+        self.coordinator.emhass_report = None
+
+    async def _refresh_export(self, _now: dt.datetime) -> None:
+        await self.async_update()
+        if self.hass is not None:
+            self.async_write_ha_state()
 
     async def async_update(self) -> None:
         now = time.time()
@@ -229,5 +250,11 @@ class EMHASSExportSensor(DaikinCycleMLEntity, SensorEntity):
                 _LOGGER.debug("EMHASS export waiting for COP evidence", exc_info=True)
             self._updated_at = now
         payload = export(self.coordinator, now, self._model)
+        bridge = self._bridge
+        if bridge is not None:
+            report = await bridge.update(payload["heat_topology"])
+            if self._bridge is bridge:
+                payload["bridge"] = report
+                self.coordinator.emhass_report = report
         self._attr_native_value = payload["status"]
         self._attr_extra_state_attributes = payload

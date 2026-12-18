@@ -1,0 +1,393 @@
+"""Opt-in EMHASS 0.20.0 transport and local evidence collection."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Mapping
+import json
+import time
+from typing import Any
+from urllib.parse import urlsplit
+
+import aiohttp
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+import voluptuous as vol
+
+from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
+from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_from_packets
+
+KEY = "daikin_cycle_ml_emhass_connections"
+LIMIT = 2_000_000
+RUN = "/api/v1/last-run"
+PLAN = "/api/v1/plan"
+SOLVE = "/action/dayahead-optim"
+
+
+def _origin(value: str) -> str:
+    url = urlsplit(value)
+    if (
+        url.scheme != "https"
+        or not url.hostname
+        or url.username is not None
+        or url.path not in ("", "/")
+        or url.port == 0
+        or url.netloc.endswith(":")
+        or any(c in value for c in ("?", "#", "\\", "%"))
+        or not value.isprintable()
+        or " " in value
+    ):
+        raise vol.Invalid("Use a bare HTTPS origin")
+    return "https://" + url.netloc
+
+
+def _mapping(cfg: dict[str, Any]) -> dict[str, Any]:
+    if type(cfg["load_index"]) is not int or type(cfg["step_seconds"]) is not int:
+        raise vol.Invalid("Load and step must be integers")
+    if cfg["sync"] and (
+        cfg["load_index"] != 0 or cfg["step_seconds"] != 1800 or not cfg["isolated_optimizer"]
+    ):
+        raise vol.Invalid("Automatic sync requires a dedicated 30-minute, load 0 instance")
+    sensors = [cfg[k] for k in ("meter", "baseline", "witness") if k in cfg]
+    if len(set(sensors)) != len(sensors):
+        raise vol.Invalid("Evidence sources must be independent")
+    return cfg
+
+
+CONNECTION = vol.All(
+    vol.Schema(
+        {
+            vol.Required("origin"): vol.All(str, _origin),
+            vol.Required("token"): vol.All(str, vol.Length(min=16), vol.Match(r"^[!-~]+\Z")),
+            vol.Required("revision"): vol.All(str, vol.Length(min=1, max=128), vol.Match(r"^\S+$")),
+            vol.Required("load_index"): vol.All(int, vol.Range(min=0, max=1023)),
+            vol.Required("step_seconds"): vol.In([300, 600, 900, 1800, 3600]),
+            vol.Required("meter"): cv.entity_id,
+            vol.Optional("counter_id"): vol.All(str, vol.Length(min=1, max=128)),
+            vol.Required("dedicated_meter_confirmed"): vol.All(bool, vol.Equal(True)),
+            vol.Optional("sync", default=False): bool,
+            vol.Optional("isolated_optimizer", default=False): bool,
+            vol.Inclusive("baseline", "study"): cv.entity_id,
+            vol.Inclusive("witness", "study"): cv.entity_id,
+        }
+    ),
+    _mapping,
+)
+
+
+async def request(
+    hass: HomeAssistant, cfg: dict[str, Any], path: str, body: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Never follow a redirect, log a response, or pass HA credentials."""
+    session = async_get_clientsession(hass)
+    async with session.request(
+        "GET" if body is None else "POST",
+        cfg["origin"] + path,
+        headers={"Authorization": "Bearer " + cfg["token"], "Cache-Control": "no-cache"},
+        allow_redirects=False,
+        json=body,
+        timeout=aiohttp.ClientTimeout(total=30),
+    ) as response:
+        if response.status != 200:
+            raise ValueError("EMHASS request failed")
+        raw = bytearray()
+        async for part in response.content.iter_chunked(65536):
+            raw.extend(part)
+            if len(raw) > LIMIT:
+                raise ValueError("oversized response")
+        if body is not None:
+            return {}  # /action returns text. Verify the run independently below.
+        result = json.loads(raw)
+        if not isinstance(result, dict):
+            raise ValueError("invalid envelope")
+        return result
+
+
+class Bridge:
+    """One enabled HA entity owns this bounded, volatile observation window."""
+
+    def __init__(self, hass: HomeAssistant, entry: str, cfg: dict[str, Any]) -> None:
+        self.hass = hass
+        self.cfg = cfg
+        self.scope = Scope(entry, cfg["load_index"], cfg["revision"])
+        self.step = int(cfg["step_seconds"])
+        self.counter: tuple[float, float, Any] | None = None
+        self.next_sync = 0.0
+        self.synced_at: float | None = None
+        self.latest: Plan | None = None
+        self.frozen: dict[float, tuple[Plan, Slot]] = {}
+        self.readings: dict[float, tuple[float, float]] = {}
+        self.baselines: dict[float, tuple[float, float, str]] = {}
+        self.verified: set[float] = set()
+        self.conflicts: set[float] = set()
+        self.last_clock = 0.0
+        self.lock = asyncio.Lock()
+        self.closed = False
+
+    async def capture(self, topology: Any) -> None:
+        cfg = self.cfg
+        before = await request(self.hass, cfg, RUN)
+        started = time.time()
+        sync = cfg["sync"] and topology is not None and started >= self.next_sync
+        if self.closed:
+            raise ValueError("unloaded")
+        if sync:
+            if (
+                before.get("emhass_version") != VERSION
+                or before.get("schema_version") != SCHEMA
+                or before.get("status") not in ("ok", "no-run", "infeasible", "error")
+            ):
+                raise ValueError("wrong server version")
+            self.next_sync = started + self.step
+            await request(
+                self.hass,
+                cfg,
+                SOLVE,
+                {
+                    "heat_topology": topology,
+                    "optimization_time_step": 30,
+                    "delta_forecast_daily": 1,
+                    "continual_publish": False,
+                },
+            )
+        packet = await request(self.hass, cfg, PLAN)
+        run = await request(self.hass, cfg, RUN)
+        now = time.time()
+        plan = plan_from_packets(
+            packet, run, scope=self.scope, capture_ts=now, step_seconds=self.step
+        )
+        if (
+            len(plan.slots) < 2
+            or plan.slots[0].start % self.step != 0
+            or now - plan.generated_ts > 86400
+            or (not sync and before != run)
+        ):
+            raise ValueError("stale or racing response")
+        if sync:
+            if (
+                plan.generated_ts < int(started)
+                or run["action"] != "dayahead-optim"
+                or before.get("timestamp") == run["timestamp"]
+                or len(plan.slots) != 48
+            ):
+                raise ValueError("unconfirmed runtime sync")
+
+        old = self.latest
+        if old is not None and plan.generated_ts <= old.generated_ts:
+            if old.generated_ts != plan.generated_ts or old.slots != plan.slots:
+                raise ValueError("ambiguous or regressed plan")
+            return
+        if sync:
+            self.synced_at = plan.generated_ts
+        self.latest = plan
+        # Freeze the last pre-issued run separately at each boundary. Never
+        # replace an in-progress interval, or retain superseded future rows.
+        self.frozen = {k: v for k, v in self.frozen.items() if k < now}
+        for slot in plan.slots:
+            if slot.start >= now:
+                self.frozen[slot.start] = (plan, slot)
+
+    def evidence(self, role: str, now: float) -> tuple[float, float, Mapping[str, Any], float]:
+        """Only explicit UTC intervals from the bound HA producer are admissible."""
+        state = self.hass.states.get(self.cfg[role])
+        if state is None:
+            raise ValueError("missing evidence")
+        a = state.attributes
+        start = _utc_epoch(a["start"])
+        end = _utc_epoch(a["end"])
+        if (
+            end != start + self.step
+            or a["entry_id"] != self.scope.entry
+            or a["revision"] != self.scope.revision
+            or a["meter"] != self.cfg["meter"]
+            or type(a["load_index"]) is not int
+            or a["load_index"] != self.scope.load_index
+            or a["unit_of_measurement"] != "kWh"
+            or a["complete"] is not True
+            or a["reset"] is not False
+            or a.get("restored")
+            or not now - 86400 <= start <= now + 86400
+        ):
+            raise ValueError("unverified evidence")
+        value = float(state.state)
+        if not 0 <= value <= 1000:
+            raise ValueError("invalid interval energy")
+        stamp = state.last_updated.timestamp()
+        if stamp > now or (role != "baseline" and stamp < end):
+            raise ValueError("premature or future evidence")
+        return start, value, a, stamp
+
+    def meter(self, now: float) -> tuple[float, float, float]:
+        """Accept explicit interval readings or exact, monotone hardware boundaries."""
+        if "counter_id" not in self.cfg:
+            start, value, _, stamp = self.evidence("meter", now)
+            return start, value, stamp
+        entity = self.cfg["meter"]
+        record = er.async_get(self.hass).async_get(entity)
+        state = self.hass.states.get(entity)
+        previous, self.counter = self.counter, None
+        if (
+            state is None
+            or record is None
+            or record.unique_id != self.cfg["counter_id"]
+            or record.platform in ("daikin_cycle_ml", "integration", "utility_meter")
+            or state.attributes.get("state_class") != "total_increasing"
+            or state.attributes.get("device_class") != "energy"
+            or state.attributes.get("restored")
+        ):
+            raise ValueError("unverified dedicated counter")
+        stamp = _utc_epoch(state.attributes["sample_utc"])
+        value = float(state.state) / {"Wh": 1000, "kWh": 1}[state.attributes["unit_of_measurement"]]
+        reset = state.attributes.get("last_reset")
+        if not (
+            0 <= value < 1e12
+            and now - self.step <= stamp <= now
+            and stamp <= state.last_updated.timestamp() <= now
+            and stamp % self.step == 0
+        ):
+            raise ValueError("invalid boundary")
+        self.counter = (stamp, value, reset)
+        if previous is None or previous == self.counter:
+            raise ValueError("waiting for next boundary")
+        start, first, epoch = previous
+        if start + self.step != stamp or reset != epoch or not 0 <= value - first <= 1000:
+            self.conflicts.add(stamp - self.step)
+            if stamp <= start:
+                self.counter = None
+                self.conflicts.add(start - self.step)
+            raise ValueError("counter reset or gap")
+        return start, value - first, stamp
+
+    def observe(self, now: float) -> None:
+        if "baseline" in self.cfg:
+            try:
+                start, base, a, _ = self.evidence("baseline", now)
+                price, study = a["eur_per_kwh"], a["study"]
+                if (
+                    now < start
+                    and start % self.step == 0
+                    and a["independent"] is True
+                    and _finite(price)
+                    and -10 <= price <= 10
+                    and isinstance(study, str)
+                    and 0 < len(study) <= 128
+                ):
+                    self.baselines.setdefault(start, (base, price, study))
+            except (KeyError, TypeError, ValueError, OverflowError):
+                pass
+        try:
+            start, value, stamp = self.meter(now)
+            if start in self.frozen:
+                sample = (value, stamp)
+                if self.readings.setdefault(start, sample) != sample:
+                    self.conflicts.add(start)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            pass
+        try:
+            if self.baselines:
+                start, observed, proof, _ = self.evidence("witness", now)
+                if start not in self.readings or start not in self.baselines:
+                    return
+                self.verified.discard(start)
+                if (
+                    abs(observed - self.readings[start][0]) < 1e-8
+                    and proof["study"] == self.baselines[start][2]
+                    and _utc_epoch(proof["generated_at"]) == self.frozen[start][0].generated_ts
+                    and proof["executed"] is True
+                    and proof["exclusive"] is True
+                    and proof["matched_conditions"] is True
+                    and proof["comfort_met"] is True
+                    and proof["tariff_verified"] is True
+                    and _finite(proof["eur_per_kwh"])
+                    and proof["eur_per_kwh"] == self.baselines[start][1]
+                ):
+                    self.verified.add(start)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return
+
+    def report(self, now: float) -> dict[str, Any]:
+        """Count each slot once, preserving its original capture and generation."""
+        if now < self.last_clock:
+            self.baselines.clear()
+            self.frozen.clear()
+            self.counter = self.latest = None
+            self.synced_at = None
+        self.frozen = {
+            k: v for k, v in self.frozen.items() if k >= now - 86400 and v[0].captured_ts <= now
+        }
+        self.baselines = {k: v for k, v in self.baselines.items() if k >= now - 86400}
+        self.readings = {k: v for k, v in self.readings.items() if k in self.frozen}
+        self.verified.intersection_update(self.frozen)
+        self.conflicts.intersection_update(self.frozen)
+        if now >= self.last_clock:
+            self.last_clock = now
+            self.observe(now)
+        planned = paired = studies = 0
+        expected = actual = error = saved = euros = 0.0
+        for start, (plan, slot) in self.frozen.items():
+            if slot.end > now:
+                continue
+            planned += 1
+            if start not in self.readings or start in self.conflicts:
+                continue
+            kwh = self.readings[start][0]
+            row = Outcome(self.scope, start, slot.end, kwh, True, True)
+            result = compare(plan, [row], as_of=now)
+            if result.paired_slots != 1:
+                continue
+            paired += 1
+            expected += result.planned_paired_kwh or 0
+            actual += kwh
+            error += result.energy_mae_kwh_per_slot or 0
+            if start in self.verified:
+                baseline, price, _ = self.baselines[start]
+                saved += baseline - kwh
+                euros += (baseline - kwh) * price
+                studies += 1
+        return {
+            "as_of": now,
+            "planned_slots": planned,
+            "paired_slots": paired,
+            "coverage": paired / planned if planned else None,
+            "planned_paired_kwh": expected if paired else None,
+            "observed_paired_kwh": actual if paired else None,
+            "energy_mae_kwh_per_slot": error / paired if paired else None,
+            "verified_slots": studies,
+            "saved_kwh": saved if studies else None,
+            "saved_eur": euros if studies else None,
+            "savings_status": "matched_study" if studies else "insufficient_evidence",
+        }
+
+    async def update(self, topology: Any) -> dict[str, Any]:
+        async with self.lock:
+            status = "captured"
+            try:
+                async with asyncio.timeout(45):
+                    await self.capture(topology)
+            except (
+                aiohttp.ClientError,
+                TimeoutError,
+                ValueError,
+                KeyError,
+                TypeError,
+                OverflowError,
+                RecursionError,
+                OSError,
+            ):
+                status = "unavailable"
+            now = time.time()
+            totals = self.report(now)
+            upcoming = [
+                {"start_utc": slot.start, "end_utc": slot.end, "watts": slot.power_w}
+                for slot in (self.latest.slots if self.latest else ())
+                if slot.end > now
+            ]
+            return {
+                "plan": upcoming if status == "captured" else [],
+                "status": status,
+                "last_sync": self.synced_at,
+                "generated": self.latest.generated_ts if self.latest else None,
+                "sync_enabled": self.cfg["sync"],
+                **totals,
+            }
