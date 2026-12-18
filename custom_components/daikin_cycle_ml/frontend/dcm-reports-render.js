@@ -430,6 +430,7 @@
     const pl = so.plan;
     if (pl) {
       h += `<h4>${E(S.today)}</h4>`;
+      if (Number.isFinite(so.forecast)) h += `<div class="kvs">` + kv(S.forecast, so.forecast, kwh(so.forecast)) + `</div>`;
       const time = { hour: "2-digit", minute: "2-digit", timeZone: m.timeZone };
       const clock = new Intl.DateTimeFormat(m.lang, time);
       const withOffset = new Intl.DateTimeFormat(m.lang, { ...time, timeZoneName: "shortOffset" });
@@ -438,7 +439,7 @@
       const validBoost = pl.ok && Number.isFinite(pl.start) && Number.isFinite(pl.end);
       const spansOffset = validBoost && offsetOf(pl.start) !== offsetOf(pl.end);
       h += `<div class="note" data-so="plan">${E(validBoost ? fill(S.boost, { from: hhmm(pl.start, spansOffset), to: hhmm(pl.end, spansOffset),
-        kwh: f(pl.boost_kwh, 1), k: f(pl.extra_k, 1) }) : S.reason[pl.reason] || S.reason.no_forecast)}</div>`;
+        kwh: f(pl.boost_kwh, 1), k: f(pl.extra_k, 1) }) : S.reason[pl.reason] || S.unavailable)}</div>`;
       /* Use the plan's own HA day, excluding rows after local midnight. */
       const slots = (Array.isArray(pl.rows) ? pl.rows : []).filter((r) => Number.isFinite(r?.ts));
       const dayClock = new Intl.DateTimeFormat("en", { timeZone: m.timeZone, year: "numeric", month: "numeric", day: "numeric" });
