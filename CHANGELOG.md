@@ -37,6 +37,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Prevent forward clock corrections from converting a brief ESPAltherma
+  outage into a sustained-outage alert (#1346).
+
 - Scope Native Control routes to the selected installation. Keep temporary
   P1/P2 heating offsets distinct from quiet mode and installer-curve writes,
   which require a verified catalogued split hybrid (#1334).

@@ -1,6 +1,7 @@
 """Replayed #1104 source reports and explicit Home Assistant outages."""
 
 from datetime import datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -261,3 +262,28 @@ async def test_individual_entities_quiet_then_unavailable_and_recovered(hass, fr
         assert len(_sent(c)) == 1
     finally:
         await _teardown(hass, entry)
+
+
+@pytest.mark.parametrize("observed_before_step", [True, False])
+async def test_wall_step_cannot_instantly_age_explicit_outage(hass, monkeypatch, observed_before_step):
+    """A forward wall-clock correction must not turn a short disconnect into an alert."""
+    from custom_components.daikin_cycle_ml import coordinator as co
+
+    c = _coord(hass)
+    wall = 1797610000.0
+    clock = [wall, 1000.0]
+    monkeypatch.setattr(co, "time", SimpleNamespace(time=lambda: clock[0], monotonic=lambda: clock[1]))
+    hass.states.async_set(PRIMARY, "on", timestamp=wall)
+    snap = _snap((PRIMARY,))
+    assert not c._esp_outage_alert(snap, 60)
+    hass.states.async_set(PRIMARY, STATE_UNAVAILABLE, timestamp=wall + 1)
+    if observed_before_step:
+        clock[:] = [wall + 2, 1002.0]
+        assert not c._esp_outage_alert(snap, 60)
+    clock[:] = [wall + 122, 1020.0]
+    assert not c._esp_outage_alert(snap, 60)
+    threshold_mono = 1061.0 if observed_before_step else 1080.0
+    clock[:] = [wall + 180, threshold_mono]
+    assert not c._esp_outage_alert(snap, 60)
+    clock[:] = [wall + 181, threshold_mono + 1]
+    assert c._esp_outage_alert(snap, 60)
