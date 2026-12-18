@@ -13,24 +13,20 @@ hourly roll-ups, day rows, period reports, alerts and model state.
 
 2. Run the tool in the local time zone of the install:
 
-        TZ=<zone> python tools/ingest_db.py dcml_copy.db --name <model>_<yyyymmdd> --model <MODEL> --note "short technical note"
+        TZ=<zone> python tools/ingest_db.py dcml_copy.db --name <model>_<yyyymmdd> --model <MODEL>
 
    `--days N` keeps the last N local days only; the default keeps all.
 
-3. Run the tests and commit the `.sql.gz` file and `INDEX.json`:
-
-        pytest --no-cov tests/test_605_prod1_db.py
+3. Review the numeric measurements and timestamps for privacy and confirm
+   permission before sharing. Run the fixture tests before committing.
 
 ## What the tool does
 
-- Entity ids in alert texts and model state become placeholders
-  (`sensor.user_1`), the same id the same placeholder.
-- No time-zone name is stored, only the UTC offset of the newest row.
-- The file is a gzipped SQL dump with stable bytes; load it with
-  `tools.ingest_db.load(path)` into memory or a file.
-
-Never store a reporter's name; `--note` describes the install or the
-problem only.
+New exports project approved columns from cycles, COP samples and hourly
+summaries. Only the literal public numeric marker is allowed from model state.
+Alerts, free text, unknown tables, source SQL and private model data are
+excluded. A second schema and value check runs before writing. Model codes
+and filenames must be public. The older checked-in fixtures remain unchanged.
 
 ## Files
 

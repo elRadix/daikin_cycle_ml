@@ -4,6 +4,13 @@
 
 ### Added
 
+- Collect diagnostic-only next-sample COP comparisons and separate reported
+  power from estimates. Track interrupted room forecasts by emitter and
+  second-probe tank prediction errors. Existing Planner and control defaults
+  are unchanged (#831, #832, #814, #919).
+- Restrict new public database fixtures to reviewed measurements and validate
+  the resulting schema and values before export (#1222).
+
 - Planner & Control 2.23.0 explains what’s available and what still needs
   checking for the selected installation. It shows linked P1/P2, ESPAltherma v2
   or Onecta connections, with evidence of confirmed returns and recovery.

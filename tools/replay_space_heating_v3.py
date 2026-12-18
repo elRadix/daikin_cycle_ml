@@ -9,7 +9,7 @@ import math
 import sqlite3
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from statistics import median
 from typing import Any, TypeGuard
@@ -168,6 +168,11 @@ def _score(predictions: Sequence[Prediction], actual: Sequence[Outcome],
         mid = (pred.delayed_low_c + pred.delayed_high_c) / 2
         paired.append({
             "hours": pred.hours,
+            "immediate_error_k": pred.immediate_c - row.room_c,
+            "delayed_error_k": mid - row.room_c,
+            "width_k": pred.delayed_high_c - pred.delayed_low_c,
+            "idle": float(row.phase == "idle"),
+            "above": max(0.0, row.room_c - target_c),
             "immediate_abs_k": abs(pred.immediate_c - row.room_c),
             "delayed_abs_k": abs(mid - row.room_c),
             "delayed_covered": float(pred.delayed_low_c <= row.room_c <= pred.delayed_high_c),
@@ -182,6 +187,7 @@ def _metrics(rows: Sequence[Mapping[str, float]]) -> dict[str, Any]:
     hours = sum(r["hours"] for r in rows)
     out: dict[str, Any] = {"paired_slots": len(rows), "paired_hours": hours}
     for model in ("immediate", "delayed"):
+        out[f"{model}_bias_k"] = sum(r["hours"] * r[f"{model}_error_k"] for r in rows) / hours if hours else None
         out[f"{model}_mae_k"] = sum(r["hours"] * r[f"{model}_abs_k"] for r in rows) / hours if hours else None
         out[f"{model}_endpoint_below_target_degree_hours"] = (
             sum(r["hours"] * r[f"{model}_below"] for r in rows) if hours else None)
@@ -191,8 +197,20 @@ def _metrics(rows: Sequence[Mapping[str, float]]) -> dict[str, Any]:
         sum(r["hours"] * r["actual_below"] for r in rows) if hours else None)
     out["observed_endpoint_below_target_hours"] = (
         sum(r["hours"] for r in rows if r["actual_below"] > 0) if hours else None)
+    out["peak_idle_overshoot_k"] = max((r["above"] for r in rows if r["idle"]), default=None)
+    out["mean_width_k"] = sum(r["hours"] * r["width_k"] for r in rows) / hours if hours else None
     out["delayed_interval_coverage"] = sum(r["hours"] * r["delayed_covered"] for r in rows) / hours if hours else None
     return out
+
+
+def _policy_metrics(rows: Sequence[Mapping[str, float]], requested_s: float) -> dict[str, Any]:
+    m = _metrics(rows)
+    return {"evaluated_h": m["paired_hours"],
+            "unscored_fraction": 1 - m["paired_hours"] * HOUR_S / requested_s if requested_s else None,
+            "baseline_mae_k": m["immediate_mae_k"], "policy_mae_k": m["delayed_mae_k"],
+            "policy_bias_k": m["delayed_bias_k"], "observed_below_h": m["observed_endpoint_below_target_hours"],
+            "observed_degree_hours": m["observed_endpoint_below_target_degree_hours"],
+            "peak_idle_overshoot_k": m["peak_idle_overshoot_k"]}
 
 
 def evaluate(cases: Sequence[tuple[Origin, Sequence[Slot], Sequence[Outcome]]]) -> dict[str, Any]:
@@ -200,6 +218,7 @@ def evaluate(cases: Sequence[tuple[Origin, Sequence[Slot], Sequence[Outcome]]]) 
     prev_end = -math.inf
     counts: dict[str, Counter[str]] = {}
     scored: dict[str, list[dict[str, float]]] = {}
+    policy: dict[str, list[dict[str, float]]] = {}
     duration: dict[str, Counter[str]] = {}
     unavailable: dict[str, Counter[str]] = {}
     for origin, slots, actual in cases:
@@ -228,6 +247,14 @@ def evaluate(cases: Sequence[tuple[Origin, Sequence[Slot], Sequence[Outcome]]]) 
         if reason:
             count[reason] += 1
         got, misses, missed_seconds = _score(predictions, actual, origin.target_c)
+        # Score the deployed fallback on all defensible outcomes, including
+        # origins where only the immediate model could issue a forecast.
+        policy_rows = policy.setdefault(key, [])
+        if reason and predictions:
+            fallback = [replace(p, delayed_low_c=p.immediate_c, delayed_high_c=p.immediate_c) for p in predictions]
+            policy_rows.extend(_score(fallback, actual, origin.target_c)[0])
+        else:
+            policy_rows.extend(got)
         rows.extend(got)
         count.update(misses)
         missed.update(missed_seconds)
@@ -235,6 +262,7 @@ def evaluate(cases: Sequence[tuple[Origin, Sequence[Slot], Sequence[Outcome]]]) 
         k: {
             "availability": dict(count),
             **_metrics(scored[k]),
+            "with_fallback": _policy_metrics(policy[k], duration[k]["requested"]),
             "hours_accounting": {
                 "requested": duration[k]["requested"] / HOUR_S,
                 "immediate_available": duration[k]["immediate_available"] / HOUR_S,

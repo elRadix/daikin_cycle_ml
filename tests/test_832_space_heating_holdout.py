@@ -214,3 +214,17 @@ def test_archive_rejects_revised_future_and_prematurely_finalized_rows(tmp_path:
     assert x["counts"]["native_cop_available"] == 0
     assert x["daily_heat_kwh"]["paired_days"] == 0
     assert x["daily_heat_kwh"]["candidate_mae"] is None
+
+
+def test_policy_includes_fallback_but_cannot_credit_unverified_heat():
+    origin, slots, actual = replay.synthetic()[0]
+    case = replace(origin, delay_validated=False), slots, actual
+    result = replay.evaluate([case])["underfloor"]
+    assert result["paired_slots"] == 0
+    policy = result["with_fallback"]
+    assert policy["policy_mae_k"] == policy["baseline_mae_k"] > 0
+    assert policy["unscored_fraction"] == 0
+    actual[1] = replace(actual[1], phase="defrost")
+    partial = replay.evaluate([case])["underfloor"]["with_fallback"]
+    assert partial["evaluated_h"] == 1 and partial["unscored_fraction"] == .875
+    assert replay.evaluate([(origin, [], [])])["underfloor"]["with_fallback"]["policy_mae_k"] is None

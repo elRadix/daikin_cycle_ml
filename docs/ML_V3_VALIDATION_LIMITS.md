@@ -39,3 +39,71 @@ Retain current defaults unless a proposed model wins a separate, chronological
 comparison on a shared eligible population without degrading comfort. Keep
 control and savings claims separate. The integration does not ask users to
 run data-collection scripts or export their logs to advance these checks.
+
+## Automatic comparisons on beta
+
+The Home Assistant diagnostics export includes `ml_v3_cop` after collection.
+The coordinator observes accepted COP samples without changing storage or
+selection of the original readings. The separate local comparison uses the
+first 48 qualifying pairs for fitting, then 16 common residuals for calibration,
+then evaluates subsequent samples without refitting. Each forecast uses context
+from the preceding sample. Both models predict the same next sampled COP,
+300 to 360 seconds later. Each mode retains at most 192 recent outcome records
+plus its frozen fit, calibration data and one outstanding forecast. The storage
+key is `ml_v3.cop_shadow.1`. A changed entry, source list, COP origin or meter
+binding starts a new cohort.
+
+A fresh sensor report is a proxy. The new comparison ignores the legacy
+power-stability flag. It distinguishes missing, COP-derived and reported
+electricity. Similar endpoints require distinct meter reports within 90 seconds
+of the respective samples and at most 10% endpoint change. Steady power
+between them, independent metering, gas exclusion and alignment remain
+unproven. All sample durations therefore remain unknown. Positive water-side
+output requires positive flow and a usable temperature difference. Historical
+readings and independently metered COP are never repaired from that estimate.
+
+The prospective comparator is a weather smoother. The separate hourly archive
+replay compares against Planner bands. On the existing public archive the
+candidate's heating MAE was 0.5208 versus 0.3281 on 17 common hours. Both
+reports include baseline fallback. Neither result qualifies a new default.
+
+Room diagnostics group half-hour forecast requests by emitter and distinguish
+available, scored, interrupted, expired and excluded windows. A persisted
+interruption marker prevents reissuing a pending forecast on restart. The
+collector evaluates only a verified zero-heat trajectory. An overlapping run
+does not establish delivered heat. The offline active replay also reports bias,
+interval width, idle endpoint overshoot and errors with immediate fallback.
+Target shortfall is an endpoint approximation. It cannot prove time spent
+outside the comfort band or comparable savings.
+
+The second tank probe comparison reports expired and training-only pairs and
+signed prediction errors. Physical probe position, draws, usable reserve and
+reheat remain unverified. No alarm, control permission or setpoint consumes
+these results.
+
+## Review criteria for future independent data
+
+The following are proposed screening thresholds for the next untouched cohort.
+They do not authorize any automatic promotion. Freeze model versions, source
+epochs, mode, emitter and chronological split before collecting evaluation data.
+Keep prior archives separate. Require at least 30 distinct days and 100
+independent eligible outcomes per supported stratum, including cold starts
+and setbacks. This minimum spans weekly variation and limits single-event
+influence. Report sparse strata separately. Require at least 90% availability,
+at least 5% paired MAE improvement, no worse error with fallback, no increased
+comfort shortfall and no worse absolute bias. Report nominal 90% interval
+coverage and width together. Require a day-block uncertainty analysis and
+independent review before any change. An inconclusive result retains current
+defaults. Degradation needs independent healthy and fault labels. Daily energy
+requires aligned full-day meters and verified auxiliary and gas exclusions.
+
+## Container evidence
+
+The ML container job runs Home Assistant Core 2026.12.2 twice in the official
+image, offline, using the same temporary SQLite database. It exercises the
+coordinator sampling method and tank collector directly using synthetic HA
+states and a controlled observation clock. It verifies persistence, a matched
+tank endpoint and zero service calls during collection. The artifact records
+the image digest and aggregate JSON for both boots, plus separate synthetic
+room and drift comparisons. This is a component integration test. It does
+not exercise onboarding, radio bridges or independent physical delivery.

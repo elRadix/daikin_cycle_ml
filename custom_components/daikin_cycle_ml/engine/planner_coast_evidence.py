@@ -19,7 +19,7 @@ KEEP_S = 14 * 86400
 MAX_ROWS = 96
 EMITTERS = frozenset({"underfloor", "radiators", "fan_coils"})
 WITHHELD = frozenset({"no_zero_heat_evidence", "no_room_endpoint", "overlapping_run",
-                      "scope_changed", "history_unavailable", "expired"})
+                      "interrupted", "forecast_unavailable", "scope_changed", "history_unavailable", "expired"})
 
 
 @dataclass(frozen=True)
@@ -96,6 +96,8 @@ def score(probe: Probe, room: Trace, thermal: Trace) -> dict[str, Any]:
         **_row(probe, "scored"),
         "immediate_abs_k": round(abs(probe.immediate_c - end), 3),
         "delayed_abs_k": round(abs(mid - end), 3),
+        "immediate_error_k": round(probe.immediate_c - end, 3),
+        "delayed_error_k": round(mid - end, 3),
         "covered": probe.delayed_lo_c <= end <= probe.delayed_hi_c,
     }
 
@@ -118,6 +120,9 @@ def compact(raw: Any, now: float) -> list[dict[str, Any]]:
             if not _in(a, 0, 100) or not _in(b, 0, 100) or type(covered) is not bool:
                 continue
             out.update(immediate_abs_k=a, delayed_abs_k=b, covered=covered)
+            for name in ("immediate_error_k", "delayed_error_k"):
+                if _in(row.get(name), -100, 100):
+                    out[name] = row[name]
         elif status not in WITHHELD:
             continue
         valid[stamp] = out
@@ -129,7 +134,22 @@ def summary(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     counts = Counter(row["status"] for row in rows)
     scored = [row for row in rows if row["status"] == "scored"]
     n = len(scored)
+    signed = [r for r in scored if "immediate_error_k" in r and "delayed_error_k" in r]
+    by_emitter = {}
+    for emitter in sorted({r["emitter"] for r in rows}):
+        outcomes = Counter(r["status"] for r in rows if r["emitter"] == emitter)
+        by_emitter[emitter] = {
+            "requested_s": sum(outcomes.values()) * HORIZON_S,
+            "available_s": (sum(outcomes.values()) - outcomes["forecast_unavailable"]) * HORIZON_S,
+            "paired_s": outcomes["scored"] * HORIZON_S,
+            "excluded_s": {k: v * HORIZON_S for k, v in outcomes.items() if k != "scored"},
+        }
     return {
+        "horizon_s": HORIZON_S, "by_emitter": by_emitter,
+        "active_delivery": "withheld_no_verified_intervals",
+        "signed_pairs": len(signed),
+        "immediate_bias_k": sum(r["immediate_error_k"] for r in signed)/len(signed) if signed else None,
+        "delayed_bias_k": sum(r["delayed_error_k"] for r in signed)/len(signed) if signed else None,
         "basis": "conditional_zero_measured_heat",
         "resolved_origins": len(rows),
         "scored": n,

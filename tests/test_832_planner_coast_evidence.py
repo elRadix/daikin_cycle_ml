@@ -59,7 +59,8 @@ def test_scored_export_retains_errors_and_counts_but_not_raw_temperatures_or_tim
     probe = _project()
     room, heat = _traces(probe)
     scored = eng.score(probe, room, heat)
-    assert scored.keys() == {"at", "emitter", "status", "immediate_abs_k", "delayed_abs_k", "covered"}
+    assert scored.keys() == {"at", "emitter", "status", "immediate_abs_k", "delayed_abs_k", "covered",
+                             "immediate_error_k", "delayed_error_k"}
     assert scored["status"] == "scored"
     summary = eng.summary([scored, eng.withheld(probe, "overlapping_run")])
     assert summary["scored"] == 1 and summary["resolved_origins"] == 2
@@ -151,8 +152,9 @@ async def test_auto_capture_scores_later_without_raw_persistence_or_an_outside_s
     await _update(hass, coord)
     reg.async_get_entity_id.assert_called_with("sensor", tracker.DOMAIN, f"{tracker.DOMAIN}_entry_a_thermal_power_live")
     hist.assert_not_called()
-    coord.db.async_set_model_state.assert_not_called()
-    assert tracker.diagnostics(coord, NOW) is None
+    marker = coord.db.async_set_model_state.await_args.args[1]
+    assert marker == [{"at": NOW, "emitter": "underfloor", "status": "interrupted"}]
+    assert tracker.diagnostics(coord, NOW)["resolved_origins"] == 0
     await _update(hass, coord, now=NOW + 1800)
     hist.assert_not_called()  # Wait for the right bracket to be recorded.
     await _update(hass, coord, now=NOW + 2150)
@@ -228,3 +230,33 @@ async def test_no_new_scope_or_write_for_unsupported_inputs_or_storage_outage(en
     broken.db.async_get_model_state.side_effect = RuntimeError("store unavailable")
     await _update(hass, broken)
     assert tracker.diagnostics(broken, NOW) is None and broken._planner_coast_session.pending is None
+
+async def test_restart_counts_missing_outcome_once_without_reissuing_or_leaking_identity(env):
+    hass, coord, _ = env
+    await _update(hass, coord)
+    restarted = _coord()
+    restarted.db.async_get_model_state.return_value = coord.db.async_set_model_state.await_args.args[1]
+    await _update(hass, restarted, now=NOW+120)
+    assert restarted._planner_coast_session.pending is None
+    await _update(hass, restarted, now=NOW+3600, outside=20)
+    details = tracker.diagnostics(restarted, NOW+3600)["by_emitter"]["underfloor"]
+    assert details == {"requested_s": 3600, "available_s": 1800, "paired_s": 0,
+                       "excluded_s": {"interrupted": 1800, "forecast_unavailable": 1800}}
+    assert ROOM not in str(details)
+
+
+async def test_temporary_binding_change_invalidates_pending_even_if_restored(env):
+    hass, coord, _ = env
+    await _update(hass, coord)
+    coord.indoor_temp_entity = "sensor.other"
+    await _update(hass, coord, now=NOW+100)
+    coord.indoor_temp_entity = ROOM
+    await _update(hass, coord, now=NOW+2200)
+    assert tracker.diagnostics(coord, NOW+2200)["withheld"] == {"scope_changed": 1}
+
+
+def test_legacy_rows_have_no_signed_bias():
+    row = {"at": NOW, "emitter": "radiators", "status": "scored", "immediate_abs_k": .5,
+           "delayed_abs_k": .25, "covered": False}
+    summary = eng.summary(eng.compact([row], NOW))
+    assert summary["signed_pairs"] == 0 and summary["delayed_bias_k"] is None

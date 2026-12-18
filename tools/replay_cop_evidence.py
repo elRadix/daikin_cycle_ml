@@ -102,7 +102,12 @@ def _score(
             "candidate_coverage": sum(abs(a) <= candidate_radius for a, _ in paired) / len(paired),
             "planner_hourly_coverage": sum(abs(b) <= planner_radius for _, b in paired) / len(paired),
         }
+    policy = [(pred if pred is not None else base, base, target)
+              for target, pred, base in rows if base is not None]
     return {
+        "with_fallback": {"hours": len(policy), "unscored": len(rows)-len(policy),
+                          "policy": scores([pred-target for pred, _, target in policy]),
+                          "planner": scores([base-target for _, base, target in policy])},
         "paired_interval": paired_interval,
         "target_hours": len(rows),
         "candidate_available": sum(p is not None for _, p, _ in rows),

@@ -98,14 +98,20 @@ def test_ingest_is_stable(tmp_path):
     out, again = tmp_path / "a.sql.gz", tmp_path / "b.sql.gz"
     tools.dump_gz(conn, out)
     tools.dump_gz(conn, again)
-    assert summary["rows"] == ENTRY["rows"]
+    assert set(summary["rows"]) == set(tools.FIELDS)
+    assert summary["rows"]["model_state"] == 0
     assert hashlib.sha256(out.read_bytes()).digest() == hashlib.sha256(again.read_bytes()).digest()
     fresh, orig = tools.load(out), tools.load(FIXTURE)
-    for table in ENTRY["rows"]:
-        q = f"SELECT * FROM {table} ORDER BY rowid"
+    for table in tools.TIME:
+        assert summary["rows"][table] == ENTRY["rows"][table]
+        cols = [r[1] for r in fresh.execute(f"PRAGMA table_info({table})")]
+        assert set(cols) <= set(tools.FIELDS[table].split())
+        numeric = ",".join(k for k in cols if k not in tools.ENUM)
+        q = f"SELECT {numeric} FROM {table} ORDER BY {numeric}"
         assert fresh.execute(q).fetchall() == orig.execute(q).fetchall(), table
-    short, _ = tools.build(src, 3)
-    assert short.execute("SELECT MIN(day) FROM daily_stats").fetchone()[0] >= "2026-12-03"
+    short, info = tools.build(src, 3)
+    assert short.execute("SELECT MIN(ts) FROM cop_samples").fetchone()[0] >= time.mktime(
+        time.strptime(info["first_day"], "%Y-%m-%d"))
 
 
 # -------------------------------------------------------------- invariants

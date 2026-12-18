@@ -97,3 +97,11 @@ def test_followup_uses_measurement_time_even_when_processed_after_window():
     expired = p.advance(state, now=1940.0, source="tank-a", primary=35, secondary=None, observed_at=1921.0)
     assert p.summarize(expired)["training_pairs"] == 0
     assert "pending" not in expired
+
+
+def test_repeated_issue_clock_cannot_erase_training_or_expiry():
+    state = p.advance({}, now=1800, source="tank", primary=45, secondary=43, observed_at=1800)
+    assert p.advance(state, now=0, source="tank", primary=40, secondary=40, observed_at=0) == state
+    out = p.advance(state, now=3900, source="tank", primary=40, secondary=None, observed_at=3400)
+    assert p.summarize(out)["expired_total"] == 1
+    assert p.summarize(out)["reserve_and_reheat"] == "withheld"
