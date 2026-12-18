@@ -3,27 +3,29 @@
 from __future__ import annotations
 
 import asyncio
-import sqlite3
 import json
+import sqlite3
 import time
 from collections.abc import Mapping
 from typing import Any, cast
 from uuid import uuid4
 
 import aiohttp
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import device_registry as dr, entity_registry as er, selector as sel
-from homeassistant.helpers.storage import Store
 import voluptuous as vol
 
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import selector as sel
+from homeassistant.helpers.storage import Store
+
 from . import emhass_bridge as api
-from .const import DOMAIN
-from . import emhass_validation as check
-from .engine.emhass_plan_packet import _utc_epoch
 from . import emhass_shared as shared
-from .engine.emhass_plan_packet import SCHEMA, VERSION, plan_slots
+from . import emhass_validation as check
+from .const import DOMAIN
 from .emhass_history import history_store
+from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_slots
 
 LINK = "emhass_link"
 BLOCKED = ("daikin_cycle_ml", "integration", "utility_meter", "template")
@@ -105,6 +107,7 @@ def form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]) -> vo
                 sel.EntitySelectorConfig(domain="sensor", include_entities=choices)
             ),
             vol.Required("dedicated_meter_confirmed", default=False): bool,
+            vol.Optional("heating_only_meter", default=current.get("heating_only_meter", False)): bool,
             vol.Required("load_index", default=current.get("load_index", 0)): vol.All(
                 vol.Coerce(int), vol.Range(min=0, max=1023)
             ),
@@ -223,8 +226,9 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
 
 
 async def model(entry: ConfigEntry) -> dict[str, Any]:
-    from .emhass_export import _load_model, export, draw_profile
     from homeassistant.util import dt as dt_util
+
+    from .emhass_export import _load_model, draw_profile, export
 
     now = time.time()
     coord = entry.runtime_data

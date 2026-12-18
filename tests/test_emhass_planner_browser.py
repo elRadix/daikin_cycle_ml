@@ -26,7 +26,8 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
       + "customElements.define('ha-form',class extends HTMLElement{});"});
     for (const part of parts) await p.addScriptTag({content: fs.readFileSync(path.join(front, part + ".js"), "utf8")});
     const now = Date.parse("2026-12-18T18:00:00Z");
-    await p.clock.setFixedTime(new Date(now));
+    await p.clock.install({time: new Date(now-1000)});
+    await p.clock.pauseAt(new Date(now));
     await p.evaluate(now => {
       const t = now / 1000, activation = "sensor.dcm_emhass";
       const plan = {start: t-20*3600, end: t+4*3600, actions: []};
@@ -139,6 +140,20 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
       assert.equal(await card.locator(".em-cost,.em-future").count(), 0);
       assert.equal(await card.locator(".em-bars").count(), 1);
     }
+    /* Drop ended slots without another hass state, including reports without as_of. */
+    await patch({status:"captured",api_connected:true,shared_status:"unchanged",validation:"matched",
+      as_of:null,plan:[{start_utc:t-900,end_utc:t,watts:999},
+        {start_utc:t,end_utc:t+900,watts:900},{start_utc:t+900,end_utc:t+1800,watts:800}]});
+    assert.equal(await card.locator(".em-strip i").count(), 2);
+    assert.match(await card.locator(".em-future .em-watts").innerText(), /900 W/);
+    await card.locator("[data-emhass-disclosure=upcoming] summary").click();
+    await p.clock.fastForward(900_100);
+    assert.equal(await card.locator(".em-strip i").count(), 1);
+    assert.match(await card.locator(".em-future .em-watts").innerText(), /800 W/);
+    assert.equal(await card.locator("details[open][data-emhass-disclosure=upcoming]").count(), 1);
+    await p.clock.fastForward(900_100);
+    assert.equal(await card.locator(".em-future,.em-cost").count(), 0);
+    assert.equal(await card.locator(".em-bars").count(), 1);
     assert.deepEqual(errors, []);
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exit(1); });

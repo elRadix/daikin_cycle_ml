@@ -19,9 +19,9 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .emhass_history import History
 from . import emhass_shared as shared
 from . import emhass_validation as check
+from .emhass_history import History
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
 from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_from_packets, plan_slots
 
@@ -73,6 +73,7 @@ CONNECTION = vol.All(
             vol.Required("meter"): cv.entity_id,
             vol.Optional("counter_id"): vol.All(str, vol.Length(min=1, max=128)),
             vol.Required("dedicated_meter_confirmed"): vol.All(bool, vol.Equal(True)),
+            vol.Optional("heating_only_meter", default=False): bool,
             vol.Optional("sync", default=False): bool,
             vol.Optional("isolated_optimizer", default=False): bool,
             vol.Inclusive("baseline", "study"): cv.entity_id,
@@ -135,9 +136,31 @@ class Bridge:
         self.lock = asyncio.Lock()
         self.restored=False
         self.closed = False
+        self.comparison_scope = self._meter_scope(None)
         self.validation="inactive"
         self.action: str | None = None
         self.forecast_cost: Any=None
+
+    def _meter_scope(self, config: dict[str, Any] | None) -> str:
+        """Prove plan coverage without inferring actual operating mode."""
+        if self.cfg.get("heating_only_meter") is True:
+            return "heating_only"
+        info = self.cfg.get("shared", {})
+        if config is not None and info.get("mode") in ("monitor", "enrich"):
+            try:
+                # The caller has verified the saved configuration fingerprint.
+                # Detect an existing tank even when model enrichment is off.
+                bound = shared.discover(config, dhw=True)
+                mapping = info["mapping"]
+                if (
+                    bound["load_index"] == self.scope.load_index
+                    and bound["step_seconds"] == self.step
+                    and all(bound[k] == mapping[k] for k in ("source", "house", "other_hp_loads"))
+                ):
+                    return "whole_pump"
+            except (KeyError, TypeError, ValueError, AttributeError):
+                pass
+        return "unverified"
 
     async def capture(self, topology: Any, config: Any=None) -> None:
         cfg = self.cfg
@@ -214,7 +237,9 @@ class Bridge:
                 self.forecast_cost=proof.get("forecast_cost")
         # A pump meter covers every electrical output of the same source.
         # Space heating alone is relevant to the native room-temperature trim.
+        heating_plan = plan
         heating = {slot.start: slot.power_w for slot in plan.slots}
+        comparison_scope = self._meter_scope(config)
         for index in cfg.get("shared", {}).get("mapping", {}).get("other_hp_loads", []):
             extra = plan_slots(packet, load_index=index, step_seconds=self.step)
             plan = replace(plan, slots=tuple(
@@ -230,6 +255,7 @@ class Bridge:
             self.synced_at = plan.generated_ts
         old_phase = self.grid_phase
         self.heating = heating
+        self.comparison_scope = comparison_scope
         self.action = run["action"]
         self.latest = plan
         if self.grid_phase != old_phase:
@@ -238,9 +264,12 @@ class Bridge:
         # replace an in-progress interval, or retain superseded future rows.
         self.frozen = {k: v for k, v in self.frozen.items() if k < now}
         open_end = max((slot.end for _, slot in self.frozen.values()), default=now)
-        for slot in plan.slots:
+        # Keep the full upcoming plan visible for all meters. For a meter
+        # that physically excludes DHW, only the space load is comparable.
+        measured_plan = heating_plan if comparison_scope == "heating_only" else plan
+        for slot in measured_plan.slots:
             if slot.start >= max(now, open_end):
-                self.frozen[slot.start] = (plan, slot)
+                self.frozen[slot.start] = (measured_plan, slot)
 
     @property
     def grid_phase(self) -> int:
@@ -374,7 +403,7 @@ class Bridge:
         except (KeyError, TypeError, ValueError, OverflowError):
             pass
         try:
-            if self.baselines:
+            if self.comparison_scope != "unverified" and self.baselines:
                 start, observed, proof, _ = self.evidence("witness", now)
                 if start not in self.readings or start not in self.baselines:
                     return
@@ -417,6 +446,7 @@ class Bridge:
             self.history.rows.pop(int(key),None)
             self.history.dirty = True
         planned = paired = studies = 0
+        comparable = self.comparison_scope != "unverified"
         series: list[dict[str, Any]] = []
         expected = actual = error = saved = euros = 0.0
         for start, (plan, slot) in self.frozen.items():
@@ -424,10 +454,10 @@ class Bridge:
                 continue
             planned += 1
             reading = self.history.rows.get(int(start))
-            series.append({"start":start,"plan":slot.power_w*self.step/3600000,
+            series.append({"start":start,"plan":slot.power_w*self.step/3600000 if comparable else None,
                 "meter":reading[0] if reading else None, "exact":bool(reading and reading[1]),
                 "reference":self.history.reference(start)})
-            if start not in self.readings or start in self.conflicts:
+            if not comparable or start not in self.readings or start in self.conflicts:
                 continue
             kwh = self.readings[start][0]
             row = Outcome(self.scope, start, slot.end, kwh, True, True)
@@ -449,6 +479,7 @@ class Bridge:
             "mapping": {"entry_id": self.scope.entry, "revision": self.scope.revision,
                         "meter": self.cfg["meter"], "load_index": self.scope.load_index,
                         "step_seconds": self.step},
+            "comparison_scope": self.comparison_scope,
             "reference_slots":len(matched),
             "reference_delta_kwh":sum(r["reference"]-r["meter"] for r in matched) if matched else None,
             "as_of": now,
@@ -495,10 +526,12 @@ class Bridge:
                             self.frozen.clear()
                             self.baselines.clear()
                             self.counter = self.latest = None
+                            self.comparison_scope = self._meter_scope(None)
                             self.history.reset_sample()
                             raise ValueError("changed mapping")
                         shared_status = "ready"
                         if not self.restored:
+                            self.comparison_scope = self._meter_scope(config)
                             self.restore_history(time.time())
                     await self.capture(topology, config)
             except (

@@ -285,7 +285,7 @@
     const b = m.emhass, t = m.T.em, fmt = (v, unit = " kWh") =>
       Number.isFinite(v) ? v.toLocaleString(m.lang, {maximumFractionDigits: 3}) + unit : "—";
     const metric = (label, value) => `<div><small>${label}</small><strong>${value}</strong></div>`;
-    const validTime = ts => Number.isFinite(ts) && Math.abs(ts) < 1e11;
+    const validTime = P.model.emhassValidTime;
     const rows = Array.isArray(b.series) ? b.series.slice(-288)
       .filter(r => validTime(r?.start)).sort((a, b) => a.start - b.start) : [];
     const hh = ts => validTime(ts) ? m.hhmm(ts) : "—";
@@ -303,10 +303,7 @@
     const mode = ["monitor","enrich","legacy","append"].includes(b.shared_mode) ? t[b.shared_mode]
       : b.sync_enabled ? t.sync : t.read;
     const unverified = b.validation && !["inactive","matched","monitored"].includes(b.validation);
-    const plan = b.status === "captured" && !drift && !unverified && Array.isArray(b.plan)
-      ? b.plan.slice(0,576).filter(r => validTime(r?.start_utc) && validTime(r.end_utc)
-        && r.end_utc > r.start_utc && (!validTime(b.as_of) || r.end_utc > Math.max(b.as_of,m.waterClock))
-        && Number.isFinite(r.watts)).sort((a,b) => a.start_utc - b.start_utc) : [];
+    const plan = m.emhassPlan;
     const matched = plan.length && b.validation === "matched";
     const status = drift ? t.drift : broken ? brokenIcon + " " + t.offline : unverified ? t.unverified
       : matched ? t.matched : plan.length ? t.connected : t.noPlan;

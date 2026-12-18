@@ -55,6 +55,11 @@ All notable changes to this project are documented here. The format is based on
   fails after its initial refresh. Unmount entities already forwarded to Home
   Assistant without disturbing other entries (#1317).
 
+- Compare EMHASS forecasts and meter readings only when they cover the same
+  loads; keep unpaired measurements visible (#1312).
+- Expire finished EMHASS plan slots even without a new Home Assistant update
+  (#1324).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed

@@ -17,11 +17,12 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
+
+from custom_components.daikin_cycle_ml import emhass_bridge as api
+from custom_components.daikin_cycle_ml import emhass_setup as ui
+from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLOptionsFlow
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-
-from custom_components.daikin_cycle_ml import emhass_bridge as api, emhass_setup as ui
-from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLOptionsFlow
 
 
 def contexts(folder):
@@ -153,6 +154,7 @@ async def exercise(hass, folder, phase):
                             token=token,
                             meter=meter,
                             dedicated_meter_confirmed=True,
+                            heating_only_meter=True,
                             load_index=0,
                             step_seconds="1800",
                             sync=True,
