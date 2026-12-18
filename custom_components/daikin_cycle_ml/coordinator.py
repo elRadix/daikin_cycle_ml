@@ -3086,7 +3086,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 }
             if individual:
                 if not self._accept_individual_sample(snap, individual):
-                    return await self._frozen_source_snapshot(snap, sample_present=False)
+                    await self._frozen_source_snapshot(snap, sample_present=False)
+                    await self._refresh_db_views(now, snap)
+                    self._publish_cop_history(now, snap)
+                    # Resolve the model without comparing a retained measurement.
+                    await self._refresh_datasheet_state(now, None, None, None)
+                    snap.datasheet = self._datasheet_cache.get("datasheet")
+                    snap.datasheet_model = self._datasheet_cache.get("model")
+                    return snap
             elif self._individual_reports is not None:
                 self._break_individual_interval(now)
 
@@ -3209,23 +3216,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # behind a write that held the database
             await self._bounded_refresh("alerts_today", self._refresh_alerts_today(now))
             self._tick_mark("alerts_today")
-            snap.cop_today = self._cop_today_heating_cache
-            snap.cop_combined_today = self._cop_today_cache
-            snap.spf_state = self._spf_state_cache
-            snap.cop_hourly_day = self._cop_hourly_cache.get("day", {})
-            snap.cop_hourly_week = self._cop_hourly_cache.get("week", {})
-            snap.cop_hourly_month = self._cop_hourly_cache.get("month", {})
-            snap.cop_curve_recent = self._cop_hourly_cache.get(
-                "curve_recent", {}
-            )
+            self._publish_cop_history(now, snap)
             snap.alerts_today = self._alerts_today_cache
-            _deg = self._cop_degradation_cache.get("degradation", {})
-            _tr = self._cop_degradation_cache.get("trend", {})
-            snap.cop_degradation_status = _deg.get("severity", "none")
-            snap.cop_degradation_week_pct = _deg.get("week_pct")
-            snap.cop_trend_30d = _tr.get("trend_30d")
-            snap.cop_degradation_detail = _deg
-            snap.cop_trend_detail = _tr
             snap.stooklijn_advies = self._stooklijn_cache
             snap.errors_total = self._errors_total
             await self._refresh_datasheet_state(
@@ -3820,6 +3812,27 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             _LOGGER.exception("energy_acc restore failed")
             return False
 
+    def _publish_cop_history(self, now: float, snap: DataSnapshot) -> None:
+        """Publish recorded values independently of live acquisition (#1267)."""
+        # A busy DB or a late refresh can span local midnight.
+        if self._cop_today_cache_day_start == _forecast_day(self.hass, now).today:
+            snap.cop_today = self._cop_today_heating_cache
+            snap.cop_combined_today = self._cop_today_cache
+        snap.spf_state = self._spf_state_cache
+        snap.cop_hourly_day = self._cop_hourly_cache.get("day", {})
+        snap.cop_hourly_week = self._cop_hourly_cache.get("week", {})
+        snap.cop_hourly_month = self._cop_hourly_cache.get("month", {})
+        snap.cop_curve_recent = self._cop_hourly_cache.get(
+            "curve_recent", {}
+        )
+        _deg = self._cop_degradation_cache.get("degradation", {})
+        _tr = self._cop_degradation_cache.get("trend", {})
+        snap.cop_degradation_status = _deg.get("severity", "none")
+        snap.cop_degradation_week_pct = _deg.get("week_pct")
+        snap.cop_trend_30d = _tr.get("trend_30d")
+        snap.cop_degradation_detail = _deg
+        snap.cop_trend_detail = _tr
+
     async def _refresh_db_views(self, now: float, snap: DataSnapshot | None = None) -> None:
         """#515: the database reads of a tick (COP today, heating curve,
         hourly COP, degradation, SPF). Skipped while the accumulator write
@@ -3836,6 +3849,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ("cop_degradation", self._maybe_refresh_cop_degradation),
             ("spf", self._maybe_refresh_spf),
         ):
+            if phase == "stooklijn" and snap is not None and snap.retained_individual:
+                continue  # Live heating-curve advice needs an accepted observation.
             await self._bounded_refresh(phase, fn(now))
             self._tick_mark(phase)
 
