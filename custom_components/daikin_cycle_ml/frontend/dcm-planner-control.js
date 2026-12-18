@@ -365,7 +365,7 @@
       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${GLYPH[key]}"/></svg></span>`;
   };
   const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external"].includes(state) ? state : "unknown";
-  const managedURL = (url) => typeof url === "string" && (url === "/config/blueprint/dashboard" || /^\/config\/(?:automation|script)(?:\/|\?|$)/.test(url))
+  const managedURL = (url) => typeof url === "string" && (/^\/config\/(?:automation|script)(?:\/|\?|$)/.test(url))
     && !/[\\\u0000-\u0020]/.test(url) ? url : null;
   const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
   const manager = () => window.DCMBlueprintManager;
@@ -739,7 +739,7 @@
     if (m.tab !== "control") pc.profile = null;
     pc.tab = m.tab;
     if (api && pc.inventory) m.pcReview = api.review(pc.inventory, catalog, attributes.blueprints || {}, {held: attributes.held});
-    if (m.tab !== "control" || !api || !admin || !entry || !pc.sensor || !Object.keys(catalog).length || (pc.inventory && !retry) || pc.loading) return;
+    if (m.tab !== "control" || !api || !admin || !entry || !pc.sensor || !Object.keys(attributes.blueprints || {}).length || !Object.keys(catalog).length || (pc.inventory && !retry) || pc.loading) return;
     pc.loading = true;
     api.load(hass, catalog, pc.inventory).then((value) => {
       if (card._pc === pc) pc.inventory = value;
@@ -864,17 +864,14 @@
       const data = pc.request.data, href = managedURL(data?.editor_url);
       if (pc.request.loading) return `<p role="status">${esc(t.loading)}</p>`;
       if (!data) return `<p class="pc-note" role="status">${esc(t.readFailed)}</p>`;
-      const target = data.kind === "draft" && typeof data.target === "string" ? (m.hass?.states?.[data.target]?.attributes?.friendly_name || data.target) : null;
-      const inputs = data.kind === "draft" && data.draft?.initial_state === false && data.draft?.use_blueprint?.input?.run_mode === "advise"
-        ? `<p>${esc(data.draft.alias)} · ${esc(t.mode.advise)}${target ? " · " + esc(target) : ""}</p>`
-        : data.kind === "existing" && data.inputs && Object.keys(data.inputs).length
+      const inputs = data.kind === "existing" && data.inputs && Object.keys(data.inputs).length
           ? `<details><summary>${esc(t.inputs)}</summary><ul>${Object.values(data.inputs)
             .map((value) => `<li>${esc(m.hass?.states?.[value]?.attributes?.friendly_name || String(value))}</li>`).join("")}</ul></details>` : "";
-      const modeLabel = data.kind === "draft" ? t.mode.advise : get(t.mode, data.mode);
-      const label = data.kind === "existing" ? friendly(key) || t.otherName : t.makeDraft;
-      return `<div class="pc-native" role="status"><div class="pc-native-head"><small>${esc(data.kind === "draft" ? t.preview : configured)}</small>
+      const modeLabel = get(t.mode, data.mode);
+      const label = friendly(key) || t.otherName;
+      return `<div class="pc-native" role="status"><div class="pc-native-head"><small>${esc(configured)}</small>
         <div><b>${esc(label)}</b>${modeLabel ? ` <span class="pc-chip" data-pc-mode="${esc(data.mode || "advise")}">${esc(modeLabel)}</span>` : ""}</div></div>
-        <p>${esc(data.kind === "draft" ? t.draft : t.native)}</p>${trimStatus(data)}${inputs}`
+        <p>${esc(t.native)}</p>${trimStatus(data)}${inputs}`
         + (href ? `<a class="pc-action" href="${esc(href)}">${esc(nativeLink)} <span aria-hidden="true">↗</span></a>` : "") + "</div>";
     };
     const friendly = (id) => m.hass?.states?.[id]?.attributes?.friendly_name;
@@ -882,7 +879,7 @@
       : get(t.mode, bp.mode) ? bp.mode : "enabled";
     const candidate = (id) => `<details class="pc-row" data-pc-disclosure="candidate-${esc(id)}"${open("candidate-" + id)}><summary>`
       + `${glyph(id)}<span class="pc-grow"><b>${esc(name(id))}</b><small>${esc(id === "cheap_hours_preheat" && m.priceKind === "fixed" ? t.fixedHint : t.preview)}</small></span><span class="pc-chip" data-pc-mode="preview">${esc(t.preview)}</span></summary>`
-      + `<div class="pc-detail">${trial(id)}${get(catalog, id)?.domain === "automation" ? button(id, "blueprint", t.makeDraft) : ""}${individual(id)}</div></details>`;
+      + `<div class="pc-detail">${trial(id)}</div></details>`;
     const linked = installed.map(([aid, bp]) => {
       const md = mode(bp), label = friendly(aid) || name(bp.blueprint), row = get(byId, bp.blueprint);
       const subtitle = [bp.enabled === false ? disabled : label !== name(bp.blueprint) ? name(bp.blueprint) : "",
@@ -907,6 +904,7 @@
       return `<div class="pc-hub">${setupStyle}<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button></div>`;
     }
     const native = renderNative(m, t, nativeStatus(m) ? installed : []);
+    if (!installed.length) return `<div class="pc-hub">${native}${fieldPanel(m,t,open)}</div>`;
     return `<div class="pc-hub">${native}${fieldPanel(m,t,open)}<details class="pc-more" data-pc-disclosure="legacy"${open("legacy")}>`
       + `<summary><b>${esc(legacy)}</b><small>${esc(fill(t.summary, {n: installed.length}))} ›</small></summary>`
       + `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
@@ -974,16 +972,15 @@
       card.dispatchEvent(new CustomEvent("hass-more-info", {bubbles: true, composed: true, detail: {entityId: card._m.ids.control}}));
       return true;
     }
-    const automation = el.getAttribute("data-pc-automation"), blueprint = el.getAttribute("data-pc-blueprint");
-    if (!automation && !blueprint) return false;
+    const automation = el.getAttribute("data-pc-automation");
+    if (!automation) return false;
     const pc = card._pc, hass = card._hass, attrs = card._m.control?.attributes || {};
-    if (!pc?.admin || hass?.user?.is_admin !== true || !pc.entry || !pc.sensor || (automation && blueprint)
-      || (automation && !get(attrs.blueprints, automation)) || (blueprint && !get(attrs.blueprint_catalog, blueprint))) return true;
-    const request = {key: automation || blueprint, loading: true};
+    if (!pc?.admin || hass?.user?.is_admin !== true || !pc.entry || !pc.sensor || !get(attrs.blueprints, automation)) return true;
+    const request = {key: automation, loading: true};
     pc.request = request; card._draw(true);
     Promise.resolve().then(() => hass.callWS({type: "daikin_cycle_ml/planner_automation", entry_id: pc.entry, sensor: pc.sensor,
-      ...(automation ? {automation} : {blueprint})})).then((result) => {
-      if (result?.kind === (automation ? "existing" : "draft") && result[automation ? "automation" : "blueprint"] === request.key) request.data = result;
+      automation})).then((result) => {
+      if (result?.kind === "existing" && result.automation === request.key) request.data = result;
     }, () => {}).finally(() => {
       request.loading = false;
       if (card._pc === pc && pc.request === request) card._draw(true);

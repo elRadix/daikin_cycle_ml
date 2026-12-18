@@ -257,7 +257,8 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert "data-ctl-owner" not in html["historical_owner"]["advice"]
     assert 'data-act="set-lwt"' in html["historical_owner"]["advice"]
     # the base fixture: the control sensor of an install without blueprints
-    assert "No automation uses a Daikin Cycle ML blueprint yet" in _text(html["base"]["control"])
+    assert "Native control" in _text(html["base"]["control"])
+    assert "blueprint_import" not in html["base"]["control"]
     assert re.search(r'data-tab="control">(?:(?!</button>|class="tdot).)*?Control</span></button>', html["base"]["live"])
     # turning on asks first; busy and errors
     assert "Turning on Mild guard turns off Room start/stop" in _text(html["ask"]["control"])

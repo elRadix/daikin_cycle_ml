@@ -24,16 +24,16 @@
   };
   const BPTEXT = {
     en: { timing: "Efficient Heating Timing", solar: "Solar Boost", hotWater: "Smart Hot Water",
-      start: "Create an automation from this blueprint and start in Advise mode.", fixed: "With a fixed tariff, timing can help if the heat pump runs more efficiently.",
+      start: "Open Control to review this function.", fixed: "With a fixed tariff, timing can help if the heat pump runs more efficiently.",
       dynamic: "Timing uses the price per unit of heat (electricity price ÷ COP)." },
     nl: { timing: "Efficiënt verwarmen op het juiste moment", solar: "Zonneboost", hotWater: "Slim warm water",
-      start: "Maak een automatisering met deze blauwdruk en begin in Adviesmodus.", fixed: "Met een vast tarief kan de timing helpen als de warmtepomp efficiënter draait.",
+      start: "Bekijk deze functie in Regeling.", fixed: "Met een vast tarief kan de timing helpen als de warmtepomp efficiënter draait.",
       dynamic: "De timing gebruikt de prijs per eenheid warmte (stroomprijs ÷ COP)." },
     fr: { timing: "Chauffer efficacement au bon moment", solar: "Boost solaire", hotWater: "Eau chaude intelligente",
-      start: "Créez une automatisation avec ce blueprint et commencez en mode Conseil.", fixed: "Avec un tarif fixe, le choix de l’heure peut aider si la pompe à chaleur fonctionne plus efficacement.",
+      start: "Consultez cette fonction dans Pilotage.", fixed: "Avec un tarif fixe, le choix de l’heure peut aider si la pompe à chaleur fonctionne plus efficacement.",
       dynamic: "Le choix de l’heure tient compte du coût de la chaleur (prix de l’électricité ÷ COP)." },
     it: { timing: "Riscaldare in modo efficiente al momento giusto", solar: "Boost solare", hotWater: "Acqua calda intelligente",
-      start: "Crea un’automazione con questo blueprint e inizia in modalità Consiglio.", fixed: "Con una tariffa fissa, scegliere l’ora può aiutare se la pompa di calore è più efficiente.",
+      start: "Controlla questa funzione in Controllo.", fixed: "Con una tariffa fissa, scegliere l’ora può aiutare se la pompa di calore è più efficiente.",
       dynamic: "La scelta dell’ora considera il costo del calore (prezzo dell’elettricità ÷ COP)." },
   };
 
@@ -97,7 +97,7 @@
     return { title: text[0], reason: text[index + 1] };
   }
 
-  function blueprintFor(raw, priceKind) {
+  function functionFor(raw, priceKind) {
     if (!raw) return null;
     if (raw.kind === "preheat" || raw.kind === "coast") return {
       key: "timing", context: priceKind === "fixed" ? "fixed" : priceKind === "dynamic" ? "dynamic" : null,
@@ -106,14 +106,12 @@
     return raw.kind === "dhw_reheat" && raw.moved === true ? { key: "hotWater" } : null;
   }
 
-  function blueprintHint(m, recommendation) {
+  function nativeHint(m, recommendation) {
     if (!recommendation) return "";
     const text = BPTEXT[m.lang] || BPTEXT.en, esc = P.model.esc;
     const file = BLUEPRINTS[recommendation.key];
-    const url = "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
-      + encodeURIComponent("https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/" + file + ".yaml");
     const context = recommendation.context ? " " + esc(text[recommendation.context]) : "";
-    return `<div class="aw plan-blueprint" data-plan-blueprint="${file}"><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(text[recommendation.key])}</a> ${esc(text.start)}${context}</div>`;
+    return `<div class="aw plan-blueprint" data-plan-feature="${file}"><button type="button" data-tab="control">${esc(text[recommendation.key])}</button> ${esc(text.start)}${context}</div>`;
   }
 
   /* the hours an action covers: mean price, outside temperature and sun */
@@ -147,7 +145,7 @@
     return m.planned.filter((p) => p.start !== null && p.end !== null && p.start < p.end)
       .sort((x, y) => x.start - y.start || String(x.kind).localeCompare(y.kind)).map((p) => {
       const raw = raws.find((r) => r.kind === p.kind && P.model.num(r.start) === p.start) || null;
-      const it = Object.assign({}, p, { raw, recommendation: blueprintFor(raw, a.price_kind), past: p.end <= now, when: m.hhmm(p.start) + "–" + m.hhmm(p.end),
+      const it = Object.assign({}, p, { raw, recommendation: functionFor(raw, a.price_kind), past: p.end <= now, when: m.hhmm(p.start) + "–" + m.hhmm(p.end),
         comfort: P.today ? P.today.comfort(p.kind, raw, a.house || {}, m.T, m.lang) : null });
       it.details = details(m, it);
       return it;
@@ -187,7 +185,7 @@
       + (p.why && planStatus(m, p) !== "forecast" ? `<div class="aw">${esc(T.pl.why)} ${esc(p.why)}</div>` : "")
       + `<div class="hm2">` + (p.saving ? `<span class="sv${p.cost !== null && p.cost < 0 ? " neg" : ""}">${esc(p.saving)}</span>` : "")
       + (p.comfort ? `<span class="cf">${esc(p.comfort)}</span>` : "") + `</div>`
-      + (!stale && !p.past ? blueprintHint(m, p.recommendation) : "")
+      + (!stale && !p.past ? nativeHint(m, p.recommendation) : "")
       + (p.details.length ? `<details><summary class="muted">${esc(T.pl.det)}</summary><div class="kvs">`
         + p.details.map((d) => `<div class="kv"><span>${esc(d[0])}</span><b>${esc(d[1])}</b></div>`).join("") + `</div></details>` : "")
       + `</article>`).join("") + `</div>`;

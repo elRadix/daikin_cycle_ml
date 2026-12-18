@@ -1,5 +1,9 @@
 # Changelog · Efficiency card (native)
 
+## [1.28.0] - Unreleased
+
+- Open native control from Efficiency. Keep existing settings visible without importing files or overwriting automations.
+
 ## [1.27.5] - 2026-12-17
 
 ### Fixed

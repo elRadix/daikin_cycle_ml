@@ -21,7 +21,10 @@ Neither mode issues native commands. Existing automations keep their own permiss
 ## Before you start
 
 **New to DCM?** Start with the built-in Planner and native **Advise**.
-You can monitor and plan without installing any automation. If a function
+You can monitor and plan without installing any automation. In **Plan**, tap
+the function name, or use **Hot water → Open Control**. Choose the function,
+save its advice preferences and verify the effective mode. Existing automation
+details appear only for linked installations. If a function
 needs an existing profile that you do not have, leave it off.
 
 ## Existing installations

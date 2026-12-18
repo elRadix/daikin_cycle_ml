@@ -86,8 +86,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     const trimStatus = q("[data-trim-preview][role=status]")?.textContent;
     q('[data-pc-disclosure="more"] > summary').click(); await wait();
     q('[data-pc-disclosure="candidate-smart_hot_water"] > summary').click(); await wait();
-    q('[data-pc-blueprint="smart_hot_water"]').click(); await wait();
-    const draft = q(".pc-native a")?.getAttribute("href");
+    const draft = !!q("[data-pc-blueprint]");
     const noYAML = !q(".pc-native").textContent.includes("DO NOT OFFER");
     const chosen = q(".tab.on")?.dataset.tab;
     const fits = document.documentElement.scrollWidth <= window.innerWidth + 1;
@@ -119,15 +118,13 @@ def test_planner_control_entry_path_and_legacy_settings_in_chromium(tmp_path):
     assert result["mismatched"] is True and result["matched"] is False
     assert result["focus"] and result["fits"] and result["hidden"]
     assert result["native"] == "/config/automation/edit/linked"
-    assert result["draft"] == "/config/blueprint/dashboard" and result["noYAML"]
+    assert result["draft"] is False and result["noYAML"]
     assert "Native control stays off." in result["trimStatus"]
     assert "Current settings match the first private copy. This does not confirm migration." in result["trimStatus"]
     assert "Your Home Assistant automation was not changed." in result["trimStatus"]
     assert result["chosen"] == result["back"] == "control"
     assert result["read"] == [{"type": "daikin_cycle_ml/planner_automation", "entry_id": "dcm-entry",
-                               "sensor": SENSOR, "automation": LINK},
-                              {"type": "daikin_cycle_ml/planner_automation", "entry_id": "dcm-entry",
-                               "sensor": SENSOR, "blueprint": "smart_hot_water"}]
+                               "sensor": SENSOR, "automation": LINK}]
 
 
 def test_trim_inventory_is_localized_and_never_renders_unverified_values():

@@ -21,18 +21,12 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   /* M7.5: the same ref as engine/blueprint_tuning.py BLUEPRINT_REF (beta serves its own blueprints) */
   const REF = "beta";
-  const GUIDE = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/docs/BLUEPRINTS.md`;
-  /* #611: the official blueprints, in the order a new user should try them,
-     with Home Assistant's import link (the same URLs as docs/BLUEPRINTS.md) */
+  const GUIDE = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/docs/CONTROL.md`;
   const CATALOG = [["damped_lwt_comfort_trim", "automation"], ["room_temp_climate_start_stop", "automation"],
     ["mild_weather_turnover_guard", "automation"], ["learning_phase_guard", "automation"], ["p1p2_curve_sync", "script"],
     ["smart_hot_water", "automation"], ["solar_boost", "automation"], ["cheap_hours_preheat", "automation"]];
-  const BP_SRC = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/blueprints/`;
-  const MY_BLUEPRINTS = "https://my.home-assistant.io/redirect/blueprints/";
   const DOCS = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/docs/blueprints/`;
   const manualUrl = (id) => DOCS + encodeURIComponent(id) + "/README.md";
-  const importUrl = (id, kind) => "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
-    + encodeURIComponent(`${BP_SRC}${kind}/daikin_cycle_ml/${id}.yaml`);
   const LVL = { act: "bad", watch: "watch", stabilizing: "info", good: "good", blocked: "info", off: "info", waiting: "info", idle: "info" };
   const ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
   const SUGG = ["cooldown_h", "deadband_k", "offset", "lwt", "hysteresis_k", "min_on_min", "min_off_min", "frost_guard_c", "turnover_c", "guard_hysteresis_k"];
@@ -205,9 +199,6 @@
     return `<div class="sg">${rows}</div><div class="note">${esc(f.fill(t.basis[sg.basis] || t.basis.default, { hs: sg.heating_system }))}</div>`;
   }
 
-  /* #611: the blueprints to add, each with what it does, what it needs and
-     Home Assistant's import link; new users see all of them first, the
-     others only the ones no automation uses yet */
   /* #629: room thermostat control / fixed setpoint -> the comfort trim cannot work (fixed) or
      has less effect (#666: room thermostat, the offset is still written) */
   const unitBad = (uc) => (uc && ["room_thermostat", "fixed_setpoint"].includes(uc.trim) ? uc.trim : null);
@@ -237,11 +228,10 @@
       + `<div class="bpw">${esc(x.what[id])}</div><div class="muted">${esc(x.needs[id])}</div>`
       + (id === "solar_boost" && missed ? `<div class="note" data-missed="1">☀ ${esc(f.fill(x.missed, { day: new Date(missed.day + "T12:00:00").toLocaleDateString(lang, { day: "numeric", month: "short" }),
         exp: missed.export_kwh, grid: missed.grid_kwh, kwh: missed.could_kwh }))}</div>` : "")
-      + trial(attrs, id, t, f) + `<div class="bpb">${link(importUrl(id, kind), "➕ " + x.btn, "imp")} ${link(manualUrl(id), "📘 " + t.manual, "go")}</div></li>`).join("");
-    return (fresh ? `<div class="note">${esc(x.intro)}</div>` : "")
-      + `<ul class="bps">${items}</ul><div class="note">${esc(x.steps)}</div>`
-      + `<div class="note">${link(MY_BLUEPRINTS, "📂 " + x.open, "")} · ${link(GUIDE, "📘 " + t.guide, "")}</div>`;
+      + trial(attrs, id, t, f) + `</li>`).join("");
+    return `<ul class="bps">${items}</ul><div class="note">${link(GUIDE, "📘 " + nativeLabel(lang), "")}</div>`;
   }
+  const nativeLabel = (lang) => ({nl:"Ingebouwde regeling", fr:"Commande intégrée", it:"Controllo integrato"}[lang] || "Native control");
 
   /* #596: the forecast trim advice (opt-in): on / off, the advice, its drivers, the shadow comparison */
   function forecast(m, t, f, ui) {
@@ -320,9 +310,9 @@
     const used = new Set(Object.values(bps || {}).map((b) => b.blueprint));
     const n = fresh ? CATALOG.length : CATALOG.filter(([id]) => !used.has(id)).length;
     const body = catalog(bps, t, fresh, uc, m && m.missed, f, m && m.lang, m && m.ctl && m.ctl.a), first = unitBad(uc) ? CATALOG[1][0] : CATALOG[0][0];
-    if (!body) return `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${P.data.esc(t.guide)}</a></div>`;
+    if (!body) return `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${P.data.esc(nativeLabel(m.lang))}</a></div>`;
     const ov = ui.open && typeof ui.open["ctl-add"] === "boolean" ? ui : Object.assign({}, ui, { open: Object.assign({}, ui.open, { "ctl-add": fresh }) });
-    return P.ui.sec(ov, "ctl-add", fresh ? t.add.title : t.add.more, fresh ? t.add.rec + ": " + t.names[first] : String(n), "", body);
+    return P.ui.sec(ov, "ctl-add", nativeLabel(m.lang), fresh ? t.add.rec + ": " + t.names[first] : String(n), "", body);
   }
 
   function render(m, tt, f, ui) {
@@ -347,8 +337,8 @@
     const active = keys.filter((k) => (A.active || []).includes(k));
     if (!compact) s += `<div class="sect">${esc(t.sec_active)}</div>`;
     if (!compact) s += active.length ? `<ul class="bps" data-active="1">${active.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`
-      : `<div class="note" data-active="0">${esc(keys.length ? t.none_active : t.none_bp + " " + t.start_tip)}`
-        + (keys.length ? "" : ` <button class="go" data-act="bp-add">${esc(t.goto_add)}</button>`) + `</div>`;
+      : `<div class="note" data-active="0">${esc(keys.length ? t.none_active : nativeLabel(lang))}`
+        + (keys.length ? "" : ` <button class="go" data-act="bp-planner">${esc(nativeLabel(lang))}</button>`) + `</div>`;
     s += advice(c, t, f, ui, m.admin !== false);   /* #645 PR2 */
     s += forecast(m, t, f, ui);
     const log = (A.log || []).filter((x) => x && x.ts);
@@ -363,8 +353,6 @@
     if (P.safety) s += P.safety.budget(c, f, ui);   /* #646 §2 */
     if (compact) return s;
     if (A.suggestions) s += U.sec(ui, "ctl-sugg", t.sec_sugg, f.fill(t.sugg_sum, { n: SUGG.length }), "", suggestions(A.suggestions, t, f));
-    const upd = P.bpsync && A.blueprint_catalog ? P.bpsync.updates(c, ui) : null;   /* #625 */
-    if (upd) s += U.sec(ui, "ctl-upd", P.bpsync.T[lang].sec_upd, upd.sum, upd.worst, upd.body);
     return s + addRow(bps, t, ui, !keys.length, A.unit_control, m, f);
   }
 
@@ -425,12 +413,7 @@
     if (act === "bp-approve") return dismiss(card, el.getAttribute("data-adv"), t, "approve_advice");
     if (act === "bp-planner") return P.bpsync.openPlanner(card, has(m?.lang) ? m.lang : "en");
     if (act === "bp-edit") return navigate(c && c.edit && c.edit[auto]);
-    if (act === "bp-add") {
-      ui.open = Object.assign({}, ui.open, { "ctl-add": true }); P.ui.saveOpen(ui.open); card._draw();
-      const el2 = card.shadowRoot && card.shadowRoot.querySelector('[data-sec="ctl-add"]');
-      if (el2 && el2.scrollIntoView) el2.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
+    if (!["bp-on","bp-off","bp-yes","bp-no"].includes(act)) return;
     if (act === "bp-no") { ui.ctlAsk = null; ui.ctlConflicts = null; return card._draw(); }
     const conflicts = c ? wouldTurnOff(c.a.blueprints, auto) : [];
     if (act === "bp-on" && conflicts.length) {
@@ -488,7 +471,7 @@
     .log .lb.blueprint { color: #1565C0; } .log .lb.user { color: #E65100; } .log .lb.external { color: #6A1B9A; }
   `;
 
-  Object.assign(P, { control: { GUIDE, CATALOG, importUrl, catalog, unitBad, STYLE, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, manualUrl, navigate, advice } });
+  Object.assign(P, { control: { GUIDE, CATALOG, catalog, unitBad, STYLE, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, manualUrl, navigate, advice } });
   Object.defineProperty(P.control, "T", { get: () => P.ctltext.T, enumerable: true });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();
