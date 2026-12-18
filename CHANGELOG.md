@@ -1,6 +1,15 @@
 # Changelog
 
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
 ## [Unreleased]
+
+### Fixed
+
+- Avoid a premature ESPAltherma outage alert when Home Assistant briefly
+  loses a previously available sensor. The alert waits for confirmed absence;
+  the separate stale-measurement indicator is unchanged (#1104).
 
 ## [1.41.1] - 2026-12-17
 
