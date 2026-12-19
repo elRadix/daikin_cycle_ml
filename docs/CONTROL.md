@@ -230,8 +230,9 @@ of the device's boost limit. Leave execution off if this is unavailable.
 
 ### What are the nine safety checks?
 
-Open **Control → Control readiness**. Each connection has three independent
-decisions. A result for one connection never qualifies another.
+Open **Control → Control readiness**. The first two decisions apply to Comfort Trim.
+Other functions report their own verified returns. The third decision covers
+managed originals on that connection. A result for one connection never qualifies another.
 
 | Connection | Supervised adjustment | Unattended operation | Legacy removal and recovery |
 |---|---|---|---|
@@ -241,7 +242,7 @@ decisions. A result for one connection never qualifies another.
 
 - **Supervised** checks the paired route, signed readings, readiness, limits and return budget.
 - **Unattended** adds Act, at least two verified unattended adjustment and return
-  cycles, and evidence for manual override, communication loss, restart and Stop.
+  cycles, and evidence for manual override, stale readings, communication loss, restart and Stop.
 - **Removal** needs separate authority, a verified archive, refusal of conflicting edits,
   recreation in the disabled state and confirmed handback. On a new installation
   there is no previous owner to remove. A missing removal result grants no permissions.

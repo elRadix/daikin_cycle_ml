@@ -222,6 +222,20 @@ Learning Guard is internal. It has no Ask mode or physical route.
 
 ### Interpreting a deferral
 
+Manufacturer protections and unresolved returns take precedence over a
+new plan. Learning pauses changes. For optional solar and tariff heating,
+recheck the selected Onecta schedule at dispatch. A comfort block can
+admit preheat, an eco block can admit coast. The remaining action must
+fit in that block. An unreadable active schedule, or an away or vacation
+preset on the target, vetoes the adjustment. A schedule reflects comfort
+preferences and cannot prove actual presence.
+
+Check the site-specific room minimum on and off times, turnover minimum
+hold, curve interval and write reserve before each trial. A new demand
+cannot bypass a hold. Conflicts defer both writers until ownership is
+clear. Return confirmation takes priority over new opportunities.
+See [per-function evidence](NC_DEVICE_REPORTS.md#field-inventory).
+
 A tank reservation overlapping either boundary of the rolling day still
 blocks optional heat during that overlap. Partial slots cannot be moved.
 A cached, partial or unavailable PV or dynamic price forecast blocks the

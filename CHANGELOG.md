@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner & Control 2.37 shows verified returns by function. The field
+  checks now distinguish stale reports from a lost connection and require
+  refusal of a conflicting edit at or after verified handback. Update
+  [gateway reporting](docs/roadmap/NC_DEVICE_REPORTS.md#field-inventory)
+  before reassessing unattended readiness. Solar and tariff adjustments
+  recheck the selected heating schedule before dispatch (#1355).
+
 - Planner & Control 2.36 compares metered outcomes with matched baseline
   periods and explains why heating was deferred. Preserve overlapping tank
   reservations at both ends of a rolling day. Discard pending approvals

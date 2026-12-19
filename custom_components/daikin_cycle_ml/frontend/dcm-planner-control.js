@@ -657,10 +657,10 @@
   }
 
   const followUp = {
-    en: ["Requested", "Effective", "Wait for independent readback. Do not repeat the command.", "Check the original setting and verify the return.", "Check the device locally. Resolve any override before resuming.", "Another controller may own this target. Check pairing before enabling.", "Wait for the original controller to be verified.", "Matched meter windows", "Estimated cost saved", "No comparable reading", "Return verified", "Wait for a compatible forecast and fresh inputs.", "Hot water has priority. Check the tank reserve and schedule.", "Solar heating has priority over tariff heating.", "Waiting for learning to finish and readings to settle.", "Check model and adapter support for this action."],
-    nl: ["Gevraagd", "Effectief", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd", "Wacht op een passende voorspelling en actuele gegevens.", "Warm water heeft voorrang. Controleer de voorraad en het schema.", "Verwarmen met zonne-energie krijgt voorrang op tariefsturing.", "Wacht tot de leerperiode voorbij is en de metingen stabiel zijn.", "Controleer of dit model en deze adapter de actie ondersteunen."],
-    fr: ["Demandé", "Effectif", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé", "Attendez une prévision compatible et des données récentes.", "L’eau chaude est prioritaire. Vérifiez la réserve et le programme.", "Le chauffage solaire passe avant le tarif.", "Attendez la fin de l’apprentissage et des mesures stables.", "Vérifiez la compatibilité du modèle et de l’adaptateur."],
-    it: ["Richiesto", "Effettivo", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato", "Attendi previsioni compatibili e dati aggiornati.", "L’acqua calda ha la priorità. Verifica riserva e programma.", "Il riscaldamento solare ha priorità sulla tariffa.", "Attendi la fine dell’apprendimento e misure stabili.", "Verifica se modello e adattatore supportano questa azione."]
+    en: ["Requested", "Effective", "Wait for independent readback. Do not repeat the command.", "Check the original setting and verify the return.", "Check the device locally. Resolve any override before resuming.", "Another controller may own this target. Check pairing before enabling.", "Wait for the original controller to be verified.", "Matched meter windows", "Estimated cost saved", "No comparable reading", "Return verified", "Wait for a compatible forecast and fresh inputs.", "Hot water has priority. Check the tank reserve and schedule.", "Solar heating has priority over tariff heating.", "Waiting for learning to finish and readings to settle.", "Check model and adapter support for this action.", "Check the active heating schedule and away preset."],
+    nl: ["Gevraagd", "Effectief", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd", "Wacht op een passende voorspelling en actuele gegevens.", "Warm water heeft voorrang. Controleer de voorraad en het schema.", "Verwarmen met zonne-energie krijgt voorrang op tariefsturing.", "Wacht tot de leerperiode voorbij is en de metingen stabiel zijn.", "Controleer of dit model en deze adapter de actie ondersteunen.", "Controleer het verwarmingsschema en de afwezigheidsstand."],
+    fr: ["Demandé", "Effectif", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé", "Attendez une prévision compatible et des données récentes.", "L’eau chaude est prioritaire. Vérifiez la réserve et le programme.", "Le chauffage solaire passe avant le tarif.", "Attendez la fin de l’apprentissage et des mesures stables.", "Vérifiez la compatibilité du modèle et de l’adaptateur.", "Vérifiez le programme de chauffage et le mode absence."],
+    it: ["Richiesto", "Effettivo", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato", "Attendi previsioni compatibili e dati aggiornati.", "L’acqua calda ha la priorità. Verifica riserva e programma.", "Il riscaldamento solare ha priorità sulla tariffa.", "Attendi la fine dell’apprendimento e misure stabili.", "Verifica se modello e adattatore supportano questa azione.", "Verifica il programma di riscaldamento e la modalità assenza."]
   };
 
   function nextCheck(phase, result) {
@@ -671,6 +671,7 @@
     if (["disabling","deleting","recreating","enabling","handback_pending"].includes(phase)) return 6;
     if (["forecast_conflict","unverified_prediction","defrost_rescheduled"].includes(result)) return 11;
     if (["hot_water_priority","protect_tank_reserve","scheduled_reheat_overlap"].includes(result)) return 12;
+    if (result === "heating_schedule") return 16;
     if (result === "solar_priority") return 13;
     if (result === "learning_paused") return 14;
     if (["unsupported_mapping","unsupported_operation","p1p2_capability_unverified"].includes(result)) return 15;
@@ -825,7 +826,13 @@
       fr:["Vérifier disponibilité ou intervention","Protection chauffage active","Budget d’écriture insuffisant","Attente de confirmation indépendante","Vérifier suppression et récupération"],
       it:["Verificare disponibilità o intervento","Protezione riscaldamento attiva","Scritture insufficienti","In attesa di conferma indipendente","Verificare rimozione e ripristino"]
     };
-    const label = k => (blocks[m.lang] || blocks.en)[["readiness_or_override","heating_protection","write_budget","waiting_for_independent_report","recovery"].indexOf(k)]
+    const proof = ({
+      en:["Stale reading test","Verified returns","Model and firmware unverified"],
+      nl:["Test met verouderde meting","Bevestigd herstel","Model en firmware niet bevestigd"],
+      fr:["Test de mesure périmée","Retours vérifiés","Modèle et micrologiciel non vérifiés"],
+      it:["Test con lettura obsoleta","Ripristini verificati","Modello e firmware non verificati"]
+    })[m.lang] || ["Stale reading test","Verified returns","Model and firmware unverified"];
+    const label = k => k === "stale" ? proof[0] : (blocks[m.lang] || blocks.en)[["readiness_or_override","heating_protection","write_budget","waiting_for_independent_report","recovery"].indexOf(k)]
       || l[reasons.includes(k) ? reasons.indexOf(k)+4 : 17];
     const age = performance.now() - pc.fieldAt;
     const data = age >= 0 && age < 30000 && pc.field?.entry === pc.entry ? pc.field : null;
@@ -875,7 +882,16 @@
         return `<div data-pc-outcome="${id}" style="overflow-wrap:anywhere"><b>${esc(t.names[id])}</b><br>${esc(note)}`
           + comparison(latest, "meters-"+key+"-"+id) + "</div>";
       }).join("");
-      const linked = comparisons || Object.keys(row.originals || {}).length
+      const trials = FUNCTIONS.filter(id => get(row.trials, id)).map(id => {
+        const trial = row.trials[id];
+        const fresh = trial.expires > data.checked + age/1000 && Number.isInteger(trial.cycles);
+        const lines = fresh ? [proof[1]+" · "+esc(t.mode[trial.mode])+" · "+trial.cycles] : [];
+        if (fresh && !trial.equipment) lines.push(proof[2]);
+        const gaps = !fresh && trial.expires ? [l[18]] : (trial.missing || []).map(label);
+        if (gaps.length) lines.push(c[12]+" · "+gaps.join(", "));
+        return `<div data-pc-trial="${id}" style="overflow-wrap:anywhere"><b>${esc(t.names[id])}</b><br>${lines.join("<br>")}</div>`;
+      }).join("");
+      const linked = trials || comparisons || Object.keys(row.originals || {}).length
         || [row.supervised, row.autonomous].some(g => Array.isArray(g?.missing) && !g.missing.includes("route"));
       if (!linked) {
         unused.push(`<li>${title} · ${c[11]}</li>`);
@@ -889,6 +905,7 @@
         if (!ok && !missing.length) missing.push(item ? l[18] : l[23]);
         const notes = missing.length ? [`${c[12]}: ${missing.join(", ")}`] : [];
         const status = i === 2 ? c[ok ? 6 : 7] : c[ok ? 4 : 5];
+        if (item?.equipment === false) notes.push(proof[2]);
         if (Number.isFinite(item?.reading)) notes.push(esc(item.reading)+" "+unit(item.unit));
         if (item?.measured) notes.push(when(item.measured), l[21]+" "+esc(item.reserve));
         if (item?.events) {
@@ -901,7 +918,7 @@
         }
         return `<div data-field-gate="${gate}" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:4px;padding:8px 0;overflow-wrap:anywhere"><b>${c[i+1]}</b><strong style="color:var(--${ok?"success":"secondary-text"}-color)">${status}</strong><small style="grid-column:1/-1">${notes.join(" · ")}</small></div>`;
       }).join("");
-      rows.push(`<section class="pc-hero" data-field-backend="${key}"><h3>${title}</h3>${gates}${comparisons}</section>`);
+      rows.push(`<section class="pc-hero" data-field-backend="${key}"><h3>${title}</h3>${gates}${trials}${comparisons}</section>`);
     }
     const empty = !data ? `<p>${c[8]}</p>` : !rows.length ? `<p>${c[9]}</p>` : "";
     const help = {

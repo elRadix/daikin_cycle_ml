@@ -7,6 +7,7 @@ import sqlite3
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
+from custom_components.daikin_cycle_ml.native_acceptance import route_cycles
 from custom_components.daikin_cycle_ml.native_enrollment import build
 from custom_components.daikin_cycle_ml.native_profiles import Source, defaults, transact
 from custom_components.daikin_cycle_ml.native_actions import supported
@@ -98,7 +99,7 @@ async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
     s.live = replace(s.live, conditions=c)
     assert await s.run(independent=False) == "unqualified"
     assert not s.history and not s.calls
-    s.live = replace(s.live, independent=True)
+    s.live = replace(s.live, independent=True, meter_pin="test-route")
     if not standalone:
         await s.start()
     steps = 4 if name == CURVE else 1
@@ -129,7 +130,8 @@ async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
                 assert s.calls == sent and s.history == edits
                 return
             s.observe()
-            assert await s.run() == "confirmed"
+            assert await s.run(meter_at=s.now) == "confirmed"
+    assert await hass.async_add_executor_job(route_cycles, s.journal, name, s.live, 0) == 1
     assert s.live.conditions.readings == c.readings
     assert len(s.calls) == 2*steps
     if standalone:

@@ -16,6 +16,13 @@ and the [CHANGELOG](../CHANGELOG.md).
 
 ## 1. Updating
 
+Before moving to beta, back up your automation settings and check local
+heating and water schedules. An imported writer may stop before its
+replacement qualifies. Update the independent reporter for the separate
+[stale-reading drill](roadmap/NC_DEVICE_REPORTS.md#field-inventory).
+Previously recorded edit refusals before handback no longer qualify.
+Keep the original until [recovery](roadmap/NC_FIELD_RECOVERY.md) is verified.
+
 1. **Settings → Marketplace → Daikin Cycle ML → Update** (HACS before Home Assistant 2026.11) (or copy the new
    `custom_components/daikin_cycle_ml/` for a manual install).
 2. **Restart Home Assistant.** A reload of the integration is not enough

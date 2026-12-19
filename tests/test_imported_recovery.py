@@ -44,6 +44,9 @@ def check_pending(path, entry, profiles, name, live, now):
     journal = Journal(Executor(), path, entry)
     result = asyncio.run(sweep(journal, profiles, {name: ReadOnly()}, now))
     assert result[name] == "waiting_readback"
+    from custom_components.daikin_cycle_ml.native_acceptance import route_cycles
+    with pytest.raises(ValueError, match="pending"):
+        route_cycles(journal, name, live, 0)
 
 
 def reopen(*args):

@@ -25,7 +25,7 @@ class Reporter:
         Never infer a successful response from silence. A new incident revokes
         the earlier result until the independent observer verifies recovery.
         """
-        if (binding != self.scope["binding"] or kind not in ("stop", "override", "outage", "restart", "edit_refused")
+        if (binding != self.scope["binding"] or kind not in ("stop", "override", "outage", "restart", "stale", "edit_refused")
                 or type(measured) not in (int, float) or not 0 < measured <= time.time()):
             raise ValueError("invalid incident")
         if resolved is False:

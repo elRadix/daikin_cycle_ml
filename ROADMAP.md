@@ -21,6 +21,13 @@ tracker keeps its own design; #653 sets the order and the architecture.
 
 ### Native Control and Planning
 
+[Software acceptance on beta](https://github.com/elRadix/daikin_cycle_ml/issues/1355)
+covers simulated main-zone routes. The remaining release decisions require
+supervised observation, independent field review for unattended operation,
+a separate recovery drill for each eligible original and a final release
+decision. Keep ESPAltherma v1 read-only and unverified pairings blocked.
+See the [gateway inventory and evidence rules](docs/roadmap/NC_DEVICE_REPORTS.md#field-inventory).
+
 [Native programme #1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086)
 and [acceptance tracker #1355](https://github.com/elRadix/daikin_cycle_ml/issues/1355)
 track the transition to the built-in Planner & Control card. Start with

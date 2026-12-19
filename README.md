@@ -67,6 +67,11 @@ Monitoring and planning run locally without a cloud account. Onecta uses the Dai
 <!-- ha-marketplace:exclude-end -->
 ## Native control
 
+**Beta field checks.** The simulated checks cover P1/P2 MQTT, ESPAltherma
+v2 and Onecta. ESPAltherma v1 remains read-only. Check each main-zone
+actuator and its separate feedback in [Control readiness](docs/CONTROL.md#what-are-the-nine-safety-checks).
+A software pass grants no permission to operate or remove automations.
+
 Choose **Plan → 24 h** to see a rolling day of heating, tank, solar and tariff windows when fresh data is available. The [route matrix](docs/roadmap/NC_CAPABILITY_MATRIX.md) explains which adjustments each adapter can make and how to verify a return.
 
 Open **Planner & Control → Control** for your heat pump. Native control (NCO)
