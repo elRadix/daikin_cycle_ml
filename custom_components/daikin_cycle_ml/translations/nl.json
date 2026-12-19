@@ -331,10 +331,35 @@
   },
   "options": {
     "step": {
+      "native_pairing": {
+        "title": "Alternatieve regelroutes",
+        "description": "Kies de functie, de bedieningsentiteit en de aparte sensor voor terugmelding. Deze controle verstuurt geen opdrachten.",
+        "data": {
+          "route": "Functie",
+          "target": "Bedieningsentiteit",
+          "feedback": "Onafhankelijke terugmeldsensor"
+        },
+        "data_description": {
+          "route": "Kies de precieze functie die de adapter ondersteunt.",
+          "target": "Kies de entiteit die de opdracht zou ontvangen.",
+          "feedback": "Kies een aparte terugmeldsensor van dezelfde adapter. Kies niet opnieuw de bedieningsentiteit."
+        }
+      },
+      "native_pairing_confirm": {
+        "title": "Bevestig de fysieke aansluiting",
+        "description": "Bediening: {target}. Terugmelding: {feedback}. Bevestig alleen als je hebt gecontroleerd dat deze adapter op dezelfde installatie en hoofdzone (of warmwatertank) is aangesloten. Opslaan schakelt geen regeling in.",
+        "data": {
+          "same_physical_pump": "Ik heb dezelfde warmtepomp en zone of tank gecontroleerd"
+        },
+        "data_description": {
+          "same_physical_pump": "Bevestig pas nadat je de fysieke aansluiting hebt gecontroleerd. Hiermee schakel je geen bediening in."
+        }
+      },
       "init": {
         "title": "Daikin Cycle ML opties",
         "description": "Kies een sectie om te bewerken.",
         "menu_options": {
+          "native_pairing": "Alternatieve regelroutes",
           "device": "Apparaat",
           "pendulum": "Pendelen",
           "quality_ml": "Kwaliteit & ML",
@@ -350,6 +375,7 @@
           "emhass": "EMHASS"
         },
         "menu_option_descriptions": {
+          "native_pairing": "Bekijk een route via Onecta of ESPAltherma v2 zonder de actieve regeling te wijzigen.",
           "device": "Sensoren en cyclusdetectie-drempels",
           "pendulum": "Pendel- en setpoint-oscillatiedetectie",
           "quality_ml": "Kwaliteitsscore-drempels",
@@ -984,6 +1010,8 @@
       }
     },
     "error": {
+      "native_pairing_unverified": "DCM kon de gekozen entiteiten en actuele terugmelding niet verifiëren. Controleer de adapter, functie en sensor.",
+      "native_pairing_confirm_required": "Bevestig de fysieke aansluiting vóór je opslaat.",
       "invalid_profile": "Deze waarden zijn niet opgeslagen: {problem}",
       "trim_limits": "Controleer de stapgrootte en zorg dat de minimale aanvoertemperatuur niet hoger is dan de maximale.",
       "emhass_shared_failed": "Controleer HTTPS, meter en de opgeslagen warmtepomp. Enrich vereist een geleerd model.",
@@ -991,6 +1019,7 @@
       "emhass_failed": "Controleer HTTPS-adres, token, EMHASS 0.20.0, aparte meter en instellingen. Synchronisatie vereist een aparte optimizer met last 0 en stappen van 30 minuten."
     },
     "abort": {
+      "native_pairing_expired": "De controle is verlopen of de entiteiten zijn gewijzigd. Start de controle opnieuw.",
       "trim_unavailable": "Geen overeenkomende P1/P2-kopie beschikbaar. Bekijk de comfortcorrectie in Planner en controleer of de oorspronkelijke automatisering en de bridge nog beschikbaar en ongewijzigd zijn.",
       "trim_changed": "De kopie kon niet worden gecontroleerd of opgeslagen. Open de voorkeuren opnieuw en controleer de huidige instellingen.",
       "emhass_changed": "Instellingen gewijzigd · controleer verbinding"
@@ -2057,6 +2086,14 @@
     }
   },
   "selector": {
+    "native_pairing_route": {
+      "options": {
+        "onecta-heating_offset": "Onecta · Stooklijncorrectie",
+        "onecta-hot_water_boost": "Onecta · Warmwaterboost",
+        "espaltherma_v2-heating_target": "ESPAltherma v2 · Doel aanvoerwater",
+        "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Doel warm water"
+      }
+    },
     "alert_kind": {
       "options": {
         "status_summary": "Dagelijkse status-samenvatting",
