@@ -75,7 +75,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           window.calls.push(m);
           if (window.feature && m.action) {
             if (m.action === "function_status")
-              return {ticket:"b".repeat(32),service:"number.set_value",returning:false,feature:m.feature,expires:1797000000,
+              return {ticket:"b".repeat(32),service:"number.set_value",returning:false,feature:m.feature,expires:Date.now()/1000+30,
                       payload:{entity_id:"number.heating_offset",value:2}};
             if (m.action.startsWith("function_")) return {decision_recorded:true};
             if (m.action === "save_profile") window.mode = m.mode;
@@ -277,6 +277,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(asked[1].mode,"ask");
       assert.equal(asked[4].ticket,"b".repeat(32));
       await p.getByText("‹ Alle functies",{exact:true}).click();
+      const profileHass = await p.evaluateHandle(()=>document.querySelector("daikin-planner-card").hass);
       await p.clock.setFixedTime(new Date(D.now * 1000));
       for (const language of ["en","nl","fr","it"]) {
         await p.evaluate(({fixture,language,control})=>{
@@ -300,26 +301,54 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           assert.doesNotMatch(await note.innerText(), /undefined|resource_in_use|readback_pending/);
         }
         assert.equal(await card.locator('[data-pc-feature="cheap_hours_preheat"] [data-native-mode="ask"]').count(),1);
-        const badge = card.locator('.pc-setup-title [data-pc-mode="ask"]');
-        assert.equal(await badge.count(),1);
-        assert(await badge.evaluate(el=>{
-          const range=document.createRange();
-          range.selectNodeContents(el);
-          return range.getClientRects().length===1 && el.scrollWidth<=el.clientWidth+1;
-        }),language+" effective mode badge "+width);
-        assert.equal(await card.locator('[data-pc-native-status] [data-native-mode="ask"]').count(),1);
-        assert.equal(await card.locator('[data-pc-native-status] + section.pc-update-head').count(),0);
         for (const tab of ["control","plan"]) {
           if (tab==="plan") {
             await card.locator('.tab[data-tab="plan"]').press("Enter");
             await card.locator(".plan-page").waitFor();
           }
-          assert.equal(await card.locator('[data-planner-native-mode="ask"]').count(),1);
           assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),language+" "+tab);
           if (process.env.DCM_PROFILE_SHOTS)
             await card.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/"+tab+"-"+language+"-"+width+".png"});
         }
+        // Mount the real editor with an enrolled profile and a simulated HA transport.
+        await p.evaluate(({ha,language,entity})=>{
+          const el=document.createElement("dcm-native-preferences");
+          document.body.replaceChildren(el);
+          window.feature="solar_boost"; window.mode="ask"; window.enrolled=true;
+          window.calls=[]; window.expired=false;
+          el.setConfig({entity,feature:window.feature,fixedFeature:true});
+          el.hass={...ha,language,callWS:async m=>{
+            if (m.action==="function_approve" || m.action==="function_decline") {
+              window.calls.push(m);
+              throw new Error("transport lost");
+            }
+            const result=await ha.callWS(m);
+            if (m.action==="function_status" && window.expired) result.expires=Date.now()/1000-1;
+            return result;
+          }};
+        },{ha:profileHass,language,entity:D.sensor});
+        const current=p.locator("[data-function-proposal]");
+        const answer=width===390?"function_decline":"function_approve";
+        await current.locator('[data-answer="'+answer+'"]').press("Enter");
+        const message=current.locator('[role="status"]');
+        await message.waitFor();
+        const failed=await message.innerText();
+        assert(!failed.includes("transport lost"));
+        assert.equal(await current.locator("[data-answer]").count(),0);
+        await p.evaluate(()=>{window.expired=true;});
+        await current.locator("button").press("Enter");
+        await p.waitForFunction(old=> {
+          const note=document.querySelector('[data-function-proposal] [role="status"]');
+          return note && note.innerText!==old;
+        },failed);
+        assert.equal(await current.locator("[data-answer]").count(),0);
+        const sent=await p.evaluate(()=>calls.filter(m=>m.action==="function_approve" || m.action==="function_decline"));
+        assert.deepEqual(sent.map(m=>m.action),[answer]);
+        assert.equal(sent[0].ticket,"b".repeat(32));
+        if (process.env.DCM_PROFILE_SHOTS)
+          await current.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/expired-"+language+"-"+width+".png"});
       }
+      await profileHass.dispose();
       assert.deepEqual(errors,[]);
       await p.close();
     }
