@@ -53,10 +53,21 @@ def _mode(value: Any) -> str:
 
 
 def _known_flags(row: Mapping[str, Any]) -> str | None:
+    """#1222: rows that record ``power_stability`` (data migration v38) are
+    judged by it; ``unknown`` never qualifies. Older archives only have the
+    legacy ``power_stable`` flag, which the source path set on every sample:
+    their rows are still read but counted as ``legacy_power_flag``."""
     flags = [row.get(k) for k in (*_CLEAR_FLAGS, "power_stable")]
     if any(not isinstance(v, int) or v not in (0, 1) for v in flags):
         return "flag_unrecorded"
-    return "reported_exclusion" if any(flags[:-1]) or flags[-1] != 1 else None
+    if any(flags[:-1]):
+        return "reported_exclusion"
+    if "power_stability" in row:
+        stability = row["power_stability"]
+        if stability == "step":
+            return "reported_exclusion"
+        return None if stability == "similar_endpoints" else "power_stability_unknown"
+    return "reported_exclusion" if flags[-1] != 1 else None
 
 
 def _sample(row: Mapping[str, Any], ts: float, cop: float) -> _Sample:
@@ -107,6 +118,8 @@ def aggregate(rows: Sequence[Mapping[str, Any]]) -> tuple[list[EvidenceHour], di
             audit["invalid_cop"] += 1
         else:
             audit["sampled_cop_rows"] += 1
+            if "power_stability" not in row:
+                audit["legacy_power_flag"] += 1   # #1222: stability not observed
             by_hour[hour].append(_sample(row, ts, cop))
 
     hours = []

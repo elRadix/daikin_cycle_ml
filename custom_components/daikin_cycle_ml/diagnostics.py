@@ -103,6 +103,12 @@ async def _db_extra(db: Any) -> dict[str, Any]:
             out[key] = await db.async_get_model_state(key)
         except Exception:
             _LOGGER.debug("diagnostics: get_model_state(%s) failed", key)
+    try:
+        # #1222: COP samples per power basis and observed stability
+        from .storage.cop_provenance import summary as _power_provenance
+        out["cop_power_provenance"] = await _power_provenance(db._require())
+    except Exception:
+        _LOGGER.debug("diagnostics: cop power provenance failed")
     return out
 
 

@@ -1,0 +1,227 @@
+"""#1222: COP sample power provenance, observed stability and heat evidence.
+
+The prod-1 audit found ``power_stable = 1`` on every stored sample (the
+source path hard-coded it), power that may be derived from the COP itself,
+and legacy samples without water-side heat. Rows below follow the audit's
+categories; values are synthetic.
+"""
+from __future__ import annotations
+
+import sqlite3
+from contextlib import closing
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from custom_components.daikin_cycle_ml import ml_shadow
+from custom_components.daikin_cycle_ml.const import COP_SAMPLE_INTERVAL_S
+from custom_components.daikin_cycle_ml.engine import cop_context_evidence as e
+from custom_components.daikin_cycle_ml.storage import building_query as bq
+from custom_components.daikin_cycle_ml.storage import cop_provenance as cp
+from custom_components.daikin_cycle_ml.storage.db import CycleDB
+
+T0 = 1_797_000_000.0
+STEP = COP_SAMPLE_INTERVAL_S
+
+# ---------- classification ------------------------------------------------------
+
+
+@pytest.mark.parametrize(("meter", "derived", "previous", "expected"), [
+    (2000.0, None, None, ("meter", "unknown")),                         # first metered sample
+    (2000.0, None, (T0 - STEP, 1900.0), ("meter", "similar_endpoints")),
+    (2000.0, None, (T0 - STEP, 1700.0), ("meter", "step")),             # 17.6 % apart
+    (2000.0, None, (T0 - STEP - 61, 2000.0), ("meter", "unknown")),     # not the adjacent sample
+    (2000.0, None, (T0 - 10, 2000.0), ("meter", "unknown")),
+    (None, 950.0, (T0 - STEP, 2000.0), ("from_cop", "unknown")),        # heat / COP: not independent
+    (0.0, None, None, (None, "unknown")),
+    (float("nan"), None, None, (None, "unknown")),
+    (True, None, None, (None, "unknown")),
+])
+def test_classify(meter: Any, derived: Any, previous: Any, expected: tuple[str | None, str]) -> None:
+    assert cp.classify(meter, derived, T0, previous) == expected
+
+
+# ---------- the sample path stores what it observed --------------------------------
+
+
+def _coord(power: list[float | None]):
+    from tests.test_218_evlq_hybrid import _cop_coord
+
+    c = _cop_coord(state="running", boiler_active=False)
+    c.hass = MagicMock()
+    readings = iter(power)
+    c._read_power_w = lambda: next(readings)
+    c._cop_power_prev = None
+    return c
+
+
+async def _collect(c: Any, times: list[float]) -> list[dict[str, Any]]:
+    from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
+
+    for t in times:
+        await DaikinCycleMLCoordinator._maybe_collect_cop_sample(c, now=t)
+    return [call.args[0] for call in c.db.async_insert_cop_sample.await_args_list]
+
+
+async def test_source_samples_record_observed_stability_not_an_assumed_flag() -> None:
+    c = _coord([2000.0, 2050.0, 2600.0, 2600.0])
+    rows = await _collect(c, [T0, T0 + STEP, T0 + 2 * STEP, T0 + 4 * STEP])
+    assert [(r["power_basis"], r["power_stability"], r["power_stable"]) for r in rows] == [
+        ("meter", "unknown", False),             # nothing to compare with yet
+        ("meter", "similar_endpoints", True),
+        ("meter", "step", False),                # +27 %
+        ("meter", "unknown", False),             # a missed sample in between
+    ]
+
+
+async def test_without_a_meter_power_is_derived_from_the_cop_and_never_steady() -> None:
+    c = _coord([None, None])
+    rows = await _collect(c, [T0, T0 + STEP])
+    assert [(r["power_basis"], r["power_stability"], r["power_stable"]) for r in rows] == [
+        ("from_cop", "unknown", False), ("from_cop", "unknown", False)]
+    assert rows[0]["power_w"] == pytest.approx(rows[0]["thermal_kw"] / 4.5 * 1000, abs=0.2)
+    assert c._cop_power_prev is None
+
+
+# ---------- storage and data migration v38 -------------------------------------------
+
+_OLD_SCHEMA = (
+    "CREATE TABLE cop_samples (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, cop REAL NOT NULL, "
+    "lwt REAL, outdoor REAL, r1t REAL, r4t REAL, flow_lmin REAL, power_stable INTEGER DEFAULT 0, "
+    "mode TEXT DEFAULT 'unknown', source TEXT DEFAULT 'interval', cop_source TEXT, mode_original TEXT, "
+    "is_transition_artifact INTEGER DEFAULT 0, boiler_active INTEGER DEFAULT 0, boiler_mode TEXT DEFAULT '', "
+    "thermal_kw REAL, power_w REAL, rps REAL, is_reconstructed INTEGER DEFAULT 0, buh_active INTEGER DEFAULT 0)"
+)
+
+
+async def test_migration_v38_keeps_history_and_marks_it_unknown(tmp_path) -> None:
+    path = tmp_path / "old.db"
+    with closing(sqlite3.connect(path)) as conn:
+        conn.execute(_OLD_SCHEMA)
+        conn.executemany("INSERT INTO cop_samples (ts, cop, power_stable, mode) VALUES (?, 4.0, ?, 'heating')",
+                         [(T0, 1), (T0 + STEP, 1), (T0 + 2 * STEP, 0)])
+        conn.commit()
+    db = CycleDB(str(path))
+    await db.async_open()
+    try:
+        await db.async_initialize()
+        stats = await db.async_migrate_to_v38()
+        assert stats == {"columns_added": 0, "unknown_rows": 3, "legacy_power_stable_rows": 2,
+                         "completed": True}           # the table check added the columns already
+        assert await db.async_migrate_to_v38() == {"skipped": 1}
+        conn = db._require()
+        async with conn.execute("SELECT power_stable, power_basis, power_stability FROM cop_samples ORDER BY ts") as cur:
+            assert [tuple(r) for r in await cur.fetchall()] == [(1, None, None), (1, None, None), (0, None, None)]
+        await db.async_insert_cop_sample({"ts": T0 + 3 * STEP, "cop": 4.0, "mode": "heating", "power_stable": True,
+                                          "power_basis": "meter", "power_stability": "similar_endpoints"})
+        await db.async_insert_cop_sample({"ts": T0 + 4 * STEP, "cop": 4.0, "mode": "heating",
+                                          "power_basis": "estimated", "power_stability": 1})
+        assert await cp.summary(conn) == {"meter/similar_endpoints": 1, "unknown/unknown": 4}
+    finally:
+        await db.async_close()
+
+
+async def test_migration_adds_columns_to_a_table_without_them(tmp_path) -> None:
+    db = MagicMock()
+    db.async_get_model_state = AsyncMock(return_value=None)
+    db.async_set_model_state = AsyncMock()
+    db.async_ensure_cop_samples_table = AsyncMock()
+    import aiosqlite
+
+    async with aiosqlite.connect(tmp_path / "bare.db") as conn:
+        await conn.execute(_OLD_SCHEMA)
+        await conn.execute("INSERT INTO cop_samples (ts, cop, power_stable) VALUES (1, 4, 1)")
+        db._require = lambda: conn
+        stats = await cp.migrate_v38(db)
+        assert stats == {"columns_added": 2, "unknown_rows": 1, "legacy_power_stable_rows": 1, "completed": True}
+        db.async_set_model_state.assert_awaited_once_with(cp.MIGRATION_MARKER, stats)
+        assert await cp.add_columns(conn) == 0
+        await conn.execute("DROP TABLE cop_samples")
+        assert await cp.summary(conn) == {"error": "OperationalError"}
+
+
+# ---------- legacy thermal evidence cannot qualify as delivered heat ----------------
+
+# (flow, r1t, r4t, thermal_kw): the audit's zero-flow and non-positive dT rows,
+# a stored heat value without flow, and one measured sample.
+_HEAT_ROWS = [(0.0, 32.0, 28.0, None), (15.0, 30.0, 30.5, None), (0.0, 32.0, 28.0, 6.0), (15.0, 32.0, 28.0, 4.186)]
+
+
+async def _heat_db(tmp_path) -> CycleDB:
+    db = CycleDB(str(tmp_path / "heat.db"))
+    await db.async_open()
+    await db.async_initialize()
+    for i, (flow, r1t, r4t, kw) in enumerate(_HEAT_ROWS):
+        await db.async_insert_cop_sample({"ts": T0 + i * STEP, "cop": 4.0, "mode": "heating", "outdoor": 2.0,
+                                          "lwt": r1t, "r1t": r1t, "r4t": r4t, "flow_lmin": flow,
+                                          "thermal_kw": kw, "rps": 60.0})
+    return db
+
+
+async def test_max_heat_learning_reads_only_measured_water_side_heat(tmp_path) -> None:
+    db = await _heat_db(tmp_path)
+    try:
+        rows = await db.async_hmax_samples(T0 - 1)
+        assert [r[3] for r in rows] == [pytest.approx(4.186)]
+    finally:
+        await db.async_close()
+
+
+async def test_building_minimum_heat_reads_only_measured_water_side_heat(tmp_path, monkeypatch) -> None:
+    import datetime as dt
+
+    db = await _heat_db(tmp_path)
+    seen: list[Any] = []
+    monkeypatch.setattr(bq.hl, "pmin_fit", lambda pts: seen.extend(pts))
+    try:
+        today = (dt.date.fromtimestamp(T0) + dt.timedelta(days=1)).isoformat()
+        await bq.pmin(db._require(), today, 70.0)
+        assert seen == [(2.0, pytest.approx(4.186))]
+    finally:
+        await db.async_close()
+
+
+@pytest.mark.parametrize(("flow", "kw", "reason"), [
+    (0.0, None, "unsupported_water_heat"), (15.0, None, "unsupported_water_heat"),
+    (0.0, 6.0, "unsupported_water_heat"), (15.0, 4.186, "missing_power"),
+])
+def test_ml_v3_rejects_samples_without_water_side_heat(flow: float, kw: float | None, reason: str) -> None:
+    row = {"flow_lmin": flow, "thermal_kw": kw, "power_w": None, "is_transition_artifact": 0,
+           "buh_active": 0, "boiler_active": 0}
+    assert ml_shadow._quality(row, None, True) == reason
+
+
+# ---------- offline evidence reads the observed stability ---------------------------
+
+_BASE = {"mode": "heating", "source": "interval", "cop": 4.1, "outdoor": 4.0, "lwt": 32.0, "power_w": 1000.0,
+         "is_transition_artifact": 0, "boiler_active": 0, "buh_active": 0, "is_reconstructed": 0,
+         "power_stable": 1, "cop_source": "computed_power_meter"}
+_TS = (10, 310, 910, 1510, 1810, 2410, 2710, 3310)
+
+
+def test_offline_evidence_uses_observed_stability_and_labels_legacy_rows() -> None:
+    steady = [{**_BASE, "ts": ts, "power_stability": "similar_endpoints"} for ts in _TS]
+    hours, audit = e.aggregate(steady)
+    assert len(hours) == 1 and "legacy_power_flag" not in audit
+    mixed = [{**_BASE, "ts": ts, "power_stability": s}
+             for ts, s in zip(_TS, ("step", None, "unknown", *["similar_endpoints"] * 5), strict=True)]
+    _, audit = e.aggregate(mixed)
+    assert audit["reported_exclusion"] == 1 and audit["power_stability_unknown"] == 2
+    legacy = [{**_BASE, "ts": ts} for ts in _TS]
+    hours, audit = e.aggregate(legacy)
+    assert len(hours) == 1 and audit["legacy_power_flag"] == 8
+
+
+async def test_diagnostics_list_samples_per_power_basis(tmp_path) -> None:
+    from custom_components.daikin_cycle_ml.diagnostics import _db_extra
+
+    db = await _heat_db(tmp_path)
+    try:
+        assert (await _db_extra(db))["cop_power_provenance"] == {"unknown/unknown": 4}
+    finally:
+        await db.async_close()
+    broken = MagicMock(is_open=True, async_daily_summary=AsyncMock(return_value=[]),
+                       async_get_model_state=AsyncMock(return_value=None))
+    broken._require.side_effect = RuntimeError("closed")
+    assert "cop_power_provenance" not in await _db_extra(broken)
