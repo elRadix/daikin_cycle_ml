@@ -150,7 +150,7 @@ process.stdout.write(JSON.stringify(D.langs.map(lang => rows.map(row => render(l
     proc = subprocess.run(["node", "-e", script], input=json.dumps(payload),
                           capture_output=True, text=True, timeout=15, check=True)
     localized = json.loads(proc.stdout)
-    assert len({row[0] for row in localized}) == 4
+    assert len({row[0] for row in localized}) == len(card.LANGS)   # #1416: + de
     for current, older, conflict, invalid, unsafe, missing, unverified in localized:
         assert "1.9.3" in current and "25" in current
         assert "data-trim-copy" in current and "data-trim-copy" in older and "data-trim-copy" not in conflict

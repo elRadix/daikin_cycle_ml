@@ -22,13 +22,13 @@
   const HISTORY = 12;
   const POINTS = ["quality_mean", "buh_share_pct"];
   const SUFFIX = {
-    last_month_report: ["last_month_report", "rapport_vorige_maand", "rapport_du_mois_dernier", "report_mese_scorso"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
-    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
-    savings: ["savings", "besparing", "economies", "risparmio"],
+    last_month_report: ["last_month_report", "rapport_vorige_maand", "rapport_du_mois_dernier", "report_mese_scorso", "bericht_fur_den_vormonat"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
+    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento", "warmebedarfsprognose"],
+    savings: ["savings", "besparing", "economies", "risparmio", "einsparung"],
     solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],
-    heat_source_cost: ["heat_source_cost", "kosten_warmtebron", "cout_de_la_source_de_chaleur", "costo_della_fonte_di_calore"],
+    heat_source_cost: ["heat_source_cost", "kosten_warmtebron", "cout_de_la_source_de_chaleur", "costo_della_fonte_di_calore", "kosten_der_warmequelle"],
   };
   /* tiles of the overview: metric, unit, decimals */
   const TILES = [["cop", "", 2], ["el_kwh", "kwh", 0], ["th_kwh", "kwh", 0], ["runtime_h", "h", 0],

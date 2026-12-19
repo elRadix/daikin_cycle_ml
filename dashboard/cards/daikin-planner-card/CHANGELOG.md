@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.37.2] - Unreleased
+
+### Added
+
+- German (de) in every tab: Today, Plan, Hot water, Savings, Advice, Control, EMHASS, Settings and the guided tour. German entity names are recognised. (#1416)
+
 ## [2.37.1] - Unreleased
 
 - Keep keyboard focus on Refresh after a focused Ask control expires.

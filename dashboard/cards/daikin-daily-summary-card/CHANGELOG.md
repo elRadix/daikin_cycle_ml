@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.8] - Unreleased
+
+### Added
+
+- German (de) entity names, including the savings sensor, are recognised. (#1416)
+
 ## [1.7.7] - Unreleased
 
 ### Fixed

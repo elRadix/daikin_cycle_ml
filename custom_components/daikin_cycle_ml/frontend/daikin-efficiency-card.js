@@ -163,7 +163,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.28.0";
+  const CARD_VERSION = "1.28.1";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "liveWindow", "liveUI", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety"];

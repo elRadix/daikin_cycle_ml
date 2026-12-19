@@ -154,7 +154,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.7.7";
+  const CARD_VERSION = "1.7.8";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -168,20 +168,20 @@
      registry is not available). Generated from translations/*.json and
      checked by tests/test_daily_summary_native_card.py. */
   const SUFFIX = {
-    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours", "riepilogo_giornaliero_recente"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
-    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale"],
-    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle", "ultimo_ciclo"],
-    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour", "qualita_oggi"],
-    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi"],
-    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi"],
-    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi"],
-    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi"],
-    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi"],
-    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi"],
-    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi"],
-    savings: ["savings", "besparing", "economies", "risparmio"],
+    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours", "riepilogo_giornaliero_recente", "letzte_tageszusammenfassungen"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
+    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt"],
+    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle", "ultimo_ciclo", "letzter_takt"],
+    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour", "qualita_oggi", "taktqualitat_heute"],
+    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi", "takte_heute"],
+    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi", "verdichterstarts_heute"],
+    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi", "verdichterlaufzeit_heute"],
+    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi", "gesamt_cop_heute"],
+    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi", "warnungen_heute"],
+    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi", "heizstablaufzeit_heute"],
+    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute"],
+    savings: ["savings", "besparing", "economies", "risparmio", "einsparung"],
   };
   const REQUIRED_ROLES = ["daily_summary_recent"];
 
@@ -231,6 +231,7 @@
       buh_today: "Heizstab", defrost_today: "Abtauen",
       alerts_today: "Warnungen heute", no_alerts: "Heute keine Warnungen",
       first_run: "Der erste Takt läuft noch. Qualität und Taktwerte erscheinen nach seinem Ende.",
+      sv_line: "Gegenüber deiner Referenz: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh weniger)", sv_more: "{p} % ({k} kWh mehr)", sv_month: "diesen Monat {p} %", sv_nodiff: "diesen Monat kein messbarer Unterschied", sv_collect: "diesen Monat noch in der Sammelphase",
       no_data: "Tageswerte erscheinen nach dem ersten vollständigen Tag.",
       not_found: "Keine Entitäten für Daikin Cycle ML gefunden. Ist die Integration eingerichtet?",
       quality_mixed: "Die Bewertungsregeln haben sich geändert. Werte nach unterschiedlichen Regeln werden nicht verglichen.",

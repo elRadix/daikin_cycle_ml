@@ -77,7 +77,7 @@
       ev_ok_defrost: "Gut: {n} Abtauungen ({pct} % der Verdichterlaufzeit), kein Heizstabeinsatz.",
       ev_ok_defrost_buh: "Gut: {n} Abtauungen ({pct} % der Verdichterlaufzeit). Der Heizstab hielt das Wasser dabei {buhd} min warm. Das ist normal.",
       ev_ok: "Gut: Heute weder Abtauung noch Heizstabeinsatz.",
-      ev_none: "Noch keine heutigen Daten zu Abtauung oder Heizstab.",
+      ev_none: "Noch keine heutigen Daten zu Abtauung oder Heizstab.", ev_partial: "Einige Ereignisdaten sind nicht verfügbar.", ev_defrost_missing: "Daten zur Abtauung sind nicht verfügbar.", ev_backup_missing: "Daten zum Heizstab sind nicht verfügbar.", ev_observed: "Ereignisse wurden erfasst, aber für eine Bewertung fehlen Details.",
       cy_short: "Heute {short} Kurztakte. Lange, gleichmäßige Läufe sind am effizientesten.",
       cy_avg_short: "Kurze Laufzeiten heute (Ø {avg} min). Strebe mindestens eine Stunde an.",
       cy_none: "Heute noch kein abgeschlossener Takt.",

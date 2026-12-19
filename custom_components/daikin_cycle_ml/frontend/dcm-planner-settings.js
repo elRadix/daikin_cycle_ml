@@ -107,6 +107,25 @@
       fix: "Non salvato: correggi prima i campi segnalati.", reloading: "Salvato; in attesa che l'integrazione si ricarichi…", unconfirmed: "Salvato, ma i valori ricaricati non sono ancora leggibili. Riapri questa scheda tra un minuto per controllare.",
       more: "Controlli, documentazione e download della diagnostica sono in fondo a questa scheda.",
     },
+    de: {
+      eyebrow: "Installation und Diagnose", title: "Einstellungen", sources: "Energiequellen", sources_edit: "Einstellungen der Quellen", water_storage: "Warmwasser und Speicher", advanced: "Erweiterte Einstellungen und Diagnose", weather: "Wetterquelle", source_auto: "Automatische Auswahl", forecast_available: "Vorhersage verfügbar",
+      intro: "Was der Planer bei der Tagesplanung annehmen darf. Gespeichert in der Integration (Konfigurieren → Energie); hier steuert nichts die Wärmepumpe.",
+      g: { band: "Komfort oder Sparen", prices: "Strompreis", solar: "Sonne und Batterie", grid: "Netzspitze", water: "Warmwasser", sensors: "Sensoren" },
+      prof: { comfort: ["Maximaler Komfort", "Der Raum bleibt nah am Ziel: wenig Vorheizen, kein Ausnutzen der Trägheit."],
+        balanced: ["Ausgewogen", "Standard: Vorheizen bis 1 K, Trägheit bis 0,5 K."],
+        savings: ["Maximales Sparen", "Verlagert mehr Wärme in günstige Stunden; der Raum schwankt stärker."],
+        custom: ["Benutzerdefiniert", "Deine Grenzen in den beiden Feldern unten."] },
+      band: "Raumbereich: {lo} – {hi}", band_k: "−{lo} K … +{hi} K um das Ziel", now: "Jetzt", after: "Nach dem Speichern", target: "Ziel {t}",
+      grid_note: "Nur zur Information: Der Planer zeigt die Stunden, die die Monatsspitze erhöhen würden. Er begrenzt die Wärmepumpe nie.",
+      water_ro: "Hier nur lesbar: Warmwasser-Sollwert, Aufheizempfehlung und Legionellenschutz bleiben bei der Wärmepumpe und dem Blueprint Smart hot water.",
+      auto: "automatisch gefunden", dflt: "Standard {v}", dirty: "Nicht gespeicherte Änderungen", save: "Speichern", saving: "Speichern…", cancel: "Abbrechen", reset: "Standardwerte",
+      reset_note: "Die Standardwerte füllen das Formular; gespeichert wird erst mit Speichern.",
+      saved: "Gespeichert: Die Integration wird neu geladen und der Plan neu erstellt.", nochange: "Nichts geändert.", failed: "Nicht gespeichert: {msg}. Die Änderungen bleiben erhalten.",
+      admin: "Nur ein Administrator kann diese Einstellungen ändern; du siehst die verwendeten Werte.", loading: "Laden…",
+      noentry: "Keine Installation von Daikin Cycle ML für diese Karte gefunden.", err: "Nicht verfügbar: {msg}", retry: "Erneut versuchen", e: { num: "Gib eine Zahl ein.", range: "Zwischen {min} und {max}.", step: "In Schritten von {step}.", entity: "Eine Entität {d}.…", unknown: "{v} existiert in Home Assistant nicht.", choice: "Wähle eine der Optionen." },
+      fix: "Nicht gespeichert: Korrigiere zuerst die markierten Felder.", reloading: "Gespeichert; warte auf das Neuladen der Integration…", unconfirmed: "Gespeichert, aber die neu geladenen Werte sind noch nicht lesbar. Öffne diese Registerkarte in einer Minute erneut, um zu prüfen.",
+      more: "Prüfungen, Dokumentation und Download der Diagnose stehen unten auf dieser Registerkarte.",
+    },
   };
 
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined || v[k] === null ? "" : v[k]));

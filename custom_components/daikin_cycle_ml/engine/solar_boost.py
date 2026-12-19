@@ -38,6 +38,7 @@ TEXTS = {
     "nl": "Zonneboost: +{k} K, {kwh} kWh zon over tot {end}.",
     "fr": "Boost solaire : +{k} K, {kwh} kWh de soleil en trop jusqu'à {end}.",
     "it": "Boost solare: +{k} K, {kwh} kWh di sole in più fino alle {end}.",
+    "de": "Solar-Boost: +{k} K, {kwh} kWh mehr Sonne bis {end}.",
 }
 
 

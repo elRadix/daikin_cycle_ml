@@ -54,6 +54,11 @@ TEXTS: dict[str, dict[str, str]] = {
            "card": "Applicalo o ignoralo nella scheda Efficiency (Control → Advice).",
            "digest": "Daikin Cycle ML - consigli di oggi", "none": "Nessun consiglio aperto.",
            "score": "Questa settimana: {advice} consigli, {followed} seguiti, {right} su {scored} giusti."},
+    "de": {"automation": "Automation", "ask": "Daikin Cycle ML - diese Empfehlung anwenden?", "apply": "Anwenden", "dismiss": "Ignorieren",
+           "why": "Warum", "effect": "Wirkung", "when": "Wann",
+           "card": "Wende sie in der Karte Efficiency an oder ignoriere sie (Control → Advice).",
+           "digest": "Daikin Cycle ML - Empfehlungen von heute", "none": "Keine offene Empfehlung.",
+           "score": "Diese Woche: {advice} Empfehlungen, {followed} befolgt, {right} von {scored} richtig."},
 }
 
 

@@ -56,6 +56,8 @@
    * app names a blob: download after its random id, so there the file goes
    * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
+    de: { label: "Diagnosedaten für einen Fehlerbericht", save: "Herunterladen", copy: "Kopieren", busy: "Daten werden gesammelt…", saved: "Gespeichert: {name}", copied: "Kopiert – füge die Daten in deinen Fehlerbericht ein",
+      no_entry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", failed: "Nicht verfügbar: {msg}" },
     en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
       no_entry: "No Daikin Cycle ML entry found for this card.", failed: "Not available: {msg}" },
     nl: { label: "Diagnose voor een foutmelding", save: "Downloaden", copy: "Kopiëren", busy: "Verzamelen…", saved: "Opgeslagen: {name}", copied: "Gekopieerd: plak het in je issue",
@@ -146,7 +148,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.37.1";
+  const CARD_VERSION = "2.37.2";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];

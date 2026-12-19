@@ -1,5 +1,11 @@
 # Changelog · Performance card (native)
 
+## [1.9.2] - Unreleased
+
+### Added
+
+- German (de) texts for settings and the live-data notes. (#1416)
+
 ## [1.9.1] - 2026-12-15
 
 ### Changed

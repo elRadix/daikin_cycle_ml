@@ -1,7 +1,7 @@
 // Commissioning and explicitly enrolled unattended operation. HA checks the current administrator on every command.
 (() => {
   const name = "dcm-native-commission";
-  const CARD_VERSION = "1.2.1";
+  const CARD_VERSION = "1.2.2";
   if (customElements.get(name)) return;
   class Commission extends HTMLElement {
     static get version() { return CARD_VERSION; }
@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.4.1";
+  const CARD_VERSION = "1.4.2";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -185,6 +185,10 @@
       "Queste impostazioni modificano solo i consigli. I comandi e le automazioni restano invariati.",
       "Impostazioni salvate", "Sono necessari un amministratore e un sensore di ciclo.", "Priorità",
       "Impostazioni verificate", "Disponibile per consigli", "Nessun controllo nativo"],
+    de: ["Native Empfehlungen", "Aus", "Beraten", "Speichern", "Änderung verwerfen", "Aktualisieren",
+      "Diese Einstellungen ändern nur die Empfehlungen. Befehle und Automationen bleiben unverändert.",
+      "Einstellungen gespeichert", "Ein Administrator und ein Taktsensor sind erforderlich.", "Priorität",
+      "Einstellungen geprüft", "Für Empfehlungen verfügbar", "Keine native Steuerung"],
     fr: ["Conseils natifs", "Désactivé", "Conseiller", "Enregistrer", "Annuler la modification", "Actualiser",
       "Ces réglages concernent uniquement les conseils. La commande et les automatisations restent inchangées.",
       "Réglages enregistrés", "Un accès administrateur et un capteur de cycle sont requis.", "Priorité", "Réglages vérifiés", "Conseil disponible", "Commande native inactive"]
@@ -224,12 +228,21 @@
       "Esempio basato su obiettivo e margine mostrati; i limiti di sicurezza hanno priorità.",
       "Obiettivo non disponibile", "Salva preferenze", "Stato effettivo", "Nessun blueprint da importare.",
       "Anteprima margine configurato", "Predefinito", "Preferenza salvata", "Obiettivo ambiente fisso"],
+    de: ["Komfortkorrektur", "Passt das Vorlaufwasser an, nicht den Raumthermostat.", "Empfehlungsmodus", "Raumkomfort",
+      "Basierend auf einem importierten Blueprint", "Dem Thermostat folgen", "Festes Ziel", "Aktuelles Raumziel",
+      "Komfortspanne (Totband)", "Innerhalb dieser Spanne ist keine Korrektur nötig.", "Erweitert",
+      "Korrektur, Wassergrenzen und Wartezeit", "Minimale Wasserkorrektur", "Maximale Wasserkorrektur",
+      "Minimale Vorlauftemperatur", "Maximale Vorlauftemperatur", "Wartezeit zwischen Korrekturen",
+      "Beispiel anhand des gezeigten Ziels und der Spanne; Sicherheitsgrenzen haben Vorrang.",
+      "Ziel nicht verfügbar", "Einstellungen speichern", "Tatsächlicher Status", "Kein Blueprint zum Importieren.",
+      "Vorschau der eingestellten Spanne", "Standard", "Einstellung gespeichert", "Festes Raumziel"],
   };
   const names = {
     en: ["Room start/stop", "Mild weather protection", "Hot water", "Solar surplus", "Preheat on tariff", "Learning guard", "Heating curve"],
     nl: ["Kamerregeling start/stop", "Pendelbeperking", "Slim warm water", "Zonneoverschot", "Voorverwarmen op tarief", "Bewaking leerfase", "Stooklijn synchroniseren"],
     fr: ["Marche/arrêt par température", "Protection mi-saison", "Eau chaude", "Surplus solaire", "Préchauffage selon le tarif", "Protection pendant l’apprentissage", "Courbe de chauffe"],
     it: ["Avvio/arresto per temperatura", "Protezione clima mite", "Acqua calda", "Surplus solare", "Preriscaldamento per tariffa", "Protezione apprendimento", "Curva climatica"],
+    de: ["Start/Stopp nach Temperatur", "Schutz bei mildem Wetter", "Warmwasser", "Solarüberschuss", "Vorheizen nach Tarif", "Lernschutz", "Heizkurve"],
   };
   const list = ["room_temp_climate_start_stop", "mild_weather_turnover_guard", "smart_hot_water", "solar_boost",
     "cheap_hours_preheat", "learning_phase_guard", "p1p2_curve_sync"];
@@ -249,12 +262,16 @@
     it: ["Obiettivo ambiente", "Margine di commutazione", "Soglia esterna", "Tempo minimo di mantenimento", "Strategia acqua calda", "Aumento extra",
       "Temperatura ambiente massima", "Correzione acqua con surplus solare", "Carica minima della batteria", "Limite di picco", "Tolleranza prelievo dalla rete",
       "Aumento temperatura ambiente", "Punto esterno freddo", "Punto esterno mite", "Obiettivo acqua al punto freddo", "Obiettivo acqua al punto mite"],
+    de: ["Raumziel", "Schaltspanne", "Außenschwelle", "Minimale Haltezeit", "Warmwasserstrategie", "Zusätzliche Anhebung",
+      "Maximale Raumtemperatur", "Wasserkorrektur bei Solarüberschuss", "Minimale Batterieladung", "Spitzenlimit", "Toleranz für Netzbezug",
+      "Anhebung der Raumtemperatur", "Kalter Außenpunkt", "Milder Außenpunkt", "Wasserziel am kalten Punkt", "Wasserziel am milden Punkt"],
   };
   const permissions = {
     en: ["Ask", "Automatic", "Equipment permissions are managed separately in Control."],
     nl: ["Vragen", "Automatisch", "Toestemming voor bediening stel je apart in onder Regeling."],
     fr: ["Demander", "Automatique", "L’autorisation de commande se règle séparément dans Pilotage."],
     it: ["Chiedi", "Automatico", "I permessi di controllo si gestiscono separatamente in Controllo."],
+    de: ["Fragen", "Automatisch", "Steuerungsberechtigungen werden separat unter Steuerung verwaltet."],
   };
   const detail = `[data-profile-form] input,[data-profile-form] button,[data-profile-form] select{max-width:100%}
     [data-profile-form] .pf-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:12px;border:1px solid var(--divider-color,#dce7ef);border-radius:11px}
@@ -323,6 +340,8 @@
         nl: ["Voorgestelde ingreep", "Goedkeuren", "Weigeren", "Terug naar de oorspronkelijke waarde", "Nu", "Nieuw", "Antwoord vóór", "Technische details", "Aan", "Uit"],
         fr: ["Changement proposé", "Approuver", "Refuser", "Retour à la valeur d’origine", "Actuel", "Nouveau", "Répondre avant", "Détails techniques", "Marche", "Arrêt"],
         it: ["Modifica proposta", "Approva", "Rifiuta", "Ritorno al valore originale", "Ora", "Nuovo", "Rispondi entro", "Dettagli tecnici", "Acceso", "Spento"]
+      ,
+        de: ["Vorgeschlagene Änderung", "Genehmigen", "Ablehnen", "Rückkehr zum ursprünglichen Wert", "Jetzt", "Neu", "Antworten bis", "Technische Details", "Ein", "Aus"]
       };
       const words = table[language] || table.en;
       const make = (tag, text, css, parent = box) => {
@@ -351,6 +370,8 @@
         nl: ["Aanvraag verlopen. Bekijk het huidige voorstel.", "Antwoord niet bevestigd. Controleer de huidige status.", "Vernieuwen"],
         fr: ["Demande expirée. Vérifiez la proposition actuelle.", "Réponse non confirmée. Vérifiez l’état actuel.", "Actualiser"],
         it: ["Richiesta scaduta. Verifica la proposta attuale.", "Risposta non confermata. Verifica lo stato attuale.", "Aggiorna"]
+      ,
+        de: ["Anfrage abgelaufen. Prüfe den aktuellen Vorschlag.", "Antwort nicht bestätigt. Prüfe den aktuellen Status.", "Aktualisieren"]
       })[language] || ["Request expired.", "Answer not confirmed.", "Refresh"];
       const unavailable = index => {
         if (!this.contains(box)) return;
@@ -519,7 +540,8 @@
           add(section, "h3", title);
           return section;
         };
-        const modeTitle = canRequest ? ({nl:"Regelmodus",fr:"Mode de commande",it:"Modalità di controllo"}[language] || "Control mode") : text[2];
+        const modeTitle = canRequest ? ({nl:"Regelmodus",fr:"Mode de commande",it:"Modalità di controllo",
+        de:"Steuerungsmodus"}[language] || "Control mode") : text[2];
         const modem = panel(modeTitle, form, true);
         const mode = field("select", "", modem);
         mode.setAttribute("aria-label", "Mode");
@@ -559,12 +581,16 @@
             nl: "Kies een vast kamerdoel. Kies Vragen om de wijziging en het herstel apart goed te keuren, of kies Automatisch. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
             fr: "Choisissez une consigne fixe. Choisissez Demander pour approuver séparément le réglage et le retour, ou Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
             it: "Scegli una temperatura fissa. Scegli Chiedi per approvare separatamente la modifica e il ripristino, oppure Automatico. Conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
+          ,
+            de: "Wähle eine feste Temperatur. Wähle Fragen, um Änderung und Rücksetzung einzeln zu genehmigen, oder Automatisch. Bestätige unter Steuerung nach 14 Tagen Beraten und der Prüfung der Rückmeldung des Geräts."
           };
           const guide = {
             en: ["Save Ask or Automatic, then refresh to review the paired device and authorize this function. Ask shows each change for your approval.", "Pause new adjustments during learning. Two fresh clear readings allow them to resume."],
             nl: ["Sla Vragen of Automatisch op en vernieuw. Controleer het gekoppelde toestel en geef deze functie toestemming. Bij Vragen keurt u elke ingreep zelf goed.", "Pauzeer nieuwe ingrepen tijdens het leren. Na twee actuele metingen zonder leerfase mag de regeling hervatten."],
             fr: ["Enregistrez Demander ou Automatique et actualisez. Vérifiez l’appareil et autorisez cette fonction. Avec Demander, vous approuvez chaque changement.", "Suspendre les réglages pendant l’apprentissage. Deux relevés hors apprentissage autorisent la reprise."],
             it: ["Salva Chiedi o Automatico e aggiorna. Verifica il dispositivo e autorizza la funzione. Con Chiedi approvi ogni modifica.", "Pausa durante l’apprendimento. Due letture recenti fuori dalla fase di apprendimento consentono la ripresa."]
+          ,
+            de: ["Speichere Fragen oder Automatisch und aktualisiere. Prüfe das Gerät und gib die Funktion frei. Mit Fragen genehmigst du jede Änderung.", "Pause während des Lernens. Zwei aktuelle Messwerte außerhalb der Lernphase erlauben die Fortsetzung."]
           };
           add(modem, "small", isTrim ? note[language] || note.en : (guide[language] || guide.en)[guard ? 1 : 0]);
         } else add(modem, "small", w[6]);
@@ -586,7 +612,8 @@
           const label = add(home, "label");
           label.className = "pf-row";
           wrappers[k] = label;
-          const quiet = {en:"Quiet hours",nl:"Stille uren",fr:"Heures silencieuses",it:"Ore silenziose"};
+          const quiet = {en:"Quiet hours",nl:"Stille uren",fr:"Heures silencieuses",it:"Ore silenziose",
+          de:"Ruhezeiten"};
           const fieldName = k === "quiet_hours" ? (quiet[language] || quiet.en) + " · 22:00-06:00 / off" : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
           const title = add(label, "span", fieldName + (unit ? " (" + unit + ")" : ""));
           if (isTrim && k === "deadband") add(title, "small", text[9]).style.display = "block";
@@ -683,6 +710,8 @@
             nl: ["Automatische regeling toestaan", "Automatische regeling stoppen", "Stop aangevraagd · wacht op bevestigd herstel", "Adviesdagen", "Vernieuw om de controles te bekijken", "Doel", "Terugmelding"],
             fr: ["Autoriser le contrôle automatique", "Arrêter le contrôle automatique", "Arrêt demandé · retour à confirmer", "Jours de conseil", "Actualisez pour vérifier", "Cible", "Retour"],
             it: ["Autorizza il controllo automatico", "Ferma il controllo automatico", "Arresto richiesto · attesa del ripristino", "Giorni di consiglio", "Aggiorna per verificare", "Destinazione", "Riscontro"]
+          ,
+            de: ["Automatische Steuerung freigeben", "Automatische Steuerung stoppen", "Stopp angefordert · warte auf Rücksetzung", "Tage Beraten", "Zum Prüfen aktualisieren", "Ziel", "Rückmeldung"]
           };
           const a = actions[language] || actions.en, info = row.function || {};
           const review = panel(name(feature), form, true);
@@ -697,6 +726,8 @@
             nl: ["Leeftijd toestelmeting bij vernieuwen", "Gemeld schrijfbudget", "Controleer het toestel en de onafhankelijke sensor. Koppel de gateway voor ondertekende metingen en wacht op twee nieuwe metingen.", "Controleer de terugmelding, het herstelbudget en de oorspronkelijke waarde vóór lokaal herstel.", "Vast tarief · alleen efficiëntie", "Gebruik een actuele voorspelling, gemeten COP en een plan binnen je comfortgrenzen."],
             fr: ["Âge du relevé à l’actualisation", "Budget d’écriture signalé", "Vérifiez l’appareil et le capteur indépendant. Reliez la passerelle signée et attendez deux nouveaux relevés.", "Vérifiez le retour, le budget et la valeur initiale avant la remise en état locale.", "Tarif fixe · efficacité uniquement", "Vérifiez les prévisions, le COP mesuré et les limites de confort."],
             it: ["Età della misura all’aggiornamento", "Scritture disponibili segnalate", "Verifica dispositivo e sensore indipendente. Collega il gateway per le misure firmate e attendi due nuove letture.", "Prima del ripristino locale verifica il riscontro, il budget e il valore iniziale.", "Tariffa fissa · solo efficienza", "Verifica previsioni aggiornate, COP misurato e limiti di comfort."]
+          ,
+            de: ["Alter der Messung bei der Aktualisierung", "Gemeldete verfügbare Schreibvorgänge", "Prüfe Gerät und unabhängigen Sensor. Verbinde das Gateway für signierte Messungen und warte auf zwei neue Messwerte.", "Prüfe vor der lokalen Rücksetzung Rückmeldung, Budget und Ausgangswert.", "Fester Tarif · nur Effizienz", "Prüfe aktuelle Vorhersagen, gemessenen COP und Komfortgrenzen."]
           };
           const h = help[language] || help.en;
           const backend = {p1p2:"P1/P2 MQTT", espaltherma_v2:"ESPAltherma v2", onecta:"Onecta"}[info.backend];
@@ -716,6 +747,8 @@
             nl: ["Controleer en bevestig deze functie", "Wacht op onafhankelijke toestelmetingen", "Controleer de voorwaarden en adviesdagen", "Een andere regeling gebruikt dit doel", "Actief toezicht", "Leerfase bezig", "Controleer het doel en de terugmeldsensor", "Een ingreep wacht op uw antwoord", "Ingreep geweigerd"],
             fr: ["Vérifiez et confirmez cette fonction", "Relevés indépendants attendus", "Vérifiez les conditions et les jours de conseil", "Une autre commande utilise cette cible", "Surveillance", "Apprentissage en cours", "Vérifiez la cible et le capteur", "Un changement attend votre réponse", "Changement refusé"],
             it: ["Verifica e conferma la funzione", "In attesa di misure indipendenti", "Controlla i requisiti e i giorni di consiglio", "Un altro controllo usa questa destinazione", "Monitoraggio", "Apprendimento in corso", "Controlla la destinazione e il sensore", "Una modifica attende la tua risposta", "Modifica rifiutata"]
+          ,
+            de: ["Funktion prüfen und bestätigen", "Warte auf unabhängige Messungen", "Prüfe die Voraussetzungen und die Tage Beraten", "Eine andere Steuerung nutzt dieses Ziel", "Überwachung", "Lernphase läuft", "Prüfe Ziel und Sensor", "Eine Änderung wartet auf deine Antwort", "Änderung abgelehnt"]
           };
           const pos = {awaiting_consent:0, qualification_required:1, fresh_reports_required:1,
             waiting_for_independent_report:1, readiness_required:2, competing_owner:3, resource_in_use:3,

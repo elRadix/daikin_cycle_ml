@@ -269,7 +269,10 @@ async def test_room_note_in_configure(hass: HomeAssistant, monkeypatch: pytest.M
     assert tracker.room_note("en") == ""
     monkeypatch.setattr(tracker, "_room_target_mismatch", lambda: True)
     assert tracker.room_note("nl").startswith("\u26a0\ufe0f De binnentemperatuursensor is een gemiddelde")
-    assert tracker.room_note("de-CH") == "\u26a0\ufe0f " + control.ROOM_NOTE["en"]
+    # #1416: German has its own note now (region suffix ignored); a language
+    # without a table still falls back to English.
+    assert tracker.room_note("de-CH") == "\u26a0\ufe0f " + control.ROOM_NOTE["de"]
+    assert tracker.room_note("es-ES") == "\u26a0\ufe0f " + control.ROOM_NOTE["en"]
     assert tracker.room_note("") == tracker.room_note("en")
     hass.config.language = "fr"
     from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLOptionsFlow

@@ -20,7 +20,7 @@
       out: "Außen", room: "Raum", hp: "Wärmepumpe", sup: "Vorlauf", ret: "Rücklauf", floor: "Fußbodenspeicher",
       rad: "Heizkörper", fc: "Gebläsekonvektor", walls: "Wärmeverlust", pv: "PV-Module", in_: "Wärmepumpe", loses: "Wärmeverlust", solar: "Solarstrom",
       bal_c: "Boden lädt", bal_d: "Boden gibt Wärme ab", bal_s: "Im Gleichgewicht", bal_cw: "Haus wird wärmer", bal_dw: "Haus kühlt ab",
-      t_ua: "Wärmeverlust", t_peak: "Spitzenlast", t_keeps: "Hält warm", t_dd: "Gradtage", t_pv: "Aus PV", grid: "Netz",
+      t_ua: "Wärmeverlust", t_peak: "Spitzenlast", t_keeps: "Hält warm", t_dd: "Gradtage", t_pv: "Aus PV", grid: "Geschätzter Netzbezug:",
       share: "{p} % des Wärmepumpenstroms aus PV", tap: "Tippe für eine Erklärung auf einen Teil des Hauses", close: "Schließen", h: "{h} h",
       to_floor: "Fußbodenheizung", to_rad: "Heizkörper", to_fc: "Gebläsekonvektoren", and: " und ",
       p_hp: "Aktuelle Wärmeleistung {heat} kW bei {flow} l/min Durchfluss und {dt} K Spreizung.", p_buh: " Der Heizstab unterstützt den Betrieb.",
@@ -41,8 +41,8 @@
       p_out: "Außen {out} °C. Über {limit} °C entfällt der Heizbedarf. Über {turn} °C liefert selbst die niedrigste Verdichterdrehzahl zu viel Wärme und das Gerät taktet. Gradtage heute: {dd}.",
       p_pv_none: "Der PV-Leistungssensor liefert derzeit keinen Wert.", p_pv_dark: "Die PV-Anlage liefert derzeit keinen Strom.",
       p_pv_off: "Die PV-Anlage liefert {pv} kW und die Wärmepumpe ist aus. Mit Heizung oder Warmwasserbereitung kannst du jetzt Solarenergie speichern.",
-      p_pv: "Die PV-Anlage liefert {pv} kW, die Wärmepumpe benötigt {el} kW. Solarstrom kann bis zu {share} % davon decken{grid}. Andere Verbraucher im Haus bleiben unberücksichtigt.",
-      p_pv_grid: ", {g} kW kommen aus dem Netz",
+      p_pv: "Die PV-Anlage liefert {pv} kW, die Wärmepumpe benötigt {el} kW: Die Sonne kann bis zu {share} % davon decken. Andere Verbraucher im Haus bleiben unberücksichtigt.",
+      p_pv_grid: "Geschätzter Netzbezug der Wärmepumpe: {g} kW.",
       today: "Heute",
       t_today: "Heute bisher: Verbrauch / Prognose",
       today_line: "Heute voraussichtlich {day} kWh · morgen {tm} kWh (COP {cop})",
@@ -50,7 +50,7 @@
       p_today_err: "Die Prognose für den Folgetag wich in den letzten 14 Tagen im Mittel um {e} % ab.",
       src_persistence: "Prognose anhand des heutigen Wetters", src_forecast: "Prognose vom Wetterdienst",
       wx_none: "Keine Wettervorhersage eingerichtet. Für den Rest des Tages und morgen gilt das heutige Wetter. Füge z. B. Open-Meteo Enhanced kostenlos ohne Konto oder API-Schlüssel hinzu und wähle die Wetterentität unter Konfigurieren → Gebäudeprofil → Wettervorhersage.", wx_err: "Wettervorhersage ({e}) nicht abrufbar. Die Prognose verwendet das heutige Wetter.",
-      conf_learning: "Lernphase", conf_low: "niedrig", conf_medium: "mittel", conf_high: "hoch",
+      conf_learning: "Lernphase", conf_low: "niedrig", conf_medium: "mittel", conf_high: "hoch", p_keeps_house: " Das Haus hält den Raum noch etwa {d} innerhalb von 1 °C.", p_floor_s: " Zugeführte und verlorene Wärme sind ungefähr im Gleichgewicht."
     },
     en: {
       out: "Outside", room: "Room", hp: "Heat pump", sup: "Leaving water", ret: "Return water", floor: "Floor battery",

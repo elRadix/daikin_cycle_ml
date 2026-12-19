@@ -198,7 +198,8 @@
       + trial(attrs, id, t, f) + `</li>`).join("");
     return `<ul class="bps">${items}</ul><div class="note">${link(GUIDE, "📘 " + nativeLabel(lang), "")}</div>`;
   }
-  const nativeLabel = (lang) => ({nl:"Ingebouwde regeling", fr:"Commande intégrée", it:"Controllo integrato"}[lang] || "Native control");
+  const nativeLabel = (lang) => ({nl:"Ingebouwde regeling", fr:"Commande intégrée", it:"Controllo integrato",
+  de:"Integrierte Steuerung"}[lang] || "Native control");
 
   /* #596: the forecast trim advice (opt-in): on / off, the advice, its drivers, the shadow comparison */
   function forecast(m, t, f, ui) {

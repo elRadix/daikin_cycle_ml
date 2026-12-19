@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.8] - Unreleased
+
+### Added
+
+- German (de) texts for savings, solar, heat-pump-or-boiler and the new alert types; German entity names are recognised. (#1416)
+
 ## [1.9.5] - 2026-12-15
 
 ### Changed

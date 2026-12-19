@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.28.1] - Unreleased
+
+### Added
+
+- German (de) texts for control, safety, advice, live history and settings; German entity names for control and savings are recognised. (#1416)
+
 ## [1.28.0] - Unreleased
 
 - Open native control from Efficiency. Keep existing settings visible without importing files or overwriting automations.

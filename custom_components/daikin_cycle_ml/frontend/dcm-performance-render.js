@@ -19,7 +19,7 @@
       room_none: "Ergänze die maximale Heizleistung für diesen Betriebspunkt im Modellprofil, um die Reserve in kW zu sehen.",
       miss_hc: "Maximale Heizleistung unbekannt – im Modellprofil ergänzen", miss_el: "Maximale Heizleistung und Nenn-COP erforderlich", miss_f: "Drehzahlbereich noch unbekannt",
       nearest: "Nächster Punkt: {from} · Ergänze einen Punkt näher an {out} °C / {lwt} °C",
-      v_idle: "Verdichter aus. Die Anzeigen werden beim nächsten Lauf aktualisiert.", v_defrost: "Abtauung läuft. Die Auslastung erscheint wieder im Heizbetrieb.",
+      v_idle: "Verdichter aus. Die Anzeigen werden beim nächsten Lauf aktualisiert.", v_defrost: "Abtauung: Die Bewertung der Heizung ist pausiert. Die Live-Werte bleiben sichtbar.",
       v_no_limits: "Noch keine Grenzwerte für dieses Modell. Ergänze maximale Heizleistungen oder den Drehzahlbereich im Modellprofil.",
       v_at_limit: "Am Limit: Trotz maximaler Drehzahl bleibt der Vorlauf mehr als 2 K unter Soll. Eine niedrigere Heizkurve erhöht verfügbare Leistung und COP.",
       v_at_limit_buh: "Am Limit und Heizstab aktiv. Eine niedrigere Heizkurve erhöht verfügbare Leistung und COP.",
@@ -39,7 +39,7 @@
       f_seen: "Maximum = höchste bisher beobachtete Drehzahl",
       el_est: "Schätzung (maximale Heizleistung ÷ COP)",
       v_buh_on: "Der Heizstab ist trotz Leistungsreserve aktiv. Der Daikin-Regler entscheidet darüber. Prüfe Bivalenztemperatur, Startverzögerung, Abtauung und Notbetrieb.",
-      states: { heating: "Heizen", dhw: "Warmwasser", off: "Aus" },
+      states: { heating: "Heizen", dhw: "Warmwasser", off: "Aus" }, settings: "Einstellungen", v_data_missing: "Die Live-Daten sind unvollständig. Die Leistung lässt sich noch nicht bewerten.", buh_reported: "Der Heizstab ist in Betrieb.", v_speed_unconfirmed: "Warte auf die im selben Zeitraum gemessene Verdichterdrehzahl, um die Heizgrenze zu bewerten.", v_heating_only: "Heizkurvenempfehlungen gibt es nur während der Raumheizung."
     },
     en: {
       settings: "Settings",

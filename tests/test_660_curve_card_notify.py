@@ -39,7 +39,9 @@ def test_message_in_every_language() -> None:
     _t, b = ca.message({**RES, "current_curve": {"low_lwt_c": 35.0, "high_lwt_c": 25.0}}, "nl")
     assert "nu 35 / 25 °C" in b and "40 dagen" in b
     assert ca.message(RES, "fr")[0] == "Conseil loi d'eau" and ca.message(RES, "it")[0] == "Consiglio curva climatica"
-    assert ca.message(RES, "de") == ca.message(RES, "en")
+    # #1416: German has its own text now; a language without one falls back to English.
+    assert ca.message(RES, "de")[0] == "Empfehlung zur Heizkurve" and "38 °C bei -10 °C außen" in ca.message(RES, "de")[1]
+    assert ca.message(RES, "es") == ca.message(RES, "en")
 
 
 class _Db:

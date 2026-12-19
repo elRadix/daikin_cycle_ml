@@ -100,6 +100,7 @@
     nl: ["Live tijdlijn","Volgt nu","Historisch venster","Eerder","Later","Terug naar nu","Naar gebeurtenis","Geen vastgelegde gebeurtenissen in de afgelopen 24 uur.","Dit venster valt buiten de bewaarde geschiedenis.","Kies een gemeten punt","Gemeten punt","Einde niet vastgelegd"],
     fr: ["Chronologie en direct","Suit le direct","Période passée","Plus tôt","Plus tard","Retour au direct","Aller à un événement","Aucun événement enregistré dans les dernières 24 heures.","Cette période est hors de l’historique conservé.","Choisir un point mesuré","Point mesuré","Fin non enregistrée"],
     it: ["Cronologia in diretta","Segue il presente","Intervallo passato","Prima","Dopo","Torna al presente","Vai a un evento","Nessun evento registrato nelle ultime 24 ore.","Intervallo fuori dallo storico conservato.","Seleziona un campione registrato","Campione registrato","Fine non registrata"],
+    de: ["Live-Verlauf","Folgt der Gegenwart","Vergangener Zeitraum","Früher","Später","Zurück zur Gegenwart","Zu einem Ereignis springen","Keine Ereignisse in den letzten 24 Stunden.","Zeitraum außerhalb des gespeicherten Verlaufs.","Einen gespeicherten Messwert wählen","Gespeicherter Messwert","Ende nicht aufgezeichnet"],
   };
   function renderTimeline(m, t, f, ui) {
     const w = m.win, esc = P.data.esc, L = LT[m.lang] || LT.en;

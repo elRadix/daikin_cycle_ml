@@ -29,7 +29,7 @@ from tests.test_native_cards_responsive import _playwright
 
 pytestmark = pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
 SHOTS = Path(tempfile.gettempdir()) / "dcm-advice-shots"
-LANGS = ["en", "nl", "fr", "it"]
+LANGS = ["en", "nl", "fr", "it", "de"]
 
 
 async def _advice_state(hass: HomeAssistant) -> tuple[dict[str, Any], str]:

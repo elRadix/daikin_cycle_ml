@@ -33,7 +33,7 @@
     de: {
       setup: "Einrichtung", back: "Zurück zur Karte", card: "Karte", integration: "Integration", model: "Modell", missing_n: "{n} zu prüfen",
       ctl: { manual: "Manuelle Steuerung", blueprint: "Steuerung durch {n} Blueprints", external: "Extern geändert", mixed: "Blueprint und manuelle Eingriffe" }, ctl_title: "Wer steuert die Wärmepumpe?",
-      names: { daily_summary: "Tageszusammenfassung", efficiency: "Effizienz", performance: "Leistung", reports: "Berichte", building: "Gebäude" },
+      names: { daily_summary: "Tageszusammenfassung", efficiency: "Effizienz", performance: "Leistung", reports: "Berichte", building: "Gebäude", planner: "Planer" },
       sec: { data: "Daten der Karte", rules: "Regeln und Kennzahlen", settings: "Einstellungen", docs: "Dokumentation", help: "Hilfe und Fehlerberichte" },
       st: { ok: "OK", optional: "Optional", warn: "Prüfen", missing: "Fehlt" },
       ck: { source: "ESPAltherma-Quelle", water: "Wassertemperaturen", flow: "Wasserdurchfluss", outdoor: "Außentemperatur", power: "Leistungsmesser",
@@ -50,13 +50,13 @@
         good_dt_k: "Gutes ΔT ab", target_cycles: "Zieltakte pro Tag", pendulum_day: "Taktwarnung ab (Takte/Tag)", cycles_stored: "Gespeicherte Takte",
         comfort: "Komfortbereich", cop_source: "COP-Quelle", datasheet: "Datenblatt", rps_threshold: "Verdichter ein ab", rps_learned: "Erlernter Drehzahlbereich",
         phases: "Netzphasen", buh_kw: "Heizstabstufen", scheme: "Gradtagsverfahren", days: "Gespeicherte Tage", first_day: "Erster Tag",
-        last_final_day: "Letzter abgeschlossener Tag", heat_loss_days: "Stabile Tage", published: "Wärmeverlust verfügbar", method: "Verfahren", room_source: "Quelle der Raumtemperatur" },
+        last_final_day: "Letzter abgeschlossener Tag", heat_loss_days: "Stabile Tage", published: "Wärmeverlust verfügbar", method: "Verfahren", room_source: "Quelle der Raumtemperatur", price_kind: "Strompreis", price_hours: "Stunden mit Preis", house_plan: "Hausplan bereit" },
       yes: "ja", no: "nein", dflt: "Standard {v}", none: "keine", save: "Speichern", saving: "Wird gespeichert…", saved: "Gespeichert. Die Integration lädt neu.",
       nochange: "Keine Änderungen.", failed: "Nicht gespeichert: {msg}", admin: "Nur Administratoren können diese Einstellungen ändern.", where: "Auch unter Einstellungen → Geräte & Dienste → Daikin Cycle ML → Konfigurieren.",
       loading: "Wird geladen…", noentry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", err: "Nicht verfügbar: {msg}",
       doc: { guide: "Anleitung zur Karte", ml: "Takte und Qualität", entities: "Sensoren und Dienste", config: "Konfiguration", models: "Modellkompatibilität",
         faq: "Häufige Fragen", reports: "Berichte", building: "Gebäude", trouble: "Fehlerbehebung" },
-      issue: "Problem melden", issue_hint: "Öffnet einen Fehlerbericht mit vorausgefüllter Karte, Versionen und Modell. Füge die folgenden Diagnosedaten hinzu.",
+      issue: "Problem melden", issue_hint: "Öffnet einen Fehlerbericht mit vorausgefüllter Karte, Versionen und Modell. Füge die folgenden Diagnosedaten hinzu.", sv: "{p} % Energie {per}", sv_per: {"month": "diesen Monat", "season": "diese Heizperiode"}, sv_title: "Gegenüber deiner Referenz bei gleichem Wetter (Karte Berichte, Registerkarte Einsparung)", so: "{p} % grün {per}", so_title: "Strom der Wärmepumpe aus deinen Solarmodulen, direkt oder über die Batterie (Karte Berichte, Registerkarte Solar)"
     },
     en: {
       setup: "Setup", back: "Back to the card", card: "Card", integration: "Integration", model: "Model", missing_n: "{n} to check",
@@ -225,6 +225,18 @@
         model_code: "Dal codice del modello: {v} L", home_assistant: "Da Home Assistant: {v}" },
       rl: { solar_hours: "Ore con previsione solare", export_price: "Prezzo di immissione", tank_litres: "Bollitore ACS" },
       ha: { energy: "Impostazioni dashboard Energia", configure: "Configura → Energia", rescan: "Cerca di nuovo", rescanning: "Ricerca…" }, diag: "Controlli e diagnostica", tab: "Le impostazioni del pianificatore sono nella sua scheda Impostazioni.", tab_btn: "Apri la scheda Impostazioni",
+    },
+    de: {
+      ck: { import_price: "Bezugspreis", export_price: "Einspeisevergütung", solar: "Solarprognose", tank: "Warmwasserspeicher" },
+      hint: { import_price: "Kein Preis gefunden: Der Plan kann keine günstigen Stunden wählen. Füge im Energie-Dashboard einen Preis hinzu oder stelle unten einen ein.",
+        export_price: "Nicht gefunden: Sonnenstunden gelten für Warmwasser nicht als günstiger.",
+        solar: "Keine Solaranlage im Energie-Dashboard: Der Plan nutzt nur die Preise.",
+        solar_fc: "Solarertrag gefunden, aber keine Solarprognose im Energie-Dashboard: Der Plan sieht die Sonnenstunden nicht.",
+        tank: "Speichergröße nicht gefunden: Es werden {v} L angenommen. Gib die Liter unten an (0 = aus dem Modellcode).", off: "Ausgeschaltet unter Konfigurieren → Energie." },
+      src: { energy_dashboard: "Aus dem Energie-Dashboard: {v}", integration: "Über die Integration gefunden: {v}", user: "Eingestellt unter Konfigurieren → Energie: {v}",
+        model_code: "Aus dem Modellcode: {v} L", home_assistant: "Aus Home Assistant: {v}" },
+      rl: { solar_hours: "Stunden mit Solarprognose", export_price: "Einspeisevergütung", tank_litres: "Warmwasserspeicher" },
+      ha: { energy: "Einstellungen des Energie-Dashboards", configure: "Konfigurieren → Energie", rescan: "Erneut suchen", rescanning: "Suche…" }, diag: "Steuerungen und Diagnose", tab: "Die Einstellungen des Planers stehen in seiner Registerkarte Einstellungen.", tab_btn: "Registerkarte Einstellungen öffnen",
     },
   };
   for (const [lang, e] of Object.entries(ENERGY)) {

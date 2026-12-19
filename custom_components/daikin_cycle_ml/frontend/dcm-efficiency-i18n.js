@@ -16,7 +16,7 @@
       defrost: "Abtauung", buh: "Heizstab", cop10: "COP · 10-min-Mittel", elec: "elektrisch", heat_out: "Wärme",
       heat_note: "Wärme aus Durchfluss × (R1T − R4T), ohne Heizstab.",
       tracker: "Sollwertvergleich", target: "Sollwert", mean10: "Vorlauf · 10 min", gap: "Abweichung", speed: "Drehzahl",
-      ch_water: "Wassertemperaturen", ch_compressor: "Verdichter", ch_hydraulics: "Durchfluss und ΔT", ch_comfort: "Komfort · 24 h",
+      ch_water: "Wassertemperaturen", ch_compressor: "Verdichter", ch_hydraulics: "Durchfluss und ΔT", ch_comfort: "Komfort",
       ch_liquid: "Flüssiges Kältemittel − Vorlauf", lwt: "Vorlauf", ret: "Rücklauf", setpoint: "Sollwert",
       rps: "U/s", power: "Leistung W", flow: "Durchfluss l/min", dt: "ΔT K", min_flow: "Mindestdurchfluss", design_dt: "Soll {dt} K",
       room: "Raum", room_sp: "Raumsollwert", outdoor: "Außen", start: "Start", stop: "Stopp",
@@ -88,7 +88,7 @@
         "Blueprints sind Home-Assistant-Automatisierungen für Vorlaufkorrektur, Heizbetrieb oder Flüsterbetrieb. Sie melden jede Änderung an Daikin Cycle ML. Hier siehst du die Bewertung: Stabilisierung, gut, beobachten oder handeln.",
         "Bei gleicher Aufgabe behält der länger aktive Blueprint die Kontrolle, der andere pausiert. Aktivierst du hier einen Blueprint, werden widersprüchliche Blueprints ausgeschaltet.",
         "Ändere gesteuerte Einstellungen direkt im Blueprint. Ein manueller Eingriff löst eine Warnung aus und erscheint hier.",
-      ],
+      ], tab_today_short: "Heute", pt_band_short: "Mittelwert, gemessen im stabilen Heizbetrieb in diesem Außentemperaturbereich.", pt_hour_title: "Heizstunde", pt_close_button: "Punktdetails schließen", cop_hour_pick: "Wähle einen Balken, um die Messwerte zu sehen", cop_hour_partial: "laufende Stunde", cop_hour_rollup: "Stundenzusammenfassung, kein Live-Wert.", c2_adv: "Empfohlene Kurve (deine Tage)", c2_cur: "Aktuelle Kurve des Geräts", c2_cool: "Tag: Raum zu kühl", c2_ok: "Tag: Raum OK", c2_warm: "Tag: Raum zu warm", c2_conf: { measured: "gemessen", interpolated: "interpoliert", extrapolated: "hochgerechnet" }, c2_txt: "Empfohlene Kurve: {lo}° bei {la}° außen, {hi}° bei {ha}° außen, aus {d} Tagen{now}. Stelle sie in den Vor-Ort-Einstellungen [1-00]..[1-03] ein.", c2_now: "; das Gerät steht auf {clo}° / {chi}°", c2_wait: "Empfohlene Kurve: nach 14 Heiztagen in 3 Außentemperaturbereichen ({d} bisher)."
     },
     en: {
       title: "Efficiency", subtitle: "Water temperature · COP · heating curve",

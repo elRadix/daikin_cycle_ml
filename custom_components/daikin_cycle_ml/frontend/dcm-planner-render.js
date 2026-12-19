@@ -229,12 +229,15 @@
       "Voir qui pilote", "État du pilotage natif", "Guide de mise en service"],
     it: ["Controllo integrato spento", "Nativo Ask", "Nativo Act", "Stato del controllo non disponibile", "I consigli non sono comandi.",
       "Vedi chi controlla", "Stato del controllo integrato", "Guida alla messa in servizio"],
+    de: ["Integrierte Steuerung aus", "Nativ Fragen", "Nativ Handeln", "Steuerungsstatus nicht verfügbar", "Empfehlungen sind keine Befehle.",
+      "Sehen, wer steuert", "Status der integrierten Steuerung", "Anleitung zur Inbetriebnahme"],
   };
 
   function nativePresentation(m) {
     const words = nativeCopy[m.lang] || nativeCopy.en, state = P.control?.nativeStatus(m);
     const mode = P.control?.overallMode?.(state) || state?.mode || "unknown";
-    const advice = ({en:"Native Advise", nl:"Native advies", fr:"Conseil natif", it:"Consiglio integrato"})[m.lang] || "Native Advise";
+    const advice = ({en:"Native Advise", nl:"Native advies", fr:"Conseil natif", it:"Consiglio integrato",
+    de:"Integrierte Empfehlung"})[m.lang] || "Native Advise";
     return { mode, label: mode === "advise" ? advice : words[["off", "ask", "act", "unknown"].indexOf(mode)], advice: words[4],
       owner: words[5], heading: words[6], guide: words[7] };
   }
@@ -414,7 +417,8 @@
         ? `<div class="note" data-heating-schedule>${esc(m.heatingSchedule)}</div>` : "");
       if (info) {
         const labels = { en: "Sources and schedule", nl: "Bronnen en schema",
-          fr: "Sources et programme", it: "Fonti e programma" };
+          fr: "Sources et programme", it: "Fonti e programma" ,
+          de: "Quellen und Zeitplan" };
         h += `<details class="tlx planner-context" data-planner-context${m.plannerContextOpen ? " open" : ""}>`
           + `<summary>${esc(labels[m.lang] || labels.en)}</summary>${info}</details>`;
       }

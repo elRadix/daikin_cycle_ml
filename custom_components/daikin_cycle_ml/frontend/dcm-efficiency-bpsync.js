@@ -53,6 +53,7 @@
     nl: ["Open Planner & regeling", "NCO", "Planner staat niet in deze weergave. De vorige bediening staat hieronder."],
     fr: ["Ouvrir Planificateur et pilotage", "NCO", "Le Planificateur n’est pas dans cette vue. Les anciennes commandes sont ci-dessous."],
     it: ["Apri Pianificazione e controllo", "NCO", "La Pianificazione non è in questa vista. I comandi precedenti sono qui sotto."],
+    de: ["Planung und Steuerung öffnen", "NCO", "Die Planung ist in dieser Ansicht nicht enthalten. Frühere Befehle stehen unten."],
   };
 
   function plannerLink(lang) {

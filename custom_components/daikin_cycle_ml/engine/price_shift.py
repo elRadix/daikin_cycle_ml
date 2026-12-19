@@ -38,6 +38,8 @@ TEXTS = {
            "coast": "Roue libre {start}–{end} : heures chères, la maison vit sur la chaleur stockée."},
     "it": {"preheat": "Preriscaldo {start}–{end}: il calore costa meno ora (prezzo ÷ COP), {save} risparmiati oggi.",
            "coast": "Inerzia {start}–{end}: ore care, la casa vive del calore accumulato."},
+    "de": {"preheat": "Vorheizen {start}–{end}: Wärme ist jetzt günstiger (Preis ÷ COP), heute {save} gespart.",
+           "coast": "Trägheit {start}–{end}: teure Stunden, das Haus lebt von der gespeicherten Wärme."},
 }
 
 EFFICIENCY_TEXTS = {
@@ -49,6 +51,8 @@ EFFICIENCY_TEXTS = {
            "coast": "Roue libre {start}–{end} : le modèle prévoit que la chaleur stockée suffit."},
     "it": {"preheat": "Preriscaldo {start}–{end}: il modello prevede un orario migliore per rendimento o solare disponibile.",
            "coast": "Inerzia {start}–{end}: secondo il modello basta il calore accumulato."},
+    "de": {"preheat": "Vorheizen {start}–{end}: Das Modell erwartet eine bessere Zeit für Effizienz oder verfügbaren Solarstrom.",
+           "coast": "Trägheit {start}–{end}: Laut Modell reicht die gespeicherte Wärme."},
 }
 
 

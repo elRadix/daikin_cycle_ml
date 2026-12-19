@@ -42,8 +42,8 @@
     /* #547: today's expected electricity against what was used */
     heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento", "warmebedarfsprognose"],
     /* #574: who controls the heat pump (blueprints) */
-    control: ["control", "regeling", "pilotage", "controllo"],
-    savings: ["savings", "besparing", "economies", "risparmio"],   /* #639: gain per blueprint */
+    control: ["control", "regeling", "pilotage", "controllo", "steuerung"],
+    savings: ["savings", "besparing", "economies", "risparmio", "einsparung"],   /* #639: gain per blueprint */
     solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],   /* #641: the missed-solar advice */
     /* #596: forecast trim advice (opt-in, shadow mode) */
     recommended_lwt_trim: ["recommended_lwt_trim", "aanbevolen_lwt_correctie", "correction_lwt_recommandee", "correzione_lwt_consigliata", "empfohlene_vorlaufkorrektur"],

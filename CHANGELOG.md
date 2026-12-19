@@ -38,6 +38,12 @@ All notable changes to this project are documented here. The format is based on
 - Add German alerts, notifications, status reports and heating-curve advice. With
   notification language *auto*, a German Home Assistant now gets German messages
   with a decimal comma; *Deutsch* can also be chosen in Configure (#1416).
+- German for the 2.0 beta parts: the Planner card (every tab and the guided
+  tour), native control, safety and advice texts in Efficiency, Reports
+  savings / solar / heat-source texts, Energy, EMHASS, Comfort Trim and
+  alternative-route options, the new services and sensors, blueprint
+  notices and advice messages. German entity names are recognised by every
+  native card (#1416).
 - Manufacturer reference records (#1047): 968 Daikin ratings imported from
   seven documents (data books EEDEN17, EEDEN22, EEDEN22A, EEDEN25, sheet
   4D126945E, catalogue ECPEN27-500) with exact condition, regime (EN 14511,

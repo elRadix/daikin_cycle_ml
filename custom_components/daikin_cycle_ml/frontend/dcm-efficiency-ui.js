@@ -43,6 +43,11 @@
       "Giorni usati: {n}", "Totali di funzionamento e meteo", "Impostazioni attuali e consiglio", "Controlla la curva prima di modificarla",
       "Nessuna modifica effettuata", "Diagnostica qui", "Gestisci i blueprint nella Pianificazione", "Consulta qui la cronologia del controllo e la diagnostica.",
       "COP orario per modalità. Uno spazio vuoto indica una misura non disponibile.", "Consiglio a {v} esterni", "Temperatura ambiente obiettivo", "Intervallo COP orari"],
+    de: ["Daten von heute", "Wochenleistung", "COP je Zeitraum", "Heizkurvendaten",
+      "Vergleiche die Messpunkte mit der berechneten und der aktuellen Kurve, bevor du eine Einstellung änderst.",
+      "Verwendete Tage: {n}", "Betriebssummen und Wetter", "Aktuelle Einstellungen und Empfehlung", "Prüfe die Kurve, bevor du sie änderst",
+      "Keine Änderung vorgenommen", "Diagnose hier", "Blueprints in der Planung verwalten", "Hier findest du den Steuerungsverlauf und die Diagnose.",
+      "COP je Stunde und Betriebsart. Eine Lücke bedeutet, dass kein Messwert vorliegt.", "Empfehlung bei {v} außen", "Raumsolltemperatur", "Bereich der Stunden-COP"],
   };
   const names = ["today", "week", "period", "curve", "curveNote", "days", "operating", "settings", "review",
     "advice", "ctlKicker", "ctlTitle", "ctlNote", "hourNote", "atOutside", "roomTarget", "hourRange"];

@@ -35,6 +35,7 @@ TEXTS = {
     "nl": "Warm water boosten om {start} (buiten {t_out} °C, COP {cop}), dan heeft de opwarming van {reheat} (COP {cop_r}) weinig meer te doen: ongeveer {kwh} kWh minder stroom.",
     "fr": "Booster l'eau chaude à {start} (extérieur {t_out} °C, COP {cop}) : la chauffe de {reheat} (COP {cop_r}) n'aura presque plus rien à faire, environ {kwh} kWh d'électricité en moins.",
     "it": "Boost dell'acqua calda alle {start} (esterno {t_out} °C, COP {cop}): il riscaldamento delle {reheat} (COP {cop_r}) avrà poco da fare, circa {kwh} kWh di elettricità in meno.",
+    "de": "Warmwasser-Boost um {start} (außen {t_out} °C, COP {cop}): Das Aufheizen um {reheat} (COP {cop_r}) hat wenig zu tun, etwa {kwh} kWh weniger Strom.",
 }
 
 MOVE_TEXTS = {
@@ -42,6 +43,7 @@ MOVE_TEXTS = {
     "nl": "De warmwateropwarming van {reheat} (COP {cop_r}) verplaatsen naar {start} (buiten {t_out} °C, COP {cop}): ongeveer {kwh} kWh minder stroom, nog steeds één run.",
     "fr": "Déplacer la chauffe de l'eau chaude de {reheat} (COP {cop_r}) à {start} (extérieur {t_out} °C, COP {cop}) : environ {kwh} kWh d'électricité en moins, toujours une seule chauffe.",
     "it": "Spostare il riscaldamento dell'acqua calda delle {reheat} (COP {cop_r}) alle {start} (esterno {t_out} °C, COP {cop}): circa {kwh} kWh di elettricità in meno, sempre un solo ciclo.",
+    "de": "Das Warmwasser-Aufheizen von {reheat} (COP {cop_r}) auf {start} verschieben (außen {t_out} °C, COP {cop}): etwa {kwh} kWh weniger Strom, weiterhin ein einzelner Takt.",
 }
 
 

@@ -453,6 +453,7 @@
     nl: ["Warmwatertank", "Boileractiviteit vandaag", "Gemeten opwarming", "Laatst gemeten", "Volgend Daikin-tijdvak", "Voorstel van Planner", "Punten tonen schematijden, geen opwarmduur.", "De hoogste meting staat bovenaan.", "Warm water", "Tank, Daikin-schema en gemeten activiteit"],
     fr: ["Ballon d’eau chaude", "Activité du ballon aujourd’hui", "Chauffe mesurée", "Dernière mesure", "Prochain horaire Daikin", "Suggestion du planificateur", "Les repères indiquent les heures du programme, pas la durée de chauffe.", "La valeur la plus élevée apparaît en haut.", "Eau chaude", "Ballon, programme Daikin et chauffe mesurée"],
     it: ["Serbatoio dell’acqua calda", "Attività del bollitore oggi", "Riscaldamento misurato", "Ultima misura", "Prossimo orario Daikin", "Suggerimento del Planner", "I marcatori indicano gli orari programmati, non la durata del riscaldamento.", "Il valore più alto appare in alto.", "Acqua calda", "Serbatoio, programma Daikin e attività misurata"],
+    de: ["Warmwasserspeicher", "Speicheraktivität heute", "Gemessenes Aufheizen", "Letzte Messung", "Nächste Daikin-Zeit", "Vorschlag des Planers", "Die Markierungen zeigen die geplanten Zeiten, nicht die Dauer des Aufheizens.", "Der höchste Wert steht oben.", "Warmwasser", "Speicher, Daikin-Zeitplan und gemessene Aktivität"],
   };
 
   const HOT_WATER_DESIGN_STYLE = `
