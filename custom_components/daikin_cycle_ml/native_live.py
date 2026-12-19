@@ -283,6 +283,8 @@ class Adapter:
                         generation=int(observed*1000000), approved=key, approved_at=approved,
                         return_due=proof.release or cancelled, rollback=proof.rollback,
                         editor_revision=revision, cleanup_reason=reason,
+                        meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
+                        meter_at=observed_device,
                         cleanup=proof.retire and self.editor is not None and not reason)
 
     def offer(self, key: str, change: Change, returning: bool) -> None:
