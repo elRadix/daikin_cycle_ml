@@ -321,16 +321,21 @@ async def test_live_forecast_replans_and_preserves_return(hass, tmp_path, freeze
     model = dict(starts=[now], ends=[now+500], heat_kw=[0], room_low_c=[20], room_high_c=[21],
                  modeled_saving=.2, reference_feasible=True, model="measured_heat_arrival")
     s.coordinator.day_plan["delayed_heat_advice"] = model
-    async_mock_service(hass, "automation", "turn_off")
+    disable = async_mock_service(hass, "automation", "turn_off")
     log = async_mock_service(hass, "number", "set_value")
-    assert await s.scan() == "disabling"
-    s.legacy("off")
-    assert await s.scan() == "native"
     assert await s.scan() == "forecast_conflict"
     model["reference_feasible"] = False
     assert await s.scan() == "unverified_prediction"
-    assert not log
+    assert not disable and not log
     model.update(reference_feasible=True, heat_kw=[2])
+    assert await s.scan() == "disabling"
+    assert len(disable) == 1
+    s.legacy("off")
+    assert await s.scan() == "native"
+    model["heat_kw"] = [0]
+    assert await s.scan() == "forecast_conflict"
+    assert not log
+    model["heat_kw"] = [2]
     assert await s.scan() == "sending"
     freezer.tick(1)
     s.coordinator.data.last_sample_ts = time.time()
