@@ -15,7 +15,24 @@ def finite(*values: Any) -> bool:
     return all(type(x) in (float, int) and isfinite(x) for x in values)
 
 
+def rolling_priority(day: dict[str, Any], now: float, end: float, name: str) -> str:
+    """Only veto optional heating overlapping an existing higher-priority reservation."""
+    roll = day.get("rolling") or {}
+    if not finite(roll.get("start"), end) or not 0 <= now-roll["start"] <= 1800 or end <= now:
+        return ""
+    if any(start < end and start+3600 > now for start in roll.get("tank_reservations", ())):
+        return "hot_water_priority"
+    if name == PRICE and any(a["kind"] == "solar_boost" and a["start"] < end and a["end"] > now
+                             for a in roll.get("actions", ())):
+        return "solar_priority"
+    return ""
+
+
 def defrost_delay(day: dict[str, Any], now: float) -> bool:
+    return any(_delayed(plan, now) for plan in (day, day.get("rolling") or {}))
+
+
+def _delayed(day: dict[str, Any], now: float) -> bool:
     """A shift may veto an optional boost. It cannot grant equipment authority."""
     shift = day.get("defrost_shift") or {}
     return bool(shift and finite(day.get("now"), shift.get("modeled_input_reduction_kwh"))
@@ -137,6 +154,10 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
         if name in advice:
             if defrost_delay(day, now) and (name == SUN or (auto.get("price_shift") or {}).get("want") == "preheat"):
                 decisions[name] = "defrost_rescheduled"
+                continue
+            reservation = rolling_priority(day, now, now+1, name)
+            if reservation:
+                decisions[name] = reservation
                 continue
             decisions[name] = "review_solar" if name == SUN else "review_price_window"
             candidates.append(name)
