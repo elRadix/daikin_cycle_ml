@@ -127,6 +127,25 @@ an authorized function. While the learning guard pauses, imported functions
 also wait.
 The nine field checks below remain separate from per-function permission.
 
+### Checking a new installation
+
+You can start with an empty automation list. Check the cycle sensor first,
+then select one function. Leave it in Advise until its prerequisites and
+independent reports are available. Losing control readiness does not
+require deleting the integration or disabling monitoring.
+
+The administrator's enrollment review expires after 90 seconds. In Ask,
+each proposed change has its own 30-second approval window. Reopen the
+proposal after expiry. Declining a request leaves the equipment unchanged.
+For curve sync, verify each point separately. Stop cancels further
+adjustments and permits a controlled return. Wait for fresh confirmation
+before handing control back.
+
+The built-in planner can run without EMHASS. A supported ESPAltherma v2
+temporary tank target can use local demand. An EMHASS tank interval
+is required for the P1/P2 and Onecta mode boosts. These routes also
+require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.md).
+
 ## Automatic Comfort Trim on a new installation
 
 1. Open **Planner → Control → Comfort Trim**. Set a fixed room target, deadband,
