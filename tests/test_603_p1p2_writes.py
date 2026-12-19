@@ -74,6 +74,9 @@ def _guard_attrs(writes: dict[str, Any] | None, room_climate: str = "") -> dict[
 
 @HASS
 async def test_guard_auto_skips_quiet_mode_on_full_electric(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    # Keep the explicit trigger between the blueprint's five-minute ticks,
+    # including after the two-hour dwell below.
+    freezer.move_to("2026-01-15 10:02:30+00:00")
     hass.states.async_set(QUIET, "Always off")
     hass.states.async_set("climate.hc_room_room_heating", "heat")
     freezer.tick(7200)
@@ -87,6 +90,9 @@ async def test_guard_auto_skips_quiet_mode_on_full_electric(hass: HomeAssistant,
 
 @HASS
 async def test_guard_auto_uses_quiet_mode_on_hybrids(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    # Keep the explicit trigger between the blueprint's five-minute ticks,
+    # including after the two-hour dwell below.
+    freezer.move_to("2026-01-15 10:02:30+00:00")
     hass.states.async_set(QUIET, "Always off")
     freezer.tick(7200)
     calls = await _setup(hass, tmp_path, GUARD, {}, _guard_attrs(pw.support("ejha04aav3")))
@@ -98,6 +104,9 @@ async def test_guard_auto_uses_quiet_mode_on_hybrids(hass: HomeAssistant, tmp_pa
 
 @HASS
 async def test_guard_chosen_quiet_mode_on_full_electric_warns(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    # Keep the explicit trigger between the blueprint's five-minute ticks,
+    # including after the two-hour dwell below.
+    freezer.move_to("2026-01-15 10:02:30+00:00")
     hass.states.async_set(QUIET, "Always off")
     freezer.tick(7200)
     calls = await _setup(hass, tmp_path, GUARD, {"method": "quiet_mode"}, _guard_attrs(pw.support("ebla08dv3")))

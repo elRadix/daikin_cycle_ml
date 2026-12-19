@@ -30,6 +30,7 @@ from .blueprint_support import (
 )
 from .const import DOMAIN
 from .native_journal import digest, encode
+from .native_ownership import shared_device
 from .native_profiles import identity
 from .native_provider import Blocked, require
 from .native_routes import Route, fresh, observe
@@ -72,9 +73,8 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str]) -> dict[str
     require(origin and destination and origin != destination
             and installation_entity_identity(hass, sensor, platform) == destination, "inconsistent_registry")
     assert origin and destination
-    other_sources = (installation_source_identity(hass, other)
-                     for other in hass.config_entries.async_entries(DOMAIN) if other.entry_id != entry.entry_id)
-    require(destination not in other_sources, "another_installation_uses_route")
+    require(not shared_device(hass, entry.entry_id, origin[0])
+            and not shared_device(hass, entry.entry_id, destination[0]), "another_installation_uses_route")
     registry = er.async_get(hass)
     siblings = [row for row in er.async_entries_for_device(registry, destination[0])
                 if installation_entity_identity(hass, row.entity_id, platform) == destination]

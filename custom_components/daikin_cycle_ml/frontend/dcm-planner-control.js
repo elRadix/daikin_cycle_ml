@@ -256,6 +256,7 @@
   const setupStyle = `<style>
     .pc-setup-title,.pc-setup-grid{display:grid;gap:14px}
     .pc-setup-title{grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:4px}
+    .pc-setup-title .pc-chip{max-width:none;white-space:nowrap}
     .pc-setup-title h3,.pc-setup-box h4{margin:0 0 4px}
     .pc-setup-title p,.pc-setup-box p{margin:0;color:var(--secondary-text-color);line-height:1.45}
     .pc-setup-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}

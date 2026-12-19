@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner & Control 2.35 shows requested and effective modes, per-function
+  recovery guidance and matched meter comparisons. The rolling 24-hour
+  plan reserves hot water and solar windows and can move discretionary
+  heating away from forecast defrost risk. Estimates do not establish
+  measured savings. See the [route matrix](docs/roadmap/NC_CAPABILITY_MATRIX.md) (#1355).
+
 - **v2 upgrade** — DCM blocks new commands through legacy control services and
   the public automation gate. Verify heating and hot-water schedules before
   switching. Preserve existing settings for recovery. See [upgrade guidance](docs/CONTROL.md#existing-installations).
@@ -70,6 +76,11 @@ All notable changes to this project are documented here. The format is based on
   blueprint totals. See the [setup guide](docs/EMHASS_BRIDGE.md) (#656, #877).
 
 ### Fixed
+
+- Wait for the SQLite worker at shutdown and move migration file operations
+  off the HA event loop. Keep uncertain readback in recovery. Reject
+  competing registry sources and conflicting multi-pump policy claims.
+  Multi-entry reporters must configure [pump IDs](docs/roadmap/NC_DEVICE_REPORTS.md#multiple-installations) (#1355).
 
 - The k-means retrain alert shows its last successful run on Home
   Assistant's clock instead of the host clock (#1379).
