@@ -1835,14 +1835,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         """Refresh alerts_today cache (throttled 60s, dirty bypasses)."""
         if self.db is None:
             return
-        if (not self._alerts_today_dirty
-                and (now - self._alerts_today_cache_ts) < 60.0):
-            return
         try:
-            lt = time.localtime(now)
-            today_start = time.mktime(
-                (lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)
+            zone = ha_timezone(getattr(self, "hass", None))
+            midnight = datetime.datetime.fromtimestamp(now, zone).replace(
+                hour=0, minute=0, second=0, microsecond=0, fold=0
             )
+            today_start = midnight.timestamp()
+            if (not self._alerts_today_dirty
+                    and today_start <= self._alerts_today_cache_ts <= now
+                    and now - self._alerts_today_cache_ts < 60.0):
+                return
             total = await self.db.async_count_alerts_since(today_start)
             rows = await self.db.async_fetch_alerts_since(
                 today_start, limit=_ALERTS_TODAY_MAX,
@@ -1856,11 +1858,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 by_type[atype] = by_type.get(atype, 0) + 1
                 by_severity[sev] = by_severity.get(sev, 0) + 1
                 try:
-                    ts_iso = time.strftime(
-                        "%Y-%m-%dT%H:%M:%S",
-                        time.localtime(float(r.get("ts", 0))),
-                    )
-                except (ValueError, TypeError, OSError):
+                    local_ts = datetime.datetime.fromtimestamp(float(r.get("ts", 0)), zone)
+                    ts_iso = local_ts.replace(tzinfo=None).isoformat(timespec="seconds")
+                except (ValueError, TypeError, OSError, OverflowError):
                     ts_iso = None
                 alerts_out.append({
                     "time": ts_iso,
@@ -1870,9 +1870,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "count": int(r.get("aggregated_count") or 1),
                 })
             self._alerts_today_cache = {
-                "since": time.strftime(
-                    "%Y-%m-%dT%H:%M:%S", time.localtime(today_start)
-                ),
+                "since": midnight.replace(tzinfo=None).isoformat(timespec="seconds"),
                 "total": int(total),
                 "by_type": by_type,
                 "by_severity": by_severity,
@@ -5787,12 +5785,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         except Exception:
             start_month = 10
 
-        lt = time.localtime(now)
-        season_year = lt.tm_year if lt.tm_mon >= start_month else lt.tm_year - 1
-        season_start = time.mktime(
-            (season_year, start_month, 1, 0, 0, 0, 0, 0, -1)
-        )
-        ytd_start = time.mktime((lt.tm_year, 1, 1, 0, 0, 0, 0, 0, -1))
+        zone = ha_timezone(getattr(self, "hass", None))
+        today = datetime.datetime.fromtimestamp(now, zone).date()
+        season_year = today.year if today.month >= start_month else today.year - 1
+        season_start = datetime.datetime(season_year, start_month, 1, tzinfo=zone).timestamp()
+        ytd_start = datetime.datetime(today.year, 1, 1, tzinfo=zone).timestamp()
         rolling_start = now - 365.0 * 86400.0
 
         async def _mean_since(start_ts: float) -> tuple[float | None, int]:
