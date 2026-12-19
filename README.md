@@ -16,7 +16,23 @@ control to give DCM.
 > - the [P1/P2 MQTT bridge](https://github.com/Arnold-n/P1P2MQTT) by [Arnold Niessen](https://github.com/Arnold-n): reads the Daikin P1/P2 room-thermostat bus. No ESPAltherma needed. See [Data sources](#data-sources).
 
 Monitoring and planning run locally without a cloud account. Onecta uses the Daikin cloud.
-[Check which features are in your beta version](docs/BETA.md).
+
+## Public testing · v2.0.0-beta.9
+
+**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.9.md)
+
+**New installation?** Add Planner & Control and try **Today → Plan** with native
+control Off. No blueprint or EMHASS server is required. Try [NCO in Advise](docs/BETA.md#native-control-nco)
+to compare recommendations with the pump without sending commands.
+
+**Upgrading?** Back up Home Assistant and check the local heating and hot-water
+schedules **before installing**. Legacy commands may stop before native control
+is ready. [Review the migration checklist](docs/BETA.md#existing-installation)
+and keep the original YAML for recovery.
+
+**Already running EMHASS?** [Start in Monitor](docs/BETA.md#connect-emhass)
+to compare the plan with your pump meter. Leave execution off.
+Unattended operation and automatic blueprint removal remain outside public testing.
 
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->

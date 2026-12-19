@@ -31,9 +31,8 @@ below that matches how you configured the pump. Then connect your existing
 automation once. Saving the wizard alone does not change a scheduled request.
 
 > [!IMPORTANT]
-> Use a DCM build containing [#1318](https://github.com/elRadix/daikin_cycle_ml/pull/1318)
-> and Planner card **2.27.0** for preheat and tank details. The published **beta.8** predates this
-> wizard. The screenshots use demo data in Home Assistant and the Planner.
+> [Install v2.0.0-beta.9](BETA.md#install-the-beta) for the wizard, preheat and tank details.
+> Beta.8 predates the wizard. The screenshots use demo data in Home Assistant and the Planner.
 > The bridge never sends a heating command. Physical operation and savings
 > still need verification on your installation.
 
