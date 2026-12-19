@@ -46,7 +46,8 @@ Planner settings, migrate blueprints or make equipment changes.
 
 ## Native control from a single card
 
-[Follow the illustrated control guide](../../../docs/CONTROL.md) before approving a change.
+[Check supported devices and modes](../../../docs/roadmap/NC_CAPABILITY_MATRIX.md) and
+[follow the illustrated control guide](../../../docs/CONTROL.md) before approving a change.
 
 Choose the intended installation. Open **Control** to review the
 functions, or **Settings** to find **Native advice** and diagnostics. Select a function and compare saved and effective

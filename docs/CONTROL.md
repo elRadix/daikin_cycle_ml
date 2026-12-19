@@ -20,6 +20,9 @@ Neither mode issues native commands. Check your pump’s local schedule before u
 
 ## Before you start
 
+[Check the capability matrix](roadmap/NC_CAPABILITY_MATRIX.md) for your function,
+adapter, target and return conditions. Record model and firmware for each trial.
+
 **New to DCM?** Start with the built-in Planner and native **Advise**.
 You can monitor and plan without installing any automation. In **Plan**, tap
 the function name, or use **Hot water → Open Control**. Choose the function,

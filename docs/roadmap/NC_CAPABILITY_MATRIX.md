@@ -1,0 +1,85 @@
+# Native control capability matrix
+
+Revision 1 · beta · 19 December 2026 · [Acceptance tracker #1355](https://github.com/elRadix/daikin_cycle_ml/issues/1355)
+
+Start in **Planner → Control** with monitoring or advice. Every profile defaults to Off.
+Select the installation and the **main zone**. A hardware family or an entity name alone
+cannot identify a writable endpoint. The table lists routes implemented in software.
+Each physical installation starts unqualified. ESPAltherma v1 is read-only throughout.
+
+## What can this installation request?
+
+| Goal | P1/P2 MQTT | ESPAltherma v2 | Onecta | When a change is withheld |
+| --- | --- | --- | --- | --- |
+| Comfort Trim | Weather-dependent LWT deviation in K | Temporary RAM water target in °C | Leaving-water offset in K | Unknown feedback, local override, cooldown or unsupported room settings |
+| Start or stop room heating | Paired climate or switch if exposed | Paired climate or switch if exposed | Paired climate or switch if exposed | Unpaired demand, inadequate rest/run time or heating protection |
+| Limit mild-weather cycling | Quiet selector on verified split hybrid | — | — | Unknown model, unsupported options or competing room control |
+| Protect curve learning | Internal | Internal | Internal | No equipment command. Pause starts until two fresh clear observations |
+| Smart hot water | Bounded boost switch | RAM tank target | Schedule move or bounded performance mode | Low reserve, unverified disinfection clearance or ambiguous method |
+| Solar surplus | Climate offset | — | Number offset or room setpoint | Insufficient measured surplus, battery priority, peak limit or conflicting target |
+| Heating timing | Climate offset | — | Number offset or room setpoint | Invalid window, conflicting solar demand, comfort veto or unqualified tariff |
+| Curve synchronization | Verified split hybrid, four ordered points | — | — | No explicit request, insufficient budget, stale readings or less than seven days since sync |
+| Hybrid source choice | Cost advice | Cost advice | Cost advice | Source selection requires a separate verified actuator. Curve access grants no switching rights |
+| Defrost planning | Heating protection | Heating protection | Heating protection | Never delay or disable equipment defrost. Predictive shifting needs calibrated evidence |
+| Scheduled quiet operation | Turnover protection only | — | — | No independent quiet-hours mandate |
+
+A dash means no native write for this route. Monitoring remains available if telemetry
+exists. The eight profiles cover the first eight rows. Efficient Heating Timing shares
+the preheat profile. The learning guard offers Off, Advise and internal Act. Other
+profiles require a supported route for Ask or Act. Ask requires approval of the
+specific step. Act permits bounded adjustments and verified restoration. Saving a
+preference alone does not grant either permission.
+
+- **Hot water** — P1/P2 switch and Onecta performance mode need an authorized EMHASS
+  tank interval and an independent device-enforced maximum. An Onecta schedule change
+  must match the current schedule. ESP working memory must be explicitly confirmed.
+- **Heating timing** — distinguish energy efficiency from price differences. A flat
+  quote cannot demonstrate a cheaper hour. Review the effective mode and evidence
+  before using any proposed window.
+- **Existing installation** — an explicitly selected target must match the verified
+  device. Do not duplicate the original automation. Wait for a confirmed return
+  and handback before changing owners. A config-entry reload and a controller
+  journal replay cover different failure modes.
+
+## Pairing and evidence
+
+1. Confirm the adapter, main zone, device and configuration entry. Reject duplicate
+   or ambiguous targets. Keep settings separate on multi-pump systems. Check
+   [P1/P2 model capabilities](../../custom_components/daikin_cycle_ml/engine/p1p2_writes.py)
+   for each model including the exact indoor/outdoor pairing. A tentative model
+   match cannot qualify field settings or quiet mode.
+2. Follow [gateway setup](NC_DEVICE_REPORTS.md#connect-a-gateway). Compare the
+   target with the independent sensor. P1/P2 needs a received bus value and write
+   budget, ESP v2 needs a RAM readback, and Onecta needs a fresh gateway poll.
+   Cached values, command echoes and service success cannot confirm a change.
+3. Check advice days, model readiness, observation history and limits. Confirm
+   the change and its return fit the available budget. Keep the original value,
+   local recovery method and verified controller identity available.
+4. Test with supervision. If feedback fails, stop new adjustments, inspect the unit
+   and follow [recovery instructions](../CONTROL.md). Keep manufacturer protection,
+   frost limits and disinfection enabled. Never erase an unresolved journal.
+
+## Qualification record
+
+Maintain **one private row per physical route and software revision**. No model or
+firmware combination inherits approval from another. Store only sanitized evidence
+references in the tracker.
+
+| Field | Record for each trial |
+| --- | --- |
+| Installation | Pseudonymous installation, indoor/outdoor model, controller and gateway firmware, backend, zone |
+| Software | Beta SHA, HA version, policy revision, trial time and reviewer |
+| Authority | Function, requested and effective modes, role, units, limits, target and separate feedback source |
+| Interaction | Other writers, conflicting preferences, original ownership, available write and return budget |
+| Outcome | Before, requested, observed, restored, readback times, veto reason, override or interruption |
+| Decision | Supervised, unattended and removal verdicts separately, with evidence and expiry |
+
+## Repeatable software evidence
+
+- [Fresh Trim](../../tests/test_native_standalone_act.py) and [other standalone profiles](../../tests/test_native_function_act.py)
+- [Imported Onecta Solar Boost](../../tests/test_upgrade_takeover.py) and [fresh-process fleet recovery](../../tests/test_imported_recovery.py)
+- [Equipment feedback](../../tests/test_1086_device_reports.py) and [migration recovery](../../tests/test_1086_field_recovery.py)
+- [Field gates](NC_DEVICE_REPORTS.md#release-decision) and [hardware replay](../../scripts/check-nc-hardware.sh)
+
+The nine simulated checks are three release decisions on each of three adapters.
+They cannot qualify a physical route or approve automatic retirement.
