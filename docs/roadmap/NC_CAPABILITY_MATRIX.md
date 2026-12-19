@@ -244,6 +244,25 @@ evidence. When a heat-arrival forecast is used, it must cover the entire
 requested interval. Review again when readings change. A release blocks
 a new adjustment, even if a previous proposal was approved.
 
+### Fresh installation simulation
+
+The HA Docker suite requires 24 fresh cases covering nine goals. Each case
+runs three cycles and exercises restart, stale input, outage, local override
+and Stop. The checks depend on the kind of control.
+
+| Scope | Cases | What the simulation checks |
+| --- | ---: | --- |
+| Comfort Trim | 3 | One per backend, signed observations, config entry reload, verified return and withdrawal of unattended permission |
+| Learning Guard | 3 | One per backend, config entry reload, stale or missing learning signal, local learning resumption, two clear samples before release and no equipment writes |
+| Room, turnover, water, solar, dynamic and fixed timing, curve | 18 | Fresh profiles in SQLite, service dispatch, separate HA feedback sensors, controller reconstruction during a pending write, confirmed returns and local takeover followed by Stop |
+
+The 18 service scenarios supply simulated qualifications and planning inputs.
+They cover three room routes, one quiet selector, four water methods, three
+solar routes, three routes for each tariff basis and one four-point curve.
+Curve requests represent separate eligible windows. These tests do not
+measure elapsed field qualification time. The HA process restart and upgrade
+jobs run separately. A fresh switch-only room profile must refuse control.
+
 To reproduce the [HA acceptance suite](../../tests/run_nco_acceptance.py),
 run `bash scripts/test-emhass-pair.sh` from the repository root with Docker.
 The first stage runs HA and EMHASS on an isolated network. The last stage

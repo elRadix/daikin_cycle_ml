@@ -19,7 +19,7 @@ from tests.test_1086_fleet import CASES
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize("name,decision", [
-    (GUARD, "act"), ("fixed", "act"),
+    *((GUARD, b) for b in (P12, V2, "onecta")), ("fixed", "act"),
     *((feature, choice) for feature in (ROOM, MILD, HOT, SUN, PRICE, CURVE)
       for choice in ("act", "approve", "decline")),
 ])
@@ -29,8 +29,10 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
     if fixed:
         name = PRICE
     _, backend, role, targets, initial, desired = CASES[name]
+    if name == GUARD:
+        backend, decision = decision, "act"
     entry, runtime, sensor, _, trim, _ = await pilot(
-        hass, tmp_path, monkeypatch, freezer, P12 if name == GUARD else backend, "act", standalone=True)
+        hass, tmp_path, monkeypatch, freezer, backend, "act", standalone=True)
     coordinator = entry.runtime_data
     registry = er.async_get(hass)
     origin = registry.async_get(sensor)
@@ -48,7 +50,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
 
     try:
         assert not hass.states.async_entity_ids("automation")
-        if backend != P12 and name != GUARD:
+        if backend != P12:
             data = dict(entry.data)
             data.pop("p1p2_map")
             hass.config_entries.async_update_entry(entry, data=data)
@@ -234,13 +236,34 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             state = await scan()
         if name == GUARD:
             assert runtime.guard_pause and state == "learning_paused"
-            auto["curve_learning"] = False
-            for expected in [True,False]:
-                freezer.tick(2)
+            for turn in range(3):
+                if turn == 1:
+                    assert await hass.config_entries.async_reload(entry.entry_id)
+                    runtime = entry.runtime_data.control.native
+                    coordinator = entry.runtime_data
+                    coordinator.indoor_temp_entity = "sensor.indoor"
+                    publish(initial)
+                    assert await scan() == "learning_paused"
+                auto["curve_learning"] = False
+                for expected in [True, False]:
+                    freezer.tick(2)
+                    publish(initial)
+                    await scan()
+                    assert runtime.guard_pause is expected
+                if turn == 0:
+                    freezer.tick(121)
+                    await scan()
+                    assert runtime.guard_pause
+                if turn == 1:
+                    auto["curve_learning"] = None
+                    publish(initial)
+                    await scan()
+                    assert runtime.guard_pause
+                # A local learning request overrides a previously clear state.
+                auto["curve_learning"] = True
                 publish(initial)
-                await scan()
-                assert runtime.guard_pause is expected
-            assert not calls
+                assert await scan() == "learning_paused"
+                assert not calls and not trim
         else:
             assert len(calls) == 1 and state == "waiting_readback", (state,calls)
             intermediate = list(initial)

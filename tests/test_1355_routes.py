@@ -11,7 +11,7 @@ from custom_components.daikin_cycle_ml.native_acceptance import route_cycles
 from custom_components.daikin_cycle_ml.native_enrollment import build
 from custom_components.daikin_cycle_ml.native_profiles import Source, defaults, transact
 from custom_components.daikin_cycle_ml.native_actions import supported
-from tests.test_1086_fleet import CURVE, HOT, MILD, PRICE, ROOM, SUN, Installation, inventory, make
+from tests.test_1086_fleet import CURVE, HOT, MILD, PRICE, ROOM, SUN, Evidence, Installation, Journal, inventory, make, scenario
 
 ROUTES = [
     *((ROOM, backend, role) for backend in ("onecta", "p1p2", "espaltherma_v2")
@@ -39,8 +39,8 @@ class Standalone(Installation):
 async def standalone_site(hass, tmp_path, name, role, mode):
     # The published curve script never supported Ask. Do not invent a YAML
     # input or promote it to Act. Build the separate native profile instead.
-    template = await make(hass, tmp_path, name, move=role == "schedule")
-    journal = replace(template.journal, path=tmp_path / "standalone.db")
+    _, conditions = scenario(name, mode, role == "schedule")
+    journal = Journal(hass, tmp_path / "standalone.db", "one")
 
     def initialize():
         if name == CURVE and mode == "ask":
@@ -61,21 +61,15 @@ async def standalone_site(hass, tmp_path, name, role, mode):
         return build("one", name, saved["profiles"][name])
 
     item = await hass.async_add_executor_job(initialize)
-    live = replace(template.live, mode=mode, legacy="standalone", instance=item.instance,
-                   references=item.references)
+    live = Evidence("one", "scope", "hp", item.instance, mode, "standalone", conditions,
+                    references=item.references, qualified=True, rollout=True, continuity=True, exclusive=True,
+                    drained=True, independent=True, permitted=True, reserve=100, generation=1)
     site = Standalone(hass, journal, item, {}, live)
     site.profiles[name] = dict(source="native", reason="")
     return site
 
 
-@pytest.mark.parametrize("timeout", [None, "sending", "returning", "native"], ids=["confirmed", "lost-command-readback", "lost-return-readback", "native-profile"])
-@pytest.mark.parametrize("mode", ["ask", "act"])
-@pytest.mark.parametrize("name,backend,role", ROUTES)
-async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
-    settings = {"control_mode":role} if name == ROOM else {}
-    standalone = timeout == "native" or (name == CURVE and mode == "ask")
-    s = (await standalone_site(hass, tmp_path, name, role, mode) if standalone else
-         await make(hass, tmp_path, name, mode=mode, settings=settings, move=role == "schedule"))
+def route_conditions(s, name, backend, role):
     c = replace(s.live.conditions, backend=backend, role=role)
     if name == ROOM and role == "switch":
         c = replace(c, targets=("switch.hp",), readings=("on",))
@@ -88,6 +82,18 @@ async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
         c = replace(c, targets=("climate.hp",), readings=(20 if room else 0,),
                     slot=replace(c.slot, backend=backend, role=role, bridge_budget=100, current=20 if room else 0,
                                  minimum=15 if room else -10, maximum=26 if room else 10))
+    return c
+
+
+@pytest.mark.parametrize("timeout", [None, "sending", "returning", "native"], ids=["confirmed", "lost-command-readback", "lost-return-readback", "native-profile"])
+@pytest.mark.parametrize("mode", ["ask", "act"])
+@pytest.mark.parametrize("name,backend,role", ROUTES)
+async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
+    settings = {"control_mode":role} if name == ROOM else {}
+    standalone = timeout == "native" or (name == CURVE and mode == "ask")
+    s = (await standalone_site(hass, tmp_path, name, role, mode) if standalone else
+         await make(hass, tmp_path, name, mode=mode, settings=settings, move=role == "schedule"))
+    c = route_conditions(s, name, backend, role)
     if standalone and name == ROOM and role == "switch":
         # A fresh climate profile cannot silently acquire a switch route.
         assert not supported(s.item, c)

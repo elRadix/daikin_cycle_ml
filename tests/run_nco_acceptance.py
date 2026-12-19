@@ -12,10 +12,18 @@ class Evidence:
         self.passed = set()
         self.skipped = set()
         self.routes = {}
+        self.fresh = {}
 
     def pytest_collection_finish(self, session):
         self.selected = {item.nodeid for item in session.items}
         for item in session.items:
+            params = getattr(getattr(item, "callspec", None), "params", {})
+            if item.nodeid.startswith("tests/test_1355_fresh.py::test_fresh_drills["):
+                self.fresh[item.nodeid] = tuple(params[k] for k in ("name", "backend", "role", "tariff"))
+            if item.nodeid.startswith("tests/test_native_standalone_act.py::test_fresh_act[") and params["mode"] == "drills":
+                self.fresh[item.nodeid] = ("trim", params["backend"])
+            if item.nodeid.startswith("tests/test_native_function_act.py::test_native_function[") and params["name"] == "learning_phase_guard":
+                self.fresh[item.nodeid] = ("guard", params["decision"])
             if item.nodeid.startswith("tests/test_1355_routes.py::test_route["):
                 self.routes[item.nodeid] = tuple(item.callspec.params[key] for key in
                                                  ("name", "backend", "role", "mode", "timeout"))
@@ -45,7 +53,19 @@ def main():
     if code:
         return code
     missing = evidence.selected - evidence.passed
-    from tests.test_1355_routes import ROUTES
+    from tests.test_1355_routes import PRICE, ROOM, ROUTES
+
+    expected = {(name, backend, role, tariff)
+                for name, backend, role in ROUTES if (name, role) != (ROOM, "switch")
+                for tariff in (("fixed", "dynamic") if name == PRICE else ("none",))}
+    expected.update((feature, backend) for feature in ("trim", "guard")
+                    for backend in ("onecta", "espaltherma_v2", "p1p2"))
+    fresh = {case for key, case in evidence.fresh.items() if key in evidence.passed}
+    if expected != fresh or len(fresh) < 24:
+        print("Incomplete fresh acceptance", sorted(expected ^ fresh))
+        return 1
+    print("Fresh simulations", len(fresh), "cases x 3 cycles, restart / stale / outage / override / stop")
+
 
     required = {(*route, mode, scenario) for route in ROUTES for mode in ("ask", "act")
                 for scenario in (None, "sending", "returning", "native")}

@@ -15,8 +15,11 @@ from tests.test_1086_profiles import edit
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize("backend", [P12, V2, "onecta"])
-@pytest.mark.parametrize("mode", ["act", "ask"])
+@pytest.mark.parametrize("mode", ["act", "ask", "drills"])
 async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode):
+    drills = mode == "drills"
+    if drills:
+        mode = "act"
     monkeypatch.setattr(hass.loop, "time", real_monotonic)
     entry, runtime, sensor, publish, writes, gate = await pilot(
         hass, tmp_path, monkeypatch, freezer, backend, mode, standalone=True)
@@ -123,7 +126,7 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
             await sample(10, baseline)
             assert len(writes) == 2
             return
-        if backend == V2:
+        if backend == V2 and not drills:
             cycle = runtime.provider.cycle()
             await command("stop_unattended")
             await scan()
@@ -147,7 +150,7 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
             return
 
         cycle = runtime.provider.cycle()
-        if backend == P12:
+        if backend == P12 or drills:
             # Reload while idle. The saved mandate survives but live evidence must be renewed.
             assert await hass.config_entries.async_reload(entry.entry_id)
             runtime = entry.runtime_data.control.native
@@ -157,23 +160,63 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
             coordinator.backtest = {"history_days": 15, "blueprints": {FEATURE: {"days": 15}}}
             await scan()
             assert len(writes) == 2 and (await runtime.journal.read()).autonomy
-        freezer.tick(1905)
-        await hass.async_block_till_done(wait_background_tasks=True)
-        publish(baseline)
-        await hass.async_block_till_done(wait_background_tasks=True)
-        attrs = dict(cycle.attributes)
-        attrs["automation"] = dict(attrs["automation"], room_c=20)
-        hass.states.async_set(cycle.entity_id, cycle.state, attrs)
-        entry.runtime_data.data.last_sample_ts = entry.runtime_data.data.last_success_ts = time.time()
-        hass.states.async_set(BUDGET, "90")
-        await runtime.tracker._on_hold_check()
-        await sample(10, baseline)
-        assert len(writes) == 2
-        await sample(11, baseline)
-        assert len(writes) == 3, runtime.status
-        await sample(12, wanted)
-        await sample(13, wanted)
-        assert runtime.status["phase"] == "held"
+        if drills:
+            freezer.tick(121)
+            await scan()
+            assert (await command("field_status"))["backends"][backend]["supervised"]["status"] == "NO-GO"
+            hass.states.async_set(sensor, "unavailable")
+            await scan()
+            assert not (await runtime.journal.read()).command and len(writes) == 2
+            # Republish the same bridge controls after entry setup. The HA
+            # fixture has no MQTT discovery messages or live cloud coordinator.
+            publish(baseline)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            hass.states.async_set(cycle.entity_id, cycle.state, dict(cycle.attributes))
+            coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
+            await scan()
+            assert runtime.live.field.trim and runtime.live.field.trim.binding == s.scope["binding"], runtime.status
+            target = writes[0].data["entity_id"]
+            runtime.tracker.state["changes"].append(dict(
+                ts=time.time(), by="user", entity=target[0] if isinstance(target, list) else target,
+                new=baseline+1))
+            await sample(10, baseline+1)
+            await sample(11, baseline+1)
+            assert len(writes) == 2 and float(hass.states.get(sensor).state) == baseline+1
+            publish(baseline)
+            await hass.async_block_till_done(wait_background_tasks=True)
+        for turn in range(2 if drills else 1):
+            seq = 12 + turn*8 if drills else 10
+            freezer.tick(1905)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            publish(baseline)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            attrs = dict(cycle.attributes)
+            attrs["automation"] = dict(attrs["automation"], room_c=20)
+            hass.states.async_set(cycle.entity_id, cycle.state, attrs)
+            entry.runtime_data.data.last_sample_ts = entry.runtime_data.data.last_success_ts = time.time()
+            hass.states.async_set(BUDGET, "90")
+            await runtime.tracker._on_hold_check()
+            await sample(seq, baseline)
+            assert len(writes) == 2+turn*2
+            await sample(seq+1, baseline)
+            assert len(writes) == 3+turn*2, runtime.status
+            await sample(seq+2, wanted)
+            await sample(seq+3, wanted)
+            assert runtime.status["phase"] == "held"
+            if drills:
+                if turn:
+                    await command("stop_unattended")
+                else:
+                    await sample(seq+4, wanted, release=True)
+                await sample(seq+5, baseline, reserve=0)
+                await sample(seq+6, baseline, reserve=0)
+                assert len(writes) == 4+turn*2 and not (await runtime.journal.read()).command
+        if drills:
+            assert not (await runtime.journal.read()).autonomy
+            key = "temperature" if backend == P12 else "value"
+            assert [w.data[key] for w in writes] == [wanted, baseline]*3
+            assert not hass.states.async_entity_ids("automation")
+            return
         if backend == "onecta":
             runtime.detach()  # process loses the in-flight provider
             runtime.live.field.trim = None
