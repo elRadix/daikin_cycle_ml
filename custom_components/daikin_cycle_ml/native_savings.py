@@ -87,7 +87,11 @@ def cost(row: dict[str, Any]) -> float:
 
 def attribute(events: list[dict[str, Any]], windows: list[dict[str, Any]], now: float) -> dict[str, Any]:
     """Select the most recent comparable baseline without ranking by savings."""
-    rows = [r for r in windows if valid(r, now)]
+    # Do not silently drop an overridden or incomplete duplicate and
+    # then treat the remaining version of the same window as clean.
+    rows = [r for r in windows if valid(r, now) and sum(
+        other.get("start") == r["start"] and other.get("end") == r["end"]
+        for other in windows) == 1]
     used: list[dict[str, Any]] = []
     matches = []
     for event in events:
@@ -107,13 +111,14 @@ def attribute(events: list[dict[str, Any]], windows: list[dict[str, Any]], now: 
         if not refs:
             continue
         b = max(refs, key=lambda x: x["end"])
-        if sum(x["end"] == b["end"] for x in refs) != 1:
-            continue
         if any(x["start"] < y["end"] and y["start"] < x["end"] for x in used for y in (a,b)):
             continue
         used.extend((a,b))
         matches.append({"proposal": event["proposal"], "applied_at": start, "restored_at": end,
                         "estimated_cost_saved": round(cost(b)-cost(a), 5),
+                        "actual_cost": round(cost(a), 5), "baseline_cost": round(cost(b), 5),
+                        "actual_room_mean_c": a["room_mean_c"], "baseline_room_mean_c": b["room_mean_c"],
+                        "target_c": a["target_c"], "baseline_start": b["start"], "window_end": a["end"],
                         "room_difference_c": round(a["room_mean_c"]-b["room_mean_c"], 3),
                         "input_saved_kwh": round(b["electricity_kwh"]+b["gas_kwh"]-a["electricity_kwh"]-a["gas_kwh"], 4),
                         "actual": {k:a[k] for k in ENERGY}, "baseline": {k:b[k] for k in ENERGY}})
