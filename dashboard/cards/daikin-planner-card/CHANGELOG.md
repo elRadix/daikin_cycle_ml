@@ -1,5 +1,15 @@
 # Changelog · Planner card (native)
 
+## [2.35.2] - Unreleased
+
+- Keep the effective mode badge on one line on desktop and mobile.
+
+## [2.35.1] - Unreleased
+
+- Keep the header and Control summary aligned with effective modes across
+  functions. A pending request for another function no longer implies an
+  active Comfort Trim trial.
+
 ## [2.35.0] - Unreleased
 
 - Show requested and effective control modes and explain pending readback,
@@ -8,9 +18,6 @@
 
 ## [2.34.0] - Unreleased
 
-- Native Ask shows its answer-before time and forecast end on Home
-  Assistant's clock (HH:MM), like the rest of Planner, not the browser's
-  (#1385).
 - Add a rolling 24-hour plan across midnight and daylight saving changes.
   Reserve water and solar windows before discretionary heating. Compare
   defrost-aware alternatives only where forecast and COP evidence qualify.

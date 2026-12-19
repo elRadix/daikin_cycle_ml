@@ -7,11 +7,23 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner & Control 2.35 shows requested and effective modes, per-function
+  recovery guidance and matched meter comparisons. The rolling 24-hour
+  plan reserves hot water and solar windows and can move discretionary
+  heating away from forecast defrost risk. Estimates do not establish
+  measured savings. See the [route matrix](docs/roadmap/NC_CAPABILITY_MATRIX.md) (#1355).
+
 - **v2 upgrade** — DCM blocks new commands through legacy control services and
   the public automation gate. Verify heating and hot-water schedules before
   switching. Preserve existing settings for recovery. See [upgrade guidance](docs/CONTROL.md#existing-installations).
 
 ### Added
+
+- DCM Adoption Observatory (#1105): a daily workflow on main records public
+  Home Assistant Analytics counts and GitHub metrics on the `adoption-data`
+  branch and publishes a dashboard on GitHub Pages, README badges and a
+  weekly report. No telemetry from DCM; standalone `analytics/` tooling
+  outside the integration. See [docs/ADOPTION.md](docs/ADOPTION.md).
 
 - Review separately registered Onecta and ESPAltherma v2 control routes
   as an administrator without changing the active writer (#1338, #1355).
@@ -71,6 +83,11 @@ All notable changes to this project are documented here. The format is based on
   keep their values and count as unknown. The EMHASS COP model only uses
   metered, steady samples with water-side heat; max-heat learning and the
   minimum-heat fit require measured flow (#1222).
+- Wait for the SQLite worker at shutdown and move migration file operations
+  off the HA event loop. Keep uncertain readback in recovery. Reject
+  competing registry sources and conflicting multi-pump policy claims.
+  Multi-entry reporters must configure [pump IDs](docs/roadmap/NC_DEVICE_REPORTS.md#multiple-installations) (#1355).
+
 - The k-means retrain alert shows its last successful run on Home
   Assistant's clock instead of the host clock (#1379).
 - Notifications, the diagnostics day windows and the max heat learning
@@ -167,6 +184,10 @@ All notable changes to this project are documented here. The format is based on
 - tests/test_1222_cop_provenance.py: power basis and observed stability on
   stored samples, data migration v38, water-side heat guards and the offline
   evidence labels (#1222).
+- tests/test_1105_adoption_sources.py and tests/test_1105_adoption_history.py:
+  sources, validation and quarantine, retries, history store, metrics,
+  badges, weekly report, site and workflow (#1105).
+
 - tests/test_1379_ha_timezone.py: host clock on UTC, Home Assistant on
   Europe/Brussels; messages, greeting, diagnostics windows and hmax days
   follow Home Assistant's zone (#1379).

@@ -75,6 +75,32 @@ when comfort requires it. In Ask, review the ordinary return in Control.
    and follow [recovery instructions](../CONTROL.md). Keep manufacturer protection,
    frost limits and disinfection enabled. Never erase an unresolved journal.
 
+## More than one adapter or heat pump
+
+Keep one writer for each pump. Configure a separate DCM entry per pump
+and a distinct [pump ID](NC_DEVICE_REPORTS.md#multiple-installations)
+when reporting for several entries. Check the physical labels locally.
+A missing or different serial does not prove that two pumps are distinct.
+
+Under **Configure → Alternative control routes**, an administrator can
+review Onecta or ESPAltherma v2 candidates with separate feedback.
+A saved candidate cannot take over, even on loss of the active adapter.
+Check for competing entries on both the source and destination if the
+review is rejected. Recheck the device and permissions before retrying.
+
+In Planner, check each row for the requested and effective modes. The
+header shows the highest effective mode across functions. An Act badge
+does not authorize every function. Resolve any [pending return or manual
+override](NC_FIELD_RECOVERY.md#interrupted-handoffs) before resuming.
+
+| Situation | Expected result | Software evidence |
+| --- | --- | --- |
+| Two installations share an HA device or a serial | Block conflicting control. An alternate route needs review again. | [Pairing](../../tests/test_1338_native_pairing.py) |
+| Separate pumps, manual override on one | Recovery on the first, verified return on the other | [Parallel installations](../../tests/test_1355_parallel_pumps.py) |
+| Solar and tariff both claim one offset | Defer both until the target is unambiguous | [Shared targets](../../tests/test_1355_parallel_pumps.py) |
+| Interruption at a transfer boundary | Reconcile saved intent and the observed original before proceeding | [Recovery](../../tests/test_1355_recovery.py) |
+| Stable and beta upgrades | Preserve settings and check effective automation status across restarts | [Installed HA](../../tests/ha_installed.py) |
+
 ## Qualification record
 
 Maintain **one private row per physical route and software revision**. No model or
