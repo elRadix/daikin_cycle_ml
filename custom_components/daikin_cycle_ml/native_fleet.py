@@ -271,8 +271,10 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
     if phase == "legacy":
         if name == HOT and c.role in ("switch", "performance") and not plan(item, c, now):
             return c.veto or "emhass_dhw_waiting"
-        if name == HOT and live.conditions.veto.startswith("emhass_dhw_"):
-            return live.conditions.veto
+        # Do not stop a working controller while the replacement is vetoed.
+        # Apply this only to new transfers. Obligations still need readback and return.
+        if c.veto or live.return_due:
+            return c.veto or "release_pending"
         require(profile["source"] == "imported" and not profile["reason"]
                 and profile["scope"] == live.scope, "profile_changed")
         require(live.mode == "advise" or live.permitted, "protected")
@@ -299,7 +301,8 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
             if phase == "removed":
                 return await lifecycle("recreate_disabled", "recreating")
             return await lifecycle("enable", "enabling")
-        if live.cleanup and phase == "native" and live.permitted and live.mode in ("ask", "act"):
+        if (live.cleanup and phase == "native" and live.permitted and live.mode in ("ask", "act")
+                and not c.veto and not live.return_due):
             return await lifecycle("remove_disabled", "deleting")
         if live.mode == "advise":
             return "advisory"
