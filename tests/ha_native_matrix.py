@@ -30,6 +30,8 @@ class Monitor:
         self.client = gateway(hass, site)
         self.freezer = freezer
         self.sequence = count(1)
+        self.equipment = dict(model="simulated-" + site.scope["backend"], firmware="fixture-1", zone="main")
+        site.pin["equipment"] = self.equipment.copy()
 
     @contextmanager
     def incident(self, kind):
@@ -42,6 +44,7 @@ class Monitor:
     async def send(self, value, **flags):
         event = await self.site.packet(next(self.sequence), value, **flags)
         del event["channel"]
+        event["equipment"] = self.equipment
         event.update(binding=self.site.scope["binding"], source=self.site.scope["source"])
         await self.client.publish(event)
 
@@ -150,6 +153,7 @@ async def test_control(
         site.save()
         await pair()
         first = await panel()
+        assert first["supervised"]["equipment"] is True
         assert first["supervised"]["reading"] == device.baseline and not writes
         assert first["autonomous"]["status"] == "NO-GO"
         view = runtime.status["commissioning"]
@@ -258,8 +262,8 @@ async def test_removal(hass, tmp_path, freezer, name, monkeypatch, evidence):
     backend = site.scope["backend"]
     site.owner.field.owners[binding] = owner
     site.pin.update(retirement=True, field_since=time.time() - 1)
-    site.save()
     monitor = Monitor(hass, site, freezer)
+    site.save()
 
     async def sample(**flags):
         tick(site, freezer)

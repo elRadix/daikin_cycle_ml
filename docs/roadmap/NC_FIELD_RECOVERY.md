@@ -7,7 +7,9 @@ original, verify disabled recreation with the same identity and settings,
 then hand control back. Obtain a fresh independent report and verify
 that the owner rejects a stale revision without modifying the current
 configuration. A refusal before handback cannot validate the restored
-owner. Never delete or recreate an original to fill a missing result.
+owner. All eight recorded transitions must belong to the same signed
+policy. Older journals retain recovery data but cannot prove a new
+removal decision without that policy history. Never delete or recreate an original to fill a missing result.
 See [field inventory](NC_DEVICE_REPORTS.md#field-inventory).
 
 The backend reviews supported [native functions](NC_FUNCTIONS.md) during

@@ -80,8 +80,11 @@ def recovery(journal: Journal, name: str, live: Evidence) -> dict[str, Any]:
         revision = 0
         for raw, stamp in rows:
             checksum, data = json.loads(raw)
-            binding, phase, seq = json.loads(data)
-            require(digest(data) == checksum and state.binding == binding and revision < seq, "invalid_audit")
+            # Legacy rows still support recovery. Without the policy fingerprint
+            # they cannot qualify an installation for future removal.
+            binding, phase, seq, policy = json.loads(data)
+            require(digest(data) == checksum and state.binding == binding and revision < seq
+                    and policy and policy == live.meter_pin, "invalid_audit")
             phases.append(phase)
             stamps.append(stamp)
             revision = seq
@@ -131,6 +134,7 @@ async def review(runtime: Any) -> dict[str, Any]:
     field = runtime.live.field
     pins = await refresh(runtime)
     snapshots = field.samples.copy()
+    owners = field.owners.copy()
     result: dict[str, Any] = {backend: dict(supervised=decision(["route"]), autonomous=decision(["route"]),
                                            removal=decision(["owner"]), originals={}) for backend in SOURCES}
     run = runtime.hass.async_add_executor_job
@@ -160,6 +164,7 @@ async def review(runtime: Any) -> dict[str, Any]:
             if cycles < 2:
                 missing.append("cycles")
             group.update(supervised=decision([], measured=report.measured, expires=expires, reserve=report.reserve,
+                                             equipment="equipment" in pins[route.binding],
                                              reading=report.readings[0], unit=site.route.limits.unit.value),
                          autonomous=decision(missing, cycles=cycles, events=events, expires=expires,
                                              drills=dict(report.drills)))
@@ -216,7 +221,8 @@ async def review(runtime: Any) -> dict[str, Any]:
             originals[name] = decision([str(exc) if str(exc) in ("reports", "owner", "invalid_window") else "recovery"])
     # Disk reads can outlive a policy change. Discard the whole snapshot
     # rather than reporting results under a different inventory or sample.
-    require(await refresh(runtime) == pins and snapshots == field.samples, "field_changed")
+    require(await refresh(runtime) == pins and snapshots == field.samples
+            and owners == field.owners, "field_changed")
     checked = time.time()
     for group in result.values():
         originals = group["originals"]

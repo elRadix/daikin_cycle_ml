@@ -905,6 +905,7 @@
         if (!ok && !missing.length) missing.push(item ? l[18] : l[23]);
         const notes = missing.length ? [`${c[12]}: ${missing.join(", ")}`] : [];
         const status = i === 2 ? c[ok ? 6 : 7] : c[ok ? 4 : 5];
+        if (item?.equipment === false) notes.push(proof[2]);
         if (Number.isFinite(item?.reading)) notes.push(esc(item.reading)+" "+unit(item.unit));
         if (item?.measured) notes.push(when(item.measured), l[21]+" "+esc(item.reserve));
         if (item?.events) {

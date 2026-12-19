@@ -195,6 +195,17 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
     assert (await retirement())["status"] == "GO"
     del s.owner.field.owners[s.scope["binding"]]
     assert (await retirement())["missing"] == ["owner"]
+    if name != SUN:
+        # A fresh pair cannot import handback proof obtained under another
+        # policy, even when the owner, route and current device are unchanged.
+        s.owner.field.owners[s.scope["binding"]] = owner
+        s.pin["reserve"] = 99
+        s.save()
+        for seq in (6, 7):
+            tick(s, freezer)
+            await s.call(await s.packet(seq, drills={"edit_refused": time.time()}))
+        assert (await retirement())["missing"] == ["recovery"]
+        assert len(calls) == 1 and len(owner.operations) == 2
     if name == SUN:
         from custom_components.daikin_cycle_ml import native_acceptance
         s.owner.field.owners[s.scope["binding"]] = owner
@@ -326,9 +337,12 @@ async def check_signed_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_use
             entry.runtime_data.data.last_sample_ts = entry.runtime_data.data.last_success_ts = time.time()
             hass.states.async_set(BUDGET, "80")
             await runtime.tracker._on_hold_check()
+            drills = {k: time.time() for k in ("override", "outage", "restart", "stop")}
             await sample(17, baseline)
-            drills = {k: time.time() for k in ("override", "outage", "restart", "stop", "stale")}
             await sample(18, baseline, drills=drills)
+            assert "stale" in (await panel())["autonomous"]["missing"]
+            drills["stale"] = time.time()
+            await sample(19, baseline, drills=drills)
             check = await panel()
             assert check["autonomous"]["status"] == "GO", check
             assert check["autonomous"]["cycles"] == 2
@@ -337,7 +351,7 @@ async def check_signed_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_use
             assert all(e["proposal"] and 0 < e["applied_at"] < e["measured"]
                        and e["before"] == e["restored"] != e["requested"] for e in events)
             from tests.test_1355_attribution import windows
-            await sample(19, baseline, drills=drills, meter_windows=windows(events[0]["applied_at"]))
+            await sample(20, baseline, drills=drills, meter_windows=windows(events[0]["applied_at"]))
             result = (await panel())["attribution"][FEATURE]
             assert result["matched"] == 1 and result["estimated_cost_saved"] == .06, result
             s.path.unlink()

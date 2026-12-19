@@ -228,7 +228,7 @@ def save(journal: Journal, name: str, previous: str, state: State, live: Evidenc
         state.revision += 1
         payload = encode(asdict(state))
         if state.phase != json.loads(previous)["phase"]:
-            audit = encode([state.binding, state.phase, state.revision])
+            audit = encode([state.binding, state.phase, state.revision, live.meter_pin])
             db.execute("INSERT INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                        (key+".audit."+str(state.revision), encode([digest(audit), audit]), time.time()))
         db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
