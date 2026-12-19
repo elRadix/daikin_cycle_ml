@@ -1,6 +1,6 @@
 # Simple card — YAML card
 
-Live phase, hydraulic diagram, COP, quality, alerts, today, last cycle and the heating-curve advice on one compact card. English, Dutch and French, dark mode.
+Live phase, hydraulic diagram, COP, quality, alerts, today, last cycle and the heating-curve advice on one compact card. English, Dutch, French and German, dark mode.
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md) · [YAML card guide](../README.md)
 
@@ -74,11 +74,11 @@ The variables are in the header of the card (the first button-card,
 
 | Variable | Default | Values | Effect |
 |---|---|---|---|
-| `lang_override` | `''` | `''`, `en`, `nl`, `fr` | Force the language; empty = HA UI language, then the integration language, then English |
+| `lang_override` | `''` | `''`, `en`, `nl`, `fr`, `de` | Force the language; empty = HA UI language, then the integration language, then English |
 | `theme_override` | `auto` | `auto`, `light`, `dark` | `auto` follows the Home Assistant dark mode |
 | `show_help` | `true` | `true`, `false` | Show the hint / explanation notes |
 
-Language: English, Dutch or French; without `lang_override` the HA UI
+Language: English, Dutch, French or German; without `lang_override` the HA UI
 language, then the integration language (`configured_language`), then
 English. Numbers use the decimal separator of your HA number format.
 Theme: one palette for all cards, dark backgrounds and light text in dark

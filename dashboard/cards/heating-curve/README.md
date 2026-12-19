@@ -2,7 +2,7 @@
 
 The water temperature your heat pump runs at against the outdoor
 temperature, coloured by COP, with your model's limits and the live
-point. English, Dutch and French, dark mode.
+point. English, Dutch, French and German, dark mode.
 
 > **Native alternative:** the [Efficiency card](../daikin-efficiency-card/README.md)
 > has the heating curve (*Curve* tab) without YAML. This card still adds
@@ -77,7 +77,7 @@ In the header (`variables: &dcm`), shared by all YAML cards:
 
 | Variable | Default | Values |
 |---|---|---|
-| `lang_override` | `''` | `''` (automatic), `en`, `nl`, `fr` |
+| `lang_override` | `''` | `''` (automatic), `en`, `nl`, `fr`, `de` |
 | `theme_override` | `auto` | `auto`, `light`, `dark` |
 | `show_help` | `true` | Show the explanation notes |
 
