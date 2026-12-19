@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.35.1] - Unreleased
+
+- Keep the header and Control summary aligned with effective modes across
+  functions. A pending request for another function no longer implies an
+  active Comfort Trim trial.
+
 ## [2.35.0] - Unreleased
 
 - Show requested and effective control modes and explain pending readback,

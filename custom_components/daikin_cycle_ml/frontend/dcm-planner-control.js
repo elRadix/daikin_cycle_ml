@@ -671,15 +671,27 @@
     return 0;
   }
 
+  function overallMode(state) {
+    if (!state) return "unknown";
+    const modes = [state.mode, ...FUNCTIONS.map(id => get(state.functions, id))];
+    return ["act", "ask", "advise"].find(value => modes.includes(value)) || state.mode;
+  }
+
   function renderNative(m, t, installed) {
     const n = nativeText[m.lang] || nativeText.en, {esc, fill} = P.model, state = nativeStatus(m);
     const u = setupText[m.lang] || setupText.en, pc = m.pc;
     const help = followUp[m.lang] || followUp.en;
-    const modes = [...Object.values(state?.functions || {}), state?.mode];
-    const mode = modes.includes("act") ? "act" : modes.includes("ask") ? "ask" : state?.mode || "unknown";
+    const mode = overallMode(state);
+    const perFunction = state?.mode === "off" && mode !== "off";
+    const guidance = ({
+      en: "Check each function’s effective mode. Open its settings to review requests.",
+      nl: "Controleer de effectieve stand per functie. Open de instellingen om aanvragen te bekijken.",
+      fr: "Vérifiez le mode effectif de chaque fonction. Consultez ses demandes dans les réglages.",
+      it: "Controlla la modalità effettiva di ogni funzione. Apri le impostazioni per vedere le richieste."
+    })[m.lang] || "Check the effective mode of each function.";
     const check = state?.check, labels = commissioning[m.lang] || commissioning.en;
-    const note = check?.enrolled ? labels.monitoring : !state ? n.missing : mode !== "off" ? n.active : n.off;
-    const qualification = check ? "" : state?.recovery ? n.recover : state?.starting ? n.pending
+    const note = perFunction ? guidance : check?.enrolled ? labels.monitoring : !state ? n.missing : mode !== "off" ? n.active : n.off;
+    const qualification = check || perFunction ? "" : state?.recovery ? n.recover : state?.starting ? n.pending
       : state?.qualification === "unverified" ? n.unqualified
         : state?.qualification === "requires_current_evidence" ? n.current : "";
     const enabled = id => installed.filter(([, bp]) => bp.blueprint === id && bp.enabled === true).length;
@@ -738,7 +750,7 @@
       ? `<p data-pc-trim-progress>` + esc([t.names[TRIM], step[0] + " " + gate.advise_days + "/" + gate.need_days,
         ...["readiness","backtest","shadow_score"].map((k,i) => gate.reasons?.includes(k) && step[i+1])].filter(Boolean).join(" · ")) + "</p>" : "";
     const setup = setupStyle + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3><p>${esc(u[1])}</p></div>
-      <span class="pc-chip" data-pc-mode="advise">${esc(u[2])}</span></div>
+      <span class="pc-chip" data-pc-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</span></div>
       <div class="pc-setup-grid"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
       <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
       <div class="pc-setup-aside">${linked}<section class="pc-setup-box"><h4>${esc(u[13])}</h4><p>${esc(u[14])}</p></section></div></div>`;
@@ -746,7 +758,7 @@
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
       + (check ? "</section>" : `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`)
-      + (check ? background(m, check) : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`);
+      + (check ? background(m, check) : perFunction ? "" : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`);
   }
 
   const incomplete = pc => ["unavailable", "partial"].includes(pc.inventory?.status);
@@ -1031,6 +1043,6 @@
     });
     return true;
   }
-  P.control = {mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, commissioningGuide: COMMISSIONING_GUIDE};
+  P.control = {mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, commissioningGuide: COMMISSIONING_GUIDE};
   window.__dcmPlannerBoot?.();
 })();

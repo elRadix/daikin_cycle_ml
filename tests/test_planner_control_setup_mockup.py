@@ -300,11 +300,15 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           assert.doesNotMatch(await note.innerText(), /undefined|resource_in_use|readback_pending/);
         }
         assert.equal(await card.locator('[data-pc-feature="cheap_hours_preheat"] [data-native-mode="ask"]').count(),1);
+        assert.equal(await card.locator('.pc-setup-title [data-pc-mode="ask"]').count(),1);
+        assert.equal(await card.locator('[data-pc-native-status] [data-native-mode="ask"]').count(),1);
+        assert.equal(await card.locator('[data-pc-native-status] + section.pc-update-head').count(),0);
         for (const tab of ["control","plan"]) {
           if (tab==="plan") {
             await card.locator('.tab[data-tab="plan"]').press("Enter");
             await card.locator(".plan-page").waitFor();
           }
+          assert.equal(await card.locator('[data-planner-native-mode="ask"]').count(),1);
           assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),language+" "+tab);
           if (process.env.DCM_PROFILE_SHOTS)
             await card.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/"+tab+"-"+language+"-"+width+".png"});

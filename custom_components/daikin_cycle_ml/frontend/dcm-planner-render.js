@@ -233,8 +233,9 @@
 
   function nativePresentation(m) {
     const words = nativeCopy[m.lang] || nativeCopy.en, state = P.control?.nativeStatus(m);
-    const mode = state?.mode || "unknown";
-    return { mode, label: words[["off", "ask", "act", "unknown"].indexOf(mode)], advice: words[4],
+    const mode = P.control?.overallMode?.(state) || state?.mode || "unknown";
+    const advice = ({en:"Native Advise", nl:"Native advies", fr:"Conseil natif", it:"Consiglio integrato"})[m.lang] || "Native Advise";
+    return { mode, label: mode === "advise" ? advice : words[["off", "ask", "act", "unknown"].indexOf(mode)], advice: words[4],
       owner: words[5], heading: words[6], guide: words[7] };
   }
 
