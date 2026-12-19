@@ -62,6 +62,8 @@ All notable changes to this project are documented here. The format is based on
   open (#1351).
 - Tests: `tests/test_1351_nco_review.py` replays each finding on mounted Home
   Assistant paths; every case fails on the previous beta (#1351).
+- Tests: pin the clock in `test_1269_entity_reporting.py` so its 450 s step
+  never crosses local midnight, where the carried score correctly resets.
 
 - Disambiguate repeated local times in the EMHASS comparison history and
   remove expired power feedback from Planner without a refresh (#1331, #1332).

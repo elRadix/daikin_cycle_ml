@@ -49,6 +49,9 @@ async def test_registry_audit_on_setup_and_source_loss(hass):
 
 @pytest.mark.parametrize("linked", [True, False])
 async def test_delayed_individual_with_fresh_meter_and_composite(hass, freezer, monkeypatch, linked):
+    # The carried score is per local day: keep the 450 s and 150 s ticks away
+    # from midnight (a run at 23:53 local crossed it).
+    freezer.move_to("2026-12-14T20:00:00+00:00")
     _patch_platforms(hass)
     entry = _make_entry(hass, "reporting", SOURCE_TYPE_AUTO)
     c = DaikinCycleMLCoordinator(hass, entry)
