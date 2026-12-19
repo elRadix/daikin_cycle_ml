@@ -84,12 +84,12 @@ body:
         updated with every release.
       options:
         # VERSIONS:BEGIN (tools/sync_issue_template.py)
-        - "1.41.1 (latest)"
+        - "1.42.0 (latest)"
+        - "1.41.1"
         - "1.41.0"
         - "1.40.4"
         - "1.40.3"
         - "1.40.2"
-        - "1.40.1"
         - "Older (type the exact version under Anything else)"
         # VERSIONS:END
     validations:
