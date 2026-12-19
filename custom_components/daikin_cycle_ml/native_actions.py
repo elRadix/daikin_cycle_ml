@@ -132,7 +132,7 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
             or (name == SUN and (not finite(state.battery_soc) or state.battery_soc < p["battery_first_soc"]))
             or (name == PRICE and state.day.get("delayed_heat_advice") and not forecast(state.day, now, p))):
         return ()
-    requested = comparison(f, item, slot, now)
+    requested = comparison(f, item, slot, now, target)
     if requested is None:
         return ()
     if domain == "number" and slot.role in ("offset", "target"):

@@ -37,15 +37,21 @@ def _finite(*values: float) -> bool:
     return all(type(x) in (float, int) and isfinite(x) for x in values)
 
 
-def comparison(frame: Frame, item: FeatureCopy, slot: Opportunity, now: float) -> float | None:
-    """Return a hypothetical number for comparison with the installed YAML."""
+def comparison(frame: Frame, item: FeatureCopy, slot: Opportunity, now: float,
+               target: str = "") -> float | None:
+    """Return a hypothetical number for comparison with the installed YAML.
+
+    An imported original may name its actuator as control_entity. Execution passes the
+    verified route target, so that reference is accepted only when it is that target.
+    """
     prefs = _selected(frame, (item,), now).get(item.feature)
     if (not prefs or item.feature not in ("smart_hot_water", "solar_boost", "cheap_hours_preheat")
             or slot.verified is not True or slot.peak_clear is not True
             or not _finite(slot.start, slot.end, slot.current, slot.minimum, slot.maximum)
             or not 0 <= slot.start <= now < slot.end <= 253402300799 or not slot.minimum <= slot.current <= slot.maximum
             or prefs.get("method") not in ("auto", slot.role) or prefs.get("peak_limit_kw")
-            or any(key != "dcm_sensor" for key, _ in item.references)):
+            or any(key != "dcm_sensor" and not (target and (key, ref) == ("control_entity", target))
+                   for key, ref in item.references)):
         return None
     if slot.backend == "p1p2" and (type(slot.bridge_budget) is not int
                                    or not prefs["min_write_budget"] < slot.bridge_budget <= 100):
