@@ -209,7 +209,7 @@
   function displayInputs(state, attrs, now) {
     const out = {};
     if (state === "unavailable" || !attrs?.report_hold) return out;
-    for (const key of ["input_power_w", "input_rps", "input_flow_lmin", "lwt_c", "return_c", "outdoor_c", "lw_setpoint_c"]) {
+    for (const key of ["input_power_w", "input_rps", "reported_heat_kw", "input_flow_lmin", "lwt_c", "return_c", "outdoor_c", "lw_setpoint_c"]) {
       const pair = attrs.display_readings?.[key];
       if (!Array.isArray(pair)) continue;
       const [value, ts] = pair;
@@ -235,6 +235,7 @@
     const compressorState = String(compressor && compressor.state).toLowerCase();
     const running = on(compressorState) ? true : ["off", "false", "0", "no"].includes(compressorState) ? false : null;
     const live = {
+      reportedHeat: num(a.reported_heat_kw),
       heat: thermalKw(rawHeat, a.unit_of_measurement), power: num(a.input_power_w), cop: num(a.input_cop), rps: num(a.input_rps),
       lwt: num(a.lwt_c), outdoor: num(a.outdoor_c), target: num(a.lw_setpoint_c),
       running, defrost: isOn("defrost_active"), dhw: isOn("dhw_active"), buh: isOn("buh_active"),

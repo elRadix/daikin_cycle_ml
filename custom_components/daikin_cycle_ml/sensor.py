@@ -966,6 +966,10 @@ def _balance_view(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any
 
 def _unknown_reason(key: str, snap: DataSnapshot, attrs: dict[str, Any]) -> str:
     """Explain missing measurements without substituting a numeric state."""
+    if key == "plan":
+        return str(attrs.get("reason") or ("no_next_action" if attrs.get("hours") else "collecting"))
+    if key == "solar":
+        return str(attrs.get("reason") or "no_current_solar_share")
     if key == "savings":
         return str(attrs.get("status") or "collecting")
     if key in ("cop_degradation_status", "cop_degradation_week_pct", "cop_trend_30d"):

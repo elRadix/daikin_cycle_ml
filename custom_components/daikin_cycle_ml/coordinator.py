@@ -3030,13 +3030,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ts = latest_source_report(self.hass.states, (entity,))
             return ts > 0 and 0 <= snap.last_sample_ts - ts <= 4 * UPDATE_INTERVAL_SECONDS
 
-        if recent(getattr(self, "power_sensor", None)) and (not self.buh_power_sensor or (
+        if (meter := getattr(self, "power_sensor", None)) and recent(meter) and (not self.buh_power_sensor or (
                 recent(self.buh_power_sensor) and self._power_from_buh_meter() is not None)):
             watts = self._power_from_meter()
             if watts is not None and math.isfinite(watts):
                 snap.display_meter_w = watts
                 snap.display_readings["input_power_w"] = (
-                    watts, latest_source_report(self.hass.states, (self.power_sensor,)),
+                    watts, latest_source_report(self.hass.states, (meter,)),
                 )
 
         # A complete, independently reported frame from the same registered
@@ -3223,6 +3223,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                         (ATTR_INLET_WATER_R4T, "return_c"),
                         (ATTR_OUTDOOR_AIR_R1T, "outdoor_c"),
                         (ATTR_LW_SETPOINT, "lw_setpoint_c"),
+                        (V2_STATS_HEAT_KEY, "reported_heat_kw"),
                     ):
                         entity = individual.get(role)
                         value = _safe_float_opt(attrs.get(role))

@@ -48,7 +48,7 @@
   function retainLivePhases(parsed, previous) {
     for (const [role, rows] of Object.entries(previous.spans)) {
       const list = parsed.spans[role] ||= [], newest = list.at(-1)?.t ?? -Infinity;
-      for (const row of rows) if (!row.recorded && row.t > newest) P.data.appendPhaseObservation(list, row);
+      for (const row of rows) if (!row.recorded && row.t > newest) P.liveUI.appendPhaseObservation(list, row);
     }
   }
   /* #623: one reading cannot tell a shortfall. The last hour of history,

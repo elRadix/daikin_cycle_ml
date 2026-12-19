@@ -2,6 +2,27 @@
 (() => {
   "use strict";
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
+  function displayInputs(state, attrs, now) {
+    const out = {};
+    if (state === "unavailable" || !attrs?.report_hold) return out;
+    for (const key of ["input_power_w", "input_rps", "reported_heat_kw", "input_flow_lmin", "lwt_c", "return_c", "outdoor_c", "lw_setpoint_c"]) {
+      const pair = attrs.display_readings?.[key];
+      if (!Array.isArray(pair)) continue;
+      const [value, ts] = pair;
+      if (Number.isFinite(value) && Number.isFinite(ts) && ts <= now && now - ts <= 120) out[key] = value;
+    }
+    return out;
+  }
+
+  function appendPhaseObservation(list, row) {
+    const prev = list.at(-1);
+    // A changed timestamp with the same state implies missing transitions.
+    if (prev?.recorded && row.t > prev.t && row.state === (prev.on ? "on" : "off"))
+      list.push({ t: prev.t, on: prev.on });
+    list.push(row);
+  }
+
+
   const binaryValue = (x) => x === "on" ? true : x === "off" ? false : null;
   const recorderTime = (r) => {
     const t = r.lu ?? r.lc;
@@ -65,7 +86,7 @@
       const v = binaryValue(b.state), prev = list.at(-1);
       const changedAt = stateTime(b.last_changed);
       if (Number.isFinite(changedAt) && changedAt <= now && (!prev || prev.t < changedAt)) {
-        P.data.appendPhaseObservation(list, { t: changedAt, on: v, state: b.state });
+        appendPhaseObservation(list, { t: changedAt, on: v, state: b.state });
         changed = true;
       }
       while (list.length > 1 && list[1].t < keep) list.shift();
@@ -307,6 +328,6 @@
     card.shadowRoot.addEventListener("pointerup", (ev) => card._liveUp(ev));
     card.shadowRoot.addEventListener("pointercancel", (ev) => card._liveUp(ev, true));
   }
-  P.liveUI = { STYLE: LIVE_STYLE, pick: lang => (LT[lang] || LT.en)[9], methods, bind, preserveEventFocus, renderTimeline, parseHistory, appendLive };
+  P.liveUI = { displayInputs, appendPhaseObservation, STYLE: LIVE_STYLE, pick: lang => (LT[lang] || LT.en)[9], methods, bind, preserveEventFocus, renderTimeline, parseHistory, appendLive };
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();
