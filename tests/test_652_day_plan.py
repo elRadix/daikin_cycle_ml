@@ -78,6 +78,9 @@ def test_outdoor_measured_then_forecast() -> None:
 def test_full_day_plan() -> None:
     now = HOURS[9] + 600
     r = dp.build(day=DAY, tz=TZ, now=now, inp=_inp())
+    totals = r["estimates"]
+    assert totals["heat_kwh"] > 0 and totals["dhw_kwh"] == 2.7
+    assert 1 <= totals["cop"] <= 8 and totals["heating_cost"] == r["house"]["plan_cost"]
     assert r["day"] == "2026-12-12" and r["hours"] == 24 and r["end"] == HOURS[-1] + H
     kinds = {(a["kind"], _hh(a["start"]), _hh(a["end"])) for a in r["actions"]}
     assert ("cheap", 1, 6) in kinds and ("expensive", 17, 21) in kinds and ("solar", 12, 15) in kinds
@@ -100,6 +103,7 @@ def test_full_day_plan() -> None:
 
 def test_plan_without_inputs() -> None:
     r = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp={})
+    assert all(value is None for value in r["estimates"].values())
     assert r["actions"] == [] and r["next"] is None and r["house"] is None
     assert r["solar"] == [] and r["tank_plan"] == [] and r["saving_cost"] == 0.0
     assert {p["v"] for p in r["price"]} == {None}
@@ -203,3 +207,16 @@ def test_bands(flags: list[bool], expect: list[tuple[int, int]]) -> None:
     hrs = [0.0, H, 2 * H]
     got = dp._bands(hrs, flags, "x")
     assert [(int(b["start"] // H), int(b["end"] // H)) for b in got] == expect
+
+
+def test_idle_slots_have_no_planned_cop(monkeypatch: pytest.MonkeyPatch) -> None:
+    solve = dp.hdp.solve
+
+    def idle(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        plan = solve(*args, **kwargs)
+        return {**plan, "hp_kw": [0.0] * len(plan["cop"]), "cost": 0.0}
+
+    monkeypatch.setattr(dp.hdp, "solve", idle)
+    result = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp=_inp())
+    assert result["estimates"]["cop"] is None
+    assert result["estimates"]["heat_kwh"] == result["estimates"]["heating_cost"] == 0

@@ -109,6 +109,9 @@
     const day = ui?.planDay === "tomorrow" && available
       ? "tomorrow" : "today";
     m.planForecastDay = day;
+    m.defrostOutlook = day === "today" && Array.isArray(attrs.defrost_outlook) ? attrs.defrost_outlook : [];
+    m.estimates = day === "today" ? attrs.estimates : null;
+    m.planComfort = day === "today" ? attrs.house : null;
     m.planTimeline = day === "tomorrow" ? P.model.timeline(attrs.outlook)
       : { ...m.tl, now: Math.max(m.tl.now ?? m.waterClock, m.waterClock) };
     m.planHours = m.planTimeline.price.map((r) => ({ i: r.i, ts: r.ts, label: m.hhmm(r.ts) }));
@@ -290,6 +293,21 @@
     const next = rows.find((r) => r.status === "proposal" && !r.past);
     const weatherHour = temps.find((q) => q.src === "forecast" && q.provider && q.ts >= (tomorrow ? tl.start : tl.now));
     const label = (i) => E(value(m, i));
+    const names = ({
+      en:["Estimates for remaining slots","Heating cost","Heat pump output","Hot water","Comfort band"],
+      nl:["Raming resterende uren","Verwarmingskosten","Geleverde warmte","Warm water","Comfortbereik"],
+      fr:["Estimations des heures restantes","Coût du chauffage","Chaleur PAC","Eau chaude","Plage de confort"],
+      it:["Stime per le ore rimanenti","Costo riscaldamento","Calore pompa","Acqua calda","Intervallo comfort"]
+    })[m.lang] || ["Estimates","Heating cost","Heat pump output","Hot water","Comfort band"];
+    const estimate = (v, unit, decimals) => Number.isFinite(v) ? (fmt(v, decimals, m) + " " + unit).trim() : "—";
+    const a = m.estimates || {}, comfort = m.planComfort;
+    const range = Number.isFinite(comfort?.target_c) && Array.isArray(comfort.band_k)
+      && comfort.band_k.length === 2 && comfort.band_k.every(Number.isFinite)
+      ? " · " + names[4] + " " + fmt(comfort.target_c-comfort.band_k[0],1,m) + "–"
+        + fmt(comfort.target_c+comfort.band_k[1],1,m) + " °C" : "";
+    const totals = tomorrow ? "" : `<section class="plan-estimates"><h4>${E(names[0]+range)}</h4><div class="plan-daily">`
+      + detail("COP",[estimate(a.cop,"",2)]) + detail(names[1],[estimate(a.heating_cost,m.hass.config?.currency || "",2)])
+      + detail(names[2],[estimate(a.heat_kwh,"kWh",1)]) + detail(names[3],[estimate(a.dhw_kwh,"kWh",1)]) + "</div></section>";
     const tiles = detail(weatherHour ? weatherHour.label + " · " + value(m, "forecast") : value(m, "next"),
       weatherHour ? weatherText(weatherHour.provider) : next ? [m.hhmm(next.start) + " · " + m.T.td.kind[next.kind]] : ["—"])
       + detail(value(m, "lowPrice"), [rate(m, tl.priceMin)]) + detail(value(m, "pvPeak"), tl.solar.some((r) => r.kw !== null) ? [fmt(tl.solarMax, 1, m) + " kW"] : ["—"]);
@@ -313,6 +331,12 @@
       const cache = kind => P.model.cacheNote(tl, selected.ts, kind, m.T);
       const active = rows.filter((r) => r.start < selected.ts + 3600 && (r.end ?? r.start + 1) > selected.ts);
       for (const r of active) details.push(r.kind === "scheduled" ? value(m, "schedule") : r.kind === "ask" ? value(m, "ask") + ": " + r.action : m.T.td.kind[r.kind]);
+      const risk = m.defrostOutlook.find(row => row?.ts === selected.ts)?.cycle_fraction;
+      if (Number.isFinite(risk) && risk >= 0 && risk <= 1) {
+        const labelRisk = {en:"Comparable cycles with defrost",nl:"Vergelijkbare cycli met ontdooiing",
+          fr:"Cycles comparables avec dégivrage",it:"Cicli simili con sbrinamento"};
+        details.push((labelRisk[m.lang] || labelRisk.en) + " · " + fmt(risk*100,0,m) + "%");
+      }
       const p = tl.price[selected.i], pv = tl.solar.find((r) => r.ts === selected.ts);
       if (p?.v !== null && p?.v !== undefined) details.push(rate(m, p.v) + cache("price"));
       if (pv && pv.kw !== null) details.push(value(m, "pv") + ": " + fmt(pv.kw, 1, m) + " kW" + cache("pv"));
@@ -337,7 +361,7 @@
           + `<td role="cell"><b>${E(title)}</b></td><td role="cell">${E(r.status === "forecast" ? "" : r.why || "—")}</td><td role="cell"><span class="plan-status ${r.status}">${E(bonus)}</span></td></tr>`;
       }).join("") + "</tbody></table>" : `<p class="muted">${label("noActions")}</p>`;
     return `<section class="plan-page${m.narrow ? " plan-narrow" : ""}"><div class="plan-head"><h3>${label(tomorrow ? "titleTomorrow" : "titleToday")}</h3><div class="plan-days">${btn("today", "today")}${m.planOutlook ? btn("tomorrow", "tomorrow") : ""}</div></div>`
-      + `<div class="plan-tiles">${tiles}</div><div class="plan-daily">${detail(dailyCaption("today", m.tl.start), weatherText(wx?.today))}${detail(dailyCaption("tomorrow", m.tl.end), weatherText(wx?.tomorrow))}</div>`
+      + totals + `<div class="plan-tiles">${tiles}</div><div class="plan-daily">${detail(dailyCaption("today", m.tl.start), weatherText(wx?.today))}${detail(dailyCaption("tomorrow", m.tl.end), weatherText(wx?.tomorrow))}</div>`
       + `<div class="plan-chart">${svg(m, temps, rows)}<div class="plan-legend">${keys.join("")}</div>${picker}`
       + (selected ? `<div class="plan-hour"><b>${E(selectedLabel)}</b><span>${E(details.join(" · ") || m.T.none)}</span></div>` : "")
       + (wx ? `<p class="muted">${label("weatherSource")}: ${E(wx.label)}</p>` : "")
