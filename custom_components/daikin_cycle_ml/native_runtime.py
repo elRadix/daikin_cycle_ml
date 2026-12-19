@@ -23,8 +23,9 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_profiles as profiles, native_decisions, native_notice, native_background
+from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background
 from .native_live import Live, Qualification
+from .native_coordination import water_pair, water_turn, water_priority
 from .native_field import Report
 from .native_managed import ConfigurationOwner
 from .native_fleet import Port, obligations, sweep
@@ -39,6 +40,12 @@ from .storage.migration import _per_entry_db_path
 
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _feedback(sample: Any, binding: str) -> dict[str, int]:
+    if sample and sample.report.authority.binding == binding:
+        return dict(sample_age=int(time.time()-sample.report.measured), report_budget=sample.report.reserve)
+    return {}
 
 
 def _installed(root: Path, entry: str, sensor: str, instances: dict[str, dict[str, Any]]) -> tuple[FeatureCopy, ...]:
@@ -108,6 +115,15 @@ class NativeRuntime:
         self.hass, self.entry, self.tracker = hass, entry, tracker
         # Only installation adapters with independent role evidence may register.
         # No HA setting, blueprint input or dashboard request can populate this map.
+        self.function_reviews: dict[str, dict[str, Any]] = {}
+        self.guard_pause = False
+        self.reserved = False
+        self.water_binding = self.water_sensor = ""
+        self.water_first = False
+        self.enrolled: set[str] = set()
+        self.clear_since: float | None = None
+        self.anchor = ""
+        self.native_gate: dict[str, Any] = {}
         self.live = Live()
         self.function_ports: dict[str, Port] = {}
         self.generation = uuid4().hex
@@ -260,8 +276,26 @@ class NativeRuntime:
         if not cycle or not self.current():
             raise Blocked("no_verified_source")
         items, instances = await self.inventory(cycle)
+        if request.get("feature") == FEATURE:
+            row = await self.journal.read()
+            if row and row.native and (row.autonomy or row.command):
+                raise Blocked("stop_unattended_first")
+            self.anchor = ""
         view, enabled = await profiles.update(self.journal, cycle, items, instances, request)
         self.schedule()
+        profile = view["profiles"][FEATURE]
+        if profile["mode"] in ("ask", "act") and self.status.get("mode") == profile["mode"] and self.anchor:
+            profile["effective"] = profile["mode"]
+        for key, info in self.function_reviews.items():
+            current = view["profiles"][key]
+            if info["revision"] == view["revision"]:
+                current["function"] = dict(info, state=self.status.get("functions", {}).get(key))
+                current["effective"] = native_enrollment.mode(current, current["function"]["state"])
+                route = self.live.routes.get(key)
+                if route:
+                    current["function"].update(backend=route.backend, targets=route.targets, sensors=route.sensors)
+                    current["function"].update(_feedback(self.live.field.samples.get(key), route.binding))
+        view["functionAct"] = 1
         view["ownership"] = native_notice.ownership(self.status)
         view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}
         return view
@@ -285,7 +319,33 @@ class NativeRuntime:
         status["features"] = sorted(i.feature for i in items)
         status["unverified"] = len(instances) - len(items)
         transfer = self.transfer
-        if (row is None and any(i.feature == FEATURE for i in items)) or (
+        self.water_binding = self.water_sensor = ""
+        self.water_first = False
+        if row and row.native:
+            stored: dict[str, Any] = {}
+            snapshot, _ = await profiles.update(self.journal, cycle, items, instances, {}, archive=stored)
+            self.reserved = any(key != profiles.GUARD and data.get("permit") for key, data in stored.items())
+            self.water_binding = water_pair(stored, cycle.attributes.get("controls") or {})
+            if self.water_binding:
+                self.water_sensor = stored[profiles.HOT]["permit"]["feedback"]
+                phases = await self.hass.async_add_executor_job(obligations, self.journal)
+                self.water_first = water_priority(phases.get(profiles.HOT, ""), cycle.attributes["automation"])
+            if stored.get(profiles.GUARD, {}).get("permit"):
+                native_enrollment.review_guard(self, cycle, stored[profiles.GUARD])
+            profile = snapshot["profiles"][FEATURE]
+            try:
+                row = await native_standalone.prepare(self, cycle, profile, row, status)
+            except Blocked as error:
+                status.update(reason=str(error))
+            if row and native_standalone.retired(row, profile):
+                # The native profile no longer asks for Act and nothing is
+                # outstanding: an installed legacy trim may take the slot.
+                capture = await async_trim_inventory(self.hass, cycles, cycle, None)
+                if isinstance(capture, InstalledTrim) and self.current():
+                    original = encode(dict(entity=capture.source.automation_id, enabled=capture.source.enabled,
+                                           config=capture.original, artifact=capture.source.blueprint.decode()))
+                    row = await self.journal.advance(row, "shadow", original=original, route="", mode="off")
+        elif (row is None and any(i.feature == FEATURE for i in items)) or (
                 row and not row.removed and row.phase != "deleting"):
             capture = await async_trim_inventory(self.hass, cycles, cycle, None)
             if isinstance(capture, InstalledTrim) and self.current():
@@ -297,8 +357,13 @@ class NativeRuntime:
                     return status
             elif row:
                 return status
-        if not self.current() or self.hass.states.get(cycle.entity_id) is not cycle:
+        if not self.current():
             return status
+        if self.hass.states.get(cycle.entity_id) is not cycle:
+            # A routine sensor update during this scan proves nothing about
+            # ownership. Keep the published status and scan the newer state.
+            self.dirty = True
+            return dict(self.status)
         status["phase"] = "monitoring"
         if row:
             previous = row
@@ -335,18 +400,35 @@ class NativeRuntime:
             archive: dict[str, Any] = {}
             view, enabled = await profiles.update(self.journal, cycle, items, instances, {}, archive=archive)
             rows = view["profiles"]
+            if not row and rows[FEATURE]["source"] == "native" and rows[FEATURE]["effective"] == "advise":
+                try:
+                    if await native_standalone.prepare(self, cycle, rows[FEATURE], None, status):
+                        self.dirty = True
+                except Blocked as error:
+                    status["commissioning"] = {"state": "blocked", "reason": str(error)}
             manual = self.function_ports.copy()
             ports = manual.copy()
             errors = self.live.review(self, cycle, archive, rows, {i.instance for i in items}, ports)
+            self.guard_pause = bool(archive.get(profiles.GUARD, {}).get("permit"))
+            if row and row.native and not row.autonomy and not row.command and row.phase == "restored":
+                self.inhibit = False
+            self.reserved = any(key != profiles.GUARD and data.get("permit") for key, data in archive.items())
+            paired = water_turn(row, self.water_binding, manual, ports)
+            busy = bool(self.transfer or (row and row.autonomy) or manual)
+            await native_enrollment.prepare(self, cycle, archive, view, ports, errors, busy and not paired)
             outcomes = await sweep(self.journal, rows, ports, time.time(),
                                    lambda: self.current() and self.function_ports == manual and not self.inhibit
-                                   and not self.transfer and not (row and row.autonomy))
+                                   and ((not self.transfer and not (row and row.autonomy)) or (paired and set(ports) <= {profiles.HOT})))
             outcomes.update(errors)
+            if any(rows[k]["stopping"] and value == "confirmed" for k, value in outcomes.items()):
+                self.dirty = True
             self.live.finish(outcomes)
             self.live.notify(self.hass, self.entry.entry_id, outcomes)
             status["cleanup_pending"] = self.live.cleanup.copy()
             status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
+            status["function_modes"] = {k: native_enrollment.mode(rows[k], outcomes.get(k))
+                                        for k in self.function_reviews}
             deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
             imported = sum(v["source"] == "imported" for v in rows.values())
             state = "deferred" if deferred else "imported" if imported else "ready"
@@ -410,8 +492,10 @@ class NativeRuntime:
 
 
 def watch(hass: HomeAssistant, entry: ConfigEntry, tracker: Any) -> None:
+    from . import native_retirement
     runtime = NativeRuntime(hass, entry, tracker)
     tracker.native = runtime
+    native_retirement.watch(runtime)
     entry.async_on_unload(runtime.stop)
     entry.async_on_unload(async_at_started(hass, runtime.schedule))
     entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, runtime.schedule))

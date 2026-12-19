@@ -237,3 +237,14 @@ def test_route_selector_has_valid_localized_values():
         options = json.loads(path.read_text(encoding="utf-8"))["selector"]["native_pairing_route"]["options"]
         assert set(options) == set(CHOICES), path
         assert all(re.fullmatch(r"[a-z0-9][a-z0-9_-]*[a-z0-9]", key) for key in options), path
+
+
+async def test_removal_invalidates_other_open_confirmations(hass):
+    entry, _, _ = _setup(hass)
+    _, _, pick = _onecta(hass)
+    await administer(hass, entry, "owner", await _choose(hass, entry, pick))
+    pending = await _choose(hass, entry, pick)
+    await administer(hass, entry, "second", {"action": "remove", **pick})
+    with pytest.raises(Blocked, match="review_required"):
+        await administer(hass, entry, "owner", pending)
+    assert (await administer(hass, entry, "owner", {"action": "list"}))["routes"] == []

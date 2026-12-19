@@ -19,7 +19,8 @@ from .native_field import FieldProvider
 from .native_managed import Managed
 from .native_fleet import Evidence, Port, Services
 from .native_journal import encode
-from .native_profiles import GUARD, HOT, PRICE, SUN, ROOM, MILD
+from .native_profiles import GUARD, HOT, PRICE, SUN
+from .native_coordination import coupled
 from .native_provider import Blocked, require
 from . import emhass_loop
 from .native_routes import Route, bind, frame_for, fresh, observe, window
@@ -144,7 +145,7 @@ class Live:
         # Include discovered but unqualified legacy writers in the collision check.
         for name, route in self.routes.items():
             if any(other != name and (set(route.targets).intersection(peer.targets)
-                   or {name, other} == {ROOM, MILD}) for other, peer in self.routes.items()):
+                   or coupled(name, other)) for other, peer in self.routes.items()):
                 ports.pop(name, None)
                 errors[name] = "resource_in_use"
             if errors.get(name) in ("unsupported_operation", "feedback_disagrees", "untrusted_feedback", "competing_owner",
@@ -164,11 +165,14 @@ class Live:
 
 
 class Adapter:
+    standalone = False
+
     def __init__(self, owner: Live, runtime: Any, cycle: State, name: str, saved: dict[str, Any],
                  profile: dict[str, Any], local: set[str]) -> None:
         self.owner, self.runtime, self.cycle, self.local = owner, runtime, cycle, local
         self.hass: HomeAssistant = runtime.hass
         self.name, self.scope = name, saved["scope"]
+        self.route_scope = self.scope
         original = saved["original"]
         self.config = json.loads(original["config"])
         use = self.config["use_blueprint"]
@@ -209,17 +213,17 @@ class Adapter:
         tracker = runtime.tracker
         coordinator = tracker.coordinator
         require(self.hass.states.get(self.cycle.entity_id) is self.cycle, "cycle_changed")
-        route = bind(self.hass, runtime.entry, self.cycle, item, self.scope, coordinator, self.local)
+        route = bind(self.hass, runtime.entry, self.cycle, item, self.route_scope, coordinator, self.local)
         self.owner.routes[name] = route
         values, observed = observe(self.hass, route, now)
         mode = dict(item.inputs)["run_mode"]
-        require(mode in ("act", "ask") and "run_mode" in self.config["use_blueprint"]["input"], "advisory_only")
+        require(mode in ("act", "ask") and (self.standalone or "run_mode" in self.config["use_blueprint"]["input"]), "advisory_only")
         self.owner.field.roles[name] = item.instance, mode
         self.owner.field.refresh(runtime, name)
         sample = self.owner.field.samples.get(name)
         observed_device = sample.report.measured if sample and sample.report.measured else observed
         proof = (self.owner.field.issue(self, route, observed, values, now) if name in self.owner.field.samples
-                 else self.owner.proofs.get(route.binding))
+                 else None if self.standalone else self.owner.proofs.get(route.binding))
         require(proof and proof.binding == route.binding and now < proof.expires <= now+300
                 and all(v is True for v in (proof.independent, proof.continuity, proof.exclusive,
                                                 proof.rollout, proof.readiness)) and type(proof.reserve) is int,
@@ -261,6 +265,9 @@ class Adapter:
         if dhw_revision is not None and not (dhw_revision == options.get("emhass_link") == options.get("emhass_trim_revision")):
             dhw_revision = ""
         c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator, dhw_revision)
+        if name != GUARD and getattr(runtime, "guard_pause", False) is True:
+            # An enrolled learning guard pauses every writer, imported or native. Returns still run.
+            c = replace(c, veto="learning_paused")
         key, approved = self.owner.answers.get(name, ("", 0.))
         ready = _fresh(replace(frame, learning=False) if name == GUARD else frame, now)
         if legacy == "enabled" and not proof.rollback:
@@ -276,6 +283,8 @@ class Adapter:
                         generation=int(observed*1000000), approved=key, approved_at=approved,
                         return_due=proof.release or cancelled, rollback=proof.rollback,
                         editor_revision=revision, cleanup_reason=reason,
+                        meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
+                        meter_at=observed_device,
                         cleanup=proof.retire and self.editor is not None and not reason)
 
     def offer(self, key: str, change: Change, returning: bool) -> None:

@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from tests import test_652_planner_card as card
-from tests.test_1006_planner_control import CONTROL, SENSOR
+from tests.test_1006_planner_control import CONTROL, PLAN, SENSOR
 from tests.test_1006_planner_control_parity import _control_home
 from tests.test_native_cards_responsive import _playwright
 
@@ -27,7 +27,21 @@ def test_planner_setup_and_friendly_profile():
         migration_phases={"smart_hot_water": "legacy"},
     )
     fixture["states"][CONTROL]["attributes"]["blueprints"]["automation.smart_water"]["enabled"] = True
+    # The Control fixture alone has no hourly rows and would render the stale fallback.
+    plan = fixture["states"][PLAN]["attributes"]
+    fixture["config"] = {"currency": "EUR", "time_zone": "UTC"}
+    start = 1797292800  # 15 December 2026, UTC
+    plan.update(start=start, end=start+86400, now=start+28800, ts=start+28800)
+    plan["house"] = {"target_c": 20.5, "band_k": [.5, 1]}
+    plan["estimates"] = {"cop": 3.75, "heating_cost": 2.85, "heat_kwh": 44.5, "dhw_kwh": 4.2}
+    hours = [plan["start"] + 3600*i for i in range(24)]
+    plan["price"] = [dict(ts=ts, v=.24) for ts in hours]
+    plan["solar"] = [dict(ts=ts, kw=max(0, 3-abs(i-12)*.6)) for i, ts in enumerate(hours)]
+    plan["t_out"] = [dict(ts=ts, v=6, src="forecast") for ts in hours]
+    plan["actions"] = [dict(kind="preheat", start=hours[10], end=hours[12]),
+                       dict(kind="dhw_reheat", start=hours[13], end=hours[14], planned=hours[13], moved=False)]
     data = {
+        "now": plan["now"],
         "files": [str(card.FRONT / name) for name in [*card.FILES, "dcm-native-commission.js"]],
         "fixture": fixture,
         "control": CONTROL,
@@ -59,10 +73,26 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         };
         el.hass = {...D.fixture, language:"nl", user:{id:"local",is_admin:true}, callWS:async m => {
           window.calls.push(m);
+          if (window.feature && m.action) {
+            if (m.action === "function_status")
+              return {ticket:"b".repeat(32),service:"number.set_value",returning:false,feature:m.feature,expires:1797000000,
+                      payload:{entity_id:"number.heating_offset",value:2}};
+            if (m.action.startsWith("function_")) return {decision_recorded:true};
+            if (m.action === "save_profile") window.mode = m.mode;
+            if (m.action === "authorize_function" || m.action === "stop_function")
+              window.enrolled = m.action === "authorize_function";
+            const enrolled = !!window.enrolled, mode = window.mode || "advise";
+            return {functionAct:1,revision:7,profiles:{[window.feature]:{
+              fields:{}, values:{}, source:"native", scope:"current", eligibility:"verified_settings",
+              mode, effective:enrolled ? mode : "advise", enrolled,
+              function:{backend:"onecta",sample_age:8,report_budget:72,targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
+                        state:!enrolled ? "awaiting_consent" : mode === "ask" ? "ask_pending" : "monitoring"}
+            }}};
+          }
           if (m.action === "read_profiles" || m.action === "save_profile") {
             return {revision:m.action === "save_profile" ? 5 : 4, profiles:{damped_lwt_comfort_trim:{
-              fields, values:m.values || {follow_room_setpoint:true,target_temp:21,deadband:.3,min_offset:-2,max_lwt:42},
-              source:"imported", scope:"bound", eligibility:"verified_settings", mode:m.mode || "advise",
+              fields, values:m.values || {follow_room_setpoint:!window.fresh,target_temp:21,deadband:.3,min_offset:-2,max_lwt:42},
+              source:window.fresh ? "native" : "imported", scope:"bound", eligibility:"verified_settings", mode:m.mode || "advise",
               effective:m.mode || "advise"
             }},review:{}};
           }
@@ -169,16 +199,105 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         const native_control = {mode:"off",phase:"monitoring",settings_status:"ready",features:[],
           preferences:{imported:0,deferred:{}},migration_phases:{},planner_api:1,field_api:1};
         window.calls = [];
+        window.fresh = true;
+        native_control.native_trim = {advise_days:5,need_days:14,reasons:["advise_days","shadow_score"]};
         card.hass = {...hass,states:{...hass.states,[control]:{...old,state:"manual",
           last_updated:"2026-12-17T22:00:00Z",attributes:{native_control}}}};
       }, D);
       await p.getByText("Kies een functie",{exact:true}).waitFor();
+      await p.getByText(/Adviesdagen 5\/14/).waitFor();
       assert.equal(await p.locator("[data-pc-feature]").count(),8);
       assert.equal(await p.locator('[data-pc-disclosure="legacy"],[data-pc-blueprint],[data-pc-handoff]').count(),0);
       await edit.click();
       await editor.getByRole("heading", {name:"Comfortbijsturing",exact:true}).waitFor();
+      const trimAsk = editor.getByRole("button",{name:"Vragen",exact:true});
+      await trimAsk.click();
+      assert.equal(await trimAsk.getAttribute("aria-pressed"),"true");
+      assert(!await p.evaluate(() => calls.some(m => m.action === "select_ask")));
+      await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
+      await editor.getByText(/14 dagen advies/).waitFor();
+      assert.equal(await editor.getByRole("button",{name:"Automatisch",exact:true}).getAttribute("aria-pressed"),"true");
+      if (process.env.DCM_PROFILE_SHOTS) {
+        await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/native-act-"+width+".png"});
+      }
+      await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
+      await editor.getByText("Instellingen opgeslagen",{exact:true}).waitFor();
+      assert.equal(await p.evaluate(() => calls.find(m => m.action === "save_profile").mode),"act");
+      assert(!await p.evaluate(() => calls.some(m => m.action === "select_act")));
       assert.equal(await p.evaluate(() => calls.some(m => m.type.startsWith("blueprint/") ||
         m.type === "daikin_cycle_ml/planner_automation")),false);
+      await p.getByText("‹ Alle functies",{exact:true}).click();
+      const names = await p.locator("[data-pc-profile]").evaluateAll(nodes=>nodes.map(b=>b.dataset.pcProfile));
+      assert.equal(names.length,8);
+      for (const feature of names.filter(n=>n!=="damped_lwt_comfort_trim")) {
+        await p.evaluate(n=>{window.feature=n;window.calls=[];window.mode=window.enrolled=undefined;},feature);
+        await p.locator('[data-pc-profile="'+feature+'"]').click();
+        await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
+        await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
+        await editor.getByText("Doel · number.heating_offset",{exact:true}).waitFor();
+        await editor.getByText("Leeftijd toestelmeting bij vernieuwen · 8 s",{exact:true}).waitFor();
+        await editor.getByText("Gemeld schrijfbudget · 72",{exact:true}).waitFor();
+        if (feature === "solar_boost" && process.env.DCM_PROFILE_SHOTS)
+          await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-act-"+width+".png"});
+        await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();
+        await editor.getByRole("button",{name:"Automatische regeling stoppen"}).click();
+        await editor.getByRole("button",{name:"Instellingen opslaan"}).waitFor();
+        const actions = await p.evaluate(()=>calls.filter(m=>m.action));
+        assert.deepEqual(actions.map(m=>m.action), ["read_profiles","save_profile","authorize_function","stop_function"]);
+        assert.equal(actions[1].mode,"act");
+        assert.equal(actions[2].feature,feature);
+        assert.equal(actions[2].ticket,"a".repeat(32));
+        await p.getByText("‹ Alle functies",{exact:true}).click();
+      }
+      // Native Ask: same enrollment, each proposed change is shown with Approve and Decline.
+      await p.evaluate(()=>{window.feature="solar_boost";window.calls=[];window.mode=window.enrolled=undefined;
+        const el = document.querySelector("daikin-planner-card");
+        el.hass = {...el.hass, states:{...el.hass.states, "number.heating_offset":{entity_id:"number.heating_offset",state:"0",
+          attributes:{friendly_name:"Verwarming offset",unit_of_measurement:"°C"}}}};});
+      await p.locator('[data-pc-profile="solar_boost"]').click();
+      await editor.getByRole("button",{name:"Vragen",exact:true}).click();
+      await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
+      await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();
+      await editor.getByText("Een ingreep wacht op uw antwoord",{exact:true}).waitFor();
+      await editor.getByText("Voorgestelde ingreep",{exact:true}).waitFor();
+      // Plain words first: device name and current -> new value. The service call stays under details.
+      const proposal = editor.locator("[data-function-proposal]");
+      assert.match(await proposal.innerText(), /Verwarming offset[\s\S]*Nu\s*0 °C\s*→\s*Nieuw\s*2 °C/);
+      assert.equal(await proposal.locator("code").isVisible(), false);
+      assert.match(await proposal.locator("code").textContent(), /number\.set_value .*"value":2/);
+      await editor.getByText("Doel · Verwarming offset",{exact:true}).waitFor();
+      if (process.env.DCM_PROFILE_SHOTS)
+        await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-ask-"+width+".png"});
+      const choice = width === 390 ? "Weigeren" : "Goedkeuren";
+      await editor.getByRole("button",{name:choice,exact:true}).press("Enter");
+      await editor.getByText("Voorgestelde ingreep",{exact:true}).waitFor();
+      const asked = await p.evaluate(()=>calls.filter(m=>m.action));
+      assert.deepEqual(asked.map(m=>m.action), ["read_profiles","save_profile","authorize_function","function_status",
+        width === 390 ? "function_decline" : "function_approve","read_profiles","function_status"]);
+      assert.equal(asked[1].mode,"ask");
+      assert.equal(asked[4].ticket,"b".repeat(32));
+      await p.getByText("‹ Alle functies",{exact:true}).click();
+      await p.clock.setFixedTime(new Date(D.now * 1000));
+      for (const language of ["en","nl","fr","it"]) {
+        await p.evaluate(({fixture,language})=>{
+          const el = document.createElement("daikin-planner-card");
+          document.body.replaceChildren(el);
+          el.setConfig({default_tab:"control",language});
+          el.hass = {...fixture,language,locale:{language},user:{id:"local",is_admin:true},
+            callWS:async m=>m.type==="frontend/get_user_data" ? {value:true} : {}};
+        }, {fixture:D.fixture,language});
+        await p.locator('[data-pc-profile="damped_lwt_comfort_trim"]').waitFor();
+        const card = p.locator("daikin-planner-card");
+        for (const tab of ["control","plan"]) {
+          if (tab==="plan") {
+            await card.locator('.tab[data-tab="plan"]').press("Enter");
+            await card.locator(".plan-page").waitFor();
+          }
+          assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),language+" "+tab);
+          if (process.env.DCM_PROFILE_SHOTS)
+            await card.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/"+tab+"-"+language+"-"+width+".png"});
+        }
+      }
       assert.deepEqual(errors,[]);
       await p.close();
     }
@@ -188,7 +307,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     proc = subprocess.run(
         ["node", "-e", script],
         input=json.dumps(data),
-        timeout=45,
+        timeout=95,
         text=True,
         capture_output=True,
         check=False,

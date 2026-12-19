@@ -56,7 +56,7 @@ async def _hour_prices(hass: HomeAssistant, src: Mapping[str, Any], start: float
     if src["kind"] == "fixed":
         return {h: float(src["number"]) for h in hours}
     pts = await cl._points(hass, str(src["entity"]), start)          # pylint: disable=protected-access
-    return {h: cl.tariff(src, dp.step_mean(pts, h, h + H)) if pts else None for h in hours}
+    return {h: cl.tariff(src, dp.step_mean(pts, h, h + H, complete=True)) if pts else None for h in hours}
 
 
 def _shift(day: str, n: int) -> str:

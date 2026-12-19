@@ -63,6 +63,8 @@ Monitoring and planning run locally without a cloud account. Onecta uses the Dai
 <!-- ha-marketplace:exclude-end -->
 ## Native control
 
+Choose **Plan → 24 h** to see a rolling day of heating, tank, solar and tariff windows when fresh data is available. The [route matrix](docs/roadmap/NC_CAPABILITY_MATRIX.md) explains which adjustments each adapter can make and how to verify a return.
+
 Open **Planner & Control → Control** for your heat pump. Native control (NCO)
 checks which device can accept a change, which sensor can confirm it and
 whether another controller is already in charge.
@@ -75,10 +77,12 @@ whether another controller is already in charge.
 | Allow automatic adjustments | **Act** | On eligible installations, DCM checks the result and requests a return when needed. |
 
 **Start with Advise.** Check **Control readiness** before enabling a function.
-Some actions require an existing linked configuration and independent device feedback.
-If a function is blocked, keep the current controller in place.
+[Request Act separately for each of the eight built-in functions](docs/CONTROL.md#automatic-control-by-function).
+No blueprint import is needed. Equipment changes require independent device
+feedback, a qualified route and explicit administrator authorization.
+If a function is blocked, check your heat pump’s own schedule.
 
-[Follow a Comfort Trim adjustment and return](docs/CONTROL.md) · [Upgrading an existing installation](docs/CONTROL.md#existing-installations)
+[Check function and adapter compatibility](docs/roadmap/NC_CAPABILITY_MATRIX.md) · [Follow a Comfort Trim adjustment and return](docs/CONTROL.md) · [Upgrading an existing installation](docs/CONTROL.md#existing-installations)
 
 **Already use EMHASS?** [Connect your household plan](docs/EMHASS_BRIDGE.md)
 to compare scheduled heating with metered consumption. The built-in Planner
@@ -149,7 +153,7 @@ re-paste them after an update.
   and the turnover point where the heat pump starts cycling.
   [Building](docs/BUILDING.md)
 
-Monitoring leaves your settings unchanged. Existing automations keep their own permissions.
+Native control starts Off. Before upgrading from v1, [check the old controls and your local schedule](docs/CONTROL.md#existing-installations).
 
 ---
 

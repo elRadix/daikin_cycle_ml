@@ -146,7 +146,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.28.0";
+  const CARD_VERSION = "2.34.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];
@@ -317,9 +317,10 @@
           this._todayExpiry = setTimeout(() => this._draw(true), Math.max(50, todayExpiry * 1000 - Date.now() + 50));
         }
         clearTimeout(this._emhassExpiry);
-        const emhassExpiry = this._m.emhassPlan?.[0]?.end_utc;
+        const emhassExpiry = Math.min(this._m.emhassPlan?.[0]?.end_utc ?? Infinity,
+          this._m.emhassFeedbackExpiry ?? Infinity);
         if (this.isConnected && this._m.tab === "emhass" && Number.isFinite(emhassExpiry)) {
-          // A disconnected or quiet HA stream must not leave expired plan slots on screen.
+          // A disconnected or quiet HA stream must not leave expired plan slots or feedback on screen.
           const delay = Math.min(2147483647, Math.max(50, emhassExpiry * 1000 - Date.now() + 50));
           this._emhassExpiry = setTimeout(() => this._draw(true), delay);
         }
@@ -440,7 +441,7 @@
         for (const el of path) {
           if (!el || !el.getAttribute) continue;
           const day = el.getAttribute("data-plan-day");
-          if (day === "today" || day === "tomorrow") {
+          if (day === "today" || day === "tomorrow" || day === "rolling") {
             this._set({planDay: day, hour: null});
             this.shadowRoot.querySelector(`[data-plan-day="${day}"]`)?.focus?.({preventScroll: true});
             return;

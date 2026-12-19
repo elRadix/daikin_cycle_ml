@@ -59,6 +59,7 @@ class Report:
     measured: float = 0
     drills: tuple[tuple[str, float], ...] = ()
     boost_limit_c: float | None = None
+    meter_windows: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -152,13 +153,15 @@ class FieldProvider:
                 and auth.instance == item.instance and auth.mode == dict(item.inputs)["run_mode"]
                 and (route.role == "pause" or report.received == observed)
                 and sample.values == encode(values), "field_observation_changed")
-        tracker = runtime.tracker
-        checks = backtest_runner.readiness(runtime.hass, tracker.coordinator, adapter.cycle.attributes["controls"])
-        # gates() maintains legacy latches. A read-only native review cannot modify them.
-        day = getattr(tracker.coordinator, "day_plan", None) or {}
-        gates, _ = readiness.gates(deepcopy(tracker.state), {item.instance: {"blueprint": item.feature}},
-                                   checks, now, price_shift_dynamic=day.get("price_kind") == "dynamic")
-        require(gates[item.instance]["allowed"] is True or report.rollback is True, "readiness_required")
+        # A standalone review needs the signed observation to score advice. Its own
+        # readiness and administrator mandate are checked before exposing a port.
+        if not adapter.standalone:
+            tracker = runtime.tracker
+            checks = backtest_runner.readiness(runtime.hass, tracker.coordinator, adapter.cycle.attributes["controls"])
+            day = getattr(tracker.coordinator, "day_plan", None) or {}
+            gates, _ = readiness.gates(deepcopy(tracker.state), {item.instance: {"blueprint": item.feature}},
+                                       checks, now, price_shift_dynamic=day.get("price_kind") == "dynamic")
+            require(gates[item.instance]["allowed"] is True or report.rollback is True, "readiness_required")
         editor = Managed(sample.owner, item.entry, item.instance, adapter.scope, encode(adapter.config),
                          item.digest) if sample.owner else None
         return Qualification(route.binding, expires, True, True, True, True, report.permitted,

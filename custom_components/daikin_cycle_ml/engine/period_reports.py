@@ -161,6 +161,24 @@ def _num(v: Any) -> float | None:
     return f if math.isfinite(f) else None
 
 
+def _event_counter(value: Any) -> float:
+    try:
+        return max(0.0, _num(value) or 0.0)
+    except OverflowError:
+        return 0.0
+
+
+def runtime_event_totals(runtime: Mapping[str, Any]) -> dict[str, int | float]:
+    """Independently measured defrost and backup-heater activity."""
+    buh = _event_counter(runtime.get("buh_total_s"))
+    return {
+        "buh_min": round(buh / 60.0, 1),
+        "buh_defrost_min": round(min(_event_counter(runtime.get("buh_defrost_s")), buh) / 60.0, 1),
+        "defrost_count": int(_event_counter(runtime.get("defrost_count"))),
+        "defrost_min": round(_event_counter(runtime.get("defrost_duration_s")) / 60.0, 1),
+    }
+
+
 def _div(a: float | None, b: float | None) -> float | None:
     return a / b if a is not None and b else None
 
@@ -335,10 +353,12 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
     t = temps.get(day) or {}
     rt = day_src.get("runtime_acc") or {}
     fresh = _num(rt.get("source_fresh_s"))
-    # A runtime/weather-only date is not a recorded day of zero energy.
-    weather_only = not modes and not day_src.get("modes") and t.get("source") == "all_day"
+    events = runtime_event_totals(rt)
+    # Runtime-only evidence is not a recorded day of zero energy.
+    runtime_only = (not modes and not day_src.get("modes")
+                    and (t.get("source") == "all_day" or any(events.values())))
     row: dict[str, Any] = {
-        "el_kwh": None if weather_only else _r(el, 3), "th_kwh": None if weather_only or any(m.get("boiler_heat_unattributed") is True for m in modes.values()) else _r(th, 3),
+        "el_kwh": None if runtime_only else _r(el, 3), "th_kwh": None if runtime_only or any(m.get("boiler_heat_unattributed") is True for m in modes.values()) else _r(th, 3),
         **whole,
         "runtime_s": int(runtime), "cycles": int(tot("cycles")), "runs": int(tot("runs")),
         "duty_pct": _r(100.0 * runtime / day_len_s, 1) if day_len_s else None,
@@ -356,11 +376,7 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
         "outdoor_source": t.get("source"),
         "outdoor_reference_s": _r(_num(rt.get("outdoor_s")), 0),
         "degree_days": degree_days(day, temps),
-        "buh_min": _r((_num(rt.get("buh_total_s")) or 0.0) / 60.0, 1),
-        "buh_defrost_min": _r(min(_num(rt.get("buh_defrost_s")) or 0.0,
-                                  _num(rt.get("buh_total_s")) or 0.0) / 60.0, 1),
-        "defrost_count": int(rt.get("defrost_count") or 0),
-        "defrost_min": _r((_num(rt.get("defrost_duration_s")) or 0.0) / 60.0, 1),
+        **events,
         "alerts": dict(day_src.get("alerts") or {}),
         "ml_anomalies": int((day_src.get("alerts") or {}).get("ml_anomaly", 0)),
         "coverage": _r(min(1.0, fresh / day_len_s), 3) if fresh is not None and day_len_s else None,

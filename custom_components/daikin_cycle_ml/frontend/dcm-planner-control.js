@@ -641,6 +641,8 @@
     const check = managed ? detail || {...raw.commissioning, ticket:null, enrolled:false} : raw.commissioning;
     return {
       check: check?.state && check.state !== "supervised" ? check : null,
+      functions: raw.function_modes || {},
+      trimGate: raw.native_trim,
       preferences: raw.preferences,
       migration: raw.migration_phases,
       settingsStatus: raw.settings_status,
@@ -654,19 +656,20 @@
   function renderNative(m, t, installed) {
     const n = nativeText[m.lang] || nativeText.en, {esc, fill} = P.model, state = nativeStatus(m);
     const u = setupText[m.lang] || setupText.en, pc = m.pc;
-    const mode = state?.mode || "unknown";
+    const mode = Object.values(state?.functions || {}).includes("act") ? "act" : state?.mode || "unknown";
     const check = state?.check, labels = commissioning[m.lang] || commissioning.en;
-    const note = check?.enrolled ? labels.monitoring : !state ? n.missing : state.mode !== "off" ? n.active : n.off;
+    const note = check?.enrolled ? labels.monitoring : !state ? n.missing : mode !== "off" ? n.active : n.off;
     const qualification = check ? "" : state?.recovery ? n.recover : state?.starting ? n.pending
       : state?.qualification === "unverified" ? n.unqualified
         : state?.qualification === "requires_current_evidence" ? n.current : "";
     const enabled = id => installed.filter(([, bp]) => bp.blueprint === id && bp.enabled === true).length;
     const canEdit = !!(state && !state.starting && pc?.admin && pc.entry && pc.sensor);
     const row = id => {
-      const confirmed = state !== null && state.mode !== "off" && id === TRIM;
+      const ownMode = state?.functions?.[id];
+      const confirmed = ownMode === "act" || (state !== null && state.mode !== "off" && id === TRIM);
       const owner = confirmed ? (check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
-      const effective = confirmed ? mode : mode === "off" ? "off" : "unknown";
+      const effective = ownMode || (confirmed ? state.mode : state?.mode === "off" ? "off" : "unknown");
       const featureNote = !confirmed && id !== TRIM && state ? n.notQualified : "";
       const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(u[5] + " · " + t.names[id])}">${esc(u[5])}</button>` : "";
       return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(owner)}</small>`
@@ -677,7 +680,7 @@
     const installedFeatures = FUNCTIONS.filter(id => legacy(id).length > 0);
     // Journal phases are entry scoped but keyed by function, not automation.
     // A terminal record cannot identify the live owner of a competing instance.
-    const tracked = FUNCTIONS.filter(id => installedFeatures.includes(id) || typeof get(state?.migration, id) === "string");
+    const tracked = FUNCTIONS.filter(id => installedFeatures.includes(id) || (!state?.functions?.[id] && typeof get(state?.migration, id) === "string"));
     const phases = tracked.map(id => get(state?.migration, id));
     const deferred = state?.settingsStatus === "deferred"
       || tracked.some(id => get(state?.preferences?.deferred, id));
@@ -698,12 +701,23 @@
       ${deferred ? `<li>${esc(u[10])}</li>` : ""}
       <li><b>${esc(underway ? u[16] : verified ? u[15] : state && !state.starting ? u[11] : u[17])}</b></li></ol>
       ${!verified ? `<p>${esc(u[12])}</p>` : ""}</section>` : "";
+    const gate = state?.trimGate;
+    const steps = {
+      en: ["Advice days","Check the room sensor and heat-loss model","Backtest pending","Waiting for a persistent room deviation"],
+      nl: ["Adviesdagen","Controleer de kamersensor en het warmteverliesmodel","Terugtest in afwachting","Wacht op een aanhoudende afwijking van de kamertemperatuur"],
+      fr: ["Jours de conseil","Vérifiez la sonde et les déperditions","Test sur historique en attente","Écart de température durable attendu"],
+      it: ["Giorni di consiglio","Verifica il sensore e le dispersioni","Verifica storica in attesa","In attesa di uno scostamento persistente"]
+    };
+    const step = steps[m.lang] || steps.en;
+    const progress = gate && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)
+      ? `<p data-pc-trim-progress>` + esc([t.names[TRIM], step[0] + " " + gate.advise_days + "/" + gate.need_days,
+        ...["readiness","backtest","shadow_score"].map((k,i) => gate.reasons?.includes(k) && step[i+1])].filter(Boolean).join(" · ")) + "</p>" : "";
     const setup = setupStyle + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3><p>${esc(u[1])}</p></div>
       <span class="pc-chip" data-pc-mode="advise">${esc(u[2])}</span></div>
       <div class="pc-setup-grid"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
       <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
       <div class="pc-setup-aside">${linked}<section class="pc-setup-box"><h4>${esc(u[13])}</h4><p>${esc(u[14])}</p></section></div></div>`;
-    return setup + `<section class="pc-hero" data-pc-native-status><small>${esc(n.title)} · ${esc(n.mode)}</small>`
+    return setup + `<section class="pc-hero" data-pc-native-status>${progress}<small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
       + (check ? "</section>" : `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`)

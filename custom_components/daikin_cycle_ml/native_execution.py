@@ -52,6 +52,7 @@ class Feedback:
     observed: MonotonicStamp
     value: Quantity
     independent: bool
+    signed_at: float | None = None
 
 
 @dataclass(frozen=True)
@@ -150,7 +151,15 @@ class Execution:
         except sqlite3.IntegrityError:
             # The transaction rolled back. A consumed grant cannot create a new command.
             return row
-        if not permits(self.hass, row.entry, change) or not self._bound(pending) or not admitted(self.plan, request, self.source.select(), self.source.now()):
+        try:
+            still = (permits(self.hass, row.entry, change) and self._bound(pending)
+                     and admitted(self.plan, request, self.source.select(), self.source.now()))
+        except ValueError:
+            # A guard that raises after the durable claim must not strand a
+            # command that was never sent. The claim stays consumed.
+            await self.journal.advance(pending, "active", command="")
+            raise
+        if not still:
             return await self.journal.advance(pending, "active", command="")
         await self._send(p.requested.magnitude)
         return pending
@@ -182,14 +191,22 @@ class Execution:
         if not held:
             if row.phase == "returning":
                 return await self.journal.advance(row, "active", command="", sequence=reading.sequence)
-            return await self.journal.advance(row, "held", sequence=reading.sequence)
+            command = row.command
+            if reading.signed_at is not None:
+                command = encode({**json.loads(command), "applied_at": reading.signed_at})
+            return await self.journal.advance(row, "held", sequence=reading.sequence, command=command)
         permit = self.source.release()
         if not self._can_return(row, permit, reading):
             return row
         command = json.loads(row.command)
         command["issued"] = self.source.now().seconds
         pending = await self.journal.advance(row, "returning", sequence=reading.sequence, command=encode(command))
-        if self.source.release() != permit or not self._can_return(row, permit, reading):
+        try:
+            still = self.source.release() == permit and self._can_return(row, permit, reading)
+        except ValueError:
+            await self.journal.advance(pending, "held", command=row.command)
+            raise
+        if not still:
             return await self.journal.advance(pending, "held", command=row.command)
         await self._send(command["before"])
         return pending

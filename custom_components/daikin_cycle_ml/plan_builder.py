@@ -312,7 +312,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     outlook_hours = dp.day_hours(tomorrow, tz)
     pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now, outlook_hours=outlook_hours)
     solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
-    inp = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
+    inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
            "solar_wh": pv.watt_hours, "measured_out": measured,
            "forecast_t": forecast_at,
            "runs": await _runs(conn, hours[0], hours[-1] + 3600.0, now),
@@ -323,6 +323,14 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     coordinator._heating_schedule = snapshot
     schedule = onecta_heating.live(coordinator, now)
     inp["heating_schedule"] = schedule
+    from .engine import defrost_outlook, rolling_heat
+
+    ahead = [now+i*dp.H for i in range(24)]
+    forecasts = dp.t_out_row(hours, now, measured, forecast_at) + dp.t_out_row(ahead, now, {}, forecast_at)
+    risk = await defrost_outlook.read(conn, {"t_out": forecasts,
+        "input_freshness": {"weather": weather.get("cache_status")}}, now)
+    indexed = {point["ts"]: point for point in risk}
+    inp["defrost_risk"] = {ts: point["cycle_fraction"] for ts, point in indexed.items()}
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
     # Outlook is display-only, not a plan. Never roll today's generic entity
     # quote or recommended actions into tomorrow without a published horizon.
@@ -367,6 +375,14 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             res.setdefault("input_freshness", {})["price"] = freshness
         if preview.get("status"):
             res["tariff_preview"] = preview
+    res["defrost_outlook"] = [indexed[h] for h in hours if h in indexed]
+    future_water = dhw_inputs(coordinator, outlook_hours[0])
+    rolling_input = dict(inp, forecast_t=lambda t: complete_forecast(t-dp.H/2, t+dp.H/2))
+    rolling = await hass.async_add_executor_job(
+        rolling_heat.build, day, tz, now, rolling_input, future_water, pv.outlook,
+        [indexed[h] for h in ahead if h in indexed])
+    rolling["input_freshness"] = res.get("input_freshness")
+    res["rolling"] = rolling
     res["ts"] = now
     coordinator.day_plan = res
     await planner_coast_tracker.async_update(hass, coordinator, conn, now=now,
@@ -415,6 +431,7 @@ def diagnostics(coordinator: Any) -> dict[str, Any] | None:
         return None
     return {k: res.get(k) for k in ("day", "ts", "hours", "price_kind", "house", "next", "saving_cost",
                                     "saving_kwh")} | {
+        "defrost_outlook": res.get("defrost_outlook"),
         "coast_holdout": planner_coast_tracker.diagnostics(coordinator, time.time()),
         "price_hours": sum(1 for p in res.get("price") or [] if p.get("v") is not None),
         "solar_hours": sum(1 for s in res.get("solar") or [] if s.get("kw") is not None),

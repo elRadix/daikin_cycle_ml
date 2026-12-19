@@ -1,0 +1,218 @@
+"""Fresh HA profiles and signed feedback through the registered integration."""
+import time
+from types import SimpleNamespace as NS
+
+import pytest
+from freezegun.api import real_monotonic
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import async_mock_service
+
+from custom_components.daikin_cycle_ml.native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN
+from custom_components.daikin_cycle_ml.native_standalone import observe
+from tests.test_1086_live_provider import P12, V2, BUDGET, blueprint, call, pilot, real_reload  # noqa:F401
+from tests.test_1086_device_reports import wire
+from tests.test_1086_profiles import edit
+from tests.test_1086_fleet import CASES
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+@pytest.mark.parametrize("name", [GUARD, ROOM, MILD, HOT, SUN, PRICE, CURVE, "fixed"])
+async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name):
+    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    fixed = name == "fixed"
+    if fixed:
+        name = PRICE
+    _, backend, role, targets, initial, desired = CASES[name]
+    entry, runtime, sensor, _, trim, _ = await pilot(
+        hass, tmp_path, monkeypatch, freezer, P12 if name == GUARD else backend, "act", standalone=True)
+    coordinator = entry.runtime_data
+    registry = er.async_get(hass)
+    origin = registry.async_get(sensor)
+    bridge = hass.config_entries.async_get_entry(origin.config_entry_id)
+    now = time.time()
+    user = hass_admin_user.id
+
+    async def command(action, **kw):
+        return await call(hass, entry, action, user=user, **kw)
+
+    async def scan():
+        runtime.schedule()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        return runtime.status["functions"][name]
+
+    try:
+        assert not hass.states.async_entity_ids("automation")
+        if backend != P12 and name != GUARD:
+            data = dict(entry.data)
+            data.pop("p1p2_map")
+            hass.config_entries.async_update_entry(entry, data=data)
+        if name in (MILD, CURVE):
+            coordinator.data.source_entity_ids = (entry.data["p1p2_map"]["lw_setpoint"],)
+            hass.config_entries.async_update_entry(entry, data=dict(entry.data, model="evlq08cv3"))
+        coordinator._heat_loss = {"published": True}
+        coordinator.indoor_temp_entity = "sensor.indoor"
+        coordinator.backtest = {"history_days": 15, "blueprints": {name: {"days": 15}}}
+        coordinator.solar_plan = {"learning": {"skill": .8}}
+        coordinator.energy_setup = {"lines":{"solar":{"forecast_entries":["pv"]},"import_price":{"status":"found"}}}
+        coordinator.day_plan = {"now": now, "house":{"ok":True,"cop":"measured"}, "price_kind":"dynamic"}
+        if fixed:
+            coordinator.day_plan.update(
+                price_kind="fixed", actions=[dict(kind="preheat", start=now-50, end=now+500)],
+                delayed_heat_advice=dict(model="measured_heat_arrival", measured_cop_only=True,
+                    reference_feasible=True, modeled_saving=.03, starts=[now-50], ends=[now+500],
+                    room_low_c=[20.0], room_high_c=[20.5], heat_kw=[2.5]))
+            coordinator.day_plan["house"]["saving_kwh"] = .12
+        coordinator.dhw_schedule = {"cop_model":{"ok":True}}
+        coordinator.dhw_usage = {"comfort_plan":dict(status="enough",tank_c=40,tank_sample_ts=now)}
+        unit = {"target":"°C","curve":"°C","offset":"K"}.get(role,"state")
+        mapping = {"write_budget":BUDGET, "lwt_offset":"climate.bridge0_lwt_deviation_heating"} if backend == P12 else {}
+        sensors = []
+        if name != GUARD:
+            for index, target in enumerate(targets):
+                domain, uid = target.split(".")
+                for key, ident in ((domain, uid), ("sensor", uid+"_feedback")):
+                    row = registry.async_get_or_create(key, bridge.domain, ident, suggested_object_id=ident,
+                                                      device_id=origin.device_id, config_entry=bridge)
+                sensors.append(row.entity_id)
+                mapping[{ROOM:"room_climate", SUN:"lwt_offset", PRICE:"lwt_offset",
+                         MILD:"quiet_mode", HOT:"dhw_target"}.get(name,"curve_1_0"+str(index))] = target
+        cycle = hass.states.get(registry.async_get_entity_id("sensor", "daikin_cycle_ml",
+                                          f"daikin_cycle_ml_{entry.entry_id}_cycle_state"))
+        auto = dict(cycle.attributes["automation"], room_c=22 if name in (ROOM,MILD) else 20, outdoor_c=12,
+                    running=True, run_min=90, defrost=False, curve_learning=name == GUARD, safe_to_adjust=True,
+                    price_shift={"want":"preheat","window":{"start":now-50,"end":now+500}},
+                    solar_boost={"want":name == SUN,"boost":dict(start=now-20,end=now+7200,extra_k=.6,
+                        heat_kwh=6,boost_kwh=1.5,window_spare_kwh=4.2)},
+                    dhw_boost={"want": name == HOT,"boost":{"start_ts":now-50,"end_ts":now+1000}})
+
+        def publish(values):
+            coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
+            for target, feedback, v in zip(targets, sensors, values):
+                hass.states.async_set(target, str(v), {"min":30 if name == HOT else -10,
+                                      "max":60 if name == HOT else 10}, force_update=True)
+                hass.states.async_set(feedback, str(v), {"unit_of_measurement":unit}, force_update=True)
+            hass.states.async_set(cycle.entity_id, cycle.state, dict(cycle.attributes, controls={backend:mapping},
+                                  automation=dict(auto)))
+
+        publish(initial)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        request = edit(await command("read_profiles"), name)
+        if name == HOT:
+            request["values"]["strategy"] = "extra"
+        await command("save_profile", **dict(request, mode="act"))
+        state = await scan()
+        assert not trim
+        if name != GUARD:
+            assert name in runtime.live.routes, (state,runtime.status)
+            s = await wire(hass, tmp_path, NS(), name, entry.entry_id)
+            s.pin.update(split_hybrid=name == CURVE, expires=now+3600)
+            s.save()
+            sequence = 0
+
+            async def report(values, rollback=False):
+                nonlocal sequence
+                sequence += 1
+                freezer.tick(2)
+                publish(values)
+                await hass.async_block_till_done(wait_background_tasks=True)
+                await s.call(dict(channel=await s.call(), sequence=sequence, measured=time.time(), cached=False,
+                    rows=[[unit,v] for v in values], exclusive=True, permitted=True, reserve=100,
+                    disinfection_clear=True, settled=False, release=False, rollback=rollback,
+                    curve_request="request", last_sync=now-864000))
+                return await scan()
+
+            assert await report(initial) == "fresh_reports_required"
+            state = await report(initial)
+            if name != CURVE:
+                assert state == "readiness_required", state
+                for n in range(31):
+                    ts = now - 15*86400 + n*43200
+                    for stamp in (ts-1801,ts):
+                        await hass.async_add_executor_job(observe, runtime.journal, s.scope["binding"],
+                            stamp, stamp, 1, 0, True, "native.observation."+name + (".efficiency" if fixed else ""))
+                state = await scan()
+        assert state == "awaiting_consent", (state,runtime.function_reviews)
+        if fixed:
+            for field, invalid in (("measured_cop_only", False), ("reference_feasible", False),
+                                   ("modeled_saving", 0), ("heat_kw", [0]), ("room_high_c", [40])):
+                with monkeypatch.context() as patch:
+                    patch.setitem(coordinator.day_plan["delayed_heat_advice"], field, invalid)
+                    assert await scan() == "readiness_required"
+            with monkeypatch.context() as patch:
+                patch.setitem(coordinator.day_plan["house"], "saving_kwh", 0)
+                assert await scan() == "readiness_required"
+            assert await scan() == "awaiting_consent"
+        if name == HOT:
+            old = coordinator.dhw_usage
+            coordinator.dhw_usage = {"comfort_plan": [42]}
+            assert await scan() == "incomplete_evidence"
+            coordinator.dhw_usage = old
+            assert await scan() == "awaiting_consent"
+        view = await command("read_profiles")
+        row = view["profiles"][name]
+        assert row["effective"] == "advise"
+        if name != GUARD:
+            assert row["function"]["backend"] == backend
+            assert row["function"]["sample_age"] == 0
+            assert row["function"]["report_budget"] == 100
+            assert "public_key" not in row["function"]
+        args = dict(feature=name, scope=row["scope"], revision=view["revision"])
+        await command("authorize_function", **args, ticket="0"*32, error="stale_proposal")
+        service = {ROOM:("climate","set_hvac_mode"),MILD:("select","select_option")}.get(name, ("number","set_value"))
+        calls = async_mock_service(hass,*service)
+        await command("authorize_function", **args, ticket=row["function"]["ticket"])
+        state = await scan()
+        if name == GUARD:
+            assert runtime.guard_pause and state == "learning_paused"
+            auto["curve_learning"] = False
+            for expected in [True,False]:
+                freezer.tick(2)
+                publish(initial)
+                await scan()
+                assert runtime.guard_pause is expected
+            assert not calls
+        else:
+            assert len(calls) == 1 and state == "waiting_readback", (state,calls)
+            intermediate = list(initial)
+            intermediate[0] = desired[0]
+            await report(intermediate)
+            assert len(calls) == (2 if name == CURVE else 1)
+            if name == CURVE:
+                for i in range(1,4):
+                    intermediate[i] = desired[i]
+                    await report(intermediate)
+                assert len(calls) == 4
+        if fixed:
+            coordinator.day_plan["price_kind"] = "dynamic"
+            await scan()
+            assert len(calls) == 2 and calls[-1].data["value"] == initial[0]
+            await report(initial)
+            assert await scan() == "readiness_required" and len(calls) == 2
+        if name == MILD:
+            await report(intermediate, rollback=True)
+            assert len(calls) == 2
+            assert await report(initial, rollback=True) == "stopped"
+        view = await command("read_profiles")
+        assert view["profiles"][name]["enrolled"]
+        await command("save_profile", **edit(view,name), error="stop_unattended_first")
+        await command("stop_function", feature=name, revision=view["revision"])
+        # Changing tariff already restored and confirmed the fixed-rate step above.
+        if name not in (GUARD, MILD) and not fixed:
+            await scan()
+            for i in reversed(range(len(initial))):
+                intermediate[i] = initial[i]
+                await report(intermediate)
+            assert len(calls) == 2*len(initial)
+        await scan()
+        assert not (await command("read_profiles"))["profiles"][name]["enrolled"]
+        assert not trim and not hass.states.async_entity_ids("automation")
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_no_feedback_for_another_binding():
+    from custom_components.daikin_cycle_ml.native_runtime import _feedback
+
+    assert _feedback(None, "pump") == {}
+    assert _feedback(NS(report=NS(authority=NS(binding="other"))), "pump") == {}

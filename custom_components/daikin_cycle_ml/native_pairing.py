@@ -155,6 +155,10 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
                     "review_required")
             saved[key] = {**route, "status": "needs_commissioning"}
         await review.store.async_save({**data, entry.entry_id: saved})
+        # Another administrator may have removed or replaced the reviewed
+        # destination while a confirmation dialog was still open.
+        review.pending = {actor: value for actor, value in review.pending.items()
+                          if value[0] != entry.entry_id}
         return {"routes": list(saved.values())}
 
 

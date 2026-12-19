@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.2.0";
+  const CARD_VERSION = "1.4.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -198,7 +198,7 @@
       "Water correction, temperature limits and wait time", "Minimum water correction", "Maximum water correction",
       "Minimum leaving-water temperature", "Maximum leaving-water temperature", "Wait between adjustments",
       "Example based on the displayed target and saved margin; safeguards may narrow the effective limits.",
-      "Room target unavailable", "Save advice preferences", "Effective status", "No separate blueprint import is needed.",
+      "Room target unavailable", "Save settings", "Effective status", "No separate blueprint import is needed.",
       "Configured margin preview", "Default", "Saved preference", "Fixed room target"],
     nl: ["Comfortbijsturing", "Past het aanvoerwater bij, niet je kamerthermostaat.", "Adviesmodus", "Kamercomfort",
       "Basis: overgenomen blueprint", "Volg kamerthermostaat", "Vast setpunt", "Huidig kamerdoel",
@@ -261,7 +261,7 @@
     [data-profile-form] .pf-tint{background:var(--secondary-background-color,#eef5fb)}
     [data-profile-form] .pf-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,32%);gap:8px;align-items:center;padding-top:5px}
     [data-profile-form] .pf-choices,[data-profile-form] .pf-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-    [data-profile-form] .pf-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+    [data-profile-form] .pf-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));gap:4px;
       padding:3px;background:var(--card-background-color,#fff);border-radius:8px}
     [data-profile-form] .pf-modes button{min-height:44px;padding:5px;font-size:12px}
     [data-profile-form] .pf-modes button[aria-pressed=true]{border-color:var(--primary-color,#05689d);
@@ -301,6 +301,92 @@
       this.refreshComfortTarget = null;
       this.selected = this.initialFeature;
       this.replaceChildren();
+    }
+    friendly(entity) {
+      // Show the device name a user knows; keep the entity id for the tooltip and details.
+      const state = this.ha?.states?.[entity];
+      return state?.attributes?.friendly_name || entity;
+    }
+    async proposal(parent, feature, language) {
+      // Native Ask: show the proposed change in plain words before it runs.
+      // Nothing is sent without Approve; the exact service call stays under Details.
+      const table = {
+        en: ["Proposed change", "Approve", "Decline", "Back to the original value", "Now", "New", "Answer before", "Technical details", "On", "Off"],
+        nl: ["Voorgestelde ingreep", "Goedkeuren", "Weigeren", "Terug naar de oorspronkelijke waarde", "Nu", "Nieuw", "Antwoord vóór", "Technische details", "Aan", "Uit"],
+        fr: ["Changement proposé", "Approuver", "Refuser", "Retour à la valeur d’origine", "Actuel", "Nouveau", "Répondre avant", "Détails techniques", "Marche", "Arrêt"],
+        it: ["Modifica proposta", "Approva", "Rifiuta", "Ritorno al valore originale", "Ora", "Nuovo", "Rispondi entro", "Dettagli tecnici", "Acceso", "Spento"]
+      };
+      const words = table[language] || table.en;
+      const make = (tag, text, css, parent = box) => {
+        const el = document.createElement(tag);
+        if (text !== undefined) el.textContent = text;
+        if (css) el.style.cssText = css;
+        parent.append(el);
+        return el;
+      };
+      const box = document.createElement("div");
+      box.dataset.functionProposal = feature;
+      box.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0;padding:12px;"
+        + "border:1px solid var(--primary-color,#05689d);border-radius:12px;background:var(--card-background-color,white)";
+      parent.append(box);
+      let offer;
+      try {
+        offer = await this.ha.callWS({type:"daikin_cycle_ml/native_commission", entry_id:this.entry,
+          action:"function_status", feature});
+      } catch (e) {
+        box.textContent = display(e.message || "no_current_proposal");
+        return;
+      }
+      const payload = offer.payload || {}, entity = payload.entity_id;
+      const state = this.ha?.states?.[entity];
+      const unit = state?.attributes?.unit_of_measurement || "";
+      const operation = String(offer.service || "").split(".")[1] || "";
+      const shown = value => {
+        if (value === undefined || value === null || value === "") return "–";
+        if (value === "on" || value === true) return words[8];
+        if (value === "off" || value === false) return words[9];
+        if (typeof value === "number" || /^-?\d+(\.\d+)?$/.test(String(value)))
+          return new Intl.NumberFormat(language, {maximumFractionDigits: 1}).format(Number(value)) + (unit ? " " + unit : "");
+        return display(String(value));
+      };
+      const after = payload.value ?? payload.option ?? payload.hvac_mode ?? payload.temperature
+        ?? payload.operation_mode ?? (operation === "turn_on" ? "on" : operation === "turn_off" ? "off" : undefined);
+      const span = "grid-column:1/-1;min-width:0;overflow-wrap:anywhere";
+      make("strong", words[0] + (offer.returning ? " · " + words[3] : ""), span);
+      const device = make("div", entity ? this.friendly(entity) : display(operation), span + ";font-size:15px");
+      if (entity) device.title = entity;
+      const change = make("div", undefined, span + ";display:flex;align-items:center;gap:12px;flex-wrap:wrap");
+      const value = (label, text, strong) => {
+        const cell = make("div", undefined, "display:grid;gap:2px", change);
+        make("small", label, "color:var(--secondary-text-color,#5f6b76)", cell);
+        make("span", text, "font-size:22px;font-weight:" + (strong ? "700" : "400"), cell);
+      };
+      value(words[4], shown(state?.state));
+      make("span", "→", "font-size:22px;color:var(--secondary-text-color,#5f6b76)", change);
+      value(words[5], shown(after), true);
+      if (Number.isFinite(offer.expires))
+        make("small", words[6] + " " + new Date(offer.expires * 1000).toLocaleTimeString(language),
+             span + ";color:var(--secondary-text-color,#5f6b76)");
+      for (const [index, action] of [[1, "function_approve"], [2, "function_decline"]]) {
+        const b = make("button", words[index], "box-sizing:border-box;min-width:0;padding:10px;border:1px solid var(--divider-color,#aaa);"
+          + "border-radius:8px;font:inherit;font-weight:600;cursor:pointer;"
+          + (index === 1 ? "background:var(--primary-color,#05689d);color:var(--text-primary-color,white);border-color:transparent"
+            : "background:var(--card-background-color,white);color:inherit"));
+        b.type = "button";
+        b.dataset.answer = action;
+        b.onclick = async () => {
+          box.querySelectorAll("button").forEach(el => { el.disabled = true; });
+          try {
+            await this.ha.callWS({type:"daikin_cycle_ml/native_commission", entry_id:this.entry,
+              action, feature, ticket:offer.ticket});
+          } finally {
+            this.load();
+          }
+        };
+      }
+      const more = make("details", undefined, span + ";color:var(--secondary-text-color,#5f6b76)");
+      make("summary", words[7], "cursor:pointer", more);
+      make("code", offer.service + " " + JSON.stringify(payload), "display:block;margin-top:6px;font-size:12px;overflow-wrap:anywhere", more);
     }
     async load(action = "read_profiles", data = {}) {
       if (this.request || !this.entry) return;
@@ -367,12 +453,18 @@
         const row = profiles[feature];
         if (!row) { field("button",w[5]).onclick = () => this.load(); return; }
         const isTrim = feature === trim, summary = review?.coordination || {};
+        const policy = permissions[language] || permissions.en;
+        const canRequest = row.source === "native" && !row.reason && (isTrim || this.view.functionAct === 1);
+        const guard = feature === "learning_phase_guard";
+        // Native Ask: the same enrollment as Act, but every new change waits for an answer.
+        const canAsk = canRequest && !guard;
+        const modeName = value => value === "act" ? policy[1] : value === "ask" ? policy[0] : value === "advise" ? w[2] : w[1];
         const words = window.DaikinPlannerCardParts?.control?.detailText;
         const l = words?.[language] || words?.en;
         if (isTrim) add(card, "span", text[1]);
         const status = add(card, "div");
         status.className = "pf-toolbar";
-        add(status, "small", text[20] + " · " + (row.effective === "advise" ? w[2] : w[1]));
+        add(status, "small", text[20] + " · " + (modeName(row.effective)));
         add(status, "small", row.source === "imported" ? text[4] : row.eligibility === "verified_settings" ? text[24] : text[23]);
         if (this.view.ownership) {
           const owner = this.view.ownership;
@@ -391,37 +483,55 @@
           add(section, "h3", title);
           return section;
         };
-        const modem = panel(text[2], form, true);
+        const modeTitle = canRequest ? ({nl:"Regelmodus",fr:"Mode de commande",it:"Modalità di controllo"}[language] || "Control mode") : text[2];
+        const modem = panel(modeTitle, form, true);
         const mode = field("select", "", modem);
         mode.setAttribute("aria-label", "Mode");
         add(mode,"option",w[1]).value = "off";
         add(mode,"option",w[2]).value = "advise";
+        if (canAsk) add(mode,"option",policy[0]).value = "ask";
+        if (canRequest) add(mode,"option",policy[1]).value = "act";
         mode.value = row.mode;
         if (this.fixedFeature) {
-          const policy = permissions[language] || permissions.en;
+          const modes = ["off", "advise", canAsk ? "ask" : null, canRequest ? "act" : null];
           mode.hidden = true;
           const choices = add(modem, "div");
           choices.className = "pf-modes";
           choices.setAttribute("role", "group");
-          choices.setAttribute("aria-label", text[2]);
+          choices.setAttribute("aria-label", modeTitle);
           const labels = [w[1], w[2], policy[0], policy[1]];
           const buttons = labels.map((label, index) => {
             const b = field("button", label, choices);
             b.type = "button";
-            b.disabled = index > 1;
-            if (index < 2) b.onclick = () => {
-              mode.value = index ? "advise" : "off";
+            for (const prop of ["background", "font", "padding", "border-color"]) b.style.removeProperty(prop);
+            b.disabled = !modes[index];
+            if (modes[index]) b.onclick = () => {
+              mode.value = modes[index];
               updateMode();
             };
             return b;
           });
           function updateMode() {
-            buttons.slice(0,2).forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === (i ? "advise" : "off"))));
+            buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === modes[i])));
           }
           updateMode();
-          add(modem, "small", policy[2]);
+          if (!canRequest) add(modem, "small", policy[2]);
         }
-        add(modem, "small", w[6]);
+        if (canRequest) {
+          const note = {
+            en: "Use a fixed room target. Choose Ask to approve the adjustment and return separately, or Automatic. Confirm separately in Control after 14 days of advice and verified device feedback.",
+            nl: "Kies een vast kamerdoel. Kies Vragen om de wijziging en het herstel apart goed te keuren, of kies Automatisch. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
+            fr: "Choisissez une consigne fixe. Choisissez Demander pour approuver séparément le réglage et le retour, ou Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
+            it: "Scegli una temperatura fissa. Scegli Chiedi per approvare separatamente la modifica e il ripristino, oppure Automatico. Conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
+          };
+          const guide = {
+            en: ["Save Ask or Automatic, then refresh to review the paired device and authorize this function. Ask shows each change for your approval.", "Pause new adjustments during learning. Two fresh clear readings allow them to resume."],
+            nl: ["Sla Vragen of Automatisch op en vernieuw. Controleer het gekoppelde toestel en geef deze functie toestemming. Bij Vragen keurt u elke ingreep zelf goed.", "Pauzeer nieuwe ingrepen tijdens het leren. Na twee actuele metingen zonder leerfase mag de regeling hervatten."],
+            fr: ["Enregistrez Demander ou Automatique et actualisez. Vérifiez l’appareil et autorisez cette fonction. Avec Demander, vous approuvez chaque changement.", "Suspendre les réglages pendant l’apprentissage. Deux relevés hors apprentissage autorisent la reprise."],
+            it: ["Salva Chiedi o Automatico e aggiorna. Verifica il dispositivo e autorizza la funzione. Con Chiedi approvi ogni modifica.", "Pausa durante l’apprendimento. Due letture recenti fuori dalla fase di apprendimento consentono la ripresa."]
+          };
+          add(modem, "small", isTrim ? note[language] || note.en : (guide[language] || guide.en)[guard ? 1 : 0]);
+        } else add(modem, "small", w[6]);
         const basics = panel(isTrim ? text[3] : name(feature));
         const more = add(form, "details");
         more.className = "pf-panel";
@@ -440,11 +550,16 @@
           const label = add(home, "label");
           label.className = "pf-row";
           wrappers[k] = label;
-          const fieldName = trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
+          const quiet = {en:"Quiet hours",nl:"Stille uren",fr:"Heures silencieuses",it:"Ore silenziose"};
+          const fieldName = k === "quiet_hours" ? (quiet[language] || quiet.en) + " · 22:00-06:00 / off" : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
           const title = add(label, "span", fieldName + (unit ? " (" + unit + ")" : ""));
           if (isTrim && k === "deadband") add(title, "small", text[9]).style.display = "block";
           const control = inputs[k] = field(spec.choices.length ? "select" : "input", "", label);
           control.dataset.preference = k;
+          if (k === "quiet_hours") {
+            control.pattern = "off|([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]";
+            control.placeholder = "22:00-06:00";
+          }
           if (spec.choices.length) for (const v of spec.choices) add(control,"option",display(v)).value = v;
           else if (spec.grid) {
             control.type = "number";
@@ -514,8 +629,8 @@
           const read = add(form, "details");
           read.className = "pf-panel";
           add(read, "summary", w[9]);
-          if (l) add(read,"span",l[10] + " " + (row.mode === "advise" ? w[2] : w[1])
-            + " · " + l[11] + " " + (row.effective === "advise" ? w[2] : w[1]));
+          if (l) add(read,"span",l[10] + " " + (modeName(row.mode))
+            + " · " + l[11] + " " + (modeName(row.effective)));
           const decision = summary.decisions?.[feature];
           if (decision) add(this.fixedFeature ? read : card, "span", display(decision));
           if (summary.priority) add(read, "span", w[9] + " · " + display(summary.priority));
@@ -526,6 +641,67 @@
           }
         }
         const payload = {feature, revision, scope:row.scope};
+        if (!isTrim && (row.mode === "act" || row.mode === "ask") && row.source === "native") {
+          const actions = {
+            en: ["Authorize automatic control", "Stop automatic control", "Stopping · waiting for verified return", "Advice days", "Refresh to check readiness", "Target", "Feedback"],
+            nl: ["Automatische regeling toestaan", "Automatische regeling stoppen", "Stop aangevraagd · wacht op bevestigd herstel", "Adviesdagen", "Vernieuw om de controles te bekijken", "Doel", "Terugmelding"],
+            fr: ["Autoriser le contrôle automatique", "Arrêter le contrôle automatique", "Arrêt demandé · retour à confirmer", "Jours de conseil", "Actualisez pour vérifier", "Cible", "Retour"],
+            it: ["Autorizza il controllo automatico", "Ferma il controllo automatico", "Arresto richiesto · attesa del ripristino", "Giorni di consiglio", "Aggiorna per verificare", "Destinazione", "Riscontro"]
+          };
+          const a = actions[language] || actions.en, info = row.function || {};
+          const review = panel(name(feature), form, true);
+          form.insertBefore(review, modem);
+          for (const [label, list] of [[a[5], info.targets], [a[6], info.sensors]]) {
+            if (!list) continue;
+            const line = add(review,"small",label+" · "+list.map(e => this.friendly(e)).join(", "));
+            line.title = list.join(", ");
+          }
+          const help = {
+            en: ["Device report age at refresh", "Reported write budget", "Verify the device and independent sensor. Connect the signed gateway and wait for two fresh reports.", "Check feedback, return budget and the original value before restoring locally.", "Fixed price · efficiency only", "Use a fresh forecast, measured COP and a plan within your comfort limits."],
+            nl: ["Leeftijd toestelmeting bij vernieuwen", "Gemeld schrijfbudget", "Controleer het toestel en de onafhankelijke sensor. Koppel de gateway voor ondertekende metingen en wacht op twee nieuwe metingen.", "Controleer de terugmelding, het herstelbudget en de oorspronkelijke waarde vóór lokaal herstel.", "Vast tarief · alleen efficiëntie", "Gebruik een actuele voorspelling, gemeten COP en een plan binnen je comfortgrenzen."],
+            fr: ["Âge du relevé à l’actualisation", "Budget d’écriture signalé", "Vérifiez l’appareil et le capteur indépendant. Reliez la passerelle signée et attendez deux nouveaux relevés.", "Vérifiez le retour, le budget et la valeur initiale avant la remise en état locale.", "Tarif fixe · efficacité uniquement", "Vérifiez les prévisions, le COP mesuré et les limites de confort."],
+            it: ["Età della misura all’aggiornamento", "Scritture disponibili segnalate", "Verifica dispositivo e sensore indipendente. Collega il gateway per le misure firmate e attendi due nuove letture.", "Prima del ripristino locale verifica il riscontro, il budget e il valore iniziale.", "Tariffa fissa · solo efficienza", "Verifica previsioni aggiornate, COP misurato e limiti di comfort."]
+          };
+          const h = help[language] || help.en;
+          const backend = {p1p2:"P1/P2 MQTT", espaltherma_v2:"ESPAltherma v2", onecta:"Onecta"}[info.backend];
+          if (backend) add(review,"small",backend);
+          if (Number.isInteger(info.sample_age) && info.sample_age >= 0)
+            add(review,"small",h[0]+" · "+info.sample_age+" s");
+          if (Number.isInteger(info.report_budget)) add(review,"small",h[1]+" · "+info.report_budget);
+          if (["qualification_required","fresh_reports_required","waiting_for_independent_report",
+              "missing_or_ambiguous_feedback","untrusted_feedback","feedback_disagrees"].includes(info.state))
+            add(review,"small",h[2]);
+          if (["recovery","recovery_required","readback_timeout","return_reserve","manual_takeover"].includes(info.state))
+            add(review,"small",h[3]);
+          if (info.basis === "fixed") add(review,"small",h[4]+" · "+h[5]);
+          if (Number.isInteger(info.advise_days)) add(review,"small",a[3]+" · "+info.advise_days+"/"+info.need_days);
+          const states = {
+            en: ["Review and confirm this function", "Waiting for independent device reports", "Check readiness and advice history", "Another controller owns this target", "Monitoring", "Learning in progress", "Verify the target and feedback sensor", "A change waits for your answer", "Change declined"],
+            nl: ["Controleer en bevestig deze functie", "Wacht op onafhankelijke toestelmetingen", "Controleer de voorwaarden en adviesdagen", "Een andere regeling gebruikt dit doel", "Actief toezicht", "Leerfase bezig", "Controleer het doel en de terugmeldsensor", "Een ingreep wacht op uw antwoord", "Ingreep geweigerd"],
+            fr: ["Vérifiez et confirmez cette fonction", "Relevés indépendants attendus", "Vérifiez les conditions et les jours de conseil", "Une autre commande utilise cette cible", "Surveillance", "Apprentissage en cours", "Vérifiez la cible et le capteur", "Un changement attend votre réponse", "Changement refusé"],
+            it: ["Verifica e conferma la funzione", "In attesa di misure indipendenti", "Controlla i requisiti e i giorni di consiglio", "Un altro controllo usa questa destinazione", "Monitoraggio", "Apprendimento in corso", "Controlla la destinazione e il sensore", "Una modifica attende la tua risposta", "Modifica rifiutata"]
+          };
+          const pos = {awaiting_consent:0, qualification_required:1, fresh_reports_required:1,
+            waiting_for_independent_report:1, readiness_required:2, competing_owner:3, resource_in_use:3,
+            monitoring:4, idle:4, learning_paused:5, ambiguous_target:6, missing_or_ambiguous_feedback:6,
+            ask_pending:7, declined:8}[info.state];
+          add(review,"span",row.stopping ? a[2] : (states[language] || states.en)[pos] || (info.state ? display(info.state) : a[4]));
+          // The proposal comes first; it is placed synchronously and filled once read.
+          if (row.enrolled && info.state === "ask_pending") this.proposal(review, feature, language);
+          if (row.enrolled || info.ticket) {
+            const action = field("button",row.enrolled ? a[1] : a[0],review);
+            action.type = "button";
+            action.disabled = !!row.stopping;
+            action.onclick = () => row.enrolled ? this.load("stop_function",payload)
+              : this.load("authorize_function",{...payload,ticket:info.ticket});
+          }
+          if (row.enrolled) {
+            for (const control of form.querySelectorAll("input,select,button"))
+              if (!review.contains(control)) control.disabled = true;
+            field("button",w[5]).onclick = () => this.load();
+            return;
+          }
+        }
         if (row.reason === "binding_changed") {
           const reset = field("button","Start fresh with current source · Off");
           reset.onclick = () => {

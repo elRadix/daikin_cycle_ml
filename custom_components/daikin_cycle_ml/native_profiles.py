@@ -17,6 +17,7 @@ from .engine.native_feature_inventory import FeatureCopy, _ARTIFACTS, validated
 from .native_archive import preserve
 from .native_journal import Journal, digest, encode
 from .native_provider import require
+from .native_quiet import QUIET, hours
 
 KEY = "native.runtime.profiles.1"
 # Only current, pinned schemas may create independent profiles.
@@ -177,18 +178,30 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
 
 def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
     values = settings["values"]
-    require(settings["mode"] in ("off", "advise") and type(values) is dict
+    schedule = "off"
+    if name == MILD and not source.copy and type(values) is dict:
+        values = values.copy()
+        schedule = values.pop(QUIET.name, "off")
+        require(schedule == "off" or hours(schedule) is not None, "invalid_preferences")
+    require((settings["mode"] in ("off", "advise") or
+             (not source.copy and (settings["mode"] == "act" or
+                                   (settings["mode"] == "ask" and name != GUARD))))
+            and type(values) is dict
             and values.keys() == fields(name).keys(), "invalid_preferences")
     domain = _ARTIFACTS[CATALOG[name]][0]
     copy = source.copy
     inputs = json.loads(encode(dict(copy.inputs))) if copy else {"dcm_sensor": source.sensor}
     inputs.update(values, run_mode="advise")
+    if name == CURVE and not copy:
+        inputs["reset_offset"] = False
     result = validated(source.entry, copy.instance if copy else f"{domain}.native_{name}",
-                       f"daikin_cycle_ml/{name}.yaml", CATALOG[name], settings["mode"] == "advise", inputs)
+                       f"daikin_cycle_ml/{name}.yaml", CATALOG[name], settings["mode"] != "off", inputs)
     if result is None or (name == CURVE and values["low_amb_lwt"] < values["high_amb_lwt"]):
         raise ValueError("Invalid native settings")
     associated = result.associate(source.entry, "main", frozenset(result.references))
     assert associated is not None
+    if schedule != "off":
+        return replace(associated, inputs=(*associated.inputs, (QUIET.name, schedule)))
     return associated
 
 
@@ -227,6 +240,29 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                     changed = True
                 require(saved["binding"] == src.binding, "binding_changed")
         action = request.get("action")
+        if action in ("authorize_function", "stop_function"):
+            key = request["feature"]
+            require(key in records and request["revision"] == data["revision"] and not changed,
+                    "stale_preferences")
+            record = records[key]
+            require(not record["original"] and key != TRIM and record["current"]["mode"] in ("act", "ask"),
+                    "native_request_required")
+            if action == "authorize_function":
+                from .native_fleet import clear_restored
+                require(not record.get("permit") and not found[key].reason
+                        and found[key].scope == record["scope"] == request["scope"], "binding_changed")
+                require(clear_restored(db, key), "legacy_handoff_open")
+                record["permit"] = request["_grant"]
+            else:
+                require(record.get("permit"), "not_enrolled")
+                record["permit"]["stopping"] = True
+            changed = True
+        from .native_fleet import finish_stop
+        for key, record in records.items():
+            if (record.get("permit") or {}).get("stopping") and finish_stop(db, key):
+                del record["permit"]
+                record["current"]["mode"] = "advise"
+                changed = True
         if action in ("save_profile", "undo_profile", "reset_profile"):
             key = request.get("feature", "")
             require(key in found and request.get("revision") == data["revision"] and not changed,
@@ -235,6 +271,7 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
             require(not src.reason and (not src.copy or src.copy.enabled)
                     and src.scope == request.get("scope"), "binding_changed")
             record = records.setdefault(key, initial(key, src))
+            require(not record.get("permit"), "stop_unattended_first")
             if action == "reset_profile":
                 require(src.scope != record["scope"], "unchanged_binding")
                 records[key] = initial(key, src)
@@ -246,6 +283,7 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                 require(setting is not None, "no_previous_settings")
                 materialize(key, src, setting)
                 record["previous"], record["current"] = record["current"], setting
+                record["sensor"] = src.sensor
             changed = True
         if changed:
             data["revision"] += 1
@@ -270,13 +308,18 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
         current = saved["current"] if saved else defaults(name, source)
         if source.copy and not source.copy.enabled and not source.reason:
             reason = "original_disabled"
-        if saved and not reason and current["mode"] == "advise":
+        if saved and not reason and current["mode"] in ("advise", "act", "ask"):
             enabled.append(materialize(name, source, current))
-        rows[name] = {"eligibility": reason or ("verified_settings" if saved else "available"),
+        rows[name] = {"enrolled": bool(saved and saved.get("permit")),
+                      "stopping": bool(saved and (saved.get("permit") or {}).get("stopping")),
+                      "eligibility": reason or ("verified_settings" if saved else "available"),
                       **current, "scope": source.scope, "reason": reason, "undo": bool(saved and saved["previous"]),
                       "source": "imported" if saved and saved["original"] else "native",
-                      "effective": "off" if reason or not saved else current["mode"],
+                      "effective": "off" if reason or not saved else "advise" if current["mode"] in ("act", "ask") else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}
+        if name == MILD and not source.copy:
+            rows[name]["fields"][QUIET.name] = asdict(QUIET)
+            rows[name]["values"] = {QUIET.name: QUIET.default, **current["values"]}
     return {"revision": data["revision"], "profiles": rows}, tuple(enabled)
 
 

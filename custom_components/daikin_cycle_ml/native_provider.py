@@ -17,7 +17,7 @@ from .engine import native_control_contracts as nc
 from .engine import native_control_admission_policy as policy
 from .engine.native_heat_plan import Frame
 from .engine.native_trim_advice import TrimSample, offset_advice
-from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSource, preview_trim
+from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSource, preview_trim, native_preview
 from .native_execution import FEATURE, Feedback, Request, ReturnPermit, Selection
 from .native_feedback import SensorCommission
 from .native_journal import Record, digest
@@ -146,12 +146,12 @@ class Provider:
         self.original, self.user = row.original, user
         self.epoch = uuid4().hex
         data = json.loads(row.original)
-        use = data["config"]["use_blueprint"]
-        inputs = use["input"]
+        self.native = row.native
+        inputs = data["inputs"] if self.native else data["config"]["use_blueprint"]["input"]
         self.backend = inputs.get("backend")
         self.cycle_id = inputs["dcm_sensor"]
         self.target = inputs.get("esp_target_entity" if self.backend == "espaltherma_v2" else "offset_entity")
-        require(data["enabled"] and (inputs.get("run_mode") in ("ask", "act") or (passive and standby)) and self.target, "explicit_mode_and_target")
+        require((self.native or data["enabled"]) and (inputs.get("run_mode") in ("ask", "act") or (passive and standby)) and self.target, "explicit_mode_and_target")
         self.mode = policy.ConfiguredMode(inputs["run_mode"])
         require(row.entry == runtime.entry.entry_id, "foreign_record")
         self.route = resolve(runtime, self.backend, self.target, sensor, self.cycle())
@@ -163,8 +163,12 @@ class Provider:
             nc.Fence(self.epoch, 1, row.revision), digest(repr(self.route)), row.revision)
         self.selected = TrimSelection(data["entity"], row.entry, "main", self.cycle_id, self.target,
                                       self.binding, frozenset())
-        source = TrimSource(data["entity"], data["enabled"], use["path"], data["artifact"].encode(), inputs)
-        plan = preview_trim((source,), self.selected)
+        if self.native:
+            plan = native_preview(inputs, self.selected, data["entity"], digest(row.original))
+        else:
+            source = TrimSource(data["entity"], data["enabled"], data["config"]["use_blueprint"]["path"],
+                                data["artifact"].encode(), inputs)
+            plan = preview_trim((source,), self.selected)
         if not isinstance(plan, TrimPreview):
             raise Blocked("unsupported_preferences")
         self.plan = plan
@@ -209,6 +213,10 @@ class Provider:
 
     def verify(self) -> None:
         from .control import discover_instances
+        if self.native:
+            from .native_standalone import exclusive
+            exclusive(self.runtime, self.cycle(), json.loads(self.original), self.route.feedback.entity)
+            return
         inventory = discover_instances(self.hass)
         own = inventory.get(self.selected.automation_id, {})
         require(own.get("target_unique_entry") == self.selected.entry_id and own.get("target") == self.target
@@ -257,12 +265,18 @@ class Provider:
         self.verify()
         auto = self.protections()
         tracker = self.runtime.tracker
-        gate = tracker.summary().get("act_gate", {}).get(self.selected.automation_id, {})
+        require(not self.runtime.guard_pause, "heating_protection")
+        gate = self.runtime.native_gate if self.native else tracker.summary().get("act_gate", {}).get(self.selected.automation_id, {})
         require(gate.get("allowed") is True and gate.get("gated") is True and not gate.get("grandfathered")
                 and self.selected.automation_id not in tracker.blocked()
                 and not any(time.time() - c["ts"] <= 1800 for c in tracker.state["changes"]), "readiness_or_override")
         actuator, feedback = self.states()
-        last = max(actuator.last_updated.timestamp(), feedback.last_changed.timestamp())
+        # A climate actuator's last_updated also moves on attribute-only updates
+        # (current_temperature, hvac_action). Its setpoint change shows in the
+        # readback sensor; a number actuator's state is the setpoint itself.
+        last = feedback.last_changed.timestamp()
+        if actuator.domain != "climate":
+            last = max(actuator.last_updated.timestamp(), last)
         stamp = self.now()
         changed = nc.MonotonicStamp(self.epoch, stamp.seconds - (time.time() - last))
         request = emhass_loop.current(self.hass, self.selected.entry_id)
@@ -377,8 +391,9 @@ class Provider:
         self.protections()
         self.budget(1)
         require(self.reading() and self.value() == self.wanted, "ownership_lost")
-        require(not any(c["ts"] >= self.sent_at and (c["by"] == "user" or c["entity"] != self.target
-                        or _num(str(c["new"]).removeprefix("heat/")) != self.wanted.magnitude) for c in self.runtime.tracker.state["changes"]),
+        require(not any(c["ts"] >= self.sent_at and c["entity"] == self.target
+                        and (c["by"] == "user" or _num(str(c["new"]).removeprefix("heat/")) != self.wanted.magnitude)
+                        for c in self.runtime.tracker.state["changes"]),
                 "manual_takeover")
 
     def release(self) -> ReturnPermit | None:
@@ -396,13 +411,14 @@ class Provider:
                 and state.last_changed.timestamp() > self.sent_at and 0 <= age < 30
                 and not state.context.user_id and actual.magnitude == observed
                 and actual == (self.before.offset if returning else self.wanted), "unconfirmed_device_change")
+        signed_at = None
         if self.signed_trial:
             from .native_device import verify_trim
-            verify_trim(self, self.sent_at, confirmed_return=returning)
+            signed_at = verify_trim(self, self.sent_at, confirmed_return=returning).measured
         if self.repeated_reading(state) and state.context.id != self.states()[0].context.id:
             self.repeated.add(returning)
         self.witness = state
-        self.packet = Feedback(self.binding, self.token, row.sequence + 1, self.now(), actual, True)
+        self.packet = Feedback(self.binding, self.token, row.sequence + 1, self.now(), actual, True, signed_at)
         self.undo = returning
         if returning:
             self.confirmed_at = time.monotonic()

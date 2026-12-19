@@ -17,11 +17,12 @@ from .native_background import choose, details
 from .native_device import discover_trim, enroll_trim
 from .native_autonomy import scope, Mandate, disable, eligible, enable, reconcile_stopped
 from .native_journal import digest
+from .native_profiles import GUARD, HOT
 from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
 
 COMMAND = f"{DOMAIN}/native_commission"
-PROFILE_ACTIONS = ("read_profiles", "save_profile", "undo_profile", "reset_profile")
+PROFILE_ACTIONS = ("authorize_function", "stop_function", "read_profiles", "save_profile", "undo_profile", "reset_profile")
 PLANNER = ("decline", "select_act", "select_ask", "ask_return")
 FUNCTIONS = ("function_status", "function_approve", "function_decline")
 ACTIONS = ("field_status", *FUNCTIONS, "planner_status", *PROFILE_ACTIONS, *PLANNER, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
@@ -42,9 +43,28 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             runtime.schedule()
             return result
         if action in PROFILE_ACTIONS:
+            if action == "authorize_function":
+                from .native_enrollment import grant
+                row = await runtime.journal.read()
+                # Comfort Trim may have claimed the controller since the review.
+                require(not (row and (row.autonomy or row.command)), "competing_owner")
+                permit = grant(runtime, msg, user)
+                route = runtime.live.routes.get(msg["feature"])
+                if (msg["feature"] == HOT and route and route.binding == permit["binding"]
+                        and route.backend == "espaltherma_v2" and route.role == "target"):
+                    permit.update(ram_target=route.targets[0], feedback=route.sensors[0])
+                msg = dict(msg, _grant=permit)
+                result = await runtime.preferences(msg)
+                if msg["feature"] != GUARD:
+                    # Hold the controller before the next scan: a parallel Comfort Trim
+                    # start must not take it in the meantime.
+                    runtime.reserved = True
+                return result
             return await runtime.preferences(msg)
         row = await runtime.journal.read()
         if row is None or not runtime.current():
+            if action == "stop_unattended":
+                runtime.inhibit = False  # Nothing enrolled here to veto.
             raise Blocked("no_verified_original")
         if action == "planner_status":
             return details(runtime, row, user)
@@ -52,7 +72,12 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             await choose(runtime, row, user, msg)
             return {"phase": "queued"}
         if action == "stop_unattended":
+            if not row.autonomy:
+                runtime.inhibit = False  # Nothing enrolled here to veto.
             await disable(runtime, row)
+            # The durable stopping mandate now holds the veto. A failed write
+            # above keeps the in-memory veto until the next stop or reload.
+            runtime.inhibit = False
             return {"phase": "queued"}
         if row.autonomy:
             if action == "reconcile_stopped":
@@ -64,6 +89,8 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                     "ticket": digest(row.bytestring())[:32], "baseline": mandate.baseline,
                     "feedback": mandate.sensor, "autonomous": "stopping" if mandate.stopping else
                     runtime.status.get("autonomous", "checking"), "reason": runtime.status.get("reason")}
+        if row.native:
+            raise Blocked("use_planner_control")
         if action == "review":
             require(row.phase in ("shadow", "restored") and not row.command and msg.get("feedback"),
                     "feedback_required_or_busy")
@@ -132,7 +159,7 @@ def _measured(value: Any) -> float:
     vol.Optional("revision"): vol.All(int, vol.Range(min=0)),
     vol.Optional("feature"): str,
     vol.Optional("scope"): str,
-    vol.Optional("mode"): vol.In(("off", "advise")),
+    vol.Optional("mode"): vol.In(("off", "advise", "ask", "act")),
     vol.Optional("values"): dict,
     vol.Optional("feedback"): cv.entity_id,
     vol.Optional("ticket"): vol.All(str, vol.Length(min=32, max=32)),

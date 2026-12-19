@@ -2242,6 +2242,9 @@
         "setting_invalid": {
             "message": "{value} n'est pas une valeur valide pour {key}."
         },
+        "native_only": {
+          "message": "DCM v2 utilise la commande native. Ouvrez le planificateur pour examiner les réglages."
+        },
         "not_a_blueprint": {
             "message": "{entity} n'utilise pas de blueprint officiel Daikin Cycle ML."
         },

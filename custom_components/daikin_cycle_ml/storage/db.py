@@ -8,6 +8,7 @@ import datetime as _dt
 import json
 import logging
 import sqlite3
+import threading
 import time
 from collections import deque
 from collections.abc import AsyncIterator
@@ -368,8 +369,15 @@ class CycleDB:
                     "Closing database with %d unsaved queued COP sample(s)",
                     len(self._pending_cop_samples),
                 )
-        await self._conn.close()
+        connection = self._conn
+        await connection.close()
         self._conn = None
+        # The close future can resolve before the worker consumes its stop
+        # sentinel. Join off the HA loop so teardown cannot race thread exit.
+        # Older aiosqlite versions used the connection itself as the worker.
+        worker = getattr(connection, "_thread", connection)
+        if isinstance(worker, threading.Thread):
+            await asyncio.to_thread(worker.join)
 
 
     async def async_fetch_recent_cycles_for_hydration(

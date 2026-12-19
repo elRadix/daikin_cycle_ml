@@ -1,5 +1,44 @@
 # Changelog · Planner card (native)
 
+## [2.34.0] - Unreleased
+
+- Add a rolling 24-hour plan across midnight and daylight saving changes.
+  Reserve water and solar windows before discretionary heating. Compare
+  defrost-aware alternatives only where forecast and COP evidence qualify.
+
+## [2.33.0] - Unreleased
+
+- Show estimated heating cost, heat pump output, weighted COP, hot water
+  demand and comfort limits for remaining modeled slots. Missing estimates
+  stay unavailable. Selected hours show the share of comparable heating
+  cycles with defrost when the local forecast passes validation.
+
+## [2.32.0] - Unreleased
+
+- Show the paired adapter, last report age at refresh and reported write budget
+  in Control. Explain gateway setup, fixed rates, quiet hours and recovery.
+
+## [2.31.0] - Unreleased
+
+- Select Ask for Comfort Trim without importing a blueprint. Approve a
+  proposed change and its ordinary return separately in Control.
+
+## [2.30.0] - Unreleased
+
+- Request, authorize and stop automatic control by function on a new installation.
+  Show each function’s effective mode separately from Comfort Trim.
+- Offer Ask for every function except the learning guard. A pending change
+  shows its service call with Approve and Decline.
+
+## [2.29.1] - Unreleased
+
+- Distinguish repeated local times in the EMHASS comparison history, and
+  clear expired power feedback without waiting for a refresh (#1331, #1332).
+
+## [2.29.0] - Unreleased
+
+- Request automatic Comfort Trim on a new installation. Track advice days in Control and authorize separately after signed feedback is verified.
+
 ## [2.28.0] - Unreleased
 
 - Route heating and hot water recommendations to Control. Skip the legacy inventory on new installations and remove draft creation.

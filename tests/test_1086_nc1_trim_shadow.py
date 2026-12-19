@@ -4,6 +4,7 @@ import json
 import sqlite3
 from contextlib import closing
 from hashlib import sha256
+from pathlib import Path
 
 import pytest
 import yaml
@@ -39,7 +40,7 @@ def register(hass, mqtt, device, entity_id):
     )
 
 
-async def prepare(hass, tmp_path, *, standalone=False, **overrides):
+async def prepare(hass, tmp_path, *, standalone=False, source_setup=None, **overrides):
     hass.config.config_dir = str(tmp_path)
     mqtt = MockConfigEntry(domain="mqtt")
     mqtt.add_to_hass(hass)
@@ -75,6 +76,8 @@ async def prepare(hass, tmp_path, *, standalone=False, **overrides):
         (tmp_path / "configuration.yaml").write_text(yaml.safe_dump({"automation": [row]}))
 
     await hass.async_add_executor_job(install)
+    if source_setup:
+        await hass.async_add_executor_job(source_setup, tmp_path, row)
     assert await async_setup_component(hass, "automation", {"automation": [row]})
     await hass.async_block_till_done(wait_background_tasks=True)
     return entry, cycle, row
@@ -87,9 +90,27 @@ def read_row(path):
 
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
-async def test_real_entry_reload_and_automation_reload(hass, tmp_path):
-    entry, cycle, row = await prepare(hass, tmp_path)
+@pytest.mark.parametrize("release", ["v1.41.1", "v2.0.0-beta.8"])
+async def test_real_entry_reload_and_automation_reload(hass, tmp_path, release):
+    # Published files at 8ed7e7e and 5aa53fe. Never silently substitute a new release.
+    stable = release == "v1.41.1"
+    expected = ("dd63d443f824578d2096381af48ca7c7254594b7d268eaa9d82e1bec9581523c" if stable else
+                "6874f903fed2a0e5723b66a702faa83f5a7763d46f0ae16ff68c6cb3e11ff8a3")
+    old_root = Path(__file__).parent / "fixtures" / "legacy_blueprints" / "comfort_trim_1_5_3"
+    artifact = ((old_root if stable else blueprint.BP_ROOT) / "automation" / TRIM_PATH).read_bytes()
+    assert sha256(artifact).hexdigest() == expected
+
+    def install_release(root, automation):
+        if stable:
+            # 1.5.3 has no per-automation run_mode. Do not invent permission.
+            automation["use_blueprint"]["input"].pop("run_mode")
+            (root / "configuration.yaml").write_text(yaml.safe_dump({"automation": [automation]}))
+        (root / "blueprints" / "automation" / TRIM_PATH).write_bytes(artifact)
+
+    entry, cycle, row = await prepare(hass, tmp_path, source_setup=install_release)
     db = entry.runtime_data.db.path
+    registry = er.async_get(hass)
+    identity = registry.async_get(AUTO).id
 
     async def status():
         conn = await call(hass, entry.entry_id, cycle.entity_id, automation=AUTO)
@@ -108,28 +129,41 @@ async def test_real_entry_reload_and_automation_reload(hass, tmp_path):
         assert not await hass.async_add_executor_job(read_row, db)
         hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
         await hass.async_block_till_done(wait_background_tasks=True)
-        assert (await status())["snapshot"] == "saved"
+        if stable:
+            assert registry.async_get(AUTO).disabled_by == er.RegistryEntryDisabler.INTEGRATION
+            assert hass.states.get(AUTO) is None
+        else:
+            assert (await status())["snapshot"] == "saved"
         before = await hass.async_add_executor_job(read_row, db)
         ((raw, stamp),) = before
         stored = json.loads(raw)
         body = stored["record"]
         assert sha256(shadow._encode(body).encode()).hexdigest() == stored["sha256"]
         assert body["original"] == row and body["effective"] == "off" and body["enabled"]
-        assert body["requested"] == "advise" and body["phase"] == "shadow"
+        assert body["requested"] == (None if stable else "advise") and body["phase"] == "shadow"
         assert body["settings"]["notify_steps"]["value"] is False
         assert body["settings"]["min_offset"]["value"] == 0
         assert body["settings"]["deadband"] == {"value": 0.3, "unit": "K", "explicit": False}
         assert body["route"]["channels"]["budget"]["entity"] == BUDGET
-        assert body["artifact"].encode() == (blueprint.BP_ROOT / "automation" / TRIM_PATH).read_bytes()
+        assert body["artifact"].encode() == artifact
+        assert body["source_sha256"] == expected
         assert not events
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
-        assert (await status())["snapshot"] == "saved"
+        if stable:
+            assert registry.async_get(AUTO).disabled_by == er.RegistryEntryDisabler.INTEGRATION
+            assert hass.states.get(AUTO) is None
+        else:
+            assert (await status())["snapshot"] == "saved"
         assert await hass.async_add_executor_job(read_row, db) == before
-        assert hass.states.get(AUTO).state == "on"
+        assert registry.async_get(AUTO).id == identity
+        assert (tmp_path / "blueprints" / "automation" / TRIM_PATH).read_bytes() == artifact
+        if not stable:
+            assert hass.states.get(AUTO).state == "on"
     finally:
         unsubscribe()
-        await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
+        if hass.states.get(AUTO):
+            await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
         await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -288,3 +322,14 @@ async def test_entry_reload_with_installed_automation_saves_first_copy_and_redac
     finally:
         await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_retirement_does_not_capture_a_sibling_as_trim(monkeypatch):
+    from unittest.mock import AsyncMock
+    from custom_components.daikin_cycle_ml import native_retirement
+    from custom_components.daikin_cycle_ml.native_profiles import ROOM
+
+    snapshot = AsyncMock()
+    monkeypatch.setattr(pa, "_trim_status", snapshot)
+    await native_retirement._capture(None, {}, None, "automation.room", ROOM)
+    snapshot.assert_not_awaited()

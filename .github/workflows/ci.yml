@@ -82,7 +82,7 @@ jobs:
           # Python lint / type checks: code, their config, this workflow
           echo "python=$(has '^CHANGELOG\.md$|/manifest\.json$|^hacs\.json$|^tests/ha-native-overrides\.txt$|\.py$|^pyproject\.toml$|^\.pylintrc$|^requirements|^\.github/workflows/ci\.yml$')" >> "$GITHUB_OUTPUT"
           echo "markdown=$(has '\.md$|^scripts/check-markdown\.sh$')" >> "$GITHUB_OUTPUT"
-          echo "ha_blueprint_binding=$(has '^(blueprints/|custom_components/daikin_cycle_ml/(control|loaded_blueprint|native_trim_discovery|planner_automation)\.py$|tests/ha_blueprint_binding_smoke\.py$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "ha_blueprint_binding=$(has '^(blueprints/|custom_components/daikin_cycle_ml/(control|loaded_blueprint|native_trim_discovery|native_retirement|native_migration|native_trim_shadow|planner_automation|native_actions|native_fleet|native_profiles|engine/native_feature_(advice|inventory))\.py$|tests/(ha_blueprint_binding_smoke|test_upgrade_takeover|test_imported_recovery|test_1086_nc1_trim_shadow)\.py$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
           # docs only: Markdown, images, LICENSE (dashboard YAML is tested: not docs)
           if [ ! -s files.txt ] || [ "$(wc -l < files.txt)" -ge 3000 ] ||
              grep -qvE '\.(md|png|jpe?g|gif|svg|webp)$|^LICENSE$' files.txt; then
@@ -176,6 +176,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          # Published v1.41.1 for an in-place integration upgrade.
+          ref: 8ed7e7ed3542c4f4eca81f0c420ec4e259595615
+          path: releases/v1.41.1
+          persist-credentials: false
+          sparse-checkout: custom_components
+      - uses: actions/checkout@v4
+        with:
+          # Published v2.0.0-beta.8 for an in-place integration upgrade.
+          ref: 5aa53fe98fbdd9562e09d137a5409fcf5c809476
+          path: releases/v2.0.0-beta.8
+          persist-credentials: false
+          sparse-checkout: custom_components
       - name: Boot the official image twice with the same local database
         env:
           IMAGE: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
@@ -253,6 +267,20 @@ jobs:
           path: previous
           persist-credentials: false
           sparse-checkout: custom_components
+      - uses: actions/checkout@v4
+        with:
+          # Published v1.41.1
+          ref: 8ed7e7ed3542c4f4eca81f0c420ec4e259595615
+          path: v1.41.1
+          persist-credentials: false
+          sparse-checkout: custom_components
+      - uses: actions/checkout@v4
+        with:
+          # Published v2.0.0-beta.8
+          ref: 5aa53fe98fbdd9562e09d137a5409fcf5c809476
+          path: v2.0.0-beta.8
+          persist-credentials: false
+          sparse-checkout: custom_components
       - name: Replay upgrades and extended reporting in isolated HA Core containers
         run: |
           set -euo pipefail
@@ -263,21 +291,25 @@ jobs:
           RUN pip install uv && uv pip install --system --override /overrides.txt \
               pytest-homeassistant-custom-component==0.13.375 daikin-onecta==0.7.11 aiosqlite hypothesis
           DOCKER
-          for phase in seed upgrade restart; do
-            mounts=()
-            if [ "$phase" = seed ]; then
-              mounts=(-v "$GITHUB_WORKSPACE/previous/custom_components:/work/custom_components:ro")
-            fi
-            docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
-              -e HOME=/tmp -e TZ=UTC -e NCO_UPSTREAM=/work/upstream -e AUDIT_DIR=/audit \
-              -e AUDIT_PHASE="$phase" -v "$RUNNER_TEMP/audit:/audit" \
-              -v "$GITHUB_WORKSPACE:/work:ro" "${mounts[@]}" -w /work \
-              ha-integrity python -B -m tests.run_integrity
+          for release in previous v1.41.1 v2.0.0-beta.8; do
+            echo "Testing installed release $release"
+            mkdir "$RUNNER_TEMP/audit/$release"
+            for phase in seed upgrade restart; do
+              mounts=()
+              if [ "$phase" = seed ]; then
+                mounts=(-v "$GITHUB_WORKSPACE/$release/custom_components:/work/custom_components:ro")
+              fi
+              docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
+                -e HOME=/tmp -e TZ=UTC -e NCO_UPSTREAM=/work/upstream -e AUDIT_DIR=/audit \
+                -e AUDIT_PHASE="$phase" -v "$RUNNER_TEMP/audit/$release:/audit" \
+                -v "$GITHUB_WORKSPACE:/work:ro" "${mounts[@]}" -w /work \
+                ha-integrity python -B -m tests.run_integrity
+            done
           done
       - uses: actions/upload-artifact@v4
         with:
           name: reporting-integrity
-          path: ${{ runner.temp }}/audit/integrity.json
+          path: ${{ runner.temp }}/audit/*/integrity.json
           if-no-files-found: error
 
   test-shards:
@@ -310,9 +342,10 @@ jobs:
           DCM_SHARD_COUNT: ${{ needs.changes.outputs.shard_count }}
           DCM_SHARD_REVISION: ${{ github.sha }}
           DCM_SHARD_MANIFEST: ${{ runner.temp }}/ci-shard/manifest.json
+          DCM_PROFILE_SHOTS: ${{ runner.temp }}/planner-shots
           COVERAGE_FILE: ${{ runner.temp }}/ci-shard/coverage-data
         run: |
-          mkdir -p "$RUNNER_TEMP/ci-shard"
+          mkdir -p "$RUNNER_TEMP/ci-shard" "$DCM_PROFILE_SHOTS"
           python -m pytest -q -rs -p scripts.ci_skips --no-header -o addopts='' --timeout=120 \
             -n auto --dist loadfile --durations=15 -p scripts.ci_shards \
             --cov --cov-branch --cov-fail-under=0 --cov-report=
@@ -322,6 +355,15 @@ jobs:
           name: ci-coverage-shard-${{ matrix.shard }}
           path: ${{ runner.temp }}/ci-shard/
           if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && hashFiles('tests/test_planner_control_setup_mockup.py') != '' }}
+        with:
+          name: planner-fixtures-${{ matrix.shard }}
+          path: ${{ runner.temp }}/planner-shots/*.png
+          if-no-files-found: ignore
           overwrite: true
           retention-days: 7
 

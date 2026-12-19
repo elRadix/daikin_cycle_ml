@@ -5,10 +5,35 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **v2 upgrade** — DCM blocks new commands through legacy control services and
+  the public automation gate. Verify heating and hot-water schedules before
+  switching. Preserve existing settings for recovery. See [upgrade guidance](docs/CONTROL.md#existing-installations).
+
 ### Added
 
-- Add an administrator-only review for separately registered Onecta and
-  ESPAltherma v2 control routes, without changing the active writer (#1338).
+- Review separately registered Onecta and ESPAltherma v2 control routes
+  as an administrator without changing the active writer (#1338, #1355).
+
+- [Automatic control by function](docs/CONTROL.md#automatic-control-by-function)
+  in Planner 2.30.0. All eight native profiles can request Act independently
+  of imported automations. Device writes require verified feedback. Learning
+  protection works inside DCM and leaves external automations alone.
+  Six functions share the same native **Ask** workflow: the same authorization, then every
+  new change waits for Approve or Decline in its panel. Comfort Trim keeps its
+  own Ask workflow, available without a blueprint in Planner 2.31.0. Approve
+  the adjustment and ordinary return separately. The learning guard has no Ask
+  (Part of #1350 and #1355).
+  A held change still returns when its administrator leaves, readiness drops
+  or the field audit fails, and Stop ends a recovery once a signed report
+  shows the original value. The grant rechecks Comfort Trim and shared
+  targets, and the learning guard also pauses imported functions. Tests:
+  `tests/test_1350_native_review.py` (Part of #1350).
+
+- Planner can request automatic Comfort Trim on a new installation without a
+  blueprint. Activation requires separate administrator consent, verified
+  main-zone feedback and a trusted reporting gateway. See the [setup guide](docs/CONTROL.md#automatic-comfort-trim-on-a-new-installation).
 
 - Opt in to [EMHASS preheating and hot water](docs/EMHASS_BRIDGE.md#preheat-before-the-room-gets-cold)
   through NCO. Comfort Trim can act below the room target inside the band.
@@ -39,6 +64,44 @@ All notable changes to this project are documented here. The format is based on
   blueprint totals. See the [setup guide](docs/EMHASS_BRIDGE.md) (#656, #877).
 
 ### Fixed
+
+- Native Control: an imported Solar boost, Cheap-hours preheat or Smart hot
+  water automation that names its control entity is now taken over after the
+  hand-over. Before, the original was switched off but native control stayed
+  idle, because the planner rejected the function's own control entity.
+
+- Keep EVLQ hybrid entities, custom names and settings when telemetry arrives
+  late at startup; report boiler demand as unknown until readings resume (#1353).
+
+- Native Control: Stop unattended and a revoked administrator now return an
+  Ask hold, and Stop no longer pauses every native function until a restart. A
+  change to another entity no longer blocks the trim's return as a manual
+  takeover, and a signed rollback undoes a held function change without a
+  forward permit (#1351).
+- Native Control: a guard that fails right after a step is journaled no longer
+  leaves an unsent command behind; an idle native trim row gives way to an
+  installed legacy trim; a missing field sample no longer fails the scan
+  (#1351).
+- Native Control: no "Ownership could not be verified" or "trim backup changed"
+  notice for a routine sensor update or for the handoff's own switch-off, and
+  live attributes of a P1/P2 climate target no longer hold the trim cooldown
+  open (#1351).
+- Tests: `tests/test_1351_nco_review.py` replays each finding on mounted Home
+  Assistant paths; every case fails on the previous beta (#1351).
+- Tests: pin the clock in `test_1269_entity_reporting.py` so its 450 s step
+  never crosses local midnight, where the carried score correctly resets.
+
+- Disambiguate repeated local times in the EMHASS comparison history and
+  remove expired power feedback from Planner without a refresh (#1331, #1332).
+
+- Retry solar attribution when a missing heat-pump meter hour can distort it,
+  and leave tariff gaps unpriced rather than reusing the last tariff (#1333, #1335).
+
+- Include days with only defrost or backup-heat evidence in Reports without
+  treating missing energy as zero, and repair omitted archived dates (#1328).
+
+- Prevent forward clock corrections from converting a brief ESPAltherma
+  outage into a sustained-outage alert (#1346).
 
 - Scope Native Control routes to the selected installation. Keep temporary
   P1/P2 heating offsets distinct from quiet mode and installer-curve writes,
@@ -83,6 +146,13 @@ All notable changes to this project are documented here. The format is based on
   source in AUTO, and exclude stale composite power from COP inputs (#1314).
 - Keep stale external COP readings out of learned history and cycle averages
   even when other telemetry is current (#1316).
+
+### Tests
+
+- tests/test_upgrade_takeover.py: upgrade of an install with the Solar boost
+  blueprint in Act. Settings are kept, the original is off before the first
+  native write, and a return interrupted by a restart is finished after the
+  restart before the original runs again.
 
 ## [2.0.0-beta.8] - 2026-12-18
 

@@ -256,6 +256,12 @@ async def test_feedback_and_model_guards(hass, tmp_path, freezer):
     now = time.time()
     target = hass.states.get("number.hp")
     assert window(s.item, replace(c, slot=None), {}, target, now, 100, s.coordinator).slot is None
+    risk = replace(c, day=dict(c.day, now=now, defrost_shift={
+        "reduced_hours":[now], "modeled_input_reduction_kwh":.2}))
+    signal = dict(s.cycle.attributes["automation"], dhw_boost={"want":False}, dhw_move={})
+    assert window(s.item, risk, signal, target, now, 100, s.coordinator).veto == "defrost_rescheduled"
+    reserved = replace(c, day=dict(c.day, rolling={"start":now,"tank_reservations":[now]}))
+    assert window(s.item, reserved, signal, target, now, 100, s.coordinator).veto == "hot_water_priority"
     auto = dict(s.cycle.attributes["automation"], dhw_boost={"want":True})
     assert window(s.item, c, auto, target, now, 100, s.coordinator).veto == "hot_water_priority"
     s.coordinator.dhw_usage["comfort_plan"]["status"] = "low"
@@ -315,16 +321,21 @@ async def test_live_forecast_replans_and_preserves_return(hass, tmp_path, freeze
     model = dict(starts=[now], ends=[now+500], heat_kw=[0], room_low_c=[20], room_high_c=[21],
                  modeled_saving=.2, reference_feasible=True, model="measured_heat_arrival")
     s.coordinator.day_plan["delayed_heat_advice"] = model
-    async_mock_service(hass, "automation", "turn_off")
+    disable = async_mock_service(hass, "automation", "turn_off")
     log = async_mock_service(hass, "number", "set_value")
-    assert await s.scan() == "disabling"
-    s.legacy("off")
-    assert await s.scan() == "native"
     assert await s.scan() == "forecast_conflict"
     model["reference_feasible"] = False
     assert await s.scan() == "unverified_prediction"
-    assert not log
+    assert not disable and not log
     model.update(reference_feasible=True, heat_kw=[2])
+    assert await s.scan() == "disabling"
+    assert len(disable) == 1
+    s.legacy("off")
+    assert await s.scan() == "native"
+    model["heat_kw"] = [0]
+    assert await s.scan() == "forecast_conflict"
+    assert not log
+    model["heat_kw"] = [2]
     assert await s.scan() == "sending"
     freezer.tick(1)
     s.coordinator.data.last_sample_ts = time.time()

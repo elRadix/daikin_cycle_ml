@@ -12,10 +12,12 @@ import json
 import math
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from ..engine.period_reports import CP_WATER, MODES
+from ..engine.period_reports import CP_WATER, MODES, runtime_event_totals
+
 
 def report_zone(hass: Any) -> dt.tzinfo | None:
     name = getattr(getattr(hass, "config", None), "time_zone", None)
@@ -69,8 +71,8 @@ def _weather_from_runtime(data: dict[str, Any]) -> dict[str, Any] | None:
     return {"mean": mean, "min": data.get("outdoor_min"), "max": data.get("outdoor_max"), "source": "all_day"}
 
 
-async def runtime_weather_days(conn: Any, last_day: str = "9999-12-31") -> list[str]:
-    """Dates with retained, usable runtime weather, independent of energy."""
+async def _runtime_days(conn: Any, last_day: str, include: Callable[[dict[str, Any]], bool]) -> list[str]:
+    """Enumerate canonical dates from independently persisted runtime data."""
     async with conn.execute(
         "SELECT key, value_json FROM model_state WHERE key >= 'runtime_acc.0001-01-01' AND key <= ? ORDER BY key",
         ("runtime_acc." + last_day,),
@@ -85,9 +87,19 @@ async def runtime_weather_days(conn: Any, last_day: str = "9999-12-31") -> list[
             data = json.loads(raw)
         except (TypeError, ValueError):
             continue
-        if isinstance(data, dict) and _weather_from_runtime(data) is not None:
+        if isinstance(data, dict) and include(data):
             out.append(day)
     return out
+
+
+async def runtime_weather_days(conn: Any, last_day: str = "9999-12-31") -> list[str]:
+    """Dates with retained, usable runtime weather, independent of energy."""
+    return await _runtime_days(conn, last_day, lambda data: _weather_from_runtime(data) is not None)
+
+
+async def runtime_event_days(conn: Any, last_day: str = "9999-12-31") -> list[str]:
+    """Dates with retained defrost or backup-heater activity."""
+    return await _runtime_days(conn, last_day, lambda data: any(runtime_event_totals(data).values()))
 
 
 async def fetch_sources(conn: Any, first_day: str, last_day: str,
@@ -223,9 +235,10 @@ async def first_source_day(conn: Any, tz: dt.tzinfo | None = None) -> str | None
         row = await cur.fetchone()
         if row and row[0] is not None:
             days.append(local_day(int(row[0]) * 3600, tz))
-    weather_days = await runtime_weather_days(conn)
-    if weather_days:
-        days.append(weather_days[0])
+    runtime_days = await _runtime_days(conn, "9999-12-31", lambda data:
+                                       _weather_from_runtime(data) is not None or any(runtime_event_totals(data).values()))
+    if runtime_days:
+        days.append(runtime_days[0])
     return min(days) if days else None
 
 

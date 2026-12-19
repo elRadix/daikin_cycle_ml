@@ -34,6 +34,10 @@ def evaluate(backend):
     for report in (upgrade, restart):
         assert (report["inputs"], report["recent"], report["daily_samples"]) == (22, 7, 97)
         assert report["registered"] == 85
+    expected = {"p1p2": 6, "onecta": 6, "espaltherma_v2": 2}[backend]
+    assert len(upgrade["handoffs"]) == expected
+    assert set(upgrade["handoffs"].values()) == {"pending"}
+    assert restart["handoffs"] == dict.fromkeys(upgrade["handoffs"], "restored")
     assert restart["ticks"] == 301 and restart["samples"] == 56 and restart["upstream"]
     assert abs(restart["dhw_kwh"] - 0.3225) < 1e-6
     return restart
@@ -52,7 +56,7 @@ def main():
             "--timeout=180",
             "--tb=short",
             "tests/ha_integrity.py",
-            *(["tests/test_standalone_control.py"] if phase == "upgrade" else []),
+            *(["tests/test_standalone_control.py", "tests/test_native_standalone_act.py", "tests/test_native_function_act.py"] if phase == "upgrade" else []),
         ]
     )
     if code or phase != "restart":

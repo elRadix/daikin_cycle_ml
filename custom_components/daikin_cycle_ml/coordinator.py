@@ -3076,6 +3076,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         snap = DataSnapshot(
             last_sample_ts=now,
             last_success_ts=getattr(previous, "last_success_ts", 0.0),
+            # Installation type is known even before telemetry arrives.
+            is_hybrid=self._is_hybrid_install(),
         )
         self.store.daily_reset_if_needed(now)
         # v1.6.0-C6a: persist OLD-day accumulators BEFORE reset
@@ -3250,7 +3252,6 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             snap.electrical_power_w, snap.electrical_power_source = self._compute_electrical_power(now, attrs)
             # Hybrid (EVLQ) fields — issue #218
             _compat_hybrid = build_compat_view(attrs)
-            snap.is_hybrid = self._is_hybrid_install()
             # #288: bivalent (HP + external boiler) opt-in via the source.
             snap.is_bivalent = _bivalent_present_from_attrs(_compat_hybrid)
             # v1.17.2: boiler_* fields are functional on ALL installs
@@ -4703,6 +4704,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                         or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
                         or state.get("checks_v") != _period_reports.CHECKS_VERSION  # #570: recheck once
                         or not state.get(_report_builder.RUNTIME_WEATHER_REPAIR_KEY)
+                        or not state.get(_report_builder.RUNTIME_EVENTS_REPAIR_KEY)
                         or _report_builder.season_refresh_needed(state, _period_reports.season_start_month(self.options))):
                     await self.async_build_reports()
                 else:
@@ -7748,11 +7750,20 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     _esp_outage_scope: tuple[tuple[str, str | None, str | None], tuple[str, ...]] | None = None
 
-    _esp_missing_since: dict[str, float] | None = None
+    _esp_missing_since: dict[str, tuple[float | None, float]] | None = None
+    _esp_outage_clock: tuple[float, float] | None = None
 
     def _esp_outage_alert(self, snap: DataSnapshot, threshold: float) -> bool:
         """Require missing or unavailable entities on the last usable ESP source."""
         binding = (self.source_type, getattr(self, "source_entity", None), self.individual_prefix)
+        now, monotonic_now = time.time(), time.monotonic()
+        prior_clock = self._esp_outage_clock
+        self._esp_outage_clock = (now, monotonic_now)
+        # Backdate a first observation using HA's wall timestamp only if
+        # wall and monotonic clocks agree since the last poll.
+        stable_clock = prior_clock is not None and 0 <= monotonic_now - prior_clock[1] and (
+            abs((now - prior_clock[0]) - (monotonic_now - prior_clock[1])) <= 2
+        )
         known = self._esp_outage_scope
         if known is not None and known[0] != binding:
             self._esp_outage_scope = known = None
@@ -7772,23 +7783,24 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         if known is None:
             return False
-        now = time.time()
-        monotonic_now = time.monotonic()
-        previously_missing = self._esp_missing_since or {}
-        still_missing: dict[str, float] = {}
+        previous = self._esp_missing_since or {}
+        still_missing: dict[str, tuple[float | None, float]] = {}
         outage_ages = []
         for entity_id in known[1]:
             state = self.hass.states.get(entity_id)
-            if state is None:
-                # The last measurement may predate the disappearance by hours.
-                since = previously_missing.get(entity_id, monotonic_now)
-                still_missing[entity_id] = since
-                outage_ages.append(monotonic_now - since)
-            elif state.state == STATE_UNAVAILABLE:
-                outage_ages.append(now - state.last_changed.timestamp())
-            else:
+            if state is not None and state.state != STATE_UNAVAILABLE:
                 self._esp_missing_since = None
                 return False
+            changed = state.last_changed.timestamp() if state is not None else None
+            previous_stamp = previous.get(entity_id)
+            if previous_stamp and previous_stamp[0] == changed and previous_stamp[1] <= monotonic_now:
+                since = previous_stamp[1]
+            elif stable_clock and changed is not None and 0 <= now - changed:
+                since = monotonic_now - (now - changed)
+            else:
+                since = monotonic_now
+            still_missing[entity_id] = (changed, since)
+            outage_ages.append(monotonic_now - since)
         self._esp_missing_since = still_missing
         return min(outage_ages) > threshold
 

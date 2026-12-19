@@ -14,6 +14,7 @@ from .native_fleet import Evidence, PREFIX, record
 from .native_journal import Journal, Record, digest, encode
 from .native_managed import Managed
 from .native_provider import Provider, require
+from .native_savings import attribute, cycles as saved_cycles
 
 HISTORY = "native.field.cycles.1"
 DRILLS = ("override", "outage", "restart", "stop")
@@ -50,8 +51,14 @@ async def completed(runtime: Any, previous: Record) -> None:
     if not (mandate.signed if mandate else getattr(site, "signed_trial", False)):
         return
     command = json.loads(previous.command)
-    sample = field.samples[FEATURE].report
+    current = field.samples.get(FEATURE)
+    if current is None:
+        # A rejected report removed the sample. Record the gap, keep reconciling.
+        field.audit_failed = True
+        return
+    sample = current.report
     event = dict(revision=previous.revision, measured=sample.measured, before=command["before"],
+                 applied_at=command.get("applied_at"), proposal=command.get("id"),
                  requested=command["wanted"], restored=sample.readings[0], unit=command["unit"],
                  unattended=bool(mandate and mandate.ask is None))
     # Field reporting must never prevent equipment reconciliation or handback.
@@ -119,13 +126,15 @@ async def review(runtime: Any) -> dict[str, Any]:
                     and not runtime.status.get("recovery_pending") and not runtime.inhibit, "pending")
             _, since, expires = current(runtime, FEATURE, route.binding, pins)
             site = Provider(runtime, row, "", route.sensors[0], standby=True)
-            require(scope(site) == route.binding and runtime.hass.states.is_state(
-                site.selected.automation_id, "off" if row.phase == "active" else "on"), "changed")
+            require(scope(site) == route.binding and (row.native or runtime.hass.states.is_state(
+                site.selected.automation_id, "off" if row.phase == "active" else "on")), "changed")
             site.measure()
             report = verify_trim(site)
             events = await run(history, runtime.journal, field.pins[FEATURE][1])
             events = [e for e in events if since <= e["measured"] <= report.measured
                       and e["before"] == e["restored"] and e["before"] != e["requested"]]
+            if getattr(report, "meter_windows", ()):
+                group["attribution"] = {FEATURE: attribute(events, list(report.meter_windows), report.measured)}
             cycles = sum(e["unattended"] for e in events)
             missing = [k for k in DRILLS if dict(report.drills).get(k, 0) < since]
             if site.mode.value != "act":
@@ -140,8 +149,18 @@ async def review(runtime: Any) -> dict[str, Any]:
             reason = str(exc) if str(exc) in ("pending", "reports", "invalid_window", "readiness_or_override",
                                                "heating_protection", "write_budget", "waiting_for_independent_report") else "changed"
             group.update(supervised=decision([reason]), autonomous=decision([reason]))
+    # Keep attribution independent from all qualification decisions.
     for name, route in runtime.live.routes.items():
-        if route.backend not in result:
+        if getattr(getattr(field.samples.get(name), "report", None), "meter_windows", ()):
+            try:
+                sample, since, _ = current(runtime, name, route.binding, pins)
+                records = await run(saved_cycles, runtime.journal, name, field.pins[name][1])
+                result[route.backend].setdefault("attribution", {})[name] = attribute(
+                    [e for e in records if e["applied_at"] >= since],
+                    list(sample.report.meter_windows), sample.report.measured)
+            except (ValueError, KeyError, TypeError, OSError, sqlite3.Error):
+                pass
+        if route.backend not in result or (field.roles.get(name) or ("",))[0].startswith("native."):
             continue
         originals = result[route.backend]["originals"]
         try:

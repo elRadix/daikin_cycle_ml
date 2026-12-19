@@ -136,6 +136,8 @@ class Autonomous(Provider):
         water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
         prefs = {p.spec.name: p.value for p in self.plan.preferences}
         limits = {limit.name: limit.value for limit in self.plan.limits}
+        if self.runtime.water_first:
+            return "protect_tank_reserve"
         return defer(day, water, time.time(), float(prefs["target_temp"]), limits["deadband"],
                      limits["cooldown_hours"] * 3600, self.wanted.magnitude - self.before.offset.magnitude)
 
@@ -196,12 +198,14 @@ class Autonomous(Provider):
                 "waiting_for_independent_report")
         expected = self.before.offset if self.returning else self.wanted
         require(self.edge and self.value() == expected and number(self.edge.state) == expected.magnitude, "feedback_mismatch")
+        signed_at = None
         requested = False
         if self.mandate.signed:
             evidence = verify_trim(self, self.sent_at, confirmed_return=self.returning)
+            signed_at = evidence.measured
             requested = evidence.release or evidence.rollback
         self.witness = state
-        self.packet = Feedback(self.binding, self.token, row.sequence + int(sending), self.now(), expected, True)
+        self.packet = Feedback(self.binding, self.token, row.sequence + int(sending), self.now(), expected, True, signed_at)
         if not sending:
             self.check_return()
             prefs = {p.spec.name: p.value for p in self.plan.preferences}
@@ -222,7 +226,9 @@ class Autonomous(Provider):
             release = (requested or self.stopping() or due or settled
                        or (direction * error <= band and not holding))
             if self.mandate.ask is not None:
-                release = time.monotonic() < self.allow_return_until
+                # Ask leaves the ordinary return to the user. A stop, a revoked
+                # admin or a signed rollback (a stopping mandate) still returns.
+                release = self.stopping() or time.monotonic() < self.allow_return_until
             if release:
                 self.permit = ReturnPermit(self.binding, self.token, row.sequence, self.now(), 15, True)
 
@@ -261,6 +267,11 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
         return await finish(runtime, row, status)
     site = runtime.provider
     if not isinstance(site, Autonomous):
+        if row.native and row.command:
+            # Rediscover the signed receive path for manual recovery only.
+            # Do not attach a writer or infer continuity across a restart.
+            Autonomous(runtime, row, mandate)
+            raise Blocked("interrupted_handoff")
         # A restarted process cannot establish continuity across an outstanding effect.
         require(not row.command and (row.phase in ("active", "shadow")
                 or (mandate.stopping and row.phase in ("disabled", "disabling", "fenced", "enabling"))),
@@ -321,7 +332,10 @@ async def reconcile_stopped(runtime: NativeRuntime, row: Record, user: str, msg:
             and msg.get("ticket") == digest(row.bytestring())[:32], "stale_recovery")
     site = Autonomous(runtime, row, mandate)
     sensor = site.states()[1]
-    require(runtime.hass.states.is_state(site.selected.automation_id, "off")
+    if row.native:
+        site.verified()
+        verify_trim(site, mandate.stopped_at)
+    require((row.native or runtime.hass.states.is_state(site.selected.automation_id, "off"))
             and site.value().magnitude == msg.get("measured") == mandate.baseline == json.loads(row.command)["before"]
             and not sensor.context.user_id and not sensor.context.parent_id and not sensor.attributes.get("retained")
             and sensor.last_reported.timestamp() > mandate.stopped_at

@@ -29,7 +29,7 @@ async def call(hass, entry, action, *, user="owner", error=None, **data):
     return conn.send_result.call_args.args[-1]
 
 
-async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=None):
+async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=None, standalone=False):
     freezer.move_to("2026-12-14T12:01:30+00:00")
     installed, selected, sample = installation(mode) if backend == "onecta" else channel(backend, mode)
     target = selected.target
@@ -37,7 +37,7 @@ async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=N
                   follow_advice=False, follow_room_setpoint=False, offset_entity=target)
     if backend == V2:
         params.update(offset_entity="", esp_target_entity=target, esp_working_memory=True)
-    entry, cycle, config = await prepare(hass, tmp_path, **params)
+    entry, cycle, config = await prepare(hass, tmp_path, standalone=standalone, **params)
     runtime = entry.runtime_data.control.native
     registry = er.async_get(hass)
     sensor = "sensor.bridge0_lwt_deviation_heating" if backend == P12 else "sensor.independent_feedback"
@@ -119,7 +119,7 @@ async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=N
     runtime.schedule()
     await hass.async_block_till_done(wait_background_tasks=True)
     status = runtime.status
-    assert status["phase"] == "shadow", status
+    assert status["phase"] == ("monitoring" if standalone else "shadow"), status
     return entry, runtime, sensor, publish, writes, gate
 
 

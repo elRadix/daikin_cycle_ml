@@ -288,8 +288,11 @@ def inspect_trim(source: TrimSource) -> TrimInventory | PreviewBlock:
         return PreviewBlock.SOURCE
     if type(source.enabled) is not bool or not _entity(source.automation_id, ("automation",)):
         return PreviewBlock.IDENTITY
+    return _inspect(version, digest, source.inputs)
+
+
+def _inspect(version: str, digest: str, inputs: dict[str, Value]) -> TrimInventory | PreviewBlock:
     fields = _SCHEMAS[version]
-    inputs = source.inputs
     if (type(inputs) is not dict or len(inputs) > len(fields)
             or any(type(key) is not str for key in inputs)
             or not inputs.keys() <= {spec.name for spec in fields}):
@@ -321,9 +324,22 @@ def preview_trim(
     inventory = inspect_trim(source)
     if isinstance(inventory, PreviewBlock):
         return inventory
+    return _preview(inventory, selection, source.automation_id, source.enabled, bounds)
+
+
+def native_preview(inputs: dict[str, Value], selection: TrimSelection, owner: str,
+                   fingerprint: str) -> TrimPreview | PreviewBlock:
+    """The native profile owns the preferences. No artifact or HA automation exists."""
+    return _preview(_inspect("1.9.3", fingerprint, inputs), selection, owner, inputs.get("run_mode") in ("ask", "act"), ())
+
+
+def _preview(inventory: TrimInventory | PreviewBlock, selection: TrimSelection | None,
+             owner: str, enabled: bool, bounds: tuple[TrimBound, ...]) -> TrimPreview | PreviewBlock:
+    if isinstance(inventory, PreviewBlock):
+        return inventory
     if (
         type(selection) is not TrimSelection
-        or type(selection.automation_id) is not str or source.automation_id != selection.automation_id
+        or type(selection.automation_id) is not str or owner != selection.automation_id
         or not _identifier(selection.entry_id, 128) or not _identifier(selection.zone_id, 128)
         or not _entity(selection.dcm_sensor, ("sensor",))
     ):
@@ -349,5 +365,5 @@ def preview_trim(
     limits = _limits(selection, values, bounds)
     if limits is None:
         return PreviewBlock.LIMITS
-    return TrimPreview(selection, inventory.version, inventory.source_sha256, source.enabled,
+    return TrimPreview(selection, inventory.version, inventory.source_sha256, enabled,
                        inventory.requested_mode, inventory.preferences, limits)

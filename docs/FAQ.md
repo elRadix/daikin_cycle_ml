@@ -24,8 +24,7 @@ choose one in the setup.
 Monitoring and viewing a plan leave the pump unchanged. The Efficiency card
 can apply a setpoint to a linked climate entity when you press *apply*.
 [Native control](CONTROL.md) starts Off. An administrator can approve a
-specific change in Ask or authorize automatic operation in Act. Existing
-automations keep their own permissions.
+specific change in Ask or authorize automatic operation in Act. Before upgrading, review [existing controls](CONTROL.md#existing-installations).
 
 **Do I need EMHASS?**
 No. [Add Planner](../dashboard/cards/daikin-planner-card/README.md#installation)
