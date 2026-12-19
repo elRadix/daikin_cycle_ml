@@ -288,6 +288,7 @@ def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple
     price: list[float] = []
     cops: list[float] = []
     caps: list[float] = []
+    measured_only = True
     supply = house.get("supply_c")
     cop_at = house.get("cop_at")
     hp_cap = float(house["hp_max_kw"])
@@ -301,6 +302,7 @@ def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple
             break
         supply_c = supply(outside) if supply else 35.0
         measured_cop = cop_at(outside) if cop_at else None
+        measured_only = measured_only and measured_cop is not None and 1 <= measured_cop <= 8
         cop = min(8.0, max(1.0, measured_cop)) if measured_cop else hdp.carnot_cop(supply_c, outside)
         starts.append(at)
         weather.append(outside)
@@ -323,7 +325,7 @@ def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple
     if proposed is None:
         return None
     return {"basis": "modeled_advice_only", "model": "measured_heat_arrival",
-            "compares_to": "modeled_steady_heat_reference", "starts": starts,
+            "compares_to": "modeled_steady_heat_reference", "measured_cop_only": measured_only, "starts": starts,
             "ends": [ts + H for ts in slots[:len(starts)]], "delay_h": arrival["delay_h"], **proposed}
 
 

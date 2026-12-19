@@ -13,6 +13,7 @@ from .const import DOMAIN
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.readiness import act_allowed
 from .native_actions import ORDER, plan
+from .native_decisions import finite, forecast
 from .native_fleet import Evidence, Port, Services, holding
 from .native_journal import encode, digest
 from .native_live import Adapter, Editor
@@ -33,6 +34,24 @@ def build(entry: str, name: str, saved: dict[str, Any]) -> FeatureCopy:
     item = materialize(name, source, setting)
     inputs = tuple((k, run_mode if k == "run_mode" else v) for k, v in item.inputs)
     return replace(item, inputs=inputs, instance="native."+name, zone=None)
+
+
+def efficient_window(live: Evidence, item: FeatureCopy, now: float) -> bool:
+    """A fixed rate cannot establish price savings. Require two agreeing heat plans."""
+    c = live.conditions
+    day = c.day
+    house = day.get("house") or {}
+    arrival = day.get("delayed_heat_advice") or {}
+    active = forecast(day, now, dict(item.inputs))
+    slot = c.slot
+    return bool(active and slot and not c.veto and not slot.solar_active and slot.peak_clear
+                and house.get("ok") is True and house.get("cop") == "measured"
+                and arrival.get("measured_cop_only") is True and arrival["modeled_saving"] > 0
+                and finite(house.get("saving_kwh")) and house["saving_kwh"] > 0
+                and slot.start <= now < slot.end <= active["through"]
+                and slot.kind in ("preheat", "coast") and (active["heat_kw"] > 0) == (slot.kind == "preheat")
+                and any(a.get("kind") == slot.kind and a.get("start") == slot.start
+                        and a.get("end") == slot.end for a in day.get("actions") or []))
 
 
 class NativeAdapter(Adapter):
@@ -76,6 +95,10 @@ class NativeAdapter(Adapter):
                 and self.runtime.current() and not self.runtime.transfer, "authority_changed")
         stopping = bool((self.permit or {})["stopping"])
         rollback = stopping or live.rollback or self.forced or (self.holding and self.owner.field.audit_failed)
+        if self.name == PRICE:
+            basis = live.conditions.day.get("price_kind")
+            rollback = rollback or (self.permit or {}).get("basis", "dynamic") != basis or (
+                basis == "fixed" and not efficient_window(live, self.item, time.time()))
         return replace(live, rollback=rollback, stopping=stopping, cleanup=False)
 
 
@@ -102,7 +125,7 @@ def grant(runtime: Any, msg: dict[str, Any], user: str) -> dict[str, Any]:
         peer = routes.get(other)
         require(other == name or not (other in runtime.live.adapters or other in runtime.enrolled) or not (
             (peer and targets.intersection(peer.targets)) or {name, other} == {ROOM, MILD}), "resource_in_use")
-    return dict(binding=offer["binding"], user=user, stopping=False)
+    return dict(binding=offer["binding"], user=user, stopping=False, basis=offer.get("basis", "dynamic"))
 
 
 def review_guard(runtime: Any, cycle: Any, saved: dict[str, Any]) -> str:
@@ -127,22 +150,27 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
     now = time.time()
     if name != CURVE:
         check = readiness(runtime.hass, runtime.tracker.coordinator, adapter.cycle.attributes["controls"])[name]
-        dynamic = name != PRICE or c.day.get("price_kind") == "dynamic"
+        basis = c.day.get("price_kind") if name == PRICE else "dynamic"
+        info["basis"] = basis
+        fixed = basis == "fixed"
+        eligible = basis == "dynamic" or (fixed and efficient_window(live, adapter.item, now))
+        key = "native.observation."+name + (".efficiency" if fixed else "")
         steps = plan(adapter.item, c, now)
         direction = 0
-        if steps:
+        if steps and eligible:
             first = steps[0]
             direction = -1 if str(first.after) == "off" or (
                 isinstance(first.after, (int, float)) and first.after < first.before) else 1
         days, scored = await runtime.hass.async_add_executor_job(
             observe, runtime.journal, live.device, now, c.frame.observed, direction, 0,
-            live.permitted and dynamic and not live.rollback, "native.observation."+name)
-        gate = act_allowed(check, bool(check["backtest"]), days, scored and dynamic)
+            live.permitted and (eligible or fixed) and not live.rollback, key)
+        gate = act_allowed(check, bool(check["backtest"]), days, scored and eligible)
         info.update(gate)
         # Advice days and the shadow score are entry gates. Once enrolled, advice is no
         # longer recorded, so they cannot age out an administrator's mandate.
         latched = bool(adapter.permit) and set(gate["reasons"]) <= {"advise_days", "shadow_score"}
-        require(gate["allowed"] or latched or live.rollback or (adapter.permit and adapter.permit["stopping"]),
+        same = not adapter.permit or adapter.permit.get("basis", "dynamic") == basis
+        require((same and eligible and (gate["allowed"] or latched)) or live.rollback or (adapter.permit and adapter.permit["stopping"]),
                 "readiness_required")
     require(live.permitted and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0))
             or adapter.permit, "not_ready")
@@ -206,7 +234,7 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                 errors[name] = "awaiting_consent"
             if not permit:
                 old = previous.get(name, {})
-                if old.get("binding") == info["binding"] and old.get("revision") == view["revision"] and time.monotonic() < old.get("until", 0):
+                if old.get("basis") == info.get("basis") and old.get("binding") == info["binding"] and old.get("revision") == view["revision"] and time.monotonic() < old.get("until", 0):
                     info.update(ticket=old["ticket"], until=old["until"])
                 else:
                     info.update(ticket=uuid4().hex, until=time.monotonic()+90)
