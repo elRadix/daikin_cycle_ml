@@ -30,7 +30,7 @@ from tests.test_native_cards_responsive import _playwright
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 SETUP = str(FRONT / "dcm-setup.js")
-LANGS = ["en", "nl", "fr", "it"]
+LANGS = ["en", "nl", "fr", "it", "de"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-setup-shots"
 CARD_JS = {"daily_summary": "daikin-daily-summary-card.js", "efficiency": "daikin-efficiency-card.js",
            "performance": "daikin-performance-card.js", "reports": "daikin-reports-card.js", "building": "daikin-building-card.js"}

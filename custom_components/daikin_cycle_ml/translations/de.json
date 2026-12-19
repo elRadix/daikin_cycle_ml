@@ -415,7 +415,7 @@
     "get_card_setup": {
       "name": "Kartenkonfiguration abrufen",
       "description": "Inhalt der Registerkarte „Einrichtung“ einer nativen Karte abrufen: Versionen, verwendete Einstellungen mit den Bezeichnungen aus „Konfigurieren“, Datenstatus und Regeln.",
-      "fields": {"entry_id": {"name": "Konfigurationseintrag", "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."}, "card": {"name": "Karte", "description": "Die native Karte."}, "language": {"name": "Sprache", "description": "Sprache der Bezeichnungen (en, nl, fr, it)."} }
+      "fields": {"entry_id": {"name": "Konfigurationseintrag", "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."}, "card": {"name": "Karte", "description": "Die native Karte."}, "language": {"name": "Sprache", "description": "Sprache der Bezeichnungen (en, nl, fr, it, de)."} }
     },
     "set_card_settings": {
       "name": "Karteneinstellungen ändern",

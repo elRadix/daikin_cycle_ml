@@ -1512,7 +1512,7 @@
         },
         "language": {
           "name": "Taal",
-          "description": "Taal van de labels (en, nl, fr, it)."
+          "description": "Taal van de labels (en, nl, fr, it, de)."
         }
       }
     },
