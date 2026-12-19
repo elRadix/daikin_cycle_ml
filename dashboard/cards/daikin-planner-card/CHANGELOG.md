@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.29.1] - Unreleased
+
+- Distinguish repeated local times in the EMHASS comparison history, and
+  clear expired power feedback without waiting for a refresh (#1331, #1332).
+
 ## [2.29.0] - Unreleased
 
 - Request automatic Comfort Trim on a new installation. Track advice days in Control and authorize separately after signed feedback is verified.

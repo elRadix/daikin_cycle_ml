@@ -112,7 +112,10 @@ async def green_by_day(hass: HomeAssistant, m: Mapping[str, Any], days: Sequence
         return {d: None for d in days}
     start = dt.datetime.combine(dt.date.fromisoformat(days[0]), dt.time(), tzinfo=tz)
     end = dt.datetime.combine(dt.date.fromisoformat(days[-1]) + dt.timedelta(days=1), dt.time(), tzinfo=tz)
-    stats = await _hourly(hass, [m["heat_pump"], *m["solar"], *m["export"]], start, end)
+    # Recorder can carry an unobserved hour's consumption into the next
+    # bucket. Read one prior UTC hour even at a local calendar boundary.
+    lookback = dt.datetime.fromtimestamp(start.timestamp() - HOUR_S, dt.UTC)
+    stats = await _hourly(hass, [m["heat_pump"], *m["solar"], *m["export"]], lookback, end)
     hp = stats.get(m["heat_pump"]) or {}
     solar = _sum([stats.get(s) or {} for s in m["solar"]])
     export = _sum([stats.get(s) or {} for s in m["export"]])
@@ -133,9 +136,16 @@ async def green_by_day(hass: HomeAssistant, m: Mapping[str, Any], days: Sequence
             h not in stats.get(s, {}) for h, v in day_hp.items() if v > 0 and solar.get(h, 0) > 0
             for s in m["export"]
         )
+        day_solar = {h: v for h, v in solar.items() if lo <= h < hi}
+        # Only a gap relevant to sunny hours can change this attribution.
+        # An explicit zero in the current bucket is still valid evidence.
+        incomplete_hp = any(
+            h not in day_hp or (day_hp[h] > 0 and h - HOUR_S not in hp)
+            for h, v in day_solar.items() if v > 0
+        )
         out[d] = (
-            et.green_hours(day_hp, {h: v for h, v in solar.items() if lo <= h < hi}, export)
-            if day_hp and _aligned(bounds) and not incomplete_pv and not incomplete_export else None
+            et.green_hours(day_hp, day_solar, export)
+            if day_hp and _aligned(bounds) and not (incomplete_pv or incomplete_export or incomplete_hp) else None
         )
     return out
 

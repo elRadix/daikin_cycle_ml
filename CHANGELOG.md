@@ -47,6 +47,18 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Disambiguate repeated local times in the EMHASS comparison history and
+  remove expired power feedback from Planner without a refresh (#1331, #1332).
+
+- Retry solar attribution when a missing heat-pump meter hour can distort it,
+  and leave tariff gaps unpriced rather than reusing the last tariff (#1333, #1335).
+
+- Include days with only defrost or backup-heat evidence in Reports without
+  treating missing energy as zero, and repair omitted archived dates (#1328).
+
+- Prevent forward clock corrections from converting a brief ESPAltherma
+  outage into a sustained-outage alert (#1346).
+
 - Scope Native Control routes to the selected installation. Keep temporary
   P1/P2 heating offsets distinct from quiet mode and installer-curve writes,
   which require a verified catalogued split hybrid (#1334).
