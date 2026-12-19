@@ -84,6 +84,7 @@ the ESPAltherma values. Read it first if that matters to you.
 | `defrost` | defrosts today, current defrost, 7-day limit | defrost alerts |
 | `buh` | the backup heater's current step (0 off, 1, 2) and today's seconds per step | backup-heater alerts and energy |
 | `model_profile` | your stored model profile, learned compressor range and learned maximum heat | Performance card limits |
+| `reference_ratings` | the manufacturer ratings imported for your model (#1047): evidence level and usable records per regime, quarantined and shared rows, the rated COP and maximum output at the current outdoor and water temperature (exact, interpolated or none outside the rated points). Shadow only: no alert, advice or control reads it | a model with no imported ratings (`unmapped_reason`), a rated COP far from the measured one |
 | `entities`, `device` | the integration's entities and device as Home Assistant registered them | missing or disabled entities |
 | `runtime`, `sampling` | runtime counters and sampling details | today's runtime and COP sampling |
 | `notify_health` | failures per notify target | notifications that stopped |

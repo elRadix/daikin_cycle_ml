@@ -1,0 +1,45 @@
+source,pdf_page,printed_page,table,model,indoor,mode,regime,standard,condition,application,t_out_db,t_out_wb,t_ewc,t_ewc_note,t_lwc,plr_pct,capacity_kw,input_kw,cop,used_for,shared_row,quarantine,note
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,10.0,8.0,30,,35,,4.47,,5.12,EHPA,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,7.0,6.0,30,,35,,4.4,,5.0,"EHPA, NF PAC, Microgeneration",,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,2.0,1.0,,,35,,3.27,,4.02,"EHPA, NF PAC, Microgeneration, SPF",,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,-7.0,-8.0,,,35,,4.37,,2.71,"EHPA, NF PAC",,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,-15.0,,,,35,,3.11,,1.74,EHPA,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,7.0,6.0,40,,45,,4.03,,3.58,"EHPA, NF PAC",,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,-7.0,-8.0,,,45,,4.2,,2.15,"EHPA, NF PAC",,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,2.0,1.0,47,,55,,4.2,,2.13,Danish incentive,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,-7.0,-8.0,47,,55,,3.81,,1.55,Danish incentive,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,7.0,6.0,47,,55,,4.2,,2.7,EHPA,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ05*,,heating,en14511_rated,EN 14511,,,-7.0,-8.0,,,55,,3.81,,1.55,EHPA,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,10.0,8.0,30,,35,,7.0,,4.9,EHPA,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,7.0,6.0,30,,35,,7.0,,4.52,"EHPA, NF PAC, Microgeneration",,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,2.0,1.0,,,35,,4.5,,3.71,"EHPA, NF PAC, Microgeneration, SPF",,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,-7.0,-8.0,,,35,,6.4,,2.34,"EHPA, NF PAC",,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,-15.0,,,,35,,4.81,,1.79,EHPA,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,7.0,6.0,40,,45,,6.9,,3.42,"EHPA, NF PAC",,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,-7.0,-8.0,,,45,,5.94,,2.02,"EHPA, NF PAC",,,capacity cell highlighted yellow in the source
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,2.0,1.0,47,,55,,6.1,,2.2,Danish incentive,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,-7.0,-8.0,47,,55,,5.5,,1.69,Danish incentive,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,7.0,6.0,47,,55,,6.1,,2.75,EHPA,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - heating mode,*(B/D)LQ07*,,heating,en14511_rated,EN 14511,,,-7.0,-8.0,,,55,,5.5,,1.69,EHPA,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - cooling mode,*BLQ05*,,cooling,en14511_rated,EN 14511,,,35.0,,23,,18,,3.88,,4.07,IT 65% + D1 Tariff,,,
+daikin_eeden17_eblq,19,17,Rated data for certification programmes - cooling mode,*BLQ07*,,cooling,en14511_rated,EN 14511,,,35.0,,23,,18,,5.2,,3.8,IT 65% + D1 Tariff,,,
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,A,"average climate, water outlet 35 C",-7.0,-8.0,,,,,4.01,,2.9,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,A,"average climate, water outlet 35 C",-7.0,-8.0,,,,,6.2,,2.57,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,B,"average climate, water outlet 35 C",2.0,1.0,,,,,2.4,,4.21,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,B,"average climate, water outlet 35 C",2.0,1.0,,,,,3.77,,4.0,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,C,"average climate, water outlet 35 C",7.0,6.0,,,,,1.7,,5.85,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,C,"average climate, water outlet 35 C",7.0,6.0,,,,,2.59,,5.75,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,D,"average climate, water outlet 35 C",12.0,11.0,,,,,2.04,,7.71,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,D,"average climate, water outlet 35 C",12.0,11.0,,,,,2.61,,7.27,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,TOL,"average climate, water outlet 35 C",-10.0,,,,35,,4.36,,2.52,,,,WTOL printed
+daikin_eeden17_eblq,9,7,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,TOL,"average climate, water outlet 35 C",-10.0,,,,35,,5.81,,2.15,,,,WTOL printed
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,A,"average climate, water outlet 55 C",-7.0,-8.0,,,,,3.6,,1.98,,,,COPd printed once in a cell merged across both models; leaving water temperature not printed for this condition
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,A,"average climate, water outlet 55 C",-7.0,-8.0,,,,,5.5,,1.98,,,,COPd printed once in a cell merged across both models; leaving water temperature not printed for this condition
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,B,"average climate, water outlet 55 C",2.0,1.0,,,,,2.1,,3.1,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,B,"average climate, water outlet 55 C",2.0,1.0,,,,,3.2,,3.17,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,C,"average climate, water outlet 55 C",7.0,6.0,,,,,2.8,,4.27,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,C,"average climate, water outlet 55 C",7.0,6.0,,,,,3.6,,4.2,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,D,"average climate, water outlet 55 C",12.0,11.0,,,,,2.7,,6.33,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,D,"average climate, water outlet 55 C",12.0,11.0,,,,,3.4,,5.82,,,,leaving water temperature not printed for this condition
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ05CV3,,heating,en14825_seasonal,EN 14825,TOL,"average climate, water outlet 55 C",-10.0,,,,55,,4.2,,1.65,,,,WTOL printed
+daikin_eeden17_eblq,7,5,2-1 Technical Specifications,EBLQ07CV3,,heating,en14825_seasonal,EN 14825,TOL,"average climate, water outlet 55 C",-10.0,,,,55,,3.1,,1.74,,,,WTOL printed

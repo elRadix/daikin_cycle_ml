@@ -20,6 +20,16 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Manufacturer reference records (#1047): 968 Daikin ratings imported from
+  seven documents (data books EEDEN17, EEDEN22, EEDEN22A, EEDEN25, sheet
+  4D126945E, catalogue ECPEN27-500) with exact condition, regime (EN 14511,
+  UNI/TS 11300, EN 14825 seasonal, maximum and minimum output) and page.
+  Eleven suspect cells are quarantined, shared rows are kept apart, and
+  model revisions are not equated without evidence. Diagnostics show the
+  rated COP and maximum output for your model at the current temperatures;
+  nothing else reads them yet. See
+  [reference coverage](docs/REFERENCE_COVERAGE.md).
+
 - DCM Adoption Observatory (#1105): a daily workflow on main records public
   Home Assistant Analytics counts and GitHub metrics on the `adoption-data`
   branch and publishes a dashboard on GitHub Pages, README badges and a
@@ -182,6 +192,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- tests/test_1047_reference_ratings.py: the bundled records are rebuilt from
+  their transcriptions, units, positive input and COP consistency, no
+  duplicates, revision and phase isolation, per-regime evidence level,
+  bounded interpolation, quarantine and shared rows left out, diagnostics
+  (#1047).
 - tests/test_1222_cop_provenance.py: power basis and observed stability on
   stored samples, data migration v38, water-side heat guards and the offline
   evidence labels (#1222).

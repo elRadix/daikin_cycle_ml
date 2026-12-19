@@ -1,0 +1,1780 @@
+{
+ "issue": "#1047",
+ "grid": {
+  "t_out": [
+   -15,
+   -7,
+   2,
+   7,
+   12
+  ],
+  "lwt": [
+   35,
+   45,
+   55
+  ],
+  "note": "illustrative research grid, not an operating envelope"
+ },
+ "totals": {
+  "profiles": 69,
+  "datasheet_points": 191,
+  "profiles_verified": 50,
+  "grid_positions": 1035,
+  "grid_before": 168,
+  "grid_after": 274,
+  "reference_records": 968,
+  "reference_records_usable": 925,
+  "quarantined": 11,
+  "shared_rows": 32,
+  "by_regime": {
+   "en14511_rated": 253,
+   "max_output": 446,
+   "min_output": 9,
+   "en14825_seasonal": 20,
+   "uni_ts_11300": 240
+  },
+  "by_source": {
+   "daikin_4d126945e": 48,
+   "daikin_ecpen27_500_heating": 455,
+   "daikin_eeden17_eblq": 42,
+   "daikin_eeden22_ebla09_16": 216,
+   "daikin_eeden22a_ebla04_08": 33,
+   "daikin_eeden22a_epra14_18": 6,
+   "daikin_eeden25_epsk": 168
+  },
+  "by_mode": {
+   "cooling": 162,
+   "heating": 806
+  },
+  "derived_cop": 459,
+  "derived_input": 507,
+  "profiles_by_rated_points": {
+   "0": 8,
+   "1": 12,
+   "2": 9,
+   ">=3": 40
+  },
+  "profiles_with_records": 28
+ },
+ "profiles": {
+  "ebla04ev3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 9,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 7,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA04E2(3)V3",
+    "EBLA04E(3)V3",
+    "EBLA04E2(3)V3"
+   ],
+   "grid_before": 2,
+   "grid_after": 8,
+   "rated_points_after": 9,
+   "max_output_cells_w55_w80": 2,
+   "status": "imported",
+   "reason": ""
+  },
+  "ebla06ev3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 9,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 7,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA06E2(3)V3",
+    "EBLA06E(3)V3",
+    "EBLA06E2(3)V3"
+   ],
+   "grid_before": 2,
+   "grid_after": 8,
+   "rated_points_after": 9,
+   "max_output_cells_w55_w80": 2,
+   "status": "imported",
+   "reason": ""
+  },
+  "ebla08ev3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 9,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 7,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA08E2(3)V3",
+    "EBLA08E(3)V3",
+    "EBLA08E2(3)V3"
+   ],
+   "grid_before": 2,
+   "grid_after": 8,
+   "rated_points_after": 9,
+   "max_output_cells_w55_w80": 2,
+   "status": "imported",
+   "reason": ""
+  },
+  "ebla09da3w1": {
+   "family": "Altherma 3 M",
+   "verified": null,
+   "datasheet_points": 4,
+   "regimes": {
+    "en14511_rated": {
+     "level": "exact",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 2
+    },
+    "uni_ts_11300": {
+     "level": "exact",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA09DA(W1/3W1)",
+    "EBLA09D(3)V3/D(3)W1",
+    "EBLA09DA(3)(V3/W1)"
+   ],
+   "grid_before": 4,
+   "grid_after": 7,
+   "rated_points_after": 8,
+   "max_output_cells_w55_w80": 3,
+   "status": "imported",
+   "reason": ""
+  },
+  "ebla14d3w1": {
+   "family": "Altherma 3 M",
+   "verified": true,
+   "datasheet_points": 3,
+   "regimes": {
+    "en14511_rated": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 2
+    },
+    "uni_ts_11300": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA14DA(W1/3W1)",
+    "EBLA14D(3)V3/D(3)W1",
+    "EBLA14DA(3)(V3/W1)"
+   ],
+   "grid_before": 3,
+   "grid_after": 7,
+   "rated_points_after": 8,
+   "max_output_cells_w55_w80": 3,
+   "status": "imported",
+   "reason": ""
+  },
+  "eblq05cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 10,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "en14825_seasonal": {
+     "level": "exact",
+     "heating_usable": 10,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "*(B/D)LQ05*",
+    "*BLQ05*",
+    "EBLQ05CV3"
+   ],
+   "grid_before": 2,
+   "grid_after": 9,
+   "rated_points_after": 10,
+   "max_output_cells_w55_w80": 0,
+   "status": "imported",
+   "reason": ""
+  },
+  "eblq07cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 10,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "en14825_seasonal": {
+     "level": "exact",
+     "heating_usable": 10,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "*(B/D)LQ07*",
+    "*BLQ07*",
+    "EBLQ07CV3"
+   ],
+   "grid_before": 2,
+   "grid_after": 9,
+   "rated_points_after": 10,
+   "max_output_cells_w55_w80": 0,
+   "status": "imported",
+   "reason": ""
+  },
+  "eblq11cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {},
+   "models": [],
+   "grid_before": 2,
+   "grid_after": 2,
+   "rated_points_after": 2,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "eblq11cw1": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {},
+   "models": [],
+   "grid_before": 2,
+   "grid_after": 2,
+   "rated_points_after": 2,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "eblq14cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {},
+   "models": [],
+   "grid_before": 2,
+   "grid_after": 2,
+   "rated_points_after": 2,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "eblq14cw1": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {},
+   "models": [],
+   "grid_before": 2,
+   "grid_after": 2,
+   "rated_points_after": 2,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "eblq16cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {},
+   "models": [],
+   "grid_before": 2,
+   "grid_after": 2,
+   "rated_points_after": 2,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "eblq16cw1": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {},
+   "models": [],
+   "grid_before": 2,
+   "grid_after": 2,
+   "rated_points_after": 2,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "edla04ev3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 9,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 7,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA04E2(3)V3",
+    "EDLA04E(3)V3"
+   ],
+   "grid_before": 2,
+   "grid_after": 8,
+   "rated_points_after": 9,
+   "max_output_cells_w55_w80": 2,
+   "status": "imported",
+   "reason": ""
+  },
+  "edla06ev3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 9,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 7,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA06E2(3)V3",
+    "EDLA06E(3)V3"
+   ],
+   "grid_before": 2,
+   "grid_after": 8,
+   "rated_points_after": 9,
+   "max_output_cells_w55_w80": 2,
+   "status": "imported",
+   "reason": ""
+  },
+  "edla08ev3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 9,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 7,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA08E2(3)V3",
+    "EDLA08E(3)V3"
+   ],
+   "grid_before": 2,
+   "grid_after": 8,
+   "rated_points_after": 9,
+   "max_output_cells_w55_w80": 2,
+   "status": "imported",
+   "reason": ""
+  },
+  "edla09d3v3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 2
+    },
+    "uni_ts_11300": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA09DA(V3/3V3)",
+    "EDLA09D(3)V3/D(3)W1"
+   ],
+   "grid_before": 2,
+   "grid_after": 7,
+   "rated_points_after": 8,
+   "max_output_cells_w55_w80": 3,
+   "status": "imported",
+   "reason": ""
+  },
+  "edla11d3v3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 2
+    },
+    "uni_ts_11300": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA11DA(V3/3V3)",
+    "EDLA11D(3)V3/D(3)W1"
+   ],
+   "grid_before": 2,
+   "grid_after": 7,
+   "rated_points_after": 8,
+   "max_output_cells_w55_w80": 3,
+   "status": "imported",
+   "reason": ""
+  },
+  "edla14d3v3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 2
+    },
+    "uni_ts_11300": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA14DA(V3/3V3)",
+    "EDLA14D(3)V3/D(3)W1"
+   ],
+   "grid_before": 2,
+   "grid_after": 7,
+   "rated_points_after": 8,
+   "max_output_cells_w55_w80": 3,
+   "status": "imported",
+   "reason": ""
+  },
+  "edla16d3v3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 2
+    },
+    "uni_ts_11300": {
+     "level": "family_code",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    },
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 8,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "E(B/D)LA16DA(V3/3V3)(7)",
+    "EDLA16D(3)V3/D(3)W1"
+   ],
+   "grid_before": 2,
+   "grid_after": 7,
+   "rated_points_after": 8,
+   "max_output_cells_w55_w80": 3,
+   "status": "imported",
+   "reason": ""
+  },
+  "edlq05cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 10,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "*(B/D)LQ05*"
+   ],
+   "grid_before": 2,
+   "grid_after": 9,
+   "rated_points_after": 10,
+   "max_output_cells_w55_w80": 0,
+   "status": "imported",
+   "reason": ""
+  },
+  "edlq07cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {
+    "en14511_rated": {
+     "level": "row_label",
+     "heating_usable": 10,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "*(B/D)LQ07*"
+   ],
+   "grid_before": 2,
+   "grid_after": 9,
+   "rated_points_after": 10,
+   "max_output_cells_w55_w80": 0,
+   "status": "imported",
+   "reason": ""
+  },
+  "edlq11cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {},
+   "models": [],
+   "grid_before": 2,
+   "grid_after": 2,
+   "rated_points_after": 2,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "edlq14cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {},
+   "models": [],
+   "grid_before": 2,
+   "grid_after": 2,
+   "rated_points_after": 2,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "edlq16cv3": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 2,
+   "regimes": {},
+   "models": [],
+   "grid_before": 2,
+   "grid_after": 2,
+   "rated_points_after": 2,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "ekhbrd011": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 3,
+   "regimes": {},
+   "models": [],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 3,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "ekhbrd014": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 3,
+   "regimes": {},
+   "models": [],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 3,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "ekhbrd016": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 3,
+   "regimes": {},
+   "models": [],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 3,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epga10dav3": {
+   "family": "Split",
+   "verified": false,
+   "datasheet_points": 0,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 0,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epga11dav3": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 4,
+   "regimes": {},
+   "models": [],
+   "grid_before": 4,
+   "grid_after": 4,
+   "rated_points_after": 4,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epga14dav3": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 4,
+   "regimes": {},
+   "models": [],
+   "grid_before": 4,
+   "grid_after": 4,
+   "rated_points_after": 4,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epga16dav3": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 5,
+   "regimes": {},
+   "models": [],
+   "grid_before": 5,
+   "grid_after": 5,
+   "rated_points_after": 5,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epra04eav3": {
+   "family": "Monoblock",
+   "verified": false,
+   "datasheet_points": 0,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 0,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epra06eav3": {
+   "family": "Monoblock",
+   "verified": false,
+   "datasheet_points": 0,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 0,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epra08eav3": {
+   "family": "Altherma 3 H MT",
+   "verified": true,
+   "datasheet_points": 7,
+   "regimes": {
+    "max_output": {
+     "level": "family_code",
+     "heating_usable": 9,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPRA08EV3"
+   ],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 7,
+   "max_output_cells_w55_w80": 4,
+   "status": "imported",
+   "reason": ""
+  },
+  "epra10eav3": {
+   "family": "Altherma 3 H MT",
+   "verified": true,
+   "datasheet_points": 7,
+   "regimes": {
+    "max_output": {
+     "level": "family_code",
+     "heating_usable": 9,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPRA10EV3"
+   ],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 7,
+   "max_output_cells_w55_w80": 4,
+   "status": "imported",
+   "reason": ""
+  },
+  "epra11eav3": {
+   "family": "Monoblock",
+   "verified": false,
+   "datasheet_points": 0,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 0,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epra12eav3": {
+   "family": "Altherma 3 H MT",
+   "verified": true,
+   "datasheet_points": 7,
+   "regimes": {
+    "max_output": {
+     "level": "family_code",
+     "heating_usable": 9,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPRA12EV3"
+   ],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 7,
+   "max_output_cells_w55_w80": 4,
+   "status": "imported",
+   "reason": ""
+  },
+  "epra14dav3": {
+   "family": "Altherma 3 H HT",
+   "verified": true,
+   "datasheet_points": 1,
+   "regimes": {
+    "en14511_rated": {
+     "level": "exact",
+     "heating_usable": 6,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPRA14DAV3"
+   ],
+   "grid_before": 1,
+   "grid_after": 6,
+   "rated_points_after": 6,
+   "max_output_cells_w55_w80": 0,
+   "status": "imported",
+   "reason": ""
+  },
+  "epra14daw17": {
+   "family": "Hydrosplit HT",
+   "verified": null,
+   "datasheet_points": 1,
+   "regimes": {},
+   "models": [],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "4D126945E rates EPRA14DAW1; DAW1 and DAW17 are not equated without evidence"
+  },
+  "epra14eav3": {
+   "family": "Monoblock",
+   "verified": false,
+   "datasheet_points": 1,
+   "regimes": {},
+   "models": [],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epra16dav3": {
+   "family": "Altherma 3 H HT",
+   "verified": true,
+   "datasheet_points": 1,
+   "regimes": {
+    "en14511_rated": {
+     "level": "exact",
+     "heating_usable": 6,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPRA16DAV3"
+   ],
+   "grid_before": 1,
+   "grid_after": 6,
+   "rated_points_after": 6,
+   "max_output_cells_w55_w80": 0,
+   "status": "imported",
+   "reason": ""
+  },
+  "epra16eav3": {
+   "family": "Monoblock",
+   "verified": false,
+   "datasheet_points": 1,
+   "regimes": {},
+   "models": [],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epra18dav3": {
+   "family": "Altherma 3 H HT",
+   "verified": true,
+   "datasheet_points": 1,
+   "regimes": {
+    "en14511_rated": {
+     "level": "exact",
+     "heating_usable": 6,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPRA18DAV3"
+   ],
+   "grid_before": 1,
+   "grid_after": 6,
+   "rated_points_after": 6,
+   "max_output_cells_w55_w80": 0,
+   "status": "imported",
+   "reason": ""
+  },
+  "epra18eav3": {
+   "family": "Monoblock",
+   "verified": false,
+   "datasheet_points": 1,
+   "regimes": {},
+   "models": [],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "epsk06aw1": {
+   "family": "Monoblock",
+   "verified": null,
+   "datasheet_points": 1,
+   "regimes": {},
+   "models": [],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "EEDEN25 and ECPEN27-500 rate EPSK06ARV3 / EPSK06AV3 only (no 06 AW1)"
+  },
+  "epsk08aw1": {
+   "family": "Monoblock",
+   "verified": null,
+   "datasheet_points": 1,
+   "regimes": {
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 10,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPSK08AW1"
+   ],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 5,
+   "status": "imported",
+   "reason": ""
+  },
+  "epsk10aw1": {
+   "family": "Monoblock",
+   "verified": null,
+   "datasheet_points": 1,
+   "regimes": {
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 9,
+     "quarantined": 1,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPSK10AW1"
+   ],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 4,
+   "status": "imported",
+   "reason": ""
+  },
+  "epsk12aw1": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 1,
+   "regimes": {
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 10,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPSK12AW1"
+   ],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 5,
+   "status": "imported",
+   "reason": ""
+  },
+  "epsk14aw1": {
+   "family": "Monoblock",
+   "verified": true,
+   "datasheet_points": 1,
+   "regimes": {
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 9,
+     "quarantined": 1,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "EPSK14AW1"
+   ],
+   "grid_before": 1,
+   "grid_after": 1,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 5,
+   "status": "imported",
+   "reason": ""
+  },
+  "erga04eav3": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 6,
+   "regimes": {
+    "max_output": {
+     "level": "family_code",
+     "heating_usable": 7,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "ERGA04EV"
+   ],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 6,
+   "max_output_cells_w55_w80": 2,
+   "status": "imported",
+   "reason": ""
+  },
+  "erga06eav3": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 6,
+   "regimes": {},
+   "models": [],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 6,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "ECPEN27-500 rates ERGA06EVH; EAV3 and EVH are not equated without evidence"
+  },
+  "erga08eav3": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 6,
+   "regimes": {},
+   "models": [],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 6,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "ECPEN27-500 rates ERGA08EVH7; EAV3 and EVH7 are not equated without evidence"
+  },
+  "erga08evh7": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 6,
+   "regimes": {
+    "max_output": {
+     "level": "exact",
+     "heating_usable": 7,
+     "quarantined": 0,
+     "shared_rows": 0
+    }
+   },
+   "models": [
+    "ERGA08EVH7"
+   ],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 6,
+   "max_output_cells_w55_w80": 2,
+   "status": "imported",
+   "reason": ""
+  },
+  "erla04dav3": {
+   "family": "Split",
+   "verified": false,
+   "datasheet_points": 0,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 0,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "erla06dav3": {
+   "family": "Split",
+   "verified": false,
+   "datasheet_points": 0,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 0,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "erla08dav3": {
+   "family": "Split",
+   "verified": false,
+   "datasheet_points": 0,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 0,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "erla11dav3": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 9,
+   "regimes": {},
+   "models": [],
+   "grid_before": 7,
+   "grid_after": 7,
+   "rated_points_after": 9,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "ECPEN27-500 rates ERLA11DV38 / DW18 only; DAV3 and DV38 are not equated without evidence"
+  },
+  "erla12dav3": {
+   "family": "Split",
+   "verified": false,
+   "datasheet_points": 0,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 0,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "erla14dav3": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 9,
+   "regimes": {},
+   "models": [],
+   "grid_before": 7,
+   "grid_after": 7,
+   "rated_points_after": 9,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "ECPEN27-500 rates ERLA14DV38 / DW18 only"
+  },
+  "erla16dav3": {
+   "family": "Split",
+   "verified": true,
+   "datasheet_points": 9,
+   "regimes": {},
+   "models": [],
+   "grid_before": 7,
+   "grid_after": 7,
+   "rated_points_after": 9,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "ECPEN27-500 rates ERLA16DV38 / DW18 only"
+  },
+  "erra08eav3": {
+   "family": "Altherma 3 R MT",
+   "verified": true,
+   "datasheet_points": 7,
+   "regimes": {},
+   "models": [],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 7,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "ECPEN27-500 rates ERRA08EV37 / EW17 only; EAV3 and EV37 are not equated without evidence"
+  },
+  "erra10eav3": {
+   "family": "Altherma 3 R MT",
+   "verified": true,
+   "datasheet_points": 7,
+   "regimes": {},
+   "models": [],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 7,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "ECPEN27-500 rates ERRA10EV37 / EW17 only"
+  },
+  "erra12eav3": {
+   "family": "Altherma 3 R MT",
+   "verified": true,
+   "datasheet_points": 7,
+   "regimes": {},
+   "models": [],
+   "grid_before": 6,
+   "grid_after": 6,
+   "rated_points_after": 7,
+   "max_output_cells_w55_w80": 0,
+   "status": "unmapped",
+   "reason": "ECPEN27-500 rates ERRA12EV37 / EW17 only"
+  },
+  "errq011": {
+   "family": "Split",
+   "verified": null,
+   "datasheet_points": 1,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "errq014": {
+   "family": "Split",
+   "verified": null,
+   "datasheet_points": 1,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "errq016": {
+   "family": "Split",
+   "verified": null,
+   "datasheet_points": 1,
+   "regimes": {},
+   "models": [],
+   "grid_before": 0,
+   "grid_after": 0,
+   "rated_points_after": 1,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "evlq05cv3": {
+   "family": "Daikin Altherma R Hybrid EVLQ05CV3",
+   "verified": true,
+   "datasheet_points": 4,
+   "regimes": {},
+   "models": [],
+   "grid_before": 3,
+   "grid_after": 3,
+   "rated_points_after": 4,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  },
+  "evlq08cv3": {
+   "family": "Daikin Altherma R Hybrid EVLQ08CV3",
+   "verified": true,
+   "datasheet_points": 4,
+   "regimes": {},
+   "models": [],
+   "grid_before": 3,
+   "grid_after": 3,
+   "rated_points_after": 4,
+   "max_output_cells_w55_w80": 0,
+   "status": "not_yet_researched",
+   "reason": ""
+  }
+ },
+ "rating_models_without_profile": [
+  "E(B/D)LA11DA(W1/3W1)",
+  "E(B/D)LA16DA(W1/3W1)(7)",
+  "EBLA09DA(V3/3V3)",
+  "EBLA09DA(W1/3W1)",
+  "EBLA11D(3)V3/D(3)W1",
+  "EBLA11DA(3)(V3/W1)",
+  "EBLA11DA(V3/3V3)",
+  "EBLA11DA(W1/3W1)",
+  "EBLA14DA(V3/3V3)",
+  "EBLA14DA(W1/3W1)",
+  "EBLA16D(3)V3(7)/D(3)W1(7)",
+  "EBLA16DA(3)(V3/W1)(7)",
+  "EBLA16DA(V3/3V3)(7)",
+  "EBLA16DA(W1/3W1)(7)",
+  "EPRA08EW1",
+  "EPRA10EW1",
+  "EPRA12EW1",
+  "EPRA14DAW1",
+  "EPRA14DV37",
+  "EPRA14DW17",
+  "EPRA16DAW1",
+  "EPRA16DV37",
+  "EPRA16DW17",
+  "EPRA18DAW1",
+  "EPRA18DV37",
+  "EPRA18DW17",
+  "EPSK06ARV3",
+  "EPSK06AV3",
+  "EPSK08ARV3",
+  "EPSK08ARW1",
+  "EPSK08AV3",
+  "EPSK10ARV3",
+  "EPSK10ARW1",
+  "EPSK10AV3",
+  "EPSK12ARW1",
+  "EPSK14ARW1",
+  "EPSKS04AV3",
+  "EPSKS06AV3",
+  "EPSKS07AV3",
+  "ERGA06EVH",
+  "ERLA11DV38",
+  "ERLA11DW18",
+  "ERLA14DV38",
+  "ERLA14DW18",
+  "ERLA16DV38",
+  "ERLA16DW18",
+  "ERRA08EV37",
+  "ERRA08EW17",
+  "ERRA10EV37",
+  "ERRA10EW17",
+  "ERRA12EV37",
+  "ERRA12EW17"
+ ],
+ "quarantine": [
+  {
+   "model": "EPRA12EW1",
+   "regime": "max_output",
+   "t_out_db": -2,
+   "t_lwc": 35,
+   "capacity_kw": 10.32,
+   "input_kw": 2.92,
+   "quarantine": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "EPRA12EW1",
+   "regime": "max_output",
+   "t_out_db": 2,
+   "t_lwc": 35,
+   "capacity_kw": 10.17,
+   "input_kw": 2.23,
+   "quarantine": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "EPRA12EW1",
+   "regime": "max_output",
+   "t_out_db": 7,
+   "t_lwc": 35,
+   "capacity_kw": 11.6,
+   "input_kw": 2.21,
+   "quarantine": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "EPRA12EW1",
+   "regime": "max_output",
+   "t_out_db": 7,
+   "t_lwc": 45,
+   "capacity_kw": 12.05,
+   "input_kw": 2.79,
+   "quarantine": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "EPRA12EW1",
+   "regime": "max_output",
+   "t_out_db": 7,
+   "t_lwc": 55,
+   "capacity_kw": 12.41,
+   "input_kw": 3.93,
+   "quarantine": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "EPRA12EW1",
+   "regime": "max_output",
+   "t_out_db": -7,
+   "t_lwc": 65,
+   "capacity_kw": 12.33,
+   "input_kw": 5.83,
+   "quarantine": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "EPSK10AW1",
+   "regime": "max_output",
+   "t_out_db": -7,
+   "t_lwc": 55,
+   "capacity_kw": 9.1,
+   "input_kw": 3.2,
+   "quarantine": "repeats the model's own A-7/W35 cell (9.10/3.20) while EPSK10AV3 reads 9.48/4.07 at A-7/W55; not corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "EPSK14AW1",
+   "regime": "max_output",
+   "t_out_db": 7,
+   "t_lwc": 35,
+   "capacity_kw": 10.74,
+   "input_kw": 2.57,
+   "quarantine": "10.74 kW is below the same model at A2/W35 (11.25 kW) and A7/W45 (15.16 kW); not corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "EPSKS07AV3",
+   "regime": "max_output",
+   "t_out_db": -2,
+   "t_lwc": 70,
+   "capacity_kw": 5.73,
+   "input_kw": 3.14,
+   "quarantine": "repeats the EPSKS06AV3 cell of the same row (5.73/3.14); not corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "ERLA11DV38",
+   "regime": "max_output",
+   "t_out_db": 7,
+   "t_lwc": 35,
+   "capacity_kw": 12.44,
+   "input_kw": 0,
+   "quarantine": "electrical input printed as 0 kW; no COP can be derived until corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  },
+  {
+   "model": "ERLA11DW18",
+   "regime": "max_output",
+   "t_out_db": 7,
+   "t_lwc": 35,
+   "capacity_kw": 12.44,
+   "input_kw": 0,
+   "quarantine": "electrical input printed as 0 kW; no COP can be derived until corroborated",
+   "source": "daikin_ecpen27_500_heating"
+  }
+ ],
+ "audit": [
+  {
+   "profile": "epsk06aw1",
+   "point": "A7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of EPSK06ARV3, which is not mapped to this profile"
+  },
+  {
+   "profile": "epsk08aw1",
+   "point": "A7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of EPSK08ARV3, EPSK08ARW1, which is not mapped to this profile"
+  },
+  {
+   "profile": "epsk10aw1",
+   "point": "A7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of EPSK10ARV3, EPSK10ARW1, which is not mapped to this profile"
+  },
+  {
+   "profile": "erga04eav3",
+   "point": "A7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA04E2(3)V3, which is not mapped to this profile"
+  },
+  {
+   "profile": "erga04eav3",
+   "point": "A7/W45",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA04E2(3)V3, which is not mapped to this profile"
+  },
+  {
+   "profile": "erga04eav3",
+   "point": "A7/W55",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA04E2(3)V3, which is not mapped to this profile"
+  },
+  {
+   "profile": "erga06eav3",
+   "point": "A7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA06E2(3)V3, which is not mapped to this profile"
+  },
+  {
+   "profile": "erga06eav3",
+   "point": "A7/W45",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA06E2(3)V3, which is not mapped to this profile"
+  },
+  {
+   "profile": "erga08eav3",
+   "point": "A7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA08E2(3)V3, which is not mapped to this profile"
+  },
+  {
+   "profile": "erga08eav3",
+   "point": "A7/W45",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA08E2(3)V3, which is not mapped to this profile"
+  },
+  {
+   "profile": "erga08evh7",
+   "point": "A7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA08E2(3)V3, which is not mapped to this profile"
+  },
+  {
+   "profile": "erga08evh7",
+   "point": "A7/W45",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA08E2(3)V3, which is not mapped to this profile"
+  },
+  {
+   "profile": "erla11dav3",
+   "point": "A7/W45",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA11DA(V3/3V3), E(B/D)LA11DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla11dav3",
+   "point": "A10/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA09DA(V3/3V3), E(B/D)LA09DA(W1/3W1), E(B/D)LA11DA(V3/3V3), E(B/D)LA11DA(W1/3W1), E(B/D)LA14DA(V3/3V3), E(B/D)LA14DA(W1/3W1), E(B/D)LA16DA(V3/3V3)(7), E(B/D)LA16DA(W1/3W1)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla11dav3",
+   "point": "A2/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA11DA(V3/3V3), E(B/D)LA11DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla11dav3",
+   "point": "A-7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA11DA(V3/3V3), E(B/D)LA11DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla11dav3",
+   "point": "A-7/W45",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA11DA(V3/3V3), E(B/D)LA11DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla11dav3",
+   "point": "A7/W55",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA11DA(V3/3V3), E(B/D)LA11DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla11dav3",
+   "point": "A-7/W55",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA11DA(V3/3V3), E(B/D)LA11DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla14dav3",
+   "point": "A7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA14DA(V3/3V3), E(B/D)LA14DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla14dav3",
+   "point": "A10/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA09DA(V3/3V3), E(B/D)LA09DA(W1/3W1), E(B/D)LA11DA(V3/3V3), E(B/D)LA11DA(W1/3W1), E(B/D)LA14DA(V3/3V3), E(B/D)LA14DA(W1/3W1), E(B/D)LA16DA(V3/3V3)(7), E(B/D)LA16DA(W1/3W1)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla14dav3",
+   "point": "A2/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA14DA(V3/3V3), E(B/D)LA14DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla14dav3",
+   "point": "A-7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA14DA(V3/3V3), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla14dav3",
+   "point": "A-7/W45",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA14DA(V3/3V3), E(B/D)LA14DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla14dav3",
+   "point": "A7/W55",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA14DA(V3/3V3), E(B/D)LA14DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla14dav3",
+   "point": "A-7/W55",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA14DA(V3/3V3), E(B/D)LA14DA(W1/3W1), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla16dav3",
+   "point": "A7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA16DA(V3/3V3)(7), E(B/D)LA16DA(W1/3W1)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla16dav3",
+   "point": "A7/W45",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA16DA(V3/3V3)(7), E(B/D)LA16DA(W1/3W1)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla16dav3",
+   "point": "A10/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA09DA(V3/3V3), E(B/D)LA09DA(W1/3W1), E(B/D)LA11DA(V3/3V3), E(B/D)LA11DA(W1/3W1), E(B/D)LA14DA(V3/3V3), E(B/D)LA14DA(W1/3W1), E(B/D)LA16DA(V3/3V3)(7), E(B/D)LA16DA(W1/3W1)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla16dav3",
+   "point": "A2/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA16DA(V3/3V3)(7), E(B/D)LA16DA(W1/3W1)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla16dav3",
+   "point": "A-7/W35",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA16DA(V3/3V3)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla16dav3",
+   "point": "A-7/W45",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA16DA(V3/3V3)(7), E(B/D)LA16DA(W1/3W1)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla16dav3",
+   "point": "A7/W55",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA16DA(V3/3V3)(7), E(B/D)LA16DA(W1/3W1)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "erla16dav3",
+   "point": "A-7/W55",
+   "kind": "value_from_other_model",
+   "detail": "equals the rating of E(B/D)LA16DA(V3/3V3)(7), E(B/D)LA16DA(W1/3W1)(7), which is not mapped to this profile"
+  },
+  {
+   "profile": "evlq05cv3",
+   "point": "A-10/W35, A-7/W35",
+   "kind": "same_value_two_conditions",
+   "detail": "COP 2.38 / None kW at 2 conditions"
+  },
+  {
+   "profile": "evlq08cv3",
+   "point": "A-10/W35, A-7/W35",
+   "kind": "same_value_two_conditions",
+   "detail": "COP 2.38 / None kW at 2 conditions"
+  },
+  {
+   "profile": "epra08eav3, erra08eav3",
+   "point": "all",
+   "kind": "identical_across_families",
+   "detail": "the same point set is stored for different model families"
+  },
+  {
+   "profile": "epra10eav3, erra10eav3",
+   "point": "all",
+   "kind": "identical_across_families",
+   "detail": "the same point set is stored for different model families"
+  },
+  {
+   "profile": "epra12eav3, erra12eav3",
+   "point": "all",
+   "kind": "identical_across_families",
+   "detail": "the same point set is stored for different model families"
+  }
+ ],
+ "open_sources": [
+  {
+   "source": "KEYMARK 011-1W0929, 011-1W1130, 011-1W1338, 011-1W0314",
+   "status": "not_retrieved",
+   "note": "EPSK08/12/14, EPSKS and EVLQ08 nominal and seasonal points: the certificate PDFs were not fetched"
+  },
+  {
+   "source": "EDLQ/EBLQ 11-16 C(V3/W1) data books",
+   "status": "not_yet_researched",
+   "note": "no certification table imported"
+  },
+  {
+   "source": "EPGA, EVLQ05, EKHBRD / ERRQ cascade pairs, EPSKS seasonal, GEO brine",
+   "status": "not_yet_researched",
+   "note": "no source document imported"
+  },
+  {
+   "source": "EPSK cold-weather W65-75 (variable temperature certification)",
+   "status": "not_yet_researched",
+   "note": "EEDEN25 p40 holds W35/45/55 and UNI/TS rows only"
+  },
+  {
+   "source": "EVLQ08 A2/W35 COP 4.24 in datasheets.json",
+   "status": "open",
+   "note": "EN14825 point possibly labelled as fixed W35; no source in this import to confirm"
+  }
+ ]
+}

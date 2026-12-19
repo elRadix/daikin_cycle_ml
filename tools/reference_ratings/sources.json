@@ -1,0 +1,81 @@
+{
+  "daikin_4d126945e": {
+    "title": "EPRA014-018DV / EPRA014-018DW rated data for certification programmes",
+    "document": "4D126945E",
+    "revision": "E",
+    "url": "https://www.daikin.es/content/dam/MDM/TechnicalDrawings/HEATING/EPRA014-018D%28V-W%29/EN/EPRA014-018DV_EPRA014-018DW_certification_4D126945E_EN.pdf",
+    "pdf_created": "2022-03-16",
+    "sha256": "ad0abbb7b0c52dff7c90b29659632de2de43177fbb2a2ab49e6ed88bd4ce43db",
+    "extraction": "text_layer",
+    "retrieved": "2026-12-19",
+    "publisher": "Daikin Europe N.V."
+  },
+  "daikin_eeden22a_ebla04_08": {
+    "title": "Daikin Altherma 3 M EBLA/EDLA04-08E(3)V3 data book",
+    "document": "EEDEN22A",
+    "revision": "A",
+    "url": "https://solar-distribution.baywa-re.pl/out/media/1_-_Daikin_Altherma_3M_EDLA04-08E3V3_EB-DLA04-08E3V3_Data_Books_EEDEN22A_English.pdf",
+    "pdf_created": "2022-09-14",
+    "sha256": "674c6fd14344f01727fd65f87ba408ff9f8a1306a387cd750e7fb58840f903d6",
+    "extraction": "text_layer",
+    "retrieved": "2026-12-19",
+    "publisher": "Daikin Europe N.V."
+  },
+  "daikin_eeden22_ebla09_16": {
+    "title": "Daikin Altherma 3 M EBLA/EDLA09-16D data book",
+    "document": "EEDEN22",
+    "revision": "",
+    "url": "https://e2e.si/wp-content/uploads/2023/05/EB_DLA09-14D3V3_W1_EB_DLA-D3V37_D17_Data-Books_EEDEN22_English.pdf",
+    "pdf_created": "2022-06-13",
+    "sha256": "6d9c4499262bbbbdfb76414c3c78044d054895bacedd6f331ffa1252a8854f21",
+    "extraction": "text_layer",
+    "retrieved": "2026-12-19",
+    "publisher": "Daikin Europe N.V."
+  },
+  "daikin_eeden25_epsk": {
+    "title": "Daikin Altherma 4 H EPSK06-14A data book",
+    "document": "EEDEN25",
+    "revision": "",
+    "url": "https://prod.frigotechnik-pim.apprunner.info/Dokumente_nach_Hersteller/Daikin/Altherma_4/EPSK12_14AW1_Data_Book_EEDEN25_English.pdf",
+    "pdf_created": "2025-03-11",
+    "sha256": "38c2e07001393f342f251a9702c73e1c238067b77f482bb8b6d88e18661bbedf",
+    "extraction": "text_layer",
+    "retrieved": "2026-12-19",
+    "publisher": "Daikin Europe N.V."
+  },
+  "daikin_eeden22a_epra14_18": {
+    "title": "Daikin Altherma 3 H HT EPRA14-18DV7 data book",
+    "document": "EEDEN22A",
+    "revision": "A",
+    "url": "https://e2e.si/wp-content/uploads/2023/05/EPRA14-18DV7_Data-books_EEDEN22A_English.pdf",
+    "pdf_created": "2022-06-27",
+    "sha256": "5544f92b13643a44f99bb836c0ef797b593c8503209e760668d47c7ac518a1d6",
+    "extraction": "text_layer",
+    "retrieved": "2026-12-19",
+    "publisher": "Daikin Europe N.V."
+  },
+  "daikin_eeden17_eblq": {
+    "title": "EBLQ-CV3 data book",
+    "document": "EEDEN17",
+    "revision": "",
+    "url": "https://selizobrazevanja.com/wp-content/uploads/2018/08/EBLQ-CV3_EKMBUHC3V3_EKMBUHC9W1_EK2CB-CV3_EKCB-CV3_EEDEN17_Data-books_English.pdf",
+    "pdf_created": "2017-02-09",
+    "sha256": "d2b02aa21b08cf503abeb451206b4822d79adbc02ebc56b82eb122cf4d7eaa0a",
+    "extraction": "visual",
+    "extraction_note": "certification page (PDF 19) has no readable text layer: transcribed from a 400 dpi render; seasonal pages (PDF 7, 9) text layer checked against the render",
+    "retrieved": "2026-12-19",
+    "publisher": "Daikin Europe N.V."
+  },
+  "daikin_ecpen27_500_heating": {
+    "title": "Daikin general catalogue, heating chapter",
+    "document": "ECPEN27-500",
+    "revision": "",
+    "url": "https://catalogues.daikin.eu/flipbooks/EN/General_catalogue/03_heating/files/assets/common/downloads/03_ECPEN27-500_Heating.pdf",
+    "web_pages": "https://catalogues.daikin.eu/flipbooks/EN/General_catalogue/03_heating/<printed page>/",
+    "pdf_created": "2026-11-20",
+    "sha256": "7fabfccaeccb35f97e26974981464cc373fa4c832d2552eacbfec40a01c6a140",
+    "extraction": "text_layer",
+    "retrieved": "2026-12-19",
+    "publisher": "Daikin Europe N.V."
+  }
+}
