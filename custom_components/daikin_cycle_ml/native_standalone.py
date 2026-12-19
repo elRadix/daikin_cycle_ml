@@ -83,14 +83,14 @@ def exclusive(runtime: Any, cycle: Any, data: dict[str, Any], sensor: str = "") 
 
 def retired(row: Record, profile: dict[str, Any]) -> bool:
     """An idle native slot whose profile no longer stages Act."""
-    wanted = profile["source"] == "native" and profile["effective"] == "advise" and profile["mode"] == "act"
+    wanted = profile["source"] == "native" and profile["effective"] == "advise" and profile["mode"] in ("ask", "act")
     return (row.native and not wanted and not row.autonomy and not row.command
             and row.phase in ("shadow", "restored"))
 
 
 async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record | None,
                   status: dict[str, Any]) -> Record | None:
-    """An Act preference stages a review. Only select_act can grant a mandate."""
+    """Ask and Act stage a review. Each requires explicit, mode-specific consent."""
     runtime.anchor = ""
     runtime.native_gate = {}
     if profile["source"] != "native" or profile["effective"] != "advise":
@@ -98,7 +98,7 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     backend, target, fingerprint = route(runtime, cycle)
     absolute = backend == "espaltherma_v2"
     prefs = profile["values"]
-    inputs = dict(prefs, backend=backend, run_mode="act", dcm_sensor=cycle.entity_id,
+    inputs = dict(prefs, backend=backend, run_mode=profile["mode"], dcm_sensor=cycle.entity_id,
                   esp_working_memory=absolute)
     inputs["esp_target_entity" if absolute else "offset_entity"] = target
     anchor = encode(dict(anchor="native_trim_v1", entity="native.main_trim", zone="main",
@@ -116,7 +116,7 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     check = readiness(runtime.hass, tracker.coordinator, cycle.attributes["controls"])[FEATURE]
     runtime.native_gate = dict(act_allowed(check, bool(check.get("backtest")), days, scored), gated=True)
     status["native_trim"] = runtime.native_gate
-    if profile["mode"] == "act":
+    if profile["mode"] in ("ask", "act"):
         runtime.anchor = anchor
         if not row or (not row.autonomy and not row.command and row.original != anchor):
             row = await runtime.journal.advance(row or Record(runtime.entry.entry_id, anchor),

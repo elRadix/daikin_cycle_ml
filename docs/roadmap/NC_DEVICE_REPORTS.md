@@ -23,6 +23,8 @@ Check Planner & Control for the actual decision and recovery state.
 
 ## Connect a gateway
 
+[Check route compatibility and the private qualification record](NC_CAPABILITY_MATRIX.md) before pairing.
+
 On a fresh installation, first save **Automatic** in the [function profile](../CONTROL.md#automatic-control-by-function).
 This enables discovery while execution is still off. The learning guard
 uses the DCM cycle signal and has no external endpoint.

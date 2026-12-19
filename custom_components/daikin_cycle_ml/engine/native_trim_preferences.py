@@ -330,7 +330,7 @@ def preview_trim(
 def native_preview(inputs: dict[str, Value], selection: TrimSelection, owner: str,
                    fingerprint: str) -> TrimPreview | PreviewBlock:
     """The native profile owns the preferences. No artifact or HA automation exists."""
-    return _preview(_inspect("1.9.3", fingerprint, inputs), selection, owner, inputs.get("run_mode") == "act", ())
+    return _preview(_inspect("1.9.3", fingerprint, inputs), selection, owner, inputs.get("run_mode") in ("ask", "act"), ())
 
 
 def _preview(inventory: TrimInventory | PreviewBlock, selection: TrimSelection | None,

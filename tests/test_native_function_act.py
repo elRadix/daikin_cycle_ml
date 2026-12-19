@@ -17,9 +17,12 @@ from tests.test_1086_fleet import CASES
 
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
-@pytest.mark.parametrize("name", [GUARD, ROOM, MILD, HOT, SUN, PRICE, CURVE])
+@pytest.mark.parametrize("name", [GUARD, ROOM, MILD, HOT, SUN, PRICE, CURVE, "fixed"])
 async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name):
     monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    fixed = name == "fixed"
+    if fixed:
+        name = PRICE
     _, backend, role, targets, initial, desired = CASES[name]
     entry, runtime, sensor, _, trim, _ = await pilot(
         hass, tmp_path, monkeypatch, freezer, P12 if name == GUARD else backend, "act", standalone=True)
@@ -53,6 +56,13 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         coordinator.solar_plan = {"learning": {"skill": .8}}
         coordinator.energy_setup = {"lines":{"solar":{"forecast_entries":["pv"]},"import_price":{"status":"found"}}}
         coordinator.day_plan = {"now": now, "house":{"ok":True,"cop":"measured"}, "price_kind":"dynamic"}
+        if fixed:
+            coordinator.day_plan.update(
+                price_kind="fixed", actions=[dict(kind="preheat", start=now-50, end=now+500)],
+                delayed_heat_advice=dict(model="measured_heat_arrival", measured_cop_only=True,
+                    reference_feasible=True, modeled_saving=.03, starts=[now-50], ends=[now+500],
+                    room_low_c=[20.0], room_high_c=[20.5], heat_kw=[2.5]))
+            coordinator.day_plan["house"]["saving_kwh"] = .12
         coordinator.dhw_schedule = {"cop_model":{"ok":True}}
         coordinator.dhw_usage = {"comfort_plan":dict(status="enough",tank_c=40,tank_sample_ts=now)}
         unit = {"target":"°C","curve":"°C","offset":"K"}.get(role,"state")
@@ -120,9 +130,19 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                     ts = now - 15*86400 + n*43200
                     for stamp in (ts-1801,ts):
                         await hass.async_add_executor_job(observe, runtime.journal, s.scope["binding"],
-                            stamp, stamp, 1, 0, True, "native.observation."+name)
+                            stamp, stamp, 1, 0, True, "native.observation."+name + (".efficiency" if fixed else ""))
                 state = await scan()
         assert state == "awaiting_consent", (state,runtime.function_reviews)
+        if fixed:
+            for field, invalid in (("measured_cop_only", False), ("reference_feasible", False),
+                                   ("modeled_saving", 0), ("heat_kw", [0]), ("room_high_c", [40])):
+                with monkeypatch.context() as patch:
+                    patch.setitem(coordinator.day_plan["delayed_heat_advice"], field, invalid)
+                    assert await scan() == "readiness_required"
+            with monkeypatch.context() as patch:
+                patch.setitem(coordinator.day_plan["house"], "saving_kwh", 0)
+                assert await scan() == "readiness_required"
+            assert await scan() == "awaiting_consent"
         if name == HOT:
             old = coordinator.dhw_usage
             coordinator.dhw_usage = {"comfort_plan": [42]}
@@ -158,6 +178,12 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                     intermediate[i] = desired[i]
                     await report(intermediate)
                 assert len(calls) == 4
+        if fixed:
+            coordinator.day_plan["price_kind"] = "dynamic"
+            await scan()
+            assert len(calls) == 2 and calls[-1].data["value"] == initial[0]
+            await report(initial)
+            assert await scan() == "readiness_required" and len(calls) == 2
         if name == MILD:
             await report(intermediate, rollback=True)
             assert len(calls) == 2
@@ -166,7 +192,8 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         assert view["profiles"][name]["enrolled"]
         await command("save_profile", **edit(view,name), error="stop_unattended_first")
         await command("stop_function", feature=name, revision=view["revision"])
-        if name not in (GUARD, MILD):
+        # Changing tariff already restored and confirmed the fixed-rate step above.
+        if name not in (GUARD, MILD) and not fixed:
             await scan()
             for i in reversed(range(len(initial))):
                 intermediate[i] = initial[i]

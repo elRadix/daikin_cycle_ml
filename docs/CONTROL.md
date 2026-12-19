@@ -20,6 +20,9 @@ Neither mode issues native commands. Check your pump’s local schedule before u
 
 ## Before you start
 
+[Check the capability matrix](roadmap/NC_CAPABILITY_MATRIX.md) for your function,
+adapter, target and return conditions. Record model and firmware for each trial.
+
 **New to DCM?** Start with the built-in Planner and native **Advise**.
 You can monitor and plan without installing any automation. In **Plan**, tap
 the function name, or use **Hot water → Open Control**. Choose the function,
@@ -57,9 +60,11 @@ its own confirmation in the Control panel. No blueprint import is needed.
 **Ask** uses the same checks and authorization as Automatic. Each new change
 then waits in the function's panel with the exact service call. **Approve**
 sends it, **Decline** skips that proposal. A new window or plan makes a new
-proposal. Returns after **Stop** run without a new question. Ask is not offered
-for the learning guard, which sends no commands, or for Comfort Trim, which
-keeps its own Ask in the Control panel.
+proposal. Returns after **Stop** run without a new question. The learning guard sends no
+commands and has no Ask mode. For **Comfort Trim**, select **Ask** even on
+a new installation. Wait for readiness and signed feedback. Approve the exact
+adjustment and its normal return separately in Control. Declining a proposal
+does not authorize Act. A verified return ends that one adjustment.
 
 | Function | What Act does | What to verify |
 |---|---|---|

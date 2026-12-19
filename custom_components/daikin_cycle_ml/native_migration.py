@@ -132,7 +132,7 @@ class Transfer:
         if phase == "recreating" and legacy == "off":
             return await save(row, "fenced", removed=False)
         if row.native and phase == "shadow" and not back and self._ready(plan):
-            return await save(row, "active", route=route_id(plan), mode="act")
+            return await save(row, "active", route=route_id(plan), mode=plan.requested_mode.value)
         expected = "native" if row.native else "absent" if row.removed else "off"
         if legacy != expected:
             return row
