@@ -103,3 +103,17 @@ the automation loader. The isolated test owner verifies saved content,
 the original registry ID, disabled recreation and sibling preservation.
 Separate tests reopen the journal after refusal, a lost acknowledgement
 and an uncertain deletion. These results establish offline behavior only.
+
+## Interrupted handoffs
+
+| Observed state | What to verify before continuing |
+| --- | --- |
+| Disabling | The exact original is disabled and no run is still executing. |
+| Deleting | The managed owner confirms removal of the archived identity. An unavailable entity alone proves nothing. |
+| Recreating | The same automation ID and settings are back, initially disabled. |
+| Enabling | The original is enabled and no native effect remains outstanding. |
+| Recovery | Compare the independent device reading with the original and requested values. Resolve overrides locally. Do not retry automatically. |
+
+A timeout or conflicting feedback takes precedence over a pending change on
+the card. Wait for the existing operation to be reconciled. A restart does
+not authorize a second edit or a second equipment command.

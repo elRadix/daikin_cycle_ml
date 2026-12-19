@@ -208,7 +208,12 @@ def obligations(journal: Journal) -> dict[str, str]:
             checksum, payload = json.loads(raw)
             require(checksum == digest(payload), "journal_changed")
             state = State(**json.loads(payload))
-            result[name] = "readback_pending" if state.pending else "return_pending" if state.changes else state.phase
+            # A timeout may leave a pending effect. A mismatch can leave changes.
+            # Both require reconciliation before ordinary progress can resume.
+            if state.phase == "recovery":
+                result[name] = "recovery"
+            else:
+                result[name] = "readback_pending" if state.pending else "return_pending" if state.changes else state.phase
     return result
 
 
