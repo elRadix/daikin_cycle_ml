@@ -549,3 +549,26 @@ async def test_live_stale_inputs_and_incomplete_forecast(hass, tmp_path, freezer
         day["delayed_heat_advice"]["ends"] = [now+500]
     assert await s.scan() == "disabling"
     assert len(disabled) == 1
+
+
+@pytest.mark.parametrize("name", [PRICE, SUN])
+async def test_schedule_changes_before_handoff(hass, tmp_path, freezer, name, monkeypatch):
+    from custom_components.daikin_cycle_ml import onecta_heating
+    from custom_components.daikin_cycle_ml.engine.heating_schedule import Schedule
+
+    s = await site(hass, tmp_path, freezer, name)
+    disabled = async_mock_service(hass, "automation", "turn_off")
+    now = time.time()
+    end = now + (500 if name == PRICE else 7200)
+    monkeypatch.setattr(onecta_heating, "live", lambda coordinator, ts: schedule)
+    for schedule in (Schedule((), 0), Schedule(((now-1, 18), (end, 21)), 21),
+                     Schedule(((now-1, 21), (end-1, 18)), 21)):
+        assert await s.scan() == "heating_schedule"
+        assert not disabled and not s.calls
+    schedule = Schedule(((now-1, 21), (end, 18)), 21)
+    assert await s.scan() == "disabling"
+    s.legacy("off")
+    assert await s.scan() == "native"
+    schedule = Schedule((), 0)
+    assert await s.scan() == "heating_schedule"
+    assert len(disabled) == 1 and not s.calls

@@ -152,8 +152,16 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
         windows = packet.pop("meter_windows", [])
         require(isinstance(windows, list) and len(windows) <= 24 and all(isinstance(w, dict) for w in windows),
                 "invalid_meter_windows")
+        # Optional paired inventory. A partial upgrade or a signed discrepancy
+        # invalidates the preceding observation, even if the entity IDs persist.
+        if "equipment" in pin or "equipment" in packet:
+            identity = packet.pop("equipment", None)
+            require(isinstance(identity, dict) and set(identity) == {"model", "firmware", "zone"}
+                    and identity["zone"] == "main" and identity == pin.get("equipment")
+                    and all(isinstance(v, str) and 0 < len(v) <= 96 and v == v.strip() for v in identity.values()),
+                    "equipment_changed")
         drills = packet.pop("drills", {})
-        require(isinstance(drills, dict) and set(drills) <= {"override", "outage", "restart", "stop", "edit_refused"}
+        require(isinstance(drills, dict) and set(drills) <= {"override", "outage", "restart", "stop", "stale", "edit_refused"}
                 and all(type(t) in (float, int) and 0 < t <= packet["measured"] for t in drills.values()),
                 "invalid_drills")
         require(set(packet) == FLAGS | {"channel", "sequence", "measured", "rows", "reserve",
