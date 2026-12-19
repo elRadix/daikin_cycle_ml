@@ -4,7 +4,8 @@
 ``from_cop`` (heat / COP, so not independent of the COP). NULL: unknown.
 
 ``power_stability``: ``similar_endpoints`` (this and the previous sample's
-meter readings, one sample interval apart, differ by at most 10 %), ``step``
+meter readings are fresh, independently reported and one sample interval
+apart, and differ by at most 10 %), ``step``
 (they differ by more) or ``unknown``. Endpoints only, never proof of
 continuous stability. NULL on rows stored before data migration v38.
 
@@ -41,7 +42,8 @@ def classify(meter_w: Any, derived_w: Any, now: float,
     """(power_basis, power_stability) of one sample.
 
     ``previous`` is (ts, meter W) of the last stored sample with a meter
-    reading. Only an adjacent sample can show a step or similar endpoints."""
+    reading. The caller verifies distinct, fresh reports from the same meter.
+    Only an adjacent sample can show a step or similar endpoints."""
     if not _positive(meter_w):
         return ("from_cop" if _positive(derived_w) else None), "unknown"
     if previous is None:

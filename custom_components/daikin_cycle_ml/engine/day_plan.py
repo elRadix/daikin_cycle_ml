@@ -133,9 +133,13 @@ def _bands(hours: Sequence[float], flags: Sequence[bool], kind: str, **extra: An
 
 def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, price: Sequence[dict[str, Any]],
               solar: Sequence[dict[str, Any]], t_out: Sequence[dict[str, Any]], cop_at: Callable[[float], float],
-              heat_kwh: float, loss_kw: float, export_price: float | None) -> list[dict[str, Any]]:
-    """The cheapest slot for each reheat still ahead today."""
+              heat_kwh: float, loss_kw: float, export_price: float | None,
+              native_reheats: Sequence[float] = ()) -> list[dict[str, Any]]:
+    """Choose independent earlier slots without spending a compressor hour twice."""
     out: list[dict[str, Any]] = []
+    # The moves are advice: original device schedules still run unless
+    # changed independently. Also keep each accepted alternative exclusive.
+    occupied = set(reheats) | set(native_reheats)
     for at in reheats:
         hk = bisect_right(hours, at) - 1
         if at < now or hk < 0 or at >= hours[hk] + H:
@@ -154,7 +158,8 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
             continue
         best = (hk, base)
         for k in range(max(0, hk - DHW_LEAD_H), hk):
-            if hours[k] < now:
+            start = hours[k]
+            if start < now or any(start < reserved + H and reserved < start + H for reserved in occupied):
                 continue
             c = cost(k, (at - hours[k]) / H)
             if c is not None and c < best[1] - 1e-9:
@@ -165,6 +170,7 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
             out.append({"kind": "dhw_reheat", "start": at, "end": at + H, "moved": False, "planned": at,
                         "saving_cost": 0.0, "saving_kwh": 0.0, "basis": "modelled"})
             continue
+        occupied.add(hours[k])
         lead = (at - hours[k]) / H
         kwh_base = heat_kwh / cop_at(float(t_out[hk]["v"]))
         kwh_best = (heat_kwh + loss_kw * lead) / cop_at(float(t_out[k]["v"]))
@@ -367,7 +373,8 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
     if dhw.get("cop_at") is not None and dhw.get("reheats"):
         moves = dhw_moves(dhw["reheats"], hours=hours, now=now, price=price, solar=solar, t_out=t_out,
                           cop_at=dhw["cop_at"], heat_kwh=float(dhw.get("heat_kwh") or 2.0),
-                          loss_kw=float(dhw.get("loss_kw") or 0.0), export_price=inp.get("export_price"))
+                          loss_kw=float(dhw.get("loss_kw") or 0.0), export_price=inp.get("export_price"),
+                          native_reheats=dhw.get("native_reheats") or ())
         actions += moves
     schedule = inp.get("heating_schedule")
     hp = None

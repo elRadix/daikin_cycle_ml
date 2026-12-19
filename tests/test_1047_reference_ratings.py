@@ -165,6 +165,11 @@ def test_best_level_is_chosen_per_regime(data):
 
 # --- resolver ------------------------------------------------------------------
 
+def test_published_point_is_exact_even_when_other_water_levels_interpolate(data):
+    hit = rr.expected(data, "ebla04ev3", 2, 35)
+    assert (hit["value"], hit["basis"]) == (4.1, "exact")
+
+
 def test_exact_interpolated_and_outside(data):
     exact = rr.expected(data, "epra14dav3", 7, 35)
     assert (exact["value"], exact["basis"], exact["level"], exact["regime"]) == (4.67, "exact", "exact", "en14511_rated")
