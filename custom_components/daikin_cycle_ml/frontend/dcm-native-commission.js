@@ -1,7 +1,7 @@
 // Commissioning and explicitly enrolled unattended operation. HA checks the current administrator on every command.
 (() => {
   const name = "dcm-native-commission";
-  const CARD_VERSION = "1.2.0";
+  const CARD_VERSION = "1.2.1";
   if (customElements.get(name)) return;
   class Commission extends HTMLElement {
     static get version() { return CARD_VERSION; }
@@ -302,6 +302,12 @@
       this.selected = this.initialFeature;
       this.replaceChildren();
     }
+    clock(ts, language) {
+      // Home Assistant's clock, like the rest of Planner, not the browser's.
+      const opts = {hour: "2-digit", minute: "2-digit", hourCycle: "h23"};
+      try { return new Intl.DateTimeFormat(language, {...opts, timeZone: this.ha?.config?.time_zone || undefined}).format(ts * 1000); }
+      catch { return new Intl.DateTimeFormat(language, opts).format(ts * 1000); }
+    }
     friendly(entity) {
       // Show the device name a user knows; keep the entity id for the tooltip and details.
       const state = this.ha?.states?.[entity];
@@ -365,7 +371,7 @@
       make("span", "→", "font-size:22px;color:var(--secondary-text-color,#5f6b76)", change);
       value(words[5], shown(after), true);
       if (Number.isFinite(offer.expires))
-        make("small", words[6] + " " + new Date(offer.expires * 1000).toLocaleTimeString(language),
+        make("small", words[6] + " " + this.clock(offer.expires, language),
              span + ";color:var(--secondary-text-color,#5f6b76)");
       for (const [index, action] of [[1, "function_approve"], [2, "function_decline"]]) {
         const b = make("button", words[index], "box-sizing:border-box;min-width:0;padding:10px;border:1px solid var(--divider-color,#aaa);"
@@ -637,7 +643,7 @@
           if (summary.forecast) {
             const f = summary.forecast;
             add(read, "span", f.low_c.toFixed(1) + "–" + f.high_c.toFixed(1) + " °C · " +
-              new Date(f.through * 1000).toLocaleTimeString(language));
+              this.clock(f.through, language));
           }
         }
         const payload = {feature, revision, scope:row.scope};

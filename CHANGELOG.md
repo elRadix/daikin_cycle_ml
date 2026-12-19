@@ -69,6 +69,9 @@ All notable changes to this project are documented here. The format is based on
   follow Home Assistant's time zone instead of the host clock. On a Docker
   install without TZ, messages showed UTC time and the previous day's date
   around midnight (#1379).
+- Daily summary: the savings line says "yesterday" by Home Assistant's
+  calendar, and Planner's native Ask shows its answer-before time on Home
+  Assistant's clock, not the browser's (#1385).
 - Native Control: an imported Solar boost, Cheap-hours preheat or Smart hot
   water automation that names its control entity is now taken over after the
   hand-over. Before, the original was switched off but native control stayed
@@ -156,6 +159,9 @@ All notable changes to this project are documented here. The format is based on
 - tests/test_1379_ha_timezone.py: host clock on UTC, Home Assistant on
   Europe/Brussels; messages, greeting, diagnostics windows and hmax days
   follow Home Assistant's zone (#1379).
+- tests/test_1385_card_clock.py: browser on UTC, Home Assistant elsewhere;
+  Daily summary "yesterday" and native Ask times follow Home Assistant's
+  clock (#1385).
 - tests/test_upgrade_takeover.py: upgrade of an install with the Solar boost
   blueprint in Act. Settings are kept, the original is off before the first
   native write, and a return interrupted by a restart is finished after the

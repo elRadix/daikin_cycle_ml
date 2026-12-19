@@ -152,7 +152,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.7.6";
+  const CARD_VERSION = "1.7.7";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -979,12 +979,16 @@
       + `</div>${modes ? `<div class="modes">${modes}</div>` : ""}</div>`;
   }
 
-  function svLine(sv, t, f, now, lang) {
+  function svLine(sv, t, f, now, lang, timeZone) {
     const fill = (tpl, p) => String(tpl).replace(/\{(\w+)\}/g, (x, k) => (p[k] === undefined ? x : p[k]));
     const signed = (v) => (v >= 0 ? "−" : "+") + f.n1(Math.abs(v));
     const parts = [];
     if (sv.day) {
-      const d = new Date(now - 86400000), y = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      // Yesterday on Home Assistant's calendar, not the browser's.
+      const today = localDay(now, timeZone);
+      const d = new Date(today ? Date.parse(today + "T00:00:00Z") - 86400000 : now - 86400000);
+      const y = today ? d.toISOString().slice(0, 10)
+        : d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       const [yy, mo, dd] = sv.day.split("-").map(Number);
       const day = sv.day === y ? t.yesterday : new Date(yy, mo - 1, dd).toLocaleDateString(lang, { day: "numeric", month: "short" });
       parts.push(fill(t.sv_day, { day, v: fill(sv.pct >= 0 ? t.sv_less : t.sv_more, { p: signed(sv.pct), k: f.n1(Math.abs(sv.kwh)) }) }));
@@ -1081,7 +1085,7 @@
       + tile(t.buh_today, td.buh_s === null ? "—" : f.dur(td.buh_s / 60), td.buh_s ? C.buh : null)
       + tile(t.defrost_today, f.n0(td.defrosts), td.defrosts ? C.defrost : null)
       + `</div>`;
-    if (td.sv) s += svLine(td.sv, t, f, m.now, m.lang);
+    if (td.sv) s += svLine(td.sv, t, f, m.now, m.lang, m.timeZone);
     s += `<div class="sect">${esc(t.alerts_today)}${td.alerts.length ? ` · ${td.alerts.length}` : ""}</div>`;
     if (!td.alerts.length) {
       s += `<div class="note ok">✅ ${esc(t.no_alerts)}</div>`;

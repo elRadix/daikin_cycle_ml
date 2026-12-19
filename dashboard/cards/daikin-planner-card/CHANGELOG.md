@@ -8,6 +8,9 @@
 
 ## [2.34.0] - Unreleased
 
+- Native Ask shows its answer-before time and forecast end on Home
+  Assistant's clock (HH:MM), like the rest of Planner, not the browser's
+  (#1385).
 - Add a rolling 24-hour plan across midnight and daylight saving changes.
   Reserve water and solar windows before discretionary heating. Compare
   defrost-aware alternatives only where forecast and COP evidence qualify.

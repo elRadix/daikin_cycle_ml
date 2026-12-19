@@ -33,6 +33,8 @@ In **EMHASS**, expand **Connection details** to check loads, the meter and
 the preheat and tank options. [Tank plan](../../../docs/EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval)
 shows scheduled watts. [Power feedback](../../../docs/EMHASS_BRIDGE.md#optional-closed-loop-heating)
 shows a request. Use **Control** to check whether a change was approved and verified.
+An Ask question shows its answer-before time on Home Assistant's clock,
+like every other time in Planner.
 
 ## Tour
 
