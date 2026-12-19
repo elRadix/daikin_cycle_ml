@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Add the opt-in Adoption Observatory dashboard and daily collection of public Home Assistant and GitHub aggregate counts (#1105). This does not add telemetry to DCM or change HACS releases.
+
 ### Fixed
 
 - Avoid a premature ESPAltherma outage alert when Home Assistant briefly
