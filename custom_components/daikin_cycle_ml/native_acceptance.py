@@ -57,6 +57,7 @@ async def completed(runtime: Any, previous: Record) -> None:
         return
     sample = current.report
     event = dict(revision=previous.revision, measured=sample.measured, before=command["before"],
+                 applied_at=command.get("applied_at"), proposal=command.get("id"),
                  requested=command["wanted"], restored=sample.readings[0], unit=command["unit"],
                  unattended=bool(mandate and mandate.ask is None))
     # Field reporting must never prevent equipment reconciliation or handback.

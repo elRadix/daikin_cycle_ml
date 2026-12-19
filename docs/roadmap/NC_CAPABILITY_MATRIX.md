@@ -21,7 +21,7 @@ Each physical installation starts unqualified. ESPAltherma v1 is read-only throu
 | Curve synchronization | Verified split hybrid, four ordered points | — | — | No explicit request, insufficient budget, stale readings or less than seven days since sync |
 | Hybrid source choice | Cost advice | Cost advice | Cost advice | Source selection requires a separate verified actuator. Curve access grants no switching rights |
 | Defrost planning | Heating protection | Heating protection | Heating protection | Never delay or disable equipment defrost. Predictive shifting needs calibrated evidence |
-| Scheduled quiet operation | Turnover protection only | — | — | No independent quiet-hours mandate |
+| Scheduled quiet operation | Quiet selector on verified split hybrid | — | — | Shared with turnover protection. A schedule replaces turnover demand |
 
 A dash means no native write for this route. Monitoring remains available if telemetry
 exists. The eight profiles cover the first eight rows. Efficient Heating Timing shares
@@ -40,6 +40,22 @@ preference alone does not grant either permission.
   device. Do not duplicate the original automation. Wait for a confirmed return
   and handback before changing owners. A config-entry reload and a controller
   journal replay cover different failure modes.
+
+## Quiet hours
+
+For a standalone **Mild-weather guard** profile on a supported P1/P2 split hybrid,
+open advanced preferences and set **Quiet hours** to a local 24-hour window such
+as `22:00-06:00`. Set it to `off` to restore ordinary turnover behavior. To
+disable both, select **Off**. A schedule uses the same exclusive selector,
+readiness checks, Ask or Act permission and restoration path. Stop and verify
+an enrolled change before editing the schedule. The changed configuration
+requires renewed qualification.
+
+The HA time zone determines the window. Repeated local minutes fall in the
+same clock window. Missing minutes in spring are skipped. The controller checks
+that the remaining real time covers the minimum hold. It avoids starting when
+comfort or outdoor temperature is marginal and requests a return at the end or
+when comfort requires it. In Ask, review the ordinary return in Control.
 
 ## Pairing and evidence
 

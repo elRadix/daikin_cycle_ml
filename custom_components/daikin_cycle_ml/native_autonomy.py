@@ -198,12 +198,14 @@ class Autonomous(Provider):
                 "waiting_for_independent_report")
         expected = self.before.offset if self.returning else self.wanted
         require(self.edge and self.value() == expected and number(self.edge.state) == expected.magnitude, "feedback_mismatch")
+        signed_at = None
         requested = False
         if self.mandate.signed:
             evidence = verify_trim(self, self.sent_at, confirmed_return=self.returning)
+            signed_at = evidence.measured
             requested = evidence.release or evidence.rollback
         self.witness = state
-        self.packet = Feedback(self.binding, self.token, row.sequence + int(sending), self.now(), expected, True)
+        self.packet = Feedback(self.binding, self.token, row.sequence + int(sending), self.now(), expected, True, signed_at)
         if not sending:
             self.check_return()
             prefs = {p.spec.name: p.value for p in self.plan.preferences}

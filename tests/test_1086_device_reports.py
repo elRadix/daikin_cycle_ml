@@ -329,7 +329,10 @@ async def check_signed_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_use
             check = await panel()
             assert check["autonomous"]["status"] == "GO", check
             assert check["autonomous"]["cycles"] == 2
-            assert len(check["autonomous"]["events"]) == 2
+            events = check["autonomous"]["events"]
+            assert len(events) == 2
+            assert all(e["proposal"] and 0 < e["applied_at"] < e["measured"]
+                       and e["before"] == e["restored"] != e["requested"] for e in events)
             s.path.unlink()
             assert (await panel())["autonomous"]["status"] == "NO-GO"
             await command("stop_unattended")

@@ -24,6 +24,7 @@ from .native_archive import recover
 from .native_journal import Journal, digest, encode
 from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, ROOM
 from .native_provider import Blocked, require
+from .native_quiet import quiet_hold
 
 PREFIX = "native.runtime.functions.1."
 
@@ -359,8 +360,11 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             opposite = "consider_start" if stopped else "consider_stop"
             release = now - state.held_since >= dwell * 60 and room_advice(c.frame, (item,), now) == opposite
         if name == MILD:
-            release = (now - state.held_since >= prefs["min_hold_minutes"] * 60 and
-                       (c.frame.outdoor_c <= prefs["turnover_fallback"] or c.frame.room_c <= prefs["target_temp"]))
+            if "quiet_hours" in prefs:
+                release = release or not quiet_hold(prefs, c.frame, now)
+            else:
+                release = (now - state.held_since >= prefs["min_hold_minutes"] * 60 and
+                           (c.frame.outdoor_c <= prefs["turnover_fallback"] or c.frame.room_c <= prefs["target_temp"]))
         if not release and not live.rollback:
             return "holding"
         state.returning = True

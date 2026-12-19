@@ -7,6 +7,7 @@ import pytest
 from freezegun.api import real_monotonic
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.daikin_cycle_ml.native_autonomy import Autonomous
 from custom_components.daikin_cycle_ml.native_coordination import (
     coupled, trim_available, water_pair, water_priority, water_turn,
 )
@@ -30,6 +31,10 @@ def test_semantic_aliases():
     assert not water_pair({**archive, SUN: dict(permit=permit)}, controls)
     cycle = NS(attributes=dict(controls=controls))
     runtime = NS(water_binding="water", water_sensor="sensor.water", reserved=True, live=NS(adapters={HOT: 1}))
+    runtime.water_first = True
+    runtime.tracker = NS(coordinator=NS())
+    site = NS(runtime=runtime, plan=NS(preferences=[], limits=[]))
+    assert Autonomous.veto(site) == "protect_tank_reserve"
     data = dict(inputs=dict(backend=V2), target="number.heat")
     assert trim_available(runtime, cycle, data, "sensor.heat")
     assert not trim_available(runtime, cycle, data, "sensor.water")
