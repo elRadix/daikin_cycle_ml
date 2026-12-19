@@ -320,13 +320,12 @@ async def test_native_ask(hass, tmp_path, monkeypatch, freezer, hass_admin_user)
 
 
 def test_ask_profiles_contract():
-    """Ask stays an Act-like enrollment: never for the guard or Comfort Trim."""
-    from custom_components.daikin_cycle_ml.native_profiles import GUARD, TRIM, Source, fields, materialize
+    """Only the internal learning guard has no Ask mode."""
+    from custom_components.daikin_cycle_ml.native_profiles import GUARD, Source, fields, materialize
     from custom_components.daikin_cycle_ml.native_provider import Blocked
-    for name in (GUARD, TRIM):
-        values = {k: v.default for k, v in fields(name).items()}
-        with pytest.raises(Blocked, match="invalid_preferences"):
-            materialize(name, Source("one", "sensor.cycle", "s", None), {"mode": "ask", "values": values})
+    values = {k: v.default for k, v in fields(GUARD).items()}
+    with pytest.raises(Blocked, match="invalid_preferences"):
+        materialize(GUARD, Source("one", "sensor.cycle", "s", None), {"mode": "ask", "values": values})
     row = {"enrolled": True, "stopping": False, "mode": "ask", "effective": "advise"}
     assert native_enrollment.mode(row, "ask:" + "0"*64) == "ask"
     assert native_enrollment.mode(dict(row, stopping=True), "holding") == "advise"

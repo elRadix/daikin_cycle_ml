@@ -15,10 +15,11 @@ from tests.test_1086_profiles import edit
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize("backend", [P12, V2, "onecta"])
-async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend):
+@pytest.mark.parametrize("mode", ["act", "ask"])
+async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode):
     monkeypatch.setattr(hass.loop, "time", real_monotonic)
     entry, runtime, sensor, publish, writes, gate = await pilot(
-        hass, tmp_path, monkeypatch, freezer, backend, "act", standalone=True)
+        hass, tmp_path, monkeypatch, freezer, backend, mode, standalone=True)
 
     async def scan():
         runtime.schedule()
@@ -50,7 +51,7 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
             await scan()
             assert not runtime.anchor and not writes
             settings = edit(await command("read_profiles"), FEATURE, cooldown_hours=.5)
-        await command("save_profile", **dict(settings, mode="act"))
+        await command("save_profile", **dict(settings, mode=mode))
         await scan()
         assert runtime.anchor and not writes, runtime.status
         assert not runtime.native_gate["allowed"]
@@ -89,20 +90,39 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
         view = await command("planner_status")
         assert (await command("field_status"))["backends"][backend]["supervised"]["status"] == "GO"
         assert "ticket" in view, runtime.status
-        await command("select_act", ticket=view["ticket"])
+        assert view["configured"] == mode
+        if mode == "ask":
+            await command("select_act", ticket=view["ticket"], error="stale_proposal")
+            await command("decline", ticket=view["ticket"])
+            await command("select_ask", ticket=view["ticket"], error="stale_proposal")
+            assert not writes
+            freezer.tick(91)
+            await sample(3, baseline)
+            view = await command("planner_status")
+            assert "requested" in view and view["ticket"] and not writes
+        await command("select_" + mode, ticket=view["ticket"])
         assert len(writes) == 1, runtime.status
         await command("save_profile", error="stop_unattended_first", **settings)
         wanted = runtime.provider.wanted.magnitude
         await sample(4, wanted)
         await sample(5, wanted)
         assert runtime.status["commissioning"]["state"] == "verified", runtime.status
-        assert (await command("read_profiles"))["profiles"][FEATURE]["effective"] == "act", runtime.status
+        assert (await command("read_profiles"))["profiles"][FEATURE]["effective"] == mode, runtime.status
         await sample(6, wanted, release=True)
+        if mode == "ask":
+            assert len(writes) == 1
+            await command("ask_return", ticket=view["ticket"], error="stale_proposal")
+            await command("ask_return", ticket=(await command("planner_status"))["ticket"])
         assert len(writes) == 2, runtime.status
         await sample(8, baseline, reserve=0)
         await sample(9, baseline, reserve=0)
         assert len(writes) == 2 and not (await runtime.journal.read()).command
         assert not hass.states.async_entity_ids("automation")
+        if mode == "ask":
+            assert not (await runtime.journal.read()).autonomy
+            await sample(10, baseline)
+            assert len(writes) == 2
+            return
         if backend == V2:
             cycle = runtime.provider.cycle()
             await command("stop_unattended")

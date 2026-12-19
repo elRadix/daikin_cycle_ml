@@ -457,7 +457,7 @@
         const canRequest = row.source === "native" && !row.reason && (isTrim || this.view.functionAct === 1);
         const guard = feature === "learning_phase_guard";
         // Native Ask: the same enrollment as Act, but every new change waits for an answer.
-        const canAsk = canRequest && !isTrim && !guard;
+        const canAsk = canRequest && !guard;
         const modeName = value => value === "act" ? policy[1] : value === "ask" ? policy[0] : value === "advise" ? w[2] : w[1];
         const words = window.DaikinPlannerCardParts?.control?.detailText;
         const l = words?.[language] || words?.en;
@@ -519,10 +519,10 @@
         }
         if (canRequest) {
           const note = {
-            en: "Use a fixed room target. Save Automatic to request Act. Confirm separately in Control after 14 days of advice and verified device feedback.",
-            nl: "Kies een vast kamerdoel. Sla Automatisch op om Act aan te vragen. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
-            fr: "Choisissez une consigne fixe. Enregistrez Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
-            it: "Scegli una temperatura fissa. Salva Automatico e conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
+            en: "Use a fixed room target. Choose Ask to approve the adjustment and return separately, or Automatic. Confirm separately in Control after 14 days of advice and verified device feedback.",
+            nl: "Kies een vast kamerdoel. Kies Vragen om de wijziging en het herstel apart goed te keuren, of kies Automatisch. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
+            fr: "Choisissez une consigne fixe. Choisissez Demander pour approuver séparément le réglage et le retour, ou Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
+            it: "Scegli una temperatura fissa. Scegli Chiedi per approvare separatamente la modifica e il ripristino, oppure Automatico. Conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
           };
           const guide = {
             en: ["Save Ask or Automatic, then refresh to review the paired device and authorize this function. Ask shows each change for your approval.", "Pause new adjustments during learning. Two fresh clear readings allow them to resume."],
