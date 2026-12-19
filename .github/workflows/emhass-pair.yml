@@ -5,6 +5,8 @@ on:
     paths:
       - "custom_components/daikin_cycle_ml/emhass*.py"
       - "tests/*emhass*"
+      - "tests/run_nco_acceptance.py"
+      - "tests/test_nco_acceptance_runner.py"
       - "scripts/test-emhass-pair.sh"
       - ".github/workflows/emhass-pair.yml"
   workflow_dispatch:
