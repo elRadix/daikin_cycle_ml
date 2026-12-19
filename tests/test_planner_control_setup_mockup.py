@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from tests import test_652_planner_card as card
-from tests.test_1006_planner_control import CONTROL, SENSOR
+from tests.test_1006_planner_control import CONTROL, PLAN, SENSOR
 from tests.test_1006_planner_control_parity import _control_home
 from tests.test_native_cards_responsive import _playwright
 
@@ -27,7 +27,15 @@ def test_planner_setup_and_friendly_profile():
         migration_phases={"smart_hot_water": "legacy"},
     )
     fixture["states"][CONTROL]["attributes"]["blueprints"]["automation.smart_water"]["enabled"] = True
+    # The Control fixture alone has no hourly rows and would render the stale fallback.
+    plan = fixture["states"][PLAN]["attributes"]
+    hours = [plan["start"] + 3600*i for i in range(24)]
+    plan["price"] = [dict(ts=ts, v=.24) for ts in hours]
+    plan["solar"] = [dict(ts=ts, kw=max(0, 3-abs(i-12)*.6)) for i, ts in enumerate(hours)]
+    plan["t_out"] = [dict(ts=ts, v=6, src="forecast") for ts in hours]
+    plan["actions"] = [dict(kind="preheat", start=hours[10], end=hours[12])]
     data = {
+        "now": plan["now"],
         "files": [str(card.FRONT / name) for name in [*card.FILES, "dcm-native-commission.js"]],
         "fixture": fixture,
         "control": CONTROL,
@@ -263,6 +271,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(asked[1].mode,"ask");
       assert.equal(asked[4].ticket,"b".repeat(32));
       await p.getByText("‹ Alle functies",{exact:true}).click();
+      await p.clock.setFixedTime(new Date(D.now * 1000));
       for (const language of ["en","nl","fr","it"]) {
         await p.evaluate(({fixture,language})=>{
           const el = document.createElement("daikin-planner-card");

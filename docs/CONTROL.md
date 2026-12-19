@@ -94,11 +94,24 @@ authority for new adjustments. Stop, verify the return and qualify the new basis
 The reported budget is the device report snapshot at refresh. The backend
 rechecks freshness and available reserve before dispatch.
 
-**One owner per setting.** Comfort Trim reserves the installation during its
-mandate. Stop it and verify any return before switching to another equipment
-function. Room and mild-weather control exclude each other. Two functions
+**One owner per setting.** Comfort Trim normally reserves the installation. One
+combination can share it. On ESPAltherma v2, authorize native Smart Hot Water
+in Extra mode first, with separate RAM targets and independent feedback
+for tank and heating. Then enable Trim. Water requests take priority over new
+Trim changes. Wait for outstanding commands and returns to be confirmed.
+For other combinations stop Trim and verify any return before switching.
+Curve Sync, Solar Boost and price control exclude each other even if they
+use different names for the same heating demand. Room and mild-weather control exclude each other. Two functions
 cannot own the same target. If several routes match, resolve the ambiguity
 before continuing. Only enable functions supported by your actual equipment.
+
+**Scheduled quiet operation.** In the mild-weather profile on a supported
+P1/P2 quiet selector, set quiet hours to a local interval like `22:00-06:00`.
+Use `off` for the usual turnover policy. Choose auto or quiet mode and disable
+house settings and forecast hold for scheduling. The schedule uses the Home
+Assistant time zone, replaces the turnover trigger and respects minimum hold
+and comfort checks. Leave enough time for a complete hold. A return still
+requires confirmation.
 
 **To stop**, open the function and select **Stop automatic control**.
 Wait for confirmation of the original value before changing the profile.

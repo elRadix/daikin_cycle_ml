@@ -41,6 +41,12 @@ from .storage.migration import _per_entry_db_path
 _LOGGER = logging.getLogger(__name__)
 
 
+def _feedback(sample: Any, binding: str) -> dict[str, int]:
+    if sample and sample.report.authority.binding == binding:
+        return dict(sample_age=int(time.time()-sample.report.measured), report_budget=sample.report.reserve)
+    return {}
+
+
 def _installed(root: Path, entry: str, sensor: str, instances: dict[str, dict[str, Any]]) -> tuple[FeatureCopy, ...]:
     """Read only fixed official paths. Never render templates from a capture."""
     result = []
@@ -285,10 +291,7 @@ class NativeRuntime:
                 route = self.live.routes.get(key)
                 if route:
                     current["function"].update(backend=route.backend, targets=route.targets, sensors=route.sensors)
-                    sample = self.live.field.samples.get(key)
-                    if sample and sample.report.authority.binding == route.binding:
-                        current["function"].update(sample_age=int(time.time()-sample.report.measured),
-                                                   report_budget=sample.report.reserve)
+                    current["function"].update(_feedback(self.live.field.samples.get(key), route.binding))
         view["functionAct"] = 1
         view["ownership"] = native_notice.ownership(self.status)
         view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}
