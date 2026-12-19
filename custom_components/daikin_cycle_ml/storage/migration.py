@@ -106,6 +106,20 @@ async def async_migrate_legacy_db(
 async def _async_migrate_impl(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> MigrationResult:
+    result = await asyncio.to_thread(_inspect_storage, hass)
+    if result is not None:
+        return result
+    legacy = _legacy_db_path(hass)
+    all_entries = hass.config_entries.async_entries(DOMAIN)
+    n = len(all_entries)
+    backup = _backup_path(hass)
+    if n <= 1:
+        return await _migrate_single(hass, entry, legacy, backup, n)
+    return await _migrate_multi(hass, entry, all_entries, legacy, backup, n)
+
+
+def _inspect_storage(hass: HomeAssistant) -> MigrationResult | None:
+    """Inspect files and repair absent markers under the same migration lock."""
     if _marker_path(hass).exists():
         return MigrationResult(status="already")
     legacy = _legacy_db_path(hass)
@@ -118,12 +132,7 @@ async def _async_migrate_impl(
             return MigrationResult(status="already")
         _write_marker(hass, "v1100:no-legacy\n")
         return MigrationResult(status="skipped")
-    all_entries = hass.config_entries.async_entries(DOMAIN)
-    n = len(all_entries)
-    backup = _backup_path(hass)
-    if n <= 1:
-        return await _migrate_single(hass, entry, legacy, backup, n)
-    return await _migrate_multi(hass, entry, all_entries, legacy, backup, n)
+    return None
 
 
 async def _migrate_single(
@@ -139,8 +148,8 @@ async def _migrate_single(
             "single-entry migration: target %s exists, keeping legacy",
             target,
         )
-        _write_marker(
-            hass, f"v1100:single-skip\nentry={entry.entry_id}\n"
+        await asyncio.to_thread(
+            _write_marker, hass, f"v1100:single-skip\nentry={entry.entry_id}\n"
         )
         return MigrationResult(
             status="error",
@@ -175,8 +184,8 @@ async def _migrate_multi(
         _LOGGER.warning(
             "multi-entry: target %s exists, keeping legacy", target
         )
-        _write_marker(
-            hass, f"v1100:multi-skip\nassigned={oldest.entry_id}\n"
+        await asyncio.to_thread(
+            _write_marker, hass, f"v1100:multi-skip\nassigned={oldest.entry_id}\n"
         )
         raise_legacy_db_multi_entry(
             hass,
@@ -234,8 +243,8 @@ async def _do_rename(
             error=str(err),
         )
     status = "single" if single else "multi"
-    _write_marker(
-        hass, f"v1100:{status}\nentry={assigned_entry_id}\n"
+    await asyncio.to_thread(
+        _write_marker, hass, f"v1100:{status}\nentry={assigned_entry_id}\n"
     )
     if single:
         clear_legacy_db_multi_entry(hass, assigned_entry_id)
