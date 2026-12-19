@@ -1,5 +1,6 @@
 """Explicit opt-in HA matrix. Requires pinned upstream sources and an isolated HA test instance."""
 
+import os
 import time
 from contextlib import contextmanager
 from dataclasses import replace
@@ -25,12 +26,12 @@ DEVICES = {P12: Bus, V2: Ram, "onecta": Cloud}
 class Monitor:
     """Sign simulator observations only after the assertions inside each incident succeed."""
 
-    def __init__(self, hass, site, freezer):
+    def __init__(self, hass, site, freezer, model=None):
         self.site = site
         self.client = gateway(hass, site)
         self.freezer = freezer
         self.sequence = count(1)
-        self.equipment = dict(model="simulated-" + site.scope["backend"], firmware="fixture-1", zone="main")
+        self.equipment = dict(model=model or "simulated-" + site.scope["backend"], firmware="fixture-1", zone="main")
         site.pin["equipment"] = self.equipment.copy()
 
     @contextmanager
@@ -63,8 +64,9 @@ def evidence(matrix_results):
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize("backend", DEVICES)
+@pytest.mark.parametrize("mode", ["ask", "act"] if os.getenv("DCM_EPRA_ACCEPTANCE") == "1" else ["act"])
 async def test_control(
-    hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, evidence, caplog
+    hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, evidence, caplog, mode
 ):
     # Isolate native writes from the legacy ten-minute timer during simulated clock jumps.
     from freezegun.api import real_monotonic
@@ -84,7 +86,7 @@ async def test_control(
     assert hass.services.has_service("persistent_notification", "create")
     device = await hass.async_add_executor_job(DEVICES[backend], tmp_path)
     entry, runtime, sensor, publish, writes, gate = await pilot(
-        hass, tmp_path, monkeypatch, freezer, backend, "act", device=device
+        hass, tmp_path, monkeypatch, freezer, backend, mode, device=device
     )
     user = hass_admin_user.id
 
@@ -145,7 +147,9 @@ async def test_control(
         runtime.schedule()
         await flush()
         site = await wire(hass, tmp_path, NS(), FEATURE, entry.entry_id)
-        monitor = Monitor(hass, site, freezer)
+        model = entry.data["model"].upper()
+        assert model == "EPRA12EAV3" and site.scope["backend"] == backend
+        monitor = Monitor(hass, site, freezer, model)
         site.pin.update(
             ram_only=backend == V2, field_since=time.time(), expires=time.time() + 18000
         )
@@ -157,8 +161,28 @@ async def test_control(
         assert first["supervised"]["reading"] == device.baseline and not writes
         assert first["autonomous"]["status"] == "NO-GO"
         view = runtime.status["commissioning"]
-        await call(hass, entry, "select_act", user=user, ticket=view["ticket"])
+        await call(hass, entry, "select_" + mode, user=user, ticket=view["ticket"])
         assert len(writes) == 1, runtime.status
+        if mode == "ask":
+            wanted = runtime.provider.wanted.magnitude
+            assert await device.read() == wanted != device.baseline
+            assert (await panel())["supervised"]["missing"] == ["pending"]
+            await pair()
+            assert runtime.status["commissioning"]["state"] == "verified", runtime.status
+            freezer.tick(2)
+            publish(await device.read())
+            await flush()
+            await monitor.send(await device.read(), release=True)
+            assert len(writes) == 1 and await device.read() == wanted
+            await call(hass, entry, "ask_return", user=user, ticket=runtime.status["commissioning"]["ticket"])
+            await pair(reserve=0)
+            row = await runtime.journal.read()
+            assert not row.command and not row.autonomy and len(writes) == 2
+            assert await device.read() == device.baseline
+            assert hass.states.is_state("automation.nc1", "on")
+            evidence(backend, ask=dict(first["supervised"], model=model, requested=wanted,
+                                        restored=await device.read(), writes=len(writes)))
+            return
         cycle = runtime.provider.cycle()
         for index in (1, 2):
             if index == 2:
@@ -231,7 +255,14 @@ async def test_control(
         result = await panel()
         assert result["autonomous"].get("cycles") == 2, result
         assert len(writes) == 4
-        evidence(backend, supervised=first["supervised"], autonomous=result["autonomous"])
+        automatic = result["autonomous"]
+        assert set(automatic["drills"]) == {"restart", "override", "outage", "stop", "stale"}
+        assert len(automatic["events"]) == 2
+        for event in automatic["events"]:
+            assert event["unattended"] and event["applied_at"] < event["measured"]
+            assert event["before"] == event["restored"] == device.baseline != event["requested"]
+        assert not (await runtime.journal.read()).command and entry.data["model"].upper() == model
+        evidence(backend, supervised=first["supervised"], autonomous=automatic)
         freezer.tick(121)
         assert (await panel())["autonomous"]["status"] == "NO-GO"
     finally:
