@@ -19,6 +19,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- DCM Adoption Observatory (#1105): a daily workflow on main records public
+  Home Assistant Analytics counts and GitHub metrics on the `adoption-data`
+  branch and publishes a dashboard on GitHub Pages, README badges and a
+  weekly report. No telemetry from DCM; standalone `analytics/` tooling
+  outside the integration. See [docs/ADOPTION.md](docs/ADOPTION.md).
+
 - Review separately registered Onecta and ESPAltherma v2 control routes
   as an administrator without changing the active writer (#1338, #1355).
 
@@ -168,6 +174,10 @@ All notable changes to this project are documented here. The format is based on
   even when other telemetry is current (#1316).
 
 ### Tests
+
+- tests/test_1105_adoption_sources.py and tests/test_1105_adoption_history.py:
+  sources, validation and quarantine, retries, history store, metrics,
+  badges, weekly report, site and workflow (#1105).
 
 - tests/test_1379_ha_timezone.py: host clock on UTC, Home Assistant on
   Europe/Brussels; messages, greeting, diagnostics windows and hmax days
