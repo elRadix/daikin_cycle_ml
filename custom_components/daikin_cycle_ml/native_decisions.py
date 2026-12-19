@@ -7,6 +7,7 @@ from typing import Any
 
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame, _fresh, curve_difference
+from .native_quiet import quiet_start
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, TRIM
 
 
@@ -95,7 +96,9 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             prefs = dict(choices[name].inputs)
             decisions[name] = ("settings_unresolved" if prefs["house_settings"] or prefs.get("setpoint_entity")
                                or prefs.get("forecast_hold") else advice["room"])
-            if decisions[name] in ("consider_start", "consider_stop", "turnover_risk"):
+            if name == MILD and "quiet_hours" in prefs:
+                decisions[name] = "quiet_window" if quiet_start(prefs, frame, now) else "keep_native"
+            if decisions[name] in ("consider_start", "consider_stop", "turnover_risk", "quiet_window"):
                 candidates.append(name)
             elif decisions[name] != "keep_native":
                 return out
