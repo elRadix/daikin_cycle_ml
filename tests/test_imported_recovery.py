@@ -98,6 +98,7 @@ async def test_restart_after_first_dispatch_in_both_directions(hass, tmp_path, n
             reopen, s.journal.path, s.journal.entry, s.profiles, name, s.live, s.now,
         )
         assert await s.run() == "waiting_readback"
+        assert s.history == ["disable"] and len(s.calls) == 1 + int(returning)
         s.observe()
         assert await s.run() == "confirmed"
     assert s.live.conditions.readings == initial
