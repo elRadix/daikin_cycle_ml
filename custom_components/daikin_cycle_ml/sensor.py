@@ -841,6 +841,7 @@ def _attrs_cop_curve_recent(
 def _state_label(state: str, step_c: int, lang: str) -> str:
     """Localized state label (B11/B13)."""
     from .const import (
+        STOOKLIJN_STATE_LABEL_DE,
         STOOKLIJN_STATE_LABEL_EN,
         STOOKLIJN_STATE_LABEL_FR,
         STOOKLIJN_STATE_LABEL_IT,
@@ -848,6 +849,7 @@ def _state_label(state: str, step_c: int, lang: str) -> str:
     )
     tbl = {
         'nl': STOOKLIJN_STATE_LABEL_NL, 'fr': STOOKLIJN_STATE_LABEL_FR, 'it': STOOKLIJN_STATE_LABEL_IT,
+        'de': STOOKLIJN_STATE_LABEL_DE,
     }.get(lang, STOOKLIJN_STATE_LABEL_EN)
     tmpl = tbl.get(state) or state
     try:

@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format is based on
 
 - Add German to all five native and seven YAML dashboard cards, including automatic language selection and manual overrides.
 - Add German translations for Home Assistant setup, options, entities, repairs, actions and errors.
+- Add German alerts, notifications, status reports and heating-curve advice. With
+  notification language *auto*, a German Home Assistant now gets German messages
+  with a decimal comma; *Deutsch* can also be chosen in Configure (#1416).
 - Add the opt-in Adoption Observatory dashboard and daily collection of public Home Assistant and GitHub aggregate counts (#1105). This does not add telemetry to DCM or change HACS releases.
 
 ### Fixed
@@ -22,6 +25,12 @@ All notable changes to this project are documented here. The format is based on
   without rewriting its entity state (#1138).
 - Do not show a new zero-flow verdict when a partial hydraulic reading changes
   the flow value but reuses an older acquisition timestamp (#1173).
+
+### Tests
+
+- tests/test_1416_german_notifications.py: German alert texts match the English
+  keys and placeholders, German reports, options and heating-curve labels, and
+  *auto* follows a German Home Assistant (#1416).
 
 ## [1.41.1] - 2026-12-17
 

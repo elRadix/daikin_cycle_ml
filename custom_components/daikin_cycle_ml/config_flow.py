@@ -118,6 +118,7 @@ from .const import (
     LANG_EN,
     LANG_FR,
     LANG_IT,
+    LANG_DE,
     LANG_NL,
     MODEL_BASISPROFIEL,
     MODEL_CUSTOM,
@@ -264,7 +265,7 @@ def _num(
 
 
 def _build_language_selector() -> selector.SelectSelector:
-    """Dropdown: Home Assistant language (default), English, Dutch, French, Italian."""
+    """Dropdown: Home Assistant language (default), English, Dutch, French, Italian, German."""
     return selector.SelectSelector(
         selector.SelectSelectorConfig(
             options=[
@@ -273,6 +274,7 @@ def _build_language_selector() -> selector.SelectSelector:
                 selector.SelectOptionDict(value=LANG_NL, label="Nederlands"),
                 selector.SelectOptionDict(value=LANG_FR, label="Français"),
                 selector.SelectOptionDict(value=LANG_IT, label="Italiano"),
+                selector.SelectOptionDict(value=LANG_DE, label="Deutsch"),
             ],
             mode=selector.SelectSelectorMode.DROPDOWN,
         )

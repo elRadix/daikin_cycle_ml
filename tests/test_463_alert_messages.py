@@ -140,7 +140,10 @@ def test_emoji_off_has_no_emoji_markers() -> None:
     [
         ({}, "nl", "en"),
         ({"notification_language": "auto"}, "fr", "fr"),
-        ({"notification_language": "auto"}, "de", "en"),
+        # #1416: German became a notification language; an unsupported
+        # Home Assistant language still falls back to English.
+        ({"notification_language": "auto"}, "de", "de"),
+        ({"notification_language": "auto"}, "es", "en"),
         ({"notification_language": "auto"}, "it-IT", "it"),       # #543
         ({"notification_language": "it"}, "en", "it"),
         ({"notification_language": "en"}, "nl", "en"),

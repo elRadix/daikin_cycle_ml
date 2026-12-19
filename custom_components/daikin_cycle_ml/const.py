@@ -980,8 +980,9 @@ LANG_EN = "en"
 LANG_NL = "nl"
 LANG_FR = "fr"
 LANG_IT = "it"
-NOTIFICATION_LANGUAGES = [LANG_EN, LANG_NL, LANG_FR, LANG_IT]
-# #463: "auto" = the Home Assistant language (en / nl / fr / it, else English)
+LANG_DE = "de"
+NOTIFICATION_LANGUAGES = [LANG_EN, LANG_NL, LANG_FR, LANG_IT, LANG_DE]
+# #463: "auto" = the Home Assistant language (en / nl / fr / it / de, else English)
 LANG_AUTO = "auto"
 # #463: English for everyone unless the user picks a language; "auto"
 # (Home Assistant language) is an option the user chooses.
@@ -1112,6 +1113,19 @@ STOOKLIJN_STATE_LABEL_IT = {
     "verlaag_lwt_2c": "Abbassa la mandata di 2 °C",
     "verhoog_lwt_2c": "Alza la mandata di 2 °C",
     "geen_data": "Nessun dato",
+}
+STOOKLIJN_STATE_LABEL_DE = {
+    "keep": "Aktuellen Vorlauf beibehalten",
+    "lower_lwt": "Vorlauf um {step} \u00b0C senken",
+    "raise_lwt": "Vorlauf um {step} \u00b0C anheben",
+    "no_data": "Keine Daten",
+    "unknown": "Unbekannt",
+    "behoud": "Aktuellen Vorlauf beibehalten",
+    "verlaag_lwt": "Vorlauf um {step} \u00b0C senken",
+    "verhoog_lwt": "Vorlauf um {step} \u00b0C anheben",
+    "verlaag_lwt_2c": "Vorlauf um 2 \u00b0C senken",
+    "verhoog_lwt_2c": "Vorlauf um 2 \u00b0C anheben",
+    "geen_data": "Keine Daten",
 }
 
 # --- B6: cop_hourly REST API + curve sensor ---
