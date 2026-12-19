@@ -1,5 +1,6 @@
 """Fresh HA profiles and signed feedback through the registered integration."""
 import time
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
@@ -17,8 +18,12 @@ from tests.test_1086_fleet import CASES
 
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
-@pytest.mark.parametrize("name", [GUARD, ROOM, MILD, HOT, SUN, PRICE, CURVE, "fixed"])
-async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name):
+@pytest.mark.parametrize("name,decision", [
+    (GUARD, "act"), ("fixed", "act"),
+    *((feature, choice) for feature in (ROOM, MILD, HOT, SUN, PRICE, CURVE)
+      for choice in ("act", "approve", "decline")),
+])
+async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name, decision):
     monkeypatch.setattr(hass.loop, "time", real_monotonic)
     fixed = name == "fixed"
     if fixed:
@@ -100,9 +105,10 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         request = edit(await command("read_profiles"), name)
         if name == HOT:
             request["values"]["strategy"] = "extra"
-        await command("save_profile", **dict(request, mode="act"))
+        mode = "act" if decision == "act" else "ask"
+        await command("save_profile", **dict(request, mode=mode))
         state = await scan()
-        assert runtime.status["requested_modes"][name] == "act"
+        assert runtime.status["requested_modes"][name] == mode
         assert not trim
         if name != GUARD:
             assert name in runtime.live.routes, (state,runtime.status)
@@ -162,8 +168,35 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         await command("authorize_function", **args, ticket="0"*32, error="stale_proposal")
         service = {ROOM:("climate","set_hvac_mode"),MILD:("select","select_option")}.get(name, ("number","set_value"))
         calls = async_mock_service(hass,*service)
+        with monkeypatch.context() as patch:
+            patch.setitem(runtime.function_reviews[name], "until", 0)
+            await command("authorize_function", **args, ticket=row["function"]["ticket"], error="stale_proposal")
+        assert not calls and not trim
+        assert hass.states.get(cycle.entity_id).state not in ("unknown", "unavailable")
         await command("authorize_function", **args, ticket=row["function"]["ticket"])
         state = await scan()
+        if mode == "ask":
+            assert state == "ask_pending" and not calls
+            assert runtime.status["function_modes"][name] == "ask"
+            offer = await command("function_status", feature=name)
+            ticket = offer["ticket"]
+            await command("function_approve", feature=name, ticket="0"*32, error="stale_proposal")
+            # Expire only this offer, keeping signed equipment observations fresh.
+            runtime.live.offers[name] = replace(runtime.live.offers[name], expires=time.time())
+            await command("function_approve", feature=name, ticket=ticket, error="no_current_proposal")
+            assert await scan() == "ask_pending" and not calls
+            current = await command("function_status", feature=name)
+            assert current["ticket"] != ticket and not current["returning"]
+            await command("function_" + decision, feature=name, ticket=current["ticket"])
+            if decision == "decline":
+                assert await scan() == "declined" and not calls
+                view = await command("read_profiles")
+                await command("stop_function", feature=name, revision=view["revision"])
+                await scan()
+                assert not calls and not trim and not hass.states.async_entity_ids("automation")
+                assert not (await command("read_profiles"))["profiles"][name]["enrolled"]
+                return
+            state = await scan()
         if name == GUARD:
             assert runtime.guard_pause and state == "learning_paused"
             auto["curve_learning"] = False
@@ -178,9 +211,15 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             intermediate = list(initial)
             intermediate[0] = desired[0]
             await report(intermediate)
-            assert len(calls) == (2 if name == CURVE else 1)
+            assert len(calls) == (2 if name == CURVE and mode == "act" else 1)
             if name == CURVE:
                 for i in range(1,4):
+                    if mode == "ask":
+                        assert await scan() == "ask_pending" and len(calls) == i
+                        point = await command("function_status", feature=name)
+                        assert point["payload"]["entity_id"] == targets[i]
+                        await command("function_approve", feature=name, ticket=point["ticket"])
+                        assert len(calls) == i + 1
                     intermediate[i] = desired[i]
                     await report(intermediate)
                 assert len(calls) == 4
@@ -190,7 +229,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             assert len(calls) == 2 and calls[-1].data["value"] == initial[0]
             await report(initial)
             assert await scan() == "readiness_required" and len(calls) == 2
-        if name == MILD:
+        if name == MILD and mode == "act":
             await report(intermediate, rollback=True)
             assert len(calls) == 2
             assert await report(initial, rollback=True) == "stopped"
@@ -199,7 +238,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         await command("save_profile", **edit(view,name), error="stop_unattended_first")
         await command("stop_function", feature=name, revision=view["revision"])
         # Changing tariff already restored and confirmed the fixed-rate step above.
-        if name not in (GUARD, MILD) and not fixed:
+        if name != GUARD and not (name == MILD and mode == "act") and not fixed:
             await scan()
             for i in reversed(range(len(initial))):
                 intermediate[i] = initial[i]
