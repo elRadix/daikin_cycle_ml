@@ -94,6 +94,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Withdraw the Planner's pending-approval status when an interrupted native
+  scan revokes its Ask request. Keep existing command recovery visible (#1403).
+- Keep suggested hot-water reheats in separate compressor windows, and
+  preserve native hot-water reservations across the rolling horizon (#1404).
 - COP samples record where their power comes from (meter or derived from
   the COP) and whether the meter readings were steady, instead of marking
   every sample stable. Data migration v38 adds the columns; older samples

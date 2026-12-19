@@ -109,3 +109,35 @@ def test_advice_checks_entire_window_and_input_quality():
     bad = {"input_freshness": {"price": {"status": "cached"}, "pv": {"status": "partial"}}}
     assert choice(SUN, bad) == choice(PRICE, bad) == "unverified_prediction"
     assert choice(PRICE, dict(bad, price_kind="fixed")) == "review_price_window"
+
+
+def test_rolling_dhw_never_allocates_the_same_compressor_hour_twice():
+    day = datetime(2026, 12, 19, 9, 0, tzinfo=TZ)
+    now = day.timestamp()
+    planned = [now + 3 * H, now + 4 * H]
+    data = _inp(
+        prices=[(now + i * H, p) for i, p in enumerate([.4, .4, .1, .2, .4, .4])],
+        solar_wh={}, house={}, dhw={"reheats": planned, "cop_at": lambda _: 2,
+                                   "heat_kwh": 2, "loss_kw": 0},
+    )
+    plan = rh.build(day.date(), TZ, now, data, {}, {}, [])
+    water = [row for row in plan["actions"] if row["kind"] == "dhw_reheat"]
+    assert [(a["start"], a["moved"]) for a in water] == [(now + 2 * H, True), (planned[1], False)]
+    assert plan["saving_cost"] == pytest.approx(.1)
+    assert plan["tank_reservations"] == [now + 2 * H, *planned]
+
+
+def test_rolling_dhw_preserves_an_active_off_grid_native_slot():
+    day = datetime(2026, 12, 19, 9, 30, tzinfo=TZ)
+    now = day.timestamp()
+    native = now - .5 * H
+    due = now + 2 * H
+    data = _inp(
+        prices=[(now, .1), (now + H, .4), (due, .4)],
+        solar_wh={}, house={}, dhw={"reheats": [native, due], "cop_at": lambda _: 2,
+                                   "heat_kwh": 2, "loss_kw": 0},
+    )
+    plan = rh.build(day.date(), TZ, now, data, {}, {}, [])
+    water = next(row for row in plan["actions"] if row["kind"] == "dhw_reheat")
+    assert water["start"] == due and not water["moved"]
+    assert plan["tank_reservations"] == [native, due]

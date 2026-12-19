@@ -180,6 +180,28 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             assert runtime.status["function_modes"][name] == "ask"
             offer = await command("function_status", feature=name)
             ticket = offer["ticket"]
+            if name == ROOM and decision == "approve":
+                evaluate = runtime.evaluate
+
+                def broken_advisory(*args, **kwargs):
+                    if kwargs.get("native"):
+                        raise ValueError("late advisory failure")
+                    return evaluate(*args, **kwargs)
+
+                with monkeypatch.context() as patch:
+                    patch.setattr(runtime, "evaluate", broken_advisory)
+                    result = await scan()
+                    assert runtime.status["settings_status"] == "recovery"
+                    assert name not in runtime.live.offers
+                    await command("function_status", feature=name, error="no_current_proposal")
+                    await command("function_approve", feature=name, ticket=ticket, error="no_current_proposal")
+                    assert not calls
+                    assert result == "readiness_required"
+                    assert name not in runtime.status["function_modes"]
+                assert await scan() == "ask_pending"
+                new_ticket = (await command("function_status", feature=name))["ticket"]
+                assert new_ticket != ticket
+                ticket = new_ticket
             # Revoking the enrolling administrator withdraws an open Ask
             # even if the device evidence and original deadline are current.
             async def revoked(uid):
