@@ -159,7 +159,7 @@ from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
 from .engine import hybrid_activity as _hybrid_stats
-from .p1p2_mqtt_receipts import exact_binary_reports
+from .p1p2_mqtt_receipts import exact_phase_reports
 from .engine.lwt_tracking import MAX_GAP_S as LWT_MAX_GAP_S, LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
@@ -3444,7 +3444,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         values: dict[str, Any] = {}
         evidence: dict[str, dict[str, Any]] = {}
         started = getattr(self, "_hybrid_mqtt_started", None)
-        receipts = exact_binary_reports(
+        receipts = exact_phase_reports(
             self.hass, mapping, p1.values, now=now, mono_now=time.monotonic(),
             started=started, ttl=_hybrid_stats.EVIDENCE_TTL_S,
         ) if started is not None else {}
