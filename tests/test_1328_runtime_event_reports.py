@@ -126,3 +126,34 @@ async def test_invalid_or_already_accounted_events_do_not_change_archives(db):
     assert not (await _report(db, "day", "2026-09-11"))["found"]
     assert (await db.async_get_model_state("energy_acc.2026-09-11"))["heating_el_kwh"] == 10
     assert await store.runtime_event_days(conn) == ["2026-09-11"]
+
+
+@pytest.mark.parametrize("event_changed", [True, False], ids=["source-cleared", "day-already-saved"])
+async def test_archive_repair_checks_for_changes_since_candidate_scan(db, monkeypatch, event_changed):
+    """Do not fabricate measurements or double-count an independently saved day."""
+    conn = db._require()
+    day = "2026-09-10"
+    await db.async_set_model_state("runtime_acc." + day, EVENTS)
+    await store.upsert_period(conn, "month", "2026-09", "all", "2026-09-01", "2026-09-30",
+                              {"el_kwh": 91.25, "defrost_count": 9}, True)
+    recorded = {"el_kwh": 4.0, "defrost_count": 3}
+    fetch = store.fetch_sources
+
+    async def concurrent_change(*args, **kwargs):
+        # The candidate has been enumerated, but the repair has not inserted its row.
+        if event_changed:
+            await db.async_set_model_state("runtime_acc." + day, {})
+        else:
+            await store.upsert_days(conn, [(day, "all", recorded, [], True)])
+        return await fetch(*args, **kwargs)
+
+    monkeypatch.setattr(store, "fetch_sources", concurrent_change)
+    added = await builder._recover_runtime_events(
+        conn, "2026-11-17", "2026-11-20", "2026-11-19", 9, 60.0, None,
+    )
+    assert added == set()
+    rows = await store.fetch_days(conn, day, day)
+    assert [row["data"] for row in rows] == ([] if event_changed else [recorded])
+    (month,) = await store.fetch_periods(conn, "month", ["2026-09"], mode="all")
+    assert month["data"]["el_kwh"] == 91.25
+    assert month["data"]["defrost_count"] == 9
