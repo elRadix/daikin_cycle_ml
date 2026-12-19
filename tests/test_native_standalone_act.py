@@ -96,10 +96,10 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
             await command("decline", ticket=view["ticket"])
             await command("select_ask", ticket=view["ticket"], error="stale_proposal")
             assert not writes
-            freezer.tick(91)
-            await sample(3, baseline)
+            # Expire the declined offer without ageing the independent device readings.
+            runtime.offer = (runtime.offer[0], "", time.monotonic() - 1)
             view = await command("planner_status")
-            assert "requested" in view and view["ticket"] and not writes
+            assert "requested" in view and view["ticket"] and not writes, view
         await command("select_" + mode, ticket=view["ticket"])
         assert len(writes) == 1, runtime.status
         await command("save_profile", error="stop_unattended_first", **settings)
