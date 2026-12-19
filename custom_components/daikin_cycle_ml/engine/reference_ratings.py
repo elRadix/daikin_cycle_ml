@@ -157,19 +157,16 @@ def interpolate(points: Mapping[tuple[float, float], float], t_out: float, lwt: 
     for (t, w), v in points.items():
         levels.setdefault(w, []).append((t, v))
     rows: list[tuple[float, float]] = []
-    basis = "exact"
-    for w, pairs in levels.items():
+    for w, pairs in sorted(levels.items()):
         hit = _along(pairs, t_out)
         if hit is not None:
+            # At a rated leaving-water level, only its own outdoor
+            # interpolation matters. Other levels were not used.
+            if abs(w - lwt) <= _EXACT_K:
+                return {"value": hit[0], "basis": hit[1]}
             rows.append((w, hit[0]))
-            if hit[1] != "exact":
-                basis = "interpolated"
     final = _along(rows, lwt)
-    if final is None:
-        return None
-    if final[1] != "exact":
-        basis = "interpolated"
-    return {"value": final[0], "basis": basis}
+    return {"value": final[0], "basis": "interpolated"} if final is not None else None
 
 
 def expected(data: Mapping[str, Any], profile: str | None, t_out: Any, lwt: Any, *,

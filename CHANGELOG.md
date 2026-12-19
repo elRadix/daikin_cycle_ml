@@ -146,6 +146,9 @@ All notable changes to this project are documented here. The format is based on
 - Retry solar attribution when a missing heat-pump meter hour can distort it,
   and leave tariff gaps unpriced rather than reusing the last tariff (#1333, #1335).
 
+- Manufacturer reference diagnostics report a published rating as exact
+  even when an unused water-temperature level would need interpolation (#1408).
+
 - Include days with only defrost or backup-heat evidence in Reports without
   treating missing energy as zero, and repair omitted archived dates (#1328).
 
