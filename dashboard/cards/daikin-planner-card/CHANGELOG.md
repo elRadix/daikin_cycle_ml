@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.36.0] - Unreleased
+
+- Compare room temperature, heat, electricity, gas, solar use and estimated
+  cost in the latest matched periods. Equipment times use the installation
+  time zone. Show the correct controller for each function.
+
 ## [2.35.3] - Unreleased
 
 - Disable expired Ask proposals. If an answer cannot be confirmed, check

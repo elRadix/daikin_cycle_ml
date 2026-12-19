@@ -1,6 +1,6 @@
 # Native control capability matrix
 
-Revision 1 · beta · 19 December 2026 · [Acceptance tracker #1355](https://github.com/elRadix/daikin_cycle_ml/issues/1355)
+Revision 2 · beta · 19 December 2026 · [Acceptance tracker #1355](https://github.com/elRadix/daikin_cycle_ml/issues/1355)
 
 Start in **Planner → Control** with monitoring or advice. Every profile defaults to Off.
 Select the installation and the **main zone**. A hardware family or an entity name alone
@@ -12,7 +12,7 @@ Each physical installation starts unqualified. ESPAltherma v1 is read-only throu
 | Goal | P1/P2 MQTT | ESPAltherma v2 | Onecta | When a change is withheld |
 | --- | --- | --- | --- | --- |
 | Comfort Trim | Weather-dependent LWT deviation in K | Temporary RAM water target in °C | Leaving-water offset in K | Unknown feedback, local override, cooldown or unsupported room settings |
-| Start or stop room heating | Paired climate or switch if exposed | Paired climate or switch if exposed | Paired climate or switch if exposed | Unpaired demand, inadequate rest/run time or heating protection |
+| Start or stop room heating | Climate or imported switch | Climate or imported switch | Climate or imported switch | Unpaired demand, inadequate rest/run time or heating protection |
 | Limit mild-weather cycling | Quiet selector on verified split hybrid | — | — | Unknown model, unsupported options or competing room control |
 | Protect curve learning | Internal | Internal | Internal | No equipment command. Pause starts until two fresh clear observations |
 | Smart hot water | Bounded boost switch | RAM tank target | Schedule move or bounded performance mode | Low reserve, unverified disinfection clearance or ambiguous method |
@@ -178,3 +178,62 @@ actuator. Room and turnover conflict. Quiet and turnover use one selector.
 Curve and offset adjustments are coupled. The separately verified ESP RAM
 heating and tank pair runs serially. Unknown ownership blocks new writers.
 See [meter comparisons](NC_OUTCOME_REPLAY.md) for retrospective estimates.
+
+### Profile and gateway coverage
+
+Use the main zone only. The table describes simulated command contracts
+after route selection. It cannot certify discovery, a particular model or
+a firmware version. Each equipment row requires a distinct signed device
+report and the paired target. Off and Advise never issue new commands.
+A pending return still needs reconciliation. See
+[consent and expiry](../../tests/test_native_function_act.py) and
+[activation after an upgrade](../../tests/test_upgrade_takeover.py).
+
+| Function | Adapter and target | Imported | Fresh profile | Independent observation |
+| --- | --- | --- | --- | --- |
+| Room start/stop | P1/P2, ESP v2, Onecta climate | Ask, Act | Ask, Act | Heating mode |
+| Room start/stop | P1/P2, ESP v2, Onecta switch | Ask, Act | Blocked | Switch state |
+| Turnover or quiet hours | P1/P2 selector | Ask, Act | Ask, Act | Selected option |
+| Curve synchronization | P1/P2 field settings | Act | Ask, Act | Each point in order |
+| Hot water | Onecta performance mode | Ask, Act | Ask, Act | Water heater mode |
+| Hot water | Onecta schedule | Ask, Act | Ask, Act | Exact saved and applied schedules |
+| Hot water | ESP v2 RAM target | Ask, Act | Ask, Act | Tank target in °C |
+| Hot water | P1/P2 boost switch | Ask, Act | Ask, Act | Boost state |
+| Solar or heating timing | Onecta number or P1/P2 climate | Ask, Act | Ask, Act | Water offset in K |
+| Solar or heating timing | Onecta room climate | Ask, Act | Ask, Act | Room setpoint in °C |
+
+Fresh room profiles use climate control. A switch on the same device
+cannot substitute for it. For switch-only installations leave the native
+function off and check the local schedule. A matched imported switch
+configuration requires separate qualification. The curve script supports
+Advise and Act. Native Ask reviews one point at a time. A release during
+a sequence returns only confirmed points, in reverse order.
+
+[Route tests](../../tests/test_1355_routes.py) exercise two modes and
+four scenarios per contract. The first three cover normal return, lost
+application readback and lost return readback. The fourth checks native
+profile eligibility, including six switch refusals. The legacy script
+refusal and standalone Ask are tested together for Curve Sync.
+[Dispatch tests](../../tests/test_1355_dispatch.py) repeat conflicting
+requests in both orders and interrupt storage and permission checks.
+[Process recovery](../../tests/test_imported_recovery.py) reopens the
+journal in a separate process before both readbacks for seven functions.
+Learning Guard is internal. It has no Ask mode or physical route.
+
+### Interpreting a deferral
+
+A tank reservation overlapping either boundary of the rolling day still
+blocks optional heat during that overlap. Partial slots cannot be moved.
+A cached, partial or unavailable PV or dynamic price forecast blocks the
+corresponding new action. Fixed-rate timing requires measured efficiency
+evidence. When a heat-arrival forecast is used, it must cover the entire
+requested interval. Review again when readings change. A release blocks
+a new adjustment, even if a previous proposal was approved.
+
+To reproduce the [HA acceptance suite](../../tests/run_nco_acceptance.py),
+run `bash scripts/test-emhass-pair.sh` from the repository root with Docker.
+The first stage runs HA and EMHASS on an isolated network. The last stage
+runs HA tests without the solver and fails if a selected test is skipped.
+Use the separate CI jobs for HA CLI boots, published-version upgrades,
+browser captures, blueprint binding and coverage. None of these jobs
+authorizes automatic removal or unattended control at an installation.

@@ -527,3 +527,25 @@ async def test_catalogue_split_hybrid_needs_an_independent_qualification(hass, t
     disable = async_mock_service(hass, "automation", "turn_off")
     assert await s.scan() == "disabling"
     assert len(disable) == int(name == MILD)
+
+
+@pytest.mark.parametrize("name,key", [(PRICE, "price"), (SUN, "pv")])
+async def test_live_stale_inputs_and_incomplete_forecast(hass, tmp_path, freezer, name, key):
+    s = await site(hass, tmp_path, freezer, name)
+    disabled = async_mock_service(hass, "automation", "turn_off")
+    day = s.coordinator.day_plan
+    for status in ("cached", "partial", "unavailable"):
+        day["input_freshness"] = {key: {"status": status}}
+        assert await s.scan() == "unverified_prediction"
+        assert not disabled
+    day["input_freshness"] = {key: {"status": "fresh"}}
+    if name == PRICE:
+        now = time.time()
+        day["delayed_heat_advice"] = dict(starts=[now], ends=[now+499], heat_kw=[2],
+            room_low_c=[20], room_high_c=[21], modeled_saving=.2, reference_feasible=True,
+            model="measured_heat_arrival")
+        assert await s.scan() == "unverified_prediction"
+        assert not disabled
+        day["delayed_heat_advice"]["ends"] = [now+500]
+    assert await s.scan() == "disabling"
+    assert len(disabled) == 1

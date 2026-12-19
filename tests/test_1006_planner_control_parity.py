@@ -335,6 +335,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const ctx = window.ctx={el,mode:"off",calls:[],stage:"ready"};
       ctx.render = (entry,connected=true,admin=true) => {
         const h=structuredClone(D.fixture);
+        h.config={...h.config,time_zone:"Pacific/Auckland",currency:"EUR"};
         h.devices.dcm.config_entry_id=h.states[D.cycle].attributes.configured_entry_id=entry;
         el.hass={...h,language,connected,user:{id:"a",is_admin:admin},callWS:async m=>{
           if(m.type!=="daikin_cycle_ml/native_commission") return {};
@@ -343,7 +344,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
             const unlinked={supervised:{status:"NO-GO",missing:["route"]},
               autonomous:{status:"NO-GO",missing:["route"]},removal:{status:"NO-GO",missing:["owner"]},originals:{}};
             return {entry,checked:100,backends:{espaltherma_v2:unlinked,onecta:unlinked,p1p2:{
-            attribution:{solar_boost:{matched:1,comparisons:[{}],estimated_cost_saved:-.75},
+            attribution:{solar_boost:{matched:1,comparisons:[{
+              baseline_start:1796913600,applied_at:1797000000,restored_at:1797000900,
+              actual_room_mean_c:21,baseline_room_mean_c:20.9,actual_cost:1.75,baseline_cost:1,
+              actual:{heat_kwh:6,electricity_kwh:3,gas_kwh:0,solar_kwh:.25},
+              baseline:{heat_kwh:6,electricity_kwh:2,gas_kwh:0,solar_kwh:.1}
+            }],estimated_cost_saved:-.75},
               smart_hot_water:{matched:0,comparisons:[],estimated_cost_saved:null}},
             supervised:{status:"GO",missing:[],expires:220,measured:100,reserve:20},
             autonomous:{status:"NO-GO",missing:["stop"],events:[],drills:{restart:98},cycles:1},
@@ -379,6 +385,18 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     await gate("supervised").waitFor();
     assert.match(await field.locator('[data-pc-outcome="solar_boost"]').innerText(), /-0[.,]75/);
     assert.doesNotMatch(await field.locator('[data-pc-outcome="smart_hot_water"]').innerText(), /null|NaN|0[.,]00/);
+    const outcome=field.locator('[data-pc-outcome="solar_boost"]');
+    await outcome.locator("summary").press("Enter");
+    await outcome.locator("table").waitFor();
+    assert.equal(await outcome.locator("tbody tr").count(),6);
+    assert.match(await outcome.innerText(),/03:40/);
+    assert.match(await outcome.innerText(),/1[.,]75/);
+    assert.match(await outcome.innerText(),/0 kWh/);
+    assert.equal(await field.locator('[data-pc-outcome="smart_hot_water"] table').count(),0);
+    assert(await field.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    if(process.env.DCM_PROFILE_SHOTS)
+      await outcome.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/meter-"+language+"-"+width+".png"});
+    await outcome.locator("summary").press("Enter");
     assert.doesNotMatch(await field.innerText(),/\b(?:NO-)?GO\b|\d\/9/);
     assert.equal(await field.locator("[data-field-gate]").count(),3);
     assert.equal(await gate("supervised").locator("strong").innerText(),available);

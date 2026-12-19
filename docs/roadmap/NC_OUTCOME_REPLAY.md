@@ -53,3 +53,10 @@ delivered heat. The admin report groups estimates by backend and function.
 Positive means baseline minus actual including foregone export. Null means
 no match. Do not sum across routes, which may share a meter. These are
 observational estimates and never change qualification or authorize writes.
+
+In Planner & Control, expand the latest comparison under the relevant
+adapter to inspect baseline and actual heat, electricity, gas, solar use,
+mean room temperature and estimated cost. The summary covers all matched
+windows. Negative savings mean higher cost. The detailed table requires
+complete readings for both periods. Duplicate windows, including conflicting
+or overridden copies, are excluded. Times follow Home Assistant.

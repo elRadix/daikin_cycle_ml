@@ -180,6 +180,19 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             assert runtime.status["function_modes"][name] == "ask"
             offer = await command("function_status", feature=name)
             ticket = offer["ticket"]
+            # Revoking the enrolling administrator withdraws an open Ask
+            # even if the device evidence and original deadline are current.
+            async def revoked(uid):
+                assert uid == user
+                return NS(is_admin=True, is_active=False)
+
+            with monkeypatch.context() as patch:
+                patch.setattr(hass.auth, "async_get_user", revoked)
+                assert await scan() == "owner_lost"
+                assert not calls and name not in runtime.live.offers
+            assert await scan() == "ask_pending"
+            await command("function_approve", feature=name, ticket=ticket, error="stale_proposal")
+            ticket = (await command("function_status", feature=name))["ticket"]
             await command("function_approve", feature=name, ticket="0"*32, error="stale_proposal")
             # Expire only this offer, keeping signed equipment observations fresh.
             runtime.live.offers[name] = replace(runtime.live.offers[name], expires=time.time())

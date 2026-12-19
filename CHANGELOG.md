@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner & Control 2.36 compares metered outcomes with matched baseline
+  periods and explains why heating was deferred. Preserve overlapping tank
+  reservations at both ends of a rolling day. Discard pending approvals
+  after a failed scan and block conflicting commands before dispatch.
+  See [native route coverage](docs/roadmap/NC_CAPABILITY_MATRIX.md#profile-and-gateway-coverage) (#1355).
+
 - Planner & Control 2.35 shows requested and effective modes, per-function
   recovery guidance and matched meter comparisons. The rolling 24-hour
   plan reserves hot water and solar windows and can move discretionary

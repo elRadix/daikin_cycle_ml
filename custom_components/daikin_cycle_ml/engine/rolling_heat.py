@@ -45,9 +45,14 @@ def build(day: dt.date, tz: dt.tzinfo, now: float, inp: dict[str, Any],
     hours = [now+i*dp.H for i in range(24)]
     end = now + 24*dp.H
     dhw = dict(inp["dhw"])
-    for key in ("reheats", "native_reheats"):
-        dhw[key] = sorted({t for source in (inp["dhw"], tomorrow) for t in source.get(key, [])
-                           if now <= t and t+dp.H <= end})
+    sources = (inp["dhw"], tomorrow)
+    # Only complete hours can be replanned. A native slot already in progress
+    # or crossing the end of the horizon still reserves the compressor.
+    dhw["reheats"] = sorted({t for source in sources for t in source.get("reheats", [])
+                              if now <= t and t+dp.H <= end})
+    dhw["native_reheats"] = sorted({t for source in sources
+                                    for t in source.get("native_reheats", source.get("reheats", []))
+                                    if t < end and now < t+dp.H})
     # Integrate hourly PV energy over the new boundaries. Gaps stay unknown.
     solar = {**inp["solar_wh"], **pv}
     points: list[tuple[float, float | None]] = sorted({**{ts+dp.H: None for ts in solar}, **solar}.items())
