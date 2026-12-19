@@ -345,7 +345,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
               autonomous:{status:"NO-GO",missing:["route"]},removal:{status:"NO-GO",missing:["owner"]},originals:{}};
             return {entry,checked:100,backends:{espaltherma_v2:unlinked,onecta:unlinked,p1p2:{
             attribution:{solar_boost:{matched:1,comparisons:[{
-              baseline_start:1796913600,applied_at:1797000000,restored_at:1797000900,
+              baseline_start:1796913600,applied_at:1797000000,restored_at:1797000900,window_end:1797001800,
               actual_room_mean_c:21,baseline_room_mean_c:20.9,actual_cost:1.75,baseline_cost:1,
               actual:{heat_kwh:6,electricity_kwh:3,gas_kwh:0,solar_kwh:.25},
               baseline:{heat_kwh:6,electricity_kwh:2,gas_kwh:0,solar_kwh:.1}
@@ -389,7 +389,13 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     await outcome.locator("summary").press("Enter");
     await outcome.locator("table").waitFor();
     assert.equal(await outcome.locator("tbody tr").count(),6);
-    assert.match(await outcome.innerText(),/03:40/);
+    const ranges=await outcome.locator("small").innerText();
+    const [reference, actual, returnTime]=ranges.split("\n");
+    const format = ts => new Date(ts*1000).toLocaleString(language,
+      {timeZone:"Pacific/Auckland",hourCycle:"h23",timeZoneName:"shortOffset"});
+    assert(reference.endsWith(format(1796913600)+" → "+format(1796915400)), ranges);
+    assert(actual.endsWith(format(1797000000)+" → "+format(1797001800)), ranges);
+    assert(returnTime.endsWith(format(1797000900)), ranges);
     assert.match(await outcome.innerText(),/1[.,]75/);
     assert.match(await outcome.innerText(),/0 kWh/);
     assert.equal(await field.locator('[data-pc-outcome="smart_hot_water"] table').count(),0);
