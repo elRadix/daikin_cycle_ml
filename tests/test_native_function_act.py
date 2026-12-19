@@ -152,6 +152,11 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         view = await command("read_profiles")
         row = view["profiles"][name]
         assert row["effective"] == "advise"
+        if name != GUARD:
+            assert row["function"]["backend"] == backend
+            assert row["function"]["sample_age"] == 0
+            assert row["function"]["report_budget"] == 100
+            assert "public_key" not in row["function"]
         args = dict(feature=name, scope=row["scope"], revision=view["revision"])
         await command("authorize_function", **args, ticket="0"*32, error="stale_proposal")
         service = {ROOM:("climate","set_hvac_mode"),MILD:("select","select_option")}.get(name, ("number","set_value"))
@@ -204,3 +209,10 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         assert not trim and not hass.states.async_entity_ids("automation")
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_no_feedback_for_another_binding():
+    from custom_components.daikin_cycle_ml.native_runtime import _feedback
+
+    assert _feedback(None, "pump") == {}
+    assert _feedback(NS(report=NS(authority=NS(binding="other"))), "pump") == {}

@@ -550,11 +550,16 @@
           const label = add(home, "label");
           label.className = "pf-row";
           wrappers[k] = label;
-          const fieldName = trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
+          const quiet = {en:"Quiet hours",nl:"Stille uren",fr:"Heures silencieuses",it:"Ore silenziose"};
+          const fieldName = k === "quiet_hours" ? (quiet[language] || quiet.en) + " · 22:00-06:00 / off" : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
           const title = add(label, "span", fieldName + (unit ? " (" + unit + ")" : ""));
           if (isTrim && k === "deadband") add(title, "small", text[9]).style.display = "block";
           const control = inputs[k] = field(spec.choices.length ? "select" : "input", "", label);
           control.dataset.preference = k;
+          if (k === "quiet_hours") {
+            control.pattern = "off|([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]";
+            control.placeholder = "22:00-06:00";
+          }
           if (spec.choices.length) for (const v of spec.choices) add(control,"option",display(v)).value = v;
           else if (spec.grid) {
             control.type = "number";
@@ -651,6 +656,24 @@
             const line = add(review,"small",label+" · "+list.map(e => this.friendly(e)).join(", "));
             line.title = list.join(", ");
           }
+          const help = {
+            en: ["Device report age at refresh", "Reported write budget", "Verify the device and independent sensor. Connect the signed gateway and wait for two fresh reports.", "Check feedback, return budget and the original value before restoring locally.", "Fixed price · efficiency only", "Use a fresh forecast, measured COP and a plan within your comfort limits."],
+            nl: ["Leeftijd toestelmeting bij vernieuwen", "Gemeld schrijfbudget", "Controleer het toestel en de onafhankelijke sensor. Koppel de gateway voor ondertekende metingen en wacht op twee nieuwe metingen.", "Controleer de terugmelding, het herstelbudget en de oorspronkelijke waarde vóór lokaal herstel.", "Vast tarief · alleen efficiëntie", "Gebruik een actuele voorspelling, gemeten COP en een plan binnen je comfortgrenzen."],
+            fr: ["Âge du relevé à l’actualisation", "Budget d’écriture signalé", "Vérifiez l’appareil et le capteur indépendant. Reliez la passerelle signée et attendez deux nouveaux relevés.", "Vérifiez le retour, le budget et la valeur initiale avant la remise en état locale.", "Tarif fixe · efficacité uniquement", "Vérifiez les prévisions, le COP mesuré et les limites de confort."],
+            it: ["Età della misura all’aggiornamento", "Scritture disponibili segnalate", "Verifica dispositivo e sensore indipendente. Collega il gateway per le misure firmate e attendi due nuove letture.", "Prima del ripristino locale verifica il riscontro, il budget e il valore iniziale.", "Tariffa fissa · solo efficienza", "Verifica previsioni aggiornate, COP misurato e limiti di comfort."]
+          };
+          const h = help[language] || help.en;
+          const backend = {p1p2:"P1/P2 MQTT", espaltherma_v2:"ESPAltherma v2", onecta:"Onecta"}[info.backend];
+          if (backend) add(review,"small",backend);
+          if (Number.isInteger(info.sample_age) && info.sample_age >= 0)
+            add(review,"small",h[0]+" · "+info.sample_age+" s");
+          if (Number.isInteger(info.report_budget)) add(review,"small",h[1]+" · "+info.report_budget);
+          if (["qualification_required","fresh_reports_required","waiting_for_independent_report",
+              "missing_or_ambiguous_feedback","untrusted_feedback","feedback_disagrees"].includes(info.state))
+            add(review,"small",h[2]);
+          if (["recovery","recovery_required","readback_timeout","return_reserve","manual_takeover"].includes(info.state))
+            add(review,"small",h[3]);
+          if (info.basis === "fixed") add(review,"small",h[4]+" · "+h[5]);
           if (Number.isInteger(info.advise_days)) add(review,"small",a[3]+" · "+info.advise_days+"/"+info.need_days);
           const states = {
             en: ["Review and confirm this function", "Waiting for independent device reports", "Check readiness and advice history", "Another controller owns this target", "Monitoring", "Learning in progress", "Verify the target and feedback sensor", "A change waits for your answer", "Change declined"],
