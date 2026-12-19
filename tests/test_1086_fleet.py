@@ -36,7 +36,7 @@ CASES = {
 }
 
 
-def setup(hass, path, name, *, mode="act", move=False, settings=None):
+def setup(hass, path, name, *, mode="act", move=False, settings=None, entry="one"):
     inputs, backend, role, targets, readings, wanted = CASES[name]
     values = dict(inputs, run_mode=mode) | (settings or {})
     extra = {}
@@ -52,23 +52,23 @@ def setup(hass, path, name, *, mode="act", move=False, settings=None):
         else:
             extra["slot"] = replace(slot("boost"), backend=backend, role=role, minimum=30, maximum=60,
                                     current=51, tank_c=40, ram_only=True)
-    f = replace(FRAME, observed=NOW, learning=name == GUARD, room_c=22 if name in (ROOM, MILD) else 20)
+    f = replace(FRAME, entry=entry, observed=NOW, learning=name == GUARD, room_c=22 if name in (ROOM, MILD) else 20)
     conditions = Conditions(f, backend, role, targets, readings, curve_request="request", split_hybrid=True, days_since_sync=10, **extra)
     domain = "script" if name == CURVE else "automation"
     file = "daikin_cycle_ml/" + name + ".yaml"
     raw = (Path("blueprints") / domain / file).read_bytes()
-    item = inventory("one", domain+".original", file, raw, True, values)
+    item = inventory(entry, domain+(".original" if entry == "one" else ".second"), file, raw, True, values)
     assert item
-    item = item.associate("one", "main", frozenset(item.references))
+    item = item.associate(entry, "main", frozenset(item.references))
     original = {"alias": "Example", "use_blueprint": {"path": file, "input": values}}
     if domain == "automation":
-        original["id"] = "original"
-    journal = Journal(hass, path, "one")
+        original["id"] = "original" if entry == "one" else "second"
+    journal = Journal(hass, path, entry)
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE model_state(key TEXT PRIMARY KEY,value_json TEXT,updated_ts REAL)")
-    source = Source("one", "sensor.cycle", "scope", item, original=encode(original), artifact=raw)
+    source = Source(entry, "sensor.cycle", "scope", item, original=encode(original), artifact=raw)
     transact(journal, {name: source}, {})
-    live = Evidence("one", "scope", "hp", item.instance, mode, "enabled", conditions,
+    live = Evidence(entry, "scope", "hp", item.instance, mode, "enabled", conditions,
                     references=item.references, qualified=True, rollout=True, continuity=True, exclusive=True, drained=True,
                     independent=True, permitted=True, reserve=100, generation=1)
     return journal, item, original, live

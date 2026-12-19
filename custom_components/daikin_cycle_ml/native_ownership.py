@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 
 from .blueprint_support import installation_source_identity
 from .const import DOMAIN
@@ -11,11 +12,18 @@ from .const import DOMAIN
 
 def shared_device(hass: HomeAssistant, entry: str, device: str) -> bool:
     """Check all configured sources, including entries without an active runtime."""
+    registry = dr.async_get(hass)
+    local = registry.async_get(device)
+    serial = (getattr(local, "serial_number", None) or "").strip().casefold()
     for other in hass.config_entries.async_entries(DOMAIN):
         if other.entry_id != entry:
             source = installation_source_identity(hass, other)
-            if source and source[0] == device:
-                return True
+            if source:
+                peer = registry.async_get(source[0])
+                # Identical serials can veto writers across different bridges.
+                # A serial number never establishes permission to use a device.
+                if source[0] == device or (serial and serial == (getattr(peer, "serial_number", None) or "").strip().casefold()):
+                    return True
     return False
 
 
