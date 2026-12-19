@@ -63,9 +63,10 @@ async def curve_ask(hass, tmp_path):
     return site
 
 
+@pytest.mark.parametrize("timeout", [None, "sending", "returning"], ids=["confirmed", "lost-command-readback", "lost-return-readback"])
 @pytest.mark.parametrize("mode", ["ask", "act"])
 @pytest.mark.parametrize("name,backend,role", ROUTES)
-async def test_route(hass, tmp_path, name, backend, role, mode):
+async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
     settings = {"control_mode":role} if name == ROOM else {}
     standalone = name == CURVE and mode == "ask"
     s = (await curve_ask(hass, tmp_path) if standalone else
@@ -100,6 +101,23 @@ async def test_route(hass, tmp_path, name, backend, role, mode):
                 response = await s.run(approved_at=s.now)
             assert response == ("returning" if rollback else "sending")
             assert await s.run() == "waiting_readback"
+            if response == timeout:
+                # The frame refreshes but the independent device generation
+                # does not. Reopen SQLite on every scan, including late feedback.
+                assert len(s.calls) == (steps + 1 if rollback else 1)
+                sent, edits = list(s.calls), list(s.history)
+                s.now += 120
+                assert await s.run() == "waiting_readback"
+                s.now += 1
+                assert await s.run() == "unqualified"
+                stale = s.live.conditions
+                refreshed = replace(stale, frame=replace(stale.frame, observed=s.now))
+                assert await s.run(conditions=refreshed) == "readback_timeout"
+                s.observe()
+                assert await s.run() == "recovery_required"
+                assert await s.run(rollback=True, stopping=True) == "recovery_required"
+                assert s.calls == sent and s.history == edits
+                return
             s.observe()
             assert await s.run() == "confirmed"
     assert s.live.conditions.readings == c.readings
