@@ -408,7 +408,7 @@ def evaluate_alerts(
         msg = build_rich_alert(
             bkey, severity, ctx or {},
             language=_lang, emoji_enabled=emoji_enabled,
-            full_model=full_model,
+            full_model=full_model, zone=zone,
         )
         emitted[alert_type] = AlertSpec(
             alert_type=alert_type,
@@ -428,12 +428,13 @@ def build_status_message(
     emoji_enabled: bool = True,
     language: str | None = None,
     full_model: str = "",
+    zone: tzinfo | None = None,
 ) -> str:
     """Rich sectioned status report (Batch 37)."""
     lang = language or (context.get('language') if context else None) or 'en'
     return build_status_report(
         snapshot, language=lang, emoji_enabled=bool(emoji_enabled),
-        full_model=full_model,
+        full_model=full_model, zone=zone,
     )
 
 
@@ -442,11 +443,12 @@ def build_stooklijn_message(
     language: str | None = None,
     emoji_enabled: bool = True,
     full_model: str = "",
+    zone: tzinfo | None = None,
 ) -> str:
     """Bilingual stooklijn report (Batch 37)."""
     return build_stooklijn_report(
         cache, language=(language or 'en'), emoji_enabled=bool(emoji_enabled),
-        full_model=full_model,
+        full_model=full_model, zone=zone,
     )
 
 
@@ -456,11 +458,12 @@ def build_cop_low_message(
     language: str | None = None,
     emoji_enabled: bool = True,
     full_model: str = "",
+    zone: tzinfo | None = None,
 ) -> str:
     """Bilingual low-COP report (Batch 37)."""
     return build_cop_low_report(
         cop, samples, language=(language or 'en'), emoji_enabled=bool(emoji_enabled),
-        full_model=full_model,
+        full_model=full_model, zone=zone,
     )
 
 async def async_send_notification(

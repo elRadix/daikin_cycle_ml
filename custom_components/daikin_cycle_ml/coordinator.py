@@ -5874,7 +5874,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         ds = _get_datasheet(getattr(self, "_datasheet_merged", {}), model)
         top, source = _model_profile.max_speed_reference(
             ds, getattr(self, "_model_profile", None), model, getattr(self, "_rps_learned", None))
-        res = {**_hmax_learning.learn_hmax(rows, top), "rps_max_source": source}
+        zone = ha_timezone(getattr(self, "hass", None))
+        # Learned days are Home Assistant days, not the host clock's.
+        res = {**_hmax_learning.learn_hmax(rows, top, localtime=lambda ts: datetime.datetime.fromtimestamp(ts, zone).timetuple()),
+               "rps_max_source": source}
         setter = getattr(db, "async_set_model_state", None)
         if setter is not None:
             await setter("hmax_learned", {**res, "updated_ts": now})
@@ -6477,7 +6480,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             float(cop), int(samples),
             language=self._notify_language(),
             emoji_enabled=bool(self.options.get('notify_emoji_enabled', True)),
-         full_model=self._notify_full_model)
+         full_model=self._notify_full_model, zone=ha_timezone(getattr(self, "hass", None)))
         alert = SimpleNamespace(
             persistent=bool(self.options.get("persistent_enabled", True)),
             message=msg,
@@ -6528,7 +6531,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             cache,
             language=self._notify_language(),
             emoji_enabled=bool(self.options.get('notify_emoji_enabled', True)),
-         full_model=self._notify_full_model)
+         full_model=self._notify_full_model, zone=ha_timezone(getattr(self, "hass", None)))
         alert = SimpleNamespace(
             persistent=bool(self.options.get("persistent_enabled", True)),
             message=msg,
@@ -8195,7 +8198,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         lang = self._notify_language(opts)
         msg = build_status_message(
             snap_dict, emoji_enabled=emoji, language=lang,
-            full_model=self._notify_full_model,
+            full_model=self._notify_full_model, zone=ha_timezone(getattr(self, "hass", None)),
         )
 
         try:
@@ -8731,7 +8734,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 COP_LOW_THRESHOLD - TEST_ALERT_DELTA, 8,
                 language=self._notify_language(opts),
                 emoji_enabled=bool(opts.get("notify_emoji_enabled", True)),
-             full_model=self._notify_full_model)
+             full_model=self._notify_full_model, zone=ha_timezone(getattr(self, "hass", None)))
             spec = AlertSpec(
                 alert_type="cop_low",
                 severity="warning",
@@ -8755,7 +8758,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 fake,
                 language=self._notify_language(opts),
                 emoji_enabled=bool(opts.get("notify_emoji_enabled", True)),
-             full_model=self._notify_full_model)
+             full_model=self._notify_full_model, zone=ha_timezone(getattr(self, "hass", None)))
             spec = AlertSpec(
                 alert_type="stooklijn_advies",
                 severity="warning",
@@ -8834,7 +8837,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             msg = build_rich_alert(
                 bkey, severity, ctx,
                 language=lang, emoji_enabled=emoji,
-             full_model=self._notify_full_model)
+             full_model=self._notify_full_model, zone=zone)
             spec = AlertSpec(
                 alert_type=alert_type,
                 severity=severity,
@@ -8850,7 +8853,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             cop_msg = build_cop_low_report(
                 COP_LOW_THRESHOLD - TEST_ALERT_DELTA, 8,
                 language=lang, emoji_enabled=emoji,
-             full_model=self._notify_full_model)
+             full_model=self._notify_full_model, zone=zone)
             await self._emit_alert(AlertSpec(
                 alert_type="cop_low", severity="warning",
                 message=cop_msg,
@@ -8868,7 +8871,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 "betrouwbaarheid": 0.75,
                 "samples": 42,
             }
-            stook_msg = build_stooklijn_report(fake_stook, language=lang, emoji_enabled=emoji, full_model=self._notify_full_model)
+            stook_msg = build_stooklijn_report(fake_stook, language=lang, emoji_enabled=emoji, full_model=self._notify_full_model, zone=zone)
             await self._emit_alert(AlertSpec(
                 alert_type="stooklijn_advies", severity="warning",
                 message=stook_msg,

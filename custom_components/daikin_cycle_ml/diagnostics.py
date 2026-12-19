@@ -8,6 +8,7 @@ import sqlite3
 import sys
 import time
 from collections.abc import Mapping
+from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import (
     Any,
@@ -27,6 +28,7 @@ from .const import (
 )
 from .coordinator import DaikinCycleMLConfigEntry
 from .engine.model_catalog import model_check
+from .ha_clock import ha_timezone
 from .engine.p1p2 import role_entity_prefix
 from .engine.thermal import _flow_dt_kw, dt_from_attrs, flow_from_attrs
 from .engine.timer_health import latest_source_report
@@ -108,10 +110,15 @@ _BUILDING_KEYS = ("outdoor_mean", "indoor_mean", "indoor_source", "indoor_drift"
                   "heat_sh_signed_kwh", "heat_sh_s", "sun_h", "coverage", "degree_days")
 
 
-async def _building_last7(conn: Any) -> list[dict[str, Any]]:
+def _local_days(zone: tzinfo, back: int) -> tuple[str, str]:
+    """Home Assistant's day keys (not the host clock): `back` days ago and today."""
+    today = datetime.now(zone).date()
+    return (today - timedelta(days=back)).isoformat(), today.isoformat()
+
+
+async def _building_last7(conn: Any, zone: tzinfo) -> list[dict[str, Any]]:
     """#495: the building's day values of the last seven days (all modes)."""
-    today = time.strftime("%Y-%m-%d")
-    first = time.strftime("%Y-%m-%d", time.localtime(time.time() - 7 * 86400))
+    first, today = _local_days(zone, 7)
     rows = await _report_store.fetch_days(conn, first, today, mode="all")
     return [{"day": r["day"], **{k: (r.get("data") or {}).get(k) for k in _BUILDING_KEYS}}
             for r in rows]
@@ -135,11 +142,11 @@ def _forecast_models(coord: Any) -> dict[str, Any] | None:
             "weather": {k: (getattr(coord, "_weather", None) or {}).get(k) for k in ("entity", "ts", "ok_ts", "error")}}
 
 
-async def _expect_last14(conn: Any) -> list[dict[str, Any]]:
+async def _expect_last14(conn: Any, zone: tzinfo) -> list[dict[str, Any]]:
     """#547: each recent day's expected values and why a day was not judged
     (the failed checks of the whole day and per mode)."""
-    first = time.strftime("%Y-%m-%d", time.localtime(time.time() - 14 * 86400))
-    rows = await _report_store.fetch_days(conn, first, time.strftime("%Y-%m-%d"))
+    first, today = _local_days(zone, 14)
+    rows = await _report_store.fetch_days(conn, first, today)
     by_day: dict[str, dict[str, Any]] = {}
     for r in rows:
         d = by_day.setdefault(r["day"], {"day": r["day"], "checks": {}})
@@ -167,9 +174,10 @@ async def _reports_summary(coord: Any) -> dict[str, Any]:
         out["state"] = await db.async_get_model_state(REPORTS_STATE_KEY)
         out["backfill"] = await db.async_get_model_state(REPORTS_BACKFILL_MARKER)
         out["counts"] = await _report_store.counts(db._require())
-        out["building_day_last7"] = await _building_last7(db._require())  # #495
+        zone = ha_timezone(getattr(coord, "hass", None))
+        out["building_day_last7"] = await _building_last7(db._require(), zone)  # #495
         out["forecast_models"] = _forecast_models(coord)  # #547
-        out["expect_last14"] = await _expect_last14(db._require())  # #547
+        out["expect_last14"] = await _expect_last14(db._require(), zone)  # #547
     except Exception:
         _LOGGER.debug("diagnostics: period reports failed")
     return out
