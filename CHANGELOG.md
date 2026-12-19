@@ -65,6 +65,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- COP samples record where their power comes from (meter or derived from
+  the COP) and whether the meter readings were steady, instead of marking
+  every sample stable. Data migration v38 adds the columns; older samples
+  keep their values and count as unknown. The EMHASS COP model only uses
+  metered, steady samples with water-side heat; max-heat learning and the
+  minimum-heat fit require measured flow (#1222).
 - The k-means retrain alert shows its last successful run on Home
   Assistant's clock instead of the host clock (#1379).
 - Notifications, the diagnostics day windows and the max heat learning
@@ -158,6 +164,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- tests/test_1222_cop_provenance.py: power basis and observed stability on
+  stored samples, data migration v38, water-side heat guards and the offline
+  evidence labels (#1222).
 - tests/test_1379_ha_timezone.py: host clock on UTC, Home Assistant on
   Europe/Brussels; messages, greeting, diagnostics windows and hmax days
   follow Home Assistant's zone (#1379).

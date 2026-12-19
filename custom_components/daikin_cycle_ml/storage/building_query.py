@@ -15,6 +15,7 @@ from ..engine import day_expect as de
 from ..engine import heat_loss as hl
 from ..engine import period_reports as pr
 from . import reports as store
+from .cop_provenance import INDEPENDENT_HEAT
 from .report_builder import capacity_k
 
 WINDOWS = (("week", 7), ("month", 30))
@@ -129,7 +130,7 @@ async def pmin(conn: Any, today: str, rps_min: float | None, days: int = HEAT_LO
     cur = await conn.execute(
         "SELECT outdoor, thermal_kw, rps FROM cop_samples WHERE ts >= ? AND mode = 'heating' "
         "AND COALESCE(boiler_active, 0) = 0 AND COALESCE(buh_active, 0) = 0 "
-        "AND thermal_kw > 0 AND rps > 0 AND outdoor IS NOT NULL", (since,))
+        f"AND {INDEPENDENT_HEAT} AND rps > 0 AND outdoor IS NOT NULL", (since,))  # #1222
     rows = [(float(o), float(k), float(r)) for o, k, r in await cur.fetchall()]
     if not rows:
         return None

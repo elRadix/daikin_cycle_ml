@@ -25,6 +25,7 @@ from .emhass_bridge import Bridge
 from .emhass_history import History
 from .emhass_setup import settings
 from .entity import DaikinCycleMLEntity
+from .storage.cop_provenance import INDEPENDENT_HEAT, STEADY_METER
 from .plan_builder import band_k
 from .temperature_sensor import temperature_to_celsius
 
@@ -195,10 +196,12 @@ def export(coordinator: DaikinCycleMLCoordinator, now: float,
 async def _load_model(c: DaikinCycleMLCoordinator, now: float) -> dict[str, Any] | None:
     # Meter-powered COP pairs only. No raw history is exposed, and the
     # enabled sensor is the only caller. A missing table is not created here.
+    # #1222: the legacy power_stable flag was 1 on every source sample; only
+    # observed similar meter readings and measured water-side heat qualify.
     async with c.db._require().execute(
         "SELECT outdoor, lwt, cop, power_w FROM cop_samples "
         "WHERE ts >= ? AND ts <= ? AND source = 'interval' AND mode = 'heating' "
-        "AND cop_source = 'computed_power_meter' AND power_stable = 1 "
+        f"AND cop_source = 'computed_power_meter' AND {STEADY_METER} AND {INDEPENDENT_HEAT} "
         "AND is_transition_artifact = 0 AND is_reconstructed = 0 AND boiler_active = 0 AND buh_active = 0 "
         "ORDER BY ts DESC LIMIT ?", (now - _DAYS * 86400, now, _MAX_ROWS)
     ) as cur:

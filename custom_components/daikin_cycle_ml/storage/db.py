@@ -23,6 +23,7 @@ from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..engine.physics import COP_FLOOR
 from ..ml.features import VECTOR_LEN, extract_feature_vector
 from . import reports as report_dates
+from .cop_provenance import INDEPENDENT_HEAT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -124,6 +125,11 @@ def _safe_float_or_none(
     if hi is not None and f > hi:
         return None
     return f
+
+
+def _safe_label(v: Any, allowed: tuple[str, ...]) -> str | None:
+    """#1222: a known provenance label, else NULL (unknown)."""
+    return v if isinstance(v, str) and v in allowed else None
 
 
 def _safe_bool_int(v: Any) -> int:
@@ -2877,6 +2883,14 @@ class CycleDB:
         _LOGGER.info("v34 migration (sample heat / power / speed): %s", stats)
         return stats
 
+    async def async_migrate_to_v38(self) -> dict[str, Any]:
+        """#1222: power basis and observed stability columns; older samples
+        stay unknown (their legacy power_stable flag never qualifies them)."""
+        from .cop_provenance import migrate_v38
+        stats = await migrate_v38(self)
+        _LOGGER.info("v38 migration (COP sample power provenance): %s", stats)
+        return stats
+
     async def async_hmax_samples(self, since_ts: float) -> list[tuple[Any, ...]] | None:
         """#473: (ts, outdoor, water, thermal_kw, rps, is_reconstructed) of
         heating samples with heat and speed, for learning the maximum heat.
@@ -2889,7 +2903,8 @@ class CycleDB:
             cur = await self._conn.execute(
                 "SELECT ts, outdoor, COALESCE(lwt, r1t), thermal_kw, rps, "
                 "COALESCE(is_reconstructed, 0) FROM cop_samples "
-                "WHERE ts >= ? AND mode = 'heating' AND thermal_kw > 0 AND rps > 0 "
+                # #1222: measured water-side heat only (flow and a positive dT)
+                f"WHERE ts >= ? AND mode = 'heating' AND {INDEPENDENT_HEAT} AND rps > 0 "
                 "AND COALESCE(is_transition_artifact, 0) = 0 AND COALESCE(boiler_active, 0) = 0",
                 (float(since_ts),),
             )
@@ -4001,7 +4016,9 @@ class CycleDB:
             "power_w REAL,"
             "rps REAL,"
             "is_reconstructed INTEGER DEFAULT 0,"
-            "buh_active INTEGER DEFAULT 0)"
+            "buh_active INTEGER DEFAULT 0,"
+            "power_basis TEXT,"
+            "power_stability TEXT)"
         )
         # Issue #218 (Block B): self-healing for pre-v22 DBs.
         # If table already existed without boiler_active, add it now.
@@ -4023,7 +4040,9 @@ class CycleDB:
         for _col, _typ in (("thermal_kw", "REAL"), ("power_w", "REAL"), ("rps", "REAL"),
                            ("is_reconstructed", "INTEGER DEFAULT 0"), ("cop_source", "TEXT"),
                            # #239: backup heater on when the sample was taken
-                           ("buh_active", "INTEGER DEFAULT 0")):
+                           ("buh_active", "INTEGER DEFAULT 0"),
+                           # #1222: power basis and observed stability (NULL = unknown)
+                           ("power_basis", "TEXT"), ("power_stability", "TEXT")):
             if _col not in _cols:
                 await conn.execute(f"ALTER TABLE cop_samples ADD COLUMN {_col} {_typ}")
         await conn.execute(
@@ -4237,8 +4256,9 @@ class CycleDB:
             "INSERT INTO cop_samples "
             "(ts, cop, lwt, outdoor, r1t, r4t, flow_lmin, "
             "power_stable, mode, source, cop_source, boiler_active, boiler_mode, "
-            "is_transition_artifact, thermal_kw, power_w, rps, buh_active) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "is_transition_artifact, thermal_kw, power_w, rps, buh_active, "
+            "power_basis, power_stability) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 float(sample["ts"]),
                 float(sample["cop"]),
@@ -4258,6 +4278,8 @@ class CycleDB:
                 _safe_float_or_none(sample.get("power_w"), lo=0.0, hi=30000.0),
                 _safe_float_or_none(sample.get("rps"), lo=0.0, hi=250.0),
                 _safe_bool_int(sample.get("buh_active")),
+                _safe_label(sample.get("power_basis"), ("meter", "from_cop")),
+                _safe_label(sample.get("power_stability"), ("similar_endpoints", "step", "unknown")),
             ),
         )
 

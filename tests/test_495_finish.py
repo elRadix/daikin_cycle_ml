@@ -150,8 +150,9 @@ def test_pmin_fit_and_turnover():
 
 async def _samples(conn, rows):
     for ts, outdoor, kw, rps, mode in rows:
-        await conn.execute("INSERT INTO cop_samples (ts, cop, mode, outdoor, thermal_kw, rps) VALUES (?,?,?,?,?,?)",
-                           (ts, 4.0, mode, outdoor, kw, rps))
+        # #1222: production stores thermal_kw only with a measured flow
+        await conn.execute("INSERT INTO cop_samples (ts, cop, mode, outdoor, flow_lmin, thermal_kw, rps) "
+                           "VALUES (?,?,?,?,15.0,?,?)", (ts, 4.0, mode, outdoor, kw, rps))
 
 
 async def test_pmin_from_the_samples_and_the_refresh(tmp_path):
