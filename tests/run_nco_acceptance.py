@@ -20,6 +20,11 @@ class Evidence:
                 self.routes[item.nodeid] = tuple(item.callspec.params[key] for key in
                                                  ("name", "backend", "role", "mode", "timeout"))
 
+    def pytest_collectreport(self, report):
+        # Collection skips never produce a test item or a runtest report.
+        if report.skipped:
+            self.skipped.add(report.nodeid)
+
     def pytest_runtest_logreport(self, report):
         if report.skipped:
             self.skipped.add(report.nodeid)
