@@ -102,6 +102,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             request["values"]["strategy"] = "extra"
         await command("save_profile", **dict(request, mode="act"))
         state = await scan()
+        assert runtime.status["requested_modes"][name] == "act"
         assert not trim
         if name != GUARD:
             assert name in runtime.live.routes, (state,runtime.status)

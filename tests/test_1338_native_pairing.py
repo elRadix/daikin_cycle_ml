@@ -248,3 +248,23 @@ async def test_removal_invalidates_other_open_confirmations(hass):
     with pytest.raises(Blocked, match="review_required"):
         await administer(hass, entry, "owner", pending)
     assert (await administer(hass, entry, "owner", {"action": "list"}))["routes"] == []
+
+
+@pytest.mark.parametrize("collision", ["source", "alternative"])
+async def test_serial_alias_blocks_pending_pairing_and_invalidates_saved_review(hass, collision):
+    entry, primary, _ = _setup(hass)
+    cloud, _, pick = _onecta(hass)
+    devices = dr.async_get(hass)
+    endpoint = primary if collision == "source" else cloud
+    devices.async_update_device(endpoint[1].id, serial_number="Pump-87")
+    await administer(hass, entry, "owner", await _choose(hass, entry, pick))
+    pending = await _choose(hass, entry, pick)
+    other = _device(hass, "mqtt", "second")
+    sensor = _role(hass, other, "sensor", "second_lwt")
+    devices.async_update_device(other[1].id, serial_number="pump-87")
+    MockConfigEntry(domain=DOMAIN, data=dict(source_type="monolithic", source_sensor=sensor)).add_to_hass(hass)
+    with pytest.raises(Blocked, match="another_installation_uses_route"):
+        await administer(hass, entry, "owner", pending)
+    saved = await administer(hass, entry, "owner", {"action": "list"})
+    assert saved["routes"][0]["status"] == "review_required"
+    assert not saved["routes"][0]["can_write"]

@@ -156,6 +156,7 @@ async def test_upgrade_takeover_and_restart(hass, tmp_path, monkeypatch, freezer
         assert await t.report(INITIAL) == "native"
         assert await t.report(INITIAL) == "waiting_readback"
         assert t.runtime.status["migration_phases"][SUN] == "readback_pending"
+        assert SUN not in t.runtime.status["requested_modes"]
         # One writer: the original is off before the first native write.
         assert t.writes == [("automation.turn_off", "on"), ("number.set_value", "off")]
         await t.report(DESIRED)

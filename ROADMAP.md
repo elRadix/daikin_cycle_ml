@@ -1,7 +1,7 @@
 # Roadmap — Daikin Cycle ML
 
-**Current version:** 1.40.1 (released 2026-12-07)
-**Last updated:** 2026-12-07
+**Stable baseline** 1.41.1 · **Beta baseline** 2.0.0-beta.8
+**Last updated** 2026-12-19
 **Maintainer:** elRadix
 
 Section 0 is the active programme. Sections 1 to 7 are the 2026-09
@@ -19,9 +19,37 @@ Live order, checklists and status: issue
 [#653](https://github.com/elRadix/daikin_cycle_ml/issues/653). Each
 tracker keeps its own design; #653 sets the order and the architecture.
 
-**Start:** M0 step 1, the fail-safe release (#646 §1). The current
-blueprints already write to the heat pump, and nothing restores a
-changed value yet.
+### Native Control and Planning
+
+[Native programme #1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086)
+and [acceptance tracker #1355](https://github.com/elRadix/daikin_cycle_ml/issues/1355)
+track the transition to the built-in Planner & Control card. Start with
+monitoring. Use the [route matrix](docs/roadmap/NC_CAPABILITY_MATRIX.md)
+to check the installed model, main zone, actuator and independent feedback.
+
+| Area | Software evidence | Remaining decision |
+| --- | --- | --- |
+| NC0 execution | Durable intent, independent readback and controlled return | Verify each installed route |
+| NC1 setup | Per-function settings, device checks and ownership conflicts | Confirm physical pairing and backup access |
+| NC2 Comfort Trim | Supervised adjustment and return, Ask and Act simulations | Measure actual response and restoration |
+| NC3 additional functions | HA service replays and interrupted ownership tests | Verify model and firmware limits, keep hybrid source selection advisory |
+| NC4 planning | Rolling day, tank and solar reservations, tariff and defrost checks | Validate forecast errors and matched metered outcomes |
+| NC5 upgrades | Installed release replay, retirement checks and rollback simulation | Confirm exclusive editing and handback before removing any managed original |
+
+### Operating rules
+
+1. Off and Advise send no equipment commands. Ask requires approval for
+   each effect. Act needs an explicit mandate and current route evidence.
+   Observation-based functions need a backtest, 14 days of observation and
+   direction checks. Curve sync has separate model and interval gates.
+2. Reserve the actuator before a change. Recheck current data, owner and
+   return budget. Resolve uncertain delivery before issuing another command.
+3. Preserve the existing configuration for recovery. Never infer control
+   rights from matching entity names or an imported settings copy.
+4. Keep observed comparisons separate from estimated plan savings. Report
+   negative results and withhold comparisons with incomplete evidence.
+
+### Historical milestone sequence
 
 | Milestone | Content | Trackers |
 |---|---|---|
@@ -34,41 +62,6 @@ changed value yet.
 | M6 Cheap hours | Prices, cost report, planner, blueprint | #643 |
 | M7 Hybrid price switch | Heat cost, advice, blueprint | #644 |
 | M8 Wider | Zones, cooling, schedule write, act mode for hot water | #646 #642 #651 #652 |
-
-Independent, any time: #631, #632.
-
-### Principles
-
-1. Measure, then advise, then act. No blueprint writes before its
-   advice has run in advise mode with a shadow score (#645).
-2. Safety before features: every write goes through one registry
-   (held value, value to return to, write budget, priority; #646).
-3. One contract: blueprints use `report_action` (advice, action,
-   release); cards and automations read sensors only.
-4. Honest numbers: measured, modelled or estimated, against a
-   reference frozen when control starts (#639). Losses are shown.
-5. Adaptive UI: nothing is shown for a feature that is not set up or
-   not reporting (#652).
-6. Real data in tests (R397, R398, R400).
-
-### Layers (dependencies point down only)
-
-| Layer | Holds |
-|---|---|
-| Inputs | Source attributes, home profile (Energy section), options |
-| Engine (`engine/`, no HA imports) | Tank model, planner, savings methods, advice scoring, reference model |
-| Storage (`storage/db.py`, numbered migrations) | Tank samples, control savings, advice records, frozen reference |
-| Control (`engine/control_tracker.py`) | Held values + restore, write budget, priority, readiness, backtest |
-| Coordinator | Wiring only: tick, nightly rollup, restore on start |
-| Sensors | `plan`, `savings`, `dhw_usage`, `control`; growing attributes unrecorded (R401) |
-| Presentation | Planner card, Reports Savings tab, Efficiency Control tab, blueprints |
-
-### Gates
-
-- A milestone starts when the previous milestone's integration steps
-  have merged; card steps may trail by one milestone.
-- A blueprint gets Act only after readiness is complete, a backtest is
-  shown and at least 14 days in Advise with a shadow score.
 
 ---
 
