@@ -63,3 +63,19 @@ def test_defrost_schedule(monkeypatch):
     assert defrost_delay(day,0) and not defrost_delay(day,1801)
     assert not defrost_delay(dict(day, now=3600),3600)
     assert decide(native(SUN), day=day, advice={SUN:1})["decisions"][SUN] == "defrost_rescheduled"
+
+
+def test_rolling_veto():
+    from custom_components.daikin_cycle_ml.native_decisions import rolling_priority, PRICE
+    roll = dict(start=10, now=10, tank_reservations=[100],
+                actions=[dict(kind="solar_boost", start=20, end=50)],
+                defrost_shift=dict(modeled_input_reduction_kwh=.1, reduced_hours=[10]))
+    day = dict(rolling=roll)
+    assert defrost_delay(day, 30)
+    assert rolling_priority(day, 30, 101, PRICE) == "hot_water_priority"
+    assert rolling_priority(day, 30, 100, PRICE) == "solar_priority"
+    assert not rolling_priority(day, 30, 100, SUN)
+    assert not rolling_priority(day, 2000, 3000, PRICE)
+    roll["tank_reservations"] = [0]
+    assert decide(native(SUN), day=dict(rolling=dict(roll, start=0, defrost_shift=None)),
+                  advice={SUN:1})["decisions"][SUN] == "hot_water_priority"

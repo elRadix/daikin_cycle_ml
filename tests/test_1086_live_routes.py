@@ -260,6 +260,8 @@ async def test_feedback_and_model_guards(hass, tmp_path, freezer):
         "reduced_hours":[now], "modeled_input_reduction_kwh":.2}))
     signal = dict(s.cycle.attributes["automation"], dhw_boost={"want":False}, dhw_move={})
     assert window(s.item, risk, signal, target, now, 100, s.coordinator).veto == "defrost_rescheduled"
+    reserved = replace(c, day=dict(c.day, rolling={"start":now,"tank_reservations":[now]}))
+    assert window(s.item, reserved, signal, target, now, 100, s.coordinator).veto == "hot_water_priority"
     auto = dict(s.cycle.attributes["automation"], dhw_boost={"want":True})
     assert window(s.item, c, auto, target, now, 100, s.coordinator).veto == "hot_water_priority"
     s.coordinator.dhw_usage["comfort_plan"]["status"] = "low"
