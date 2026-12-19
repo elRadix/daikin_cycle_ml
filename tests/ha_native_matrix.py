@@ -162,6 +162,16 @@ async def test_control(
                     await reload_entry(2)
                 await refresh(21)
                 await pair()
+                # Keep the last reading available while the signed observation
+                # expires. A disconnected sensor is a separate failure below.
+                with monitor.incident("stale"):
+                    freezer.tick(121)
+                    assert hass.states.get(sensor).state not in ("unknown", "unavailable")
+                    assert (await panel())["supervised"]["status"] == "NO-GO"
+                    assert len(writes) == 2 and await device.read() == device.baseline
+                    await refresh(21)
+                    await pair()
+                    assert (await panel())["supervised"]["reading"] == device.baseline
                 with monitor.incident("outage"):
                     hass.states.async_set(sensor, "unavailable")
                     freezer.tick(121)

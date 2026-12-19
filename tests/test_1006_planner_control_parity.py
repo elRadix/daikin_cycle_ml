@@ -344,6 +344,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
             const unlinked={supervised:{status:"NO-GO",missing:["route"]},
               autonomous:{status:"NO-GO",missing:["route"]},removal:{status:"NO-GO",missing:["owner"]},originals:{}};
             return {entry,checked:100,backends:{espaltherma_v2:unlinked,onecta:unlinked,p1p2:{
+            trials:{solar_boost:{mode:"act",cycles:2,expires:220,missing:["stale"],equipment:false},
+              smart_hot_water:{mode:"ask",cycles:9,expires:99,missing:[],equipment:true}},
             attribution:{solar_boost:{matched:1,comparisons:[{
               baseline_start:1796913600,applied_at:1797000000,restored_at:1797000900,
               actual_room_mean_c:21,baseline_room_mean_c:20.9,actual_cost:1.75,baseline_cost:1,
@@ -383,6 +385,10 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     }[language];
     const gate = k => field.locator('[data-field-gate="'+k+'"]');
     await gate("supervised").waitFor();
+    const trial=field.locator('[data-pc-trial="solar_boost"]');
+    assert.match(await trial.innerText(),/· 2/);
+    assert.doesNotMatch(await trial.innerText(),/undefined|NO-GO|stale/);
+    assert.doesNotMatch(await field.locator('[data-pc-trial="smart_hot_water"]').innerText(),/· 9/);
     assert.match(await field.locator('[data-pc-outcome="solar_boost"]').innerText(), /-0[.,]75/);
     assert.doesNotMatch(await field.locator('[data-pc-outcome="smart_hot_water"]').innerText(), /null|NaN|0[.,]00/);
     const outcome=field.locator('[data-pc-outcome="solar_boost"]');

@@ -17,7 +17,7 @@ from .native_provider import Provider, require
 from .native_savings import attribute, cycles as saved_cycles
 
 HISTORY = "native.field.cycles.1"
-DRILLS = ("override", "outage", "restart", "stop")
+DRILLS = ("override", "outage", "restart", "stop", "stale")
 PHASES = ["disabling", "native", "deleting", "removed", "recreating", "handback_pending", "enabling", "restored"]
 
 
@@ -109,11 +109,28 @@ def current(runtime: Any, name: str, binding: str, pins: dict[str, Any]) -> tupl
     return sample, since, expires
 
 
+def route_cycles(journal: Journal, name: str, live: Evidence, since: float) -> int:
+    """Count complete non-overlapping cycles for one exact route and mode."""
+    _, _, state = record(journal, name, live)
+    expected = {"standalone": "standalone", "disabled": "native", "absent": "removed", "enabled": "restored"}
+    require(state.phase == expected.get(live.legacy) and not state.pending and not state.changes
+            and not state.count and live.permitted and live.drained and not live.stopping, "pending")
+    proposals = set()
+    for event in saved_cycles(journal, name, live.meter_pin):
+        if (event.get("complete") is True and event.get("mode") == live.mode
+                and event["binding"] == state.binding and event["measured"]
+                and since <= event["applied_at"] < event["measured"] <= live.meter_at):
+            proposals.add(event["proposal"])
+            since = event["measured"]
+    return len(proposals)
+
+
 async def review(runtime: Any) -> dict[str, Any]:
     """Report each configured route separately. Absence, ambiguity and errors fail closed."""
     require(runtime.current(), "runtime_offline")
     field = runtime.live.field
     pins = await refresh(runtime)
+    snapshots = field.samples.copy()
     result: dict[str, Any] = {backend: dict(supervised=decision(["route"]), autonomous=decision(["route"]),
                                            removal=decision(["owner"]), originals={}) for backend in SOURCES}
     run = runtime.hass.async_add_executor_job
@@ -131,11 +148,12 @@ async def review(runtime: Any) -> dict[str, Any]:
             site.measure()
             report = verify_trim(site)
             events = await run(history, runtime.journal, field.pins[FEATURE][1])
-            events = [e for e in events if since <= e["measured"] <= report.measured
+            events = [e for e in events if e.get("proposal") and e.get("applied_at")
+                      and since <= e["applied_at"] < e["measured"] <= report.measured
                       and e["before"] == e["restored"] and e["before"] != e["requested"]]
             if getattr(report, "meter_windows", ()):
                 group["attribution"] = {FEATURE: attribute(events, list(report.meter_windows), report.measured)}
-            cycles = sum(e["unattended"] for e in events)
+            cycles = len({e["proposal"] for e in events if e["unattended"]})
             missing = [k for k in DRILLS if dict(report.drills).get(k, 0) < since]
             if site.mode.value != "act":
                 missing.append("act")
@@ -150,7 +168,23 @@ async def review(runtime: Any) -> dict[str, Any]:
                                                "heating_protection", "write_budget", "waiting_for_independent_report") else "changed"
             group.update(supervised=decision([reason]), autonomous=decision([reason]))
     # Keep attribution independent from all qualification decisions.
-    for name, route in runtime.live.routes.items():
+    for name, route in list(runtime.live.routes.items()):
+        if route.backend in result and name in field.pins:
+            # Evidence is deliberately separate from write authorization and
+            # Comfort Trim readiness. Never export instance IDs or policy data.
+            trials = result[route.backend].setdefault("trials", {})
+            try:
+                sample, since, expires = current(runtime, name, route.binding, pins)
+                live = runtime.live.adapters[name].read()
+                require(live.device == route.binding and live.meter_pin == field.pins[name][1]
+                        and live.meter_at == sample.report.measured, "changed")
+                count = await run(route_cycles, runtime.journal, name, live, since)
+                drills = dict(sample.report.drills)
+                gaps = [k for k in DRILLS if drills.get(k, 0) < since]
+                trials[name] = dict(mode=live.mode, cycles=count, missing=gaps, expires=expires,
+                                    equipment="equipment" in pins[route.binding])
+            except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error):
+                trials[name] = dict(missing=["pending"])
         if getattr(getattr(field.samples.get(name), "report", None), "meter_windows", ()):
             try:
                 sample, since, _ = current(runtime, name, route.binding, pins)
@@ -175,14 +209,21 @@ async def review(runtime: Any) -> dict[str, Any]:
             archive = proof["archive"]
             editor = Managed(owner, live.entry, live.instance, live.scope, encode(archive["original"]), archive["digest"])
             require(not editor.pending() and editor.snapshot().state == "enabled"
-                    and since <= proof["started"] <= proof["restored"] <= time.time() and owner is field.owners.get(route.binding), "owner")
-            missing = [] if dict(sample.report.drills).get("edit_refused", 0) >= since else ["edit_refused"]
+                    and since <= proof["started"] <= proof["restored"] <= sample.report.measured and owner is field.owners.get(route.binding), "owner")
+            missing = [] if dict(sample.report.drills).get("edit_refused", 0) >= proof["restored"] else ["edit_refused"]
             originals[name] = decision(missing, restored=proof["restored"], expires=expires)
         except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error) as exc:
             originals[name] = decision([str(exc) if str(exc) in ("reports", "owner", "invalid_window") else "recovery"])
+    # Disk reads can outlive a policy change. Discard the whole snapshot
+    # rather than reporting results under a different inventory or sample.
+    require(await refresh(runtime) == pins and snapshots == field.samples, "field_changed")
     checked = time.time()
     for group in result.values():
         originals = group["originals"]
+        for trial in group.get("trials", {}).values():
+            if trial.get("expires", checked+1) <= checked:
+                trial.clear()
+                trial["missing"] = ["invalid_window"]
         # Journal reads for this or another route may outlive the sample.
         for item in (group["supervised"], group["autonomous"], *originals.values()):
             if "expires" in item and item["expires"] <= checked:

@@ -1,5 +1,10 @@
 # Model Compatibility
 
+A listed model or manufacturer performance record cannot establish
+write support. For each main-zone route, verify model, firmware, adapter,
+target and independent sensor against the [field inventory](roadmap/NC_DEVICE_REPORTS.md#field-inventory).
+Unknown combinations remain unqualified. ESPAltherma v1 is read-only.
+
 For firmware control support (not performance ratings), see [ESPAltherma v2 control compatibility](ESPALTHERMA_CONTROL_COMPATIBILITY.md).
 
 Which Daikin Altherma models work with Daikin Cycle ML, which ESPAltherma

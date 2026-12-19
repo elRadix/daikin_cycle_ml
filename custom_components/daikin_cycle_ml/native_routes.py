@@ -269,6 +269,12 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     veto = ""
     if name in (SUN, PRICE):
         veto = defer(c.day, water, now, dict(item.inputs)["max_room_c"], 0, chance.end-now, 1) or ""
+        from . import onecta_heating
+
+        schedule = onecta_heating.live(coordinator, now)
+        if (target.attributes.get("preset_mode") in ("away", "vacation")
+                or (schedule is not None and not schedule.permits(kind, max(now, chance.start), chance.end))):
+            veto = "heating_schedule"
         if degraded_signal(c.day, name):
             veto = "unverified_prediction"
         if name == PRICE and c.day.get("delayed_heat_advice"):

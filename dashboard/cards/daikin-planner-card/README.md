@@ -3,6 +3,12 @@
 Use the built-in plan to see what the heat pump did and what to do next.
 You can start without EMHASS and leave equipment control off.
 
+In **Control → Control readiness**, check the adapter and the verified
+returns for each reported function. Ask and Act have separate evidence.
+Comfort Trim readiness applies only to Trim. A missing count can indicate
+stale reports or an unresolved change. Check the [gateway evidence](../../../docs/roadmap/NC_DEVICE_REPORTS.md#field-inventory)
+before resuming. Legacy recovery has its own check.
+
 **[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
 
 ## Installation

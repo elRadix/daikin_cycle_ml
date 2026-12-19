@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.37.0] - Unreleased
+
+- Show verified returns for each reported function, missing incident tests
+  and unverified equipment identity. Explain schedule deferrals in all
+  four languages. Hide counts after the observation expires.
+
 ## [2.36.0] - Unreleased
 
 - Compare room temperature, heat, electricity, gas, solar use and estimated

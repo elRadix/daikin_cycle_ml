@@ -18,6 +18,11 @@ Once you see live readings, continue at [First hour](#4-first-hour).
 
 ## 1. Before you start
 
+For monitoring, keep control Off. To test a supported action, check the
+[route matrix](roadmap/NC_CAPABILITY_MATRIX.md), your local recovery
+method and the independent reporter first. Keep other functions Off.
+Control readiness shows the evidence for the selected installation.
+
 You need:
 
 - **Home Assistant** 2026.9 or newer;

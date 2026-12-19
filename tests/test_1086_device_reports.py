@@ -188,7 +188,7 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
     assert await s.scan() == "restored"
     assert len(calls) == 1 and len(owner.operations) == 2
     tick(s, freezer)
-    await s.call(await s.packet(4))
+    await s.call(await s.packet(4, drills={"edit_refused": s.pin["field_since"]}))
     assert (await retirement())["missing"] == ["edit_refused"]
     tick(s, freezer)
     await s.call(await s.packet(5, drills={"edit_refused": time.time()}))
@@ -212,6 +212,7 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
         checked = await review(s.runtime)
         assert checked["checked"] == expires
         group = checked["backends"][backend]
+        assert group["trials"][name] == {"missing": ["invalid_window"]}
         for gate in (group["originals"][name], group["removal"]):
             assert gate["status"] == "NO-GO" and gate["missing"] == ["invalid_window"]
 
@@ -326,7 +327,7 @@ async def check_signed_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_use
             hass.states.async_set(BUDGET, "80")
             await runtime.tracker._on_hold_check()
             await sample(17, baseline)
-            drills = {k: time.time() for k in ("override", "outage", "restart", "stop")}
+            drills = {k: time.time() for k in ("override", "outage", "restart", "stop", "stale")}
             await sample(18, baseline, drills=drills)
             check = await panel()
             assert check["autonomous"]["status"] == "GO", check

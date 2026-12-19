@@ -36,7 +36,11 @@ def confirmation(db: sqlite3.Connection, name: str, live: Any, prior: dict[str, 
         if prior["pending"] > 0 and prior["count"] == 0:
             events = [e for e in events if e["measured"]][-9:]
             events.append(dict(proposal=digest(encode([state.binding, state.revision, prior["sent"]])),
-                               applied_at=live.meter_at, measured=None, binding=state.binding))
+                               applied_at=live.meter_at, measured=None, binding=state.binding,
+                               mode=live.mode, complete=state.count == len(state.changes)))
+        elif (prior["pending"] > 0 and state.count == len(state.changes) and events
+              and events[-1]["binding"] == state.binding and not events[-1]["measured"]):
+            events[-1]["complete"] = True
         elif (prior["pending"] < 0 and not state.changes and events and not events[-1]["measured"]
               and events[-1]["binding"] == state.binding and live.meter_at > events[-1]["applied_at"]):
             events[-1]["measured"] = live.meter_at

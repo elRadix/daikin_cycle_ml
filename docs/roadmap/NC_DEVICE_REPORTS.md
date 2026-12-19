@@ -195,10 +195,11 @@ protection, ownership, readiness or recovery checks.
 | Incident | Independently observed outcome |
 | --- | --- |
 | `override` | Native control yielded to a manual change with no blind overwrite. |
+| `stale` | A visible reading aged beyond 120 seconds. New adjustments stayed blocked until fresh independent evidence returned. |
 | `outage` | Loss of communication blocked further adjustment and recovery reconciled the actual value. |
 | `restart` | An HA restart preserved obligations and no command was repeated. |
 | `stop` | Stop prevented another adjustment and the device and original owner were reconciled. |
-| `edit_refused` | The trusted configuration owner rejected an edit against a changed revision and preserved the change. |
+| `edit_refused` | The trusted configuration owner rejected an edit against a changed revision after handback and preserved the change. |
 
 These observations require instrumentation at the gateway or configuration
 owner. DCM cannot infer a safe outcome from silence or verify physical
@@ -210,7 +211,7 @@ the panel.
 - **Supervised** requires a current signed pair and the live Comfort Trim
   checks above. A pending command or recovery blocks a new trial.
 - **Autonomous** also requires Act, two completed signed Act cycles and
-  the four equipment incident outcomes in the field window. DCM records
+  the five equipment incident outcomes in the field window. DCM records
   the baseline, requested value, independently confirmed return, time,
   unit and journal revision when the return is reconciled. The private
   installation database retains at most ten returns. Ask and operator-led
@@ -317,3 +318,33 @@ in a multi-entry policy leaves ownership uncertain. Resolve conflicts while
 the equipment is under local control. Restore the original verified binding
 and obtain fresh reports before reconciling pending changes. Do not remove
 a journal or switch writers during recovery. Monitoring stays available.
+
+## Field inventory
+
+Pair each main-zone function separately. For a model-specific test, add
+the same `equipment` object to the local route policy and the independently
+observed signed packet. It contains exactly three nonempty strings of up
+to 96 characters. Use `model` for the installed pairing, `firmware` for
+the observed revision and `zone` set to `main`. Do not send serial numbers.
+The gateway must read the device inventory independently. Copying expected
+values from the policy cannot establish physical identity.
+
+If either side supplies inventory, both must match. Upgrade both ends
+with control stopped. A mismatch withdraws the previous observation.
+Changing the pin starts a new evidence series. Existing reporters without
+inventory can still report readings. Their results cannot establish
+model-specific support.
+
+The admin-only `field_status` response includes `backends[backend].trials`
+for signed function routes. A count requires the same policy, function,
+mode and binding, every requested step confirmed and the final baseline
+restored. An interrupted curve can be returned safely without qualifying
+a full curve cycle. Older records without completeness and mode evidence
+do not count. A pending transfer or stale observation withholds the count.
+Review signed observations locally. Do not publish packets or identifiers.
+
+Record the stale-reading incident separately from an outage. Confirm
+that visible but expired data blocks adjustment and that fresh readings
+restore monitoring safely. Never deliberately interrupt a live appliance.
+The check observes gateway events and reads the journal. It does not
+send a test command, provoke a fault or grant permission.
