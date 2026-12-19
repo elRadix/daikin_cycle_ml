@@ -252,9 +252,15 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
                      start=room_c if room_c < band[0] else target_c)
     if plan["infeasible"] or flat["infeasible"]:
         return {"ok": False, "reason": "infeasible"}
+    # Each step here is one hour. Weight COP by actual modeled electrical input.
+    electric = sum(plan["hp_kw"])
+    heat = sum(kw * cop for kw, cop in zip(plan["hp_kw"], plan["cop"], strict=True))
     save = flat["cost"] - plan["cost"]
     res: dict[str, Any] = {
         "ok": True, "saving_cost": round(save, 3),
+        "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
+        "compressor_heat_kwh": round(heat, 2),
+        "planned_cop": round(heat / electric, 2) if electric > 0 else None,
         "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
         "hp_plan": [{"ts": hours[k], "kw": round(v, 2)} for k, v in zip(ks, plan["hp_kw"], strict=True)],
         "room_plan": [{"ts": hours[k] + H, "v": round(v, 2)} for k, v in zip(ks, plan["trajectory"][1:], strict=True)],
@@ -400,6 +406,12 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
             actions.append({"kind": "solar_boost", "start": spl["start"], "end": spl["end"],
                             "green_kwh": spl["boost_kwh"], "heat_kwh": spl["heat_kwh"], "extra_k": spl["extra_k"],
                             "basis": "modelled"})
+    # Only count future, fully priced reheats. A missing slot is not zero demand.
+    remaining = [at for at in dhw.get("reheats") or [] if now <= at < end]
+    water_heat = None
+    if moves and len(moves) == len(remaining) and (dhw.get("heat_kwh") or 0) > 0:
+        water_heat = round(sum(float(dhw["heat_kwh"]) + float(dhw.get("loss_kw") or 0.0)
+                               * (item["planned"] - item["start"]) / H for item in moves), 2)
     planned = [a for a in actions if a["kind"] in ("dhw_reheat", "preheat", "coast", "solar_boost")]
     ahead = sorted((a for a in planned if a["end"] > now), key=lambda a: a["start"])
     saving_cost = sum(a.get("saving_cost") or 0.0 for a in moves) + (hp["saving_cost"] if hp and hp.get("actions") else 0.0)
@@ -409,6 +421,9 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         "price": price, "price_kind": inp.get("price_kind"), "solar": solar, "t_out": t_out,
         "tank": tank, "tank_plan": plan_tank, "spare": spare,
         **({"solar_plan_reason": solar_reason} if solar_reason else {}),
+        "estimates": {"heat_kwh": (hp or {}).get("compressor_heat_kwh"),
+                      "cop": (hp or {}).get("planned_cop"), "heating_cost": (hp or {}).get("plan_cost"),
+                      "dhw_kwh": water_heat},
         "hp_plan": (hp or {}).get("hp_plan") or [], "room_plan": (hp or {}).get("room_plan") or [],
         "house": None if hp is None else {k: hp.get(k) for k in ("ok", "reason", "saving_cost", "saving_kwh",
                                                                   "flat_cost", "plan_cost", "hp_max_kw", "solar_hours",
