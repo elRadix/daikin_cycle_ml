@@ -1,5 +1,11 @@
 # Changelog · Building card (native)
 
+## [1.7.1] - 2026-12-19
+
+### Added
+
+- German follows the Home Assistant language automatically. Set `language: de` to select it explicitly.
+
 ## [1.7.0] - 2026-12-05
 
 ### Added
