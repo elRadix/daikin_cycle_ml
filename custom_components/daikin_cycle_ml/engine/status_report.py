@@ -132,13 +132,14 @@ def _subtitle_line(ts: str, full_model: str, emoji_enabled: bool) -> str:
     return ts
 
 
-def build_status_report(snapshot: Mapping[str, Any], *, language: str = "en", emoji_enabled: bool = True, full_model: str = "") -> str:
+def build_status_report(snapshot: Mapping[str, Any], *, language: str = "en", emoji_enabled: bool = True, full_model: str = "",
+                        zone: _dt.tzinfo | None = None) -> str:
     """Assemble the rich multi-section status report."""
     if language not in LABELS:
         language = "en"
     L = LABELS[language]
     ML = MODE_LABELS.get(language, MODE_LABELS["en"])
-    now = _dt.datetime.now()
+    now = _dt.datetime.now(zone)
     bucket = hour_bucket(now.hour)
     head_e, header_text, signoff = GREETINGS[language][bucket]
     ts = now.strftime("%Y-%m-%d %H:%M")
@@ -237,7 +238,8 @@ def build_status_report(snapshot: Mapping[str, Any], *, language: str = "en", em
     return "\n".join(lines)
 
 
-def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: bool = True, full_model: str = "") -> str:
+def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: bool = True, full_model: str = "",
+                           zone: _dt.tzinfo | None = None) -> str:
     """Bilingual stooklijn advice report."""
     if not isinstance(cache, Mapping):
         cache = {}
@@ -277,7 +279,7 @@ def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: b
         samples = int(cache.get("samples") or 0)
     except (TypeError, ValueError):
         samples = 0
-    now = _dt.datetime.now()
+    now = _dt.datetime.now(zone)
     ts = now.strftime("%Y-%m-%d %H:%M")
     if emoji_enabled:
         lines = ["\U0001F4C9 Daikin Cycle ML \u2014 " + title,
@@ -298,7 +300,8 @@ def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: b
     return "\n".join(lines)
 
 
-def build_cop_low_report(cop: Any, samples: Any, *, language: str = "en", emoji_enabled: bool = True, full_model: str = "") -> str:
+def build_cop_low_report(cop: Any, samples: Any, *, language: str = "en", emoji_enabled: bool = True, full_model: str = "",
+                         zone: _dt.tzinfo | None = None) -> str:
     """Bilingual low-COP report."""
     is_nl = language == "nl"
     is_fr = language == "fr"
@@ -308,7 +311,7 @@ def build_cop_low_report(cop: Any, samples: Any, *, language: str = "en", emoji_
     lbl_cop = "COP"
     lbl_th = "Drempel" if is_nl else "Seuil" if is_fr else "Soglia" if is_it else "Threshold"
     lbl_smp = "\u00c9chantillons" if is_fr else "Campioni" if is_it else "Samples"
-    now = _dt.datetime.now()
+    now = _dt.datetime.now(zone)
     ts = now.strftime("%Y-%m-%d %H:%M")
     if emoji_enabled:
         lines = ["\U0001F4C9 Daikin Cycle ML \u2014 " + title,
@@ -552,7 +555,8 @@ ALERT_SCHEMA = {
 }
 
 
-def build_rich_alert(alert_type: str, severity: str, context: Mapping[str, Any], *, language: str = "en", emoji_enabled: bool = True, full_model: str = "") -> str:
+def build_rich_alert(alert_type: str, severity: str, context: Mapping[str, Any], *, language: str = "en", emoji_enabled: bool = True, full_model: str = "",
+                     zone: _dt.tzinfo | None = None) -> str:
     """Alert message for end users (#463).
 
     Title, level (no action needed / keep an eye on it / action needed),
@@ -570,7 +574,7 @@ def build_rich_alert(alert_type: str, severity: str, context: Mapping[str, Any],
         parts["level"] = _LEVEL_WATCH
         parts["level_text"] = _ALERT_TEXTS[lang].LEVELS[_LEVEL_WATCH]
     head_e = ALERT_TYPE_EMOJI.get(alert_type) or SEVERITY_EMOJI.get(severity, "") or "\U0001F514"
-    ts = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+    ts = _dt.datetime.now(zone).strftime("%Y-%m-%d %H:%M")
 
     def _e(emoji: str) -> str:
         return (emoji + " ") if emoji_enabled else ""

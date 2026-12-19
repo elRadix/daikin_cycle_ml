@@ -1,5 +1,37 @@
 # Changelog · Planner card (native)
 
+## [2.35.0] - Unreleased
+
+- Show requested and effective control modes and explain pending readback,
+  recovery and ownership conflicts for each function. Show matched meter
+  comparisons in the administrator's readiness view.
+
+## [2.34.0] - Unreleased
+
+- Native Ask shows its answer-before time and forecast end on Home
+  Assistant's clock (HH:MM), like the rest of Planner, not the browser's
+  (#1385).
+- Add a rolling 24-hour plan across midnight and daylight saving changes.
+  Reserve water and solar windows before discretionary heating. Compare
+  defrost-aware alternatives only where forecast and COP evidence qualify.
+
+## [2.33.0] - Unreleased
+
+- Show estimated heating cost, heat pump output, weighted COP, hot water
+  demand and comfort limits for remaining modeled slots. Missing estimates
+  stay unavailable. Selected hours show the share of comparable heating
+  cycles with defrost when the local forecast passes validation.
+
+## [2.32.0] - Unreleased
+
+- Show the paired adapter, last report age at refresh and reported write budget
+  in Control. Explain gateway setup, fixed rates, quiet hours and recovery.
+
+## [2.31.0] - Unreleased
+
+- Select Ask for Comfort Trim without importing a blueprint. Approve a
+  proposed change and its ordinary return separately in Control.
+
 ## [2.30.0] - Unreleased
 
 - Request, authorize and stop automatic control by function on a new installation.

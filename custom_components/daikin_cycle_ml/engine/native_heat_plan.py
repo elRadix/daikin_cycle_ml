@@ -316,3 +316,43 @@ def review_horizon(data: Horizon, now: float) -> Review:
     if advice.estimated is None or advice.estimated.reserve_shortfall_kwh > joint.EPS:
         return Review(data, "reserve_not_met")
     return Review(data, advice.reason if use_pv else "grid_only_" + advice.reason, proposal)
+
+
+@dataclass(frozen=True, slots=True)
+class SourceObservation:
+    """One metered source interval for a local shadow comparison only."""
+
+    frame: Frame
+    active: str
+    since: float
+    electricity: float
+    gas: float
+    efficiency: float
+    cop: float
+    target: float
+    verified_until: float
+    metered: bool
+    capacity_clear: bool
+    defrost_clear: bool
+
+
+def source_shadow(sample: SourceObservation, now: float, *, dwell_min: float, margin: float) -> str:
+    """Counterfactual preference only. No target, command, actuator permission or savings."""
+    f = sample.frame
+    cheaper = source_advice(f, now, electricity=sample.electricity, gas=sample.gas,
+                            efficiency=sample.efficiency, cop=sample.cop, verified=sample.metered)
+    if (not cheaper or sample.active not in ("heat_pump", "boiler") or not f.running
+            or not all(type(v) in (float, int) and isfinite(v) for v in (
+                dwell_min, margin, sample.target, sample.since, sample.verified_until))
+            or not 0 < dwell_min <= 1440 or not 0 < margin < 1
+            or not 0 <= sample.since <= f.observed <= now < sample.verified_until
+            or not 10 <= sample.target <= 30 or sample.electricity <= 0):
+        return "insufficient_evidence"
+    if sample.capacity_clear is not True or sample.defrost_clear is not True or f.room_c < sample.target:
+        return "manufacturer_priority"
+    if now - sample.since < dwell_min * 60:
+        return "minimum_dwell"
+    costs = {"heat_pump": sample.electricity / sample.cop, "boiler": sample.gas / sample.efficiency}
+    if costs[cheaper] >= costs[sample.active] * (1 - margin):
+        return "keep_source"
+    return cheaper

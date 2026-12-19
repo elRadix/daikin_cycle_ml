@@ -222,3 +222,26 @@ channels, current telemetry, readiness, service effects and operator
 observations. The dashboard test uses a simulated WebSocket. These checks
 exercise software behavior only. They cannot establish firmware behavior,
 physical independence of measurements or field rollout approval.
+
+### Review an alternative registered on another adapter
+
+P1/P2 and ESPAltherma MQTT identifiers identify the bridge; Onecta identifies
+the gateway. The same heat-pump model or a matching value is not proof that
+two adapters are wired to the same indoor unit, main zone or tank.
+
+In Home Assistant, open **Daikin Cycle ML → Configure → Alternative control
+routes**. An administrator can review an exactly selected actuator and a
+separate live feedback entity. The installer must physically confirm that
+both adapters serve the selected unit and zone. DCM saves the review with the
+specific registry identities and asks for a fresh review when those identities
+or feedback no longer agree. It won't reuse a registered device from another
+installation that has already claimed it.
+
+The review distinguishes a heating-curve offset in K, an absolute
+leaving-water target in °C, a hot-water target, and a hot-water boost mode.
+None substitutes for another merely because a different adapter can set it.
+A saved review is **not** a control preference, a commissioning result, or
+permission to issue a command. It does not modify the active adapter, the
+heat pump, or any Home Assistant automation. See
+[#1338](https://github.com/elRadix/daikin_cycle_ml/issues/1338) for the remaining
+standalone commissioning and cross-adapter ownership work.

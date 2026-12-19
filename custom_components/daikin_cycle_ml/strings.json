@@ -679,6 +679,30 @@
   },
   "options": {
     "step": {
+      "native_pairing": {
+        "title": "Alternative control routes",
+        "description": "Select the operation, the entity that would receive changes, and its separate feedback sensor. This review sends no commands.",
+        "data": {
+          "route": "Operation",
+          "target": "Control entity",
+          "feedback": "Independent feedback sensor"
+        },
+        "data_description": {
+          "route": "Choose the exact operation the adapter supports.",
+          "target": "Select the entity that would receive the command.",
+          "feedback": "Select separate feedback from the same adapter. Do not select the control entity again."
+        }
+      },
+      "native_pairing_confirm": {
+        "title": "Confirm the physical connection",
+        "description": "Control: {target}. Feedback: {feedback}. Confirm only after checking that this adapter is connected to this installation and main zone (or its hot-water tank). Saving does not enable control.",
+        "data": {
+          "same_physical_pump": "I verified the same heat pump and zone or tank"
+        },
+        "data_description": {
+          "same_physical_pump": "Confirm only after checking the adapter’s physical connection. This does not enable writes."
+        }
+      },
       "advanced": {
         "description": "Retention and database maintenance.",
         "sections": {
@@ -786,6 +810,7 @@
       "init": {
         "description": "Choose a section to edit.",
         "menu_option_descriptions": {
+          "native_pairing": "Review an Onecta or ESPAltherma v2 route without changing the active controller.",
           "advanced": "Retention, daily rollup, VACUUM",
           "cop_calc": "Supply phases and backup-heater power for COP",
           "device": "Sensors and cycle-detection thresholds",
@@ -801,6 +826,7 @@
           "emhass": "Connect EMHASS and compare heating plans with meter readings"
         },
         "menu_options": {
+          "native_pairing": "Alternative control routes",
           "advanced": "Advanced",
           "cop_calc": "COP calculation",
           "device": "Device",
@@ -1332,6 +1358,8 @@
       }
     },
     "error": {
+      "native_pairing_unverified": "DCM could not verify the selected entities and current feedback. Check the adapter, operation and sensor.",
+      "native_pairing_confirm_required": "Confirm the physical connection before saving.",
       "invalid_profile": "These values were not saved: {problem}",
       "trim_limits": "Check the step sizes and make sure the minimum water temperature does not exceed the maximum.",
       "emhass_shared_failed": "Check HTTPS, meter and one saved heat pump topology. Enrich needs a learned model.",
@@ -1339,12 +1367,21 @@
       "emhass_failed": "Check the HTTPS address, token, EMHASS 0.20.0, dedicated meter and settings. Sync requires an isolated optimizer with load 0 and 30-minute slots."
     },
     "abort": {
+      "native_pairing_expired": "The review expired or the entities changed. Start the review again.",
       "trim_unavailable": "No matching P1/P2 copy is available. Review Comfort Trim in Planner and check that the original automation and bridge are still available and unchanged.",
       "trim_changed": "Could not verify or save this copy. Reopen the preferences and check the current settings.",
       "emhass_changed": "Settings changed · review connection"
     }
   },
   "selector": {
+    "native_pairing_route": {
+      "options": {
+        "onecta-heating_offset": "Onecta · Heating curve offset",
+        "onecta-hot_water_boost": "Onecta · Hot-water boost",
+        "espaltherma_v2-heating_target": "ESPAltherma v2 · Leaving-water target",
+        "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Hot-water target"
+      }
+    },
     "alert_kind": {
       "options": {
         "all_alerts": "All alerts (test everything)",

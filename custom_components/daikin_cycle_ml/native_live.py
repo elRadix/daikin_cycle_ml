@@ -19,7 +19,8 @@ from .native_field import FieldProvider
 from .native_managed import Managed
 from .native_fleet import Evidence, Port, Services
 from .native_journal import encode
-from .native_profiles import GUARD, HOT, PRICE, SUN, ROOM, MILD
+from .native_profiles import GUARD, HOT, PRICE, SUN
+from .native_coordination import coupled
 from .native_provider import Blocked, require
 from . import emhass_loop
 from .native_routes import Route, bind, frame_for, fresh, observe, window
@@ -144,7 +145,7 @@ class Live:
         # Include discovered but unqualified legacy writers in the collision check.
         for name, route in self.routes.items():
             if any(other != name and (set(route.targets).intersection(peer.targets)
-                   or {name, other} == {ROOM, MILD}) for other, peer in self.routes.items()):
+                   or coupled(name, other)) for other, peer in self.routes.items()):
                 ports.pop(name, None)
                 errors[name] = "resource_in_use"
             if errors.get(name) in ("unsupported_operation", "feedback_disagrees", "untrusted_feedback", "competing_owner",
@@ -282,6 +283,8 @@ class Adapter:
                         generation=int(observed*1000000), approved=key, approved_at=approved,
                         return_due=proof.release or cancelled, rollback=proof.rollback,
                         editor_revision=revision, cleanup_reason=reason,
+                        meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
+                        meter_at=observed_device,
                         cleanup=proof.retire and self.editor is not None and not reason)
 
     def offer(self, key: str, change: Change, returning: bool) -> None:

@@ -108,3 +108,37 @@ async def test_legacy_history_disabled_missing_and_invalid_state(hass):
         assert disabled._effective_threshold(SHORT, 20) == 20
     finally:
         await db.async_close()
+
+
+async def test_close_waits_for_sqlite_worker_without_blocking_ha():
+    import asyncio
+    import threading
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    db = CycleDB(":memory:")
+    for _ in range(10):
+        await db.async_open()
+        worker = getattr(db._conn, "_thread", db._conn)
+        await db.async_close()
+        assert not worker.is_alive()
+        await db.async_close()
+
+    stop = threading.Event()
+    started = asyncio.Event()
+    worker = threading.Thread(target=stop.wait, args=(5,))
+    worker.start()
+    db._conn = SimpleNamespace(close=AsyncMock(side_effect=started.set), _thread=worker)
+    closing = asyncio.create_task(db.async_close())
+    try:
+        await started.wait()
+        assert worker.is_alive() and not closing.done()
+    finally:
+        stop.set()
+        await closing
+    assert not worker.is_alive()
+
+    # Future connection implementations may not expose a worker.
+    db._conn = SimpleNamespace(close=AsyncMock())
+    await db.async_close()
+    assert db._conn is None

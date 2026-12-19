@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from tests import test_652_planner_card as card
-from tests.test_1006_planner_control import CONTROL, SENSOR
+from tests.test_1006_planner_control import CONTROL, PLAN, SENSOR
 from tests.test_1006_planner_control_parity import _control_home
 from tests.test_native_cards_responsive import _playwright
 
@@ -27,7 +27,21 @@ def test_planner_setup_and_friendly_profile():
         migration_phases={"smart_hot_water": "legacy"},
     )
     fixture["states"][CONTROL]["attributes"]["blueprints"]["automation.smart_water"]["enabled"] = True
+    # The Control fixture alone has no hourly rows and would render the stale fallback.
+    plan = fixture["states"][PLAN]["attributes"]
+    fixture["config"] = {"currency": "EUR", "time_zone": "UTC"}
+    start = 1797292800  # 15 December 2026, UTC
+    plan.update(start=start, end=start+86400, now=start+28800, ts=start+28800)
+    plan["house"] = {"target_c": 20.5, "band_k": [.5, 1]}
+    plan["estimates"] = {"cop": 3.75, "heating_cost": 2.85, "heat_kwh": 44.5, "dhw_kwh": 4.2}
+    hours = [plan["start"] + 3600*i for i in range(24)]
+    plan["price"] = [dict(ts=ts, v=.24) for ts in hours]
+    plan["solar"] = [dict(ts=ts, kw=max(0, 3-abs(i-12)*.6)) for i, ts in enumerate(hours)]
+    plan["t_out"] = [dict(ts=ts, v=6, src="forecast") for ts in hours]
+    plan["actions"] = [dict(kind="preheat", start=hours[10], end=hours[12]),
+                       dict(kind="dhw_reheat", start=hours[13], end=hours[14], planned=hours[13], moved=False)]
     data = {
+        "now": plan["now"],
         "files": [str(card.FRONT / name) for name in [*card.FILES, "dcm-native-commission.js"]],
         "fixture": fixture,
         "control": CONTROL,
@@ -71,7 +85,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
             return {functionAct:1,revision:7,profiles:{[window.feature]:{
               fields:{}, values:{}, source:"native", scope:"current", eligibility:"verified_settings",
               mode, effective:enrolled ? mode : "advise", enrolled,
-              function:{targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
+              function:{backend:"onecta",sample_age:8,report_budget:72,targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
                         state:!enrolled ? "awaiting_consent" : mode === "ask" ? "ask_pending" : "monitoring"}
             }}};
           }
@@ -196,6 +210,10 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(await p.locator('[data-pc-disclosure="legacy"],[data-pc-blueprint],[data-pc-handoff]').count(),0);
       await edit.click();
       await editor.getByRole("heading", {name:"Comfortbijsturing",exact:true}).waitFor();
+      const trimAsk = editor.getByRole("button",{name:"Vragen",exact:true});
+      await trimAsk.click();
+      assert.equal(await trimAsk.getAttribute("aria-pressed"),"true");
+      assert(!await p.evaluate(() => calls.some(m => m.action === "select_ask")));
       await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
       await editor.getByText(/14 dagen advies/).waitFor();
       assert.equal(await editor.getByRole("button",{name:"Automatisch",exact:true}).getAttribute("aria-pressed"),"true");
@@ -217,6 +235,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
         await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
         await editor.getByText("Doel · number.heating_offset",{exact:true}).waitFor();
+        await editor.getByText("Leeftijd toestelmeting bij vernieuwen · 8 s",{exact:true}).waitFor();
+        await editor.getByText("Gemeld schrijfbudget · 72",{exact:true}).waitFor();
         if (feature === "solar_boost" && process.env.DCM_PROFILE_SHOTS)
           await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-act-"+width+".png"});
         await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();
@@ -248,14 +268,48 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await editor.getByText("Doel · Verwarming offset",{exact:true}).waitFor();
       if (process.env.DCM_PROFILE_SHOTS)
         await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-ask-"+width+".png"});
-      await editor.getByRole("button",{name:"Goedkeuren"}).click();
+      const choice = width === 390 ? "Weigeren" : "Goedkeuren";
+      await editor.getByRole("button",{name:choice,exact:true}).press("Enter");
       await editor.getByText("Voorgestelde ingreep",{exact:true}).waitFor();
       const asked = await p.evaluate(()=>calls.filter(m=>m.action));
       assert.deepEqual(asked.map(m=>m.action), ["read_profiles","save_profile","authorize_function","function_status",
-        "function_approve","read_profiles","function_status"]);
+        width === 390 ? "function_decline" : "function_approve","read_profiles","function_status"]);
       assert.equal(asked[1].mode,"ask");
       assert.equal(asked[4].ticket,"b".repeat(32));
       await p.getByText("‹ Alle functies",{exact:true}).click();
+      await p.clock.setFixedTime(new Date(D.now * 1000));
+      for (const language of ["en","nl","fr","it"]) {
+        await p.evaluate(({fixture,language,control})=>{
+          const el = document.createElement("daikin-planner-card");
+          document.body.replaceChildren(el);
+          el.setConfig({default_tab:"control",language});
+          Object.assign(fixture.states[control].attributes.native_control,{
+            requested_modes:{solar_boost:"act"},function_modes:{solar_boost:"advise",cheap_hours_preheat:"ask"},
+            functions:{solar_boost:"resource_in_use"},migration_phases:{smart_hot_water:"recovery",
+              cheap_hours_preheat:"readback_pending",room_temp_climate_start_stop:"return_pending"}
+          });
+          el.hass = {...fixture,language,locale:{language},user:{id:"local",is_admin:true},
+            callWS:async m=>m.type==="frontend/get_user_data" ? {value:true} : {}};
+        }, {fixture:D.fixture,language,control:D.control});
+        await p.locator('[data-pc-profile="damped_lwt_comfort_trim"]').waitFor();
+        const card = p.locator("daikin-planner-card");
+        await card.locator('[data-pc-feature="solar_boost"] [data-pc-requested]').waitFor();
+        for (const code of [2,3,4,5]) {
+          const note = card.locator('[data-pc-next-check="'+code+'"]');
+          assert(await note.isVisible(), language+" "+code);
+          assert.doesNotMatch(await note.innerText(), /undefined|resource_in_use|readback_pending/);
+        }
+        assert.equal(await card.locator('[data-pc-feature="cheap_hours_preheat"] [data-native-mode="ask"]').count(),1);
+        for (const tab of ["control","plan"]) {
+          if (tab==="plan") {
+            await card.locator('.tab[data-tab="plan"]').press("Enter");
+            await card.locator(".plan-page").waitFor();
+          }
+          assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),language+" "+tab);
+          if (process.env.DCM_PROFILE_SHOTS)
+            await card.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/"+tab+"-"+language+"-"+width+".png"});
+        }
+      }
       assert.deepEqual(errors,[]);
       await p.close();
     }
@@ -265,7 +319,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     proc = subprocess.run(
         ["node", "-e", script],
         input=json.dumps(data),
-        timeout=45,
+        timeout=95,
         text=True,
         capture_output=True,
         check=False,

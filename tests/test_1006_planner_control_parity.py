@@ -343,6 +343,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
             const unlinked={supervised:{status:"NO-GO",missing:["route"]},
               autonomous:{status:"NO-GO",missing:["route"]},removal:{status:"NO-GO",missing:["owner"]},originals:{}};
             return {entry,checked:100,backends:{espaltherma_v2:unlinked,onecta:unlinked,p1p2:{
+            attribution:{solar_boost:{matched:1,comparisons:[{}],estimated_cost_saved:-.75},
+              smart_hot_water:{matched:0,comparisons:[],estimated_cost_saved:null}},
             supervised:{status:"GO",missing:[],expires:220,measured:100,reserve:20},
             autonomous:{status:"NO-GO",missing:["stop"],events:[],drills:{restart:98},cycles:1},
             removal:{status:"GO",missing:[],expires:99},originals:{solar_boost:{restored:98}}}}};
@@ -375,12 +377,19 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     }[language];
     const gate = k => field.locator('[data-field-gate="'+k+'"]');
     await gate("supervised").waitFor();
+    assert.match(await field.locator('[data-pc-outcome="solar_boost"]').innerText(), /-0[.,]75/);
+    assert.doesNotMatch(await field.locator('[data-pc-outcome="smart_hot_water"]').innerText(), /null|NaN|0[.,]00/);
     assert.doesNotMatch(await field.innerText(),/\b(?:NO-)?GO\b|\d\/9/);
     assert.equal(await field.locator("[data-field-gate]").count(),3);
     assert.equal(await gate("supervised").locator("strong").innerText(),available);
     assert.equal(await gate("autonomous").locator("strong").innerText(),unavailable);
     assert.ok((await gate("autonomous").innerText()).includes(safeStop));
     assert.equal(await gate("removal").locator("strong").innerText(),notVerified);
+    const pairing=field.locator('[data-pc-disclosure="pairing"]');
+    await pairing.locator("summary").press("Enter");
+    assert.equal(await pairing.locator("li").count(),3);
+    assert(await pairing.locator("a").isVisible());
+    await pairing.locator("summary").press("Enter");
     const others=field.locator('[data-pc-disclosure="field-other"]');
     assert.equal(await others.locator("li").first().isVisible(),false);
     await others.locator("summary").click();

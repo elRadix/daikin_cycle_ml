@@ -12,6 +12,7 @@ from .blueprint_support import installation_source_identity
 from .const import DOMAIN
 from .engine.readiness import act_allowed
 from .native_background import feedback
+from .native_coordination import trim_available
 from .native_execution import FEATURE
 from .native_journal import Journal, Record, digest, encode
 from .native_provider import Blocked, require, resolve
@@ -64,7 +65,7 @@ def route(runtime: Any, cycle: Any) -> tuple[str, str, str]:
     return candidates[0]
 
 
-def exclusive(runtime: Any, cycle: Any, data: dict[str, Any]) -> None:
+def exclusive(runtime: Any, cycle: Any, data: dict[str, Any], sensor: str = "") -> None:
     from .control import discover_instances
     entry = runtime.entry.entry_id
     device = installation_source_identity(runtime.hass, runtime.entry)
@@ -72,7 +73,7 @@ def exclusive(runtime: Any, cycle: Any, data: dict[str, Any]) -> None:
             (installation_source_identity(runtime.hass, other) or (None,))[0] == device[0]
             for other in runtime.hass.config_entries.async_entries(DOMAIN)), "shared_installation")
     require(runtime.current() and runtime.anchor == encode(data) and not runtime.function_ports
-            and not runtime.reserved and not runtime.live.adapters and not runtime.tracker.state.get("held")
+            and trim_available(runtime, cycle, data, sensor) and not runtime.tracker.state.get("held")
             and not any(i["enabled"] and (entry in (i["source_entry_id"], i["entry_id"])
                         or data["target"] in i["targets"]) for i in discover_instances(runtime.hass).values()),
             "competing_or_unknown_owner")
@@ -82,14 +83,14 @@ def exclusive(runtime: Any, cycle: Any, data: dict[str, Any]) -> None:
 
 def retired(row: Record, profile: dict[str, Any]) -> bool:
     """An idle native slot whose profile no longer stages Act."""
-    wanted = profile["source"] == "native" and profile["effective"] == "advise" and profile["mode"] == "act"
+    wanted = profile["source"] == "native" and profile["effective"] == "advise" and profile["mode"] in ("ask", "act")
     return (row.native and not wanted and not row.autonomy and not row.command
             and row.phase in ("shadow", "restored"))
 
 
 async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record | None,
                   status: dict[str, Any]) -> Record | None:
-    """An Act preference stages a review. Only select_act can grant a mandate."""
+    """Ask and Act stage a review. Each requires explicit, mode-specific consent."""
     runtime.anchor = ""
     runtime.native_gate = {}
     if profile["source"] != "native" or profile["effective"] != "advise":
@@ -97,7 +98,7 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     backend, target, fingerprint = route(runtime, cycle)
     absolute = backend == "espaltherma_v2"
     prefs = profile["values"]
-    inputs = dict(prefs, backend=backend, run_mode="act", dcm_sensor=cycle.entity_id,
+    inputs = dict(prefs, backend=backend, run_mode=profile["mode"], dcm_sensor=cycle.entity_id,
                   esp_working_memory=absolute)
     inputs["esp_target_entity" if absolute else "offset_entity"] = target
     anchor = encode(dict(anchor="native_trim_v1", entity="native.main_trim", zone="main",
@@ -115,7 +116,7 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     check = readiness(runtime.hass, tracker.coordinator, cycle.attributes["controls"])[FEATURE]
     runtime.native_gate = dict(act_allowed(check, bool(check.get("backtest")), days, scored), gated=True)
     status["native_trim"] = runtime.native_gate
-    if profile["mode"] == "act":
+    if profile["mode"] in ("ask", "act"):
         runtime.anchor = anchor
         if not row or (not row.autonomy and not row.command and row.original != anchor):
             row = await runtime.journal.advance(row or Record(runtime.entry.entry_id, anchor),

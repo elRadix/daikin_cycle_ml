@@ -23,6 +23,8 @@ Check Planner & Control for the actual decision and recovery state.
 
 ## Connect a gateway
 
+[Check route compatibility and the private qualification record](NC_CAPABILITY_MATRIX.md) before pairing.
+
 On a fresh installation, first save **Automatic** in the [function profile](../CONTROL.md#automatic-control-by-function).
 This enables discovery while execution is still off. The learning guard
 uses the DCM cycle signal and has no external endpoint.
@@ -300,3 +302,18 @@ The CI artifact `nco-simulation.json` contains the nine decisions, source
 revisions, verified returns and incident evidence. Times come from a test
 clock. The reporter derives drills from incident callbacks and rejects
 injected drill maps. The artifact cannot be imported as field evidence.
+
+## Multiple installations
+
+For a field policy containing more than one DCM entry, add a local
+`pump_id` string alongside `scope` on every pin. Use the same stable,
+opaque identifier for every route of one physical pump, including alternate
+bridges. Confirm it against the installation inventory. Do not use the model,
+a display name or a command value. No identifier grants write permission.
+
+A shared ID across entries, reused target or feedback entity, or multiple
+writer backends in one entry blocks the affected routes. Missing identity
+in a multi-entry policy leaves ownership uncertain. Resolve conflicts while
+the equipment is under local control. Restore the original verified binding
+and obtain fresh reports before reconciling pending changes. Do not remove
+a journal or switch writers during recovery. Monitoring stays available.

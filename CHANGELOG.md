@@ -19,13 +19,18 @@ All notable changes to this project are documented here. The format is based on
   weekly report. No telemetry from DCM; standalone `analytics/` tooling
   outside the integration. See [docs/ADOPTION.md](docs/ADOPTION.md).
 
+- Review separately registered Onecta and ESPAltherma v2 control routes
+  as an administrator without changing the active writer (#1338, #1355).
+
 - [Automatic control by function](docs/CONTROL.md#automatic-control-by-function)
   in Planner 2.30.0. All eight native profiles can request Act independently
   of imported automations. Device writes require verified feedback. Learning
   protection works inside DCM and leaves external automations alone.
-  Six functions also offer native **Ask**: the same authorization, then every
+  Six functions share the same native **Ask** workflow: the same authorization, then every
   new change waits for Approve or Decline in its panel. Comfort Trim keeps its
-  own Ask workflow and the learning guard has no Ask (Part of #1350).
+  own Ask workflow, available without a blueprint in Planner 2.31.0. Approve
+  the adjustment and ordinary return separately. The learning guard has no Ask
+  (Part of #1350 and #1355).
   A held change still returns when its administrator leaves, readiness drops
   or the field audit fails, and Stop ends a recovery once a signed report
   shows the original value. The grant rechecks Comfort Trim and shared
@@ -66,6 +71,15 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- The k-means retrain alert shows its last successful run on Home
+  Assistant's clock instead of the host clock (#1379).
+- Notifications, the diagnostics day windows and the max heat learning
+  follow Home Assistant's time zone instead of the host clock. On a Docker
+  install without TZ, messages showed UTC time and the previous day's date
+  around midnight (#1379).
+- Daily summary: the savings line says "yesterday" by Home Assistant's
+  calendar, and Planner's native Ask shows its answer-before time on Home
+  Assistant's clock, not the browser's (#1385).
 - Native Control: an imported Solar boost, Cheap-hours preheat or Smart hot
   water automation that names its control entity is now taken over after the
   hand-over. Before, the original was switched off but native control stayed
@@ -154,6 +168,12 @@ All notable changes to this project are documented here. The format is based on
   sources, validation and quarantine, retries, history store, metrics,
   badges, weekly report, site and workflow (#1105).
 
+- tests/test_1379_ha_timezone.py: host clock on UTC, Home Assistant on
+  Europe/Brussels; messages, greeting, diagnostics windows and hmax days
+  follow Home Assistant's zone (#1379).
+- tests/test_1385_card_clock.py: browser on UTC, Home Assistant elsewhere;
+  Daily summary "yesterday" and native Ask times follow Home Assistant's
+  clock (#1385).
 - tests/test_upgrade_takeover.py: upgrade of an install with the Solar boost
   blueprint in Act. Settings are kept, the original is off before the first
   native write, and a return interrupted by a restart is finished after the

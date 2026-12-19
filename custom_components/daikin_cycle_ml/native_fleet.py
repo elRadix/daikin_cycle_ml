@@ -24,6 +24,7 @@ from .native_archive import recover
 from .native_journal import Journal, digest, encode
 from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, ROOM
 from .native_provider import Blocked, require
+from .native_quiet import quiet_hold
 
 PREFIX = "native.runtime.functions.1."
 
@@ -55,6 +56,8 @@ class Evidence:
     stopping: bool = False
     cleanup: bool = False
     cleanup_reason: str = ""
+    meter_pin: str = ""
+    meter_at: float = 0
     editor_revision: str = ""
 
 
@@ -205,11 +208,16 @@ def obligations(journal: Journal) -> dict[str, str]:
             checksum, payload = json.loads(raw)
             require(checksum == digest(payload), "journal_changed")
             state = State(**json.loads(payload))
-            result[name] = "readback_pending" if state.pending else "return_pending" if state.changes else state.phase
+            # A timeout may leave a pending effect. A mismatch can leave changes.
+            # Both require reconciliation before ordinary progress can resume.
+            if state.phase == "recovery":
+                result[name] = "recovery"
+            else:
+                result[name] = "readback_pending" if state.pending else "return_pending" if state.changes else state.phase
     return result
 
 
-def save(journal: Journal, name: str, previous: str, state: State) -> None:
+def save(journal: Journal, name: str, previous: str, state: State, live: Evidence) -> None:
     key = PREFIX+name
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -224,6 +232,8 @@ def save(journal: Journal, name: str, previous: str, state: State) -> None:
                        (key+".audit."+str(state.revision), encode([digest(audit), audit]), time.time()))
         db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                    (key, encode([digest(payload), payload]), time.time()))
+        from .native_savings import confirmation
+        confirmation(db, name, live, json.loads(previous), state)
 
 
 async def advance(journal: Journal, name: str, port: Port, now: float, live: Evidence,
@@ -237,7 +247,7 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
 
     async def persist() -> None:
         current()
-        await journal.hass.async_add_executor_job(save, journal, name, previous, state)
+        await journal.hass.async_add_executor_job(save, journal, name, previous, state, live)
         current()
 
     async def lifecycle(action: str, phase: str) -> str:
@@ -270,8 +280,10 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
     if phase == "legacy":
         if name == HOT and c.role in ("switch", "performance") and not plan(item, c, now):
             return c.veto or "emhass_dhw_waiting"
-        if name == HOT and live.conditions.veto.startswith("emhass_dhw_"):
-            return live.conditions.veto
+        # Do not stop a working controller while the replacement is vetoed.
+        # Apply this only to new transfers. Obligations still need readback and return.
+        if c.veto or live.return_due:
+            return c.veto or "release_pending"
         require(profile["source"] == "imported" and not profile["reason"]
                 and profile["scope"] == live.scope, "profile_changed")
         require(live.mode == "advise" or live.permitted, "protected")
@@ -298,7 +310,8 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
             if phase == "removed":
                 return await lifecycle("recreate_disabled", "recreating")
             return await lifecycle("enable", "enabling")
-        if live.cleanup and phase == "native" and live.permitted and live.mode in ("ask", "act"):
+        if (live.cleanup and phase == "native" and live.permitted and live.mode in ("ask", "act")
+                and not c.veto and not live.return_due):
             return await lifecycle("remove_disabled", "deleting")
         if live.mode == "advise":
             return "advisory"
@@ -359,8 +372,11 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             opposite = "consider_start" if stopped else "consider_stop"
             release = now - state.held_since >= dwell * 60 and room_advice(c.frame, (item,), now) == opposite
         if name == MILD:
-            release = (now - state.held_since >= prefs["min_hold_minutes"] * 60 and
-                       (c.frame.outdoor_c <= prefs["turnover_fallback"] or c.frame.room_c <= prefs["target_temp"]))
+            if "quiet_hours" in prefs:
+                release = release or not quiet_hold(prefs, c.frame, now)
+            else:
+                release = (now - state.held_since >= prefs["min_hold_minutes"] * 60 and
+                           (c.frame.outdoor_c <= prefs["turnover_fallback"] or c.frame.room_c <= prefs["target_temp"]))
         if not release and not live.rollback:
             return "holding"
         state.returning = True

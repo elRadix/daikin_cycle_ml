@@ -1,0 +1,154 @@
+# Native control capability matrix
+
+Revision 1 · beta · 19 December 2026 · [Acceptance tracker #1355](https://github.com/elRadix/daikin_cycle_ml/issues/1355)
+
+Start in **Planner → Control** with monitoring or advice. Every profile defaults to Off.
+Select the installation and the **main zone**. A hardware family or an entity name alone
+cannot identify a writable endpoint. The table lists routes implemented in software.
+Each physical installation starts unqualified. ESPAltherma v1 is read-only throughout.
+
+## What can this installation request?
+
+| Goal | P1/P2 MQTT | ESPAltherma v2 | Onecta | When a change is withheld |
+| --- | --- | --- | --- | --- |
+| Comfort Trim | Weather-dependent LWT deviation in K | Temporary RAM water target in °C | Leaving-water offset in K | Unknown feedback, local override, cooldown or unsupported room settings |
+| Start or stop room heating | Paired climate or switch if exposed | Paired climate or switch if exposed | Paired climate or switch if exposed | Unpaired demand, inadequate rest/run time or heating protection |
+| Limit mild-weather cycling | Quiet selector on verified split hybrid | — | — | Unknown model, unsupported options or competing room control |
+| Protect curve learning | Internal | Internal | Internal | No equipment command. Pause starts until two fresh clear observations |
+| Smart hot water | Bounded boost switch | RAM tank target | Schedule move or bounded performance mode | Low reserve, unverified disinfection clearance or ambiguous method |
+| Solar surplus | Climate offset | — | Number offset or room setpoint | Insufficient measured surplus, battery priority, peak limit or conflicting target |
+| Heating timing | Climate offset | — | Number offset or room setpoint | Invalid window, conflicting solar demand, comfort veto or unqualified tariff |
+| Curve synchronization | Verified split hybrid, four ordered points | — | — | No explicit request, insufficient budget, stale readings or less than seven days since sync |
+| Hybrid source choice | Cost advice | Cost advice | Cost advice | Source selection requires a separate verified actuator. Curve access grants no switching rights |
+| Defrost planning | Heating protection | Heating protection | Heating protection | Never delay or disable equipment defrost. Predictive shifting needs calibrated evidence |
+| Scheduled quiet operation | Quiet selector on verified split hybrid | — | — | Shared with turnover protection. A schedule replaces turnover demand |
+
+A dash means no native write for this route. Monitoring remains available if telemetry
+exists. The eight profiles cover the first eight rows. Efficient Heating Timing shares
+the preheat profile. The learning guard offers Off, Advise and internal Act. Other
+profiles require a supported route for Ask or Act. Ask requires approval of the
+specific step. Act permits bounded adjustments and verified restoration. Saving a
+preference alone does not grant either permission.
+
+- **Hot water** — P1/P2 switch and Onecta performance mode need an authorized EMHASS
+  tank interval and an independent device-enforced maximum. An Onecta schedule change
+  must match the current schedule. ESP working memory must be explicitly confirmed.
+- **Heating timing** — distinguish energy efficiency from price differences. A flat
+  quote cannot demonstrate a cheaper hour. Review the effective mode and evidence
+  before using any proposed window.
+- **Existing installation** — an explicitly selected target must match the verified
+  device. Do not duplicate the original automation. Wait for a confirmed return
+  and handback before changing owners. A config-entry reload and a controller
+  journal replay cover different failure modes.
+
+## Quiet hours
+
+For a standalone **Mild-weather guard** profile on a supported P1/P2 split hybrid,
+open advanced preferences and set **Quiet hours** to a local 24-hour window such
+as `22:00-06:00`. Set it to `off` to restore ordinary turnover behavior. To
+disable both, select **Off**. A schedule uses the same exclusive selector,
+readiness checks, Ask or Act permission and restoration path. Stop and verify
+an enrolled change before editing the schedule. The changed configuration
+requires renewed qualification.
+
+The HA time zone determines the window. Repeated local minutes fall in the
+same clock window. Missing minutes in spring are skipped. The controller checks
+that the remaining real time covers the minimum hold. It avoids starting when
+comfort or outdoor temperature is marginal and requests a return at the end or
+when comfort requires it. In Ask, review the ordinary return in Control.
+
+## Pairing and evidence
+
+1. Confirm the adapter, main zone, device and configuration entry. Reject duplicate
+   or ambiguous targets. Keep settings separate on multi-pump systems. Check
+   [P1/P2 model capabilities](../../custom_components/daikin_cycle_ml/engine/p1p2_writes.py)
+   for each model including the exact indoor/outdoor pairing. A tentative model
+   match cannot qualify field settings or quiet mode.
+2. Follow [gateway setup](NC_DEVICE_REPORTS.md#connect-a-gateway). Compare the
+   target with the independent sensor. P1/P2 needs a received bus value and write
+   budget, ESP v2 needs a RAM readback, and Onecta needs a fresh gateway poll.
+   Cached values, command echoes and service success cannot confirm a change.
+3. Check advice days, model readiness, observation history and limits. Confirm
+   the change and its return fit the available budget. Keep the original value,
+   local recovery method and verified controller identity available.
+4. Test with supervision. If feedback fails, stop new adjustments, inspect the unit
+   and follow [recovery instructions](../CONTROL.md). Keep manufacturer protection,
+   frost limits and disinfection enabled. Never erase an unresolved journal.
+
+## Qualification record
+
+Maintain **one private row per physical route and software revision**. No model or
+firmware combination inherits approval from another. Store only sanitized evidence
+references in the tracker.
+
+| Field | Record for each trial |
+| --- | --- |
+| Installation | Pseudonymous installation, indoor/outdoor model, controller and gateway firmware, backend, zone |
+| Software | Beta SHA, HA version, policy revision, trial time and reviewer |
+| Authority | Function, requested and effective modes, role, units, limits, target and separate feedback source |
+| Interaction | Other writers, conflicting preferences, original ownership, available write and return budget |
+| Outcome | Before, requested, observed, restored, readback times, veto reason, override or interruption |
+| Decision | Supervised, unattended and removal verdicts separately, with evidence and expiry |
+
+## Repeatable software evidence
+
+- [Fresh Trim](../../tests/test_native_standalone_act.py) and [other standalone profiles](../../tests/test_native_function_act.py)
+- [Imported Onecta Solar Boost](../../tests/test_upgrade_takeover.py) and [fresh-process fleet recovery](../../tests/test_imported_recovery.py)
+- [Equipment feedback](../../tests/test_1086_device_reports.py) and [migration recovery](../../tests/test_1086_field_recovery.py)
+- [Field gates](NC_DEVICE_REPORTS.md#release-decision) and [hardware replay](../../scripts/check-nc-hardware.sh)
+
+The nine simulated checks are three release decisions on each of three adapters.
+They cannot qualify a physical route or approve automatic retirement.
+
+## Upgrade and source-choice replay
+
+The [Home Assistant shadow test](../../tests/test_1086_nc1_trim_shadow.py)
+checks the published Comfort Trim blueprint bytes from [v1.41.1](https://github.com/elRadix/daikin_cycle_ml/tree/8ed7e7ed3542c4f4eca81f0c420ec4e259595615)
+and [v2.0.0-beta.8](https://github.com/elRadix/daikin_cycle_ml/tree/5aa53fe98fbdd9562e09d137a5409fcf5c809476).
+The older version has no run mode. Its absence cannot authorize a write.
+DCM attempts a private settings snapshot before disabling that unguarded
+writer in the entity registry. The original YAML and identity remain in place.
+The newer Advise automation stays enabled.
+The automation test exercises configuration and automation reload. Separate
+[CLI boots](../../tests/ha_installed.py) check the same installed entry,
+database availability and registry identities in two HA Core processes.
+[Release replay](../../tests/ha_integrity.py) loads the integration from
+1.41.1, beta.6 and beta.8 in isolated containers and checks history through
+upgrade and restart. Its pending-command scenarios use simulated equipment
+snapshots. Neither test establishes physical power-loss behavior.
+
+The [hybrid replay](../../tests/test_1355_source_shadow.py) exercises
+`source_shadow` with a known active source, source start time, metered
+efficiency and COP, comparable energy tariffs, a validity deadline, a minimum
+dwell and a relative cost margin. The sample values in the test are examples.
+Unknown or simultaneous sources cannot qualify. Insufficient comfort,
+capacity constraints and defrost risk defer to equipment control.
+There is no approved source selector on these routes, so this offline
+comparison grants no Ask or Act permission.
+
+## How to verify a route
+
+The [gateway matrix](../../tests/test_1355_routes.py) covers 18 command
+contracts in Ask and Act. The published curve script only supports Act or
+Advise. Curve Ask uses the standalone profile and never upgrades the original
+script to Act. It begins after discovery. It checks refusal
+without independent evidence, approval expiry, readback, rollback and handback.
+For actual binding rules see [route discovery](../../tests/test_1086_live_routes.py)
+and [signed reports](../../tests/test_1086_device_reports.py). For the separate
+Trim path see [standalone control](../../tests/test_standalone_control.py).
+Validate each model and firmware on the installed main zone. A P1/P2 bus
+receive report, ESPAltherma v2 RAM readback or Onecta gateway poll must match
+the pinned route. An echoed command is insufficient.
+
+During an eligible imported handoff, a veto defers disabling the original.
+This does not re-enable a blocked, unguarded v1 automation. Check the local
+schedule first. After interruption, wait for a fresh independent report
+before retrying. Stop requests a controlled return. Manual changes require
+reconciliation. Never infer a restored value from an approval.
+
+Tank reservations take priority over solar and tariff heating. Solar takes
+priority over tariff heating. A plan cannot authorize two writers on one
+actuator. Room and turnover conflict. Quiet and turnover use one selector.
+Curve and offset adjustments are coupled. The separately verified ESP RAM
+heating and tank pair runs serially. Unknown ownership blocks new writers.
+See [meter comparisons](NC_OUTCOME_REPLAY.md) for retrospective estimates.

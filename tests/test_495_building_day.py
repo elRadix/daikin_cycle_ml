@@ -127,13 +127,16 @@ async def test_diagnostics_last7(tmp_path):
     from tests.test_508_period_reports_coordinator import _mk_db
     db = await _mk_db(tmp_path)
     try:
-        today = time.strftime("%Y-%m-%d")
+        from datetime import datetime
+        from homeassistant.util import dt as dt_util
+        zone = dt_util.get_default_time_zone()
+        today = datetime.now(zone).date().isoformat()
         await rs.upsert_days(db._require(), [
             (today, "all", {"indoor_mean": 21.2, "heat_sh_signed_kwh": 80.5, "outdoor_mean": 3.3}, [], False),
             (today, "heating", {"el_kwh": 1.0}, [], False),
             ("2000-01-01", "all", {"indoor_mean": 1.0}, [], True),
         ])
-        out = await _building_last7(db._require())
+        out = await _building_last7(db._require(), zone)
         assert out == [{"day": today, "outdoor_mean": 3.3, "indoor_mean": 21.2, "indoor_source": None,
                         "indoor_drift": None, "heat_sh_signed_kwh": 80.5, "heat_sh_s": None,
                         "sun_h": None, "coverage": None, "degree_days": None}]

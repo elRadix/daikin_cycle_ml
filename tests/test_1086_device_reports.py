@@ -166,7 +166,8 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
     s.save()
     await s.call(await s.packet(1))
     tick(s, freezer)
-    await s.call(await s.packet(2))
+    await s.call(await s.packet(2, meter_windows=[{}]))
+    assert (await review(s.runtime))["backends"][backend]["attribution"][name]["matched"] == 0
     assert (await retirement())["status"] == "NO-GO"
     await disable(s, owner)
     del s.owner.field.owners[s.scope["binding"]]
@@ -176,7 +177,8 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
     assert await s.scan() == "deleting"
     assert await s.scan() == "removed"
     tick(s, freezer)
-    await s.call(await s.packet(3, rollback=True, permitted=False))
+    await s.call(await s.packet(3, rollback=True, permitted=False, meter_windows=[{}]))
+    assert "attribution" not in (await review(s.runtime))["backends"][backend]
     assert await s.scan() == "recreating"
     assert await s.scan() == "handback_pending"
     calls = async_mock_service(hass, "automation", "turn_on")
@@ -329,7 +331,14 @@ async def check_signed_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_use
             check = await panel()
             assert check["autonomous"]["status"] == "GO", check
             assert check["autonomous"]["cycles"] == 2
-            assert len(check["autonomous"]["events"]) == 2
+            events = check["autonomous"]["events"]
+            assert len(events) == 2
+            assert all(e["proposal"] and 0 < e["applied_at"] < e["measured"]
+                       and e["before"] == e["restored"] != e["requested"] for e in events)
+            from tests.test_1355_attribution import windows
+            await sample(19, baseline, drills=drills, meter_windows=windows(events[0]["applied_at"]))
+            result = (await panel())["attribution"][FEATURE]
+            assert result["matched"] == 1 and result["estimated_cost_saved"] == .06, result
             s.path.unlink()
             assert (await panel())["autonomous"]["status"] == "NO-GO"
             await command("stop_unattended")

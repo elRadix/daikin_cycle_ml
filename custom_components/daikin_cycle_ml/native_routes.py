@@ -16,7 +16,8 @@ from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame
 from .engine.p1p2_writes import supports_native
 from .native_actions import Conditions
-from .native_decisions import finite, forecast, idle_room
+from .native_ownership import shared_device
+from .native_decisions import defrost_delay, finite, forecast, idle_room, rolling_priority
 from .native_journal import digest, encode
 from .native_prediction import defer
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, curve_channels, identity
@@ -113,6 +114,7 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     origin = identity(hass, source) if source else None
     require(origin and origin[4] and origin[5], "missing_source")
     assert origin
+    require(not shared_device(hass, entry.entry_id, origin[5]), "competing_owner")
     linked = [identity(hass, ref) for ref in sorted(sources)]
     require(all(row and row[3:] == origin[3:] for row in linked), "ambiguous_source")
     registry = er.async_get(hass)
@@ -273,6 +275,9 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                 veto = "unverified_prediction"
             elif (prediction["heat_kw"] > 0) != (kind == "preheat"):
                 veto = "forecast_conflict"
+        if kind in ("solar", "preheat") and defrost_delay(c.day, now):
+            veto = "defrost_rescheduled"
+        veto = rolling_priority(c.day, now, chance.end, name) or veto
         if (auto.get("dhw_boost") or {}).get("want") or (auto.get("dhw_move") or {}).get("active"):
             veto = "hot_water_priority"
     return replace(c, slot=chance, battery_soc=soc, veto=veto)

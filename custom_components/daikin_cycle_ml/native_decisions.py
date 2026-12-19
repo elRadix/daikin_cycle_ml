@@ -7,11 +7,37 @@ from typing import Any
 
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame, _fresh, curve_difference
+from .native_quiet import quiet_start
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, TRIM
 
 
 def finite(*values: Any) -> bool:
     return all(type(x) in (float, int) and isfinite(x) for x in values)
+
+
+def rolling_priority(day: dict[str, Any], now: float, end: float, name: str) -> str:
+    """Only veto optional heating overlapping an existing higher-priority reservation."""
+    roll = day.get("rolling") or {}
+    if not finite(roll.get("start"), end) or not 0 <= now-roll["start"] <= 1800 or end <= now:
+        return ""
+    if any(start < end and start+3600 > now for start in roll.get("tank_reservations", ())):
+        return "hot_water_priority"
+    if name == PRICE and any(a["kind"] == "solar_boost" and a["start"] < end and a["end"] > now
+                             for a in roll.get("actions", ())):
+        return "solar_priority"
+    return ""
+
+
+def defrost_delay(day: dict[str, Any], now: float) -> bool:
+    return any(_delayed(plan, now) for plan in (day, day.get("rolling") or {}))
+
+
+def _delayed(day: dict[str, Any], now: float) -> bool:
+    """A shift may veto an optional boost. It cannot grant equipment authority."""
+    shift = day.get("defrost_shift") or {}
+    return bool(shift and finite(day.get("now"), shift.get("modeled_input_reduction_kwh"))
+                and 0 <= now-day["now"] <= 1800 and shift["modeled_input_reduction_kwh"] > 0
+                and any(finite(t) and t <= now < t+3600 for t in shift.get("reduced_hours", ())))
 
 
 def forecast(day: dict[str, Any], now: float, prefs: dict[str, Any]) -> dict[str, Any] | None:
@@ -65,6 +91,8 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             out["curve_differences"] = list(differences)
     if hybrid.get("cheaper") in ("heat_pump", "boiler") and hybrid.get("eta_source") == "measured":
         out["lower_cost_source"] = hybrid["cheaper"]
+    if day.get("defrost_outlook"):
+        out["defrost_outlook"] = day["defrost_outlook"]
     candidates: list[str] = []
     if HOT in choices:
         hot = dict(choices[HOT].inputs)
@@ -95,7 +123,9 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             prefs = dict(choices[name].inputs)
             decisions[name] = ("settings_unresolved" if prefs["house_settings"] or prefs.get("setpoint_entity")
                                or prefs.get("forecast_hold") else advice["room"])
-            if decisions[name] in ("consider_start", "consider_stop", "turnover_risk"):
+            if name == MILD and "quiet_hours" in prefs:
+                decisions[name] = "quiet_window" if quiet_start(prefs, frame, now) else "keep_native"
+            if decisions[name] in ("consider_start", "consider_stop", "turnover_risk", "quiet_window"):
                 candidates.append(name)
             elif decisions[name] != "keep_native":
                 return out
@@ -122,6 +152,13 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
                 decisions[name] = "forecast_outside_limits"
                 continue
         if name in advice:
+            if defrost_delay(day, now) and (name == SUN or (auto.get("price_shift") or {}).get("want") == "preheat"):
+                decisions[name] = "defrost_rescheduled"
+                continue
+            reservation = rolling_priority(day, now, now+1, name)
+            if reservation:
+                decisions[name] = reservation
+                continue
             decisions[name] = "review_solar" if name == SUN else "review_price_window"
             candidates.append(name)
     if candidates:

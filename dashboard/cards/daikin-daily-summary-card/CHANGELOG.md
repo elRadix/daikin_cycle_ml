@@ -1,5 +1,12 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.7] - Unreleased
+
+### Fixed
+
+- The savings line says "yesterday" by Home Assistant's calendar, not the
+  browser's. A browser in another time zone showed a date instead (#1385).
+
 ## [1.7.6] - 2026-12-17
 
 ### Fixed

@@ -26,7 +26,7 @@ paste**, and it updates with the integration.
 
 | Tab | Content |
 |---|---|
-| **Today** | Live run (mode, how long, since when, live score); today's cycles, starts, runtime, COP, quality, backup-heater time and defrosts; one line against your savings baseline (#639: the last judged day, *yesterday −10.2 % (1.5 kWh less)*, and the month's figure or its status); **today's alerts** (tap one for its details; 3 shown, *Show all* for the rest) |
+| **Today** | Live run (mode, how long, since when, live score); today's cycles, starts, runtime, COP, quality, backup-heater time and defrosts; one line against your savings baseline (#639: the last judged day, *yesterday −10.2 % (1.5 kWh less)*, "yesterday" by Home Assistant's calendar, and the month's figure or its status); **today's alerts** (tap one for its details; 3 shown, *Show all* for the rest) |
 | **Overview** | Period quality, cycles (and per day), runtime, average run segment, backup-heater minutes, defrosts; runtime per mode; best and worst day; trends |
 | **Quality** | Quality per day with good / mid / low bands, the period average and an axis that fits the data; good / mid / low days |
 | **Cycles** | Cycles per day stacked per mode, with the average; total, per day, busiest day, average run segment |

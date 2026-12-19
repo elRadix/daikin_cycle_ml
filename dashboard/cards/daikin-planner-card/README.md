@@ -33,6 +33,8 @@ In **EMHASS**, expand **Connection details** to check loads, the meter and
 the preheat and tank options. [Tank plan](../../../docs/EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval)
 shows scheduled watts. [Power feedback](../../../docs/EMHASS_BRIDGE.md#optional-closed-loop-heating)
 shows a request. Use **Control** to check whether a change was approved and verified.
+An Ask question shows its answer-before time on Home Assistant's clock,
+like every other time in Planner.
 
 ## Tour
 
@@ -46,7 +48,8 @@ Planner settings, migrate blueprints or make equipment changes.
 
 ## Native control from a single card
 
-[Follow the illustrated control guide](../../../docs/CONTROL.md) before approving a change.
+[Check supported devices and modes](../../../docs/roadmap/NC_CAPABILITY_MATRIX.md) and
+[follow the illustrated control guide](../../../docs/CONTROL.md) before approving a change.
 
 Choose the intended installation. Open **Control** to review the
 functions, or **Settings** to find **Native advice** and diagnostics. Select a function and compare saved and effective
@@ -92,6 +95,19 @@ cheap and dear hours, what the heat pump did, and what the plan would move.
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
 
 ## Reading the timeline
+
+Choose **Plan → 24 h** for a fresh rolling window. It starts at the forecast
+update and spans 24 elapsed hours, including across midnight and daylight
+saving changes. Today and Tomorrow remain calendar views. Without current
+data the rolling choice is unavailable. Missing rates or production forecasts
+can leave gaps in the estimates.
+
+Hot-water reservations come first, then solar surplus and tariff heating.
+A defrost forecast can move optional heat only when the alternative reduces
+modeled consumption and exposure without increasing cost or starts and
+stays within the comfort checks. Defrost remains under equipment control.
+Projected savings are estimates. See [metered comparisons](../../../docs/roadmap/NC_OUTCOME_REPLAY.md)
+for how administrators can check outcomes.
 
 If a configured input reports a gap or a temporary outage, **Forecast and
 tariff inputs** shows what is missing or uses saved data. The update time

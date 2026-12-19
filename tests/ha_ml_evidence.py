@@ -174,6 +174,12 @@ async def run(folder: str, phase: int):
 def main():
     directory, phase = sys.argv[1:]
     result = asyncio.run(run(directory, int(phase)))
+    from ha_installed import boot
+    result["installed"] = boot(Path(directory) / "installed", int(phase))
+    result["upgrades"] = {
+        tag: [boot(Path(directory) / tag, step, tag) for step in ((1,) if phase == "1" else (2, 3))]
+        for tag in ("v1.41.1", "v2.0.0-beta.8")
+    }
     print(json.dumps(result, sort_keys=True))
 
 

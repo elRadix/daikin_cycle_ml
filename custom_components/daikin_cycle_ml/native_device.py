@@ -17,6 +17,7 @@ from .const import DOMAIN
 from .native_execution import FEATURE
 from .native_field import Authority, Report
 from .native_journal import digest, encode
+from .native_ownership import isolate
 from .native_provider import Blocked, require
 from .native_routes import Route, observe
 
@@ -50,6 +51,7 @@ async def refresh(runtime: Any) -> dict[str, Any]:
     field = runtime.live.field
     path = runtime.hass.config.path("daikin_cycle_ml_field.json")
     pins: dict[str, Any] = await runtime.hass.async_add_executor_job(policy, path)
+    pins = isolate(pins, runtime.entry.entry_id)
     for name, (binding, fingerprint) in list(field.pins.items()):
         if digest(encode(pins.get(binding))) != fingerprint:
             field.detach(name)
@@ -147,6 +149,9 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
         limit = packet.pop("boost_limit_c", None)
         require(limit is None or (name == "smart_hot_water" and route.role in ("switch", "performance")
                                   and type(limit) in (float, int) and 0 < limit <= 90), "invalid_boost_limit")
+        windows = packet.pop("meter_windows", [])
+        require(isinstance(windows, list) and len(windows) <= 24 and all(isinstance(w, dict) for w in windows),
+                "invalid_meter_windows")
         drills = packet.pop("drills", {})
         require(isinstance(drills, dict) and set(drills) <= {"override", "outage", "restart", "stop", "edit_refused"}
                 and all(type(t) in (float, int) and 0 < t <= packet["measured"] for t in drills.values()),
@@ -168,7 +173,7 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
                          pin["rollout"], ram_only=pin.get("ram_only") is True,
                          split_hybrid=pin.get("split_hybrid") is True, retirement=pin.get("retirement") is True)
         report = Report(auth, sequence, observed, route.sensors, unpack(route, packet["rows"]),
-                        boost_limit_c=limit, reserve=min(pin["reserve"], packet["reserve"]), measured=measured, drills=tuple(drills.items()),
+                        meter_windows=tuple(windows), boost_limit_c=limit, reserve=min(pin["reserve"], packet["reserve"]), measured=measured, drills=tuple(drills.items()),
                         curve_request=packet["curve_request"], last_sync=packet["last_sync"],
                         **{k: packet[k] for k in FLAGS})
         field.pins[name] = route.binding, digest(encode(pin))

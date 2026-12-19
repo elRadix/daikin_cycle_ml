@@ -17,6 +17,7 @@ from .engine.native_feature_inventory import FeatureCopy, _ARTIFACTS, validated
 from .native_archive import preserve
 from .native_journal import Journal, digest, encode
 from .native_provider import require
+from .native_quiet import QUIET, hours
 
 KEY = "native.runtime.profiles.1"
 # Only current, pinned schemas may create independent profiles.
@@ -177,9 +178,14 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
 
 def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
     values = settings["values"]
+    schedule = "off"
+    if name == MILD and not source.copy and type(values) is dict:
+        values = values.copy()
+        schedule = values.pop(QUIET.name, "off")
+        require(schedule == "off" or hours(schedule) is not None, "invalid_preferences")
     require((settings["mode"] in ("off", "advise") or
              (not source.copy and (settings["mode"] == "act" or
-                                   (settings["mode"] == "ask" and name not in (TRIM, GUARD)))))
+                                   (settings["mode"] == "ask" and name != GUARD))))
             and type(values) is dict
             and values.keys() == fields(name).keys(), "invalid_preferences")
     domain = _ARTIFACTS[CATALOG[name]][0]
@@ -194,6 +200,8 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
         raise ValueError("Invalid native settings")
     associated = result.associate(source.entry, "main", frozenset(result.references))
     assert associated is not None
+    if schedule != "off":
+        return replace(associated, inputs=(*associated.inputs, (QUIET.name, schedule)))
     return associated
 
 
@@ -309,6 +317,9 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
                       "source": "imported" if saved and saved["original"] else "native",
                       "effective": "off" if reason or not saved else "advise" if current["mode"] in ("act", "ask") else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}
+        if name == MILD and not source.copy:
+            rows[name]["fields"][QUIET.name] = asdict(QUIET)
+            rows[name]["values"] = {QUIET.name: QUIET.default, **current["values"]}
     return {"revision": data["revision"], "profiles": rows}, tuple(enabled)
 
 

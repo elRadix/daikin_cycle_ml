@@ -99,6 +99,8 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
     origin = installation_source_identity(hass, runtime.entry)
     require(origin and (origin == (dest.device, dest.config) if bridge or absolute else origin[0] == dest.device),
             "unverified_installation_pair")
+    from .native_ownership import shared_device
+    require(not shared_device(hass, runtime.entry.entry_id, dest.device), "competing_owner")
     state = live(hass, target)
     feedback = live(hass, sensor)
     attrs = state.attributes
@@ -215,7 +217,7 @@ class Provider:
         from .control import discover_instances
         if self.native:
             from .native_standalone import exclusive
-            exclusive(self.runtime, self.cycle(), json.loads(self.original))
+            exclusive(self.runtime, self.cycle(), json.loads(self.original), self.route.feedback.entity)
             return
         inventory = discover_instances(self.hass)
         own = inventory.get(self.selected.automation_id, {})
@@ -411,13 +413,14 @@ class Provider:
                 and state.last_changed.timestamp() > self.sent_at and 0 <= age < 30
                 and not state.context.user_id and actual.magnitude == observed
                 and actual == (self.before.offset if returning else self.wanted), "unconfirmed_device_change")
+        signed_at = None
         if self.signed_trial:
             from .native_device import verify_trim
-            verify_trim(self, self.sent_at, confirmed_return=returning)
+            signed_at = verify_trim(self, self.sent_at, confirmed_return=returning).measured
         if self.repeated_reading(state) and state.context.id != self.states()[0].context.id:
             self.repeated.add(returning)
         self.witness = state
-        self.packet = Feedback(self.binding, self.token, row.sequence + 1, self.now(), actual, True)
+        self.packet = Feedback(self.binding, self.token, row.sequence + 1, self.now(), actual, True, signed_at)
         self.undo = returning
         if returning:
             self.confirmed_at = time.monotonic()

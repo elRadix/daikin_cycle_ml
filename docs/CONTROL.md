@@ -20,6 +20,9 @@ Neither mode issues native commands. Check your pump’s local schedule before u
 
 ## Before you start
 
+[Check the capability matrix](roadmap/NC_CAPABILITY_MATRIX.md) for your function,
+adapter, target and return conditions. Record model and firmware for each trial.
+
 **New to DCM?** Start with the built-in Planner and native **Advise**.
 You can monitor and plan without installing any automation. In **Plan**, tap
 the function name, or use **Hot water → Open Control**. Choose the function,
@@ -57,9 +60,11 @@ its own confirmation in the Control panel. No blueprint import is needed.
 **Ask** uses the same checks and authorization as Automatic. Each new change
 then waits in the function's panel with the exact service call. **Approve**
 sends it, **Decline** skips that proposal. A new window or plan makes a new
-proposal. Returns after **Stop** run without a new question. Ask is not offered
-for the learning guard, which sends no commands, or for Comfort Trim, which
-keeps its own Ask in the Control panel.
+proposal. Returns after **Stop** run without a new question. The learning guard sends no
+commands and has no Ask mode. For **Comfort Trim**, select **Ask** even on
+a new installation. Wait for readiness and signed feedback. Approve the exact
+adjustment and its normal return separately in Control. Declining a proposal
+does not authorize Act. A verified return ends that one adjustment.
 
 | Function | What Act does | What to verify |
 |---|---|---|
@@ -69,7 +74,7 @@ keeps its own Ask in the Control panel.
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
 | Smart hot water | Moves a supported Onecta schedule or runs a bounded boost | Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
 | Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
-| Cheap-hours preheat | Applies the eligible price window and returns at its end | Dynamic prices, measured house plan and comfort checks |
+| Cheap-hours preheat | Shifts heating within an eligible window and returns at its end | Dynamic prices or a separately qualified fixed-rate efficiency window, measured house plan and comfort checks |
 | Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 split hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
 
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
@@ -80,11 +85,33 @@ backtest and at least 14 days of observations, including a proposed adjustment
 whose direction persists 30–60 minutes later. A different route or settings
 restart that observation window. Curve sync has separate hardware checks.
 
-**One owner per setting.** Comfort Trim reserves the installation during its
-mandate. Stop it and verify any return before switching to another equipment
-function. Room and mild-weather control exclude each other. Two functions
+With a **fixed tariff**, use Efficient Heating Timing only when both plans
+agree. The entire window must fit a fresh, feasible heat-arrival comparison
+with measured COP and a predicted reduction in electricity use. Flat rates
+provide no cheaper-hour evidence. Changing tariff type ends the previous
+authority for new adjustments. Stop, verify the return and qualify the new basis.
+
+The reported budget is the device report snapshot at refresh. The backend
+rechecks freshness and available reserve before dispatch.
+
+**One owner per setting.** Comfort Trim normally reserves the installation. One
+combination can share it. On ESPAltherma v2, authorize native Smart Hot Water
+in Extra mode first, with separate RAM targets and independent feedback
+for tank and heating. Then enable Trim. Water requests take priority over new
+Trim changes. Wait for outstanding commands and returns to be confirmed.
+For other combinations stop Trim and verify any return before switching.
+Curve Sync, Solar Boost and price control exclude each other even if they
+use different names for the same heating demand. Room and mild-weather control exclude each other. Two functions
 cannot own the same target. If several routes match, resolve the ambiguity
 before continuing. Only enable functions supported by your actual equipment.
+
+**Scheduled quiet operation.** In the mild-weather profile on a supported
+P1/P2 quiet selector, set quiet hours to a local interval like `22:00-06:00`.
+Use `off` for the usual turnover policy. Choose auto or quiet mode and disable
+house settings and forecast hold for scheduling. The schedule uses the Home
+Assistant time zone, replaces the turnover trigger and respects minimum hold
+and comfort checks. Leave enough time for a complete hold. A return still
+requires confirmation.
 
 **To stop**, open the function and select **Stop automatic control**.
 Wait for confirmation of the original value before changing the profile.
