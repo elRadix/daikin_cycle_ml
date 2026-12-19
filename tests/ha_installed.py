@@ -1,5 +1,7 @@
 """Boot the HA CLI with the same on-disk integration and registry twice."""
+from contextlib import closing
 import json
+import sqlite3
 import os
 from pathlib import Path
 import shutil
@@ -10,7 +12,8 @@ DOMAIN = "daikin_cycle_ml"
 ENTRY = "01JHG6KB9JAAJTB9ZZQZGSDC01"
 
 
-def boot(root: Path, phase: int):
+def boot(root: Path, phase: int, release: str = ""):
+    current = Path("/work/custom_components") / DOMAIN
     if phase == 1:
         root.mkdir()
         (root / "configuration.yaml").write_text(
@@ -19,7 +22,8 @@ def boot(root: Path, phase: int):
             "http:\n  server_host: 127.0.0.1\nboot_observer:\n"
         )
         components = root / "custom_components"
-        shutil.copytree(Path("/work/custom_components") / DOMAIN, components / DOMAIN)
+        source = Path("/work/releases") / release / "custom_components" / DOMAIN if release else current
+        shutil.copytree(source, components / DOMAIN)
         probe = components / "boot_observer"
         probe.mkdir()
         (probe / "manifest.json").write_text(json.dumps(dict(
@@ -38,6 +42,11 @@ def boot(root: Path, phase: int):
     else:
         assert (root / ".storage/core.entity_registry").exists()
         assert (root / "1.json").exists()
+        if release and phase == 2:
+            # Replace only the component. Keep the installation, registry and DB.
+            target = root / "custom_components" / DOMAIN
+            shutil.rmtree(target)
+            shutil.copytree(current, target)
     marker = root / f"{phase}.json"
     assert not marker.exists()
     process = subprocess.run([sys.executable, "-B", "-m", "homeassistant", "-c", str(root), "--skip-pip"],
@@ -47,11 +56,29 @@ def boot(root: Path, phase: int):
     print(log, file=sys.stderr)
     process.check_returncode()
     assert "daikin_cycle_ml" in log
-    assert not any("Detected blocking call" in line and "daikin_cycle_ml" in line for line in log.splitlines())
+    if not release or phase != 1:
+        assert not any("Detected blocking call" in line and "daikin_cycle_ml" in line for line in log.splitlines())
     data = json.loads(marker.read_text())
     assert data["state"] == "loaded" and data["entities"] and data["database"], data
-    assert data == json.loads((root / "1.json").read_text())
-    return dict(phase=phase, restored_entities=len(data["entities"]), state=data["state"])
+    first = json.loads((root / "1.json").read_text())
+    if not release or phase == 3:
+        assert data == json.loads((root / ("2.json" if release else "1.json")).read_text())
+    if release:
+        database = root / ".storage" / f"daikin_cycle_ml_{ENTRY}.db"
+        assert database.is_file()
+        with closing(sqlite3.connect(database)) as conn, conn:
+            assert conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+            if phase == 1:
+                conn.execute("INSERT INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                             ("test.installed", json.dumps(release), 1797000000))
+            assert conn.execute("SELECT value_json FROM model_state WHERE key='test.installed'").fetchall() == [
+                (json.dumps(release),)]
+        old = {uid: entity for entity, uid in first["entities"]}
+        new = {uid: entity for entity, uid in data["entities"]}
+        common = old.keys() & new.keys()
+        assert len(common) == len(first["entities"]) and all(new[k] == old[k] for k in common)
+    return dict(phase=phase, restored_entities=len(data["entities"]), state=data["state"],
+                retained=len(common) if release else len(data["entities"]))
 
 
 async def async_setup(hass, config):
@@ -64,6 +91,8 @@ async def async_setup(hass, config):
             entry = hass.config_entries.async_get_entry(ENTRY)
             registry = er.async_get(hass)
             entities = sorted((e.entity_id, e.unique_id) for e in er.async_entries_for_config_entry(registry, ENTRY))
+            assert entry.unique_id == "offline" and entry.options["retention_enabled"] is False
+            assert entry.data["model"] == "epra12eav3" and entry.data["source_sensor"] == "sensor.althermasensors"
             data = dict(state=entry.state.value, entities=entities,
                         database=getattr(getattr(entry, "runtime_data", None), "db", None) is not None)
             marker = Path(hass.config.path(os.environ["BOOT_PHASE"] + ".json"))
