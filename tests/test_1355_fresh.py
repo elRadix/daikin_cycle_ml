@@ -46,7 +46,7 @@ class DeviceSite(Standalone):
     async def receive(self, call):
         target = call.data["entity_id"]
         index = self.live.conditions.targets.index(target)
-        if call.domain == "switch":
+        if call.domain in ("switch", "automation"):
             value = {"turn_on": "on", "turn_off": "off"}[call.service]
         else:
             field = {"set_hvac_mode": "hvac_mode", "set_temperature": "temperature",
@@ -69,7 +69,11 @@ class DeviceSite(Standalone):
 
 @pytest.mark.parametrize("name,backend,role,tariff", CASES)
 async def test_fresh_drills(hass, tmp_path, name, backend, role, tariff):
-    site = await standalone_site(hass, tmp_path, name, role, "act")
+    site = await standalone_site(hass, tmp_path, name, role, "act", basis=tariff)
+    await native_drills(hass, site, name, backend, role, tariff)
+
+
+async def native_drills(hass, site, name, backend, role, tariff):
     c = route_conditions(site, name, backend, role)
     if name == PRICE:
         day = dict(now=site.now, price_kind=tariff)

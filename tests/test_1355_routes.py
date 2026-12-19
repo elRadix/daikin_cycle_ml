@@ -36,28 +36,30 @@ class Standalone(Installation):
         self.calls.append((service, payload))
 
 
-async def standalone_site(hass, tmp_path, name, role, mode):
+async def standalone_site(hass, tmp_path, name, role, mode, *, existing=None, basis="dynamic"):
     # The published curve script never supported Ask. Do not invent a YAML
     # input or promote it to Act. Build the separate native profile instead.
     _, conditions = scenario(name, mode, role == "schedule")
-    journal = Journal(hass, tmp_path / "standalone.db", "one")
+    journal = existing or Journal(hass, tmp_path / "standalone.db", "one")
 
     def initialize():
         if name == CURVE and mode == "ask":
             path = "daikin_cycle_ml/p1p2_curve_sync.yaml"
             raw = (Path("blueprints/script") / path).read_bytes()
             assert inventory("one", "script.original", path, raw, True, {"run_mode":"ask"}) is None
-        with closing(sqlite3.connect(journal.path)) as db:
-            db.execute("CREATE TABLE model_state(key TEXT PRIMARY KEY,value_json TEXT,updated_ts REAL)")
+        if not existing:
+            with closing(sqlite3.connect(journal.path)) as db:
+                db.execute("CREATE TABLE model_state(key TEXT PRIMARY KEY,value_json TEXT,updated_ts REAL)")
         source = Source("one", "sensor.cycle", "scope", None)
         found = {name: source}
         values = defaults(name, source)["values"]
         if name == HOT:
             values["strategy"] = "move" if role == "schedule" else "extra"
-        transact(journal, found, dict(action="save_profile", revision=0, feature=name, scope="scope",
+        revision = transact(journal, {}, {})["revision"]
+        transact(journal, found, dict(action="save_profile", revision=revision, feature=name, scope="scope",
                                       mode=mode, values=values))
-        saved = transact(journal, found, dict(action="authorize_function", revision=1, feature=name,
-                                              scope="scope", _grant=dict(binding="hp", stopping=False)))
+        saved = transact(journal, found, dict(action="authorize_function", revision=revision+1, feature=name,
+                                              scope="scope", _grant=dict(binding="hp", stopping=False, basis=basis)))
         return build("one", name, saved["profiles"][name])
 
     item = await hass.async_add_executor_job(initialize)
