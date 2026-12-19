@@ -6887,8 +6887,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # #1222: where the power came from and whether the meter readings at
         # both ends of the sample interval were similar.
         from .storage.cop_provenance import classify as _power_provenance
+        report = _cop_meter_report(self, now, sample_power)
+        previous = getattr(self, '_cop_power_prev', None)
+        comparable = (
+            (previous[0], previous[2])
+            if report is not None and previous is not None
+            and report[0] == previous[1][0] and report[1] > previous[1][1]
+            else None
+        )
         _basis, _stability = _power_provenance(
-            sample_power, row.get('power_w'), now, getattr(self, '_cop_power_prev', None))
+            sample_power, row.get('power_w'), now, comparable)
         row['power_basis'] = _basis
         row['power_stability'] = _stability
         if source_attrs:
@@ -6940,7 +6948,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             accepted = await self.db.async_insert_cop_sample(row)
         if accepted:
             self._last_cop_sample_ts = now
-            self._cop_power_prev = (now, float(sample_power)) if _basis == 'meter' and sample_power is not None else None
+            self._cop_power_prev = (
+                (now, report, sample_power) if report is not None and sample_power is not None else None
+            )
             if snap is not None:
                 from . import ml_shadow
                 await ml_shadow.collect(self, snap, row)
@@ -9191,6 +9201,28 @@ def _read_power_safe(coord: Any) -> float | None:
     except (AttributeError, TypeError, ValueError):
         return None
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
+
+
+def _cop_meter_report(coord: Any, now: float, watts: float | None) -> tuple[str, float] | None:
+    """Get the independent HA report backing a COP sample's meter value."""
+    entity = getattr(coord, "power_sensor", None)
+    if not isinstance(entity, str) or not entity or watts is None or not math.isfinite(watts) or watts <= 0:
+        return None
+    state = coord.hass.states.get(entity)
+    reported = getattr(state, "last_reported", None)
+    if not isinstance(reported, datetime.datetime):
+        return None
+    stamp = reported.timestamp()
+    if not 0 <= now - stamp <= ENERGY_DT_CAP_S:
+        return None
+    unit = state.attributes.get("unit_of_measurement")
+    if unit not in {"W", "kW"}:
+        return None
+    try:
+        reported_watts = _normalize_power_w(float(state.state), unit)
+    except (TypeError, ValueError):
+        return None
+    return (entity, stamp) if reported_watts == watts else None
 
 
 def _sample_heat_fields(

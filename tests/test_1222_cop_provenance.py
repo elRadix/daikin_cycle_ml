@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from homeassistant.core import State
 
 from custom_components.daikin_cycle_ml import ml_shadow
 from custom_components.daikin_cycle_ml.const import COP_SAMPLE_INTERVAL_S
@@ -56,23 +58,84 @@ def _coord(power: list[float | None]):
     return c
 
 
-async def _collect(c: Any, times: list[float]) -> list[dict[str, Any]]:
+async def _collect(c: Any, times: list[float],
+                   reports: list[tuple[str, float, float]] | None = None) -> list[dict[str, Any]]:
     from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
 
-    for t in times:
+    for i, t in enumerate(times):
+        if reports is not None:
+            c.power_sensor, stamp, watts = reports[i]
+            c.hass.states.get.return_value = State(
+                c.power_sensor, str(watts), {"unit_of_measurement": "W"},
+                last_updated=datetime.fromtimestamp(T0 - 7200, UTC),
+                last_reported=datetime.fromtimestamp(stamp, UTC),
+            )
         await DaikinCycleMLCoordinator._maybe_collect_cop_sample(c, now=t)
     return [call.args[0] for call in c.db.async_insert_cop_sample.await_args_list]
 
 
 async def test_source_samples_record_observed_stability_not_an_assumed_flag() -> None:
-    c = _coord([2000.0, 2050.0, 2600.0, 2600.0])
-    rows = await _collect(c, [T0, T0 + STEP, T0 + 2 * STEP, T0 + 4 * STEP])
+    power = [2000.0, 2050.0, 2600.0, 2600.0]
+    c = _coord(power)
+    ts = [T0, T0 + STEP, T0 + 2 * STEP, T0 + 4 * STEP]
+    rows = await _collect(c, ts, [("sensor.power", t, watts) for t, watts in zip(ts, power, strict=True)])
     assert [(r["power_basis"], r["power_stability"], r["power_stable"]) for r in rows] == [
         ("meter", "unknown", False),             # nothing to compare with yet
         ("meter", "similar_endpoints", True),
         ("meter", "step", False),                # +27 %
         ("meter", "unknown", False),             # a missed sample in between
     ]
+
+
+@pytest.mark.parametrize(("reports", "expected"), [
+    ([("sensor.power", T0 - 3600, 1150.0)] * 2, "unknown"),
+    ([("sensor.power", T0, 1150.0)] * 2, "unknown"),
+    ([("sensor.power", T0, 1150.0), ("sensor.power", T0 + STEP, 1150.0)], "similar_endpoints"),
+    ([("sensor.power", T0, 1150.0), ("sensor.other", T0 + STEP, 1150.0)], "unknown"),
+    ([("sensor.power", T0, 1150.0), ("sensor.power", T0 + STEP + 1, 1150.0)], "unknown"),
+    ([("sensor.power", T0, 1150.0), ("sensor.power", T0 + STEP, 1300.0)], "unknown"),
+])
+async def test_meter_power_samples_need_distinct_fresh_reports(reports, expected) -> None:
+    c = _coord([1150.0, 1150.0])
+    rows = await _collect(c, [T0, T0 + STEP], reports)
+    assert [(r["power_basis"], r["power_stability"]) for r in rows] == [
+        ("meter", "unknown"), ("meter", expected)]
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.execute("CREATE TABLE samples (power_basis, power_stability, flow_lmin, thermal_kw)")
+        conn.executemany("INSERT INTO samples VALUES (:power_basis, :power_stability, :flow_lmin, :thermal_kw)", rows)
+        assert conn.execute(
+            f"SELECT COUNT(*) FROM samples WHERE {cp.STEADY_METER} AND {cp.INDEPENDENT_HEAT}"
+        ).fetchone() == (int(expected == "similar_endpoints"),)
+
+
+@pytest.mark.parametrize(("entity", "watts"), [
+    (None, 1150.0), ("", 1150.0), ("sensor.power", None),
+    ("sensor.power", float("inf")), ("sensor.power", 0.0),
+])
+def test_cop_meter_report_needs_meter_identity_and_positive_power(entity, watts) -> None:
+    from custom_components.daikin_cycle_ml.coordinator import _cop_meter_report
+
+    c = _coord([])
+    c.power_sensor = entity
+    assert _cop_meter_report(c, T0, watts) is None
+
+
+@pytest.mark.parametrize(("reported", "state", "unit", "expected"), [
+    (None, "1150", "W", None),
+    (T0, "unavailable", "W", None),
+    (T0, "1.15", "kWh", None),
+    (T0, "1.15", "kW", ("sensor.power", T0)),
+])
+def test_cop_meter_report_needs_report_time_and_power_units(reported, state, unit, expected) -> None:
+    from custom_components.daikin_cycle_ml.coordinator import _cop_meter_report
+
+    c = _coord([])
+    c.power_sensor = "sensor.power"
+    c.hass.states.get.return_value = None if reported is None else State(
+        c.power_sensor, state, {"unit_of_measurement": unit},
+        last_reported=datetime.fromtimestamp(reported, UTC),
+    )
+    assert _cop_meter_report(c, T0, 1150.0) == expected
 
 
 async def test_without_a_meter_power_is_derived_from_the_cop_and_never_steady() -> None:

@@ -354,12 +354,14 @@
       })[language] || ["Request expired.", "Answer not confirmed.", "Refresh"];
       const unavailable = index => {
         if (!this.contains(box)) return;
+        const moveFocus = box.contains(box.getRootNode().activeElement);
         box.replaceChildren();
         const notice = make("span", notices[index], "grid-column:1/-1");
         notice.setAttribute("role", "status");
         const refresh = make("button", notices[2], "grid-column:1/-1;padding:10px");
         refresh.type = "button";
         refresh.onclick = () => this.load();
+        if (moveFocus) refresh.focus({preventScroll:true});
       };
       const remaining = () => offer.expires * 1000 - Date.now();
       if (!Number.isFinite(offer.expires) || remaining() <= 0) return unavailable(0);

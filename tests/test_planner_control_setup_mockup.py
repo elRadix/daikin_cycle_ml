@@ -278,7 +278,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(asked[4].ticket,"b".repeat(32));
       await p.getByText("‹ Alle functies",{exact:true}).click();
       const profileHass = await p.evaluateHandle(()=>document.querySelector("daikin-planner-card").hass);
-      await p.clock.setFixedTime(new Date(D.now * 1000));
+      await p.clock.install({time:new Date(D.now * 1000)});
       for (const language of ["en","nl","fr","it"]) {
         await p.evaluate(({fixture,language,control})=>{
           const el = document.createElement("daikin-planner-card");
@@ -341,7 +341,16 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         },{ha:profileHass,language,entity:D.sensor});
         const current=p.locator("[data-function-proposal]");
         const answer=width===390?"function_decline":"function_approve";
-        await current.locator('[data-answer="'+answer+'"]').press("Enter");
+        const choice=current.locator('[data-answer="'+answer+'"]');
+        await choice.focus();
+        await p.clock.fastForward(31000);
+        const refresh=current.locator("button");
+        assert.equal(await current.locator("[data-answer]").count(),0);
+        assert.equal(await refresh.evaluate(el => el === el.getRootNode().activeElement),true,
+          "focus follows the removed decision button at expiry: "+language+" "+width);
+        assert.equal(await p.evaluate(()=>calls.filter(m=>m.action==="function_approve" || m.action==="function_decline").length),0);
+        await p.keyboard.press("Enter");
+        await choice.press("Enter");
         const message=current.locator('[role="status"]');
         await message.waitFor();
         const failed=await message.innerText();

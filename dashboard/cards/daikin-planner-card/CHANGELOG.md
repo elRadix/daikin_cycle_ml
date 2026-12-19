@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.36.1] - Unreleased
+
+- Keep keyboard focus on Refresh after a focused Ask control expires.
+- Display the full baseline and actual meter periods, with signed
+  restoration shown at its separate time.
+
 ## [2.36.0] - Unreleased
 
 - Compare room temperature, heat, electricity, gas, solar use and estimated
