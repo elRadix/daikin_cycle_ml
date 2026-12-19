@@ -146,7 +146,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.37.0";
+  const CARD_VERSION = "2.37.1";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];

@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.37.1] - Unreleased
+
+- Keep keyboard focus on Refresh after a focused Ask control expires.
+- Display the full baseline and actual meter periods, with signed
+  restoration shown at its separate time.
+
 ## [2.37.0] - Unreleased
 
 - Show verified returns for each reported function, missing incident tests

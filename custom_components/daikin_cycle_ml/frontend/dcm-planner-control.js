@@ -860,9 +860,17 @@
         return '<tr><th scope="row" style="text-align:left">'+meter[i+3]+'</th>'
           + values.map(v=>"<td>"+esc(show(v))+"</td>").join("")+"</tr>";
       });
-      if (rows.includes("") || ![pair.applied_at,pair.restored_at,pair.baseline_start].every(Number.isFinite)) return "";
+      const {applied_at, restored_at, baseline_start, window_end} = pair;
+      if (rows.includes("") || ![applied_at,restored_at,baseline_start,window_end].every(Number.isFinite)
+          || restored_at <= applied_at || window_end < restored_at) return "";
+      // The service only pairs equal-duration meter windows. The signed
+      // return can occur before the actual metering period ends.
+      const baselineEnd = baseline_start + (window_end - applied_at);
+      if (baselineEnd > applied_at) return "";
+      const returned = (followUp[m.lang] || followUp.en)[10];
       return `<details data-pc-disclosure="${key}"${open(key)}><summary>${meter[0]}</summary>
-        <small>${meter[1]} · ${when(pair.baseline_start)}<br>${meter[2]} · ${when(pair.applied_at)} → ${when(pair.restored_at)}</small>
+        <small>${meter[1]} · ${when(baseline_start)} → ${when(baselineEnd)}<br>
+        ${meter[2]} · ${when(applied_at)} → ${when(window_end)}<br>${returned} · ${when(restored_at)}</small>
         <table style="width:100%;table-layout:fixed;text-align:right;font-size:12px"><thead><tr><th style="width:37%"></th>
         <th scope="col">${meter[1]}</th><th scope="col">${meter[2]}</th></tr></thead><tbody>${rows.join("")}</tbody></table></details>`;
     };
