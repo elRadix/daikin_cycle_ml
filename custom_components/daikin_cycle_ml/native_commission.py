@@ -21,7 +21,7 @@ from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
 
 COMMAND = f"{DOMAIN}/native_commission"
-PROFILE_ACTIONS = ("read_profiles", "save_profile", "undo_profile", "reset_profile")
+PROFILE_ACTIONS = ("authorize_function", "stop_function", "read_profiles", "save_profile", "undo_profile", "reset_profile")
 PLANNER = ("decline", "select_act", "select_ask", "ask_return")
 FUNCTIONS = ("function_status", "function_approve", "function_decline")
 ACTIONS = ("field_status", *FUNCTIONS, "planner_status", *PROFILE_ACTIONS, *PLANNER, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
@@ -42,6 +42,9 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             runtime.schedule()
             return result
         if action in PROFILE_ACTIONS:
+            if action == "authorize_function":
+                from .native_enrollment import grant
+                msg = dict(msg, _grant=grant(runtime, msg, user))
             return await runtime.preferences(msg)
         row = await runtime.journal.read()
         if row is None or not runtime.current():

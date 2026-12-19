@@ -75,9 +75,9 @@ whether another controller is already in charge.
 | Allow automatic adjustments | **Act** | On eligible installations, DCM checks the result and requests a return when needed. |
 
 **Start with Advise.** Check **Control readiness** before enabling a function.
-[Automatic Comfort Trim](docs/CONTROL.md#automatic-comfort-trim-on-a-new-installation)
-requires verified device feedback and separate administrator consent. It works
-without an imported automation. Other functions may still need a linked profile.
+[Request Act separately for each of the eight built-in functions](docs/CONTROL.md#automatic-control-by-function).
+No blueprint import is needed. Equipment changes require independent device
+feedback, a qualified route and explicit administrator authorization.
 If a function is blocked, check your heat pump’s own schedule.
 
 [Follow a Comfort Trim adjustment and return](docs/CONTROL.md) · [Upgrading an existing installation](docs/CONTROL.md#existing-installations)

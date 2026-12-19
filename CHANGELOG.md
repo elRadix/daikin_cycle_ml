@@ -13,6 +13,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- [Automatic control by function](docs/CONTROL.md#automatic-control-by-function)
+  in Planner 2.30.0. All eight native profiles can request Act independently
+  of imported automations. Device writes require verified feedback. Learning
+  protection works inside DCM and leaves external automations alone.
+
 - Planner can request automatic Comfort Trim on a new installation without a
   blueprint. Activation requires separate administrator consent, verified
   main-zone feedback and a trusted reporting gateway. See the [setup guide](docs/CONTROL.md#automatic-comfort-trim-on-a-new-installation).

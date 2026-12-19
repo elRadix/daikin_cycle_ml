@@ -59,6 +59,15 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         };
         el.hass = {...D.fixture, language:"nl", user:{id:"local",is_admin:true}, callWS:async m => {
           window.calls.push(m);
+          if (window.feature && m.action) {
+            const enrolled = m.action === "authorize_function";
+            return {functionAct:1,revision:7,profiles:{[window.feature]:{
+              fields:{}, values:{}, source:"native", scope:"current", eligibility:"verified_settings",
+              mode:m.action === "save_profile" || enrolled ? "act" : "advise",
+              effective:enrolled ? "act" : "advise", enrolled,
+              function:{targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),state:enrolled ? "monitoring" : "awaiting_consent"}
+            }}};
+          }
           if (m.action === "read_profiles" || m.action === "save_profile") {
             return {revision:m.action === "save_profile" ? 5 : 4, profiles:{damped_lwt_comfort_trim:{
               fields, values:m.values || {follow_room_setpoint:!window.fresh,target_temp:21,deadband:.3,min_offset:-2,max_lwt:42},
@@ -192,6 +201,27 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert(!await p.evaluate(() => calls.some(m => m.action === "select_act")));
       assert.equal(await p.evaluate(() => calls.some(m => m.type.startsWith("blueprint/") ||
         m.type === "daikin_cycle_ml/planner_automation")),false);
+      await p.getByText("‹ Alle functies",{exact:true}).click();
+      const names = await p.locator("[data-pc-profile]").evaluateAll(nodes=>nodes.map(b=>b.dataset.pcProfile));
+      assert.equal(names.length,8);
+      for (const feature of names.filter(n=>n!=="damped_lwt_comfort_trim")) {
+        await p.evaluate(n=>{window.feature=n;window.calls=[];},feature);
+        await p.locator('[data-pc-profile="'+feature+'"]').click();
+        await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
+        await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
+        await editor.getByText("Doel · number.heating_offset",{exact:true}).waitFor();
+        if (feature === "solar_boost" && process.env.DCM_PROFILE_SHOTS)
+          await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-act-"+width+".png"});
+        await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();
+        await editor.getByRole("button",{name:"Automatische regeling stoppen"}).click();
+        await editor.getByRole("button",{name:"Instellingen opslaan"}).waitFor();
+        const actions = await p.evaluate(()=>calls.filter(m=>m.action));
+        assert.deepEqual(actions.map(m=>m.action), ["read_profiles","save_profile","authorize_function","stop_function"]);
+        assert.equal(actions[1].mode,"act");
+        assert.equal(actions[2].feature,feature);
+        assert.equal(actions[2].ticket,"a".repeat(32));
+        await p.getByText("‹ Alle functies",{exact:true}).click();
+      }
       assert.deepEqual(errors,[]);
       await p.close();
     }

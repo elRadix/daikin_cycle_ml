@@ -105,17 +105,25 @@ class State:
 
 def record(journal: Journal, name: str, live: Evidence) -> tuple[FeatureCopy, dict[str, Any], State]:
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True)) as db:
-        data = recover(db, journal.entry, live.scope)
+        native = live.legacy == "standalone"
+        data = {} if native else recover(db, journal.entry, live.scope)
         row = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
         checksum, text = json.loads(row[0])
         profiles = json.loads(text)
         require(checksum == digest(text) and profiles["entry"] == journal.entry
                 and profiles["profiles"][name]["scope"] == live.scope
-                and profiles["profiles"][name]["previous"] is None, "profile_changed")
+                and (native or profiles["profiles"][name]["previous"] is None), "profile_changed")
         saved = db.execute("SELECT value_json FROM model_state WHERE key=?", (PREFIX+name,)).fetchone()
-    use = data["original"]["use_blueprint"]
-    item = inventory(journal.entry, data["instance"], use["path"], data["artifact"].encode(),
-                     data["enabled"], use.get("input", {}))
+    if native:
+        from .native_enrollment import build
+        profile = profiles["profiles"][name]
+        require(not profile["original"] and profile["permit"]["binding"] == live.device
+                and (not profile["permit"]["stopping"] or live.rollback), "authority_changed")
+        item: FeatureCopy | None = build(journal.entry, name, profile)
+    else:
+        use = data["original"]["use_blueprint"]
+        item = inventory(journal.entry, data["instance"], use["path"], data["artifact"].encode(),
+                         data["enabled"], use.get("input", {}))
     require(item and item.digest == CATALOG[name] and item.enabled and live.instance == item.instance,
             "original_changed")
     assert item
@@ -128,12 +136,26 @@ def record(journal: Journal, name: str, live: Evidence) -> tuple[FeatureCopy, di
     c = live.conditions
     binding = digest(encode([name, live.entry, live.device, live.scope, c.targets, c.role, c.backend]))
     require(supported(item, c), "unsupported_mapping")
-    state = State(binding)
+    state = State(binding, phase="standalone" if native else "legacy")
     if saved:
         checksum, text = json.loads(saved[0])
         state = State(**json.loads(text))
         require(checksum == digest(text) and state.binding == binding, "route_changed")
     return item, data, state
+
+
+def finish_stop(db: sqlite3.Connection, name: str) -> bool:
+    """Never drop pending readback, rollback or uncertain ownership on Stop."""
+    key = PREFIX + name
+    row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
+    if row:
+        checksum, raw = json.loads(row[0])
+        state = State(**json.loads(raw))
+        require(checksum == digest(raw) and state.phase in ("standalone", "recovery"), "journal_changed")
+        if state.changes or state.pending or state.phase == "recovery":
+            return False
+        db.execute("DELETE FROM model_state WHERE key=?", (key,))
+    return True
 
 
 def obligations(journal: Journal) -> dict[str, str]:
@@ -192,6 +214,12 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
     current()
     phase = state.phase
     require(phase != "recovery", "recovery_required")
+    if live.legacy == "standalone":
+        require(phase == "standalone" and live.drained and live.mode == "act" and not live.cleanup,
+                "conflicting_owner")
+        if not state.changes and live.rollback:
+            return "stopped"
+        return await execute(live, item, state, port, now, persist)
     if phase == "restored":
         return "restored"
     if phase == "legacy":

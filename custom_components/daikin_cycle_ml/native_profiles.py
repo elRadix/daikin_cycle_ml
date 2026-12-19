@@ -178,12 +178,14 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
 def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
     values = settings["values"]
     require((settings["mode"] in ("off", "advise") or
-             (name == TRIM and not source.copy and settings["mode"] == "act")) and type(values) is dict
+             (not source.copy and settings["mode"] == "act")) and type(values) is dict
             and values.keys() == fields(name).keys(), "invalid_preferences")
     domain = _ARTIFACTS[CATALOG[name]][0]
     copy = source.copy
     inputs = json.loads(encode(dict(copy.inputs))) if copy else {"dcm_sensor": source.sensor}
     inputs.update(values, run_mode="advise")
+    if name == CURVE and not copy:
+        inputs["reset_offset"] = False
     result = validated(source.entry, copy.instance if copy else f"{domain}.native_{name}",
                        f"daikin_cycle_ml/{name}.yaml", CATALOG[name], settings["mode"] != "off", inputs)
     if result is None or (name == CURVE and values["low_amb_lwt"] < values["high_amb_lwt"]):
@@ -228,6 +230,27 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                     changed = True
                 require(saved["binding"] == src.binding, "binding_changed")
         action = request.get("action")
+        if action in ("authorize_function", "stop_function"):
+            key = request["feature"]
+            require(key in records and request["revision"] == data["revision"] and not changed,
+                    "stale_preferences")
+            record = records[key]
+            require(not record["original"] and key != TRIM and record["current"]["mode"] == "act",
+                    "native_request_required")
+            if action == "authorize_function":
+                require(not record.get("permit") and not found[key].reason
+                        and found[key].scope == record["scope"] == request["scope"], "binding_changed")
+                record["permit"] = request["_grant"]
+            else:
+                require(record.get("permit"), "not_enrolled")
+                record["permit"]["stopping"] = True
+            changed = True
+        from .native_fleet import finish_stop
+        for key, record in records.items():
+            if (record.get("permit") or {}).get("stopping") and finish_stop(db, key):
+                del record["permit"]
+                record["current"]["mode"] = "advise"
+                changed = True
         if action in ("save_profile", "undo_profile", "reset_profile"):
             key = request.get("feature", "")
             require(key in found and request.get("revision") == data["revision"] and not changed,
@@ -236,6 +259,7 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
             require(not src.reason and (not src.copy or src.copy.enabled)
                     and src.scope == request.get("scope"), "binding_changed")
             record = records.setdefault(key, initial(key, src))
+            require(not record.get("permit"), "stop_unattended_first")
             if action == "reset_profile":
                 require(src.scope != record["scope"], "unchanged_binding")
                 records[key] = initial(key, src)
@@ -247,6 +271,7 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                 require(setting is not None, "no_previous_settings")
                 materialize(key, src, setting)
                 record["previous"], record["current"] = record["current"], setting
+                record["sensor"] = src.sensor
             changed = True
         if changed:
             data["revision"] += 1
@@ -273,7 +298,9 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
             reason = "original_disabled"
         if saved and not reason and current["mode"] in ("advise", "act"):
             enabled.append(materialize(name, source, current))
-        rows[name] = {"eligibility": reason or ("verified_settings" if saved else "available"),
+        rows[name] = {"enrolled": bool(saved and saved.get("permit")),
+                      "stopping": bool(saved and (saved.get("permit") or {}).get("stopping")),
+                      "eligibility": reason or ("verified_settings" if saved else "available"),
                       **current, "scope": source.scope, "reason": reason, "undo": bool(saved and saved["previous"]),
                       "source": "imported" if saved and saved["original"] else "native",
                       "effective": "off" if reason or not saved else "advise" if current["mode"] == "act" else current["mode"],

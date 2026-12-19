@@ -23,20 +23,34 @@ Check Planner & Control for the actual decision and recovery state.
 
 ## Connect a gateway
 
+On a fresh installation, first save **Automatic** in the [function profile](../CONTROL.md#automatic-control-by-function).
+This enables discovery while execution is still off. The learning guard
+uses the DCM cycle signal and has no external endpoint.
+
+| Function | `feature` identifier |
+| --- | --- |
+| Comfort Trim | `damped_lwt_comfort_trim` |
+| Room start/stop | `room_temp_climate_start_stop` |
+| Mild-weather guard | `mild_weather_turnover_guard` |
+| Smart hot water | `smart_hot_water` |
+| Solar boost | `solar_boost` |
+| Cheap-hours preheat | `cheap_hours_preheat` |
+| Curve sync | `p1p2_curve_sync` |
+
 1. On the trusted gateway, isolate each physical input and protect its
    Ed25519 signing key. Keep the key outside HA. Verify the input can
    distinguish live responses from cached, retained or echoed values.
    Use synchronized clocks. Do not feed HA states to the signer.
 2. On a dedicated, authenticated HA administrator WebSocket, send a
    request with `type` set to `daikin_cycle_ml/native_device`, a unique
-   integer `id`, the DCM `entry_id` and the blueprint stem in `feature`.
+   integer `id`, the DCM `entry_id` and the identifier above in `feature`.
    Use `damped_lwt_comfort_trim` for Comfort Trim. The backend must
    already have discovered an explicit Ask or Act route. For a supervised
    trial, use Review with the paired feedback sensor before discovery. The result
    contains `scope`, the current load `generation` and the oldest bound
    sensor report time `observed`. It omits measurement values.
 3. Independently review and pin the exact returned scope on the gateway
-   and in the local HA configuration directory. Check the original
+   and in the local HA configuration directory. Check the native or linked
    instance, entry, mode, backend, source, role, targets, sensor order
    and physical pairing. The binding includes registry identities.
    Recheck after remapping or changing the profile. Never auto-enroll

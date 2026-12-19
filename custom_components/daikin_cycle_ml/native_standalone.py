@@ -20,11 +20,11 @@ KEY = "native.main.trim.observation.1"
 
 
 def observe(journal: Journal, binding: str, now: float, stamp: float, error: float,
-            band: float, valid: bool) -> tuple[int, bool]:
+            band: float, valid: bool, key: str = KEY) -> tuple[int, bool]:
     """Score only a subsequent independent room sample, never the prediction itself."""
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
+        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
         data: dict[str, Any] = {}
         if row:
             checksum, raw = json.loads(row[0])
@@ -43,7 +43,7 @@ def observe(journal: Journal, binding: str, now: float, stamp: float, error: flo
             data["last"] = stamp
             raw = encode(data)
             db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
-                       (KEY, encode([digest(raw), raw]), now))
+                       (key, encode([digest(raw), raw]), now))
         return max(0, int((data["last"]-data["since"])//86400)), data["scored"]
 
 
@@ -72,7 +72,7 @@ def exclusive(runtime: Any, cycle: Any, data: dict[str, Any]) -> None:
             (installation_source_identity(runtime.hass, other) or (None,))[0] == device[0]
             for other in runtime.hass.config_entries.async_entries(DOMAIN)), "shared_installation")
     require(runtime.current() and runtime.anchor == encode(data) and not runtime.function_ports
-            and not runtime.live.adapters and not runtime.tracker.state.get("held")
+            and not runtime.reserved and not runtime.live.adapters and not runtime.tracker.state.get("held")
             and not any(i["enabled"] and (entry in (i["source_entry_id"], i["entry_id"])
                         or data["target"] in i["targets"]) for i in discover_instances(runtime.hass).values()),
             "competing_or_unknown_owner")

@@ -27,6 +27,63 @@ save its advice preferences and verify the effective mode. Existing automation
 details appear only for linked installations. If a function
 needs an existing profile that you do not have, leave it off.
 
+## Automatic control by function
+
+```mermaid
+flowchart TD
+    A["Choose a function in Control"] --> B["Save Automatic"]
+    B --> C{"Learning guard?"}
+    C -->|Yes| D["Check the learning signal"]
+    C -->|No| E["Verify device, feedback and readiness"]
+    D --> F["Administrator authorizes this function"]
+    E --> F
+    F --> G{"Device action needed?"}
+    G -->|No| H["Monitor or pause new adjustments"]
+    G -->|Yes| I["Send one bounded change"]
+    I --> J{"Fresh device confirmation?"}
+    J -->|Yes| K["Hold until release or Stop"]
+    K --> L["Return and verify the original value"]
+    J -->|No| M["Block further commands and review locally"]
+```
+
+Start in **Planner → Control** as a Home Assistant administrator. Pick one
+function, check its limits and save **Automatic**. This only requests control.
+Refresh the profile to see the target and feedback. Confirm **Authorize
+automatic control** for that function once the checks pass. Comfort Trim has
+its own confirmation in the Control panel. No blueprint import is needed.
+
+| Function | What Act does | What to verify |
+|---|---|---|
+| [Comfort Trim](#automatic-comfort-trim-on-a-new-installation) | Adjusts the heating offset or RAM water target | Fixed room target, limits and return budget |
+| Room start/stop | Toggles a paired heating climate control with minimum run and rest times | Main room sensor, fixed setpoint and frost protection |
+| Mild-weather guard | Enables quiet mode during turnover risk and restores it after the hold | P1/P2 quiet-mode support and exact on/off options |
+| Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
+| Smart hot water | Moves a supported Onecta schedule or runs a bounded boost | Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
+| Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
+| Cheap-hours preheat | Applies the eligible price window and returns at its end | Dynamic prices, measured house plan and comfort checks |
+| Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 split hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
+
+**Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
+Stock Home Assistant entities alone cannot authorize device writes. For room,
+mild weather, hot water, solar and prices, leave Automatic requested while DCM
+observes the signed route. The profile stays in advice mode. DCM checks the
+backtest and at least 14 days of observations, including a proposed adjustment
+whose direction persists 30–60 minutes later. A different route or settings
+restart that observation window. Curve sync has separate hardware checks.
+
+**One owner per setting.** Comfort Trim reserves the installation during its
+mandate. Stop it and verify any return before switching to another equipment
+function. Room and mild-weather control exclude each other. Two functions
+cannot own the same target. If several routes match, resolve the ambiguity
+before continuing. Only enable functions supported by your actual equipment.
+
+**To stop**, open the function and select **Stop automatic control**.
+Wait for confirmation of the original value before changing the profile.
+Missing feedback can keep a return pending. After a restart the journal
+retains outstanding commands. If a timeout or external change triggers
+recovery, check the device locally and keep competing controllers off.
+The nine field checks below remain separate from per-function permission.
+
 ## Automatic Comfort Trim on a new installation
 
 1. Open **Planner → Control → Comfort Trim**. Set a fixed room target, deadband,
@@ -54,7 +111,7 @@ needs an existing profile that you do not have, leave it off.
 
 *Example with simulated data. Automatisch requests Act. The effective status at the top still shows Advies until authorization.*
 
-Only Comfort Trim offers this new-installation path. ESPAltherma v1 remains
+ESPAltherma v1 remains
 read-only. Existing installations with a linked automation follow the handover below.
 
 ## Existing installations
@@ -75,7 +132,7 @@ services directly, outside DCM.
 For **Comfort Trim**, new installations can request Act directly in the
 [native profile](#automatic-comfort-trim-on-a-new-installation). Existing
 handoffs still verify the saved and loaded source. Keep that source available
-for recovery. EMHASS tank execution requires a compatible Smart Hot Water
+for recovery. EMHASS tank execution requires a compatible native or linked Smart Hot Water
 **Extra** profile. Keep the tank on its local schedule if the profile is missing.
 
 Back up Home Assistant before changing ownership. Review the saved and

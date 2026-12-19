@@ -641,6 +641,7 @@
     const check = managed ? detail || {...raw.commissioning, ticket:null, enrolled:false} : raw.commissioning;
     return {
       check: check?.state && check.state !== "supervised" ? check : null,
+      functions: raw.function_modes || {},
       trimGate: raw.native_trim,
       preferences: raw.preferences,
       migration: raw.migration_phases,
@@ -655,19 +656,20 @@
   function renderNative(m, t, installed) {
     const n = nativeText[m.lang] || nativeText.en, {esc, fill} = P.model, state = nativeStatus(m);
     const u = setupText[m.lang] || setupText.en, pc = m.pc;
-    const mode = state?.mode || "unknown";
+    const mode = Object.values(state?.functions || {}).includes("act") ? "act" : state?.mode || "unknown";
     const check = state?.check, labels = commissioning[m.lang] || commissioning.en;
-    const note = check?.enrolled ? labels.monitoring : !state ? n.missing : state.mode !== "off" ? n.active : n.off;
+    const note = check?.enrolled ? labels.monitoring : !state ? n.missing : mode !== "off" ? n.active : n.off;
     const qualification = check ? "" : state?.recovery ? n.recover : state?.starting ? n.pending
       : state?.qualification === "unverified" ? n.unqualified
         : state?.qualification === "requires_current_evidence" ? n.current : "";
     const enabled = id => installed.filter(([, bp]) => bp.blueprint === id && bp.enabled === true).length;
     const canEdit = !!(state && !state.starting && pc?.admin && pc.entry && pc.sensor);
     const row = id => {
-      const confirmed = state !== null && state.mode !== "off" && id === TRIM;
+      const ownMode = state?.functions?.[id];
+      const confirmed = ownMode === "act" || (state !== null && state.mode !== "off" && id === TRIM);
       const owner = confirmed ? (check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
-      const effective = confirmed ? mode : mode === "off" ? "off" : "unknown";
+      const effective = ownMode || (confirmed ? state.mode : state?.mode === "off" ? "off" : "unknown");
       const featureNote = !confirmed && id !== TRIM && state ? n.notQualified : "";
       const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(u[5] + " · " + t.names[id])}">${esc(u[5])}</button>` : "";
       return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(owner)}</small>`
@@ -678,7 +680,7 @@
     const installedFeatures = FUNCTIONS.filter(id => legacy(id).length > 0);
     // Journal phases are entry scoped but keyed by function, not automation.
     // A terminal record cannot identify the live owner of a competing instance.
-    const tracked = FUNCTIONS.filter(id => installedFeatures.includes(id) || typeof get(state?.migration, id) === "string");
+    const tracked = FUNCTIONS.filter(id => installedFeatures.includes(id) || (!state?.functions?.[id] && typeof get(state?.migration, id) === "string"));
     const phases = tracked.map(id => get(state?.migration, id));
     const deferred = state?.settingsStatus === "deferred"
       || tracked.some(id => get(state?.preferences?.deferred, id));

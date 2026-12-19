@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.3.0";
+  const CARD_VERSION = "1.4.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -368,7 +368,8 @@
         if (!row) { field("button",w[5]).onclick = () => this.load(); return; }
         const isTrim = feature === trim, summary = review?.coordination || {};
         const policy = permissions[language] || permissions.en;
-        const canRequest = isTrim && row.source === "native" && !row.reason;
+        const canRequest = row.source === "native" && !row.reason && (isTrim || this.view.functionAct === 1);
+        const guard = feature === "learning_phase_guard";
         const modeName = value => value === "act" ? policy[1] : value === "advise" ? w[2] : w[1];
         const words = window.DaikinPlannerCardParts?.control?.detailText;
         const l = words?.[language] || words?.en;
@@ -434,7 +435,13 @@
             fr: "Choisissez une consigne fixe. Enregistrez Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
             it: "Scegli una temperatura fissa. Salva Automatico e conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
           };
-          add(modem, "small", note[language] || note.en);
+          const guide = {
+            en: ["Save Automatic, then refresh to review the paired device and authorize this function.", "Pause new adjustments during learning. Two fresh clear readings allow them to resume."],
+            nl: ["Sla Automatisch op en vernieuw. Controleer het gekoppelde toestel en geef deze functie toestemming.", "Pauzeer nieuwe ingrepen tijdens het leren. Na twee actuele metingen zonder leerfase mag de regeling hervatten."],
+            fr: ["Enregistrez Automatique et actualisez. Vérifiez l’appareil et autorisez cette fonction.", "Suspendre les réglages pendant l’apprentissage. Deux relevés hors apprentissage autorisent la reprise."],
+            it: ["Salva Automatico e aggiorna. Verifica il dispositivo e autorizza la funzione.", "Pausa durante l’apprendimento. Due letture recenti fuori dalla fase di apprendimento consentono la ripresa."]
+          };
+          add(modem, "small", isTrim ? note[language] || note.en : (guide[language] || guide.en)[guard ? 1 : 0]);
         } else add(modem, "small", w[6]);
         const basics = panel(isTrim ? text[3] : name(feature));
         const more = add(form, "details");
@@ -540,6 +547,43 @@
           }
         }
         const payload = {feature, revision, scope:row.scope};
+        if (!isTrim && row.mode === "act" && row.source === "native") {
+          const actions = {
+            en: ["Authorize automatic control", "Stop automatic control", "Stopping · waiting for verified return", "Advice days", "Refresh to check readiness", "Target", "Feedback"],
+            nl: ["Automatische regeling toestaan", "Automatische regeling stoppen", "Stop aangevraagd · wacht op bevestigd herstel", "Adviesdagen", "Vernieuw om de controles te bekijken", "Doel", "Terugmelding"],
+            fr: ["Autoriser le contrôle automatique", "Arrêter le contrôle automatique", "Arrêt demandé · retour à confirmer", "Jours de conseil", "Actualisez pour vérifier", "Cible", "Retour"],
+            it: ["Autorizza il controllo automatico", "Ferma il controllo automatico", "Arresto richiesto · attesa del ripristino", "Giorni di consiglio", "Aggiorna per verificare", "Destinazione", "Riscontro"]
+          };
+          const a = actions[language] || actions.en, info = row.function || {};
+          const review = panel(name(feature), form, true);
+          form.insertBefore(review, modem);
+          if (info.targets) add(review,"small",a[5]+" · "+info.targets.join(", "));
+          if (info.sensors) add(review,"small",a[6]+" · "+info.sensors.join(", "));
+          if (Number.isInteger(info.advise_days)) add(review,"small",a[3]+" · "+info.advise_days+"/"+info.need_days);
+          const states = {
+            en: ["Review and confirm this function", "Waiting for independent device reports", "Check readiness and advice history", "Another controller owns this target", "Monitoring", "Learning in progress", "Verify the target and feedback sensor"],
+            nl: ["Controleer en bevestig deze functie", "Wacht op onafhankelijke toestelmetingen", "Controleer de voorwaarden en adviesdagen", "Een andere regeling gebruikt dit doel", "Actief toezicht", "Leerfase bezig", "Controleer het doel en de terugmeldsensor"],
+            fr: ["Vérifiez et confirmez cette fonction", "Relevés indépendants attendus", "Vérifiez les conditions et les jours de conseil", "Une autre commande utilise cette cible", "Surveillance", "Apprentissage en cours", "Vérifiez la cible et le capteur"],
+            it: ["Verifica e conferma la funzione", "In attesa di misure indipendenti", "Controlla i requisiti e i giorni di consiglio", "Un altro controllo usa questa destinazione", "Monitoraggio", "Apprendimento in corso", "Controlla la destinazione e il sensore"]
+          };
+          const pos = {awaiting_consent:0, qualification_required:1, fresh_reports_required:1,
+            waiting_for_independent_report:1, readiness_required:2, competing_owner:3, resource_in_use:3,
+            monitoring:4, idle:4, learning_paused:5, ambiguous_target:6, missing_or_ambiguous_feedback:6}[info.state];
+          add(review,"span",row.stopping ? a[2] : (states[language] || states.en)[pos] || (info.state ? display(info.state) : a[4]));
+          if (row.enrolled || info.ticket) {
+            const action = field("button",row.enrolled ? a[1] : a[0],review);
+            action.type = "button";
+            action.disabled = !!row.stopping;
+            action.onclick = () => row.enrolled ? this.load("stop_function",payload)
+              : this.load("authorize_function",{...payload,ticket:info.ticket});
+          }
+          if (row.enrolled) {
+            for (const control of form.querySelectorAll("input,select,button"))
+              if (!review.contains(control)) control.disabled = true;
+            field("button",w[5]).onclick = () => this.load();
+            return;
+          }
+        }
         if (row.reason === "binding_changed") {
           const reset = field("button","Start fresh with current source · Off");
           reset.onclick = () => {
