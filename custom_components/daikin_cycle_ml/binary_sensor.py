@@ -271,10 +271,12 @@ class DaikinCycleMLBinarySensor(DaikinCycleMLEntity, BinarySensorEntity):
         self._attr_entity_registry_enabled_default = enabled_default
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         snap = self.snapshot()
         if snap is None:
             return False
+        if self._key in ("boiler_operation_demand", "boiler_dhw_demand") and snap.report_hold:
+            return None
         try:
             return bool(self._state_fn(snap, self.coordinator))
         except Exception:

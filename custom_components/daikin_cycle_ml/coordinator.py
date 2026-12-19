@@ -3076,6 +3076,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         snap = DataSnapshot(
             last_sample_ts=now,
             last_success_ts=getattr(previous, "last_success_ts", 0.0),
+            # Installation type is known even before telemetry arrives.
+            is_hybrid=self._is_hybrid_install(),
         )
         self.store.daily_reset_if_needed(now)
         # v1.6.0-C6a: persist OLD-day accumulators BEFORE reset
@@ -3250,7 +3252,6 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             snap.electrical_power_w, snap.electrical_power_source = self._compute_electrical_power(now, attrs)
             # Hybrid (EVLQ) fields — issue #218
             _compat_hybrid = build_compat_view(attrs)
-            snap.is_hybrid = self._is_hybrid_install()
             # #288: bivalent (HP + external boiler) opt-in via the source.
             snap.is_bivalent = _bivalent_present_from_attrs(_compat_hybrid)
             # v1.17.2: boiler_* fields are functional on ALL installs
