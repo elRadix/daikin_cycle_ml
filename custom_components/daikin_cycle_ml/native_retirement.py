@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.core import HomeAssistant
@@ -25,13 +25,21 @@ def registered(hass: HomeAssistant, name: str) -> bool:
     return bool((row and row.platform in ("automation", "script")) or (loaded and loaded(name)))
 
 
+async def _capture(runtime: NativeRuntime, cycles: Any, cycle: Any, name: str, feature: str) -> None:
+    """Only the Trim watcher can persist an installed offset snapshot."""
+    if feature != TRIM:
+        return
+    from .planner_automation import _trim_status
+    await _trim_status(runtime.hass, cycles, cycle, name, capture=runtime.entry)
+
+
 def watch(runtime: NativeRuntime) -> None:
     """Keep archived migration identities available for pending readback and return."""
     hass, entry = runtime.hass, runtime.entry
 
     async def retire(_: object) -> None:
         from .control import discover_instances
-        from .planner_automation import _cycle_states, _trim_status
+        from .planner_automation import _cycle_states
         async with runtime.lock:
             cycles = _cycle_states(hass)
             cycle = cycles.get(entry.entry_id)
@@ -71,8 +79,7 @@ def watch(runtime: NativeRuntime) -> None:
                 # the registry unloads the old, ungated writer. An unavailable
                 # snapshot must never authorize that writer or delete its YAML.
                 try:
-                    if feature == TRIM:
-                        await _trim_status(hass, cycles, cycle, name, capture=entry)
+                    await _capture(runtime, cycles, cycle, name, feature)
                 finally:
                     if (not runtime.stopped and registry.async_get(name) is row
                             and component.get_entity(name) is entity and original_inputs(entity, path) == inputs):

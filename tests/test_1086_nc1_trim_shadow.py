@@ -322,3 +322,14 @@ async def test_entry_reload_with_installed_automation_saves_first_copy_and_redac
     finally:
         await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_retirement_does_not_capture_a_sibling_as_trim(monkeypatch):
+    from unittest.mock import AsyncMock
+    from custom_components.daikin_cycle_ml import native_retirement
+    from custom_components.daikin_cycle_ml.native_profiles import ROOM
+
+    snapshot = AsyncMock()
+    monkeypatch.setattr(pa, "_trim_status", snapshot)
+    await native_retirement._capture(None, {}, None, "automation.room", ROOM)
+    snapshot.assert_not_awaited()
