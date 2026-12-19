@@ -3,50 +3,50 @@
   "use strict";
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr", "it"];
+  const LANGS = ["en", "nl", "fr", "it", "de"];
   /* BUH within this long after a defrost belongs to it (integration: DEFROST_BUH_RECOVERY_S) */
   const DEFROST_BUH_RECOVERY_S = 900;
   /* Localized suffixes for the fallback without an entity registry. */
   const SUFFIX = {
-    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
-    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale"],
-    heating_curve_advice: ["heating_curve_advice", "stooklijn_advies", "conseil_de_loi_d_eau", "consiglio_curva_climatica"],
-    cop_curve_recent: ["cop_curve_recent", "courbe_de_cop_recente", "curva_cop_recente"],
-    cop_today: ["cop_today", "cop_vandaag", "cop_chauffage_du_jour", "cop_oggi"],
-    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi"],
-    cop_mean_day: ["cop_mean_day", "cop_gemiddelde_dag", "cop_moyen_du_jour", "cop_medio_giorno"],
-    cop_mean_week: ["cop_mean_week", "cop_gemiddelde_week", "cop_moyen_de_la_semaine", "cop_medio_settimana"],
-    cop_mean_month: ["cop_mean_month", "cop_gemiddelde_maand", "cop_moyen_du_mois", "cop_medio_mese"],
-    spf_season: ["spf_season", "spf_seizoen", "rendement_saisonnier_spf_saison", "spf_stagione"],
-    cop_normalized_a7w35: ["cop_normalized_a7w35", "cop_genormaliseerd_a7w35", "cop_ramene_a_a7_w35", "cop_normalizzato_a7w35"],
-    cop_vs_datasheet_pct: ["cop_vs_datasheet_pct", "cop_par_rapport_a_la_fiche", "cop_vs_scheda_tecnica_pct"],
-    cop_degradation_status: ["cop_degradation_status", "cop_degradatiestatus", "baisse_du_cop", "stato_degrado_cop"],
-    cop_trend_30d: ["cop_trend_30d", "tendance_du_cop_30_j", "tendenza_cop_30g"],
-    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi"],
-    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi"],
-    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi"],
-    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi"],
-    defrost_duration_today: ["defrost_duration_today", "ontdooiingsduur_vandaag", "duree_de_degivrage_aujourd_hui", "durata_sbrinamenti_oggi"],
-    duty_cycle_today: ["duty_cycle_today", "duty_cycle_vandaag", "taux_de_marche_aujourd_hui", "ciclo_di_lavoro_oggi"],
-    electrical_energy_total_today: ["electrical_energy_total_today", "elektrische_energie_totaal_vandaag", "electricite_totale_aujourd_hui", "energia_elettrica_totale_oggi"],
-    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi"],
-    source_stale: ["source_stale", "bron_verouderd", "source_muette", "sorgente_obsoleta"],
-    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo"],
-    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo"],
-    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo"],
-    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo"],
-    short_cycling_pattern: ["short_cycling_pattern", "kort_cyclisch_patroon", "serie_de_cycles_courts", "schema_cicli_brevi"],
-    high_cycle_rate: ["high_cycle_rate", "hoge_cyclusfrequentie", "frequence_de_cycles_elevee", "frequenza_cicli_alta"],
+    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea", "aktuelle_warmeleistung"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
+    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt"],
+    heating_curve_advice: ["heating_curve_advice", "stooklijn_advies", "conseil_de_loi_d_eau", "consiglio_curva_climatica", "empfehlung_zur_heizkurve"],
+    cop_curve_recent: ["cop_curve_recent", "courbe_de_cop_recente", "curva_cop_recente", "letzte_cop_kurve"],
+    cop_today: ["cop_today", "cop_vandaag", "cop_chauffage_du_jour", "cop_oggi", "cop_heute"],
+    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi", "gesamt_cop_heute"],
+    cop_mean_day: ["cop_mean_day", "cop_gemiddelde_dag", "cop_moyen_du_jour", "cop_medio_giorno", "mittlerer_tages_cop"],
+    cop_mean_week: ["cop_mean_week", "cop_gemiddelde_week", "cop_moyen_de_la_semaine", "cop_medio_settimana", "mittlerer_wochen_cop"],
+    cop_mean_month: ["cop_mean_month", "cop_gemiddelde_maand", "cop_moyen_du_mois", "cop_medio_mese", "mittlerer_monats_cop"],
+    spf_season: ["spf_season", "spf_seizoen", "rendement_saisonnier_spf_saison", "spf_stagione", "arbeitszahl_der_heizperiode_spf"],
+    cop_normalized_a7w35: ["cop_normalized_a7w35", "cop_genormaliseerd_a7w35", "cop_ramene_a_a7_w35", "cop_normalizzato_a7w35", "auf_a7w35_normierter_cop"],
+    cop_vs_datasheet_pct: ["cop_vs_datasheet_pct", "cop_par_rapport_a_la_fiche", "cop_vs_scheda_tecnica_pct", "cop_abweichung_vom_datenblatt_in_prozent"],
+    cop_degradation_status: ["cop_degradation_status", "cop_degradatiestatus", "baisse_du_cop", "stato_degrado_cop", "status_des_cop_ruckgangs"],
+    cop_trend_30d: ["cop_trend_30d", "tendance_du_cop_30_j", "tendenza_cop_30g", "cop_trend_uber_30_tage"],
+    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi", "verdichterlaufzeit_heute"],
+    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi", "heizstablaufzeit_heute"],
+    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi", "verdichterstarts_heute"],
+    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute"],
+    defrost_duration_today: ["defrost_duration_today", "ontdooiingsduur_vandaag", "duree_de_degivrage_aujourd_hui", "durata_sbrinamenti_oggi", "abtaudauer_heute"],
+    duty_cycle_today: ["duty_cycle_today", "duty_cycle_vandaag", "taux_de_marche_aujourd_hui", "ciclo_di_lavoro_oggi", "einschaltdauer_heute_in_prozent"],
+    electrical_energy_total_today: ["electrical_energy_total_today", "elektrische_energie_totaal_vandaag", "electricite_totale_aujourd_hui", "energia_elettrica_totale_oggi", "gesamtstromverbrauch_heute"],
+    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi", "takte_heute"],
+    source_stale: ["source_stale", "bron_verouderd", "source_muette", "sorgente_obsoleta", "quelldaten_veraltet"],
+    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo", "verdichter_lauft"],
+    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo", "abtauung_aktiv"],
+    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo", "warmwasserbereitung_aktiv"],
+    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo", "heizstab_aktiv"],
+    short_cycling_pattern: ["short_cycling_pattern", "kort_cyclisch_patroon", "serie_de_cycles_courts", "schema_cicli_brevi", "wiederholte_kurztakte"],
+    high_cycle_rate: ["high_cycle_rate", "hoge_cyclusfrequentie", "frequence_de_cycles_elevee", "frequenza_cicli_alta", "hohe_taktfrequenz"],
     /* #547: today's expected electricity against what was used */
-    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
+    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento", "warmebedarfsprognose"],
     /* #574: who controls the heat pump (blueprints) */
     control: ["control", "regeling", "pilotage", "controllo"],
     savings: ["savings", "besparing", "economies", "risparmio"],   /* #639: gain per blueprint */
     solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],   /* #641: the missed-solar advice */
     /* #596: forecast trim advice (opt-in, shadow mode) */
-    recommended_lwt_trim: ["recommended_lwt_trim", "aanbevolen_lwt_correctie", "correction_lwt_recommandee", "correzione_lwt_consigliata"],
+    recommended_lwt_trim: ["recommended_lwt_trim", "aanbevolen_lwt_correctie", "correction_lwt_recommandee", "correzione_lwt_consigliata", "empfohlene_vorlaufkorrektur"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active", "short_cycling_pattern", "high_cycle_rate", "source_stale"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];

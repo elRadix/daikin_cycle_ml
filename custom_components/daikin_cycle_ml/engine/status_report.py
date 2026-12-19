@@ -22,6 +22,7 @@ try:
         ALERT_TYPE_EMOJI,
         COP_LOW_THRESHOLD,
         SEVERITY_EMOJI,
+        STOOKLIJN_STATE_LABEL_DE,
         STOOKLIJN_STATE_LABEL_EN,
         STOOKLIJN_STATE_LABEL_FR,
         STOOKLIJN_STATE_LABEL_IT,
@@ -35,9 +36,10 @@ except Exception:  # pragma: no cover
     STOOKLIJN_STATE_LABEL_NL = {}
     STOOKLIJN_STATE_LABEL_FR = {}
     STOOKLIJN_STATE_LABEL_IT = {}
+    STOOKLIJN_STATE_LABEL_DE = {}
 
 DIV = "\u2501" * 22
-_SAMPLES_WORD = {"en": "samples", "nl": "samples", "fr": "\u00e9chantillons", "it": "campioni"}
+_SAMPLES_WORD = {"en": "samples", "nl": "samples", "fr": "\u00e9chantillons", "it": "campioni", "de": "Messwerte"}
 _TPL_FIELD_RE = re.compile(r"\{(\w+)\}")
 
 
@@ -246,13 +248,16 @@ def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: b
     is_nl = language == "nl"
     is_fr = language == "fr"
     is_it = language == "it"
+    is_de = language == "de"
     title = ("Stooklijn advies" if is_nl
              else "Conseil de loi d'eau" if is_fr
-             else "Consiglio curva climatica" if is_it else "Stooklijn advice")
+             else "Consiglio curva climatica" if is_it
+             else "Heizkurvenempfehlung" if is_de else "Stooklijn advice")
     state_raw = str(cache.get("state") or "unknown")
     _labels = (STOOKLIJN_STATE_LABEL_NL if is_nl
                else STOOKLIJN_STATE_LABEL_FR if is_fr
                else STOOKLIJN_STATE_LABEL_IT if is_it
+               else STOOKLIJN_STATE_LABEL_DE if is_de
                else STOOKLIJN_STATE_LABEL_EN)
     state = _labels.get(state_raw, state_raw)
     try:
@@ -287,10 +292,11 @@ def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: b
     else:
         lines = ["Daikin Cycle ML \u2014 " + title, _subtitle_line(ts, full_model, emoji_enabled), DIV]
     lbl_state = "\u00c9tat" if is_fr else "Stato" if is_it else "Status"
-    lbl_besp = "COP-winst" if is_nl else "Gain de COP" if is_fr else "Guadagno COP" if is_it else "COP gain"
-    lbl_cmf = "Confort" if is_fr else "Comfort"
-    lbl_conf = "Vertrouwen" if is_nl else "Fiabilit\u00e9" if is_fr else "Affidabilit\u00e0" if is_it else "Confidence"
-    lbl_smp = "\u00c9chantillons" if is_fr else "Campioni" if is_it else "Samples"
+    lbl_besp = "COP-winst" if is_nl else "Gain de COP" if is_fr else "Guadagno COP" if is_it else "COP-Gewinn" if is_de else "COP gain"
+    lbl_cmf = "Confort" if is_fr else "Komfort" if is_de else "Comfort"
+    lbl_conf = "Vertrouwen" if is_nl else "Fiabilit\u00e9" if is_fr else "Affidabilit\u00e0" if is_it else "Zuverl\u00e4ssigkeit" if is_de else "Confidence"
+    lbl_smp = ("\u00c9chantillons" if is_fr else "Campioni" if is_it
+               else "Messwerte" if is_de else "Samples")
     lines.append(_row("\U0001F3AF", lbl_state, state, emojis=emoji_enabled))
     lines.append(_row("\U0001F4C8", lbl_besp, (f"+{besparing:.0f}%"), emojis=emoji_enabled))
     lines.append(_row("\U0001F321\uFE0F", lbl_cmf, (f"{comfort:+.1f} \u00b0C"), emojis=emoji_enabled))
@@ -306,11 +312,14 @@ def build_cop_low_report(cop: Any, samples: Any, *, language: str = "en", emoji_
     is_nl = language == "nl"
     is_fr = language == "fr"
     is_it = language == "it"
+    is_de = language == "de"
     title = ("Dag-COP laag" if is_nl else "COP du jour bas" if is_fr
-             else "COP di oggi basso" if is_it else "Day COP low")
+             else "COP di oggi basso" if is_it
+             else "Niedriger Tages-COP" if is_de else "Day COP low")
     lbl_cop = "COP"
-    lbl_th = "Drempel" if is_nl else "Seuil" if is_fr else "Soglia" if is_it else "Threshold"
-    lbl_smp = "\u00c9chantillons" if is_fr else "Campioni" if is_it else "Samples"
+    lbl_th = "Drempel" if is_nl else "Seuil" if is_fr else "Soglia" if is_it else "Schwelle" if is_de else "Threshold"
+    lbl_smp = ("\u00c9chantillons" if is_fr else "Campioni" if is_it
+               else "Messwerte" if is_de else "Samples")
     now = _dt.datetime.now(zone)
     ts = now.strftime("%Y-%m-%d %H:%M")
     if emoji_enabled:
@@ -763,8 +772,80 @@ SEVERITY_LABELS["it"] = {
 
 
 # ---------------------------------------------------------------------
+# German (de). Same keys as "en"; any key missing here falls back
+# to the English text through the .get(...) lookups above.
+# ---------------------------------------------------------------------
+GREETINGS["de"] = {
+    "morning":   ("\U0001F305", "MORGENBERICHT",    "\u2615 Guten Morgen \u2014 einen sch\u00f6nen Tag!"),
+    "afternoon": ("\u2600\uFE0F", "NACHMITTAGSBERICHT", "\u2615 Einen sch\u00f6nen Nachmittag!"),
+    "evening":   ("\U0001F307", "ABENDBERICHT",     "\U0001F319 Guten Abend \u2014 schlaf gut!"),
+    "night":     ("\U0001F319", "NACHTBERICHT",     "\U0001F634 Ruhige Nacht \u2014 alles in Ordnung."),
+}
+
+LABELS["de"] = {
+    "status": "Status", "mode": "Betriebsart", "last": "Letzter Takt",
+    "quality": "Qualit\u00e4t", "lwt": "Vorlauf", "indoor": "Innen",
+    "outdoor": "Au\u00dfen", "flow": "Durchfluss", "thermal": "W\u00e4rme",
+    "cycles_today": "Takte heute", "short": "Kurze Takte",
+    "good": "Gute Takte", "per_hour": "Pro Stunde",
+    "baseline": "Referenz", "anomaly": "Anomalie", "cop_today": "COP heute",
+    "stats": "Statistik", "total": "Gesamt", "today": "Heute",
+    "d7": "7 T", "d30": "30 T", "avg_dur": "\u00d8 Laufzeit",
+}
+
+MODE_LABELS["de"] = {
+    "heating": "Heizen", "cooling": "K\u00fchlen",
+    "dhw": "Warmwasser", "unknown": "unbekannt",
+}
+
+ALERT_LABELS["de"] = {
+    "cycles_hour": "Takte / Stunde", "target_hour": "Ziel",
+    "cycles_today": "Takte heute", "target_day": "Ziel",
+    "duration": "Dauer", "threshold": "Schwelle",
+    "off_time": "Pausenzeit", "mode": "Betriebsart",
+    "zscore": "Abweichung (z)", "top_dim": "Hauptkriterium",
+    "changes": "\u00c4nderungen", "window": "Zeitfenster",
+    "lwt_setpoint": "Vorlauf, Sollwert", "lwt_target": "Vorlauf, Ziel der Heizkurve",
+    "lwt_actual": "Vorlauf, jetzt", "outdoor": "Au\u00dfen",
+    "last_duration": "Letzter Takt", "avg_duration_7d": "\u00d8 Takt (7 Tage)",
+    "samples": "Messwerte", "delta_max": "Sollwertschwankung",
+    "cop": "COP", "severity": "Schweregrad",
+    "indoor": "Innen", "flow": "Durchfluss",
+    "week_pct": "Woche", "threshold_pct": "Schwelle",
+    "trend_30d": "COP-Trend (30 Tage)",
+    "count_7d": "Anzahl 7 T", "duration_7d_min": "Abtauzeit (7 Tage)",
+    "buh_ratio_7d": "Anteil Heizstab", "threshold_ratio": "Schwelle",
+    "stale_alerts": "Zu l\u00f6schende Hinweise", "stale_cycles": "Zu l\u00f6schende Takte",
+    "alert_retention_days": "Aufbewahrung Hinweise",
+    "cycle_retention_days": "Aufbewahrung Takte",
+    "hours_since_ok": "Stunden seit letztem OK",
+    "last_ok_ts": "Letztes OK",
+    "consecutive_failures": "Fehler in Folge",
+    "last_failure_reason": "Letzter Fehler",
+    "buh_count_7d": "Heizstab 7 T",
+    "age_s": "Alter", "threshold_s": "Schwelle",
+    "source_sensor": "Quelle",
+    "missing_count": "Fehlend", "missing_list": "Welche",
+    "dhw_cph": "Warmwassertakte / h", "target_cph": "Ziel",
+    "multiplier": "Faktor", "pct_diff": "Abweichung",
+    "cop_expected": "Erwartet",
+    "today_el_kwh": "Heute kWh",
+    "baseline_el_mean": "Referenzmittel",
+    "baseline_el_sigma": "Standardabweichung",
+    "z_score": "Abweichung (z)",
+    "count": "Anzahl",
+    "min_cycles": "Min. Takte", "window_min": "Zeitfenster",
+    "threshold_min": "Schwelle",
+}
+
+SEVERITY_LABELS["de"] = {
+    "critical": "kritisch", "warning": "Warnung",
+    "watch": "beobachten", "normal": "normal", "info": "Info",
+}
+
+# ---------------------------------------------------------------------
 # #463: titles, advice and learning-status texts come from
-# engine/alert_texts_<lang>.py (same keys in en / nl / fr / it). The names are
+# engine/alert_texts_<lang>.py (same keys in en / nl / fr / it / de). The names are
 # kept for the callers and tests that read them.
 # ---------------------------------------------------------------------
 ALERT_TITLES: dict[str, dict[str, str]] = {
@@ -777,4 +858,3 @@ ALERT_ADVICE: dict[str, dict[str, str]] = {
 KMEANS_ADVICE_BY_REASON: dict[str, dict[str | None, str]] = {
     lang: dict(mod.KMEANS_REASONS) for lang, mod in _ALERT_TEXTS.items()
 }
-

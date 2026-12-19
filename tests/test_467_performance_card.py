@@ -100,7 +100,7 @@ FIXTURE_NOW = 1795093200          # the fixture's now (2026-11-19 14:00 +01:00)
 
 
 def _cases() -> dict:
-    c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr")}
+    c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr", "de")}
     for lang in ("en", "nl", "fr", "it"):
         live_case = lambda: _with_profile(_case(lang))  # noqa: E731
         c[f"thermal_unavailable_{lang}"] = _set(
@@ -212,7 +212,7 @@ def test_suffixes_match_the_other_native_card(out):
 
 def test_texts_complete_in_every_language(out):
     en = out["i18n"]["en"]
-    for lang in ("nl", "fr", "it"):
+    for lang in ("nl", "fr", "it", "de"):
         assert set(out["i18n"][lang]) == set(en), lang
         assert set(out["i18n"][lang]["src"]) == set(en["src"])
         for k, v in en.items():

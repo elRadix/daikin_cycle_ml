@@ -165,7 +165,7 @@ async def test_days_of_a_long_run_carry_its_score(tmp_path: Path) -> None:
 
 
 CARRIED = {"en": "run from an earlier day", "nl": "run van een eerdere dag",
-           "fr": "cycle d'un jour précédent", "it": "ciclo di un giorno precedente"}
+           "fr": "cycle d'un jour précédent", "it": "ciclo di un giorno precedente", "de": "Takt vom Vortag"}
 
 
 @pytest.mark.asyncio

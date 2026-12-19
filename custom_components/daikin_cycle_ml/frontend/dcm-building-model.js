@@ -14,27 +14,27 @@
 
   const P = (window.DaikinBuildingCardParts = window.DaikinBuildingCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr", "it"];
+  const LANGS = ["en", "nl", "fr", "it", "de"];
   const TABS = ["live", "overview", "battery", "heat_loss", "degree_days", "profile"];
   const MIN_DAYS = 14;
   const SUFFIX = {
-    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio"],
-    building_peak_load: ["building_peak_load", "piekvermogen_woning", "puissance_de_pointe_du_logement", "carico_di_picco_edificio"],
-    building_specific_load: ["building_specific_load", "specifiek_vermogen_woning", "puissance_specifique_du_logement", "carico_specifico_edificio"],
-    degree_days_today: ["degree_days_today", "graaddagen_vandaag", "degres_jours_aujourd_hui", "gradi_giorno_oggi"],
-    heat_per_degree_day: ["heat_per_degree_day", "warmte_per_graaddag", "chaleur_par_degre_jour", "calore_per_grado_giorno"],
-    building_heat_balance: ["building_heat_balance", "warmtebalans_woning", "bilan_thermique_du_logement", "bilancio_termico_edificio"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
+    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio", "warmeverlust_des_gebaudes"],
+    building_peak_load: ["building_peak_load", "piekvermogen_woning", "puissance_de_pointe_du_logement", "carico_di_picco_edificio", "spitzenlast_des_gebaudes"],
+    building_specific_load: ["building_specific_load", "specifiek_vermogen_woning", "puissance_specifique_du_logement", "carico_specifico_edificio", "spezifische_heizlast_des_gebaudes"],
+    degree_days_today: ["degree_days_today", "graaddagen_vandaag", "degres_jours_aujourd_hui", "gradi_giorno_oggi", "gradtage_heute"],
+    heat_per_degree_day: ["heat_per_degree_day", "warmte_per_graaddag", "chaleur_par_degre_jour", "calore_per_grado_giorno", "warmemenge_pro_gradtag"],
+    building_heat_balance: ["building_heat_balance", "warmtebalans_woning", "bilan_thermique_du_logement", "bilancio_termico_edificio", "warmebilanz_des_gebaudes"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
     /* the Live tab: what the heat pump does now */
-    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea"],
-    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo"],
-    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo"],
-    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo"],
-    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo"],
-    hybrid_mode: ["hybrid_mode", "mode_hybride", "modalita_ibrida"],
+    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea", "aktuelle_warmeleistung"],
+    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo", "verdichter_lauft"],
+    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo", "abtauung_aktiv"],
+    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo", "warmwasserbereitung_aktiv"],
+    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo", "heizstab_aktiv"],
+    hybrid_mode: ["hybrid_mode", "mode_hybride", "modalita_ibrida", "hybridbetrieb"],
     /* #547: today's expected electricity and the progress so far */
-    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
+    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento", "warmebedarfsprognose"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
   /* #571: the fields of Configure → Home profile, in its order, grouped */

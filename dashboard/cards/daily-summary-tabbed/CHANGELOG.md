@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Tabbed Card
 
+## [1.1.2] - 2026-12-19
+
+### Added
+
+- German follows the Home Assistant language automatically. Set `lang_override: de` to select it explicitly.
+
 ## [1.1.1] — 2026-11-19
 
 ### Fixed

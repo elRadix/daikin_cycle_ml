@@ -60,7 +60,7 @@ mildest of them.
 | `boiler` | auto | `on` draws the chimney of a gas boiler (bivalent install); automatic on a hybrid unit; `off` hides it |
 | `night` | auto | `auto` shows a night sky after sunset (`sun.sun`); `on` / `off` force it |
 | `title` | Building | Card title |
-| `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
+| `language` | Home Assistant | `en`, `nl`, `fr`, `it` or `de` |
 | `device_id` | first heat pump | When you have several |
 
 The floor area, the type of home, the design temperature and the

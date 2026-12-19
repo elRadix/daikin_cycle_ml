@@ -36,6 +36,8 @@ TABS = ["live", "overview", "battery", "heat_loss", "degree_days", "profile"]
 KEYS = ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day",
         "building_heat_balance"]
 OBJ = {
+    "de": ["warmeverlust_des_gebaudes", "spitzenlast_des_gebaudes", "spezifische_heizlast_des_gebaudes",
+           "gradtage_heute", "warmemenge_pro_gradtag", "warmebilanz_des_gebaudes"],
     "en": ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day",
            "building_heat_balance"],
     "nl": ["warmteverlies_woning", "piekvermogen_woning", "specifiek_vermogen_woning", "graaddagen_vandaag", "warmte_per_graaddag",
@@ -99,7 +101,7 @@ def _building_states(options: dict, days: int = 40, running: bool = False, house
 def _card_case(lang: str, options: dict | None = None, days: int = 40, running: bool = False, house: dict | None = HOUSE) -> dict:
     c = _case(lang)
     hp = next(k for k, v in c["entities"].items() if v["translation_key"] == "hp_specs")
-    prefix = re.sub(r"_(hp_specs|wp_specs|caracteristiques_de_la_pac)$", "", hp)
+    prefix = re.sub(r"_(hp_specs|wp_specs|caracteristiques_de_la_pac|technische_daten_der_warmepumpe)$", "", hp)
     c["entities"] = {k: dict(v, device_id="dev1") for k, v in c["entities"].items()}
     for key, obj, (state, attrs) in zip(KEYS, OBJ[lang], _building_states(PROFILE if options is None else options, days, running, house).values(),
                                         strict=True):
@@ -149,7 +151,7 @@ def _run(cases: dict) -> dict:
 
 
 def test_building_card_under_node():
-    cases = {lang: _card_case(lang) for lang in ("en", "nl", "fr")}
+    cases = {lang: _card_case(lang) for lang in ("en", "nl", "fr", "de")}
     cases["learning"] = _card_case("en", {}, days=8)
     cases["charging"] = _card_case("fr", running=True)
     cases["no_flow"] = _card_case("nl", {})
@@ -181,9 +183,9 @@ def test_building_card_under_node():
 
     def keys(d, pre=""):
         return {pre + k for k in d} | {x for k, v in d.items() if isinstance(v, dict) for x in keys(v, pre + k + ".")}
-    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"]) == keys(out["i18n"]["it"])
+    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"]) == keys(out["i18n"]["it"]) == keys(out["i18n"]["de"])
 
-    for lang in ("en", "nl", "fr"):
+    for lang in ("en", "nl", "fr", "de"):
         c = out["cases"][lang]
         mdl = c["model"]
         T = out["i18n"][lang]
@@ -370,7 +372,7 @@ process.stdout.write(JSON.stringify(out));
 
 
 def test_performance_card_house_line():
-    cases = {lang: _card_case(lang) for lang in ("en", "nl", "fr")}
+    cases = {lang: _card_case(lang) for lang in ("en", "nl", "fr", "de")}
     cases["learning"] = _card_case("en", {}, days=8)
     cases["none"] = _case("en")
     proc = subprocess.run(["node", "-e", PERF], capture_output=True, text=True, timeout=120, check=False,

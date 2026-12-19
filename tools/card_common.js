@@ -14,10 +14,10 @@ var DCM = (function () {
     return null;
   };
   var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-  var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle']));
-  var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac']));
+  var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
+  var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
   /* language: lang_override, then the HA language, then the integration language, then English */
-  var LS = ['en', 'nl', 'fr'];
+  var LS = ['en', 'nl', 'fr', 'de'];
   var ov = String(V.lang_override || '').toLowerCase();
   var ha = String(H.language || '').toLowerCase().slice(0, 2);
   var cl = String(csA.configured_language || '').toLowerCase();

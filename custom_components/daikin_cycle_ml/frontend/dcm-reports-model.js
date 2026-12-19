@@ -14,7 +14,7 @@
 
   const P = (window.DaikinReportsCardParts = window.DaikinReportsCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr", "it"];
+  const LANGS = ["en", "nl", "fr", "it", "de"];
   const TYPES = ["day", "week", "month", "year", "season", "range"];
   const MODES = ["all", "heating", "dhw", "cooling"];
   const AGAINST = ["previous", "last_year", "none"];
