@@ -427,6 +427,7 @@ class NativeRuntime:
             status["cleanup_pending"] = self.live.cleanup.copy()
             status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
+            status["requested_modes"] = {k: v["mode"] for k, v in rows.items() if v["source"] == "native"}
             status["function_modes"] = {k: native_enrollment.mode(rows[k], outcomes.get(k))
                                         for k in self.function_reviews}
             deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
