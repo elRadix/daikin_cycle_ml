@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
+<title>DCM adoption</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>DCM Adoption Observatory</h1>
+  <p class="lede">Public aggregate adoption of <a href="https://github.com/elRadix/daikin_cycle_ml">Daikin Cycle ML</a>
+    from Home Assistant Analytics and GitHub. No telemetry from DCM itself.</p>
+  <div id="banner" class="banner" hidden></div>
+</header>
+<main>
+  <section aria-labelledby="kpi-h">
+    <h2 id="kpi-h">Now</h2>
+    <div id="kpis" class="kpis"></div>
+  </section>
+
+  <section aria-labelledby="trend-h">
+    <div class="row">
+      <h2 id="trend-h">Reporting installations</h2>
+      <div id="ranges" class="buttons" role="group" aria-label="Range"></div>
+    </div>
+    <div id="trend" class="chart"></div>
+    <p class="note">Dots are observations; gaps are days without a trusted reading. Vertical marks are releases
+      (solid stable, dashed beta). A manual observation is marked “m”.</p>
+  </section>
+
+  <section aria-labelledby="ver-h">
+    <h2 id="ver-h">Versions in use</h2>
+    <div id="versions"></div>
+  </section>
+
+  <section aria-labelledby="up-h">
+    <h2 id="up-h">Release uptake</h2>
+    <p class="note">Observed version uptake from daily aggregate snapshots. It cannot identify individual upgrades
+      or show that a release caused a change.</p>
+    <div id="uptake"></div>
+  </section>
+
+  <section aria-labelledby="eco-h">
+    <div class="row">
+      <h2 id="eco-h">Daikin ecosystem</h2>
+      <label class="toggle"><input type="checkbox" id="log"> Log scale</label>
+    </div>
+    <p class="note">Curated cohort of Daikin-related custom integrations. Installations may use several; this is not
+      market share or a quality comparison.</p>
+    <div id="eco"></div>
+  </section>
+
+  <section aria-labelledby="gh-h">
+    <h2 id="gh-h">GitHub engagement</h2>
+    <p class="note">Stars, downloads, views and clones are engagement, not installations. Unique visitors are never
+      summed across days.</p>
+    <div id="github"></div>
+  </section>
+
+  <section aria-labelledby="rep-h">
+    <h2 id="rep-h">Weekly reports</h2>
+    <ul id="reports"></ul>
+  </section>
+
+  <section aria-labelledby="dl-h">
+    <h2 id="dl-h">Data</h2>
+    <ul class="downloads">
+      <li><a href="data/tables/history.csv">history.csv</a></li>
+      <li><a href="data/tables/versions.csv">versions.csv</a></li>
+      <li><a href="data/tables/ecosystem.csv">ecosystem.csv</a></li>
+      <li><a href="data/tables/github.csv">github.csv</a></li>
+      <li><a href="data/summary.json">summary.json</a></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="m-h">
+    <h2 id="m-h">Method</h2>
+    <p>Counts are Home Assistant installations that report analytics, not people, heat pumps, all installed copies
+      or new installs. Changes are net reporting-count changes, not acquisition or churn. A window without an old
+      enough observation is shown as unavailable. The first observation (15 December 2026) was verified manually.
+      See <a href="https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ADOPTION.md">docs/ADOPTION.md</a>.</p>
+  </section>
+</main>
+<footer><span id="fresh"></span></footer>
+<script src="app.js"></script>
+</body>
+</html>

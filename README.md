@@ -30,6 +30,10 @@ Monitoring and planning run locally without a cloud account. Onecta uses the Dai
 [![IQS](https://img.shields.io/badge/IQS-Platinum-blueviolet.svg)](docs/DEVELOPMENT.md#8-integration-quality-scale)
 [![License](https://img.shields.io/badge/license-non--commercial-blue.svg)](https://github.com/elRadix/daikin_cycle_ml/blob/main/LICENSE)
 [![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
+[![HA installs](https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/adoption-data/badges/installs.svg)](https://elradix.github.io/daikin_cycle_ml/adoption/)
+[![30 days](https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/adoption-data/badges/growth-30d.svg)](https://elradix.github.io/daikin_cycle_ml/adoption/)
+[![Stable share](https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/adoption-data/badges/stable.svg)](https://elradix.github.io/daikin_cycle_ml/adoption/)
+[![Data](https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/adoption-data/badges/freshness.svg)](https://elradix.github.io/daikin_cycle_ml/adoption/)
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=elRadix&repository=daikin_cycle_ml&category=integration)
 

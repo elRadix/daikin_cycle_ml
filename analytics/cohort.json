@@ -1,0 +1,9 @@
+{
+  "note": "Curated Daikin ecosystem cohort (#1105). Changes are kept in history; a domain that leaves the source is reported as missing, not zero.",
+  "domains": [
+    "daikin_onecta", "daikinskyport", "daikinone", "daikin_altherma", "daikin_br",
+    "daikin_ha_ekrhh_modbus", "godaikin", "ha_daikin_altherma4_modbus", "local_daikin",
+    "daikin_madoka", "daikin_cycle_ml", "daikin", "airzoneclouddaikin", "daikin_d3net",
+    "daikin_control", "daikin_residential", "daikin_airbase_hotwater"
+  ]
+}
