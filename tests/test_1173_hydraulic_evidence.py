@@ -1,7 +1,7 @@
 """Synchronized source → observation → rendered card. Test data only, no device writes."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 import shutil
 from unittest.mock import AsyncMock
 
@@ -198,7 +198,7 @@ async def test_selected_composite_to_card_and_back_to_frozen(hass, monkeypatch, 
     c.detector.snapshot.return_value = {"mode": "heating", "start_ts": END - 4000}
     monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.async_check_repairs", AsyncMock())
     for now in range(int(END) - 1800, int(END) + 1, 60):
-        freezer.move_to(datetime.fromtimestamp(now))
+        freezer.move_to(datetime.fromtimestamp(now, UTC))
         snap, raw = _reading(now)
         hass.states.async_set(SOURCE, "on", {**snap.attrs, KEY: raw})
         actual = await c._async_update_data()
@@ -206,7 +206,7 @@ async def test_selected_composite_to_card_and_back_to_frozen(hass, monkeypatch, 
     attrs = _attrs_thermal_power_live(actual, c)
     assert attrs["hydraulic_observation"]["steady"]["minutes"] == 10
     case = _card()
-    case["now"] = datetime.fromtimestamp(END).isoformat()
+    case["now"] = datetime.fromtimestamp(END, UTC).isoformat()
     _set(case, "current_cycle", started_at=END - 4000)
     _set(case, "thermal_power_live", **attrs)
     assert _run({"actual": case})["cases"]["actual"]["v"]["water"] == ["info", "w_low_load"]
@@ -221,7 +221,7 @@ async def test_selected_composite_to_card_and_back_to_frozen(hass, monkeypatch, 
     hass.states.async_set(SOURCE, "on", {KEY: {**raw, "flow_ts": END + 30}, ATTR_FLOW_SENSOR: 0})
     recovered = await c._async_update_data()
     assert recovered.hydraulic_observation["valid_until"]["flow"] == END + 120
-    case["now"] = datetime.fromtimestamp(END + 30).isoformat()
+    case["now"] = datetime.fromtimestamp(END + 30, UTC).isoformat()
     _set(case, "thermal_power_live", **_attrs_thermal_power_live(recovered, c))
     assert _run({"measured": case})["cases"]["measured"]["v"]["hydraulics"] == ["bad", "h_no_flow"]
 

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.daikin_cycle_ml.engine.p1p2 import Resolved
-from custom_components.daikin_cycle_ml.p1p2_mqtt_receipts import _KEYS, exact_binary_reports
+from custom_components.daikin_cycle_ml.p1p2_mqtt_receipts import _KEYS, exact_phase_reports
 from homeassistant.components.mqtt.models import DATA_MQTT, ReceiveMessage
 from homeassistant.helpers import entity_registry as er
 from tests.test_995_measured_hybrid_activity import _coordinator
@@ -45,7 +45,7 @@ def canonical(hass):
 def _reports(hass, mapping, values=None):
     if values is None:
         values = {role: "ON" if role in ("compressor_on", "op_heating") else "OFF" for role in mapping}
-    return exact_binary_reports(hass, mapping, values, now=NOW, mono_now=MONO, started=1000, ttl=90)
+    return exact_phase_reports(hass, mapping, values, now=NOW, mono_now=MONO, started=1000, ttl=90)
 
 
 @pytest.mark.parametrize("kind", ["duplicate", "missing", "foreign", "retained", "wrong_topic",
@@ -176,3 +176,37 @@ async def test_private_mqtt_import_moving_abstains(hass, canonical):
 
     with patch.object(builtins, "__import__", guarded):
         assert _reports(hass, mapping) == {}
+
+
+@pytest.mark.parametrize(("kind", "hz", "expected"), [
+    ("exact", 20.0, True), ("integer", 20, True), ("zero", 0.0, True), ("conflict", 19.0, False),
+    ("fractional", 20.5, False), ("negative", -1.0, False), ("boolean", True, False),
+    ("nan", float("nan"), False), ("infinite", float("inf"), False),
+    ("converted", 20.0, False), ("unit", 20.0, False), ("template", 20.0, False),
+    ("foreign", 20.0, False),
+])
+async def test_numeric_same_bridge_corroboration(hass, canonical, kind, hz, expected):
+    mapping, infos, config, device = canonical
+    uid = "Demo_A_M1_Compressor_RPM_1"
+    if kind == "foreign":
+        _, device = _device(hass, "foreign-frequency")
+    eid = er.async_get(hass).async_get_or_create(
+        "sensor", "mqtt", uid, config_entry=config, device_id=device.id,
+    ).entity_id
+    topic = "P1P2/P/Demo/A/M/1/Compressor_RPM"
+    raw = {
+        "unique_id": uid, "state_topic": topic,
+        "unit_of_measurement": "rpm" if kind == "unit" else "Hz",
+        "device": {"manufacturer": "Home-CliCK", "model": "P1P2MQTT_bridge"},
+    }
+    if kind == "template":
+        raw["value_template"] = "{{ value }}"
+    payload = {"zero": "0", "converted": "20.0"}.get(kind, "20")
+    msg = ReceiveMessage(topic, payload, 0, False, topic, MONO - 5)
+    infos[eid] = {"discovery_data": {"discovery_payload": raw},
+                  "subscriptions": {topic: {"messages": deque((msg,), maxlen=10)}}}
+    values = {"compressor_hz": hz, "gasboiler_active": "OFF"}
+    del mapping["compressor_on"]
+    reports = _reports(hass, {**mapping, "compressor_hz": eid}, values)
+    assert ("compressor_hz" in reports) is expected
+    assert ("gasboiler_active" in reports) is (kind not in ("foreign", "unit", "template"))

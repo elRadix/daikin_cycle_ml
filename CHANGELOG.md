@@ -101,6 +101,28 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- COP sample stability requires two distinct fresh reports from the same
+  electrical meter. Repeated or stale reports no longer qualify new
+  samples as steady EMHASS COP evidence (#1222).
+- Planner & Control keeps keyboard focus on Refresh when an Ask proposal
+  expires (#1405), and labels metered comparison periods separately from
+  signed restoration (#1402).
+- Manufacturer reference diagnostics report a published rating as exact
+  even when an unused water-temperature level would need interpolation (#1408).
+- Withdraw the Planner's pending-approval status when an interrupted native
+  scan revokes its Ask request. Keep existing command recovery visible (#1403).
+- Keep suggested hot-water reheats in separate compressor windows, and
+  preserve native hot-water reservations across the rolling horizon (#1404).
+- Today's alerts reset at Home Assistant's local midnight, and seasonal and
+  year-to-date SPF windows use its configured time zone rather than the host
+  clock. Stored alert and measurement history is unchanged (#1379).
+- Reset and restore today's cycle counters using Home Assistant's local day,
+  and use that clock for new overnight building observations. Stored
+  historical day summaries are unchanged (#1379).
+
+- Keep hybrid phase reporting current when a canonical P1/P2 bridge
+  publishes the same compressor frequency, boiler and defrost values
+  without updating the Home Assistant state timestamps (#1138).
 - COP samples record where their power comes from (meter or derived from
   the COP) and whether the meter readings were steady, instead of marking
   every sample stable. Data migration v38 adds the columns; older samples

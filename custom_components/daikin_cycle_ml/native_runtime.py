@@ -251,6 +251,12 @@ class NativeRuntime:
                     # Preserve declines and durable obligations for reconciliation.
                     self.live.finish({})
                     self.function_reviews.clear()
+                    # Do not advertise a revoked offer as pending. Keep
+                    # durable command/readback and handback states visible.
+                    for name, result in status.get("functions", {}).items():
+                        if result == "ask_pending":
+                            status["functions"][name] = "readiness_required"
+                            status.get("function_modes", {}).pop(name, None)
                 if error_name is not None and self.status["phase"] != "recovery_required":
                     _LOGGER.warning("Native control paused for recovery (%s)", error_name)
                 self.status = status

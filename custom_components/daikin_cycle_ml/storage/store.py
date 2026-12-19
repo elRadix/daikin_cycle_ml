@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import time
 from collections import deque
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -40,6 +40,10 @@ def _is_transient_int(v: object) -> int:
     return 0
 
 
+def _host_day(ts: float) -> str:
+    return time.strftime("%Y-%m-%d", time.localtime(float(ts)))
+
+
 @dataclass
 class CycleStore:
     """Bounded deque of cycle records + named counters."""
@@ -47,6 +51,7 @@ class CycleStore:
     maxlen: int = DEFAULT_MAXLEN
     _cycles: deque[dict[str, Any]] = field(default_factory=deque)
     _counters: dict[str, int] = field(default_factory=dict)
+    day_at: Callable[[float], str] = field(default=_host_day, kw_only=True)
 
     def add_cycle(self, record: Mapping[str, Any]) -> dict[str, Any]:
         stored = dict(record)
@@ -161,7 +166,7 @@ class CycleStore:
     # --- Batch 5b-1 additions ---
 
     def daily_reset_if_needed(self, now: float) -> bool:
-        day = time.strftime("%Y-%m-%d", time.localtime(float(now)))
+        day = self.day_at(now)
         counters: dict[str, Any] = self._counters
         prev = counters.get("_day_key")
         if prev == day:
@@ -191,7 +196,7 @@ class CycleStore:
             self._cycles.append(dict(r))
         while len(self._cycles) > self.maxlen:
             self._cycles.popleft()
-        today = time.strftime("%Y-%m-%d", time.localtime())
+        today = self.day_at(time.time())
         self._counters["cycles_total"] = len(self._cycles)
         for _m in ("heating", "dhw", "cooling"):
             self._counters[f"cycles_{_m}"] = sum(
@@ -208,9 +213,7 @@ class CycleStore:
             ts = c.get("start_ts")
             if not isinstance(ts, (int, float)) or isinstance(ts, bool):
                 continue
-            if time.strftime(
-                "%Y-%m-%d", time.localtime(float(ts))
-            ) != today:
+            if self.day_at(float(ts)) != today:
                 continue
             cycles_today += 1
             qs = c.get("quality_score")
@@ -320,7 +323,7 @@ class CycleStore:
         )
 
     def cycles_today(self, now: float) -> list[dict[str, Any]]:
-        day = time.strftime("%Y-%m-%d", time.localtime(float(now)))
+        day = self.day_at(now)
         now_f = float(now)
         # v1.14.0: skip cycles whose start_ts is >60s in the future
         # (clock skew tolerance; blocks DB-import corruption).
@@ -333,7 +336,7 @@ class CycleStore:
             ts_f = float(ts)
             if ts_f > future_cutoff:
                 continue
-            if time.strftime("%Y-%m-%d", time.localtime(ts_f)) == day:
+            if self.day_at(ts_f) == day:
                 out.append(dict(c))
         return out
 
