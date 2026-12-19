@@ -28,6 +28,7 @@ def test_comparison():
                     dict(outdoor_c=8), dict(heat_kwh=6), dict(metered=False),
                     dict(room_min_c=19), dict(gas_kwh=None), dict(electric_rate=.2)):
         assert match([a, dict(b, **changes)])["estimated_cost_saved"] is None
+    assert not match([a, b, dict(b, electricity_kwh=3)])["matched"]
     assert not match([a, a, b])["matched"]
     assert not match([a, b], [dict(e, measured=None)])["matched"]
     assert not match([a, b], [e, dict(e, applied_at=5030)])["matched"]

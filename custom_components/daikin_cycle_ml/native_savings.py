@@ -107,6 +107,8 @@ def attribute(events: list[dict[str, Any]], windows: list[dict[str, Any]], now: 
         if not refs:
             continue
         b = max(refs, key=lambda x: x["end"])
+        if sum(x["end"] == b["end"] for x in refs) != 1:
+            continue
         if any(x["start"] < y["end"] and y["start"] < x["end"] for x in used for y in (a,b)):
             continue
         used.extend((a,b))

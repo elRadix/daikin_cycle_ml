@@ -15,6 +15,14 @@ def finite(*values: Any) -> bool:
     return all(type(x) in (float, int) and isfinite(x) for x in values)
 
 
+def defrost_delay(day: dict[str, Any], now: float) -> bool:
+    """A shift may veto an optional boost. It cannot grant equipment authority."""
+    shift = day.get("defrost_shift") or {}
+    return bool(shift and finite(day.get("now"), shift.get("modeled_input_reduction_kwh"))
+                and 0 <= now-day["now"] <= 1800 and shift["modeled_input_reduction_kwh"] > 0
+                and any(finite(t) and t <= now < t+3600 for t in shift.get("reduced_hours", ())))
+
+
 def forecast(day: dict[str, Any], now: float, prefs: dict[str, Any]) -> dict[str, Any] | None:
     """Use only the planner's bounded heat-arrival comparison against a feasible reference."""
     model = day.get("delayed_heat_advice") or {}
@@ -127,6 +135,9 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
                 decisions[name] = "forecast_outside_limits"
                 continue
         if name in advice:
+            if defrost_delay(day, now) and (name == SUN or (auto.get("price_shift") or {}).get("want") == "preheat"):
+                decisions[name] = "defrost_rescheduled"
+                continue
             decisions[name] = "review_solar" if name == SUN else "review_price_window"
             candidates.append(name)
     if candidates:

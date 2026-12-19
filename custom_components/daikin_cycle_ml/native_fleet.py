@@ -212,7 +212,7 @@ def obligations(journal: Journal) -> dict[str, str]:
     return result
 
 
-def save(journal: Journal, name: str, previous: str, state: State, live: Evidence | None = None) -> None:
+def save(journal: Journal, name: str, previous: str, state: State, live: Evidence) -> None:
     key = PREFIX+name
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -227,9 +227,8 @@ def save(journal: Journal, name: str, previous: str, state: State, live: Evidenc
                        (key+".audit."+str(state.revision), encode([digest(audit), audit]), time.time()))
         db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                    (key, encode([digest(payload), payload]), time.time()))
-        if live is not None:
-            from .native_savings import confirmation
-            confirmation(db, name, live, json.loads(previous), state)
+        from .native_savings import confirmation
+        confirmation(db, name, live, json.loads(previous), state)
 
 
 async def advance(journal: Journal, name: str, port: Port, now: float, live: Evidence,
