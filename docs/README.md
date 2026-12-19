@@ -65,6 +65,7 @@ Choose the matching guide below. The built-in Planner works on its own. You can 
 | [Model compatibility](MODEL_COMPATIBILITY.md) | ESPAltherma names per model, the alias layer, the per-model matrix, bundled datasheets |
 | [Model coverage](MODEL_COVERAGE.md) | Per-model coverage of the values read on ESPAltherma 2.0 |
 | [Development](DEVELOPMENT.md) | Environment, tests, quality gates, CI, workflow, quality scale, releases |
+| [Adoption](ADOPTION.md) | The public adoption dashboard: what the numbers mean, sources, data branch, setup |
 
 ## Data files
 
