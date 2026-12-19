@@ -7,7 +7,7 @@ import io
 from typing import Any
 from xml.sax.saxutils import escape
 
-from .metrics import day, ha_series, pct
+from .metrics import day, github_series, ha_series, pct
 from .versions import channel, sort_key
 
 STALE_DAYS = 3
@@ -87,14 +87,8 @@ def tables(snaps: list[dict[str, Any]]) -> dict[str, str]:
         eco_rows += [[snap["date"], d, c] for d, c in sorted((ha.get("cohort") or {}).items())]
         eco_rows += [[snap["date"], d, ""] for d in ha.get("cohort_missing") or []]
     ecosystem = _csv(["date", "domain", "count"], eco_rows)
-    gh_rows = []
-    for snap in snaps:
-        gh = snap.get("github") or {}
-        if "stars" in gh:
-            gh_rows.append([snap["date"], gh["stars"], gh.get("forks"), gh.get("open_issues"),
-                            gh.get("closed_issues"), (gh.get("contributors") or {}).get("humans"),
-                            gh.get("release_count"),
-                            sum(gh["assets"].values()) if isinstance(gh.get("assets"), dict) else ""])
+    gh_rows = [[g["date"], g["stars"], g["forks"], g["open_issues"], g["closed_issues"],
+                g["contributors"], g["releases"], g["downloads"]] for g in github_series(snaps)]
     github = _csv(["date", "stars", "forks", "open_issues", "closed_issues", "contributors", "releases",
                    "downloads"], gh_rows)
     return {"history.csv": history, "versions.csv": versions, "ecosystem.csv": ecosystem, "github.csv": github}
@@ -106,10 +100,7 @@ def history_json(snaps: list[dict[str, Any]], releases: dict[str, Any]) -> dict[
         "ha": series,
         "ecosystem": [{"date": s["date"], "cohort": (s.get("ha") or {}).get("cohort", {})}
                       for s in snaps if (s.get("ha") or {}).get("cohort")],
-        "github": [{"date": s["date"], "stars": s["github"]["stars"], "forks": s["github"].get("forks"),
-                    "downloads": sum(s["github"]["assets"].values())
-                    if isinstance(s["github"].get("assets"), dict) else None}
-                   for s in snaps if "stars" in (s.get("github") or {})],
+        "github": [{k: g[k] for k in ("date", "stars", "forks", "downloads")} for g in github_series(snaps)],
         "releases": sorted(({"tag": r["tag"], "published": str(r["published_utc"])[:10],
                              "prerelease": bool(r.get("prerelease"))}
                             for r in releases.values() if not r.get("deleted")), key=lambda r: r["published"]),
@@ -160,7 +151,8 @@ def weekly_report(snaps: list[dict[str, Any]], summary: dict[str, Any],
         dl = summary["github"]["downloads"]
         downloads = "n/a" if dl is None else (
             str(dl["total"]) if dl["date"] == latest["date"] else f"{dl['total']} (on {dl['date']})")
-        lines.append(f"- Stars {latest['stars']} (7 days {_signed(summary['github']['stars_7d'])}), "
+        stars = latest["stars"] if latest["stars"] is not None else "n/a"
+        lines.append(f"- Stars {stars} (7 days {_signed(summary['github']['stars_7d'])}), "
                      f"forks {latest['forks']}, open issues {latest['open_issues']}, "
                      f"release downloads {downloads}")
         lines.append("- Stars, downloads and clones are engagement, not installations.")

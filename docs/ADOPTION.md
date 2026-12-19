@@ -94,22 +94,26 @@ without a timestamp is not used. No other history is reconstructed.
 demand (Actions -> Adoption analytics -> Run workflow). It runs only on main:
 GitHub schedules workflows from the default branch only. It collects,
 commits the data to `adoption-data` (three push attempts) and deploys the
-site to Pages. It never tags, releases or writes to main or beta. All
+site to Pages only when explicitly enabled. It never tags, releases or writes to main or beta. All
 actions are pinned to a commit.
 
 ## One-time setup (maintainer)
 
-1. Settings -> Pages -> Build and deployment -> Source: **GitHub Actions**.
-   A Pages deployment replaces the whole site of the repository. The
-   workflow deploys only when the source is GitHub Actions and publishes the
-   dashboard under `/adoption/` without anything at the site root. If the
-   repository later gets another Pages site, publish both from one
-   deployment or move the dashboard; until then the workflow skips the
-   deployment with a notice.
-2. Optional traffic: create a fine-grained token for this repository only
-   with **Administration: read-only**, and save it as the repository secret
-   `ADOPTION_TRAFFIC_TOKEN`. Without it everything else works.
-3. Run the workflow once by hand. The README badges appear after this run.
+1. Land analytics separately on the default branch and run collection once
+   without the optional traffic token. Inspect the resulting data and badges.
+2. Check the existing Pages setup before enabling publication. The artifact
+   replaces the entire site, even when Pages already uses GitHub Actions.
+   If a different site uses the project URL, combine its build and the
+   `adoption/` directory in one deployment instead. For a dedicated site,
+   choose **GitHub Actions** as Pages source, set the repository variable
+   `ADOPTION_PUBLISH_PAGES=true`, and run the workflow again. The workflow
+   verifies the source as well as the explicit opt-in.
+3. Optional traffic: only set `ADOPTION_TRAFFIC_TOKEN` if you intend to publish
+   repository-level views and clones on the public data branch and dashboard.
+   Use a fine-grained token limited to this repository with **Administration:
+   read-only**. With no token the dashboard suppresses traffic totals.
+   An API failure labels retained figures as cached and shows their UTC dates.
+   Removing a token does not erase any already published aggregates.
 
 ## Local run
 

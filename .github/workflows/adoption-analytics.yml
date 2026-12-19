@@ -86,7 +86,7 @@ jobs:
   deploy:
     name: deploy
     needs: collect
-    if: always() && needs.collect.result != 'skipped'
+    if: always() && vars.ADOPTION_PUBLISH_PAGES == 'true' && needs.collect.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

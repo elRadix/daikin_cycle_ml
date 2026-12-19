@@ -331,3 +331,36 @@ def test_deploy_only_when_pages_uses_github_actions():
     check, deploy = steps[0], steps[-1]
     assert "repos/$REPO/pages" in check["run"] and ".build_type" in check["run"]
     assert deploy["if"] == "steps.pages.outputs.build_type == 'workflow'"
+
+
+def test_release_only_observation_survives_repo_endpoint_failure(tmp_path):
+    repo_url = f"{API}/repos/{REPO}"
+    store, saved = run(tmp_path, gh=gh_routes(**{repo_url: http_error(repo_url, 503)}))
+    assert saved["github"]["status"] == "partial" and "stars" not in saved["github"]
+    assert saved["github"]["assets"] == {"11": 5}
+    result = cli.build(store, None, NOW.date())
+    assert result["github"]["downloads"] == {"date": "2026-12-19", "total": 5}
+    assert result["github"]["stars_7d"] is None
+    assert render.history_json(store.snapshots(), store.releases())["github"][-1]["downloads"] == 5
+    assert (store.root / "tables/github.csv").read_text().splitlines()[-1].endswith(",2,5")
+
+
+def test_failed_recent_traffic_is_cached_and_future_rows_are_excluded(tmp_path):
+    store = Store(tmp_path / "data")
+    store.merge_traffic({"views": [
+        {"date": date, "count": count, "uniques": count}
+        for date, count in (("2026-11-03", 100), ("2026-12-06", 11), ("2026-12-19", 7), ("2026-12-22", 99))
+    ]})
+    store.update_status({"ha": {"status": "ok"}, "github": {"traffic_status": "error"}}, "2026-12-19T10:00:00Z")
+    traffic = cli.build(store, None, NOW.date())["traffic"]["views"]
+    assert traffic == {"from": "2026-12-06", "to": "2026-12-19", "days": 2, "current": False,
+                       "count": 18, "uniques_max_day": 11}
+    store.update_status({"ha": {"status": "ok"}, "github": {"traffic_status": "not_configured"}},
+                        "2026-12-19T11:00:00Z")
+    assert cli.build(store, None, NOW.date())["traffic"] is None
+
+
+def test_pages_needs_explicit_adoption_opt_in():
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "adoption-analytics.yml").read_text())
+    deploy = wf["jobs"]["deploy"]
+    assert "vars.ADOPTION_PUBLISH_PAGES == 'true'" in deploy["if"]
