@@ -106,6 +106,9 @@ The [Home Assistant shadow test](../../tests/test_1086_nc1_trim_shadow.py)
 checks the published Comfort Trim blueprint bytes from [v1.41.1](https://github.com/elRadix/daikin_cycle_ml/tree/8ed7e7ed3542c4f4eca81f0c420ec4e259595615)
 and [v2.0.0-beta.8](https://github.com/elRadix/daikin_cycle_ml/tree/5aa53fe98fbdd9562e09d137a5409fcf5c809476).
 The older version has no run mode. Its absence cannot authorize a write.
+DCM attempts a private settings snapshot before disabling that unguarded
+writer in the entity registry. The original YAML and identity remain in place.
+The newer Advise automation stays enabled.
 The test exercises configuration and automation reload. A complete host
 reboot and upgrade of the full installed integration remain separate checks.
 

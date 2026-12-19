@@ -31,9 +31,10 @@ def watch(runtime: NativeRuntime) -> None:
 
     async def retire(_: object) -> None:
         from .control import discover_instances
-        from .planner_automation import _cycle_states
+        from .planner_automation import _cycle_states, _trim_status
         async with runtime.lock:
-            cycle = _cycle_states(hass).get(entry.entry_id)
+            cycles = _cycle_states(hass)
+            cycle = cycles.get(entry.entry_id)
             if cycle is None:
                 return
             registry = er.async_get(hass)
@@ -66,9 +67,16 @@ def watch(runtime: NativeRuntime) -> None:
                 phases = await hass.async_add_executor_job(obligations, runtime.journal)
                 if info["blueprint"] in phases:
                     continue
-                if (not runtime.stopped and registry.async_get(name) is row
-                        and component.get_entity(name) is entity and original_inputs(entity, path) == inputs):
-                    registry.async_update_entity(name, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
+                # The reload watcher may otherwise lose the loaded inputs when
+                # the registry unloads the old, ungated writer. An unavailable
+                # snapshot must never authorize that writer or delete its YAML.
+                try:
+                    if feature == TRIM:
+                        await _trim_status(hass, cycles, cycle, name, capture=entry)
+                finally:
+                    if (not runtime.stopped and registry.async_get(name) is row
+                            and component.get_entity(name) is entity and original_inputs(entity, path) == inputs):
+                        registry.async_update_entity(name, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
 
     entry.async_on_unload(async_at_started(hass, retire))
     entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, retire))

@@ -17,7 +17,7 @@ from .native_background import choose, details
 from .native_device import discover_trim, enroll_trim
 from .native_autonomy import scope, Mandate, disable, eligible, enable, reconcile_stopped
 from .native_journal import digest
-from .native_profiles import GUARD
+from .native_profiles import GUARD, HOT
 from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
 
@@ -48,7 +48,12 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                 row = await runtime.journal.read()
                 # Comfort Trim may have claimed the controller since the review.
                 require(not (row and (row.autonomy or row.command)), "competing_owner")
-                msg = dict(msg, _grant=grant(runtime, msg, user))
+                permit = grant(runtime, msg, user)
+                route = runtime.live.routes.get(msg["feature"])
+                if (msg["feature"] == HOT and route and route.binding == permit["binding"]
+                        and route.backend == "espaltherma_v2" and route.role == "target"):
+                    permit.update(ram_target=route.targets[0], feedback=route.sensors[0])
+                msg = dict(msg, _grant=permit)
                 result = await runtime.preferences(msg)
                 if msg["feature"] != GUARD:
                     # Hold the controller before the next scan: a parallel Comfort Trim

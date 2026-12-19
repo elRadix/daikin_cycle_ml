@@ -25,6 +25,7 @@ from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
 from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background
 from .native_live import Live, Qualification
+from .native_coordination import water_pair, water_turn, water_priority
 from .native_field import Report
 from .native_managed import ConfigurationOwner
 from .native_fleet import Port, obligations, sweep
@@ -111,6 +112,8 @@ class NativeRuntime:
         self.function_reviews: dict[str, dict[str, Any]] = {}
         self.guard_pause = False
         self.reserved = False
+        self.water_binding = self.water_sensor = ""
+        self.water_first = False
         self.enrolled: set[str] = set()
         self.clear_since: float | None = None
         self.anchor = ""
@@ -306,10 +309,17 @@ class NativeRuntime:
         status["features"] = sorted(i.feature for i in items)
         status["unverified"] = len(instances) - len(items)
         transfer = self.transfer
+        self.water_binding = self.water_sensor = ""
+        self.water_first = False
         if row and row.native:
             stored: dict[str, Any] = {}
             snapshot, _ = await profiles.update(self.journal, cycle, items, instances, {}, archive=stored)
             self.reserved = any(key != profiles.GUARD and data.get("permit") for key, data in stored.items())
+            self.water_binding = water_pair(stored, cycle.attributes.get("controls") or {})
+            if self.water_binding:
+                self.water_sensor = stored[profiles.HOT]["permit"]["feedback"]
+                phases = await self.hass.async_add_executor_job(obligations, self.journal)
+                self.water_first = water_priority(phases.get(profiles.HOT, ""), cycle.attributes["automation"])
             if stored.get(profiles.GUARD, {}).get("permit"):
                 native_enrollment.review_guard(self, cycle, stored[profiles.GUARD])
             profile = snapshot["profiles"][FEATURE]
@@ -393,11 +403,12 @@ class NativeRuntime:
             if row and row.native and not row.autonomy and not row.command and row.phase == "restored":
                 self.inhibit = False
             self.reserved = any(key != profiles.GUARD and data.get("permit") for key, data in archive.items())
-            await native_enrollment.prepare(self, cycle, archive, view, ports, errors,
-                                             bool(self.transfer or (row and row.autonomy) or manual))
+            paired = water_turn(row, self.water_binding, manual, ports)
+            busy = bool(self.transfer or (row and row.autonomy) or manual)
+            await native_enrollment.prepare(self, cycle, archive, view, ports, errors, busy and not paired)
             outcomes = await sweep(self.journal, rows, ports, time.time(),
                                    lambda: self.current() and self.function_ports == manual and not self.inhibit
-                                   and not self.transfer and not (row and row.autonomy))
+                                   and ((not self.transfer and not (row and row.autonomy)) or (paired and set(ports) <= {profiles.HOT})))
             outcomes.update(errors)
             if any(rows[k]["stopping"] and value == "confirmed" for k, value in outcomes.items()):
                 self.dirty = True

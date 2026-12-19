@@ -367,6 +367,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             res.setdefault("input_freshness", {})["price"] = freshness
         if preview.get("status"):
             res["tariff_preview"] = preview
+    from .engine import defrost_outlook
+    res["defrost_outlook"] = await defrost_outlook.read(conn, res, now)
     res["ts"] = now
     coordinator.day_plan = res
     await planner_coast_tracker.async_update(hass, coordinator, conn, now=now,
@@ -415,6 +417,7 @@ def diagnostics(coordinator: Any) -> dict[str, Any] | None:
         return None
     return {k: res.get(k) for k in ("day", "ts", "hours", "price_kind", "house", "next", "saving_cost",
                                     "saving_kwh")} | {
+        "defrost_outlook": res.get("defrost_outlook"),
         "coast_holdout": planner_coast_tracker.diagnostics(coordinator, time.time()),
         "price_hours": sum(1 for p in res.get("price") or [] if p.get("v") is not None),
         "solar_hours": sum(1 for s in res.get("solar") or [] if s.get("kw") is not None),

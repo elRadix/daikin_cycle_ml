@@ -109,6 +109,8 @@ async def test_real_entry_reload_and_automation_reload(hass, tmp_path, release):
 
     entry, cycle, row = await prepare(hass, tmp_path, source_setup=install_release)
     db = entry.runtime_data.db.path
+    registry = er.async_get(hass)
+    identity = registry.async_get(AUTO).id
 
     async def status():
         conn = await call(hass, entry.entry_id, cycle.entity_id, automation=AUTO)
@@ -127,7 +129,11 @@ async def test_real_entry_reload_and_automation_reload(hass, tmp_path, release):
         assert not await hass.async_add_executor_job(read_row, db)
         hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
         await hass.async_block_till_done(wait_background_tasks=True)
-        assert (await status())["snapshot"] == "saved"
+        if stable:
+            assert registry.async_get(AUTO).disabled_by == er.RegistryEntryDisabler.INTEGRATION
+            assert hass.states.get(AUTO) is None
+        else:
+            assert (await status())["snapshot"] == "saved"
         before = await hass.async_add_executor_job(read_row, db)
         ((raw, stamp),) = before
         stored = json.loads(raw)
@@ -144,12 +150,20 @@ async def test_real_entry_reload_and_automation_reload(hass, tmp_path, release):
         assert not events
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
-        assert (await status())["snapshot"] == "saved"
+        if stable:
+            assert registry.async_get(AUTO).disabled_by == er.RegistryEntryDisabler.INTEGRATION
+            assert hass.states.get(AUTO) is None
+        else:
+            assert (await status())["snapshot"] == "saved"
         assert await hass.async_add_executor_job(read_row, db) == before
-        assert hass.states.get(AUTO).state == "on"
+        assert registry.async_get(AUTO).id == identity
+        assert (tmp_path / "blueprints" / "automation" / TRIM_PATH).read_bytes() == artifact
+        if not stable:
+            assert hass.states.get(AUTO).state == "on"
     finally:
         unsubscribe()
-        await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
+        if hass.states.get(AUTO):
+            await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
         await hass.config_entries.async_unload(entry.entry_id)
 
 

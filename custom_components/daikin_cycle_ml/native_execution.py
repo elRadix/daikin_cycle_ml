@@ -52,6 +52,7 @@ class Feedback:
     observed: MonotonicStamp
     value: Quantity
     independent: bool
+    signed_at: float | None = None
 
 
 @dataclass(frozen=True)
@@ -190,7 +191,10 @@ class Execution:
         if not held:
             if row.phase == "returning":
                 return await self.journal.advance(row, "active", command="", sequence=reading.sequence)
-            return await self.journal.advance(row, "held", sequence=reading.sequence)
+            command = row.command
+            if reading.signed_at is not None:
+                command = encode({**json.loads(command), "applied_at": reading.signed_at})
+            return await self.journal.advance(row, "held", sequence=reading.sequence, command=command)
         permit = self.source.release()
         if not self._can_return(row, permit, reading):
             return row
