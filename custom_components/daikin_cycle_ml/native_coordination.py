@@ -1,0 +1,51 @@
+"""Resource conflicts and serial main-zone heating/tank ownership."""
+from __future__ import annotations
+
+from typing import Any
+
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, TRIM
+
+
+def coupled(left: str, right: str) -> bool:
+    """Distinct entity IDs can still adjust the same main-zone heating demand."""
+    return ({left, right} == {ROOM, MILD}
+            or (left != right and {left, right} <= {CURVE, PRICE, SUN, TRIM}))
+
+
+def water_pair(archive: dict[str, Any], controls: dict[str, Any]) -> str:
+    """Only independently bound ESP RAM channels may share a controller.
+
+    P1/P2 shares a write budget and Onecta may move a schedule. Neither is
+    an independent pair. Legacy permits without channel evidence stay exclusive.
+    """
+    owners = {key for key, data in archive.items() if key != GUARD and data.get("permit")}
+    hot = archive.get(HOT) or {}
+    permit = hot.get("permit") or {}
+    mapping = controls.get("espaltherma_v2") or {}
+    heat, tank = mapping.get("lwt_target"), mapping.get("dhw_target")
+    return str(permit["binding"]) if (
+        owners == {HOT} and not hot["original"] and hot["current"]["values"].get("strategy") == "extra"
+        and isinstance(heat, str) and isinstance(tank, str) and heat != tank
+        and heat.startswith("number.") and tank.startswith("number.")
+        and permit.get("ram_target") == tank and permit.get("feedback")) else ""
+
+
+def trim_available(runtime: Any, cycle: Any, data: dict[str, Any], sensor: str) -> bool:
+    """Trim keeps its own target. A tank permit can coexist only on a distinct channel."""
+    mapping = cycle.attributes["controls"].get("espaltherma_v2") or {}
+    return bool((not runtime.reserved and not runtime.live.adapters) or (
+        runtime.water_binding and data["inputs"]["backend"] == "espaltherma_v2"
+        and set(runtime.live.adapters) <= {HOT} and data["target"] == mapping.get("lwt_target")
+        and data["target"] != mapping.get("dhw_target") and sensor != runtime.water_sensor))
+
+
+def water_turn(row: Any, binding: str, manual: dict[str, Any], ports: dict[str, Any]) -> bool:
+    """The entry lock covers both journal scans. Do not interleave open effects."""
+    return bool(binding and row and row.native and row.autonomy and not row.command
+                and row.phase in ("active", "shadow") and not manual and set(ports) <= {HOT})
+
+
+def water_priority(phase: str, auto: dict[str, Any]) -> bool:
+    """Give the tank priority until return confirmation. Only veto new Trim steps."""
+    return phase in ("readback_pending", "return_pending", "recovery") or (
+        (auto.get("dhw_boost") or {}).get("want") is True or (auto.get("dhw_move") or {}).get("active") is True)

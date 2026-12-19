@@ -215,7 +215,7 @@ class Provider:
         from .control import discover_instances
         if self.native:
             from .native_standalone import exclusive
-            exclusive(self.runtime, self.cycle(), json.loads(self.original))
+            exclusive(self.runtime, self.cycle(), json.loads(self.original), self.route.feedback.entity)
             return
         inventory = discover_instances(self.hass)
         own = inventory.get(self.selected.automation_id, {})

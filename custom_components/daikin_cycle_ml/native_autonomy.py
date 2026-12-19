@@ -136,6 +136,8 @@ class Autonomous(Provider):
         water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
         prefs = {p.spec.name: p.value for p in self.plan.preferences}
         limits = {limit.name: limit.value for limit in self.plan.limits}
+        if self.runtime.water_first:
+            return "protect_tank_reserve"
         return defer(day, water, time.time(), float(prefs["target_temp"]), limits["deadband"],
                      limits["cooldown_hours"] * 3600, self.wanted.magnitude - self.before.offset.magnitude)
 

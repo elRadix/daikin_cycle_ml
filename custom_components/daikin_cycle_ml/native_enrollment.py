@@ -16,7 +16,8 @@ from .native_actions import ORDER, plan
 from .native_fleet import Evidence, Port, Services, holding
 from .native_journal import encode, digest
 from .native_live import Adapter, Editor
-from .native_profiles import CURVE, GUARD, MILD, PRICE, ROOM, Source, materialize
+from .native_coordination import coupled
+from .native_profiles import CURVE, GUARD, HOT, PRICE, Source, materialize
 from .native_provider import Blocked, require
 from .native_standalone import observe
 
@@ -73,7 +74,10 @@ class NativeAdapter(Adapter):
         live = super().read()
         require(self.admitted and (self.forced or (self.approval.is_admin and self.approval.is_active))
                 and self.permit and self.permit["binding"] == live.device
-                and self.runtime.current() and not self.runtime.transfer, "authority_changed")
+                and self.runtime.current() and (not self.runtime.transfer or (
+                    self.name == HOT and live.device == self.runtime.water_binding
+                    and live.conditions.backend == "espaltherma_v2" and live.conditions.role == "target")),
+                "authority_changed")
         stopping = bool((self.permit or {})["stopping"])
         rollback = stopping or live.rollback or self.forced or (self.holding and self.owner.field.audit_failed)
         return replace(live, rollback=rollback, stopping=stopping, cleanup=False)
@@ -101,7 +105,7 @@ def grant(runtime: Any, msg: dict[str, Any], user: str) -> dict[str, Any]:
     for other in set(routes) | set(runtime.enrolled):
         peer = routes.get(other)
         require(other == name or not (other in runtime.live.adapters or other in runtime.enrolled) or not (
-            (peer and targets.intersection(peer.targets)) or {name, other} == {ROOM, MILD}), "resource_in_use")
+            (peer and targets.intersection(peer.targets)) or coupled(name, other)), "resource_in_use")
     return dict(binding=offer["binding"], user=user, stopping=False)
 
 
@@ -184,7 +188,7 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                 try:
                     require(not any(other != name and (other in runtime.live.adapters or
                             (archive.get(other) or {}).get("permit")) and (set(route.targets).intersection(peer.targets)
-                            or {name, other} == {ROOM, MILD}) for other, peer in runtime.live.routes.items()),
+                            or coupled(name, other)) for other, peer in runtime.live.routes.items()),
                             "resource_in_use")
                     await qualify(adapter, live, info)
                     if permit:
