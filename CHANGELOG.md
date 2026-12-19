@@ -59,6 +59,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Keep EVLQ hybrid entities, custom names and settings when telemetry arrives
+  late at startup; report boiler demand as unknown until readings resume (#1353).
+
 - Native Control: Stop unattended and a revoked administrator now return an
   Ask hold, and Stop no longer pauses every native function until a restart. A
   change to another entity no longer blocks the trim's return as a manual
