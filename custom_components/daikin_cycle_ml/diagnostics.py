@@ -1,6 +1,7 @@
 """Diagnostics support for Daikin Cycle ML (extended 12c)."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -28,6 +29,7 @@ from .const import (
 )
 from .coordinator import DaikinCycleMLConfigEntry
 from .engine.model_catalog import model_check
+from .engine import reference_ratings as _reference_ratings
 from .ha_clock import ha_timezone
 from .engine.p1p2 import role_entity_prefix
 from .engine.thermal import _flow_dt_kw, dt_from_attrs, flow_from_attrs
@@ -670,6 +672,22 @@ def _advice_snapshot(coord: Any) -> dict[str, Any] | None:
             "last": recs[-20:]}
 
 
+def _reference_operating_point(coord: Any, snap: Any) -> tuple[Any, Any]:
+    """#1047: outdoor temperature and LWT the datasheet comparison uses."""
+    points = []
+    for name in ("_resolve_outdoor_temp", "_resolve_lwt_for_datasheet"):
+        fn = getattr(coord, name, None)
+        points.append(fn(snap) if callable(fn) else None)
+    return points[0], points[1]
+
+
+async def _reference_ratings_diag(coord: Any, snap: Any, model: Any) -> dict[str, Any]:
+    """#1047: manufacturer rating coverage for the configured model (shadow only)."""
+    data = await asyncio.get_running_loop().run_in_executor(None, _reference_ratings.load)
+    t_out, lwt = _reference_operating_point(coord, snap)
+    return _reference_ratings.diagnostics_view(data, model if isinstance(model, str) else None, t_out, lwt)
+
+
 def _cop_cross_check(coord: Any, snap: Any) -> dict[str, Any]:
     """#408 D: COP used vs measured (flow x dT / power) vs ESPAltherma.
 
@@ -1067,6 +1085,8 @@ async def async_get_config_entry_diagnostics(
         "source_resolution": source_resolution,
         # #522: the configured model against the unit code ESPAltherma reports
         "model_check": model_check(hass, dict(entry.data or {}).get("model"), coord=coord),
+        # #1047: manufacturer rating records for the model; no alert or control reads them
+        "reference_ratings": await _reference_ratings_diag(coord, snap, dict(entry.data or {}).get("model")),
         "store": {
             "cycle_count": store.count(),
             "counters": counters,

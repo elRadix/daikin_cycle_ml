@@ -64,6 +64,7 @@ Choose the matching guide below. The built-in Planner works on its own. You can 
 | [Diagnostics](DIAGNOSTICS.md) | The diagnostics file: sections, what is removed, how a sent file is anonymised |
 | [Model compatibility](MODEL_COMPATIBILITY.md) | ESPAltherma names per model, the alias layer, the per-model matrix, bundled datasheets |
 | [Model coverage](MODEL_COVERAGE.md) | Per-model coverage of the values read on ESPAltherma 2.0 |
+| [Manufacturer reference coverage](REFERENCE_COVERAGE.md) | Imported Daikin ratings per model and regime, quarantine, audit of the bundled datasheets, open sources |
 | [Development](DEVELOPMENT.md) | Environment, tests, quality gates, CI, workflow, quality scale, releases |
 | [Adoption](ADOPTION.md) | The public adoption dashboard: what the numbers mean, sources, data branch, setup |
 

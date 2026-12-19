@@ -530,7 +530,10 @@ async def test_diagnostics_exposes_cop_source(tmp_path) -> None:
         c.data = snap
         c._cop_today_cache = {}
         c._cop_today_heating_cache = {}
-        c._stooklijn_cache = None
+        # #1047: the coordinator starts with an empty dict (coordinator.py
+        # __init__) and only ever stores dicts; diagnostics now reads the
+        # datasheet operating point through _resolve_lwt_for_datasheet.
+        c._stooklijn_cache = {}
         c._baseline = None
         c._adaptive = None
         c._clusters = None

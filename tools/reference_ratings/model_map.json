@@ -1,0 +1,318 @@
+{
+  "_note": "Profile key (datasheets.json) -> rating models as printed. level: exact | family_code | row_label. unmapped: candidate sources that were deliberately not equated (#1047 P0).",
+  "profiles": {
+    "edla04ev3": [
+      {
+        "model": "E(B/D)LA04E2(3)V3",
+        "level": "row_label",
+        "evidence": "EEDEN22A p34 row label E(B/D)LA04E2(3)V3; data book title lists EDLA04-08EV3 / E3V3"
+      },
+      {
+        "model": "EDLA04E(3)V3",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (E(3)V3 = EV3 or E3V3)"
+      }
+    ],
+    "ebla04ev3": [
+      {
+        "model": "E(B/D)LA04E2(3)V3",
+        "level": "row_label",
+        "evidence": "EEDEN22A p34 row label E(B/D)LA04E2(3)V3; data book title lists EBLA04-08EV3 / E3V3"
+      },
+      {
+        "model": "EBLA04E(3)V3",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (E(3)V3 = EV3 or E3V3)"
+      },
+      {
+        "model": "EBLA04E2(3)V3",
+        "level": "row_label",
+        "evidence": "EEDEN22A p34 cooling row label"
+      }
+    ],
+    "edla06ev3": [
+      {
+        "model": "E(B/D)LA06E2(3)V3",
+        "level": "row_label",
+        "evidence": "EEDEN22A p34 row label E(B/D)LA06E2(3)V3; data book title lists EDLA04-08EV3 / E3V3"
+      },
+      {
+        "model": "EDLA06E(3)V3",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (E(3)V3 = EV3 or E3V3)"
+      }
+    ],
+    "ebla06ev3": [
+      {
+        "model": "E(B/D)LA06E2(3)V3",
+        "level": "row_label",
+        "evidence": "EEDEN22A p34 row label E(B/D)LA06E2(3)V3; data book title lists EBLA04-08EV3 / E3V3"
+      },
+      {
+        "model": "EBLA06E(3)V3",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (E(3)V3 = EV3 or E3V3)"
+      },
+      {
+        "model": "EBLA06E2(3)V3",
+        "level": "row_label",
+        "evidence": "EEDEN22A p34 cooling row label"
+      }
+    ],
+    "edla08ev3": [
+      {
+        "model": "E(B/D)LA08E2(3)V3",
+        "level": "row_label",
+        "evidence": "EEDEN22A p34 row label E(B/D)LA08E2(3)V3; data book title lists EDLA04-08EV3 / E3V3"
+      },
+      {
+        "model": "EDLA08E(3)V3",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (E(3)V3 = EV3 or E3V3)"
+      }
+    ],
+    "ebla08ev3": [
+      {
+        "model": "E(B/D)LA08E2(3)V3",
+        "level": "row_label",
+        "evidence": "EEDEN22A p34 row label E(B/D)LA08E2(3)V3; data book title lists EBLA04-08EV3 / E3V3"
+      },
+      {
+        "model": "EBLA08E(3)V3",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (E(3)V3 = EV3 or E3V3)"
+      },
+      {
+        "model": "EBLA08E2(3)V3",
+        "level": "row_label",
+        "evidence": "EEDEN22A p34 cooling row label"
+      }
+    ],
+    "edla09d3v3": [
+      {
+        "model": "E(B/D)LA09DA(V3/3V3)",
+        "level": "family_code",
+        "evidence": "EEDEN22 p106/107 label expands to EDLA09DA3V3; profile key has no revision letter A"
+      },
+      {
+        "model": "EDLA09D(3)V3/D(3)W1",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (D(3)V3 = DV3 or D3V3)"
+      }
+    ],
+    "edla11d3v3": [
+      {
+        "model": "E(B/D)LA11DA(V3/3V3)",
+        "level": "family_code",
+        "evidence": "EEDEN22 p106/107 label expands to EDLA11DA3V3; profile key has no revision letter A"
+      },
+      {
+        "model": "EDLA11D(3)V3/D(3)W1",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (D(3)V3 = DV3 or D3V3)"
+      }
+    ],
+    "edla14d3v3": [
+      {
+        "model": "E(B/D)LA14DA(V3/3V3)",
+        "level": "family_code",
+        "evidence": "EEDEN22 p106/107 label expands to EDLA14DA3V3; profile key has no revision letter A"
+      },
+      {
+        "model": "EDLA14D(3)V3/D(3)W1",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (D(3)V3 = DV3 or D3V3)"
+      }
+    ],
+    "edla16d3v3": [
+      {
+        "model": "E(B/D)LA16DA(V3/3V3)(7)",
+        "level": "family_code",
+        "evidence": "EEDEN22 p106/107 label expands to EDLA16DA3V3; profile key has no revision letter A"
+      },
+      {
+        "model": "EDLA16D(3)V3/D(3)W1",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (D(3)V3 = DV3 or D3V3)"
+      }
+    ],
+    "ebla09da3w1": [
+      {
+        "model": "E(B/D)LA09DA(W1/3W1)",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate (DA(W1/3W1) = DAW1 or DA3W1)"
+      },
+      {
+        "model": "EBLA09DA(3)(V3/W1)",
+        "level": "exact",
+        "evidence": "EEDEN22 p106 cooling label"
+      },
+      {
+        "model": "EBLA09D(3)V3/D(3)W1",
+        "level": "family_code",
+        "evidence": "ECPEN27-500 label EBLA09D3W1 has no revision letter A"
+      }
+    ],
+    "ebla14d3w1": [
+      {
+        "model": "E(B/D)LA14DA(W1/3W1)",
+        "level": "family_code",
+        "evidence": "EEDEN22 label EBLA14DA3W1; profile key has no revision letter A"
+      },
+      {
+        "model": "EBLA14DA(3)(V3/W1)",
+        "level": "family_code",
+        "evidence": "EEDEN22 p106 cooling label"
+      },
+      {
+        "model": "EBLA14D(3)V3/D(3)W1",
+        "level": "exact",
+        "evidence": "printed label expands to the profile's nameplate"
+      }
+    ],
+    "epra14dav3": [
+      {
+        "model": "EPRA14DAV3",
+        "level": "exact",
+        "evidence": "4D126945E column header"
+      }
+    ],
+    "epra16dav3": [
+      {
+        "model": "EPRA16DAV3",
+        "level": "exact",
+        "evidence": "4D126945E column header"
+      }
+    ],
+    "epra18dav3": [
+      {
+        "model": "EPRA18DAV3",
+        "level": "exact",
+        "evidence": "4D126945E column header"
+      }
+    ],
+    "epra08eav3": [
+      {
+        "model": "EPRA08EV3",
+        "level": "family_code",
+        "evidence": "rating label is the catalogue family code without the nameplate revision letter (EPRA08EAV3)"
+      }
+    ],
+    "epra10eav3": [
+      {
+        "model": "EPRA10EV3",
+        "level": "family_code",
+        "evidence": "rating label is the catalogue family code without the nameplate revision letter (EPRA10EAV3)"
+      }
+    ],
+    "epra12eav3": [
+      {
+        "model": "EPRA12EV3",
+        "level": "family_code",
+        "evidence": "rating label is the catalogue family code without the nameplate revision letter (EPRA12EAV3)"
+      }
+    ],
+    "erga04eav3": [
+      {
+        "model": "ERGA04EV",
+        "level": "family_code",
+        "evidence": "rating label is the catalogue family code without the nameplate revision letter and the V3 suffix (ERGA04-08EV family)"
+      }
+    ],
+    "erga08evh7": [
+      {
+        "model": "ERGA08EVH7",
+        "level": "exact",
+        "evidence": "ECPEN27-500 column header"
+      }
+    ],
+    "epsk08aw1": [
+      {
+        "model": "EPSK08AW1",
+        "level": "exact",
+        "evidence": "ECPEN27-500 column header"
+      }
+    ],
+    "epsk10aw1": [
+      {
+        "model": "EPSK10AW1",
+        "level": "exact",
+        "evidence": "ECPEN27-500 column header"
+      }
+    ],
+    "epsk12aw1": [
+      {
+        "model": "EPSK12AW1",
+        "level": "exact",
+        "evidence": "ECPEN27-500 column header"
+      }
+    ],
+    "epsk14aw1": [
+      {
+        "model": "EPSK14AW1",
+        "level": "exact",
+        "evidence": "ECPEN27-500 column header"
+      }
+    ],
+    "eblq05cv3": [
+      {
+        "model": "*(B/D)LQ05*",
+        "level": "row_label",
+        "evidence": "EEDEN17 (EBLQ-CV3 data book) row label"
+      },
+      {
+        "model": "EBLQ05CV3",
+        "level": "exact",
+        "evidence": "EEDEN17 specification column header"
+      },
+      {
+        "model": "*BLQ05*",
+        "level": "row_label",
+        "evidence": "EEDEN17 cooling row label"
+      }
+    ],
+    "edlq05cv3": [
+      {
+        "model": "*(B/D)LQ05*",
+        "level": "row_label",
+        "evidence": "EEDEN17 (EBLQ-CV3 data book) row label covers (B/D)LQ; book title names EBLQ-CV3 only"
+      }
+    ],
+    "eblq07cv3": [
+      {
+        "model": "*(B/D)LQ07*",
+        "level": "row_label",
+        "evidence": "EEDEN17 (EBLQ-CV3 data book) row label"
+      },
+      {
+        "model": "EBLQ07CV3",
+        "level": "exact",
+        "evidence": "EEDEN17 specification column header"
+      },
+      {
+        "model": "*BLQ07*",
+        "level": "row_label",
+        "evidence": "EEDEN17 cooling row label"
+      }
+    ],
+    "edlq07cv3": [
+      {
+        "model": "*(B/D)LQ07*",
+        "level": "row_label",
+        "evidence": "EEDEN17 (EBLQ-CV3 data book) row label covers (B/D)LQ; book title names EBLQ-CV3 only"
+      }
+    ]
+  },
+  "unmapped": {
+    "epra14daw17": "4D126945E rates EPRA14DAW1; DAW1 and DAW17 are not equated without evidence",
+    "erla11dav3": "ECPEN27-500 rates ERLA11DV38 / DW18 only; DAV3 and DV38 are not equated without evidence",
+    "erla14dav3": "ECPEN27-500 rates ERLA14DV38 / DW18 only",
+    "erla16dav3": "ECPEN27-500 rates ERLA16DV38 / DW18 only",
+    "erra08eav3": "ECPEN27-500 rates ERRA08EV37 / EW17 only; EAV3 and EV37 are not equated without evidence",
+    "erra10eav3": "ECPEN27-500 rates ERRA10EV37 / EW17 only",
+    "erra12eav3": "ECPEN27-500 rates ERRA12EV37 / EW17 only",
+    "epsk06aw1": "EEDEN25 and ECPEN27-500 rate EPSK06ARV3 / EPSK06AV3 only (no 06 AW1)",
+    "erga06eav3": "ECPEN27-500 rates ERGA06EVH; EAV3 and EVH are not equated without evidence",
+    "erga08eav3": "ECPEN27-500 rates ERGA08EVH7; EAV3 and EVH7 are not equated without evidence"
+  }
+}

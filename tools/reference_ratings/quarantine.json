@@ -1,0 +1,93 @@
+{
+  "_note": "Records kept with their published values but never used by a resolver until another source corroborates them (#1047 P0).",
+  "records": [
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "EPRA12EW1",
+      "regime": "max_output",
+      "t_out_db": -7,
+      "t_lwc": 65,
+      "reason": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "EPRA12EW1",
+      "regime": "max_output",
+      "t_out_db": -2,
+      "t_lwc": 35,
+      "reason": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "EPRA12EW1",
+      "regime": "max_output",
+      "t_out_db": 2,
+      "t_lwc": 35,
+      "reason": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "EPRA12EW1",
+      "regime": "max_output",
+      "t_out_db": 7,
+      "t_lwc": 35,
+      "reason": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "EPRA12EW1",
+      "regime": "max_output",
+      "t_out_db": 7,
+      "t_lwc": 45,
+      "reason": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "EPRA12EW1",
+      "regime": "max_output",
+      "t_out_db": 7,
+      "t_lwc": 55,
+      "reason": "capacity equals the EPRA18DW17 cell of the same row while EPRA12EV3 (same compressor size) differs; suspected column copy in the catalogue, not corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "ERLA11DV38",
+      "regime": "max_output",
+      "t_out_db": 7,
+      "t_lwc": 35,
+      "reason": "electrical input printed as 0 kW; no COP can be derived until corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "ERLA11DW18",
+      "regime": "max_output",
+      "t_out_db": 7,
+      "t_lwc": 35,
+      "reason": "electrical input printed as 0 kW; no COP can be derived until corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "EPSK10AW1",
+      "regime": "max_output",
+      "t_out_db": -7,
+      "t_lwc": 55,
+      "reason": "repeats the model's own A-7/W35 cell (9.10/3.20) while EPSK10AV3 reads 9.48/4.07 at A-7/W55; not corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "EPSK14AW1",
+      "regime": "max_output",
+      "t_out_db": 7,
+      "t_lwc": 35,
+      "reason": "10.74 kW is below the same model at A2/W35 (11.25 kW) and A7/W45 (15.16 kW); not corroborated"
+    },
+    {
+      "source": "daikin_ecpen27_500_heating",
+      "model": "EPSKS07AV3",
+      "regime": "max_output",
+      "t_out_db": -2,
+      "t_lwc": 70,
+      "reason": "repeats the EPSKS06AV3 cell of the same row (5.73/3.14); not corroborated"
+    }
+  ]
+}
