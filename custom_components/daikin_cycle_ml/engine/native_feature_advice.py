@@ -63,8 +63,8 @@ def comparison(frame: Frame, item: FeatureCopy, slot: Opportunity, now: float,
             return None
         due = dhw_boost.decide({"boost": {"start_ts": slot.start, "end_ts": slot.end}},
                                now=now, tank_c=slot.tank_c, setpoint_c=slot.current)
-        target = min(slot.current + float(prefs["boost_k"]), slot.maximum, 60.)
-        return target if due["want"] and target > slot.current else None
+        boost_target = min(slot.current + float(prefs["boost_k"]), slot.maximum, 60.)
+        return boost_target if due["want"] and boost_target > slot.current else None
     room = slot.role == "room"
     if ((slot.backend, slot.role) not in {("onecta", "room"), ("onecta", "offset"), ("p1p2", "offset")}
             or frame.elapsed_minutes < prefs["min_off_min"]):
