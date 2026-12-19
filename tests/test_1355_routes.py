@@ -35,41 +35,45 @@ class Standalone(Installation):
         self.calls.append((service, payload))
 
 
-async def curve_ask(hass, tmp_path):
+async def standalone_site(hass, tmp_path, name, role, mode):
     # The published curve script never supported Ask. Do not invent a YAML
     # input or promote it to Act. Build the separate native profile instead.
-    template = await make(hass, tmp_path, CURVE)
+    template = await make(hass, tmp_path, name, move=role == "schedule")
     journal = replace(template.journal, path=tmp_path / "standalone.db")
 
     def initialize():
-        path = "daikin_cycle_ml/p1p2_curve_sync.yaml"
-        raw = (Path("blueprints/script") / path).read_bytes()
-        assert inventory("one", "script.original", path, raw, True, {"run_mode":"ask"}) is None
+        if name == CURVE and mode == "ask":
+            path = "daikin_cycle_ml/p1p2_curve_sync.yaml"
+            raw = (Path("blueprints/script") / path).read_bytes()
+            assert inventory("one", "script.original", path, raw, True, {"run_mode":"ask"}) is None
         with closing(sqlite3.connect(journal.path)) as db:
             db.execute("CREATE TABLE model_state(key TEXT PRIMARY KEY,value_json TEXT,updated_ts REAL)")
         source = Source("one", "sensor.cycle", "scope", None)
-        found = {CURVE:source}
-        transact(journal, found, dict(action="save_profile", revision=0, feature=CURVE, scope="scope",
-                                      mode="ask", values=defaults(CURVE, source)["values"]))
-        saved = transact(journal, found, dict(action="authorize_function", revision=1, feature=CURVE,
+        found = {name: source}
+        values = defaults(name, source)["values"]
+        if name == HOT:
+            values["strategy"] = "move" if role == "schedule" else "extra"
+        transact(journal, found, dict(action="save_profile", revision=0, feature=name, scope="scope",
+                                      mode=mode, values=values))
+        saved = transact(journal, found, dict(action="authorize_function", revision=1, feature=name,
                                               scope="scope", _grant=dict(binding="hp", stopping=False)))
-        return build("one", CURVE, saved["profiles"][CURVE])
+        return build("one", name, saved["profiles"][name])
 
     item = await hass.async_add_executor_job(initialize)
-    live = replace(template.live, mode="ask", legacy="standalone", instance=item.instance,
+    live = replace(template.live, mode=mode, legacy="standalone", instance=item.instance,
                    references=item.references)
     site = Standalone(hass, journal, item, {}, live)
-    site.profiles[CURVE] = dict(source="native", reason="")
+    site.profiles[name] = dict(source="native", reason="")
     return site
 
 
-@pytest.mark.parametrize("timeout", [None, "sending", "returning"], ids=["confirmed", "lost-command-readback", "lost-return-readback"])
+@pytest.mark.parametrize("timeout", [None, "sending", "returning", "native"], ids=["confirmed", "lost-command-readback", "lost-return-readback", "native-profile"])
 @pytest.mark.parametrize("mode", ["ask", "act"])
 @pytest.mark.parametrize("name,backend,role", ROUTES)
 async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
     settings = {"control_mode":role} if name == ROOM else {}
-    standalone = name == CURVE and mode == "ask"
-    s = (await curve_ask(hass, tmp_path) if standalone else
+    standalone = timeout == "native" or (name == CURVE and mode == "ask")
+    s = (await standalone_site(hass, tmp_path, name, role, mode) if standalone else
          await make(hass, tmp_path, name, mode=mode, settings=settings, move=role == "schedule"))
     c = replace(s.live.conditions, backend=backend, role=role)
     if name == ROOM and role == "switch":
@@ -83,6 +87,12 @@ async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
         c = replace(c, targets=("climate.hp",), readings=(20 if room else 0,),
                     slot=replace(c.slot, backend=backend, role=role, bridge_budget=100, current=20 if room else 0,
                                  minimum=15 if room else -10, maximum=26 if room else 10))
+    if standalone and name == ROOM and role == "switch":
+        # A fresh climate profile cannot silently acquire a switch route.
+        assert not supported(s.item, c)
+        assert await s.run(conditions=c) == "unsupported_mapping"
+        assert not s.calls and not s.history
+        return
     assert supported(s.item, c)
     assert not supported(s.item, replace(c, backend="espaltherma_v1"))
     s.live = replace(s.live, conditions=c)

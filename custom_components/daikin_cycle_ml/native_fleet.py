@@ -21,6 +21,7 @@ from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import _fresh, room_advice
 from .native_actions import Change, Conditions, ORDER, plan, supported
 from .native_archive import recover
+from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
 from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, ROOM
 from .native_provider import Blocked, require
@@ -349,6 +350,10 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         steps = plan(item, c, now)
         if not steps:
             return c.veto or "idle"
+        # A release arriving between handoff and dispatch wins over a fresh
+        # proposal, including one previously approved through Ask.
+        if live.return_due:
+            return "release_pending"
         if name == HOT:
             if c.tank_request and state.last.startswith(c.tank_request.rsplit(":", 3)[0] + ":"):
                 return "already_applied"
@@ -358,6 +363,9 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         if name == HOT and c.role == "schedule":
             from .engine import dhw_move
             state.until = dhw_move.decide(now=now, **c.move)["move"]["until_ts"]
+    # A release partway through a curve must unwind only confirmed points.
+    if name == CURVE and live.return_due and state.count:
+        state.returning = True
     if state.count == len(state.changes):
         release = live.return_due or (state.until > 0 and now >= state.until)
         if name == HOT and state.last.startswith("tank:"):
@@ -446,7 +454,10 @@ async def sweep(journal: Journal, profiles: dict[str, Any], ports: dict[str, Por
             continue
         try:
             live = snapshots[name]
-            require(all(len(by_target[t]) == 1 for t in live.conditions.targets),
+            # A different entity ID does not imply a different actuator.
+            # Check every peer before either candidate can persist intent.
+            require(not any(coupled(name, peer) for peer in snapshots)
+                    and all(len(by_target[t]) == 1 for t in live.conditions.targets),
                     "resource_in_use")
             result[name] = await advance(journal, name, routes[name], now, live, profiles[name], current)
         except Blocked as error:

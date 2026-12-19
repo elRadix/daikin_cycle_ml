@@ -62,3 +62,15 @@ def test_missing_outcome_table():
     confirmation(db, "test", live, prior, state)
     assert db.execute("SELECT * FROM model_state").fetchall() == []
     db.close()
+
+
+def test_conflicting_meter_evidence_cannot_be_filtered_into_a_saving():
+    events = [dict(applied_at=5000, measured=5040, proposal="first")]
+    a, b = windows(5000)
+    for conflict in (dict(a, override=True), dict(b, confounded=True), dict(a, complete=False)):
+        assert attribute(events, [a, b, conflict], 10000)["matched"] == 0
+    pair = attribute(events, [a, b], 10000)["comparisons"][0]
+    assert round(pair["baseline_cost"] - pair["actual_cost"], 5) == .06
+    assert pair["target_c"] == 20
+    assert pair["actual_room_mean_c"] == pair["baseline_room_mean_c"] == 21
+    assert pair["baseline_start"] == b["start"] and pair["window_end"] == a["end"]
