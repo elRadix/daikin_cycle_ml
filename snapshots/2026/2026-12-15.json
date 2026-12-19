@@ -1,0 +1,46 @@
+{
+ "date": "2026-12-15",
+ "github": {
+  "status": "not_collected"
+ },
+ "ha": {
+  "cohort": {
+   "airzoneclouddaikin": 16,
+   "daikin": 24,
+   "daikin_airbase_hotwater": 2,
+   "daikin_altherma": 224,
+   "daikin_br": 120,
+   "daikin_control": 5,
+   "daikin_cycle_ml": 40,
+   "daikin_d3net": 11,
+   "daikin_ha_ekrhh_modbus": 103,
+   "daikin_madoka": 57,
+   "daikin_onecta": 8454,
+   "daikin_residential": 5,
+   "daikinone": 259,
+   "daikinskyport": 380,
+   "godaikin": 77,
+   "ha_daikin_altherma4_modbus": 76,
+   "local_daikin": 70
+  },
+  "cohort_missing": [],
+  "discovered": {},
+  "domain": {
+   "total": 40,
+   "versions": {
+    "1.38.0": 1,
+    "1.40.1": 7,
+    "1.40.2": 3,
+    "1.40.3": 23,
+    "1.40.4": 4,
+    "2.0.0-beta.3": 2
+   }
+  },
+  "source": "https://analytics.home-assistant.io/custom_integrations.json",
+  "status": "ok"
+ },
+ "note": "Maintainer retrieved custom_integrations.json directly with a cache-busting query on 2026-12-15 (#1105). Exact UTC retrieval time unknown. Not an automated observation.",
+ "provenance": "manual",
+ "retrieved_utc": null,
+ "schema": 1
+}
