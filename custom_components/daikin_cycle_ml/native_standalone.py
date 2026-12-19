@@ -12,6 +12,7 @@ from .blueprint_support import installation_source_identity
 from .const import DOMAIN
 from .engine.readiness import act_allowed
 from .native_background import feedback
+from .native_coordination import trim_available
 from .native_execution import FEATURE
 from .native_journal import Journal, Record, digest, encode
 from .native_provider import Blocked, require, resolve
@@ -64,7 +65,7 @@ def route(runtime: Any, cycle: Any) -> tuple[str, str, str]:
     return candidates[0]
 
 
-def exclusive(runtime: Any, cycle: Any, data: dict[str, Any]) -> None:
+def exclusive(runtime: Any, cycle: Any, data: dict[str, Any], sensor: str = "") -> None:
     from .control import discover_instances
     entry = runtime.entry.entry_id
     device = installation_source_identity(runtime.hass, runtime.entry)
@@ -72,7 +73,7 @@ def exclusive(runtime: Any, cycle: Any, data: dict[str, Any]) -> None:
             (installation_source_identity(runtime.hass, other) or (None,))[0] == device[0]
             for other in runtime.hass.config_entries.async_entries(DOMAIN)), "shared_installation")
     require(runtime.current() and runtime.anchor == encode(data) and not runtime.function_ports
-            and not runtime.reserved and not runtime.live.adapters and not runtime.tracker.state.get("held")
+            and trim_available(runtime, cycle, data, sensor) and not runtime.tracker.state.get("held")
             and not any(i["enabled"] and (entry in (i["source_entry_id"], i["entry_id"])
                         or data["target"] in i["targets"]) for i in discover_instances(runtime.hass).values()),
             "competing_or_unknown_owner")
