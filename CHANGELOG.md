@@ -5,7 +5,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **v2 upgrade** — DCM blocks new commands through legacy control services and
+  the public automation gate. Verify heating and hot-water schedules before
+  switching. Preserve existing settings for recovery. See [upgrade guidance](docs/CONTROL.md#existing-installations).
+
 ### Added
+
+- Planner can request automatic Comfort Trim on a new installation without a
+  blueprint. Activation requires separate administrator consent, verified
+  main-zone feedback and a trusted reporting gateway. See the [setup guide](docs/CONTROL.md#automatic-comfort-trim-on-a-new-installation).
 
 - Opt in to [EMHASS preheating and hot water](docs/EMHASS_BRIDGE.md#preheat-before-the-room-gets-cold)
   through NCO. Comfort Trim can act below the room target inside the band.

@@ -61,6 +61,7 @@ from .engine import trim_arrival_shadow as tas
 from .engine import trim_response as tr
 from .loaded_blueprint import original_inputs
 from .native_runtime import NativeRuntime
+from .native_retirement import registered
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -900,6 +901,8 @@ class ControlTracker:
 
     def _advice_bound(self, rec: Mapping[str, Any]) -> bool:
         """HA's manual trigger can run disabled automations. Recheck the installed Ask binding."""
+        if registered(self.hass, rec["automation"]):
+            return False
         if rec["blueprint"] != "damped_lwt_comfort_trim":
             return True
         info = discover_instances(self.hass).get(rec["automation"]) or {}
@@ -1203,6 +1206,8 @@ class ControlTracker:
                                confirmed_conflicts: list[str] | None = None) -> dict[str, Any]:
         """Turn a blueprint instance on or off; on: optionally turn off what conflicts."""
         inst = self._instances()
+        if active and registered(self.hass, automation):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="native_only")
         if automation not in inst:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_a_blueprint",
                                          translation_placeholders={"entity": automation})
@@ -1246,7 +1251,14 @@ def dhw_changes(coordinator: Any) -> list[dict[str, Any]]:
 
 def control_summary(coordinator: Any) -> dict[str, Any]:
     t = tracker_of(coordinator)
-    return t.summary() if t is not None else {}
+    summary = t.summary() if t is not None else {}
+    # Only the public sensor feeds legacy templates. Native admission uses
+    # the private evidence and still checks the real readiness verdict.
+    if "act_gate" in summary:
+        return {**summary, "act_gate": {
+            name: dict(gate, allowed=False, reasons=["native_only"]) if registered(coordinator.hass, name) else gate
+            for name, gate in summary["act_gate"].items()}}
+    return summary
 
 
 def control_alerts(coordinator: Any) -> tuple[dict[str, bool], dict[str, dict[str, Any]]]:
@@ -1298,6 +1310,8 @@ def _dhw_authorized(hass: HomeAssistant, tracker: ControlTracker, data: Mapping[
         return False
     if data["operation"] == "release":
         return True  # dispatcher still requires the existing owner and method
+    if registered(hass, data["automation"]):
+        return False
     entity, method = data["entity"], data["method"]
     if (entity, method) not in _dhw_targets(hass, info):
         return False

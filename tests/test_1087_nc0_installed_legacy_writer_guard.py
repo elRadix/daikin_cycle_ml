@@ -65,7 +65,7 @@ from tests.test_1087_nc0_writer_coverage import (
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 async def test_installed_legacy_tank_hold_fences_mock_final(
-    hass: HomeAssistant, tmp_path: Path, freezer,
+    hass: HomeAssistant, tmp_path: Path, freezer, monkeypatch,
 ) -> None:
     freezer.move_to("2026-12-14 12:01:15+00:00")
     writes = async_mock_service(hass, "number", "set_value")  # inert before any setup
@@ -145,7 +145,19 @@ async def test_installed_legacy_tank_hold_fences_mock_final(
         before_state, before_options = hass.states.get(auto).state, dict(entry.options)
         assert before_state == "on" and installed["enabled"] and installed["source_entry_id"] == entry.entry_id
         published_gate = hass.states.get(sensor).attributes["act_gate"][auto]
-        assert published_gate["allowed"], published_gate["reasons"]
+        assert not published_gate["allowed"] and published_gate["reasons"] == ["native_only"]
+        assert tracker.summary()["act_gate"][auto]["allowed"]
+        await blueprint._run(hass)
+        await hass.async_block_till_done()
+        assert not command_calls and not legacy_calls and not writes
+
+        # Reproduce the competing pre-upgrade writer separately. Only the v2
+        # registry policy is absent in this historical fixture. All readiness,
+        # pairing, dispatcher and FINAL safety checks still run.
+        monkeypatch.setattr(control, "registered", lambda _hass, entity_id: False)
+        coord.async_update_listeners()
+        await hass.async_block_till_done()
+        assert hass.states.get(sensor).attributes["act_gate"][auto]["allowed"]
         assert not tracker.state["held"] and not writes
 
         binding = replace(BINDING, endpoint=replace(

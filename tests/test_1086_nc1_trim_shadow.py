@@ -39,7 +39,7 @@ def register(hass, mqtt, device, entity_id):
     )
 
 
-async def prepare(hass, tmp_path, *, standalone=False, **overrides):
+async def prepare(hass, tmp_path, *, standalone=False, source_setup=None, **overrides):
     hass.config.config_dir = str(tmp_path)
     mqtt = MockConfigEntry(domain="mqtt")
     mqtt.add_to_hass(hass)
@@ -75,6 +75,8 @@ async def prepare(hass, tmp_path, *, standalone=False, **overrides):
         (tmp_path / "configuration.yaml").write_text(yaml.safe_dump({"automation": [row]}))
 
     await hass.async_add_executor_job(install)
+    if source_setup:
+        await hass.async_add_executor_job(source_setup, tmp_path, row)
     assert await async_setup_component(hass, "automation", {"automation": [row]})
     await hass.async_block_till_done(wait_background_tasks=True)
     return entry, cycle, row

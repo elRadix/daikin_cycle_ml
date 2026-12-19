@@ -16,7 +16,7 @@ flowchart TD
 [Add Planner & Control](../dashboard/cards/daikin-planner-card/README.md#installation)
 and select your heat pump. **Today** and **Plan** work without EMHASS.
 Native control (NCO) starts **Off**. **Advise** shows recommendations.
-Neither mode issues native commands. Existing automations keep their own permissions.
+Neither mode issues native commands. Check your pump’s local schedule before upgrading.
 
 ## Before you start
 
@@ -27,12 +27,56 @@ save its advice preferences and verify the effective mode. Existing automation
 details appear only for linked installations. If a function
 needs an existing profile that you do not have, leave it off.
 
+## Automatic Comfort Trim on a new installation
+
+1. Open **Planner → Control → Comfort Trim**. Set a fixed room target, deadband,
+   adjustment limits and cooldown. Start with **Advise**. No blueprint or EMHASS
+   installation is required.
+2. Check the room sensor, published heat-loss model and backtest. Allow at least
+   14 days of observations on the same settings and main zone. DCM checks whether
+   a room deviation persists 30–60 minutes later. A gap over one day restarts
+   the observation period.
+3. Pair one supported control route with independent feedback. Set up a
+   [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) for signed device reports.
+   Stock HA entities alone cannot meet this requirement. Leave other controllers
+   for the same setting off.
+4. Save **Automatic**. This requests Act and keeps the profile in advice mode
+   until an administrator confirms in **Control**. Wait for fresh reports,
+   review the exact target and current value, then authorize automatic control
+   while you can observe the first adjustment and return.
+5. Check the [nine safety checks](#what-are-the-nine-safety-checks) before
+   leaving the system unattended. **Stop automatic control** before editing.
+   After an interruption, check the device locally. DCM retains any open change
+   and blocks replay. If asked, restore the original value locally, wait for
+   fresh reports and confirm recovery in Control.
+
+![Dutch Planner on mobile with Automatic selected, advice still effective and a fixed room target](images/control/native-act-nl.png)
+
+*Example with simulated data. Automatisch requests Act. The effective status at the top still shows Advies until authorization.*
+
+Only Comfort Trim offers this new-installation path. ESPAltherma v1 remains
+read-only. Existing installations with a linked automation follow the handover below.
+
 ## Existing installations
 
-**Already using a blueprint?** Keep it in place while you review **Control**.
-For example, the current Comfort Trim check compares the saved and loaded
-automation. EMHASS tank execution requires a compatible Smart Hot Water
-**Extra** profile. Removing a source can block verification or recovery.
+**Upgrading from v1?** Back up Home Assistant first. Check that the heat
+pump’s own schedule can maintain heating and hot water while NCO is Off.
+The v2 cards cannot install, activate or approve old DCM automations.
+DCM denies new legacy requests through its control sensor and services.
+A previous adjustment may still need a verified return.
+
+An automation can still appear **On** in Home Assistant for migration,
+advice or recovery. That switch does not grant NCO permission. DCM disables
+registered legacy writers that cannot use the current control checks when it
+can verify their installation. It leaves the YAML intact. Review custom
+copies, scripts and external schedules separately. They may call equipment
+services directly, outside DCM.
+
+For **Comfort Trim**, new installations can request Act directly in the
+[native profile](#automatic-comfort-trim-on-a-new-installation). Existing
+handoffs still verify the saved and loaded source. Keep that source available
+for recovery. EMHASS tank execution requires a compatible Smart Hot Water
+**Extra** profile. Keep the tank on its local schedule if the profile is missing.
 
 Back up Home Assistant before changing ownership. Review the saved and
 effective settings for each function. A settings copy alone never transfers
@@ -44,10 +88,10 @@ switching. See [recovery](roadmap/NC_UNATTENDED.md) if either is uncertain.
 1. Open **Control** as a Home Assistant administrator. Check the current owner
    and expand **Control readiness**. For this example, look for **Comfort Trim**,
    which adjusts the heating offset.
-2. Check the linked automation, the device receiving the command and the
+2. Check any linked automation, the device receiving the command and the
    separate sensor reporting the result. Importing preferences does not grant
    permission. The [commissioning guide](roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control)
-   lists the required automation version and sensor identifiers.
+   lists sensor identifiers and the version needed for linked automations.
 3. If **Blocked** appears, resolve the reason shown before proceeding.
    Keep the existing controller in place. Do not start a second writer.
 

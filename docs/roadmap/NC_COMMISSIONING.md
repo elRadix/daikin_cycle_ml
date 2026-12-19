@@ -5,12 +5,19 @@
 
 ## Automatic checks in Planner & Control
 
-Open **Control** for the selected installation. DCM checks the loaded
+For a [fresh installation](../CONTROL.md#automatic-comfort-trim-on-a-new-installation),
+save Automatic in the native Comfort Trim profile. DCM binds the main device,
+actuator, independent sensor, limits and settings. Changing that binding blocks
+the previous authorization. Two fresh signed observations and the readiness
+checks precede the administrator's Act confirmation. Keep watching until the
+field checks for unattended operation pass.
+
+For a linked installation, open **Control**. DCM checks the loaded
 and saved Comfort Trim 1.9.3 source, actuator, feedback and competing
 owners in the background. The result appears on the next Control sensor
 refresh. These checks require no dashboard session or commissioning
-approval. Off and Advise never issue native equipment commands. Existing
-automations keep their own permissions.
+approval. Off and Advise never issue native equipment commands. DCM blocks new legacy commands. Verify the pump’s own schedule and any
+external controllers separately.
 
 A separate sensor must provide recurring measurements on the same
 integration entry and device as the actuator. P1/P2 uses the matching

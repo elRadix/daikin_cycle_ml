@@ -1,4 +1,4 @@
-"""Public legacy Ask applies an exact approved step on its automatic run."""
+"""Stale legacy Ask approvals cannot start a second writer in v2."""
 
 import asyncio
 import shutil
@@ -21,7 +21,7 @@ from tests.test_574_control import _eid, _refresh
 @pytest.mark.parametrize("scenario", ["eligible", "expired", "changed", "gate", "ownership", "disabled", "rebound"])
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
-async def test_public_ask_retrigger_sees_approved_sensor_state(
+async def test_public_ask_retrigger_is_denied(
     hass: HomeAssistant, tmp_path: Path, freezer: Any,
     monkeypatch: pytest.MonkeyPatch, hass_admin_user: Any, scenario: str,
 ) -> None:
@@ -60,7 +60,10 @@ async def test_public_ask_retrigger_sees_approved_sensor_state(
         await blueprint._run(hass)
         await hass.async_block_till_done()
         [advice] = tracker.state["advice"]
-        assert (advice["status"], advice["action"], advice["ask"]) == ("open", "Water offset 0 → 1 K", True)
+        assert (advice["status"], advice["action"]) == ("open", "Water offset 0 → 1 K")
+        assert not advice.get("ask")
+        # Simulate a pending Ask left by v1 just before the upgrade.
+        advice["ask"] = True
         assert not writes
         freezer.tick(1)
         await _refresh(hass, entry)
@@ -94,11 +97,8 @@ async def test_public_ask_retrigger_sees_approved_sensor_state(
             # Even an already queued trigger must recheck after the automation was turned off.
             await tracker._trigger_approved({**advice, "status": "approved"})
 
-        if scenario in ("expired", "disabled", "rebound"):
-            with pytest.raises(ServiceValidationError):
-                await apply()
-        else:
-            assert await apply() == {"approved": advice["id"], "automation": auto}
+        with pytest.raises(ServiceValidationError):
+            await apply()
         # A duplicate tap cannot schedule another run, even before the first reports.
         with pytest.raises(ServiceValidationError):
             await apply()
@@ -106,21 +106,19 @@ async def test_public_ask_retrigger_sees_approved_sensor_state(
             await asyncio.sleep(0)
         assert not other.state.get("advice")
         assert hass.states.get(auto).state == ("off" if scenario == "disabled" else "on")
+        assert not writes and advice["status"] != "followed"
         if scenario != "eligible":
-            assert not writes
             return
-        assert [dict(call.data) for call in writes] == [{"entity_id": [offset], "value": 1}]
-        assert tracker.state["advice"][0]["status"] == "followed"
-        assert hass.states.get(offset).state == "0"  # mock request is not readback
+        assert hass.states.get(offset).state == "0"
         await blueprint._stop(hass)  # cancel the blueprint cooldown before reloading
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
         restored = control.tracker_of(entry.runtime_data)
         assert restored is not None and restored is not tracker
-        assert [(r["id"], r["status"]) for r in restored.state["advice"]] == [(advice["id"], "followed")]
+        assert [(r["id"], r["status"]) for r in restored.state["advice"]] == [(advice["id"], "open")]
         with pytest.raises(ServiceValidationError):
             await apply()
-        assert len(writes) == 1 and not other.state.get("advice")
+        assert not writes and not other.state.get("advice")
     finally:
         try:
             if started:

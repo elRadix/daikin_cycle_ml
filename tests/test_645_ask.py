@@ -264,3 +264,12 @@ async def test_trim_asks_then_applies_the_approved_step(hass: HomeAssistant, tmp
     assert [c.data["value"] for c in calls["number.set_value"]] == [1]
     assert calls["daikin_cycle_ml.report_action"][-1].data["kind"] == "step"
     await _stop(hass)
+
+
+async def test_expired_record_without_a_loaded_entity_cannot_authorize(hass: HomeAssistant) -> None:
+    entry = await _entry(hass)
+    tracker = entry.runtime_data.control
+    result = await hass.services.async_call(DOMAIN, "report_action", {**TRIM_ADVICE, "ask": True},
+                                            blocking=True, return_response=True)
+    tracker.state["advice"][-1]["expires_ts"] = 1
+    assert tracker.approve_advice(result["advice_id"]) is None
