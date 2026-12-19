@@ -69,7 +69,7 @@ One row per COP sample, every 5 minutes while the compressor runs.
 | `thermal_kw`, `power_w`, `rps` | Heat, electrical input and compressor speed |
 | `power_stable` | Legacy flag. Before data migration `v38` it was 1 on every sample, so it never qualifies a row; new rows store 1 only for `similar_endpoints` |
 | `power_basis` | Where `power_w` comes from: `meter` (power sensor) or `from_cop` (heat ÷ COP, not independent of the COP); empty = unknown (#1222) |
-| `power_stability` | `similar_endpoints` (meter readings of this and the previous sample, one interval apart, within 10 %), `step` or `unknown`; empty on rows from before `v38`. Endpoints only, never proof of continuous stability (#1222) |
+| `power_stability` | `similar_endpoints` (distinct fresh reports of the same meter at this and the previous sample, one interval apart, within 10 %), `step` or `unknown`; empty on rows from before `v38`. Endpoints only, never proof of continuous stability (#1222) |
 | `is_transition_artifact` | Flagged by the physics checks or start-up (below 1.0); kept, never counted |
 | `boiler_active`, `boiler_mode` | Boiler firing (hybrid / bivalent) |
 | `buh_active` | Backup heater on; left out of the curve advice |
