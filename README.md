@@ -63,6 +63,8 @@ Monitoring and planning run locally without a cloud account. Onecta uses the Dai
 <!-- ha-marketplace:exclude-end -->
 ## Native control
 
+Choose **Plan → 24 h** to see a rolling day of heating, tank, solar and tariff windows when fresh data is available. The [route matrix](docs/roadmap/NC_CAPABILITY_MATRIX.md) explains which adjustments each adapter can make and how to verify a return.
+
 Open **Planner & Control → Control** for your heat pump. Native control (NCO)
 checks which device can accept a change, which sensor can confirm it and
 whether another controller is already in charge.

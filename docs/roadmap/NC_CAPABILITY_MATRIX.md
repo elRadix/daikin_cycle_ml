@@ -109,8 +109,13 @@ The older version has no run mode. Its absence cannot authorize a write.
 DCM attempts a private settings snapshot before disabling that unguarded
 writer in the entity registry. The original YAML and identity remain in place.
 The newer Advise automation stays enabled.
-The test exercises configuration and automation reload. A complete host
-reboot and upgrade of the full installed integration remain separate checks.
+The automation test exercises configuration and automation reload. Separate
+[CLI boots](../../tests/ha_installed.py) check the same installed entry,
+database availability and registry identities in two HA Core processes.
+[Release replay](../../tests/ha_integrity.py) loads the integration from
+1.41.1, beta.6 and beta.8 in isolated containers and checks history through
+upgrade and restart. Its pending-command scenarios use simulated equipment
+snapshots. Neither test establishes physical power-loss behavior.
 
 The [hybrid replay](../../tests/test_1355_source_shadow.py) exercises
 `source_shadow` with a known active source, source start time, metered
@@ -120,3 +125,30 @@ Unknown or simultaneous sources cannot qualify. Insufficient comfort,
 capacity constraints and defrost risk defer to equipment control.
 There is no approved source selector on these routes, so this offline
 comparison grants no Ask or Act permission.
+
+## How to verify a route
+
+The [gateway matrix](../../tests/test_1355_routes.py) covers 18 command
+contracts in Ask and Act. The published curve script only supports Act or
+Advise. Curve Ask uses the standalone profile and never upgrades the original
+script to Act. It begins after discovery. It checks refusal
+without independent evidence, approval expiry, readback, rollback and handback.
+For actual binding rules see [route discovery](../../tests/test_1086_live_routes.py)
+and [signed reports](../../tests/test_1086_device_reports.py). For the separate
+Trim path see [standalone control](../../tests/test_standalone_control.py).
+Validate each model and firmware on the installed main zone. A P1/P2 bus
+receive report, ESPAltherma v2 RAM readback or Onecta gateway poll must match
+the pinned route. An echoed command is insufficient.
+
+During an eligible imported handoff, a veto defers disabling the original.
+This does not re-enable a blocked, unguarded v1 automation. Check the local
+schedule first. After interruption, wait for a fresh independent report
+before retrying. Stop requests a controlled return. Manual changes require
+reconciliation. Never infer a restored value from an approval.
+
+Tank reservations take priority over solar and tariff heating. Solar takes
+priority over tariff heating. A plan cannot authorize two writers on one
+actuator. Room and turnover conflict. Quiet and turnover use one selector.
+Curve and offset adjustments are coupled. The separately verified ESP RAM
+heating and tank pair runs serially. Unknown ownership blocks new writers.
+See [meter comparisons](NC_OUTCOME_REPLAY.md) for retrospective estimates.

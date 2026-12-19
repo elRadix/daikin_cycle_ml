@@ -253,6 +253,20 @@ jobs:
           path: previous
           persist-credentials: false
           sparse-checkout: custom_components
+      - uses: actions/checkout@v4
+        with:
+          # Published v1.41.1
+          ref: 8ed7e7ed3542c4f4eca81f0c420ec4e259595615
+          path: v1.41.1
+          persist-credentials: false
+          sparse-checkout: custom_components
+      - uses: actions/checkout@v4
+        with:
+          # Published v2.0.0-beta.8
+          ref: 5aa53fe98fbdd9562e09d137a5409fcf5c809476
+          path: v2.0.0-beta.8
+          persist-credentials: false
+          sparse-checkout: custom_components
       - name: Replay upgrades and extended reporting in isolated HA Core containers
         run: |
           set -euo pipefail
@@ -263,21 +277,25 @@ jobs:
           RUN pip install uv && uv pip install --system --override /overrides.txt \
               pytest-homeassistant-custom-component==0.13.375 daikin-onecta==0.7.11 aiosqlite hypothesis
           DOCKER
-          for phase in seed upgrade restart; do
-            mounts=()
-            if [ "$phase" = seed ]; then
-              mounts=(-v "$GITHUB_WORKSPACE/previous/custom_components:/work/custom_components:ro")
-            fi
-            docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
-              -e HOME=/tmp -e TZ=UTC -e NCO_UPSTREAM=/work/upstream -e AUDIT_DIR=/audit \
-              -e AUDIT_PHASE="$phase" -v "$RUNNER_TEMP/audit:/audit" \
-              -v "$GITHUB_WORKSPACE:/work:ro" "${mounts[@]}" -w /work \
-              ha-integrity python -B -m tests.run_integrity
+          for release in previous v1.41.1 v2.0.0-beta.8; do
+            echo "Testing installed release $release"
+            mkdir "$RUNNER_TEMP/audit/$release"
+            for phase in seed upgrade restart; do
+              mounts=()
+              if [ "$phase" = seed ]; then
+                mounts=(-v "$GITHUB_WORKSPACE/$release/custom_components:/work/custom_components:ro")
+              fi
+              docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
+                -e HOME=/tmp -e TZ=UTC -e NCO_UPSTREAM=/work/upstream -e AUDIT_DIR=/audit \
+                -e AUDIT_PHASE="$phase" -v "$RUNNER_TEMP/audit/$release:/audit" \
+                -v "$GITHUB_WORKSPACE:/work:ro" "${mounts[@]}" -w /work \
+                ha-integrity python -B -m tests.run_integrity
+            done
           done
       - uses: actions/upload-artifact@v4
         with:
           name: reporting-integrity
-          path: ${{ runner.temp }}/audit/integrity.json
+          path: ${{ runner.temp }}/audit/*/integrity.json
           if-no-files-found: error
 
   test-shards:

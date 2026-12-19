@@ -12,6 +12,7 @@ def coordinate(plan: dict[str, Any], native: list[float]) -> None:
     actions = plan["actions"]
     water = [(t, t+dp.H) for t in native]
     water += [(a["start"], a["end"]) for a in actions if a["kind"] == "dhw_reheat"]
+    plan["tank_reservations"] = sorted({t for t, _ in water})
     deferred = []
     solar = []
     for a in actions:
