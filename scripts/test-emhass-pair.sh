@@ -53,3 +53,20 @@ docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
   -e HOME=/tmp -e TZ=UTC -v "$PWD:/work:ro" -w /work dcm-nco-replay \
   python -B -m tests.run_nco_acceptance tests/test_1338_native_pairing.py tests/test_1086_field_recovery.py \
     tests/test_1047_reference_ratings.py tests/test_1086_fleet.py
+
+# Use the same pinned upstream drivers as the HA native matrix. Fetch only
+# source on the host. The test container cannot contact a gateway or LAN.
+upstream="$PAIR_DIR/upstream"
+while read -r project revision; do
+  target="$upstream/${project##*/}"
+  git init -q "$target"
+  git -C "$target" fetch -q --depth=1 "https://github.com/$project.git" "$revision"
+  git -C "$target" checkout -q --detach FETCH_HEAD
+done <<'REVISIONS'
+Arnold-n/P1P2MQTT 56fa520da628e480125ab091a955b59ac53c95c3
+raomin/ESPAltherma 8370a461fb41dc92ab72918554c180c334b0de25
+jwillemsen/daikin_onecta dc31c53823226a28fa588366d0af4187f7c32e50
+REVISIONS
+docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp -e TZ=UTC -e NCO_UPSTREAM=/upstream -v "$upstream:/upstream:ro" \
+  -v "$PWD:/work:ro" -w /work dcm-nco-replay python -B -m tests.run_epra_acceptance

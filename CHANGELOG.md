@@ -113,6 +113,16 @@ All notable changes to this project are documented here. The format is based on
   scan revokes its Ask request. Keep existing command recovery visible (#1403).
 - Keep suggested hot-water reheats in separate compressor windows, and
   preserve native hot-water reservations across the rolling horizon (#1404).
+- Today's alerts reset at Home Assistant's local midnight, and seasonal and
+  year-to-date SPF windows use its configured time zone rather than the host
+  clock. Stored alert and measurement history is unchanged (#1379).
+- Reset and restore today's cycle counters using Home Assistant's local day,
+  and use that clock for new overnight building observations. Stored
+  historical day summaries are unchanged (#1379).
+
+- Keep hybrid phase reporting current when a canonical P1/P2 bridge
+  publishes the same compressor frequency, boiler and defrost values
+  without updating the Home Assistant state timestamps (#1138).
 - COP samples record where their power comes from (meter or derived from
   the COP) and whether the meter readings were steady, instead of marking
   every sample stable. Data migration v38 adds the columns; older samples
