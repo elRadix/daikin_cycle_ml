@@ -65,6 +65,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- The k-means retrain alert shows its last successful run on Home
+  Assistant's clock instead of the host clock (#1379).
 - Notifications, the diagnostics day windows and the max heat learning
   follow Home Assistant's time zone instead of the host clock. On a Docker
   install without TZ, messages showed UTC time and the previous day's date

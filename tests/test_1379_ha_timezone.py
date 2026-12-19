@@ -108,3 +108,14 @@ async def test_hmax_days_are_counted_in_home_assistant_days():
     c.hass = SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Brussels"))
     await c._refresh_hmax_learned(db)
     assert [b["days"] for b in c.hmax_learned["bands"]] == [3], c.hmax_learned
+
+
+def test_kmeans_stale_alert_shows_last_ok_on_the_home_assistant_clock():
+    from tests.test_build_alert_context import _bare_coord, _default_store_mock
+    from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
+
+    c = _bare_coord(store=_default_store_mock())
+    c.hass = SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Brussels"))
+    c._kmeans_stale = {"hours_since_ok": 26, "last_ok_ts": 1797723000.0}  # 2026-12-19 23:30 UTC
+    ctx = c._build_alert_context(DataSnapshot())
+    assert ctx["kmeans_retrain_stale"]["last_ok_ts"] == "2026-12-20 00:30"

@@ -8621,7 +8621,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     if _ks.get("hours_since_ok") is not None
                     else 0
                 ),
-                "last_ok_ts": _format_last_ok_ts(_ks.get("last_ok_ts")),
+                "last_ok_ts": _format_last_ok_ts(_ks.get("last_ok_ts"), ha_timezone(getattr(self, "hass", None))),
                 "consecutive_failures": int(
                     _ks.get("consecutive_failures", 0) or 0
                 ),
@@ -9215,13 +9215,14 @@ def _defrost_limit_value(coord: Any, opts: Mapping[str, Any]) -> int:
     return int(dl["limit_7d"])
 
 
-def _format_last_ok_ts(ts: Any) -> str:
-    """Format a last_ok_ts epoch as YYYY-MM-DD HH:MM; em-dash if absent."""
+def _format_last_ok_ts(ts: Any, zone: datetime.tzinfo | None = None) -> str:
+    """Format a last_ok_ts epoch as YYYY-MM-DD HH:MM on Home Assistant's
+    clock (#1379, not the host's); em-dash if absent."""
     if not isinstance(ts, (int, float)):
         return "\u2014"
     try:
         import datetime as _dt
-        return _dt.datetime.fromtimestamp(float(ts)).strftime("%Y-%m-%d %H:%M")
+        return _dt.datetime.fromtimestamp(float(ts), zone).strftime("%Y-%m-%d %H:%M")
     except (ValueError, OSError, OverflowError):
         return "\u2014"
 
