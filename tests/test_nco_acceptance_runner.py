@@ -7,7 +7,7 @@ import sys
 import pytest
 
 
-@pytest.mark.parametrize("kind", ["pass", "runtime skip", "collection skip"])
+@pytest.mark.parametrize("kind", ["pass", "runtime skip", "collection skip", "missing fresh"])
 def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
     tests = tmp_path / "tests"
     tests.mkdir()
@@ -17,16 +17,42 @@ def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
     (tests / "run_ha_native_matrix.py").write_text("import pytest\n")
     (tests / "test_1355_routes.py").write_text(
         "import pytest\n"
-        "ROUTES = [(str(i), 'backend', 'role') for i in range(18)]\n"
+        "ROOM, PRICE = 'room', 'price'\n"
+        "ROUTES = [(str(i), 'backend', 'role') for i in range(12)]\n"
+        "ROUTES += [(ROOM, str(i), 'switch') for i in range(3)]\n"
+        "ROUTES += [(PRICE, str(i), 'offset') for i in range(3)]\n"
         "@pytest.mark.parametrize('name,backend,role', ROUTES)\n"
         "@pytest.mark.parametrize('mode', ['ask', 'act'])\n"
         "@pytest.mark.parametrize('timeout', [None, 'sending', 'returning', 'native'])\n"
         "def test_route(name, backend, role, mode, timeout): pass\n"
     )
-    for name in ("1086_live_routes", "1086_device_reports", "native_function_act",
-                 "native_standalone_act", "upgrade_takeover", "imported_recovery"):
+    # Keep the fake collection independent of the runner's required-case logic.
+    cases = [(str(i), "backend", "role", "none") for i in range(12)]
+    cases.extend(("price", str(i), "offset", rate) for i in range(3) for rate in ("fixed", "dynamic"))
+    if kind == "missing fresh":
+        cases.pop()
+    (tests / "test_1355_fresh.py").write_text(
+        "import pytest\n"
+        f"@pytest.mark.parametrize('name,backend,role,tariff', {cases!r})\n"
+        "def test_fresh_drills(name, backend, role, tariff): pass\n"
+    )
+    backends = ["onecta", "espaltherma_v2", "p1p2"]
+    (tests / "test_native_function_act.py").write_text(
+        "import pytest\n"
+        "@pytest.mark.parametrize('name', ['learning_phase_guard'])\n"
+        f"@pytest.mark.parametrize('decision', {backends!r})\n"
+        "def test_native_function(name, decision): pass\n"
+    )
+    (tests / "test_native_standalone_act.py").write_text(
+        "import pytest\n"
+        "@pytest.mark.parametrize('mode', ['drills'])\n"
+        f"@pytest.mark.parametrize('backend', {backends!r})\n"
+        "def test_fresh_act(backend, mode): pass\n"
+    )
+    for name in ("1086_live_routes", "1086_device_reports", "upgrade_takeover", "imported_recovery"):
         (tests / f"test_{name}.py").write_text("def test_case(): pass\n")
     probe = {
+        "missing fresh": "def test_probe(): pass\n",
         "pass": "def test_probe(): pass\n",
         "runtime skip": "import pytest\ndef test_probe(): pytest.skip('runtime unavailable')\n",
         "collection skip": "import pytest\npytest.skip('module unavailable', allow_module_level=True)\n",
@@ -41,6 +67,11 @@ def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
             "PYTEST_ADDOPTS": "",
         }, capture_output=True, text=True, timeout=60, check=False,
     )
+    if kind == "missing fresh":
+        assert result.returncode == 1, result.stdout[-3000:] + result.stderr
+        assert "Incomplete fresh acceptance [('price', '2', 'offset', 'dynamic')]" in result.stdout
+        return
+    assert "Fresh simulations 24 cases" in result.stdout, result.stdout[-3000:] + result.stderr
     assert "144 route cases" in result.stdout, result.stdout[-3000:] + result.stderr
     if kind == "pass":
         assert result.returncode == 0 and "Incomplete acceptance" not in result.stdout
