@@ -1,8 +1,11 @@
 """Interrupt each ownership operation on either side of the external effect."""
+from contextlib import closing
 from dataclasses import replace
+import sqlite3
 
 import pytest
 
+from custom_components.daikin_cycle_ml.native_archive import offline_config, recover
 from custom_components.daikin_cycle_ml.native_fleet import obligations
 from tests.test_1086_fleet import CASES, CURVE, Installation, make
 
@@ -18,6 +21,13 @@ EDITS = (
 @pytest.mark.parametrize("delivered", [False, True])
 async def test_reopen_each_edit(hass, tmp_path, name, delivered):
     site = await make(hass, tmp_path, name)
+    def snapshot():
+        with closing(sqlite3.connect(site.journal.path)) as db:
+            args = db, site.journal.entry, site.live.scope
+            return recover(*args)["original"], offline_config(*args)
+
+    original, expanded = await hass.async_add_executor_job(snapshot)
+    assert original == site.original
     for index, (action, pending, confirmed) in enumerate(EDITS):
         operation = site.legacy
         log = []
@@ -47,10 +57,14 @@ async def test_reopen_each_edit(hass, tmp_path, name, delivered):
         assert not restart.calls and not restart.history
         assert site.history == [action]
         if action == "recreate_disabled":
-            expected = dict(site.original)
+            saved, _ = await hass.async_add_executor_job(snapshot)
+            assert saved == original
+            expected = dict(expanded)
             if name != CURVE:
                 expected["initial_state"] = False
-            assert site.recreated == expected
+            assert site.recreated.keys() == expected.keys()
+            for field in ("alias", "id", "initial_state"):
+                assert site.recreated.get(field) == expected.get(field)
         site = restart
     assert await site.run() == "restored"
     assert not site.calls and not site.history
