@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.10] - 2026-12-19
+
+### Added
+
+- German follows the Home Assistant language automatically. Set `language: de` to select it explicitly.
+
 ## [1.17.9] - 2026-12-17
 
 ### Fixed

@@ -69,7 +69,7 @@ arrives.
 | `default_tab` | `live` | `live`, `today`, `eff`, `curve`, `advice`, `control` | Tab shown first |
 | `range` | `3h` | `30m`, `3h`, `6h`, `12h`, `24h` | Time range of the Live graphs (switch in the card too) |
 | `tabs` | all | list of tabs | Tabs to show, in this order |
-| `language` | auto | `en`, `nl`, `fr`, `it` | Card language; auto = Home Assistant language, then the integration language |
+| `language` | auto | `en`, `nl`, `fr`, `it`, `de` | Card language; auto = Home Assistant language, then the integration language |
 | `show_help` | `true` | `true`, `false` | Help section at the bottom of each tab |
 | `min_flow` | none | l/min | Optional comparison for space heating. Use a documented limit that applies during space heating. A defrost or backup-heater limit may apply only in that mode. |
 | `target_dt` | the integration's **ΔT scoring reference**, else 5 | K | Comparison reference for leaving minus return temperature in the card, 2 to 15 K. The chart marks a band from 60% of the reference to 3 K above it. This setting does not change the heat pump or establish a minimum flow. |
@@ -84,7 +84,7 @@ Example with both:
 
 ### Language and theme
 
-English, Dutch, French and Italian; numbers follow the language (`5,3`). Colours
+English, Dutch, French, Italian and German; numbers follow the language (`5,3`). Colours
 come from the Home Assistant theme, dark included:
 
 | Dark · Live | Dark · Curve | Dutch | French |
