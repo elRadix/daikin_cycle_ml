@@ -7,7 +7,7 @@ import sys
 import pytest
 
 
-@pytest.mark.parametrize("kind", ["pass", "runtime skip", "collection skip", "missing fresh"])
+@pytest.mark.parametrize("kind", ["pass", "runtime skip", "collection skip", "missing fresh", "missing migration"])
 def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
     tests = tmp_path / "tests"
     tests.mkdir()
@@ -36,6 +36,19 @@ def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
         f"@pytest.mark.parametrize('name,backend,role,tariff', {cases!r})\n"
         "def test_fresh_drills(name, backend, role, tariff): pass\n"
     )
+    imported = [(str(i), "backend", "role") for i in range(12)]
+    imported += [("room", str(i), "switch") for i in range(3)]
+    imported += [("price", str(i), "offset") for i in range(3)]
+    if kind != "missing migration":
+        imported.append(("learning_phase_guard", "ha", "pause"))
+    (tests / "test_1355_migrated.py").write_text(
+        "import pytest\n"
+        f"@pytest.mark.parametrize('name,backend,role', {imported!r})\n"
+        "def test_migrated_drills(name, backend, role): pass\n"
+        "@pytest.mark.parametrize('backend', ['0', '1', '2'])\n"
+        "@pytest.mark.parametrize('role', ['offset'])\n"
+        "def test_migrated_fixed(backend, role): pass\n"
+    )
     backends = ["onecta", "espaltherma_v2", "p1p2"]
     (tests / "test_native_function_act.py").write_text(
         "import pytest\n"
@@ -52,6 +65,7 @@ def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
     for name in ("1086_live_routes", "1086_device_reports", "upgrade_takeover", "imported_recovery"):
         (tests / f"test_{name}.py").write_text("def test_case(): pass\n")
     probe = {
+        "missing migration": "def test_probe(): pass\n",
         "missing fresh": "def test_probe(): pass\n",
         "pass": "def test_probe(): pass\n",
         "runtime skip": "import pytest\ndef test_probe(): pytest.skip('runtime unavailable')\n",
@@ -72,6 +86,11 @@ def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
         assert "Incomplete fresh acceptance [('price', '2', 'offset', 'dynamic')]" in result.stdout
         return
     assert "Fresh simulations 24 cases" in result.stdout, result.stdout[-3000:] + result.stderr
+    if kind == "missing migration":
+        assert result.returncode == 1, result.stdout[-3000:] + result.stderr
+        assert "Incomplete migration acceptance [('learning_phase_guard', 'ha', 'pause')]" in result.stdout
+        return
+    assert "Migration simulations 22 cases" in result.stdout
     assert "144 route cases" in result.stdout, result.stdout[-3000:] + result.stderr
     if kind == "pass":
         assert result.returncode == 0 and "Incomplete acceptance" not in result.stdout

@@ -184,7 +184,7 @@ async def test_control(
                                         restored=await device.read(), writes=len(writes)))
             return
         cycle = runtime.provider.cycle()
-        for index in (1, 2):
+        for index in (1, 2, 3):
             if index == 2:
                 with monitor.incident("restart"):
                     await reload_entry(2)
@@ -228,11 +228,14 @@ async def test_control(
                     assert (await panel())["supervised"]["status"] == "NO-GO"
                 await refresh(20)
                 await pair()
+            elif index == 3:
+                await refresh(20)
+                await pair()
             assert len(writes) == 2 * index - 1, runtime.status
             assert await device.read() == runtime.provider.wanted.magnitude != device.baseline
             await pair()
             assert runtime.status["phase"] == "held", runtime.status
-            if index == 1:
+            if index < 3:
                 freezer.tick(2)
                 publish(await device.read())
                 await flush()
@@ -244,20 +247,20 @@ async def test_control(
                     await pair(reserve=0)
                     assert not (await runtime.journal.read()).autonomy
                     assert hass.states.is_state("automation.nc1", "on")
-                    assert await device.read() == device.baseline and len(writes) == 4
+                    assert await device.read() == device.baseline and len(writes) == 6
             assert len(writes) == 2 * index and await device.read() == device.baseline
 
         # Stop remains a veto. Reopen for a read-only evaluation without any grant.
         assert (await panel())["autonomous"]["status"] == "NO-GO"
-        await reload_entry(4)
+        await reload_entry(6)
         await refresh(21)
         await pair()
         result = await panel()
-        assert result["autonomous"].get("cycles") == 2, result
-        assert len(writes) == 4
+        assert result["autonomous"].get("cycles") == 3, result
+        assert len(writes) == 6
         automatic = result["autonomous"]
         assert set(automatic["drills"]) == {"restart", "override", "outage", "stop", "stale"}
-        assert len(automatic["events"]) == 2
+        assert len(automatic["events"]) == 3
         for event in automatic["events"]:
             assert event["unattended"] and event["applied_at"] < event["measured"]
             assert event["before"] == event["restored"] == device.baseline != event["requested"]

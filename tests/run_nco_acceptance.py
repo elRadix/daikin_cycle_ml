@@ -13,11 +13,16 @@ class Evidence:
         self.skipped = set()
         self.routes = {}
         self.fresh = {}
+        self.migrated = {}
 
     def pytest_collection_finish(self, session):
         self.selected = {item.nodeid for item in session.items}
         for item in session.items:
             params = getattr(getattr(item, "callspec", None), "params", {})
+            if item.nodeid.startswith("tests/test_1355_migrated.py::test_migrated_drills["):
+                self.migrated[item.nodeid] = tuple(params[k] for k in ("name", "backend", "role"))
+            if item.nodeid.startswith("tests/test_1355_migrated.py::test_migrated_fixed["):
+                self.migrated[item.nodeid] = ("fixed", params["backend"], params["role"])
             if item.nodeid.startswith("tests/test_1355_fresh.py::test_fresh_drills["):
                 self.fresh[item.nodeid] = tuple(params[k] for k in ("name", "backend", "role", "tariff"))
             if item.nodeid.startswith("tests/test_native_standalone_act.py::test_fresh_act[") and params["mode"] == "drills":
@@ -66,6 +71,15 @@ def main():
         return 1
     print("Fresh simulations", len(fresh), "cases x 3 cycles, restart / stale / outage / override / stop")
 
+
+    expected_migrated = set(ROUTES) | {("learning_phase_guard", "ha", "pause")}
+    expected_migrated.update(("fixed", b, r) for n, b, r in ROUTES if n == PRICE)
+    migrated = {case for key, case in evidence.migrated.items() if key in evidence.passed}
+    if expected_migrated != migrated or len(migrated) < 22:
+        print("Incomplete migration acceptance", sorted(expected_migrated ^ migrated))
+        return 1
+    print("Migration simulations", len(migrated), "cases x 3 cycles including separately authorized fixed timing")
+    print("Imported Comfort Trim is checked separately by the EPRA acceptance runner")
 
     required = {(*route, mode, scenario) for route in ROUTES for mode in ("ask", "act")
                 for scenario in (None, "sending", "returning", "native")}

@@ -23,7 +23,7 @@ from .native_actions import Change, Conditions, ORDER, plan, supported
 from .native_archive import recover
 from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
-from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, ROOM
+from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, PRICE, ROOM
 from .native_provider import Blocked, require
 from .native_quiet import quiet_hold
 
@@ -278,6 +278,11 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
         return await execute(live, item, state, port, now, persist)
     if phase == "restored":
         return "restored"
+    # The published timing blueprint grants control only for dynamic tariffs.
+    # An injected qualification cannot extend that authority to fixed-rate Act.
+    # Preserve pending confirmations and allow the original settings to return.
+    if name == PRICE and c.day.get("price_kind") == "fixed":
+        live = replace(live, return_due=True)
     if phase == "legacy":
         if name == HOT and c.role in ("switch", "performance") and not plan(item, c, now):
             return c.veto or "emhass_dhw_waiting"
