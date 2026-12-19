@@ -642,6 +642,8 @@
     return {
       check: check?.state && check.state !== "supervised" ? check : null,
       functions: raw.function_modes || {},
+      requests: raw.requested_modes || {},
+      outcomes: raw.functions || {},
       trimGate: raw.native_trim,
       preferences: raw.preferences,
       migration: raw.migration_phases,
@@ -653,10 +655,28 @@
     };
   }
 
+  const followUp = {
+    en: ["Requested", "Effective", "Wait for independent readback. Do not repeat the command.", "Check the original setting and verify the return.", "Check the device locally. Resolve any override before resuming.", "Another controller may own this target. Check pairing before enabling.", "Wait for the original controller to be verified.", "Matched meter windows", "Estimated cost saved", "No comparable reading", "Return verified"],
+    nl: ["Gevraagd", "Effectief", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd"],
+    fr: ["Demandé", "Effectif", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé"],
+    it: ["Richiesto", "Effettivo", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato"]
+  };
+
+  function nextCheck(phase, result) {
+    if (phase === "recovery" || ["manual_takeover","recovery_required","readback_timeout"].includes(result)) return 4;
+    if (["competing_owner","resource_in_use","conflicting_owner","owner_lost"].includes(result)) return 5;
+    if (phase === "readback_pending") return 2;
+    if (phase === "return_pending") return 3;
+    if (["disabling","deleting","recreating","enabling","handback_pending"].includes(phase)) return 6;
+    return 0;
+  }
+
   function renderNative(m, t, installed) {
     const n = nativeText[m.lang] || nativeText.en, {esc, fill} = P.model, state = nativeStatus(m);
     const u = setupText[m.lang] || setupText.en, pc = m.pc;
-    const mode = Object.values(state?.functions || {}).includes("act") ? "act" : state?.mode || "unknown";
+    const help = followUp[m.lang] || followUp.en;
+    const modes = [...Object.values(state?.functions || {}), state?.mode];
+    const mode = modes.includes("act") ? "act" : modes.includes("ask") ? "ask" : state?.mode || "unknown";
     const check = state?.check, labels = commissioning[m.lang] || commissioning.en;
     const note = check?.enrolled ? labels.monitoring : !state ? n.missing : mode !== "off" ? n.active : n.off;
     const qualification = check ? "" : state?.recovery ? n.recover : state?.starting ? n.pending
@@ -665,15 +685,20 @@
     const enabled = id => installed.filter(([, bp]) => bp.blueprint === id && bp.enabled === true).length;
     const canEdit = !!(state && !state.starting && pc?.admin && pc.entry && pc.sensor);
     const row = id => {
-      const ownMode = state?.functions?.[id];
-      const confirmed = ownMode === "act" || (state !== null && state.mode !== "off" && id === TRIM);
+      const rawMode = get(state?.functions, id);
+      const ownMode = ["off","advise","ask","act"].includes(rawMode) ? rawMode : null;
+      const confirmed = ownMode === "act" || ownMode === "ask" || (state !== null && state.mode !== "off" && id === TRIM);
       const owner = confirmed ? (check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
       const effective = ownMode || (confirmed ? state.mode : state?.mode === "off" ? "off" : "unknown");
-      const featureNote = !confirmed && id !== TRIM && state ? n.notQualified : "";
+      const requested = get(state?.requests, id);
+      const why = nextCheck(get(state?.migration, id), get(state?.outcomes, id));
+      const saved = ["ask","act","advise"].includes(requested) && requested !== effective
+        ? `<small data-pc-requested>${esc(help[0])} · ${esc(t.mode[requested])} / ${esc(help[1])} · ${esc(t.mode[effective] || n.unknown)}</small>` : "";
+      const featureNote = why ? help[why] : !confirmed && id !== TRIM && state ? n.notQualified : "";
       const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(u[5] + " · " + t.names[id])}">${esc(u[5])}</button>` : "";
       return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(owner)}</small>`
-        + (featureNote ? `<small>${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + saved + (featureNote ? `<small data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
@@ -792,7 +817,16 @@
     for (const [key,title] of [["p1p2","P1/P2"],["espaltherma_v2","ESPAltherma v2"],["onecta","Onecta"]]) {
       const row = data?.backends?.[key];
       if (!row) continue;
-      const linked = Object.keys(row.originals || {}).length
+      const labels = followUp[m.lang] || followUp.en;
+      const comparisons = FUNCTIONS.filter(id => get(row.attribution, id)).map(id => {
+        const value = row.attribution[id];
+        const count = Array.isArray(value.comparisons) ? value.comparisons.length : 0;
+        const valid = count > 0 && value.matched === count && Number.isFinite(value.estimated_cost_saved);
+        const amount = valid ? value.estimated_cost_saved.toLocaleString(m.lang, {maximumFractionDigits:5}) : "";
+        const note = valid ? labels[7]+" · "+count+" · "+labels[8]+" · "+amount : labels[9];
+        return `<p data-pc-outcome="${id}" style="overflow-wrap:anywhere"><b>${esc(t.names[id])}</b><br>${esc(note)}</p>`;
+      }).join("");
+      const linked = comparisons || Object.keys(row.originals || {}).length
         || [row.supervised, row.autonomous].some(g => Array.isArray(g?.missing) && !g.missing.includes("route"));
       if (!linked) {
         unused.push(`<li>${title} · ${c[11]}</li>`);
@@ -818,11 +852,21 @@
         }
         return `<div data-field-gate="${gate}" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:4px;padding:8px 0;overflow-wrap:anywhere"><b>${c[i+1]}</b><strong style="color:var(--${ok?"success":"secondary-text"}-color)">${status}</strong><small style="grid-column:1/-1">${notes.join(" · ")}</small></div>`;
       }).join("");
-      rows.push(`<section class="pc-hero" data-field-backend="${key}"><h3>${title}</h3>${gates}</section>`);
+      rows.push(`<section class="pc-hero" data-field-backend="${key}"><h3>${title}</h3>${gates}${comparisons}</section>`);
     }
     const empty = !data ? `<p>${c[8]}</p>` : !rows.length ? `<p>${c[9]}</p>` : "";
+    const help = {
+      en:["Pair independent feedback","Verify the pump and main zone, then match the actuator to a separate live sensor.","Pin the gateway’s public key and route locally. Keep the signing key on the gateway.","Check two fresh signed readings and enough budget for the adjustment and its return. A command echo cannot confirm a change.","Gateway setup"],
+      nl:["Onafhankelijke terugmelding koppelen","Controleer warmtepomp en hoofdzone. Koppel het stuurpunt aan een aparte actuele sensor.","Leg de openbare sleutel en route lokaal vast. Bewaar de ondertekeningssleutel op de gateway.","Controleer twee recente ondertekende metingen en voldoende budget voor aanpassing en herstel. Een echo van de opdracht telt niet.","Gateway instellen"],
+      fr:["Associer une mesure indépendante","Vérifiez la pompe et la zone principale. Associez la commande à une sonde distincte et active.","Enregistrez localement la clé publique et le canal. Gardez la clé de signature sur la passerelle.","Vérifiez deux mesures signées récentes et le budget pour la modification et le retour. Un écho ne suffit pas.","Configurer la passerelle"],
+      it:["Associa una lettura indipendente","Verifica la pompa e la zona principale. Associa il comando a un sensore separato e attivo.","Registra localmente la chiave pubblica e il canale. Conserva la chiave di firma sul gateway.","Verifica due letture firmate recenti e il budget per la modifica e il ripristino. Una semplice eco del comando non basta.","Configura il gateway"]
+    };
+    const guide = help[m.lang] || help.en;
+    const pairing = `<details data-pc-disclosure="pairing"${open("pairing")}><summary>${esc(guide[0])}</summary>`
+      + `<ol>${guide.slice(1,4).map(step=>"<li>"+esc(step)+"</li>").join("")}</ol>`
+      + `<a class="pc-action" target="_blank" rel="noopener noreferrer" href="https://github.com/elRadix/daikin_cycle_ml/blob/4cade8638aaab2fd05878340e5f84314f6a4b562/docs/roadmap/NC_DEVICE_REPORTS.md#connect-a-gateway">${esc(guide[4])}</a></details>`;
     const others = unused.length ? `<details class="pc-more" data-pc-disclosure="field-other"${open("field-other")}><summary>${c[10]}</summary><ul>${unused.join("")}</ul></details>` : "";
-    return `<details class="pc-more" data-pc-disclosure="field"${open("field")}><summary><b>${c[0]}</b></summary><p>${l[20]}</p>${empty}<div class="pc-hub">${rows.join("")}${others}</div></details>`;
+    return `<details class="pc-more" data-pc-disclosure="field"${open("field")}><summary><b>${c[0]}</b></summary><p>${l[20]}</p>${pairing}${empty}<div class="pc-hub">${rows.join("")}${others}</div></details>`;
   }
 
   function render(m) {

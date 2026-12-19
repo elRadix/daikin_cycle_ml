@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.35.0] - Unreleased
+
+- Show requested and effective control modes and explain pending readback,
+  recovery and ownership conflicts for each function. Show matched meter
+  comparisons in the administrator's readiness view.
+
 ## [2.34.0] - Unreleased
 
 - Add a rolling 24-hour plan across midnight and daylight saving changes.

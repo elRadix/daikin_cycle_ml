@@ -279,15 +279,27 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await p.getByText("‹ Alle functies",{exact:true}).click();
       await p.clock.setFixedTime(new Date(D.now * 1000));
       for (const language of ["en","nl","fr","it"]) {
-        await p.evaluate(({fixture,language})=>{
+        await p.evaluate(({fixture,language,control})=>{
           const el = document.createElement("daikin-planner-card");
           document.body.replaceChildren(el);
           el.setConfig({default_tab:"control",language});
+          Object.assign(fixture.states[control].attributes.native_control,{
+            requested_modes:{solar_boost:"act"},function_modes:{solar_boost:"advise",cheap_hours_preheat:"ask"},
+            functions:{solar_boost:"resource_in_use"},migration_phases:{smart_hot_water:"recovery",
+              cheap_hours_preheat:"readback_pending",room_temp_climate_start_stop:"return_pending"}
+          });
           el.hass = {...fixture,language,locale:{language},user:{id:"local",is_admin:true},
             callWS:async m=>m.type==="frontend/get_user_data" ? {value:true} : {}};
-        }, {fixture:D.fixture,language});
+        }, {fixture:D.fixture,language,control:D.control});
         await p.locator('[data-pc-profile="damped_lwt_comfort_trim"]').waitFor();
         const card = p.locator("daikin-planner-card");
+        await card.locator('[data-pc-feature="solar_boost"] [data-pc-requested]').waitFor();
+        for (const code of [2,3,4,5]) {
+          const note = card.locator('[data-pc-next-check="'+code+'"]');
+          assert(await note.isVisible(), language+" "+code);
+          assert.doesNotMatch(await note.innerText(), /undefined|resource_in_use|readback_pending/);
+        }
+        assert.equal(await card.locator('[data-pc-feature="cheap_hours_preheat"] [data-native-mode="ask"]').count(),1);
         for (const tab of ["control","plan"]) {
           if (tab==="plan") {
             await card.locator('.tab[data-tab="plan"]').press("Enter");
