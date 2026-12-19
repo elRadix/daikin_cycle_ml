@@ -6,8 +6,8 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.daikin_cycle_ml.const import DOMAIN
-from custom_components.daikin_cycle_ml.native_fleet import holding, obligations
-from tests.test_1086_fleet import HOT, MILD, SUN, make
+from custom_components.daikin_cycle_ml.native_fleet import holding, obligations, sweep
+from tests.test_1086_fleet import HOT, MILD, PRICE, SUN, make
 from tests.test_1086_live_routes import site
 from tests.test_1334_adapter_isolation import _device, _role
 
@@ -58,4 +58,35 @@ async def test_two_pumps_isolate_override_and_handback(hass, tmp_path):
     assert len(heat.calls) == 1 and len(tank.calls) == 2
     assert heat.history == ["disable"] and tank.history == ["disable", "enable"]
     assert await hass.async_add_executor_job(holding, heat.journal) == {MILD:True}
+    assert await hass.async_add_executor_job(obligations, heat.journal) == {MILD: "recovery"}
     assert await hass.async_add_executor_job(obligations, tank.journal) == {HOT:"restored"}
+
+
+
+@pytest.mark.parametrize("first", [SUN, PRICE])
+async def test_shared_offset_withdraws_both_requests_until_unambiguous(hass, tmp_path, first):
+    peer = PRICE if first == SUN else SUN
+    other = tmp_path / "other"
+    other.mkdir()
+    owner = await make(hass, tmp_path, first)
+    rival = await make(hass, other, peer)
+    ports = {first: owner, peer: rival}
+    profiles = {**owner.profiles, peer: rival.profiles[peer]}
+    for _ in range(3):
+        states = await sweep(owner.journal, profiles, ports, owner.now)
+        assert states[first] == states[peer] == "resource_in_use"
+        assert not owner.history and not rival.history
+    await owner.start()
+    assert await owner.run() == "sending"
+    owner.observe()
+    assert await owner.run() == "confirmed"
+    # A new bid against a held target cannot displace the owner or cause a second change.
+    states = await sweep(owner.journal, profiles, ports, owner.now)
+    assert states[first] == states[peer] == "resource_in_use"
+    assert len(owner.calls) == 1 and not rival.calls
+    assert await owner.run(rollback=True) == "returning"
+    owner.observe()
+    assert await owner.run() == "confirmed"
+    assert await owner.run() == "enabling"
+    assert await owner.run() == "restored"
+    assert len(owner.calls) == 2 and not rival.history
