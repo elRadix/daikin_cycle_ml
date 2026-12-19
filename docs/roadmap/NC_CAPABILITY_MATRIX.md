@@ -99,3 +99,21 @@ references in the tracker.
 
 The nine simulated checks are three release decisions on each of three adapters.
 They cannot qualify a physical route or approve automatic retirement.
+
+## Upgrade and source-choice replay
+
+The [Home Assistant shadow test](../../tests/test_1086_nc1_trim_shadow.py)
+checks the published Comfort Trim blueprint bytes from [v1.41.1](https://github.com/elRadix/daikin_cycle_ml/tree/8ed7e7ed3542c4f4eca81f0c420ec4e259595615)
+and [v2.0.0-beta.8](https://github.com/elRadix/daikin_cycle_ml/tree/5aa53fe98fbdd9562e09d137a5409fcf5c809476).
+The older version has no run mode. Its absence cannot authorize a write.
+The test exercises configuration and automation reload. A complete host
+reboot and upgrade of the full installed integration remain separate checks.
+
+The [hybrid replay](../../tests/test_1355_source_shadow.py) exercises
+`source_shadow` with a known active source, source start time, metered
+efficiency and COP, comparable energy tariffs, a validity deadline, a minimum
+dwell and a relative cost margin. The sample values in the test are examples.
+Unknown or simultaneous sources cannot qualify. Insufficient comfort,
+capacity constraints and defrost risk defer to equipment control.
+There is no approved source selector on these routes, so this offline
+comparison grants no Ask or Act permission.
