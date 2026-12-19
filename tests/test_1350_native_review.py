@@ -146,9 +146,11 @@ async def test_stop_after_manual_takeover(hass, tmp_path, monkeypatch, freezer, 
         await applied(t)
         # The signed report itself schedules a scan: the takeover is already journaled.
         assert await t.report([1]) == "recovery_required"
-        assert t.runtime.status["migration_phases"][SUN] == "return_pending"
+        assert t.runtime.status["migration_phases"][SUN] == "recovery"
         await t.stop()
         assert await t.report([1]) == "recovery_required"
+        assert t.runtime.status["migration_phases"][SUN] == "recovery"
+        assert len(t.calls) == 1
         assert await t.enrolled()
         # Restored locally: the report's own scan ends ownership, the next one the permit.
         await t.report(INITIAL)

@@ -17,6 +17,7 @@ from .const import DOMAIN
 from .native_execution import FEATURE
 from .native_field import Authority, Report
 from .native_journal import digest, encode
+from .native_ownership import isolate
 from .native_provider import Blocked, require
 from .native_routes import Route, observe
 
@@ -50,6 +51,7 @@ async def refresh(runtime: Any) -> dict[str, Any]:
     field = runtime.live.field
     path = runtime.hass.config.path("daikin_cycle_ml_field.json")
     pins: dict[str, Any] = await runtime.hass.async_add_executor_job(policy, path)
+    pins = isolate(pins, runtime.entry.entry_id)
     for name, (binding, fingerprint) in list(field.pins.items()):
         if digest(encode(pins.get(binding))) != fingerprint:
             field.detach(name)
