@@ -40,9 +40,14 @@ def boot(root: Path, phase: int):
         assert (root / "1.json").exists()
     marker = root / f"{phase}.json"
     assert not marker.exists()
-    subprocess.run([sys.executable, "-B", "-m", "homeassistant", "-c", str(root), "--skip-pip"],
+    process = subprocess.run([sys.executable, "-B", "-m", "homeassistant", "-c", str(root), "--skip-pip"],
                    cwd=root, env=dict(os.environ, PYTHONPATH="/deps", BOOT_PHASE=str(phase)),
-                   stdout=sys.stderr, timeout=100, check=True)
+                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=100)
+    log = process.stdout
+    print(log, file=sys.stderr)
+    process.check_returncode()
+    assert "daikin_cycle_ml" in log
+    assert not any("Detected blocking call" in line and "daikin_cycle_ml" in line for line in log.splitlines())
     data = json.loads(marker.read_text())
     assert data["state"] == "loaded" and data["entities"] and data["database"], data
     assert data == json.loads((root / "1.json").read_text())
