@@ -192,7 +192,8 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         assert view["profiles"][name]["enrolled"]
         await command("save_profile", **edit(view,name), error="stop_unattended_first")
         await command("stop_function", feature=name, revision=view["revision"])
-        if name not in (GUARD, MILD):
+        # Changing tariff already restored and confirmed the fixed-rate step above.
+        if name not in (GUARD, MILD) and not fixed:
             await scan()
             for i in reversed(range(len(initial))):
                 intermediate[i] = initial[i]
