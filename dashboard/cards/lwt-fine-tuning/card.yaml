@@ -12,7 +12,7 @@ cards:
   # --- HEADER: the same for every Daikin Cycle ML card (#427) ---
   - type: custom:button-card
     variables: &dcm
-      lang_override: ''         # '' = auto (HA language, then integration language) | en | nl | fr
+      lang_override: ''         # '' = auto (HA language, then integration language) | en | nl | fr | de
       theme_override: auto      # auto (follows the HA dark mode) | light | dark
       show_help: true           # false = hide the explanation notes
       default_tab: advice       # advice | buckets | analysis | live
@@ -51,10 +51,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr'];
+            var LS = ['en', 'nl', 'fr', 'de'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -107,8 +107,8 @@ cards:
           })();
           /* DCM-COMMON-END */
           return DCM.header("⚙️",
-            {en: "LWT fine-tuning", nl: "LWT fine-tuning", fr: "Réglage fin du départ"},
-            {en: "Heating curve · efficiency · COP analysis", nl: "Stooklijn · rendement · COP-analyse", fr: "Loi d'eau · rendement · analyse COP"});
+            {de: "Vorlauf-Feinabstimmung", en: "LWT fine-tuning", nl: "LWT fine-tuning", fr: "Réglage fin du départ"},
+            {de: "Heizkurve · Effizienz · COP-Analyse", en: "Heating curve · efficiency · COP analysis", nl: "Stooklijn · rendement · COP-analyse", fr: "Loi d'eau · rendement · analyse COP"});
         ]]]
   # --- MAIN CONTENT ---
   - type: custom:button-card
@@ -181,10 +181,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr'];
+            var LS = ['en', 'nl', 'fr', 'de'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -256,9 +256,9 @@ cards:
 
             /* ═══ 2. ENTITY REGISTRY ═══ */
             var REGISTRY = {
-              hp_specs: ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac'],
-              cycle_state: ['cycle_state', 'cyclus_status', 'etat_du_cycle'],
-              lwt_advice: ['heating_curve_advice', 'stooklijn_advies', 'conseil_de_loi_d_eau']
+              hp_specs: ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac','technische_daten_der_warmepumpe'],
+              cycle_state: ['cycle_state', 'cyclus_status', 'etat_du_cycle','taktstatus'],
+              lwt_advice: ['heating_curve_advice', 'stooklijn_advies', 'conseil_de_loi_d_eau','empfehlung_zur_heizkurve']
             };
 
             var _DCM_TK = {"hp_specs":"hp_specs","cycle_state":"cycle_state","heating_curve_advice":"heating_curve_advice"}; /* #347 entity resolver: en suffix -> translation_key */
@@ -312,35 +312,35 @@ cards:
 
             /* ═══ 4. I18N (EN/NL) ═══ */
             var I18N = {
-              optimal_lwt: { nl: 'Optimale LWT', en: 'Optimal LWT', fr: 'Départ optimal' },
-              lower_lwt: { nl: 'Verlaag LWT', en: 'Lower LWT', fr: 'Baisser le départ' },
-              increase_lwt: { nl: 'Verhoog LWT', en: 'Increase LWT', fr: 'Monter le départ' },
-              bucket: { nl: 'Bucket', en: 'Bucket', fr: 'Tranche' },
-              samples: { nl: 'samples', en: 'samples', fr: 'échantillons' },
-              reliable: { nl: 'betrouwbaar', en: 'reliable', fr: 'fiable' },
-              live_temps: { nl: 'Live Temperaturen (LWT)', en: 'Live Temperatures (LWT)', fr: 'Températures en direct (départ)' },
-              current_cop: { nl: 'Huidige COP (geschat)', en: 'Current COP (est.)', fr: 'COP actuel (est.)' },
-              target_cop: { nl: 'Doel COP (optimum)', en: 'Target COP (optimum)', fr: 'COP cible (optimum)' },
-              impact: { nl: 'Rendement Impact', en: 'Efficiency Impact', fr: 'Impact rendement' },
-              act: { nl: 'Actueel', en: 'Actual', fr: 'Actuel' },
-              opt: { nl: 'Optimum', en: 'Optimum', fr: 'Optimum' },
-              set: { nl: 'Setpoint', en: 'Setpoint', fr: 'Consigne' },
-              goal: { nl: 'Doel', en: 'Goal', fr: 'Cible' },
-              curve_opt: { nl: 'Stooklijn Optimalisatie', en: 'Heating Curve Optimization', fr: 'Optimisation de la loi d\'eau' },
-              click_details: { nl: '(Klik voor details)', en: '(Click for details)', fr: '(Cliquer pour détails)' },
-              analyse: { nl: 'Analyse & Offset', en: 'Analysis & Offset', fr: 'Analyse et décalage' },
-              slope: { nl: 'Slope', en: 'Slope', fr: 'Pente' },
-              track: { nl: 'Tracking Fout', en: 'Tracking Error', fr: 'Erreur de suivi' },
-              step: { nl: 'Stap Grootte', en: 'Step Size', fr: 'Taille du pas' },
-              offset_advice: { nl: 'Offset Advies', en: 'Offset Advice', fr: 'Conseil décalage' },
-              keep_offset: { nl: 'Behoud offset', en: 'Keep offset', fr: 'Conserver le décalage' },
-              increase: { nl: 'Verhoog', en: 'Increase', fr: 'Augmenter' },
-              decrease: { nl: 'Verlaag', en: 'Decrease', fr: 'Réduire' },
-              insufficient_data: { nl: 'Onvoldoende data voor grafiek.', en: 'Insufficient data for chart.', fr: 'Données insuffisantes pour le graphique.' },
-              waiting_data: { nl: 'Wachten op Daikin data...', en: 'Waiting for Daikin data...', fr: 'En attente des données Daikin...' },
-              waiting_dhw: { nl: 'Wachten op Daikin data (SWW actief)...', en: 'Waiting for Daikin data (DHW active)...', fr: 'En attente des données Daikin (ECS active)...' },
-              waiting_defrost: { nl: 'Wachten op Daikin data (Defrost actief)...', en: 'Waiting for Daikin data (Defrost active)...', fr: 'En attente des données Daikin (dégivrage actif)...' },
-              waiting_unavailable: { nl: 'Daikin integratie niet beschikbaar.', en: 'Daikin integration unavailable.', fr: 'Intégration Daikin indisponible.' }
+              optimal_lwt: { nl: 'Optimale LWT', de: "Optimaler Vorlauf", en: 'Optimal LWT', fr: 'Départ optimal' },
+              lower_lwt: { nl: 'Verlaag LWT', de: "Vorlauf senken", en: 'Lower LWT', fr: 'Baisser le départ' },
+              increase_lwt: { nl: 'Verhoog LWT', de: "Vorlauf erhöhen", en: 'Increase LWT', fr: 'Monter le départ' },
+              bucket: { nl: 'Bucket', de: "Bereich", en: 'Bucket', fr: 'Tranche' },
+              samples: { nl: 'samples', de: "Messwerte", en: 'samples', fr: 'échantillons' },
+              reliable: { nl: 'betrouwbaar', de: "zuverlässig", en: 'reliable', fr: 'fiable' },
+              live_temps: { nl: 'Live Temperaturen (LWT)', de: "Aktuelle Vorlauftemperaturen", en: 'Live Temperatures (LWT)', fr: 'Températures en direct (départ)' },
+              current_cop: { nl: 'Huidige COP (geschat)', de: "Aktueller COP (geschätzt)", en: 'Current COP (est.)', fr: 'COP actuel (est.)' },
+              target_cop: { nl: 'Doel COP (optimum)', de: "Ziel-COP (Optimum)", en: 'Target COP (optimum)', fr: 'COP cible (optimum)' },
+              impact: { nl: 'Rendement Impact', de: "Effizienzänderung", en: 'Efficiency Impact', fr: 'Impact rendement' },
+              act: { nl: 'Actueel', de: "Ist", en: 'Actual', fr: 'Actuel' },
+              opt: { nl: 'Optimum', de: "Optimum", en: 'Optimum', fr: 'Optimum' },
+              set: { nl: 'Setpoint', de: "Sollwert", en: 'Setpoint', fr: 'Consigne' },
+              goal: { nl: 'Doel', de: "Ziel", en: 'Goal', fr: 'Cible' },
+              curve_opt: { nl: 'Stooklijn Optimalisatie', de: "Heizkurve optimieren", en: 'Heating Curve Optimization', fr: 'Optimisation de la loi d\'eau' },
+              click_details: { nl: '(Klik voor details)', de: "(Für Details antippen)", en: '(Click for details)', fr: '(Cliquer pour détails)' },
+              analyse: { nl: 'Analyse & Offset', de: "Analyse und Verschiebung", en: 'Analysis & Offset', fr: 'Analyse et décalage' },
+              slope: { nl: 'Slope', de: "Steigung", en: 'Slope', fr: 'Pente' },
+              track: { nl: 'Tracking Fout', de: "Sollabweichung", en: 'Tracking Error', fr: 'Erreur de suivi' },
+              step: { nl: 'Stap Grootte', de: "Schrittweite", en: 'Step Size', fr: 'Taille du pas' },
+              offset_advice: { nl: 'Offset Advies', de: "Empfohlene Verschiebung", en: 'Offset Advice', fr: 'Conseil décalage' },
+              keep_offset: { nl: 'Behoud offset', de: "Verschiebung beibehalten", en: 'Keep offset', fr: 'Conserver le décalage' },
+              increase: { nl: 'Verhoog', de: "Erhöhen", en: 'Increase', fr: 'Augmenter' },
+              decrease: { nl: 'Verlaag', de: "Senken", en: 'Decrease', fr: 'Réduire' },
+              insufficient_data: { nl: 'Onvoldoende data voor grafiek.', de: "Zu wenige Daten für das Diagramm.", en: 'Insufficient data for chart.', fr: 'Données insuffisantes pour le graphique.' },
+              waiting_data: { nl: 'Wachten op Daikin data...', de: "Warten auf Daikin-Daten…", en: 'Waiting for Daikin data...', fr: 'En attente des données Daikin...' },
+              waiting_dhw: { nl: 'Wachten op Daikin data (SWW actief)...', de: "Warten auf Daikin-Daten (Warmwasser aktiv)…", en: 'Waiting for Daikin data (DHW active)...', fr: 'En attente des données Daikin (ECS active)...' },
+              waiting_defrost: { nl: 'Wachten op Daikin data (Defrost actief)...', de: "Warten auf Daikin-Daten (Abtauung aktiv)…", en: 'Waiting for Daikin data (Defrost active)...', fr: 'En attente des données Daikin (dégivrage actif)...' },
+              waiting_unavailable: { nl: 'Daikin integratie niet beschikbaar.', de: "Daikin-Integration nicht verfügbar.", en: 'Daikin integration unavailable.', fr: 'Intégration Daikin indisponible.' }
             };
             var t = function(k) { var e = I18N[k]; if (!e) return k; return e[LANG] || e.en || e.nl; };
 
@@ -473,28 +473,28 @@ cards:
               if (delta < -0.5) {
                 var msg = LANG === 'nl' 
                   ? `Je setpoint staat momenteel <b>${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C te hoog</b> voor deze buitentemperatuur. Door deze te verlagen bespaar je <b>${Math.abs(savings).toFixed(1).replace('.', _DEC)}%</b> aan COP-rendement.<br><br><b>Advies:</b> Verlaag je stooklijn (Offset) met ${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C om het optimum te bereiken.`
-                  : LANG === 'fr' ? `Votre consigne est actuellement <b>${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C trop élevée</b> pour cette température extérieure. En la réduisant, vous économisez <b>${Math.abs(savings).toFixed(1).replace('.', _DEC)}%</b> en efficacité COP.<br><br><b>Conseil :</b> Réduisez votre loi d'eau (décalage) de ${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C pour atteindre l'optimum.` : `Your setpoint is currently <b>${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C too high</b> for this outdoor temperature. Lowering it will save you <b>${Math.abs(savings).toFixed(1).replace('.', _DEC)}%</b> in COP efficiency.<br><br><b>Advice:</b> Lower your heating curve (Offset) by ${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C to reach the optimum.`;
+                  : LANG === 'fr' ? `Votre consigne est actuellement <b>${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C trop élevée</b> pour cette température extérieure. En la réduisant, vous économisez <b>${Math.abs(savings).toFixed(1).replace('.', _DEC)}%</b> en efficacité COP.<br><br><b>Conseil :</b> Réduisez votre loi d'eau (décalage) de ${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C pour atteindre l'optimum.` : (LANG==='de'?`Dein Sollwert ist derzeit <b>${Math.abs(delta).toFixed(1).replace(".", _DEC)}°C zu hoch</b> für diese Außentemperatur. Eine Absenkung verbessert den COP um <b>${Math.abs(savings).toFixed(1).replace(".", _DEC)}%</b>.<br><br><b>Empfehlung:</b> Senke die Heizkurve um ${Math.abs(delta).toFixed(1).replace(".", _DEC)}°C, um das Optimum zu erreichen.`:`Your setpoint is currently <b>${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C too high</b> for this outdoor temperature. Lowering it will save you <b>${Math.abs(savings).toFixed(1).replace('.', _DEC)}%</b> in COP efficiency.<br><br><b>Advice:</b> Lower your heating curve (Offset) by ${Math.abs(delta).toFixed(1).replace('.', _DEC)}°C to reach the optimum.`);
                 return noteHelper(msg);
               } else if (delta > 0.5) {
                 var msg = LANG === 'nl'
                   ? `Je setpoint staat momenteel <b>${delta.toFixed(1).replace('.', _DEC)}°C te laag</b>. Dit kan ten koste gaan van je comfort.<br><br><b>Advies:</b> Verhoog je stooklijn of Offset met ${delta.toFixed(1).replace('.', _DEC)}°C om de woning comfortabel te houden.`
-                  : LANG === 'fr' ? `Votre consigne est actuellement <b>${delta.toFixed(1).replace('.', _DEC)}°C trop basse</b>. Cela peut impacter votre confort.<br><br><b>Conseil :</b> Augmentez votre loi d'eau ou décalage de ${delta.toFixed(1).replace('.', _DEC)}°C pour garder la maison confortable.` : `Your setpoint is currently <b>${delta.toFixed(1).replace('.', _DEC)}°C too low</b>. This may impact your comfort.<br><br><b>Advice:</b> Increase your heating curve or Offset by ${delta.toFixed(1).replace('.', _DEC)}°C to keep the house comfortable.`;
+                  : LANG === 'fr' ? `Votre consigne est actuellement <b>${delta.toFixed(1).replace('.', _DEC)}°C trop basse</b>. Cela peut impacter votre confort.<br><br><b>Conseil :</b> Augmentez votre loi d'eau ou décalage de ${delta.toFixed(1).replace('.', _DEC)}°C pour garder la maison confortable.` : (LANG==='de'?`Dein Sollwert ist derzeit <b>${delta.toFixed(1).replace(".", _DEC)}°C zu niedrig</b>. Das kann den Komfort beeinträchtigen.<br><br><b>Empfehlung:</b> Erhöhe die Heizkurve oder die Verschiebung um ${delta.toFixed(1).replace(".", _DEC)}°C, damit das Haus angenehm warm bleibt.`:`Your setpoint is currently <b>${delta.toFixed(1).replace('.', _DEC)}°C too low</b>. This may impact your comfort.<br><br><b>Advice:</b> Increase your heating curve or Offset by ${delta.toFixed(1).replace('.', _DEC)}°C to keep the house comfortable.`);
                 return warnHelper(msg);
               } else {
                 var msg = LANG === 'nl'
                   ? `<b>Perfect!</b> Je setpoint staat exact op het optimum voor buitentemperatuur <b>${bucket}°C</b>. De warmtepomp draait op maximale efficiëntie.<br><br>Houd deze instelling vast!`
-                  : LANG === 'fr' ? `<b>Parfait !</b> Votre consigne est exactement à l'optimum pour la température extérieure <b>${bucket}°C</b>. La PAC fonctionne à efficacité maximale.<br><br>Conservez ce réglage !` : `<b>Perfect!</b> Your setpoint is exactly on the optimum for outdoor temperature <b>${bucket}°C</b>. The heat pump is running at maximum efficiency.<br><br>Keep this setting!`;
+                  : LANG === 'fr' ? `<b>Parfait !</b> Votre consigne est exactement à l'optimum pour la température extérieure <b>${bucket}°C</b>. La PAC fonctionne à efficacité maximale.<br><br>Conservez ce réglage !` : (LANG==='de'?`<b>Perfekt!</b> Dein Sollwert ist optimal für eine Außentemperatur von <b>${bucket}°C</b>. Die Wärmepumpe läuft mit höchster Effizienz.<br><br>Behalte diese Einstellung bei!`:`<b>Perfect!</b> Your setpoint is exactly on the optimum for outdoor temperature <b>${bucket}°C</b>. The heat pump is running at maximum efficiency.<br><br>Keep this setting!`);
                 return noteHelper(msg);
               }
             };
 
             var buildNoteBuckets = function() {
-              var _l3 = function(nl, en, fr){ return LANG==='nl' ? nl : (LANG==='fr' ? fr : en); };
-              var conf = samples > 50 ? _l3('zeer betrouwbaar','very reliable','très fiable') : (samples > 10 ? _l3('betrouwbaar','reliable','fiable') : _l3('nog onvoldoende data','not enough data yet','pas encore assez de données'));
+              var _l3 = function(nl, en, fr, de){ return LANG==='de' ? de : LANG==='nl' ? nl : (LANG==='fr' ? fr : en); };
+              var conf = samples > 50 ? _l3('zeer betrouwbaar','very reliable','très fiable', "sehr zuverlässig") : (samples > 10 ? _l3('betrouwbaar','reliable','fiable', "zuverlässig") : _l3('nog onvoldoende data','not enough data yet','pas encore assez de données', "noch zu wenige Daten"));
               return noteHelper(
                 LANG === 'nl'
                   ? `De grafiek toont de beste LWT per buitentemperatuur. Jouw huidige bucket (<b>${bucket}°C</b>) heeft <b>${samples} samples</b> en is <b>${conf}</b>.<br><br><b>Tip:</b> Zie je een 'dip' in de lijn? Dan presteert je woning bij die specifieke temperatuur minder efficiënt. Klik op de stippen om de exacte COP-cijfers te bekijken.`
-                  : LANG === 'fr' ? `Le graphique montre le meilleur départ par température extérieure. Votre tranche actuelle (<b>${bucket}°C</b>) a <b>${samples} échantillons</b> et est <b>${conf}</b>.<br><br><b>Astuce :</b> Vous voyez un 'creux' dans la ligne ? Votre logement est moins efficace à cette température. Cliquez sur les points pour voir les chiffres COP exacts.` : `The chart shows the best LWT per outdoor temperature. Your current bucket (<b>${bucket}°C</b>) has <b>${samples} samples</b> and is <b>${conf}</b>.<br><br><b>Tip:</b> See a 'dip' in the line? Your house performs less efficiently at that specific temperature. Click the dots to view the exact COP figures.`
+                  : LANG === 'fr' ? `Le graphique montre le meilleur départ par température extérieure. Votre tranche actuelle (<b>${bucket}°C</b>) a <b>${samples} échantillons</b> et est <b>${conf}</b>.<br><br><b>Astuce :</b> Vous voyez un 'creux' dans la ligne ? Votre logement est moins efficace à cette température. Cliquez sur les points pour voir les chiffres COP exacts.` : (LANG==='de'?`Das Diagramm zeigt den besten Vorlauf je Außentemperatur. Der aktuelle Bereich (<b>${bucket}°C</b>) enthält <b>${samples} Messwerte</b>. Bewertung: <b>${conf}</b>.<br><br><b>Tipp:</b> Eine Delle zeigt eine geringere Effizienz bei dieser Temperatur. Tippe auf die Punkte für genaue COP-Werte.`:`The chart shows the best LWT per outdoor temperature. Your current bucket (<b>${bucket}°C</b>) has <b>${samples} samples</b> and is <b>${conf}</b>.<br><br><b>Tip:</b> See a 'dip' in the line? Your house performs less efficiently at that specific temperature. Click the dots to view the exact COP figures.`)
               );
             };
 
@@ -502,16 +502,17 @@ cards:
               var _noTrack = (d.tracking_error === null || d.tracking_error === undefined);
               var _okNl = _noTrack ? 'Nog geen gegevens: er is nog geen doel-setpoint om mee te vergelijken.' : 'Zeer goed. De stooklijn volgt het setpoint bijna perfect.';
               var _okFr = _noTrack ? 'Pas encore de données : aucune consigne cible pour comparer.' : 'Très bon. La loi d\'eau suit presque parfaitement la consigne.';
+              var _okDe = _noTrack ? 'Noch keine Daten. Der Sollwert für den Vergleich fehlt.' : 'Sehr gut. Der Vorlauf folgt dem Sollwert fast genau.';
               var _okEn = _noTrack ? 'No data yet: there is no target setpoint to compare with.' : 'Very good. The curve tracks the setpoint almost perfectly.';
               if (!_noTrack && Math.abs(track) > 2) {
                 var msg = LANG === 'nl'
                   ? `<b>Tracking Fout (${nf(track,1)}°C):</b> Dit is vrij hoog. De warmtepomp heeft moeite om het setpoint te bereiken.<br><br><b>Oplossing:</b> Dit komt vaak door een defrost, een beperkte waterdoorstroming of een te agressieve stooklijn.`
-                  : LANG === 'fr' ? `<b>Erreur de suivi (${nf(track,1)}°C) :</b> Ceci est assez élevé. La PAC peine à atteindre la consigne.<br><br><b>Solution :</b> Souvent causé par un cycle de dégivrage, un débit d’eau insuffisant, ou une loi d'eau trop agressive.` : `<b>Tracking Error (${nf(track,1)}°C):</b> This is quite high. The heat pump struggles to reach the setpoint.<br><br><b>Solution:</b> Often caused by a defrost cycle, restricted flow, or an aggressive heating curve.`;
+                  : LANG === 'fr' ? `<b>Erreur de suivi (${nf(track,1)}°C) :</b> Ceci est assez élevé. La PAC peine à atteindre la consigne.<br><br><b>Solution :</b> Souvent causé par un cycle de dégivrage, un débit d’eau insuffisant, ou une loi d'eau trop agressive.` : (LANG==='de'?`<b>Sollabweichung (${nf(track,1)}°C):</b> Die Wärmepumpe hat Mühe, den Sollwert zu erreichen.<br><br><b>Mögliche Ursachen:</b> Abtauung, zu geringer Durchfluss oder zu steile Heizkurve.`:`<b>Tracking Error (${nf(track,1)}°C):</b> This is quite high. The heat pump struggles to reach the setpoint.<br><br><b>Solution:</b> Often caused by a defrost cycle, restricted flow, or an aggressive heating curve.`);
                 return warnHelper(msg);
               } else {
                 var msg = LANG === 'nl'
                   ? `<b>Tracking Fout (${nf(track,1)}°C):</b> ${_okNl}<br><br><b>Uitleg:</b> De <b>Slope</b> bepaalt hoe snel de temperatuur stijgt als het kouder wordt. De <b>Offset</b> is het vaste verschil dat je handmatig toevoegt om het huis net dat beetje extra warmte te geven.`
-                  : LANG === 'fr' ? `<b>Erreur de suivi (${nf(track,1)}°C) :</b> ${_okFr}<br><br><b>Explication :</b> La <b>Pente</b> détermine à quelle vitesse la température monte quand il fait plus froid. Le <b>Décalage</b> est la différence fixe que vous ajoutez manuellement pour donner un peu de chaleur en plus.` : `<b>Tracking Error (${nf(track,1)}°C):</b> ${_okEn}<br><br><b>Explanation:</b> The <b>Slope</b> determines how fast the temperature rises when it gets colder. The <b>Offset</b> is the fixed difference you manually add to give the house that little bit of extra heat.`;
+                  : LANG === 'fr' ? `<b>Erreur de suivi (${nf(track,1)}°C) :</b> ${_okFr}<br><br><b>Explication :</b> La <b>Pente</b> détermine à quelle vitesse la température monte quand il fait plus froid. Le <b>Décalage</b> est la différence fixe que vous ajoutez manuellement pour donner un peu de chaleur en plus.` : (LANG==='de'?`<b>Sollabweichung (${nf(track,1)}°C):</b> ${_okDe}<br><br><b>Erklärung:</b> Die <b>Steigung</b> bestimmt, wie stark der Vorlauf bei sinkender Außentemperatur steigt. Die <b>Verschiebung</b> hebt oder senkt die gesamte Kurve um einen festen Wert.`:`<b>Tracking Error (${nf(track,1)}°C):</b> ${_okEn}<br><br><b>Explanation:</b> The <b>Slope</b> determines how fast the temperature rises when it gets colder. The <b>Offset</b> is the fixed difference you manually add to give the house that little bit of extra heat.`);
                 return noteHelper(msg);
               }
             };
@@ -915,9 +916,9 @@ cards:
             var tabLive = defaultTab === 'live' ? 'lwt-btn-active' : '';
 
             out += '<div class="lwt-tabs">'
-              + '<div class="lwt-btn ' + tabAdvice + '" data-ev-action="view" data-ev-arg="advice">' + (LANG === 'nl' ? 'Advies' : (LANG === 'fr' ? 'Conseils' : 'Advice')) + '</div>'
-              + '<div class="lwt-btn ' + tabBuckets + '" data-ev-action="view" data-ev-arg="buckets">Buckets</div>'
-              + '<div class="lwt-btn ' + tabAnalysis + '" data-ev-action="view" data-ev-arg="analysis">' + (LANG === 'nl' ? 'Analyse' : (LANG === 'fr' ? 'Analyse' : 'Analysis')) + '</div>'
+              + '<div class="lwt-btn ' + tabAdvice + '" data-ev-action="view" data-ev-arg="advice">' + (LANG === 'nl' ? 'Advies' : (LANG === 'fr' ? 'Conseils' : (LANG==='de'?"Empfehlung":'Advice'))) + '</div>'
+              + '<div class="lwt-btn ' + tabBuckets + '" data-ev-action="view" data-ev-arg="buckets">' + (LANG === 'de' ? 'Bereiche' : 'Buckets') + '</div>'
+              + '<div class="lwt-btn ' + tabAnalysis + '" data-ev-action="view" data-ev-arg="analysis">' + (LANG === 'nl' ? 'Analyse' : (LANG === 'fr' ? 'Analyse' : (LANG==='de'?"Analyse":'Analysis'))) + '</div>'
               + '<div class="lwt-btn ' + tabLive + '" data-ev-action="view" data-ev-arg="live">Live</div>'
               + '</div>';
 

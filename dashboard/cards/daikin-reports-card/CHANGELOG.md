@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.6.5] - 2026-12-19
+
+### Added
+
+- German follows the Home Assistant language automatically. Set `language: de` to select it explicitly.
+
 ## [1.6.4] - 2026-12-14
 
 ### Fixed

@@ -674,7 +674,7 @@ get_card_setup:
             - building
     language:
       name: Language
-      description: Language of the labels (en, nl, fr, it).
+      description: Language of the labels (en, nl, fr, it, de).
       required: false
       default: en
       selector:

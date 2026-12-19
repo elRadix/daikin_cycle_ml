@@ -165,7 +165,7 @@ async def test_days_of_a_long_run_carry_its_score(tmp_path: Path) -> None:
 
 
 CARRIED = {"en": "run from an earlier day", "nl": "run van een eerdere dag",
-           "fr": "cycle d'un jour précédent", "it": "ciclo di un giorno precedente"}
+           "fr": "cycle d'un jour précédent", "it": "ciclo di un giorno precedente", "de": "Takt vom Vortag"}
 
 
 @pytest.mark.asyncio
@@ -180,7 +180,7 @@ async def test_card_shows_the_carried_score_outside_the_average(tmp_path: Path) 
         cases[lang] = {**case, "now": "2026-12-07T20:00:00+01:00", "config": {"window": 7},
                        "ui": {"day": "2026-12-03"}}
     out = _run(cases)
-    assert out["version"] == "1.5.6"
+    assert out["version"] == "1.5.7"
     for lang, text in CARRIED.items():
         r = out["cases"][lang]
         q = {d: q for d, q, *_ in r["dayq"]}

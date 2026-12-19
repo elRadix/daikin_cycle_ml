@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.5.7] - 2026-12-19
+
+### Added
+
+- German follows the Home Assistant language automatically. Set `language: de` to select it explicitly.
+
 ## [1.5.6] - 2026-12-16
 
 ### Fixed

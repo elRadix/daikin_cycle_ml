@@ -19,7 +19,7 @@
  *   default_tab: today | overview | quality | cycles | duration | events
  *   window:      7 | 15 | 30 (days)
  *   tabs:        list of tabs to show (default: all)
- *   language:    '' (auto) | en | nl | fr
+ *   language:    '' (auto) | en | nl | fr | it | de
  *   show_help:   true | false
  */
 (function () {
@@ -62,6 +62,8 @@
    * app names a blob: download after its random id, so there the file goes
    * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
+    de: { label: "Diagnosedaten für einen Fehlerbericht", save: "Herunterladen", copy: "Kopieren", busy: "Daten werden gesammelt…", saved: "Gespeichert: {name}", copied: "Kopiert – füge die Daten in deinen Fehlerbericht ein",
+      no_entry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", failed: "Nicht verfügbar: {msg}" },
     en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
       no_entry: "No Daikin Cycle ML entry found for this card.", failed: "Not available: {msg}" },
     nl: { label: "Diagnose voor een foutmelding", save: "Downloaden", copy: "Kopiëren", busy: "Verzamelen…", saved: "Opgeslagen: {name}", copied: "Gekopieerd: plak het in je issue",
@@ -139,33 +141,33 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.5.6";
+  const CARD_VERSION = "1.5.7";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
   const TABS = ["today", "overview", "quality", "cycles", "duration", "events"];
   const WINDOWS = [7, 15, 30];
   const MODES = ["heating", "dhw", "cooling"];
-  const LANGS = ["en", "nl", "fr", "it"];
+  const LANGS = ["en", "nl", "fr", "it", "de"];
   const HYBRID_PHASES = ["heat_pump_only_s", "combined_s", "boiler_only_s", "defrost_s", "unknown_s"];
 
   /* role -> object-id suffixes in en / nl / fr (fallback when the entity
      registry is not available). Generated from translations/*.json and
      checked by tests/test_daily_summary_native_card.py. */
   const SUFFIX = {
-    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours", "riepilogo_giornaliero_recente"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
-    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale"],
-    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle", "ultimo_ciclo"],
-    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour", "qualita_oggi"],
-    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi"],
-    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi"],
-    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi"],
-    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi"],
-    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi"],
-    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi"],
-    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi"],
+    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours", "riepilogo_giornaliero_recente", "letzte_tageszusammenfassungen"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
+    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt"],
+    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle", "ultimo_ciclo", "letzter_takt"],
+    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour", "qualita_oggi", "taktqualitat_heute"],
+    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi", "takte_heute"],
+    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi", "verdichterstarts_heute"],
+    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi", "verdichterlaufzeit_heute"],
+    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi", "gesamt_cop_heute"],
+    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi", "warnungen_heute"],
+    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi", "heizstablaufzeit_heute"],
+    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute"],
   };
   const REQUIRED_ROLES = ["daily_summary_recent"];
 
@@ -179,6 +181,65 @@
   const ALERTS_SHOWN = 3;
 
   const I18N = {
+    de: {
+      sessions: {
+        title: "Letzte Hybridläufe heute",
+        elapsed: "Dauer",
+        active: "Zuletzt aktiv",
+        empty: "Noch keine Läufe erfasst",
+        unconfirmed: "Die Messwerte bestätigen keinen Heizbetrieb. Die Heizung kann dennoch laufen, da unveränderte MQTT-Werte in Home Assistant nicht immer einen neuen Zeitstempel erhalten.",
+        noPhases: "Keine Phasen erfasst",
+        unknownStart: "Start nicht erfasst", unknownEnd: "Ende nicht erfasst",
+        basis: "Die Balken zeigen die verstrichene Zeit des Laufs, nicht die gemessene Verdichterlaufzeit.",
+        bridge: "Die Kesselphasen beruhen auf dem Kesselstatus der Bridge.",
+        proxy: "Die Kesselphasen beruhen auf der Anforderung. Der Brennerbetrieb wird nicht direkt gemessen.",
+      },
+      hybrid: {
+        title: "Hybridbetrieb heute",
+        compressorTime: "Gemessene Verdichterlaufzeit",
+        compressorStarts: "Bestätigte Verdichterstarts",
+        episode: "Heizbetrieb aktiv",
+        idle: "Kein aktiver Heizbetrieb erfasst",
+        lastEpisode: "Letzte erfasste Heizphase",
+        coverage: "Zugeordnete Zeit: {time}",
+        noCoverage: "Noch keine Zeitdaten",
+        minimum: "Die bestätigte Verdichterlaufzeit ist ein Mindestwert. Die Heizphase kann länger dauern.",
+        evidence: "Nur bestätigte Messwerte zählen. Die Phasendauer entspricht nicht der Verdichterlaufzeit.",
+        phases: ["Nur Wärmepumpe", "Wärmepumpe + Kessel", "Nur Kessel", "Abtauung", "Unbekannte Phase oder Messlücke"],
+      },
+      title: "Tageszusammenfassung", subtitle: "Takte · Dauer · Qualität · Ereignisse",
+      tab_today: "Heute", tab_overview: "Übersicht", tab_quality: "Qualität",
+      tab_cycles: "Takte", tab_duration: "Dauer", tab_events: "Ereignisse",
+      days: "Tage", d: "T", heating: "Heizen", dhw: "Warmwasser", cooling: "Kühlen",
+      running: "In Betrieb", idle: "Verdichter aus", since: "seit", run_for: "läuft seit",
+      live_score: "Aktuelle Bewertung", cycles_today: "Takte heute", starts_today: "Starts heute",
+      runtime_today: "Laufzeit heute", cop_today: "COP heute", quality_today: "Qualität heute",
+      buh_today: "Heizstab", defrost_today: "Abtauen",
+      alerts_today: "Warnungen heute", no_alerts: "Heute keine Warnungen",
+      first_run: "Der erste Takt läuft noch. Qualität und Taktwerte erscheinen nach seinem Ende.",
+      no_data: "Tageswerte erscheinen nach dem ersten vollständigen Tag.",
+      not_found: "Keine Entitäten für Daikin Cycle ML gefunden. Ist die Integration eingerichtet?",
+      quality_mixed: "Die Bewertungsregeln haben sich geändert. Werte nach unterschiedlichen Regeln werden nicht verglichen.",
+      quality: "Qualität", avg_quality: "Ø Qualität", cycles: "Takte", runtime: "Laufzeit",
+      avg_run: "Ø Laufabschnitt", longest: "Längster Laufabschnitt", best_day: "Bester Tag", worst_day: "Schlechtester Tag",
+      run_segment_help: "Ein Lauf über Mitternacht wird auf beide Tage aufgeteilt. Die Werte beziehen sich auf die einzelnen Abschnitte.",
+      mode_split: "Laufzeit je Betriebsart", trends: "Trends", per_day: "pro Tag",
+      good_days: "Gute Tage", mid_days: "Mittlere Tage", low_days: "Schwache Tage",
+      total: "Gesamt", avg_day: "Ø pro Tag", max_day: "Tagesmaximum",
+      buh_min: "Heizstab (min)", defrost_events: "Abtauen", per_cycle: "pro Takt",
+      quality_chart: "Qualität pro Tag", cycles_chart: "Takte pro Tag",
+      duration_chart: "Laufzeit pro Tag", events_chart: "Ereignisse pro Tag",
+      good: "Gut ≥ 70", mid: "Mittel 40–70", low: "Niedrig < 40", avg: "Durchschnitt",
+      tap_day: "Tippe für Details auf einen Tag", close: "Schließen",
+      day_open: "Einschließlich des laufenden Takts", carried: "Takt vom Vortag",
+      h_quality: "Die Qualität ist die mittlere Bewertung aller an diesem Tag begonnenen Takte (0–100). Jeder Takt zählt einmal. Lief den ganzen Tag nur ein früher begonnener Takt, erscheint dessen Wert als offener Punkt außerhalb des Durchschnitts.",
+      h_cycles: "Ein Takt ist ein ununterbrochener Verdichterlauf. Viele kurze Takte senken die Effizienz und erhöhen den Verschleiß.",
+      h_duration: "Tägliche Laufzeit nach Betriebsart. Läufe über Mitternacht zählen anteilig an beiden Tagen.",
+      h_events: "Heizstablaufzeit und Abtauvorgänge pro Tag. Niedrige Werte sind günstig.",
+      h_today: "Aktuelle Tageswerte. Die Zählung beginnt um Mitternacht neu.",
+      sev_info: "Hinweis", sev_warning: "Warnung", sev_critical: "Kritisch",
+      ago: "vor", today: "Heute", yesterday: "Gestern", show_all: "Alle anzeigen", show_less: "Weniger anzeigen",
+    },
     en: {
       sessions: {
         title: "Recent hybrid sessions today",
@@ -854,7 +915,20 @@
   }
 
   /* title line of an alert message ("🧠 Daikin Cycle ML — ML anomaly detected") */
-  function alertTitle(a) {
+  const ALERT_TITLES_DE = {
+    pendulum_hourly: "Häufiges Takten pro Stunde", pendulum_daily: "Häufiges Takten pro Tag",
+    short_run: "Kurze Laufzeit erkannt", short_off: "Kurze Stillstandszeit", short_cycling_pattern: "Wiederholte Kurztakte",
+    ml_anomaly: "ML-Anomalie erkannt", setpoint_osc: "Sollwert schwankt", cop_degradation: "COP sinkt",
+    defrost_excessive: "Häufiges Abtauen", buh_excessive: "Häufiger Heizstabeinsatz",
+    source_stale: "Quelldaten veraltet", cop_physically_impossible: "Physikalisch unmöglicher COP",
+    missing_attributes: "Fehlende Attribute", dhw_pendulum: "Häufige Warmwassertakte",
+    high_cycle_rate: "Hohe Taktfrequenz", cop_vs_datasheet_low: "COP unter Datenblattwert",
+    db_retention_warning: "Datenaufbewahrung prüfen", kmeans_retrain_stale: "K-Means-Training überfällig",
+    energy_daily_anomaly: "Ungewöhnlicher Tagesverbrauch", blueprint_manual_change: "Manueller Eingriff",
+    blueprint_hunting: "Blueprint-Regelung schwingt", cop_low: "Niedriger Tages-COP", stooklijn_advies: "Heizkurvenempfehlung",
+  };
+  function alertTitle(a, lang) {
+    if (lang === "de" && ALERT_TITLES_DE[a?.type]) return ALERT_TITLES_DE[a.type];
     const first = String((a && a.message) || "").split("\n")[0];
     const i = first.indexOf("—");
     const t = (i >= 0 ? first.slice(i + 1) : first).trim();
@@ -1009,7 +1083,7 @@
         const col = C[sev] || C.info;
         const open = ui.alert === i;
         s += `<div class="alert" style="border-left-color:${col}" data-act="alert" data-i="${i}" tabindex="0" role="button" aria-expanded="${open}">`
-          + `<div class="ah"><span>${esc(alertTitle(a))}</span><span class="muted">${esc(String(a.time || "").slice(11, 16))}`
+          + `<div class="ah"><span>${esc(alertTitle(a, m.lang))}</span><span class="muted">${esc(String(a.time || "").slice(11, 16))}`
           + `${(num(a.count) || 0) > 1 ? " · " + esc(a.count) + "×" : ""} · <b style="color:${col}">${esc(t["sev_" + sev] || sev)}</b></span></div>`
           + (open ? `<pre class="msg">${esc(alertBody(a))}</pre>` : "")
           + `</div>`;
@@ -1159,7 +1233,7 @@
     .tabs.n3 { grid-template-columns: repeat(3, 1fr); } .tabs.n2 { grid-template-columns: repeat(2, 1fr); }
     .tabs.n1 { grid-template-columns: 1fr; }
     @container (max-width: 540px) { .tabs, .tabs.n5, .tabs.n4 { grid-template-columns: repeat(3, 1fr); } }
-    .tab { min-width: 0; overflow: hidden; text-overflow: ellipsis; border: 0; background: none; padding: 8px 10px; cursor: pointer; font: inherit;
+    .tab { min-width: 0; overflow: hidden; text-overflow: ellipsis; border: 0; background: none; padding: 8px 3px; cursor: pointer; font: inherit;
       font-size: .86em; font-weight: 700; color: var(--secondary-text-color); border-bottom: 3px solid transparent;
       border-radius: 8px 8px 0 0; min-height: 40px; }
     .tab.on { color: var(--primary-text-color); border-bottom-color: var(--dcm-accent, #0097E0);
@@ -1395,14 +1469,15 @@
     set hass(hass) { this._hass = hass; this._render(); }
 
     _schema() {
-      const opt = (v, l) => ({ value: v, label: l });
+      const lang = window.DcmSetup?.editorLanguage?.(this) || "en";
+      const opt = (v, l) => ({ value: v, label: (lang === "de" && window.DcmSetup.editorOptionsDE[l]) || l });
       return [
         { name: "device_id", selector: { device: { integration: DOMAIN } } },
         { name: "title", selector: { text: {} } },
-        { name: "default_tab", selector: { select: { mode: "dropdown", options: TABS.map((k) => opt(k, I18N.en["tab_" + k])) } } },
-        { name: "window", selector: { select: { mode: "dropdown", options: WINDOWS.map((w) => opt(String(w), w + " days")) } } },
-        { name: "tabs", selector: { select: { multiple: true, options: TABS.map((k) => opt(k, I18N.en["tab_" + k])) } } },
-        { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano")] } } },
+        { name: "default_tab", selector: { select: { mode: "dropdown", options: TABS.map((k) => opt(k, (I18N[lang] || I18N.en)["tab_" + k])) } } },
+        { name: "window", selector: { select: { mode: "dropdown", options: WINDOWS.map((w) => opt(String(w), w + (lang === "de" ? " Tage" : " days"))) } } },
+        { name: "tabs", selector: { select: { multiple: true, options: TABS.map((k) => opt(k, (I18N[lang] || I18N.en)["tab_" + k])) } } },
+        { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch")] } } },
         { name: "show_help", selector: { boolean: {} } },
       ];
     }
@@ -1411,7 +1486,7 @@
       if (!this._config || !this._hass) return;
       if (!this._form) {
         this._form = document.createElement("ha-form");
-        this._form.computeLabel = (s) => EDITOR_LABELS[s.name] || s.name;
+        this._form.computeLabel = (s) => (window.DcmSetup?.editorLanguage?.(this) === "de" && window.DcmSetup.editorDE[s.name]) || EDITOR_LABELS[s.name] || s.name;
         this._form.addEventListener("value-changed", (ev) => {
           const cfg = Object.assign({}, ev.detail.value);
           if (cfg.window !== undefined && cfg.window !== "") cfg.window = Number(cfg.window);

@@ -8,7 +8,7 @@ database. Regenerate it with::
     DCML_DUMP_CARD_STATES=1 TZ=Europe/Amsterdam pytest --no-cov --timeout=0 \\
         tests/test_427_cards_live_states.py -k dump
 
-Each card's JavaScript is executed under Node for EN, NL and FR (entity ids
+Each card's JavaScript is executed under Node for EN, NL, FR and DE (entity ids
 in that language, ``configured_language`` and HA language set to it). The
 tests pin: no errors / undefined / NaN, no words of another language, the
 decimal separator of the language, and the data fixes of #427.
@@ -39,8 +39,8 @@ FIXTURE = ROOT / "tests/fixtures/card_states_427.json"
 HISTORY_FIXTURE = ROOT / "tests/fixtures/card_history_24h.json"
 CARDS = sorted((ROOT / "dashboard/cards").glob("*/*.yaml"))
 COMP = ROOT / "custom_components/daikin_cycle_ml"
-LANGS = ("en", "nl", "fr")
-# the YAML cards speak en / nl / fr; the native cards also Italian (#543)
+LANGS = ("en", "nl", "fr", "de")
+# the YAML cards speak en / nl / fr / de; the native cards also Italian (#543)
 TR = {
     lang: json.loads((COMP / f"translations/{lang}.json").read_text(encoding="utf-8"))["entity"]
     for lang in (*LANGS, "it")
@@ -160,6 +160,7 @@ def test_cards_render_without_errors(rendered, lang):
 
 
 FOREIGN = {
+    "de": r"\b(Heating|Cooling|Quality|Cycles|running|Kwaliteit|Verwarming|Chauffage|very reliable|Short runs)\b",
     # words that must not appear in the other languages (whole words, case sensitive)
     "en": r"\b(cycli|dagen|Verwarming|Kwaliteit|geleden|vandaag|Slechtste|drempel|pendel|ideaal|KWAL|jours|Chauffage|Qualité|\d+u\d\d)\b",
     "nl": r"\b(very reliable|Event counts|COP PERFORMANCE|MODE BREAKDOWN|SYSTEM HEALTH|Short runs|Avg off|Cycles vs|CYCLES PER|target|jours|Chauffage)\b",
@@ -182,6 +183,7 @@ def test_decimal_separator_follows_language(rendered):
         assert en in _card_text(rendered, "en", card)
         assert en.replace(".", ",") in _card_text(rendered, "nl", card)
         assert en.replace(".", ",") in _card_text(rendered, "fr", card)
+        assert en.replace(".", ",") in _card_text(rendered, "de", card)
 
 
 def test_simple_card_last_cycle_and_quality(rendered):
@@ -236,6 +238,7 @@ def test_lwt_card_tracking_without_data(rendered):
 # --------------------------------------------------------------------------
 
 TITLES = {
+    "de": ["COP & Energie", "Zusammenfassung", "Tageszusammenfassung", "Heizkurve", "Vorlauf-Feinabstimmung", "Taktanalyse"],
     "en": ["DAIKIN CYCLE ML", "COP & ENERGY", "SUMMARY", "DAILY SUMMARY", "HEATING CURVE", "LWT FINE-TUNING", "PATTERN ANALYSIS"],
     "nl": ["SAMENVATTING", "DAGOVERZICHT", "STOOKLIJN", "PATROONANALYSE", "COP & ENERGIE"],
     "fr": ["RÉSUMÉ", "RÉSUMÉ QUOTIDIEN", "LOI D'EAU", "ANALYSE DES CYCLES", "COP ET ÉNERGIE"],

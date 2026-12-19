@@ -12,7 +12,7 @@ cards:
   # --- HEADER: the same for every Daikin Cycle ML card (#427) ---
   - type: custom:button-card
     variables: &dcm
-      lang_override: ''         # '' = auto (HA language, then integration language) | en | nl | fr
+      lang_override: ''         # '' = auto (HA language, then integration language) | en | nl | fr | de
       theme_override: auto      # auto (follows the HA dark mode) | light | dark
       show_help: true           # false = hide the explanation notes
       default_tab: dist         # dist | scatter | cop
@@ -53,10 +53,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr'];
+            var LS = ['en', 'nl', 'fr', 'de'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -109,8 +109,8 @@ cards:
           })();
           /* DCM-COMMON-END */
           return DCM.header("🎯",
-            {en: "Pattern analysis", nl: "Patroonanalyse", fr: "Analyse des cycles"},
-            {en: "Distribution · cycles vs duration · COP efficiency", nl: "Verdeling · cycli vs duur · COP-efficiëntie", fr: "Répartition · cycles / durée · efficacité COP"});
+            {de: "Taktanalyse", en: "Pattern analysis", nl: "Patroonanalyse", fr: "Analyse des cycles"},
+            {de: "Verteilung · Takte und Dauer · COP-Effizienz", en: "Distribution · cycles vs duration · COP efficiency", nl: "Verdeling · cycli vs duur · COP-efficiëntie", fr: "Répartition · cycles / durée · efficacité COP"});
         ]]]
   - type: custom:button-card
     variables: *dcm
@@ -156,10 +156,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr'];
+            var LS = ['en', 'nl', 'fr', 'de'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -224,29 +224,29 @@ cards:
             var cfgLangOvr = String(CFG.lang_override || '').toLowerCase();
 
             var REGISTRY = {
-              daily_summary: ['daily_summary_recent','recent_dagoverzicht','resume_des_derniers_jours'],
-              hp_specs: ['hp_specs','wp_specs','caracteristiques_de_la_pac'],
-              cycle_state: ['cycle_state','cyclus_status','etat_du_cycle'],
-              compressor_starts: ['compressor_starts_today','compressorstarts_vandaag','demarrages_compresseur_aujourd_hui'],
-              runtime_buh: ['runtime_buh_today','buh_bedrijfstijd_vandaag','marche_appoint_aujourd_hui'],
-              defrost_count: ['defrost_count_today','ontdooiingen_vandaag','degivrages_aujourd_hui'],
-              defrost_duration: ['defrost_duration_today','ontdooiingsduur_vandaag','duree_de_degivrage_aujourd_hui'],
-              duty_cycle: ['duty_cycle_today','duty_cycle_vandaag','taux_de_marche_aujourd_hui'],
-              cop_today: ['cop_today','cop_vandaag','cop_chauffage_du_jour'],
-              cop_heating_day: ['cop_heating_day','cop_verwarming_dag','cop_chauffage_jour'],
-              cop_heating_week: ['cop_heating_week','cop_verwarming_week','cop_chauffage_semaine'],
-              cop_heating_month: ['cop_heating_month','cop_verwarming_maand','cop_chauffage_mois'],
-              cop_dhw_day: ['cop_dhw_day','cop_dhw_dag','cop_sww_dag','cop_eau_chaude_jour'],
-              cop_dhw_week: ['cop_dhw_week','cop_dhw_week','cop_sww_week','cop_eau_chaude_semaine'],
-              cop_dhw_month: ['cop_dhw_month','cop_dhw_maand','cop_sww_maand','cop_eau_chaude_mois'],
-              cop_cooling_day: ['cop_cooling_day','cop_koeling_dag','cop_rafraichissement_jour'],
-              cop_cooling_week: ['cop_cooling_week','cop_koeling_week','cop_rafraichissement_semaine'],
-              cop_cooling_month: ['cop_cooling_month','cop_koeling_maand','cop_rafraichissement_mois'],
-              spf_season: ['spf_season','spf_seizoen','rendement_saisonnier_spf_saison'],
-              cop_degradation_week: ['cop_degradation_week_pct','cop_degradatie_week_pct','cop_degradatie_week','baisse_du_cop_sur_la_semaine'],
-              learned_thresholds: ['learned_thresholds','geleerde_drempels','seuils_appris'],
-              cop_curve_recent: ['cop_curve_recent','courbe_de_cop_recente'],
-              cop_vs_datasheet_pct: ['cop_vs_datasheet_pct','cop_par_rapport_a_la_fiche']
+              daily_summary: ['daily_summary_recent','recent_dagoverzicht','resume_des_derniers_jours','letzte_tageszusammenfassungen'],
+              hp_specs: ['hp_specs','wp_specs','caracteristiques_de_la_pac','technische_daten_der_warmepumpe'],
+              cycle_state: ['cycle_state','cyclus_status','etat_du_cycle','taktstatus'],
+              compressor_starts: ['compressor_starts_today','compressorstarts_vandaag','demarrages_compresseur_aujourd_hui','verdichterstarts_heute'],
+              runtime_buh: ['runtime_buh_today','buh_bedrijfstijd_vandaag','marche_appoint_aujourd_hui','heizstablaufzeit_heute'],
+              defrost_count: ['defrost_count_today','ontdooiingen_vandaag','degivrages_aujourd_hui','abtauvorgange_heute'],
+              defrost_duration: ['defrost_duration_today','ontdooiingsduur_vandaag','duree_de_degivrage_aujourd_hui','abtaudauer_heute'],
+              duty_cycle: ['duty_cycle_today','duty_cycle_vandaag','taux_de_marche_aujourd_hui','einschaltdauer_heute_in_prozent'],
+              cop_today: ['cop_today','cop_vandaag','cop_chauffage_du_jour','cop_heute'],
+              cop_heating_day: ['cop_heating_day','cop_verwarming_dag','cop_chauffage_jour','cop_heizen_tag'],
+              cop_heating_week: ['cop_heating_week','cop_verwarming_week','cop_chauffage_semaine','cop_heizen_woche'],
+              cop_heating_month: ['cop_heating_month','cop_verwarming_maand','cop_chauffage_mois','cop_heizen_monat'],
+              cop_dhw_day: ['cop_dhw_day','cop_dhw_dag','cop_sww_dag','cop_eau_chaude_jour','cop_warmwasser_tag'],
+              cop_dhw_week: ['cop_dhw_week','cop_dhw_week','cop_sww_week','cop_eau_chaude_semaine','cop_warmwasser_woche'],
+              cop_dhw_month: ['cop_dhw_month','cop_dhw_maand','cop_sww_maand','cop_eau_chaude_mois','cop_warmwasser_monat'],
+              cop_cooling_day: ['cop_cooling_day','cop_koeling_dag','cop_rafraichissement_jour','cop_kuhlen_tag'],
+              cop_cooling_week: ['cop_cooling_week','cop_koeling_week','cop_rafraichissement_semaine','cop_kuhlen_woche'],
+              cop_cooling_month: ['cop_cooling_month','cop_koeling_maand','cop_rafraichissement_mois','cop_kuhlen_monat'],
+              spf_season: ['spf_season','spf_seizoen','rendement_saisonnier_spf_saison','arbeitszahl_der_heizperiode_spf'],
+              cop_degradation_week: ['cop_degradation_week_pct','cop_degradatie_week_pct','cop_degradatie_week','baisse_du_cop_sur_la_semaine','wochentlicher_cop_ruckgang_in_prozent'],
+              learned_thresholds: ['learned_thresholds','geleerde_drempels','seuils_appris','erlernte_schwellenwerte'],
+              cop_curve_recent: ['cop_curve_recent','courbe_de_cop_recente','letzte_cop_kurve'],
+              cop_vs_datasheet_pct: ['cop_vs_datasheet_pct','cop_par_rapport_a_la_fiche','cop_abweichung_vom_datenblatt_in_prozent']
             };
 
             var _DCM_TK = {"daily_summary_recent":"daily_summary_recent","hp_specs":"hp_specs","cycle_state":"cycle_state","compressor_starts_today":"compressor_starts_today","runtime_buh_today":"runtime_buh_today","defrost_count_today":"defrost_count_today","defrost_duration_today":"defrost_duration_today","duty_cycle_today":"duty_cycle_today","cop_today":"cop_today","cop_heating_day":"cop_heating_day","cop_heating_week":"cop_heating_week","cop_heating_month":"cop_heating_month","cop_dhw_day":"cop_dhw_day","cop_dhw_week":"cop_dhw_week","cop_dhw_month":"cop_dhw_month","cop_cooling_day":"cop_cooling_day","cop_cooling_week":"cop_cooling_week","cop_cooling_month":"cop_cooling_month","spf_season":"spf_season","cop_degradation_week_pct":"cop_degradation_week_pct","learned_thresholds":"learned_thresholds","cop_curve_recent":"cop_curve_recent","cop_vs_datasheet_pct":"cop_vs_datasheet_pct"}; /* #347 entity resolver: en suffix -> translation_key */
@@ -285,8 +285,8 @@ cards:
             var vI = function(v){ if(!hasV(v)||isNaN(parseFloat(v)))return '—'; return Math.round(parseFloat(v)).toString(); };
             var attr = function(id,n,d){ try{ if(!id)return d; var a=states[id] && states[id].attributes; if(!a)return d; var v=a[n]; if(v===undefined||v===null||String(v)==='None')return d; return v; } catch(e){ return d; } };
             var getState = function(eid){ try { var st = states[eid]; if (!st) return null; var v = parseFloat(st.state); return isFinite(v) ? v : null; } catch(e){ return null; } };
-            var weekday = function(iso){ if(!iso) return ''; try{ var d = new Date(iso + 'T12:00:00'); return (LANG==='fr'?['dim','lun','mar','mer','jeu','ven','sam']:['zo','ma','di','wo','do','vr','za'])[d.getDay()]; }catch(e){ return ''; } };
-            var L3 = function(nl, en, fr){ return LANG==='nl' ? nl : (LANG==='fr' ? fr : en); };
+            var weekday = function(iso){ if(!iso) return ''; try{ var d = new Date(iso + 'T12:00:00'); return (LANG==='fr'?['dim','lun','mar','mer','jeu','ven','sam']:(LANG==='de'?["So","Mo","Di","Mi","Do","Fr","Sa"]:['zo','ma','di','wo','do','vr','za']))[d.getDay()]; }catch(e){ return ''; } };
+            var L3 = function(nl, en, fr, de){ return LANG==='de' ? de : LANG==='nl' ? nl : (LANG==='fr' ? fr : en); };
             var fmtDay = function(iso){ if(!iso) return '—'; var p=String(iso).split('-'); return p.length>=3 ? p[2]+'/'+p[1] : iso; };
             var fmtMin = function(m){
               if(!hasV(m)||!isFinite(Number(m))) return '—';
@@ -328,7 +328,7 @@ cards:
             var durCol = function(m){ return m<20?TH.red:m<60?TH.orange:m<180?TH.green:TH.blue; };
             var MODE_COL = { heating: TH.red, dhw: TH.blue, cooling: '#42A5F5' };
             var MODE_ICON = { heating: '🔥', dhw: '🚿', cooling: '🧊' };
-            var MODE_SHORT = function(mk){ return ({heating:L3('VERW','HEAT','CHAUF'), dhw:L3('SWW','DHW','ECS'), cooling:L3('KOEL','COOL','FROID')})[mk] || String(mk).toUpperCase().slice(0,4); };
+            var MODE_SHORT = function(mk){ return ({heating:L3('VERW','HEAT','CHAUF', "HEIZEN"), dhw:L3('SWW','DHW','ECS', "WW"), cooling:L3('KOEL','COOL','FROID', "KÜHLEN")})[mk] || String(mk).toUpperCase().slice(0,4); };
 
             var T = function(x, y, text, o){
               o = o || {};
@@ -424,35 +424,35 @@ cards:
             var FRO=function(o){ if(typeof o==='string') return Object.prototype.hasOwnProperty.call(FRM,o)?FRM[o]:o; if(o&&typeof o==='object'){ var r=Array.isArray(o)?[]:{}; for(var k in o){ r[k]=FRO(o[k]); } return r; } return o; };
 
             var I18N = {
-              hdr_dist: {nl:'📊 Verdeling cyclus-duur', en:'📊 Cycle duration distribution'},
-              hdr_scatter: {nl:'🎯 Cycli vs duur', en:'🎯 Cycles vs Duration'},
-              hdr_cop: {nl:'🎯 COP Efficiëntie', en:'🎯 COP Efficiency'},
-              cnt_perday: {nl:'per dag', en:'per day'},
-              tab_dist: {nl:'📊 VERDELING', en:'📊 DISTRIBUTION'},
-              tab_scatter: {nl:'🎯 SCATTER', en:'🎯 SCATTER'},
-              tab_cop: {nl:'🎯 COP', en:'🎯 COP'},
-              axis_x_cyc: {nl:'CYCLI PER DAG', en:'CYCLES PER DAY'},
-              axis_y_dur: {nl:'GEM. DUUR', en:'AVG DURATION'},
-              r_cycles: {nl:'Cycli', en:'Cycles'},
-              r_avgdur: {nl:'Ø duur', en:'Ø duration'},
-              r_maxdur: {nl:'Langste', en:'Longest'},
-              r_totaldur: {nl:'Totale duur', en:'Total runtime'},
-              r_quality: {nl:'Kwaliteit', en:'Quality'},
-              r_buh: {nl:'⚡ BUH', en:'⚡ BUH'},
-              r_defrost: {nl:'❄ Defrost', en:'❄ Defrost'},
-              r_days: {nl:'Dagen', en:'Days'},
-              r_share: {nl:'Aandeel', en:'Share'},
-              r_samples: {nl:'Samples', en:'Samples'},
-              note_dist: {nl:'💡 Tik op een balk voor details — buckets op basis van gemiddelde cyclusduur per modus', en:'💡 Tap a bar for details — buckets by avg cycle duration per mode'},
-              note_scatter: {nl:'💡 Tik op een punt voor details — X: cycli/dag · Y: gem. duur · kleur: kwaliteit', en:'💡 Tap a dot for details — X: cycles/day · Y: avg duration · color: quality'},
-              note_cop: {nl:'💡 COP = efficiëntie · ~ref = benaderde datasheet-vergelijking (A7/W35) · duur/cycli-trends per dag', en:'💡 COP = efficiency · ~ref = approximate datasheet comparison (A7/W35) · duration/cycle trends per day'},
-              cop_today: {nl:'COP VANDAAG', en:'COP TODAY'},
-              cop_vs_ds: {nl:'VS DATASHEET', en:'VS DATASHEET'},
-              spf_season: {nl:'SPF SEIZOEN', en:'SPF SEASON'},
-              week_trend: {nl:'WEEKTREND', en:'WEEK TREND'},
-              buh_impact: {nl:'⚡ BUH', en:'⚡ BUH'},
-              defrost_n: {nl:'❄ DEFROST', en:'❄ DEFROST'},
-              no_cop_data: {nl:'Geen COP-data', en:'No COP data'}
+              hdr_dist: {nl:'📊 Verdeling cyclus-duur', de: "📊 Verteilung der Taktdauer", en:'📊 Cycle duration distribution'},
+              hdr_scatter: {nl:'🎯 Cycli vs duur', de: "🎯 Takte und Dauer", en:'🎯 Cycles vs Duration'},
+              hdr_cop: {nl:'🎯 COP Efficiëntie', de: "🎯 COP-Effizienz", en:'🎯 COP Efficiency'},
+              cnt_perday: {nl:'per dag', de: "pro Tag", en:'per day'},
+              tab_dist: {nl:'📊 VERDELING', de: "📊 VERTEILUNG", en:'📊 DISTRIBUTION'},
+              tab_scatter: {nl:'🎯 SCATTER', de: "🎯 STREUUNG", en:'🎯 SCATTER'},
+              tab_cop: {nl:'🎯 COP', de: "🎯 COP", en:'🎯 COP'},
+              axis_x_cyc: {nl:'CYCLI PER DAG', de: "TAKTE PRO TAG", en:'CYCLES PER DAY'},
+              axis_y_dur: {nl:'GEM. DUUR', de: "Ø DAUER", en:'AVG DURATION'},
+              r_cycles: {nl:'Cycli', de: "Takte", en:'Cycles'},
+              r_avgdur: {nl:'Ø duur', de: "Ø Dauer", en:'Ø duration'},
+              r_maxdur: {nl:'Langste', de: "Längster Takt", en:'Longest'},
+              r_totaldur: {nl:'Totale duur', de: "Gesamtlaufzeit", en:'Total runtime'},
+              r_quality: {nl:'Kwaliteit', de: "Qualität", en:'Quality'},
+              r_buh: {nl:'⚡ BUH', de: "⚡ Heizstab", en:'⚡ BUH'},
+              r_defrost: {nl:'❄ Defrost', de: "❄ Abtauung", en:'❄ Defrost'},
+              r_days: {nl:'Dagen', de: "Tage", en:'Days'},
+              r_share: {nl:'Aandeel', de: "Anteil", en:'Share'},
+              r_samples: {nl:'Samples', de: "Messwerte", en:'Samples'},
+              note_dist: {nl:'💡 Tik op een balk voor details — buckets op basis van gemiddelde cyclusduur per modus', de: "💡 Tippe für Details auf einen Balken · Gruppen nach mittlerer Taktdauer je Betriebsart", en:'💡 Tap a bar for details — buckets by avg cycle duration per mode'},
+              note_scatter: {nl:'💡 Tik op een punt voor details — X: cycli/dag · Y: gem. duur · kleur: kwaliteit', de: "💡 Tippe für Details auf einen Punkt · X: Takte/Tag · Y: Ø Dauer · Farbe: Qualität", en:'💡 Tap a dot for details — X: cycles/day · Y: avg duration · color: quality'},
+              note_cop: {nl:'💡 COP = efficiëntie · ~ref = benaderde datasheet-vergelijking (A7/W35) · duur/cycli-trends per dag', de: "💡 COP = Effizienz · ~Ref = ungefährer Datenblattvergleich (A7/W35) · tägliche Trends für Dauer und Takte", en:'💡 COP = efficiency · ~ref = approximate datasheet comparison (A7/W35) · duration/cycle trends per day'},
+              cop_today: {nl:'COP VANDAAG', de: "COP HEUTE", en:'COP TODAY'},
+              cop_vs_ds: {nl:'VS DATASHEET', de: "GGÜ. DATENBLATT", en:'VS DATASHEET'},
+              spf_season: {nl:'SPF SEIZOEN', de: "SPF HEIZPERIODE", en:'SPF SEASON'},
+              week_trend: {nl:'WEEKTREND', de: "WOCHENTREND", en:'WEEK TREND'},
+              buh_impact: {nl:'⚡ BUH', de: "⚡ Heizstab", en:'⚡ BUH'},
+              defrost_n: {nl:'❄ DEFROST', de: "❄ ABTAUUNG", en:'❄ DEFROST'},
+              no_cop_data: {nl:'Geen COP-data', de: "Keine COP-Daten", en:'No COP data'}
             };
             var t = function(k){ var e=I18N[k]; if(!e) return k; if(LANG==='fr') return e.fr || FR(e.en || e.nl); return e[LANG] || e.en || e.nl; };
 
@@ -536,10 +536,10 @@ cards:
             var buildDistContent = function(sub, wkey){
               var windowSet = {}; sub.forEach(function(d){ windowSet[d.day]=true; });
               var dist = [
-                {label:L3('PENDEL','PENDULUM','TROP COURT'), sub:'<20m', col:TH.red, bg:DARK?'rgba(239,83,80,0.10)':'#FFEBEE', n:0, durSum:0, days:{}},
-                {label:L3('KORT','SHORT','COURT'), sub:'20-60m', col:TH.orange, bg:DARK?'rgba(255,167,38,0.10)':'#FFF3E0', n:0, durSum:0, days:{}},
-                {label:L3('GOED','GOOD','BON'), sub:'60-180m', col:TH.green, bg:DARK?'rgba(102,187,106,0.10)':'#E8F5E9', n:0, durSum:0, days:{}},
-                {label:L3('LANG','LONG','LONG'), sub:'>180m', col:TH.blue, bg:DARK?'rgba(66,165,245,0.10)':'#E3F2FD', n:0, durSum:0, days:{}}
+                {label:L3('PENDEL','PENDULUM','TROP COURT', "TAKTEN"), sub:'<20m', col:TH.red, bg:DARK?'rgba(239,83,80,0.10)':'#FFEBEE', n:0, durSum:0, days:{}},
+                {label:L3('KORT','SHORT','COURT', "KURZ"), sub:'20-60m', col:TH.orange, bg:DARK?'rgba(255,167,38,0.10)':'#FFF3E0', n:0, durSum:0, days:{}},
+                {label:L3('GOED','GOOD','BON', "GUT"), sub:'60-180m', col:TH.green, bg:DARK?'rgba(102,187,106,0.10)':'#E8F5E9', n:0, durSum:0, days:{}},
+                {label:L3('LANG','LONG','LONG', "LANG"), sub:'>180m', col:TH.blue, bg:DARK?'rgba(66,165,245,0.10)':'#E3F2FD', n:0, durSum:0, days:{}}
               ];
               rawDays.forEach(function(rd){
                 if(!rd.day || !windowSet[rd.day] || !rd.cycles || rd.cycles <= 0) return;
@@ -778,10 +778,10 @@ cards:
 
               var s = '<defs><linearGradient id="'+gid('copg')+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="'+TH.accent+'" stop-opacity="0.30"/><stop offset="100%" stop-color="'+TH.accent+'" stop-opacity="0"/></linearGradient></defs>';
 
-              s += secTitle(10, L3('COP-PRESTATIES','COP PERFORMANCE','PERFORMANCE COP'));
-              s += secTitle(110, L3('PER MODUS','MODE BREAKDOWN','PAR MODE'));
-              s += secTitle(232, L3('TREND DUUR & CYCLI','DURATION & CYCLES TREND','TENDANCE DURÉE & CYCLES'));
-              s += secTitle(364, L3('SYSTEEMSTATUS','SYSTEM HEALTH','ÉTAT DU SYSTÈME'));
+              s += secTitle(10, L3('COP-PRESTATIES','COP PERFORMANCE','PERFORMANCE COP', "COP-LEISTUNG"));
+              s += secTitle(110, L3('PER MODUS','MODE BREAKDOWN','PAR MODE', "BETRIEBSARTEN"));
+              s += secTitle(232, L3('TREND DUUR & CYCLI','DURATION & CYCLES TREND','TENDANCE DURÉE & CYCLES', "TREND: DAUER UND TAKTE"));
+              s += secTitle(364, L3('SYSTEEMSTATUS','SYSTEM HEALTH','ÉTAT DU SYSTÈME', "ANLAGENZUSTAND"));
 
               /* ROW 1: Header */
               var copHeaderItems = [
@@ -906,9 +906,9 @@ cards:
                     s += '</g>';
                   }
                 });
-                s += T(hX[0], tY+tH-2, (LANG==='nl'?'dag':FR('day')), {a:'middle', s:7, w:800, f:TH.sub});
-                s += T(hX[1], tY+tH-2, (LANG==='nl'?'week':FR('week')), {a:'middle', s:7, w:800, f:TH.sub});
-                s += T(hX[2], tY+tH-2, (LANG==='nl'?'maand':FR('month')), {a:'middle', s:7, w:800, f:TH.sub});
+                s += T(hX[0], tY+tH-2, (LANG==='nl'?'dag':(LANG==='de'?"Tag":FR('day'))), {a:'middle', s:7, w:800, f:TH.sub});
+                s += T(hX[1], tY+tH-2, (LANG==='nl'?'week':(LANG==='de'?"Woche":FR('week'))), {a:'middle', s:7, w:800, f:TH.sub});
+                s += T(hX[2], tY+tH-2, (LANG==='nl'?'maand':(LANG==='de'?"Monat":FR('month'))), {a:'middle', s:7, w:800, f:TH.sub});
               } else {
                 s += T(W/2, tY+tH/2, t('no_cop_data'), {a:'middle', s:9, w:900, f:TH.sub});
               }
@@ -929,7 +929,7 @@ cards:
                 if (mc.stats) {
                   cardItems.push({t:'sep'});
                   if (hasN(mc.stats.n_samples)) cardItems.push({t:'kv', k:t('r_samples'), v:String(mc.stats.n_samples), c:TH.sub});
-                  if (hasN(mc.stats.cop_min) && hasN(mc.stats.cop_max)) cardItems.push({t:'kv', k:L3('Bereik','Range','Plage'), v:fmt1(mc.stats.cop_min)+'–'+fmt1(mc.stats.cop_max), c:TH.text});
+                  if (hasN(mc.stats.cop_min) && hasN(mc.stats.cop_max)) cardItems.push({t:'kv', k:L3('Bereik','Range','Plage', "Bereich"), v:fmt1(mc.stats.cop_min)+'–'+fmt1(mc.stats.cop_max), c:TH.text});
                   if (hasN(mc.stats.cop_p10) && hasN(mc.stats.cop_p90)) cardItems.push({t:'kv', k:'p10–p90', v:fmt1(mc.stats.cop_p10)+'–'+fmt1(mc.stats.cop_p90), c:TH.text});
                 }
                 var cardPop = popAttr({title:MODE_ICON[mk]+' '+MODE_SHORT(mk), items:cardItems});
@@ -977,7 +977,7 @@ cards:
               s += '<g '+combPop+' style="cursor:pointer;">';
               s += '<rect x="'+cxComb+'" y="'+cyComb+'" width="'+CW+'" height="'+cardH+'" rx="8" fill="'+TH.bg2+'" stroke="'+TH.border+'" stroke-width="1"/>';
               s += '<text x="'+(cxComb+6)+'" y="'+(cyComb+14)+'" font-size="10">⚡</text>';
-              s += T(cxComb+22, cyComb+13, L3('COMB','COMB','GLOB.'), {s:7, w:900, f:TH.sub});
+              s += T(cxComb+22, cyComb+13, L3('COMB','COMB','GLOB.', "GESAMT"), {s:7, w:900, f:TH.sub});
               s += T(cxComb+6, cyComb+34, fmt1(copComb), {s:16, w:900, f:TH.accent, halo:1});
               s += '</g>';
 
@@ -1061,7 +1061,7 @@ cards:
               }
               
               s += T(cPadL, cY+cPadT-3, 'm', {s:6.5, w:900, f:TH.text});
-              s += T(cPadL+cPlotW, cY+cPadT-3, (LANG==='nl'?'cycli':FR('cycles')), {a:'end', s:6.5, w:900, f:TH.purple});
+              s += T(cPadL+cPlotW, cY+cPadT-3, (LANG==='nl'?'cycli':(LANG==='de'?"Takte":FR('cycles'))), {a:'end', s:6.5, w:900, f:TH.purple});
               s += gridParts + tgtParts + barsParts;
               if (sub.length >= 2) {
                 s += '<path d="'+linePath+'" fill="none" stroke="'+TH.purple+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>';
@@ -1076,9 +1076,9 @@ cards:
               
               var legY = cY+cH-2;
               s += '<rect x="'+cPadL+'" y="'+(legY-6)+'" width="8" height="6" rx="1" fill="'+TH.green+'"/>';
-              s += T(cPadL+11, legY-1, (LANG==='nl'?'duur':FR('duration')), {s:6.5, w:800, f:TH.sub});
+              s += T(cPadL+11, legY-1, (LANG==='nl'?'duur':(LANG==='de'?"Dauer":FR('duration'))), {s:6.5, w:800, f:TH.sub});
               s += '<circle cx="'+(cPadL+70)+'" cy="'+(legY-3)+'" r="2.5" fill="'+TH.purple+'"/>';
-              s += T(cPadL+76, legY-1, (LANG==='nl'?'cycli':FR('cycles')), {s:6.5, w:800, f:TH.sub});
+              s += T(cPadL+76, legY-1, (LANG==='nl'?'cycli':(LANG==='de'?"Takte":FR('cycles'))), {s:6.5, w:800, f:TH.sub});
 
               /* ROW 5: Strip */
               var sY = 376, stripH = 40;
@@ -1090,7 +1090,7 @@ cards:
                 {lbl:t('buh_impact'), val:buhRt, txt:(hasN(buhRt)?fmtMin(buhRt/60):'—'), col:TH.buh,
                   items:[{t:'hl', k:t('buh_impact'), v:(hasN(buhRt)?fmtMin(buhRt/60):'—'), c:TH.buh},{t:'sep'},{t:'kv',k:'Seconds',v:(hasN(buhRt)?String(Math.round(buhRt)):'—'),c:TH.text}]},
                 {lbl:t('defrost_n'), val:defrCnt, txt:(hasN(defrCnt)?Math.round(defrCnt)+'×':'—'), col:TH.defrost,
-                  items:[{t:'hl', k:t('defrost_n'), v:(hasN(defrCnt)?Math.round(defrCnt)+'×':'—'), c:TH.defrost},{t:'sep'},{t:'kv',k:FR('Last 7d'),v:'—',c:TH.sub}]}
+                  items:[{t:'hl', k:t('defrost_n'), v:(hasN(defrCnt)?Math.round(defrCnt)+'×':'—'), c:TH.defrost},{t:'sep'},{t:'kv',k:(LANG==='de'?"Letzte 7 Tage":FR('Last 7d')),v:'—',c:TH.sub}]}
               ];
               var sw = (W - P*2 - 3*3) / 4;
               for (var j=0; j<4; j++) {
@@ -1107,22 +1107,22 @@ cards:
               /* ROW 6: Insight */
               var insight = null;
               if (hasN(modeData.heating.day) && dsRef !== null && modeData.heating.day < dsRef * 0.85) {
-                insight = {bad:true, text:(LANG==='nl'?'COP heating '+fmt1(modeData.heating.day)+' onder datasheet':FR('COP heating ')+fmt1(modeData.heating.day)+FR(' below datasheet')),
+                insight = {bad:true, text:(LANG==='nl'?'COP heating '+fmt1(modeData.heating.day)+' onder datasheet':(LANG==='de'?"COP Heizen ":FR('COP heating '))+fmt1(modeData.heating.day)+(LANG==='de'?" unter Datenblattwert":FR(' below datasheet'))),
                   items:[{t:'hl', k:'Heating COP', v:fmt1(modeData.heating.day), c:TH.red},{t:'kv',k:'Ref',v:fmt1(dsRef),c:TH.sub}]};
               } else if (hasN(degr) && degr < -8) {
-                insight = {bad:true, text:(LANG==='nl'?'COP daalt '+degr.toFixed(1)+'% week':FR('COP dropping ')+degr.toFixed(1)+FR('% week')),
+                insight = {bad:true, text:(LANG==='nl'?'COP daalt '+degr.toFixed(1)+'% week':(LANG==='de'?"COP sinkt um ":FR('COP dropping '))+degr.toFixed(1)+(LANG==='de'?" % pro Woche":FR('% week'))),
                   items:[{t:'hl', k:'Week trend', v:degr.toFixed(1)+'%', c:TH.red},{t:'kv',k:'Threshold',v:'-8%',c:TH.sub}]};
               } else if (cntVals.some(function(v){ return v > targetCycles * 1.5; })) {
-                insight = {bad:true, text:(LANG==='nl'?'Te veel cycli (doel '+targetCycles+')':FR('Too many cycles (target ')+targetCycles+')'),
+                insight = {bad:true, text:(LANG==='nl'?'Te veel cycli (doel '+targetCycles+')':(LANG==='de'?"Zu viele Takte (Ziel ":FR('Too many cycles (target '))+targetCycles+')'),
                   items:[{t:'hl', k:'Peak cycles', v:String(Math.max.apply(null, cntVals)), c:TH.red},{t:'kv',k:'Target',v:String(targetCycles),c:TH.sub}]};
               } else if (hasN(spf) && spf >= 3.5) {
-                insight = {bad:false, text:(LANG==='nl'?'SPF '+fmt1(spf)+' ruim boven doel':FR('SPF ')+fmt1(spf)+FR(' well above target')),
+                insight = {bad:false, text:(LANG==='nl'?'SPF '+fmt1(spf)+' ruim boven doel':(LANG==='de'?"SPF ":FR('SPF '))+fmt1(spf)+(LANG==='de'?" deutlich über Ziel":FR(' well above target'))),
                   items:[{t:'hl', k:'SPF', v:fmt1(spf), c:TH.green},{t:'kv',k:'Target',v:'≥3.5',c:TH.sub}]};
               } else if (hasN(copToday) && dsRef !== null && copToday > dsRef) {
-                insight = {bad:false, text:(LANG==='nl'?'COP boven datasheet referentie':FR('COP above datasheet reference')),
+                insight = {bad:false, text:(LANG==='nl'?'COP boven datasheet referentie':(LANG==='de'?"COP über Datenblattwert":FR('COP above datasheet reference'))),
                   items:[{t:'hl', k:'COP', v:fmt1(copToday), c:TH.green},{t:'kv',k:'Ref',v:fmt1(dsRef),c:TH.sub}]};
               } else {
-                insight = {bad:false, text:(LANG==='nl'?'Systeem presteert normaal':FR('System performing normally')),
+                insight = {bad:false, text:(LANG==='nl'?'Systeem presteert normaal':(LANG==='de'?"Anlage arbeitet normal":FR('System performing normally'))),
                   items:[{t:'hl', k:'COP', v:fmt1(copToday), c:TH.green}]};
               }
               var insPop = popAttr({title:(insight.bad?'⚠️ ':'✅ ')+insight.text, items:insight.items});
@@ -1140,7 +1140,7 @@ cards:
               var wkey = 'w'+winSize;
               var cls = String(winSize)===activeWin ? ' pa-view-active' : '';
               if(sub.length === 0){
-                return '<div class="pa-view'+cls+'" data-win="'+winSize+'"><div class="pa-empty">⏳ '+(LANG==='nl'?'Geen data':FR('No data'))+'</div></div>';
+                return '<div class="pa-view'+cls+'" data-win="'+winSize+'"><div class="pa-empty">⏳ '+(LANG==='nl'?'Geen data':(LANG==='de'?"Keine Daten":FR('No data')))+'</div></div>';
               }
               var wTotCycles = sub.reduce(function(a,d){ return a + d.cycles; }, 0);
               var wAvgQ = (function(){ var q = sub.filter(function(d){ return d.quality_avg !== null; }); return q.length>0 ? q.reduce(function(a,d){ return a+d.quality_avg; },0)/q.length : null; })();
@@ -1158,31 +1158,31 @@ cards:
                 var idx = avg<20?0:avg<60?1:avg<180?2:3;
                 distCounts[idx] += rd.cycles;
               });
-              var insightIcon='📊', insightText=(LANG==='nl'?'Onvoldoende data':FR('Insufficient data')), insightCol=TH.sub, insightBg='rgba(128,128,128,0.08)';
+              var insightIcon='📊', insightText=(LANG==='nl'?'Onvoldoende data':(LANG==='de'?"Zu wenige Daten":FR('Insufficient data'))), insightCol=TH.sub, insightBg='rgba(128,128,128,0.08)';
               if(distCounts[0] >= 3 && distCounts[0] >= distCounts[2]){
-                insightIcon='🚨'; insightText=distCounts[0]+(LANG==='nl'?' cycli in PENDEL zone':FR(' cycles in PENDULUM zone'));
+                insightIcon='🚨'; insightText=distCounts[0]+(LANG==='nl'?' cycli in PENDEL zone':(LANG==='de'?" Takte im KURZTAKTBEREICH":FR(' cycles in PENDULUM zone')));
                 insightCol=TH.red; insightBg='rgba(198,40,40,0.10)';
               } else if(distCounts[2] >= 3 && distCounts[0] <= 1){
-                insightIcon='✅'; insightText=distCounts[2]+(LANG==='nl'?' cycli in IDEAAL zone':FR(' cycles in IDEAL zone'));
+                insightIcon='✅'; insightText=distCounts[2]+(LANG==='nl'?' cycli in IDEAAL zone':(LANG==='de'?" Takte im IDEALBEREICH":FR(' cycles in IDEAL zone')));
                 insightCol=TH.green; insightBg='rgba(46,125,50,0.10)';
               } else if(wAvgQ !== null && wAvgQ >= 70){
-                insightIcon='⭐'; insightText=(LANG==='nl'?'Gemiddelde kwaliteit ':FR('Average quality '))+vI(wAvgQ)+'%';
+                insightIcon='⭐'; insightText=(LANG==='nl'?'Gemiddelde kwaliteit ':(LANG==='de'?"Ø Qualität ":FR('Average quality ')))+vI(wAvgQ)+'%';
                 insightCol=TH.green; insightBg='rgba(46,125,50,0.08)';
               } else if(wAvgQ !== null && wAvgQ < 40){
-                insightIcon='⚠️'; insightText=(LANG==='nl'?'Gemiddelde kwaliteit laag (':FR('Average quality low ('))+vI(wAvgQ)+'%)';
+                insightIcon='⚠️'; insightText=(LANG==='nl'?'Gemiddelde kwaliteit laag (':(LANG==='de'?"Niedrige Ø Qualität (":FR('Average quality low (')))+vI(wAvgQ)+'%)';
                 insightCol=TH.red; insightBg='rgba(198,40,40,0.08)';
               } else if(trendD !== null && trendD > 5){
-                insightIcon='📈'; insightText=(LANG==='nl'?'Kwaliteit stijgt (+':FR('Quality rising (+'))+vI(trendD)+'%)';
+                insightIcon='📈'; insightText=(LANG==='nl'?'Kwaliteit stijgt (+':(LANG==='de'?"Qualität steigt (+":FR('Quality rising (+')))+vI(trendD)+'%)';
                 insightCol=TH.green; insightBg='rgba(46,125,50,0.08)';
               } else if(trendD !== null && trendD < -5){
-                insightIcon='📉'; insightText=(LANG==='nl'?'Kwaliteit daalt (':FR('Quality dropping ('))+vI(trendD)+'%)';
+                insightIcon='📉'; insightText=(LANG==='nl'?'Kwaliteit daalt (':(LANG==='de'?"Qualität sinkt (":FR('Quality dropping (')))+vI(trendD)+'%)';
                 insightCol=TH.orange; insightBg='rgba(230,81,0,0.08)';
               } else if(wTotCycles > 0){
-                insightIcon='🎯'; insightText=wTotCycles+(LANG==='nl'?' cycli over ':FR(' cycles over '))+sub.length+'d · Ø '+fmtMin(wAvgDur);
+                insightIcon='🎯'; insightText=wTotCycles+(LANG==='nl'?' cycli over ':(LANG==='de'?" Takte über ":FR(' cycles over ')))+sub.length+'d · Ø '+fmtMin(wAvgDur);
                 insightCol=TH.text; insightBg='rgba(21,101,192,0.08)';
               }
               var copHdrVal = getState(resolveEntity('cop_today'));
-              var hd = function(tab, title, right){ return '<div class="pa-hdr" data-tab-hdr="'+tab+'"><span>'+title+'</span><span class="pa-hdr-right">'+right+' · '+sub.length+(LANG==='fr'?' j':'d')+'</span></div>'; };
+              var hd = function(tab, title, right){ return '<div class="pa-hdr" data-tab-hdr="'+tab+'"><span>'+title+'</span><span class="pa-hdr-right">'+right+' · '+sub.length+(LANG==='fr'?' j':(LANG==='de'?"T":'d'))+'</span></div>'; };
               var hdrs = hd('dist', t('hdr_dist'), wTotCycles+'× · Ø '+fmtMin(wAvgDur))
                        + hd('scatter', t('hdr_scatter'), t('cnt_perday'))
                        + hd('cop', t('hdr_cop'), 'COP '+fmt1(copHdrVal));
@@ -1202,15 +1202,15 @@ cards:
               return '<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:9px;background:'+bg+';border:1px solid '+color+'55;font-size:0.68em;font-weight:900;color:'+color+';white-space:nowrap;line-height:1.2;"><span style="width:6px;height:6px;border-radius:50%;background:'+color+';flex-shrink:0;"></span>'+label+'</span>';
             };
             var legendDist = '<div class="pa-legend" data-tab-leg="dist">'
-              + chip(TH.red, DARK?'rgba(239,83,80,0.10)':'#FFEBEE', (LANG==='nl'?'PENDEL <20m':FR('PENDULUM <20m')))
-              + chip(TH.orange, DARK?'rgba(255,167,38,0.10)':'#FFF3E0', L3('KORT 20-60m','SHORT 20-60m','COURT 20-60 min'))
-              + chip(TH.green, DARK?'rgba(102,187,106,0.10)':'#E8F5E9', L3('GOED 60-180m','GOOD 60-180m','BON 60-180 min'))
-              + chip(TH.blue, DARK?'rgba(66,165,245,0.10)':'#E3F2FD', L3('LANG >180m','LONG >180m','LONG >180 min'))
+              + chip(TH.red, DARK?'rgba(239,83,80,0.10)':'#FFEBEE', (LANG==='nl'?'PENDEL <20m':(LANG==='de'?"KURZTAKT <20 min":FR('PENDULUM <20m'))))
+              + chip(TH.orange, DARK?'rgba(255,167,38,0.10)':'#FFF3E0', L3('KORT 20-60m','SHORT 20-60m','COURT 20-60 min', "KURZ 20–60 min"))
+              + chip(TH.green, DARK?'rgba(102,187,106,0.10)':'#E8F5E9', L3('GOED 60-180m','GOOD 60-180m','BON 60-180 min', "GUT 60–180 min"))
+              + chip(TH.blue, DARK?'rgba(66,165,245,0.10)':'#E3F2FD', L3('LANG >180m','LONG >180m','LONG >180 min', "LANG >180 min"))
               + '</div>';
             var legendScatter = '<div class="pa-legend" data-tab-leg="scatter">'
-              + chip(TH.red, DARK?'rgba(239,83,80,0.10)':'#FFEBEE', '🚨 '+L3('pendel','pendulum','trop court'))
-              + chip(TH.orange, DARK?'rgba(255,167,38,0.10)':'#FFF3E0', '⚠️ '+L3('gemengd','mixed','mixte'))
-              + chip(TH.green, DARK?'rgba(102,187,106,0.10)':'#E8F5E9', '✅ '+L3('ideaal','ideal','idéal'))
+              + chip(TH.red, DARK?'rgba(239,83,80,0.10)':'#FFEBEE', '🚨 '+L3('pendel','pendulum','trop court', "häufiges Takten"))
+              + chip(TH.orange, DARK?'rgba(255,167,38,0.10)':'#FFF3E0', '⚠️ '+L3('gemengd','mixed','mixte', "gemischt"))
+              + chip(TH.green, DARK?'rgba(102,187,106,0.10)':'#E8F5E9', '✅ '+L3('ideaal','ideal','idéal', "ideal"))
               + '</div>';
             var tabDefs = [{id:'dist', label:t('tab_dist')}, {id:'scatter', label:t('tab_scatter')}, {id:'cop', label:t('tab_cop')}];
             var tabBar = '<div class="pa-tabbar">';
@@ -1223,7 +1223,7 @@ cards:
             var winGroup = '<div class="pa-win-group">';
             [7,15,30].forEach(function(w){
               var act = (String(w) === activeWin) ? ' pa-active' : '';
-              winGroup += '<div class="pa-win-btn'+act+'" data-pa-action="win" data-pa-arg="'+w+'">'+w+(LANG==='fr'?' j':'d')+'</div>';
+              winGroup += '<div class="pa-win-btn'+act+'" data-pa-action="win" data-pa-arg="'+w+'">'+w+(LANG==='fr'?' j':(LANG==='de'?"T":'d'))+'</div>';
             });
             winGroup += '</div>';
             var actions = '<div class="pa-actions">' + winGroup + '</div>';

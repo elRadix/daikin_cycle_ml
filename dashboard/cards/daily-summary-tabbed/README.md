@@ -1,6 +1,6 @@
 # Daily summary (tabbed) — YAML card
 
-Per-day data in five tabs (overview, quality, cycles, duration, events) over 7, 15 or 30 days, with pop-ups. English, Dutch and French, dark mode.
+Per-day data in five tabs (overview, quality, cycles, duration, events) over 7, 15 or 30 days, with pop-ups. English, Dutch, French and German, dark mode.
 
 > **Native alternative:** the [Daily summary card](../daikin-daily-summary-card/README.md) has the same tabs and more, without YAML.
 
@@ -75,14 +75,14 @@ The variables are in the header of the card (the first button-card,
 
 | Variable | Default | Values | Effect |
 |---|---|---|---|
-| `lang_override` | `''` | `''`, `en`, `nl`, `fr` | Force the language; empty = HA UI language, then the integration language, then English |
+| `lang_override` | `''` | `''`, `en`, `nl`, `fr`, `de` | Force the language; empty = HA UI language, then the integration language, then English |
 | `theme_override` | `auto` | `auto`, `light`, `dark` | `auto` follows the Home Assistant dark mode |
 | `show_help` | `true` | `true`, `false` | Show the hint / explanation notes |
 | `default_tab` | `overview` | `overview`, `quality`, `cycles`, `duration`, `events` | Tab shown first |
 | `default_window` | `7` | `7`, `15`, `30` | Days shown first |
 | `chart_height` | `280` | pixels | Chart height |
 
-Language: English, Dutch or French; without `lang_override` the HA UI
+Language: English, Dutch, French or German; without `lang_override` the HA UI
 language, then the integration language (`configured_language`), then
 English. Numbers use the decimal separator of your HA number format.
 Theme: one palette for all cards, dark backgrounds and light text in dark

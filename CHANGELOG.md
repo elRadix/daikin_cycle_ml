@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Add German to all five native and seven YAML dashboard cards, including automatic language selection and manual overrides.
+- Add German translations for Home Assistant setup, options, entities, repairs, actions and errors.
 - Add the opt-in Adoption Observatory dashboard and daily collection of public Home Assistant and GitHub aggregate counts (#1105). This does not add telemetry to DCM or change HACS releases.
 
 ### Fixed

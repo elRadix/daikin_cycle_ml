@@ -28,7 +28,7 @@ cards:
   # --- HEADER: the same for every Daikin Cycle ML card (#427) ---
   - type: custom:button-card
     variables: &dcm
-      lang_override: ''         # '' = auto (HA language, then integration language) | en | nl | fr
+      lang_override: ''         # '' = auto (HA language, then integration language) | en | nl | fr | de
       theme_override: auto      # auto (follows the HA dark mode) | light | dark
       show_help: true           # false = hide the explanation notes
       default_tab: overview     # overview | quality | cycles | duration | events
@@ -69,10 +69,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr'];
+            var LS = ['en', 'nl', 'fr', 'de'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -125,8 +125,8 @@ cards:
           })();
           /* DCM-COMMON-END */
           return DCM.header("📅",
-            {en: "Daily summary", nl: "Dagoverzicht", fr: "Résumé quotidien"},
-            {en: "Cycles · duration · quality · events", nl: "Cycli · duur · kwaliteit · events", fr: "Cycles · durée · qualité · événements"});
+            {de: "Tageszusammenfassung", en: "Daily summary", nl: "Dagoverzicht", fr: "Résumé quotidien"},
+            {de: "Takte · Dauer · Qualität · Ereignisse", en: "Cycles · duration · quality · events", nl: "Cycli · duur · kwaliteit · events", fr: "Cycles · durée · qualité · événements"});
         ]]]
   - type: custom:button-card
     variables: *dcm
@@ -225,10 +225,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr'];
+            var LS = ['en', 'nl', 'fr', 'de'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -295,24 +295,24 @@ cards:
             var cfgLangOvr = String(CFG.lang_override || '').toLowerCase();
 
             var REGISTRY = {
-              daily_summary:       ['daily_summary_recent','recent_dagoverzicht','resume_des_derniers_jours'],
-              hp_specs:            ['hp_specs','wp_specs','caracteristiques_de_la_pac'],
-              cycle_state:         ['cycle_state','cyclus_status','etat_du_cycle'],
-              current_cycle:       ['current_cycle','huidige_cyclus','cycle_en_cours'],
-              last_cycle:          ['last_cycle','laatste_cyclus','dernier_cycle'],
-              starts_today:        ['compressor_starts_today','compressorstarts_vandaag','demarrages_compresseur_aujourd_hui'],
-              runtime_buh:         ['runtime_buh_today','buh_bedrijfstijd_vandaag','marche_appoint_aujourd_hui'],
-              runtime_compressor:  ['runtime_compressor_today','compressorbedrijfstijd_vandaag','marche_compresseur_aujourd_hui'],
-              defrost_count:       ['defrost_count_today','ontdooiingen_vandaag','degivrages_aujourd_hui'],
-              defrost_duration:    ['defrost_duration_today','ontdooiingsduur_vandaag','duree_de_degivrage_aujourd_hui'],
-              duty_cycle:          ['duty_cycle_today','duty_cycle_vandaag','taux_de_marche_aujourd_hui'],
-              cop_today:           ['cop_today','cop_vandaag','cop_chauffage_du_jour'],
-              cycles_today:        ['cycles_today','cycli_vandaag','cycles_aujourd_hui'],
-              source_health:       ['source_health','bron_gezondheid','fraicheur_de_la_source'],
-              quality_today:       ['quality_today','kwaliteit_vandaag','qualite_du_jour'],
-              hybrid_mode:         ['hybrid_mode','mode_hybride'],
-              boiler_contribution: ['boiler_contribution_today_pct','part_de_la_chaudiere_aujourd_hui'],
-              boiler_efficiency:   ['boiler_efficiency_cop','rendement_chaudiere_cop']
+              daily_summary:       ['daily_summary_recent','recent_dagoverzicht','resume_des_derniers_jours','letzte_tageszusammenfassungen'],
+              hp_specs:            ['hp_specs','wp_specs','caracteristiques_de_la_pac','technische_daten_der_warmepumpe'],
+              cycle_state:         ['cycle_state','cyclus_status','etat_du_cycle','taktstatus'],
+              current_cycle:       ['current_cycle','huidige_cyclus','cycle_en_cours','aktueller_takt'],
+              last_cycle:          ['last_cycle','laatste_cyclus','dernier_cycle','letzter_takt'],
+              starts_today:        ['compressor_starts_today','compressorstarts_vandaag','demarrages_compresseur_aujourd_hui','verdichterstarts_heute'],
+              runtime_buh:         ['runtime_buh_today','buh_bedrijfstijd_vandaag','marche_appoint_aujourd_hui','heizstablaufzeit_heute'],
+              runtime_compressor:  ['runtime_compressor_today','compressorbedrijfstijd_vandaag','marche_compresseur_aujourd_hui','verdichterlaufzeit_heute'],
+              defrost_count:       ['defrost_count_today','ontdooiingen_vandaag','degivrages_aujourd_hui','abtauvorgange_heute'],
+              defrost_duration:    ['defrost_duration_today','ontdooiingsduur_vandaag','duree_de_degivrage_aujourd_hui','abtaudauer_heute'],
+              duty_cycle:          ['duty_cycle_today','duty_cycle_vandaag','taux_de_marche_aujourd_hui','einschaltdauer_heute_in_prozent'],
+              cop_today:           ['cop_today','cop_vandaag','cop_chauffage_du_jour','cop_heute'],
+              cycles_today:        ['cycles_today','cycli_vandaag','cycles_aujourd_hui','takte_heute'],
+              source_health:       ['source_health','bron_gezondheid','fraicheur_de_la_source','zustand_der_datenquelle'],
+              quality_today:       ['quality_today','kwaliteit_vandaag','qualite_du_jour','taktqualitat_heute'],
+              hybrid_mode:         ['hybrid_mode','mode_hybride','hybridbetrieb'],
+              boiler_contribution: ['boiler_contribution_today_pct','part_de_la_chaudiere_aujourd_hui','anteil_des_heizkessels_heute_in_prozent'],
+              boiler_efficiency:   ['boiler_efficiency_cop','rendement_chaudiere_cop','wirkungsgrad_des_heizkessels_cop']
             };
             var _DCM_TK = {"daily_summary_recent":"daily_summary_recent","hp_specs":"hp_specs","cycle_state":"cycle_state","current_cycle":"current_cycle","last_cycle":"last_cycle","compressor_starts_today":"compressor_starts_today","runtime_buh_today":"runtime_buh_today","runtime_compressor_today":"runtime_compressor_today","defrost_count_today":"defrost_count_today","defrost_duration_today":"defrost_duration_today","duty_cycle_today":"duty_cycle_today","cop_today":"cop_today","cycles_today":"cycles_today","source_health":"source_health","quality_today":"quality_today","hybrid_mode":"hybrid_mode","boiler_contribution_today_pct":"boiler_contribution_today_pct","boiler_efficiency_cop":"boiler_efficiency_cop"}; /* #347 entity resolver: en suffix -> translation_key */
             var resolveEntity = function(role){
@@ -359,18 +359,18 @@ cards:
             var attr = function(id,n,d){ try{ if(!id)return d; var a=states[id] && states[id].attributes; if(!a)return d; var v=a[n]; if(v===undefined||v===null||String(v)==='None')return d; return v; } catch(e){ return d; } };
             var aN = function(id,n,d){ var v=attr(id,n,null); if(v===null)return d; var x=parseFloat(v); return isNaN(x)?d:x; };
             var weekday = function(iso){ if(!iso) return ''; try{ var d = new Date(iso + 'T12:00:00'); return ['zo','ma','di','wo','do','vr','za'][d.getDay()]; }catch(e){ return ''; } };
-            var weekdayEn = function(iso){ if(!iso) return ''; try{ var d = new Date(iso + 'T12:00:00'); return (LANG==='fr'?['dim','lun','mar','mer','jeu','ven','sam']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])[d.getDay()]; }catch(e){ return ''; } };
+            var weekdayEn = function(iso){ if(!iso) return ''; try{ var d = new Date(iso + 'T12:00:00'); return (LANG==='fr'?['dim','lun','mar','mer','jeu','ven','sam']:(LANG==='de'?["So","Mo","Di","Mi","Do","Fr","Sa"]:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']))[d.getDay()]; }catch(e){ return ''; } };
             var fmtDay = function(iso){ if(!iso) return '—'; var p=String(iso).split('-'); return p.length>=3 ? p[2]+'/'+p[1] : iso; };
             var fmtBigMin = function(m){
               if(!hasV(m)) return '—'; var n = Number(m);
-              if(n >= 1440) return Math.round(n/1440)+(LANG==='fr'?' j':'d');
+              if(n >= 1440) return Math.round(n/1440)+(LANG==='fr'?' j':(LANG==='de'?"T":'d'));
               if(n >= 120) return Math.round(n/60)+'h';
               if(n >= 60) return (n/60).toFixed(1).replace('.', _DEC)+'h';
               return Math.round(n)+'m';
             };
             var fmtBigHours = function(h){
               if(!hasV(h)) return '—'; var n = Number(h);
-              if(n >= 24*7) return Math.round(n/24)+(LANG==='fr'?' j':'d');
+              if(n >= 24*7) return Math.round(n/24)+(LANG==='fr'?' j':(LANG==='de'?"T":'d'));
               if(n >= 24) return Math.round(n)+'h';
               if(n >= 10) return n.toFixed(0)+'h';
               if(n >= 1) return n.toFixed(1).replace('.', _DEC)+'h';
@@ -400,71 +400,71 @@ cards:
             var FRO=function(o){ if(typeof o==='string') return Object.prototype.hasOwnProperty.call(FRM,o)?FRM[o]:o; if(o&&typeof o==='object'){ var r=Array.isArray(o)?[]:{}; for(var k in o){ r[k]=FRO(o[k]); } return r; } return o; };
 
             var I18N = {
-              tab_overview:{nl:'📊 OVERZICHT', en:'📊 OVERVIEW'},
-              tab_quality: {nl:'⭐ KWALITEIT', en:'⭐ QUALITY'},
-              tab_cycles:  {nl:'🔄 CYCLI',     en:'🔄 CYCLES'},
-              tab_duration:{nl:'⏱️ DUUR',      en:'⏱️ DURATION'},
-              tab_events:  {nl:'⚡ EVENTS',    en:'⚡ EVENTS'},
-              best:  {nl:'Beste dag', en:'Best day'},
-              worst: {nl:'Slechtste dag', en:'Worst day'},
-              qual_chart:  {nl:'Kwaliteit per dag', en:'Quality per day'},
-              cycles_chart:{nl:'Cycli per dag', en:'Cycles per day'},
-              dur_chart:   {nl:'Duur per dag', en:'Duration per day'},
-              ev_chart:    {nl:'Events per dag', en:'Event counts per day'},
-              ev_ratio:    {nl:'Event-ratio per dag', en:'Event ratio per day'},
-              q_good: {nl:'≥70 goed', en:'≥70 good'},
-              q_mid:  {nl:'40-70 midden', en:'40-70 mid'},
-              q_low:  {nl:'<40 laag', en:'<40 low'},
-              leg_heat: {nl:'Verwarming', en:'Heating'},
-              leg_dhw:  {nl:'DHW', en:'DHW'},
-              leg_cool: {nl:'Koeling', en:'Cooling'},
-              leg_buh:  {nl:'BUH', en:'BUH'},
-              leg_defr: {nl:'Defrost', en:'Defrost'},
-              no_data:  {nl:'Geen data', en:'No data'},
-              n_overview:{nl:'💡 Tik op een element voor details', en:'💡 Tap an item for details'},
-              n_quality: {nl:'💡 Tik op een punt of stat voor dag-details', en:'💡 Tap a dot or stat for day details'},
-              n_cycles:  {nl:'💡 Cyclus = continue compressor-run · <15m = inefficiënt pendelen · >48u = veiligheidslimiet', en:'💡 Cycle = continuous compressor run · <15m = inefficient cycling · >48h = safety limit'},
-              n_duration:{nl:'💡 Duur = totale compressor-runtime per dag · splits per modus · ⚠ = geclipt', en:'💡 Duration = total compressor runtime per day · split per mode · ⚠ = clipped'},
-              n_events:  {nl:'💡 Ratio = events per cyclus × 100 · groen = nominaal (15%) · rood = verhoogd (35%)', en:'💡 Ratio = events per cycle × 100 · green = nominal (15%) · red = elevated (35%)'},
-              r_quality: {nl:'Kwaliteit', en:'Quality'},
-              r_cycles:  {nl:'Cycli', en:'Cycles'},
-              r_avgdur:  {nl:'Ø duur', en:'Ø duration'},
-              r_avgdur2: {nl:'Gem duur', en:'Avg duration'},
-              r_maxdur:  {nl:'Langste dag', en:'Longest day'},
-              r_totaldur:{nl:'Totale duur', en:'Total runtime'},
-              r_buh:     {nl:'⚡ BUH', en:'⚡ BUH'},
-              r_defrost: {nl:'❄ Defrost', en:'❄ Defrost'},
-              r_avgq:    {nl:'Gem kwaliteit', en:'Avg quality'},
-              r_total:   {nl:'Totaal', en:'Total'},
-              r_sum:     {nl:'Som', en:'Sum'},
-              r_avgday:  {nl:'Gem/dag', en:'Avg/day'},
-              r_maxday:  {nl:'Max dag', en:'Max day'},
-              r_avgcyc:  {nl:'Ø/cyclus', en:'Ø/cycle'},
-              r_cap:     {nl:'Y-as max', en:'Y-axis max'},
-              r_starts:  {nl:'Starts vandaag', en:'Starts today'},
-              r_days_good:{nl:'Goede dagen', en:'Good days'},
-              r_days_mid:{nl:'Midden dagen', en:'Mid days'},
-              r_days_low:{nl:'Slechte dagen', en:'Low days'},
-              r_totalbuh:{nl:'Tot BUH', en:'Total BUH'},
-              r_totaldef:{nl:'Tot defrost', en:'Total defrost'},
-              r_avgratio:{nl:'Gem ratio', en:'Avg ratio'},
-              r_lastdef: {nl:'Laatste defrost', en:'Last defrost'},
-              r_duty:    {nl:'Bedrijfstijd', en:'Duty'},
-              r_range:   {nl:'Periode', en:'Range'},
-              r_worst:   {nl:'Slechtste dag', en:'Worst day'},
-              r_best:    {nl:'Beste dag', en:'Best day'},
-              r_mode:    {nl:'Modus', en:'Mode'},
-              r_n_days:  {nl:'Dagen', en:'Days'},
-              r_span:    {nl:'Tijdsduur', en:'Span'},
-              p_modes:   {nl:'MODI', en:'MODES'},
-              p_step:    {nl:'Step', en:'Step'},
-              p_energy:  {nl:'Energie', en:'Energy'},
-              p_band:    {nl:'Band', en:'Band'},
-              p_runtime: {nl:'Runtime', en:'Runtime'},
-              p_elapsed: {nl:'Verstreken', en:'Elapsed'},
-              hybrid_mode: {nl:'Modus', en:'Mode'},
-              boiler_contrib: {nl:'Bijdrage', en:'Contribution'},
-              boiler_cop: {nl:'Boiler COP', en:'Boiler COP'}
+              tab_overview:{nl:'📊 OVERZICHT', de: "📊 ÜBERSICHT", en:'📊 OVERVIEW'},
+              tab_quality: {nl:'⭐ KWALITEIT', de: "⭐ QUALITÄT", en:'⭐ QUALITY'},
+              tab_cycles:  {nl:'🔄 CYCLI',     de: "🔄 TAKTE", en:'🔄 CYCLES'},
+              tab_duration:{nl:'⏱️ DUUR',      de: "⏱️ DAUER", en:'⏱️ DURATION'},
+              tab_events:  {nl:'⚡ EVENTS',    de: "⚡ EREIGNISSE", en:'⚡ EVENTS'},
+              best:  {nl:'Beste dag', de: "Bester Tag", en:'Best day'},
+              worst: {nl:'Slechtste dag', de: "Schlechtester Tag", en:'Worst day'},
+              qual_chart:  {nl:'Kwaliteit per dag', de: "Qualität pro Tag", en:'Quality per day'},
+              cycles_chart:{nl:'Cycli per dag', de: "Takte pro Tag", en:'Cycles per day'},
+              dur_chart:   {nl:'Duur per dag', de: "Dauer pro Tag", en:'Duration per day'},
+              ev_chart:    {nl:'Events per dag', de: "Ereignisse pro Tag", en:'Event counts per day'},
+              ev_ratio:    {nl:'Event-ratio per dag', de: "Ereignisquote pro Tag", en:'Event ratio per day'},
+              q_good: {nl:'≥70 goed', de: "≥70 gut", en:'≥70 good'},
+              q_mid:  {nl:'40-70 midden', de: "40–70 mittel", en:'40-70 mid'},
+              q_low:  {nl:'<40 laag', de: "<40 niedrig", en:'<40 low'},
+              leg_heat: {nl:'Verwarming', de: "Heizen", en:'Heating'},
+              leg_dhw:  {nl:'DHW', de: "WW", en:'DHW'},
+              leg_cool: {nl:'Koeling', de: "Kühlen", en:'Cooling'},
+              leg_buh:  {nl:'BUH', de: "Heizstab", en:'BUH'},
+              leg_defr: {nl:'Defrost', de: "Abtauung", en:'Defrost'},
+              no_data:  {nl:'Geen data', de: "Keine Daten", en:'No data'},
+              n_overview:{nl:'💡 Tik op een element voor details', de: "💡 Tippe für Details auf einen Eintrag", en:'💡 Tap an item for details'},
+              n_quality: {nl:'💡 Tik op een punt of stat voor dag-details', de: "💡 Tippe für Tagesdetails auf einen Punkt oder Wert", en:'💡 Tap a dot or stat for day details'},
+              n_cycles:  {nl:'💡 Cyclus = continue compressor-run · <15m = inefficiënt pendelen · >48u = veiligheidslimiet', de: "💡 Takt = durchgehender Verdichterlauf · <15 min = ineffizient · >48 h = Sicherheitsgrenze", en:'💡 Cycle = continuous compressor run · <15m = inefficient cycling · >48h = safety limit'},
+              n_duration:{nl:'💡 Duur = totale compressor-runtime per dag · splits per modus · ⚠ = geclipt', de: "💡 Dauer = tägliche Verdichterlaufzeit je Betriebsart · ⚠ = begrenzt", en:'💡 Duration = total compressor runtime per day · split per mode · ⚠ = clipped'},
+              n_events:  {nl:'💡 Ratio = events per cyclus × 100 · groen = nominaal (15%) · rood = verhoogd (35%)', de: "💡 Quote = Ereignisse je Takt × 100 · grün = normal (15 %) · rot = erhöht (35 %)", en:'💡 Ratio = events per cycle × 100 · green = nominal (15%) · red = elevated (35%)'},
+              r_quality: {nl:'Kwaliteit', de: "Qualität", en:'Quality'},
+              r_cycles:  {nl:'Cycli', de: "Takte", en:'Cycles'},
+              r_avgdur:  {nl:'Ø duur', de: "Ø Dauer", en:'Ø duration'},
+              r_avgdur2: {nl:'Gem duur', de: "Ø Dauer", en:'Avg duration'},
+              r_maxdur:  {nl:'Langste dag', de: "Längster Tag", en:'Longest day'},
+              r_totaldur:{nl:'Totale duur', de: "Gesamtlaufzeit", en:'Total runtime'},
+              r_buh:     {nl:'⚡ BUH', de: "⚡ Heizstab", en:'⚡ BUH'},
+              r_defrost: {nl:'❄ Defrost', de: "❄ Abtauung", en:'❄ Defrost'},
+              r_avgq:    {nl:'Gem kwaliteit', de: "Ø Qualität", en:'Avg quality'},
+              r_total:   {nl:'Totaal', de: "Gesamt", en:'Total'},
+              r_sum:     {nl:'Som', de: "Summe", en:'Sum'},
+              r_avgday:  {nl:'Gem/dag', de: "Ø pro Tag", en:'Avg/day'},
+              r_maxday:  {nl:'Max dag', de: "Tagesmaximum", en:'Max day'},
+              r_avgcyc:  {nl:'Ø/cyclus', de: "Ø/Takt", en:'Ø/cycle'},
+              r_cap:     {nl:'Y-as max', de: "Maximum Y-Achse", en:'Y-axis max'},
+              r_starts:  {nl:'Starts vandaag', de: "Starts heute", en:'Starts today'},
+              r_days_good:{nl:'Goede dagen', de: "Gute Tage", en:'Good days'},
+              r_days_mid:{nl:'Midden dagen', de: "Mittlere Tage", en:'Mid days'},
+              r_days_low:{nl:'Slechte dagen', de: "Schwache Tage", en:'Low days'},
+              r_totalbuh:{nl:'Tot BUH', de: "Heizstab gesamt", en:'Total BUH'},
+              r_totaldef:{nl:'Tot defrost', de: "Abtauung gesamt", en:'Total defrost'},
+              r_avgratio:{nl:'Gem ratio', de: "Ø Quote", en:'Avg ratio'},
+              r_lastdef: {nl:'Laatste defrost', de: "Letzte Abtauung", en:'Last defrost'},
+              r_duty:    {nl:'Bedrijfstijd', de: "Einschaltdauer", en:'Duty'},
+              r_range:   {nl:'Periode', de: "Bereich", en:'Range'},
+              r_worst:   {nl:'Slechtste dag', de: "Schlechtester Tag", en:'Worst day'},
+              r_best:    {nl:'Beste dag', de: "Bester Tag", en:'Best day'},
+              r_mode:    {nl:'Modus', de: "Betriebsart", en:'Mode'},
+              r_n_days:  {nl:'Dagen', de: "Tage", en:'Days'},
+              r_span:    {nl:'Tijdsduur', de: "Zeitraum", en:'Span'},
+              p_modes:   {nl:'MODI', de: "BETRIEBSARTEN", en:'MODES'},
+              p_step:    {nl:'Step', de: "Schritt", en:'Step'},
+              p_energy:  {nl:'Energie', de: "Energie", en:'Energy'},
+              p_band:    {nl:'Band', de: "Bereich", en:'Band'},
+              p_runtime: {nl:'Runtime', de: "Laufzeit", en:'Runtime'},
+              p_elapsed: {nl:'Verstreken', de: "Dauer", en:'Elapsed'},
+              hybrid_mode: {nl:'Modus', de: "Betriebsart", en:'Mode'},
+              boiler_contrib: {nl:'Bijdrage', de: "Anteil", en:'Contribution'},
+              boiler_cop: {nl:'Boiler COP', de: "Kessel-COP", en:'Boiler COP'}
             };
             var t = function(k){ var e=I18N[k]; if(!e) return k; if(LANG==='fr') return e.fr || FR(e.en || e.nl); return e[LANG] || e.en || e.nl; };
             var wd = function(iso){ return LANG==='nl' ? weekday(iso) : weekdayEn(iso); };
@@ -506,7 +506,7 @@ cards:
                     }
                   }
                   if (payload.modes && payload.modes.length) {
-                    html += '<div class="pa-popup-sep"></div><div class="pa-popup-mhdr">' + (LANG==='nl'?'MODI':FR('MODES')) + '</div><div class="pa-popup-modes">';
+                    html += '<div class="pa-popup-sep"></div><div class="pa-popup-mhdr">' + (LANG==='nl'?'MODI':(LANG==='de'?"BETRIEBSARTEN":FR('MODES'))) + '</div><div class="pa-popup-modes">';
                     for (var mi = 0; mi < payload.modes.length; mi++) {
                       var md = payload.modes[mi];
                       var qStr = (md.q === null || md.q === undefined) ? '—' : md.q;
@@ -650,9 +650,9 @@ cards:
                 { k:t('r_defrost'),  v:String(d.defrost||0), c:(d.defrost>0?'#1976D2':'var(--disabled-text-color, #94a3b8)') }
               ];
               var modes = [];
-              var mmap = { heating:{ic:'🔥', col:C.heating, nm:(LANG==='nl'?'Verwarming':FR('Heating'))},
-                           dhw:{ic:'🚿', col:C.dhw, nm:FR('DHW')},
-                           cooling:{ic:'🧊', col:C.cooling, nm:(LANG==='nl'?'Koeling':FR('Cooling'))} };
+              var mmap = { heating:{ic:'🔥', col:C.heating, nm:(LANG==='nl'?'Verwarming':(LANG==='de'?"Heizen":FR('Heating')))},
+                           dhw:{ic:'🚿', col:C.dhw, nm:(LANG==='de'?"WW":FR('DHW'))},
+                           cooling:{ic:'🧊', col:C.cooling, nm:(LANG==='nl'?'Koeling':(LANG==='de'?"Kühlen":FR('Cooling')))} };
               Object.keys(d.modes).forEach(function(mk){
                 var m = d.modes[mk];
                 if (m.cycles > 0) {
@@ -759,7 +759,7 @@ cards:
                 ],
                 modes: [
                   { icon:'🔥', col:C.heating, name:t('leg_heat'), cycles:modeTotals.heating, dur:fmtBigMin(modeDurs.heating), q:'—', qc:'var(--disabled-text-color, #94a3b8)' },
-                  { icon:'🚿', col:C.dhw,    name:FR('DHW'),          cycles:modeTotals.dhw,    dur:fmtBigMin(modeDurs.dhw),    q:'—', qc:'var(--disabled-text-color, #94a3b8)' },
+                  { icon:'🚿', col:C.dhw,    name:(LANG==='de'?"WW":FR('DHW')),          cycles:modeTotals.dhw,    dur:fmtBigMin(modeDurs.dhw),    q:'—', qc:'var(--disabled-text-color, #94a3b8)' },
                   { icon:'🧊', col:C.cooling, name:t('leg_cool'), cycles:modeTotals.cooling, dur:fmtBigMin(modeDurs.cooling), q:'—', qc:'var(--disabled-text-color, #94a3b8)' }
                 ]
               });
@@ -778,7 +778,7 @@ cards:
               h += '<div class="pa-hero-ring">'+ringSvg+'</div>';
               h += '</div>';
               h += '<div class="pa-hero-foot">';
-              h += '<span class="pa-hero-stat">'+String(wTotCycles)+(LANG==='nl'?' cycli · ':' cycles · ')+fmtBigHours(wHours)+'</span>';
+              h += '<span class="pa-hero-stat">'+String(wTotCycles)+(LANG==='nl'?' cycli · ':(LANG==='de'?" Takte · ":' cycles · '))+fmtBigHours(wHours)+'</span>';
               h += '<span class="pa-hero-dates">'+fmtDay(sub[0].day)+' → '+fmtDay(sub[sub.length-1].day)+'</span>';
               h += '</div>';
               if (barHtml) h += '<div class="pa-hero-split">'+barHtml+'</div>';
@@ -803,7 +803,7 @@ cards:
               }
 
               h += '<div class="pa-block">';
-              h += '<div class="pa-block-hdr"><span>📈 '+(LANG==='nl'?'Trends':FR('Trends'))+'</span><span>'+sub.length+(LANG==='fr'?' j':'d')+'</span></div>';
+              h += '<div class="pa-block-hdr"><span>📈 '+(LANG==='nl'?'Trends':(LANG==='de'?"Trends":FR('Trends')))+'</span><span>'+sub.length+(LANG==='fr'?' j':(LANG==='de'?"T":'d'))+'</span></div>';
               h += buildSpark(sub);
               h += '</div>';
               return h;
@@ -814,13 +814,13 @@ cards:
               var panW = 143, panGap = 15;
               var panH = 48;
               var data = [
-                { title:(LANG==='nl'?'KWALITEIT':FR('QUALITY')), color:C.quality, bg:CBG.quality,
+                { title:(LANG==='nl'?'KWALITEIT':(LANG==='de'?"QUALITÄT":FR('QUALITY'))), color:C.quality, bg:CBG.quality,
                   data:sub.map(function(d){ return d.quality_avg; }), yMin:0, yMax:100,
                   fmt:function(v){ return Math.round(v)+'%'; } },
-                { title:(LANG==='nl'?'CYCLI/DAG':FR('CYCLES/DAY')), color:C.heating, bg:CBG.heating,
+                { title:(LANG==='nl'?'CYCLI/DAG':(LANG==='de'?"TAKTE/TAG":FR('CYCLES/DAY'))), color:C.heating, bg:CBG.heating,
                   data:sub.map(function(d){ return d.cycles; }), yMin:0, yMax:null,
                   fmt:function(v){ return String(Math.round(v)); } },
-                { title:(LANG==='nl'?'DUUR/DAG':FR('DURATION/DAY')), color:C.cooling, bg:CBG.cooling,
+                { title:(LANG==='nl'?'DUUR/DAG':(LANG==='de'?"DAUER/TAG":FR('DURATION/DAY'))), color:C.cooling, bg:CBG.cooling,
                   data:sub.map(function(d){ return d.dur_min/60; }), yMin:0, yMax:null,
                   fmt:function(v){ return v<10 ? v.toFixed(1).replace('.', _DEC)+'h' : Math.round(v)+'h'; } }
               ];
@@ -1121,31 +1121,31 @@ cards:
               var dutyCol = dutyBand === 'nominal' ? QGOOD : (dutyBand === 'low' ? 'var(--primary-color, #0097E0)' : (dutyBand === 'high' ? QMID : (dutyBand === 'saturated' ? QLOW : 'var(--disabled-text-color, #94a3b8)')));
               var buhCol = buhSec > 0 ? C.buh : 'var(--disabled-text-color, #94a3b8)';
               var defCol = defCnt > 0 ? C.defrost : 'var(--disabled-text-color, #94a3b8)';
-              var dutyLabel = dutyBand === 'nominal' ? (LANG==='nl'?'nominaal':FR('nominal'))
-                            : dutyBand === 'low' ? (LANG==='nl'?'laag':FR('low'))
-                            : dutyBand === 'high' ? (LANG==='nl'?'hoog':FR('high'))
-                            : dutyBand === 'saturated' ? (LANG==='nl'?'verzadigd':(LANG==='fr'?'saturé':'saturated')) : '—';
+              var dutyLabel = dutyBand === 'nominal' ? (LANG==='nl'?'nominaal':(LANG==='de'?"normal":FR('nominal')))
+                            : dutyBand === 'low' ? (LANG==='nl'?'laag':(LANG==='de'?"niedrig":FR('low')))
+                            : dutyBand === 'high' ? (LANG==='nl'?'hoog':(LANG==='de'?"hoch":FR('high')))
+                            : dutyBand === 'saturated' ? (LANG==='nl'?'verzadigd':(LANG==='fr'?'saturé':(LANG==='de'?"ausgelastet":'saturated'))) : '—';
 
               var buhPid = registerPayload({
-                title: '⚡ BUH · '+(LANG==='nl'?'vandaag':FR('today')),
+                title: '⚡ BUH · '+(LANG==='nl'?'vandaag':(LANG==='de'?"Heute":FR('today'))),
                 items: [
                   { k:t('r_totaldur'), v:fmtSec(buhSec), hl:true },
                   { k:t('p_step')+' 1', v:fmtSec(buhS1) },
                   { k:t('p_step')+' 2', v:fmtSec(buhS2) },
                   { k:t('p_energy'), v:v1(buhKwh)+' kWh', c:C.buh },
-                  { k:t('r_span'), v:(LANG==='nl'?'Sinds 00:00':FR('Since midnight')) }
+                  { k:t('r_span'), v:(LANG==='nl'?'Sinds 00:00':(LANG==='de'?"Seit Mitternacht":FR('Since midnight'))) }
                 ]
               });
               var defPid = registerPayload({
-                title: '❄ '+FR('Defrost')+' · '+(LANG==='nl'?'vandaag':FR('today')),
+                title: '❄ '+(LANG==='de'?"Abtauung":FR('Defrost'))+' · '+(LANG==='nl'?'vandaag':(LANG==='de'?"Heute":FR('today'))),
                 items: [
                   { k:t('r_cycles'), v:defCnt+'×', c:C.defrost, hl:true },
                   { k:t('r_avgdur2'), v:fmtSec(defAvg) },
-                  { k:t('r_lastdef'), v:(defLast>0?fmtSec(Date.now()/1000-defLast)+' '+(LANG==='nl'?'geleden':FR('ago')):'—') }
+                  { k:t('r_lastdef'), v:(defLast>0?fmtSec(Date.now()/1000-defLast)+' '+(LANG==='nl'?'geleden':(LANG==='de'?"vor":FR('ago'))):'—') }
                 ]
               });
               var dutyPid = registerPayload({
-                title: '⚙ '+t('r_duty')+' · '+(LANG==='nl'?'vandaag':FR('today')),
+                title: '⚙ '+t('r_duty')+' · '+(LANG==='nl'?'vandaag':(LANG==='de'?"Heute":FR('today'))),
                 items: [
                   { k:t('r_duty'), v:v1(dutyPct)+'%', c:dutyCol, hl:true },
                   { k:t('p_band'), v:dutyLabel, c:dutyCol },
@@ -1154,7 +1154,7 @@ cards:
                 ]
               });
               var startsPid = registerPayload({
-                title: '🔄 '+(LANG==='nl'?'Starts':FR('Starts')),
+                title: '🔄 '+(LANG==='nl'?'Starts':(LANG==='de'?"Starts":FR('Starts'))),
                 items: [
                   { k:t('r_starts'), v:String(startsT), hl:true }
                 ]
@@ -1171,18 +1171,18 @@ cards:
               var buhSub = (buhS1>0||buhS2>0) ? ('S1 '+fmtSec(buhS1)+' · S2 '+fmtSec(buhS2)) : '—';
               var defSub = defCnt > 0 ? ('Ø '+fmtSec(defAvg)) : '—';
               var today = '<div class="pa-block">';
-              today += '<div class="pa-block-hdr"><span>🔥 '+(LANG==='nl'?'Vandaag':FR('Today'))+'</span><span>live</span></div>';
+              today += '<div class="pa-block-hdr"><span>🔥 '+(LANG==='nl'?'Vandaag':(LANG==='de'?"Heute":FR('Today')))+'</span><span>live</span></div>';
               today += '<div class="pa-event-tiles">';
-              today += tile('⚡', FR('BUH'), fmtSec(buhSec), buhSub + ' · ' + v1(buhKwh)+' kWh', buhCol, buhPid);
-              today += tile('❄', FR('Defrost'), defCnt+'×', defSub, defCol, defPid);
+              today += tile('⚡', (LANG==='de'?"Heizstab":FR('BUH')), fmtSec(buhSec), buhSub + ' · ' + v1(buhKwh)+' kWh', buhCol, buhPid);
+              today += tile('❄', (LANG==='de'?"Abtauung":FR('Defrost')), defCnt+'×', defSub, defCol, defPid);
               today += tile('⚙', t('r_duty'), v1(dutyPct)+'%', dutyLabel, dutyCol, dutyPid);
-              today += tile('🔄', FR('Starts'), String(startsT), LANG==='nl'?'vandaag':FR('today'), startsT > 0 ? 'var(--secondary-text-color, #1565C0)' : 'var(--disabled-text-color, #94a3b8)', startsPid);
+              today += tile('🔄', (LANG==='de'?"Starts":FR('Starts')), String(startsT), LANG==='nl'?'vandaag':(LANG==='de'?"Heute":FR('today')), startsT > 0 ? 'var(--secondary-text-color, #1565C0)' : 'var(--disabled-text-color, #94a3b8)', startsPid);
               if (IS_HYBRID) {
                 var boilerPct = BOILER_CONTRIB ? (parseFloat((states[BOILER_CONTRIB] || {}).state) || 0) : 0;
                 var boilerCop = BOILER_EFF ? (parseFloat((states[BOILER_EFF] || {}).state) || 0) : 0;
                 var boilerMode = HYBRID_MODE ? String((states[HYBRID_MODE] || {}).state) : 'Hybrid';
                 var bPid = registerPayload({
-                  title: '🔥 ' + t('hybrid_mode') + ' · ' + (LANG==='nl'?'vandaag':FR('today')),
+                  title: '🔥 ' + t('hybrid_mode') + ' · ' + (LANG==='nl'?'vandaag':(LANG==='de'?"Heute":FR('today'))),
                   items: [
                     { k:t('hybrid_mode'), v:boilerMode, hl:true, c:'#E65100' },
                     { k:t('boiler_contrib'), v:v1(boilerPct)+'%' },
@@ -1335,7 +1335,7 @@ cards:
                 var diffS = nowS - defLast;
                 if (diffS < 3600) lastDefStr = Math.round(diffS/60)+'m';
                 else if (diffS < 86400) lastDefStr = Math.round(diffS/3600)+'h';
-                else lastDefStr = Math.round(diffS/86400)+(LANG==='fr'?' j':'d');
+                else lastDefStr = Math.round(diffS/86400)+(LANG==='fr'?' j':(LANG==='de'?"T":'d'));
               }
               var stats = statStrip([
                 {l:t('r_totalbuh'), v:String(totB), c:C.buh},
@@ -1373,7 +1373,7 @@ cards:
               var q = buildQuality(sub);
               h += '<div class="tab-pane" data-tab-pane="quality">';
               h += '<div class="pa-block">';
-              h += '<div class="pa-block-hdr"><span>⭐ '+t('qual_chart')+'</span><span>'+sub.length+(LANG==='fr'?' j':'d')+'</span></div>';
+              h += '<div class="pa-block-hdr"><span>⭐ '+t('qual_chart')+'</span><span>'+sub.length+(LANG==='fr'?' j':(LANG==='de'?"T":'d'))+'</span></div>';
               h += q.chart;
               h += q.stats;
               h += chipRow([
@@ -1387,7 +1387,7 @@ cards:
               var c = buildCycles(sub);
               h += '<div class="tab-pane" data-tab-pane="cycles">';
               h += '<div class="pa-block">';
-              h += '<div class="pa-block-hdr"><span>🔄 '+t('cycles_chart')+'</span><span>'+sub.length+(LANG==='fr'?' j':'d')+'</span></div>';
+              h += '<div class="pa-block-hdr"><span>🔄 '+t('cycles_chart')+'</span><span>'+sub.length+(LANG==='fr'?' j':(LANG==='de'?"T":'d'))+'</span></div>';
               h += c.chart;
               h += c.stats;
               h += chipRow([
@@ -1401,7 +1401,7 @@ cards:
               var du = buildDuration(sub);
               h += '<div class="tab-pane" data-tab-pane="duration">';
               h += '<div class="pa-block">';
-              h += '<div class="pa-block-hdr"><span>⏱️ '+t('dur_chart')+'</span><span>'+sub.length+(LANG==='fr'?' j':'d')+'</span></div>';
+              h += '<div class="pa-block-hdr"><span>⏱️ '+t('dur_chart')+'</span><span>'+sub.length+(LANG==='fr'?' j':(LANG==='de'?"T":'d'))+'</span></div>';
               h += du.chart;
               h += du.stats;
               h += chipRow([
@@ -1416,7 +1416,7 @@ cards:
               h += '<div class="tab-pane" data-tab-pane="events">';
               h += ev.today;
               h += '<div class="pa-block">';
-              h += '<div class="pa-block-hdr"><span>📊 '+t('ev_chart')+'</span><span>'+sub.length+(LANG==='fr'?' j':'d')+'</span></div>';
+              h += '<div class="pa-block-hdr"><span>📊 '+t('ev_chart')+'</span><span>'+sub.length+(LANG==='fr'?' j':(LANG==='de'?"T":'d'))+'</span></div>';
               h += ev.counts;
               var evChips = [];
               if (ev.hasB) evChips.push({col:C.buh, bg:CBG.buh, label:'⚡ '+t('leg_buh')});
@@ -1425,7 +1425,7 @@ cards:
               h += chipRow(evChips, '');
               h += '</div>';
               h += '<div class="pa-block">';
-              h += '<div class="pa-block-hdr"><span>📈 '+t('ev_ratio')+'</span><span>% '+(LANG==='nl'?'van cycli':FR('of cycles'))+'</span></div>';
+              h += '<div class="pa-block-hdr"><span>📈 '+t('ev_ratio')+'</span><span>% '+(LANG==='nl'?'van cycli':(LANG==='de'?"der Takte":FR('of cycles')))+'</span></div>';
               h += ev.ratio;
               h += ev.stats;
               h += chipRow([
@@ -1459,7 +1459,7 @@ cards:
             var winGroup = '<div class="pa-win-group">';
             [7,15,30].forEach(function(w){
               var act = (String(w) === activeWin) ? ' pa-active' : '';
-              winGroup += '<div class="pa-win-btn'+act+'" data-pa-action="win" data-pa-arg="'+w+'">'+w+(LANG==='fr'?' j':'d')+'</div>';
+              winGroup += '<div class="pa-win-btn'+act+'" data-pa-action="win" data-pa-arg="'+w+'">'+w+(LANG==='fr'?' j':(LANG==='de'?"T":'d'))+'</div>';
             });
             winGroup += '</div>';
             var actions = '<div class="pa-actions">'+winGroup+'</div>';

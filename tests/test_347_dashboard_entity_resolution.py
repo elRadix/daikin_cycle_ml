@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CARDS = sorted((ROOT / "dashboard/cards").glob("*/*.yaml"))
 COMP = ROOT / "custom_components/daikin_cycle_ml"
 PREF = "daikin_cycle_ml_"
-LANGS = ("en", "nl", "fr")
+LANGS = ("en", "nl", "fr", "de")
 TR = {
     lang: json.loads((COMP / f"translations/{lang}.json").read_text(encoding="utf-8"))[
         "entity"
@@ -51,12 +51,12 @@ def _oid(lang: str, plat: str, key: str) -> str:
 
 
 def _expected() -> dict[str, list[str]]:
-    """EN entity_id -> [translation_key, nl object_id, fr object_id]."""
+    """EN entity_id -> [translation_key, nl object_id, fr object_id, de object_id]."""
     out = {}
     for plat in ("sensor", "binary_sensor"):
         for key in TR["en"][plat]:
             out[f"{plat}.{_oid('en', plat, key)}"] = [
-                key, _oid("nl", plat, key), _oid("fr", plat, key),
+                key, _oid("nl", plat, key), _oid("fr", plat, key), _oid("de", plat, key),
             ]
     return out
 
@@ -99,8 +99,8 @@ def test_alias_tables_match_translations(card: Path):
     for raw in re.findall(r"var _dcmA = (\{.*?\});\n", src):
         for eid, val in json.loads(raw).items():
             assert eid in EXPECTED, eid
-            k, nl, fr = EXPECTED[eid]
-            assert val == [k, nl[len(PREF):], fr[len(PREF):]] or val == [k, nl, fr], eid
+            k, nl, fr, de = EXPECTED[eid]
+            assert val == [k, nl, fr, de], eid
     for raw in re.findall(r"var _DCM_TK = (\{.*?\});", src):
         for slug, key in json.loads(raw).items():
             eid = f"sensor.{PREF}{slug}"
@@ -111,8 +111,8 @@ def test_alias_tables_match_translations(card: Path):
             eid = f"sensor.{PREF}{lst[0]}"
             if eid not in EXPECTED:
                 continue
-            _k, nl, fr = EXPECTED[eid]
-            assert nl[len(PREF):] in lst and fr[len(PREF):] in lst, lst
+            _k, nl, fr, de = EXPECTED[eid]
+            assert all(name[len(PREF):] in lst for name in (nl, fr, de)), lst
 
 
 def test_dcm_resolver_alias_format_is_full_object_id():
@@ -120,7 +120,7 @@ def test_dcm_resolver_alias_format_is_full_object_id():
     for card in CARDS:
         for raw in re.findall(r"var _dcmA = (\{.*?\});\n", _src(card)):
             for val in json.loads(raw).values():
-                assert val[1].startswith(PREF) and val[2].startswith(PREF)
+                assert all(name.startswith(PREF) for name in val[1:])
 
 
 # --------------------------------------------------------------------------
@@ -241,8 +241,8 @@ const res = [];
 for (const body of D.blocks) {
   const en = render(body, D.scen.en, false);
   const r = { en_ok: !/THROW:/.test(en) };
-  for (const k of ['nl', 'fr', 'renamed']) r[k] = norm(render(body, D.scen[k], false), D.maps[k]) === en;
-  for (const k of ['nl', 'fr']) r[k + '_noreg'] = norm(render(body, D.scen[k], true), D.maps[k]) === en;
+  for (const k of ['nl', 'fr', 'de', 'renamed']) r[k] = norm(render(body, D.scen[k], false), D.maps[k]) === en;
+  for (const k of ['nl', 'fr', 'de']) r[k + '_noreg'] = norm(render(body, D.scen[k], true), D.maps[k]) === en;
   res.push(r);
 }
 process.stdout.write(JSON.stringify(res));
@@ -274,7 +274,7 @@ def test_js_blocks_render_identically_across_languages(card: Path):
     scen = {k: _scenario(k) for k in LANGS}
     scen["renamed"] = _scenario("en", renamed=True)
     en_ids = list(scen["en"]["states"])
-    maps = {k: dict(zip(scen[k]["states"], en_ids)) for k in ("nl", "fr", "renamed")}
+    maps = {k: dict(zip(scen[k]["states"], en_ids)) for k in ("nl", "fr", "de", "renamed")}
     payload = json.dumps({"blocks": _js_blocks(card), "scen": scen, "maps": maps})
     proc = subprocess.run(
         ["node", "-e", NODE_RUNNER], input=payload, capture_output=True,

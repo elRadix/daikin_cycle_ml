@@ -99,7 +99,7 @@ FIXTURE_NOW = 1795093200          # the fixture's now (2026-11-19 14:00 +01:00)
 
 
 def _cases() -> dict:
-    c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr")}
+    c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr", "de")}
     c["plain"] = _case("en")                                   # datasheet only: no max heat, no speed range
     # #478: at its limit = full confirmed speed AND water > 2 K below target (34 °C)
     c["limit"] = _set(_with_profile(_case("en")), "thermal_power_live", input_rps=95, lwt_c=31.5)
@@ -175,7 +175,7 @@ def test_suffixes_match_the_other_native_card(out):
 
 def test_texts_complete_in_every_language(out):
     en = out["i18n"]["en"]
-    for lang in ("nl", "fr", "it"):
+    for lang in ("nl", "fr", "it", "de"):
         assert set(out["i18n"][lang]) == set(en), lang
         assert set(out["i18n"][lang]["src"]) == set(en["src"])
         for k, v in en.items():

@@ -1,5 +1,11 @@
 # Changelog — COP & Energy Card
 
+## [1.1.1] - 2026-12-19
+
+### Added
+
+- German follows the Home Assistant language automatically. Set `lang_override: de` to select it explicitly.
+
 ## [1.1.0] — 2026-11-19
 
 ### Changed (all cards, #427)

@@ -10,6 +10,37 @@
   const C = { good: "#3ccf7a", watch: "#ffb020", bad: "#ff4d4d", info: "#4fc3f7" };
 
   const I18N = {
+    de: {
+      house: "Gebäude: Bei {out} °C werden etwa {need} kW benötigt (Wärmeverlust {ua} W/K). Die Wärmepumpe liefert derzeit {heat} kW.",
+      title: "Leistung", sub: "Auslastung · Verdichter · COP am Nennbetriebspunkt", thermal: "Auslastung", electrical: "Elektrische Leistung",
+      compressor: "Verdichter", cop_spec: "COP im Vergleich zum Nennwert", spec: "Nennwert", outdoor: "Außen", water: "Vorlauf", heat: "Heizleistung",
+      static: "Statische Last", of_nominal: "der Nennleistung", headroom: "RESERVE", little: "WENIG RESERVE", none: "AM LIMIT",
+      room: "Bei {out} °C / {lwt} °C sind schätzungsweise noch {kw} kW Heizleistung verfügbar.",
+      room_none: "Ergänze die maximale Heizleistung für diesen Betriebspunkt im Modellprofil, um die Reserve in kW zu sehen.",
+      miss_hc: "Maximale Heizleistung unbekannt – im Modellprofil ergänzen", miss_el: "Maximale Heizleistung und Nenn-COP erforderlich", miss_f: "Drehzahlbereich noch unbekannt",
+      nearest: "Nächster Punkt: {from} · Ergänze einen Punkt näher an {out} °C / {lwt} °C",
+      v_idle: "Verdichter aus. Die Anzeigen werden beim nächsten Lauf aktualisiert.", v_defrost: "Abtauung läuft. Die Auslastung erscheint wieder im Heizbetrieb.",
+      v_no_limits: "Noch keine Grenzwerte für dieses Modell. Ergänze maximale Heizleistungen oder den Drehzahlbereich im Modellprofil.",
+      v_at_limit: "Am Limit: Trotz maximaler Drehzahl bleibt der Vorlauf mehr als 2 K unter Soll. Eine niedrigere Heizkurve erhöht verfügbare Leistung und COP.",
+      v_at_limit_buh: "Am Limit und Heizstab aktiv. Eine niedrigere Heizkurve erhöht verfügbare Leistung und COP.",
+      v_near_limit: "Hohe Last: nahe am geschätzten Maximum für diese Außen- und Wassertemperatur.",
+      v_ok_efficient: "Leistungsreserve und COP mindestens auf Nennniveau. Die Wärmepumpe arbeitet im effizienten Bereich.",
+      v_ok: "Betrieb mit Leistungsreserve.",
+      profile: "Modellprofil", profile_hint: "Werte des bei der Einrichtung gewählten Modells. Ergänzungen und Änderungen gelten für die gesamte Integration.",
+      p_out: "Außen °C", p_water: "Wasser °C", p_hmax: "Max. Heizleistung kW", p_cop: "Nenn-COP", p_src: "Quelle", add: "Punkt hinzufügen", new_hint: "Ergänze in der letzten Zeile einen Punkt aus der Leistungstabelle. Gib Außen- und Wassertemperatur sowie maximale Heizleistung und/oder COP an und wähle „Punkt hinzufügen“.",
+      rps_min: "Mindestdrehzahl", rps_max: "Höchstdrehzahl", learned_from: "aus {n} Läufen erlernt",
+      learned_hmax: "Aus Läufen bei Höchstdrehzahl erlernt", from_samples: "aus {n} Messwerten",
+      src: { datasheet: "Datenblatt", learned: "Erlernt", manual: "Anleitung", estimate: "Schätzung" }, missing: "Fehlt", reset: "Eigenen Wert entfernen",
+      saved: "Gespeichert. Gilt für die gesamte Integration.", error: "Nicht gespeichert: {msg}", not_found: "Keine Entitäten für Daikin Cycle ML gefunden.",
+      room_seen: "Hier liefert das Gerät mehr als geschätzt. Das Maximum beträgt mindestens {kw} kW.",
+      est_max: "Schätzung anhand des Daikin-Maximums ({kw} kW bei A7/W35), bei Frost geringer",
+      est_nominal: "Schätzung anhand der Nennleistung von {kw} kW, bei Frost geringer. Im Modellprofil anpassbar.",
+      seen: "Leistung über der Schätzung. Das Maximum wurde auf die aktuelle Leistung angehoben.",
+      f_seen: "Maximum = höchste bisher beobachtete Drehzahl",
+      el_est: "Schätzung (maximale Heizleistung ÷ COP)",
+      v_buh_on: "Der Heizstab ist trotz Leistungsreserve aktiv. Der Daikin-Regler entscheidet darüber. Prüfe Bivalenztemperatur, Startverzögerung, Abtauung und Notbetrieb.",
+      states: { heating: "Heizen", dhw: "Warmwasser", off: "Aus" },
+    },
     en: {
       house: "House: needs about {need} kW at {out} °C (heat loss {ua} W/K); the heat pump gives {heat} kW now.",
       title: "Performance", sub: "Capacity · compressor · COP vs rating point", thermal: "Capacity used", electrical: "Electrical power",
@@ -137,7 +168,7 @@
   };
 
   function makeFmt(lang) {
-    const loc = lang === "nl" ? "nl-NL" : lang === "fr" ? "fr-FR" : lang === "it" ? "it-IT" : "en-GB";
+    const loc = lang === "nl" ? "nl-NL" : lang === "fr" ? "fr-FR" : lang === "it" ? "it-IT" : lang === "de" ? "de-DE" : "en-GB";
     const nf = (d) => (v) => (v === null || v === undefined || !isFinite(v) ? "—"
       : Number(v).toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }));
     return { n0: nf(0), n1: nf(1), n2: nf(2), fill: (tpl, p) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => (p[k] === undefined || p[k] === null ? "—" : p[k])) };

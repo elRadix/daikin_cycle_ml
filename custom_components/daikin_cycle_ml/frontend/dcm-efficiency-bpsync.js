@@ -15,6 +15,20 @@
   "use strict";
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const T = {
+    de: {
+      house: "Verwendet die Gebäudeeinstellungen", house_lvl: "Verwendet die Gebäudeeinstellungen, nach Regelschwingungen um {n} Schritte erweitert",
+      own: "Eigene Einstellungen: {n} Abweichungen von den Gebäudeeinstellungen", own_ok: "Eigene Einstellungen stimmen mit den Gebäudeeinstellungen überein",
+      sync: "Gebäudeeinstellungen übernehmen", sync_ask: "Diese Werte in {name} schreiben?", sync_do: "Übernehmen", cancel: "Abbrechen",
+      synced: "Einstellungen in {name} gespeichert.", busy: "In Arbeit…", failed: "Unverändert: {msg}", admin: "Nur mit Administratorrechten möglich.",
+      sec_upd: "Blueprint-Updates", upd_sum: "{n} Updates verfügbar", upd_none: "alle aktuell", upd_load: "Prüfung läuft…",
+      upd_to: "Auf {v} aktualisieren", upd_ok: "{v}: aktuell", upd_old: "{have} installiert, {v} verfügbar", upd_unknown: "Version unbekannt, {v} verfügbar",
+      upd_done: "{name} auf {v} aktualisiert. Home Assistant hat die zugehörigen Automatisierungen neu geladen.", upd_admin: "Nur Administratoren können Blueprints ansehen und aktualisieren.",
+      upd_unverified: "Der installierte Blueprint konnte nicht geprüft werden. Importiere die gewünschte Datei erneut über die Blueprint-Seite von Home Assistant.",
+      upd_tip: "Bei einem Update bleiben alle Einstellungen erhalten. Neue Eingaben erhalten ihre Standardwerte.",
+      k: { cooldown_h: "Wartezeit", deadband_k: "Totband", min_offset_k: "Kleinste Verschiebung", max_offset_k: "Größte Verschiebung", min_lwt_c: "Minimale Wassertemperatur",
+        max_lwt_c: "Maximale Wassertemperatur", hysteresis_k: "Hysterese", min_on_min: "Mindestlaufzeit", min_off_min: "Mindeststillstandszeit",
+        frost_guard_c: "Frostschutz", turnover_c: "Taktgrenze", guard_hysteresis_k: "Hysterese", guard_min_hold_min: "Mindesthaltezeit" },
+    },
     en: {
       house: "Uses the house settings", house_lvl: "Uses the house settings, {n} step(s) wider after it hunted",
       own: "Own settings: {n} differ from the house settings", own_ok: "Own settings: equal to the house settings",
