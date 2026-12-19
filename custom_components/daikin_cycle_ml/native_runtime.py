@@ -23,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background
+from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background
 from .native_live import Live, Qualification
 from .native_field import Report
 from .native_managed import ConfigurationOwner
@@ -108,6 +108,11 @@ class NativeRuntime:
         self.hass, self.entry, self.tracker = hass, entry, tracker
         # Only installation adapters with independent role evidence may register.
         # No HA setting, blueprint input or dashboard request can populate this map.
+        self.function_reviews: dict[str, dict[str, Any]] = {}
+        self.guard_pause = False
+        self.reserved = False
+        self.enrolled: set[str] = set()
+        self.clear_since: float | None = None
         self.anchor = ""
         self.native_gate: dict[str, Any] = {}
         self.live = Live()
@@ -272,6 +277,12 @@ class NativeRuntime:
         profile = view["profiles"][FEATURE]
         if profile["mode"] == "act" and self.status.get("mode") == "act" and self.anchor:
             profile["effective"] = "act"
+        for key, info in self.function_reviews.items():
+            current = view["profiles"][key]
+            if info["revision"] == view["revision"]:
+                current["function"] = dict(info, state=self.status.get("functions", {}).get(key))
+                current["effective"] = native_enrollment.mode(current, current["function"]["state"])
+        view["functionAct"] = 1
         view["ownership"] = native_notice.ownership(self.status)
         view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}
         return view
@@ -296,7 +307,12 @@ class NativeRuntime:
         status["unverified"] = len(instances) - len(items)
         transfer = self.transfer
         if row and row.native:
-            profile = (await profiles.update(self.journal, cycle, items, instances, {}))[0]["profiles"][FEATURE]
+            stored: dict[str, Any] = {}
+            snapshot, _ = await profiles.update(self.journal, cycle, items, instances, {}, archive=stored)
+            self.reserved = any(key != profiles.GUARD and data.get("permit") for key, data in stored.items())
+            if stored.get(profiles.GUARD, {}).get("permit"):
+                native_enrollment.review_guard(self, cycle, stored[profiles.GUARD])
+            profile = snapshot["profiles"][FEATURE]
             try:
                 row = await native_standalone.prepare(self, cycle, profile, row, status)
             except Blocked as error:
@@ -373,15 +389,25 @@ class NativeRuntime:
             manual = self.function_ports.copy()
             ports = manual.copy()
             errors = self.live.review(self, cycle, archive, rows, {i.instance for i in items}, ports)
+            self.guard_pause = bool(archive.get(profiles.GUARD, {}).get("permit"))
+            if row and row.native and not row.autonomy and not row.command and row.phase == "restored":
+                self.inhibit = False
+            self.reserved = any(key != profiles.GUARD and data.get("permit") for key, data in archive.items())
+            await native_enrollment.prepare(self, cycle, archive, view, ports, errors,
+                                             bool(self.transfer or (row and row.autonomy) or manual))
             outcomes = await sweep(self.journal, rows, ports, time.time(),
                                    lambda: self.current() and self.function_ports == manual and not self.inhibit
                                    and not self.transfer and not (row and row.autonomy))
             outcomes.update(errors)
+            if any(rows[k]["stopping"] and value == "confirmed" for k, value in outcomes.items()):
+                self.dirty = True
             self.live.finish(outcomes)
             self.live.notify(self.hass, self.entry.entry_id, outcomes)
             status["cleanup_pending"] = self.live.cleanup.copy()
             status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
+            status["function_modes"] = {k: native_enrollment.mode(rows[k], outcomes.get(k))
+                                        for k in self.function_reviews}
             deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
             imported = sum(v["source"] == "imported" for v in rows.values())
             state = "deferred" if deferred else "imported" if imported else "ready"

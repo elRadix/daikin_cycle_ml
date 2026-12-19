@@ -17,11 +17,12 @@ from .native_background import choose, details
 from .native_device import discover_trim, enroll_trim
 from .native_autonomy import scope, Mandate, disable, eligible, enable, reconcile_stopped
 from .native_journal import digest
+from .native_profiles import GUARD
 from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
 
 COMMAND = f"{DOMAIN}/native_commission"
-PROFILE_ACTIONS = ("read_profiles", "save_profile", "undo_profile", "reset_profile")
+PROFILE_ACTIONS = ("authorize_function", "stop_function", "read_profiles", "save_profile", "undo_profile", "reset_profile")
 PLANNER = ("decline", "select_act", "select_ask", "ask_return")
 FUNCTIONS = ("function_status", "function_approve", "function_decline")
 ACTIONS = ("field_status", *FUNCTIONS, "planner_status", *PROFILE_ACTIONS, *PLANNER, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
@@ -42,6 +43,18 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             runtime.schedule()
             return result
         if action in PROFILE_ACTIONS:
+            if action == "authorize_function":
+                from .native_enrollment import grant
+                row = await runtime.journal.read()
+                # Comfort Trim may have claimed the controller since the review.
+                require(not (row and (row.autonomy or row.command)), "competing_owner")
+                msg = dict(msg, _grant=grant(runtime, msg, user))
+                result = await runtime.preferences(msg)
+                if msg["feature"] != GUARD:
+                    # Hold the controller before the next scan: a parallel Comfort Trim
+                    # start must not take it in the meantime.
+                    runtime.reserved = True
+                return result
             return await runtime.preferences(msg)
         row = await runtime.journal.read()
         if row is None or not runtime.current():
@@ -141,7 +154,7 @@ def _measured(value: Any) -> float:
     vol.Optional("revision"): vol.All(int, vol.Range(min=0)),
     vol.Optional("feature"): str,
     vol.Optional("scope"): str,
-    vol.Optional("mode"): vol.In(("off", "advise", "act")),
+    vol.Optional("mode"): vol.In(("off", "advise", "ask", "act")),
     vol.Optional("values"): dict,
     vol.Optional("feedback"): cv.entity_id,
     vol.Optional("ticket"): vol.All(str, vol.Length(min=32, max=32)),

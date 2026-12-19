@@ -146,7 +146,7 @@ async def review(runtime: Any) -> dict[str, Any]:
                                                "heating_protection", "write_budget", "waiting_for_independent_report") else "changed"
             group.update(supervised=decision([reason]), autonomous=decision([reason]))
     for name, route in runtime.live.routes.items():
-        if route.backend not in result:
+        if route.backend not in result or (field.roles.get(name) or ("",))[0].startswith("native."):
             continue
         originals = result[route.backend]["originals"]
         try:

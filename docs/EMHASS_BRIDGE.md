@@ -298,11 +298,11 @@ Thermal inertia can still cause overshoot.
    The tank plan shows electrical watts. A tank-only interval must match the
    reviewed forecast, include at least 0.1 kWh and have at least a minute left.
    Missing or mixed plans block the boost, including fallback to a local boost.
-3. In **Control**, check the imported **Smart Hot Water → Extra** profile.
-   Start with **Ask**. Use **Auto** with a single unambiguous supported
-   endpoint or choose the method below. Leave the optional entity overrides
-   empty. Check that the selected device and independent feedback channel
-   are paired with this installation.
+3. In **Control**, open **Smart Hot Water → Extra**. Use **Auto** with
+   one supported endpoint or choose the method below. On a new installation,
+   [request Automatic and review the paired device](CONTROL.md#automatic-control-by-function).
+   If a linked profile already offers Ask, use it for the first supervised trial.
+   Leave optional entity overrides empty and verify the independent feedback channel.
 4. Verify the proposed change, readback and return in **Control**. Ask needs
    separate approval for the return. Act requests restoration automatically.
    A changed plan, expired interval or lost plan also ends the request.

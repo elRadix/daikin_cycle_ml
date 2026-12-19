@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.3.0";
+  const CARD_VERSION = "1.4.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -302,6 +302,92 @@
       this.selected = this.initialFeature;
       this.replaceChildren();
     }
+    friendly(entity) {
+      // Show the device name a user knows; keep the entity id for the tooltip and details.
+      const state = this.ha?.states?.[entity];
+      return state?.attributes?.friendly_name || entity;
+    }
+    async proposal(parent, feature, language) {
+      // Native Ask: show the proposed change in plain words before it runs.
+      // Nothing is sent without Approve; the exact service call stays under Details.
+      const table = {
+        en: ["Proposed change", "Approve", "Decline", "Back to the original value", "Now", "New", "Answer before", "Technical details", "On", "Off"],
+        nl: ["Voorgestelde ingreep", "Goedkeuren", "Weigeren", "Terug naar de oorspronkelijke waarde", "Nu", "Nieuw", "Antwoord vóór", "Technische details", "Aan", "Uit"],
+        fr: ["Changement proposé", "Approuver", "Refuser", "Retour à la valeur d’origine", "Actuel", "Nouveau", "Répondre avant", "Détails techniques", "Marche", "Arrêt"],
+        it: ["Modifica proposta", "Approva", "Rifiuta", "Ritorno al valore originale", "Ora", "Nuovo", "Rispondi entro", "Dettagli tecnici", "Acceso", "Spento"]
+      };
+      const words = table[language] || table.en;
+      const make = (tag, text, css, parent = box) => {
+        const el = document.createElement(tag);
+        if (text !== undefined) el.textContent = text;
+        if (css) el.style.cssText = css;
+        parent.append(el);
+        return el;
+      };
+      const box = document.createElement("div");
+      box.dataset.functionProposal = feature;
+      box.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0;padding:12px;"
+        + "border:1px solid var(--primary-color,#05689d);border-radius:12px;background:var(--card-background-color,white)";
+      parent.append(box);
+      let offer;
+      try {
+        offer = await this.ha.callWS({type:"daikin_cycle_ml/native_commission", entry_id:this.entry,
+          action:"function_status", feature});
+      } catch (e) {
+        box.textContent = display(e.message || "no_current_proposal");
+        return;
+      }
+      const payload = offer.payload || {}, entity = payload.entity_id;
+      const state = this.ha?.states?.[entity];
+      const unit = state?.attributes?.unit_of_measurement || "";
+      const operation = String(offer.service || "").split(".")[1] || "";
+      const shown = value => {
+        if (value === undefined || value === null || value === "") return "–";
+        if (value === "on" || value === true) return words[8];
+        if (value === "off" || value === false) return words[9];
+        if (typeof value === "number" || /^-?\d+(\.\d+)?$/.test(String(value)))
+          return new Intl.NumberFormat(language, {maximumFractionDigits: 1}).format(Number(value)) + (unit ? " " + unit : "");
+        return display(String(value));
+      };
+      const after = payload.value ?? payload.option ?? payload.hvac_mode ?? payload.temperature
+        ?? payload.operation_mode ?? (operation === "turn_on" ? "on" : operation === "turn_off" ? "off" : undefined);
+      const span = "grid-column:1/-1;min-width:0;overflow-wrap:anywhere";
+      make("strong", words[0] + (offer.returning ? " · " + words[3] : ""), span);
+      const device = make("div", entity ? this.friendly(entity) : display(operation), span + ";font-size:15px");
+      if (entity) device.title = entity;
+      const change = make("div", undefined, span + ";display:flex;align-items:center;gap:12px;flex-wrap:wrap");
+      const value = (label, text, strong) => {
+        const cell = make("div", undefined, "display:grid;gap:2px", change);
+        make("small", label, "color:var(--secondary-text-color,#5f6b76)", cell);
+        make("span", text, "font-size:22px;font-weight:" + (strong ? "700" : "400"), cell);
+      };
+      value(words[4], shown(state?.state));
+      make("span", "→", "font-size:22px;color:var(--secondary-text-color,#5f6b76)", change);
+      value(words[5], shown(after), true);
+      if (Number.isFinite(offer.expires))
+        make("small", words[6] + " " + new Date(offer.expires * 1000).toLocaleTimeString(language),
+             span + ";color:var(--secondary-text-color,#5f6b76)");
+      for (const [index, action] of [[1, "function_approve"], [2, "function_decline"]]) {
+        const b = make("button", words[index], "box-sizing:border-box;min-width:0;padding:10px;border:1px solid var(--divider-color,#aaa);"
+          + "border-radius:8px;font:inherit;font-weight:600;cursor:pointer;"
+          + (index === 1 ? "background:var(--primary-color,#05689d);color:var(--text-primary-color,white);border-color:transparent"
+            : "background:var(--card-background-color,white);color:inherit"));
+        b.type = "button";
+        b.dataset.answer = action;
+        b.onclick = async () => {
+          box.querySelectorAll("button").forEach(el => { el.disabled = true; });
+          try {
+            await this.ha.callWS({type:"daikin_cycle_ml/native_commission", entry_id:this.entry,
+              action, feature, ticket:offer.ticket});
+          } finally {
+            this.load();
+          }
+        };
+      }
+      const more = make("details", undefined, span + ";color:var(--secondary-text-color,#5f6b76)");
+      make("summary", words[7], "cursor:pointer", more);
+      make("code", offer.service + " " + JSON.stringify(payload), "display:block;margin-top:6px;font-size:12px;overflow-wrap:anywhere", more);
+    }
     async load(action = "read_profiles", data = {}) {
       if (this.request || !this.entry) return;
       const token = this.request = {};
@@ -368,8 +454,11 @@
         if (!row) { field("button",w[5]).onclick = () => this.load(); return; }
         const isTrim = feature === trim, summary = review?.coordination || {};
         const policy = permissions[language] || permissions.en;
-        const canRequest = isTrim && row.source === "native" && !row.reason;
-        const modeName = value => value === "act" ? policy[1] : value === "advise" ? w[2] : w[1];
+        const canRequest = row.source === "native" && !row.reason && (isTrim || this.view.functionAct === 1);
+        const guard = feature === "learning_phase_guard";
+        // Native Ask: the same enrollment as Act, but every new change waits for an answer.
+        const canAsk = canRequest && !isTrim && !guard;
+        const modeName = value => value === "act" ? policy[1] : value === "ask" ? policy[0] : value === "advise" ? w[2] : w[1];
         const words = window.DaikinPlannerCardParts?.control?.detailText;
         const l = words?.[language] || words?.en;
         if (isTrim) add(card, "span", text[1]);
@@ -400,10 +489,11 @@
         mode.setAttribute("aria-label", "Mode");
         add(mode,"option",w[1]).value = "off";
         add(mode,"option",w[2]).value = "advise";
+        if (canAsk) add(mode,"option",policy[0]).value = "ask";
         if (canRequest) add(mode,"option",policy[1]).value = "act";
         mode.value = row.mode;
         if (this.fixedFeature) {
-          const modes = ["off", "advise", null, canRequest ? "act" : null];
+          const modes = ["off", "advise", canAsk ? "ask" : null, canRequest ? "act" : null];
           mode.hidden = true;
           const choices = add(modem, "div");
           choices.className = "pf-modes";
@@ -434,7 +524,13 @@
             fr: "Choisissez une consigne fixe. Enregistrez Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
             it: "Scegli una temperatura fissa. Salva Automatico e conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
           };
-          add(modem, "small", note[language] || note.en);
+          const guide = {
+            en: ["Save Ask or Automatic, then refresh to review the paired device and authorize this function. Ask shows each change for your approval.", "Pause new adjustments during learning. Two fresh clear readings allow them to resume."],
+            nl: ["Sla Vragen of Automatisch op en vernieuw. Controleer het gekoppelde toestel en geef deze functie toestemming. Bij Vragen keurt u elke ingreep zelf goed.", "Pauzeer nieuwe ingrepen tijdens het leren. Na twee actuele metingen zonder leerfase mag de regeling hervatten."],
+            fr: ["Enregistrez Demander ou Automatique et actualisez. Vérifiez l’appareil et autorisez cette fonction. Avec Demander, vous approuvez chaque changement.", "Suspendre les réglages pendant l’apprentissage. Deux relevés hors apprentissage autorisent la reprise."],
+            it: ["Salva Chiedi o Automatico e aggiorna. Verifica il dispositivo e autorizza la funzione. Con Chiedi approvi ogni modifica.", "Pausa durante l’apprendimento. Due letture recenti fuori dalla fase di apprendimento consentono la ripresa."]
+          };
+          add(modem, "small", isTrim ? note[language] || note.en : (guide[language] || guide.en)[guard ? 1 : 0]);
         } else add(modem, "small", w[6]);
         const basics = panel(isTrim ? text[3] : name(feature));
         const more = add(form, "details");
@@ -540,6 +636,49 @@
           }
         }
         const payload = {feature, revision, scope:row.scope};
+        if (!isTrim && (row.mode === "act" || row.mode === "ask") && row.source === "native") {
+          const actions = {
+            en: ["Authorize automatic control", "Stop automatic control", "Stopping · waiting for verified return", "Advice days", "Refresh to check readiness", "Target", "Feedback"],
+            nl: ["Automatische regeling toestaan", "Automatische regeling stoppen", "Stop aangevraagd · wacht op bevestigd herstel", "Adviesdagen", "Vernieuw om de controles te bekijken", "Doel", "Terugmelding"],
+            fr: ["Autoriser le contrôle automatique", "Arrêter le contrôle automatique", "Arrêt demandé · retour à confirmer", "Jours de conseil", "Actualisez pour vérifier", "Cible", "Retour"],
+            it: ["Autorizza il controllo automatico", "Ferma il controllo automatico", "Arresto richiesto · attesa del ripristino", "Giorni di consiglio", "Aggiorna per verificare", "Destinazione", "Riscontro"]
+          };
+          const a = actions[language] || actions.en, info = row.function || {};
+          const review = panel(name(feature), form, true);
+          form.insertBefore(review, modem);
+          for (const [label, list] of [[a[5], info.targets], [a[6], info.sensors]]) {
+            if (!list) continue;
+            const line = add(review,"small",label+" · "+list.map(e => this.friendly(e)).join(", "));
+            line.title = list.join(", ");
+          }
+          if (Number.isInteger(info.advise_days)) add(review,"small",a[3]+" · "+info.advise_days+"/"+info.need_days);
+          const states = {
+            en: ["Review and confirm this function", "Waiting for independent device reports", "Check readiness and advice history", "Another controller owns this target", "Monitoring", "Learning in progress", "Verify the target and feedback sensor", "A change waits for your answer", "Change declined"],
+            nl: ["Controleer en bevestig deze functie", "Wacht op onafhankelijke toestelmetingen", "Controleer de voorwaarden en adviesdagen", "Een andere regeling gebruikt dit doel", "Actief toezicht", "Leerfase bezig", "Controleer het doel en de terugmeldsensor", "Een ingreep wacht op uw antwoord", "Ingreep geweigerd"],
+            fr: ["Vérifiez et confirmez cette fonction", "Relevés indépendants attendus", "Vérifiez les conditions et les jours de conseil", "Une autre commande utilise cette cible", "Surveillance", "Apprentissage en cours", "Vérifiez la cible et le capteur", "Un changement attend votre réponse", "Changement refusé"],
+            it: ["Verifica e conferma la funzione", "In attesa di misure indipendenti", "Controlla i requisiti e i giorni di consiglio", "Un altro controllo usa questa destinazione", "Monitoraggio", "Apprendimento in corso", "Controlla la destinazione e il sensore", "Una modifica attende la tua risposta", "Modifica rifiutata"]
+          };
+          const pos = {awaiting_consent:0, qualification_required:1, fresh_reports_required:1,
+            waiting_for_independent_report:1, readiness_required:2, competing_owner:3, resource_in_use:3,
+            monitoring:4, idle:4, learning_paused:5, ambiguous_target:6, missing_or_ambiguous_feedback:6,
+            ask_pending:7, declined:8}[info.state];
+          add(review,"span",row.stopping ? a[2] : (states[language] || states.en)[pos] || (info.state ? display(info.state) : a[4]));
+          // The proposal comes first; it is placed synchronously and filled once read.
+          if (row.enrolled && info.state === "ask_pending") this.proposal(review, feature, language);
+          if (row.enrolled || info.ticket) {
+            const action = field("button",row.enrolled ? a[1] : a[0],review);
+            action.type = "button";
+            action.disabled = !!row.stopping;
+            action.onclick = () => row.enrolled ? this.load("stop_function",payload)
+              : this.load("authorize_function",{...payload,ticket:info.ticket});
+          }
+          if (row.enrolled) {
+            for (const control of form.querySelectorAll("input,select,button"))
+              if (!review.contains(control)) control.disabled = true;
+            field("button",w[5]).onclick = () => this.load();
+            return;
+          }
+        }
         if (row.reason === "binding_changed") {
           const reset = field("button","Start fresh with current source · Off");
           reset.onclick = () => {

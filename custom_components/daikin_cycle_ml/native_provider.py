@@ -265,6 +265,7 @@ class Provider:
         self.verify()
         auto = self.protections()
         tracker = self.runtime.tracker
+        require(not self.runtime.guard_pause, "heating_protection")
         gate = self.runtime.native_gate if self.native else tracker.summary().get("act_gate", {}).get(self.selected.automation_id, {})
         require(gate.get("allowed") is True and gate.get("gated") is True and not gate.get("grandfathered")
                 and self.selected.automation_id not in tracker.blocked()

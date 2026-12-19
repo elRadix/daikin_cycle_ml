@@ -104,10 +104,23 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
         assert len(writes) == 2 and not (await runtime.journal.read()).command
         assert not hass.states.async_entity_ids("automation")
         if backend == V2:
+            cycle = runtime.provider.cycle()
             await command("stop_unattended")
             await scan()
             assert runtime.status["phase"] == "restored", runtime.status
             assert not (await runtime.journal.read()).autonomy
+            from custom_components.daikin_cycle_ml.native_profiles import GUARD
+            attrs = dict(cycle.attributes)
+            attrs["automation"] = dict(attrs["automation"], curve_learning=True)
+            hass.states.async_set(cycle.entity_id, cycle.state, attrs)
+            await command("save_profile", **dict(edit(await command("read_profiles"), GUARD), mode="act"))
+            await scan()
+            view = await command("read_profiles")
+            guard = view["profiles"][GUARD]
+            await command("authorize_function", feature=GUARD, scope=guard["scope"],
+                          revision=view["revision"], ticket=guard["function"]["ticket"])
+            await scan()
+            assert runtime.guard_pause and len(writes) == 2
             await command("save_profile", **dict(edit(await command("read_profiles"), FEATURE), mode="off"))
             await scan()
             assert not runtime.anchor and not writes[2:]
