@@ -23,6 +23,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_P1P2_MAP, CONF_P1P2_PREFIX, CONF_SOURCE_TYPE, DOMAIN, SOURCE_TYPE_P1P2
+from .native_journal import KEY as JOURNAL_KEY
 from .native_trim_discovery import InstalledTrim, device_belongs_to
 from .storage.migration import _per_entry_db_path
 
@@ -122,7 +123,31 @@ def _record(route: dict[str, Any], item: InstalledTrim) -> str:
     return _encode({"sha256": sha256(_encode(body).encode()).hexdigest(), "record": body})
 
 
-def _compare(path: Path, expected: str, save: bool) -> str:
+# Journal phases in which the native handoff itself keeps the legacy automation off.
+HANDOFF_OFF = ("disabling", "disabled", "active", "sending", "held", "returning", "fenced", "enabling")
+
+
+def _handoff_toggle(stored: str, expected: str, journal: str | None, automation: str) -> bool:
+    """The snapshot differs only by the on/off switch the native handoff set.
+
+    A user's own toggle outside a handoff still reports a changed backup.
+    """
+    try:
+        old = json.loads(stored)["record"]
+        body = json.loads(expected)["record"]
+        _, raw = json.loads(journal or "")
+        row = json.loads(raw)
+        legacy = json.loads(row["original"])
+    except (ValueError, KeyError, TypeError):
+        return False
+    if (not isinstance(old.get("enabled"), bool) or row.get("phase") not in HANDOFF_OFF
+            or legacy.get("entity") != automation or old.get("automation") != automation):
+        return False
+    body = dict(body, enabled=old["enabled"])
+    return stored == _encode({"sha256": sha256(_encode(body).encode()).hexdigest(), "record": body})
+
+
+def _compare(path: Path, expected: str, save: bool, automation: str = "") -> str:
     """Never create a missing database, replace a row, or trust a failed read."""
     uri = path.as_uri()
     if save:
@@ -132,9 +157,12 @@ def _compare(path: Path, expected: str, save: bool) -> str:
     # Verify the committed bytes from a second, read-only connection.
     with closing(sqlite3.connect(uri + "?mode=ro", uri=True, timeout=1)) as check:
         row = check.execute("SELECT value_json FROM model_state WHERE key=?", (SHADOW_KEY,)).fetchone()
+        journal = check.execute("SELECT value_json FROM model_state WHERE key=?", (JOURNAL_KEY,)).fetchone()
     if row is None:
         return "missing"
-    return "saved" if row[0] == expected else "changed"
+    if row[0] == expected or (automation and _handoff_toggle(row[0], expected, journal and journal[0], automation)):
+        return "saved"
+    return "changed"
 
 
 async def async_shadow_status(
@@ -149,7 +177,8 @@ async def async_shadow_status(
         return "changed"
     path = _per_entry_db_path(hass, entry.entry_id)
     try:
-        status = await hass.async_add_executor_job(_compare, path, _record(route, item), save)
+        status = await hass.async_add_executor_job(_compare, path, _record(route, item), save,
+                                                   item.source.automation_id)
     except (sqlite3.Error, OSError, ValueError):
         return "unavailable"
     if (hass.states.get(cycle.entity_id) is not cycle

@@ -316,6 +316,14 @@ class NativeRuntime:
                 row = await native_standalone.prepare(self, cycle, profile, row, status)
             except Blocked as error:
                 status.update(reason=str(error))
+            if row and native_standalone.retired(row, profile):
+                # The native profile no longer asks for Act and nothing is
+                # outstanding: an installed legacy trim may take the slot.
+                capture = await async_trim_inventory(self.hass, cycles, cycle, None)
+                if isinstance(capture, InstalledTrim) and self.current():
+                    original = encode(dict(entity=capture.source.automation_id, enabled=capture.source.enabled,
+                                           config=capture.original, artifact=capture.source.blueprint.decode()))
+                    row = await self.journal.advance(row, "shadow", original=original, route="", mode="off")
         elif (row is None and any(i.feature == FEATURE for i in items)) or (
                 row and not row.removed and row.phase != "deleting"):
             capture = await async_trim_inventory(self.hass, cycles, cycle, None)
@@ -328,8 +336,13 @@ class NativeRuntime:
                     return status
             elif row:
                 return status
-        if not self.current() or self.hass.states.get(cycle.entity_id) is not cycle:
+        if not self.current():
             return status
+        if self.hass.states.get(cycle.entity_id) is not cycle:
+            # A routine sensor update during this scan proves nothing about
+            # ownership. Keep the published status and scan the newer state.
+            self.dirty = True
+            return dict(self.status)
         status["phase"] = "monitoring"
         if row:
             previous = row

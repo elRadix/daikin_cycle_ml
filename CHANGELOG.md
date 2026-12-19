@@ -52,6 +52,24 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Native Control: Stop unattended and a revoked administrator now return an
+  Ask hold, and Stop no longer pauses every native function until a restart. A
+  change to another entity no longer blocks the trim's return as a manual
+  takeover, and a signed rollback undoes a held function change without a
+  forward permit (#1351).
+- Native Control: a guard that fails right after a step is journaled no longer
+  leaves an unsent command behind; an idle native trim row gives way to an
+  installed legacy trim; a missing field sample no longer fails the scan
+  (#1351).
+- Native Control: no "Ownership could not be verified" or "trim backup changed"
+  notice for a routine sensor update or for the handoff's own switch-off, and
+  live attributes of a P1/P2 climate target no longer hold the trim cooldown
+  open (#1351).
+- Tests: `tests/test_1351_nco_review.py` replays each finding on mounted Home
+  Assistant paths; every case fails on the previous beta (#1351).
+- Tests: pin the clock in `test_1269_entity_reporting.py` so its 450 s step
+  never crosses local midnight, where the carried score correctly resets.
+
 - Disambiguate repeated local times in the EMHASS comparison history and
   remove expired power feedback from Planner without a refresh (#1331, #1332).
 

@@ -271,7 +271,12 @@ class Provider:
                 and self.selected.automation_id not in tracker.blocked()
                 and not any(time.time() - c["ts"] <= 1800 for c in tracker.state["changes"]), "readiness_or_override")
         actuator, feedback = self.states()
-        last = max(actuator.last_updated.timestamp(), feedback.last_changed.timestamp())
+        # A climate actuator's last_updated also moves on attribute-only updates
+        # (current_temperature, hvac_action). Its setpoint change shows in the
+        # readback sensor; a number actuator's state is the setpoint itself.
+        last = feedback.last_changed.timestamp()
+        if actuator.domain != "climate":
+            last = max(actuator.last_updated.timestamp(), last)
         stamp = self.now()
         changed = nc.MonotonicStamp(self.epoch, stamp.seconds - (time.time() - last))
         request = emhass_loop.current(self.hass, self.selected.entry_id)
@@ -386,8 +391,9 @@ class Provider:
         self.protections()
         self.budget(1)
         require(self.reading() and self.value() == self.wanted, "ownership_lost")
-        require(not any(c["ts"] >= self.sent_at and (c["by"] == "user" or c["entity"] != self.target
-                        or _num(str(c["new"]).removeprefix("heat/")) != self.wanted.magnitude) for c in self.runtime.tracker.state["changes"]),
+        require(not any(c["ts"] >= self.sent_at and c["entity"] == self.target
+                        and (c["by"] == "user" or _num(str(c["new"]).removeprefix("heat/")) != self.wanted.magnitude)
+                        for c in self.runtime.tracker.state["changes"]),
                 "manual_takeover")
 
     def release(self) -> ReturnPermit | None:
