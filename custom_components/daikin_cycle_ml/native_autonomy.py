@@ -222,7 +222,9 @@ class Autonomous(Provider):
             release = (requested or self.stopping() or due or settled
                        or (direction * error <= band and not holding))
             if self.mandate.ask is not None:
-                release = time.monotonic() < self.allow_return_until
+                # Ask leaves the ordinary return to the user. A stop, a revoked
+                # admin or a signed rollback (a stopping mandate) still returns.
+                release = self.stopping() or time.monotonic() < self.allow_return_until
             if release:
                 self.permit = ReturnPermit(self.binding, self.token, row.sequence, self.now(), 15, True)
 

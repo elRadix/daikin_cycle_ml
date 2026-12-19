@@ -80,6 +80,13 @@ def exclusive(runtime: Any, cycle: Any, data: dict[str, Any]) -> None:
             "binding_changed")
 
 
+def retired(row: Record, profile: dict[str, Any]) -> bool:
+    """An idle native slot whose profile no longer stages Act."""
+    wanted = profile["source"] == "native" and profile["effective"] == "advise" and profile["mode"] == "act"
+    return (row.native and not wanted and not row.autonomy and not row.command
+            and row.phase in ("shadow", "restored"))
+
+
 async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record | None,
                   status: dict[str, Any]) -> Record | None:
     """An Act preference stages a review. Only select_act can grant a mandate."""

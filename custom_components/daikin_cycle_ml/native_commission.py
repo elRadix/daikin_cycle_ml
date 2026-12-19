@@ -45,6 +45,8 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             return await runtime.preferences(msg)
         row = await runtime.journal.read()
         if row is None or not runtime.current():
+            if action == "stop_unattended":
+                runtime.inhibit = False  # Nothing enrolled here to veto.
             raise Blocked("no_verified_original")
         if action == "planner_status":
             return details(runtime, row, user)
@@ -52,7 +54,12 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             await choose(runtime, row, user, msg)
             return {"phase": "queued"}
         if action == "stop_unattended":
+            if not row.autonomy:
+                runtime.inhibit = False  # Nothing enrolled here to veto.
             await disable(runtime, row)
+            # The durable stopping mandate now holds the veto. A failed write
+            # above keeps the in-memory veto until the next stop or reload.
+            runtime.inhibit = False
             return {"phase": "queued"}
         if row.autonomy:
             if action == "reconcile_stopped":

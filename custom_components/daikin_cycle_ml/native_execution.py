@@ -150,7 +150,15 @@ class Execution:
         except sqlite3.IntegrityError:
             # The transaction rolled back. A consumed grant cannot create a new command.
             return row
-        if not permits(self.hass, row.entry, change) or not self._bound(pending) or not admitted(self.plan, request, self.source.select(), self.source.now()):
+        try:
+            still = (permits(self.hass, row.entry, change) and self._bound(pending)
+                     and admitted(self.plan, request, self.source.select(), self.source.now()))
+        except ValueError:
+            # A guard that raises after the durable claim must not strand a
+            # command that was never sent. The claim stays consumed.
+            await self.journal.advance(pending, "active", command="")
+            raise
+        if not still:
             return await self.journal.advance(pending, "active", command="")
         await self._send(p.requested.magnitude)
         return pending
@@ -189,7 +197,12 @@ class Execution:
         command = json.loads(row.command)
         command["issued"] = self.source.now().seconds
         pending = await self.journal.advance(row, "returning", sequence=reading.sequence, command=encode(command))
-        if self.source.release() != permit or not self._can_return(row, permit, reading):
+        try:
+            still = self.source.release() == permit and self._can_return(row, permit, reading)
+        except ValueError:
+            await self.journal.advance(pending, "held", command=row.command)
+            raise
+        if not still:
             return await self.journal.advance(pending, "held", command=row.command)
         await self._send(command["before"])
         return pending
