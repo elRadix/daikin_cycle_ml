@@ -1,5 +1,11 @@
 # Changelog · Performance card (native)
 
+## [1.7.3] - 2026-12-19
+
+### Added
+
+- German follows the Home Assistant language automatically. Set `language: de` to select it explicitly.
+
 ## [1.7.2] - 2026-12-06
 
 ### Fixed
