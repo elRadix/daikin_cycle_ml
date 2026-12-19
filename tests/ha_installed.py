@@ -34,7 +34,7 @@ def boot(root: Path, phase: int, release: str = ""):
                 "path": "daikin_cycle_ml/" + file.name, "input": settings})
             (root / "automations.yaml").write_text(json.dumps([installed]))
             with (root / "configuration.yaml").open("a") as stream:
-                stream.write("automation: !include automations.yaml\\n")
+                print("automation: !include automations.yaml", file=stream)
         components = root / "custom_components"
         source = Path("/work/releases") / release / "custom_components" / DOMAIN if release else current
         shutil.copytree(source, components / DOMAIN)
@@ -63,9 +63,13 @@ def boot(root: Path, phase: int, release: str = ""):
             shutil.copytree(current, target)
     marker = root / f"{phase}.json"
     assert not marker.exists()
-    process = subprocess.run([sys.executable, "-B", "-m", "homeassistant", "-c", str(root), "--skip-pip"],
+    try:
+        process = subprocess.run([sys.executable, "-B", "-m", "homeassistant", "-c", str(root), "--skip-pip"],
                    cwd=root, env=dict(os.environ, PYTHONPATH="/deps", BOOT_PHASE=str(phase), BOOT_RELEASE=release),
                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=100)
+    except subprocess.TimeoutExpired as exc:
+        print(exc.stdout, file=sys.stderr)
+        raise
     log = process.stdout
     print(log, file=sys.stderr)
     process.check_returncode()
