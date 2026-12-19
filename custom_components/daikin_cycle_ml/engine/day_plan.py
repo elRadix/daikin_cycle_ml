@@ -258,7 +258,6 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
     save = flat["cost"] - plan["cost"]
     res: dict[str, Any] = {
         "ok": True, "saving_cost": round(save, 3),
-        "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
         "compressor_heat_kwh": round(heat, 2),
         "planned_cop": round(heat / electric, 2) if electric > 0 else None,
         "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
