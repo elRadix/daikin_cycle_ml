@@ -210,7 +210,8 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
                room_c: float | None, target_c: float | None, supply_c: Callable[[float], float],
                cop_at: Callable[[float], float] | None, hp_max_kw: float,
                max_heat_kw: float | None, spare: Mapping[float, float] | None = None,
-               export_price: float | None = None, band_k: tuple[float, float] | None = None
+               export_price: float | None = None, band_k: tuple[float, float] | None = None,
+               defrost_risk: dict[float, float] | None = None
                ) -> dict[str, Any] | None:
     """The cheapest way through the hours ahead against holding the target:
     each hour costs price / COP(outdoor, supply) per kWh of heat (#643), an
@@ -252,12 +253,15 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
                      start=room_c if room_c < band[0] else target_c)
     if plan["infeasible"] or flat["infeasible"]:
         return {"ok": False, "reason": "infeasible"}
+    from .defrost_schedule import select
+    plan = select(plan, plan_p, [hours[k] for k in ks], pr, out, room_c, defrost_risk or {})
     # Each step here is one hour. Weight COP by actual modeled electrical input.
     electric = sum(plan["hp_kw"])
     heat = sum(kw * cop for kw, cop in zip(plan["hp_kw"], plan["cop"], strict=True))
     save = flat["cost"] - plan["cost"]
     res: dict[str, Any] = {
         "ok": True, "saving_cost": round(save, 3),
+        "defrost_shift": plan.get("defrost_shift"),
         "compressor_heat_kwh": round(heat, 2),
         "planned_cop": round(heat / electric, 2) if electric > 0 else None,
         "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
@@ -350,7 +354,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
     """The timeline of ``day``; ``inp`` holds the inputs the runner found
     (every key optional): prices, price_kind, export_price, solar_wh,
     measured_out, forecast_t, runs, tank_samples, dhw, house."""
-    hours = day_hours(day, tz)
+    hours = inp.get("planning_hours") or day_hours(day, tz)
     end = hours[-1] + H
     price = price_row(hours, inp.get("prices") or [], complete=inp.get("price_kind") == "dynamic")
     solar = solar_row(hours, inp.get("solar_wh") or {}) if inp.get("solar_wh") else []
@@ -374,7 +378,8 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
                         supply_c=house.get("supply_c") or (lambda o: 35.0), cop_at=house.get("cop_at"),
                         hp_max_kw=float(house.get("hp_max_kw") or 3.0), max_heat_kw=house.get("max_heat_kw"),
                         spare={float(r["ts"]): float(r["spare"]) for r in spl.get("rows") or []},
-                        export_price=inp.get("export_price"), band_k=house.get("band_k"))
+                        export_price=inp.get("export_price"), band_k=house.get("band_k"),
+                        defrost_risk=inp.get("defrost_risk"))
         if hp and hp.get("ok"):
             # A preheat and its coast form one modelled trajectory. Removing
             # just one would also invalidate the savings and temperature plot.
@@ -420,6 +425,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         "price": price, "price_kind": inp.get("price_kind"), "solar": solar, "t_out": t_out,
         "tank": tank, "tank_plan": plan_tank, "spare": spare,
         **({"solar_plan_reason": solar_reason} if solar_reason else {}),
+        "defrost_shift": (hp or {}).get("defrost_shift"),
         "estimates": {"heat_kwh": (hp or {}).get("compressor_heat_kwh"),
                       "cop": (hp or {}).get("planned_cop"), "heating_cost": (hp or {}).get("plan_cost"),
                       "dhw_kwh": water_heat},

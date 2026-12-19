@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.34.0] - Unreleased
+
+- Add a rolling 24-hour plan across midnight and daylight saving changes.
+  Reserve water and solar windows before discretionary heating. Compare
+  defrost-aware alternatives only where forecast and COP evidence qualify.
+
 ## [2.33.0] - Unreleased
 
 - Show estimated heating cost, heat pump output, weighted COP, hot water
