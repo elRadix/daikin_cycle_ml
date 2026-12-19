@@ -76,7 +76,7 @@ def boot(root: Path, phase: int, release: str = ""):
         old = {uid: entity for entity, uid in first["entities"]}
         new = {uid: entity for entity, uid in data["entities"]}
         common = old.keys() & new.keys()
-        assert len(common) >= 50 and all(new[k] == old[k] for k in common)
+        assert len(common) == len(first["entities"]) and all(new[k] == old[k] for k in common)
     return dict(phase=phase, restored_entities=len(data["entities"]), state=data["state"],
                 retained=len(common) if release else len(data["entities"]))
 
