@@ -72,9 +72,12 @@ A snapshot has `schema` (1), `date`, `provenance` (automated or manual),
 total and versions, cohort, cohort_missing, discovered, freshness) and
 `github` (status, counts, `assets` id -> downloads, errors, traffic_status).
 
-The first observation (15 December 2026, 40 installations) was verified by
-hand and is marked `manual`; its exact time is unknown. No earlier history
-is reconstructed.
+The first observations were captured by hand and are marked `manual`
+(`analytics/baseline/`): 15 December 2026 (exact time unknown), 17 December
+13:45:57 UTC and 18 December 13:39:57 UTC, all 40 installations. For 17 and
+18 December the time is the source's own `last_updated`
+(`source_updated_utc`); the retrieval time is unknown. An earlier capture
+without a timestamp is not used. No other history is reconstructed.
 
 ## Corrections
 

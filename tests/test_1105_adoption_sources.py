@@ -110,6 +110,20 @@ def test_baseline_matches_the_verified_issue_figures():
     assert sorted(base["ha"]["cohort"]) == sorted(COHORT)
 
 
+def test_every_baseline_is_a_consistent_manual_observation():
+    files = sorted((ROOT / "analytics" / "baseline").glob("*.json"))
+    assert [f.stem for f in files] == ["2026-12-15", "2026-12-17", "2026-12-18"]
+    for path in files:
+        base = json.loads(path.read_text())
+        assert base["provenance"] == "manual" and base["date"] == path.stem and base["schema"] == 1
+        assert base["retrieved_utc"] is None or base["retrieved_utc"].startswith(base["date"])
+        assert not ha_source.validate_entry(base["ha"]["domain"])
+        assert sorted(base["ha"]["cohort"]) == sorted(COHORT)
+        assert base["ha"]["cohort"][DOMAIN] == base["ha"]["domain"]["total"]
+    c = json.loads(files[-1].read_text())["ha"]
+    assert c["domain"]["versions"]["1.41.0"] == 30 and c["cohort"]["daikin_onecta"] == 8537
+
+
 @pytest.mark.parametrize(("version", "chan"), [
     ("1.40.3", "stable"), ("2.0.0-beta.3", "prerelease"), ("2.0.0b1", "prerelease"),
     ("2.0.0rc1", "prerelease"), ("abc", "unknown"), ("", "unknown")])

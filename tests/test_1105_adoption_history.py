@@ -49,7 +49,7 @@ def run(tmp_path, ha_resp=None, gh=None, now=NOW):
 
 def test_collect_seeds_baseline_and_writes_a_compact_snapshot(tmp_path):
     store, saved = run(tmp_path)
-    assert [s["date"] for s in store.snapshots()] == ["2026-12-15", "2026-12-19"]
+    assert [s["date"] for s in store.snapshots()] == ["2026-12-15", "2026-12-17", "2026-12-18", "2026-12-19"]
     assert saved["retrieved_utc"] == "2026-12-19T05:23:00Z" and saved["revisions"] == 1
     assert saved["github"]["assets"] == {"11": 5} and saved["github"]["release_count"] == 2
     assert "releases" not in saved["github"] and "tok" not in json.dumps(saved)
@@ -78,7 +78,7 @@ def test_quarantine_keeps_bad_data_out_of_history(tmp_path):
     assert saved["ha"]["status"] == "quarantined"
     q = read_json(tmp_path / "data" / "quarantine" / "2026-12-19-ha.json")
     assert q["problems"] == ["versions_do_not_sum_to_total"] and q["raw"]["total"] == 41
-    assert [p["date"] for p in metrics.ha_series(store.snapshots())] == ["2026-12-15"]
+    assert [p["date"] for p in metrics.ha_series(store.snapshots())] == ["2026-12-15", "2026-12-17", "2026-12-18"]
 
 
 def test_manual_observation_is_never_overwritten(tmp_path):
