@@ -241,6 +241,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                     assert await hass.config_entries.async_reload(entry.entry_id)
                     runtime = entry.runtime_data.control.native
                     coordinator = entry.runtime_data
+                    coordinator.indoor_temp_entity = "sensor.indoor"
                     publish(initial)
                     assert await scan() == "learning_paused"
                 auto["curve_learning"] = False

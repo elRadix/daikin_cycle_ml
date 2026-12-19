@@ -167,6 +167,14 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
             hass.states.async_set(sensor, "unavailable")
             await scan()
             assert not (await runtime.journal.read()).command and len(writes) == 2
+            # Republish the same bridge controls after entry setup. The HA
+            # fixture has no MQTT discovery messages or live cloud coordinator.
+            publish(baseline)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            hass.states.async_set(cycle.entity_id, cycle.state, dict(cycle.attributes))
+            coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
+            await scan()
+            assert runtime.live.field.trim and runtime.live.field.trim.binding == s.scope["binding"], runtime.status
             target = writes[0].data["entity_id"]
             runtime.tracker.state["changes"].append(dict(
                 ts=time.time(), by="user", entity=target[0] if isinstance(target, list) else target,

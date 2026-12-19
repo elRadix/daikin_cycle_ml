@@ -11,7 +11,7 @@ from custom_components.daikin_cycle_ml.native_acceptance import route_cycles
 from custom_components.daikin_cycle_ml.native_enrollment import build
 from custom_components.daikin_cycle_ml.native_profiles import Source, defaults, transact
 from custom_components.daikin_cycle_ml.native_actions import supported
-from tests.test_1086_fleet import CURVE, HOT, MILD, PRICE, ROOM, SUN, Installation, inventory, make
+from tests.test_1086_fleet import CURVE, HOT, MILD, PRICE, ROOM, SUN, Evidence, Installation, Journal, inventory, make, scenario
 
 ROUTES = [
     *((ROOM, backend, role) for backend in ("onecta", "p1p2", "espaltherma_v2")
@@ -39,8 +39,8 @@ class Standalone(Installation):
 async def standalone_site(hass, tmp_path, name, role, mode):
     # The published curve script never supported Ask. Do not invent a YAML
     # input or promote it to Act. Build the separate native profile instead.
-    template = await make(hass, tmp_path, name, move=role == "schedule")
-    journal = replace(template.journal, path=tmp_path / "standalone.db")
+    _, conditions = scenario(name, mode, role == "schedule")
+    journal = Journal(hass, tmp_path / "standalone.db", "one")
 
     def initialize():
         if name == CURVE and mode == "ask":
@@ -61,8 +61,9 @@ async def standalone_site(hass, tmp_path, name, role, mode):
         return build("one", name, saved["profiles"][name])
 
     item = await hass.async_add_executor_job(initialize)
-    live = replace(template.live, mode=mode, legacy="standalone", instance=item.instance,
-                   references=item.references)
+    live = Evidence("one", "scope", "hp", item.instance, mode, "standalone", conditions,
+                    references=item.references, qualified=True, rollout=True, continuity=True, exclusive=True,
+                    drained=True, independent=True, permitted=True, reserve=100, generation=1)
     site = Standalone(hass, journal, item, {}, live)
     site.profiles[name] = dict(source="native", reason="")
     return site

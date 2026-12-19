@@ -36,7 +36,7 @@ CASES = {
 }
 
 
-def setup(hass, path, name, *, mode="act", move=False, settings=None, entry="one"):
+def scenario(name, mode, move, settings=None, entry="one"):
     inputs, backend, role, targets, readings, wanted = CASES[name]
     values = dict(inputs, run_mode=mode) | (settings or {})
     extra = {}
@@ -54,6 +54,11 @@ def setup(hass, path, name, *, mode="act", move=False, settings=None, entry="one
                                     current=51, tank_c=40, ram_only=True)
     f = replace(FRAME, entry=entry, observed=NOW, learning=name == GUARD, room_c=22 if name in (ROOM, MILD) else 20)
     conditions = Conditions(f, backend, role, targets, readings, curve_request="request", split_hybrid=True, days_since_sync=10, **extra)
+    return values, conditions
+
+
+def setup(hass, path, name, *, mode="act", move=False, settings=None, entry="one"):
+    values, conditions = scenario(name, mode, move, settings, entry)
     domain = "script" if name == CURVE else "automation"
     file = "daikin_cycle_ml/" + name + ".yaml"
     raw = (Path("blueprints") / domain / file).read_bytes()
