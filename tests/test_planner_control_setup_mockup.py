@@ -295,7 +295,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         const card = p.locator("daikin-planner-card");
         await card.locator('[data-pc-feature="solar_boost"] [data-pc-requested]').waitFor();
         for (const code of [2,3,4,5]) {
-          const note = card.locator('[data-pc-check="'+code+'"]');
+          const note = card.locator('[data-pc-next-check="'+code+'"]');
           assert(await note.isVisible(), language+" "+code);
           assert.doesNotMatch(await note.innerText(), /undefined|resource_in_use|readback_pending/);
         }

@@ -698,7 +698,7 @@
       const featureNote = why ? help[why] : !confirmed && id !== TRIM && state ? n.notQualified : "";
       const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(u[5] + " · " + t.names[id])}">${esc(u[5])}</button>` : "";
       return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(owner)}</small>`
-        + saved + (featureNote ? `<small data-pc-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + saved + (featureNote ? `<small data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
@@ -855,8 +855,18 @@
       rows.push(`<section class="pc-hero" data-field-backend="${key}"><h3>${title}</h3>${gates}${comparisons}</section>`);
     }
     const empty = !data ? `<p>${c[8]}</p>` : !rows.length ? `<p>${c[9]}</p>` : "";
+    const help = {
+      en:["Pair independent feedback","Verify the pump and main zone, then match the actuator to a separate live sensor.","Pin the gateway’s public key and route locally. Keep the signing key on the gateway.","Check two fresh signed readings and enough budget for the adjustment and its return. A command echo cannot confirm a change.","Gateway setup"],
+      nl:["Onafhankelijke terugmelding koppelen","Controleer warmtepomp en hoofdzone. Koppel het stuurpunt aan een aparte actuele sensor.","Leg de openbare sleutel en route lokaal vast. Bewaar de ondertekeningssleutel op de gateway.","Controleer twee recente ondertekende metingen en voldoende budget voor aanpassing en herstel. Een echo van de opdracht telt niet.","Gateway instellen"],
+      fr:["Associer une mesure indépendante","Vérifiez la pompe et la zone principale. Associez la commande à une sonde distincte et active.","Enregistrez localement la clé publique et le canal. Gardez la clé de signature sur la passerelle.","Vérifiez deux mesures signées récentes et le budget pour la modification et le retour. Un écho ne suffit pas.","Configurer la passerelle"],
+      it:["Associa una lettura indipendente","Verifica la pompa e la zona principale. Associa il comando a un sensore separato e attivo.","Registra localmente la chiave pubblica e il canale. Conserva la chiave di firma sul gateway.","Verifica due letture firmate recenti e il budget per la modifica e il ripristino. Una semplice eco del comando non basta.","Configura il gateway"]
+    };
+    const guide = help[m.lang] || help.en;
+    const pairing = `<details data-pc-disclosure="pairing"${open("pairing")}><summary>${esc(guide[0])}</summary>`
+      + `<ol>${guide.slice(1,4).map(step=>"<li>"+esc(step)+"</li>").join("")}</ol>`
+      + `<a class="pc-action" target="_blank" rel="noopener noreferrer" href="https://github.com/elRadix/daikin_cycle_ml/blob/4cade8638aaab2fd05878340e5f84314f6a4b562/docs/roadmap/NC_DEVICE_REPORTS.md#connect-a-gateway">${esc(guide[4])}</a></details>`;
     const others = unused.length ? `<details class="pc-more" data-pc-disclosure="field-other"${open("field-other")}><summary>${c[10]}</summary><ul>${unused.join("")}</ul></details>` : "";
-    return `<details class="pc-more" data-pc-disclosure="field"${open("field")}><summary><b>${c[0]}</b></summary><p>${l[20]}</p>${empty}<div class="pc-hub">${rows.join("")}${others}</div></details>`;
+    return `<details class="pc-more" data-pc-disclosure="field"${open("field")}><summary><b>${c[0]}</b></summary><p>${l[20]}</p>${pairing}${empty}<div class="pc-hub">${rows.join("")}${others}</div></details>`;
   }
 
   function render(m) {
