@@ -25,6 +25,23 @@ _RB = chr(125)
 _PLACEHOLDER = re.compile(r"\{[a-zA-Z_][a-zA-Z0-9_]*\}")
 
 
+def test_german_catalog_matches_english_keys_and_placeholders():
+    translations = pathlib.Path(__file__).resolve().parents[1] / "custom_components/daikin_cycle_ml/translations"
+
+    def check(source, translated, path):
+        if isinstance(source, dict):
+            assert source.keys() == translated.keys(), path
+            for key, value in source.items():
+                check(value, translated[key], f"{path}.{key}")
+        else:
+            assert isinstance(translated, str) and translated.strip(), path
+            assert sorted(_PLACEHOLDER.findall(source)) == sorted(_PLACEHOLDER.findall(translated)), path
+
+    english = json.loads((translations / "en.json").read_text(encoding="utf-8"))
+    german = json.loads((translations / "de.json").read_text(encoding="utf-8"))
+    check(english, german, "de")
+
+
 def _has_raw_brace(val):
     v = _PLACEHOLDER.sub("", val)
     return _LB in v or _RB in v
