@@ -60,12 +60,19 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         el.hass = {...D.fixture, language:"nl", user:{id:"local",is_admin:true}, callWS:async m => {
           window.calls.push(m);
           if (window.feature && m.action) {
-            const enrolled = m.action === "authorize_function";
+            if (m.action === "function_status")
+              return {ticket:"b".repeat(32),service:"number.set_value",returning:false,feature:m.feature,expires:1797000000,
+                      payload:{entity_id:"number.heating_offset",value:2}};
+            if (m.action.startsWith("function_")) return {decision_recorded:true};
+            if (m.action === "save_profile") window.mode = m.mode;
+            if (m.action === "authorize_function" || m.action === "stop_function")
+              window.enrolled = m.action === "authorize_function";
+            const enrolled = !!window.enrolled, mode = window.mode || "advise";
             return {functionAct:1,revision:7,profiles:{[window.feature]:{
               fields:{}, values:{}, source:"native", scope:"current", eligibility:"verified_settings",
-              mode:m.action === "save_profile" || enrolled ? "act" : "advise",
-              effective:enrolled ? "act" : "advise", enrolled,
-              function:{targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),state:enrolled ? "monitoring" : "awaiting_consent"}
+              mode, effective:enrolled ? mode : "advise", enrolled,
+              function:{targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
+                        state:!enrolled ? "awaiting_consent" : mode === "ask" ? "ask_pending" : "monitoring"}
             }}};
           }
           if (m.action === "read_profiles" || m.action === "save_profile") {
@@ -205,7 +212,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const names = await p.locator("[data-pc-profile]").evaluateAll(nodes=>nodes.map(b=>b.dataset.pcProfile));
       assert.equal(names.length,8);
       for (const feature of names.filter(n=>n!=="damped_lwt_comfort_trim")) {
-        await p.evaluate(n=>{window.feature=n;window.calls=[];},feature);
+        await p.evaluate(n=>{window.feature=n;window.calls=[];window.mode=window.enrolled=undefined;},feature);
         await p.locator('[data-pc-profile="'+feature+'"]').click();
         await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
         await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
@@ -222,6 +229,33 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         assert.equal(actions[2].ticket,"a".repeat(32));
         await p.getByText("‹ Alle functies",{exact:true}).click();
       }
+      // Native Ask: same enrollment, each proposed change is shown with Approve and Decline.
+      await p.evaluate(()=>{window.feature="solar_boost";window.calls=[];window.mode=window.enrolled=undefined;
+        const el = document.querySelector("daikin-planner-card");
+        el.hass = {...el.hass, states:{...el.hass.states, "number.heating_offset":{entity_id:"number.heating_offset",state:"0",
+          attributes:{friendly_name:"Verwarming offset",unit_of_measurement:"°C"}}}};});
+      await p.locator('[data-pc-profile="solar_boost"]').click();
+      await editor.getByRole("button",{name:"Vragen",exact:true}).click();
+      await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
+      await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();
+      await editor.getByText("Een ingreep wacht op uw antwoord",{exact:true}).waitFor();
+      await editor.getByText("Voorgestelde ingreep",{exact:true}).waitFor();
+      // Plain words first: device name and current -> new value. The service call stays under details.
+      const proposal = editor.locator("[data-function-proposal]");
+      assert.match(await proposal.innerText(), /Verwarming offset[\s\S]*Nu\s*0 °C\s*→\s*Nieuw\s*2 °C/);
+      assert.equal(await proposal.locator("code").isVisible(), false);
+      assert.match(await proposal.locator("code").textContent(), /number\.set_value .*"value":2/);
+      await editor.getByText("Doel · Verwarming offset",{exact:true}).waitFor();
+      if (process.env.DCM_PROFILE_SHOTS)
+        await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-ask-"+width+".png"});
+      await editor.getByRole("button",{name:"Goedkeuren"}).click();
+      await editor.getByText("Voorgestelde ingreep",{exact:true}).waitFor();
+      const asked = await p.evaluate(()=>calls.filter(m=>m.action));
+      assert.deepEqual(asked.map(m=>m.action), ["read_profiles","save_profile","authorize_function","function_status",
+        "function_approve","read_profiles","function_status"]);
+      assert.equal(asked[1].mode,"ask");
+      assert.equal(asked[4].ticket,"b".repeat(32));
+      await p.getByText("‹ Alle functies",{exact:true}).click();
       assert.deepEqual(errors,[]);
       await p.close();
     }

@@ -17,6 +17,13 @@ All notable changes to this project are documented here. The format is based on
   in Planner 2.30.0. All eight native profiles can request Act independently
   of imported automations. Device writes require verified feedback. Learning
   protection works inside DCM and leaves external automations alone.
+  Each function also offers native **Ask**: the same authorization, then every
+  new change waits for Approve or Decline in its panel (Part of #1350).
+  A held change still returns when its administrator leaves, readiness drops
+  or the field audit fails, and Stop ends a recovery once a signed report
+  shows the original value. The grant rechecks Comfort Trim and shared
+  targets, and the learning guard also pauses imported functions. Tests:
+  `tests/test_1350_native_review.py` (Part of #1350).
 
 - Planner can request automatic Comfort Trim on a new installation without a
   blueprint. Activation requires separate administrator consent, verified

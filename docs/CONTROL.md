@@ -31,7 +31,7 @@ needs an existing profile that you do not have, leave it off.
 
 ```mermaid
 flowchart TD
-    A["Choose a function in Control"] --> B["Save Automatic"]
+    A["Choose a function in Control"] --> B["Save Ask or Automatic"]
     B --> C{"Learning guard?"}
     C -->|Yes| D["Check the learning signal"]
     C -->|No| E["Verify device, feedback and readiness"]
@@ -39,7 +39,9 @@ flowchart TD
     E --> F
     F --> G{"Device action needed?"}
     G -->|No| H["Monitor or pause new adjustments"]
-    G -->|Yes| I["Send one bounded change"]
+    G -->|Yes, Ask| N["Approve or decline the shown change"]
+    N --> I
+    G -->|Yes, Automatic| I["Send one bounded change"]
     I --> J{"Fresh device confirmation?"}
     J -->|Yes| K["Hold until release or Stop"]
     K --> L["Return and verify the original value"]
@@ -47,10 +49,17 @@ flowchart TD
 ```
 
 Start in **Planner → Control** as a Home Assistant administrator. Pick one
-function, check its limits and save **Automatic**. This only requests control.
+function, check its limits and save **Ask** or **Automatic**. This only requests control.
 Refresh the profile to see the target and feedback. Confirm **Authorize
 automatic control** for that function once the checks pass. Comfort Trim has
 its own confirmation in the Control panel. No blueprint import is needed.
+
+**Ask** uses the same checks and authorization as Automatic. Each new change
+then waits in the function's panel with the exact service call. **Approve**
+sends it, **Decline** skips that proposal. A new window or plan makes a new
+proposal. Returns after **Stop** run without a new question. Ask is not offered
+for the learning guard, which sends no commands, or for Comfort Trim, which
+keeps its own Ask in the Control panel.
 
 | Function | What Act does | What to verify |
 |---|---|---|
@@ -82,6 +91,13 @@ Wait for confirmation of the original value before changing the profile.
 Missing feedback can keep a return pending. After a restart the journal
 retains outstanding commands. If a timeout or external change triggers
 recovery, check the device locally and keep competing controllers off.
+To end a recovery, select **Stop** and restore the original value at the
+unit. Once a signed report shows every target back at its original value,
+DCM releases the function. A held change still returns when its administrator
+leaves, readiness drops or the field audit fails: these block only new
+changes. Advice days and the shadow score are entry checks and do not expire
+an authorized function. While the learning guard pauses, imported functions
+also wait.
 The nine field checks below remain separate from per-function permission.
 
 ## Automatic Comfort Trim on a new installation

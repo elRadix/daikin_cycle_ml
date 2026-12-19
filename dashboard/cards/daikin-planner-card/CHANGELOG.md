@@ -4,6 +4,8 @@
 
 - Request, authorize and stop automatic control by function on a new installation.
   Show each function’s effective mode separately from Comfort Trim.
+- Offer Ask for every function except the learning guard. A pending change
+  shows its service call with Approve and Decline.
 
 ## [2.29.1] - Unreleased
 

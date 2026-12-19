@@ -1,6 +1,7 @@
 """Administrator enrollment for native functions, separate from preference saving."""
 from __future__ import annotations
 
+import sqlite3
 import time
 from dataclasses import replace
 from typing import Any
@@ -12,21 +13,25 @@ from .const import DOMAIN
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.readiness import act_allowed
 from .native_actions import ORDER, plan
-from .native_fleet import Evidence, Port, Services
+from .native_fleet import Evidence, Port, Services, holding
 from .native_journal import encode, digest
 from .native_live import Adapter, Editor
 from .native_profiles import CURVE, GUARD, MILD, PRICE, ROOM, Source, materialize
 from .native_provider import Blocked, require
 from .native_standalone import observe
 
+# Modes an administrator enrolls separately. Ask needs no unattended mandate per change,
+# but the route, reports and readiness are the same as for Act.
+ENROLLED = ("act", "ask")
 
 def build(entry: str, name: str, saved: dict[str, Any]) -> FeatureCopy:
     """Reconstruct only from locally validated settings, without accepting target IDs."""
     setting = saved["current"]
-    require(setting["mode"] == "act" and name in ORDER and name != GUARD, "native_request_required")
+    run_mode = setting["mode"]
+    require(run_mode in ENROLLED and name in ORDER and name != GUARD, "native_request_required")
     source = Source(entry, saved["sensor"], saved["scope"], None)
     item = materialize(name, source, setting)
-    inputs = tuple((k, "act" if k == "run_mode" else v) for k, v in item.inputs)
+    inputs = tuple((k, run_mode if k == "run_mode" else v) for k, v in item.inputs)
     return replace(item, inputs=inputs, instance="native."+name, zone=None)
 
 
@@ -43,6 +48,9 @@ class NativeAdapter(Adapter):
         self.permit = saved.get("permit")
         self.route_scope = digest(encode([self.scope, self.item.digest, self.item.inputs]))
         self.admitted = False
+        # Set while the journal still owns a change: only the return path stays open.
+        self.holding = False
+        self.forced = False
 
     def legacy(self, editor: Editor | None) -> str:
         from .control import discover_instances
@@ -52,7 +60,8 @@ class NativeAdapter(Adapter):
         require(device and not any(other.entry_id != entry.entry_id and
                 (installation_source_identity(self.hass, other) or (None,))[0] == device[0]
                 for other in self.hass.config_entries.async_entries(DOMAIN)), "shared_installation")
-        require(self.name in self.owner.field.pins and not self.owner.field.audit_failed,
+        # A failed audit blocks new changes, never the return of one already made.
+        require(self.name in self.owner.field.pins and (not self.owner.field.audit_failed or self.holding),
                 "waiting_for_independent_report")
         require(not editor and not any(info["enabled"] and (entry.entry_id in
                 (info["entry_id"], info["source_entry_id"]) or set(route.targets).intersection(info["targets"]))
@@ -62,27 +71,37 @@ class NativeAdapter(Adapter):
     def read(self) -> Evidence:
         """Recheck route, controller, permission and reports at each effect boundary."""
         live = super().read()
-        require(self.admitted and self.approval.is_admin and self.approval.is_active
+        require(self.admitted and (self.forced or (self.approval.is_admin and self.approval.is_active))
                 and self.permit and self.permit["binding"] == live.device
                 and self.runtime.current() and not self.runtime.transfer, "authority_changed")
-        stopping = (self.permit or {})["stopping"] or live.rollback
-        conditions = replace(live.conditions, veto="learning_paused") if self.runtime.guard_pause else live.conditions
-        return replace(live, conditions=conditions, rollback=stopping, cleanup=False)
+        stopping = bool((self.permit or {})["stopping"])
+        rollback = stopping or live.rollback or self.forced or (self.holding and self.owner.field.audit_failed)
+        return replace(live, rollback=rollback, stopping=stopping, cleanup=False)
 
 
 def mode(row: dict[str, Any], state: str | None) -> str:
-    if row["enrolled"] and not row["stopping"] and state in (
+    if row["enrolled"] and not row["stopping"] and row["mode"] in ENROLLED and (state in (
             "monitoring", "learning_paused", "idle", "sending", "waiting_readback", "confirmed",
-            "holding", "returning", "already_applied"):
-        return "act"
+            "holding", "returning", "already_applied", "ask_pending") or str(state).startswith("ask:")):
+        return str(row["mode"])
     return str(row["effective"])
 
 
 def grant(runtime: Any, msg: dict[str, Any], user: str) -> dict[str, Any]:
-    offer = runtime.function_reviews.get(msg["feature"], {})
+    name = msg["feature"]
+    offer = runtime.function_reviews.get(name, {})
     require(offer.get("ticket") and msg.get("ticket") == offer["ticket"]
             and offer["revision"] == msg["revision"] and time.monotonic() < offer["until"]
             and runtime.current(), "stale_proposal")
+    # The review is up to 90 s old. Recheck what may have claimed the route since.
+    require(not runtime.transfer and not runtime.function_ports and name not in runtime.live.adapters,
+            "competing_owner")
+    targets = set(offer.get("targets") or ())
+    routes = runtime.live.routes
+    for other in set(routes) | set(runtime.enrolled):
+        peer = routes.get(other)
+        require(other == name or not (other in runtime.live.adapters or other in runtime.enrolled) or not (
+            (peer and targets.intersection(peer.targets)) or {name, other} == {ROOM, MILD}), "resource_in_use")
     return dict(binding=offer["binding"], user=user, stopping=False)
 
 
@@ -120,7 +139,10 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
             live.permitted and dynamic and not live.rollback, "native.observation."+name)
         gate = act_allowed(check, bool(check["backtest"]), days, scored and dynamic)
         info.update(gate)
-        require(gate["allowed"] or live.rollback or (adapter.permit and adapter.permit["stopping"]),
+        # Advice days and the shadow score are entry gates. Once enrolled, advice is no
+        # longer recorded, so they cannot age out an administrator's mandate.
+        latched = bool(adapter.permit) and set(gate["reasons"]) <= {"advise_days", "shadow_score"}
+        require(gate["allowed"] or latched or live.rollback or (adapter.permit and adapter.permit["stopping"]),
                 "readiness_required")
     require(live.permitted and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0))
             or adapter.permit, "not_ready")
@@ -132,11 +154,19 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
     previous = runtime.function_reviews.copy()
     runtime.function_reviews.clear()
     rows = view["profiles"]
+    runtime.enrolled = {name for name in ORDER if (archive.get(name) or {}).get("permit")}
+    try:
+        held = await runtime.hass.async_add_executor_job(holding, runtime.journal)
+    except (Blocked, OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+        # Unknown ownership: keep every enrolled return path open, never a forward one.
+        held = dict.fromkeys(ORDER, True)
     for name in ORDER:
         saved = archive.get(name)
-        if not saved or saved["original"] or saved["current"]["mode"] != "act":
+        if not saved or saved["original"] or saved["current"]["mode"] not in ENROLLED:
             continue
         permit = saved.get("permit")
+        # Stop and an open change keep the return path; ownership checks block new changes only.
+        retain = bool(permit) and name != GUARD and (permit["stopping"] or held.get(name, False))
         info: dict[str, Any] = {"revision": view["revision"]}
         runtime.function_reviews[name] = info
         try:
@@ -147,18 +177,25 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
             else:
                 require(not busy and name not in ports, "competing_owner")
                 adapter = NativeAdapter(runtime, cycle, name, saved)
+                adapter.holding = retain
                 live = Adapter.read(adapter)
                 route = runtime.live.routes[name]
                 info.update(binding=live.device, targets=route.targets, sensors=route.sensors)
-                require(not any(other != name and (other in runtime.live.adapters or
-                        (archive.get(other) or {}).get("permit")) and (set(route.targets).intersection(peer.targets)
-                        or {name, other} == {ROOM, MILD}) for other, peer in runtime.live.routes.items()),
-                        "resource_in_use")
-                await qualify(adapter, live, info)
+                try:
+                    require(not any(other != name and (other in runtime.live.adapters or
+                            (archive.get(other) or {}).get("permit")) and (set(route.targets).intersection(peer.targets)
+                            or {name, other} == {ROOM, MILD}) for other, peer in runtime.live.routes.items()),
+                            "resource_in_use")
+                    await qualify(adapter, live, info)
+                    if permit:
+                        admin = await runtime.hass.auth.async_get_user(permit["user"])
+                        require(admin and admin.is_admin and admin.is_active, "owner_lost")
+                        adapter.approval = admin
+                except Blocked:
+                    if not retain:
+                        raise
+                    adapter.forced = True
                 if permit:
-                    admin = await runtime.hass.auth.async_get_user(permit["user"])
-                    require(admin and admin.is_admin and admin.is_active, "owner_lost")
-                    adapter.approval = admin
                     adapter.admitted = True
                     adapter.read()
                     port = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer)

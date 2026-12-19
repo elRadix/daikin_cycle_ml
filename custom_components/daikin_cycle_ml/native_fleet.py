@@ -52,6 +52,7 @@ class Evidence:
     approved_at: float = 0
     return_due: bool = False
     rollback: bool = False
+    stopping: bool = False
     cleanup: bool = False
     cleanup_reason: str = ""
     editor_revision: str = ""
@@ -151,11 +152,45 @@ def finish_stop(db: sqlite3.Connection, name: str) -> bool:
     if row:
         checksum, raw = json.loads(row[0])
         state = State(**json.loads(raw))
-        require(checksum == digest(raw) and state.phase in ("standalone", "recovery"), "journal_changed")
+        require(checksum == digest(raw), "journal_changed")
+        if state.phase not in ("standalone", "recovery"):
+            # A legacy handoff row is not native ownership. Leave it to its own lifecycle.
+            return True
         if state.changes or state.pending or state.phase == "recovery":
             return False
         db.execute("DELETE FROM model_state WHERE key=?", (key,))
     return True
+
+
+def clear_restored(db: sqlite3.Connection, name: str) -> bool:
+    """Before native enrollment: drop a finished legacy handoff, refuse an open one."""
+    key = PREFIX + name
+    row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
+    if not row:
+        return True
+    checksum, raw = json.loads(row[0])
+    state = State(**json.loads(raw))
+    require(checksum == digest(raw), "journal_changed")
+    if state.changes or state.pending:
+        return False
+    if state.phase == "restored":
+        db.execute("DELETE FROM model_state WHERE key=?", (key,))
+        return True
+    return state.phase == "standalone"
+
+
+def holding(journal: Journal) -> dict[str, bool]:
+    """Native rows that still own a change, a readback or a recovery."""
+    result = {}
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True)) as db:
+        for name in ORDER:
+            row = db.execute("SELECT value_json FROM model_state WHERE key=?", (PREFIX+name,)).fetchone()
+            if row:
+                checksum, raw = json.loads(row[0])
+                require(checksum == digest(raw), "journal_changed")
+                state = State(**json.loads(raw))
+                result[name] = bool(state.changes or state.pending or state.phase == "recovery")
+    return result
 
 
 def obligations(journal: Journal) -> dict[str, str]:
@@ -213,9 +248,19 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
 
     current()
     phase = state.phase
+    if phase == "recovery" and live.legacy == "standalone" and live.rollback:
+        # Stop after a manual takeover: ownership ends once every target reads its
+        # original value again, for example after a local restore at the unit.
+        values = dict(zip(c.targets, c.readings, strict=True))
+        require(live.drained and not live.cleanup and live.mode in ("act", "ask")
+                and all(values.get(s["entity"]) == s["before"] for s in state.changes), "recovery_required")
+        state.phase, state.changes, state.count, state.pending = "standalone", [], 0, 0
+        state.returning, state.until, state.held_since = False, 0, 0
+        await persist()
+        return "stopped"
     require(phase != "recovery", "recovery_required")
     if live.legacy == "standalone":
-        require(phase == "standalone" and live.drained and live.mode == "act" and not live.cleanup,
+        require(phase == "standalone" and live.drained and live.mode in ("act", "ask") and not live.cleanup,
                 "conflicting_owner")
         if not state.changes and live.rollback:
             return "stopped"
@@ -340,7 +385,8 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     command = Change(**state.changes[index])
     ticket = digest(encode([state.binding, state.revision, state.changes, index, state.returning,
                             c.frame.revision, c.frame.forecast, state.until, c.curve_request, c.tank_request]))
-    if live.mode == "ask" and (live.approved != ticket or not 0 <= now - live.approved_at <= 30):
+    # An administrator's Stop is the answer for the return. Forward changes always ask.
+    if live.mode == "ask" and not (live.stopping and state.returning) and (live.approved != ticket or not 0 <= now - live.approved_at <= 30):
         port.offer(ticket, command, state.returning)
         return "ask:" + ticket
     if name == CURVE and not state.returning:

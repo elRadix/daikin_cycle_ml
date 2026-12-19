@@ -264,6 +264,9 @@ class Adapter:
         if dhw_revision is not None and not (dhw_revision == options.get("emhass_link") == options.get("emhass_trim_revision")):
             dhw_revision = ""
         c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator, dhw_revision)
+        if name != GUARD and getattr(runtime, "guard_pause", False) is True:
+            # An enrolled learning guard pauses every writer, imported or native. Returns still run.
+            c = replace(c, veto="learning_paused")
         key, approved = self.owner.answers.get(name, ("", 0.))
         ready = _fresh(replace(frame, learning=False) if name == GUARD else frame, now)
         if legacy == "enabled" and not proof.rollback:

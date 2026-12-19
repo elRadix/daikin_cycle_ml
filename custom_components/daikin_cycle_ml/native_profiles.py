@@ -178,7 +178,9 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
 def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
     values = settings["values"]
     require((settings["mode"] in ("off", "advise") or
-             (not source.copy and settings["mode"] == "act")) and type(values) is dict
+             (not source.copy and (settings["mode"] == "act" or
+                                   (settings["mode"] == "ask" and name not in (TRIM, GUARD)))))
+            and type(values) is dict
             and values.keys() == fields(name).keys(), "invalid_preferences")
     domain = _ARTIFACTS[CATALOG[name]][0]
     copy = source.copy
@@ -235,11 +237,13 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
             require(key in records and request["revision"] == data["revision"] and not changed,
                     "stale_preferences")
             record = records[key]
-            require(not record["original"] and key != TRIM and record["current"]["mode"] == "act",
+            require(not record["original"] and key != TRIM and record["current"]["mode"] in ("act", "ask"),
                     "native_request_required")
             if action == "authorize_function":
+                from .native_fleet import clear_restored
                 require(not record.get("permit") and not found[key].reason
                         and found[key].scope == record["scope"] == request["scope"], "binding_changed")
+                require(clear_restored(db, key), "legacy_handoff_open")
                 record["permit"] = request["_grant"]
             else:
                 require(record.get("permit"), "not_enrolled")
@@ -296,14 +300,14 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
         current = saved["current"] if saved else defaults(name, source)
         if source.copy and not source.copy.enabled and not source.reason:
             reason = "original_disabled"
-        if saved and not reason and current["mode"] in ("advise", "act"):
+        if saved and not reason and current["mode"] in ("advise", "act", "ask"):
             enabled.append(materialize(name, source, current))
         rows[name] = {"enrolled": bool(saved and saved.get("permit")),
                       "stopping": bool(saved and (saved.get("permit") or {}).get("stopping")),
                       "eligibility": reason or ("verified_settings" if saved else "available"),
                       **current, "scope": source.scope, "reason": reason, "undo": bool(saved and saved["previous"]),
                       "source": "imported" if saved and saved["original"] else "native",
-                      "effective": "off" if reason or not saved else "advise" if current["mode"] == "act" else current["mode"],
+                      "effective": "off" if reason or not saved else "advise" if current["mode"] in ("act", "ask") else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}
     return {"revision": data["revision"], "profiles": rows}, tuple(enabled)
 

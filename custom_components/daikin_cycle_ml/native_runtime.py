@@ -111,6 +111,7 @@ class NativeRuntime:
         self.function_reviews: dict[str, dict[str, Any]] = {}
         self.guard_pause = False
         self.reserved = False
+        self.enrolled: set[str] = set()
         self.clear_since: float | None = None
         self.anchor = ""
         self.native_gate: dict[str, Any] = {}
