@@ -293,7 +293,10 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         state.returning = True
     if live.rollback or (name == GUARD and state.count and not c.frame.learning and c.settled):
         state.returning = True
-    require(live.permitted and _fresh(replace(c.frame, learning=False) if name == GUARD else c.frame, now),
+    # A rollback restores the original values. It needs the reserve, not a
+    # forward permit or a fresh planning frame.
+    require((live.rollback and state.returning)
+            or (live.permitted and _fresh(replace(c.frame, learning=False) if name == GUARD else c.frame, now)),
             "protected")
     if not state.returning:
         require(live.reserve >= 2 * len(state.changes) - state.count + int(prefs.get("min_write_budget", 0)),

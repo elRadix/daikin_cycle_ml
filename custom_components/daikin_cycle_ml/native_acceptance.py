@@ -50,7 +50,12 @@ async def completed(runtime: Any, previous: Record) -> None:
     if not (mandate.signed if mandate else getattr(site, "signed_trial", False)):
         return
     command = json.loads(previous.command)
-    sample = field.samples[FEATURE].report
+    current = field.samples.get(FEATURE)
+    if current is None:
+        # A rejected report removed the sample. Record the gap, keep reconciling.
+        field.audit_failed = True
+        return
+    sample = current.report
     event = dict(revision=previous.revision, measured=sample.measured, before=command["before"],
                  requested=command["wanted"], restored=sample.readings[0], unit=command["unit"],
                  unattended=bool(mandate and mandate.ask is None))
