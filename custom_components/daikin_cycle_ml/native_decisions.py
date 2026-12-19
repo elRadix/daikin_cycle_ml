@@ -15,6 +15,14 @@ def finite(*values: Any) -> bool:
     return all(type(x) in (float, int) and isfinite(x) for x in values)
 
 
+def degraded_signal(day: dict[str, Any], name: str) -> bool:
+    """A degraded PV or price forecast cannot justify a discretionary start."""
+    freshness = day.get("input_freshness") or {}
+    signal = freshness.get("price" if name == PRICE else "pv") or {}
+    return bool(signal.get("status") in ("cached", "partial", "unavailable")
+                and not (name == PRICE and day.get("price_kind") == "fixed"))
+
+
 def rolling_priority(day: dict[str, Any], now: float, end: float, name: str) -> str:
     """Only veto optional heating overlapping an existing higher-priority reservation."""
     roll = day.get("rolling") or {}
@@ -155,7 +163,14 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             if defrost_delay(day, now) and (name == SUN or (auto.get("price_shift") or {}).get("want") == "preheat"):
                 decisions[name] = "defrost_rescheduled"
                 continue
-            reservation = rolling_priority(day, now, now+1, name)
+            signal = auto.get("solar_boost" if name == SUN else "price_shift") or {}
+            window = signal.get("boost" if name == SUN else "window") or {}
+            end = window.get("end", now + 1)
+            if degraded_signal(day, name) or not finite(end) or (
+                    name == PRICE and out.get("forecast") and end > out["forecast"]["through"]):
+                decisions[name] = "unverified_prediction"
+                continue
+            reservation = rolling_priority(day, now, end, name)
             if reservation:
                 decisions[name] = reservation
                 continue

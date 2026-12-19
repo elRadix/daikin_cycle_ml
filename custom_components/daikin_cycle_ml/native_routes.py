@@ -17,7 +17,7 @@ from .engine.native_heat_plan import Frame
 from .engine.p1p2_writes import supports_native
 from .native_actions import Conditions
 from .native_ownership import shared_device
-from .native_decisions import defrost_delay, finite, forecast, idle_room, rolling_priority
+from .native_decisions import defrost_delay, degraded_signal, finite, forecast, idle_room, rolling_priority
 from .native_journal import digest, encode
 from .native_prediction import defer
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, curve_channels, identity
@@ -269,9 +269,11 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     veto = ""
     if name in (SUN, PRICE):
         veto = defer(c.day, water, now, dict(item.inputs)["max_room_c"], 0, chance.end-now, 1) or ""
+        if degraded_signal(c.day, name):
+            veto = "unverified_prediction"
         if name == PRICE and c.day.get("delayed_heat_advice"):
             prediction = forecast(c.day, now, dict(item.inputs))
-            if not prediction:
+            if not prediction or chance.end > prediction["through"]:
                 veto = "unverified_prediction"
             elif (prediction["heat_kw"] > 0) != (kind == "preheat"):
                 veto = "forecast_conflict"

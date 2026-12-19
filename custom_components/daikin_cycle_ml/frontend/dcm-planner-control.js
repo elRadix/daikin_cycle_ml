@@ -285,7 +285,7 @@
       approvals: "Approvals", noApproval: "No native approval available from Planner.",
       externalApproval: "Review and confirm in the commissioning card. Pending requests are not reported here.",
       features: "Functions", noFunctions: "No function has a verified native or linked status yet.",
-      nativeOwner: "Control: supervised DCM trial", sourceUnknown: "Control owner not verified",
+      nativeOwner: "Controlled by DCM", sourceUnknown: "Control owner not verified",
       legacyOwner: "Linked blueprint · {n} enabled", matched: "Installed function recognized",
       legacy: "Blueprints and transition", guide: "Read the commissioning guide ↗",
       other: "Other functions", notQualified: "Not available for native control",
@@ -302,7 +302,7 @@
       approvals: "Goedkeuringen", noApproval: "Vanuit Planner is geen native goedkeuring beschikbaar.",
       externalApproval: "Gebruik de inbedrijfstellingskaart voor controle en bevestiging. Openstaande aanvragen staan hier niet.",
       features: "Functies", noFunctions: "Er is nog geen functie met een geverifieerde native of gekoppelde status.",
-      nativeOwner: "Regeling: begeleide DCM-proef", sourceUnknown: "Eigenaar niet geverifieerd",
+      nativeOwner: "Geregeld door DCM", sourceUnknown: "Eigenaar niet geverifieerd",
       legacyOwner: "Gekoppelde blueprint · {n} ingeschakeld", matched: "Geïnstalleerde functie herkend",
       legacy: "Blueprints en overdracht", guide: "Lees de gids voor inbedrijfstelling ↗",
       other: "Overige functies", notQualified: "Niet beschikbaar voor native regeling",
@@ -319,7 +319,7 @@
       approvals: "Approbations", noApproval: "Aucune approbation du pilotage intégré disponible dans le Planificateur.",
       externalApproval: "Vérifiez et confirmez dans la carte de mise en service. Les demandes en attente ne sont pas affichées ici.",
       features: "Fonctions", noFunctions: "Aucune fonction n’a encore un statut intégré ou associé vérifié.",
-      nativeOwner: "Pilotage : essai DCM supervisé", sourceUnknown: "Responsable du pilotage non vérifié",
+      nativeOwner: "Piloté par DCM", sourceUnknown: "Responsable du pilotage non vérifié",
       legacyOwner: "Blueprint associé · {n} activé(s)", matched: "Fonction installée reconnue",
       legacy: "Blueprints et transfert", guide: "Lire le guide de mise en service ↗",
       other: "Autres fonctions", notQualified: "Non disponible pour le pilotage intégré",
@@ -336,7 +336,7 @@
       approvals: "Approvazioni", noApproval: "Nessuna approvazione del controllo integrato disponibile nel Pianificatore.",
       externalApproval: "Controlla e conferma nella scheda di messa in servizio. Le richieste in sospeso non sono visibili qui.",
       features: "Funzioni", noFunctions: "Nessuna funzione ha ancora uno stato integrato o associato verificato.",
-      nativeOwner: "Controllo: prova DCM supervisionata", sourceUnknown: "Titolare del controllo non verificato",
+      nativeOwner: "Gestito da DCM", sourceUnknown: "Titolare del controllo non verificato",
       legacyOwner: "Blueprint associato · {n} attivo/i", matched: "Funzione installata riconosciuta",
       legacy: "Blueprint e passaggio di controllo", guide: "Leggi la guida alla messa in servizio ↗",
       other: "Altre funzioni", notQualified: "Non disponibile per il controllo integrato",
@@ -657,18 +657,23 @@
   }
 
   const followUp = {
-    en: ["Requested", "Effective", "Wait for independent readback. Do not repeat the command.", "Check the original setting and verify the return.", "Check the device locally. Resolve any override before resuming.", "Another controller may own this target. Check pairing before enabling.", "Wait for the original controller to be verified.", "Matched meter windows", "Estimated cost saved", "No comparable reading", "Return verified"],
-    nl: ["Gevraagd", "Effectief", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd"],
-    fr: ["Demandé", "Effectif", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé"],
-    it: ["Richiesto", "Effettivo", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato"]
+    en: ["Requested", "Effective", "Wait for independent readback. Do not repeat the command.", "Check the original setting and verify the return.", "Check the device locally. Resolve any override before resuming.", "Another controller may own this target. Check pairing before enabling.", "Wait for the original controller to be verified.", "Matched meter windows", "Estimated cost saved", "No comparable reading", "Return verified", "Wait for a compatible forecast and fresh inputs.", "Hot water has priority. Check the tank reserve and schedule.", "Solar heating has priority over tariff heating.", "Waiting for learning to finish and readings to settle.", "Check model and adapter support for this action."],
+    nl: ["Gevraagd", "Effectief", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd", "Wacht op een passende voorspelling en actuele gegevens.", "Warm water heeft voorrang. Controleer de voorraad en het schema.", "Verwarmen met zonne-energie krijgt voorrang op tariefsturing.", "Wacht tot de leerperiode voorbij is en de metingen stabiel zijn.", "Controleer of dit model en deze adapter de actie ondersteunen."],
+    fr: ["Demandé", "Effectif", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé", "Attendez une prévision compatible et des données récentes.", "L’eau chaude est prioritaire. Vérifiez la réserve et le programme.", "Le chauffage solaire passe avant le tarif.", "Attendez la fin de l’apprentissage et des mesures stables.", "Vérifiez la compatibilité du modèle et de l’adaptateur."],
+    it: ["Richiesto", "Effettivo", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato", "Attendi previsioni compatibili e dati aggiornati.", "L’acqua calda ha la priorità. Verifica riserva e programma.", "Il riscaldamento solare ha priorità sulla tariffa.", "Attendi la fine dell’apprendimento e misure stabili.", "Verifica se modello e adattatore supportano questa azione."]
   };
 
   function nextCheck(phase, result) {
     if (phase === "recovery" || ["manual_takeover","recovery_required","readback_timeout"].includes(result)) return 4;
     if (["competing_owner","resource_in_use","conflicting_owner","owner_lost"].includes(result)) return 5;
     if (phase === "readback_pending") return 2;
-    if (phase === "return_pending") return 3;
+    if (phase === "return_pending" || result === "release_pending") return 3;
     if (["disabling","deleting","recreating","enabling","handback_pending"].includes(phase)) return 6;
+    if (["forecast_conflict","unverified_prediction","defrost_rescheduled"].includes(result)) return 11;
+    if (["hot_water_priority","protect_tank_reserve","scheduled_reheat_overlap"].includes(result)) return 12;
+    if (result === "solar_priority") return 13;
+    if (result === "learning_paused") return 14;
+    if (["unsupported_mapping","unsupported_operation","p1p2_capability_unverified"].includes(result)) return 15;
     return 0;
   }
 
@@ -701,7 +706,7 @@
       const rawMode = get(state?.functions, id);
       const ownMode = ["off","advise","ask","act"].includes(rawMode) ? rawMode : null;
       const confirmed = ownMode === "act" || ownMode === "ask" || (state !== null && state.mode !== "off" && id === TRIM);
-      const owner = confirmed ? (check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
+      const owner = confirmed ? (id === TRIM && check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
       const effective = ownMode || (confirmed ? state.mode : state?.mode === "off" ? "off" : "unknown");
       const requested = get(state?.requests, id);
@@ -824,7 +829,36 @@
       || l[reasons.includes(k) ? reasons.indexOf(k)+4 : 17];
     const age = performance.now() - pc.fieldAt;
     const data = age >= 0 && age < 30000 && pc.field?.entry === pc.entry ? pc.field : null;
-    const when = ts => esc(new Date(ts*1000).toLocaleString(m.lang));
+    const when = ts => {
+      if (!Number.isFinite(ts) || Math.abs(ts) > 8640000000000) return "—";
+      const opts = {timeZone:m.hass?.config?.time_zone || "UTC", hourCycle:"h23", timeZoneName:"shortOffset"};
+      try { return esc(new Date(ts*1000).toLocaleString(m.lang, opts)); }
+      catch { return esc(new Date(ts*1000).toISOString()); }
+    };
+    const meter = ({
+      en:["Latest comparison","Baseline","Actual","Mean room temperature","Heat","Electricity","Gas","Solar used","Estimated cost"],
+      nl:["Laatste vergelijking","Referentie","Gemeten","Gemiddelde kamertemperatuur","Warmte","Elektriciteit","Gas","Zonverbruik","Geschatte kosten"],
+      fr:["Dernière comparaison","Référence","Mesure","Température ambiante moyenne","Chaleur","Électricité","Gaz","Solaire utilisé","Coût estimé"],
+      it:["Ultimo confronto","Riferimento","Misura","Temperatura ambiente media","Calore","Elettricità","Gas","Solare usato","Costo stimato"]
+    })[m.lang];
+    const cash = m.cash || P.model.money(m.hass, m.lang);
+    const comparison = (pair, key) => {
+      if (!pair || !meter) return "";
+      const cells = [["room_mean_c","°C"],["heat_kwh","kWh"],["electricity_kwh","kWh"],
+                     ["gas_kwh","kWh"],["solar_kwh","kWh"],["cost",""]];
+      const rows = cells.map(([field,unit], i) => {
+        const values = ["baseline","actual"].map(side => pair[side+"_"+field] ?? pair[side]?.[field]);
+        if (!values.every(Number.isFinite)) return "";
+        const show = v => unit ? v.toLocaleString(m.lang,{maximumFractionDigits:3})+" "+unit : cash(v);
+        return '<tr><th scope="row" style="text-align:left">'+meter[i+3]+'</th>'
+          + values.map(v=>"<td>"+esc(show(v))+"</td>").join("")+"</tr>";
+      });
+      if (rows.includes("") || ![pair.applied_at,pair.restored_at,pair.baseline_start].every(Number.isFinite)) return "";
+      return `<details data-pc-disclosure="${key}"${open(key)}><summary>${meter[0]}</summary>
+        <small>${meter[1]} · ${when(pair.baseline_start)}<br>${meter[2]} · ${when(pair.applied_at)} → ${when(pair.restored_at)}</small>
+        <table style="width:100%;table-layout:fixed;text-align:right;font-size:12px"><thead><tr><th style="width:37%"></th>
+        <th scope="col">${meter[1]}</th><th scope="col">${meter[2]}</th></tr></thead><tbody>${rows.join("")}</tbody></table></details>`;
+    };
     const unit = key => ({kelvin_delta:"K",celsius:"°C"})[key] || "";
     const rows = [], unused = [];
     for (const [key,title] of [["p1p2","P1/P2"],["espaltherma_v2","ESPAltherma v2"],["onecta","Onecta"]]) {
@@ -837,7 +871,9 @@
         const valid = count > 0 && value.matched === count && Number.isFinite(value.estimated_cost_saved);
         const amount = valid ? value.estimated_cost_saved.toLocaleString(m.lang, {maximumFractionDigits:5}) : "";
         const note = valid ? labels[7]+" · "+count+" · "+labels[8]+" · "+amount : labels[9];
-        return `<p data-pc-outcome="${id}" style="overflow-wrap:anywhere"><b>${esc(t.names[id])}</b><br>${esc(note)}</p>`;
+        const latest = valid ? value.comparisons.reduce((a,b) => b?.applied_at > a?.applied_at ? b : a) : null;
+        return `<div data-pc-outcome="${id}" style="overflow-wrap:anywhere"><b>${esc(t.names[id])}</b><br>${esc(note)}`
+          + comparison(latest, "meters-"+key+"-"+id) + "</div>";
       }).join("");
       const linked = comparisons || Object.keys(row.originals || {}).length
         || [row.supervised, row.autonomous].some(g => Array.isArray(g?.missing) && !g.missing.includes("route"));

@@ -1,6 +1,7 @@
 """HA software acceptance only. Never attest a physical device or grant permission."""
 from importlib.metadata import version
 from pathlib import Path
+import sys
 
 from tests.run_ha_native_matrix import pytest
 
@@ -27,6 +28,7 @@ def main():
     files.extend(["tests/test_1086_live_routes.py", "tests/test_1086_device_reports.py",
                   "tests/test_native_function_act.py", "tests/test_native_standalone_act.py",
                   "tests/test_upgrade_takeover.py", "tests/test_imported_recovery.py"])
+    files.extend(sys.argv[1:])
     print("Simulated equipment, HA", version("homeassistant"), flush=True)
     code = pytest.main(["-p", "no:cacheprovider", "--timeout=180", "--tb=short",
                         "-o", "addopts=", "-v", *files], plugins=[evidence])

@@ -84,3 +84,23 @@ async def test_named_target_return_across_process(hass, tmp_path, name):
     assert await s.run() == "restored"
     assert s.history == ["disable", "enable"]
     assert s.live.conditions.readings == original and len(s.calls) == 2
+
+
+@pytest.mark.parametrize("name", CASES)
+async def test_restart_after_first_dispatch_in_both_directions(hass, tmp_path, name):
+    """A fresh HA-independent process sees the intent before any device reply."""
+    s = await make(hass, tmp_path, name)
+    initial = s.live.conditions.readings
+    await s.start()
+    for returning in (False, True):
+        assert await s.run(rollback=returning) == ("returning" if returning else "sending")
+        await hass.async_add_executor_job(
+            reopen, s.journal.path, s.journal.entry, s.profiles, name, s.live, s.now,
+        )
+        assert await s.run() == "waiting_readback"
+        s.observe()
+        assert await s.run() == "confirmed"
+    assert s.live.conditions.readings == initial
+    assert await s.run() == "enabling"
+    assert await s.run() == "restored"
+    assert s.history == ["disable", "enable"] and len(s.calls) == 2

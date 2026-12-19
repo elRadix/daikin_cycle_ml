@@ -246,6 +246,11 @@ class NativeRuntime:
                 # A completed scan from that old generation owns no publication.
                 if not self.current():
                     return
+                if "functions" not in status or status.get("settings_status") == "recovery":
+                    # An interrupted scan cannot carry approval into another pass.
+                    # Preserve declines and durable obligations for reconciliation.
+                    self.live.finish({})
+                    self.function_reviews.clear()
                 if error_name is not None and self.status["phase"] != "recovery_required":
                     _LOGGER.warning("Native control paused for recovery (%s)", error_name)
                 self.status = status

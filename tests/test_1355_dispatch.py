@@ -56,3 +56,51 @@ async def test_semantic_conflict_before_either_handoff(hass, tmp_path, pair, rev
         result = await sweep(a.journal, a.profiles, ports, a.now)
         assert all(result[key] == "resource_in_use" for key in pair)
         assert all(not site.calls and not site.history for site in ports.values())
+
+
+@pytest.mark.parametrize("name", CASES)
+@pytest.mark.parametrize("returning", [False, True])
+async def test_storage_loss_before_effect(hass, tmp_path, name, returning, monkeypatch):
+    from custom_components.daikin_cycle_ml import native_fleet
+
+    site = await make(hass, tmp_path, name)
+    await site.start()
+    if returning:
+        assert await site.run() == "sending"
+        site.observe()
+        assert await site.run() == "confirmed"
+
+    def offline(*args):
+        raise OSError("journal unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(native_fleet, "save", offline)
+        assert await site.run(rollback=returning) == "recovery_required"
+        assert len(site.calls) == int(returning)
+    assert await site.run() == ("returning" if returning else "sending")
+    assert await site.run() == "waiting_readback"
+    assert len(site.calls) == int(returning) + 1
+    site.observe()
+    assert await site.run() == "confirmed"
+
+
+@pytest.mark.parametrize("name", CASES)
+async def test_authority_lost_after_intent_before_service(hass, tmp_path, name, monkeypatch):
+    from custom_components.daikin_cycle_ml import native_fleet
+
+    site = await make(hass, tmp_path, name)
+    await site.start()
+    save = native_fleet.save
+
+    def revoke(*args):
+        save(*args)
+        site.live = replace(site.live, permitted=False)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(native_fleet, "save", revoke)
+        assert await site.run() == "installation_changed"
+    # The committed intent has an unknown outcome after restart. A new
+    # permit must never replay it or restore a value without evidence.
+    assert await site.run(permitted=True) == "waiting_readback"
+    assert await site.run(rollback=True) == "waiting_readback"
+    assert not site.calls and site.history == ["disable"]

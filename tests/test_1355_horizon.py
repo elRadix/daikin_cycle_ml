@@ -79,3 +79,33 @@ def test_rolling_veto():
     roll["tank_reservations"] = [0]
     assert decide(native(SUN), day=dict(rolling=dict(roll, start=0, defrost_shift=None)),
                   advice={SUN:1})["decisions"][SUN] == "hot_water_priority"
+
+
+def test_partial_tank_slots_reserve_but_do_not_reschedule():
+    from custom_components.daikin_cycle_ml.native_decisions import rolling_priority, PRICE
+    day = datetime(2026, 12, 19, 23, 45, tzinfo=TZ)
+    now = day.timestamp()
+    end = now + 24 * H
+    data = _inp(prices=[(now, .3)], solar_wh={}, solar_plan={}, house={})
+    data["dhw"] = {"reheats": [now-H, now-60]}
+    tomorrow = {"reheats": [end-60, end], "native_reheats": [end-60, end]}
+    plan = rh.build(day.date(), TZ, now, data, tomorrow, {}, [])
+    assert plan["tank_reservations"] == [now-60, end-60]
+    assert not any(a["kind"] == "dhw_reheat" for a in plan["actions"])
+    assert rolling_priority({"rolling": plan}, now, now+60, PRICE) == "hot_water_priority"
+
+
+def test_advice_checks_entire_window_and_input_quality():
+    from custom_components.daikin_cycle_ml.native_profiles import PRICE
+
+    def choice(name, day, end=300):
+        auto = {"price_shift": {"window": {"end": end}}, "solar_boost": {"boost": {"end": end}}}
+        return decide(native(name), auto=auto, day=day, advice={name: 1})["decisions"][name]
+
+    day = {"rolling": {"start": 0, "tank_reservations": [240]}}
+    assert choice(SUN, day) == choice(PRICE, day) == "hot_water_priority"
+    assert choice(SUN, day, 240) == "review_solar"
+    assert choice(PRICE, {}, None) == "unverified_prediction"
+    bad = {"input_freshness": {"price": {"status": "cached"}, "pv": {"status": "partial"}}}
+    assert choice(SUN, bad) == choice(PRICE, bad) == "unverified_prediction"
+    assert choice(PRICE, dict(bad, price_kind="fixed")) == "review_price_window"

@@ -701,6 +701,10 @@ async def test_current_runtime_still_reports_recovery_and_warns_once(
     runtime = entry.runtime_data.control.native
     try:
         await hass.async_block_till_done(wait_background_tasks=True)
+        runtime.live.answers["room"] = ("old", 123)
+        runtime.live.offers["water"] = object()
+        runtime.live.declined["solar"] = ("declined", 456)
+        runtime.function_reviews["curve"] = {"ticket": "old"}
         scan = AsyncMock(side_effect=OSError("test database unavailable"))
         monkeypatch.setattr(runtime, "scan", scan)
         caplog.clear()
@@ -709,6 +713,8 @@ async def test_current_runtime_still_reports_recovery_and_warns_once(
             await hass.async_block_till_done(wait_background_tasks=True)
             assert runtime.status["phase"] == "recovery_required"
             assert runtime.ownership == "recovery"
+        assert not runtime.live.answers and not runtime.live.offers and not runtime.function_reviews
+        assert runtime.live.declined["solar"] == ("declined", 456)
         assert scan.await_count == 2
         assert caplog.text.count("Native control paused for recovery (OSError)") == 1
     finally:
