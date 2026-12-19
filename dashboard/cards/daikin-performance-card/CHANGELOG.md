@@ -1,5 +1,11 @@
 # Changelog · Performance card (native)
 
+## [1.9.3] - 2026-12-20
+
+### Fixed
+
+- Show recent instrument readings independently while DCM waits for a complete measurement.
+
 ## [1.9.2] - Unreleased
 
 ### Added

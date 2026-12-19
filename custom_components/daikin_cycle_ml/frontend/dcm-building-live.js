@@ -217,18 +217,34 @@
   };
 
   /* the live view model, from the integration's states and the card options */
+  // Only an explicit display payload can cross a measurement hold. Never
+  // revive retained attributes, compute COP or combine asynchronous readings.
+  function displayInputs(state, attrs, now) {
+    const out = {};
+    if (state === "unavailable" || !attrs?.report_hold) return out;
+    for (const key of ["input_power_w", "input_rps", "input_flow_lmin", "lwt_c", "return_c", "outdoor_c", "lw_setpoint_c"]) {
+      const pair = attrs.display_readings?.[key];
+      if (!Array.isArray(pair)) continue;
+      const [value, ts] = pair;
+      if (Number.isFinite(value) && Number.isFinite(ts) && ts <= now && now - ts <= 120) out[key] = value;
+    }
+    return out;
+  }
+
   function model(hass, config, ids, m) {
     const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
     const on = (role) => !!st(role) && st(role).state === "on";
     const livePower = st("thermal_power_live");
-    const tp = (livePower && livePower.attributes) || {};
+    const attrs = livePower?.attributes || {};
+    const tp = attrs.report_hold ? displayInputs(livePower.state, attrs, Date.now() / 1000)
+      : livePower?.state === "unavailable" ? {} : attrs;
     const b = m.battery, cfg = config || {};
     const run = on("compressor_running"), defrost = on("defrost_active"), dhw = on("dhw_active");
     const flow = num(tp.input_flow_lmin), lwt = num(tp.lwt_c), ret = num(tp.return_c);
     let dt = num(tp.input_dt_k);
-    if (dt === null && lwt !== null && ret !== null) dt = lwt - ret;
+    if (!attrs.report_hold && dt === null && lwt !== null && ret !== null) dt = lwt - ret;
     let heat = b.heat;
-    if (heat === null) heat = thermalKw(livePower && livePower.state, tp.unit_of_measurement);
+    if (heat === null) heat = thermalKw(livePower && livePower.state, attrs.unit_of_measurement);
     /* #547: today so far against expected, from the heat forecast sensor */
     const hf = st("heat_forecast"), fa = (hf && hf.attributes) || {};
     const today = hf && num(fa.expected_so_far_kwh) !== null ? {

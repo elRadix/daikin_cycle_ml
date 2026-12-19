@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Performance, Efficiency and Building keep independently fresh readings visible when ESPAltherma sensors report at different times. Efficiency records those partial points for new timeline data. The cards use the electrical estimate when a dedicated meter is absent. Combined measurements and control still require the original evidence.
+
 ## [2.0.0-beta.9] - 2026-12-20
 
 **Public testing.** Begin with the [illustrated beta guide](docs/BETA.md).

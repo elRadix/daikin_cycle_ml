@@ -158,6 +158,7 @@
 
   function water(m) {
     const L = m.live, S = m.specs;
+    if (L.displayOnly && L.lwt !== null) return v("info", "w_no_dt");
     if (L.hydraulicsUnavailable || hydraulicInputUnavailable(L, "supply") || L.lwt === null) return v("info", "w_no_data");
     const DT = dtLimits(S);
     const p = { lwt: r1(L.lwt), ret: r1(L.ret), dt: r1(L.dt), max: S.lwtMax, min: S.lwtMin, buh: S.buhAbove,

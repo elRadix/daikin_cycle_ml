@@ -124,9 +124,23 @@
     const kw = value === null || factor === undefined ? null : value * factor;
     return Number.isFinite(kw) ? kw : null;
   }
+  // Only an explicit display payload can cross a measurement hold. Never
+  // revive retained attributes, compute COP or combine asynchronous readings.
+  function displayInputs(state, attrs, now) {
+    const out = {};
+    if (state === "unavailable" || !attrs?.report_hold) return out;
+    for (const key of ["input_power_w", "input_rps", "input_flow_lmin", "lwt_c", "return_c", "outdoor_c", "lw_setpoint_c"]) {
+      const pair = attrs.display_readings?.[key];
+      if (!Array.isArray(pair)) continue;
+      const [value, ts] = pair;
+      if (Number.isFinite(value) && Number.isFinite(ts) && ts <= now && now - ts <= 120) out[key] = value;
+    }
+    return out;
+  }
+
   /* one sample of thermal_power_live (state + attributes) */
   function sampleOf(t, state, a, unit = a?.unit_of_measurement) {
-    a = state === "unavailable" ? {} : (a || {});
+    a = a?.report_hold ? displayInputs(state, a, t) : state === "unavailable" ? {} : (a || {});
     return {
       t, kw: thermalKw(state, unit), power: num(a.input_power_w), cop: num(a.input_cop),
       flow: num(a.input_flow_lmin), dt: num(a.input_dt_k), dtSigned: num(a.input_dt_signed_k), rps: num(a.input_rps),
@@ -315,6 +329,7 @@
     const specs = at("hp_specs");
     const tp = st("thermal_power_live");
     const live = sampleOf(now, tp && tp.state, tp && tp.attributes);
+    live.displayOnly = !!tp?.attributes?.display_readings;
     live.inputOperationMode = tp?.attributes?.input_operation_mode;
     /* Source flags can veto published input, not prove freshness in their absence. */
     live.hydraulicsUnavailable = isOn("source_stale") || tp?.attributes?.hydraulics_source_unavailable === true;

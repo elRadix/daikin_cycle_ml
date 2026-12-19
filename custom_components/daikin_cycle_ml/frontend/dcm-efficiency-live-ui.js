@@ -33,7 +33,7 @@
         /* Compressed rows can omit unchanged attributes; keep the latest
            historical unit even across an unavailable reading. */
         if (r.a) unit = r.a.unit_of_measurement;
-        if (num(r.s) === null) lastA = {};
+        if (num(r.s) === null) lastA = r.a?.report_hold ? r.a : {};
         else if (r.a) lastA = r.a;
         const t = recorderTime(r);
         if (t !== null) out.samples.push(sampleOf(t, r.s, lastA, unit));
@@ -55,7 +55,7 @@
     const last = buf.samples.at(-1), keep = now - RANGES["24h"] - 600;
     let changed = false;
     if (Number.isFinite(t) && t <= now && (!last || last.t < t)) {
-      buf.samples.push(sampleOf(t, st.state, num(st.state) === null ? {} : st.attributes));
+      buf.samples.push(sampleOf(t, st.state, num(st.state) === null && !st.attributes?.report_hold ? {} : st.attributes));
       changed = true;
     }
     for (const role of ["compressor_running", "defrost_active", "dhw_active", "buh_active"]) {

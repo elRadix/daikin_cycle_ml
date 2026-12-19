@@ -204,6 +204,20 @@
     return list.length ? list[0] : null;
   }
 
+  // Only an explicit display payload can cross a measurement hold. Never
+  // revive retained attributes, compute COP or combine asynchronous readings.
+  function displayInputs(state, attrs, now) {
+    const out = {};
+    if (state === "unavailable" || !attrs?.report_hold) return out;
+    for (const key of ["input_power_w", "input_rps", "input_flow_lmin", "lwt_c", "return_c", "outdoor_c", "lw_setpoint_c"]) {
+      const pair = attrs.display_readings?.[key];
+      if (!Array.isArray(pair)) continue;
+      const [value, ts] = pair;
+      if (Number.isFinite(value) && Number.isFinite(ts) && ts <= now && now - ts <= 120) out[key] = value;
+    }
+    return out;
+  }
+
   function buildModel(hass, config, now) {
     const ids = resolveEntities(hass, config);
     const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
@@ -214,7 +228,9 @@
     const specs = at("hp_specs");
     const tp = st("thermal_power_live"), rawHeat = num(tp && tp.state);
     /* Home Assistant can retain the last attributes on an unavailable entity. */
-    const a = rawHeat !== null && tp.attributes ? tp.attributes : {};
+    const a = tp?.attributes?.report_hold
+      ? displayInputs(tp.state, tp.attributes, now ?? Date.now() / 1000)
+      : rawHeat !== null && tp.attributes ? tp.attributes : {};
     const compressor = st("compressor_running");
     const compressorState = String(compressor && compressor.state).toLowerCase();
     const running = on(compressorState) ? true : ["off", "false", "0", "no"].includes(compressorState) ? false : null;
@@ -271,12 +287,12 @@
     // Current-cycle states are canonical; a positive DHW or defrost signal
     // can veto a retained heating cycle during a mode transition.
     const heating = st("current_cycle")?.state === "heating" && !live.dhw && !live.defrost && !live.buhDefrost;
-    const atLimit = live.running === true && heating && lagging && !unconfirmedSpeed
+    const atLimit = !tp?.attributes?.report_hold && live.running === true && heating && lagging && !unconfirmedSpeed
       && (L.fTop !== null ? fullSpeed : loads.thermal !== null && loads.thermal >= BAD);
     const nearSpeed = L.fTop !== null && live.rps !== null && live.rps >= (WATCH / 100) * L.fTop;
     let lvl, key;
     if (live.defrost) { lvl = "info"; key = "defrost"; }
-    else if (live.running === null || live.heat === null) { lvl = "info"; key = "data_missing"; }
+    else if (tp?.attributes?.report_hold || live.running === null || live.heat === null) { lvl = "info"; key = "data_missing"; }
     else if (!live.running) { lvl = "info"; key = "idle"; }
     else if (live.buhDefrost) { lvl = "info"; key = "defrost"; }
     else if (!heating) { lvl = "info"; key = "heating_only"; }
