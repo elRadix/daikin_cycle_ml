@@ -6837,8 +6837,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 mapped['data_quality'] = 'Good'
             else:
                 mapped['data_quality'] = 'Partial'
-            # v1.13.2 hotfix: power_stable always True in source path.
-            # Refine with self.data.power_w signal in v1.13.3 (#188 scope).
+            # Parse gate only: the stored stability is observed from the
+            # meter below (#1222), never assumed.
             mapped['power_stable'] = True
         else:
             # Legacy fallback: pre-v1.13.2 behavior for callers without
@@ -6867,6 +6867,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             'r1t': _r1t_before,
             'r4t': getattr(sample, 'inlet', None),
             'flow_lmin': sample.flow_lmin,
+            # #1222: legacy column. The source path stores what was observed;
+            # the legacy COP sensor path keeps the flag the sensor reported.
             'power_stable': True,
             'mode': str(_mode),
             'source': 'interval',
@@ -6882,6 +6884,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 sample_power, _rps_now, mode=_mode,
             ),
         }
+        # #1222: where the power came from and whether the meter readings at
+        # both ends of the sample interval were similar.
+        from .storage.cop_provenance import classify as _power_provenance
+        _basis, _stability = _power_provenance(
+            sample_power, row.get('power_w'), now, getattr(self, '_cop_power_prev', None))
+        row['power_basis'] = _basis
+        row['power_stability'] = _stability
+        if source_attrs:
+            row['power_stable'] = _stability == 'similar_endpoints'
         # v1.19.9 #123: 3-tier Carnot classifier (RFI #127 Q1, factor 0.65).
         # reject: physically impossible -> do not store.
         # flag:   suspect -> store with is_transition_artifact=1.
@@ -6929,6 +6940,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             accepted = await self.db.async_insert_cop_sample(row)
         if accepted:
             self._last_cop_sample_ts = now
+            self._cop_power_prev = (now, float(sample_power)) if _basis == 'meter' and sample_power is not None else None
             if snap is not None:
                 from . import ml_shadow
                 await ml_shadow.collect(self, snap, row)

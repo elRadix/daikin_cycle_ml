@@ -201,8 +201,9 @@ async def test_v34_reconstructs_old_samples_once(tmp_path):
 async def test_new_samples_store_heat_power_speed_and_feed_the_learning(tmp_path):
     db = await _db(tmp_path)
     try:
+        # #1222: production stores thermal_kw only with a measured flow
         assert await db.async_insert_cop_sample({"ts": 3000.0, "cop": 3.1, "lwt": 35.0, "outdoor": -7.0, "mode": "heating",
-                                                 "thermal_kw": 9.2, "power_w": 2970.0, "rps": 61.0})
+                                                 "flow_lmin": 26.4, "thermal_kw": 9.2, "power_w": 2970.0, "rps": 61.0})
         assert await db.async_insert_cop_sample({"ts": 3100.0, "cop": 3.1, "mode": "dhw", "thermal_kw": 9.0, "rps": 61.0})
         assert await db.async_insert_cop_sample({"ts": 3200.0, "cop": 3.1, "mode": "heating"})
         rows = await db.async_hmax_samples(0.0)

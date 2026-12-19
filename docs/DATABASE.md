@@ -67,13 +67,21 @@ One row per COP sample, every 5 minutes while the compressor runs.
 | `ts`, `cop`, `mode`, `source` | Time, COP, mode and how it was obtained |
 | `lwt`, `outdoor`, `r1t`, `r4t`, `flow_lmin` | Water and outdoor temperatures, flow |
 | `thermal_kw`, `power_w`, `rps` | Heat, electrical input and compressor speed |
-| `power_stable` | Power was steady |
+| `power_stable` | Legacy flag. Before data migration `v38` it was 1 on every sample, so it never qualifies a row; new rows store 1 only for `similar_endpoints` |
+| `power_basis` | Where `power_w` comes from: `meter` (power sensor) or `from_cop` (heat ÷ COP, not independent of the COP); empty = unknown (#1222) |
+| `power_stability` | `similar_endpoints` (meter readings of this and the previous sample, one interval apart, within 10 %), `step` or `unknown`; empty on rows from before `v38`. Endpoints only, never proof of continuous stability (#1222) |
 | `is_transition_artifact` | Flagged by the physics checks or start-up (below 1.0); kept, never counted |
 | `boiler_active`, `boiler_mode` | Boiler firing (hybrid / bivalent) |
 | `buh_active` | Backup heater on; left out of the curve advice |
 | `mode_original`, `is_reconstructed` | Corrections |
 
 Samples above 1.5 × the Carnot limit are not stored at all.
+
+Delivered heat only counts when it was measured on the water side
+(`flow_lmin > 0` and `thermal_kw > 0`, which needs a positive heating ΔT):
+max-heat learning, the minimum-heat fit and the EMHASS COP model. The
+EMHASS model also needs `power_basis = meter` and `power_stability =
+similar_endpoints` (#1222).
 
 ### 2.4 `cop_hourly`
 
@@ -272,6 +280,7 @@ and leaves the data untouched for the next attempt.
 | `v34` | Back-filled heat, power and speed of older samples |
 | `v36` | Created `dhw_tank_samples` (#651) |
 | `v37` | Created `control_savings` (#652, marker `data_migration_v37_completed`) |
+| `v38` | Added `cop_samples.power_basis` / `power_stability`; older rows stay unknown and keep their values (#1222, marker `data_migration_v38_completed`) |
 | `quality_v2` | Rescored every cycle with the proportional penalties |
 | `off_s_relearn` | Relearned pauses from the cycle order |
 | `ml_v2` | Replayed every cycle into the ML v2 models |

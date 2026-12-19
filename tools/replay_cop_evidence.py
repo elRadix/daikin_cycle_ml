@@ -28,6 +28,9 @@ def _read(db: sqlite3.Connection, first: int, last: int) -> tuple[list[e.Evidenc
     if not columns.issuperset(_REQUIRED):
         raise ValueError("COP sample schema does not record the required evidence fields")
     provenance = "cop_source" if "cop_source" in columns else "NULL AS cop_source"
+    # #1222: archives from data migration v38 on record the observed stability.
+    if "power_stability" in columns:
+        provenance += ",power_stability"
     cur = db.execute(
         f"SELECT {','.join(_REQUIRED)},{provenance} FROM cop_samples "
         "WHERE ts >= ? AND ts < ? ORDER BY ts LIMIT ?", (first, last, e.MAX_ROWS + 1),

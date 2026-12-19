@@ -68,10 +68,17 @@ async def test_registered_disabled_by_default_then_reads_entry_fixture(hass, mon
     now = dt_util.utcnow().timestamp()
     conn = coord.db._require()
     await conn.executemany(
-        "INSERT INTO cop_samples (ts,outdoor,lwt,cop,power_w,power_stable,mode,source,cop_source,boiler_active) "
-        "VALUES (?,?,?,?,?,1,'heating','interval','computed_power_meter',?)",
-        [(now - i - 2, *v, 0) for i, v in enumerate(_pairs())]
-        + [(now - i - 30, *v, 1) for i, v in enumerate(_pairs(.65))],
+        "INSERT INTO cop_samples (ts,outdoor,lwt,cop,power_w,power_stable,mode,source,cop_source,boiler_active,"
+        "flow_lmin,thermal_kw,power_basis,power_stability) "
+        "VALUES (?,?,?,?,?,1,'heating','interval','computed_power_meter',?,?,?,?,?)",
+        [(now - i - 2, *v, 0, 15.0, 4.0, "meter", "similar_endpoints") for i, v in enumerate(_pairs())]
+        + [(now - i - 30, *v, 1, 15.0, 4.0, "meter", "similar_endpoints") for i, v in enumerate(_pairs(.65))]
+        # #1222: the legacy flag alone (every source sample had it), a power
+        # step, power derived from the COP and no water-side heat never qualify.
+        + [(now - i - 60, *v, 0, 15.0, 4.0, None, None) for i, v in enumerate(_pairs(.65))]
+        + [(now - i - 90, *v, 0, 15.0, 4.0, "meter", "step") for i, v in enumerate(_pairs(.65))]
+        + [(now - i - 120, *v, 0, 15.0, 4.0, "from_cop", "unknown") for i, v in enumerate(_pairs(.65))]
+        + [(now - i - 150, *v, 0, 0.0, None, "meter", "similar_endpoints") for i, v in enumerate(_pairs(.65))],
     )
     await conn.commit()
     assert (await ex._load_model(coord, now))["carnot_efficiency"] == pytest.approx(.38)

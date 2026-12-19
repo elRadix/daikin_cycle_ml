@@ -90,7 +90,10 @@ async def test_collect_source_attrs_good_quality():
     assert row["lwt"] == 32.0
     assert row["outdoor"] == 7.5
     assert row["flow_lmin"] == 15.5
-    assert row["power_stable"] is True
+    # #1222: stability is observed, not assumed. A first sample has no
+    # previous meter reading to compare with, so it is not stable.
+    assert row["power_stable"] is False
+    assert row["power_stability"] == "unknown"
     assert row["source"] == "interval"
 
 

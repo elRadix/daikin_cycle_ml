@@ -46,3 +46,9 @@ docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
   'from tests.run_ha_native_matrix import pytest; raise SystemExit(pytest.main())' \
   -p no:cacheprovider --timeout=180 --tb=short \
   -o addopts="" -q tests/test_emhass_loop.py
+
+# Exercise the release candidate with HA Core in a clean process. The
+# simulated routes must work without the solver or a mounted replay file.
+docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp -e TZ=UTC -v "$PWD:/work:ro" -w /work dcm-nco-replay \
+  python -B -m tests.run_nco_acceptance
