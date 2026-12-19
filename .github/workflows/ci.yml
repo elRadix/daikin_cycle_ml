@@ -82,7 +82,7 @@ jobs:
           # Python lint / type checks: code, their config, this workflow
           echo "python=$(has '^CHANGELOG\.md$|/manifest\.json$|^hacs\.json$|^tests/ha-native-overrides\.txt$|\.py$|^pyproject\.toml$|^\.pylintrc$|^requirements|^\.github/workflows/ci\.yml$')" >> "$GITHUB_OUTPUT"
           echo "markdown=$(has '\.md$|^scripts/check-markdown\.sh$')" >> "$GITHUB_OUTPUT"
-          echo "ha_blueprint_binding=$(has '^(blueprints/|custom_components/daikin_cycle_ml/(control|loaded_blueprint|native_trim_discovery|planner_automation)\.py$|tests/ha_blueprint_binding_smoke\.py$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "ha_blueprint_binding=$(has '^(blueprints/|custom_components/daikin_cycle_ml/(control|loaded_blueprint|native_trim_discovery|planner_automation|native_actions|native_fleet|native_profiles|engine/native_feature_(advice|inventory))\.py$|tests/(ha_blueprint_binding_smoke|test_upgrade_takeover|test_imported_recovery)\.py$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
           # docs only: Markdown, images, LICENSE (dashboard YAML is tested: not docs)
           if [ ! -s files.txt ] || [ "$(wc -l < files.txt)" -ge 3000 ] ||
              grep -qvE '\.(md|png|jpe?g|gif|svg|webp)$|^LICENSE$' files.txt; then
