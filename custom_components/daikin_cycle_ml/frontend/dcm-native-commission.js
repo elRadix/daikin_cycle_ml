@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.4.0";
+  const CARD_VERSION = "1.4.1";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -296,7 +296,9 @@
         if (id) this.load();
       } else this.refreshComfortTarget?.();
     }
+    disconnectedCallback() { clearTimeout(this.proposalTimer); }
     reset() {
+      clearTimeout(this.proposalTimer);
       this.key = this.view = this.entry = this.request = null;
       this.refreshComfortTarget = null;
       this.selected = this.initialFeature;
@@ -343,6 +345,26 @@
         box.textContent = display(e.message || "no_current_proposal");
         return;
       }
+      if (!this.contains(box)) return;
+      const notices = ({
+        en: ["Request expired. Review the current proposal.", "Answer not confirmed. Check the current status.", "Refresh"],
+        nl: ["Aanvraag verlopen. Bekijk het huidige voorstel.", "Antwoord niet bevestigd. Controleer de huidige status.", "Vernieuwen"],
+        fr: ["Demande expirée. Vérifiez la proposition actuelle.", "Réponse non confirmée. Vérifiez l’état actuel.", "Actualiser"],
+        it: ["Richiesta scaduta. Verifica la proposta attuale.", "Risposta non confermata. Verifica lo stato attuale.", "Aggiorna"]
+      })[language] || ["Request expired.", "Answer not confirmed.", "Refresh"];
+      const unavailable = index => {
+        if (!this.contains(box)) return;
+        box.replaceChildren();
+        const notice = make("span", notices[index], "grid-column:1/-1");
+        notice.setAttribute("role", "status");
+        const refresh = make("button", notices[2], "grid-column:1/-1;padding:10px");
+        refresh.type = "button";
+        refresh.onclick = () => this.load();
+      };
+      const remaining = () => offer.expires * 1000 - Date.now();
+      if (!Number.isFinite(offer.expires) || remaining() <= 0) return unavailable(0);
+      clearTimeout(this.proposalTimer);
+      this.proposalTimer = setTimeout(() => unavailable(0), remaining());
       const payload = offer.payload || {}, entity = payload.entity_id;
       const state = this.ha?.states?.[entity];
       const unit = state?.attributes?.unit_of_measurement || "";
@@ -381,13 +403,18 @@
         b.type = "button";
         b.dataset.answer = action;
         b.onclick = async () => {
+          if (!this.contains(box) || !this.isConnected || b.disabled) return;
+          clearTimeout(this.proposalTimer);
+          if (remaining() <= 0) return unavailable(0);
           box.querySelectorAll("button").forEach(el => { el.disabled = true; });
           try {
             await this.ha.callWS({type:"daikin_cycle_ml/native_commission", entry_id:this.entry,
               action, feature, ticket:offer.ticket});
-          } finally {
-            this.load();
+          } catch {
+            unavailable(1);
+            return;
           }
+          if (this.contains(box)) this.load();
         };
       }
       const more = make("details", undefined, span + ";color:var(--secondary-text-color,#5f6b76)");
@@ -413,6 +440,7 @@
       }
     }
     render(note = "") {
+      clearTimeout(this.proposalTimer);
       this.refreshComfortTarget = null;
       const wasEditing = this.contains(this.getRootNode()?.activeElement);
       this.replaceChildren();
