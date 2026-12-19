@@ -10,6 +10,15 @@ Cross-references: [DATABASE.md](DATABASE.md) (cop_samples semantics), [CONFIGURA
 
 ---
 
+## Checking a model for native control
+
+Use this list to identify telemetry. For an adjustment, check the
+[route matrix](roadmap/NC_CAPABILITY_MATRIX.md) separately. Record the
+installed model and firmware, adapter, zone, target and independent
+feedback source for each pump. A matching label alone cannot establish
+write support. ESPAltherma v1 remains read-only. If two adapters expose
+the same physical target, verify ownership before enabling either route.
+
 ## 1. Why this document exists
 
 Daikin's ESPAltherma project publishes definition files (definitions/*.h)
