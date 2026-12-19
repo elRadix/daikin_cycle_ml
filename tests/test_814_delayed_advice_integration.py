@@ -40,6 +40,7 @@ def test_adapter_uses_remaining_tariff_and_never_models_elapsed_heat(monkeypatch
     result = day_plan.delayed_advice(now=now, hours=hours, prices=prices,
                                     forecast_window=weather, house=house, arrival=arrival)
     assert result and result["basis"] == "modeled_advice_only"
+    assert result["measured_cop_only"] is True
     assert result["starts"][0] == now and result["ends"][0] == hours[1]
     assert windows[0] == (now, hours[1]) and windows[1] == (hours[1], hours[2])
     assert calls[0]["price"][0] == .01 and calls[0]["first_step_h"] == .5
