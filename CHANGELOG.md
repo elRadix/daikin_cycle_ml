@@ -5,6 +5,24 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.9] - 2026-12-20
+
+**Public testing.** Begin with the [illustrated beta guide](docs/BETA.md).
+Back up Home Assistant and confirm local heating and hot-water schedules before
+upgrading. Legacy control may stop before native control qualifies. Keep your
+original YAML. Native cards require a refresh only. [Release notes](docs/releases/v2.0.0-beta.9.md).
+
+- **Native control (NCO)** — try advice in Planner & Control without importing
+  blueprints. Check the effective mode, owner, feedback and verified returns
+  per function. Imported timing cannot start on a fixed tariff. Native
+  fixed-rate timing requires separate qualification (#1411, #1421).
+- **EMHASS** — connect an existing single-pump installation with the
+  [setup wizard](docs/EMHASS_BRIDGE.md). Start in Monitor and compare the
+  schedule with a dedicated pump meter. Connecting grants no write permission.
+- **Field testing** — supervised changes need local verification. Unattended
+  operation and automatic blueprint removal remain outside the public trial.
+  See [#1355](https://github.com/elRadix/daikin_cycle_ml/issues/1355).
+
 ### Changed
 
 - Planner & Control 2.37 shows verified returns by function. The field
@@ -237,6 +255,11 @@ All notable changes to this project are documented here. The format is based on
   even when other telemetry is current (#1316).
 
 ### Tests
+
+- Fresh and migrated HA Docker scenarios exercise three Act cycles,
+  controller restart, stale input, outage, manual takeover and Stop.
+  Separate EPRA12EAV3 replays check P1/P2, ESPAltherma v2 and Onecta.
+  Missing cases and skipped modules fail acceptance (#1412, #1417, #1419, #1421).
 
 - tests/test_1416_german_notifications.py: German alert texts match the English
   keys and placeholders, German reports, options and heating-curve labels, and
@@ -7801,7 +7824,9 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.7...beta
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.9...beta
+[2.0.0-beta.9]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.8...v2.0.0-beta.9
+[2.0.0-beta.8]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.7...v2.0.0-beta.8
 [2.0.0-beta.7]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.6...v2.0.0-beta.7
 [2.0.0-beta.6]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.5...v2.0.0-beta.6
 [2.0.0-beta.5]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.4...v2.0.0-beta.5
