@@ -99,6 +99,8 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
     origin = installation_source_identity(hass, runtime.entry)
     require(origin and (origin == (dest.device, dest.config) if bridge or absolute else origin[0] == dest.device),
             "unverified_installation_pair")
+    from .native_ownership import shared_device
+    require(not shared_device(hass, runtime.entry.entry_id, dest.device), "competing_owner")
     state = live(hass, target)
     feedback = live(hass, sensor)
     attrs = state.attributes

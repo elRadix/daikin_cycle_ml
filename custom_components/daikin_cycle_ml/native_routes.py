@@ -16,6 +16,7 @@ from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame
 from .engine.p1p2_writes import supports_native
 from .native_actions import Conditions
+from .native_ownership import shared_device
 from .native_decisions import defrost_delay, finite, forecast, idle_room, rolling_priority
 from .native_journal import digest, encode
 from .native_prediction import defer
@@ -113,6 +114,7 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     origin = identity(hass, source) if source else None
     require(origin and origin[4] and origin[5], "missing_source")
     assert origin
+    require(not shared_device(hass, entry.entry_id, origin[5]), "competing_owner")
     linked = [identity(hass, ref) for ref in sorted(sources)]
     require(all(row and row[3:] == origin[3:] for row in linked), "ambiguous_source")
     registry = er.async_get(hass)
