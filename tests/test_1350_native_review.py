@@ -137,6 +137,12 @@ async def test_stop_after_manual_takeover(hass, tmp_path, monkeypatch, freezer, 
     """Finding 1: Stop ends ownership once the unit reads its original value again."""
     t = await enroll(hass, tmp_path, monkeypatch, freezer, hass_admin_user.id)
     try:
+        def unreadable(_journal):
+            raise sqlite3.OperationalError("locked")
+        with monkeypatch.context() as patch:
+            # An unreadable journal opens no forward path; the review still runs.
+            patch.setattr(native_enrollment, "holding", unreadable)
+            assert await t.scan() == "awaiting_consent"
         await applied(t)
         # The signed report itself schedules a scan: the takeover is already journaled.
         assert await t.report([1]) == "recovery_required"
