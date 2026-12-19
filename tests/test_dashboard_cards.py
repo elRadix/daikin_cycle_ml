@@ -47,16 +47,17 @@ def test_card_has_i18n_dict():
     assert "r_maxdur" in content
 
 
-def test_card_i18n_has_nl_and_en():
+def test_card_i18n_has_nl_en_and_de():
     card = CARDS_DIR / "daily-summary-tabbed" / "daily-summary-tabbed.yaml"
     if not card.exists():
         pytest.skip("card not found")
     content = card.read_text()
-    pattern = r"\{\s*nl:\s*'[^']+'\s*,\s*en:\s*'[^']+'\s*\}"
-    matches = re.findall(pattern, content)
-    assert len(matches) > 20
-    nl_only = re.findall(r"\{\s*nl:\s*'[^']+'\s*,\s*(?!en:)[a-z_]+:", content)
-    assert not nl_only, f"I18N entries without en: {nl_only}"
+    table = content.split("var I18N = {", 1)[1].split("};", 1)[0]
+    entries = re.findall(r"^\s*(\w+):\s*\{(.*?)\}", table, re.M)
+    assert len(entries) > 20
+    for key, entry in entries:
+        languages = re.findall(r"""(\w+):\s*['"][^'"]""", entry)
+        assert {"en", "nl", "de"} <= set(languages), key
 
 
 def test_card_uses_ha_variables_for_colors():

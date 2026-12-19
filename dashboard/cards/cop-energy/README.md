@@ -1,6 +1,6 @@
 # COP & energy — YAML card
 
-Seasonal SPF gauge, COP per period and mode, the live power flow and today's energy. English, Dutch and French, dark mode.
+Seasonal SPF gauge, COP per period and mode, the live power flow and today's energy. English, Dutch, French and German, dark mode.
 
 > **Native alternative:** the [Efficiency card](../daikin-efficiency-card/README.md) shows COP, SPF and energy (*Today* and *Efficiency* tabs) without YAML. This card still adds the animated power flow.
 
@@ -69,11 +69,11 @@ The variables are in the header of the card (the first button-card,
 
 | Variable | Default | Values | Effect |
 |---|---|---|---|
-| `lang_override` | `''` | `''`, `en`, `nl`, `fr` | Force the language; empty = HA UI language, then the integration language, then English |
+| `lang_override` | `''` | `''`, `en`, `nl`, `fr`, `de` | Force the language; empty = HA UI language, then the integration language, then English |
 | `theme_override` | `auto` | `auto`, `light`, `dark` | `auto` follows the Home Assistant dark mode |
 | `show_help` | `true` | `true`, `false` | Show the hint / explanation notes |
 
-Language: English, Dutch or French; without `lang_override` the HA UI
+Language: English, Dutch, French or German; without `lang_override` the HA UI
 language, then the integration language (`configured_language`), then
 English. Numbers use the decimal separator of your HA number format.
 Theme: one palette for all cards, dark backgrounds and light text in dark

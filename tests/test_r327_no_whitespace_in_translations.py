@@ -13,6 +13,7 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parent.parent
 _FILES = [
     "custom_components/daikin_cycle_ml/strings.json",
+    "custom_components/daikin_cycle_ml/translations/de.json",
     "custom_components/daikin_cycle_ml/translations/en.json",
     "custom_components/daikin_cycle_ml/translations/nl.json",
     "custom_components/daikin_cycle_ml/translations/it.json",

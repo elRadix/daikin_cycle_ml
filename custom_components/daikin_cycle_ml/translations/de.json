@@ -1,0 +1,2255 @@
+{
+  "common": {
+    "trim_unchanged": "Keine Änderungen",
+    "trim_on": "Ein",
+    "trim_off": "Aus",
+    "trim_backup_title": "Sicherung von Comfort Trim zurückgestellt",
+    "trim_backup_changed": "Die installierte Konfiguration weicht von der privaten Sicherung ab. Prüfe Comfort Trim unter Planung und Steuerung. Die native Steuerung bleibt aus. Die Automation wurde nicht geändert.",
+    "trim_backup_unavailable": "Die private Sicherung konnte nicht geprüft werden. Prüfe den Speicher und lade die Integration neu. Die native Steuerung bleibt aus. Die Automation wurde nicht geändert.",
+    "trim_legacy_mode_undeclared": "Von dieser Blueprint-Version nicht angegeben",
+    "trim_legacy_mode_act_default": "Handeln (Standard der Version)",
+    "trim_legacy_mode_act": "Handeln (eingestellt)",
+    "trim_legacy_mode_advise": "Beraten (eingestellt)",
+    "trim_legacy_mode_ask": "Fragen (eingestellt)"
+  },
+  "config": {
+    "step": {
+      "model_custom": {
+        "title": "Benutzerdefinierte Attributzuordnung",
+        "description": "Optional kannst du Standardschlüssel deinen Attributnamen zuordnen. Gib ein JSON-Objekt ein. Ein Beispiel findest du in der README. Für die Standardwerte leer lassen.",
+        "data": {
+          "custom_attribute_map": "Eigene Attributzuordnung (JSON)"
+        },
+        "data_description": {
+          "custom_attribute_map": "JSON-Objekt, das Standardschlüsseln Attributnamen zuordnet. Das genaue Format findest du in der Dokumentation."
+        }
+      },
+      "model_custom_info": {
+        "title": "Benutzerdefinierte Wärmepumpe",
+        "description": "Deine Wärmepumpe gehört zu keinem der hinterlegten Daikin-Modelle.\n\nFür ein eigenes Modell gelten zunächst die sicheren Standardwerte des **Basisprofils**. Erkennungsschwellen, Komfortgrenzen und COP-Analyse kannst du später in den Optionen der Integration anpassen.\n\nAuf der nächsten Seite ordnest du die Attributnamen von ESPAltherma den Standardschlüsseln der Integration zu.",
+        "data": {
+          "custom_datasheet_json": "Technische Daten der Wärmepumpe (JSON, optional)"
+        },
+        "data_description": {
+          "custom_datasheet_json": "Optionale technische Daten deiner Wärmepumpe. Für die Standardwerte des Basisprofils leer lassen.\n\n**Pflichtfelder:** `family` (str), `kw` (float), `lwt_min` (float), `lwt_max` (float), `nom_cop` (float).\n\n**Optionale Felder:** `bivalent` (bool), `buh_kw` (float), `refrigerant` (R32 / R290 / R410A), `min_modulation_kw` (float), `max_flow_lmin` (float), `noise_db` (float).\n\n**Optionale Punkte der COP-Kurve:** Liste von Objekten mit den Schlüsseln `label`, `t_out`, `t_lwc`, `cop`.\n\n**Minimalbeispiel:**\n\n    {spec_example_min}\n\n**Beispiel mit COP-Kurve:**\n\n    {spec_example_full}"
+        }
+      },
+      "attributes": {
+        "title": "Attribute prüfen",
+        "description": "Der Quellsensor liefert **{present} von {total}** Kernattributen.\n\n**Vorhanden:**\n{present_list}\n\n**Fehlend:**\n{missing_list}\n\n{hybrid_hint}"
+      },
+      "cycle": {
+        "title": "Takterkennung",
+        "description": "Diese Schwellenwerte bestimmen, wann der Verdichter als eingeschaltet gilt.\n\n- **Verdichterdrehzahl** (Standard 3 U/s): Ab dieser Drehzahl läuft der Verdichter. Erhöhe den Wert, um kurze Spitzen zu ignorieren.\n- **Leistungssensor** (optional): Dient als Ersatz, wenn die Drehzahl fehlt.\n- **Ersatzschwelle für die Leistung** (Standard 200 W): Je niedriger, desto empfindlicher die Erkennung.",
+        "data": {
+          "compressor_rps_threshold": "Schwellenwert für die Verdichterdrehzahl (U/s)",
+          "power_sensor_entity": "Leistungsmesser (optional, empfohlen)",
+          "fallback_power_threshold_w": "Ersatzschwelle für die Leistung",
+          "indoor_temp_sensor": "Raumtemperatursensor",
+          "room_setpoint_entity": "Raumsolltemperatur (optional)"
+        },
+        "data_description": {
+          "compressor_rps_threshold": "Ab dieser Drehzahl in U/s gilt der Verdichter als eingeschaltet. Standardwert 3. Erhöhe den Wert, um kurze Spitzen zu ignorieren.",
+          "power_sensor_entity": "Optional, empfohlen. Elektrische Leistung der Wärmepumpe von einem Messgerät wie einem Shelly (W oder kW, keine kWh). Dieser Wert hat Vorrang bei der Berechnung von Leistung, Energie und allen COP-Werten. Sonst verwendet die Integration den ESPAltherma-Wert oder eine Schätzung. Bei fehlender Verdichterdrehzahl (RPS) erkennt sie am Messwert, ob der Verdichter läuft. Erfasst das Messgerät auch den Heizstab, lass das Feld für dessen Leistungssensor leer. Zum Deaktivieren leer lassen.",
+          "fallback_power_threshold_w": "Leistungsschwelle für den Ersatzsensor in W. Standardwert 200. Je niedriger, desto empfindlicher die Erkennung.",
+          "indoor_temp_sensor": "Optionaler Sensor für die Raumtemperatur (für das ML-Merkmal indoor_temp_avg).",
+          "room_setpoint_entity": "Optional. Verwende für die gewünschte Raumtemperatur den Sollwert eines Thermostats, eine input_number- oder number-Entität oder einen Sensor. Ohne Angabe gilt der Daikin-Raumsollwert (RT setpoint), ersatzweise die Referenzraumtemperatur des Gebäudeprofils. Gib den Wert an, wenn du über die Vorlauftemperatur regelst und kein Daikin-Raumthermostat hast."
+        }
+      },
+      "pendulum": {
+        "title": "Schwellenwerte für häufiges Takten",
+        "data": {
+          "short_run_threshold_min": "Grenze für kurze Laufzeiten",
+          "short_off_threshold_min": "Grenze für kurze Stillstandszeiten",
+          "pendulum_cycles_per_day": "Takte pro Tag für die Taktwarnung",
+          "dhw_pendulum_cycles_per_hour": "Warmwassertakte pro Stunde",
+          "short_cycling_window_min": "Zeitfenster für Kurztakte",
+          "short_cycling_min_cycles": "Kurztakte im Zeitfenster"
+        },
+        "description": "Bei Unterschreitung der jeweiligen Zeitgrenze gilt ein Lauf oder Stillstand als kurz.\n\n- **Kurze Laufzeit** (Standard 20 min): Kürzere Takte werden markiert.\n- **Kurze Stillstandszeit** (Standard 5 min): Kürzere Pausen werden markiert.\n- **Takte pro Tag** (Standard 35–40): Ab dieser Anzahl erfolgt eine Warnung.\n- **Warmwassertakte pro Stunde** (Standard 3): Schwelle für häufiges Takten bei der Warmwasserbereitung.",
+        "data_description": {
+          "short_run_threshold_min": "Kürzere Takte gelten als Kurztakte. Standardwert 20 min. Ein niedrigerer Wert grenzt Kurztakte enger ein.",
+          "short_off_threshold_min": "Kürzere Pausen gelten als kurze Stillstandszeiten. Standardwert 5 min. Ein niedrigerer Wert grenzt kurze Pausen enger ein.",
+          "pendulum_cycles_per_day": "Anzahl der Takte pro Tag, ab der vor häufigem Takten gewarnt wird. Standardwert 35–40. Niedrigere Werte führen zu mehr Warnungen.",
+          "dhw_pendulum_cycles_per_hour": "Anzahl der Warmwassertakte pro Stunde, ab der vor häufigem Takten gewarnt wird. Standardwert 3.",
+          "short_cycling_window_min": "Zeitfenster in Minuten für die Warnung vor wiederholten Kurztakten. Standardwert 60.",
+          "short_cycling_min_cycles": "Anzahl der Kurztakte im Zeitfenster, ab der eine Warnung erfolgt. Standardwert 3."
+        }
+      },
+      "quality": {
+        "title": "Schwellenwerte für die Taktqualität",
+        "data": {
+          "good_run_threshold_min": "Grenze für eine gute Laufzeit",
+          "good_dt_threshold_k": "ΔT-Referenzwert für die Bewertung",
+          "good_off_threshold_min": "Grenze für eine gute Stillstandszeit",
+          "target_cycles_per_day": "Zielwert für Takte pro Tag",
+          "buh_penalty_legionella_waived": "Kein Punktabzug für den Heizstab beim Legionellenschutz"
+        },
+        "description": "Die Taktqualität wird mit 0 bis 100 Punkten bewertet. Ab der jeweiligen Schwelle gibt es keinen Abzug.\n\n- **Gute Laufzeit** (Standard 45 min): Bei kürzerer Laufzeit −30 Punkte.\n- **Gute Spreizung** (Standard 5,0 K): Bei geringerer Spreizung −20 Punkte.\n- **Gute Stillstandszeit** (Standard 20 min): Bei kürzerer Pause −20 Punkte.\n- **Zielwert für Takte pro Tag** (Standard 8): Effizienzziel für Empfehlungen anhand des Ist-Soll-Verhältnisses.",
+        "data_description": {
+          "good_run_threshold_min": "Ab dieser Laufzeit gibt es die volle Punktzahl. Standardwert 45 min. Darunter werden 30 Punkte abgezogen.",
+          "good_dt_threshold_k": "Bei neuen Heiztakten führt eine geringe Spreizung (ΔT) allein zu keinem Punktabzug. In anderen Betriebsarten wird das höchste ΔT mit diesem Referenzwert verglichen (Standard 5,0 K). Je nach Unterschreitung werden anteilig bis zu 20 Punkte abgezogen. Der Wert ist weder eine technische Mindestanforderung noch ein Grund, die Pumpendrehzahl zu ändern.",
+          "good_off_threshold_min": "Mindeststillstandszeit für die volle Punktzahl. Standardwert 20 min. Darunter werden 20 Punkte abgezogen.",
+          "target_cycles_per_day": "Angestrebte Anzahl der Takte pro Tag für einen effizienten Betrieb. Standardwert 8. Dient als Grundlage für Empfehlungen anhand des Ist-Soll-Verhältnisses.",
+          "buh_penalty_legionella_waived": "Bei der wöchentlichen Desinfektion zum Legionellenschutz wird der Heizstab gezielt eingesetzt. Für diese Warmwassertakte gibt es dafür keinen Punktabzug."
+        }
+      },
+      "notifications": {
+        "title": "Benachrichtigungen",
+        "data": {
+          "persistent_enabled": "Dauerhafte Benachrichtigungen",
+          "status_update_enabled": "Regelmäßige Statusberichte",
+          "status_update_interval_hours": "Intervall für Statusberichte (Stunden)",
+          "notify_emoji_enabled": "Emojis in Benachrichtigungen",
+          "notify_service": "Benachrichtigungsziel",
+          "quiet_hours_enabled": "Ruhezeit",
+          "quiet_hours_start": "Beginn der Ruhezeit",
+          "quiet_hours_end": "Ende der Ruhezeit"
+        },
+        "description": "Lege fest, wie und wann du Warnungen erhältst.\n\n- **Dauerhafte Benachrichtigungen**: Warnungen in der Seitenleiste.\n- **Benachrichtigungsziel** (optional): Eine notify-Entität wie ein Telegram-Chat (`notify.telegram_bot_123_456`) oder ein älterer Benachrichtigungsdienst.\n- **Ruhezeit**: Unterdrückt unkritische Warnungen im angegebenen Zeitraum (Standard 22:00–07:00 Uhr).",
+        "data_description": {
+          "persistent_enabled": "Warnungen als dauerhafte Benachrichtigungen in der Seitenleiste anzeigen.",
+          "notify_service": "Wähle eine notify-Entität (empfohlen) oder einen älteren Benachrichtigungsdienst. Für keine Push-Benachrichtigungen leer lassen.",
+          "quiet_hours_enabled": "Unkritische Warnungen während der Ruhezeit unterdrücken.",
+          "quiet_hours_start": "Beginn der Ruhezeit im Format HH:MM (24 Stunden). Standardwert 22:00 Uhr.",
+          "quiet_hours_end": "Ende der Ruhezeit im Format HH:MM (24 Stunden). Standardwert 07:00 Uhr.",
+          "status_update_enabled": "Regelmäßige Statusberichte als mehrzeilige Zusammenfassung senden.",
+          "status_update_interval_hours": "Stunden zwischen den Statusberichten (1–168).",
+          "notify_emoji_enabled": "Benachrichtigungen mit einem Emoji für Status oder Schweregrad beginnen."
+        }
+      },
+      "finalize": {
+        "title": "Bestätigen",
+        "description": "Modell: {model}. Quelle: {source}. Bestätige, um den Eintrag zu erstellen."
+      },
+      "reconfigure": {
+        "title": "Daikin Cycle ML neu konfigurieren",
+        "description": "Wähle, welche Einstellungen du ändern möchtest.\n\n- **Schnelleinrichtung**: Nur Quelle und Modell.\n- **Vollständiger Assistent**: Alle Einstellungen mit den aktuellen Werten als Vorgabe.",
+        "menu_options": {
+          "reconfigure_basic": "Nur Quellsensor und Modell (Schnelleinrichtung)",
+          "reconfigure_full": "Vollständiger Assistent (alle Einstellungen)"
+        }
+      },
+      "reconfigure_basic": {
+        "title": "Quellsensor und Modell",
+        "description": "Ändere den Quellsensor oder das Wärmepumpenmodell. Alle anderen Einstellungen bleiben erhalten.",
+        "data": {
+          "source_sensor": "Quellsensor",
+          "model": "Wärmepumpenmodell"
+        },
+        "data_description": {
+          "source_sensor": "ESPAltherma-Sensor mit den 13 erforderlichen Wärmepumpenattributen. Beispiel: sensor.althermasensors.",
+          "model": "Dein Daikin-Modell bestimmt die Standardschwellenwerte. Wähle „Benutzerdefiniert“, um deine eigene Attributzuordnung anzugeben."
+        }
+      },
+      "reconfigure_full": {
+        "title": "Vollständiger Assistent",
+        "description": "Führe den vollständigen Assistenten erneut aus. Alle aktuellen Werte sind bereits eingetragen."
+      },
+      "map_attributes": {
+        "title": "Erforderliche Attribute zuordnen",
+        "description": "Ordne jedem Standardattribut den passenden Attributnamen deines Sensors zu. Lass das Feld leer, wenn der Standardname bereits auf dem Sensor vorhanden ist.\n\nDer Sensor liefert **{available_count}** Attribute.\n\nBeispiele für verfügbare Schlüssel:\n{available_list}\n\nOhne Zuordnung: {bad_list}",
+        "data": {
+          "INV frequency (rps)": "Inverterfrequenz (U/s)",
+          "Operation Mode": "Betriebsart",
+          "I/U operation mode": "Betriebsart des Innengeräts",
+          "3way valve(On:DHW_Off:Space)": "3-Wege-Ventil (ein: Warmwasser, aus: Raumklimatisierung)",
+          "Defrost Operation": "Abtaubetrieb",
+          "Leaving water temp. after BUH (R2T)": "Vorlauftemperatur nach dem Heizstab (R2T)",
+          "Inlet water temp.(R4T)": "Rücklauftemperatur (R4T)",
+          "Outdoor air temp.(R1T)": "Außentemperatur (R1T)",
+          "Flow sensor (l/min)": "Durchflusssensor (l/min)",
+          "Water pump operation": "Betrieb der Umwälzpumpe",
+          "BUH Step1": "Heizstab Stufe 1",
+          "BUH Step2": "Heizstab Stufe 2",
+          "LW setpoint (main)": "Vorlaufsolltemperatur (Hauptzone)",
+          "Boiler Operation Demand": "Betriebsanforderung an den Heizkessel",
+          "Boiler DHW Demand": "Warmwasseranforderung an den Heizkessel",
+          "Hybrid Op. Mode": "Hybridbetriebsart"
+        },
+        "data_description": {
+          "INV frequency (rps)": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "Operation Mode": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "I/U operation mode": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "3way valve(On:DHW_Off:Space)": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "Defrost Operation": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "Leaving water temp. after BUH (R2T)": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "Inlet water temp.(R4T)": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "Outdoor air temp.(R1T)": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "Flow sensor (l/min)": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "Water pump operation": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "BUH Step1": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "BUH Step2": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "LW setpoint (main)": "Attributname deines Sensors für „s attribute name for the canonical “. Leer lassen, wenn der Sensor bereits den Standardnamen verwendet.",
+          "Boiler Operation Demand": "Attributname deines Sensors für „Boiler Operation Demand“. Nur für Hybridgeräte. Bei fehlendem Attribut leer lassen.",
+          "Boiler DHW Demand": "Attributname deines Sensors für „Boiler DHW Demand“. Nur für Hybridgeräte. Bei fehlendem Attribut leer lassen.",
+          "Hybrid Op. Mode": "Attributname deines Sensors für „Hybrid Op. Mode“. Nur für Hybridgeräte. Bei fehlendem Attribut leer lassen."
+        }
+      },
+      "diagnose": {
+        "title": "Diagnose des automatischen Imports",
+        "description": "Bericht zur automatischen Attributerkennung (Issue #51).\n\n**Treffer:**\n{report_lines}\n\n**Warnungen:**\n{warnings}\n\n**Fehlende Standardattribute:** {missing_count}\n\nPrüfe die Ergebnisse. Nicht erkannte Attribute kannst du im nächsten Schritt manuell zuordnen."
+      },
+      "attribute_mapping": {
+        "title": "Attributzuordnung",
+        "description": "Die Attributnamen deiner ESPAltherma-Installation können von den Standardschlüsseln der Integration abweichen. Wähle die Art der Zuordnung.\n\n**JSON** – Füge ein JSON-Objekt ein, das den Standardschlüsseln deine ESPAltherma-Attributnamen zuordnet. Für Fortgeschrittene. Auf der nächsten Seite findest du ein Beispiel mit 13 Attributen.\n\n**Manuell** – Gib jeden Attributnamen in ein eigenes Formularfeld ein.",
+        "data": {
+          "mapping_mode": "Art der Zuordnung"
+        },
+        "data_description": {
+          "mapping_mode": "Wähle JSON für ein einzelnes Objekt oder „Manuell“ für ein Formular mit einem Feld pro Attribut."
+        }
+      },
+      "attribute_mapping_advanced": {
+        "title": "Erweiterte Attributzuordnung",
+        "description": "Füge ein JSON-Objekt ein, das den Standardschlüsseln deine ESPAltherma-Attributnamen zuordnet. Für die Profilvorgaben leer lassen.",
+        "data": {
+          "custom_attribute_map": "Eigene Attributzuordnung (JSON)"
+        },
+        "data_description": {
+          "custom_attribute_map": "JSON-Objekt, das Standardschlüsseln Attributnamen zuordnet. Das genaue Format findest du in der Dokumentation."
+        }
+      },
+      "model": {
+        "title": "Daikin Cycle ML einrichten",
+        "description": "Wähle den ESPAltherma-Quellsensor, dein Wärmepumpenmodell und die Art der Attributzuordnung.\n\n- **Quellsensor**: Muss die auf der nächsten Seite aufgeführten ESPAltherma-Attribute liefern. Beispiel: `sensor.althermasensors`.\n- **Modell**: Bestimmt die Standardschwellenwerte.\n- **Attributmodus**: „Automatisch“ verwendet die Standardnamen. Mit „Manuell“ ordnest du jedes Attribut selbst zu.",
+        "data": {
+          "source_sensor": "Quellsensor",
+          "model": "Wärmepumpenmodell",
+          "attribute_mode": "Attributmodus"
+        },
+        "data_description": {
+          "source_sensor": "ESPAltherma-Sensor mit den erforderlichen Wärmepumpenattributen. Beispiel: sensor.althermasensors.",
+          "model": "Dein Außengerät bestimmt die Datenblattwerte für Vergleiche, Warnungen und Karten (Leistung und COP an den Nennbetriebspunkten sowie Wassertemperaturbereich). Die Takterkennung funktioniert mit jedem Modell. Wähle „Benutzerdefiniert“, um eigene Werte einzugeben.",
+          "attribute_mode": "„Automatisch“ verwendet die ESPAltherma-Standardnamen. Mit „Manuell“ ordnest du jedem erforderlichen Attribut den entsprechenden Namen deines Sensors zu."
+        }
+      },
+      "user": {
+        "title": "Daikin Cycle ML – Modellreihe auswählen",
+        "description": "Wähle die Modellreihe deiner Daikin Altherma. Sie entspricht dem Anfang des Modellcodes des Außengeräts (z. B. ERGA, EPRA, EKHBRD). Das genaue Modell wählst du später aus.\n\n- **Basisprofil**: Sichere Standardwerte bei unbekanntem Modell.\n- **Benutzerdefiniert**: Eigene Attributzuordnung.\n\n**Du kennst nur dein Innengerät?** Gib dessen Code vom Typenschild oder aus der Daikin-App (z. B. EHBX08EF6V) im Feld für die Modellreihe ein. Gibt es mehrere passende Außengerätegrößen, zeigt die nächste Seite nur diese an.\n\n**Erkannt:** Sammelentität = {mono_found}, ESPAltherma-v2-Entitäten = {v2_count}, Werte der P1/P2-Bridge = {p1p2_count}.\n**Vorgeschlagener Quelltyp:** `{suggestion}`.\n**Von ESPAltherma gemeldetes Gerätemodell:** `{unit_model}` (oben eingetragen, die P1/P2-Bridge meldet es nicht).",
+        "data": {
+          "family": "Modellreihe",
+          "source_type": "Datenquelle"
+        },
+        "data_description": {
+          "family": "Wähle die Modellreihe deines Außengeräts (ERGA, EPRA, …) oder gib den bekannten Modellcode ein und wähle darunter **Benutzerdefinierten Eintrag hinzufügen**. Du kannst das Innengerät (z. B. EHBX08EF6V), das Außengerät (z. B. ERGA06EAV3) oder beide angeben. Bei unbekannten Codes gilt das Basisprofil.",
+          "source_type": "Datenquelle für ESPAltherma: Sammelsensor (ein Sensor mit Attributen), Einzelentitäten (ESPAltherma v2, eine Entität pro Wert) oder automatisch (Erkennung beim Start). Ohne ESPAltherma: P1/P2-MQTT-Bridge."
+        }
+      },
+      "individual_prefix": {
+        "title": "Entitätspräfix für ESPAltherma v2",
+        "description": "Gib das Präfix der entity_id ein, unter dem ESPAltherma v2 die einzelnen Sensoren veröffentlicht. Standardwert: `sensor.espaltherma_`.",
+        "data": {
+          "individual_prefix": "Entitätspräfix"
+        },
+        "data_description": {
+          "individual_prefix": "Präfix einschließlich Domäne, z. B. `sensor.espaltherma_`."
+        }
+      },
+      "individual_review": {
+        "title": "Attribute von ESPAltherma v2 prüfen",
+        "description": "**{matched} von {total}** erforderlichen Attributen zugeordnet. Erkannte Entitäten: {discovered}.{missing_block}{collision_block}\n\nFahre fort, um dein Daikin-Modell auszuwählen. Du kannst die Zuordnung später in den Optionen der Integration anpassen."
+      },
+      "p1p2_map": {
+        "title": "P1/P2-MQTT-Bridge",
+        "description": "Hier legst du fest, welche Entität der Bridge welchen Wert liefert. Die Zuordnung wurde aus den Entitätsnamen abgeleitet (Präfix **{prefix}**, {found} Werte gefunden). Du kannst alle Felder ändern. Die Einheiten sind pro Wert festgelegt, da die Bridge meist keine Einheit liefert.\n\n- Verwende für die Außentemperatur den Sensor des Außengeräts. `..._r1t_hp2gas_water` misst die Wassertemperatur.\n- Die Warmwasserbereitung wird am 3-Wege-Ventil erkannt. `dhw_dhw` zeigt nur an, ob die Warmwasserfunktion aktiviert ist.\n- Lass Felder für fehlende Komponenten leer (Kühlung, Heizstab, Warmwasserspeicher, Gaskessel).\n- Vorlauf: R2T oder R1T, falls R2T fehlt (die Bridge meldet dann etwa −128 °C).\n\n**Aktuelle Messwerte:**\n{preview}",
+        "data": {
+          "op_heating": "Heizbetrieb (ein/aus)",
+          "op_cooling": "Kühlbetrieb (ein/aus)",
+          "threeway_valve": "3-Wege-Ventil zum Speicher (ein = Warmwasser)",
+          "defrost": "Abtauung",
+          "compressor_hz": "Verdichterfrequenz (Hz, von der Bridge als rpm bezeichnet)",
+          "compressor_on": "Verdichter ein/aus (bei fehlender Frequenz)",
+          "leaving_r2t": "Vorlauftemperatur R2T",
+          "leaving_r1t": "Vorlauftemperatur vor dem Heizstab (R1T, Wasser)",
+          "inlet_r4t": "Rücklauftemperatur R4T",
+          "outdoor": "Außentemperatur (Außengerät)",
+          "flow": "Wasserdurchfluss",
+          "pump": "Umwälzpumpe",
+          "buh1": "Heizstab Stufe 1",
+          "buh2": "Heizstab Stufe 2",
+          "lw_setpoint": "Vorlaufsolltemperatur",
+          "dhw_tank": "Warmwasserspeicher R5T",
+          "heat_power": "Wärmeleistung (W)",
+          "hp_power": "Elektrische Leistung der Wärmepumpe (W)",
+          "buh_power": "Elektrische Leistung des Heizstabs (W)",
+          "gasboiler_active": "Gaskessel aktiv (Hybrid)"
+        },
+        "data_description": {
+          "op_heating": "Üblicherweise `…_mode_climate_heating`.",
+          "op_cooling": "Üblicherweise `…_mode_climate_cooling`. Ohne Kühlung leer lassen.",
+          "threeway_valve": "Üblicherweise `…_dhw_valve_dhw_tank`. Ohne Warmwasserspeicher leer lassen.",
+          "defrost": "Üblicherweise `…_mode_defrost_active`.",
+          "compressor_hz": "Üblicherweise `…_mode_compressor_rpm`. Falls die Bridge keine Frequenz liefert, gib unten den Ein/Aus-Status des Verdichters an.",
+          "compressor_on": "Üblicherweise `…_mode_compressor`. Genügt bei fehlender Frequenzangabe (einige Hybridgeräte). Sind beide angegeben, hat die Frequenz Vorrang.",
+          "leaving_r2t": "Üblicherweise `…_sensors_temperature_r2t_leaving_water`.",
+          "leaving_r1t": "Üblicherweise `…_sensors_temperature_r1t_hp2gas_water`.",
+          "inlet_r4t": "Üblicherweise `…_sensors_temperature_r4t_return_water`.",
+          "outdoor": "Üblicherweise `…_sensors_temperature_outside_unit`.",
+          "flow": "Üblicherweise `…_sensors_flow`.",
+          "pump": "Üblicherweise `…_mode_circulation_pump`.",
+          "buh1": "Üblicherweise `…_mode_buh`. Ohne Heizstab leer lassen.",
+          "buh2": "Üblicherweise `…_mode_buh_2`. Ohne Heizstab leer lassen.",
+          "lw_setpoint": "Üblicherweise `…_lwt_lwt_setpoint`.",
+          "dhw_tank": "Üblicherweise `…_dhw_temperature_r5t_dhw_tank`. Ohne Speicher leer lassen (Messwert dann etwa −40 °C).",
+          "heat_power": "Üblicherweise `…_power_production_heatpump`. Dient zur COP-Berechnung.",
+          "hp_power": "Üblicherweise `…_power_consumption_heatpump`. Für die COP-Berechnung wird die Heizstableistung addiert.",
+          "buh_power": "Üblicherweise `…_power_consumption_buh`.",
+          "gasboiler_active": "Üblicherweise `…_mode_gasboiler_active`. Nur für Hybridgeräte mit Gaskessel."
+        }
+      },
+      "model_p1p2": {
+        "title": "Wärmepumpenmodell",
+        "description": "Wähle dein genaues Außengerät. Die Daten stammen von der P1/P2-Bridge. Die Werte wurden auf der vorherigen Seite zugeordnet.\n\nDas Modell bestimmt die Datenblattwerte für Vergleiche, Warnungen und Karten (Leistung und COP an den Nennbetriebspunkten sowie Wassertemperaturbereich). Takterkennung, COP, Energieerfassung und Berichte funktionieren mit jedem Modell.\n\n**Dein Modell fehlt?** Wähle das ähnlichste Modell derselben Reihe oder das Basisprofil und korrigiere die Werte später unter Konfigurieren → Modellprofil. Wie du dein Modell ergänzen lassen kannst, steht in der Dokumentation unter *Model compatibility → Your model is not listed*.",
+        "data": {
+          "model": "Wärmepumpenmodell"
+        },
+        "data_description": {
+          "model": "Dein Außengerät. Ein größeres Modell verändert nur die Datenblattvergleiche (Leistungsgrenzen und COP am Nennbetriebspunkt). Die Integration schreibt keine Werte auf die Wärmepumpe."
+        }
+      }
+    },
+    "error": {
+      "model_unavailable": "Dieses Modell ist für die Neuauswahl nicht verfügbar. Wähle ein unterstütztes Modell, das Basisprofil oder ein benutzerdefiniertes Modell.",
+      "entity_not_found": "Sensor nicht gefunden",
+      "missing_attributes": "Dem Sensor fehlen erforderliche ESPAltherma-Attribute. Die genaue Liste findest du in der Beschreibung. Alternativ kannst du den Attributmodus auf „Manuell“ umstellen.",
+      "invalid_json": "Ungültiges JSON",
+      "attribute_not_found": "Mindestens ein zugeordneter Attributname wurde auf dem Quellsensor nicht gefunden.",
+      "required_attrs_unmapped": "Für mindestens ein erforderliches Attribut fehlt die Zuordnung und der Sensor liefert es auch nicht unter dem Standardnamen.",
+      "source_offline": "Der ESPAltherma-Sensor ist gerade nicht verfügbar. Warte 30–60 Sekunden, bis er wieder online ist, und versuche es erneut.",
+      "source_empty": "Der ESPAltherma-Sensor liefert noch keine Daten. Warte auf die nächste Aktualisierung und versuche es erneut.",
+      "model_unknown": "Modellcode „{code}“ unbekannt. Wähle eine Modellreihe aus der Liste, gib den Code des Außengeräts ein (z. B. ERGA06EAV3) oder wähle das Basisprofil.",
+      "model_no_datasheet": "„{code}“ gehört zur Baureihe {series}. Dafür liegt noch kein Datenblatt vor. Wähle das Basisprofil. Die Taktanalyse funktioniert, COP-Vergleiche mit dem Datenblatt bleiben deaktiviert.",
+      "p1p2_role_required": "Wähle die Entität der Bridge aus, damit die Laufzeiten der Wärmepumpe erfasst werden können.",
+      "p1p2_r1t_is_water": "R1T liefert über die Bridge die Wassertemperatur. Wähle die Außentemperatur des Außengeräts."
+    },
+    "abort": {
+      "already_configured": "Bereits konfiguriert",
+      "reconfigure_successful": "Neue Konfiguration gespeichert",
+      "reconfigure_hybrid_change": "Neue Konfiguration gespeichert. Du hast zwischen einem Hybridmodell (EVLQ) und einem Modell ohne Hybridfunktion gewechselt. Der bisherige Taktverlauf bleibt erhalten. Für neue Takte gilt die aktualisierte Erkennung des Kesselbetriebs."
+    }
+  },
+  "options": {
+    "step": {
+      "native_pairing": {
+        "title": "Alternative Steuerungswege",
+        "description": "Wähle die Funktion, die Entität, die Änderungen erhalten würde, und ihren separaten Rückmeldesensor. Diese Prüfung sendet keine Befehle.",
+        "data": {
+          "route": "Funktion",
+          "target": "Steuerentität",
+          "feedback": "Unabhängiger Rückmeldesensor"
+        },
+        "data_description": {
+          "route": "Wähle genau die Funktion, die der Adapter unterstützt.",
+          "target": "Wähle die Entität, die den Befehl erhalten würde.",
+          "feedback": "Wähle eine separate Rückmeldung vom selben Adapter. Wähle nicht erneut die Steuerentität."
+        }
+      },
+      "native_pairing_confirm": {
+        "title": "Physische Verbindung bestätigen",
+        "description": "Steuerung: {target}. Rückmeldung: {feedback}. Bestätige erst, nachdem du geprüft hast, dass dieser Adapter mit dieser Installation und der Hauptzone (oder ihrem Warmwasserspeicher) verbunden ist. Das Speichern aktiviert keine Steuerung.",
+        "data": {
+          "same_physical_pump": "Ich habe dieselbe Wärmepumpe und Zone bzw. denselben Speicher geprüft"
+        },
+        "data_description": {
+          "same_physical_pump": "Bestätige erst nach Prüfung der physischen Verbindung des Adapters. Das aktiviert keine Schreibvorgänge."
+        }
+      },
+      "init": {
+        "title": "Optionen für Daikin Cycle ML",
+        "description": "Wähle den Bereich aus, den du bearbeiten möchtest.",
+        "menu_options": {
+          "native_pairing": "Alternative Steuerungswege",
+          "device": "Gerät",
+          "pendulum": "Häufiges Takten",
+          "quality_ml": "Qualität und maschinelles Lernen",
+          "notifications": "Benachrichtigungen",
+          "advanced": "Erweitert",
+          "cop_calc": "COP-Berechnung",
+          "test_notification": "Jetzt eine Testbenachrichtigung senden",
+          "test_all_notifications": "ALLE Testbenachrichtigungen senden",
+          "model_profile": "Modellprofil",
+          "home_profile": "Gebäudeprofil",
+          "energy": "Energie",
+          "trim_settings": "Einstellungen für Comfort Trim (Vorschau)",
+          "emhass": "EMHASS"
+        },
+        "menu_option_descriptions": {
+          "native_pairing": "Einen Onecta- oder ESPAltherma-v2-Weg prüfen, ohne die aktive Steuerung zu ändern.",
+          "device": "Sensoren und Schwellenwerte für die Takterkennung",
+          "pendulum": "Häufiges Takten und Sollwertschwankungen erkennen",
+          "quality_ml": "Schwellenwerte für die Qualitätsbewertung",
+          "notifications": "Benachrichtigungsziel, Ruhezeit, Warngruppen, Sprache",
+          "advanced": "Aufbewahrung, Tageszusammenfassung, VACUUM",
+          "cop_calc": "Netzphasen und Heizstableistung für die COP-Berechnung",
+          "test_notification": "Eine Beispielwarnung an das Benachrichtigungsziel senden",
+          "test_all_notifications": "Mit einem Klick je eine Warnung jedes Typs ohne Filter senden",
+          "model_profile": "Eigene Datenblattwerte und erlernter Drehzahlbereich des Verdichters",
+          "home_profile": "Wohnfläche, Gebäudetyp, Heizflächen, Auslegungstemperatur",
+          "energy": "Solar, Preise, Batterie, Gas und P1-Spitze, automatisch gefunden",
+          "trim_settings": "Die separate P1/P2-Kopie prüfen. Die native Steuerung bleibt aus.",
+          "emhass": "EMHASS verbinden und Heizpläne mit Zählerständen vergleichen"
+        }
+      },
+      "device": {
+        "title": "Gerät",
+        "description": "Sensoren und Erkennungsschwellen.\n\nQuellsensor: {source_sensor}\nModell: {model}\n\nÜber „Neu konfigurieren“ kannst du Quelle oder Modell ändern.\n\n{room_note}",
+        "sections": {
+          "sensors": {
+            "name": "Sensoren",
+            "data": {
+              "power_sensor_entity": "Leistungsmesser (optional, empfohlen)",
+              "cop_sensor_entity": "COP-Sensor",
+              "indoor_temp_sensor": "Raumtemperatursensor",
+              "room_setpoint_entity": "Raumsolltemperatur (optional)",
+              "buh_power_sensor_entity": "Leistungssensor des Heizstabs"
+            },
+            "data_description": {
+              "power_sensor_entity": "Optional, empfohlen. Elektrische Leistung der Wärmepumpe von einem Messgerät wie einem Shelly (W oder kW, keine kWh). Dieser Wert hat Vorrang bei der Berechnung von Leistung, Energie und allen COP-Werten. Sonst verwendet die Integration den ESPAltherma-Wert oder eine Schätzung. Bei fehlender Verdichterdrehzahl (RPS) erkennt sie am Messwert, ob der Verdichter läuft. Erfasst das Messgerät auch den Heizstab, lass das Feld für dessen Leistungssensor leer. Zum Deaktivieren leer lassen.",
+              "cop_sensor_entity": "Gesamt-COP-Sensor, z. B. sensor.altherma_global_cop. Wird für cop_samples verwendet.",
+              "indoor_temp_sensor": "Optional. Wird für das Merkmal indoor_temp_avg (Dimension 10) verwendet.",
+              "room_setpoint_entity": "Optional. Verwende für die gewünschte Raumtemperatur den Sollwert eines Thermostats, eine input_number- oder number-Entität oder einen Sensor. Ohne Angabe gilt der Daikin-Raumsollwert (RT setpoint), ersatzweise die Referenzraumtemperatur des Gebäudeprofils. Gib den Wert an, wenn du über die Vorlauftemperatur regelst und kein Daikin-Raumthermostat hast.",
+              "buh_power_sensor_entity": "Optional. Leistungsmesser für den Heizstab bei separatem Stromkreis (z. B. sensor.weerstand_power). Für die elektrische Gesamtleistung und den COP wird dieser Wert zum Messwert des Leistungssensors addiert. Die Verdichtererkennung bleibt davon unberührt."
+            }
+          },
+          "detection": {
+            "name": "Erkennung",
+            "data": {
+              "compressor_rps_threshold": "Schwellenwert für die Verdichterdrehzahl (U/s)",
+              "fallback_power_threshold_w": "Ersatzschwelle für die Leistung"
+            },
+            "data_description": {
+              "compressor_rps_threshold": "Ab dieser Drehzahl in U/s gilt der Verdichter als eingeschaltet. Standardwert 3.",
+              "fallback_power_threshold_w": "Leistungsschwelle für den Ersatzsensor in W. Standardwert 200."
+            }
+          },
+          "comfort": {
+            "name": "Komfort",
+            "data": {
+              "comfort_min_c": "Minimale Raumtemperatur (°C)",
+              "comfort_max_c": "Maximale Raumtemperatur (°C)"
+            },
+            "data_description": {
+              "comfort_min_c": "Unterhalb dieser Raumtemperatur wird keine niedrigere Vorlauftemperatur empfohlen. Standardwert 20 °C.",
+              "comfort_max_c": "Oberhalb dieser Raumtemperatur wird keine höhere Vorlauftemperatur empfohlen. Standardwert 24 °C."
+            }
+          }
+        }
+      },
+      "pendulum": {
+        "title": "Häufiges Takten",
+        "description": "Wann ein Takt als ungünstig gilt.",
+        "sections": {
+          "run_off": {
+            "name": "Schwellenwerte für Lauf- und Stillstandszeiten",
+            "data": {
+              "short_run_threshold_min": "Grenze für kurze Laufzeiten",
+              "short_off_threshold_min": "Grenze für kurze Stillstandszeiten"
+            },
+            "data_description": {
+              "short_run_threshold_min": "Kürzere Takte werden markiert. Standardwert 20 min.",
+              "short_off_threshold_min": "Kürzere Stillstandszeiten werden markiert. Standardwert 5 min."
+            }
+          },
+          "pendulum": {
+            "name": "Häufiges Takten erkennen",
+            "data": {
+              "pendulum_cycles_per_hour": "Takte pro Stunde",
+              "pendulum_cycles_per_day": "Takte pro Tag",
+              "dhw_pendulum_cycles_per_hour": "Warmwassertakte pro Stunde für die Taktwarnung"
+            },
+            "data_description": {
+              "pendulum_cycles_per_hour": "Ab dieser Anzahl von Takten pro Stunde erfolgt eine Taktwarnung. Standardwert 4.",
+              "pendulum_cycles_per_day": "Ab dieser Anzahl von Takten pro Tag erfolgt eine Taktwarnung. Standardwert 40.",
+              "dhw_pendulum_cycles_per_hour": "Ab dieser Anzahl von Warmwassertakten pro Stunde erfolgt eine Taktwarnung. Standardwert 3."
+            }
+          },
+          "setpoint": {
+            "name": "Sollwertschwankungen",
+            "data": {
+              "setpoint_oscillation_threshold": "Schwellenwert für Sollwertschwankungen",
+              "setpoint_osc_window_min": "Zeitfenster für Sollwertänderungen (min)",
+              "setpoint_osc_min_delta": "Minimale Sollwertänderung (°C)"
+            },
+            "data_description": {
+              "setpoint_oscillation_threshold": "Anzahl der Sollwertänderungen im Zeitfenster, ab der eine Warnung erfolgt. Der Standardwert 6 filtert normale Thermostatanpassungen heraus und erfasst wiederholte Schwankungen.",
+              "setpoint_osc_window_min": "Gleitendes Zeitfenster in Minuten. Standardwert 30.",
+              "setpoint_osc_min_delta": "Kleinste Temperaturdifferenz in °C, die als Sollwertänderung zählt. Der Standardwert 0,5 filtert Rundungsfehler heraus."
+            }
+          }
+        },
+        "data": {
+          "short_cycling_window_min": "Zeitfenster für Kurztakte",
+          "short_cycling_min_cycles": "Kurztakte im Zeitfenster"
+        },
+        "data_description": {
+          "short_cycling_window_min": "Zeitfenster in Minuten für die Warnung vor wiederholten Kurztakten. Standardwert 60.",
+          "short_cycling_min_cycles": "Anzahl der Kurztakte im Zeitfenster, ab der eine Warnung erfolgt. Standardwert 3."
+        }
+      },
+      "quality_ml": {
+        "title": "Qualität und maschinelles Lernen",
+        "description": "Bewertung der Taktqualität (0–100).",
+        "sections": {
+          "quality": {
+            "name": "Qualitätsbewertung",
+            "data": {
+              "good_run_threshold_min": "Grenze für eine gute Laufzeit",
+              "good_dt_threshold_k": "ΔT-Referenzwert für die Bewertung",
+              "good_off_threshold_min": "Grenze für eine gute Stillstandszeit",
+              "target_cycles_per_day": "Zielwert für Takte pro Tag"
+            },
+            "data_description": {
+              "good_run_threshold_min": "Ab dieser Laufzeit gibt es die volle Punktzahl. Standardwert 45 min.",
+              "good_dt_threshold_k": "Bei neuen Heiztakten führt eine geringe Spreizung (ΔT) allein zu keinem Punktabzug. In anderen Betriebsarten wird das höchste ΔT mit diesem Referenzwert verglichen (Standard 5,0 K). Je nach Unterschreitung werden anteilig bis zu 20 Punkte abgezogen. Der Wert ist weder eine technische Mindestanforderung noch ein Grund, die Pumpendrehzahl zu ändern.",
+              "good_off_threshold_min": "Mindeststillstandszeit für die volle Punktzahl. Standardwert 20 min.",
+              "target_cycles_per_day": "Effizienzziel für Empfehlungen anhand des Ist-Soll-Verhältnisses. Standardwert 8."
+            }
+          },
+          "adaptive": {
+            "name": "Adaptives Lernen",
+            "data": {
+              "adaptive_thresholds_enabled": "Adaptive Schwellenwerte",
+              "adaptive_min_samples": "Mindestanzahl an Messwerten"
+            },
+            "data_description": {
+              "adaptive_thresholds_enabled": "Schwellenwerte anhand der beobachteten Takte automatisch anpassen.",
+              "adaptive_min_samples": "Erforderliche Anzahl an Takten, bevor die automatische Anpassung beginnt. Standardwert 20."
+            }
+          }
+        }
+      },
+      "notifications": {
+        "title": "Benachrichtigungen",
+        "description": "Lege fest, wie und wann du Warnungen erhältst. Wähle einen Unterbereich.",
+        "menu_options": {
+          "notifications_delivery": "Zustellung",
+          "notifications_quiet_hours": "Ruhezeit und Status",
+          "notifications_content": "Inhalt und Sprache",
+          "notifications_test_menu": "Testbenachrichtigungen",
+          "notifications_enabled": "Einzelne Warnungen"
+        },
+        "menu_option_descriptions": {
+          "notifications_delivery": "Dauerhafte Benachrichtigungen, Benachrichtigungsziel, Emojis, Handlungsempfehlungen",
+          "notifications_quiet_hours": "Ruhezeit, Sperrzeit für Wiederholungen, regelmäßige Statusberichte",
+          "notifications_content": "Sprache und Einstellungen für einzelne Warngruppen",
+          "notifications_test_menu": "Eine oder alle Beispielwarnungen senden",
+          "notifications_enabled": "Einzelne Warnungen ein- oder ausschalten"
+        }
+      },
+      "advanced": {
+        "title": "Erweitert",
+        "description": "Aufbewahrung und Datenbankwartung.",
+        "sections": {
+          "retention": {
+            "name": "Aufbewahrung",
+            "data": {
+              "retention_enabled": "Aufbewahrungsfristen aktivieren",
+              "cycle_retention_days": "Aufbewahrungsdauer für Takte (Tage)",
+              "alert_retention_days": "Aufbewahrungsdauer für Warnungen (Tage)",
+              "vacuum_enabled": "VACUUM nach dem Bereinigen",
+              "daily_summary_live_enabled": "Laufende Tageszusammenfassung"
+            },
+            "data_description": {
+              "retention_enabled": "Tägliche Wartung um 03:00 Uhr Ortszeit ausführen.",
+              "cycle_retention_days": "Takte, die älter als die angegebene Anzahl an Tagen sind, werden zusammengefasst und anschließend gelöscht. Standardwert 90.",
+              "alert_retention_days": "Warnungen, die älter als die angegebene Anzahl an Tagen sind, werden gelöscht. Standardwert 90.",
+              "vacuum_enabled": "Nach dem Bereinigen mit SQLite VACUUM Speicherplatz freigeben.",
+              "daily_summary_live_enabled": "Tageszusammenfassung nach jedem abgeschlossenen Takt aktualisieren. Nachberechnung und Wartung laufen immer."
+            }
+          },
+          "season": {
+            "name": "Heizperiode",
+            "data": {
+              "season_start_month": "Erster Monat der Heizperiode",
+              "degree_day_scheme": "Gradtage"
+            },
+            "data_description": {
+              "season_start_month": "Erster Monat der Heizperiode (1–12) für die Berechnung der Jahresarbeitszahl (SPF). Standardwert 10.",
+              "degree_day_scheme": "Verfahren zur Berechnung der Gradtage für Energievergleiche zwischen Zeiträumen. Die automatische Auswahl richtet sich nach dem in Home Assistant eingestellten Land (NL, BE, FR)."
+            }
+          }
+        },
+        "data": {
+          "dhw_present": "Warmwasserspeicher"
+        },
+        "data_description": {
+          "dhw_present": "Automatisch: Erkennung über die Datenquelle (3-Wege-Ventil, Speichertemperatur). Immer: Ein Speicher ist vorhanden. Nie: Kein Speicher vorhanden, Warmwassererkennung und zugehörige Warnungen bleiben deaktiviert."
+        }
+      },
+      "test_notification": {
+        "title": "Testbenachrichtigung",
+        "description": "Sende **eine Beispielwarnung** an dein konfiguriertes Benachrichtigungsziel.\n\n• **Warnungstyp** – Wähle die gewünschte Warnung oder *Alle Warnungen*.\n• **Senden erzwingen** – Ignoriert nur für diesen Test die Einstellungen für Warngruppen, Ruhezeit und Wiederholungsschutz.\n\nDer Test verwendet die aktuellen Optionen (notify_service + persistent_enabled) und ändert sie nicht.",
+        "data": {
+          "alert_kind": "Warnungstyp",
+          "ignore_group_filters": "Senden erzwingen (Filter umgehen)"
+        },
+        "data_description": {
+          "alert_kind": "Wähle den Warnungstyp für den Test. Mit „Alle Warnungen“ sendest du alle Typen auf einmal.",
+          "ignore_group_filters": "Normalerweise werden Warnungen bei deaktivierter Warngruppe, während der Ruhezeit oder innerhalb der Sperrzeit für Wiederholungen unterdrückt. Aktiviere diese Option, um die Testwarnung trotzdem zu senden."
+        }
+      },
+      "test_notification_result": {
+        "title": "Testergebnis",
+        "description": "Typ: **{kind}**\n\nErgebnis: **{status}**\n\nVorschau:\n```\n{preview}\n```\n\nBestätige, um zum Optionsmenü zurückzukehren."
+      },
+      "test_all_notifications": {
+        "title": "Alle Testbenachrichtigungen senden",
+        "description": "Sendet **je eine Warnung jedes Typs** an das konfigurierte Benachrichtigungsziel. Dabei werden die Filter für Warngruppen, Ruhezeit und Wiederholungsschutz umgangen.\n\nBestätige, um die Warnungen zu senden."
+      },
+      "test_all_notifications_result": {
+        "title": "Ergebnis aller Testbenachrichtigungen",
+        "description": "Ergebnis: **{status}**\n\nGesendete Warnungen: **{count}**\n\nVorschau:\n```\n{preview}\n```\n\nBestätige, um zum Menü zurückzukehren."
+      },
+      "notifications_delivery": {
+        "title": "Zustellung",
+        "description": "So erhältst du Warnungen.",
+        "data": {
+          "persistent_enabled": "Dauerhafte Benachrichtigungen",
+          "notify_service": "Benachrichtigungsziel",
+          "notify_emoji_enabled": "Emojis in Benachrichtigungen",
+          "action_advice_enabled": "Handlungsempfehlungen einschließen"
+        },
+        "data_description": {
+          "persistent_enabled": "Warnungen als dauerhafte Benachrichtigungen in der Seitenleiste anzeigen.",
+          "notify_service": "notify-Entität oder älterer Benachrichtigungsdienst. Leer lassen, um Push-Benachrichtigungen zu deaktivieren.",
+          "notify_emoji_enabled": "Nachrichten zur schnellen Orientierung mit einem Emoji beginnen.",
+          "action_advice_enabled": "Konkrete Handlungsempfehlungen in Warnungen aufnehmen."
+        }
+      },
+      "notifications_quiet_hours": {
+        "title": "Ruhezeit und Statusberichte",
+        "description": "Unkritische Warnungen unterdrücken und regelmäßige Zusammenfassungen planen.",
+        "data": {
+          "quiet_hours_enabled": "Ruhezeit",
+          "quiet_hours_start": "Beginn der Ruhezeit",
+          "quiet_hours_end": "Ende der Ruhezeit",
+          "alert_aggregation_minutes": "Sperrzeit für wiederholte Warnungen (Minuten)",
+          "status_update_enabled": "Regelmäßige Statusberichte",
+          "status_update_interval_hours": "Intervall für Statusberichte (Stunden)",
+          "advice_digest_enabled": "Tägliche Empfehlungsübersicht"
+        },
+        "data_description": {
+          "quiet_hours_enabled": "Unkritische Warnungen während der Ruhezeit unterdrücken.",
+          "quiet_hours_start": "Beginn der Ruhezeit im Format HH:MM (24 Stunden). Standardwert 22:00 Uhr.",
+          "quiet_hours_end": "Ende der Ruhezeit im Format HH:MM (24 Stunden). Standardwert 07:00 Uhr.",
+          "alert_aggregation_minutes": "Gleiche Warnungen innerhalb dieses Zeitfensters unterdrücken. Standardwert 30.",
+          "status_update_enabled": "Regelmäßig eine Zusammenfassung der Taktaktivität senden.",
+          "status_update_interval_hours": "Intervall zwischen den Zusammenfassungen (1–168 Stunden).",
+          "advice_digest_enabled": "Einmal am Tag (18:00) die offenen Empfehlungen deiner Blueprints und die Bewertung dieser Woche in einer Nachricht. Ruhezeiten werden beachtet."
+        }
+      },
+      "notifications_content": {
+        "title": "Inhalt und Sprache der Warnungen",
+        "description": "Sprache und Warnungen je Gruppe einstellen.",
+        "data": {
+          "notification_language": "Sprache der Benachrichtigungen",
+          "alert_group_pendulum": "Warnung: häufiges Takten",
+          "alert_group_short_cycle": "Warnung: kurzer Takt",
+          "alert_group_ml": "Warnung: ML-Anomalie",
+          "alert_group_setpoint": "Warnung: Sollwertschwankungen",
+          "alert_group_cop_stooklijn": "Warnung: COP / Heizkurve",
+          "alert_group_component_health": "Warnung: Komponentenzustand",
+          "alert_group_data_quality": "Warnung: Datenqualität"
+        },
+        "data_description": {
+          "notification_language": "Sprache der Warnmeldungen. Standardsprache ist Englisch.",
+          "alert_group_pendulum": "Warnungen bei häufigem Takten pro Stunde oder Tag.",
+          "alert_group_short_cycle": "Warnungen bei kurzen Lauf- und Stillstandszeiten.",
+          "alert_group_ml": "Warnungen bei durch maschinelles Lernen erkannten Anomalien (z-Wert).",
+          "alert_group_setpoint": "Warnungen bei schwankender Vorlaufsolltemperatur.",
+          "alert_group_cop_stooklijn": "Warnungen zum Tages-COP und Empfehlungen zur Heizkurve.",
+          "alert_group_component_health": "Warnungen zum Abtaubetrieb und zum Einsatz des Heizstabs.",
+          "alert_group_data_quality": "Warnungen bei veralteten Quelldaten und fehlenden Attributen."
+        }
+      },
+      "notifications_dedup": {
+        "title": "Sperrzeiten für wiederholte Warnungen",
+        "description": "Mindestabstand in Minuten zwischen Warnungen desselben Typs. Gilt für Warnungen über evaluate_alerts sowie für die separat erzeugten Meldungen cop_low und stooklijn_advies.",
+        "data": {
+          "alert_agg_pendulum_hourly_min": "Sperrzeit für stündliche Taktwarnungen",
+          "alert_agg_pendulum_daily_min": "Sperrzeit für tägliche Taktwarnungen",
+          "alert_agg_short_run_min": "Sperrzeit bei kurzer Laufzeit",
+          "alert_agg_short_off_min": "Sperrzeit bei kurzer Stillstandszeit",
+          "alert_agg_ml_anomaly_min": "Sperrzeit bei ML-Anomalien",
+          "alert_agg_setpoint_osc_min": "Sperrzeit bei Sollwertschwankungen",
+          "alert_agg_cop_low_min": "Sperrzeit bei niedrigem COP",
+          "alert_agg_stooklijn_advies_min": "Sperrzeit für Heizkurvenempfehlungen",
+          "alert_agg_cop_degradation_min": "Sperrzeit bei sinkendem COP",
+          "alert_agg_defrost_excessive_min": "Sperrzeit bei zu häufigem Abtauen",
+          "alert_agg_buh_excessive_min": "Sperrzeit für Heizstabwarnungen",
+          "alert_agg_source_stale_min": "Sperrzeit bei veralteten Quelldaten",
+          "alert_agg_missing_attributes_min": "Sperrzeit bei fehlenden Attributen",
+          "alert_agg_dhw_pendulum_min": "Sperrzeit bei häufigen Warmwassertakten",
+          "alert_agg_high_cycle_rate_min": "Sperrzeit bei hoher Taktfrequenz",
+          "alert_agg_cop_vs_datasheet_low_min": "Sperrzeit bei COP-Abweichungen vom Datenblatt",
+          "alert_agg_db_retention_warning_min": "Sperrzeit für Warnungen zur Datenaufbewahrung",
+          "alert_agg_kmeans_retrain_stale_min": "Sperrzeit bei überfälligem K-Means-Training",
+          "alert_agg_energy_daily_anomaly_min": "Sperrzeit bei ungewöhnlichem Tagesenergieverbrauch",
+          "alert_agg_short_cycling_pattern_min": "Sperrzeit bei wiederholten Kurztakten",
+          "alert_agg_cop_physically_impossible_min": "Sperrzeit bei physikalisch unmöglichem COP",
+          "alert_agg_blueprint_manual_change_min": "Sperrzeit bei manuellem Eingriff in die Blueprint-Steuerung",
+          "alert_agg_blueprint_hunting_min": "Sperrzeit bei Schwingungen der Blueprint-Regelung"
+        },
+        "data_description": {
+          "alert_agg_pendulum_hourly_min": "Standardwert 60 min.",
+          "alert_agg_pendulum_daily_min": "Standardwert 1440 min (24 h).",
+          "alert_agg_short_run_min": "Standardwert 30 min.",
+          "alert_agg_short_off_min": "Standardwert 30 min.",
+          "alert_agg_ml_anomaly_min": "Standardwert 60 min.",
+          "alert_agg_setpoint_osc_min": "Standardwert 30 min.",
+          "alert_agg_cop_low_min": "Standardwert 30 min.",
+          "alert_agg_stooklijn_advies_min": "Standardwert 10080 min (7 Tage).",
+          "alert_agg_cop_degradation_min": "Standardwert 1440 min (24 h).",
+          "alert_agg_defrost_excessive_min": "Standardwert 1440 min (24 h).",
+          "alert_agg_buh_excessive_min": "Standardwert 1440 min (24 h).",
+          "alert_agg_source_stale_min": "Standardwert 60 min.",
+          "alert_agg_missing_attributes_min": "Standardwert 60 min.",
+          "alert_agg_dhw_pendulum_min": "Standardwert 60 min.",
+          "alert_agg_high_cycle_rate_min": "Standardwert 60 min.",
+          "alert_agg_cop_vs_datasheet_low_min": "Standardwert 1440 min (24 h).",
+          "alert_agg_db_retention_warning_min": "Sperrzeit für Warnungen zur Datenaufbewahrung",
+          "alert_agg_kmeans_retrain_stale_min": "Sperrzeit bei überfälligem K-Means-Training",
+          "alert_agg_energy_daily_anomaly_min": "Sperrzeit bei ungewöhnlichem Tagesenergieverbrauch",
+          "alert_agg_short_cycling_pattern_min": "Standardwert 60 min.",
+          "alert_agg_cop_physically_impossible_min": "Standardwert 1440 min.",
+          "alert_agg_blueprint_manual_change_min": "Standardwert 360 min (6 h).",
+          "alert_agg_blueprint_hunting_min": "Standardwert 1440 min (24 h)."
+        }
+      },
+      "notifications_test_menu": {
+        "title": "Testbenachrichtigungen",
+        "description": "Sende eine Beispielwarnung an dein Benachrichtigungsziel.",
+        "menu_options": {
+          "test_notification": "Eine Testwarnung senden",
+          "test_all_notifications": "Alle Warnungen auf einmal senden"
+        },
+        "menu_option_descriptions": {
+          "test_notification": "Warnungstyp auswählen und ein Beispiel senden",
+          "test_all_notifications": "Mit einem Klick je eine Warnung jedes Typs senden"
+        }
+      },
+      "notifications_enabled": {
+        "title": "Einzelne Warnungen aktivieren",
+        "description": "Schalte einzelne Warnungen ein oder aus. Die Einstellungen für Warngruppen und Ruhezeit gelten weiterhin.",
+        "data": {
+          "alert_enabled_cop_degradation": "Bei sinkendem COP warnen",
+          "alert_enabled_defrost_excessive": "Bei zu häufigem Abtauen warnen",
+          "alert_enabled_buh_excessive": "Bei übermäßigem Heizstabeinsatz warnen",
+          "alert_enabled_source_stale": "Bei veralteten Quelldaten warnen",
+          "alert_enabled_missing_attributes": "Bei fehlenden Attributen warnen",
+          "alert_enabled_dhw_pendulum": "Bei häufigen Warmwassertakten warnen",
+          "alert_enabled_high_cycle_rate": "Bei hoher Taktfrequenz warnen",
+          "alert_enabled_cop_vs_datasheet_low": "Bei COP unter dem Datenblattwert warnen",
+          "alert_enabled_db_retention_warning": "Warnung zur Datenaufbewahrung aktivieren",
+          "alert_enabled_kmeans_retrain_stale": "Bei überfälligem K-Means-Training warnen",
+          "alert_enabled_energy_daily_anomaly": "Bei ungewöhnlichem Tagesenergieverbrauch warnen"
+        },
+        "data_description": {
+          "alert_enabled_cop_degradation": "Warnt, wenn der COP gegenüber der Vorwoche um mehr als 15 % sinkt.",
+          "alert_enabled_defrost_excessive": "Warnt, wenn die Anzahl der Abtauvorgänge in 7 Tagen den Schwellenwert überschreitet.",
+          "alert_enabled_buh_excessive": "Warnt, wenn der Anteil der Takte mit Heizstab in 7 Tagen den Schwellenwert überschreitet.",
+          "alert_enabled_source_stale": "Kritische Warnung, wenn die gewählte Quelle länger als zwei Minuten nicht verfügbar ist. Unveränderte Messwerte allein lösen sie nicht aus.",
+          "alert_enabled_missing_attributes": "Warnt, wenn erforderliche Attribute der Quelle fehlen.",
+          "alert_enabled_dhw_pendulum": "Warnt, wenn die Warmwassertakte pro Stunde den Grenzwert erreichen.",
+          "alert_enabled_high_cycle_rate": "Warnt, wenn die Taktfrequenz das 1,5-Fache des Stundenziels überschreitet.",
+          "alert_enabled_cop_vs_datasheet_low": "Warnt, wenn der COP mehr als 10 % unter dem Datenblattwert liegt.",
+          "alert_enabled_db_retention_warning": "Warnung zur Datenaufbewahrung aktivieren",
+          "alert_enabled_kmeans_retrain_stale": "Bei überfälligem K-Means-Training warnen",
+          "alert_enabled_energy_daily_anomaly": "Bei ungewöhnlichem Tagesenergieverbrauch warnen"
+        }
+      },
+      "cop_calc": {
+        "title": "COP-Berechnung",
+        "description": "Lege für die Schätzung der elektrischen Leistungsaufnahme die Phasenanzahl und die Heizstableistung fest.",
+        "sections": {
+          "electrical": {
+            "name": "Elektrische Leistungsaufnahme",
+            "data": {
+              "supply_phases": "Anzahl der Netzphasen",
+              "buh_step1_kw": "Heizstab Stufe 1 (kW)",
+              "buh_step2_kw": "Heizstab Stufe 2 (kW)"
+            },
+            "data_description": {
+              "supply_phases": "Netzanschluss der Wärmepumpe. 1 = einphasig, 3 = dreiphasig. Standardwert 1.",
+              "buh_step1_kw": "Nennleistung der ersten Heizstabstufe. Standardwert 3 kW (Daikin-Standard).",
+              "buh_step2_kw": "Nennleistung der zweiten Heizstabstufe. Standardwert 3 kW (bei einigen Geräten 6 kW)."
+            }
+          }
+        }
+      },
+      "quality": {
+        "data": {
+          "buh_penalty_legionella_waived": "Beim Legionellenschutz auf den Punktabzug für den Heizstab verzichten"
+        },
+        "data_description": {
+          "buh_penalty_legionella_waived": "Erreicht der Warmwasserspeicher mindestens 60 °C, wird der Heizstab zum Abschluss des Takts benötigt. Deaktiviere diese Option, um auch bei notwendigen Legionellenschutzzyklen 10 Punkte abzuziehen."
+        }
+      },
+      "model_profile": {
+        "title": "Modellprofil",
+        "description": "Deine Werte für das bei der Einrichtung gewählte Modell {model}. Sie haben Vorrang vor dem Datenblatt und gelten in der gesamten Integration (COP-Vergleich, Warnungen, Karten). Bei leeren Feldern gilt der Datenblattwert oder der erlernte Wert. Aus deinen Takten erlernte Verdichterdrehzahl: {learned}.\n\nDatenpunkte: Liste mit t_out (Außentemperatur in °C), t_lwc (Wassertemperatur in °C), hmax (maximale Heizleistung in kW laut Leistungstabellen) und/oder cop. Beispiel:\n- t_out: -7\n  t_lwc: 55\n  hmax: 7.2",
+        "data": {
+          "kw": "Nennheizleistung",
+          "rps_min": "Minimale Verdichterdrehzahl",
+          "rps_max": "Maximale Verdichterdrehzahl",
+          "points": "Datenblattpunkte"
+        },
+        "data_description": {
+          "kw": "Nur ausfüllen, wenn dein Gerät vom Datenblatt abweicht.",
+          "rps_min": "Bei leerem Feld wird der Wert aus deinen Takten erlernt.",
+          "rps_max": "Bei leerem Feld wird der Wert aus deinen Takten erlernt.",
+          "points": "Ergänze oder korrigiere die maximale Heizleistung (hmax) oder einen COP-Wert des Datenblatts."
+        }
+      },
+      "home_profile": {
+        "title": "Gebäudeprofil",
+        "description": "{area_check}Prüfe, ob die Fläche alle Geschosse innerhalb der gedämmten Hülle umfasst. Gib die Fläche mit Fußbodenheizung getrennt an. Ist das wärmste Wohnzimmer die Referenz, können kühlere Räume die scheinbaren Werte in W/K und W/m² senken. Vergleiche Häuser mit ähnlichen Innentemperaturen.",
+        "data": {
+          "floor_area_m2": "Beheizte Wohnfläche des ganzen Hauses",
+          "home_type": "Gebäudetyp",
+          "build_period": "Bauzeitraum",
+          "heating_system": "Heizflächen",
+          "screed_thickness_cm": "Estrichdicke (Fußbodenheizung)",
+          "floor_heating_area_m2": "Fläche der Fußbodenheizung",
+          "design_temp_c": "Norm-Außentemperatur",
+          "ref_indoor_c": "Referenzraumtemperatur",
+          "calc_heat_loss_w": "Berechnete Heizlast (Installateur)",
+          "outdoor_sensor_entity": "Außentemperatursensor (optional)",
+          "room_source": "Quelle der Raumtemperatur",
+          "weather_entity": "Wettervorhersage (optional)",
+          "lwt_trim_forecast": "Prognosebasierte Vorlaufkorrektur"
+        },
+        "data_description": {
+          "floor_area_m2": "Zähle Schlafzimmer mit 15 °C, Flur, Treppen, Podeste und WC mit, auch ohne Heizkörper. Lass eine unbeheizte Garage, Schuppen, Kriechkeller, kalten Dachboden über einer gedämmten Decke und Wintergarten außerhalb der Dämmung weg. Bei Unkenntnis auf 0 lassen.",
+          "home_type": "Wird auf der Gebäudekarte angezeigt und fließt nicht in die Berechnung ein.",
+          "build_period": "Wird auf der Gebäudekarte angezeigt und fließt nicht in die Berechnung ein.",
+          "heating_system": "Bei einer Fußbodenheizung speichert der Estrich Wärme (Registerkarte „Fußbodenspeicher“).",
+          "screed_thickness_cm": "Estrichdicke über den Rohren zur Schätzung der Wärmespeicherung im Boden. 0 = keine Angabe.",
+          "floor_heating_area_m2": "Nur der Boden mit Heizrohren (die beheizte Wohnfläche ist das ganze Haus). 0 = beheizte Wohnfläche x Anteil der Wärmeabgabe.",
+          "design_temp_c": "Niedrigste Außentemperatur, für die die Heizung ausgelegt ist. In Belgien und den Niederlanden etwa −7 bis −10 °C. Standardwert −7.",
+          "ref_indoor_c": "Raumtemperatur für die Berechnung der Spitzenlast. Standardwert 20.",
+          "calc_heat_loss_w": "Heizlast bei Auslegungstemperatur laut Berechnung des Installateurs (W) zum Vergleich mit dem Messwert. 0 = keine Angabe.",
+          "outdoor_sensor_entity": "Verwende für die Gebäudewerte einen Außentemperatursensor im Schatten. Sonne und Abtauvorgänge können den Gerätesensor beeinflussen. Bei leerem Feld gilt der Gerätesensor.",
+          "room_source": "Raumtemperatur für die Gebäudewerte. Automatisch: Der unter Konfigurieren → Gerät gewählte Raumsensor, sonst der Messwert der Wärmepumpe oder des P1/P2-Thermostats. Mittelwert beider Sensoren: Bei höchstens 3 K Unterschied wird der Durchschnitt verwendet, da zwei Räume das Gebäude besser abbilden.",
+          "weather_entity": "Wetterentität mit stündlicher Vorhersage für Temperatur und Bewölkung. Die Wärmebedarfsprognose verwendet diese für den Rest des Tages und morgen. Ohne Wetterentität wird das heutige Wetter fortgeschrieben. Kostenlos und ohne Konto oder API-Schlüssel verfügbar: Open-Meteo Enhanced (open_meteo_local, stündliche Bewölkung und lokale Tagesgrenzen).",
+          "lwt_trim_forecast": "Aus: Keine Berechnung. Empfehlung: Daikin Cycle ML berücksichtigt über die Reaktionszeit des Bodens hinweg Wettervorhersage, Sonneneinstrahlung und gemessenen Wärmeverlust. Der Sensor „Empfohlene Vorlaufkorrektur“ zeigt die empfohlene Änderung in Grad an (0 = beibehalten). Die Empfehlung wird nur auf der Registerkarte „Steuerung“ mit den Schritten der Komfortregelung verglichen. Folgen: Der Blueprint zur Komfortregelung (1.2.1) folgt der Empfehlung innerhalb seiner Grenzen um 1 K pro Wartezeit. Er senkt den Vorlauf nicht, wenn der Raum zu kalt ist, und erhöht ihn nicht, wenn der Raum zu warm ist. Fehlt die Empfehlung, gilt seine Raumtemperaturregel. Erforderlich sind eine Wetterentität und ein erlernter Wärmeverlust."
+        }
+      },
+      "energy": {
+        "title": "Energie",
+        "description": "Automatisch gefunden (Energie-Dashboard, bekannte Integrationen, Modellcode):\n\n{found}\n\nÄndere nur, was falsch ist. Leer = automatisch.",
+        "data": {
+          "energy_solar": "Solarertrag",
+          "energy_import_price": "Bezugspreis",
+          "energy_export_price": "Einspeisevergütung",
+          "energy_battery": "Ladestand der Hausbatterie (%)",
+          "energy_gas": "Gaszähler",
+          "energy_p1_peak": "P1-Viertelstundenspitze",
+          "energy_weather": "Wettervorhersage",
+          "energy_tank": "Warmwasserspeicher (Liter)",
+          "price_factor": "Preisformel: Faktor",
+          "price_adder": "Preisformel: Aufschlag",
+          "plan_preheat_k": "Vorheizen über das Ziel (K)",
+          "plan_coast_k": "Abkühlen unter das Ziel (K)",
+          "solar_share": "Grüner Anteil der Wärmepumpe",
+          "battery_target_soc": "Ziel-Ladestand der Batterie",
+          "battery_target_hour": "Batterie voll bis (Stunde)",
+          "capacity_limit_kw": "Leistungsgrenze (kW)",
+          "energy_not_used": "Nicht genutzt",
+          "gas_calorific_kwh_m3": "Brennwert des Gases",
+          "gas_price_kwh": "Gaspreis (je kWh)"
+        },
+        "data_description": {
+          "energy_tank": "0 = aus dem Modellcode (zum Beispiel ETVX…S18 = 180 L).",
+          "price_factor": "Dein Bezugspreis = Faktor x Preissensor + Aufschlag, für einen Spotpreis-Sensor ohne Steuern oder Aufschlag des Anbieters (zum Beispiel 1,19 für 19 % MwSt.). 1 = der Sensor ist bereits der Preis, den du zahlst. Bei einem festen Tarif nicht genutzt.",
+          "price_adder": "Wird nach dem Faktor je kWh addiert: Netzentgelte, Steuern, Aufschlag des Anbieters, in der Währung des Sensors. 0 = nichts zu addieren.",
+          "plan_preheat_k": "Wie weit der Hausplan das Haus in günstigen oder sonnigen Stunden über das Raumziel aufheizen darf, um teure Stunden zu überbrücken. 0 = nie über das Ziel. Standard 1.",
+          "plan_coast_k": "Wie weit der Hausplan den Raum in teuren Stunden unter das Raumziel abkühlen lassen darf. 0 = nie unter das Ziel. Standard 0,5.",
+          "solar_share": "Wie der im Haus genutzte Solarstrom aufgeteilt wird: Anteilig gibt der Wärmepumpe denselben grünen Anteil wie dem Rest des Hauses (ehrlicher Standard); Wärmepumpe zuerst gibt ihr den ersten Anspruch auf den Solarstrom und die solare Ladung der Batterie (eine Obergrenze). Ohne Netzbezugszähler wird Wärmepumpe zuerst verwendet.",
+          "battery_target_soc": "Der Ladestand (%), den der Solarplan für die Hausbatterie reserviert, bevor er Solarstrom als Überschuss für einen Boost zählt. 100 = voll.",
+          "battery_target_hour": "Die lokale Stunde (0-23), bis zu der die Batterie ihren Ziel-Ladestand erreichen soll. Der Plan lädt sie dann so spät wie möglich vor dieser Stunde, damit der Solarstrom davor zuerst in einen Boost gehen kann. Leer: so früh wie möglich.",
+          "capacity_limit_kw": "Der Viertelstundenbezug, den die Pläne nie überschreiten dürfen (Leistungstarif). Die Wärmepumpe wird höchstens mit diesem Wert minus 0,5 kW für den Rest des Hauses geplant. Leer: die bisherige Monatsspitze eines P1-Zählers (DSMR, HomeWizard), mindestens 2,5 kW; ohne Zähler keine Grenze.",
+          "energy_not_used": "Eingaben, die du nicht hast: Die Funktionen, die sie brauchen, bleiben aus.",
+          "energy_import_price": "Ein Preissensor (zum Beispiel Nord Pool). Leer = der Tarif des Energie-Dashboards oder, wo unterstützt, eine automatische Vorschau.",
+          "energy_solar": "Ein Sensor für Solarenergie. Leer = der Solarertrag des Energie-Dashboards.",
+          "energy_export_price": "Ein Sensor für die Einspeisevergütung. Leer = die Einspeisevergütung des Energie-Dashboards.",
+          "energy_battery": "Der Ladestandsensor (%) der Hausbatterie. Leer = am Gerät der Batterie gefunden.",
+          "energy_gas": "Der Gaszähler (Hybridsysteme). Leer = der Gaszähler des Energie-Dashboards.",
+          "energy_p1_peak": "Der mittlere Viertelstundenbezug des P1-Zählers (belgischer Leistungstarif). Leer = an einem DSMR- oder HomeWizard-Zähler gefunden.",
+          "energy_weather": "Eine Wetterentität mit stündlicher Vorhersage. Leer = die erste Wetterentität.",
+          "gas_calorific_kwh_m3": "kWh je m³ deines Gases (auf der Rechnung; etwa 10,5-11,5 in Belgien und den Niederlanden). Leer = 11,0. Wird für den gemessenen Wirkungsgrad des Kessels verwendet.",
+          "gas_price_kwh": "Was dich eine kWh Gas kostet, mit Transport und Steuern (Hybridsysteme). Leer = der Gaspreis des Energie-Dashboards."
+        }
+      },
+      "trim_settings": {
+        "title": "Einstellungen für Comfort Trim (Vorschau)",
+        "description": "Modus des bisherigen Blueprints: {legacy_mode}. Die native Steuerung ist aus. Diese Werte ändern weder deine Automation noch deine Wärmepumpe. Revision {revision} · Blueprint {version}. Revision 0 zeigt die ursprünglichen Einstellungen und Standardwerte. Spätere Revisionen zeigen deine gespeicherten Einstellungen.\n\n**Eingestellt → Vorschau**\n\n- Min. Verschiebung {preview_min_offset} K\n- Max. Verschiebung {preview_max_offset} K\n- Min. Wasser {preview_min_lwt} °C\n- Max. Wasser {preview_max_lwt} °C\n- Totband {preview_deadband} K\n- Wartezeit {preview_cooldown_hours} h\n\nWenn aktiviert, kann das Hausprofil die Grenzen nur enger machen. Ein Strich bedeutet fehlende oder ungültige Daten. Die Gerätegrenzen sind nicht geprüft.\n\n**Ursprünglich → gespeichert**\n\n{changes}",
+        "data": {
+          "target_temp": "Festes Raumziel",
+          "follow_room_setpoint": "Raumsollwert folgen, wenn verfügbar",
+          "deadband": "Totband im Raum",
+          "house_settings": "Adaptive Hauseinstellungen verwenden",
+          "min_offset": "Minimale Verschiebung",
+          "max_offset": "Maximale Verschiebung",
+          "min_lwt": "Minimale Vorlauftemperatur",
+          "max_lwt": "Maximale Vorlauftemperatur",
+          "cooldown_hours": "Mindestzeit zwischen Änderungen",
+          "min_write_budget": "Minimales verbleibendes Schreibbudget",
+          "follow_advice": "Empfehlung folgen",
+          "pause_while_learning": "Während des Lernens pausieren",
+          "notify_steps": "Bei Anpassungen benachrichtigen",
+          "notify_problems": "Bei Problemen benachrichtigen"
+        },
+        "data_description": {
+          "target_temp": "Ersatzwert, wenn kein Raumsollwert verfügbar ist.",
+          "follow_room_setpoint": "Den Sollwert des Thermostats oder von DCM dem festen Ziel vorziehen.",
+          "deadband": "So viel Abweichung auf beiden Seiten des Ziels zulassen.",
+          "house_settings": "Adaptive Grenzen aus dem Hausprofil bevorzugen. Ausschalten, um manuelle Einstellungen zu behalten.",
+          "min_offset": "Größte erlaubte Korrektur nach unten.",
+          "max_offset": "Größte erlaubte Korrektur nach oben.",
+          "min_lwt": "Untere Grenze der Wassertemperatur.",
+          "max_lwt": "Obere Grenze der Wassertemperatur.",
+          "cooldown_hours": "So lange zwischen zwei Anpassungen warten.",
+          "min_write_budget": "Minimale Zahl verbleibender Schreibvorgänge auf der Bridge vor einer Änderung.",
+          "follow_advice": "Vorhersagebasierte Empfehlung bevorzugen, wenn aktiviert und verfügbar.",
+          "pause_while_learning": "Anpassungen während des ersten Lernens der Heizkurve vermeiden.",
+          "notify_steps": "Einstellung für Nachrichten zu einzelnen Schritten.",
+          "notify_problems": "Einstellung für Warnungen, wenn eine Korrektur nicht möglich ist."
+        }
+      },
+      "emhass": {
+        "title": "EMHASS",
+        "menu_options": {
+          "emhass_existing": "Bestehende Installation · eine Wärmepumpe",
+          "emhass_test": "Verbindung testen und einrichten",
+          "emhass_disconnect": "Trennen"
+        }
+      },
+      "emhass_existing": {
+        "title": "Bestehende Installation · eine Wärmepumpe",
+        "description": "DCM erkennt die Heizlast und das Intervall. Dein bestehender Zeitplan bleibt maßgeblich. Überwachen erfordert unterschiedliche Temperaturgrenzen. Native Einschränkungen erfordern eine passende Vorschau.",
+        "data": {
+          "origin": "HTTPS-Adresse",
+          "token": "EMHASS-API-Token",
+          "meter": "Stromzähler der Wärmepumpe",
+          "dedicated_meter_confirmed": "Dieser Zähler misst nur diese Wärmepumpe",
+          "heating_only_meter": "Dieser Zähler misst nur die Raumheizung",
+          "baseline": "Unabhängiger Referenzsensor (optional)",
+          "witness": "Nachweis für Ausführung und Komfort (optional)",
+          "mode": "Modus",
+          "dhw": "Warmwasser einbeziehen",
+          "nco": "Native Steuerung einschränken",
+          "closed_loop": "EMHASS mit NCO-Rückmeldung folgen",
+          "proactive": "Innerhalb des Komfortbereichs vorheizen",
+          "execute_dhw": "Den Warmwasser-Zeitfenstern von EMHASS folgen",
+          "power": "Eigene Leistung der Wärmepumpe",
+          "legacy_index": "Lastnummer der thermischen Batterie",
+          "profile": "Erlernten Warmwasserverbrauch einbeziehen"
+        },
+        "data_description": {
+          "origin": "Verwende die vertrauenswürdige HTTPS-Serveradresse ohne Pfad. Prüfe jede vorgeschlagene Adresse, bevor du deinen Token eingibst.",
+          "token": "Gib den EMHASS-Token ein, mindestens 16 Zeichen. Verwende keinen Home-Assistant-Token.",
+          "meter": "Wähle einen kumulativen Energiesensor in Wh oder kWh. Meldungen mindestens einmal pro Minute ergeben die besten Schätzungen.",
+          "dedicated_meter_confirmed": "Zähler für das ganze Haus, die Solarerzeugung und die Batterie ausschließen.",
+          "heating_only_meter": "Nur aktivieren, wenn dieser Zähler Warmwasser und andere Lasten außer der Heizung ausschließt. Für einen Zähler, der die ganze Wärmepumpe misst, ausgeschaltet lassen.",
+          "baseline": "Nur für geprüfte Einsparungen. Wähle die unabhängige Vorhersage, die vor dem Intervall verfügbar ist, oder lass beide Studienfelder leer.",
+          "witness": "Mit einer Referenz koppeln, um Ausführung, Komfort und Tarif nach dem Intervall zu prüfen.",
+          "mode": "Überwachen liest Pläne. Anreichern aktualisiert eine bestehende Wärmetopologie. Hinzufügen ergänzt eine fehlende Wärmepumpe für eine Anfrage. Thermische Batterie nutzt eine nummerierte Laufzeitlast. Verbinde den Zeitplan einmal für alle Modi außer Überwachen.",
+          "dhw": "Nur für einen bestätigten Warmwasserspeicher im Modus Anreichern aktivieren.",
+          "nco": "Nur genehmigte Heizkorrekturen zulassen, die zum aktuellen Plan passen. Fehlende Daten blockieren neue Korrekturen.",
+          "closed_loop": "Aktiviere auch Native Steuerung einschränken. Fordere eine Korrektur um 1 K nur an, wenn gemessene Leistung und Raumkomfort übereinstimmen. Fragen erfordert eine Genehmigung. Handeln kann automatisch zurücksetzen.",
+          "proactive": "Erfordert NCO-Rückmeldung. Eine Korrektur um 1 K unter dem Raumziel erlauben, wenn die Vorhersage Spielraum zum Aufwärmen lässt.",
+          "execute_dhw": "Erfordert Anreichern, Warmwasser einbeziehen und Native Steuerung einschränken. Nutze Extra mit ESPAltherma v2, P1/P2 oder Onecta. P1/P2 und Onecta erfordern ein geprüftes Boost-Limit.",
+          "power": "Wähle den W- oder kW-Sensor am selben Gerät wie den eigenen Energiezähler.",
+          "legacy_index": "Nur für Thermische Batterie. Wähle den bestehenden Index der Wärmepumpe, beginnend bei null. DCM aktualisiert nur die Effizienz.",
+          "profile": "Erfordert Warmwasser einbeziehen und einen Speicher ohne Bedarfsprofil. Nutzt 48 Halbstundenschätzungen."
+        }
+      },
+      "emhass_review": {
+        "title": "Einstellungen der Wärmepumpe prüfen",
+        "description": "{origin} · {meter}\n\nModus: {mode} · NCO: {nco} · Eigene Leistung der Wärmepumpe {power}\n\n`{mapping}`\n\nUrsprüngliche und vorgeschlagene Werte\n\n`{changes}`"
+      },
+      "emhass_test": {
+        "title": "Verbindung testen und einrichten",
+        "description": "Prüfe die HTTPS-Adresse und bestätige, dass der gewählte Zähler nur diese Wärmepumpe misst. Weiter testet die Verbindung, ohne eine Berechnung zu starten. Aktiviere die Synchronisierung nur auf einem isolierten Optimierer ohne Ausführung oder Veröffentlichung. Lass beide Studiensensoren leer für den automatischen historischen Vergleich.",
+        "data_description": {
+          "origin": "Verwende die vertrauenswürdige HTTPS-Serveradresse ohne Pfad. Prüfe jede vorgeschlagene Adresse, bevor du deinen Token eingibst.",
+          "token": "Gib den EMHASS-Token ein, mindestens 16 Zeichen. Verwende keinen Home-Assistant-Token.",
+          "meter": "Wähle einen kumulativen Energiesensor in Wh oder kWh. Meldungen mindestens einmal pro Minute ergeben die besten Schätzungen.",
+          "dedicated_meter_confirmed": "Zähler für das ganze Haus, die Solarerzeugung und die Batterie ausschließen.",
+          "heating_only_meter": "Nur aktivieren, wenn dieser Zähler Warmwasser und andere Lasten außer der Heizung ausschließt. Für einen Zähler, der die ganze Wärmepumpe misst, ausgeschaltet lassen.",
+          "load_index": "Ab null zählen. Für P_deferrable0 wähle 0.",
+          "step_seconds": "An den Zeitschritt von EMHASS anpassen. Die automatische Synchronisierung erfordert 30 Minuten.",
+          "sync": "Ausgeschaltet lassen, um nur Pläne zu lesen. Eine neue Optimierung ersetzt den letzten Plan auf dem Server.",
+          "isolated_optimizer": "Nur bestätigen, wenn diese Instanz keine anderen Aufgaben, keine automatische Veröffentlichung und keine Gerätesteuerung hat.",
+          "baseline": "Nur für geprüfte Einsparungen. Wähle die unabhängige Vorhersage, die vor dem Intervall verfügbar ist, oder lass beide Studienfelder leer.",
+          "witness": "Mit einer Referenz koppeln, um Ausführung, Komfort und Tarif nach dem Intervall zu prüfen."
+        },
+        "data": {
+          "origin": "HTTPS-Adresse",
+          "token": "EMHASS-API-Token",
+          "meter": "Stromzähler der Wärmepumpe",
+          "dedicated_meter_confirmed": "Dieser Zähler misst nur diese Wärmepumpe",
+          "heating_only_meter": "Dieser Zähler misst nur die Raumheizung",
+          "load_index": "Index der Heizlast",
+          "step_seconds": "Planintervall",
+          "sync": "Das erlernte Modell alle 30 Minuten synchronisieren",
+          "isolated_optimizer": "Eigener Optimierer mit ausgeschalteter Veröffentlichung und Ausführung",
+          "baseline": "Unabhängiger Referenzsensor (optional)",
+          "witness": "Nachweis für Ausführung und Komfort (optional)"
+        }
+      },
+      "emhass_confirm": {
+        "title": "Verbindung erfolgreich",
+        "description": "Bestätige {origin}, Last {load}, Zähler {meter}. Laufzeit-Synchronisierung aktiviert = {sync}. Das Speichern aktiviert den EMHASS-Sensor. Die Synchronisierung ersetzt den letzten Plan des Optimierers. Wenn EMHASS noch nicht gelaufen ist, wurde nur die Verbindung getestet, nicht die Last oder der Zeitschritt."
+      },
+      "emhass_disconnect": {
+        "title": "Trennen",
+        "description": "Verbindung, Zugangsdaten und lokalen Referenzverlauf entfernen? Der Exportsensor bleibt verfügbar."
+      }
+    },
+    "error": {
+      "native_pairing_unverified": "DCM konnte die gewählten Entitäten und die aktuelle Rückmeldung nicht prüfen. Prüfe Adapter, Funktion und Sensor.",
+      "native_pairing_confirm_required": "Bestätige vor dem Speichern die physische Verbindung.",
+      "invalid_profile": "Diese Werte wurden nicht gespeichert: {problem}",
+      "trim_limits": "Prüfe die Schrittweiten und stelle sicher, dass die minimale Wassertemperatur das Maximum nicht überschreitet.",
+      "emhass_shared_failed": "Prüfe HTTPS, Zähler und eine gespeicherte Wärmepumpentopologie. Anreichern braucht ein erlerntes Modell.",
+      "emhass_mapping": "Der aktuelle EMHASS-Plan passt nicht zu dieser Einstellung.",
+      "emhass_failed": "Prüfe HTTPS-Adresse, Token, EMHASS 0.20.0, eigenen Zähler und Einstellungen. Die Synchronisierung erfordert einen isolierten Optimierer mit Last 0 und 30-Minuten-Zeitfenstern."
+    },
+    "abort": {
+      "native_pairing_expired": "Die Prüfung ist abgelaufen oder die Entitäten haben sich geändert. Starte die Prüfung erneut.",
+      "trim_unavailable": "Keine passende P1/P2-Kopie verfügbar. Prüfe Comfort Trim im Planer und ob die ursprüngliche Automation und die Bridge noch verfügbar und unverändert sind.",
+      "trim_changed": "Diese Kopie konnte nicht geprüft oder gespeichert werden. Öffne die Einstellungen erneut und prüfe die aktuellen Werte.",
+      "emhass_changed": "Einstellungen geändert · Verbindung prüfen"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "thermal_power_live": {
+        "name": "Aktuelle Wärmeleistung"
+      },
+      "cycle_state": {
+        "name": "Taktstatus"
+      },
+      "current_cycle": {
+        "name": "Aktueller Takt"
+      },
+      "last_cycle": {
+        "name": "Letzter Takt"
+      },
+      "cycles_today": {
+        "name": "Takte heute"
+      },
+      "quality_today": {
+        "name": "Taktqualität heute"
+      },
+      "source_health": {
+        "name": "Zustand der Datenquelle"
+      },
+      "learned_thresholds": {
+        "name": "Erlernte Schwellenwerte"
+      },
+      "cop_today": {
+        "name": "COP heute"
+      },
+      "heating_curve_advice": {
+        "name": "Empfehlung zur Heizkurve"
+      },
+      "cop_curve_recent": {
+        "name": "Letzte COP-Kurve"
+      },
+      "cop_mean_day": {
+        "name": "Mittlerer Tages-COP"
+      },
+      "cop_mean_week": {
+        "name": "Mittlerer Wochen-COP"
+      },
+      "cop_mean_month": {
+        "name": "Mittlerer Monats-COP"
+      },
+      "cop_heating_day": {
+        "name": "COP Heizen (Tag)"
+      },
+      "cop_heating_week": {
+        "name": "COP Heizen (Woche)"
+      },
+      "cop_heating_month": {
+        "name": "COP Heizen (Monat)"
+      },
+      "cop_dhw_day": {
+        "name": "COP Warmwasser (Tag)"
+      },
+      "cop_dhw_week": {
+        "name": "COP Warmwasser (Woche)"
+      },
+      "cop_dhw_month": {
+        "name": "COP Warmwasser (Monat)"
+      },
+      "cop_cooling_day": {
+        "name": "COP Kühlen (Tag)"
+      },
+      "cop_cooling_week": {
+        "name": "COP Kühlen (Woche)"
+      },
+      "cop_cooling_month": {
+        "name": "COP Kühlen (Monat)"
+      },
+      "cop_combined_today": {
+        "name": "Gesamt-COP heute"
+      },
+      "spf_season": {
+        "name": "Arbeitszahl der Heizperiode (SPF)"
+      },
+      "spf_ytd": {
+        "name": "Arbeitszahl seit Jahresbeginn (SPF)"
+      },
+      "scop_running_365d": {
+        "name": "SCOP der letzten 365 Tage"
+      },
+      "hp_specs": {
+        "name": "Technische Daten der Wärmepumpe"
+      },
+      "cop_normalized_a7w35": {
+        "name": "Auf A7W35 normierter COP"
+      },
+      "cop_vs_datasheet_pct": {
+        "name": "COP-Abweichung vom Datenblatt in Prozent"
+      },
+      "cop_degradation_status": {
+        "name": "Status des COP-Rückgangs",
+        "state": {
+          "none": "Normal",
+          "info": "Hinweis",
+          "warning": "Warnung",
+          "critical": "Kritisch"
+        }
+      },
+      "cop_degradation_week_pct": {
+        "name": "Wöchentlicher COP-Rückgang in Prozent"
+      },
+      "cop_trend_30d": {
+        "name": "COP-Trend über 30 Tage"
+      },
+      "runtime_compressor_today": {
+        "name": "Verdichterlaufzeit heute"
+      },
+      "runtime_buh_today": {
+        "name": "Heizstablaufzeit heute"
+      },
+      "compressor_starts_today": {
+        "name": "Verdichterstarts heute"
+      },
+      "defrost_count_today": {
+        "name": "Abtauvorgänge heute"
+      },
+      "defrost_duration_today": {
+        "name": "Abtaudauer heute"
+      },
+      "duty_cycle_today": {
+        "name": "Einschaltdauer heute in Prozent"
+      },
+      "electrical_energy_heating_today": {
+        "name": "Stromverbrauch Heizen heute"
+      },
+      "electrical_energy_dhw_today": {
+        "name": "Stromverbrauch Warmwasser heute"
+      },
+      "electrical_energy_cooling_today": {
+        "name": "Stromverbrauch Kühlen heute"
+      },
+      "electrical_energy_total_today": {
+        "name": "Gesamtstromverbrauch heute"
+      },
+      "thermal_energy_heating_today": {
+        "name": "Heizenergie heute"
+      },
+      "thermal_energy_cooling_today": {
+        "name": "Kühlenergie heute"
+      },
+      "daily_summary_recent": {
+        "name": "Letzte Tageszusammenfassungen"
+      },
+      "electrical_power_estimated": {
+        "name": "Geschätzte elektrische Leistung"
+      },
+      "hybrid_mode": {
+        "name": "Hybridbetrieb"
+      },
+      "boiler_efficiency_cop": {
+        "name": "Wirkungsgrad des Heizkessels (COP)"
+      },
+      "boiler_contribution_today_pct": {
+        "name": "Anteil des Heizkessels heute in Prozent"
+      },
+      "alerts_today": {
+        "name": "Warnungen heute"
+      },
+      "last_month_report": {
+        "name": "Bericht für den Vormonat"
+      },
+      "degree_days_today": {
+        "name": "Gradtage heute"
+      },
+      "heat_per_degree_day": {
+        "name": "Wärmemenge pro Gradtag"
+      },
+      "building_heat_loss": {
+        "name": "Wärmeverlust des Gebäudes"
+      },
+      "building_peak_load": {
+        "name": "Spitzenlast des Gebäudes"
+      },
+      "building_specific_load": {
+        "name": "Spezifische Heizlast des Gebäudes"
+      },
+      "building_heat_balance": {
+        "name": "Wärmebilanz des Gebäudes"
+      },
+      "heat_forecast": {
+        "name": "Wärmebedarfsprognose"
+      },
+      "recommended_lwt_trim": {
+        "name": "Empfohlene Vorlaufkorrektur"
+      },
+      "control": {
+        "name": "Steuerung",
+        "state": {
+          "manual": "Manuell",
+          "blueprint": "Blueprint",
+          "external": "Extern",
+          "mixed": "Blueprint und manueller Eingriff"
+        }
+      },
+      "dhw_usage": {
+        "name": "Warmwasserverbrauch"
+      },
+      "savings": {
+        "name": "Einsparung"
+      },
+      "solar": {
+        "name": "Solar"
+      },
+      "emhass": {
+        "name": "EMHASS"
+      },
+      "plan": {
+        "name": "Plan"
+      },
+      "boiler_gas_efficiency": {
+        "name": "Gaswirkungsgrad des Kessels"
+      },
+      "savings_total": {
+        "name": "Einsparung gesamt"
+      },
+      "avoided_cost_total": {
+        "name": "Vermiedene Kosten gesamt"
+      },
+      "heat_cost_total": {
+        "name": "Wärmekosten gesamt"
+      },
+      "green_energy_total": {
+        "name": "Grüne Energie gesamt"
+      },
+      "heat_source_cost": {
+        "name": "Kosten der Wärmequelle"
+      }
+    },
+    "binary_sensor": {
+      "compressor_running": {
+        "name": "Verdichter läuft"
+      },
+      "pendulum_hourly": {
+        "name": "Häufiges Takten pro Stunde"
+      },
+      "pendulum_daily": {
+        "name": "Häufiges Takten pro Tag"
+      },
+      "short_run": {
+        "name": "Kurze Laufzeit"
+      },
+      "short_off": {
+        "name": "Kurze Stillstandszeit"
+      },
+      "defrost_active": {
+        "name": "Abtauung aktiv"
+      },
+      "buh_active": {
+        "name": "Heizstab aktiv"
+      },
+      "dhw_active": {
+        "name": "Warmwasserbereitung aktiv"
+      },
+      "heating_active": {
+        "name": "Heizbetrieb aktiv"
+      },
+      "cooling_active": {
+        "name": "Kühlbetrieb aktiv"
+      },
+      "source_stale": {
+        "name": "Quelldaten veraltet"
+      },
+      "missing_attrs": {
+        "name": "Fehlende Attribute"
+      },
+      "setpoint_oscillating": {
+        "name": "Sollwert schwankt"
+      },
+      "dhw_pendulum": {
+        "name": "Häufige Warmwassertakte"
+      },
+      "high_cycle_rate": {
+        "name": "Hohe Taktfrequenz"
+      },
+      "boiler_operation_demand": {
+        "name": "Betriebsanforderung an den Heizkessel"
+      },
+      "boiler_dhw_demand": {
+        "name": "Warmwasseranforderung an den Heizkessel"
+      },
+      "short_cycling_pattern": {
+        "name": "Wiederholte Kurztakte"
+      },
+      "cop_physically_impossible": {
+        "name": "Physikalisch unmöglicher COP"
+      },
+      "dhw_installed": {
+        "name": "Warmwasserbereitung vorhanden"
+      }
+    }
+  },
+  "issues": {
+    "source_stale": {
+      "title": "Quellsensor liefert veraltete Daten",
+      "description": "Home Assistant hat keine aktuellen Messwerte der Quelle. Die Werte können unverändert sein. Prüfe die gewählten Entitäten und die MQTT-Nachrichten."
+    },
+    "missing_attrs": {
+      "title": "Erforderliche Attribute fehlen",
+      "description": "Anzahl fehlender Pflichtwerte der Wärmepumpenquelle (ESPAltherma oder P1/P2-Bridge): {count}. Die Erkennung läuft so weit wie möglich weiter. Aktiviere die Werte bei ESPAltherma in deiner Definition. Ordne sie bei der P1/P2-Bridge über „Neu konfigurieren“ zu oder lass die Felder leer, wenn deinem Gerät die entsprechenden Komponenten fehlen."
+    },
+    "db_corrupt": {
+      "title": "Integritätsprüfung der Datenbank fehlgeschlagen",
+      "description": "Die Taktdatenbank hat die Integritätsprüfung nicht bestanden. Die Daten könnten inkonsistent sein. Erwäge, die Takte zu exportieren und die Wartung erneut auszuführen."
+    },
+    "notify_failed": {
+      "title": "Fehler beim Benachrichtigungsdienst",
+      "description": "Fehlgeschlagene Sendeversuche an {target} in Folge: {count}. Prüfe die Konfiguration des Benachrichtigungsdienstes."
+    },
+    "migration_failed": {
+      "title": "Migration der Merkmalsvektoren fehlgeschlagen",
+      "description": "Migrationsfehler: {error}. Ältere Merkmalsvektoren sind möglicherweise mit dem aktuellen Modell inkompatibel."
+    },
+    "datasheet_import_invalid": {
+      "title": "Datenblattimport fehlgeschlagen",
+      "description": "Anzahl der Validierungsfehler: {count}. Erster Fehler: {first}"
+    },
+    "datasheet_schema_unknown": {
+      "title": "Nicht unterstützte Schemaversion des Datenblatts",
+      "description": "Die Daten enthalten schema_version {found}. Unterstützt wird nur {supported}."
+    },
+    "datasheet_load_failed": {
+      "title": "Speicher für eigene Datenblätter nicht lesbar",
+      "description": "Der Speicher für eigene Datenblätter konnte nicht geladen werden: {reason}"
+    },
+    "legacy_db_multi_entry": {
+      "title": "Altdatenbank einem Eintrag zugeordnet",
+      "description": "Die vor Version 1.10.0 erstellte Datenbank von Daikin Cycle ML enthält Daten mehrerer Konfigurationseinträge. Sie wurde dem ältesten Eintrag zugewiesen ({assigned_title}). Die ursprüngliche Datei bleibt unter {legacy_path} erhalten. Anzahl der Einträge: {n_entries}. Korrigiere die Zuordnung bei Bedarf mit daikin_cycle_ml.assign_legacy_db. Verwende daikin_cycle_ml.archive_legacy_db zum Archivieren und Neustarten mit leerer Datenbank oder daikin_cycle_ml.export_legacy_db für den CSV-Export."
+    },
+    "espaltherma_v2_missing_attrs": {
+      "title": "Sensoren von ESPAltherma v2 fehlen",
+      "description": "ESPAltherma v2 veröffentlicht {count} erforderliche Sensoren nicht: {labels}. Aktiviere sie in der Weboberfläche von ESPAltherma v2 (Settings → Definitions) und starte ESPAltherma neu."
+    },
+    "dhw_missing_suspect": {
+      "title": "Kein Warmwasserspeicher erkannt",
+      "description": "Cycle ML hat keinen Warmwasserspeicher erkannt, obwohl die Datenbank frühere Warmwassertakte enthält. Falls du keinen Speicher hast (z. B. Bivalent Direct), kannst du diesen Hinweis ignorieren. Andernfalls prüfe die ESPAltherma-Sensorkonfiguration oder setze unter Konfigurieren → Erweitert die Option „Warmwasserspeicher“ auf „Immer“."
+    },
+    "model_mismatch": {
+      "title": "Wärmepumpenmodell passt nicht zu deinem Gerät",
+      "description": "ESPAltherma meldet **{unit_model}**, in Daikin Cycle ML ist jedoch **{configured}** eingestellt. Datenblattwerte (COP, maximale Heizleistung, Grenzwerte) und Empfehlungen richten sich nach dem eingestellten Modell.\n\nPassende Modelle: **{candidates}**.\n\nWähle unter Einstellungen → Geräte & Dienste → Daikin Cycle ML → ⋮ → **Neu konfigurieren** das passende Modell aus. Dein Verlauf bleibt erhalten. Der Hinweis verschwindet automatisch, sobald das Modell passt."
+    },
+    "no_flow_heat_loss": {
+      "title": "Für den Wärmeverlust ist eine Durchflussmessung erforderlich",
+      "description": "Daikin Cycle ML ermittelt den Wärmeverlust deines Hauses im Heizbetrieb aus dem Wasserdurchfluss und der Temperaturdifferenz zwischen Vorlauf und Rücklauf. Bisher liegt für keinen Messtag eine Wärmemenge vor und die Quelle liefert derzeit keinen Durchfluss. Wärmeverlust, Spitzenlast und Wärmespeicherung bleiben daher unbekannt.\n\nPrüfe, ob ESPAltherma `Flow sensor (l/min)`, `Leaving water temp. after BUH (R2T)` (oder R1T vor dem Heizstab) und `Inlet water temp.(R4T)` ausliest oder ob die entsprechenden Entitäten bei der Einrichtung zugeordnet wurden. Aus dem Verlauf rekonstruierte Tage zählen hier nicht. Alle anderen Funktionen bleiben verfügbar."
+    }
+  },
+  "services": {
+    "request_dhw_boost": {
+      "description": "Die beste Zeit für zusätzliches Warmwasser in der Vorschau zeigen oder einen Lauf einplanen, wenn der Blueprint Smart Hot Water in Extra/Handeln bereit ist.",
+      "fields": {
+        "entry_id": {
+          "description": "Die Wärmepumpe für die Vorschau.",
+          "name": "Konfigurationseintrag"
+        },
+        "mode": {
+          "description": "Nur Vorschau (Standard) oder genau einen zusätzlichen Lauf einplanen.",
+          "name": "Modus"
+        }
+      },
+      "name": "Einmalig zusätzliches Warmwasser"
+    },
+    "cancel_dhw_boost": {
+      "description": "Eine bestimmte Anfrage für zusätzliches Warmwasser abbrechen.",
+      "fields": {
+        "entry_id": {
+          "description": "Die Wärmepumpe für die Vorschau.",
+          "name": "Konfigurationseintrag"
+        },
+        "request_id": {
+          "description": "Die Kennung der aktuellen Anfrage.",
+          "name": "Anfrage-ID"
+        }
+      },
+      "name": "Zusätzliches Warmwasser abbrechen"
+    },
+    "reset_counters": {
+      "name": "Zähler zurücksetzen",
+      "description": "Alle oder ausgewählte Tageszähler zurücksetzen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags."
+        },
+        "counters": {
+          "name": "Zähler",
+          "description": "Liste der Zählerschlüssel. Für alle Zähler leer lassen."
+        }
+      }
+    },
+    "export_cycles": {
+      "name": "Takte exportieren",
+      "description": "Zwischengespeicherte Takte als JSON oder CSV exportieren.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Rückblick in Tagen."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Ausgabeformat."
+        }
+      }
+    },
+    "label_cycle": {
+      "name": "Takt kennzeichnen",
+      "description": "Einem gespeicherten Takt eine eigene Kennzeichnung für das ML-Training zuweisen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags."
+        },
+        "cycle_id": {
+          "name": "Takt-ID",
+          "description": "Datenbank-ID des Takts."
+        },
+        "label": {
+          "name": "Kennzeichnung",
+          "description": "Text der Kennzeichnung."
+        }
+      }
+    },
+    "recompute_baseline": {
+      "name": "Referenzwerte neu berechnen",
+      "description": "ML-Referenzwerte, adaptive Laufzeiten und K-Means anhand der Takte der letzten N Tage neu erlernen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Referenzzeitraum in Tagen."
+        }
+      }
+    },
+    "run_maintenance": {
+      "name": "Wartung ausführen",
+      "description": "Alte Takte und Warnungen zusammenfassen und bereinigen, optional VACUUM ausführen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags."
+        },
+        "cycle_retention_days": {
+          "name": "Aufbewahrungsdauer für Takte (Tage)",
+          "description": "Takte löschen, die älter als N Tage sind."
+        },
+        "alert_retention_days": {
+          "name": "Aufbewahrungsdauer für Warnungen (Tage)",
+          "description": "Warnungen löschen, die älter als N Tage sind."
+        },
+        "vacuum": {
+          "name": "Speicherplatz freigeben",
+          "description": "Nach dem Bereinigen SQLite VACUUM ausführen."
+        }
+      }
+    },
+    "export_cop_hourly": {
+      "name": "Stündliche COP-Werte exportieren",
+      "description": "Stündlich zusammengefasste COP-Werte als JSON oder CSV exportieren.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Rückblick in Tagen."
+        },
+        "mode": {
+          "name": "Betriebsart",
+          "description": "Optionaler Filter (heating, dhw, defrost, unknown)."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Ausgabeformat."
+        }
+      }
+    },
+    "send_test_notification": {
+      "name": "Testbenachrichtigung senden",
+      "description": "Eine Testnachricht an das konfigurierte Benachrichtigungsziel senden.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Kann entfallen, wenn nur ein Daikin-Eintrag geladen ist."
+        },
+        "message": {
+          "name": "Nachricht",
+          "description": "Optionaler eigener Nachrichtentext."
+        },
+        "target": {
+          "name": "Abweichendes Ziel",
+          "description": "Optional ein anderes als das konfigurierte Benachrichtigungsziel verwenden."
+        },
+        "alert_kind": {
+          "name": "Art der Warnung",
+          "description": "Eine bestimmte Warnung als Test senden. Für eine unveränderte Textnachricht weglassen."
+        },
+        "ignore_filters": {
+          "name": "Filter ignorieren",
+          "description": "Ruhezeit, Zusammenfassung und Gruppenfilter umgehen."
+        }
+      }
+    },
+    "import_datasheet": {
+      "name": "Datenblatt importieren",
+      "description": "Eigene Daikin-Datenblattwerte importieren oder überschreiben.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags."
+        },
+        "payload": {
+          "name": "Nutzdaten",
+          "description": "Datenblatt als Dictionary oder JSON-Zeichenfolge."
+        },
+        "source_url": {
+          "name": "Quell-URL",
+          "description": "Optionaler Herkunftsnachweis."
+        }
+      }
+    },
+    "remove_user_datasheet": {
+      "name": "Eigenes Datenblatt entfernen",
+      "description": "Eigene Datenblattwerte für ein bestimmtes Modell entfernen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags."
+        },
+        "model_key": {
+          "name": "Modellschlüssel",
+          "description": "Aus dem Benutzerspeicher zu entfernender Modellschlüssel."
+        }
+      }
+    },
+    "recompute_kmeans": {
+      "name": "K-Means neu berechnen",
+      "description": "K-Means mit den Takten der letzten N Tage neu trainieren und das Ergebnis melden.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Trainingszeitraum in Tagen."
+        }
+      }
+    },
+    "assign_legacy_db": {
+      "name": "Altdatenbank zuweisen",
+      "description": "SQLite-Datenbank eines Konfigurationseintrags auf einen anderen übertragen. Lade beide Einträge neu, damit die Änderung wirksam wird.",
+      "fields": {
+        "entry_id": {
+          "name": "Quelleintrag",
+          "description": "Konfigurationseintrag, dessen Datenbank verschoben werden soll."
+        },
+        "target_entry_id": {
+          "name": "Zieleintrag",
+          "description": "Konfigurationseintrag, der die Datenbank erhalten soll. Der Vorgang schlägt fehl, wenn er bereits eine eigene Datenbank hat."
+        }
+      }
+    },
+    "archive_legacy_db": {
+      "name": "Altdatenbank archivieren",
+      "description": "Aktuelle Datenbank des Eintrags zur Nachvollziehbarkeit in .legacy-[timestamp] umbenennen und beim nächsten Neuladen mit einer leeren Datenbank beginnen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "Eintrag, dessen aktive Datenbank archiviert werden soll."
+        }
+      }
+    },
+    "export_legacy_db": {
+      "name": "Altdatenbank exportieren",
+      "description": "Alle Tabellen der Eintragsdatenbank als CSV-Dateien zusammen mit manifest.json nach /config/daikin_cycle_ml_export_[entry_id]_[timestamp]/ exportieren.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "Eintrag, dessen Datenbank exportiert werden soll."
+        }
+      }
+    },
+    "set_model_profile": {
+      "name": "Modellprofil festlegen",
+      "description": "Werte für das bei der Einrichtung gewählte Wärmepumpenmodell ergänzen oder ändern. Deine Werte haben in der gesamten Integration Vorrang vor dem Datenblatt. Ein leerer Wert (null) stellt den Datenblattwert wieder her.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags (optional bei nur einem Daikin-Cycle-ML-Eintrag)."
+        },
+        "fields": {
+          "name": "Werte",
+          "description": "Modellwerte, z. B. {kw: 11, rps_min: 16, rps_max: 95}. Zulässig sind kw, nom_cop, scop_w35, scop_w55, lwt_min, lwt_max, rps_min, rps_max."
+        },
+        "points": {
+          "name": "Datenblattpunkte",
+          "description": "Datenpunkte nach Außen- und Wassertemperatur mit maximaler Heizleistung (hmax in kW laut Leistungstabellen) und/oder Datenblatt-COP, z. B. [{t_out: -7, t_lwc: 55, hc: 7.2, cop: 1.82}]."
+        },
+        "reset": {
+          "name": "Zurücksetzen",
+          "description": "Zuerst alle eigenen Werte entfernen und die Datenblattwerte wiederherstellen."
+        }
+      }
+    },
+    "get_report": {
+      "name": "Zeitraumbericht abrufen",
+      "description": "Bericht für einen Tag, eine Woche, einen Monat, ein Jahr oder eine Heizperiode mit Vergleich, Trend und Verlauf abrufen. Wird von der Berichtskarte verwendet.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        },
+        "period_type": {
+          "name": "Zeitraumtyp",
+          "description": "day, week, month, year, season oder range (beliebiger Zeitraum mit Start- und Enddatum)."
+        },
+        "period": {
+          "name": "Zeitraum",
+          "description": "2026-11-28, 2026-W48, 2026-11, 2026 oder 2026/27. Für den neuesten Zeitraum leer lassen."
+        },
+        "start": {
+          "name": "Von",
+          "description": "Erster Tag eines Datumsbereichs (Zeitraumtyp range)."
+        },
+        "end": {
+          "name": "Bis",
+          "description": "Letzter Tag eines Datumsbereichs (Zeitraumtyp range)."
+        },
+        "mode": {
+          "name": "Betriebsart",
+          "description": "all, heating, dhw oder cooling."
+        },
+        "compare": {
+          "name": "Vergleichen mit",
+          "description": "previous, last_year oder none."
+        },
+        "history": {
+          "name": "Verlauf",
+          "description": "Anzahl der Zeiträume für Verlauf und Trend."
+        },
+        "include_days": {
+          "name": "Tageswerte einschließen",
+          "description": "Tageswerte des Zeitraums hinzufügen."
+        }
+      }
+    },
+    "export_reports": {
+      "name": "Zeitraumberichte exportieren",
+      "description": "Gespeicherte Tageswerte oder Zeitraumberichte als JSON oder CSV exportieren.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        },
+        "table": {
+          "name": "Tabelle",
+          "description": "periods (Wochen, Monate, Jahre, Heizperioden) oder days (Tage)."
+        },
+        "period_type": {
+          "name": "Zeitraumtyp",
+          "description": "Nur dieser Zeitraumtyp (periods)."
+        },
+        "mode": {
+          "name": "Betriebsart",
+          "description": "Nur diese Betriebsart."
+        },
+        "first_day": {
+          "name": "Von",
+          "description": "Erster Tag, JJJJ-MM-TT."
+        },
+        "last_day": {
+          "name": "Bis",
+          "description": "Letzter Tag, JJJJ-MM-TT."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Ausgabeformat."
+        }
+      }
+    },
+    "rebuild_reports": {
+      "name": "Zeitraumberichte neu erstellen",
+      "description": "Alle seit der letzten Berechnung hinzugekommenen Tage und Zeiträume jetzt berechnen. Bei vollständiger Neuerstellung werden alle Berichte gelöscht und aus dem noch vorhandenen Verlauf neu erstellt.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        },
+        "full": {
+          "name": "Vollständig neu erstellen",
+          "description": "Auch abgeschlossene Tage und Zeiträume neu berechnen. Tage vor Beginn des gespeicherten Verlaufs gehen verloren."
+        }
+      }
+    },
+    "reset_savings_baseline": {
+      "name": "Referenz der Einsparung zurücksetzen",
+      "description": "Die Einsparung ab heute messen. Die Referenz wird aus den Tagen vor heute neu festgelegt; frühere Einsparungswerte entfallen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Optional bei einer Wärmepumpe."
+        }
+      }
+    },
+    "set_home_profile": {
+      "name": "Gebäudeprofil festlegen",
+      "description": "Gebäudeprofil ändern (gleiche Felder wie unter Konfigurieren → Gebäudeprofil). Ausgelassene Felder behalten ihren Wert, leere Werte löschen ihn. Beim Speichern wird die Integration neu geladen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        },
+        "floor_area_m2": {
+          "name": "Beheizte Fläche",
+          "description": "Beheizte Fläche in m². Erforderlich für die Angabe in W/m² und die Dämmklasse. 0 = keine Angabe."
+        },
+        "home_type": {
+          "name": "Gebäudetyp",
+          "description": "Wird auf der Gebäudekarte angezeigt und fließt nicht in die Berechnung ein."
+        },
+        "build_period": {
+          "name": "Bauzeitraum",
+          "description": "Wird auf der Gebäudekarte angezeigt und fließt nicht in die Berechnung ein."
+        },
+        "heating_system": {
+          "name": "Heizflächen",
+          "description": "Bei einer Fußbodenheizung speichert der Estrich Wärme (Registerkarte „Fußbodenspeicher“)."
+        },
+        "screed_thickness_cm": {
+          "name": "Estrichdicke (Fußbodenheizung)",
+          "description": "Estrichdicke über den Rohren zur Schätzung der Wärmespeicherung im Boden. 0 = keine Angabe."
+        },
+        "floor_heating_area_m2": {
+          "name": "Fläche der Fußbodenheizung",
+          "description": "Nur der Boden mit Heizrohren (die beheizte Wohnfläche ist das ganze Haus). 0 = beheizte Wohnfläche x Anteil der Wärmeabgabe."
+        },
+        "design_temp_c": {
+          "name": "Norm-Außentemperatur",
+          "description": "Niedrigste Außentemperatur, für die die Heizung ausgelegt ist. In Belgien und den Niederlanden etwa −7 bis −10 °C. Standardwert −7."
+        },
+        "ref_indoor_c": {
+          "name": "Referenzraumtemperatur",
+          "description": "Raumtemperatur für die Berechnung der Spitzenlast. Standardwert 20."
+        },
+        "calc_heat_loss_w": {
+          "name": "Berechnete Heizlast (Installateur)",
+          "description": "Heizlast bei Auslegungstemperatur laut Berechnung des Installateurs (W) zum Vergleich mit dem Messwert. 0 = keine Angabe."
+        },
+        "outdoor_sensor_entity": {
+          "name": "Außentemperatursensor (optional)",
+          "description": "Verwende für die Gebäudewerte einen Außentemperatursensor im Schatten. Sonne und Abtauvorgänge können den Gerätesensor beeinflussen. Bei leerem Feld gilt der Gerätesensor."
+        },
+        "room_source": {
+          "name": "Quelle der Raumtemperatur",
+          "description": "Raumtemperatur für die Gebäudewerte. Automatisch: Der unter Konfigurieren → Gerät gewählte Raumsensor, sonst der Messwert der Wärmepumpe oder des P1/P2-Thermostats. Mittelwert beider Sensoren: Bei höchstens 3 K Unterschied wird der Durchschnitt verwendet, da zwei Räume das Gebäude besser abbilden."
+        },
+        "weather_entity": {
+          "name": "Wettervorhersage",
+          "description": "Wetterentität mit stündlicher Vorhersage für die Wärmebedarfsprognose für den Rest des Tages und morgen."
+        }
+      }
+    },
+    "recompute_building": {
+      "name": "Gebäudewerte neu berechnen",
+      "description": "Fehlende Gebäudewerte für einzelne Tage aus dem gespeicherten Verlauf ergänzen und den Wärmeverlust neu bestimmen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        }
+      }
+    },
+    "emhass_runtime": {
+      "name": "EMHASS-Anfrage vorbereiten",
+      "description": "Vorschau auf EMHASS und Rückgabe der Anfrage für deinen Zeitplan. Diese Aktion veröffentlicht nie einen Plan.",
+      "fields": {
+        "entry_id": {
+          "name": "DCM-Eintrags-ID",
+          "description": "DCM-Eintrags-ID."
+        },
+        "action": {
+          "name": "Optimierungsaktion",
+          "description": "Optimierungsaktion."
+        },
+        "payload": {
+          "name": "Ursprüngliche Anfrage",
+          "description": "Ursprüngliche Anfrage."
+        },
+        "rollback": {
+          "name": "Ursprüngliche Anfrage unverändert zurückgeben",
+          "description": "Ursprüngliche Anfrage unverändert zurückgeben."
+        },
+        "compare": {
+          "name": "Erwartete Kosten vergleichen",
+          "description": "Beide Anfragen auf EMHASS als Vorschau berechnen, ohne zu veröffentlichen. Gibt die erwarteten Bezugskosten abzüglich der Einspeiseerlöse zurück."
+        }
+      }
+    },
+    "get_card_setup": {
+      "name": "Kartenkonfiguration abrufen",
+      "description": "Inhalt der Registerkarte „Einrichtung“ einer nativen Karte abrufen: Versionen, verwendete Einstellungen mit den Bezeichnungen aus „Konfigurieren“, Datenstatus und Regeln.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        },
+        "card": {
+          "name": "Karte",
+          "description": "Die native Karte."
+        },
+        "language": {
+          "name": "Sprache",
+          "description": "Sprache der Bezeichnungen (en, nl, fr, it, de)."
+        },
+        "rescan": {
+          "name": "Energie-Eingaben erneut suchen",
+          "description": "Zuerst die automatische Energieerkennung erneut ausführen (Energie-Dashboard, Integrationen, Preise) und das neue Ergebnis zurückgeben."
+        }
+      }
+    },
+    "set_card_settings": {
+      "name": "Karteneinstellungen ändern",
+      "description": "Einstellungen einer nativen Karte ändern (gleiche Optionen und Wertebereiche wie unter „Konfigurieren“). Nur für Administratoren. Ein leerer Wert stellt den Standard wieder her. Beim Speichern wird die Integration neu geladen.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        },
+        "card": {
+          "name": "Karte",
+          "description": "Die native Karte."
+        },
+        "settings": {
+          "name": "Einstellungen",
+          "description": "Zu ändernde Optionen nach Optionsschlüssel, z. B. short_run_threshold_min: 25."
+        }
+      }
+    },
+    "notify": {
+      "name": "Benachrichtigung senden",
+      "description": "Eine Nachricht wie eine Warnung von Daikin Cycle ML senden. Sie geht unter Beachtung der Ruhezeit an das unter „Konfigurieren“ gewählte Ziel oder erscheint als dauerhafte Benachrichtigung. Wird von den offiziellen Blueprints verwendet.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        },
+        "message": {
+          "name": "Nachricht",
+          "description": "Zu sendender Text."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Optionale erste Zeile, zugleich Titel der dauerhaften Benachrichtigung."
+        },
+        "respect_quiet_hours": {
+          "name": "Ruhezeit beachten",
+          "description": "Während der unter „Konfigurieren“ festgelegten Ruhezeit nichts senden."
+        },
+        "persistent": {
+          "name": "Dauerhafte Benachrichtigung",
+          "description": "Auch in Home Assistant anzeigen. Bei leerem Feld gilt die Konfiguration (nur wenn kein Benachrichtigungsziel die Nachricht erhalten hat)."
+        }
+      }
+    },
+    "report_action": {
+      "name": "Blueprint-Aktion melden",
+      "description": "Zeichnet die letzte Aktion eines offiziellen Blueprints von Daikin Cycle ML auf (Schritt, Stopp, Start, Pause, abgelehnter Schreibzugriff usw.). So zeigt die Integration an, wer die Wärmepumpe steuert, bewertet die Regelung und speichert Wartezeit und letzte Synchronisierung. Zusätzliche Helfer sind nicht erforderlich.",
+      "fields": {
+        "automation": {
+          "name": "Automatisierung",
+          "description": "Automatisierung oder Skript, das den Blueprint ausgeführt hat (this.entity_id)."
+        },
+        "blueprint": {
+          "name": "Blueprint",
+          "description": "Dateiname des Blueprints ohne .yaml."
+        },
+        "version": {
+          "name": "Version",
+          "description": "Version des Blueprints."
+        },
+        "kind": {
+          "name": "Aktionsart",
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify, user_off oder advice."
+        },
+        "entity": {
+          "name": "Entität",
+          "description": "Entität, deren Wert geschrieben wurde."
+        },
+        "old": {
+          "name": "Alter Wert",
+          "description": "Wert vor dem Schreibvorgang."
+        },
+        "new": {
+          "name": "Neuer Wert",
+          "description": "Geschriebener Wert."
+        },
+        "reason": {
+          "name": "Grund",
+          "description": "Kurze Begründung der Aktion."
+        },
+        "cooldown_h": {
+          "name": "Wartezeit",
+          "description": "Wartezeit des Blueprints in Stunden zur Beurteilung des Einschwingverhaltens."
+        },
+        "target": {
+          "name": "Zielraumtemperatur",
+          "description": "Vom Blueprint angestrebte Raumtemperatur."
+        },
+        "at_limit": {
+          "name": "Grenzwert erreicht",
+          "description": "Der neue Wert ist der niedrigste oder höchste Wert, den der Blueprint einstellen darf."
+        },
+        "paused": {
+          "name": "Pausierte Automatisierungen",
+          "description": "Automatisierungen, die zum Schutz der Lernphase pausiert wurden."
+        },
+        "restore": {
+          "name": "Wiederherzustellender Wert",
+          "description": "Der Wert, den Daikin Cycle ML zurücksetzt, wenn der Blueprint ausgeschaltet oder entfernt wird, Home Assistant stoppt oder die Quelle veraltet. Leer: der alte Wert des ersten Schreibvorgangs."
+        },
+        "max_hold_h": {
+          "name": "Maximale Haltezeit",
+          "description": "Nach so vielen Stunden wird der Wert zurückgesetzt, auch wenn der Blueprint eingeschaltet bleibt (für einen Boost). Leer: keine Grenze."
+        },
+        "action": {
+          "name": "Empfehlung: Aktion",
+          "description": "Was der Blueprint tun würde, z. B. 'Wasser +1 K anheben'. Leer mit Art advice: jetzt keine Empfehlung (gib den Grund an)."
+        },
+        "best_time": {
+          "name": "Empfehlung: beste Zeit",
+          "description": "Wann es zu tun ist, z. B. '13:30-15:00' oder 'jetzt'."
+        },
+        "why": {
+          "name": "Empfehlung: Grund",
+          "description": "Der Grund in wenigen Worten, mit den Zahlen."
+        },
+        "expected_kwh": {
+          "name": "Empfehlung: erwartete Einsparung (kWh)",
+          "description": "Gesparte Energie, wenn die Empfehlung befolgt wird."
+        },
+        "expected_cost": {
+          "name": "Empfehlung: erwartete Einsparung (Geld)",
+          "description": "Gespartes Geld, wenn die Empfehlung befolgt wird (nur mit Preis)."
+        },
+        "lost_kwh": {
+          "name": "Empfehlung: entgangen (kWh)",
+          "description": "Entgangene Energie, weil der Zeitpunkt vorbei ist."
+        },
+        "lost_cost": {
+          "name": "Empfehlung: entgangen (Geld)",
+          "description": "Entgangenes Geld, weil der Zeitpunkt vorbei ist."
+        },
+        "confidence": {
+          "name": "Empfehlung: Zuverlässigkeit",
+          "description": "high, medium oder low."
+        },
+        "confidence_reason": {
+          "name": "Empfehlung: Grund der Zuverlässigkeit",
+          "description": "Warum, z. B. Tage mit Daten oder der Vorhersagefehler."
+        },
+        "comfort": {
+          "name": "Empfehlung: Wirkung auf den Komfort",
+          "description": "Die Wirkung auf Raum oder Speicher in Worten, z. B. '+0,4 K' oder 'heiß bis 07:00'."
+        },
+        "comfort_k": {
+          "name": "Empfehlung: Wirkung auf den Raum (K)",
+          "description": "Die erwartete Raumänderung in K (positiv = wärmer); bewertet die Empfehlung danach."
+        },
+        "expires_h": {
+          "name": "Empfehlung: gültig für",
+          "description": "Stunden, für die die Empfehlung gilt (Standard 6)."
+        },
+        "no_advice_reason": {
+          "name": "Empfehlung: Grund für keine Empfehlung",
+          "description": "Bei leerer Aktion: warum es keine Empfehlung gibt (keine Vorhersage, zu wenige Daten, ...)."
+        },
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        }
+      }
+    },
+    "set_blueprint_active": {
+      "name": "Blueprint aktivieren oder deaktivieren",
+      "description": "Schaltet eine Automatisierung mit einem offiziellen Blueprint von Daikin Cycle ML ein oder aus. Beim Einschalten werden widersprüchliche Blueprints deaktiviert, sofern du nichts anderes festlegst.",
+      "fields": {
+        "automation": {
+          "name": "Automatisierung",
+          "description": "Automatisierung, die den Blueprint verwendet."
+        },
+        "active": {
+          "name": "Aktiv",
+          "description": "Ein oder aus."
+        },
+        "turn_off_conflicting": {
+          "name": "Widersprüchliche Blueprints deaktivieren",
+          "description": "Blueprints ausschalten, die nicht gleichzeitig mit diesem laufen dürfen."
+        },
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Bei nur einer Wärmepumpe optional."
+        }
+      }
+    },
+    "release_control": {
+      "name": "Steuerung freigeben",
+      "description": "Setzt jeden Wert zurück, den ein Blueprint von Daikin Cycle ML abweichend von seiner normalen Einstellung hält (alle oder die einer Automation oder Entität).",
+      "fields": {
+        "automation": {
+          "name": "Automation",
+          "description": "Nur die Werte, die diese Automation hält."
+        },
+        "entity": {
+          "name": "Entität",
+          "description": "Nur diese Entität."
+        },
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Optional bei einer Wärmepumpe."
+        }
+      }
+    },
+    "dismiss_advice": {
+      "name": "Eine Empfehlung ignorieren",
+      "description": "Ignoriert eine offene Empfehlung eines Blueprints von Daikin Cycle ML (Modus Beraten). Sie wird nicht befolgt und nicht als verpasst gezählt; danach wird sie trotzdem bewertet.",
+      "fields": {
+        "advice_id": {
+          "name": "Empfehlung",
+          "description": "Die ID der Empfehlung (Steuerungssensor, Attribut advice)."
+        },
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Optional bei einer Wärmepumpe."
+        }
+      }
+    },
+    "approve_advice": {
+      "name": "Eine Empfehlung anwenden",
+      "description": "Genehmigt eine offene Empfehlung eines Blueprints von Daikin Cycle ML im Modus Fragen. Die Automation läuft sofort und wendet diesen Schritt an.",
+      "fields": {
+        "advice_id": {
+          "name": "Empfehlung",
+          "description": "Die ID der Empfehlung (Steuerungssensor, Attribut advice)."
+        },
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags. Optional bei einer Wärmepumpe."
+        }
+      }
+    }
+  },
+  "selector": {
+    "native_pairing_route": {
+      "options": {
+        "onecta-heating_offset": "Onecta · Verschiebung der Heizkurve",
+        "onecta-hot_water_boost": "Onecta · Warmwasser-Boost",
+        "espaltherma_v2-heating_target": "ESPAltherma v2 · Vorlaufziel",
+        "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Warmwasserziel"
+      }
+    },
+    "alert_kind": {
+      "options": {
+        "status_summary": "Täglicher Statusbericht",
+        "pendulum_hourly": "Häufiges Takten (stündlich)",
+        "pendulum_daily": "Häufiges Takten (täglich)",
+        "short_run": "Kurze Laufzeit",
+        "short_off": "Kurze Stillstandszeit",
+        "ml_anomaly": "ML-Anomalie",
+        "setpoint_osc": "Sollwert schwankt",
+        "cop_low": "Niedriger Tages-COP",
+        "stooklijn_advies": "Empfehlung zur Heizkurve",
+        "all_alerts": "Alle Warnungen (alles testen)",
+        "short_cycling_pattern": "Wiederholte Kurztakte im Zeitfenster"
+      }
+    },
+    "source_type": {
+      "options": {
+        "monolithic": "Sammelentität (ESPAltherma v1, sensor.althermasensors)",
+        "individual": "Einzelentitäten (ESPAltherma v2 Beta, sensor.espaltherma_*)",
+        "auto": "Automatische Erkennung (für Neuinstallationen empfohlen)",
+        "p1p2": "P1/P2-MQTT-Bridge (Arnold Niessen, ohne ESPAltherma)"
+      }
+    },
+    "attribute_mode": {
+      "options": {
+        "auto": "Automatisch (ESPAltherma-Standardnamen)",
+        "manual": "Manuell (jedes erforderliche Attribut zuordnen)"
+      }
+    },
+    "degree_day_scheme": {
+      "options": {
+        "auto": "Automatisch (Land)",
+        "nl18": "Niederlande: Basis 18 °C",
+        "nl18w": "Niederlande: Basis 18 °C, gewichtet",
+        "be1515": "Belgien: Äquivalenttemperatur, Basis 15 °C",
+        "be165": "Belgien: Äquivalenttemperatur, Basis 16,5 °C (Synergrid)",
+        "fr18": "Frankreich: DJU, Basis 18 °C",
+        "fr17": "Frankreich: Basis 17 °C",
+        "fr15": "Frankreich: Basis 15 °C"
+      }
+    },
+    "home_type": {
+      "options": {
+        "unknown": "Unbekannt",
+        "detached": "Freistehendes Haus",
+        "semi_detached": "Doppelhaushälfte",
+        "terraced": "Reihenhaus",
+        "apartment": "Wohnung",
+        "bungalow": "Bungalow"
+      }
+    },
+    "build_period": {
+      "options": {
+        "unknown": "Unbekannt",
+        "before_1975": "Vor 1975",
+        "1975_1995": "1975–1995",
+        "1996_2014": "1996–2014",
+        "2015_later": "Ab 2015",
+        "renovated": "Saniert (gedämmt)"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "unknown": "Unbekannt",
+        "underfloor": "Fußbodenheizung",
+        "radiators": "Heizkörper",
+        "mixed": "Fußbodenheizung und Heizkörper",
+        "fan_coils": "Gebläsekonvektoren / Niedertemperaturheizkörper"
+      }
+    },
+    "room_source": {
+      "options": {
+        "auto": "Automatisch",
+        "sensor": "Nur Raumsensor",
+        "unit": "Nur Wärmepumpe / Thermostat",
+        "combined": "Mittelwert beider Sensoren"
+      }
+    },
+    "card_setup_card": {
+      "options": {
+        "daily_summary": "Tageszusammenfassung",
+        "efficiency": "Effizienz",
+        "performance": "Wärmepumpenleistung",
+        "reports": "Berichte",
+        "building": "Gebäude",
+        "planner": "Planer"
+      }
+    },
+    "lwt_trim_forecast": {
+      "options": {
+        "off": "Aus",
+        "advise": "Empfehlung (nur anzeigen)",
+        "follow": "Folgen (Komfortregelung folgt der Empfehlung)"
+      }
+    },
+    "energy_line": {
+      "options": {
+        "solar": "Solar",
+        "import_price": "Bezugspreis",
+        "export_price": "Einspeisevergütung",
+        "battery": "Hausbatterie",
+        "gas": "Gas",
+        "p1_peak": "P1-Spitze",
+        "weather": "Wettervorhersage",
+        "tank": "Warmwasserspeicher"
+      }
+    },
+    "solar_share": {
+      "options": {
+        "proportional": "Anteilig",
+        "hp_first": "Wärmepumpe zuerst"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_entry": {
+      "message": "Unbekannter Konfigurationseintrag für Daikin Cycle ML: {entry_id}."
+    },
+    "entry_not_ready": {
+      "message": "Der Eintrag {entry_id} für Daikin Cycle ML startet noch. Versuche es in einer Minute erneut."
+    },
+    "no_entry": {
+      "message": "Daikin Cycle ML ist noch nicht eingerichtet."
+    },
+    "multiple_entries": {
+      "message": "Anzahl der eingerichteten Integrationen von Daikin Cycle ML: {count}. Wähle eine mit entry_id aus."
+    },
+    "database_unavailable": {
+      "message": "Die Datenbank von Daikin Cycle ML ist nicht verfügbar. Prüfe die Reparaturliste und das Protokoll."
+    },
+    "profile_not_saved": {
+      "message": "Modellprofil nicht gespeichert: {errors}"
+    },
+    "reports_build_failed": {
+      "message": "Die Zeitraumberichte konnten nicht erstellt werden. Prüfe das Protokoll."
+    },
+    "building_recompute_failed": {
+      "message": "Die Gebäudewerte konnten nicht neu berechnet werden. Prüfe das Protokoll."
+    },
+    "report_range_needs_dates": {
+      "message": "Ein Datumsbereich benötigt ein Start- und ein Enddatum."
+    },
+    "setting_not_allowed": {
+      "message": "{key} ist keine Einstellung der Karte „{card}“."
+    },
+    "setting_invalid": {
+      "message": "{value} ist kein gültiger Wert für {key}."
+    },
+    "native_only": {
+      "message": "DCM v2 nutzt die native Steuerung. Öffne den Planer, um die Steuerungseinstellungen zu prüfen."
+    },
+    "not_a_blueprint": {
+      "message": "{entity} verwendet keinen offiziellen Blueprint von Daikin Cycle ML."
+    },
+    "advice_not_open": {
+      "message": "Die Empfehlung {id} ist nicht offen: Sie wurde befolgt, ignoriert oder ist abgelaufen."
+    }
+  }
+}

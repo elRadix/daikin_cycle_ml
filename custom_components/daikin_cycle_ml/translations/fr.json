@@ -1846,7 +1846,7 @@
                 },
                 "language": {
                     "name": "Langue",
-                    "description": "Langue des libellés (en, nl, fr, it)."
+                    "description": "Langue des libellés (en, nl, fr, it, de)."
                 },
                 "rescan": {
                     "name": "Rechercher à nouveau les entrées d'énergie",

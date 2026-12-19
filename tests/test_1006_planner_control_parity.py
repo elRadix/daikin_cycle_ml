@@ -237,7 +237,7 @@ process.stdout.write(JSON.stringify(results));
     process = subprocess.run(["node", "-e", script], input=json.dumps(data), timeout=15,
                              text=True, capture_output=True, check=False)
     assert process.returncode == 0, process.stderr
-    assert json.loads(process.stdout) == {"en": "Off", "nl": "Uit", "fr": "Désactivé", "it": "Disattivato"}
+    assert json.loads(process.stdout) == {"en": "Off", "nl": "Uit", "fr": "Désactivé", "it": "Disattivato", "de": "Aus"}
 
 
 @pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")

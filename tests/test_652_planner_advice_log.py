@@ -48,8 +48,9 @@ def test_advice_and_solar_potential_in_four_locales(example: dict[str, Any]) -> 
         "nl": "Automation meldt opvolging",
         "fr": "Signalé par l’automatisation",
         "it": "Segnalato dall’automazione",
+        "de": "Von der Automation gemeldet",
     }
-    proposal = {"en": "Review proposal", "nl": "Voorstel", "fr": "Proposition", "it": "Proposta"}
+    proposal = {"en": "Review proposal", "nl": "Voorstel", "fr": "Proposition", "it": "Proposta", "de": "Vorschlag"}
     for lang in card.LANGS:
         case, labels = out["cases"][lang], out["i18n"][lang]
         assert case["model"]["tabs"] == ["today", "plan", "water", "savings", "advice", "control"]

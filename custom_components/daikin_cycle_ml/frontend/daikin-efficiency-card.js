@@ -9,7 +9,7 @@
  * Curve (heating curve, Carnot, heat balance, defrost, specifications)
  * and Advice. Every graph and tab says whether the current state is
  * good, worth watching or needs action, within the datasheet limits of
- * the configured model. English / Dutch / French, light and dark theme.
+ * the configured model. English / Dutch / French / Italian / German, light and dark theme.
  *
  * Files: this one (element, editor, style) + dcm-efficiency-data.js,
  * -assess.js, -charts.js, -verdicts.js, -i18n.js, -render.js, -diagnose.js. Each
@@ -22,7 +22,7 @@
  *   default_tab: live | today | eff | curve | advice
  *   range:       30m | 1h | 3h | 6h | 12h | 24h (Live graphs)
  *   tabs:        list of tabs to show (default: all)
- *   language:    '' (auto) | en | nl | fr
+ *   language:    '' (auto) | en | nl | fr | it | de
  *   show_help:   true | false
  *   min_flow:    minimum water flow of your unit in l/min (installation manual)
  *   target_dt:   chart's ΔT comparison reference in K; falls back to the
@@ -71,6 +71,8 @@
    * app names a blob: download after its random id, so there the file goes
    * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
+    de: { label: "Diagnosedaten für einen Fehlerbericht", save: "Herunterladen", copy: "Kopieren", busy: "Daten werden gesammelt…", saved: "Gespeichert: {name}", copied: "Kopiert – füge die Daten in deinen Fehlerbericht ein",
+      no_entry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", failed: "Nicht verfügbar: {msg}" },
     en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
       no_entry: "No Daikin Cycle ML entry found for this card.", failed: "Not available: {msg}" },
     nl: { label: "Diagnose voor een foutmelding", save: "Downloaden", copy: "Kopiëren", busy: "Verzamelen…", saved: "Opgeslagen: {name}", copied: "Gekopieerd: plak het in je issue",
@@ -161,7 +163,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.28.0";
+  const CARD_VERSION = "1.28.1";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "liveWindow", "liveUI", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety"];
@@ -304,7 +306,6 @@
         if (this._hass) this._prepareHistory();
         this._draw();
       }
-
       set hass(hass) {
         this._hass = hass;
         if (this._config) this._prepareHistory();
@@ -424,19 +425,18 @@
     };
     class DaikinEfficiencyCardEditor extends HTMLElement {
       setConfig(config) { this._config = Object.assign({}, config); this._render(); }
-
       set hass(hass) { this._hass = hass; this._render(); }
-
       _schema() {
-        const opt = (v, l) => ({ value: v, label: l });
-        const tabs = P.render.TABS.map((k) => opt(k, P.i18n.en["tab_" + k]));
+        const lang = window.DcmSetup?.editorLanguage?.(this) || "en";
+        const opt = (v, l) => ({ value: v, label: (lang === "de" && window.DcmSetup.editorOptionsDE[l]) || l });
+        const tabs = P.render.TABS.map((k) => opt(k, (P.i18n[lang] || P.i18n.en)["tab_" + k]));
         return [
           { name: "device_id", selector: { device: { integration: D.DOMAIN } } },
           { name: "title", selector: { text: {} } },
           { name: "default_tab", selector: { select: { mode: "dropdown", options: tabs } } },
           { name: "range", selector: { select: { mode: "dropdown", options: Object.keys(D.RANGES).map((r) => opt(r, r)) } } },
           { name: "tabs", selector: { select: { multiple: true, options: tabs } } },
-          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano")] } } },
+          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch")] } } },
           { name: "show_help", selector: { boolean: {} } },
           { name: "min_flow", selector: { number: { min: 0, max: 100, step: 0.5, mode: "box", unit_of_measurement: "l/min" } } },
           { name: "target_dt", selector: { number: { min: 2, max: 15, step: 0.5, mode: "box", unit_of_measurement: "K" } } },
@@ -444,12 +444,11 @@
           { name: "room_entity", selector: { entity: { domain: ["sensor", "climate"] } } },
         ];
       }
-
       _render() {
         if (!this._config || !this._hass) return;
         if (!this._form) {
           this._form = document.createElement("ha-form");
-          this._form.computeLabel = (s) => LABELS[s.name] || s.name;
+          this._form.computeLabel = (s) => (window.DcmSetup?.editorLanguage?.(this) === "de" && window.DcmSetup.editorDE[s.name]) || LABELS[s.name] || s.name;
           this._form.addEventListener("value-changed", (ev) => {
             const cfg = Object.assign({}, ev.detail.value);
             for (const k of Object.keys(cfg)) {

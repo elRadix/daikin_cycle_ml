@@ -7,6 +7,7 @@
     nl: ["Planning vandaag", "Planning morgen", "Vandaag", "Morgen", "Geen uurdata", "Buitentemperatuur", "PV verwacht", "Stroomprijs", "Verwarming", "Warm water", "Acties en schema", "Tijd", "Actie", "Waarom", "Status", "Volgend voorstel", "Laagste tarief", "Zonnepiek verwacht", "Verwacht", "Gemeten", "Regenkans", "Geen acties of schema beschikbaar", "Eerder voorstel", "Daikin-schema", "Voorstel", "Weerbron", "Nu", "Geen dagverwachting beschikbaar", "Meer planningsdetails", "Toestemming nodig"],
     fr: ["Plan du jour", "Plan de demain", "Aujourd’hui", "Demain", "Prévisions horaires indisponibles", "Température extérieure", "PV prévu", "Prix de l’électricité", "Chauffage", "Eau chaude", "Actions et programme", "Heure", "Action", "Pourquoi", "Statut", "Prochaine proposition", "Tarif le plus bas", "Pic PV prévu", "Prévision", "Mesuré", "Risque de pluie", "Aucune action ni programmation disponible", "Proposition antérieure", "Programme Daikin", "Proposition", "Source météo", "Maintenant", "Prévision quotidienne indisponible", "Autres détails de planification", "En attente d’autorisation"],
     it: ["Piano di oggi", "Piano di domani", "Oggi", "Domani", "Previsioni orarie non disponibili", "Temperatura esterna", "FV previsto", "Prezzo dell’elettricità", "Riscaldamento", "Acqua calda", "Azioni e programma", "Ora", "Azione", "Motivo", "Stato", "Prossima proposta", "Tariffa più bassa", "Picco FV previsto", "Previsione", "Misurato", "Probabilità di pioggia", "Nessuna azione o programmazione disponibile", "Proposta precedente", "Programma Daikin", "Proposta", "Fonte meteo", "Ora", "Previsione giornaliera non disponibile", "Altri dettagli del piano", "In attesa di autorizzazione"],
+    de: ["Plan für heute", "Plan für morgen", "Heute", "Morgen", "Stündliche Vorhersage nicht verfügbar", "Außentemperatur", "Erwarteter PV-Ertrag", "Strompreis", "Heizung", "Warmwasser", "Aktionen und Zeitplan", "Uhrzeit", "Aktion", "Grund", "Status", "Nächster Vorschlag", "Niedrigster Tarif", "Erwartete PV-Spitze", "Vorhersage", "Gemessen", "Regenwahrscheinlichkeit", "Keine Aktion oder Planung verfügbar", "Früherer Vorschlag", "Daikin-Zeitplan", "Vorschlag", "Wetterquelle", "Jetzt", "Tagesvorhersage nicht verfügbar", "Weitere Plandetails", "Wartet auf Freigabe"],
   };
   const MM = ["sunny", "clear-night", "partlycloudy", "cloudy", "rainy", "pouring", "snowy", "fog", "windy", "lightning", "hail", "exceptional", "lightning-rainy", "snowy-rainy", "windy-variant"];
   const CONDITION = {
@@ -14,6 +15,7 @@
     nl: ["Zonnig", "Helder", "Halfbewolkt", "Bewolkt", "Regen", "Zware regen", "Sneeuw", "Mist", "Wind", "Onweer", "Hagel", "Extreem weer", "Onweer en regen", "Sneeuw en regen", "Wind en bewolking"],
     fr: ["Ensoleillé", "Dégagé", "Partiellement nuageux", "Nuageux", "Pluie", "Forte pluie", "Neige", "Brouillard", "Vent", "Orage", "Grêle", "Temps violent", "Orage et pluie", "Neige et pluie", "Vent et nuages"],
     it: ["Soleggiato", "Sereno", "Parzialmente nuvoloso", "Nuvoloso", "Pioggia", "Pioggia intensa", "Neve", "Nebbia", "Ventoso", "Temporale", "Grandine", "Meteo estremo", "Temporale e pioggia", "Neve e pioggia", "Vento e nuvole"],
+    de: ["Sonnig", "Klar", "Teilweise bewölkt", "Bewölkt", "Regen", "Starkregen", "Schnee", "Nebel", "Windig", "Gewitter", "Hagel", "Extremwetter", "Gewitter mit Regen", "Schneeregen", "Wind und Wolken"],
   };
   const KIND = { preheat: "#68add8", coast: "#edae60", solar_boost: "#49a581", dhw_reheat: "#80bad5", scheduled: "#a589d8" };
   const fmt = (v, d, m) => P.model.fmt(v, d, m.lang);
@@ -312,6 +314,8 @@
       nl:["Raming resterende uren","Verwarmingskosten","Geleverde warmte","Warm water","Comfortbereik"],
       fr:["Estimations des heures restantes","Coût du chauffage","Chaleur PAC","Eau chaude","Plage de confort"],
       it:["Stime per le ore rimanenti","Costo riscaldamento","Calore pompa","Acqua calda","Intervallo comfort"]
+    ,
+      de:["Schätzungen für die restlichen Stunden","Heizkosten","Wärme der Wärmepumpe","Warmwasser","Komfortbereich"]
     })[m.lang] || ["Estimates","Heating cost","Heat pump output","Hot water","Comfort band"];
     const estimate = (v, unit, decimals) => Number.isFinite(v) ? (fmt(v, decimals, m) + " " + unit).trim() : "—";
     const a = m.estimates || {}, comfort = m.planComfort;
@@ -348,7 +352,8 @@
       const risk = m.defrostOutlook.find(row => row?.ts === selected.ts)?.cycle_fraction;
       if (Number.isFinite(risk) && risk >= 0 && risk <= 1) {
         const labelRisk = {en:"Comparable cycles with defrost",nl:"Vergelijkbare cycli met ontdooiing",
-          fr:"Cycles comparables avec dégivrage",it:"Cicli simili con sbrinamento"};
+          fr:"Cycles comparables avec dégivrage",it:"Cicli simili con sbrinamento",
+          de:"Ähnliche Takte mit Abtauung"};
         details.push((labelRisk[m.lang] || labelRisk.en) + " · " + fmt(risk*100,0,m) + "%");
       }
       const p = tl.price[selected.i], pv = tl.solar.find((r) => r.ts === selected.ts);

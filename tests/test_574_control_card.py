@@ -30,7 +30,7 @@ from tests.test_native_cards_responsive import _playwright
 
 pytestmark = pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
 SHOTS = Path(tempfile.gettempdir()) / "dcm-control-shots"
-LANGS = ["en", "nl", "fr", "it"]
+LANGS = ["en", "nl", "fr", "it", "de"]
 NAMES = {"automation.comfort_trim": "Comfort trim", "automation.room_start_stop": "Room start/stop",
          "automation.mild_guard": "Mild guard", "automation.learning_guard": "Learning guard",
          "script.curve_sync": "Curve sync", "number.hp_offset": "LWT offset"}

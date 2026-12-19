@@ -26,7 +26,7 @@ from tests.test_639_savings import _now, _with_history
 from tests.test_efficiency_native_card import FRONT, ORDER, _run, _text
 from tests.test_native_cards_responsive import _playwright
 
-SV_ID = {"en": "savings", "nl": "besparing", "fr": "economies", "it": "risparmio"}
+SV_ID = {"en": "savings", "nl": "besparing", "fr": "economies", "it": "risparmio", "de": "einsparung"}
 
 
 async def _states(hass: HomeAssistant) -> tuple[dict[str, Any], dict[str, Any]]:

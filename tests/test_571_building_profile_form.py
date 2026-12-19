@@ -20,7 +20,7 @@ from tests import test_495_building_card as bc
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
-LANGS = ["en", "nl", "fr", "it"]
+LANGS = ["en", "nl", "fr", "it", "de"]
 SAVED = {"floor_area_m2": 142, "home_type": "semi_detached", "build_period": "2015_later",
          "heating_system": "underfloor", "room_source": "auto", "weather_entity": "weather.home"}
 

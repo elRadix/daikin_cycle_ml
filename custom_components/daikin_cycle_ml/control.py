@@ -150,6 +150,8 @@ ROOM_NOTE = {
           "L'ajustement confort compare les deux : choisissez ici la température de cette pièce, ou une consigne qui convient à la moyenne.",
     "it": "Il sensore di temperatura interna è una media di più stanze, ma il setpoint ambiente appartiene a una sola stanza. "
           "La regolazione comfort confronta i due valori: scegli qui la temperatura di quella stanza, oppure un setpoint adatto alla media.",
+    "de": "Der Innentemperatursensor ist ein Mittelwert mehrerer Räume, der Raumsollwert gehört aber zu einem einzelnen Raum. "
+          "Die Komfortregelung vergleicht beide Werte: Wähle hier die Temperatur dieses Raums oder einen Sollwert, der zum Mittelwert passt.",
 }
 
 SCHEMA_RELEASE = vol.Schema({

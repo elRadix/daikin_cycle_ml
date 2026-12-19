@@ -30,7 +30,7 @@ from tests.test_native_cards_responsive import _playwright
 
 pytestmark = pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
 SHOTS = Path(tempfile.gettempdir()) / "dcm-trim-shots"
-LANGS = ["en", "nl", "fr", "it"]
+LANGS = ["en", "nl", "fr", "it", "de"]
 
 
 def _dump(hass: HomeAssistant, eid: str) -> dict[str, Any]:

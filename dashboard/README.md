@@ -7,7 +7,7 @@ Two kinds of cards show what Daikin Cycle ML measures.
 | Install | Nothing: served by the integration | Three frontend cards from the Marketplace, then paste the YAML |
 | Updates | With every release | Re-paste the YAML after an update |
 | Settings | Visual editor | `variables:` in the YAML |
-| Languages | English, Dutch, French, Italian | English, Dutch, French |
+| Languages | English, Dutch, French, Italian, German | English, Dutch, French, German |
 | Several heat pumps | Choose one in the editor | One heat pump |
 
 **Start with the native cards.** The YAML cards stay available for custom

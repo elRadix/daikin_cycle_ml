@@ -237,6 +237,7 @@
 
   /* texts: t = title, a = action; lw_* = curve advice */
   const T = {
+    de: {},  // German texts are merged from dcm-efficiency-dyntext.js.
     en: {
       dx_title: "Main advice", dx_because: "Because", dx_more: "Also", dx_ok_t: "All good",
       dx_held: "On hold until the main advice above is dealt with:",
@@ -440,7 +441,7 @@
   };
   /* what is running when the advice pauses */
   const WHAT = {
-    en: { dhw_active: "hot water", buh_active: "the backup heater" },
+    de: { dhw_active: "Warmwasserbereitung", buh_active: "Heizstab" }, en: { dhw_active: "hot water", buh_active: "the backup heater" },
     nl: { dhw_active: "warm water", buh_active: "de bijverwarming" },
     fr: { dhw_active: "l'eau chaude", buh_active: "l'appoint électrique" },
     it: { dhw_active: "l'acqua calda", buh_active: "la resistenza ausiliaria" },

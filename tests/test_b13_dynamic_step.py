@@ -246,7 +246,9 @@ def test_state_label_helpers():
     assert _state_label("keep", 0, "en") == "Keep current LWT"
     assert _state_label("no_such_state", 0, "en") == "no_such_state"
     assert _state_label("keep", 0, "fr") == "Garder le d\u00e9part d'eau actuel"
-    assert _state_label("keep", 0, "de") == "Keep current LWT"
+    # #1416: German has its own labels; an unsupported language still falls back to English.
+    assert _state_label("keep", 0, "de") == "Aktuellen Vorlauf beibehalten"
+    assert _state_label("keep", 0, "es") == "Keep current LWT"
     assert _state_label("behoud", 0, "en") == "Keep current LWT"
     assert _state_label("verlaag_lwt_2c", 0, "en") == "Lower LWT by 2 \u00b0C"
     assert _state_label("geen_data", 0, "en") == "No data"

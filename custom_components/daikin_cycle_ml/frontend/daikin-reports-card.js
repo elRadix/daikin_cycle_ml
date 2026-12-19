@@ -17,7 +17,7 @@
  *   mode:        all | heating | dhw | cooling (default all)
  *   compare:     previous | last_year | none (default previous)
  *   default_tab: overview | energy | temps | cycling | events | forecast | savings | solar | compare
- *   language:    '' (auto) | en | nl | fr
+ *   language:    '' (auto) | en | nl | fr | it | de
  */
 (function () {
   "use strict";
@@ -59,6 +59,8 @@
    * app names a blob: download after its random id, so there the file goes
    * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
+    de: { label: "Diagnosedaten für einen Fehlerbericht", save: "Herunterladen", copy: "Kopieren", busy: "Daten werden gesammelt…", saved: "Gespeichert: {name}", copied: "Kopiert – füge die Daten in deinen Fehlerbericht ein",
+      no_entry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", failed: "Nicht verfügbar: {msg}" },
     en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
       no_entry: "No Daikin Cycle ML entry found for this card.", failed: "Not available: {msg}" },
     nl: { label: "Diagnose voor een foutmelding", save: "Downloaden", copy: "Kopiëren", busy: "Verzamelen…", saved: "Opgeslagen: {name}", copied: "Gekopieerd: plak het in je issue",
@@ -149,7 +151,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.7";
+  const CARD_VERSION = "1.9.8";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
   const PARTS = ["model", "i18n", "render", "charts"];
@@ -421,7 +423,8 @@
       set hass(hass) { this._hass = hass; this._render(); }
 
       _schema() {
-        const T = P.i18n.en, opt = (v, l) => ({ value: v, label: l });
+        const lang = window.DcmSetup?.editorLanguage?.(this) || "en";
+        const T = P.i18n[lang] || P.i18n.en, opt = (v, l) => ({ value: v, label: (lang === "de" && window.DcmSetup.editorOptionsDE[l]) || l });
         const sel = (list, labels) => ({ select: { mode: "dropdown", options: list.map((v) => opt(v, labels[v])) } });
         return [
           { name: "device_id", selector: { device: { integration: M.DOMAIN } } },
@@ -430,7 +433,7 @@
           { name: "mode", selector: sel(M.MODES, T.modes) },
           { name: "compare", selector: sel(M.AGAINST, T.against) },
           { name: "default_tab", selector: sel(M.TABS, T.tabs) },
-          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano")] } } },
+          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch")] } } },
         ];
       }
 
@@ -438,7 +441,7 @@
         if (!this._config || !this._hass) return;
         if (!this._form) {
           this._form = document.createElement("ha-form");
-          this._form.computeLabel = (s) => LABELS[s.name] || s.name;
+          this._form.computeLabel = (s) => (window.DcmSetup?.editorLanguage?.(this) === "de" && window.DcmSetup.editorDE[s.name]) || LABELS[s.name] || s.name;
           this._form.addEventListener("value-changed", (ev) => {
             const cfg = Object.assign({}, ev.detail.value);
             for (const k of Object.keys(cfg)) if (cfg[k] === "" || cfg[k] === undefined || cfg[k] === null) delete cfg[k];

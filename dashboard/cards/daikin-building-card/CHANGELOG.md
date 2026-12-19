@@ -1,5 +1,11 @@
 # Changelog · Building card (native)
 
+## [1.12.2] - Unreleased
+
+### Added
+
+- German (de) texts for the house-loss guidance, area check and live heat balance. (#1416)
+
 ## [1.12.1] - 2026-12-17
 
 ### Fixed

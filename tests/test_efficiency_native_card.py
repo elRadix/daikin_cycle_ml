@@ -181,8 +181,9 @@ def _settled(case: dict, minutes: int = 60, run_h: float = 2.0, **live) -> dict:
 
 
 def _scenarios() -> dict:
-    c = {lang: _case(lang) for lang in ("en", "nl", "fr", "it")}
+    c = {lang: _case(lang) for lang in ("en", "nl", "fr", "it", "de")}
     c["no_registry"] = {**_case("nl"), "entities": {}}
+    c["de_no_registry"] = {**_case("de"), "entities": {}}
     c["it_no_registry"] = {**_case("it"), "entities": {}}
     c["none"] = {**_case(), "states": {}, "entities": {}}
     # #623: judged on an hour of settled heating (one reading only collects)
@@ -260,11 +261,11 @@ def test_suffix_table_matches_translations(out):
         s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
         return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
     tr = {lang: json.loads((COMP / f"translations/{lang}.json").read_text(encoding="utf-8"))["entity"]
-          for lang in ("en", "nl", "fr", "it")}
+          for lang in ("en", "nl", "fr", "it", "de")}
     for role, names in out["suffix"].items():
         plat = "binary_sensor" if role in out["binary"] else "sensor"
         expected = []
-        for lang in ("en", "nl", "fr", "it"):
+        for lang in ("en", "nl", "fr", "it", "de"):
             s = slug(tr[lang][plat][role]["name"])
             if s not in expected:
                 expected.append(s)
@@ -274,7 +275,7 @@ def test_suffix_table_matches_translations(out):
 def test_texts_complete_in_every_language(out):
     for table in ("i18n", "verdicts"):
         en = out[table]["en"]
-        for lang in ("nl", "fr", "it"):
+        for lang in ("nl", "fr", "it", "de"):
             assert set(out[table][lang]) == set(en), (table, lang)
             for k, v in en.items():
                 ph = lambda s: sorted(re.findall(r"\{(\w+)\}", json.dumps(s)))  # noqa: E731
@@ -289,7 +290,7 @@ def test_every_verdict_of_the_assessment_has_a_text(out):
     assert keys <= set(out["verdicts"]["en"])
 
 
-@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "no_registry", "it_no_registry"])
+@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "de", "no_registry", "it_no_registry", "de_no_registry"])
 def test_real_integration_renders_every_tab(out, lang):
     r = out["cases"][lang]
     # the fixture predates the savings sensor (#639); test_639_gain_card renders it from the prod-1 replay

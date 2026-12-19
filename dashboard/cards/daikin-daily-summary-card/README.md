@@ -3,7 +3,7 @@
 A native card of **Daikin Cycle ML**:
 `type: custom:daikin-daily-summary-card`. Six tabs (Today, Overview,
 Quality, Cycles, Duration, Events), today's live run and alerts, day
-details on tap, English / Dutch / French, light and dark theme. The
+details on tap, English / Dutch / French / Italian / German, light and dark theme. The
 integration serves the card itself: **nothing to install, no YAML to
 paste**, and it updates with the integration.
 
@@ -117,12 +117,12 @@ All optional. The visual editor sets them; in YAML:
 | `default_tab` | `today` | `today`, `overview`, `quality`, `cycles`, `duration`, `events` | Tab shown first |
 | `window` | `7` | `7`, `15`, `30` | Days shown first (tabs Overview to Events) |
 | `tabs` | all | list of tabs | Tabs to show, in this order |
-| `language` | auto | `en`, `nl`, `fr`, `it` | Card language; auto = Home Assistant language, then the integration language, then English |
+| `language` | auto | `en`, `nl`, `fr`, `it`, `de` | Card language; auto = Home Assistant language, then the integration language, then English |
 | `show_help` | `true` | `true`, `false` | Explanation line under each tab |
 
 ### Language and theme
 
-The card speaks the Home Assistant language (English, Dutch, French or Italian);
+The card speaks the Home Assistant language (English, Dutch, French, Italian or German);
 `language` forces one. Numbers and dates follow that language (`5,2` in
 Dutch and French). Colours come from the Home Assistant theme, so the dark
 theme needs no option:

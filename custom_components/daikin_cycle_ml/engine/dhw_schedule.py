@@ -43,6 +43,8 @@ TEXTS = {
           "{best_cop} (-{kwh} kWh par jour, environ {year} kWh par an).",
     "it": "Il riscaldamento dell'acqua calda delle {time} ha un COP di circa {cop}; alle {best} sarebbe "
           "{best_cop} (-{kwh} kWh al giorno, circa {year} kWh all'anno).",
+    "de": "Das Warmwasser-Aufheizen um {time} hat einen COP von etwa {cop}; um {best} wäre er "
+          "{best_cop} (-{kwh} kWh pro Tag, etwa {year} kWh pro Jahr).",
 }
 
 

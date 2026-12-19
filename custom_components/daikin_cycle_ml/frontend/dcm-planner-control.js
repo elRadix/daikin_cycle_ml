@@ -209,6 +209,57 @@
       names: {"room_temp_climate_start_stop": "Avvio / arresto su temperatura ambiente", "damped_lwt_comfort_trim": "Correzione comfort", "mild_weather_turnover_guard": "Protezione per clima mite", "cheap_hours_preheat": "Riscaldamento al momento giusto", "smart_hot_water": "Acqua calda intelligente", "solar_boost": "Boost solare", "learning_phase_guard": "Protezione fase di apprendimento", "p1p2_curve_sync": "Sincronizzazione curva climatica"},
       fixedHint: "Pianifica in base al rendimento, non a una tariffa più economica.",
     },
+    de: {
+      trim: {
+        snapshot: {
+          saved: "Die Einstellungen entsprechen der ersten privaten Kopie. Das bestätigt die Migration nicht.",
+          changed: "Die Einstellungen oder Gerätedaten haben sich geändert. Die erste Kopie wurde aufbewahrt.",
+          missing: "Keine gespeicherte Kopie.",
+          unavailable: "Die gespeicherte Kopie kann nicht geprüft werden.",
+          unverified: "Die Bridge oder eine verknüpfte Entität kann nicht geprüft werden.",
+        },
+        off: "Die integrierte Steuerung bleibt ausgeschaltet.",
+        unchanged: "Deine Home-Assistant-Automation wurde nicht geändert.",
+        binding_pending: "Version {version} · {saved} gespeicherte Werte · {defaults} Standardwerte. Diese Vorschau bestätigt nicht die Verbindung zum Gerät.",
+        conflicting_instances: "Mehrere Automationen könnten diese Wärmepumpe steuern.",
+        no_match: "Gespeicherte Automation nicht gefunden.",
+        unrecognized_source: "Der installierte Blueprint kann nicht geprüft werden.",
+        unverified_identity: "Automation oder Wärmepumpe können nicht geprüft werden.",
+        unsupported_input: "Die gespeicherten Werte werden nicht unterstützt oder weichen von den geladenen Einstellungen ab.",
+        inconsistent_limits: "Prüfe die Temperaturgrenzen.",
+      },
+      title: "Deine Automationen",
+      summary: "{n} verknüpft",
+      updates: "{n} Aktualisierungen",
+      review: "Prüfe die Versionen der Blueprints",
+      linked: "Mit dieser Wärmepumpe verknüpft",
+      next: "Historische Schätzung",
+      more: "Weitere Schätzungen",
+      none: "Noch ist keine Automation mit dieser Wärmepumpe verknüpft.",
+      sensorMissing: "Die Steuerungsdaten dieser Wärmepumpe sind nicht verfügbar.",
+      admin: "Ein Administrator kann die lokalen Blueprints einsehen.",
+      loading: "Home Assistant wird gelesen…",
+      retryInventory: "Inventar erneut laden",
+      readFailed: "Home Assistant konnte diese Informationen nicht liefern.",
+      noApply: "Das lokale YAML kann nicht geprüft werden. Hier wird keine Aktualisierung angewendet.",
+      preview: "Vorschau",
+      previewFooter: "Diese Schätzungen sind Richtwerte. Prüfe die nativen Einstellungen oben.",
+      diagnostics: "Diagnose öffnen",
+      view: "Einstellungen prüfen",
+      native: "Nur lesbare Kopie für Migration und Wiederherstellung.",
+      inputs: "Aktuelle Parameter",
+      potential: "{n} kWh geschätzte mögliche Einsparung, nicht gemessen.",
+      noPotential: "Keine verwertbare historische Schätzung.",
+      trialDays: "{n} geeignete Tage · {s} bewertet.",
+      trialOnly: "Nur Vorschau; zählt nicht für den Modus Handeln.",
+      otherName: "Blueprint",
+      ha: "Der gespeicherte Modus gibt die native Steuerung nicht frei.",
+      owner: {"manual": "Du steuerst die Wärmepumpe.", "blueprint": "Die Blueprints steuern die Wärmepumpe.", "mixed": "Ein Blueprint und externe Änderungen wurden erkannt.", "external": "Die Steuerung wurde außerhalb der Blueprints geändert.", "unknown": "Die aktuelle Steuerung ist nicht bekannt."},
+      mode: {"off": "Aus", "advise": "Beraten", "ask": "Fragen", "act": "Handeln", "enabled": "Aktiv"},
+      version: {"missing": "Nicht installiert", "current": "Aktuell", "update_available": "Aktualisierung verfügbar", "newer": "Neuere lokale Version", "unverified": "Nicht geprüft", "unavailable": "Nicht verfügbar"},
+      names: {"room_temp_climate_start_stop": "Start / Stopp nach Raumtemperatur", "damped_lwt_comfort_trim": "Komfortkorrektur", "mild_weather_turnover_guard": "Schutz bei mildem Wetter", "cheap_hours_preheat": "Zum richtigen Zeitpunkt heizen", "smart_hot_water": "Intelligentes Warmwasser", "solar_boost": "Solar-Boost", "learning_phase_guard": "Schutz der Lernphase", "p1p2_curve_sync": "Abgleich der Heizkurve"},
+      fixedHint: "Plant nach Effizienz, nicht nach einem günstigeren Tarif.",
+    },
   };
   const parity = {
     en: ["Review what is enabled and what is in Advise.", "Review all updates ({n})", "1 suggestion", "Collapsed",
@@ -219,6 +270,8 @@
       "Cette automatisation est désactivée", "Rendement affiche les performances et l’historique", "Vérifier les versions", "Métadonnées seulement", "Mode configuré"],
     it: ["Vedi cosa è attivo e cosa resta in modalità Consiglio.", "Vedi tutti gli aggiornamenti ({n})", "1 suggerimento", "Compresso",
       "Questa automazione è disattivata", "Rendimento mostra prestazioni e cronologia", "Controlla le versioni", "Solo metadati", "Modalità configurata"],
+    de: ["Sieh, was aktiv ist und was im Modus Beraten bleibt.", "Alle Aktualisierungen ansehen ({n})", "1 Hinweis", "Komprimiert",
+      "Diese Automation ist deaktiviert", "Leistung zeigt Leistung und Verlauf", "Versionen prüfen", "Nur Metadaten", "Eingestellter Modus"],
   };
   const COMMISSIONING_GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/8e9dfe8e7a2e531fdb7836cf61609826c1e41bf1/docs/roadmap/NC_COMMISSIONING.md";
   const TRIM = "damped_lwt_comfort_trim";
@@ -250,6 +303,12 @@
       "Alcuni collegamenti restano da confermare", "In attesa di un passaggio sicuro", "Non è stato confermato un passaggio sicuro. Questo stato non indica chi controlla la pompa di calore.",
       "Nuova installazione?", "Non occorre importare nulla. Scegli una funzione e inizia dai consigli.", "Passaggio confermato",
       "Passaggio o ripristino in corso", "Stato non disponibile"],
+    de: ["Integrierte Funktionen einrichten", "Planung und Steuerung", "Integrierte Empfehlungen",
+      "Wähle eine Funktion", "Öffne eine Funktion, um die Empfehlungen einzustellen. Die Steuerung braucht eine separate Freigabe.",
+      "Einstellungen ansehen", "Alle Funktionen", "Bestehende Blueprints", "Mit dieser Wärmepumpe verknüpft", "Empfehlungseinstellungen kopiert und gespeichert",
+      "Einige Verknüpfungen sind noch zu bestätigen", "Warte auf einen sicheren Übergang", "Ein sicherer Übergang wurde nicht bestätigt. Dieser Status sagt nicht, wer die Wärmepumpe steuert.",
+      "Neue Installation?", "Nichts zu importieren. Wähle eine Funktion und beginne mit den Empfehlungen.", "Übergang bestätigt",
+      "Übergang oder Wiederherstellung läuft", "Status nicht verfügbar"],
   };
   const replacedBy = ["Damped LWT Comfort Trim", "Smart Hot Water", "Solar Boost", "Cheap Hours Preheat",
     "Room Temp Climate Start/Stop", "Mild Weather Turnover Guard", "Learning Phase Guard", "P1/P2 Curve Sync"];
@@ -340,6 +399,23 @@
       legacyOwner: "Blueprint associato · {n} attivo/i", matched: "Funzione installata riconosciuta",
       legacy: "Blueprint e passaggio di controllo", guide: "Leggi la guida alla messa in servizio ↗",
       other: "Altre funzioni", notQualified: "Non disponibile per il controllo integrato",
+    },
+    de: {
+      title: "Integrierte Steuerung", mode: "Tatsächlicher Modus", unknown: "Nicht geprüft",
+      off: "DCM sendet keine integrierten Befehle. Bestehende Automationen behalten ihre Einstellungen.",
+      active: "Ein überwachter Test der Komfortkorrektur ist verknüpft. Das gibt die automatische Steuerung nicht frei.",
+      missing: "Der Steuerungssensor liefert für diese Installation keinen geprüften integrierten Status.",
+      recover: "Ein Steuerungsübergang oder eine Wiederherstellung wartet auf Bestätigung. Wiederhole den Befehl nicht blind.",
+      unqualified: "Verknüpfung und sichere Wiederherstellung wurden nicht unabhängig bestätigt.",
+      current: "Jede Testphase braucht aktuelle Rückmeldungen.",
+      pending: "Die aktuellen Daten der Installation sind noch nicht verfügbar.",
+      approvals: "Freigaben", noApproval: "Im Planer sind keine Freigaben für die integrierte Steuerung verfügbar.",
+      externalApproval: "Prüfe und bestätige in der Inbetriebnahmekarte. Offene Anfragen sind hier nicht sichtbar.",
+      features: "Funktionen", noFunctions: "Noch keine Funktion hat einen geprüften integrierten oder verknüpften Status.",
+      nativeOwner: "Von DCM verwaltet", sourceUnknown: "Inhaber der Steuerung nicht geprüft",
+      legacyOwner: "Verknüpfter Blueprint · {n} aktiv", matched: "Installierte Funktion erkannt",
+      legacy: "Blueprint und Steuerungsübergang", guide: "Anleitung zur Inbetriebnahme lesen ↗",
+      other: "Weitere Funktionen", notQualified: "Nicht verfügbar für die integrierte Steuerung",
     },
   };
   const GLYPH = {
@@ -450,6 +526,28 @@
       sent: "Richiesta inviata. Aggiornamento in attesa.",
       readonly: "Questa modalità non modifica il dispositivo.",
     },
+    de: {
+      title: "Automatische Steuerung",
+      ready: "Verknüpfung, Rückmeldung und Verwaltung geprüft. Kein Testbefehl gesendet.",
+      verifying: "Antwort des Geräts wird geprüft. Änderungen ausgesetzt.",
+      verified: "Die unabhängige Messung bestätigt die Anpassung.",
+      monitoring: "DCM überwacht Comfort Trim.",
+      waiting: "Jetzt ist keine Anpassung nötig oder erlaubt.",
+      blocked: "Steuerung blockiert",
+      pair: "Prüfe das verknüpfte Gerät und den unabhängigen Rückmeldesensor.",
+      ownership: "Eine andere Steuerung oder eine unsichere Verwaltung verhindert den Übergang.",
+      failed: "Antwort nicht geprüft. Weitere Befehle blockiert. Prüfe das Gerät vor der Wiederherstellung.",
+      consent: "Wähle Handeln, um automatische Anpassungen und Wiederherstellungen freizugeben. DCM ersetzt die verknüpfte Automation für Comfort Trim.",
+      act: "Handeln aktivieren",
+      ask: "Änderung freigeben",
+      restore: "Wiederherstellung freigeben auf",
+      stop: "Automatische Steuerung stoppen",
+      error: "Anfrage fehlgeschlagen. Prüfe den aktuellen Status.",
+      safety: "Warte auf eine aktuelle Messung oder sichere Bedingungen.",
+      owner: "DCM verwaltet Comfort Trim",
+      sent: "Anfrage gesendet. Warte auf Aktualisierung.",
+      readonly: "Dieser Modus ändert nichts am Gerät.",
+    },
   };
 
   const detailText = {
@@ -457,6 +555,8 @@
     nl: ["Weigeren","Kamer en doel","Terug naar de oorspronkelijke waarde na onafhankelijke bevestiging. Vraag vereist opnieuw toestemming voor herstel.","Lokaal herstel controleren","Voer na alle opdrachten de oorspronkelijke waarde in die u op het toestel meet. Dit kan de oorspronkelijke automatisering weer inschakelen.","Installatie","Doel","Terugmelding","Geweigerd. Geen wijziging verstuurd.","Stop nieuwe aanpassingen en controleer het toestel. Herhaal geen onzekere opdracht.","Opgeslagen","Effectief","Opnieuw controleren","Geen actieve toestemming. Controleer de oorspronkelijke automatisering en instellingen."],
     fr: ["Refuser","Pièce et consigne","Retour au réglage initial après confirmation indépendante. Le mode Demander exige une nouvelle décision pour le retour.","Vérifier la reprise locale","Une fois les commandes terminées, saisissez la valeur initiale mesurée sur l’appareil. Cette vérification peut réactiver l’automatisation initiale.","Installation","Cible","Retour de mesure","Refusé. Aucune modification envoyée.","Arrêtez les réglages et vérifiez l’appareil. Ne répétez pas une commande incertaine.","Enregistré","Effectif","Actualiser les contrôles","Aucune autorisation active. Vérifiez l’automatisation d’origine et ses réglages."],
     it: ["Rifiuta","Ambiente e obiettivo","Ripristino dopo conferma indipendente. In modalità Chiedi occorre approvare anche il ripristino.","Verifica ripristino locale","A comandi conclusi inserisci il valore originale misurato sul dispositivo. La verifica può riattivare l’automazione originale.","Impianto","Destinazione","Riscontro","Rifiutato. Nessuna modifica inviata.","Ferma le regolazioni e controlla il dispositivo. Non ripetere comandi incerti.","Salvato","Effettivo","Aggiorna controlli","Nessuna autorizzazione attiva. Controlla l’automazione originale e le impostazioni."]
+  ,
+    de: ["Ablehnen","Raum und Ziel","Wiederherstellung nach unabhängiger Bestätigung. Im Modus Fragen muss auch die Wiederherstellung genehmigt werden.","Lokale Wiederherstellung prüfen","Gib nach Abschluss der Befehle den am Gerät gemessenen Ausgangswert ein. Die Prüfung kann die ursprüngliche Automation wieder aktivieren.","Anlage","Ziel","Rückmeldung","Abgelehnt. Keine Änderung gesendet.","Stoppe die Anpassungen und prüfe das Gerät. Wiederhole keine unsicheren Befehle.","Gespeichert","Tatsächlich","Prüfungen aktualisieren","Keine aktive Freigabe. Prüfe die ursprüngliche Automation und die Einstellungen."]
   };
   function resetPanel(card) {
     clearTimeout(card._fieldExpiry);
@@ -661,6 +761,8 @@
     nl: ["Gevraagd", "Effectief", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd", "Wacht op een passende voorspelling en actuele gegevens.", "Warm water heeft voorrang. Controleer de voorraad en het schema.", "Verwarmen met zonne-energie krijgt voorrang op tariefsturing.", "Wacht tot de leerperiode voorbij is en de metingen stabiel zijn.", "Controleer of dit model en deze adapter de actie ondersteunen.", "Controleer het verwarmingsschema en de afwezigheidsstand."],
     fr: ["Demandé", "Effectif", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé", "Attendez une prévision compatible et des données récentes.", "L’eau chaude est prioritaire. Vérifiez la réserve et le programme.", "Le chauffage solaire passe avant le tarif.", "Attendez la fin de l’apprentissage et des mesures stables.", "Vérifiez la compatibilité du modèle et de l’adaptateur.", "Vérifiez le programme de chauffage et le mode absence."],
     it: ["Richiesto", "Effettivo", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato", "Attendi previsioni compatibili e dati aggiornati.", "L’acqua calda ha la priorità. Verifica riserva e programma.", "Il riscaldamento solare ha priorità sulla tariffa.", "Attendi la fine dell’apprendimento e misure stabili.", "Verifica se modello e adattatore supportano questa azione.", "Verifica il programma di riscaldamento e la modalità assenza."]
+  ,
+    de: ["Angefordert", "Tatsächlich", "Warte auf einen unabhängigen Messwert. Wiederhole den Befehl nicht.", "Prüfe den Ausgangswert und bestätige die Wiederherstellung.", "Prüfe das Gerät und manuelle Eingriffe, bevor du fortfährst.", "Ein anderer Befehl könnte auf dasselbe Ziel wirken. Prüfe die Verknüpfung.", "Warte auf die Prüfung der ursprünglichen Steuerung.", "Vergleichbare Messzeiträume", "Geschätzte Einsparung", "Keine vergleichbare Messung", "Wiederherstellung bestätigt", "Warte auf passende Vorhersagen und aktuelle Daten.", "Warmwasser hat Vorrang. Prüfe Reserve und Zeitplan.", "Solares Heizen hat Vorrang vor dem Tarif.", "Warte auf das Ende der Lernphase und stabile Messungen.", "Prüfe, ob Modell und Adapter diese Aktion unterstützen.", "Prüfe den Heizzeitplan und den Abwesenheitsmodus."]
   };
 
   function nextCheck(phase, result) {
@@ -695,6 +797,8 @@
       nl: "Controleer de effectieve stand per functie. Open de instellingen om aanvragen te bekijken.",
       fr: "Vérifiez le mode effectif de chaque fonction. Consultez ses demandes dans les réglages.",
       it: "Controlla la modalità effettiva di ogni funzione. Apri le impostazioni per vedere le richieste."
+    ,
+      de: "Prüfe den tatsächlichen Modus jeder Funktion. Öffne die Einstellungen, um die Anfragen zu sehen."
     })[m.lang] || "Check the effective mode of each function.";
     const check = state?.check, labels = commissioning[m.lang] || commissioning.en;
     const note = perFunction ? guidance : check?.enrolled ? labels.monitoring : !state ? n.missing : mode !== "off" ? n.active : n.off;
@@ -751,6 +855,8 @@
       nl: ["Adviesdagen","Controleer de kamersensor en het warmteverliesmodel","Terugtest in afwachting","Wacht op een aanhoudende afwijking van de kamertemperatuur"],
       fr: ["Jours de conseil","Vérifiez la sonde et les déperditions","Test sur historique en attente","Écart de température durable attendu"],
       it: ["Giorni di consiglio","Verifica il sensore e le dispersioni","Verifica storica in attesa","In attesa di uno scostamento persistente"]
+    ,
+      de: ["Tage Beraten","Sensor und Wärmeverlust prüfen","Historische Prüfung ausstehend","Warte auf eine anhaltende Abweichung"]
     };
     const step = steps[m.lang] || steps.en;
     const progress = gate && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)
@@ -797,6 +903,8 @@
     nl: ["Praktijktest","Onder toezicht","Autonoom","Beheerd verwijderen","Geen gekoppelde route","Twee actuele ondertekende metingen","Testperiode of toestemming","Openstaande actie oplossen","Configuratiebeheer verifiëren","Herstel en teruggave","Gelijktijdige wijziging geweigerd","Act-modus","Twee bevestigde cycli","Veilige handmatige overname nog niet bevestigd","Veilig herstel na uitval nog niet bevestigd","Veilige herstart nog niet bevestigd","Veilig stoppen nog niet bevestigd","Controleer beveiliging en koppeling","Bewijs verlopen","Voltooide cycli","Alleen bewijs. Er wordt niets uitgevoerd.","Schrijfreserve","Terugkeer bevestigd","Geen actueel bewijs"],
     fr: ["Validation sur site","Supervisé","Autonome","Suppression gérée","Aucune liaison","Deux relevés signés récents","Période ou autorisation","Action en attente","Vérifier le gestionnaire","Recréation et restitution","Refus de modification simultanée","Mode Act","Deux cycles vérifiés","Reprise manuelle sûre non vérifiée","Récupération après panne non vérifiée","Redémarrage sûr non vérifié","Arrêt sûr non vérifié","Vérifier protections et liaison","Preuve expirée","Cycles terminés","Consultation seule. Aucune action déclenchée.","Réserve d’écriture","Retour vérifié","Aucune preuve récente"],
     it: ["Verifica sul campo","Supervisione","Autonomia","Rimozione gestita","Nessun collegamento","Due letture firmate recenti","Periodo o permessi","Azione in sospeso","Verificare il gestore","Ripristino e restituzione","Rifiuto modifica simultanea","Modalità Act","Due cicli verificati","Intervento manuale sicuro non verificato","Ripristino dopo guasto non verificato","Riavvio sicuro non verificato","Arresto sicuro non verificato","Verificare protezioni e collegamento","Prova scaduta","Cicli completati","Sola lettura. Nessuna azione avviata.","Riserva di scrittura","Ritorno verificato","Nessuna prova recente"]
+  ,
+    de: ["Prüfung vor Ort","Überwachung","Autonomie","Verwaltete Entfernung","Keine Verbindung","Zwei aktuelle signierte Messwerte","Zeitraum oder Berechtigungen","Ausstehende Aktion","Verwalter prüfen","Wiederherstellung und Rückgabe","Ablehnung gleichzeitiger Änderung","Modus Handeln","Zwei geprüfte Takte","Sicherer manueller Eingriff nicht geprüft","Wiederherstellung nach Störung nicht geprüft","Sicherer Neustart nicht geprüft","Sicherer Stopp nicht geprüft","Schutzfunktionen und Verbindung prüfen","Test abgelaufen","Abgeschlossene Takte","Nur lesen. Keine Aktion gestartet.","Schreibreserve","Rückkehr geprüft","Kein aktueller Test"]
   };
 
   const fieldCopy = {
@@ -812,6 +920,10 @@
     it: ["Preparazione al controllo","Regolazione comfort supervisionata","Regolazione comfort automatica","Ripristino dell’automazione esistente",
       "Disponibile","Non ancora disponibile","Verificato","Non ancora verificato","Nessun risultato recente per questa installazione.",
       "Nessuna connessione associata a questa installazione.","Altre connessioni","Non in uso qui","Controlli ancora da completare"]
+  ,
+    de: ["Vorbereitung der Steuerung","Überwachte Komfortkorrektur","Automatische Komfortkorrektur","Wiederherstellung der bestehenden Automation",
+      "Verfügbar","Noch nicht verfügbar","Geprüft","Noch nicht geprüft","Kein aktuelles Ergebnis für diese Installation.",
+      "Keine Verbindung mit dieser Installation verknüpft.","Weitere Verbindungen","Hier nicht in Gebrauch","Noch abzuschließende Prüfungen"]
   };
 
   function fieldPanel(m, t, open) {
@@ -825,12 +937,16 @@
       nl:["Controleer gereedheid of handmatige ingreep","Verwarmingsbeveiliging actief","Onvoldoende schrijfbudget","Wacht op onafhankelijke bevestiging","Controleer verwijdering en herstel"],
       fr:["Vérifier disponibilité ou intervention","Protection chauffage active","Budget d’écriture insuffisant","Attente de confirmation indépendante","Vérifier suppression et récupération"],
       it:["Verificare disponibilità o intervento","Protezione riscaldamento attiva","Scritture insufficienti","In attesa di conferma indipendente","Verificare rimozione e ripristino"]
+    ,
+      de:["Verfügbarkeit oder Eingriff prüfen","Heizungsschutz aktiv","Zu wenige Schreibvorgänge","Warte auf unabhängige Bestätigung","Entfernung und Wiederherstellung prüfen"]
     };
     const proof = ({
       en:["Stale reading test","Verified returns","Model and firmware unverified"],
       nl:["Test met verouderde meting","Bevestigd herstel","Model en firmware niet bevestigd"],
       fr:["Test de mesure périmée","Retours vérifiés","Modèle et micrologiciel non vérifiés"],
       it:["Test con lettura obsoleta","Ripristini verificati","Modello e firmware non verificati"]
+    ,
+      de:["Test mit veraltetem Messwert","Geprüfte Wiederherstellungen","Modell und Firmware nicht geprüft"]
     })[m.lang] || ["Stale reading test","Verified returns","Model and firmware unverified"];
     const label = k => k === "stale" ? proof[0] : (blocks[m.lang] || blocks.en)[["readiness_or_override","heating_protection","write_budget","waiting_for_independent_report","recovery"].indexOf(k)]
       || l[reasons.includes(k) ? reasons.indexOf(k)+4 : 17];
@@ -847,6 +963,8 @@
       nl:["Laatste vergelijking","Referentie","Gemeten","Gemiddelde kamertemperatuur","Warmte","Elektriciteit","Gas","Zonverbruik","Geschatte kosten"],
       fr:["Dernière comparaison","Référence","Mesure","Température ambiante moyenne","Chaleur","Électricité","Gaz","Solaire utilisé","Coût estimé"],
       it:["Ultimo confronto","Riferimento","Misura","Temperatura ambiente media","Calore","Elettricità","Gas","Solare usato","Costo stimato"]
+    ,
+      de:["Letzter Vergleich","Referenz","Messung","Mittlere Raumtemperatur","Wärme","Strom","Gas","Genutzter Solarstrom","Geschätzte Kosten"]
     })[m.lang];
     const cash = m.cash || P.model.money(m.hass, m.lang);
     const comparison = (pair, key) => {
@@ -934,6 +1052,8 @@
       nl:["Onafhankelijke terugmelding koppelen","Controleer warmtepomp en hoofdzone. Koppel het stuurpunt aan een aparte actuele sensor.","Leg de openbare sleutel en route lokaal vast. Bewaar de ondertekeningssleutel op de gateway.","Controleer twee recente ondertekende metingen en voldoende budget voor aanpassing en herstel. Een echo van de opdracht telt niet.","Gateway instellen"],
       fr:["Associer une mesure indépendante","Vérifiez la pompe et la zone principale. Associez la commande à une sonde distincte et active.","Enregistrez localement la clé publique et le canal. Gardez la clé de signature sur la passerelle.","Vérifiez deux mesures signées récentes et le budget pour la modification et le retour. Un écho ne suffit pas.","Configurer la passerelle"],
       it:["Associa una lettura indipendente","Verifica la pompa e la zona principale. Associa il comando a un sensore separato e attivo.","Registra localmente la chiave pubblica e il canale. Conserva la chiave di firma sul gateway.","Verifica due letture firmate recenti e il budget per la modifica e il ripristino. Una semplice eco del comando non basta.","Configura il gateway"]
+    ,
+      de:["Einen unabhängigen Messwert verknüpfen","Prüfe die Wärmepumpe und die Hauptzone. Verknüpfe den Befehl mit einem separaten, aktiven Sensor.","Registriere den öffentlichen Schlüssel und den Kanal lokal. Bewahre den Signaturschlüssel auf dem Gateway auf.","Prüfe zwei aktuelle signierte Messwerte und das Budget für Änderung und Wiederherstellung. Ein bloßes Echo des Befehls reicht nicht.","Gateway einrichten"]
     };
     const guide = help[m.lang] || help.en;
     const pairing = `<details data-pc-disclosure="pairing"${open("pairing")}><summary>${esc(guide[0])}</summary>`

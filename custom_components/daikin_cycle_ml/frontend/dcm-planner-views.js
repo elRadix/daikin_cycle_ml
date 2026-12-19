@@ -35,6 +35,9 @@
     it: { timing: "Riscaldare in modo efficiente al momento giusto", solar: "Boost solare", hotWater: "Acqua calda intelligente",
       start: "Controlla questa funzione in Controllo.", fixed: "Con una tariffa fissa, scegliere l’ora può aiutare se la pompa di calore è più efficiente.",
       dynamic: "La scelta dell’ora considera il costo del calore (prezzo dell’elettricità ÷ COP)." },
+    de: { timing: "Zum richtigen Zeitpunkt effizient heizen", solar: "Solar-Boost", hotWater: "Intelligentes Warmwasser",
+      start: "Prüfe diese Funktion unter Steuerung.", fixed: "Bei einem festen Tarif kann die Wahl der Uhrzeit helfen, wenn die Wärmepumpe dann effizienter ist.",
+      dynamic: "Die Wahl der Uhrzeit berücksichtigt die Wärmekosten (Strompreis ÷ COP)." },
   };
 
   const PLANTEXT = {
@@ -50,6 +53,9 @@
     it: { quiet: "Nessuna modifica consigliata", keep: "Lascia invariate le impostazioni per il resto della giornata.",
       context: "Vedi le previsioni", mild: "Clima mite: la pompa di calore potrebbe accendersi e spegnersi più spesso. Non è un consiglio.",
       timeline: "Cronologia", upcoming: "Fasce in arrivo", scheduled: "Acqua calda programmata", scheduleKept: "Il programma abituale dell’acqua calda rimane invariato." },
+    de: { quiet: "Keine Änderung empfohlen", keep: "Lass die Einstellungen für den Rest des Tages unverändert.",
+      context: "Vorhersage ansehen", mild: "Mildes Wetter: Die Wärmepumpe kann öfter ein- und ausschalten. Das ist keine Empfehlung.",
+      timeline: "Verlauf", upcoming: "Kommende Zeitfenster", scheduled: "Geplantes Warmwasser", scheduleKept: "Der übliche Warmwasser-Zeitplan bleibt unverändert." },
   };
 
   const VIEW_TEXT = {
@@ -69,6 +75,10 @@
       hourly: "Vedi un’ora", scheduled: "Programma esistente", prior: "Proposta precedente", cannotConfirm: "Una segnalazione dell’automazione non conferma l’azione dell’apparecchio.",
       log: "Consigli, azioni e risultati", missingActor: "Fonte non identificata", reported: "Segnalato dall’automazione", priced: "Giorni con tariffa",
       energyMissing: "Non disponibile", blocked: "Bloccato", approved: "Approvato · non confermato", outcome: "Esito" },
+    de: { recorded: "Beobachtete Aktivität", forecast: "Vorhersage oder Schätzung", proposed: "Vorschlag · nicht geplant",
+      hourly: "Eine Stunde ansehen", scheduled: "Bestehender Zeitplan", prior: "Früherer Vorschlag", cannotConfirm: "Eine Meldung der Automation bestätigt nicht die Aktion des Geräts.",
+      log: "Empfehlungen, Aktionen und Ergebnisse", missingActor: "Unbekannte Quelle", reported: "Von der Automation gemeldet", priced: "Tage mit Tarif",
+      energyMissing: "Nicht verfügbar", blocked: "Blockiert", approved: "Genehmigt · nicht bestätigt", outcome: "Ergebnis" },
   };
   const labelsFor = (m) => VIEW_TEXT[m.lang] || VIEW_TEXT.en;
   function planStatus(m, row, raw = row.raw) {
@@ -87,6 +97,7 @@
     nl: ["Zonnestroom voor verwarming en warm water", "Wacht op recente warmtepompgegevens.", "De beveiliging van de warmtepomp krijgt voorrang.", "Het vat wordt al opgewarmd.", "De warmwatervoorraad is niet betrouwbaar bekend.", "De desinfectiecyclus krijgt voorrang.", "De normale opwarmtijd is niet bekend.", "Er zijn nog te weinig gegevens over het warmwatergebruik.", "Te weinig gegevens om beide toepassingen eerlijk te vergelijken. Het normale schema blijft gelden."],
     fr: ["Solaire pour le chauffage et l’eau chaude", "En attente de données récentes de la pompe à chaleur.", "La protection de la pompe à chaleur est prioritaire.", "Le ballon est déjà en chauffe.", "La réserve d’eau chaude n’est pas connue de façon fiable.", "Le cycle de désinfection est prioritaire.", "L’heure habituelle de chauffe n’est pas connue.", "L’historique d’eau chaude est encore trop court.", "Données insuffisantes pour comparer les deux usages du solaire. La programmation habituelle reste en place."],
     it: ["Solare per riscaldamento e acqua calda", "In attesa di dati recenti della pompa di calore.", "La protezione della pompa di calore ha la priorità.", "Il serbatoio si sta già riscaldando.", "La riserva di acqua calda non è nota con certezza.", "Il ciclo di disinfezione ha la priorità.", "L’orario abituale di riscaldamento non è noto.", "Lo storico di utilizzo dell’acqua calda è ancora insufficiente.", "Dati insufficienti per confrontare i due usi del solare. Il programma abituale rimane invariato."],
+    de: ["Solar für Heizung und Warmwasser", "Warte auf aktuelle Daten der Wärmepumpe.", "Der Schutz der Wärmepumpe hat Vorrang.", "Der Speicher heizt bereits.", "Die Warmwasserreserve ist nicht sicher bekannt.", "Die Desinfektion hat Vorrang.", "Die übliche Aufheizzeit ist nicht bekannt.", "Der Warmwasserverlauf reicht noch nicht aus.", "Zu wenige Daten, um die beiden Solarnutzungen zu vergleichen. Der übliche Zeitplan bleibt unverändert."],
   };
 
   function jointSolarStatus(report, lang) {
@@ -250,6 +261,7 @@
     nl: ["Status", "Alle statussen", "Voorstel", "Toestemming nodig", "Details", "Bekijk tijdvak in Plan", "Besparing vraagt onafhankelijk vergelijkbare gegevens."],
     fr: ["État", "Tous les états", "Proposition", "En attente d’approbation", "Détails", "Voir le créneau dans le Plan", "Une économie exige des données comparables indépendantes."],
     it: ["Stato", "Tutti gli stati", "Proposta", "In attesa di approvazione", "Dettagli", "Vedi fascia nel Piano", "Il risparmio richiede dati comparabili indipendenti."],
+    de: ["Status", "Alle Status", "Vorschlag", "Wartet auf Freigabe", "Details", "Zeitfenster im Plan ansehen", "Für eine Einsparung braucht es unabhängige, vergleichbare Daten."],
   };
   const STATUSES = ["open", "ask", "approved", "followed", "blocked", "expired", "dismissed", "superseded", "unknown"];
   const adviceStatus = (row) => row.status === "open" && row.ask === true ? "ask"

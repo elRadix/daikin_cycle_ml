@@ -36,7 +36,7 @@ FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 FILES = ["daikin-reports-card.js", "dcm-reports-render.js", "dcm-reports-i18n.js", "dcm-reports-model.js",
          "dcm-reports-charts.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-reports-shots"
-SENSOR_ID = {"en": "last_month_report", "nl": "rapport_vorige_maand", "fr": "rapport_du_mois_dernier"}
+SENSOR_ID = {"en": "last_month_report", "nl": "rapport_vorige_maand", "fr": "rapport_du_mois_dernier", "de": "bericht_fur_den_vormonat"}
 TABS = ["overview", "energy", "temps", "cycling", "events", "compare"]
 
 pytestmark = [pytest.mark.skipif(not shutil.which("node"), reason="node not installed"),
@@ -118,7 +118,7 @@ def reports(tmp_path_factory):
 def _card_case(lang: str, summary: dict) -> dict:
     c = _case(lang)
     hp = next(k for k, v in c["entities"].items() if v["translation_key"] == "hp_specs")
-    eid = hp.split("_hp_specs")[0].split("_wp_specs")[0].split("_caracteristiques")[0] + "_" + SENSOR_ID[lang]
+    eid = hp.split("_hp_specs")[0].split("_wp_specs")[0].split("_caracteristiques")[0].split("_technische_daten")[0] + "_" + SENSOR_ID[lang]
     c["entities"] = {k: dict(v, device_id="dev1") for k, v in c["entities"].items()}
     c["entities"][eid] = {"platform": "daikin_cycle_ml", "translation_key": "last_month_report", "device_id": "dev1"}
     c["states"][eid] = {"entity_id": eid, "state": str(summary["cop"]), "attributes": summary,
@@ -172,7 +172,7 @@ def _run(cases: dict, files=None) -> dict:
 
 def test_reports_card_under_node(reports):
     cases = {}
-    for lang in ("en", "nl", "fr"):
+    for lang in ("en", "nl", "fr", "de"):
         cases[lang] = {**_card_case(lang, reports["summary"]), "resp": reports["month"]}
     cases["week"] = {**_card_case("en", reports["summary"]), "resp": reports["week"], "ui": {"type": "week"}}
     cases["heating_ly"] = {**_card_case("nl", reports["summary"]), "resp": reports["heating_ly"],
@@ -188,15 +188,15 @@ def test_reports_card_under_node(reports):
     assert out["tags"] == ["daikin-reports-card", "daikin-reports-card-editor"]
     assert out["defined"][-1] == 2 and out["defined"][0] == 0          # defined once every part is loaded
     assert out["picker"][0]["type"] == "daikin-reports-card"
-    assert set(out["i18n"]) == {"en", "nl", "fr", "it"}
+    assert set(out["i18n"]) == {"en", "nl", "fr", "it", "de"}
 
     def keys(d, pre=""):
         return {pre + k for k, v in d.items() for _ in [0]} | {x for k, v in d.items() if isinstance(v, dict)
                                                                  for x in keys(v, pre + k + ".")}
-    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"]) == keys(out["i18n"]["it"])
+    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"]) == keys(out["i18n"]["it"]) == keys(out["i18n"]["de"])
 
     month = reports["month"]
-    for lang in ("en", "nl", "fr"):
+    for lang in ("en", "nl", "fr", "de"):
         c = out["cases"][lang]
         mdl = c["model"]
         assert mdl["ok"] and mdl["lang"] == lang and mdl["entry"] == "entry_9"

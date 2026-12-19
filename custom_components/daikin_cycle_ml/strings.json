@@ -1969,7 +1969,7 @@
         },
         "language": {
           "name": "Language",
-          "description": "Language of the labels (en, nl, fr, it)."
+          "description": "Language of the labels (en, nl, fr, it, de)."
         },
         "rescan": {
           "name": "Search the energy inputs again",

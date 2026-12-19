@@ -30,7 +30,7 @@ from tests.test_508_period_reports_coordinator import _mk_db
 from tests.test_547_day_expect import _day, _house
 from tests.test_547_heat_forecast import _hours, _models
 
-LANGS = ("en", "nl", "fr", "it")
+LANGS = ("en", "nl", "fr", "it", "de")
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
 

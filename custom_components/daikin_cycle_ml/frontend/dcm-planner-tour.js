@@ -66,6 +66,20 @@
         "Trova le fonti, lo stato della transizione dei blueprint e la diagnostica. Il tour non modifica le impostazioni.",
       ],
     },
+    de: {
+      badge: "Geführte Tour", title: "Planung und Steuerung kennenlernen", start: "Tour starten", skip: "Überspringen",
+      prev: "Zurück", next: "Weiter", stop: "Beenden", finish: "Fertig", progress: "Schritt {n} von {total}",
+      intro: "Sieh in den verfügbaren Registerkarten, was der Planer weiß und was er vorschlägt. Die Tour ändert nichts an der Wärmepumpe.",
+      steps: [
+        "Sieh, was die Wärmepumpe gerade tut und was der Planer vorschlägt. Ein Vorschlag ist kein Befehl.",
+        "Wähle ein Zeitfenster, um den Tarif, die verfügbare Wettervorhersage und den Grund des Vorschlags zu sehen.",
+        "Prüfe die gemessene Speichertemperatur oder -temperaturen. Daikin-Zeitplan und beobachtetes Aufheizen werden getrennt gezeigt, sofern verfügbar.",
+        "Vergleiche gemessene Kosten mit Schätzungen. Ein Vorschlag oder eine bestätigte Aktion beweist allein keine Einsparung.",
+        "Sieh, was vorgeschlagen, blockiert oder bestätigt wurde und wer die Aktion ausgeführt hat.",
+        "Öffne eine Funktion, um Modus und Einstellungen wie Zieltemperatur und Komfortspanne zu sehen, sofern unterstützt.",
+        "Finde Quellen, den Übergangsstatus der Blueprints und die Diagnose. Die Tour ändert keine Einstellungen.",
+      ],
+    },
   };
 
   function identity(card) {

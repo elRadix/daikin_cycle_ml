@@ -1846,7 +1846,7 @@
         },
         "language": {
           "name": "Lingua",
-          "description": "Lingua delle etichette (en, nl, fr, it)."
+          "description": "Lingua delle etichette (en, nl, fr, it, de)."
         },
         "rescan": {
           "name": "Cerca di nuovo gli ingressi energia",

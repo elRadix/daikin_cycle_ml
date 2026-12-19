@@ -46,6 +46,9 @@ TEXT = {
     "it": ("Consiglio curva climatica", "Imposta la curva climatica a {lo} °C con {la} °C esterni e {hi} °C con {ha} °C esterni "
            "(impostazioni locali [1-00]..[1-03]){now}. Calcolato da {d} giorni della tua casa. Solo un consiglio: non è stato cambiato nulla.",
            ", ora {clo} / {chi} °C"),
+    "de": ("Empfehlung zur Heizkurve", "Stelle die Heizkurve auf {lo} °C bei {la} °C außen und {hi} °C bei {ha} °C außen "
+           "(Vor-Ort-Einstellungen [1-00]..[1-03]){now}. Berechnet aus {d} Tagen deines Hauses. Nur eine Empfehlung: Es wurde nichts geändert.",
+           ", jetzt {clo} / {chi} °C"),
 }
 
 

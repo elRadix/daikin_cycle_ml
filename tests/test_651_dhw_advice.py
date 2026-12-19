@@ -86,7 +86,9 @@ def test_a_late_reheat_is_named(prof: dict[str, Any]) -> None:
     assert r["needed_c"] > 50 and r["reason"] == "insufficient_capacity" and r["advice"] is None
     assert "The 12:00 reheat comes 19 h before the 07:00 draw on monday: move it closer." in da.text(r, "en")
     assert "De opwarming van 12:00 komt 19 u vóór het tappen van 07:00 op maandag" in da.text(r, "nl")
-    assert "le lundi" in da.text(r, "fr") and "di lunedì" in da.text(r, "it") and da.text(r, "de") == da.text(r, "en")
+    assert "le lundi" in da.text(r, "fr") and "di lunedì" in da.text(r, "it")
+    # #1416: German names the weekday too; a language without a table falls back to English.
+    assert "am Montag" in da.text(r, "de") and da.text(r, "es") == da.text(r, "en")
 
 
 def test_reheat_from_the_series_and_none() -> None:

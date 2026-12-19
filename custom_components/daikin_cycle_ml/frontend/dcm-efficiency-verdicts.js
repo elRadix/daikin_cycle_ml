@@ -1,10 +1,10 @@
-/* Efficiency card verdict texts for dcm-efficiency-assess.js (EN / NL / FR / IT). */
+/* Efficiency card verdict texts for dcm-efficiency-assess.js (EN / NL / FR / IT / DE). */
 (function () {
   "use strict";
-
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
 
   const V = {
+    de: {},  // German texts are merged from dcm-efficiency-dyntext.js.
     en: {
       none: "No data yet.",
       trk_off_warm: "Heating is off: it is {out} °C outside, above the {off} °C where your heat pump stops heating. That is normal.",

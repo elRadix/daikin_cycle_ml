@@ -54,12 +54,18 @@ TEXT = {
            " circa {eur} € al mese",
            " Il tuo setpoint di {sp} °C può non bastare: alzalo a {need} °C.",
            " Il riscaldamento delle {reheat} arriva {h} h prima del prelievo delle {time} di {day}: avvicinalo."),
+    "de": ("Ein Speicher mit {need} °C deckt dein Warmwasser (schlechtester Tag: {day} {time}).",
+           " Dein Sollwert von {sp} °C kostet etwa {kwh} kWh pro Woche durch Wärmeverlust und niedrigeren COP{eur}.",
+           " etwa {eur} € pro Monat",
+           " Dein Sollwert von {sp} °C reicht eventuell nicht: Erhöhe ihn auf {need} °C.",
+           " Das Aufheizen um {reheat} kommt {h} h vor der Entnahme um {time} am {day}: Lege es näher daran."),
 }
 DAYS = {
     "en": WEEKDAYS,
     "nl": ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
     "fr": ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
     "it": ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"),
+    "de": ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"),
 }
 
 
@@ -217,6 +223,7 @@ def text(res: Mapping[str, Any], lang: str) -> str | None:
             "nl": "Verwacht verbruik vraagt {need:g} °C, boven het geleerde warmtepompmaximum van {cap:g} °C.",
             "fr": "La demande prévue nécessite {need:g} °C, au-dessus du maximum appris de {cap:g} °C.",
             "it": "La domanda prevista richiede {need:g} °C, oltre il massimo appreso di {cap:g} °C.",
+            "de": "Der erwartete Bedarf erfordert {need:g} °C, mehr als das erlernte Maximum von {cap:g} °C.",
         }
         out = messages.get(lang, messages["en"]).format(need=res["needed_c"], cap=res["hp_max_tank_c"])
     else:
