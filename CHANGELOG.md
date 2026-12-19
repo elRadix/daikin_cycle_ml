@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Review separately registered Onecta and ESPAltherma v2 control routes
+  as an administrator without changing the active writer (#1338, #1355).
+
 - [Automatic control by function](docs/CONTROL.md#automatic-control-by-function)
   in Planner 2.30.0. All eight native profiles can request Act independently
   of imported automations. Device writes require verified feedback. Learning

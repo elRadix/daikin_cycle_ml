@@ -331,10 +331,35 @@
     },
     "options": {
         "step": {
+      "native_pairing": {
+        "title": "Autres voies de commande",
+        "description": "Choisissez la fonction, l’entité de commande et le capteur de retour distinct. Aucun ordre n’est envoyé.",
+        "data": {
+          "route": "Fonction",
+          "target": "Entité de commande",
+          "feedback": "Capteur de retour indépendant"
+        },
+        "data_description": {
+          "route": "Choisissez la fonction exacte prise en charge par l’adaptateur.",
+          "target": "Sélectionnez l’entité qui recevrait la commande.",
+          "feedback": "Choisissez un capteur de retour distinct du même adaptateur, pas l’entité de commande."
+        }
+      },
+      "native_pairing_confirm": {
+        "title": "Confirmer le raccordement physique",
+        "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande.",
+        "data": {
+          "same_physical_pump": "J’ai vérifié la même pompe à chaleur et sa zone ou son ballon"
+        },
+        "data_description": {
+          "same_physical_pump": "Confirmez uniquement après avoir vérifié le raccordement. Cela n’autorise aucune commande."
+        }
+      },
             "init": {
                 "title": "Options de Daikin Cycle ML",
                 "description": "Choisir la partie à modifier.",
                 "menu_options": {
+          "native_pairing": "Autres voies de commande",
                     "device": "Appareil",
                     "pendulum": "Cycles courts",
                     "quality_ml": "Qualité et apprentissage",
@@ -350,6 +375,7 @@
                     "emhass": "EMHASS"
                 },
                 "menu_option_descriptions": {
+          "native_pairing": "Vérifiez une voie Onecta ou ESPAltherma v2 sans modifier la commande active.",
                     "device": "Capteurs, seuils de détection et confort",
                     "pendulum": "Cycles courts et consigne instable",
                     "quality_ml": "Seuils de notation de la qualité",
@@ -984,6 +1010,8 @@
             }
         },
         "error": {
+      "native_pairing_unverified": "DCM n’a pas pu vérifier les entités choisies et le retour actuel. Vérifiez l’adaptateur, la fonction et le capteur.",
+      "native_pairing_confirm_required": "Confirmez le raccordement avant d’enregistrer.",
             "invalid_profile": "Ces valeurs n'ont pas été enregistrées : {problem}",
             "trim_limits": "Vérifiez les pas de réglage. La température minimale de départ ne peut pas dépasser le maximum.",
             "emhass_shared_failed": "Vérifiez HTTPS, le compteur et la pompe enregistrée. Enrich nécessite un modèle appris.",
@@ -991,6 +1019,7 @@
             "emhass_failed": "Vérifiez HTTPS, le jeton, EMHASS 0.20.0 et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes."
         },
         "abort": {
+      "native_pairing_expired": "La vérification a expiré ou les entités ont changé. Recommencez.",
             "trim_unavailable": "Aucune copie P1/P2 correspondante. Consultez le réglage de confort dans Planner et vérifiez que l’automatisation et la passerelle d’origine restent accessibles et inchangées.",
             "trim_changed": "Impossible de vérifier ou d’enregistrer cette copie. Rouvrez les préférences et vérifiez les réglages actuels.",
             "emhass_changed": "Paramètres modifiés · vérifier la connexion"
@@ -2057,6 +2086,14 @@
         }
     },
     "selector": {
+    "native_pairing_route": {
+      "options": {
+        "onecta-heating_offset": "Onecta · Décalage de la loi d’eau",
+        "onecta-hot_water_boost": "Onecta · Boost eau chaude",
+        "espaltherma_v2-heating_target": "ESPAltherma v2 · Consigne d’eau départ",
+        "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Consigne eau chaude"
+      }
+    },
         "alert_kind": {
             "options": {
                 "status_summary": "Bilan quotidien",

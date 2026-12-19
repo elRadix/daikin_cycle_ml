@@ -26,6 +26,8 @@ async def test_serial_alias_is_a_veto_only(hass, tmp_path, freezer, name):
     assert await s.scan() == "competing_owner"
     assert not disabled
     devices.async_update_device(peer[1].id, serial_number="pump-52")
+    # An unconfigured entry has no registered source or serial to compare.
+    MockConfigEntry(domain=DOMAIN, data={}).add_to_hass(hass)
     s.owner.proofs.clear()
     assert await s.scan() == "qualification_required"
     s.certify()

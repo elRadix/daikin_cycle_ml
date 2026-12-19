@@ -182,14 +182,18 @@ jobs:
           ref: 8ed7e7ed3542c4f4eca81f0c420ec4e259595615
           path: releases/v1.41.1
           persist-credentials: false
-          sparse-checkout: custom_components
+          sparse-checkout: |
+            custom_components
+            blueprints/automation/daikin_cycle_ml
       - uses: actions/checkout@v4
         with:
           # Published v2.0.0-beta.8 for an in-place integration upgrade.
           ref: 5aa53fe98fbdd9562e09d137a5409fcf5c809476
           path: releases/v2.0.0-beta.8
           persist-credentials: false
-          sparse-checkout: custom_components
+          sparse-checkout: |
+            custom_components
+            blueprints/automation/daikin_cycle_ml
       - name: Boot the official image twice with the same local database
         env:
           IMAGE: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
