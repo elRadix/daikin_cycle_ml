@@ -69,15 +69,22 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     await p.setContent('<div id="c"></div>');
     await p.addScriptTag({ content: fs.readFileSync(D.file, 'utf8') });
+    await p.clock.install({time: new Date(1796999960000)});
+    await p.clock.pauseAt(new Date(1796999970000));
     out[zone] = await p.evaluate(async (zone) => {
       const El = customElements.get('dcm-native-preferences'), el = new El(), parent = document.getElementById('c');
       el.ha = { config: { time_zone: zone }, states: {}, callWS: async () => ({ ticket: 'b'.repeat(32),
         service: 'number.set_value', returning: false, expires: 1797000000,
         payload: { entity_id: 'number.heating_offset', value: 2 } }) };
+      document.body.append(el);
+      el.append(parent);
       el.entry = 'e1';
       await el.proposal(parent, 'room_start_stop', 'en');
       return parent.textContent;
     }, zone);
+    await p.clock.fastForward(30000);
+    out[zone + '_expired'] = await p.locator('#c [role="status"]').innerText();
+    out[zone + '_buttons'] = await p.locator('#c [data-answer]').count();
     out[zone + '_errors'] = errors;
     await ctx.close();
   }
@@ -97,3 +104,6 @@ def test_native_ask_expiry_uses_the_home_assistant_clock() -> None:
     # 1797000000 = 14:40 UTC = 03:40 in Auckland; the browser runs on UTC.
     assert "Answer before 03:40" in out["Pacific/Auckland"], out["Pacific/Auckland"]
     assert "Answer before 14:40" in out["UTC"], out["UTC"]
+    for zone in ("Pacific/Auckland", "UTC"):
+        assert out[zone + "_expired"].startswith("Request expired.")
+        assert out[zone + "_buttons"] == 0

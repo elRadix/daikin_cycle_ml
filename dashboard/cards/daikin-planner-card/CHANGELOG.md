@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.35.3] - Unreleased
+
+- Disable expired Ask proposals. If an answer cannot be confirmed, check
+  the current status before trying again. Never resend an answer on refresh.
+
 ## [2.35.2] - Unreleased
 
 - Keep the effective mode badge on one line on desktop and mobile.

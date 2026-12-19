@@ -15,7 +15,8 @@ All notable changes to this project are documented here. The format is based on
 
 - **v2 upgrade** — DCM blocks new commands through legacy control services and
   the public automation gate. Verify heating and hot-water schedules before
-  switching. Preserve existing settings for recovery. See [upgrade guidance](docs/CONTROL.md#existing-installations).
+  switching. An identified legacy writer can be disabled before its
+  replacement qualifies. Preserve existing settings for recovery. See [upgrade guidance](docs/CONTROL.md#existing-installations).
 
 ### Added
 

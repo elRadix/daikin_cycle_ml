@@ -44,7 +44,8 @@ to check the installed model, main zone, actuator and independent feedback.
    direction checks. Curve sync has separate model and interval gates.
 2. Reserve the actuator before a change. Recheck current data, owner and
    return budget. Resolve uncertain delivery before issuing another command.
-3. Preserve the existing configuration for recovery. Never infer control
+3. Verify local schedules before upgrading. An identified legacy writer
+   may stop before its replacement qualifies. Preserve the configuration for recovery. Never infer control
    rights from matching entity names or an imported settings copy.
 4. Keep observed comparisons separate from estimated plan savings. Report
    negative results and withhold comparisons with incomplete evidence.
