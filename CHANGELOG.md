@@ -59,6 +59,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Native Control: an imported Solar boost, Cheap-hours preheat or Smart hot
+  water automation that names its control entity is now taken over after the
+  hand-over. Before, the original was switched off but native control stayed
+  idle, because the planner rejected the function's own control entity.
+
 - Keep EVLQ hybrid entities, custom names and settings when telemetry arrives
   late at startup; report boiler demand as unknown until readings resume (#1353).
 
@@ -135,6 +140,13 @@ All notable changes to this project are documented here. The format is based on
   source in AUTO, and exclude stale composite power from COP inputs (#1314).
 - Keep stale external COP readings out of learned history and cycle averages
   even when other telemetry is current (#1316).
+
+### Tests
+
+- tests/test_upgrade_takeover.py: upgrade of an install with the Solar boost
+  blueprint in Act. Settings are kept, the original is off before the first
+  native write, and a return interrupted by a restart is finished after the
+  restart before the original runs again.
 
 ## [2.0.0-beta.8] - 2026-12-18
 
