@@ -11,6 +11,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame, _fresh, curve_difference, room_advice
 from .native_decisions import forecast, finite
+from .native_quiet import quiet_start
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN
 
 ORDER = (GUARD, HOT, ROOM, MILD, SUN, PRICE, CURVE)
@@ -100,7 +101,8 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
             return (Change(target, old, "on" if start else "off", domain),)
         return ()
     if name == MILD:
-        if (room_advice(f, (item,), now) == "turnover_risk" and domain == "select"
+        enabled = quiet_start(p, f, now) if "quiet_hours" in p else room_advice(f, (item,), now) == "turnover_risk"
+        if (enabled and domain == "select"
                 and p["method"] in ("quiet_mode", "auto") and old == p["quiet_off_option"]
                 and p["quiet_on_option"] != old):
             return (Change(target, old, p["quiet_on_option"], "select.select_option", "option"),)

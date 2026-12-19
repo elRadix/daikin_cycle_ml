@@ -310,9 +310,10 @@ jobs:
           DCM_SHARD_COUNT: ${{ needs.changes.outputs.shard_count }}
           DCM_SHARD_REVISION: ${{ github.sha }}
           DCM_SHARD_MANIFEST: ${{ runner.temp }}/ci-shard/manifest.json
+          DCM_PROFILE_SHOTS: ${{ runner.temp }}/planner-shots
           COVERAGE_FILE: ${{ runner.temp }}/ci-shard/coverage-data
         run: |
-          mkdir -p "$RUNNER_TEMP/ci-shard"
+          mkdir -p "$RUNNER_TEMP/ci-shard" "$DCM_PROFILE_SHOTS"
           python -m pytest -q -rs -p scripts.ci_skips --no-header -o addopts='' --timeout=120 \
             -n auto --dist loadfile --durations=15 -p scripts.ci_shards \
             --cov --cov-branch --cov-fail-under=0 --cov-report=
@@ -322,6 +323,15 @@ jobs:
           name: ci-coverage-shard-${{ matrix.shard }}
           path: ${{ runner.temp }}/ci-shard/
           if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && hashFiles('tests/test_planner_control_setup_mockup.py') != '' }}
+        with:
+          name: planner-fixtures-${{ matrix.shard }}
+          path: ${{ runner.temp }}/planner-shots/*.png
+          if-no-files-found: ignore
           overwrite: true
           retention-days: 7
 

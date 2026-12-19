@@ -157,6 +157,10 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             assert row["function"]["sample_age"] == 0
             assert row["function"]["report_budget"] == 100
             assert "public_key" not in row["function"]
+            sample = runtime.live.field.samples.pop(name)
+            missing = (await command("read_profiles"))["profiles"][name]["function"]
+            assert "sample_age" not in missing and "report_budget" not in missing
+            runtime.live.field.samples[name] = sample
         args = dict(feature=name, scope=row["scope"], revision=view["revision"])
         await command("authorize_function", **args, ticket="0"*32, error="stale_proposal")
         service = {ROOM:("climate","set_hvac_mode"),MILD:("select","select_option")}.get(name, ("number","set_value"))

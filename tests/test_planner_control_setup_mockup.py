@@ -254,14 +254,35 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await editor.getByText("Doel · Verwarming offset",{exact:true}).waitFor();
       if (process.env.DCM_PROFILE_SHOTS)
         await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-ask-"+width+".png"});
-      await editor.getByRole("button",{name:"Goedkeuren"}).click();
+      const choice = width === 390 ? "Weigeren" : "Goedkeuren";
+      await editor.getByRole("button",{name:choice,exact:true}).press("Enter");
       await editor.getByText("Voorgestelde ingreep",{exact:true}).waitFor();
       const asked = await p.evaluate(()=>calls.filter(m=>m.action));
       assert.deepEqual(asked.map(m=>m.action), ["read_profiles","save_profile","authorize_function","function_status",
-        "function_approve","read_profiles","function_status"]);
+        width === 390 ? "function_decline" : "function_approve","read_profiles","function_status"]);
       assert.equal(asked[1].mode,"ask");
       assert.equal(asked[4].ticket,"b".repeat(32));
       await p.getByText("‹ Alle functies",{exact:true}).click();
+      for (const language of ["en","nl","fr","it"]) {
+        await p.evaluate(({fixture,language})=>{
+          const el = document.createElement("daikin-planner-card");
+          document.body.replaceChildren(el);
+          el.setConfig({default_tab:"control",language});
+          el.hass = {...fixture,language,locale:{language},user:{id:"local",is_admin:true},
+            callWS:async m=>m.type==="frontend/get_user_data" ? {value:true} : {}};
+        }, {fixture:D.fixture,language});
+        await p.locator('[data-pc-profile="damped_lwt_comfort_trim"]').waitFor();
+        const card = p.locator("daikin-planner-card");
+        for (const tab of ["control","plan"]) {
+          if (tab==="plan") {
+            await card.locator('.tab[data-tab="plan"]').press("Enter");
+            await card.locator(".plan-page").waitFor();
+          }
+          assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),language+" "+tab);
+          if (process.env.DCM_PROFILE_SHOTS)
+            await card.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/"+tab+"-"+language+"-"+width+".png"});
+        }
+      }
       assert.deepEqual(errors,[]);
       await p.close();
     }
@@ -271,7 +292,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     proc = subprocess.run(
         ["node", "-e", script],
         input=json.dumps(data),
-        timeout=45,
+        timeout=95,
         text=True,
         capture_output=True,
         check=False,
