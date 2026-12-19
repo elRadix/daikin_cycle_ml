@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.31.0] - Unreleased
+
+- Select Ask for Comfort Trim without importing a blueprint. Approve a
+  proposed change and its ordinary return separately in Control.
+
 ## [2.30.0] - Unreleased
 
 - Request, authorize and stop automatic control by function on a new installation.

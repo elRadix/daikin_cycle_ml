@@ -275,8 +275,8 @@ class NativeRuntime:
         view, enabled = await profiles.update(self.journal, cycle, items, instances, request)
         self.schedule()
         profile = view["profiles"][FEATURE]
-        if profile["mode"] == "act" and self.status.get("mode") == "act" and self.anchor:
-            profile["effective"] = "act"
+        if profile["mode"] in ("ask", "act") and self.status.get("mode") == profile["mode"] and self.anchor:
+            profile["effective"] = profile["mode"]
         for key, info in self.function_reviews.items():
             current = view["profiles"][key]
             if info["revision"] == view["revision"]:

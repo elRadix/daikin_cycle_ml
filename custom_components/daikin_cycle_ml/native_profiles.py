@@ -179,7 +179,7 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
     values = settings["values"]
     require((settings["mode"] in ("off", "advise") or
              (not source.copy and (settings["mode"] == "act" or
-                                   (settings["mode"] == "ask" and name not in (TRIM, GUARD)))))
+                                   (settings["mode"] == "ask" and name != GUARD))))
             and type(values) is dict
             and values.keys() == fields(name).keys(), "invalid_preferences")
     domain = _ARTIFACTS[CATALOG[name]][0]
