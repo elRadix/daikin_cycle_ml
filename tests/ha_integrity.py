@@ -199,6 +199,7 @@ async def test_upgrade(hass, freezer, backend, tmp_path, monkeypatch):
             assert not c.data.cop and await c.db.async_count_cop_samples() == 16046
             assert not any(v["el"] for v in c.energy_snapshot.values())
             result.update(registered=len(states), recent=7, inputs=len(reports), daily_samples=97)
+            result["handoffs"] = await handoffs(hass, backend, directory, tmp_path)
             if PHASE == "restart":
                 result.update(await exercise(hass, entry, freezer, backend, tmp_path))
         assert await fingerprint(c.db) == before
@@ -260,3 +261,85 @@ async def exercise(hass, entry, freezer, backend, tmp_path):
     return dict(
         ticks=i + 1, upstream=device is not None, samples=len(samples), dhw_kwh=energy["dhw"]["el"]
     )
+
+
+async def handoffs(hass, backend, directory, tmp_path):
+    """Two independent HA processes share only SQLite and a simulated device snapshot."""
+    from dataclasses import replace
+    from uuid import uuid4
+
+    from tests.test_1086_fleet import CASES, CURVE, GUARD, make
+
+    generation = uuid4().hex
+    results = {}
+    for feature, (_, owner, _, _, initial, _) in CASES.items():
+        if owner != backend and not (feature == GUARD and backend == "p1p2"):
+            continue
+        for return_pending in (False, True):
+            label = feature + ("-return" if return_pending else "-apply")
+            root = directory / label
+            scratch = tmp_path / label
+            scratch.mkdir()
+            state = root / "device.json"
+            if PHASE == "upgrade":
+                root.mkdir()
+                site = await make(hass, root, feature)
+                await site.start()
+                assert await site.run(cleanup=True) == "deleting"
+                assert await site.run() == "removed"
+                assert await site.run() == "sending"
+                if return_pending:
+                    site.observe()
+                    assert await site.run() == "confirmed"
+                    assert await site.run(rollback=True) == "returning"
+                assert await site.run() == "waiting_readback"
+                assert site.history == ["disable", "remove_disabled"]
+                snapshot = dict(epoch=generation, now=site.now, counter=site.live.generation,
+                                readings=site.live.conditions.readings, original=site.original)
+                state.write_text(json.dumps(snapshot))
+                results[label] = "pending"
+                continue
+
+            # Never initialize the existing journal on the new boot. Rebuild only
+            # service doubles and profile inputs in the new HA instance.
+            previous = json.loads(state.read_text())
+            assert previous["epoch"] != generation and (root / "unit.db").is_file()
+            site = await make(hass, scratch, feature)
+            assert previous["original"] == site.original
+            site.journal = replace(site.journal, path=root / "unit.db")
+            site.now = previous["now"]
+            c = site.live.conditions
+            site.live = replace(site.live, legacy="absent", generation=previous["counter"],
+                                cleanup=True, rollback=True, conditions=replace(
+                                    c, readings=tuple(previous["readings"]),
+                                    frame=replace(c.frame, observed=site.now)))
+            assert await site.run(independent=False) == "unqualified"
+            assert await site.run(independent=True) == "waiting_readback"
+            assert not site.calls and not site.history
+
+            # Only a newer observation may reconcile the pending step. The
+            # curve changes just one point before this simulated shutdown.
+            site.now += 1
+            readings = list(initial)
+            if not return_pending:
+                if feature == CURVE:
+                    readings[0] = CASES[feature][-1][0]
+                else:
+                    readings = list(CASES[feature][-1])
+            site.live = replace(site.live, generation=site.live.generation+1, conditions=replace(
+                c, readings=tuple(readings), frame=replace(c.frame, observed=site.now)))
+            assert await site.run() == "confirmed", label
+            if not return_pending:
+                assert await site.run() == "returning"
+                site.observe()
+                assert await site.run() == "confirmed"
+            assert len(site.calls) == int(not return_pending)
+            assert site.live.conditions.readings == initial
+            assert await site.run() == "recreating"
+            assert await site.run() == "handback_pending"
+            assert await site.run() == "enabling"
+            assert await site.run() == "restored"
+            assert await site.run() == "restored"
+            assert site.history == ["recreate_disabled", "enable"]
+            results[label] = "restored"
+    return results
