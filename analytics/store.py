@@ -102,8 +102,16 @@ class Store:
             if old.get("provenance") == "manual":
                 raise ValueError(f"{snap['date']} is a manual observation; correct it by hand")
             for source in ("ha", "github"):
-                if (old.get(source) or {}).get("status") in GOOD and snap[source].get("status") not in GOOD:
-                    snap[source] = old[source]
+                before = old.get(source) or {}
+                if before.get("status") in GOOD and snap[source].get("status") not in GOOD:
+                    snap[source] = before
+                elif before.get("status") in GOOD and snap[source].get("status") == "partial":
+                    # A part that failed now but was read earlier today keeps that reading.
+                    carried = sorted(k for k in before if k not in snap[source])
+                    for key in carried:
+                        snap[source][key] = before[key]
+                    if carried:
+                        snap[source]["carried"] = carried
             snap["revisions"] = int(old.get("revisions", 1)) + 1
             snap["first_retrieved_utc"] = old.get("first_retrieved_utc", old.get("retrieved_utc"))
         else:

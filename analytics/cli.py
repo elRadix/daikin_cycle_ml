@@ -52,7 +52,7 @@ def collect(store: Store, now: dt.datetime, client: Client, gh_client: Client,
 def build(store: Store, site: Path | None, today: dt.date) -> dict[str, Any]:
     snaps = store.snapshots()
     releases = store.releases()
-    summary = summarize(snaps, store.traffic(), store.status(), releases)
+    summary = summarize(snaps, store.traffic(), store.status(), releases, today)
     write_json(store.root / "latest.json", summary)
     for name, text in tables(snaps).items():
         write_text(store.root / "tables" / name, text)
@@ -73,9 +73,6 @@ def build(store: Store, site: Path | None, today: dt.date) -> dict[str, Any]:
         write_json(data / "reports.json", reports)
         for sub in ("tables", "badges", "reports"):
             shutil.copytree(store.root / sub, data / sub, dirs_exist_ok=True)
-        write_text(site / "index.html", '<!doctype html><meta charset="utf-8"><title>DCM</title>'
-                   '<meta http-equiv="refresh" content="0; url=adoption/">'
-                   '<a href="adoption/">DCM Adoption Observatory</a>\n')
         write_text(site / ".nojekyll", "")
     return summary
 

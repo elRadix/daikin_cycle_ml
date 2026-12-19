@@ -96,5 +96,20 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # A Pages deployment replaces the whole site. Publish only when Pages is set
+      # to GitHub Actions; a site built from a branch (or none) is left alone.
+      - name: Check the Pages source
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          TYPE=$(gh api "repos/$REPO/pages" --jq .build_type 2>/dev/null || echo none)
+          echo "build_type=$TYPE" >> "$GITHUB_OUTPUT"
+          if [ "$TYPE" != workflow ]; then
+            echo "::notice::Pages source is '$TYPE', not GitHub Actions: not deploying (see docs/ADOPTION.md)."
+          fi
       - id: deployment
+        if: steps.pages.outputs.build_type == 'workflow'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e  # v4.0.5

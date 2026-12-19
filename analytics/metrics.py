@@ -166,8 +166,15 @@ def github_series(snaps: list[dict[str, Any]]) -> list[dict[str, Any]]:
         out.append({"date": snap["date"], "stars": gh["stars"], "forks": gh.get("forks"),
                     "open_issues": gh.get("open_issues"), "closed_issues": gh.get("closed_issues"),
                     "contributors": (gh.get("contributors") or {}).get("humans"),
-                    "downloads": sum((gh.get("assets") or {}).values()), "assets": gh.get("assets") or {}})
+                    # No release data this run: unknown, never zero.
+                    "downloads": sum(gh["assets"].values()) if isinstance(gh.get("assets"), dict) else None,
+                    "assets": gh["assets"] if isinstance(gh.get("assets"), dict) else None})
     return out
+
+
+def last_valid(series: list[dict[str, Any]], key: str, count: int = 1) -> list[dict[str, Any]]:
+    """The newest `count` points that have a value for `key` (gaps are skipped, not zero)."""
+    return [p for p in series if p.get(key) is not None][-count:]
 
 
 def download_delta(prev: dict[str, int], cur: dict[str, int]) -> dict[str, Any]:
@@ -184,20 +191,38 @@ def download_delta(prev: dict[str, int], cur: dict[str, int]) -> dict[str, Any]:
     return {"delta": delta, "resets": resets, "deleted": sorted(set(prev) - set(cur))}
 
 
-def traffic_summary(traffic: dict[str, Any], days: int = 14) -> dict[str, Any] | None:
-    """Totals of daily counts; uniques are never summed (people repeat across days)."""
+def downloads_since(gh: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Downloads between the two newest snapshots that both have release data."""
+    pair = last_valid(gh, "assets", 2)
+    if len(pair) < 2:
+        return None
+    return {"from": pair[0]["date"], "to": pair[1]["date"], **download_delta(pair[0]["assets"], pair[1]["assets"])}
+
+
+def traffic_summary(traffic: dict[str, Any], today: dt.date | None, days: int = 14) -> dict[str, Any] | None:
+    """Totals of daily counts with the real date range; uniques are never summed.
+
+    `current` is False when no stored day falls in the last `days` days (traffic
+    API failing or not configured any more): the stored figures are then shown
+    with their own dates, never as "the last 14 days".
+    """
     if not traffic:
         return None
     out = {}
     for kind, rows in traffic.items():
-        dates = sorted(rows)[-days:]
-        out[kind] = {"days": len(dates), "count": sum(rows[d]["count"] for d in dates),
-                     "uniques_max_day": max((rows[d]["uniques"] for d in dates), default=0)}
-    return out
+        stored = sorted(rows)
+        window = [d for d in stored if today is not None and (today - day(d)).days < days]
+        dates = window or stored[-days:]
+        if not dates:
+            continue
+        out[kind] = {"from": dates[0], "to": dates[-1], "days": len(dates), "current": bool(window),
+                     "count": sum(rows[d]["count"] for d in dates),
+                     "uniques_max_day": max(rows[d]["uniques"] for d in dates)}
+    return out or None
 
 
 def summarize(snaps: list[dict[str, Any]], traffic: dict[str, Any], status: dict[str, Any],
-              releases: dict[str, Any]) -> dict[str, Any]:
+              releases: dict[str, Any], today: dt.date | None = None) -> dict[str, Any]:
     series = ha_series(snaps)
     last = series[-1] if series else None
     stable_rel, beta_rel = latest_release(releases, False), latest_release(releases, True)
@@ -225,7 +250,9 @@ def summarize(snaps: list[dict[str, Any]], traffic: dict[str, Any], status: dict
             "latest": gh[-1] if gh else None,
             "stars_7d": change(gh, 7, "stars"), "stars_30d": change(gh, 30, "stars"),
             "forks_30d": change([g for g in gh if g["forks"] is not None], 30, "forks"),
-            "downloads_delta": download_delta(gh[-2]["assets"], gh[-1]["assets"]) if len(gh) > 1 else None},
-        "traffic": traffic_summary(traffic),
+            "downloads": next(({"date": p["date"], "total": p["downloads"]}
+                               for p in last_valid(gh, "downloads")), None),
+            "downloads_delta": downloads_since(gh)},
+        "traffic": traffic_summary(traffic, today or (day(snaps[-1]["date"]) if snaps else None)),
         "status": status,
     }

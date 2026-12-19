@@ -227,14 +227,22 @@
     const box = byId("github");
     const g = s.github.latest;
     if (!g) { box.append(el("p", {}, "No data.")); return; }
+    // Missing release data is unknown, never zero: show the last valid total with its date.
+    const dl = s.github.downloads;
+    const downloads = !dl ? "n/a" : (dl.date === g.date ? String(dl.total) : dl.total + " (on " + dl.date + ")");
     box.append(table(["Stars", "7 days", "Forks", "Open issues", "Closed issues", "Contributors", "Release downloads"],
-      [[g.stars, signed(s.github.stars_7d), g.forks, g.open_issues, g.closed_issues, g.contributors, g.downloads]], [0, 2, 3, 4, 5, 6]));
+      [[g.stars, signed(s.github.stars_7d), g.forks, g.open_issues, g.closed_issues, g.contributors, downloads]], [0, 2, 3, 4, 5, 6]));
+    const d = s.github.downloads_delta;
+    if (d) box.append(el("p", { class: "note" }, "Downloads " + d.from + " → " + d.to + ": +" + d.delta +
+      (d.resets.length ? " (" + d.resets.length + " counter reset)" : "")));
     const chart = el("div", { class: "chart" });
     box.append(chart);
     lineChart(chart, history.github, ["stars"], [], { label: "Stars over time" });
     if (s.traffic) {
-      const rows = Object.entries(s.traffic).map(([k, v]) => [k, v.days, v.count, v.uniques_max_day]);
-      box.append(table(["Traffic (last 14 days)", "Days", "Total", "Max uniques in a day"], rows, [1, 2, 3]));
+      // Real date range; stored figures are never labelled as the last 14 days.
+      const rows = Object.entries(s.traffic).map(([k, v]) => [k, v.from + " – " + v.to + (v.current ? "" : " (stored, not current)"),
+        v.days, v.count, v.uniques_max_day]);
+      box.append(table(["Traffic", "Dates", "Days", "Total", "Max uniques in a day"], rows, [2, 3, 4]));
     } else {
       box.append(el("p", { class: "note" }, "Traffic is not configured."));
     }

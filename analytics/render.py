@@ -70,7 +70,7 @@ def _csv(header: list[str], rows: list[list[Any]]) -> str:
     writer.writerow(header)
     for row in rows:
         # A leading = + - @ would run as a formula in a spreadsheet.
-        writer.writerow(["'" + c if isinstance(c, str) and c[:1] in "=+-@" else c for c in row])
+        writer.writerow(["'" + c if isinstance(c, str) and c and c[0] in "=+-@" else c for c in row])
     return buf.getvalue()
 
 
@@ -93,7 +93,8 @@ def tables(snaps: list[dict[str, Any]]) -> dict[str, str]:
         if "stars" in gh:
             gh_rows.append([snap["date"], gh["stars"], gh.get("forks"), gh.get("open_issues"),
                             gh.get("closed_issues"), (gh.get("contributors") or {}).get("humans"),
-                            gh.get("release_count"), sum((gh.get("assets") or {}).values())])
+                            gh.get("release_count"),
+                            sum(gh["assets"].values()) if isinstance(gh.get("assets"), dict) else ""])
     github = _csv(["date", "stars", "forks", "open_issues", "closed_issues", "contributors", "releases",
                    "downloads"], gh_rows)
     return {"history.csv": history, "versions.csv": versions, "ecosystem.csv": ecosystem, "github.csv": github}
@@ -106,7 +107,8 @@ def history_json(snaps: list[dict[str, Any]], releases: dict[str, Any]) -> dict[
         "ecosystem": [{"date": s["date"], "cohort": (s.get("ha") or {}).get("cohort", {})}
                       for s in snaps if (s.get("ha") or {}).get("cohort")],
         "github": [{"date": s["date"], "stars": s["github"]["stars"], "forks": s["github"].get("forks"),
-                    "downloads": sum((s["github"].get("assets") or {}).values())}
+                    "downloads": sum(s["github"]["assets"].values())
+                    if isinstance(s["github"].get("assets"), dict) else None}
                    for s in snaps if "stars" in (s.get("github") or {})],
         "releases": sorted(({"tag": r["tag"], "published": str(r["published_utc"])[:10],
                              "prerelease": bool(r.get("prerelease"))}
@@ -155,9 +157,12 @@ def weekly_report(snaps: list[dict[str, Any]], summary: dict[str, Any],
     lines += ["", "## GitHub engagement", ""]
     latest = summary["github"]["latest"]
     if latest:
+        dl = summary["github"]["downloads"]
+        downloads = "n/a" if dl is None else (
+            str(dl["total"]) if dl["date"] == latest["date"] else f"{dl['total']} (on {dl['date']})")
         lines.append(f"- Stars {latest['stars']} (7 days {_signed(summary['github']['stars_7d'])}), "
                      f"forks {latest['forks']}, open issues {latest['open_issues']}, "
-                     f"release downloads {latest['downloads']}")
+                     f"release downloads {downloads}")
         lines.append("- Stars, downloads and clones are engagement, not installations.")
     else:
         lines.append("- Not available.")

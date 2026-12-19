@@ -100,6 +100,12 @@ actions are pinned to a commit.
 ## One-time setup (maintainer)
 
 1. Settings -> Pages -> Build and deployment -> Source: **GitHub Actions**.
+   A Pages deployment replaces the whole site of the repository. The
+   workflow deploys only when the source is GitHub Actions and publishes the
+   dashboard under `/adoption/` without anything at the site root. If the
+   repository later gets another Pages site, publish both from one
+   deployment or move the dashboard; until then the workflow skips the
+   deployment with a notice.
 2. Optional traffic: create a fine-grained token for this repository only
    with **Administration: read-only**, and save it as the repository secret
    `ADOPTION_TRAFFIC_TOKEN`. Without it everything else works.

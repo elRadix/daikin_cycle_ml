@@ -158,11 +158,13 @@ def test_github_downloads_and_traffic_are_never_installations():
     assert metrics.download_delta({"1": 5, "2": 3, "3": 1}, {"1": 7, "2": 1, "4": 2}) == {
         "delta": 4, "resets": ["2"], "deleted": ["3"]}
     t = {"views": {"2026-01-0%d" % d: {"count": 2, "uniques": d} for d in range(1, 4)}}
-    assert metrics.traffic_summary(t) == {"views": {"days": 3, "count": 6, "uniques_max_day": 3}}
-    assert metrics.traffic_summary({}) is None
+    assert metrics.traffic_summary(t, dt.date(2026, 1, 3)) == {"views": {
+        "from": "2026-01-01", "to": "2026-01-03", "days": 3, "current": True, "count": 6, "uniques_max_day": 3}}
+    assert metrics.traffic_summary({}, None) is None and metrics.traffic_summary({"views": {}}, None) is None
     s = days("2026-01-01", [10, 11], stars=5, forks=1, assets={"1": 3})
     summary = metrics.summarize(s, {}, {}, {})
-    assert summary["github"]["downloads_delta"] == {"delta": 0, "resets": [], "deleted": []}
+    assert summary["github"]["downloads_delta"] == {"from": "2026-01-01", "to": "2026-01-02",
+                                                    "delta": 0, "resets": [], "deleted": []}
     assert summary["github"]["latest"]["downloads"] == 3
 
 
@@ -218,7 +220,8 @@ def test_build_writes_outputs_and_a_deterministic_site(tmp_path):
     names = {str(p) for p in first}
     assert {"adoption/index.html", "adoption/app.js", "adoption/data/summary.json", "adoption/data/history.json",
             "adoption/data/tables/history.csv", "adoption/data/badges/installs.svg",
-            "adoption/data/reports/2026-W51.md", "index.html", ".nojekyll"} <= names
+            "adoption/data/reports/2026-W51.md", ".nojekyll"} <= names
+    assert "index.html" not in names  # nothing at the site root: a Pages deploy must not claim it
     assert json.loads(first[Path("adoption/data/reports.json")]) == ["2026-W51"]
     assert "tok" not in "".join(v.decode(errors="ignore") for v in first.values())
 
@@ -280,3 +283,51 @@ def test_analytics_stays_outside_the_integration():
     for path in integration.rglob("*.py"):
         assert "analytics" not in re.findall(r"^\s*(?:from|import)\s+([\w.]+)", path.read_text(), re.M), path
     assert all(len(p.read_text().splitlines()) < 500 for p in (ROOT / "analytics").rglob("*.py"))
+
+
+def test_missing_release_data_is_unknown_not_zero():
+    """100 -> no release data -> 105 is +5 since the last valid reading, not 100 -> 0 -> +105."""
+    s = [snap("2026-03-01", 10, stars=5, assets={"1": 100}),
+         snap("2026-03-02", 10, stars=6, errors={"releases": "http_error"}),
+         snap("2026-03-03", 10, stars=7, assets={"1": 105})]
+    gh = metrics.github_series(s)
+    assert [g["downloads"] for g in gh] == [100, None, 105]
+    summary = metrics.summarize(s, {}, {}, {})
+    assert summary["github"]["downloads_delta"] == {"from": "2026-03-01", "to": "2026-03-03",
+                                                    "delta": 5, "resets": [], "deleted": []}
+    gap = metrics.summarize(s[:2], {}, {}, {})
+    assert gap["github"]["latest"]["downloads"] is None and gap["github"]["downloads_delta"] is None
+    assert gap["github"]["downloads"] == {"date": "2026-03-01", "total": 100}
+    assert render.tables(s)["github.csv"].splitlines()[2].endswith(",")
+    assert [g["downloads"] for g in render.history_json(s, {})["github"]] == [100, None, 105]
+    _, text = render.weekly_report(s[:2], gap, {}, dt.date(2026, 3, 2))
+    assert "release downloads 100 (on 2026-03-01)" in text
+
+
+def test_stored_traffic_is_never_shown_as_the_last_14_days():
+    rows = {"2026-01-0%d" % d: {"count": 5, "uniques": d} for d in range(1, 6)}
+    old = metrics.traffic_summary({"views": rows}, dt.date(2026, 3, 1))["views"]
+    assert old == {"from": "2026-01-01", "to": "2026-01-05", "days": 5, "current": False,
+                   "count": 25, "uniques_max_day": 5}
+    rows["2026-02-25"] = {"count": 7, "uniques": 1}
+    now = metrics.traffic_summary({"views": rows}, dt.date(2026, 3, 1))["views"]
+    assert (now["from"], now["to"], now["days"], now["count"], now["current"]) == (
+        "2026-02-25", "2026-02-25", 1, 7, True)
+    js = (ROOT / "analytics" / "site" / "app.js").read_text()
+    assert '"Traffic (last 14 days)"' not in js and "(stored, not current)" in js
+
+
+def test_a_partial_rerun_keeps_parts_read_earlier_the_same_day(tmp_path):
+    store, first = run(tmp_path)
+    url = f"{API}/repos/{REPO}/releases?per_page=100"
+    store, saved = run(tmp_path, gh=gh_routes(**{url: http_error(url, 502)}))
+    assert saved["github"]["status"] == "partial" and saved["github"]["errors"] == {"releases": "http_error"}
+    assert saved["github"]["assets"] == first["github"]["assets"] and "assets" in saved["github"]["carried"]
+
+
+def test_deploy_only_when_pages_uses_github_actions():
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "adoption-analytics.yml").read_text())
+    steps = wf["jobs"]["deploy"]["steps"]
+    check, deploy = steps[0], steps[-1]
+    assert "repos/$REPO/pages" in check["run"] and ".build_type" in check["run"]
+    assert deploy["if"] == "steps.pages.outputs.build_type == 'workflow'"
