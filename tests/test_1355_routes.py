@@ -68,14 +68,7 @@ async def standalone_site(hass, tmp_path, name, role, mode):
     return site
 
 
-@pytest.mark.parametrize("timeout", [None, "sending", "returning", "native"], ids=["confirmed", "lost-command-readback", "lost-return-readback", "native-profile"])
-@pytest.mark.parametrize("mode", ["ask", "act"])
-@pytest.mark.parametrize("name,backend,role", ROUTES)
-async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
-    settings = {"control_mode":role} if name == ROOM else {}
-    standalone = timeout == "native" or (name == CURVE and mode == "ask")
-    s = (await standalone_site(hass, tmp_path, name, role, mode) if standalone else
-         await make(hass, tmp_path, name, mode=mode, settings=settings, move=role == "schedule"))
+def route_conditions(s, name, backend, role):
     c = replace(s.live.conditions, backend=backend, role=role)
     if name == ROOM and role == "switch":
         c = replace(c, targets=("switch.hp",), readings=("on",))
@@ -88,6 +81,18 @@ async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
         c = replace(c, targets=("climate.hp",), readings=(20 if room else 0,),
                     slot=replace(c.slot, backend=backend, role=role, bridge_budget=100, current=20 if room else 0,
                                  minimum=15 if room else -10, maximum=26 if room else 10))
+    return c
+
+
+@pytest.mark.parametrize("timeout", [None, "sending", "returning", "native"], ids=["confirmed", "lost-command-readback", "lost-return-readback", "native-profile"])
+@pytest.mark.parametrize("mode", ["ask", "act"])
+@pytest.mark.parametrize("name,backend,role", ROUTES)
+async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
+    settings = {"control_mode":role} if name == ROOM else {}
+    standalone = timeout == "native" or (name == CURVE and mode == "ask")
+    s = (await standalone_site(hass, tmp_path, name, role, mode) if standalone else
+         await make(hass, tmp_path, name, mode=mode, settings=settings, move=role == "schedule"))
+    c = route_conditions(s, name, backend, role)
     if standalone and name == ROOM and role == "switch":
         # A fresh climate profile cannot silently acquire a switch route.
         assert not supported(s.item, c)
