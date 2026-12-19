@@ -51,4 +51,5 @@ docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
 # simulated routes must work without the solver or a mounted replay file.
 docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
   -e HOME=/tmp -e TZ=UTC -v "$PWD:/work:ro" -w /work dcm-nco-replay \
-  python -B -m tests.run_nco_acceptance tests/test_1338_native_pairing.py tests/test_1086_field_recovery.py
+  python -B -m tests.run_nco_acceptance tests/test_1338_native_pairing.py tests/test_1086_field_recovery.py \
+    tests/test_1047_reference_ratings.py

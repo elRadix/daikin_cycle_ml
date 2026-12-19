@@ -11,9 +11,14 @@ class Evidence:
         self.selected = set()
         self.passed = set()
         self.skipped = set()
+        self.routes = {}
 
     def pytest_collection_finish(self, session):
         self.selected = {item.nodeid for item in session.items}
+        for item in session.items:
+            if item.nodeid.startswith("tests/test_1355_routes.py::test_route["):
+                self.routes[item.nodeid] = tuple(item.callspec.params[key] for key in
+                                                 ("name", "backend", "role", "mode", "timeout"))
 
     def pytest_runtest_logreport(self, report):
         if report.skipped:
@@ -35,7 +40,15 @@ def main():
     if code:
         return code
     missing = evidence.selected - evidence.passed
-    routes = sum(key.startswith("tests/test_1355_routes.py::test_route[") for key in evidence.passed)
+    from tests.test_1355_routes import ROUTES
+
+    required = {(*route, mode, scenario) for route in ROUTES for mode in ("ask", "act")
+                for scenario in (None, "sending", "returning", "native")}
+    observed = {case for key, case in evidence.routes.items() if key in evidence.passed}
+    routes = len(observed)
+    if required - observed:
+        print("Missing route scenarios", sorted(map(str, required - observed)))
+        return 1
     print("Simulated acceptance", len(evidence.passed), "passed,", routes, "route cases")
     if missing or evidence.skipped or routes < 144:
         print("Incomplete acceptance", sorted(missing | evidence.skipped))
