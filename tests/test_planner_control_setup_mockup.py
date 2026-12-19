@@ -71,7 +71,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
             return {functionAct:1,revision:7,profiles:{[window.feature]:{
               fields:{}, values:{}, source:"native", scope:"current", eligibility:"verified_settings",
               mode, effective:enrolled ? mode : "advise", enrolled,
-              function:{targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
+              function:{backend:"onecta",sample_age:8,report_budget:72,targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
                         state:!enrolled ? "awaiting_consent" : mode === "ask" ? "ask_pending" : "monitoring"}
             }}};
           }
@@ -221,6 +221,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
         await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
         await editor.getByText("Doel · number.heating_offset",{exact:true}).waitFor();
+        await editor.getByText("Leeftijd toestelmeting bij vernieuwen · 8 s",{exact:true}).waitFor();
+        await editor.getByText("Gemeld schrijfbudget · 72",{exact:true}).waitFor();
         if (feature === "solar_boost" && process.env.DCM_PROFILE_SHOTS)
           await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-act-"+width+".png"});
         await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();

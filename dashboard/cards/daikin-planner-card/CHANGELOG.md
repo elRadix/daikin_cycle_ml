@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.32.0] - Unreleased
+
+- Show the paired adapter, last report age at refresh and reported write budget
+  in Control. Explain gateway setup, fixed rates, quiet hours and recovery.
+
 ## [2.31.0] - Unreleased
 
 - Select Ask for Comfort Trim without importing a blueprint. Approve a

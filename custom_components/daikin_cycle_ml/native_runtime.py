@@ -282,6 +282,13 @@ class NativeRuntime:
             if info["revision"] == view["revision"]:
                 current["function"] = dict(info, state=self.status.get("functions", {}).get(key))
                 current["effective"] = native_enrollment.mode(current, current["function"]["state"])
+                route = self.live.routes.get(key)
+                if route:
+                    current["function"].update(backend=route.backend, targets=route.targets, sensors=route.sensors)
+                    sample = self.live.field.samples.get(key)
+                    if sample and sample.report.authority.binding == route.binding:
+                        current["function"].update(sample_age=int(time.time()-sample.report.measured),
+                                                   report_budget=sample.report.reserve)
         view["functionAct"] = 1
         view["ownership"] = native_notice.ownership(self.status)
         view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}

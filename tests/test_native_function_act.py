@@ -152,6 +152,11 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         view = await command("read_profiles")
         row = view["profiles"][name]
         assert row["effective"] == "advise"
+        if name != GUARD:
+            assert row["function"]["backend"] == backend
+            assert row["function"]["sample_age"] == 0
+            assert row["function"]["report_budget"] == 100
+            assert "public_key" not in row["function"]
         args = dict(feature=name, scope=row["scope"], revision=view["revision"])
         await command("authorize_function", **args, ticket="0"*32, error="stale_proposal")
         service = {ROOM:("climate","set_hvac_mode"),MILD:("select","select_option")}.get(name, ("number","set_value"))

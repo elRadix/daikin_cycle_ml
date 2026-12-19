@@ -74,7 +74,7 @@ does not authorize Act. A verified return ends that one adjustment.
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
 | Smart hot water | Moves a supported Onecta schedule or runs a bounded boost | Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
 | Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
-| Cheap-hours preheat | Applies the eligible price window and returns at its end | Dynamic prices, measured house plan and comfort checks |
+| Cheap-hours preheat | Shifts heating within an eligible window and returns at its end | Dynamic prices or a separately qualified fixed-rate efficiency window, measured house plan and comfort checks |
 | Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 split hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
 
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
@@ -84,6 +84,15 @@ observes the signed route. The profile stays in advice mode. DCM checks the
 backtest and at least 14 days of observations, including a proposed adjustment
 whose direction persists 30–60 minutes later. A different route or settings
 restart that observation window. Curve sync has separate hardware checks.
+
+With a **fixed tariff**, use Efficient Heating Timing only when both plans
+agree. The entire window must fit a fresh, feasible heat-arrival comparison
+with measured COP and a predicted reduction in electricity use. Flat rates
+provide no cheaper-hour evidence. Changing tariff type ends the previous
+authority for new adjustments. Stop, verify the return and qualify the new basis.
+
+The reported budget is the device report snapshot at refresh. The backend
+rechecks freshness and available reserve before dispatch.
 
 **One owner per setting.** Comfort Trim reserves the installation during its
 mandate. Stop it and verify any return before switching to another equipment
