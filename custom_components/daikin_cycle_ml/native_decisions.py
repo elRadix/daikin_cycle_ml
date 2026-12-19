@@ -66,6 +66,8 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             out["curve_differences"] = list(differences)
     if hybrid.get("cheaper") in ("heat_pump", "boiler") and hybrid.get("eta_source") == "measured":
         out["lower_cost_source"] = hybrid["cheaper"]
+    if day.get("defrost_outlook"):
+        out["defrost_outlook"] = day["defrost_outlook"]
     candidates: list[str] = []
     if HOT in choices:
         hot = dict(choices[HOT].inputs)
