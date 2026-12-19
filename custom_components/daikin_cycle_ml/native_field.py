@@ -59,6 +59,7 @@ class Report:
     measured: float = 0
     drills: tuple[tuple[str, float], ...] = ()
     boost_limit_c: float | None = None
+    meter_windows: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
