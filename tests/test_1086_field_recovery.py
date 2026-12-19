@@ -370,3 +370,41 @@ async def test_field_to_first_verified_adjustment(hass, tmp_path, freezer, name)
     send(3)
     assert await s.scan() == "confirmed"
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("operation,prior,after", [
+    ("disable", "enabled", "disabled"),
+    ("remove_disabled", "disabled", "absent"),
+    ("recreate_disabled", "absent", "disabled"),
+    ("enable", "disabled", "enabled"),
+])
+async def test_two_editors_one_revision(hass, tmp_path, freezer, operation, prior, after):
+    """Both readers see the same version before the owner admits the first edit."""
+    import asyncio
+
+    barrier = asyncio.Barrier(2)
+    attempts = []
+
+    class ContendedOwner(Owner):
+        async def compare_and_apply(self, expected, action, original, transaction):
+            attempts.append((expected, transaction))
+            await asyncio.wait_for(barrier.wait(), timeout=5)
+            if self.doc != expected:
+                raise Blocked("stale_revision")
+            await super().compare_and_apply(expected, action, original, transaction)
+
+    s = await site(hass, tmp_path, freezer)
+    owner = ContendedOwner(s)
+    owner.doc = replace(owner.doc, state=prior, config="" if prior == "absent" else owner.doc.config)
+    if prior == "absent":
+        hass.states.async_remove(s.item.instance)
+    results = await asyncio.gather(owner.editor.apply(operation), replace(owner.editor).apply(operation),
+                                   return_exceptions=True)
+    assert results.count(None) == 1
+    refused, = (r for r in results if r is not None)
+    assert isinstance(refused, Blocked) and str(refused) == "stale_revision"
+    assert len(attempts) == 2 and attempts[0] == attempts[1]
+    assert owner.operations == [attempts[0][1]]
+    assert owner.doc.revision == "1" and owner.editor.snapshot().state == after
+    assert owner.doc.config == ("" if after == "absent" else encode(s.original))
+    assert not s.calls

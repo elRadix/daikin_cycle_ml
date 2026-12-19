@@ -286,8 +286,9 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           el.setConfig({default_tab:"control",language});
           Object.assign(fixture.states[control].attributes.native_control,{
             requested_modes:{solar_boost:"act"},function_modes:{solar_boost:"advise",cheap_hours_preheat:"ask"},
-            functions:{solar_boost:"resource_in_use",mild_weather_turnover_guard:"forecast_conflict",
-              learning_phase_guard:"learning_paused",p1p2_curve_sync:"p1p2_capability_unverified"},migration_phases:{smart_hot_water:"recovery",
+            functions:{solar_boost:"resource_in_use",smart_hot_water:innerWidth>600?"manual_takeover":"recovery_required",
+              mild_weather_turnover_guard:"forecast_conflict",
+              learning_phase_guard:"learning_paused",p1p2_curve_sync:"p1p2_capability_unverified"},migration_phases:{smart_hot_water:innerWidth>600?"held":"recovery",
               cheap_hours_preheat:"readback_pending",room_temp_climate_start_stop:"return_pending"}
           });
           el.hass = {...fixture,language,locale:{language},user:{id:"local",is_admin:true},
@@ -299,7 +300,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         for (const code of [2,3,4,5,11,14,15]) {
           const note = card.locator('[data-pc-next-check="'+code+'"]');
           assert(await note.isVisible(), language+" "+code);
-          assert.doesNotMatch(await note.innerText(), /undefined|resource_in_use|readback_pending|forecast_conflict|learning_paused|capability_unverified/);
+          assert.doesNotMatch(await note.innerText(), /undefined|manual_takeover|recovery_required|resource_in_use|readback_pending|forecast_conflict|learning_paused|capability_unverified/);
         }
         assert.equal(await card.locator('[data-pc-feature="cheap_hours_preheat"] [data-native-mode="ask"]').count(),1);
         const badge = card.locator('.pc-setup-title [data-pc-mode="ask"]');
