@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.33.0] - Unreleased
+
+- Show estimated heating cost, heat pump output, weighted COP, hot water
+  demand and comfort limits for remaining modeled slots. Missing estimates
+  stay unavailable. Selected hours show the share of comparable heating
+  cycles with defrost when the local forecast passes validation.
+
 ## [2.32.0] - Unreleased
 
 - Show the paired adapter, last report age at refresh and reported write budget

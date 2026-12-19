@@ -29,11 +29,17 @@ def test_planner_setup_and_friendly_profile():
     fixture["states"][CONTROL]["attributes"]["blueprints"]["automation.smart_water"]["enabled"] = True
     # The Control fixture alone has no hourly rows and would render the stale fallback.
     plan = fixture["states"][PLAN]["attributes"]
+    fixture["config"] = {"currency": "EUR", "time_zone": "UTC"}
+    start = 1797292800  # 15 December 2026, UTC
+    plan.update(start=start, end=start+86400, now=start+28800, ts=start+28800)
+    plan["house"] = {"target_c": 20.5, "band_k": [.5, 1]}
+    plan["estimates"] = {"cop": 3.75, "heating_cost": 2.85, "heat_kwh": 44.5, "dhw_kwh": 4.2}
     hours = [plan["start"] + 3600*i for i in range(24)]
     plan["price"] = [dict(ts=ts, v=.24) for ts in hours]
     plan["solar"] = [dict(ts=ts, kw=max(0, 3-abs(i-12)*.6)) for i, ts in enumerate(hours)]
     plan["t_out"] = [dict(ts=ts, v=6, src="forecast") for ts in hours]
-    plan["actions"] = [dict(kind="preheat", start=hours[10], end=hours[12])]
+    plan["actions"] = [dict(kind="preheat", start=hours[10], end=hours[12]),
+                       dict(kind="dhw_reheat", start=hours[13], end=hours[14], planned=hours[13], moved=False)]
     data = {
         "now": plan["now"],
         "files": [str(card.FRONT / name) for name in [*card.FILES, "dcm-native-commission.js"]],
