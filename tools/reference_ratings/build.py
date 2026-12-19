@@ -111,7 +111,7 @@ def build() -> dict[str, Any]:
     mapping = json.loads((HERE / "model_map.json").read_text(encoding="utf-8"))
     q_index = {_quarantine_key(q): q["reason"] for q in quarantine}
     merged: dict[tuple[Any, ...], dict[str, Any]] = {}
-    for path in sorted((HERE / "data").glob("*.csv")):
+    for path in sorted((HERE / "transcriptions").glob("*.csv")):
         with path.open(encoding="utf-8") as fh:
             for n, row in enumerate(csv.DictReader(fh), 2):
                 where = f"{path.name}:{n}"

@@ -7,7 +7,7 @@ from the files in this folder and is never edited by hand.
 | File | Content |
 |---|---|
 | `sources.json` | Every document: title, number, URL, PDF date, sha256, retrieval date, extraction method |
-| `data/<source>.csv` | One row per published cell, as printed (page, table, condition, values) |
+| `transcriptions/<source>.csv` | One row per published cell, as printed (page, table, condition, values) |
 | `catalogue_map.py` | Column map of the catalogue's "Max." tables |
 | `transcribe_eeden17.py` | Visual transcription of EEDEN17 (no readable text layer) |
 | `quarantine.json` | Cells kept but never used, with the reason |

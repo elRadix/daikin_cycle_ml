@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EEDEN17 (EBLQ-CV3 data book) -> data/daikin_eeden17_eblq.csv (#1047).
+"""EEDEN17 (EBLQ-CV3 data book) -> transcriptions/daikin_eeden17_eblq.csv (#1047).
 
 The certification page (PDF 19, printed 17) has no readable text layer:
 the values below were read from a 400 dpi render of the page. The
@@ -63,7 +63,7 @@ for (pdf, printed, app, wtol), conds in SEAS.items():
                              t_out_db=float(db), t_out_wb=float(wb) if wb else "", t_lwc=wtol if cond == "TOL" else "",
                              capacity_kw=pdh, cop=copd,
                              note="; ".join(x for x in (note, "WTOL printed" if cond == "TOL" else "leaving water temperature not printed for this condition") if x)))
-out = Path(__file__).resolve().parent / 'data' / 'daikin_eeden17_eblq.csv'
+out = Path(__file__).resolve().parent / 'transcriptions' / 'daikin_eeden17_eblq.csv'
 with open(out, 'w', newline='', encoding='utf-8') as fh:
     w = csv.DictWriter(fh, fieldnames=COLUMNS, lineterminator='\n')
     w.writeheader()

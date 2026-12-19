@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manufacturer rating tables -> tools/reference_ratings/data/*.csv (#1047).
+"""Manufacturer rating tables -> tools/reference_ratings/transcriptions/*.csv (#1047).
 
 Reads the text layer of the Daikin documents listed in sources.json with
 ``pdftotext -layout`` and writes one CSV per source. It never invents a
@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DATA = HERE / "data"
+DATA = HERE / "transcriptions"
 COLUMNS = (
     "source", "pdf_page", "printed_page", "table", "model", "indoor", "mode", "regime",
     "standard", "condition", "application", "t_out_db", "t_out_wb", "t_ewc", "t_ewc_note", "t_lwc",

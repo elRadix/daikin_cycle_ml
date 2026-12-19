@@ -72,8 +72,10 @@ def test_coverage_report_matches_issue_baseline_and_counts():
 
 
 def test_every_csv_row_reaches_the_bundled_file(raw):
+    # one transcription per source; a missing file (e.g. ignored by git) fails here
+    assert {p.stem for p in (TOOLS / "transcriptions").glob("*.csv")} == set(raw["sources"])
     rows = 0
-    for path in sorted((TOOLS / "data").glob("*.csv")):
+    for path in sorted((TOOLS / "transcriptions").glob("*.csv")):
         with path.open(encoding="utf-8") as fh:
             rows += sum(1 for _ in csv.DictReader(fh))
     # Two EBLQ rows repeat the same rating under another programme (merged).
