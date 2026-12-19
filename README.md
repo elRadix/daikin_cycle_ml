@@ -86,6 +86,10 @@ No blueprint import is needed. Equipment changes require independent device
 feedback, a qualified route and explicit administrator authorization.
 If a function is blocked, check your heat pump’s own schedule.
 
+**Upgrading from v1?** Back up Home Assistant and check the local heating
+and hot-water schedules first. Legacy control can stop before a native
+function is ready. An automation marked **On** can still be blocked.
+
 [Check function and adapter compatibility](docs/roadmap/NC_CAPABILITY_MATRIX.md) · [Follow a Comfort Trim adjustment and return](docs/CONTROL.md) · [Upgrading an existing installation](docs/CONTROL.md#existing-installations)
 
 **Already use EMHASS?** [Connect your household plan](docs/EMHASS_BRIDGE.md)

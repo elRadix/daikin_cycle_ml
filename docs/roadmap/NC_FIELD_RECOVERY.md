@@ -4,8 +4,11 @@ Part of [#1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086).
 
 The backend reviews supported [native functions](NC_FUNCTIONS.md) during
 normal Home Assistant scans. No extra commissioning card or trial write
-is needed. An upgrade leaves existing installations with their current
-owner. No transport or configuration owner has been qualified on physical
+is needed. Before an [upgrade](../CONTROL.md#existing-installations),
+check the local schedules and preserve the original YAML. The integration
+can disable an identified legacy writer before native control is ready.
+An imported profile alone grants no permission to send commands.
+No transport or configuration owner has been qualified on physical
 equipment by these tests.
 
 ## How qualification works

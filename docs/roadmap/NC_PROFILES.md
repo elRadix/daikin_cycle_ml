@@ -33,9 +33,11 @@ previous selection as a new revision.
 
 New native profiles start **Off**. Changing an advisory profile leaves
 the original automation, the Configure preview and any commissioned Act
-permission unchanged. To stop equipment control use the
-[commissioning card](NC_UNATTENDED.md). Never rely on turning advice off
-to stop an adjustment.
+permission unchanged. To stop equipment control use **Stop automatic
+control** for the enrolled function in Planner & Control. Check for a
+[verified return](../CONTROL.md#checking-a-new-installation) before handing
+control back. See the [Comfort Trim recovery guide](NC_UNATTENDED.md)
+if a Trim adjustment is still active.
 
 ## What the comparison covers
 
