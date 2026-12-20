@@ -160,6 +160,7 @@ from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
 from .engine import hybrid_activity as _hybrid_stats
+from .esp_mqtt_frame import individual_frame_report
 from .p1p2_mqtt_receipts import exact_phase_reports
 from .engine.lwt_tracking import MAX_GAP_S as LWT_MAX_GAP_S, LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
@@ -1444,6 +1445,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._hybrid_activity: _hybrid_stats.Activity | None = None
         self._hybrid_activity_saved_ts: float = 0.0
         self._hybrid_mqtt_started = time.monotonic()
+        self._esp_frame_clock = (time.time(), time.monotonic())
         super().__init__(
             hass,
             _LOGGER,
@@ -2971,15 +2973,40 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         """One observation per set of HA reports. Never reuse a retained hydraulic input."""
         now = snap.last_sample_ts
         previous = self._individual_reports
-        reports = self._individual_report_times(snap.attrs, entities)
+        # Bound both endpoints, even when there were no intervening polls.
+        age_limit = 4 * UPDATE_INTERVAL_SECONDS
+        frame = None
+        if getattr(self, "source_type", None) == SOURCE_TYPE_INDIVIDUAL and (clock := getattr(self, "_esp_frame_clock", None)):
+            mono_now = time.monotonic()
+            if abs((now - clock[0]) - (mono_now - clock[1])) > 2:
+                # A wall-clock correction must not make an old receipt fresh.
+                clock = self._esp_frame_clock = (now, mono_now)
+            frame = individual_frame_report(self.hass, entities, snap.attrs, clock=clock, now=now, ttl=age_limit)
+            if frame and _detection_blocked(snap.missing_attrs, snap.attrs):
+                frame = 0.0
+            # Preserve the existing stop-only path if a live zero-speed
+            # packet arrived but an unrelated production projection did not.
+            # Do not use partial packets when any other signal indicates heat.
+            if (frame == 0.0 and _rps_from_attrs(snap.attrs) == 0
+                    and not _buh_running(snap.attrs)
+                    and not detect_compressor_on(build_compat_view(snap.attrs), self.options, self._read_power_w())
+                    and individual_frame_report(
+                        self.hass, {ATTR_INV_FREQUENCY_RPS: entities.get(ATTR_INV_FREQUENCY_RPS, "")},
+                        snap.attrs, clock=clock, now=now, ttl=age_limit,
+                    )):
+                frame = None
+        if frame is None:
+            reports = self._individual_report_times(snap.attrs, entities)
+        else:
+            reports = {"mqtt_frame": frame}
+            self._source_resolution["report_evidence"] = "shared_mqtt_frame" if frame else "shared_mqtt_frame_held"
+            snap.last_success_ts = frame or getattr(getattr(self, "data", None), "last_success_ts", 0.0)
         if not reports:
             self._break_individual_interval(now)
             snap.retained_individual = True
             snap.report_hold = "missing_reports"
             return False
-        # Bound both endpoints, even when there were no intervening polls.
-        age_limit = 4 * UPDATE_INTERVAL_SECONDS
-        valid = all(0 <= now - t <= age_limit for t in reports.values())
+        valid = all(t > 0 and 0 <= now - t <= age_limit for t in reports.values())
         if (previous is None or previous.keys() != reports.keys() or not valid
                 or any(not 0 <= now - t <= age_limit for t in previous.values())):
             self._break_individual_interval(now)
@@ -2993,6 +3020,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 snap.power_w, snap.cop, snap.cop_source = prior.power_w, prior.cop, prior.cop_source
                 snap.electrical_power_w = prior.electrical_power_w
                 snap.electrical_power_source = prior.electrical_power_source
+                if frame is not None:
+                    snap.stooklijn_advies = prior.stooklijn_advies
             snap.retained_individual = True
             return False
         self._individual_reports = reports
