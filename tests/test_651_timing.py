@@ -121,3 +121,29 @@ async def test_later_schedule_original_restored(hass, tmp_path, mode):
     moved = site.calls[0][1]["schedules"]["heating"][SID]["actions"]
     assert "11:30:00" in moved["monday"] and "15:30:00" in moved["monday"]
     assert site.calls[1][1]["schedules"] == RAW[ENT]["schedules"]
+
+
+async def test_usage_withdraws_later_option_when_schedule_is_disabled(hass):
+    from tests.test_574_blueprint_support import _setup
+
+    await hass.config.async_set_time_zone("UTC")
+    c = (await _setup(hass)).runtime_data
+    d = fixture()
+    now = d["now"]
+    c.energy_setup = {"lines": {"tank": {"litres": 230}}}
+    c.dhw_usage = d["water"]
+    c.dhw_schedule = d["schedule"]
+    c.dhw_schedule.update(ts=now, reheats=dhw_schedule.reheats(dhw_schedule.parse_onecta(RAW)))
+    c._weather = {**d["forecast"], "ok_ts": now}
+    c.day_plan = {"price": d["prices"], "ts": now}
+    c.dhw_tank.profile = {
+        "ready": True,
+        "weekdays": {"monday": {"days": 4, "slots": [{"slot": 30, "p": 1, "kwh_draw": 0.95}]}},
+        "quiet_weekdays": {"tuesday": 4},
+    }
+    c.dhw_tank._refresh_window(now)
+    plan = c.dhw_usage["comfort_plan"]
+    assert plan["learned_window"]["later_block"]["start_ts"] == MON + 11.5 * H
+    c.dhw_schedule["current"]["enabled"] = False
+    c.dhw_tank._refresh_window(now + 60)
+    assert plan["learned_window"] is None
