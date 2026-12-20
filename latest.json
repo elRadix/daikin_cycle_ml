@@ -69,12 +69,12 @@
   "forks_30d": null,
   "latest": {
    "assets": {},
-   "closed_issues": 479,
+   "closed_issues": 480,
    "contributors": 4,
    "date": "2026-12-20",
    "downloads": 0,
    "forks": 5,
-   "open_issues": 58,
+   "open_issues": 59,
    "releases": 140,
    "stars": 31
   },
@@ -1792,14 +1792,14 @@
  "status": {
   "consecutive_failures": 0,
   "ha_etag": "W/\"1288a32770179ff0c6d7994943f55bfc-ssl\"",
-  "last_attempt_utc": "2026-12-20T15:20:38Z",
-  "last_success_utc": "2026-12-20T15:20:38Z",
+  "last_attempt_utc": "2026-12-20T20:37:11Z",
+  "last_success_utc": "2026-12-20T20:37:11Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 0
+  "unchanged_runs": 1
  },
  "traffic": null,
  "unusual": [],
