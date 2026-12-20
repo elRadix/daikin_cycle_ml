@@ -13,6 +13,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Do not count the same observed defrost again at midnight or after a short same-day Home Assistant restart. Unobserved gaps are not backfilled (#1443).
+- The Efficiency card no longer treats a changed supply or return temperature as a new hydraulic measurement while the source reuses its previous timestamp. Flow warnings supported by a separate fresh reading are unchanged (#1173).
+- Time ESPAltherma outages with the monotonic clock so a clock correction
+  cannot turn a brief interruption into a critical alert (#1104).
+- Keep hybrid phase reporting fresh when a P1/P2 bridge repeatedly publishes
+  the same verified compressor frequency without a compressor on/off entity (#1138).
 - Count exactly seven Home Assistant calendar dates for the weekly defrost
   alert and its runtime and weather inputs (#1436).
 - Publish the Adoption Observatory on workflow retries without colliding

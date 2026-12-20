@@ -1,7 +1,7 @@
 """Synchronized source → observation → rendered card. Test data only, no device writes."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 import shutil
 from unittest.mock import AsyncMock
 
@@ -14,7 +14,7 @@ from custom_components.daikin_cycle_ml.const import (
     SOURCE_TYPE_AUTO, SOURCE_TYPE_MONOLITHIC,
 )
 from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
-from custom_components.daikin_cycle_ml.engine.hydraulic_evidence import KEY, ROLES, FlowWatermark, Window
+from custom_components.daikin_cycle_ml.engine.hydraulic_evidence import KEY, ROLES, InputWatermarks, Window
 from custom_components.daikin_cycle_ml.sensor import _attrs_thermal_power_live
 from tests.test_efficiency_min_flow_dt import _live
 from tests.test_efficiency_native_card import _run, _set, _text
@@ -198,7 +198,7 @@ async def test_selected_composite_to_card_and_back_to_frozen(hass, monkeypatch, 
     c.detector.snapshot.return_value = {"mode": "heating", "start_ts": END - 4000}
     monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.async_check_repairs", AsyncMock())
     for now in range(int(END) - 1800, int(END) + 1, 60):
-        freezer.move_to(datetime.fromtimestamp(now))
+        freezer.move_to(datetime.fromtimestamp(now, UTC))
         snap, raw = _reading(now)
         hass.states.async_set(SOURCE, "on", {**snap.attrs, KEY: raw})
         actual = await c._async_update_data()
@@ -206,7 +206,7 @@ async def test_selected_composite_to_card_and_back_to_frozen(hass, monkeypatch, 
     attrs = _attrs_thermal_power_live(actual, c)
     assert attrs["hydraulic_observation"]["steady"]["minutes"] == 10
     case = _card()
-    case["now"] = datetime.fromtimestamp(END).isoformat()
+    case["now"] = datetime.fromtimestamp(END, UTC).isoformat()
     _set(case, "current_cycle", started_at=END - 4000)
     _set(case, "thermal_power_live", **attrs)
     assert _run({"actual": case})["cases"]["actual"]["v"]["water"] == ["info", "w_low_load"]
@@ -221,14 +221,14 @@ async def test_selected_composite_to_card_and_back_to_frozen(hass, monkeypatch, 
     hass.states.async_set(SOURCE, "on", {KEY: {**raw, "flow_ts": END + 30}, ATTR_FLOW_SENSOR: 0})
     recovered = await c._async_update_data()
     assert recovered.hydraulic_observation["valid_until"]["flow"] == END + 120
-    case["now"] = datetime.fromtimestamp(END + 30).isoformat()
+    case["now"] = datetime.fromtimestamp(END + 30, UTC).isoformat()
     _set(case, "thermal_power_live", **_attrs_thermal_power_live(recovered, c))
     assert _run({"measured": case})["cases"]["measured"]["v"]["hydraulics"] == ["bad", "h_no_flow"]
 
 
 
 def test_flow_watermark_with_conflict_and_recovery():
-    w = FlowWatermark()
+    w = InputWatermarks()
     good, meta = _reading()
     different, _ = _reading(flow=0)
     assert w.qualify(good, SOURCE, None) is None
@@ -258,3 +258,38 @@ def test_flow_watermark_with_conflict_and_recovery():
     assert w.qualify(latest, SOURCE, other_epoch) is other_epoch
     other_source = {**meta, "source": "sensor.other"}
     assert w.qualify(good, "sensor.other", other_source) is other_source
+
+
+@NODE
+@pytest.mark.parametrize(("role", "attr", "expected"), [
+    ("supply", ATTR_LEAVING_WATER_AFTER_BUH, "w_no_data"),
+    ("return", ATTR_INLET_WATER_R4T, "w_no_dt"),
+])
+async def test_conflicting_temperature_receipt_is_not_fresh(hass, monkeypatch, freezer, role, attr, expected):
+    """Do not qualify a changed temperature with its earlier measurement time."""
+    freezer.move_to(datetime.fromtimestamp(END, UTC))
+    c = _bare(SOURCE_TYPE_AUTO)
+    c.hass = hass
+    c.detector.state = "running"
+    c.detector.snapshot.return_value = {"mode": "heating", "start_ts": END - 4000}
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.async_check_repairs", AsyncMock())
+    original, raw = _reading()
+    hass.states.async_set(SOURCE, "on", {**original.attrs, KEY: raw})
+    measured = await c._async_update_data()
+    assert role in measured.hydraulic_observation["valid_until"]
+    freezer.tick(30)
+    raw = {**raw, "flow_ts": END + 30}
+    changed = {**original.attrs, attr: original.attrs[attr] + 1}
+    hass.states.async_set(SOURCE, "on", {**changed, KEY: raw})
+    conflicting = await c._async_update_data()
+    case = _card()
+    case["now"] = datetime.fromtimestamp(END + 30, UTC).isoformat()
+    _set(case, "current_cycle", started_at=END - 4000)
+    _set(case, "thermal_power_live", **_attrs_thermal_power_live(conflicting, c))
+    assert _run({"conflicting": case})["cases"]["conflicting"]["v"]["water"][1] == expected
+    assert role not in conflicting.hydraulic_observation["valid_until"]
+    assert conflicting.hydraulic_observation["valid_until"]["flow"] == END + 120
+    freezer.tick(30)
+    hass.states.async_set(SOURCE, "on", {**changed, KEY: {**raw, role + "_ts": END + 60}})
+    recovered = await c._async_update_data()
+    assert recovered.hydraulic_observation["valid_until"][role] == END + 150

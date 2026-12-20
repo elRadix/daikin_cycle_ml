@@ -155,7 +155,7 @@ from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
 from .engine import hybrid_activity as _hybrid_stats
-from .p1p2_mqtt_receipts import exact_binary_reports
+from .p1p2_mqtt_receipts import exact_phase_reports
 from .engine.lwt_tracking import LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
@@ -2915,10 +2915,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw = getattr(state, "attributes", None)
             metadata = raw.get(hydraulic_evidence.KEY) if isinstance(raw, Mapping) else None
             if metadata is not None:
-                flow_watermark = getattr(self, "_hydraulic_flow_watermark", None)
-                if flow_watermark is None:
-                    flow_watermark = self._hydraulic_flow_watermark = hydraulic_evidence.FlowWatermark()
-                metadata = flow_watermark.qualify(snap, self.source_entity, metadata)
+                input_watermarks = getattr(self, "_hydraulic_input_watermarks", None)
+                if input_watermarks is None:
+                    input_watermarks = self._hydraulic_input_watermarks = hydraulic_evidence.InputWatermarks()
+                metadata = input_watermarks.qualify(snap, self.source_entity, metadata)
             if _should_freeze:
                 if metadata is not None:
                     snap.hydraulic_observation = hydraulic_evidence.Window().update(snap, self.source_entity, metadata)
@@ -3144,7 +3144,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         values: dict[str, Any] = {}
         evidence: dict[str, dict[str, Any]] = {}
         started = getattr(self, "_hybrid_mqtt_started", None)
-        receipts = exact_binary_reports(
+        receipts = exact_phase_reports(
             self.hass, mapping, p1.values, now=now, mono_now=time.monotonic(),
             started=started, ttl=_hybrid_stats.EVIDENCE_TTL_S,
         ) if started is not None else {}
@@ -3324,7 +3324,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._buh_total_s = 0.0  # v1.22.7
             self._buh_defrost_s = 0.0
             self._buh_meter_kwh = 0.0  # #515
-            self._prev_defrost = False
+            # Midnight resets totals, but a recent observed ON is not a
+            # second start. Open the new day's duration only on its first
+            # ON sample; do not infer duration across an unobserved boundary.
+            seen = self._defrost_on_ts or self._defrost_start_ts
+            self._prev_defrost = (
+                self._prev_defrost and seen is not None
+                and 0 <= now - seen <= DEFROST_GAP_S
+            )
+            self._defrost_on_ts = seen if self._prev_defrost else None
             self._defrost_start_ts = None
             self._defrost_count_today = 0
             self._defrost_duration_s = 0.0
@@ -3409,6 +3417,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "defrost_count": self._defrost_count_today,
                     "defrost_duration_s": self._defrost_duration_s,
                     "last_defrost_ts": self._last_defrost_ts,
+                    "defrost_start_ts": self._defrost_start_ts,
+                    "defrost_on_ts": self._defrost_on_ts,
+                    "prev_defrost": self._prev_defrost,
+                    "defrost_prior_s": self._defrost_prior_s,
                     **self._report_acc_payload(),  # #508
                 },
             )
@@ -3531,6 +3543,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._defrost_start_ts = payload.get("defrost_start_ts")  # v1.20.0 #280
             self._prev_defrost = bool(payload.get("prev_defrost", False))  # v1.20.0 #280
             self._defrost_prior_s = payload.get("defrost_prior_s")  # v1.20.0 #280
+            seen = _safe_float_opt(payload.get("defrost_on_ts"))
+            self._defrost_on_ts = None
+            if self._prev_defrost and seen is not None and 0 < seen <= time.time():
+                # Keep the observed edge, but start a new duration segment
+                # only after the next observation. Downtime is not measured.
+                self._defrost_on_ts = seen
+                self._defrost_start_ts = None
+                self._defrost_prior_s = None
             self._restore_report_acc(payload)  # #508
             self._runtime_day_key = today
             _LOGGER.info(
@@ -4502,15 +4522,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 self._defrost_start_ts = None
                 self._defrost_prior_s = None
                 self._last_defrost_end_ts = now
-            elif defrost_on and self._defrost_start_ts is not None:
-                # Running tally while defrost continues (live view).
-                dur = max(0.0, now - self._defrost_start_ts)
-                if prior is not None:
-                    self._defrost_duration_s = prior + dur
+            elif defrost_on:
+                if self._defrost_start_ts is None:
+                    # First observed ON of a new duration segment, not
+                    # a new equipment event.
+                    self._defrost_prior_s = self._defrost_duration_s
+                    self._defrost_start_ts = now
                 else:
-                    self._defrost_duration_s = max(
-                        self._defrost_duration_s, dur
-                    )
+                    # Running tally while defrost continues (live view).
+                    dur = max(0.0, now - self._defrost_start_ts)
+                    if prior is not None:
+                        self._defrost_duration_s = prior + dur
+                    else:
+                        self._defrost_duration_s = max(
+                            self._defrost_duration_s, dur
+                        )
             self._prev_defrost = defrost_on
         except Exception:
             _LOGGER.exception("BUH/defrost tick failed")
@@ -7091,11 +7117,20 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     _esp_outage_scope: tuple[tuple[str, str | None, str | None], tuple[str, ...]] | None = None
 
-    _esp_missing_since: dict[str, float] | None = None
+    _esp_missing_since: dict[str, tuple[float | None, float]] | None = None
+    _esp_outage_clock: tuple[float, float] | None = None
 
     def _esp_outage_alert(self, snap: DataSnapshot, threshold: float) -> bool:
         """Require missing or unavailable entities on the last usable ESP source."""
         binding = (self.source_type, getattr(self, "source_entity", None), self.individual_prefix)
+        now, monotonic_now = time.time(), time.monotonic()
+        prior_clock = self._esp_outage_clock
+        self._esp_outage_clock = (now, monotonic_now)
+        # Backdate a first observation using HA's wall timestamp only if
+        # wall and monotonic clocks agree since the last poll.
+        stable_clock = prior_clock is not None and 0 <= monotonic_now - prior_clock[1] and (
+            abs((now - prior_clock[0]) - (monotonic_now - prior_clock[1])) <= 2
+        )
         known = self._esp_outage_scope
         if known is not None and known[0] != binding:
             self._esp_outage_scope = known = None
@@ -7115,23 +7150,24 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         if known is None:
             return False
-        now = time.time()
-        monotonic_now = time.monotonic()
-        previously_missing = self._esp_missing_since or {}
-        still_missing: dict[str, float] = {}
+        previous = self._esp_missing_since or {}
+        still_missing: dict[str, tuple[float | None, float]] = {}
         outage_ages = []
         for entity_id in known[1]:
             state = self.hass.states.get(entity_id)
-            if state is None:
-                # The last measurement may predate the disappearance by hours.
-                since = previously_missing.get(entity_id, monotonic_now)
-                still_missing[entity_id] = since
-                outage_ages.append(monotonic_now - since)
-            elif state.state == STATE_UNAVAILABLE:
-                outage_ages.append(now - state.last_changed.timestamp())
-            else:
+            if state is not None and state.state != STATE_UNAVAILABLE:
                 self._esp_missing_since = None
                 return False
+            changed = state.last_changed.timestamp() if state is not None else None
+            previous_stamp = previous.get(entity_id)
+            if previous_stamp and previous_stamp[0] == changed and previous_stamp[1] <= monotonic_now:
+                since = previous_stamp[1]
+            elif stable_clock and changed is not None and 0 <= now - changed:
+                since = monotonic_now - (now - changed)
+            else:
+                since = monotonic_now
+            still_missing[entity_id] = (changed, since)
+            outage_ages.append(monotonic_now - since)
         self._esp_missing_since = still_missing
         return min(outage_ages) > threshold
 
