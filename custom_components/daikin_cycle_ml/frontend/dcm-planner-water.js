@@ -171,6 +171,9 @@
       P.model.fill(labels.learnedDraw, {draw: when(choice.draw_ts), demand: metric(choice.demand_kwh), reserve: metric(choice.reserve_kwh)}),
       P.model.fill(labels.learnedOptions, {count: choice.compared, cop: metric(choice.cop), pv: metric(choice.solar_kwh), energy: metric(choice.estimated_kwh)})
     ] : [];
+    const later = learned && choice.later_block;
+    if (later && timestamp(later.start_ts) > choice.start_ts && later.start_ts < choice.draw_ts && temp(later.target_c) !== null)
+      detail.push(P.model.fill(labels.learnedLater, {time: when(later.start_ts), target: temperature(later.target_c, 0)}));
     const tankC = !stale && fresh(sample) ? temp(plan.tank_c) : null;
     const tankTemperature = temperature(tankC);
     const companion = plan.second_probe_display;

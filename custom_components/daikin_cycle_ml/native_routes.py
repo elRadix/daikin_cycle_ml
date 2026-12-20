@@ -266,6 +266,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
                     and 0 <= now - sample <= 120)
         mode_boost = c.role in ("switch", "performance")
+        if dict(item.inputs).get("learned_timing") and dhw_revision is not None:
+            return replace(c, veto="dhw_competing_plan", reserve_clear=False)
         if dict(item.inputs).get("learned_water"):
             if dhw_revision is not None or (auto.get("dhw_move") or {}).get("active"):
                 return replace(c, veto="dhw_competing_plan", reserve_clear=False)
@@ -305,6 +307,14 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         if c.role == "schedule":
             sched = coordinator.dhw_schedule
             boost = (sched.get("move_plan") or {}).get("boost")
+            if dict(item.inputs).get("learned_timing"):
+                learned = water.get("learned_window") or {}
+                boost = learned.get("later_block")
+                if (not boost or not finite(learned.get("as_of")) or not 0 <= now - learned["as_of"] <= 120
+                        or not dhw_move.WRITE_BEFORE_S <= boost["reheat_ts"] - now <= 1800
+                        or (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active")
+                        or (auto.get("dhw_move") or {}).get("active")):
+                    return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
             day = None
             if boost:
                 local = dt_util.as_local(dt_util.utc_from_timestamp(float(boost["reheat_ts"])))

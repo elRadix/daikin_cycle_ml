@@ -54,7 +54,7 @@ async def standalone_site(hass, tmp_path, name, role, mode, *, existing=None, ba
         found = {name: source}
         values = defaults(name, source)["values"]
         if name == HOT:
-            values["strategy"] = "move" if role == "schedule" else strategy
+            values["strategy"] = "move" if role == "schedule" and strategy == "extra" else strategy
         revision = transact(journal, {}, {})["revision"]
         transact(journal, found, dict(action="save_profile", revision=revision, feature=name, scope="scope",
                                       mode=mode, values=values))

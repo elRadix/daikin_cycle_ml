@@ -4,7 +4,7 @@
 
 ### Added
 
-- Hot water shows the weekly demand map, draw forecasts, reserve and reheat comparisons. Native Smart Hot Water has a separate Learned strategy for qualified devices (#651).
+- Hot water shows the weekly demand map, draw forecasts, reserve and reheat comparisons. Native Smart Hot Water has a separate Learned strategy for qualified devices. Learned timing can temporarily postpone an eligible Onecta block with verified restoration (#651).
 
 ## [2.37.5] - Unreleased
 

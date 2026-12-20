@@ -124,3 +124,65 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
             "reserve_kwh": round(reserve, 2), "compared": len(options),
             "saving_kwh": round(base["estimated_kwh"] - best["estimated_kwh"], 3),
             "saving_cost": None if base["cost"] is None else round(base["cost"] - best["cost"], 3)}
+
+
+def later_block(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], schedule: Mapping[str, Any],
+                forecast: Mapping[str, Any], prices: Sequence[Mapping[str, Any]], spare: Mapping[float, float],
+                export_rate: float | None, window: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Compare later starts for the existing Onecta block, preserving its duration and temperature."""
+    plan = water["comfort_plan"]
+    start, draw = window["reheat_ts"], window["draw_ts"]
+    local = dt.datetime.fromtimestamp(start, zone)
+    weekday = schedule_model.WEEKDAYS[local.weekday()]
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    # The schedule writer uses seconds from local midnight. Never shift on a clock-change day.
+    if ((midnight + dt.timedelta(days=1)).timestamp() - midnight.timestamp() != 86400
+            or not now < start == window["start_ts"] or draw < start + 2 * HOUR
+            or plan.get("status") != "enough" or (plan.get("coverage") or {}).get("draw_count") != 0):
+        return None
+    rows = (schedule["current"].get("days") or {}).get(weekday, [])
+    index = next((i for i, row in enumerate(rows) if row["time"] == local.strftime("%H:%M")), -1)
+    if index < 0 or index + 1 >= len(rows):
+        return None
+    action = rows[index]["action"]
+    target = num((plan.get("scheduled_reheat") or {}).get("target_c") if action == "comfort" else action)
+    end = schedule_model.time_s(rows[index + 1]["time"])
+    if (target is None or not window["target_c"] <= target <= min(60, water["hp_max_tank_c"])
+            or end is None or end - (start - midnight.timestamp()) < HOUR
+            or rows[index + 1]["action"] not in ("turn_off", "off", "eco")):
+        return None
+    cap = advice.kwh_per_k(water["litres"])
+    loss = water["standing_loss_k_per_h"]
+    model = schedule["learned_cop"]
+    options = []
+    # Keep a 30-minute margin after the one-hour heating allowance.
+    for offset in range(0, min(4 * HOUR, int(draw - start - 1.5 * HOUR)) + 1, 1800):
+        at = start + offset
+        if end + offset >= 86400 or (index + 2 < len(rows) and
+                end + offset >= (schedule_model.time_s(rows[index + 2]["time"]) or 0)):
+            break
+        outdoor = weather.t_at(forecast["rows"], at + HOUR / 2)
+        losses = cap * loss * (at - now) / HOUR
+        heat = cap * (target - plan["tank_c"]) + losses
+        if (outdoor is None or not model["t_min"] <= outdoor <= model["t_max"]
+                or plan["reserve_kwh"] - losses < comfort.BUFFER_KWH + 0.1
+                or not 0 < heat <= schedule["learned_kw"]):
+            continue
+        cop = schedule_model.cop_at(model, outdoor)
+        if not 1 <= cop <= 8:
+            continue
+        energy = heat / cop
+        cost, _ = _cost(at, energy, prices, spare, export_rate)
+        if cost is not None:
+            options.append((cost, energy, at))
+    if not options or options[0][2] != start:
+        return None
+    cost, energy, _ = options[0]
+    # At equal tariffs and COP, postponing a hot hold can reduce standby loss.
+    # Do not credit any such unmeasured savings.
+    viable = [x for x in options[1:] if x[0] <= cost and x[1] <= energy]
+    if not viable:
+        return None
+    price, use, selected = min(viable, key=lambda x: (x[0], x[1], -x[2]))
+    return dict(start_ts=selected, reheat_ts=start, weekday=weekday, target_c=target,
+                saving_cost=round(cost - price, 3), saving_kwh=round(energy - use, 3))

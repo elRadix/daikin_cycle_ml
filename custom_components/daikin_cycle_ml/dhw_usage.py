@@ -533,12 +533,19 @@ class DhwUsage:
         stamp = comfort._num(day.get("ts"))
         energy = (getattr(c, "energy_setup", None) or {}).get("lines") or {}
         from .plan_builder import export_price  # pylint: disable=import-outside-toplevel
+        schedule = getattr(c, "dhw_schedule", None) or {}
+        forecast = getattr(c, "_weather", None) or {}
+        prices = (day.get("price") or []) if stamp is not None and 0 <= now - stamp <= wf.STALE_S else []
+        spare = extra.surplus(getattr(c, "solar_plan", None) or {}, now, battery_configured=bool(energy.get("battery")))
+        rate = comfort._num(export_price(self.hass, c))
+        zone = dt_util.get_default_time_zone()
         self._window = dhw_learned.choose(
-            now=now, zone=dt_util.get_default_time_zone(), water=usage, profile=self.profile,
-            schedule=getattr(c, "dhw_schedule", None) or {}, forecast=getattr(c, "_weather", None) or {},
-            prices=day.get("price") or [] if stamp is not None and 0 <= now - stamp <= wf.STALE_S else [],
-            spare=extra.surplus(getattr(c, "solar_plan", None) or {}, now, battery_configured=bool(energy.get("battery"))),
-            previous=previous or {}, export_rate=comfort._num(export_price(self.hass, c)))
+            now=now, zone=zone, water=usage, profile=self.profile, schedule=schedule, forecast=forecast,
+            prices=prices, spare=spare, previous=previous or {}, export_rate=rate)
+        if self._window:
+            self._window["later_block"] = dhw_learned.later_block(
+                now=now, zone=zone, water=usage, schedule=schedule, forecast=forecast,
+                prices=prices, spare=spare, export_rate=rate, window=self._window)
         usage["comfort_plan"]["learned_window"] = self._window
 
     def _v2_learning_litres(self) -> int | None:
@@ -671,6 +678,9 @@ class DhwUsage:
         """A planned move starts within the next hour and the last schedule
         read is too old to write from: read Onecta again first."""
         b = ((getattr(self.coordinator, "dhw_schedule", None) or {}).get("move_plan") or {}).get("boost")
+        later = (self._window or {}).get("later_block")
+        if later and dmove.WRITE_BEFORE_S < later["reheat_ts"] - now <= 3600:
+            return bool(now - self.schedule_ts > dmove.FRESH_S / 2)
         if not isinstance(b, Mapping):
             return False
         lead = float(b["start_ts"]) - now
@@ -722,6 +732,8 @@ class DhwUsage:
 
     def _holiday(self, today: date) -> bool:
         """Match both Onecta dates on one management point of the bound device."""
+        if self.hass is None:
+            return False
         from homeassistant.helpers import device_registry as dr  # pylint: disable=import-outside-toplevel
         from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
         registry = er.async_get(self.hass)

@@ -65,7 +65,7 @@ CHECK = r"""
     result[lang] = {
       normal: model(lang, mk()),
       learned: model(lang, mk({learned_window: {as_of: now, start_ts: now + 3600, target_c: 51,
-        reason: "cop", draw_ts: now + 7200, demand_kwh: 1.5, reserve_kwh: 1, compared: 3,
+        later_block: {start_ts: now + 5400, target_c: 52}, reason: "cop", draw_ts: now + 7200, demand_kwh: 1.5, reserve_kwh: 1, compared: 3,
         solar_kwh: 0.4, estimated_kwh: 0.6, cop: 3.2}}), {renderTarget:true}),
       laterFold: model(lang, mk({next:{start_ts:now+5400,target_c:null,reason:"price"}})),
       earlyRail: model(lang, mk(), {renderRail:true}),
@@ -152,6 +152,7 @@ def _run(script):
 def _assert_output(result):
     assert len({v["normal"]["title"] for v in result.values()}) == 4
     for lang, v in result.items():
+        assert "Onecta" in v["learned"]["html"] and "52 °C" in v["learned"]["html"]
         assert v["learned"]["target"] == 51 and "COP" in v["learned"]["html"]
         assert ("1.5 kWh" if lang == "en" else "1,5 kWh") in v["learned"]["html"]
         normal = v["normal"]
