@@ -29,6 +29,10 @@ CHECK = r"""
     const st = {state: options.state || "0", attributes: {
       ...(options.withTank ? {tank_c: 45, schedule: {reason: "no_schedule"}} : {}),
       ...(plan ? {comfort_plan: plan} : {}),
+      ...(options.weekly ? {tank_c:46, hp_max_tank_c:56, profile:{ready:true,weekdays:{monday:{days:4}}},
+        setpoint_advice:{needed_c:46, days:[{weekday:"monday",events:[
+          {time:"07:00",reheat_day:"monday",reheat:"05:00",needed_c:45.5,p:1,kwh:1.2},
+          {time:"19:00",reheat_day:"monday",reheat:"15:00",needed_c:48,p:1,kwh:1.1}]}]}} : {}),
       ...(options.emptyCache ? {reason:"no_tank",tank_installed:options.emptyCache === "installed"} : {})
     }};
     const hass = {
@@ -64,6 +68,9 @@ CHECK = r"""
   for (const lang of ["en", "nl", "fr", "it"]) {
     result[lang] = {
       normal: model(lang, mk()),
+      learned: model(lang, mk({learned_window: {as_of: now, start_ts: now + 3600, target_c: 51,
+        reheat_day:"monday", reheat:"05:00", later_block: {start_ts: now + 5400, target_c: 52}, reason: "cop", draw_ts: now + 7200, demand_kwh: 1.5, reserve_kwh: 1, compared: 3,
+        solar_kwh: 0.4, estimated_kwh: 0.6, cop: 3.2}}), {renderTarget:true, weekly:true}),
       laterFold: model(lang, mk({next:{start_ts:now+5400,target_c:null,reason:"price"}})),
       earlyRail: model(lang, mk(), {renderRail:true}),
       laterRail: model(lang, mk({next:{start_ts:now+5400,target_c:null,reason:"price"}}), {renderRail:true}),
@@ -149,6 +156,12 @@ def _run(script):
 def _assert_output(result):
     assert len({v["normal"]["title"] for v in result.values()}) == 4
     for lang, v in result.items():
+        # A 230 L tank and 1.2 kWh draw used to show 46 °C beside the 51 °C live target.
+        html = v["learned"]["html"]
+        assert "<td>51 °C</td>" in html and "<td>48 °C</td>" in html and "<td>46 °C</td>" not in html
+        assert "Onecta" in v["learned"]["html"] and "52 °C" in v["learned"]["html"]
+        assert v["learned"]["target"] == 51 and "COP" in v["learned"]["html"]
+        assert ("1.5 kWh" if lang == "en" else "1,5 kWh") in v["learned"]["html"]
         normal = v["normal"]
         assert normal["status"] == "enough" and normal["mode"] == "advice" and normal["estimated"]
         assert normal["until"] is not None
@@ -424,11 +437,12 @@ const assert = require("node:assert/strict");
     assert.ok(artwork.w >= (mobile ? 110 : 130) && artwork.h >= (mobile ? 125 : 170), JSON.stringify(artwork));
     assert.ok(artwork.w / artwork.svgW > .9, "actual tank body should use the viewBox");
     assert.ok(artwork.inside && artwork.font >= 18 && artwork.contrast >= 4.5, JSON.stringify(artwork));
+    assert.ok(await card.locator(".hw-week").isVisible());
     const more = card.locator(".hw-details summary").first();
     if (mobile) await more.tap();
     else { await more.focus(); await page.keyboard.press("Space"); }
     assert.ok(await card.locator(".hw-details").evaluate(el=>el.open));
-    assert.match(await card.locator(".hw-details").innerText(), mobile ? /weekly pattern/i : /profil|hebdomadaire/i);
+    assert.match(await card.locator(".hw-week").innerText(), mobile ? /weekly pattern/i : /profil|hebdomadaire/i);
     const forecast = card.locator('.hw-temperature svg path[stroke-dasharray]');
     const measured = card.locator('.hw-temperature .tank-recorded');
     assert.equal(await forecast.count(),1);

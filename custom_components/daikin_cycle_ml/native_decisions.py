@@ -117,7 +117,20 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             out["priority"] = HOT
             return out
         elif water.get("status") == "enough":
-            if move and signal.get("want") == "move":
+            if hot.get("learned_timing"):
+                later = (water.get("learned_window") or {}).get("later_block")
+                decisions[HOT] = "review_schedule_move" if later else "keep_schedule"
+                if later:
+                    candidates.append(HOT)
+            elif hot.get("learned_water"):
+                learned = water.get("learned_window") or {}
+                if (not learned.get("hold_only") and finite(learned.get("as_of"), learned.get("start_ts"), learned.get("end_ts"))
+                        and 0 <= now - learned["as_of"] <= 120 and learned["start_ts"] <= now < learned["end_ts"]):
+                    decisions[HOT] = "review_boost"
+                    candidates.append(HOT)
+                else:
+                    decisions[HOT] = "keep_schedule"
+            elif move and signal.get("want") == "move":
                 decisions[HOT] = "review_schedule_move"
                 candidates.append(HOT)
             elif not move and signal.get("want") is True and finite(signal.get("target_c"), water.get("tank_c")) and (

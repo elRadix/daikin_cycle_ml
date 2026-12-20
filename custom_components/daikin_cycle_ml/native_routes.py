@@ -10,15 +10,22 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from . import emhass_loop
-from .engine import dhw_boost, dhw_move
+from .engine import dhw_advice, dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame
 from .engine.p1p2_writes import supports_native
 from .native_actions import Conditions
-from .native_ownership import shared_device
-from .native_decisions import defrost_delay, degraded_signal, finite, forecast, idle_room, rolling_priority
+from .native_decisions import (
+    defrost_delay,
+    degraded_signal,
+    finite,
+    forecast,
+    idle_room,
+    rolling_priority,
+)
 from .native_journal import digest, encode
+from .native_ownership import shared_device
 from .native_prediction import defer
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, curve_channels, identity
 from .native_provider import require
@@ -190,6 +197,58 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
     return tuple(values), min(times)
 
 
+def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float, budget: int,
+                    usage: dict[str, Any], peak: bool) -> Conditions:
+    """Bind the recommendation to one native mandate and its actual device grid."""
+    water = usage["comfort_plan"]
+    slot = water.get("learned_window") or {}
+    start: Any = slot.get("start_ts")
+    end: Any = slot.get("end_ts")
+    desired: Any = slot.get("target_c")
+    temp: Any = water.get("tank_c")
+    blocked = replace(c, veto="dhw_demand_unverified", reserve_clear=False, slot=None)
+    if (item.instance != "native." + HOT or not c.disinfection_clear
+            or not finite(start, end, desired, temp, slot.get("as_of"), slot.get("reheat_ts"), usage.get("hp_max_tank_c"))
+            or not (0 <= now - slot["as_of"] <= 120 and start <= now < end <= start + 3600
+                    and 0 <= temp < desired <= min(60, usage["hp_max_tank_c"]) and desired >= 45)
+            or (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active")):
+        return blocked
+    # Once the schedule rolls forward, "low" may refer to a draw AFTER
+    # the current run. Preserve its identity only for verified readback.
+    # reserve_clear remains false, so this cannot authorize a new action.
+    held = {"target": desired, "switch": "on", "performance": "performance"}.get(c.role)
+    if slot.get("hold_only") and c.readings != (held,):
+        return blocked
+    if not c.reserve_clear:
+        sample = water.get("tank_sample_ts")
+        until = water.get("until_ts")
+        if (not peak or not finite(sample, until) or not 0 <= now - sample <= 120
+                or water.get("heating") is not True or water.get("status") != "low"
+                or until < end or c.readings != (held,)):
+            return blocked
+    if c.role == "target":
+        low: Any = target.attributes.get("min")
+        high: Any = target.attributes.get("max")
+        step: Any = target.attributes.get("step")
+        current = c.readings[0]
+        if (not finite(low, high, step, current) or not 0.1 <= step <= 5 or not low <= desired <= high or not low <= current <= min(high, 60)
+                or abs(round((desired - low) / step) * step + low - desired) > 1e-6
+                or abs(desired - current) > dict(item.inputs)["boost_k"]
+                or (desired < current and start != slot["reheat_ts"])):
+            return blocked
+    else:
+        # A switch cannot implement an arbitrary setpoint. Only an independently
+        # attested, device-enforced limit exactly matching the plan is eligible.
+        if (c.boost_limit_c != desired or (c.backend == "p1p2" and not 0 <= budget <= 100)):
+            return blocked
+        current, low = desired, 30
+    key = f"tank:learned:{slot['reheat_ts']}:{start}:{end}:{desired}"
+    opportunity = Opportunity(c.backend, c.role, current, low, desired, start, end,
+                              "boost", True, peak, tank_c=temp, ram_only=c.role == "target", bridge_budget=budget)
+    return replace(c, slot=opportunity, tank_request=key,
+                   reserve_clear=c.reserve_clear and not slot.get("hold_only"))
+
+
 def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State, now: float,
            budget: int, coordinator: Any, dhw_revision: str | None = None) -> Conditions:
     name = item.feature
@@ -203,10 +262,22 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     if name not in (HOT, SUN, PRICE):
         return c
     if name == HOT:
+        usage = getattr(coordinator, "dhw_usage", None) or {}
+        if usage.get("pause_reason"):
+            return replace(c, veto="dhw_absent", reserve_clear=False, restore_schedule=True)
         sample: Any = water.get("tank_sample_ts")
         c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
                     and 0 <= now - sample <= 120)
         mode_boost = c.role in ("switch", "performance")
+        if dict(item.inputs).get("learned_timing"):
+            if dhw_revision is not None:
+                return replace(c, veto="dhw_competing_plan", reserve_clear=False, restore_schedule=True)
+            if not c.reserve_clear or (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active"):
+                return replace(c, veto="dhw_reserve_required", reserve_clear=False, restore_schedule=True)
+        if dict(item.inputs).get("learned_water"):
+            if dhw_revision is not None or (auto.get("dhw_move") or {}).get("active"):
+                return replace(c, veto="dhw_competing_plan", reserve_clear=False)
+            return _learned_window(item, c, target, now, budget, usage, peak)
         if dhw_revision is not None or mode_boost:
             tank_slot = emhass_loop.tank_window(coordinator, item.entry, dhw_revision or "", now)
             temp = water.get("tank_c")
@@ -242,6 +313,13 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         if c.role == "schedule":
             sched = coordinator.dhw_schedule
             boost = (sched.get("move_plan") or {}).get("boost")
+            if dict(item.inputs).get("learned_timing"):
+                learned = water.get("learned_window") or {}
+                boost = learned.get("later_block")
+                if (not boost or not finite(learned.get("as_of")) or not 0 <= now - learned["as_of"] <= 120
+                        or not dhw_move.WRITE_BEFORE_S <= boost["reheat_ts"] - now <= 1800
+                        or (auto.get("dhw_move") or {}).get("active")):
+                    return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
             day = None
             if boost:
                 local = dt_util.as_local(dt_util.utc_from_timestamp(float(boost["reheat_ts"])))
@@ -259,6 +337,11 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     temp = target.domain == "climate"
     limits = ("min_temp", "max_temp") if temp else ("min", "max")
     low, high = (float(target.attributes[key]) for key in limits)
+    if name == HOT and (usage.get("profile") or {}).get("ready"):
+        learned_limit = dhw_advice.boost_ceiling(usage, getattr(coordinator, "dhw_schedule", None) or {}, slot, now)
+        if learned_limit is None or learned_limit <= c.readings[0]:
+            return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
+        high = min(high, learned_limit)
     start, end = ("start_ts", "end_ts") if name == HOT else ("start", "end")
     battery = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery")
     soc: Any = solar.get("soc") if battery else 100

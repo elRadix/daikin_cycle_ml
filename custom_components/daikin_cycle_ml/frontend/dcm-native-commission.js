@@ -623,7 +623,23 @@
             control.pattern = "off|([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]";
             control.placeholder = "22:00-06:00";
           }
-          if (spec.choices.length) for (const v of spec.choices) add(control,"option",display(v)).value = v;
+          const timing = {
+            en: "Learned timing · move Onecta block later",
+            nl: "Aangeleerd tijdstip · Onecta later starten",
+            fr: "Horaire appris · décaler la plage Onecta",
+            it: "Orario appreso · posticipa il ciclo Onecta",
+            de: "Gelernte Zeit · Onecta später starten"
+          };
+          const learned = {
+            en: "Learned · temporary target up or down",
+            nl: "Aangeleerd · tijdelijk hoger of lager",
+            fr: "Apprentissage · hausse ou baisse temporaire",
+            it: "Appreso · aumento o riduzione temporanea",
+            de: "Gelernt · vorübergehend höher oder niedriger"
+          };
+          if (spec.choices.length) for (const v of spec.choices)
+            add(control, "option", v === "learned" ? learned[language] || learned.en :
+              v === "learned_timing" ? timing[language] || timing.en : display(v)).value = v;
           else if (spec.grid) {
             control.type = "number";
             [control.min, control.max, control.step] = spec.grid;

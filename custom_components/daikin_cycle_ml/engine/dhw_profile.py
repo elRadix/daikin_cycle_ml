@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime as dt
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
+from itertools import pairwise
 from typing import Any
 
 from . import dhw_tank as tank
@@ -41,7 +42,7 @@ def _conf(n: int) -> str:
 
 
 def days_of(samples: Sequence[tuple[float, float, int]], day_of: Callable[[float], Day],
-            step_s: int = 60, *, zone: dt.tzinfo = dt.timezone.utc) -> dict[str, tuple[int, float]]:
+            step_s: int = 60, *, zone: dt.tzinfo = dt.UTC) -> dict[str, tuple[int, float]]:
     """Local date -> (weekday, share of the day the series covers)."""
     count: dict[str, list[Any]] = {}
     for ts, _t, _f in samples:
@@ -133,7 +134,18 @@ def quiet_weekdays(
         times = [first, *sorted(samples_at), end]
         if len(samples_at) * tank.STEP_S < 0.98 * (end - first):
             continue
-        if any(b - a > 2 * tank.STEP_S for a, b in zip(times, times[1:])):
+        if any(b - a > 2 * tank.STEP_S for a, b in pairwise(times)):
             continue
         quiet[WEEKDAYS[day.weekday()]] += 1
     return dict(quiet)
+
+
+def absent(samples: Sequence[tank.Sample], last_draw: float | None, now: float) -> bool:
+    """A rolling quiet day needs actual observations, including both ends."""
+    start = now - 86400
+    if last_draw is not None and last_draw >= start:
+        return False
+    observed = [ts for ts, _, flags in samples if start <= ts <= now and flags & tank.OBSERVED]
+    return (len(observed) >= MIN_COVER * 86400 / tank.STEP_S
+            and observed[0] <= start + tank.STEP_S and now - observed[-1] <= 2 * tank.STEP_S
+            and all(b - a <= tank.GAP_S for a, b in pairwise(observed)))

@@ -43,6 +43,7 @@ from .engine import dhw_advice as dadv
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
 from .engine import dhw_extra as extra
+from .engine import dhw_learned
 from .engine import dhw_move as dmove
 from .engine import dhw_probe_validation as probe_validation
 from .engine import dhw_profile as dprof
@@ -215,6 +216,8 @@ class DhwUsage:
         self.volume_training: dict[str, Any] | None = None
         self.advice: dict[str, Any] | None = None
         self.profile_ts = 0.0
+        self._selection: str | None = None
+        self._window: dict[str, Any] | None = None
         self._validation_state: dict[str, Any] | None = None
         self.one_off = DhwOneOff(self)
 
@@ -275,6 +278,8 @@ class DhwUsage:
             self.refresh(now)
             return False
         flags = got[1]
+        if self._holiday(date.fromisoformat(_day_of(now)[0])):
+            flags |= dt_.HOLIDAY
         temp, latest, tank_entity = self._tank_observation()
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
@@ -503,12 +508,45 @@ class DhwUsage:
             }
             return
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
+        res["pause_reason"] = ("holiday" if self.cache[-1][2] & dt_.HOLIDAY else
+                               "away" if dprof.absent(self.cache, res.get("last_draw_ts"), now) else None)
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
                                       "extra_boost": self.one_off.public(now)}
+        self._refresh_window(now)
         if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:
             self.coordinator.dhw_usage["volume_training"] = self.volume_training
+
+    def _refresh_window(self, now: float) -> None:
+        c = self.coordinator
+        usage = c.dhw_usage
+        attrs = getattr(getattr(c, "data", None), "attrs", None) or {}
+        previous, self._window = self._window, None
+        usage["comfort_plan"].pop("learned_window", None)
+        if (not self.profile or not self.profile.get("ready") or known_tank_litres(c) is None
+                or self._selection != self._selected_schedule()
+                or not usage.get("litres") or usage.get("extra_boost", {}).get("state") in ("scheduled", "active")
+                or any(tolerant_on(attrs.get(k)) for k in (ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION))):
+            return
+        day = getattr(c, "day_plan", None) or {}
+        stamp = comfort._num(day.get("ts"))
+        energy = (getattr(c, "energy_setup", None) or {}).get("lines") or {}
+        from .plan_builder import export_price  # pylint: disable=import-outside-toplevel
+        schedule = getattr(c, "dhw_schedule", None) or {}
+        forecast = getattr(c, "_weather", None) or {}
+        prices = (day.get("price") or []) if stamp is not None and 0 <= now - stamp <= wf.STALE_S else []
+        spare = extra.surplus(getattr(c, "solar_plan", None) or {}, now, battery_configured=bool(energy.get("battery")))
+        rate = comfort._num(export_price(self.hass, c))
+        zone = dt_util.get_default_time_zone()
+        self._window = dhw_learned.choose(
+            now=now, zone=zone, water=usage, profile=self.profile, schedule=schedule, forecast=forecast,
+            prices=prices, spare=spare, previous=previous or {}, export_rate=rate)
+        if self._window:
+            self._window["later_block"] = dhw_learned.later_block(
+                now=now, zone=zone, water=usage, schedule=schedule, forecast=forecast,
+                prices=prices, spare=spare, export_rate=rate, window=self._window)
+        usage["comfort_plan"]["learned_window"] = self._window
 
     def _v2_learning_litres(self) -> int | None:
         """A narrow, read-only fallback for documented ETVX12E6V cylinders."""
@@ -538,6 +576,10 @@ class DhwUsage:
         zone = dt_util.get_default_time_zone()
         covered = dprof.days_of(samples, _day_of, dt_.STEP_S, zone=zone)
 
+        excluded = {_day_of(ts)[0] for ts, _, flags in samples if flags & dt_.HOLIDAY}
+        for day in excluded:
+            covered.pop(day, None)
+
         def learn(events: list[dict[str, Any]]) -> dict[str, Any]:
             return dprof.profile(events, covered, _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S,
                                  today=today, week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7)
@@ -553,7 +595,9 @@ class DhwUsage:
                 "weekday_kwh": {day: row["kwh_day"] for day, row in candidate["weekdays"].items()},
                 "paired_probe_status": "not_validated",
             }
-        self.profile["quiet_weekdays"] = dprof.quiet_weekdays(samples, draws, today_d, zone)
+        quiet_samples = [s for s in samples if _day_of(s[0])[0] not in excluded] if excluded else samples
+        self.profile["quiet_weekdays"] = dprof.quiet_weekdays(quiet_samples, draws, today_d, zone)
+        self.profile["holiday_days"] = len(excluded)
         self.advice = await self.async_advise(now, samples)
         return self.profile
 
@@ -634,6 +678,9 @@ class DhwUsage:
         """A planned move starts within the next hour and the last schedule
         read is too old to write from: read Onecta again first."""
         b = ((getattr(self.coordinator, "dhw_schedule", None) or {}).get("move_plan") or {}).get("boost")
+        later = (self._window or {}).get("later_block")
+        if later and dmove.WRITE_BEFORE_S < later["reheat_ts"] - now <= 3600:
+            return bool(now - self.schedule_ts > dmove.FRESH_S / 2)
         if not isinstance(b, Mapping):
             return False
         lead = float(b["start_ts"]) - now
@@ -662,7 +709,8 @@ class DhwUsage:
                           loss=getattr(self.coordinator, "dhw_usage", None) or {}, reheats=reheats,
                           last_reheat_s=_sec_of_day(last) if last is not None else None, cop=cop,
                           cop_per_k=per_k, price=_price(self.hass, self.coordinator))
-        res.update({"setpoint_source": src, "cop": round(cop, 2) if cop else None, "cop_per_k": per_k,
+        res.update({"as_of": now, "reheats": sched.get("reheats"), "setpoint_source": src,
+                    "cop": round(cop, 2) if cop else None, "cop_per_k": per_k,
                     "cop_basis": basis, "text": dadv.text(res, str(self.hass.config.language or "en")[:2])})
         return res
 
@@ -682,11 +730,75 @@ class DhwUsage:
         except DB_ERRORS as err:
             _LOGGER.warning("hot-water tank sample not stored: %s", err)
 
+    def _holiday(self, today: date) -> bool:
+        """Match both Onecta dates on one management point of the bound device."""
+        if self.hass is None:
+            return False
+        from homeassistant.helpers import device_registry as dr  # pylint: disable=import-outside-toplevel
+        from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
+        registry = er.async_get(self.hass)
+        entity = self._onecta_entity()
+        tank = registry.async_get(entity) if entity else None
+        if not tank or not tank.device_id:
+            return False
+        periods: dict[str, dict[str, date]] = {}
+        # Onecta registers the tank as a child and the single climate zone
+        # on its gateway. Never search unrelated gateways in the account.
+        device = dr.async_get(self.hass).async_get(tank.device_id)
+        entries = list(er.async_entries_for_device(registry, tank.device_id))
+        if gateway := getattr(device, "via_device_id", None):
+            entries.extend(er.async_entries_for_device(registry, gateway))
+        for entry in entries:
+            if entry.platform != ONECTA or entry.domain != "sensor" or entry.config_entry_id != tank.config_entry_id:
+                continue
+            point, _, field = entry.unique_id.rpartition("_holiday_")
+            if point and field in ("start_date", "end_date") and (state := self.hass.states.get(entry.entity_id)):
+                if (day := dt_util.parse_date(state.state)) is not None:
+                    periods.setdefault(point, {})[field] = day
+        return any(pair["start_date"] <= today <= pair["end_date"] for pair in periods.values() if len(pair) == 2)
+
     def _onecta_entity(self) -> str | None:
         from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
         ids = [e.entity_id for e in er.async_get(self.hass).entities.values()
                if e.platform == ONECTA and e.domain == "water_heater"]
         return _bound_entity(self.hass, self.coordinator, ids, allow_separate_device=True)
+
+    def _selected_schedule(self) -> str | None:
+        """Read only the Onecta schedule select paired to this tank management point."""
+        from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
+        registry = er.async_get(self.hass)
+        entity = self._onecta_entity()
+        tank = registry.async_get(entity) if entity else None
+        if not tank or not tank.device_id or not tank.config_entry_id:
+            return None
+        selector = registry.async_get_entity_id("select", ONECTA, tank.unique_id + "_schedule")
+        row = registry.async_get(selector) if selector else None
+        if not row:
+            return None
+        state = self.hass.states.get(row.entity_id)
+        if (row.device_id != tank.device_id or row.config_entry_id != tank.config_entry_id
+                or row.disabled_by or not state or state.state in ("unknown", "off", "unavailable")
+                or state.attributes.get("restored")):
+            return ""
+        return str(state.state)
+
+    def _active_schedule(self, parsed: dict[str, Any] | None) -> str | None:
+        """Resolve unwrapped schedules without granting control to the first list item."""
+        selection = self._selected_schedule()
+        modes = [mode for mode in (parsed or {}).values() if mode["schedules"]]
+        if len(modes) > 1:
+            # There is no verified active mode. Never fall back to dictionary order.
+            for mode in modes:
+                mode["enabled"] = False
+        elif modes:
+            mode = modes[0]
+            matches = [s for s in mode["schedules"] if s["name"] == selection]
+            if (selection and len(matches) == 1 and mode["enabled"] is not False
+                    and mode["current"] in (None, matches[0]["id"])):
+                mode.update(current=matches[0]["id"], enabled=True)
+            elif selection is not None or not any(s["id"] == mode["current"] for s in mode["schedules"]):
+                mode["enabled"] = False
+        return selection
 
     async def _read_onecta(self) -> Any:
         """#642: the Onecta schedules of the hot-water tank, or None."""
@@ -715,6 +827,7 @@ class DhwUsage:
         self.schedule_raw = await self._read_onecta()
         parsed = dsch.parse_onecta(self._original_raw(self.schedule_raw))   # beta.2: plan from the original
         runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
+        self._selection = self._active_schedule(parsed)
         items = dsch.reheats(parsed)
         if not items:
             items = dsch.pattern(runs, lambda ts: dt_util.as_local(dt_util.utc_from_timestamp(ts)).weekday(),
@@ -725,6 +838,11 @@ class DhwUsage:
         wd = dsch.WEEKDAYS[tomorrow.weekday()]
         next_day = list({it["time_s"]: it for it in items if it["weekday"] in (wd, "daily")}.values())
         model = dsch.cop_model(runs)
+        # Lower quartile of observed sustained output. Exclude heater-assisted runs.
+        powers = sorted(r["kwh"] * 3600 / (r["end_ts"] - r["start_ts"]) for r in runs
+                        if r.get("compressor_only") and r["kwh"] and r["kwh"] > 0
+                        and r["end_ts"] - r["start_ts"] >= 1200)
+        learned_kw = powers[len(powers) // 4] if len(powers) >= 5 else None
         heat = [float(r["kwh"]) for r in runs if r.get("kwh")]
         rows = (getattr(self.coordinator, "_weather", None) or {}).get("rows") or []
         kwh_heat = sum(heat) / len(heat) if heat else 2.0
@@ -744,9 +862,12 @@ class DhwUsage:
                             kwh_heat=kwh_heat, lang=lang, move=True, setpoint_c=sp_c, loss_k_per_h=loss,
                             max_c=max_c)
                 if parsed and dsch.reheats(parsed) else {"boost": None, "reason": "no_onecta", "next_reheat": None})
+        actual = dsch.parse_onecta(self.schedule_raw)
+        self._active_schedule(actual)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
-               "reheats": items, "next_day": judged, "cop_model": model,
-               "current": dsch.current(dsch.parse_onecta(self.schedule_raw)),   # beta.2: as Onecta has it now
+               "reheats": items, "next_day": judged, "cop_model": model, "learned_kw": learned_kw,
+               "learned_cop": dsch.cop_model([r for r in runs if r.get("compressor_only")]),
+               "current": dsch.current(actual),   # beta.2: as Onecta has it now
                "reason": None if judged else ("no_reheats" if not next_day else
                                               "few_runs" if model is None else "no_forecast"),
                "advice": next((r["advice"] for r in judged if r["advice"]), None),
@@ -759,6 +880,7 @@ class DhwUsage:
         # preview without replacing the observations used by the setpoint model.
         usage = self.coordinator.dhw_usage or {}
         self.coordinator.dhw_usage = {**usage, "comfort_plan": self._comfort(now, usage)}
+        self._refresh_window(now)
         return out
 
 

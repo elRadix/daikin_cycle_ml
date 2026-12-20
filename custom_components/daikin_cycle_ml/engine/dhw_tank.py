@@ -30,6 +30,7 @@ STEP_S = 60
 HEATING = 1
 HEATER = 2
 OBSERVED = 4  # live matched tank report, never a recorder hold or legacy row
+HOLIDAY = 8  # Onecta holiday active on this local date
 ONSET_K = 1.0           # fall below the recent maximum that starts a draw
 MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
 REF_WINDOW_S = 1800     # the reference: highest value of the last 30 min
@@ -203,6 +204,7 @@ def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_st
         "litres_40_today": sum(d["litres_40"] for d in today),
         "draws": today,
         "draws_week": len(found),
+        "last_draw_ts": found[-1]["onset_ts"] if found else None,
         "kwh_drawn_week": round(sum(d["kwh"] for d in found), 2),
         "reheats_today": reheats(today_s),
         "standing_loss_k_per_h": loss["k_per_h"] if loss else None,

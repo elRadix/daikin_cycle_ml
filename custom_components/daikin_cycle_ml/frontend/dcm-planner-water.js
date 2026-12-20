@@ -147,9 +147,14 @@
       const repeated = [1800, 3600, 7200].some((d) => local(v - d) === wall || local(v + d) === wall);
       return repeated && offsetFormatter ? offsetFormatter.format(new Date(v * 1000)) : wall;
     };
-    const suggestion = plan.next, start = timestamp(suggestion && suggestion.start_ts);
+    const choice = plan.learned_window;
+    const learned = status === "enough" && choice && !choice.hold_only && fresh(timestamp(choice.as_of))
+      && timestamp(choice.start_ts) >= now && timestamp(choice.draw_ts) > choice.start_ts
+      && [choice.target_c, choice.demand_kwh, choice.reserve_kwh, choice.cop, choice.compared,
+          choice.solar_kwh, choice.estimated_kwh].every(Number.isFinite);
+    const suggestion = learned ? choice : plan.next, start = timestamp(suggestion && suggestion.start_ts);
     const why = suggestion && words(labels.planReason, suggestion.reason);
-    const fallback = suggestion && (suggestion.reason === "schedule" || suggestion.reason === "fallback");
+    const fallback = !learned && suggestion && (suggestion.reason === "schedule" || suggestion.reason === "fallback");
     const actionableStatus = status === "enough" || status === "low";
     // A weak model can explain a known schedule, never a new reheat time.
     const immediate = status === "low" && suggestion && suggestion.reason === "reserve" && start === asOf;
@@ -161,6 +166,14 @@
     const temperature = (v, minimumFractionDigits = 1) => v === null ? null : new Intl.NumberFormat(lang, {
       minimumFractionDigits, maximumFractionDigits: 1,
     }).format(fahrenheit ? v * 1.8 + 32 : v) + (fahrenheit ? " °F" : " °C");
+    const metric = (n) => n.toLocaleString(lang, { maximumFractionDigits: 2 });
+    const detail = learned ? [
+      P.model.fill(labels.learnedDraw, {draw: when(choice.draw_ts), demand: metric(choice.demand_kwh), reserve: metric(choice.reserve_kwh)}),
+      P.model.fill(labels.learnedOptions, {count: choice.compared, cop: metric(choice.cop), pv: metric(choice.solar_kwh), energy: metric(choice.estimated_kwh)})
+    ] : [];
+    const later = learned && choice.later_block;
+    if (later && timestamp(later.start_ts) > choice.start_ts && later.start_ts < choice.draw_ts && temp(later.target_c) !== null)
+      detail.push(P.model.fill(labels.learnedLater, {time: when(later.start_ts), target: temperature(later.target_c, 0)}));
     const tankC = !stale && fresh(sample) ? temp(plan.tank_c) : null;
     const tankTemperature = temperature(tankC);
     const companion = plan.second_probe_display;
@@ -206,9 +219,10 @@
       until: status === "enough" && until !== null && until >= now
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,
       next: showNext ? {
+        planWindow: learned ? {day: choice.reheat_day, time: choice.reheat, target} : null,
         start, time: immediate ? labels.now : when(start), target,
         targetText: target === null ? null : P.model.fill(labels.target, { temp: temperature(target, 0) }),
-        reason: why, fallback,
+        reason: why, fallback, detail,
       } : null,
       noNext: stale || !showNext ? labels.noNext : null,
       labels: { next: labels.next, measured: labels.measured, estimated: labels.estimated },
@@ -300,8 +314,8 @@
     return s + "</svg>";
   }
 
-  function heatSvg(w) {
-    const esc = P.model.esc, W = 640, L = 40, R = 52, PW = W - L - R, ch = 15, H = 7 * ch + 20, cw = PW / SLOTS;
+  function heatSvg(w, narrow) {
+    const esc = P.model.esc, W = narrow ? 340 : 640, L = 40, R = 52, PW = W - L - R, ch = 15, H = 7 * ch + 20, cw = PW / SLOTS;
     let s = `<svg class="tl wh" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(w.T.week)}">`;
     w.hm.rows.forEach((r, j) => {
       const y = 2 + j * ch;
@@ -320,6 +334,35 @@
       s += `<text class="ax" x="${x}" y="${H - 3}">${String(hh).padStart(2, "0")}:00</text>`;
     }
     return s + "</svg>";
+  }
+
+  function weekly(w, disclosure, narrow, windowPlan) {
+    const E = P.model.esc, T = w.T, a = w.data, sa = a.setpoint_advice || {};
+    const pause = a.pause_reason === "holiday" ? T.holiday : a.pause_reason === "away" ? T.away : "";
+    const head = `<section class="hw-week"><h4>${E(T.week)}</h4>`
+      + (pause ? `<p class="note">${E(pause)}</p>` : "");
+    if (!w.ready) return head + `<div class="note">${E(w.learning)}</div></section>`;
+    const rows = (sa.days || []).map(day => {
+      const index = DAYS.indexOf(day.weekday);
+      if (index < 0) return "";
+      const n = a.profile.weekdays?.[day.weekday]?.days;
+      return (day.events || []).map(event => {
+        // The live plan covers every draw before the following reheat.
+        // Match by the reheat day (which can precede the draw day).
+        const matches = windowPlan?.day && windowPlan.time && windowPlan.day === event.reheat_day
+          && windowPlan.time === event.reheat && Number.isFinite(windowPlan.target);
+        const need = matches ? windowPlan.target : P.model.num(event.needed_c), cap = P.model.num(a.hp_max_tank_c);
+        const value = need !== null && cap !== null && Math.ceil(need) <= cap
+          ? w.fmt(Math.ceil(need), 0) + " °C" : "—";
+        return `<tr><th scope="row">${E(w.days[index])} ${E(event.time)}</th>`
+          + `<td>${E(w.fmt(event.p * 100, 0))}% · ${E(n)}×</td><td>${E(w.fmt(event.kwh, 1))}</td><td>${E(value)}</td></tr>`;
+      }).join("");
+    }).join("");
+    return head + `<div class="chart">${heatSvg(w, narrow)}</div><div class="muted">${E(T.week_hint)}</div>`
+      + (!pause && !windowPlan && w.advice ? `<div class="note adv">${E(w.advice)}</div>` : "")
+      + (rows ? `<details ${disclosure("weekly")}><summary>${E(T.forecast)}</summary>`
+        + `<table><thead><tr><th>${E(T.drawTime)}</th><th>${E(T.frequency)}</th><th>kWh</th><th>°C</th></tr></thead>`
+        + `<tbody>${rows}</tbody></table><p class="muted">${E(windowPlan ? T.planReserveNote : T.reserveNote)}</p></details>` : "") + "</section>";
   }
 
   function schedSvg(w) {
@@ -378,13 +421,10 @@
           + `<td class="r">${esc(w.fmt(d.kwh, 2))}</td><td class="r">${esc(w.fmt(d.k, 1))}</td></tr>`).join("") + `</table></div>`
       : `<div class="muted">${esc(T.no_draws)}</div>`;
     return (compact ? "" : tiles)
-      + (w.advice ? `<div class="note adv">${esc(w.advice)}</div>` : "")
       + (compact ? `<h4>${esc(m.T.waterComfort.blueprintPlan)}</h4>` : "") + next
       + schedHtml(w)
       + (!compact && curve ? `<h4>${esc(T.curve)}</h4><div class="chart">${curve}</div>` : "")
       + (compact ? "" : `<h4>${esc(T.today_draws)}</h4>` + draws)
-      + `<h4>${esc(T.week)}</h4>` + (w.ready ? `<div class="chart">${heatSvg(w)}</div><div class="muted">${esc(T.week_hint)}</div>` : "")
-      + (w.learning ? `<div class="note">${esc(w.learning)}</div>` : "")
       + `<h4>${esc(T.safety)}</h4>`
       + w.notes.map((n) => `<div class="note ${n.cls}">${esc(n.text)}</div>`).join("")
       + `<div class="muted">${esc(T.safety_ro)}</div><div class="note">${esc(T.exec)}</div>`;
@@ -463,6 +503,13 @@
   };
 
   const HOT_WATER_DESIGN_STYLE = `
+.hw-week{min-width:0;margin:16px 0;padding:14px;border:1px solid var(--divider-color,#8884);border-radius:16px}
+.hw-week h4{margin:0 0 10px}.hw-week summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.hw-week summary::before{content:"＋";margin-right:8px}.hw-week details[open] summary::before{content:"−"}
+.hw-week table{width:100%;font-size:clamp(11px,3vw,14px);border-collapse:collapse;font-variant-numeric:tabular-nums}
+.hw-week th,.hw-week td{padding:7px 2px;text-align:right;border-bottom:1px solid var(--divider-color,#8884)}
+.hw-week th:first-child{text-align:left}.hw-week .chart{overflow:auto}.hw-week svg{width:100%}.hw-week .tl .sc,.hw-week .tl .ax{font-size:10px}
+
     .hw-design-heading{display:flex;align-items:start;justify-content:space-between;gap:6px;min-width:0}
     .hw-design-heading h2{margin:0;font-size:1.28em}
     .hw-design-heading p{margin:3px 0 0;color:var(--secondary-text-color);font-size:.86em}
@@ -625,7 +672,8 @@
       + `<div class="hw-reserve-label">${E(c.history && c.history.reserveLevel ? L.lastReserve : L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div></div></section>`;
     const next = c.next && !c.next.fallback
       ? `<aside class="hw-reason"><div><h3>${E(text[5])}</h3><span class="hw-basis">${E(L.proposalOnly)}</span><br><b>${E(L.next)} · <time datetime="${E(new Date(c.next.start * 1000).toISOString())}">${E(c.next.time)}</time></b><div>${E(c.next.reason)}</div>`
-        + (c.next.targetText ? `<div>${E(c.next.targetText)}</div>` : "") + `</div></aside>`
+        + (c.next.targetText ? `<div>${E(c.next.targetText)}</div>` : "")
+        + (c.next.detail || []).map(line => `<small style="display:block;margin-top:6px">${E(line)}</small>`).join("") + `</div></aside>`
       : `<aside class="hw-reason muted"><div><h3>${E(text[5])}</h3><div>${E(c.noNext || L.scheduleUnchanged)}</div></div></aside>`;
     const now = m.waterClock ?? Date.now() / 1000;
     const todayDraws = w ? w.draws.filter((d) => d.ts > 0 && d.ts <= now && (!m.tl || (d.ts >= m.tl.start && d.ts < m.tl.end))) : [];
@@ -706,8 +754,8 @@
     const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
-    if (!m.waterComfort && w) return overview + boostPanel(m) + detail(m) + controlLink;
-    return overview + boostPanel(m) + stats
+    if (!m.waterComfort && w) return overview + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
+    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow) : "")
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }

@@ -81,11 +81,11 @@ async def dhw_runs(conn: Any, since: float) -> list[tuple[float, float, bool]]:
 async def dhw_cycles(conn: Any, since: float) -> list[dict[str, Any]]:
     """#642: hot-water runs with heat (kWh), COP and outdoor temperature."""
     async with conn.execute(
-        "SELECT start_ts, duration_s, thermal_kw_avg, cop_avg, outdoor_temp FROM cycles "
+        "SELECT start_ts, duration_s, thermal_kw_avg, cop_avg, outdoor_temp, buh_used FROM cycles "
         "WHERE mode = 'dhw' AND end_ts IS NOT NULL AND start_ts >= ? AND COALESCE(is_transient, 0) = 0 "
         "ORDER BY start_ts", (since,)
     ) as cur:
         rows = await cur.fetchall()
     return [{"start_ts": float(r[0]), "end_ts": float(r[0]) + float(r[1] or 0),
              "kwh": float(r[2]) * float(r[1] or 0) / 3600.0 if r[2] is not None else None,
-             "cop": r[3], "outdoor": r[4]} for r in rows]
+             "cop": r[3], "outdoor": r[4], "compressor_only": r[5] == 0} for r in rows]
