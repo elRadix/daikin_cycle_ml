@@ -12,6 +12,7 @@ import json
 import re
 import shutil
 import subprocess
+import time
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -390,13 +391,27 @@ def test_1446_counts_observed_starts_without_borrowing_run_flags():
     assert result["defrostsByDay"] == [["2026-11-17", 0], ["2026-11-18", 1], ["2026-11-19", None]]
     assert result["stats"]["defrosts"] == 1
 
-async def test_1446_overnight_rollup_published_to_native_and_yaml_cards(tmp_path, monkeypatch):
+@pytest.fixture(params=["UTC", "Europe/Brussels"])
+def matching_report_zone(request, monkeypatch):
+    # Stable stores daily runtime and rollups by the process clock. Match
+    # the HA and browser clocks here to test display, not calendar migration.
+    try:
+        with monkeypatch.context() as scoped:
+            scoped.setenv("TZ", request.param)
+            time.tzset()
+            yield ZoneInfo(request.param)
+    finally:
+        time.tzset()
+
+
+async def test_1446_overnight_rollup_published_to_native_and_yaml_cards(
+    tmp_path, monkeypatch, matching_report_zone,
+):
     before, after = "2026-12-19", "2026-12-20"
-    zone = ZoneInfo("Europe/Brussels")
+    zone = matching_report_zone
     midnight = datetime(2026, 12, 20, tzinfo=zone).timestamp()
     monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.time.time", lambda: midnight + 14000)
     db = await _mk_db(tmp_path)
-    db.report_tz = zone
     try:
         # Use the real runtime edge tracker and persistence, with one long
         # run that started on the previous date and has one later defrost.
@@ -426,7 +441,7 @@ async def test_1446_overnight_rollup_published_to_native_and_yaml_cards(tmp_path
             [], cutoff_day=before, last_day=after,
         )["events_7d"] == 1
         case = _fixture("en")
-        case["now"] = after + "T14:15:00+01:00"
+        case["now"] = datetime(2026, 12, 20, 14, 15, tzinfo=zone).isoformat()
         case["hassConfig"] = {"time_zone": str(zone)}
         case["states"]["sensor.daikin_cycle_ml_daily_summary_recent"]["attributes"] = attrs
         result = _run({"overnight": case})["cases"]["overnight"]
