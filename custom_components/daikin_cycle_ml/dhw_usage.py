@@ -526,6 +526,7 @@ class DhwUsage:
         attrs = getattr(getattr(c, "data", None), "attrs", None) or {}
         previous, self._window = self._window, None
         usage["comfort_plan"].pop("learned_window", None)
+        usage["comfort_plan"].pop("learned_week", None)
         if (not self.profile or not self.profile.get("ready") or known_tank_litres(c) is None
                 or self._selection != self._selected_schedule()
                 or not usage.get("litres") or usage.get("extra_boost", {}).get("state") in ("scheduled", "active")
@@ -542,9 +543,12 @@ class DhwUsage:
                               pending_start=(previous or {}).get("start_ts"))
         rate = comfort._num(export_price(self.hass, c))
         zone = dt_util.get_default_time_zone()
+        week: list[dict[str, Any]] = []
         self._window = dhw_learned.choose(
             now=now, zone=zone, water=usage, profile=self.profile, schedule=schedule, forecast=forecast,
-            prices=prices, spare=spare, previous=previous or {}, export_rate=rate)
+            prices=prices, spare=spare, previous=previous or {}, week=week, export_rate=rate)
+        if week:
+            usage["comfort_plan"]["learned_week"] = week
         if self._window:
             self._window["later_block"] = dhw_learned.later_block(
                 now=now, zone=zone, water=usage, schedule=schedule, forecast=forecast,

@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.39.0] - Unreleased
+
+### Added
+
+- Hot water shows the next seven days of reheat estimates, first expected draws and periods left to the Daikin schedule. The live window takes precedence over the forecast (#651).
+
 ## [2.38.0] - Unreleased
 
 ### Added

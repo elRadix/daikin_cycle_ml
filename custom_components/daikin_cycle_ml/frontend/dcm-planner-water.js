@@ -167,6 +167,16 @@
       minimumFractionDigits, maximumFractionDigits: 1,
     }).format(fahrenheit ? v * 1.8 + 32 : v) + (fahrenheit ? " °F" : " °C");
     const metric = (n) => n.toLocaleString(lang, { maximumFractionDigits: 2 });
+    const week = !stale && Array.isArray(plan.learned_week) && !st.attributes.pause_reason
+      ? plan.learned_week.filter(row => row && timestamp(row.reheat_ts) >= now).map(row => {
+        const live = learned && choice.reheat_ts === row.reheat_ts;
+        const goal = live ? choice.target_c : row.target_c;
+        const cap = st.attributes.hp_max_tank_c;
+        const valid = Number.isFinite(goal) && Number.isFinite(cap) && goal >= 45 && goal <= Math.min(cap, 60);
+        return {day: row.reheat_day, reheat: row.reheat, goal: valid ? goal : null, time: when(live ? choice.start_ts : row.reheat_ts),
+          target: valid ? temperature(goal, 0) : labels.schedule,
+          draw: valid && timestamp(row.draw_ts) > row.reheat_ts ? when(row.draw_ts) : "—"};
+      }) : [];
     const detail = learned ? [
       P.model.fill(labels.learnedDraw, {draw: when(choice.draw_ts), demand: metric(choice.demand_kwh), reserve: metric(choice.reserve_kwh)}),
       P.model.fill(labels.learnedOptions, {count: choice.compared, cop: metric(choice.cop), pv: metric(choice.solar_kwh), energy: metric(choice.estimated_kwh)})
@@ -211,7 +221,7 @@
       normalWindow ? Math.min(normalWindow.end, scheduleExpiry) : Infinity);
     const expires = Number.isFinite(expiry) ? expiry : null;
     return {
-      status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
+      week, status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
       heating: tankC !== null && plan.heating === true,
       activity: tankC !== null && typeof plan.heating === "boolean" ? plan.heating : null,
       tankC, tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, normalWindow, expires,
@@ -336,12 +346,16 @@
     return s + "</svg>";
   }
 
-  function weekly(w, disclosure, narrow, windowPlan) {
+  function weekly(w, disclosure, narrow, windowPlan, week) {
     const E = P.model.esc, T = w.T, a = w.data, sa = a.setpoint_advice || {};
     const pause = a.pause_reason === "holiday" ? T.holiday : a.pause_reason === "away" ? T.away : "";
     const head = `<section class="hw-week"><h4>${E(T.week)}</h4>`
       + (pause ? `<p class="note">${E(pause)}</p>` : "");
     if (!w.ready) return head + `<div class="note">${E(w.learning)}</div></section>`;
+    const outlook = week?.length ? `<details ${disclosure("reheats")}><summary>${E(T.weekTargets)}</summary>`
+      + `<table><thead><tr><th>${E(T.reheatTime)}</th><th>${E(T.firstDraw)}</th><th>${E(T.weekTarget)}</th></tr></thead><tbody>`
+      + week.map(row => `<tr><th scope="row">${E(row.time)}</th><td>${E(row.draw)}</td><td>${E(row.target)}</td></tr>`).join("")
+      + `</tbody></table><p class="muted">${E(T.weekCheck)}</p></details>` : "";
     const rows = (sa.days || []).map(day => {
       const index = DAYS.indexOf(day.weekday);
       if (index < 0) return "";
@@ -351,7 +365,9 @@
         // Match by the reheat day (which can precede the draw day).
         const matches = windowPlan?.day && windowPlan.time && windowPlan.day === event.reheat_day
           && windowPlan.time === event.reheat && Number.isFinite(windowPlan.target);
-        const need = matches ? windowPlan.target : P.model.num(event.needed_c), cap = P.model.num(a.hp_max_tank_c);
+        const planned = week?.find(row => row.day && row.day === event.reheat_day && row.reheat === event.reheat);
+        const need = matches ? windowPlan.target : planned ? planned.goal : P.model.num(event.needed_c);
+        const cap = P.model.num(a.hp_max_tank_c);
         const value = need !== null && cap !== null && Math.ceil(need) <= cap
           ? w.fmt(Math.ceil(need), 0) + " °C" : "—";
         return `<tr><th scope="row">${E(w.days[index])} ${E(event.time)}</th>`
@@ -359,6 +375,7 @@
       }).join("");
     }).join("");
     return head + `<div class="chart">${heatSvg(w, narrow)}</div><div class="muted">${E(T.week_hint)}</div>`
+      + outlook
       + (!pause && !windowPlan && w.advice ? `<div class="note adv">${E(w.advice)}</div>` : "")
       + (rows ? `<details ${disclosure("weekly")}><summary>${E(T.forecast)}</summary>`
         + `<table><thead><tr><th>${E(T.drawTime)}</th><th>${E(T.frequency)}</th><th>kWh</th><th>°C</th></tr></thead>`
@@ -755,7 +772,7 @@
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
     if (!m.waterComfort && w) return overview + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
-    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow) : "")
+    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "")
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }
