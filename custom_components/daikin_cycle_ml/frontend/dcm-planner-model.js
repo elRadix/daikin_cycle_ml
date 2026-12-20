@@ -343,10 +343,11 @@
     m.adviceView = P.views ? P.views.advicePage(m.advice, ui) : null;
     m.potential = P.views ? P.views.potentialModel(hass, ids) : null;
     if (rows.length || m.cost || m.potential) m.tabs.push("savings");
-    if (m.advice.length) m.tabs.push("advice");
+    m.control = control && !["unknown", "unavailable"].includes(control.state) ? control : null;
+    m.notifications = P.views?.notificationRows?.(hass, ids, m.control) || [];
+    if (m.advice.length || m.notifications.length) m.tabs.push("advice");
     if (m.emhass) m.tabs.push("emhass");
     m.tabs.push("control");
-    m.control = control && !["unknown", "unavailable"].includes(control.state) ? control : null;
     m.priceKind = a.price_kind;
     const want = tabOf((ui && ui.tab) || (config && config.default_tab) || "today");
     m.tab = m.tabs.includes(want) || (want === "settings" && P.settings) ? want : "today";

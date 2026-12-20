@@ -524,6 +524,7 @@
                 "description": "Comment et quand les alertes sont envoyées. Choisir une partie.",
                 "menu_options": {
                     "notifications_delivery": "Envoi",
+                    "notifications_native": "Planificateur et pilotage intégré",
                     "notifications_quiet_hours": "Heures calmes et bilans",
                     "notifications_content": "Contenu et langue",
                     "notifications_test_menu": "Notifications de test",
@@ -531,6 +532,7 @@
                 },
                 "menu_option_descriptions": {
                     "notifications_delivery": "Notifications persistantes, destinataire, émojis, conseils",
+                    "notifications_native": "Choisissez les types de notifications et leurs destinataires. L’approbation nécessite un compte et un canal vérifiés. Sinon, ouvrez le tableau de bord Home Assistant authentifié.",
                     "notifications_quiet_hours": "Heures calmes, anti-répétition, bilans périodiques",
                     "notifications_content": "Langue et groupes d'alertes",
                     "notifications_test_menu": "Envoyer un ou tous les exemples d'alerte",
@@ -600,6 +602,21 @@
             "test_all_notifications_result": {
                 "title": "Résultat de l'envoi groupé",
                 "description": "Résultat : **{status}**\n\nAlertes envoyées : **{count}**\n\nAperçu :\n```\n{preview}\n```\n\nValider pour revenir au menu."
+            },
+            "notifications_native": {
+              "title": "Planificateur et pilotage intégré",
+              "description": "Choisissez les types de notifications et leurs destinataires. L’approbation nécessite un compte et un canal vérifiés. Sinon, ouvrez le tableau de bord Home Assistant authentifié.",
+              "data": {
+                "native_notifications_enabled": "Envoyer les notifications du pilotage intégré",
+                "native_notify_modes": "Modes à notifier",
+                "native_notify_admin": "Administrateur Home Assistant autorisé",
+                "native_notify_mobile": "Service de notification de l’application Companion",
+                "native_notify_mobile_entry": "Enregistrement mobile correspondant pour les actions",
+                "native_notify_telegram_event": "Entité d’événement du bot Telegram",
+                "native_notify_telegram_chat": "ID de la discussion privée Telegram",
+                "native_notify_target": "Destinataire supplémentaire sans approbation",
+                "native_notify_path": "Chemin du tableau de bord Home Assistant"
+              }
             },
             "notifications_delivery": {
                 "title": "Envoi",
@@ -1010,6 +1027,11 @@
             }
         },
         "error": {
+          "nco_invalid_path": "Choisissez un chemin de tableau de bord local, par exemple /lovelace/0.",
+          "nco_invalid_target": "Saisissez un destinataire Home Assistant, par exemple notify.my_phone.",
+          "nco_invalid_admin": "Choisissez un administrateur Home Assistant actif.",
+          "nco_invalid_mobile": "Choisissez un service mobile valide et son enregistrement correspondant.",
+          "nco_invalid_telegram": "Choisissez une entité Telegram, un ID de discussion privée positif et un administrateur.",
       "native_pairing_unverified": "DCM n’a pas pu vérifier les entités choisies et le retour actuel. Vérifiez l’adaptateur, la fonction et le capteur.",
       "native_pairing_confirm_required": "Confirmez le raccordement avant d’enregistrer.",
             "invalid_profile": "Ces valeurs n'ont pas été enregistrées : {problem}",

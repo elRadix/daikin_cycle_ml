@@ -524,6 +524,7 @@
         "description": "Hoe en wanneer meldingen worden verstuurd. Kies een subsectie.",
         "menu_options": {
           "notifications_delivery": "Verzending",
+          "notifications_native": "Planner en ingebouwde regeling",
           "notifications_quiet_hours": "Stille uren en status",
           "notifications_content": "Inhoud en taal",
           "notifications_test_menu": "Testmeldingen",
@@ -531,6 +532,7 @@
         },
         "menu_option_descriptions": {
           "notifications_delivery": "Blijvende meldingen, melding-doel, emoji, actie-advies",
+          "notifications_native": "Kies welke meldingen je ontvangt en waar. Goedkeuren vereist een geverifieerd account en kanaal; anders open je het ingelogde Home Assistant-dashboard. Dit geeft geen nieuwe regelrechten.",
           "notifications_quiet_hours": "Stille-uren venster, dedup-venster, periodieke statusupdates",
           "notifications_content": "Taal en per-alertgroep schakelaars",
           "notifications_test_menu": "Stuur één of alle voorbeeldmeldingen",
@@ -600,6 +602,21 @@
       "test_all_notifications_result": {
         "title": "Resultaat alle meldingen",
         "description": "Resultaat: **{status}**\n\nVerzonden alerts: **{count}**\n\nVoorbeeld:\n```\n{preview}\n```\n\nBevestig om terug te keren naar het menu."
+      },
+      "notifications_native": {
+        "title": "Planner en ingebouwde regeling",
+        "description": "Kies welke meldingen je ontvangt en waar. Goedkeuren vereist een geverifieerd account en kanaal; anders open je het ingelogde Home Assistant-dashboard. Dit geeft geen nieuwe regelrechten.",
+        "data": {
+          "native_notifications_enabled": "Stuur NCO-meldingen",
+          "native_notify_modes": "Te melden standen",
+          "native_notify_admin": "Bevoegde Home Assistant-beheerder",
+          "native_notify_mobile": "Meldingsservice van de HA-app",
+          "native_notify_mobile_entry": "Bijbehorende registratie van de HA-app (voor acties)",
+          "native_notify_telegram_event": "Gebeurtenisentiteit van de Telegram-bot",
+          "native_notify_telegram_chat": "ID van privéchat op Telegram",
+          "native_notify_target": "Extra ontvangstadres (zonder goedkeurknoppen)",
+          "native_notify_path": "Pad naar je Home Assistant-dashboard"
+        }
       },
       "notifications_delivery": {
         "title": "Verzending",
@@ -1010,6 +1027,11 @@
       }
     },
     "error": {
+      "nco_invalid_path": "Kies een lokaal dashboardpad, bijvoorbeeld /lovelace/0.",
+      "nco_invalid_target": "Gebruik een Home Assistant-meldingsdoel, bijvoorbeeld notify.my_phone.",
+      "nco_invalid_admin": "Kies een actieve Home Assistant-beheerder.",
+      "nco_invalid_mobile": "Kies een geldige HA-appservice en de bijbehorende registratie.",
+      "nco_invalid_telegram": "Kies de gebeurtenisentiteit van de Telegram-bot, een positief privéchat-ID en een beheerder.",
       "native_pairing_unverified": "DCM kon de gekozen entiteiten en actuele terugmelding niet verifiëren. Controleer de adapter, functie en sensor.",
       "native_pairing_confirm_required": "Bevestig de fysieke aansluiting vóór je opslaat.",
       "invalid_profile": "Deze waarden zijn niet opgeslagen: {problem}",

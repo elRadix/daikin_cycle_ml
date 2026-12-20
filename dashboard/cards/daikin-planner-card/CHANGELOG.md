@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.37.5] - Unreleased
+
+### Added
+
+- Logbook shows structured Native Control and planning notices, approval deadlines, confirmed and unconfirmed readback, and channel delivery status (#1433).
+
 ## [2.37.3] - 2026-12-20
 
 ### Fixed

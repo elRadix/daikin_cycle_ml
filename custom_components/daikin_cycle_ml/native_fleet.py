@@ -60,6 +60,7 @@ class Evidence:
     meter_pin: str = ""
     meter_at: float = 0
     editor_revision: str = ""
+    approved_intent: str = ""
 
 
 class Port(Protocol):
@@ -76,6 +77,7 @@ class Services:
     read: Callable[[], Evidence]
     edit: Callable[[str, dict[str, Any]], Awaitable[None]]
     offer: Callable[[str, Change, bool], None]
+    notice_offer: Callable[[str, Change, bool], None] | None = None
 
     async def legacy(self, operation: str, original: dict[str, Any]) -> None:
         entity = original["instance"]
@@ -414,9 +416,20 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     command = Change(**state.changes[index])
     ticket = digest(encode([state.binding, state.revision, state.changes, index, state.returning,
                             c.frame.revision, c.frame.forecast, state.until, c.curve_request, c.tank_request]))
+    # Consent delivered by a bound notification can outlive telemetry refreshes,
+    # but never an actual change in binding, command, controller or time window.
+    # This digest only relaxes equality of observation timestamps, not the
+    # freshly recomputed admission checks above or the short dispatch deadline.
+    intent = digest(encode([live.entry, live.scope, live.device, name, item.digest, state.binding,
+                            state.revision, state.changes, index, state.returning,
+                            c.backend, c.role, state.until, c.curve_request, c.tank_request,
+                            (c.slot.kind, c.slot.start, c.slot.end) if c.slot else None]))
+    approved = (live.approved == ticket or live.approved_intent == intent) and 0 <= now - live.approved_at <= 30
     # An administrator's Stop is the answer for the return. Forward changes always ask.
-    if live.mode == "ask" and not (live.stopping and state.returning) and (live.approved != ticket or not 0 <= now - live.approved_at <= 30):
+    if live.mode == "ask" and not (live.stopping and state.returning) and not approved:
         port.offer(ticket, command, state.returning)
+        if isinstance(port, Services) and port.notice_offer is not None:
+            port.notice_offer(intent, command, state.returning)
         return "ask:" + ticket
     if name == CURVE and not state.returning:
         require(live.reserve > 50, "curve_budget")

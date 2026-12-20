@@ -524,6 +524,7 @@
         "description": "Lege fest, wie und wann du Warnungen erhältst. Wähle einen Unterbereich.",
         "menu_options": {
           "notifications_delivery": "Zustellung",
+          "notifications_native": "Planung und integrierte Regelung",
           "notifications_quiet_hours": "Ruhezeit und Status",
           "notifications_content": "Inhalt und Sprache",
           "notifications_test_menu": "Testbenachrichtigungen",
@@ -531,6 +532,7 @@
         },
         "menu_option_descriptions": {
           "notifications_delivery": "Dauerhafte Benachrichtigungen, Benachrichtigungsziel, Emojis, Handlungsempfehlungen",
+          "notifications_native": "Wähle Meldungstypen und Ziele. Für Freigaben sind ein bestätigtes Konto und ein bestätigter Kanal nötig. Sonst öffnet sich das angemeldete Home-Assistant-Dashboard.",
           "notifications_quiet_hours": "Ruhezeit, Sperrzeit für Wiederholungen, regelmäßige Statusberichte",
           "notifications_content": "Sprache und Einstellungen für einzelne Warngruppen",
           "notifications_test_menu": "Eine oder alle Beispielwarnungen senden",
@@ -600,6 +602,21 @@
       "test_all_notifications_result": {
         "title": "Ergebnis aller Testbenachrichtigungen",
         "description": "Ergebnis: **{status}**\n\nGesendete Warnungen: **{count}**\n\nVorschau:\n```\n{preview}\n```\n\nBestätige, um zum Menü zurückzukehren."
+      },
+      "notifications_native": {
+        "title": "Planung und integrierte Regelung",
+        "description": "Wähle Meldungstypen und Ziele. Für Freigaben sind ein bestätigtes Konto und ein bestätigter Kanal nötig. Sonst öffnet sich das angemeldete Home-Assistant-Dashboard.",
+        "data": {
+          "native_notifications_enabled": "Native Meldungen senden",
+          "native_notify_modes": "Modi für Meldungen",
+          "native_notify_admin": "Berechtigter Home-Assistant-Administrator",
+          "native_notify_mobile": "Benachrichtigungsdienst der Companion-App",
+          "native_notify_mobile_entry": "Passende Mobilgeräte-Registrierung für Aktionen",
+          "native_notify_telegram_event": "Ereignisentität des Telegram-Bots",
+          "native_notify_telegram_chat": "Private Telegram-Chat-ID",
+          "native_notify_target": "Weiteres Meldeziel ohne Freigabeschaltflächen",
+          "native_notify_path": "Pfad zum Home-Assistant-Dashboard"
+        }
       },
       "notifications_delivery": {
         "title": "Zustellung",
@@ -1010,6 +1027,11 @@
       }
     },
     "error": {
+      "nco_invalid_path": "Wähle einen lokalen Dashboard-Pfad, z. B. /lovelace/0.",
+      "nco_invalid_target": "Nutze ein Home-Assistant-Meldeziel, z. B. notify.my_phone.",
+      "nco_invalid_admin": "Wähle einen aktiven Home-Assistant-Administrator.",
+      "nco_invalid_mobile": "Wähle einen gültigen Mobil-App-Dienst und die passende Registrierung.",
+      "nco_invalid_telegram": "Wähle eine Telegram-Ereignisentität, eine positive private Chat-ID und einen Administrator.",
       "native_pairing_unverified": "DCM konnte die gewählten Entitäten und die aktuelle Rückmeldung nicht prüfen. Prüfe Adapter, Funktion und Sensor.",
       "native_pairing_confirm_required": "Bestätige vor dem Speichern die physische Verbindung.",
       "invalid_profile": "Diese Werte wurden nicht gespeichert: {problem}",

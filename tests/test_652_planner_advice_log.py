@@ -241,3 +241,118 @@ def test_planner_advice_paging_filter_and_refresh_in_chromium(example: dict[str,
     for result in json.loads(proc.stdout):
         assert result == {"first": True, "page2": True, "filtered": True, "last": True,
                           "revisions": True, "clamped": True, "fits": True, "errors": []}
+
+
+@pytest.fixture
+def notification_example(example: dict[str, Any]) -> dict[str, Any]:
+    control = next(eid for eid, e in example["entities"].items() if e["translation_key"] == "control")
+    plan = next(eid for eid, e in example["entities"].items() if e["translation_key"] == "plan")
+    example["entities"][control]["config_entry_id"] = example["entities"][plan]["config_entry_id"] = "notification-test-entry"
+    example["config"]["time_zone"] = "Europe/Brussels"
+    t = 1797761400  # 20 Dec 2026 10:10 UTC.
+    example["states"][control]["attributes"]["notification_log"] = [
+        {"ts": t - 10, "mode": "ask", "feature": "damped_lwt_comfort_trim", "status": "not_executed",
+         "reason": "hot_water_priority", "command": "not_sent", "channels": {"telegram": "sent", "mobile": "failed"}},
+        {"ts": t, "mode": "act", "feature": "damped_lwt_comfort_trim", "status": "uncertain",
+         "command": "uncertain", "reason": "timeout", "channels": {"telegram": "unavailable"},
+         "request_id": "opaque-private-id"},
+        {"ts": t + 10, "mode": "plan", "feature": "smart_hot_water", "status": "moved",
+         "source": "daikin", "start": t + 3600, "end": t + 7200, "prior_start": t + 1800},
+        {"ts": t + 20, "mode": "future-private-mode", "status": "future-private-status",
+         "reason": "<script>secret()</script>", "channels": {"future-private-channel": "sent"}},
+        {"ts": None, "mode": "ask", "status": "confirmed"},
+    ]
+    return example
+
+
+def test_native_notification_history_locales_and_privacy(notification_example: dict[str, Any]) -> None:
+    base = notification_example
+    absent = deepcopy(base)
+    foreign = deepcopy(base)
+    mismatch = deepcopy(base)
+    notifications_only = deepcopy(base)
+    control = next(eid for eid, e in base["entities"].items() if e["translation_key"] == "control")
+    absent["states"][control]["attributes"].pop("notification_log")
+    device = base["entities"][control]["device_id"]
+    foreign["entities"][control]["device_id"] = "another-pump"
+    mismatch["entities"][control]["config_entry_id"] = "another-entry-on-this-device"
+    notifications_only["states"][control]["attributes"].pop("advice_log", None)
+    out = card._node({
+        **{lang: {**base, "lang": lang} for lang in card.LANGS},
+        "absent": {**absent, "lang": "en"},
+        "foreign": {**foreign, "lang": "en", "cfg": {"device_id": device}},
+        "mismatch": {**mismatch, "lang": "en"},
+        "notifications_only": {**notifications_only, "lang": "en"},
+    })
+    for lang, no_command in {"en": "No command was sent.", "nl": "Er is geen opdracht verstuurd.",
+                             "fr": "Aucune commande envoyée.", "it": "Nessun comando inviato.",
+                             "de": "Kein Befehl gesendet."}.items():
+        log = out["cases"][lang]["html"]["advice"]
+        assert "data-notification-log" in log
+        assert log.count('class="summary-log-row notice-row"') == 4
+        assert no_command in card._text(log)
+        assert "opaque-private-id" not in log and "future-private-" not in log and "secret()" not in log
+        assert "Telegram" in log and "Home Assistant App" in log
+        assert "Preheat early" in log  # Existing advice log is not replaced.
+        assert log.index("datetime=") < log.index(no_command)
+    for name in ("absent", "foreign", "mismatch"):
+        assert "data-notification-log" not in out["cases"][name]["html"].get("advice", "")
+    only = out["cases"]["notifications_only"]
+    assert "advice" in only["model"]["tabs"]
+    assert "data-notification-log" in only["html"]["advice"]
+
+
+NOTIFICATION_BROWSER = r"""
+const assert = require("node:assert/strict"), fs = require("node:fs"), { chromium } = require("playwright");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch();
+  try {
+    for (const [width, lang] of [[360, "nl"], [940, "de"]]) {
+      const p = await b.newPage({ viewport: { width, height: 900 } });
+      await p.setContent("<html><body></body></html>");
+      const errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      for (const f of D.files) await p.addScriptTag({path:f});
+      await p.evaluate(({base,lang}) => {
+        const el = document.createElement("daikin-planner-card"); el.setConfig({default_tab:"advice",language:lang});
+        document.body.append(el);
+        window.calls = [];
+        el.hass = {...base, language:lang, user:{is_admin:true}, callWS:v=>window.calls.push(v)};
+      },{base:D.base,lang});
+      const card = p.locator("daikin-planner-card");
+      const history = card.locator("[data-notification-log]");
+      assert.equal(await history.locator("article").count(),4);
+      const html = await history.innerText();
+      assert.match(html, lang === "nl" ? /Uitkomst onzeker/ : /Ausgang unklar/);
+      assert.match(html, lang === "nl" ? /geen opdracht verstuurd/ : /Kein Befehl gesendet/);
+      assert.match(html, lang === "nl" ? /Bestaand Daikin-schema/ : /Bestehender Daikin-Zeitplan/);
+      assert.match(html, /11:10/);  // Local time, not UTC.
+      assert(await card.getByText("Preheat early").isVisible());
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
+      await p.evaluate(() => {
+        const el = document.querySelector("daikin-planner-card"), hass = el.hass;
+        const id = Object.keys(hass.entities).find(key=>hass.entities[key].translation_key==="control");
+        const old = hass.states[id];
+        const shown = old.attributes.notification_log[1];
+        el.hass = {...hass, states:{...hass.states, [id]:{...old,last_updated:"later",
+          attributes:{...old.attributes, notification_log:[{...shown,status:"confirmed",command:"confirmed",reason:null}]}}}};
+      });
+      assert.equal(await history.locator("article").count(),1);
+      assert.match(await history.innerText(), lang === "nl" ? /toestel heeft de wijziging bevestigd/ : /Gerät hat die Änderung bestätigt/);
+      assert.equal(await p.evaluate(()=>window.calls.some(c=>c.type?.includes("native_commission"))),false);
+      assert.deepEqual(errors,[]);
+      await p.close();
+    }
+  } finally { await b.close(); }
+})().catch(err=>{console.error(err);process.exit(1);});
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_native_notification_history_mounted(notification_example: dict[str, Any]) -> None:
+    proc = subprocess.run(
+        ["node", "-e", NOTIFICATION_BROWSER], capture_output=True, text=True, timeout=60, check=False,
+        input=json.dumps({"files": [str(card.FRONT / f) for f in card.FILES], "base": notification_example}),
+    )
+    assert proc.returncode == 0, proc.stderr

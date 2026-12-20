@@ -100,6 +100,14 @@ cheap and dear hours, what the heat pump did, and what the plan would move.
 | `device_id` | first heat pump | The heat pump device, when you have several |
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
 
+## Notification history
+
+**Logbook** shows recent Native Control and Planner notifications for the
+selected installation. It separates planning, approval, dispatch, device
+confirmation and return, and shows which channels accepted a message.
+For setup, permissions and examples, see the
+[notification guide](../../../docs/CONTROL.md#native-and-planner-notifications).
+
 ## Reading the timeline
 
 Choose **Plan → 24 h** for a fresh rolling window. It starts at the forecast

@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in structured Daikin Cycle ML notifications for Native Control and planning, with an in-card history, Home Assistant app and private Telegram actions where verified, and clear feedback if a proposal cannot be executed. Notification-backed forward Ask gives 30 minutes to answer without extending equipment limits (#1433).
+
 ### Fixed
 
 - Today shows the equipment and DCM-observed defrost counts separately when they disagree, including a reported zero.

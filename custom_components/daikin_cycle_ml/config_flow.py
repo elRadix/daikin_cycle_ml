@@ -1949,6 +1949,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             step_id="notifications",
             menu_options=[
                 "notifications_delivery",
+                "notifications_native",
                 "notifications_quiet_hours",
                 "notifications_content",
                 "notifications_enabled",
@@ -1984,6 +1985,20 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             ): bool,
         })
         return self.async_show_form(step_id="notifications_delivery", data_schema=schema)
+
+    async def async_step_notifications_native(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Configure opt-in NCO and Planner delivery; never enroll equipment."""
+        from .native_notification_setup import async_schema, async_validate
+
+        errors: dict[str, str] = {}
+        values = {**self.config_entry.options, **(user_input or {})}
+        if user_input is not None:
+            clean, error = await async_validate(self.hass, user_input)
+            if error is None:
+                return self._save(clean)
+            errors["base"] = error
+        return self.async_show_form(step_id="notifications_native",
+                                    data_schema=await async_schema(self.hass, values), errors=errors)
 
     async def async_step_notifications_quiet_hours(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
