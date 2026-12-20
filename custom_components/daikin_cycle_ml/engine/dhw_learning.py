@@ -1,0 +1,361 @@
+"""#1453. Walk-forward DHW forecasts from complete local days, with live feedback."""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
+from statistics import median
+from typing import Any
+
+from . import dhw_comfort as comfort
+from . import dhw_profile as profile
+from . import dhw_tank as tank
+
+Day = dt.date
+Event = tuple[int, float]  # local minute, estimated thermal kWh
+Forecast = list[tuple[int, float, float]]  # minute, kWh on hit, frequency
+History = dict[Day, list[Event]]
+Score = tuple[int, int, int, float]  # predictions, draws, matches, signed shortage
+ONE = dt.timedelta(days=1)
+
+
+def facts(
+    samples: Sequence[tank.Sample], draws: Sequence[Mapping[str, Any]], today: Day, zone: dt.tzinfo
+) -> History:
+    """Do not count interpolated, holiday or poorly observed days as misses."""
+    observed: dict[Day, list[float]] = defaultdict(list)
+    holidays: set[Day] = set()
+    for stamp, _, flags in samples:
+        day = dt.datetime.fromtimestamp(stamp, zone).date()
+        if flags & tank.HOLIDAY:
+            holidays.add(day)
+        if flags & tank.OBSERVED and day < today:
+            observed[day].append(stamp)
+    out: History = {}
+    for day, times in observed.items():
+        first, end = profile._day_bounds(day, zone)
+        if (
+            day not in holidays
+            and len(times) * tank.STEP_S >= profile.MIN_COVER * (end - first)
+            and max(b - a for a, b in zip([first, *times], [*times, end])) <= tank.GAP_S
+        ):
+            out[day] = []
+    for row in draws:
+        at = dt.datetime.fromtimestamp(row["onset_ts"], zone)
+        if at.date() in out:
+            if dt.datetime.fromtimestamp(row["end_ts"], zone).date() != at.date():
+                del out[at.date()]  # The outcome was not known at midnight.
+                continue
+            out[at.date()].append((at.hour * 60 + at.minute, row["kwh"]))
+    for events in out.values():
+        events.sort()
+    return out
+
+
+def baseline(day: Day, history: History) -> Forecast:
+    """Reconstruct the original half-hour rule on the same training observations."""
+    slots: dict[int, list[tuple[float, float]]] = defaultdict(list)
+    total = 0.0
+    count = 0
+    for date, events in history.items():
+        if date.weekday() != day.weekday() or not events:
+            continue
+        count += 1
+        weight = profile.WEEK_DECAY ** ((day - date).days // 7)
+        total += weight
+        seen: dict[int, float] = defaultdict(float)
+        for minute, energy in events:
+            seen[minute // 30] += energy
+        for slot, energy in seen.items():
+            slots[slot].append((weight, energy))
+    result: Forecast = []
+    for slot, values in sorted(slots.items()):
+        hits = sum(w for w, _ in values)
+        prob = round(hits / total, 2)
+        if count >= comfort.MIN_PATTERN_DAYS and prob >= comfort.ROUTINE_PROBABILITY:
+            result.append((slot * 30 + 15, sum(w * k for w, k in values) / hits, prob))
+    return result
+
+
+def adaptive(day: Day, history: History) -> tuple[Forecast, bool]:
+    """Separate weekday/weekend routines. Never combine two draws on the same day."""
+    group = [d for d in sorted(history) if (d.weekday() < 5) == (day.weekday() < 5)]
+    peers = [d for d in group if d.weekday() == day.weekday()]
+    if len(group) < 3:
+        return [], False
+    clusters: list[dict[Day, Event]] = []
+    for date in group:
+        daily = history[date]
+        # When counts agree, preserve order. A late first shower must not
+        # steal the second shower's cluster just because it falls closer.
+        ordered = sorted(clusters, key=lambda x: median(e[0] for e in x.values()))
+        if (
+            daily
+            and len(ordered) == len(daily)
+            and all(
+                abs(event[0] - median(e[0] for e in cluster.values())) <= 75
+                for event, cluster in zip(daily, ordered)
+            )
+        ):
+            for event, cluster in zip(daily, ordered):
+                cluster[date] = event
+            continue
+        for event in daily:
+            near = [
+                (abs(event[0] - median(e[0] for e in cluster.values())), i)
+                for i, cluster in enumerate(clusters)
+                if date not in cluster
+            ]
+            distance, index = min(near, default=(math.inf, 0))
+            if distance > 60:
+                clusters.append({date: event})
+            else:
+                clusters[index][date] = event
+    result: Forecast = []
+    changed = False
+    for cluster in clusters:
+        # Require three recent comparable observations before switching routines.
+        # Keep a confirmed change while it persists, even after it takes
+        # more than a quarter of the training window. Drop it on reversal.
+        cut = len(group)
+        present = group[-1] in cluster
+        while cut > 4 and (group[cut - 1] in cluster) == present:
+            cut -= 1
+        old = sum(d in cluster for d in group[:cut])
+        shift = len(group) - cut >= 3 and (old <= 0.25 * cut if present else old >= 0.75 * cut)
+        pool = group[cut:] if shift else peers if len(peers) >= 4 else group
+        # A smaller change may still fall inside the original cluster.
+        # Require a tight new time and a distinct earlier routine.
+        recent = [cluster[d][0] for d in group[-3:] if d in cluster]
+        earlier = [cluster[d][0] for d in group[:-3] if d in cluster]
+        if (
+            len(recent) == 3
+            and len(earlier) >= 4
+            and max(recent) - min(recent) <= 20
+            and abs(median(recent) - median(earlier)) > 30
+        ):
+            shift = True
+            pool = group[-3:]
+        changed |= shift
+        hits = [cluster[d] for d in pool if d in cluster]
+        if len(hits) >= max(2, len(pool) * 0.5):
+            result.append(
+                (
+                    int(median(t for t, _ in hits)),
+                    median(e for _, e in hits),
+                    round(len(hits) / len(pool), 2),
+                )
+            )
+    return sorted(result), changed
+
+
+def match(predicted: Forecast, actual: list[Event]) -> tuple[Score, Forecast]:
+    """Chronological one-to-one pairing with a 30-minute tolerance."""
+    unmatched = []
+    hits = 0
+    i = 0
+    for row in predicted:
+        while i < len(actual) and actual[i][0] < row[0] - 30:
+            i += 1
+        if i < len(actual) and actual[i][0] <= row[0] + 30:
+            i += 1
+            hits += 1
+        else:
+            unmatched.append(row)
+    diff = sum(k for _, k in actual) - sum(k for _, k, _ in predicted)
+    return (len(predicted), len(actual), hits, round(diff, 3)), unmatched
+
+
+def metrics(scores: list[Score]) -> dict[str, Any]:
+    n, m, hits = (sum(row[i] for row in scores) for i in range(3))
+    return dict(
+        days=len(scores),
+        predictions=n,
+        draws=m,
+        hits=hits,
+        precision=round(hits / n, 3) if n else None,
+        recall=round(hits / m, 3) if m else None,
+        mae=round(sum(abs(row[3]) for row in scores) / len(scores), 2) if scores else None,
+    )
+
+
+def better(old: list[Score], new: list[Score]) -> bool:
+    # Do not let display rounding hide regressions on small samples.
+    a, b = metrics(old), metrics(new)
+    before = sum(round(abs(row[3]) * 1000) for row in old)
+    after = sum(round(abs(row[3]) * 1000) for row in new)
+    return bool(
+        len(old) == len(new) >= 7
+        and b["draws"] >= 5
+        and b["predictions"] >= 5
+        and b["hits"] >= a["hits"]
+        and after <= before
+        and b["hits"] * a["predictions"] >= a["hits"] * b["predictions"]
+        and (b["hits"] > a["hits"] or after < before)
+    )
+
+
+def civil_forecast(rows: Forecast, day: Day, zone: dt.tzinfo) -> Forecast:
+    """Only score times that can actually be shown on this local day."""
+    return [row for row in rows if comfort._civil(day, row[0] * 60, zone) is not None]
+
+
+class Replay:
+    """Reuse the chronological prefix only if every prior observation still agrees."""
+
+    def __init__(self, zone: dt.tzinfo = dt.UTC) -> None:
+        self.zone = zone
+        self.prior: History = {}
+        self.old: list[Score] = []
+        self.new: list[Score] = []
+        self.scores: dict[Day, Score] = {}
+
+    def extend(self, history: History, today: Day) -> None:
+        dates = sorted(d for d in history if d < today)
+        if dates[: len(self.prior)] != list(self.prior) or any(
+            history[d] != rows for d, rows in self.prior.items()
+        ):
+            self.prior.clear()
+            self.old.clear()
+            self.new.clear()
+            self.scores.clear()
+        for date in dates[len(self.prior) :]:
+            events = sorted(history[date])
+            if sum(bool(rows) for rows in self.prior.values()) >= profile.MIN_DAYS:
+                use = better(self.old[-14:], self.new[-14:])
+                weekly = civil_forecast(baseline(date, self.prior), date, self.zone)
+                self.old.append(match(weekly, events)[0])
+                candidate = civil_forecast(adaptive(date, self.prior)[0], date, self.zone)
+                self.new.append(match(candidate, events)[0])
+                self.scores[date] = self.new[-1] if use else self.old[-1]
+            self.prior[date] = events
+
+
+def learn(history: History, today: Day, replay: Replay | None = None) -> dict[str, Any]:
+    """Each test forecast, including model selection, precedes that day's observations."""
+    state = replay or Replay()
+    state.extend(history, today)
+    prior, old, new, scores = state.prior, state.old, state.new, state.scores
+    days = sum(bool(rows) for rows in prior.values())
+    use = better(old[-14:], new[-14:])
+    week = []
+    changed = False
+    if days >= profile.MIN_DAYS:
+        for i in range(7):
+            day = today + ONE * i
+            candidate, shift = adaptive(day, prior)
+            if i == 0:
+                changed = shift
+            week.append(civil_forecast(candidate if use else baseline(day, prior), day, state.zone))
+    last = [v for d, v in scores.items() if (today - d).days <= 30]
+    errors = sorted(max(0.0, s[3]) for s in last)
+    return dict(
+        days=days,
+        date=today.isoformat(),
+        adaptive=use,
+        changed=changed,
+        week=week,
+        reserve_kwh=max(comfort.BUFFER_KWH, errors[math.ceil(0.9 * len(errors)) - 1])
+        if use and len(errors) >= 7
+        else comfort.BUFFER_KWH,
+        seven=metrics([v for d, v in scores.items() if (today - d).days <= 7]),
+        thirty=metrics(last),
+        baseline=metrics(old[-14:]),
+        candidate=metrics(new[-14:]),
+    )
+
+
+class Learner:
+    """Bounded, per-entry cache. Only reuse a replay for exactly the same completed days."""
+
+    def __init__(self) -> None:
+        self.replay = Replay()
+        self.key: tuple[Any, ...] = ()
+        self.report: dict[str, Any] = {}
+
+    def update(
+        self, history: History, today: Day, zone: dt.tzinfo, litres: float
+    ) -> dict[str, Any]:
+        key = (today, zone, litres, tuple((d, tuple(rows)) for d, rows in sorted(history.items())))
+        if key != self.key:
+            if self.key[1:3] != (zone, litres):
+                self.replay = Replay(zone)
+            self.report = learn(history, today, self.replay)
+            self.key = key
+        return self.report
+
+
+def live(
+    report: dict[str, Any],
+    usage: Mapping[str, Any],
+    plan: Mapping[str, Any],
+    now: float,
+    zone: dt.tzinfo,
+    litres: float | None,
+    kw: float | None,
+) -> dict[str, Any]:
+    """Update today's errors on every sample, without using them to fit today's forecast."""
+    local = dt.datetime.fromtimestamp(now, zone)
+    if not report or local.date().isoformat() != report["date"] or not litres:
+        return {}
+    week = report["week"]
+    result = {k: v for k, v in report.items() if k != "week"}
+    if (
+        not week
+        or usage.get("pause_reason")
+        or plan.get("heating") is None
+        or plan.get("tank_c") is None
+    ):
+        return result
+    events = []
+    for row in usage["draws"]:
+        at = dt.datetime.fromtimestamp(row["onset_ts"], zone)
+        events.append((at.hour * 60 + at.minute, row["kwh"]))
+    score, remaining = match(week[0], sorted(events))
+    expected = sum(e for _, e, _ in week[0])
+    result.update(
+        expected=round(expected, 2) if week[0] else None,
+        observed=usage["kwh_drawn"],
+        matched=score[2],
+        unexpected=len(events) - score[2],
+    )
+    for offset, forecast in enumerate([remaining, *week[1:]]):
+        for minute, energy, frequency in forecast:
+            stamp = comfort._civil(local.date() + ONE * offset, minute * 60, zone)
+            if stamp is not None and stamp >= now:
+                result["next"] = dict(ts=stamp, frequency=frequency, kwh=round(energy, 2))
+                break
+        if "next" in result:
+            break
+    # A sensor at one height cannot measure stratification. Use the same
+    # conservative usable share as the planner, never extrapolate from the top.
+    temp = float(plan["tank_c"])
+    probe = plan.get("second_probe_display") or {}
+    upper = comfort._num(probe.get("temp_c"))
+    stamp = comfort._num(probe.get("reported_ts"))
+    if (
+        plan.get("tank_layout_r8t_upper")
+        and upper is not None
+        and stamp is not None
+        and 0 <= now - stamp <= 120
+        and 0 <= upper <= 90
+    ):
+        result["gradient_k"] = round(upper - temp, 1)
+        # Bound usable volume by the colder reading. Display only.
+        temp = min(temp, upper)
+    capacity = tank.kwh(1, litres)
+    usable = max(0.0, temp - comfort.MIN_USE_C) * capacity * comfort.USABLE_SHARE
+    loss = usage.get("standing_loss_k_per_h")
+    if loss is not None:
+        usable = max(0.0, usable - capacity * loss)
+    window = plan.get("learned_window") or {}
+    result["reserve_kwh"] = max(report["reserve_kwh"], window.get("reserve_kwh") or 0.0)
+    result["showers"] = round(tank.litres_40(max(0.0, usable - result["reserve_kwh"])) / 40, 1)
+    target = window.get("target_c")
+    if kw and kw > 0 and target and loss is not None and kw > capacity * loss:
+        result["minutes"] = math.ceil(
+            max(0.0, target - float(plan["tank_c"])) * capacity * 60 / (kw - capacity * loss)
+        )
+    return result

@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- [Hot Water Learning v2](docs/LEARNED_HOT_WATER.md#hot-water-learning-v2) compares adaptive routines with the weekly pattern. Planner shows the next expected draw, estimated showers above reserve, prediction quality and metered electricity changes separately from estimated savings (#1453).
+
 - [Seven-day hot water](docs/LEARNED_HOT_WATER.md#seven-day-control) in Planner shows reheat targets, first expected draws and Daikin fallback periods. Authorized native Learned control recalculates the week and checks each adjustment and return separately. Existing modes and device permissions stay unchanged (#651).
 
 - [Learned hot water](docs/LEARNED_HOT_WATER.md) shows weekly demand and draw estimates in Planner, excludes observed Onecta holidays and compares reheat times using COP, solar surplus and tariffs. An opt-in native strategy uses reversible temperature changes or verified mode limits. Learned timing can temporarily postpone an eligible Onecta block with verified restoration (#651). The controller rechecks each start and requests early restoration if reserve drops or readings expire (#1438).

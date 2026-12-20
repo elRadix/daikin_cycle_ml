@@ -244,6 +244,14 @@ in **Settings** or **Configure → Energy**.
   measured at the tap. To use the one-tap button, see
   [Request or preview extra hot water](#request-or-preview-extra-hot-water). See the [Hot Water guide](../../../docs/design/hot-water-comfort-beta.md).
 
+  **Hot water learning** shows the next likely draw, how often it occurred,
+  the reserve floor and estimated 40 L showers above it. A draw can also be
+  a bath or a tap. Expand **Forecast quality** to see how many predictions
+  matched observations within 30 minutes. The two rows show scored days
+  out of 7 and 30. A positive metered change means less electricity used
+  than the preceding week. See [Learning v2](../../../docs/LEARNED_HOT_WATER.md#hot-water-learning-v2)
+  for data requirements and limitations.
+
   Open **Weekly pattern → Next 7 days** to compare each reheat with the first
   expected draw. The estimated target covers demand through the following
   reheat. **Schedule** leaves that block to Daikin. The controller checks

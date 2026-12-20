@@ -58,7 +58,7 @@ def _week(anchor: float, zone: dt.tzinfo, schedule: Mapping[str, Any], profile: 
             continue
         draws = pattern[0]
         needed = sum(used for _, used in draws)
-        reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed)
+        reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed, profile.get("adaptive_reserve_kwh", 0.0))
         target = _target(needed, reserve, cap, loss, (until - start) / HOUR)
         if target <= min(60, maximum):
             row.update(target_c=target, draw_ts=draws[0][0], demand_kwh=needed, reserve_kwh=reserve)

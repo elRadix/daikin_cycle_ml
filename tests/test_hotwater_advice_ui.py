@@ -289,7 +289,7 @@ const assert = require("node:assert/strict");
       --divider-color:${mobile ? "#aabfcf" : "#526775"};--dcm-accent:#0097e0}
       daikin-planner-card,ha-card{display:block;max-width:100%}</style>`);
     for (const f of cfg.files) await page.addScriptTag({path:f});
-    await page.evaluate(({mobile, NOW}) => {
+    await page.evaluate(({mobile, NOW, learning}) => {
       const now = new Date(NOW).getTime() / 1000;
       const planId = "sensor.test_plan", waterId = "sensor.test_water";
       const flags = {status:"enough", estimated:true, mode:"advice", reason:"reserve_sufficient",
@@ -306,7 +306,7 @@ const assert = require("node:assert/strict");
             tank:[{ts:now-4*3600,v:52},{ts:now-3*3600,v:49},{ts:now-3600,v:45},{ts:now-20,v:47}],
             actions:[{kind:"dhw_reheat",start:now+3600,end:now+5400}],
             tank_plan:[{ts:now,v:47},{ts:now+1800,v:45},{ts:now+3600,v:51}]}},
-          [waterId]:{state:"2.4",last_updated:NOW,attributes:{tank_c:47, hp_max_tank_c:56, profile:{ready:true,weekdays:{}}, draws_today:2,standing_loss_kwh_day:1.1,
+          [waterId]:{state:"2.4",last_updated:NOW,attributes:{tank_c:47, learning_v2:learning, hp_max_tank_c:56, profile:{ready:true,weekdays:{}}, draws_today:2,standing_loss_kwh_day:1.1,
             draws:[{onset_ts:now-10800,kwh:.8},{onset_ts:now-3600,kwh:1.6}],comfort_plan:flags}}
         },
         entities:{[planId]:{platform:"daikin_cycle_ml",translation_key:"plan",device_id:"hp"},
@@ -371,7 +371,7 @@ const assert = require("node:assert/strict");
         hass.states[waterId].last_updated = "source change";
         card.hass = hass;
       };
-    }, {mobile, NOW});
+    }, {mobile, NOW, learning:cfg.learning});
     const card = page.locator("daikin-planner-card");
     await card.locator(".hw-layout").waitFor();
     assert.equal(await card.locator(".hw-tank.heating").count(),0);
@@ -465,6 +465,13 @@ const assert = require("node:assert/strict");
       await outlook.screenshot({path:path.join(cfg.shots,mobile?"week-mobile.png":"week-desktop.png")});
     }
     await outlook.locator("summary").click();
+    const report = card.locator(".hw-learning");
+    await report.locator("summary").click();
+    assert.equal(await report.locator("tbody tr").count(),2);
+    assert.match(await report.innerText(), /±30 min/);
+    assert.doesNotMatch(await report.innerText(),/undefined|NaN|Infinity/);
+    assert.ok(await report.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
+    if (cfg.shots) await report.screenshot({path:path.join(cfg.shots,mobile?"learning-mobile.png":"learning-desktop.png")});
     const forecast = card.locator('.hw-temperature svg path[stroke-dasharray]');
     const measured = card.locator('.hw-temperature .tank-recorded');
     assert.equal(await forecast.count(),1);
@@ -518,6 +525,7 @@ const assert = require("node:assert/strict");
     }
     await page.clock.fastForward(302000);
     assert.equal(await outlook.count(),0);
+    assert.equal(await report.locator("dl").count(),1);
     assert.equal(await card.locator(".hw-tank.heating").count(),0);
     assert.equal(await readout.textContent(), mobile ? "47.3 °C" : "47,3 °C");
     assert.match(await tank.getAttribute("class"), /historical/);
@@ -565,7 +573,9 @@ def test_deployed_hot_water_card_responsive(mobile):
     probe = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, timeout=20, check=False)
     if probe.returncode:
         pytest.skip("Playwright not installed")
-    cfg = {"files": [str(FRONT / f) for f in CARD_FILES], "mobile": mobile,
+    from tests.test_1453_water_learning import panel_report
+
+    cfg = {"files": [str(FRONT / f) for f in CARD_FILES], "mobile": mobile, "learning": panel_report(),
            "shots": os.environ.get("DCM_HOTWATER_SCREENSHOTS")}
     proc = subprocess.run(["node", "-e", CARD_BROWSER], input=json.dumps(cfg), capture_output=True,
                           text=True, timeout=90, check=False)

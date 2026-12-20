@@ -10,6 +10,20 @@ Onecta holiday dates on the bound tank or its gateway exclude observed holiday d
 
 With Native Control already enabled for an ESPAltherma v2 RAM target in Extra mode, the learned limit can reduce or skip an authorized boost. It requires a matching Onecta schedule, at least three observed occurrences of the weekday, at least 60% frequency, recent capacity and loss evidence, and the existing safety checks. It cannot lower the permanent setpoint or edit the schedule. An undersized reserve may leave too little hot water. Verify comfort in Advice mode before opting in.
 
+### Hot Water Learning v2
+
+In **Planner & Control → Hot water**, check **Hot water learning** for the next expected draw and today's estimated thermal demand. Detected demand is the sum so far. The observed frequency describes similar days in the training data. It is an estimate based on the tank probe, so it cannot identify who used water or guarantee a shower time.
+
+- Learning uses up to eight weeks. It excludes holidays, incomplete days, draws that finish across midnight, days with less than 80% direct coverage and gaps longer than 15 minutes. It respects local day length. Seven days with draws allow forecasts. A dash means no estimate.
+- The adaptive predictor separates weekday and weekend routines, keeps repeated draws separate and checks for changes over three comparable days. It can mistake a temporary change for a lasting one. Newly detected draws update the remaining forecast. Corrections and expired history force a replay. Restarting rebuilds the model from stored samples.
+- **Forecast quality** replays each eligible day using only earlier days. Each prediction can match one detected draw within 30 minutes. Precision is the share of predictions matched. Recall is the share of draws matched. Daily error averages the absolute difference in thermal kWh. Counts include scored days only. These are historical simulations against inferred draws, not tap measurements.
+- The last 14 scored days determine the model. Adaptive timing requires at least seven scored days, five observed and five predicted events, no worse precision, matches or average daily error, and improved matches or error. Otherwise the half-hour weekly rule remains in use.
+- The adaptive forecast is advisory. For a selected adaptive model, the 90th percentile of positive daily shortfalls (including zero on days without a shortfall) can raise the weekly reserve floor. Existing native control still requires its own eligible schedule, capacity, hygiene, freshness, authorization and return checks. Learning grants no device permissions.
+- Shower equivalents use 40 L of mixed water at 40 °C per shower, with 10 °C inlet water, the usable share, reserve and one hour of estimated loss when known. A fresh upper R8T on a known layout can reduce this display estimate. The probe difference cannot raise a control target. Reheat time uses learned compressor output and standing loss.
+- Estimated weekly savings come from setpoint advice. Metered change subtracts recent DHW electricity from the preceding week. It requires two fully observed weeks and meter readings covering at least 90% of each recorded cycle. Missing or reconstructed readings can prevent comparison. Weather, use and other changes affect this number. It cannot establish savings caused by the controller.
+
+Run `python -m tools.benchmark_dhw_learning` in the test environment to compare synthetic morning routines and time cold versus cached replay. The timing excludes database access, sample preparation and device operations.
+
 ## Nederlands
 
 Open **Planner & Control → Warm water → Weekpatroon**. De kaart toont per halfuur hoe vaak er warm water werd gebruikt in de afgelopen acht weken. Recente weken wegen zwaarder. Onder **Verwacht warmwaterverbruik** staat × voor het aantal gemeten weekdagen. Na zeven voldoende gemeten dagen met verbruik verschijnt advies.
