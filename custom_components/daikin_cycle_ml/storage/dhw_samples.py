@@ -89,3 +89,46 @@ async def dhw_cycles(conn: Any, since: float) -> list[dict[str, Any]]:
     return [{"start_ts": float(r[0]), "end_ts": float(r[0]) + float(r[1] or 0),
              "kwh": float(r[2]) * float(r[1] or 0) / 3600.0 if r[2] is not None else None,
              "cop": r[3], "outdoor": r[4], "compressor_only": r[5] == 0} for r in rows]
+
+
+async def meter_change(conn: Any, start: float, middle: float, end: float) -> float | None:
+    """Previous minus recent DHW electricity from comparable, meter-backed weeks.
+
+    Trapezoidal integration between adjacent pump reports within each run.
+    Never extrapolate missing intervals or call this causal savings.
+    """
+    async with conn.execute(
+        "SELECT c.start_ts,c.end_ts,s.ts,s.power_w FROM cycles c LEFT JOIN cop_samples s "
+        "ON s.ts BETWEEN c.start_ts AND c.end_ts AND s.mode='dhw' AND s.power_basis='meter' "
+        "AND s.power_w>0 AND s.is_transition_artifact=0 AND s.is_reconstructed=0 "
+        "AND COALESCE(s.boiler_active,0)=0 AND c.is_reconstructed=0 "
+        "WHERE c.mode='dhw' AND c.start_ts<? AND (c.end_ts IS NULL OR c.end_ts>?) "
+        "ORDER BY c.start_ts,s.ts", (end, start)
+    ) as cur:
+        rows = await cur.fetchall()
+    energy = [0.0, 0.0]
+    previous: tuple[float, float] | None = None
+    covered = 0.0
+    run = -1.0
+    run_end = -1.0
+    for first, last, ts, watts in rows:
+        index = int(first >= middle)
+        if (ts is None or last is None or first < start or last > (end if index else middle)
+                or last <= first or not 0 < watts <= 100000):
+            return None
+        if first != run:
+            if first < run_end or ts - first > 300 or covered < 0.9 * (run_end - run):
+                return None
+            previous = None
+            covered = 0.0
+            run, run_end = first, last
+        if previous is not None:
+            seconds = ts - previous[0]
+            if not 0 < seconds <= 360:
+                return None
+            covered += seconds
+            energy[index] += (watts + previous[1]) * seconds / 7200000
+        previous = ts, watts
+    if not all(energy) or covered < 0.9 * (run_end - run):
+        return None
+    return round(energy[0] - energy[1], 2)

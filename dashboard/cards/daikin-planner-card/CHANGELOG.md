@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.40.0] - Unreleased
+
+### Added
+
+- The Hot water tab shows learning progress, routine changes, expected and detected demand, remaining shower equivalents and the reason for the current plan. Expand Forecast quality to see 7-day and 30-day accuracy and compare estimated weekly savings with metered electricity changes (#1453).
+
 ## [2.39.0] - Unreleased
 
 ### Added

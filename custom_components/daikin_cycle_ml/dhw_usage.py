@@ -45,6 +45,7 @@ from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
 from .engine import dhw_extra as extra
 from .engine import dhw_learned
+from .engine import dhw_learning as learning
 from .engine import dhw_move as dmove
 from .engine import dhw_probe_validation as probe_validation
 from .engine import dhw_profile as dprof
@@ -217,6 +218,8 @@ class DhwUsage:
         self.profile: dict[str, Any] | None = None
         self.volume_training: dict[str, Any] | None = None
         self.advice: dict[str, Any] | None = None
+        self.learner = learning.Learner()
+        self.meter_change: float | None = None
         self.profile_ts = 0.0
         self._selection: str | None = None
         self._window: dict[str, Any] | None = None
@@ -521,6 +524,19 @@ class DhwUsage:
             self.coordinator.dhw_usage["volume_training"] = self.volume_training
 
     def _refresh_window(self, now: float) -> None:
+        self._plan_window(now)
+        usage = self.coordinator.dhw_usage
+        schedule = getattr(self.coordinator, "dhw_schedule", None) or {}
+        zone = dt_util.get_default_time_zone()
+        volume = known_tank_litres(self.coordinator)
+        if self.learner.key[1:3] == (zone, volume):
+            summary = learning.live(self.learner.report, usage, usage["comfort_plan"], now,
+                                    zone, volume, _num(schedule.get("learned_kw")))
+            usage["learning_v2"] = {**summary, "meter_change": self.meter_change} if summary else {}
+        else:
+            usage.pop("learning_v2", None)
+
+    def _plan_window(self, now: float) -> None:
         c = self.coordinator
         usage = c.dhw_usage
         attrs = getattr(getattr(c, "data", None), "attrs", None) or {}
@@ -605,6 +621,25 @@ class DhwUsage:
         quiet_samples = [s for s in samples if _day_of(s[0])[0] not in excluded] if excluded else samples
         self.profile["quiet_weekdays"] = dprof.quiet_weekdays(quiet_samples, draws, today_d, zone)
         self.profile["holiday_days"] = len(excluded)
+        # Keep the new forecast separate from dispatch authority. A validated
+        # shortfall can only increase the existing reserve floor.
+        volume_known = known_tank_litres(self.coordinator)
+        if volume_known:
+            observations = await self.hass.async_add_executor_job(learning.facts, samples, draws, today_d, zone)
+            report = self.learner.update(observations, today_d, zone, volume_known)
+            if report["adaptive"]:
+                self.profile["adaptive_reserve_kwh"] = report["reserve_kwh"]
+            bounds = [dprof._day_bounds(today_d - timedelta(days=i), zone)[0] for i in (14, 7, 0)]
+            continuous = all(today_d - timedelta(days=i) in observations for i in range(1, 15))
+            self.meter_change = None
+            if continuous:
+                try:
+                    self.meter_change = await ds.meter_change(self._conn(), *bounds)
+                except DB_ERRORS as err:
+                    _LOGGER.debug("DHW meter comparison unavailable: %s", err)
+        else:
+            self.learner = learning.Learner()
+            self.meter_change = None
         self.advice = await self.async_advise(now, samples)
         return self.profile
 
@@ -734,8 +769,9 @@ class DhwUsage:
                 self.refresh(now)
             if time.time() - self.schedule_ts >= SCHEDULE_EVERY_S or self.move_due_soon(time.time()):
                 await self.async_judge_schedule()
-            if time.time() - self.profile_ts >= PROFILE_EVERY_S:
+            if time.time() - self.profile_ts >= PROFILE_EVERY_S or _day_of(now) != _day_of(self.profile_ts):
                 await self.async_learn()
+                self.refresh(time.time())
         except DB_ERRORS as err:
             _LOGGER.warning("hot-water tank sample not stored: %s", err)
 

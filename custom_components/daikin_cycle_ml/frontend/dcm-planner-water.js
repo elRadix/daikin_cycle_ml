@@ -148,6 +148,7 @@
       return repeated && offsetFormatter ? offsetFormatter.format(new Date(v * 1000)) : wall;
     };
     const choice = plan.learned_window;
+    const drawAt = timestamp(st.attributes.learning_v2?.next?.ts);
     const learned = status === "enough" && choice && !choice.hold_only && fresh(timestamp(choice.as_of))
       && timestamp(choice.start_ts) >= now && timestamp(choice.draw_ts) > choice.start_ts
       && [choice.target_c, choice.demand_kwh, choice.reserve_kwh, choice.cop, choice.compared,
@@ -221,6 +222,9 @@
       normalWindow ? Math.min(normalWindow.end, scheduleExpiry) : Infinity);
     const expires = Number.isFinite(expiry) ? expiry : null;
     return {
+      nextDraw: !stale && drawAt > now ? when(drawAt) : null,
+      decision: words(labels.reason, reason) && reason !== "reserve_sufficient" ? words(labels.reason, reason)
+        : words(labels.planReason, choice?.reason) || why || labels.noNext,
       week, status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
       heating: tankC !== null && plan.heating === true,
       activity: tankC !== null && typeof plan.heating === "boolean" ? plan.heating : null,
@@ -344,6 +348,39 @@
       s += `<text class="ax" x="${x}" y="${H - 3}">${String(hh).padStart(2, "0")}:00</text>`;
     }
     return s + "</svg>";
+  }
+
+  function learningPanel(w, c, disclosure) {
+    const v = w?.data.learning_v2;
+    if (!v || !Number.isFinite(v.days)) return "";
+    const E = P.model.esc, t = w.T.learningV2;
+    const value = (n, suffix = "", d = 2) => Number.isFinite(n) ? w.fmt(n, d) + suffix : "—";
+    const kwh = n => value(n, " kWh");
+    const percent = n => Number.isFinite(n) ? value(100 * n, "%", 0) : "—";
+    const live = c.tankC != null && !w.data.pause_reason && Number.isFinite(v.observed);
+    const line = (label, text) => `<div><dt>${E(label)}</dt><dd>${E(text)}</dd></div>`;
+    const head = `<section class="hw-learning"><h4>${E(t.title)}</h4>`
+      + `<div class="hw-learn-top"><span>${E(t.days)} · ${E(v.days)}</span>`
+      + (v.days < 7 ? `<progress max="7" value="${v.days}" aria-label="${E(t.days)}"></progress>`
+        : `<strong>${E(v.adaptive ? t.adaptive : t.weekly)}</strong>`) + "</div>";
+    if (v.days < 7 || !v.seven || !v.thirty) return head + "</section>";
+    const metric = (n, row) => `<tr><th scope="row">${E(row.days)} / ${n}</th><td>${E(percent(row.precision))}</td>`
+      + `<td>${E(percent(row.recall))}</td><td>${E(value(row.mae))}</td></tr>`;
+    const evidence = (n, row) => `<p class="muted">${n} · ${E(t.predictions)} ${E(row.predictions)} · ${E(t.draws)} ${E(row.draws)} · ${E(t.matched)} ${E(row.hits)}</p>`;
+    const savings = w.data.setpoint_advice?.advice?.kwh_week;
+    return head + (v.changed ? `<p class="note">${E(t.shift)}</p>` : "")
+      + (live ? '<dl>' + (c.nextDraw ? line(t.next, c.nextDraw) + line(t.freq, percent(v.next.frequency)) : "")
+        + line(t.showers, value(v.showers, "", 1)) + line(t.reserve, kwh(v.reserve_kwh))
+        + line(t.predicted, kwh(v.expected)) + line(t.actual, kwh(v.observed))
+        + line(t.extra, value(v.unexpected, "", 0)) + line(t.reason, w.data.comfort_plan?.learned_window?.hold_only ? t.hold : c.decision || t.wait)
+        + (Number.isFinite(v.gradient_k) ? line("R8T − R5T",value(v.gradient_k," K",1)) : "")
+        + (v.minutes > 0 ? line(t.duration, value(v.minutes, " min", 0)) : "") + "</dl>" : "")
+      + `<details ${disclosure("quality")}><summary>${E(t.quality)} · ±30 min</summary>`
+      + `<table><thead><tr><th>${E(t.period)}</th><th>${E(t.precision)}</th><th>${E(t.recall)}</th><th>${E(t.error)} (kWh)</th></tr></thead>`
+      + `<tbody>${metric(7,v.seven)}${metric(30,v.thirty)}</tbody></table>`
+      + evidence(7,v.seven) + evidence(30,v.thirty)
+      + "<dl>" + line(t.saving,kwh(savings)) + line(t.meter,Number.isFinite(v.meter_change) ? kwh(v.meter_change) : t.missing)
+      + `</dl><p class="muted">${E(t.caution)}</p></details></section>`;
   }
 
   function weekly(w, disclosure, narrow, windowPlan, week) {
@@ -520,12 +557,18 @@
   };
 
   const HOT_WATER_DESIGN_STYLE = `
-.hw-week{min-width:0;margin:16px 0;padding:14px;border:1px solid var(--divider-color,#8884);border-radius:16px}
-.hw-week h4{margin:0 0 10px}.hw-week summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-.hw-week summary::before{content:"＋";margin-right:8px}.hw-week details[open] summary::before{content:"−"}
-.hw-week table{width:100%;font-size:clamp(11px,3vw,14px);border-collapse:collapse;font-variant-numeric:tabular-nums}
-.hw-week th,.hw-week td{padding:7px 2px;text-align:right;border-bottom:1px solid var(--divider-color,#8884)}
-.hw-week th:first-child{text-align:left}.hw-week .chart{overflow:auto}.hw-week svg{width:100%}.hw-week .tl .sc,.hw-week .tl .ax{font-size:10px}
+.hw-learning dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px 16px}
+.hw-learning dt,.hw-learn-top span{color:var(--secondary-text-color);font-size:.87em}
+.hw-learning dd{margin:2px 0;font-weight:600;font-variant-numeric:tabular-nums}
+.hw-learning .hw-learn-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;border-bottom:1px solid var(--divider-color,#8884);padding-bottom:10px}
+.hw-learning progress{max-width:100%;accent-color:var(--primary-color)}
+.hw-learning table{table-layout:fixed}.hw-learning{overflow-wrap:anywhere}
+:is(.hw-week,.hw-learning){min-width:0;margin:16px 0;padding:14px;border:1px solid var(--divider-color,#8884);border-radius:16px}
+:is(.hw-week,.hw-learning) h4{margin:0 0 10px}:is(.hw-week,.hw-learning) summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+:is(.hw-week,.hw-learning) summary::before{content:"＋";margin-right:8px}:is(.hw-week,.hw-learning) details[open] summary::before{content:"−"}
+:is(.hw-week,.hw-learning) table{width:100%;font-size:clamp(11px,3vw,14px);border-collapse:collapse;font-variant-numeric:tabular-nums}
+:is(.hw-week,.hw-learning) th,:is(.hw-week,.hw-learning) td{padding:7px 2px;text-align:right;border-bottom:1px solid var(--divider-color,#8884)}
+:is(.hw-week,.hw-learning) th:first-child{text-align:left}:is(.hw-week,.hw-learning) .chart{overflow:auto}:is(.hw-week,.hw-learning) svg{width:100%}:is(.hw-week,.hw-learning) .tl .sc,:is(.hw-week,.hw-learning) .tl .ax{font-size:10px}
 
     .hw-design-heading{display:flex;align-items:start;justify-content:space-between;gap:6px;min-width:0}
     .hw-design-heading h2{margin:0;font-size:1.28em}
@@ -772,7 +815,7 @@
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
     if (!m.waterComfort && w) return overview + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
-    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "")
+    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }
