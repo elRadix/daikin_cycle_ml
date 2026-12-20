@@ -54,16 +54,16 @@
   },
   "domains_in_source": 7977,
   "freshness": {
-   "age": "0",
+   "age": "2787",
    "cache-control": "public,max-age=0,must-revalidate",
-   "date": "Sun, 20 Dec 2026 07:42:33 GMT",
+   "date": "Sun, 20 Dec 2026 08:16:25 GMT",
    "etag": "W/\"40e5cdabd611a67172dae8c40e679da1-ssl\""
   },
   "source": "https://analytics.home-assistant.io/custom_integrations.json",
   "status": "ok"
  },
  "provenance": "automated",
- "retrieved_utc": "2026-12-20T07:42:32Z",
- "revisions": 1,
+ "retrieved_utc": "2026-12-20T08:16:25Z",
+ "revisions": 2,
  "schema": 1
 }

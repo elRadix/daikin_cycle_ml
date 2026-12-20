@@ -1791,14 +1791,14 @@
  "status": {
   "consecutive_failures": 0,
   "ha_etag": "W/\"40e5cdabd611a67172dae8c40e679da1-ssl\"",
-  "last_attempt_utc": "2026-12-20T07:42:32Z",
-  "last_success_utc": "2026-12-20T07:42:32Z",
+  "last_attempt_utc": "2026-12-20T08:16:25Z",
+  "last_success_utc": "2026-12-20T08:16:25Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 1
+  "unchanged_runs": 2
  },
  "traffic": null,
  "unusual": [],
