@@ -3129,11 +3129,14 @@ class CycleDB:
             return None
         return float(row[0])
 
-    async def async_runtime_events_by_day(self) -> dict[str, dict[str, Any]]:
+    async def async_runtime_events_by_day(
+        self, *, preserve_unknown_defrost: bool = False,
+    ) -> dict[str, dict[str, Any]]:
         """#400: per-day BUH minutes + defrost events from runtime_acc.<day>.
 
         These are the same accumulators the live *Today* sensors use, so
-        per-day event charts match the Today block.
+        per-day event charts match the Today block. The summary consumer can
+        request null for legacy or invalid counts without changing alert input.
         """
         conn = self._require()
         async with conn.execute(
@@ -3156,13 +3159,17 @@ class CycleDB:
                 vals = [x for x in (s1, s2) if isinstance(x, (int, float))]
                 buh_s = max(vals) if vals else 0.0
             dfr = v.get("defrost_count")
+            if preserve_unknown_defrost:
+                count = dfr if type(dfr) is int and 0 <= dfr <= 2**53 - 1 else None
+            else:
+                count = int(dfr) if isinstance(dfr, (int, float)) else 0
             bd = v.get("buh_defrost_s")
             out[day] = {
                 "buh_min": round(float(buh_s) / 60.0, 1),
                 # BUH during a defrost and its recovery (absent before it was kept)
                 "buh_defrost_min": round(min(float(bd), float(buh_s)) / 60.0, 1)
                 if isinstance(bd, (int, float)) else 0.0,
-                "defrost_events": int(dfr) if isinstance(dfr, (int, float)) else 0,
+                "defrost_events": count,
             }
         return out
 
@@ -3478,10 +3485,8 @@ class CycleDB:
         Date-suffix compare is immutable. Returns rows deleted.
         """
         conn = self._require()
-        cutoff_ts = time.time() - float(retention_days) * 86400.0
-        cutoff_day = time.strftime(
-            "%Y-%m-%d", time.localtime(cutoff_ts)
-        )
+        local_today = _dt.date.fromisoformat(report_dates.local_day(time.time(), self.report_tz))
+        cutoff_day = (local_today - _dt.timedelta(days=retention_days)).isoformat()
         cur = await conn.execute(
             "DELETE FROM model_state "
             "WHERE (key LIKE 'energy_acc.%' "

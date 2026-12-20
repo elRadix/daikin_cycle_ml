@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.10] - Unreleased
+
+### Fixed
+
+- Count actual defrost starts by date, including an observed zero, instead of mixing them with heating-run flags (#1446).
+
 ## [1.7.9] - Unreleased
 
 ### Fixed

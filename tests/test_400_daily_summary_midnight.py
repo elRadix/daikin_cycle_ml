@@ -294,3 +294,54 @@ def test_cards_use_events_by_day(card, tab, must_change):
     assert old == empty          # older backend without events: unchanged
     if must_change:
         assert new != old        # real events reach the Events tab
+
+
+@pytest.mark.parametrize(("payload", "expected"), [
+    ({}, None), ({"defrost_count": None}, None), ({"defrost_count": False}, None),
+    ({"defrost_count": -1}, None), ({"defrost_count": 0.5}, None),
+    ({"defrost_count": 2**53}, None), ({"defrost_count": 0}, 0),
+    ({"defrost_count": 2}, 2),
+])
+async def test_daily_summary_can_preserve_unknown_defrost_counts(tmp_path, payload, expected):
+    db = await _mk_db(tmp_path)
+    try:
+        await db.async_set_model_state("runtime_acc." + D0, payload)
+        events = await db.async_runtime_events_by_day(preserve_unknown_defrost=True)
+        assert events[D0]["defrost_events"] == expected
+    finally:
+        await _close(db)
+
+
+@pytest.mark.skipif(
+    __import__("shutil").which("node") is None, reason="node not installed"
+)
+@pytest.mark.parametrize(("card", "days_name"), [
+    ("daily-summary", "daysArr"), ("daily-summary-tabbed", "daysAll"),
+    ("pattern-analysis", "daysAll"),
+])
+def test_bundled_cards_keep_real_defrost_counts_distinct(card, days_name):
+    import json
+    import re
+    import subprocess
+    from pathlib import Path
+
+    from tests.test_347_dashboard_entity_resolution import _js_blocks
+
+    path = (Path(__file__).resolve().parent.parent / f"dashboard/cards/{card}/{card}.yaml")
+    body = next(b for b in _js_blocks(path) if f"var {days_name} = Object.keys(byDate)" in b)
+    start = body.index(f"var {days_name} =")
+    end = re.search(r"^\s*\}\)\.sort\([^\n]*\);", body[start:], re.MULTILINE)
+    assert end is not None
+    cutoff = start + end.end()
+    body = body[:cutoff] + f"\nreturn JSON.stringify({days_name}.map(d => [d.day, d.defrost]));" + body[cutoff:]
+    states = _pa_states({D0: {"defrost_events": 0}, D1: {"defrost_events": 2}})
+    states["sensor.daikin_cycle_ml_daily_summary_recent"]["attributes"]["days"][1]["defrost"] = 1
+    proc = subprocess.run(
+        ["node", "-e", _NODE],
+        input=json.dumps({"body": body, "cases": [states], "tab": "events"}),
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)[0]
+    assert not result.startswith("THROW:"), result
+    assert dict(json.loads(result)) == {"2026-11-15": None, D0: 0, D1: 2}
