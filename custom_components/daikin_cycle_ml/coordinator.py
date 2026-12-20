@@ -4990,13 +4990,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not isinstance(end_ts, (int, float)):
             return
         try:
-            end_day = self._report_day(float(end_ts))
+            zone = _calendar.report_zone(getattr(self, "hass", None))
+            end_day = _calendar.local_date(float(end_ts), zone).isoformat()
             await self.db.async_rollup_day(end_day)
             # v1.19.7 #260: cross-midnight — rollup start_day too so the
             # pro-rata attribution applies to both source and target day.
             start_ts = record.get("start_ts")
             if isinstance(start_ts, (int, float)):
-                start_day = self._report_day(float(start_ts))
+                start_day = _calendar.local_date(float(start_ts), zone).isoformat()
                 if start_day != end_day:
                     await self.db.async_rollup_day(start_day)
         except Exception:

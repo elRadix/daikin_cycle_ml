@@ -2859,12 +2859,10 @@ class CycleDB:
             rows = await cur.fetchall()
         days: set[str] = set()
         for first, last in rows:
-            if first is None or last is None:
-                continue
             try:
                 start_day = local_date(float(first), self.report_tz)
                 end_day = local_date(float(last), self.report_tz)
-            except (ValueError, OverflowError, OSError):
+            except (TypeError, ValueError, OverflowError, OSError):
                 # Ignore imported timestamps outside the supported range.
                 continue
             days.update(
