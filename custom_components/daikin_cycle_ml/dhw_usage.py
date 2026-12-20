@@ -12,6 +12,7 @@ hot-water runs in the cycles table.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import math
@@ -209,6 +210,7 @@ class DhwUsage:
         self.backfill: dict[str, Any] | None = None
         self.backfill_retry_at = 0.0
         self.migrated = False
+        self._schedule_lock = asyncio.Lock()
         self.schedule_ts = 0.0
         self.schedule_raw: Any = None
         self.schedule_error: str | None = None
@@ -536,7 +538,8 @@ class DhwUsage:
         schedule = getattr(c, "dhw_schedule", None) or {}
         forecast = getattr(c, "_weather", None) or {}
         prices = (day.get("price") or []) if stamp is not None and 0 <= now - stamp <= wf.STALE_S else []
-        spare = extra.surplus(getattr(c, "solar_plan", None) or {}, now, battery_configured=bool(energy.get("battery")))
+        spare = extra.surplus(getattr(c, "solar_plan", None) or {}, now, battery_configured=bool(energy.get("battery")),
+                              pending_start=(previous or {}).get("start_ts"))
         rate = comfort._num(export_price(self.hass, c))
         zone = dt_util.get_default_time_zone()
         self._window = dhw_learned.choose(
@@ -637,11 +640,13 @@ class DhwUsage:
         boost = plan.get("boost") if isinstance(plan.get("boost"), Mapping) else None
         cur = sched.get("current") or {}
         es = dmove.entity_schedules(self.schedule_raw)
+        row = (held or {}).get(dmove.key(es[0])) if es else None
+        if boost and row is None and (cur.get("enabled") is not True or not self.schedule_current()):
+            boost = None
         day_start = None
         if boost:
             local = dt_util.as_local(dt_util.utc_from_timestamp(float(boost["reheat_ts"])))
             day_start = dt_util.start_of_local_day(local).timestamp()
-        row = (held or {}).get(dmove.key(es[0])) if es else None
         out = dmove.decide(now=now, raw=self.schedule_raw, read_ts=self.schedule_ts or None,
                            mode=cur.get("mode"), sched_id=cur.get("id"), boost=boost, day_start=day_start,
                            held=row)
@@ -782,6 +787,11 @@ class DhwUsage:
             return ""
         return str(state.state)
 
+    def schedule_current(self) -> bool:
+        """Check the live selector again at dispatch, even between sample ticks."""
+        return (not self._schedule_lock.locked() and self._selection != ""
+                and self._selection == self._selected_schedule())
+
     def _active_schedule(self, parsed: dict[str, Any] | None) -> str | None:
         """Resolve unwrapped schedules without granting control to the first list item."""
         selection = self._selected_schedule()
@@ -823,11 +833,14 @@ class DhwUsage:
         """#642 PR 1: the reheats (Onecta schedule, else learned from the
         runs) judged by the forecast and the hot-water COP; advice only."""
         now = time.time() if now is None else now
-        self.schedule_ts = now
-        self.schedule_raw = await self._read_onecta()
-        parsed = dsch.parse_onecta(self._original_raw(self.schedule_raw))   # beta.2: plan from the original
+        async with self._schedule_lock:
+            return await self._judge_snapshot(now)
+
+    async def _judge_snapshot(self, now: float) -> dict[str, Any]:
+        raw = await self._read_onecta()
+        parsed = dsch.parse_onecta(self._original_raw(raw))   # beta.2: plan from the original
         runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
-        self._selection = self._active_schedule(parsed)
+        selection = self._active_schedule(parsed)
         items = dsch.reheats(parsed)
         if not items:
             items = dsch.pattern(runs, lambda ts: dt_util.as_local(dt_util.utc_from_timestamp(ts)).weekday(),
@@ -862,7 +875,7 @@ class DhwUsage:
                             kwh_heat=kwh_heat, lang=lang, move=True, setpoint_c=sp_c, loss_k_per_h=loss,
                             max_c=max_c)
                 if parsed and dsch.reheats(parsed) else {"boost": None, "reason": "no_onecta", "next_reheat": None})
-        actual = dsch.parse_onecta(self.schedule_raw)
+        actual = dsch.parse_onecta(raw)
         self._active_schedule(actual)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
                "reheats": items, "next_day": judged, "cop_model": model, "learned_kw": learned_kw,
@@ -875,6 +888,8 @@ class DhwUsage:
                "legionella": dsch.legionella(await ds.last_at_or_above(self._conn(), dsch.LEGIONELLA_C),
                                              (await ds.stats(self._conn()))["first_ts"], now,
                                              getattr(self.coordinator, "_p1p2_fields", None))}
+        # No await between publishing the response, its age and the matching plan.
+        self.schedule_raw, self.schedule_ts, self._selection = raw, now, selection
         self.coordinator.dhw_schedule = out
         # The schedule changed, not the sampled tank statistics. Refresh the
         # preview without replacing the observations used by the setpoint model.

@@ -100,8 +100,8 @@ async def site(hass, tmp_path, freezer, name=ROOM, mode="act", move=False):
     hass.data[s.item.instance.split(".")[0]] = NS(get_entity=lambda _: NS(raw_config=s.original))
     s.coordinator = NS(data=NS(last_sample_ts=now), day_plan={"now": now},
                        dhw_usage={"comfort_plan":dict(status="enough",tank_c=40,tank_sample_ts=now)},
-                       dhw_tank=NS(schedule_raw=RAW,schedule_ts=now),
-                       dhw_schedule={"move_plan":{"boost":_boost(now-28890,13)}, "current":{"id":SID,"mode":"heating"}})
+                       dhw_tank=NS(schedule_raw=RAW,schedule_ts=now,schedule_current=lambda: True),
+                       dhw_schedule={"move_plan":{"boost":_boost(now-28890,13)}, "current":{"id":SID,"mode":"heating","enabled":True}})
     s.runtime = NS(hass=hass, entry=NS(entry_id="one",data={"source_sensor":"sensor.origin", "model":"evlq08cv3"}),
                    tracker=NS(coordinator=s.coordinator, state={"changes":[]}, blocked=set))
     s.local = set(c.targets)
