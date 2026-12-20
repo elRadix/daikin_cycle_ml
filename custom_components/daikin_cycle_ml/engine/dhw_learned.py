@@ -1,0 +1,126 @@
+"""One reversible DHW window, comparing equal comfort across start times."""
+from __future__ import annotations
+
+import datetime as dt
+import math
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from . import dhw_advice as advice
+from . import dhw_comfort as comfort
+from . import dhw_extra as extra
+from . import dhw_schedule as schedule_model
+from . import weather_forecast as weather
+
+HOUR = 3600
+num = comfort._num
+
+
+def _starts(now: float, zone: dt.tzinfo, schedule: Mapping[str, Any]) -> list[float]:
+    """Resolve real local start times, including the next day's first reheat."""
+    starts = set()
+    for day in comfort._date_range(now, now + 48 * HOUR, zone):
+        for row in schedule["reheats"]:
+            if row["weekday"] in ("daily", schedule_model.WEEKDAYS[day.weekday()]):
+                stamp = comfort._civil(day, row["time_s"], zone)
+                if stamp is not None and now <= stamp <= now + 48 * HOUR:
+                    starts.add(stamp)
+    return sorted(starts)
+
+
+def _cost(start: float, energy: float, prices: Sequence[Mapping[str, Any]],
+          spare: Mapping[float, float], export_rate: float | None = None) -> tuple[float | None, float]:
+    """Conservatively credit only PV covering the entire hour after battery load."""
+    tariff = comfort._price_at(prices, start, start + HOUR)
+    bucket = max((ts for ts in spare if ts <= start), default=-math.inf)
+    power = spare.get(bucket, 0) if bucket + HOUR > start else 0
+    if bucket < start:
+        power = min(power, spare.get(bucket + HOUR, 0))
+    solar = min(energy, power / extra.SOLAR_MARGIN)
+    # Missing feed-in compensation cannot establish a monetary PV saving.
+    credit = solar * (tariff - export_rate) if export_rate is not None and tariff is not None else 0
+    return (None if tariff is None else energy * tariff - credit), solar
+
+
+def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Mapping[str, Any],
+           schedule: Mapping[str, Any], forecast: Mapping[str, Any], prices: Sequence[Mapping[str, Any]],
+           spare: Mapping[float, float], previous: Mapping[str, Any], export_rate: float | None = None) -> dict[str, Any] | None:
+    """Compare native time and earlier hours before the next routine draw."""
+    plan = water["comfort_plan"]
+    current = schedule.get("current") or {}
+    stamp = num(schedule.get("ts"))
+    wx = num(forecast.get("ok_ts"))
+    model = schedule.get("learned_cop") or {}
+    loss = num(water.get("standing_loss_k_per_h"))
+    maximum = num(water.get("hp_max_tank_c"))
+    temp = num(plan.get("tank_c"))
+    power = num(schedule.get("learned_kw"))
+    if (not profile.get("ready") or water.get("pause_reason") or schedule.get("source") != "schedule"
+            or current.get("enabled") is not True or not schedule.get("reheats")
+            or any(row.get("schedule") != current.get("id") for row in schedule["reheats"])
+            or (schedule.get("legionella") or {}).get("status") != "ok"
+            or stamp is None or not 0 <= now - stamp <= comfort.SCHEDULE_FRESH_S
+            or wx is None or not 0 <= now - wx <= weather.STALE_S or not model or not forecast.get("rows")
+            or temp is None or maximum is None or power is None or power <= 0
+            or loss is None or not 0 <= loss <= 2 or plan.get("reason") == "disinfection_guard"):
+        return None
+    # Keep one identity during a confirmed run. Replanning at every reading
+    # would otherwise withdraw the request as soon as the tank warms.
+    if (previous and previous["start_ts"] <= now < previous["end_ts"]
+            and previous["schedule"] == schedule["reheats"] and previous["target_c"] <= maximum
+            and 0 <= now - previous["as_of"] <= 120):
+        return {**previous, "as_of": now}
+    if plan.get("status") != "enough" or plan.get("heating") is not False:
+        return None
+    starts = _starts(now, zone, schedule)
+    if len(starts) < 2 or starts[0] > now + 24 * HOUR or starts[1] > starts[0] + 25 * HOUR:
+        return None
+    native, until = starts[:2]
+    pattern = comfort._draws(now, until, zone, profile)
+    if pattern is None:
+        return None
+    draws = pattern[0]
+    demand = [(at, used) for at, used in draws if at >= native]
+    if not demand or demand[0][0] < native + HOUR:
+        return None
+    cap = advice.kwh_per_k(water["litres"])
+    before = sum(used for at, used in draws if at < native)
+    needed = sum(used for _, used in demand)
+    reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed)
+    options: list[dict[str, Any]] = []
+    for start in [native, *range(math.ceil(now / HOUR) * HOUR, int(native - HOUR) + 1, HOUR)]:
+        if start != native and any(start <= at < native for at, _ in draws):
+            continue
+        outdoor = weather.t_at(forecast["rows"], start + HOUR / 2)
+        if outdoor is None or not model["t_min"] <= outdoor <= model["t_max"]:
+            continue
+        cop = schedule_model.cop_at(model, outdoor)
+        required = (needed + reserve + loss * cap * (until - start) / HOUR) / (cap * comfort.USABLE_SHARE)
+        target = max(advice.MIN_TANK_C, math.ceil(comfort.MIN_USE_C + required))
+        heat = cap * (target - temp + loss * (start - now) / HOUR) + before
+        if not (1 <= cop <= 8 and target <= min(60, maximum) and 0 < heat <= power):
+            continue
+        energy = heat / cop
+        cost, solar = _cost(start, energy, prices, spare, export_rate)
+        options.append(dict(start_ts=start, end_ts=start + HOUR, target_c=target, cop=round(cop, 2),
+                            estimated_kwh=round(energy, 3), solar_kwh=round(solar, 3), cost=cost))
+    if not options or options[0]["start_ts"] != native:
+        return None
+    base = options[0]
+    # Do not reward missing tariffs, negative prices for extra consumption,
+    # or less efficient shifts solely because more PV is forecast.
+    eligible = [base]
+    for option in options[1:]:
+        if option["estimated_kwh"] > base["estimated_kwh"]:
+            continue
+        if (base["cost"] is not None and option["cost"] is not None
+                and option["cost"] <= base["cost"] - 0.01):
+            eligible.append(option)
+    best = min(eligible, key=lambda x: (x["cost"], x["estimated_kwh"]))
+    reason = "schedule" if best is base else "solar" if best["solar_kwh"] > base["solar_kwh"] else (
+        "cop" if best["estimated_kwh"] < base["estimated_kwh"] else "price")
+    return {**best, "as_of": now, "reason": reason, "schedule": schedule["reheats"],
+            "reheat_ts": native, "draw_ts": demand[0][0], "demand_kwh": round(needed, 2),
+            "reserve_kwh": round(reserve, 2), "compared": len(options),
+            "saving_kwh": round(base["estimated_kwh"] - best["estimated_kwh"], 3),
+            "saving_cost": None if base["cost"] is None else round(base["cost"] - best["cost"], 3)}

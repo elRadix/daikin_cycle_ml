@@ -179,6 +179,11 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
 def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
     values = settings["values"]
     schedule = "off"
+    learned = name == HOT and not source.copy and type(values) is dict and values.get("strategy") == "learned"
+    if learned:
+        # Validate all existing controls against the pinned extra-mode schema.
+        # The additional mandate exists only for a newly enrolled native profile.
+        values = {**values, "strategy": "extra"}
     if name == MILD and not source.copy and type(values) is dict:
         values = values.copy()
         schedule = values.pop(QUIET.name, "off")
@@ -200,6 +205,8 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
         raise ValueError("Invalid native settings")
     associated = result.associate(source.entry, "main", frozenset(result.references))
     assert associated is not None
+    if learned:
+        return replace(associated, inputs=(*associated.inputs, ("learned_water", True)))
     if schedule != "off":
         return replace(associated, inputs=(*associated.inputs, (QUIET.name, schedule)))
     return associated
@@ -317,6 +324,9 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
                       "source": "imported" if saved and saved["original"] else "native",
                       "effective": "off" if reason or not saved else "advise" if current["mode"] in ("act", "ask") else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}
+        if name == HOT and not source.copy:
+            spec = rows[name]["fields"]["strategy"]
+            spec["choices"] = (*spec["choices"], "learned")
         if name == MILD and not source.copy:
             rows[name]["fields"][QUIET.name] = asdict(QUIET)
             rows[name]["values"] = {QUIET.name: QUIET.default, **current["values"]}

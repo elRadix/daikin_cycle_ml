@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
-- [Learned hot water](docs/LEARNED_HOT_WATER.md) shows weekly demand and draw estimates in Planner, excludes observed Onecta holidays and limits native ESPAltherma v2 extra boosts against learned demand (#651).
+- [Learned hot water](docs/LEARNED_HOT_WATER.md) shows weekly demand and draw estimates in Planner, excludes observed Onecta holidays and compares reheat times using COP, solar surplus and tariffs. An opt-in native strategy uses reversible temperature changes or verified mode limits (#651).
 - Opt-in structured Daikin Cycle ML notifications for Native Control and planning, with an in-card history, Home Assistant app and private Telegram actions where verified, and clear feedback if a proposal cannot be executed. Notification-backed forward Ask gives 30 minutes to answer without extending equipment limits (#1433).
 
 ### Fixed

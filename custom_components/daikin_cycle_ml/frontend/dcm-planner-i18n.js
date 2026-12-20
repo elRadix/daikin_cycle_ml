@@ -95,7 +95,8 @@
         advice: "Advice only", explanation: "The card does not start a reheat or change your schedule.", noNext: "No reliable reheat advice. Your schedule is not changed.", until: "Estimated until {time}", target: "Suggested target: {temp}", next: "Next reheat", measured: "Measured", estimated: "Estimated",
         status: { enough: "Enough hot water", low: "Low reserve", learning: "Learning your routine", unavailable: "Tank reading unavailable" },
         reason: { reserve_sufficient: "Reserve is expected to last.", reserve_low: "Reserve may run low.", tank_stale: "The tank reading or its estimate is no longer current.", no_tank: "No supported tank reading.", tank_size_unknown: "Tank size is unknown.", learning_pattern: "More routine data is needed.", no_schedule: "No normal schedule is known.", model_incomplete: "Not enough data for a reliable estimate.", disinfection_guard: "Disinfection takes priority." },
-        planReason: { solar: "Using forecast solar", price: "Using a cheaper tariff", warmer: "Using warmer outdoor air", schedule: "Usual schedule", reserve: "Protecting your reserve", fallback: "Normal schedule fallback" },
+        learnedDraw: "Expected draw {draw} · {demand} kWh + {reserve} kWh reserve", learnedOptions: "{count} options · COP {cop} · {pv} kWh solar · {energy} kWh electricity (estimated)",
+        planReason: { cop: "Higher predicted COP", solar: "Using forecast solar", price: "Using a cheaper tariff", warmer: "Using warmer outdoor air", schedule: "Usual schedule", reserve: "Protecting your reserve", fallback: "Normal schedule fallback" },
       },
       w: {
         sched: "Hot-water schedule", sched_from: "Read from Daikin Onecta: “{name}”", sched_ro: "read-only on the unit",
@@ -266,7 +267,8 @@
         advice: "Alleen advies", explanation: "De kaart start geen opwarming en wijzigt je schema niet.", noNext: "Geen betrouwbaar opwarmadvies. Je schema blijft ongewijzigd.", until: "Geschat tot {time}", target: "Voorgesteld doel: {temp}", next: "Volgende opwarming", measured: "Gemeten", estimated: "Geschat",
         status: { enough: "Genoeg warm water", low: "Lage voorraad", learning: "Leert je routine", unavailable: "Tankmeting niet beschikbaar" },
         reason: { reserve_sufficient: "De voorraad houdt naar verwachting stand.", reserve_low: "De voorraad kan opraken.", tank_stale: "De tankmeting of schatting is niet meer actueel.", no_tank: "Geen ondersteunde tankmeting.", tank_size_unknown: "De tankinhoud is onbekend.", learning_pattern: "Er zijn meer gegevens over je routine nodig.", no_schedule: "Er is geen normaal schema bekend.", model_incomplete: "Te weinig gegevens voor een betrouwbare schatting.", disinfection_guard: "Desinfectie heeft voorrang." },
-        planReason: { solar: "Op basis van verwachte zonnestroom", price: "Met een goedkoper tarief", warmer: "Met warmere buitenlucht", schedule: "Gebruikelijk schema", reserve: "Om je voorraad te beschermen", fallback: "Terugval op normaal schema" },
+        learnedDraw: "Verwacht verbruik {draw} · {demand} kWh + {reserve} kWh reserve", learnedOptions: "{count} opties · COP {cop} · {pv} kWh zon · {energy} kWh stroom (geschat)",
+        planReason: { cop: "Hogere verwachte COP", solar: "Op basis van verwachte zonnestroom", price: "Met een goedkoper tarief", warmer: "Met warmere buitenlucht", schedule: "Gebruikelijk schema", reserve: "Om je voorraad te beschermen", fallback: "Terugval op normaal schema" },
       },
       w: {
         sched: "Warmwaterschema", sched_from: "Gelezen uit Daikin Onecta: “{name}”", sched_ro: "op de unit alleen-lezen",
@@ -437,7 +439,8 @@
         advice: "Conseil uniquement", explanation: "La carte ne lance pas de chauffe et ne modifie pas votre programme.", noNext: "Pas de conseil de chauffe fiable. Votre programme ne change pas.", until: "Estimation jusqu’à {time}", target: "Cible suggérée : {temp}", next: "Prochaine chauffe", measured: "Mesuré", estimated: "Estimé",
         status: { enough: "Assez d’eau chaude", low: "Réserve basse", learning: "Apprentissage de vos habitudes", unavailable: "Mesure du ballon indisponible" },
         reason: { reserve_sufficient: "La réserve devrait suffire.", reserve_low: "La réserve risque de manquer.", tank_stale: "La mesure du ballon ou son estimation n’est plus à jour.", no_tank: "Pas de mesure du ballon compatible.", tank_size_unknown: "Le volume du ballon est inconnu.", learning_pattern: "Il faut plus de données sur vos habitudes.", no_schedule: "Aucun programme habituel connu.", model_incomplete: "Pas assez de données pour une estimation fiable.", disinfection_guard: "La désinfection est prioritaire." },
-        planReason: { solar: "Avec la production solaire prévue", price: "Avec un tarif plus bas", warmer: "Avec un air extérieur plus chaud", schedule: "Programme habituel", reserve: "Pour protéger la réserve", fallback: "Repli sur le programme habituel" },
+        learnedDraw: "Puisage prévu {draw} · {demand} kWh + {reserve} kWh de réserve", learnedOptions: "{count} options · COP {cop} · {pv} kWh solaires · {energy} kWh électriques estimés",
+        planReason: { cop: "COP prévu plus élevé", solar: "Avec la production solaire prévue", price: "Avec un tarif plus bas", warmer: "Avec un air extérieur plus chaud", schedule: "Programme habituel", reserve: "Pour protéger la réserve", fallback: "Repli sur le programme habituel" },
       },
       w: {
         sched: "Programme d'eau chaude", sched_from: "Lu dans Daikin Onecta : « {name} »", sched_ro: "en lecture seule sur l'appareil",
@@ -608,7 +611,8 @@
         advice: "Solo consigli", explanation: "La scheda non avvia il riscaldamento e non modifica la programmazione.", noNext: "Nessun consiglio di riscaldamento affidabile. La programmazione non cambia.", until: "Stima fino alle {time}", target: "Obiettivo suggerito: {temp}", next: "Prossimo riscaldamento", measured: "Misurato", estimated: "Stimato",
         status: { enough: "Acqua calda sufficiente", low: "Riserva bassa", learning: "Apprendimento delle abitudini", unavailable: "Misura del serbatoio non disponibile" },
         reason: { reserve_sufficient: "La riserva dovrebbe bastare.", reserve_low: "La riserva potrebbe esaurirsi.", tank_stale: "La misura del serbatoio o la stima non è più aggiornata.", no_tank: "Nessuna misura del serbatoio compatibile.", tank_size_unknown: "La capacità del serbatoio è sconosciuta.", learning_pattern: "Servono più dati sulle abitudini.", no_schedule: "Non è nota una programmazione abituale.", model_incomplete: "Dati insufficienti per una stima affidabile.", disinfection_guard: "La disinfezione ha la priorità." },
-        planReason: { solar: "Con il solare previsto", price: "Con una tariffa più bassa", warmer: "Con aria esterna più calda", schedule: "Programmazione abituale", reserve: "Per proteggere la riserva", fallback: "Ripiego sulla programmazione abituale" },
+        learnedDraw: "Prelievo previsto {draw} · {demand} kWh + {reserve} kWh di riserva", learnedOptions: "{count} opzioni · COP {cop} · {pv} kWh solari · {energy} kWh elettrici stimati",
+        planReason: { cop: "COP previsto più alto", solar: "Con il solare previsto", price: "Con una tariffa più bassa", warmer: "Con aria esterna più calda", schedule: "Programmazione abituale", reserve: "Per proteggere la riserva", fallback: "Ripiego sulla programmazione abituale" },
       },
       w: {
         sched: "Programma acqua calda", sched_from: "Letto da Daikin Onecta: «{name}»", sched_ro: "in sola lettura sull'unità",
@@ -779,7 +783,8 @@
         advice: "Nur Empfehlungen", explanation: "Die Karte startet kein Aufheizen und ändert den Zeitplan nicht.", noNext: "Keine verlässliche Aufheizempfehlung. Der Zeitplan ändert sich nicht.", until: "Schätzung bis {time}", target: "Vorgeschlagenes Ziel: {temp}", next: "Nächstes Aufheizen", measured: "Gemessen", estimated: "Geschätzt",
         status: { enough: "Genug Warmwasser", low: "Niedrige Reserve", learning: "Gewohnheiten werden gelernt", unavailable: "Speichermessung nicht verfügbar" },
         reason: { reserve_sufficient: "Die Reserve sollte reichen.", reserve_low: "Die Reserve könnte ausgehen.", tank_stale: "Die Speichermessung oder die Schätzung ist nicht mehr aktuell.", no_tank: "Keine passende Speichermessung.", tank_size_unknown: "Die Speichergröße ist unbekannt.", learning_pattern: "Mehr Daten zu den Gewohnheiten sind nötig.", no_schedule: "Ein üblicher Zeitplan ist nicht bekannt.", model_incomplete: "Zu wenige Daten für eine verlässliche Schätzung.", disinfection_guard: "Die Desinfektion hat Vorrang." },
-        planReason: { solar: "Mit dem erwarteten Solarstrom", price: "Mit einem niedrigeren Tarif", warmer: "Mit wärmerer Außenluft", schedule: "Üblicher Zeitplan", reserve: "Zum Schutz der Reserve", fallback: "Rückfall auf den üblichen Zeitplan" },
+        learnedDraw: "Erwartete Entnahme {draw} · {demand} kWh + {reserve} kWh Reserve", learnedOptions: "{count} Optionen · COP {cop} · {pv} kWh Solarstrom · {energy} kWh Strom (geschätzt)",
+        planReason: { cop: "Höherer erwarteter COP", solar: "Mit dem erwarteten Solarstrom", price: "Mit einem niedrigeren Tarif", warmer: "Mit wärmerer Außenluft", schedule: "Üblicher Zeitplan", reserve: "Zum Schutz der Reserve", fallback: "Rückfall auf den üblichen Zeitplan" },
       },
       w: {
         sched: "Warmwasser-Zeitplan", sched_from: "Aus Daikin Onecta gelesen: „{name}“", sched_ro: "am Gerät nur lesbar",

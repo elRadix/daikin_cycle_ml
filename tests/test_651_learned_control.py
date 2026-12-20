@@ -31,8 +31,8 @@ async def test_holiday_registry_and_learning(hass):
     devices = dr.async_get(hass)
     platform = dhw_usage.ONECTA
     gateway = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(platform, "gw")})
-    child = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(platform, "gw_dhw")},
-                                        via_device_id=gateway.id)
+    child = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(platform, "gw_dhw")})
+    devices.async_update_device(child.id, via_device_id=gateway.id)
     heater = reg.async_get_or_create("water_heater", platform, "gw_dhw", device_id=child.id)
     today = date(2026, 11, 2)
     for field in ("start", "end"):

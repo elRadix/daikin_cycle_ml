@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.38.0] - Unreleased
+
+### Added
+
+- Hot water shows the weekly demand map, draw forecasts, reserve and reheat comparisons. Native Smart Hot Water has a separate Learned strategy for qualified devices (#651).
+
 ## [2.37.5] - Unreleased
 
 ### Added

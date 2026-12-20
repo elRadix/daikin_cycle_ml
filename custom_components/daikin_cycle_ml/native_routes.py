@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
-from homeassistant.components.water_heater.const import WaterHeaterEntityFeature
+from homeassistant.components.water_heater import WaterHeaterEntityFeature
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -197,6 +197,44 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
     return tuple(values), min(times)
 
 
+def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float, budget: int,
+                    usage: dict[str, Any], peak: bool) -> Conditions:
+    """Bind the recommendation to one native mandate and its actual device grid."""
+    water = usage["comfort_plan"]
+    slot = water.get("learned_window") or {}
+    start: Any = slot.get("start_ts")
+    end: Any = slot.get("end_ts")
+    desired: Any = slot.get("target_c")
+    temp: Any = water.get("tank_c")
+    blocked = replace(c, veto="dhw_demand_unverified", reserve_clear=False, slot=None)
+    if (item.instance != "native." + HOT or not c.reserve_clear or not c.disinfection_clear
+            or not finite(start, end, desired, temp, slot.get("as_of"), slot.get("reheat_ts"), usage.get("hp_max_tank_c"))
+            or not (0 <= now - slot["as_of"] <= 120 and start <= now < end <= start + 3600
+                    and 0 <= temp < desired <= min(60, usage["hp_max_tank_c"]) and desired >= 45)
+            or (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active")):
+        return blocked
+    if c.role == "target":
+        low: Any = target.attributes.get("min")
+        high: Any = target.attributes.get("max")
+        step: Any = target.attributes.get("step")
+        current = c.readings[0]
+        if (not finite(low, high, step, current) or not 0.1 <= step <= 5 or not low <= desired <= high
+                or abs(round((desired - low) / step) * step + low - desired) > 1e-6
+                or abs(desired - current) > dict(item.inputs)["boost_k"]
+                or (desired < current and start != slot["reheat_ts"])):
+            return blocked
+    else:
+        # A switch cannot implement an arbitrary setpoint. Only an independently
+        # attested, device-enforced limit exactly matching the plan is eligible.
+        if (c.boost_limit_c != desired or (c.backend == "p1p2" and not 0 <= budget <= 100)):
+            return blocked
+        current, low = desired, 30
+    key = f"tank:learned:{slot['reheat_ts']}:{start}:{end}:{desired}"
+    opportunity = Opportunity(c.backend, c.role, current, low, desired, start, end,
+                              "boost", True, peak, tank_c=temp, ram_only=c.role == "target", bridge_budget=budget)
+    return replace(c, slot=opportunity, tank_request=key)
+
+
 def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State, now: float,
            budget: int, coordinator: Any, dhw_revision: str | None = None) -> Conditions:
     name = item.feature
@@ -217,6 +255,10 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
                     and 0 <= now - sample <= 120)
         mode_boost = c.role in ("switch", "performance")
+        if dict(item.inputs).get("learned_water"):
+            if dhw_revision is not None or (auto.get("dhw_move") or {}).get("active"):
+                return replace(c, veto="dhw_competing_plan", reserve_clear=False)
+            return _learned_window(item, c, target, now, budget, usage, peak)
         if dhw_revision is not None or mode_boost:
             tank_slot = emhass_loop.tank_window(coordinator, item.entry, dhw_revision or "", now)
             temp = water.get("tank_c")

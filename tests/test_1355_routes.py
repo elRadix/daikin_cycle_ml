@@ -36,7 +36,7 @@ class Standalone(Installation):
         self.calls.append((service, payload))
 
 
-async def standalone_site(hass, tmp_path, name, role, mode, *, existing=None, basis="dynamic"):
+async def standalone_site(hass, tmp_path, name, role, mode, *, existing=None, basis="dynamic", strategy="extra"):
     # The published curve script never supported Ask. Do not invent a YAML
     # input or promote it to Act. Build the separate native profile instead.
     _, conditions = scenario(name, mode, role == "schedule")
@@ -54,7 +54,7 @@ async def standalone_site(hass, tmp_path, name, role, mode, *, existing=None, ba
         found = {name: source}
         values = defaults(name, source)["values"]
         if name == HOT:
-            values["strategy"] = "move" if role == "schedule" else "extra"
+            values["strategy"] = "move" if role == "schedule" else strategy
         revision = transact(journal, {}, {})["revision"]
         transact(journal, found, dict(action="save_profile", revision=revision, feature=name, scope="scope",
                                       mode=mode, values=values))

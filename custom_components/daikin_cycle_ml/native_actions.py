@@ -110,6 +110,19 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
     if name == HOT:
         if not state.reserve_clear or not state.disinfection_clear:
             return ()
+        if p.get("learned_water"):
+            chance = state.slot
+            if (not supported(item, state) or not state.tank_request.startswith("tank:learned:")
+                    or not chance or not chance.verified or not chance.peak_clear
+                    or not chance.start <= now <= min(chance.start + 120, chance.end - 60)
+                    or not 45 <= chance.maximum <= 60 or chance.tank_c is None
+                    or not 0 <= chance.tank_c < chance.maximum):
+                return ()
+            if state.role == "target":
+                if (not chance.ram_only or chance.current != old
+                        or not 0 < abs(chance.maximum - old) <= p["boost_k"]):
+                    return ()
+                return (Change(target, old, chance.maximum, "number.set_value", "value"),)
         if state.role in ("switch", "performance"):
             chance = state.slot
             if (not supported(item, state) or not state.tank_request or not chance

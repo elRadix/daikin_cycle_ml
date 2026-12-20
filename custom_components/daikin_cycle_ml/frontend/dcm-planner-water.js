@@ -147,9 +147,14 @@
       const repeated = [1800, 3600, 7200].some((d) => local(v - d) === wall || local(v + d) === wall);
       return repeated && offsetFormatter ? offsetFormatter.format(new Date(v * 1000)) : wall;
     };
-    const suggestion = plan.next, start = timestamp(suggestion && suggestion.start_ts);
+    const choice = plan.learned_window;
+    const learned = status === "enough" && choice && fresh(timestamp(choice.as_of))
+      && timestamp(choice.start_ts) >= now && timestamp(choice.draw_ts) > choice.start_ts
+      && [choice.target_c, choice.demand_kwh, choice.reserve_kwh, choice.cop, choice.compared,
+          choice.solar_kwh, choice.estimated_kwh].every(Number.isFinite);
+    const suggestion = learned ? choice : plan.next, start = timestamp(suggestion && suggestion.start_ts);
     const why = suggestion && words(labels.planReason, suggestion.reason);
-    const fallback = suggestion && (suggestion.reason === "schedule" || suggestion.reason === "fallback");
+    const fallback = !learned && suggestion && (suggestion.reason === "schedule" || suggestion.reason === "fallback");
     const actionableStatus = status === "enough" || status === "low";
     // A weak model can explain a known schedule, never a new reheat time.
     const immediate = status === "low" && suggestion && suggestion.reason === "reserve" && start === asOf;
@@ -161,6 +166,11 @@
     const temperature = (v, minimumFractionDigits = 1) => v === null ? null : new Intl.NumberFormat(lang, {
       minimumFractionDigits, maximumFractionDigits: 1,
     }).format(fahrenheit ? v * 1.8 + 32 : v) + (fahrenheit ? " °F" : " °C");
+    const metric = (n) => n.toLocaleString(lang, { maximumFractionDigits: 2 });
+    const detail = learned ? [
+      P.model.fill(labels.learnedDraw, {draw: when(choice.draw_ts), demand: metric(choice.demand_kwh), reserve: metric(choice.reserve_kwh)}),
+      P.model.fill(labels.learnedOptions, {count: choice.compared, cop: metric(choice.cop), pv: metric(choice.solar_kwh), energy: metric(choice.estimated_kwh)})
+    ] : [];
     const tankC = !stale && fresh(sample) ? temp(plan.tank_c) : null;
     const tankTemperature = temperature(tankC);
     const companion = plan.second_probe_display;
@@ -208,7 +218,7 @@
       next: showNext ? {
         start, time: immediate ? labels.now : when(start), target,
         targetText: target === null ? null : P.model.fill(labels.target, { temp: temperature(target, 0) }),
-        reason: why, fallback,
+        reason: why, fallback, detail,
       } : null,
       noNext: stale || !showNext ? labels.noNext : null,
       labels: { next: labels.next, measured: labels.measured, estimated: labels.estimated },
@@ -654,7 +664,8 @@
       + `<div class="hw-reserve-label">${E(c.history && c.history.reserveLevel ? L.lastReserve : L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div></div></section>`;
     const next = c.next && !c.next.fallback
       ? `<aside class="hw-reason"><div><h3>${E(text[5])}</h3><span class="hw-basis">${E(L.proposalOnly)}</span><br><b>${E(L.next)} · <time datetime="${E(new Date(c.next.start * 1000).toISOString())}">${E(c.next.time)}</time></b><div>${E(c.next.reason)}</div>`
-        + (c.next.targetText ? `<div>${E(c.next.targetText)}</div>` : "") + `</div></aside>`
+        + (c.next.targetText ? `<div>${E(c.next.targetText)}</div>` : "")
+        + (c.next.detail || []).map(line => `<small style="display:block;margin-top:6px">${E(line)}</small>`).join("") + `</div></aside>`
       : `<aside class="hw-reason muted"><div><h3>${E(text[5])}</h3><div>${E(c.noNext || L.scheduleUnchanged)}</div></div></aside>`;
     const now = m.waterClock ?? Date.now() / 1000;
     const todayDraws = w ? w.draws.filter((d) => d.ts > 0 && d.ts <= now && (!m.tl || (d.ts >= m.tl.start && d.ts < m.tl.end))) : [];
