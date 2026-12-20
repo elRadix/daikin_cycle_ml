@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Preserve a freshly started defrost across the stable calendar upgrade when
+  the Home Assistant day rolls over before the host day (#1379).
+
 - Use Home Assistant’s calendar for daily runtime, observed defrosts and
   cycle summaries even when the host uses another time zone (#1379).
 

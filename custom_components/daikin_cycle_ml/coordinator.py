@@ -3525,13 +3525,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 ), dict)
                 and previous.get("day") == previous_day
                 and previous.get("prev_defrost") is True
-                and (last_on := _safe_float_opt(previous.get("defrost_on_ts"))) is not None
-                and 0 <= now - last_on <= DEFROST_GAP_S
-                and self._report_day(last_on) == previous_day
             ):
-                self._prev_defrost = True
-                self._defrost_on_ts = last_on
-                return False  # no accumulator row for today
+                # Before the HA-calendar cutover, the host owned this key
+                # and the cycle start was the only persisted ON timestamp.
+                legacy = "defrost_on_ts" not in previous
+                last_on = _safe_float_opt(previous.get(
+                    "defrost_start_ts" if legacy else "defrost_on_ts"
+                ))
+                if last_on is not None and 0 <= now - last_on <= DEFROST_GAP_S:
+                    edge_day = (
+                        _calendar.local_date(last_on).isoformat()
+                        if legacy else self._report_day(last_on)
+                    )
+                    if edge_day == previous_day:
+                        self._prev_defrost = True
+                        self._defrost_on_ts = last_on
+                        return False  # no accumulator row for today
             if not isinstance(payload, dict):
                 _LOGGER.warning(
                     "runtime_acc restore: payload not dict (type=%s)",

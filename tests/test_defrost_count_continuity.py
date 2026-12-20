@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import time
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -181,3 +182,45 @@ def test_zero_or_backward_tick_cannot_replace_live_defrost_edge():
     assert _sample(coord, True, begin)["defrost_count"] == 1
     assert _sample(coord, False, begin)["prev_defrost"] is True
     assert _sample(coord, False, begin - 1)["prev_defrost"] is True
+
+@pytest.fixture
+def utc_host(monkeypatch):
+    try:
+        with monkeypatch.context() as scoped:
+            scoped.setenv("TZ", "UTC")
+            time.tzset()
+            yield
+    finally:
+        time.tzset()
+
+
+async def test_upgrade_fresh_legacy_on_after_ha_midnight(tmp_path, monkeypatch, utc_host):
+    zone = ZoneInfo("Europe/Brussels")
+    midnight = datetime(2026, 12, 21, tzinfo=zone).timestamp()
+    last_on, now = midnight + 90, midnight + 120
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.time.time", lambda: now)
+    path = str(tmp_path / "legacy-calendar.db")
+    writer = CycleDB(path)
+    await writer.async_open()
+    await writer.async_initialize()
+    try:
+        # Legacy runtime payload used the UTC host date, not the HA date.
+        await writer.async_set_model_state("runtime_acc.2026-12-20", {
+            "day": "2026-12-20", "prev_defrost": True,
+            "defrost_start_ts": last_on, "defrost_count": 1,
+        })
+    finally:
+        await writer.async_close()
+    reader = CycleDB(path, report_tz=zone)
+    await reader.async_open()
+    try:
+        coord = _bare_counter_coord()
+        coord.db = reader
+        coord.hass = SimpleNamespace(states={}, config=SimpleNamespace(time_zone="Europe/Brussels"))
+        coord._last_runtime_tick_ts = 0.0
+        await coord._restore_runtime_acc()
+        _sample(coord, True, now)
+        subsequent = _sample(coord, True, now + 30)
+        assert subsequent["defrost_count"] == 0
+    finally:
+        await reader.async_close()
