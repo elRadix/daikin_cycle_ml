@@ -1,14 +1,14 @@
 name: Adoption analytics
 
-# #1105: DCM Adoption Observatory. Collects public aggregate counts once a day,
-# keeps history on the adoption-data branch (never main or beta, no release or
+# #1105: DCM Adoption Observatory. Checks public aggregate counts every four hours,
+# keeps one history snapshot per UTC day on the adoption-data branch (never main or beta, no release or
 # tag) and publishes the static dashboard to GitHub Pages. Scheduled runs only
 # happen on the default branch. Optional secret ADOPTION_TRAFFIC_TOKEN adds the
 # 14-day traffic API; without it collection works and traffic is "not configured".
 
 on:
   schedule:
-    - cron: "23 5 * * *"   # daily, off-peak UTC
+    - cron: "23 1,5,9,13,17,21 * * *"   # every four hours, off-peak UTC
   workflow_dispatch:
 
 permissions:

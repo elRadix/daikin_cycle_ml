@@ -377,3 +377,18 @@ def test_pages_needs_explicit_adoption_opt_in():
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "adoption-analytics.yml").read_text())
     deploy = wf["jobs"]["deploy"]
     assert "vars.ADOPTION_PUBLISH_PAGES == 'true'" in deploy["if"]
+
+
+def test_adoption_checks_every_four_hours_off_the_hour():
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "adoption-analytics.yml").read_text())
+    # PyYAML follows YAML 1.1 and interprets the Actions key `on` as True.
+    assert wf[True]["schedule"] == [{"cron": "23 1,5,9,13,17,21 * * *"}]
+
+
+def test_six_adoption_checks_keep_one_snapshot_per_utc_day(tmp_path):
+    for hour in (1, 5, 9, 13, 17, 21):
+        store, saved = run(tmp_path, now=NOW.replace(hour=hour))
+    assert saved["first_retrieved_utc"] == "2026-12-19T01:23:00Z"
+    assert saved["retrieved_utc"] == "2026-12-19T21:23:00Z"
+    assert saved["revisions"] == 6
+    assert [s["date"] for s in store.snapshots() if s["provenance"] == "automated"] == ["2026-12-19"]

@@ -90,8 +90,12 @@ without a timestamp is not used. No other history is reconstructed.
 
 ## Workflow
 
-`.github/workflows/adoption-analytics.yml` runs daily at 05:23 UTC and on
-demand (Actions -> Adoption analytics -> Run workflow). It runs only on main:
+`.github/workflows/adoption-analytics.yml` runs at 01:23, 05:23, 09:23,
+13:23, 17:23 and 21:23 UTC, and on demand (Actions -> Adoption analytics ->
+Run workflow). These checks allow for a late upstream daily snapshot; they
+do not mean Home Assistant publishes six times. History still keeps one
+snapshot per UTC day, keeping the earlier good reading if a later fetch fails.
+It runs only on main:
 GitHub schedules workflows from the default branch only. It collects,
 commits the data to `adoption-data` (three push attempts) and deploys the
 site to Pages only when explicitly enabled. It never tags, releases or writes to main or beta. All

@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Check Adoption Observatory sources every four hours while keeping one
+  history snapshot per UTC day (#1105).
+
 ### Fixed
 
 - Publish the Adoption Observatory on workflow retries without colliding
