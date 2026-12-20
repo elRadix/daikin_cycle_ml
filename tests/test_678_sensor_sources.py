@@ -197,3 +197,90 @@ async def test_wizard_discovery_does_not_assume_default_monolithic_source(hass):
 def test_custom_map_ignores_alias_without_source_reading():
     state = SimpleNamespace(attributes={ATTR_FLOW_SENSOR: "1"})
     assert read(state, custom_map={ATTR_FLOW_SENSOR: "missing raw label"})[ATTR_FLOW_SENSOR] == 1.0
+
+
+@pytest.mark.parametrize("scenario", [
+    "paired", "stale", "different", "incomplete", "foreign_entry", "wrong_uid",
+    "invalid_namespace", "wrong_board",
+])
+async def test_auto_prefers_complete_v2_frame_on_two_discovery_devices(hass, freezer, scenario):
+    """The ESP reports a coherent new frame even when split values do not change."""
+    from custom_components.daikin_cycle_ml import const as k
+    from tests.test_v2_ha_lifecycle_e2e import _set_v2_entities
+
+    coord = _bare()
+    coord.hass = hass
+    coord.individual_prefix = DEFAULT_INDIVIDUAL_PREFIX
+    attrs = {
+        **_full_attrs(),
+        k.ATTR_INV_FREQUENCY_RPS: 24,
+        k.ATTR_LEAVING_WATER_AFTER_BUH: 31.0,
+        k.ATTR_INLET_WATER_R4T: 26.0,
+        k.ATTR_FLOW_SENSOR: 16.8,
+    }
+    _set_v2_entities(hass, attrs)
+
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    board_id = "not-espaltherma" if scenario == "wrong_board" else "ESPAltherma"
+    raw = devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", board_id)})
+    disc = "unrelated-mqtt-discovery" if scenario == "different" else "espaltherma-mqtt-discovery"
+    split = devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", disc)})
+    registry = er.async_get(hass)
+    namespace = "bad-id" if scenario == "invalid_namespace" else "espaltherma"
+    aggregate = registry.async_get_or_create("sensor", "mqtt", namespace,
+                                           suggested_object_id="althermasensors",
+                                           device_id=raw.id, config_entry=mqtt)
+    assert aggregate.entity_id == MONOLITHIC
+    if scenario == "foreign_entry":
+        other_mqtt = MockConfigEntry(domain="mqtt")
+        other_mqtt.add_to_hass(hass)
+    else:
+        other_mqtt = mqtt
+    actual = resolve_attrs(hass, prefix=DEFAULT_INDIVIDUAL_PREFIX)
+    for i, eid in enumerate(sorted(set(actual.entity_ids.values()))):
+        hass.states.async_remove(eid)
+        uid = eid.split(".", 1)[1]
+        if i == 0 and scenario == "wrong_uid":
+            uid = f"foreign_{uid}"
+        reading = registry.async_get_or_create(
+            "sensor", "mqtt", uid, suggested_object_id=eid.split(".", 1)[1],
+            device_id=split.id, config_entry=other_mqtt,
+        )
+        assert reading.entity_id == eid
+    _set_v2_entities(hass, attrs)
+
+    if scenario == "stale":
+        hass.states.async_set(MONOLITHIC, "Online", attrs)
+    freezer.tick(145)
+    if scenario != "stale":
+        frame = dict(attrs)
+        if scenario == "incomplete":
+            frame.pop(k.ATTR_FLOW_SENSOR)
+        hass.states.async_set(MONOLITHIC, "Online", frame)
+    choice = coord._resolve_auto_source()
+    assert choice.chosen == (SOURCE_TYPE_MONOLITHIC if scenario == "paired" else SOURCE_TYPE_INDIVIDUAL)
+    assert coord._source_resolution["supplemented_from_mono"] == 0
+    if scenario == "paired":
+        assert choice.mono_attrs[k.ATTR_FLOW_SENSOR] == 16.8
+        assert choice.mono_attrs[k.ATTR_INV_FREQUENCY_RPS] == 24
+        assert choice.reason == "complete current ESPAltherma v2 MQTT frame"
+
+        from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
+        from custom_components.daikin_cycle_ml.sensor import _value_thermal_power_live
+        from tests.test_v2_ha_lifecycle_e2e import _make_entry, _patch_platforms, _teardown
+
+        _patch_platforms(hass)
+        entry = _make_entry(hass, "discovery_pair", SOURCE_TYPE_AUTO)
+        live = DaikinCycleMLCoordinator(hass, entry)
+        live.power_sensor = "sensor.test_heat_pump_meter"
+        hass.states.async_set(live.power_sensor, "600", {"unit_of_measurement": "W"})
+        hass.states.async_set(MONOLITHIC, "Online", {**frame, k.V2_STATS_HEAT_KEY: 3.6})
+        try:
+            snap = live.data = await live._async_update_data()
+            assert snap.source_entity_ids == (MONOLITHIC,)
+            assert snap.cop == pytest.approx(6)
+            assert _value_thermal_power_live(snap, live) == pytest.approx(3.6)
+        finally:
+            await _teardown(hass, entry)

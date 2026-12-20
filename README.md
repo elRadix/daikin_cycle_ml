@@ -37,7 +37,7 @@ Unattended operation and automatic blueprint removal remain outside public testi
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
 [![Version](https://img.shields.io/badge/version-2.0.0--beta.10-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.10)
-[![Tests](https://img.shields.io/badge/tests-15565-brightgreen.svg)](#quality)
+[![Tests](https://img.shields.io/badge/tests-15576-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
 [![Pylint](https://img.shields.io/badge/pylint-10.00%2F10-brightgreen.svg)](https://pylint.readthedocs.io/)
@@ -351,6 +351,10 @@ v1.36.0 remain under MIT. Full text: [LICENSE](https://github.com/elRadix/daikin
 
 ## Acknowledgements
 
+- **[@benni44](https://github.com/benni44)** contributed
+  the German Home Assistant setup and dashboard-card translations in
+  [#1416](https://github.com/elRadix/daikin_cycle_ml/pull/1416).
+  See the [German card screenshots](docs/assets/releases/v1.42.0/README.md).
 - **ESPAltherma** and [@raomin](https://github.com/raomin): the data source
   that makes this possible.
 - **Daikin Altherma users** on Tweakers, GitHub and the Home Assistant

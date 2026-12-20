@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Auto uses the current, complete ESPAltherma v2 MQTT frame when Home Assistant discovery links the aggregate and individual readings to the same MQTT namespace. This keeps live heat and COP available when individual reports do not advance together, without combining data across sources or extending the freshness window.
+- Hot-water daily totals and schedule comparisons use Home Assistant's local day, including 23- and 25-hour days.
 - Planner and Solar now explain missing results independently. Hot water advice withholds increases without a known heat-pump limit and rechecks cached suggestions against current tank history.
 - Performance, Efficiency and Building keep independently fresh readings visible when ESPAltherma sensors report at different times. Efficiency records those partial points for new timeline data. The cards use the electrical estimate when a dedicated meter is absent. Combined measurements and control still require the original evidence.
 
