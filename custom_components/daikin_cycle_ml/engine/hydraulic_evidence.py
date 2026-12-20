@@ -45,35 +45,51 @@ def _heating(snap: DataSnapshot, acquired: float) -> bool:
     )
 
 
-class FlowWatermark:
-    """Reject changed flow under a reused acquisition timestamp, even while frozen."""
+class InputWatermarks:
+    """Reject changed flow and temperatures at reused acquisition timestamps."""
 
     def __init__(self) -> None:
-        self.last: tuple[tuple[str, str], float, float | None] | None = None
+        self.last: dict[str, tuple[tuple[str, str], float, tuple[str, float] | None]] = {}
 
     def qualify(self, snap: DataSnapshot, source: str, raw: Any) -> Any:
         if not isinstance(raw, Mapping) or raw.get("source") != source:
             return raw
         epoch = raw.get("epoch")
-        stamp = raw.get("flow_ts")
-        flow = snap.attrs.get(ATTR_FLOW_SENSOR)
-        now = snap.last_sample_ts
         if not isinstance(epoch, str) or not epoch.strip():
-            return {**raw, "flow_ts": None}
-        if not _number(stamp, now - MAX_AGE, now) or not _number(flow, -1, 1000) or flow < 0:
-            return raw
-        identity = (source, epoch)
-        previous = self.last
-        if previous is None or previous[0][0] != source or stamp > previous[1]:
-            self.last = (identity, stamp, flow)
-            return raw
+            return {**raw, "flow_ts": None, "supply_ts": None, "return_ts": None}
+
+        a = snap.attrs
+        supply = dt_supply_input(a)
+        flow, ret = a.get(ATTR_FLOW_SENSOR), a.get(ATTR_INLET_WATER_R4T)
+        values = (
+            ("flow", (ATTR_FLOW_SENSOR, float(flow)) if _number(flow, -1, 1000) and flow >= 0 else None),
+            ("supply", supply),
+            ("return", (ATTR_INLET_WATER_R4T, float(ret)) if _number(ret, -1000, 1000) else None),
+        )
+        now, identity = snap.last_sample_ts, (source, epoch)
+        invalid: dict[str, None] = {}
+        for role, value in values:
+            key = role + "_ts"
+            stamp = raw.get(key)
+            if value is not None and _number(stamp, now - MAX_AGE, now):
+                if not self._matches(role, identity, stamp, value):
+                    invalid[key] = None
+        return {**raw, **invalid} if invalid else raw
+
+    def _matches(
+        self, role: str, identity: tuple[str, str], stamp: float, value: tuple[str, float],
+    ) -> bool:
+        previous = self.last.get(role)
+        if previous is None or previous[0][0] != identity[0] or stamp > previous[1]:
+            self.last[role] = (identity, stamp, value)
+            return True
         if identity != previous[0]:
-            return {**raw, "flow_ts": None}
+            return False
         if stamp == previous[1]:
-            if flow == previous[2]:
-                return raw
-            self.last = (identity, stamp, None)
-        return {**raw, "flow_ts": None}
+            if value == previous[2]:
+                return True
+            self.last[role] = (identity, stamp, None)
+        return False
 
 
 class Window:

@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable, Mapping
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import aiosqlite
@@ -23,6 +23,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from .const import CONF_HEATING_SYSTEM, DEFAULT_COMFORT_MIN_C
 from .curve_tracking import async_evidence
 from .engine import curve_2pt as c2
+from .ha_clock import ha_timezone
 from .storage import reports as rp
 
 _LOGGER = logging.getLogger(__name__)
@@ -121,8 +122,8 @@ def target_c(hass: HomeAssistant, coordinator: Any) -> float:
 
 async def async_refresh(hass: HomeAssistant, coordinator: Any, now: float | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
-    first = time.strftime("%Y-%m-%d", time.localtime(now - DAYS * 86400))
-    last = time.strftime("%Y-%m-%d", time.localtime(now))
+    last = rp.local_day(now, ha_timezone(hass))
+    first = (date.fromisoformat(last) - timedelta(days=DAYS)).isoformat()
     rows = await rp.fetch_days(coordinator.db._require(), first, last)
     pts = points(rows)
     hl = getattr(coordinator, "_heat_loss", None) or {}
