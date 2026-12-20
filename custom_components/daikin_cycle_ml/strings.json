@@ -848,6 +848,7 @@
         "menu_option_descriptions": {
           "notifications_content": "Language and per-alert-group toggles",
           "notifications_delivery": "Persistent notifications, notify target, emoji, action advice",
+          "notifications_native": "Choose notification types and destinations. Approval requires a verified account and channel; otherwise open the authenticated Home Assistant dashboard. No permissions are added here.",
           "notifications_enabled": "Turn individual alerts on or off",
           "notifications_quiet_hours": "Quiet hours window, dedup window, periodic status updates",
           "notifications_test_menu": "Send one or all sample alerts"
@@ -855,6 +856,7 @@
         "menu_options": {
           "notifications_content": "Content and language",
           "notifications_delivery": "Delivery",
+          "notifications_native": "Planner & Native Control",
           "notifications_enabled": "Per-alert enables",
           "notifications_quiet_hours": "Quiet hours and status",
           "notifications_test_menu": "Test notifications"
@@ -938,6 +940,32 @@
         },
         "description": "Minimum minutes between consecutive alerts of the same type. Applies to evaluate_alerts-routed alerts and the standalone cop_low and stooklijn_advies emitters.",
         "title": "Alert deduplication windows"
+      },
+      "notifications_native": {
+        "title": "Planner & Native Control",
+        "description": "Choose notification types and destinations. Approval requires a verified account and channel; otherwise open the authenticated Home Assistant dashboard. No permissions are added here.",
+        "data": {
+          "native_notifications_enabled": "Send native notifications",
+          "native_notify_modes": "Modes to notify",
+          "native_notify_admin": "Authorized Home Assistant administrator",
+          "native_notify_mobile": "Companion App notification service",
+          "native_notify_mobile_entry": "Matching mobile device registration (for actions)",
+          "native_notify_telegram_event": "Telegram bot update event entity",
+          "native_notify_telegram_chat": "Telegram private chat ID",
+          "native_notify_target": "Additional notify target (no approval buttons)",
+          "native_notify_path": "Home Assistant dashboard path"
+        },
+        "data_description": {
+          "native_notifications_enabled": "Opt in for this installation only. Does not authorize a heat pump command.",
+          "native_notify_modes": "Select the modes and plan changes you want to receive.",
+          "native_notify_admin": "Only a verified active administrator may answer a request through a linked channel.",
+          "native_notify_mobile": "Choose the Home Assistant Companion App service for this phone.",
+          "native_notify_mobile_entry": "Select the registration that belongs to the same phone and administrator. Without it, open Home Assistant to approve.",
+          "native_notify_telegram_event": "Select the update event for your configured Telegram bot.",
+          "native_notify_telegram_chat": "Enter the positive ID of your private chat with the bot, not a group.",
+          "native_notify_target": "Optional information-only destination such as notify.mobile_app_phone; no approval buttons.",
+          "native_notify_path": "Use a local path, for example /lovelace/0, that contains your Planner card."
+        }
       },
       "notifications_delivery": {
         "data": {
@@ -1358,6 +1386,11 @@
       }
     },
     "error": {
+      "nco_invalid_path": "Choose a local dashboard path, for example /lovelace/0.",
+      "nco_invalid_target": "Use a Home Assistant notify target, for example notify.my_phone.",
+      "nco_invalid_admin": "Choose an active Home Assistant administrator.",
+      "nco_invalid_mobile": "Choose a valid mobile app service and its matching device registration.",
+      "nco_invalid_telegram": "Choose a Telegram bot event entity and a positive private chat ID, and an administrator.",
       "native_pairing_unverified": "DCM could not verify the selected entities and current feedback. Check the adapter, operation and sensor.",
       "native_pairing_confirm_required": "Confirm the physical connection before saving.",
       "invalid_profile": "These values were not saved: {problem}",

@@ -524,6 +524,7 @@
         "description": "Come e quando vengono inviati gli avvisi. Scegli una sottosezione.",
         "menu_options": {
           "notifications_delivery": "Invio",
+          "notifications_native": "Pianificazione e controllo integrato",
           "notifications_quiet_hours": "Ore silenziose e stato",
           "notifications_content": "Contenuto e lingua",
           "notifications_test_menu": "Notifiche di test",
@@ -531,6 +532,7 @@
         },
         "menu_option_descriptions": {
           "notifications_delivery": "Notifiche persistenti, destinatario, emoji, consigli pratici",
+          "notifications_native": "Scegli tipi di notifiche e destinatari. Per approvare servono account e canale verificati. In caso contrario si apre la dashboard autenticata di Home Assistant.",
           "notifications_quiet_hours": "Fascia silenziosa, finestra anti-duplicati, aggiornamenti di stato periodici",
           "notifications_content": "Lingua e attivazione per gruppo di avvisi",
           "notifications_test_menu": "Invia uno o tutti gli avvisi di esempio",
@@ -600,6 +602,32 @@
       "test_all_notifications_result": {
         "title": "Risultato di tutte le notifiche",
         "description": "Risultato: **{status}**\n\nAvvisi inviati: **{count}**\n\nAnteprima:\n```\n{preview}\n```\n\nInvia per tornare al menu."
+      },
+      "notifications_native": {
+        "title": "Pianificazione e controllo integrato",
+        "description": "Scegli tipi di notifiche e destinatari. Per approvare servono account e canale verificati. In caso contrario si apre la dashboard autenticata di Home Assistant.",
+        "data": {
+          "native_notifications_enabled": "Invia notifiche del controllo integrato",
+          "native_notify_modes": "Modalità da notificare",
+          "native_notify_admin": "Amministratore Home Assistant autorizzato",
+          "native_notify_mobile": "Servizio di notifica dell’app Companion",
+          "native_notify_mobile_entry": "Registrazione mobile corrispondente per le azioni",
+          "native_notify_telegram_event": "Entità evento del bot Telegram",
+          "native_notify_telegram_chat": "ID della chat privata Telegram",
+          "native_notify_target": "Destinatario aggiuntivo senza approvazione",
+          "native_notify_path": "Percorso dashboard di Home Assistant"
+        },
+        "data_description": {
+          "native_notifications_enabled": "Attiva le notifiche soltanto per questa installazione, senza autorizzare comandi.",
+          "native_notify_modes": "Scegli le modalità e le modifiche della pianificazione da notificare.",
+          "native_notify_admin": "Solo un amministratore attivo e verificato può rispondere tramite il canale associato.",
+          "native_notify_mobile": "Scegli il servizio Companion App del telefono.",
+          "native_notify_mobile_entry": "Scegli la registrazione dello stesso telefono e amministratore. Altrimenti conferma in Home Assistant.",
+          "native_notify_telegram_event": "Scegli l’evento di aggiornamento del bot Telegram configurato.",
+          "native_notify_telegram_chat": "Inserisci l’ID positivo della chat privata con il bot, non quello di un gruppo.",
+          "native_notify_target": "Destinatario informativo facoltativo, ad esempio notify.mobile_app_phone, senza pulsanti di approvazione.",
+          "native_notify_path": "Inserisci il percorso locale della dashboard con la scheda Planner, ad esempio /lovelace/0."
+        }
       },
       "notifications_delivery": {
         "title": "Invio",
@@ -1010,6 +1038,11 @@
       }
     },
     "error": {
+      "nco_invalid_path": "Scegli un percorso locale, per esempio /lovelace/0.",
+      "nco_invalid_target": "Usa un destinatario Home Assistant, per esempio notify.my_phone.",
+      "nco_invalid_admin": "Scegli un amministratore Home Assistant attivo.",
+      "nco_invalid_mobile": "Scegli un servizio dell’app e la registrazione corrispondente.",
+      "nco_invalid_telegram": "Scegli un’entità Telegram, un ID di chat privata positivo e un amministratore.",
       "native_pairing_unverified": "DCM non ha potuto verificare le entità scelte e il riscontro attuale. Controlla adattatore, funzione e sensore.",
       "native_pairing_confirm_required": "Conferma il collegamento prima di salvare.",
       "invalid_profile": "Questi valori non sono stati salvati: {problem}",

@@ -293,6 +293,169 @@
       rows: shown.slice(page * ADVICE_PAGE_SIZE, (page + 1) * ADVICE_PAGE_SIZE) };
   }
 
+  // Only render documented codes. The ledger may contain transport IDs or
+  // diagnostic context in newer integrations; none of those are UI copy.
+  const NOTICE_KEYS = {
+    heading: ["history", "unknown", "window", "previous", "return", "deadline"],
+    mode: ["off", "advise", "ask", "act", "plan"],
+    feature: ["damped_lwt_comfort_trim", "smart_hot_water", "solar_boost", "cheap_hours_preheat",
+      "room_temp_climate_start_stop", "mild_weather_turnover_guard", "learning_phase_guard", "p1p2_curve_sync"],
+    status: ["new", "updated", "dismissed", "proposed", "scheduled", "rescheduled", "deferred", "cancelled",
+      "not_scheduled", "pending", "approved", "declined", "expired", "superseded", "already_handled", "unauthorized",
+      "blocked", "queued", "sent", "waiting_readback", "confirmed", "not_executed", "uncertain", "manual_takeover",
+      "stopped", "return_due", "return_pending", "return_confirmed", "return_failed", "delivery_failed", "unavailable"],
+    reason: ["missing_inputs", "price_unavailable", "hot_water_priority", "comfort_limit", "owner_conflict",
+      "stale", "superseded", "unsupported", "timeout"],
+    command: ["not_sent", "sent", "uncertain", "confirmed"],
+    delivery: ["sent", "failed", "unavailable", "pending"],
+    source: ["daikin", "proposal", "approved"],
+  };
+  const NOTICE_WORDS = {
+    en: {
+      heading: ["Notification history", "Status unavailable", "Time window", "Previously", "Restore", "Reply before"],
+      mode: ["Off", "Advice", "Ask", "Automatic", "Planning"],
+      feature: ["Comfort correction", "Smart hot water", "Solar boost", "Efficient heating timing", "Room control",
+        "Mild-weather guard", "Learning guard", "Heating-curve sync"],
+      status: ["New advice", "Updated", "Dismissed", "Proposed", "Scheduled", "Rescheduled", "Deferred", "Cancelled",
+        "Not scheduled", "Awaiting a reply", "Approved", "Declined", "Expired", "Replaced", "Already handled", "Not authorized",
+        "Blocked", "Queued", "Command sent", "Awaiting device confirmation", "Confirmed", "Not executed", "Outcome uncertain",
+        "Manual takeover", "Stopped", "Restore scheduled", "Restore pending", "Restore confirmed", "Restore not confirmed", "Delivery failed", "Channel unavailable"],
+      reason: ["Required data is missing.", "Price data is unavailable.", "Hot water takes priority.", "A comfort limit applies.",
+        "Another controller has priority.", "The readings are no longer current.", "The proposal has changed.",
+        "This action is not supported on this installation.", "The device did not confirm in time."],
+      command: ["No command was sent.", "Command sent, not yet confirmed.", "Command sent; outcome uncertain. Do not retry.",
+        "The device confirmed the change."],
+      delivery: ["Sent", "Failed", "Unavailable", "Pending"],
+      source: ["Existing Daikin schedule", "DCM proposal", "Approved DCM action"],
+    },
+    nl: {
+      heading: ["Meldingsgeschiedenis", "Status niet beschikbaar", "Tijdvak", "Eerder", "Terugzetten", "Antwoord vóór"],
+      mode: ["Uit", "Advies", "Vragen", "Automatisch", "Planning"],
+      feature: ["Comfortcorrectie", "Slim warm water", "Zonneboost", "Slim verwarmen op het juiste uur", "Kamerregeling",
+        "Bewaking bij zacht weer", "Bewaking leerfase", "Stooklijn synchroniseren"],
+      status: ["Nieuw advies", "Bijgewerkt", "Genegeerd", "Voorgesteld", "Ingepland", "Verplaatst", "Uitgesteld", "Geannuleerd",
+        "Niet ingepland", "Wacht op antwoord", "Goedgekeurd", "Geweigerd", "Verlopen", "Vervangen", "Al afgehandeld", "Geen toestemming",
+        "Geblokkeerd", "In de wachtrij", "Opdracht verstuurd", "Wacht op bevestiging van het toestel", "Bevestigd", "Niet uitgevoerd",
+        "Uitkomst onzeker", "Handmatig overgenomen", "Gestopt", "Terugzetten ingepland", "Wacht op terugzetten", "Terugzetten bevestigd",
+        "Terugzetten niet bevestigd", "Bezorgen mislukt", "Kanaal niet beschikbaar"],
+      reason: ["Er ontbreken gegevens.", "Prijsgegevens zijn niet beschikbaar.", "Warm water heeft voorrang.", "De comfortgrens is bereikt.",
+        "Een andere regeling heeft voorrang.", "De metingen zijn niet meer actueel.", "Het voorstel is gewijzigd.",
+        "Deze actie wordt op deze installatie niet ondersteund.", "Het toestel bevestigde niet op tijd."],
+      command: ["Er is geen opdracht verstuurd.", "Opdracht verstuurd, nog niet bevestigd.", "Opdracht verstuurd; uitkomst onzeker. Niet opnieuw versturen.",
+        "Het toestel heeft de wijziging bevestigd."],
+      delivery: ["Verzonden", "Mislukt", "Niet beschikbaar", "In afwachting"],
+      source: ["Bestaand Daikin-schema", "DCM-voorstel", "Goedgekeurde DCM-actie"],
+    },
+    fr: {
+      heading: ["Historique des notifications", "État indisponible", "Créneau", "Avant", "Rétablissement", "Répondre avant"],
+      mode: ["Arrêt", "Conseil", "Demander", "Automatique", "Planification"],
+      feature: ["Ajustement confort", "Eau chaude intelligente", "Boost solaire", "Chauffer au bon moment", "Régulation ambiante",
+        "Protection par temps doux", "Protection de l’apprentissage", "Synchronisation de la courbe de chauffe"],
+      status: ["Nouveau conseil", "Mis à jour", "Ignoré", "Proposé", "Programmé", "Déplacé", "Reporté", "Annulé", "Non programmé",
+        "En attente de réponse", "Approuvé", "Refusé", "Expiré", "Remplacé", "Déjà traité", "Non autorisé", "Bloqué", "En file d’attente",
+        "Commande envoyée", "En attente de confirmation de l’appareil", "Confirmé", "Non exécuté", "Résultat incertain", "Reprise manuelle",
+        "Arrêté", "Rétablissement programmé", "Rétablissement en attente", "Rétablissement confirmé", "Rétablissement non confirmé", "Envoi échoué", "Canal indisponible"],
+      reason: ["Des données sont manquantes.", "Les tarifs sont indisponibles.", "L’eau chaude est prioritaire.", "Une limite de confort s’applique.",
+        "Un autre contrôle est prioritaire.", "Les mesures ne sont plus à jour.", "La proposition a changé.", "Cette installation ne prend pas en charge cette action.",
+        "L’appareil n’a pas confirmé à temps."],
+      command: ["Aucune commande envoyée.", "Commande envoyée, pas encore confirmée.", "Commande envoyée ; résultat incertain. Ne pas renvoyer.",
+        "L’appareil a confirmé la modification."],
+      delivery: ["Envoyé", "Échec", "Indisponible", "En attente"],
+      source: ["Programme Daikin existant", "Proposition DCM", "Action DCM approuvée"],
+    },
+    it: {
+      heading: ["Cronologia notifiche", "Stato non disponibile", "Fascia oraria", "Prima", "Ripristino", "Rispondi entro"],
+      mode: ["Disattivato", "Consiglio", "Chiedi", "Automatico", "Pianificazione"],
+      feature: ["Correzione comfort", "Acqua calda intelligente", "Boost solare", "Riscaldare al momento giusto", "Controllo ambiente",
+        "Protezione con clima mite", "Protezione fase di apprendimento", "Sincronizzazione curva climatica"],
+      status: ["Nuovo consiglio", "Aggiornato", "Ignorato", "Proposto", "Programmato", "Spostato", "Rinviato", "Annullato", "Non programmato",
+        "In attesa di risposta", "Approvato", "Rifiutato", "Scaduto", "Sostituito", "Già gestito", "Non autorizzato", "Bloccato", "In coda",
+        "Comando inviato", "In attesa di conferma dal dispositivo", "Confermato", "Non eseguito", "Esito incerto", "Controllo manuale",
+        "Fermato", "Ripristino programmato", "Ripristino in attesa", "Ripristino confermato", "Ripristino non confermato", "Invio non riuscito", "Canale non disponibile"],
+      reason: ["Mancano dei dati.", "Le tariffe non sono disponibili.", "L’acqua calda ha la priorità.", "Si applica un limite di comfort.",
+        "Un altro controllo ha la priorità.", "Le misurazioni non sono più aggiornate.", "La proposta è cambiata.",
+        "Questa installazione non supporta l’azione.", "Il dispositivo non ha confermato in tempo."],
+      command: ["Nessun comando inviato.", "Comando inviato, non ancora confermato.", "Comando inviato; esito incerto. Non riprovare.",
+        "Il dispositivo ha confermato la modifica."],
+      delivery: ["Inviato", "Non riuscito", "Non disponibile", "In attesa"],
+      source: ["Programma Daikin esistente", "Proposta DCM", "Azione DCM approvata"],
+    },
+    de: {
+      heading: ["Benachrichtigungsverlauf", "Status nicht verfügbar", "Zeitfenster", "Zuvor", "Wiederherstellung", "Antwort bis"],
+      mode: ["Aus", "Beraten", "Fragen", "Automatisch", "Planung"],
+      feature: ["Komfortkorrektur", "Intelligentes Warmwasser", "Solar-Boost", "Zum richtigen Zeitpunkt heizen", "Raumregelung",
+        "Schutz bei mildem Wetter", "Schutz der Lernphase", "Abgleich der Heizkurve"],
+      status: ["Neue Empfehlung", "Aktualisiert", "Ignoriert", "Vorgeschlagen", "Eingeplant", "Verschoben", "Zurückgestellt", "Abgebrochen", "Nicht eingeplant",
+        "Wartet auf Antwort", "Freigegeben", "Abgelehnt", "Abgelaufen", "Ersetzt", "Bereits erledigt", "Nicht berechtigt", "Blockiert", "In Warteschlange",
+        "Befehl gesendet", "Wartet auf Gerätebestätigung", "Bestätigt", "Nicht ausgeführt", "Ausgang unklar", "Manuell übernommen",
+        "Gestoppt", "Wiederherstellung geplant", "Wiederherstellung ausstehend", "Wiederherstellung bestätigt",
+        "Wiederherstellung nicht bestätigt", "Zustellung fehlgeschlagen", "Kanal nicht verfügbar"],
+      reason: ["Erforderliche Daten fehlen.", "Preisdaten sind nicht verfügbar.", "Warmwasser hat Vorrang.", "Eine Komfortgrenze ist erreicht.",
+        "Eine andere Steuerung hat Vorrang.", "Die Messwerte sind nicht mehr aktuell.", "Der Vorschlag hat sich geändert.",
+        "Diese Anlage unterstützt die Aktion nicht.", "Das Gerät hat nicht rechtzeitig bestätigt."],
+      command: ["Kein Befehl gesendet.", "Befehl gesendet, noch nicht bestätigt.", "Befehl gesendet; Ausgang unklar. Nicht erneut senden.",
+        "Das Gerät hat die Änderung bestätigt."],
+      delivery: ["Gesendet", "Fehlgeschlagen", "Nicht verfügbar", "Ausstehend"],
+      source: ["Bestehender Daikin-Zeitplan", "DCM-Vorschlag", "Freigegebene DCM-Aktion"],
+    },
+  };
+  const NOTICE_ALIASES = new Map([
+    ["changed", "updated"], ["ignored", "dismissed"], ["planned", "scheduled"], ["moved", "rescheduled"],
+    ["not_planned", "not_scheduled"], ["awaiting_confirmation", "waiting_readback"],
+    ["channel_unavailable", "unavailable"],
+  ]);
+  const NOTICE_CHANNELS = { mobile: "Home Assistant App", telegram: "Telegram", home_assistant: "Home Assistant" };
+  const noticeTime = (ts) => Number.isFinite(ts) && ts > 0 && ts < 8.64e12;
+
+  function notificationRows(hass, ids, state) {
+    const control = hass.entities?.[ids.control], plan = hass.entities?.[ids.plan];
+    if (!control?.device_id || control.device_id !== plan?.device_id
+      || control.platform !== "daikin_cycle_ml" || plan.platform !== "daikin_cycle_ml") return [];
+    const device = hass.devices?.[plan.device_id];
+    const fallback = device?.config_entry_id || (device?.config_entries?.length === 1 ? device.config_entries[0] : null);
+    const entry = plan.config_entry_id || fallback;
+    if (!entry || (control.config_entry_id || fallback) !== entry) return [];
+    const data = state?.attributes?.notification_log;
+    return Array.isArray(data)
+      ? data.slice(0, 40).filter(row => row && noticeTime(row.ts)).sort((a, b) => b.ts - a.ts)
+      : [];
+  }
+
+  function notificationHistory(m) {
+    const rows = m.notifications;
+    if (!rows?.length) return "";
+    const copy = NOTICE_WORDS[m.lang] || NOTICE_WORDS.en, esc = P.model.esc;
+    const label = (family, key) => copy[family][NOTICE_KEYS[family].indexOf(NOTICE_ALIASES.get(key) || key)] || "";
+    const opts = {dateStyle: "medium", timeStyle: "short", timeZone: m.hass.config?.time_zone};
+    let date;
+    try { date = new Intl.DateTimeFormat(m.lang, opts); }
+    catch (e) { date = new Intl.DateTimeFormat(m.lang, {...opts, timeZone: undefined}); }
+    const when = ts => date.format(ts * 1000);
+    const timeTag = ts => `<time datetime="${new Date(ts * 1000).toISOString()}">${esc(when(ts))}</time>`;
+    return `<section class="summary-panel summary-log" data-notification-log aria-label="${esc(copy.heading[0])}">`
+      + `<h4 class="summary-title">${esc(copy.heading[0])}</h4>` + rows.map(row => {
+        const status = label("status", row.status) || copy.heading[1];
+        const from = label("source", row.source);
+        const title = [label("mode", row.mode), label("feature", row.feature), row.stage === "return" ? copy.heading[4] : ""]
+          .filter(Boolean).join(" · ") || status;
+        const window = noticeTime(row.start) ? `<p>${esc(copy.heading[2])}: ${timeTag(row.start)}`
+          + (noticeTime(row.end) && row.end > row.start ? ` – ${timeTag(row.end)}` : "") + "</p>" : "";
+        const prior = noticeTime(row.prior_start) ? `<p>${esc(copy.heading[3])}: ${timeTag(row.prior_start)}</p>` : "";
+        const deadline = row.status === "pending" && noticeTime(row.deadline)
+          ? `<p>${esc(copy.heading[5])}: ${timeTag(row.deadline)}</p>` : "";
+        const why = label("reason", row.reason);
+        const outcome = label("command", row.command);
+        const channels = Object.entries(NOTICE_CHANNELS).map(([name, text]) => {
+          const state = label("delivery", row.channels?.[name]);
+          return state ? `<li>${esc(text)}: ${esc(state)}</li>` : "";
+        }).filter(Boolean).join("");
+        return `<article class="summary-log-row notice-row"><div class="summary-row"><b>${esc(title)}</b>`
+          + `<span class="summary-badge">${esc(status)}</span></div><p>${timeTag(row.ts)}${from ? " · " + esc(from) : ""}</p>`
+          + prior + window + deadline + (why ? `<p>${esc(why)}</p>` : "") + (outcome ? `<p><b>${esc(outcome)}</b></p>` : "")
+          + (channels ? `<ul class="notice-channels">${channels}</ul>` : "") + "</article>";
+      }).join("") + "</section>";
+  }
+
   function renderAdvice(m) {
     const M = P.model, T = m.T.al, esc = M.esc, labels = labelsFor(m), uiText = SUMMARY[m.lang] || SUMMARY.en;
     const amount = (e) => {
@@ -355,7 +518,7 @@
           + (readings.length ? `<div class="muted">${readings.map(esc).join(" · ")}</div>` : "")
           + (hour ? `<button class="btn" type="button" data-log-hour="${hour.i}">${esc(uiText[5])}</button>` : "")
           + `</details></article>`;
-      }).join("") : `<div class="note">${esc(T.noneShown)}</div>`) + `</div>${pages}<p class="summary-caption">${esc(T.help)} ${esc(labels.cannotConfirm)}</p></section>`;
+      }).join("") : `<div class="note">${esc(T.noneShown)}</div>`) + `</div>${pages}<p class="summary-caption">${esc(T.help)} ${esc(labels.cannotConfirm)}</p></section>` + notificationHistory(m);
   }
 
   function renderPotential(m) {
@@ -463,6 +626,9 @@
     .summary-log .summary-log-row{border:1px solid var(--divider-color,#e0eaf2);border-radius:.65rem;padding:.6rem .65rem;margin-block:.35rem}
     .summary-log .summary-log-row .summary-badge{max-width:45%;overflow-wrap:anywhere}
     .summary-log-reason,.summary-caption{font-size:.79rem;color:var(--secondary-text-color,#52677a);margin-block:.35rem}
+    .notice-row .summary-row b{min-width:0;overflow-wrap:anywhere}
+    .notice-row p{font-size:.8rem;margin:.25rem 0;overflow-wrap:anywhere}
+    .notice-channels{display:flex;flex-wrap:wrap;gap:.2rem .55rem;list-style:none;padding:0;margin:.35rem 0;font-size:.76rem}
     .summary-log .advice-controls{display:flex;flex-wrap:wrap;gap:.55rem;margin-block:.4rem}
     .summary-log .advice-controls label{display:flex;align-items:center;gap:.35rem}
     .summary-log summary{cursor:pointer;padding:.2rem 0;color:var(--secondary-text-color,#52677a);font-size:.78rem}
@@ -479,6 +645,6 @@
     `;
   }
 
-  P.views = { summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, renderAdvice, potentialModel, details, PERIODS };
+  P.views = { summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, notificationRows, renderAdvice, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

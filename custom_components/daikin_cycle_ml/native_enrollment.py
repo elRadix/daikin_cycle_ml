@@ -230,7 +230,7 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                 if permit:
                     adapter.admitted = True
                     adapter.read()
-                    port = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer)
+                    port = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer, adapter.notice_offer)
                     runtime.live.adapters[name] = port
                     ports[name] = port
                     continue

@@ -84,6 +84,7 @@ async def test_notifications_is_menu_with_subsections(hass):
     assert r["type"] == "menu"
     assert set(r["menu_options"]) == {
         "notifications_delivery",
+        "notifications_native",
         "notifications_quiet_hours",
         "notifications_content",
         "notifications_enabled",

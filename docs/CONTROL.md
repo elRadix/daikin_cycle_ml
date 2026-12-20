@@ -286,3 +286,48 @@ original automation paused. Do not retry the command or enable another controlle
 Follow the [recovery steps](roadmap/NC_UNATTENDED.md). Use **Verify local recovery**
 only after restoring the original reading. DCM checks fresh feedback before
 restoring the automation.
+
+
+## Native and Planner notifications
+
+Open **Settings → Devices & services → Daikin Cycle ML → Configure →
+Notifications → Planner & Native Control**. Enable messages only for the
+installation and modes you want. They use the existing notification language
+and emoji preferences. Advice and planning respect quiet hours; a pending
+approval or uncertain return should not be hidden. The original DCM Alerts
+settings are independent.
+
+- **Companion App:** select the mobile notification service and its matching
+  registered app device, plus a Home Assistant administrator. If the registration
+  cannot be verified, the message opens the configured Home Assistant dashboard
+  instead of accepting an equipment approval from that device.
+- **Telegram:** select your Telegram bot update event entity, private chat
+  ID and an active eligible Home Assistant administrator. Inline approval
+  requires an allowed private chat and a bot using Polling or Webhooks. An
+  unmatched chat or callback cannot approve. A delivery-only notify target
+  can receive information without action buttons.
+- **Dashboard:** set the local path of the dashboard containing the Planner &
+  Control card. For an approval, open **Regeling / Control**, select the feature
+  and review its current proposal. **Logbook** shows advice, plan changes and
+  approval/readback history. A successful send means accepted for delivery,
+  not that someone read or approved it.
+
+Every title starts with **Daikin Cycle ML —**. For example, an Ask notice gives
+the installation, local timestamp, proposed change and deadline, followed by
+Approve, Decline and Details where supported. The first valid decision closes
+the request across both channels. A click that can no longer be applied reports
+why; if a command was sent and the device did not confirm it, check the device
+before trying anything again. No estimated saving is shown as a measured result.
+
+30 minutes is the forward notification reply window, not a reservation or
+guarantee that a proposal stays suitable for 30 minutes. DCM checks the route,
+fingerprint, timing, ownership and current readback before dispatch. Existing
+equipment hold limits and shorter safe return deadlines are unchanged.
+Supervised commissioning stays in Home Assistant and is not authorized by
+notification buttons. Pending action tokens are intentionally invalidated on
+restart or integration reload; reload does not restore permission from the
+notification log. No bot tokens or device credentials enter the Logbook.
+
+On a generic notify target or an unsupported action transport, use the normal
+authenticated Planner flow for approval. Direct notifications do not grant any
+new equipment permissions.

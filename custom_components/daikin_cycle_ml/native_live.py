@@ -15,6 +15,7 @@ from .engine.native_feature_inventory import FeatureCopy, validated
 from .engine.native_heat_plan import _fresh
 from .loaded_blueprint import original_inputs
 from .native_actions import Change, Conditions, ORDER, supported
+from .native_ask_intent import NoticeIntent, NoticeIntents
 from .native_field import FieldProvider
 from .native_managed import Managed
 from .native_fleet import Evidence, Port, Services
@@ -77,6 +78,27 @@ class Live:
         self.offers: dict[str, Offer] = {}
         self.answers: dict[str, tuple[str, float]] = {}
         self.routes: dict[str, Route] = {}
+        self.notice_asks = NoticeIntents()
+
+    def configure_notification_ask(self, enabled: bool) -> None:
+        self.notice_asks.configure(enabled is True)
+
+    def notification_intents(self) -> tuple[NoticeIntent, ...]:
+        return self.notice_asks.pending()
+
+    def notification_outcomes(self) -> tuple[NoticeIntent, ...]:
+        return tuple(self.notice_asks.history.values())
+
+    def notification_answer(self, feature: str, ticket: str, approve: bool) -> dict[str, str]:
+        """Trusted bound caller only, with the current runtime's lock held."""
+        route = self.routes.get(feature)
+        result = self.notice_asks.decide(feature, ticket, approve, route.binding if route else "")
+        if result["status"] in ("approved", "declined"):
+            offer = self.offers.pop(feature, None)
+            self.answers.pop(feature, None)
+            if result["status"] == "declined" and offer is not None:
+                self.declined[feature] = offer.key, offer.expires
+        return result
 
     def certify(self, proof: Qualification) -> None:
         """Trusted backend only. A deployment cannot authorize a different or undiscovered route."""
@@ -113,7 +135,9 @@ class Live:
             return dict(ticket=proposal.ticket, service=service, payload=payload,
                         returning=proposal.returning, expires=proposal.expires, feature=name)
         require(msg["ticket"] == proposal.ticket, "stale_proposal")
-        if msg["action"] == "function_approve":
+        approve = msg["action"] == "function_approve"
+        self.notice_asks.local_decision(name, approve)
+        if approve:
             self.answers[name] = (proposal.key, now)
         else:
             self.answers.pop(name, None)
@@ -135,7 +159,7 @@ class Live:
                 continue
             try:
                 adapter = Adapter(self, runtime, cycle, name, saved, rows[name], local)
-                self.adapters[name] = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer)
+                self.adapters[name] = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer, adapter.notice_offer)
                 adapter.read()
                 ports[name] = self.adapters[name]
             except Blocked as error:
@@ -158,6 +182,7 @@ class Live:
         return errors
 
     def finish(self, results: dict[str, str]) -> None:
+        self.notice_asks.finish(results)
         for name in list(self.offers):
             if not results.get(name, "").startswith("ask:"):
                 del self.offers[name]
@@ -269,6 +294,9 @@ class Adapter:
             # An enrolled learning guard pauses every writer, imported or native. Returns still run.
             c = replace(c, veto="learning_paused")
         key, approved = self.owner.answers.get(name, ("", 0.))
+        intent, notice_approved = self.owner.notice_asks.answers.get(name, ("", 0.))
+        if intent:
+            approved = notice_approved
         ready = _fresh(replace(frame, learning=False) if name == GUARD else frame, now)
         if legacy == "enabled" and not proof.rollback:
             require(name != HOT or proof.disinfection_clear is True, "disinfection_unverified")
@@ -280,7 +308,7 @@ class Adapter:
                         legacy, c, references=item.references, qualified=True, rollout=proof.rollout,
                         continuity=proof.continuity, exclusive=proof.exclusive, independent=proof.independent,
                         drained=True, permitted=proof.permitted is True and ready and not protected, reserve=reserve,
-                        generation=int(observed*1000000), approved=key, approved_at=approved,
+                        generation=int(observed*1000000), approved=key, approved_at=approved, approved_intent=intent,
                         return_due=proof.release or cancelled, rollback=proof.rollback,
                         editor_revision=revision, cleanup_reason=reason,
                         meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
@@ -289,6 +317,15 @@ class Adapter:
 
     def offer(self, key: str, change: Change, returning: bool) -> None:
         self.owner.offer(self.name, key, change, returning)
+
+    def notice_offer(self, basis: str, change: Change, returning: bool) -> None:
+        route = self.owner.routes.get(self.name)
+        offer = self.owner.offers.get(self.name)
+        if route is not None and change.entity in route.targets and offer is not None:
+            if self.owner.notice_asks.declined(self.name, basis):
+                self.owner.offers.pop(self.name, None)
+                raise Blocked("declined")
+            self.owner.notice_asks.offer(self.name, basis, route.binding, change, returning, time.time(), offer.expires)
 
     async def edit(self, operation: str, archive: dict[str, Any]) -> None:
         require(self.editor and archive["scope"] == self.scope, "managed_editor_required")

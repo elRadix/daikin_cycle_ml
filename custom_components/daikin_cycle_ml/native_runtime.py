@@ -25,6 +25,7 @@ from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
 from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background
 from .native_live import Live, Qualification
+from .native_notification_center import NotificationCenter
 from .native_coordination import water_pair, water_turn, water_priority
 from .native_field import Report
 from .native_managed import ConfigurationOwner
@@ -138,6 +139,7 @@ class NativeRuntime:
         self.migration: str | None = None
         self.ownership = "unclaimed"
         self.stopped = self.dirty = self.inhibit = False
+        self.notifications = NotificationCenter(self)
 
     @callback
     def field_report(self, name: str, report: Report, owner: ConfigurationOwner | None = None) -> None:
@@ -216,6 +218,7 @@ class NativeRuntime:
     @callback
     def stop(self) -> None:
         self.stopped = True
+        self.notifications.close()
         for name in tuple(self.live.field.listeners):
             self.live.field.detach(name)
         self.live = Live()
@@ -261,6 +264,9 @@ class NativeRuntime:
                     _LOGGER.warning("Native control paused for recovery (%s)", error_name)
                 self.status = status
                 self.ownership = native_notice.report(self.hass, self.entry.entry_id, self.ownership, status)
+                if self.notifications.settings.enabled:
+                    day = getattr(self.tracker.coordinator, "day_plan", None) or {}
+                    await self.notifications.refresh(status, day)
 
     async def inventory(self, cycle: Any) -> tuple[tuple[FeatureCopy, ...], dict[str, Any]]:
         from .control import discover_instances
@@ -314,6 +320,8 @@ class NativeRuntime:
     async def scan(self) -> dict[str, Any]:
         from .planner_automation import _cycle_states, async_trim_inventory
 
+        settings = self.notifications.settings
+        self.live.configure_notification_ask(settings.enabled and "ask" in settings.modes)
         if self.live.field.pins:
             from .native_device import refresh
             await refresh(self)

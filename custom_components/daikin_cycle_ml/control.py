@@ -1038,6 +1038,9 @@ class ControlTracker:
         out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst, self._backends(), self._live())
         if self.native:
             out["native_control"] = self.native.status
+            notifications = getattr(self.native, "notifications", None)
+            if notifications and notifications.log:
+                out["notification_log"] = notifications.view()
         self._trim_arrival(now, inst, out)
         out["season"] = self.state.get("season")      # #646 §8
         # #625: per automation the house settings (wider after hunting), whether
