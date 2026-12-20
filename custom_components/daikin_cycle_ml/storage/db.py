@@ -2706,17 +2706,27 @@ class CycleDB:
                 (start, end, int(end - start), mode,
                  sum(cops) / len(cops), len(cops)),
             )
-            first = _dt.date.fromtimestamp(start)
-            last = _dt.date.fromtimestamp(end)
-            for n in range((last - first).days + 1):
+            first = _dt.date.fromisoformat(report_dates.local_day(start, self.report_tz))
+            end_day = report_dates.local_day(end, self.report_tz)
+            last = _dt.date.fromisoformat(end_day)
+            offset = int(end == report_dates.day_start_ts(end_day, self.report_tz))
+            for n in range((last - first).days + 1 - offset):
                 days.add((first + _dt.timedelta(days=n)).isoformat())
         await conn.commit()
+        rerolled = 0
         for day in sorted(days):
-            await self.async_rollup_day(day)
+            # A reconstructed run does not prove complete coverage for all
+            # modes and event counts. Never replace an existing historical day.
+            async with conn.execute(
+                "SELECT 1 FROM daily_summary WHERE day = ? LIMIT 1", (day,),
+            ) as cur:
+                already_summarized = await cur.fetchone() is not None
+            if not already_summarized and await self.async_rollup_day(day, preserve_history=True):
+                rerolled += 1
         stats = {
             "runs_rebuilt": len(runs),
             "minutes_rebuilt": round(sum(e - s for s, e, _, _ in runs) / 60.0, 1),
-            "days_rerolled": len(days),
+            "days_rerolled": rerolled,
             "completed": True,
         }
         await self.async_set_model_state("data_migration_v32_completed", stats)

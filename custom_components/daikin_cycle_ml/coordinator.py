@@ -3316,10 +3316,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw = getattr(state, "attributes", None)
             metadata = raw.get(hydraulic_evidence.KEY) if isinstance(raw, Mapping) else None
             if metadata is not None:
-                flow_watermark = getattr(self, "_hydraulic_flow_watermark", None)
-                if flow_watermark is None:
-                    flow_watermark = self._hydraulic_flow_watermark = hydraulic_evidence.FlowWatermark()
-                metadata = flow_watermark.qualify(snap, self.source_entity, metadata)
+                input_watermarks = getattr(self, "_hydraulic_input_watermarks", None)
+                if input_watermarks is None:
+                    input_watermarks = self._hydraulic_input_watermarks = hydraulic_evidence.InputWatermarks()
+                metadata = input_watermarks.qualify(snap, self.source_entity, metadata)
             if _should_freeze:
                 if metadata is not None:
                     snap.hydraulic_observation = hydraulic_evidence.Window().update(snap, self.source_entity, metadata)
@@ -3731,7 +3731,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._buh_total_s = 0.0  # v1.22.7
             self._buh_defrost_s = 0.0
             self._buh_meter_kwh = 0.0  # #515
-            self._prev_defrost = False
+            # Midnight resets totals, but a recent observed ON is not a
+            # second start. Open the new day's duration only on its first
+            # ON sample; do not infer duration across an unobserved boundary.
+            seen = self._defrost_on_ts or self._defrost_start_ts
+            self._prev_defrost = (
+                self._prev_defrost and seen is not None
+                and 0 <= now - seen <= DEFROST_GAP_S
+            )
+            self._defrost_on_ts = seen if self._prev_defrost else None
             self._defrost_start_ts = None
             self._defrost_count_today = 0
             self._defrost_duration_s = 0.0
@@ -3818,6 +3826,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "defrost_count": self._defrost_count_today,
                     "defrost_duration_s": self._defrost_duration_s,
                     "last_defrost_ts": self._last_defrost_ts,
+                    "defrost_start_ts": self._defrost_start_ts,
+                    "defrost_on_ts": self._defrost_on_ts,
+                    "prev_defrost": self._prev_defrost,
+                    "defrost_prior_s": self._defrost_prior_s,
                     **self._report_acc_payload(),  # #508
                 },
             )
@@ -3944,6 +3956,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._defrost_start_ts = payload.get("defrost_start_ts")  # v1.20.0 #280
             self._prev_defrost = bool(payload.get("prev_defrost", False))  # v1.20.0 #280
             self._defrost_prior_s = payload.get("defrost_prior_s")  # v1.20.0 #280
+            seen = _safe_float_opt(payload.get("defrost_on_ts"))
+            self._defrost_on_ts = None
+            if self._prev_defrost and seen is not None and 0 < seen <= time.time():
+                # Keep the observed edge, but start a new duration segment
+                # only after the next observation. Downtime is not measured.
+                self._defrost_on_ts = seen
+                self._defrost_start_ts = None
+                self._defrost_prior_s = None
             self._restore_report_acc(payload)  # #508
             self._runtime_day_key = today
             _LOGGER.info(
@@ -5048,15 +5068,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 self._defrost_start_ts = None
                 self._defrost_prior_s = None
                 self._last_defrost_end_ts = now
-            elif defrost_on and self._defrost_start_ts is not None:
-                # Running tally while defrost continues (live view).
-                dur = max(0.0, now - self._defrost_start_ts)
-                if prior is not None:
-                    self._defrost_duration_s = prior + dur
+            elif defrost_on:
+                if self._defrost_start_ts is None:
+                    # First observed ON of a new duration segment, not
+                    # a new equipment event.
+                    self._defrost_prior_s = self._defrost_duration_s
+                    self._defrost_start_ts = now
                 else:
-                    self._defrost_duration_s = max(
-                        self._defrost_duration_s, dur
-                    )
+                    # Running tally while defrost continues (live view).
+                    dur = max(0.0, now - self._defrost_start_ts)
+                    if prior is not None:
+                        self._defrost_duration_s = prior + dur
+                    else:
+                        self._defrost_duration_s = max(
+                            self._defrost_duration_s, dur
+                        )
             self._prev_defrost = defrost_on
         except Exception:
             _LOGGER.exception("BUH/defrost tick failed")
