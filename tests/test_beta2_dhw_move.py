@@ -222,6 +222,10 @@ async def test_usage_plans_from_the_original_and_decides(hass: HomeAssistant, mo
     c._weather = {"rows": rows}
     c.dhw_usage = {**(c.dhw_usage or {}), "standing_loss_k_per_h": 0.5, "hp_max_tank_c": 53.0}
     res = await usage.async_judge_schedule(now)
+    # The unwrapped API alone cannot attest which schedule is active.
+    assert usage.move_now(now, {}, False, {})["want"] is None
+    monkeypatch.setattr(usage, "_selected_schedule", lambda: "User defined")
+    res = await usage.async_judge_schedule(now)
     mp = res["move_plan"]["boost"]
     assert mp["kind"] == "move" and mp["reheat"] == "11:00" and mp["start"] == "13:00" and mp["weekday"] == "monday"
     assert res["current"]["name"] == "User defined"

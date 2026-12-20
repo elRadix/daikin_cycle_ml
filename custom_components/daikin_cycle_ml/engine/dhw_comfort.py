@@ -8,6 +8,7 @@ from typing import Any
 
 from . import dhw_profile as profile
 from . import dhw_tank as tank
+from .dhw_schedule import LEGIONELLA_DAYS
 
 FRESH_S = 300.0
 SCHEDULE_FRESH_S = 6 * 3600.0
@@ -43,6 +44,41 @@ def _date_range(now: float, end: float, tz: dt.tzinfo) -> list[dt.date]:
     first = dt.datetime.fromtimestamp(now, tz).date()
     last = dt.datetime.fromtimestamp(end, tz).date()
     return [first + dt.timedelta(days=i) for i in range((last - first).days + 1)]
+
+
+def hygiene_clear(schedule: Mapping[str, Any], start: float, end: float, zone: dt.tzinfo) -> bool:
+    """Keep local disinfection windows clear, including the previous night's run.
+
+    Reserve the start every day when the operation day is unavailable. Allow
+    extra time for heat-up and recovery. Device clearance is still mandatory.
+    """
+    info = schedule.get("legionella") or {}
+    recurring = info.get("scheduled") or {}
+    enabled = recurring.get("enabled")
+    if info.get("status") == "off":
+        # Off only describes the timer. Require independent recent heat evidence.
+        last = _num(info.get("last_hot_ts"))
+        return enabled in (0, "0", "off") and last is not None and last <= start and end - last <= LEGIONELLA_DAYS * 86400
+    if info.get("status") != "ok":
+        return False
+    if not recurring:
+        return True
+    hour = _num(recurring.get("start_hour"))
+    minutes = _num(recurring.get("duration_min"))
+    if (enabled not in (1, "1", "on") or hour is None or not 0 <= hour < 24
+            or minutes is None or not 0 < minutes <= 360):
+        return False
+    weekday = _num(recurring.get("interval"))
+    for day in _date_range(start - 12 * HOUR_S, end + HOUR_S, zone):
+        if weekday in range(1, 8) and day.isoweekday() != weekday:
+            continue
+        wall = dt.datetime.combine(day, dt.time()) + dt.timedelta(hours=hour)
+        # Cover both folds, and both possible bounds of a skipped wall time.
+        for fold in (0, 1):
+            at = wall.replace(tzinfo=zone, fold=fold).timestamp()
+            if start <= at + minutes * 60 + 2 * HOUR_S and end >= at - HOUR_S:
+                return False
+    return True
 
 
 def _schedule(now: float, tz: dt.tzinfo, schedule: Mapping[str, Any]) -> float | None:
@@ -213,8 +249,7 @@ def plan(*, now: float, tz: dt.tzinfo, has_tank: bool, tank_c: float | None, tan
         at = ts
     out.update(status="enough", until_ts=native, reason="reserve_sufficient",
                next={"start_ts": native, "target_c": safe_target, "reason": "schedule"})
-    legionella = (schedule.get("legionella") or {})
-    if legionella.get("status") not in {"ok", "off"} or (legionella.get("scheduled") or {}).get("enabled") not in (0, False, "off", "0", None):
+    if not hygiene_clear(schedule, now, native + HOUR_S, tz):
         return {**out, "reason": "disinfection_guard"}
     if (weather_fresh and schedule.get("source") == "schedule" and safe_target is not None
             and hp_max_c is not None and safe_target <= hp_max_c):

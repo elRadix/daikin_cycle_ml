@@ -58,7 +58,7 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
     if (not profile.get("ready") or water.get("pause_reason") or schedule.get("source") != "schedule"
             or current.get("enabled") is not True or not schedule.get("reheats")
             or any(row.get("schedule") != current.get("id") for row in schedule["reheats"])
-            or (schedule.get("legionella") or {}).get("status") != "ok"
+            or not comfort.hygiene_clear(schedule, now, now + HOUR, zone)
             or stamp is None or not 0 <= now - stamp <= comfort.SCHEDULE_FRESH_S
             or wx is None or not 0 <= now - wx <= weather.STALE_S or not model or not forecast.get("rows")
             or temp is None or maximum is None or power is None or power <= 0
@@ -81,6 +81,8 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
     if len(starts) < 2 or starts[0] > now + 24 * HOUR or starts[1] > starts[0] + 25 * HOUR:
         return None
     native, until = starts[:2]
+    if not comfort.hygiene_clear(schedule, now, native + HOUR, zone):
+        return None
     pattern = comfort._draws(now, until, zone, profile)
     if pattern is None:
         return None
@@ -166,6 +168,8 @@ def later_block(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], schedu
     # Keep a 30-minute margin after the one-hour heating allowance.
     for offset in range(0, min(4 * HOUR, int(draw - start - 1.5 * HOUR)) + 1, 1800):
         at = start + offset
+        if not comfort.hygiene_clear(schedule, now, midnight.timestamp() + end + offset, zone):
+            break
         if end + offset >= 86400 or (index + 2 < len(rows) and
                 end + offset >= (schedule_model.time_s(rows[index + 2]["time"]) or 0)):
             break
