@@ -17,6 +17,7 @@ import aiosqlite
 
 from ..const import DAILY_SUMMARY_BACKFILL_KEY, MAX_COP, MAX_THERMAL_KW
 from ..engine.cycle_events import is_run_segment
+from ..engine.local_calendar import day_start, local_date
 from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..engine.physics import COP_FLOOR
 from ..ml.features import VECTOR_LEN, extract_feature_vector
@@ -46,10 +47,9 @@ _UNFINALIZED_DAY = (
 )
 
 
-def _next_day_start(day_start: float) -> float:
-    """#570: local midnight after ``day_start``: 23, 24 or 25 h later."""
-    nxt = _dt.date.fromtimestamp(day_start + 36 * 3600)
-    return time.mktime((nxt.year, nxt.month, nxt.day, 0, 0, 0, 0, 0, -1))
+def _next_day_start(start_ts: float, zone: _dt.tzinfo | None = None) -> float:
+    """#570: midnight after the local day containing start_ts."""
+    return day_start(local_date(start_ts, zone) + _dt.timedelta(days=1), zone)
 
 
 def _open_cycle_row(
@@ -57,6 +57,7 @@ def _open_cycle_row(
     day_start: float,
     cap_ts: float,
     modes: tuple[str, ...] | None,
+    zone: _dt.tzinfo | None = None,
 ) -> dict[str, Any] | None:
     """Synthetic cycles row for the detector's running cycle (or None)."""
     if not isinstance(open_cycle, dict):
@@ -67,7 +68,7 @@ def _open_cycle_row(
     mode = str(open_cycle.get("mode") or "unknown")
     if modes and mode not in modes:
         return None
-    if not (float(st) < _next_day_start(day_start)
+    if not (float(st) < _next_day_start(day_start, zone)
             and cap_ts > max(float(st), day_start)):
         return None
     return {
@@ -204,9 +205,11 @@ class CycleDB:
         path: str | Path,
         *,
         journal_mode: str = "delete",
+        report_tz: _dt.tzinfo | None = None,
     ) -> None:
         self._path = str(path)
         self._journal_mode: str = journal_mode
+        self.report_tz = report_tz
         self._conn: aiosqlite.Connection | None = None
         self._pending_cop_samples: deque[dict[str, Any]] = deque(
             maxlen=PENDING_COP_SAMPLES_MAX
@@ -1831,9 +1834,7 @@ class CycleDB:
                     stats["features_updated"] += 1
 
             try:
-                day = time.strftime(
-                    "%Y-%m-%d", time.localtime(float(start_ts))
-                )
+                day = local_date(float(start_ts), self.report_tz).isoformat()
                 touched_days.add(day)
             except (ValueError, OSError, OverflowError):
                 pass
@@ -2116,13 +2117,9 @@ class CycleDB:
                 await conn.execute(
                     "DELETE FROM cycles WHERE id = ?", (child["id"],)
                 )
-                merged_days.add(time.strftime(
-                    "%Y-%m-%d", time.localtime(p_start)
-                ))
+                merged_days.add(local_date(p_start, self.report_tz).isoformat())
                 if child_end:  # pragma: no cover
-                    merged_days.add(time.strftime(
-                        "%Y-%m-%d", time.localtime(child_end)
-                    ))
+                    merged_days.add(local_date(child_end, self.report_tz).isoformat())
                 p_end = child_end
                 stats["merged"] += 1
                 merged_any = True
@@ -2397,7 +2394,7 @@ class CycleDB:
             fixed += 1
             for ts in (a_start, a_end, b_start):
                 affected_days.add(
-                    time.strftime("%Y-%m-%d", time.localtime(float(ts)))
+                    local_date(float(ts), self.report_tz).isoformat()
                 )
         await conn.commit()
 
@@ -2651,8 +2648,8 @@ class CycleDB:
                 (start, end, int(end - start), mode,
                  sum(cops) / len(cops), len(cops)),
             )
-            first = _dt.date.fromtimestamp(start)
-            last = _dt.date.fromtimestamp(end)
+            first = local_date(start, self.report_tz)
+            last = local_date(end, self.report_tz)
             for n in range((last - first).days + 1):
                 days.add((first + _dt.timedelta(days=n)).isoformat())
         await conn.commit()
@@ -2857,8 +2854,7 @@ class CycleDB:
         """Rebuild only local days intersected by sufficiently retained cycles."""
         conn = self._require()
         async with conn.execute(
-            "SELECT DISTINCT date(start_ts,'unixepoch','localtime'), "
-            "date(COALESCE(end_ts,start_ts),'unixepoch','localtime') FROM cycles"
+            "SELECT DISTINCT start_ts, COALESCE(end_ts,start_ts) FROM cycles"
         ) as cur:
             rows = await cur.fetchall()
         days: set[str] = set()
@@ -2866,10 +2862,10 @@ class CycleDB:
             if first is None or last is None:
                 continue
             try:
-                start_day = _dt.date.fromisoformat(first)
-                end_day = _dt.date.fromisoformat(last)
-            except ValueError:
-                # SQLite's date range includes year zero; Python's does not.
+                start_day = local_date(float(first), self.report_tz)
+                end_day = local_date(float(last), self.report_tz)
+            except (ValueError, OverflowError, OSError):
+                # Ignore imported timestamps outside the supported range.
                 continue
             days.update(
                 (start_day + _dt.timedelta(days=i)).isoformat()
@@ -3060,7 +3056,7 @@ class CycleDB:
         """
         conn = self._require()
         try:
-            start_ts = time.mktime(time.strptime(day, "%Y-%m-%d"))
+            start_ts = day_start(_dt.date.fromisoformat(day), self.report_tz)
         except (ValueError, TypeError):
             return 0
         async with conn.execute(
@@ -3068,7 +3064,7 @@ class CycleDB:
         ) as cur:
             if await cur.fetchone() is not None:
                 return 0
-        end_ts = _next_day_start(start_ts)   # #570: a DST day is 23 or 25 h
+        end_ts = _next_day_start(start_ts, self.report_tz)   # #570: a DST day is 23 or 25 h
         # v1.19.7 #260: overlap query — include cycles whose active
         # window intersects [start_ts, end_ts). Pre-fix used `end_ts
         # within day`, attributing cross-midnight cycles fully to the
@@ -3090,7 +3086,7 @@ class CycleDB:
             params.extend(modes)
         async with conn.execute(sql, params) as cur:
             rows: list[Any] = list(await cur.fetchall())
-        live = _open_cycle_row(open_cycle, start_ts, cap_ts, modes)
+        live = _open_cycle_row(open_cycle, start_ts, cap_ts, modes, self.report_tz)
         if live is not None:
             rows.append(live)
         if not rows:
@@ -3240,7 +3236,7 @@ class CycleDB:
         ) as cur:
             rows = await cur.fetchall()
         days = sorted({
-            time.strftime("%Y-%m-%d", time.localtime(float(r["end_ts"])))
+            local_date(float(r["end_ts"]), self.report_tz).isoformat()
             for r in rows
         })
         written = 0
@@ -3276,11 +3272,20 @@ class CycleDB:
         Returns the number of days successfully re-rolled.
         """
         rebuilt = 0
-        now = time.time()
+        today = local_date(time.time(), self.report_tz)
         for offset in range(int(days)):
-            day_ts = now - offset * 86400
-            day = time.strftime("%Y-%m-%d", time.localtime(day_ts))
+            date = today - _dt.timedelta(days=offset)
+            day = date.isoformat()
             try:
+                # Do not add a closed day on startup when its samples
+                # may already belong to a neighbouring legacy (host-clock)
+                # summary. Only forward/live rollups use the new boundaries.
+                next_date = date + _dt.timedelta(days=1)
+                if offset and (
+                    day_start(date, self.report_tz) != day_start(date)
+                    or day_start(next_date, self.report_tz) != day_start(next_date)
+                ):
+                    continue
                 await self.async_rollup_day(day)
                 rebuilt += 1
             except Exception:  # pragma: no cover - defensive
@@ -3299,10 +3304,8 @@ class CycleDB:
         Date-suffix compare is immutable. Returns rows deleted.
         """
         conn = self._require()
-        cutoff_ts = time.time() - float(retention_days) * 86400.0
-        cutoff_day = time.strftime(
-            "%Y-%m-%d", time.localtime(cutoff_ts)
-        )
+        today = local_date(time.time(), self.report_tz)
+        cutoff_day = (today - _dt.timedelta(days=retention_days)).isoformat()
         cur = await conn.execute(
             "DELETE FROM model_state "
             "WHERE (key LIKE 'energy_acc.%' "
@@ -3336,11 +3339,11 @@ class CycleDB:
         await self.async_flush_pending_cop_samples()
         conn = self._require()
         now = time.time()
-        eligible_day = _dt.date.fromtimestamp(now - max(0, cycle_retention_days) * 86400.0)
+        eligible_day = local_date(now, self.report_tz) - _dt.timedelta(days=max(0, cycle_retention_days))
         if open_cycle_start is not None:
             # The live detector may not have written a cycle row yet.
-            eligible_day = min(eligible_day, _dt.date.fromtimestamp(open_cycle_start))
-        cutoff = time.mktime(eligible_day.timetuple())
+            eligible_day = min(eligible_day, local_date(open_cycle_start, self.report_tz))
+        cutoff = day_start(eligible_day, self.report_tz)
         alert_cutoff = now - float(alert_retention_days) * 86400.0
 
         # Do not finalize a day while a stored open cycle can still grow on it.
@@ -3351,7 +3354,7 @@ class CycleDB:
             open_row = await cur.fetchone()
         open_start = open_row[0] if open_row is not None else None
         if open_start is not None:
-            cutoff = time.mktime(_dt.date.fromtimestamp(open_start).timetuple())
+            cutoff = day_start(local_date(open_start, self.report_tz), self.report_tz)
 
         async with conn.execute(
             "SELECT id, start_ts, end_ts FROM cycles WHERE end_ts < ?",
@@ -3362,11 +3365,11 @@ class CycleDB:
         # The end date alone misses part of any midnight-spanning run.
         affected_days: set[str] = set()
         for row in rows:
-            day = _dt.date.fromtimestamp(row["start_ts"])
+            day = local_date(row["start_ts"], self.report_tz)
             # end_ts is exclusive, so a run ending exactly at midnight
             # doesn't contribute to the next day.
             end_ts = row["end_ts"]
-            while time.mktime(day.timetuple()) < end_ts:
+            while day_start(day, self.report_tz) < end_ts:
                 affected_days.add(day.isoformat())
                 day += _dt.timedelta(days=1)
 
@@ -3515,10 +3518,7 @@ class CycleDB:
         self, days: int = 30, mode: str | None = None
     ) -> list[dict[str, Any]]:
         conn = self._require()
-        cutoff_day = time.strftime(
-            "%Y-%m-%d",
-            time.localtime(time.time() - float(days) * 86400.0),
-        )
+        cutoff_day = (local_date(time.time(), self.report_tz) - _dt.timedelta(days=days)).isoformat()
         if mode:
             sql = (
                 "SELECT * FROM daily_summary WHERE day >= ? AND mode = ? "
@@ -3570,8 +3570,8 @@ class CycleDB:
             return
         bounds: dict[int, tuple[float, float]] = {}
         for d in todo:
-            start = time.mktime(time.strptime(str(d["day"]), "%Y-%m-%d"))
-            bounds[id(d)] = (start, _next_day_start(start))
+            start = day_start(_dt.date.fromisoformat(str(d["day"])), self.report_tz)
+            bounds[id(d)] = (start, _next_day_start(start, self.report_tz))
         lo = min(b[0] for b in bounds.values())
         hi = max(b[1] for b in bounds.values())
         async with conn.execute(

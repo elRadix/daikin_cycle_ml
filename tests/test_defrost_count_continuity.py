@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -92,25 +94,29 @@ async def test_defrost_continuity_through_actual_runtime_db(tmp_path, monkeypatc
         await reader.async_close()
 
 
+@pytest.mark.parametrize("configured_zone", [None, "Europe/Brussels"])
 @pytest.mark.parametrize(("evidence", "starts"), [
     ("fresh", 0), ("stale", 1), ("previous_off", 1), ("first_off", 1),
     ("today", 2), ("missing", 1), ("malformed", 1), ("wrong_day", 1),
     ("outside_day", 1), ("future", 1), ("outside_window", 1),
 ])
 async def test_restart_across_midnight_uses_only_fresh_observed_edge(
-    tmp_path, monkeypatch, evidence, starts,
+    tmp_path, monkeypatch, evidence, starts, configured_zone,
 ):
-    midnight = datetime(2026, 12, 20).timestamp()
+    zone = ZoneInfo(configured_zone) if configured_zone else None
+    hass = SimpleNamespace(states={}, config=SimpleNamespace(time_zone=configured_zone))
+    midnight = datetime(2026, 12, 20, tzinfo=zone).timestamp()
     last_on = midnight - (300 if evidence == "stale" else 20)
     recovered = midnight + (301 if evidence == "outside_window" else 10)
     monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.time.time", lambda: recovered)
     path = str(tmp_path / "rollover.db")
-    writer = CycleDB(path)
+    writer = CycleDB(path, report_tz=zone)
     await writer.async_open()
     await writer.async_initialize()
     try:
         coord = _bare_counter_coord()
         coord.db = writer
+        coord.hass = hass
         coord._last_runtime_tick_ts = last_on - 60
         _sample(coord, True, last_on - 30)
         previous = _sample(coord, True, last_on)
@@ -135,6 +141,7 @@ async def test_restart_across_midnight_uses_only_fresh_observed_edge(
         if evidence == "today":
             today_coord = _bare_counter_coord()
             today_coord.db = writer
+            today_coord.hass = hass
             today_coord._last_runtime_tick_ts = midnight - 10
             _sample(today_coord, True, midnight + 1)
             _sample(today_coord, False, midnight + 5)
@@ -142,11 +149,12 @@ async def test_restart_across_midnight_uses_only_fresh_observed_edge(
     finally:
         await writer.async_close()
 
-    reader = CycleDB(path)
+    reader = CycleDB(path, report_tz=zone)
     await reader.async_open()
     try:
         coord = _bare_counter_coord()
         coord.db = reader
+        coord.hass = hass
         coord._last_runtime_tick_ts = 0.0  # real coordinator's first sensor poll
         await coord._restore_runtime_acc()
         state = evidence != "first_off"

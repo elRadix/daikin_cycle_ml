@@ -6,9 +6,11 @@ import time
 from collections import deque
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import tzinfo
 from typing import Any
 
 from ..engine.cycle_events import is_run_segment
+from ..engine.local_calendar import local_date
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,6 +49,7 @@ class CycleStore:
     maxlen: int = DEFAULT_MAXLEN
     _cycles: deque[dict[str, Any]] = field(default_factory=deque)
     _counters: dict[str, int] = field(default_factory=dict)
+    report_tz: tzinfo | None = field(default=None, kw_only=True)
 
     def add_cycle(self, record: Mapping[str, Any]) -> dict[str, Any]:
         stored = dict(record)
@@ -161,7 +164,7 @@ class CycleStore:
     # --- Batch 5b-1 additions ---
 
     def daily_reset_if_needed(self, now: float) -> bool:
-        day = time.strftime("%Y-%m-%d", time.localtime(float(now)))
+        day = local_date(float(now), self.report_tz).isoformat()
         counters: dict[str, Any] = self._counters
         prev = counters.get("_day_key")
         if prev == day:
@@ -191,7 +194,7 @@ class CycleStore:
             self._cycles.append(dict(r))
         while len(self._cycles) > self.maxlen:
             self._cycles.popleft()
-        today = time.strftime("%Y-%m-%d", time.localtime())
+        today = local_date(time.time(), self.report_tz).isoformat()
         self._counters["cycles_total"] = len(self._cycles)
         for _m in ("heating", "dhw", "cooling"):
             self._counters[f"cycles_{_m}"] = sum(
@@ -208,9 +211,7 @@ class CycleStore:
             ts = c.get("start_ts")
             if not isinstance(ts, (int, float)) or isinstance(ts, bool):
                 continue
-            if time.strftime(
-                "%Y-%m-%d", time.localtime(float(ts))
-            ) != today:
+            if local_date(float(ts), self.report_tz).isoformat() != today:
                 continue
             cycles_today += 1
             qs = c.get("quality_score")
@@ -320,7 +321,7 @@ class CycleStore:
         )
 
     def cycles_today(self, now: float) -> list[dict[str, Any]]:
-        day = time.strftime("%Y-%m-%d", time.localtime(float(now)))
+        day = local_date(float(now), self.report_tz).isoformat()
         now_f = float(now)
         # v1.14.0: skip cycles whose start_ts is >60s in the future
         # (clock skew tolerance; blocks DB-import corruption).
@@ -333,7 +334,7 @@ class CycleStore:
             ts_f = float(ts)
             if ts_f > future_cutoff:
                 continue
-            if time.strftime("%Y-%m-%d", time.localtime(ts_f)) == day:
+            if local_date(ts_f, self.report_tz).isoformat() == day:
                 out.append(dict(c))
         return out
 

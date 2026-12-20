@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Use Home Assistant’s calendar for daily runtime, observed defrosts and
+  cycle summaries even when the host uses another time zone (#1379).
+
 - Show observed defrost starts on their actual dates in daily dashboards;
   a heating run crossing midnight no longer adds a duplicate. Missing
   observations are not replaced with the run's defrost flag (#1446).

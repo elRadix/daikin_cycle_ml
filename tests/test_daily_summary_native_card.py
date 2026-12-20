@@ -391,27 +391,35 @@ def test_1446_counts_observed_starts_without_borrowing_run_flags():
     assert result["defrostsByDay"] == [["2026-11-17", 0], ["2026-11-18", 1], ["2026-11-19", None]]
     assert result["stats"]["defrosts"] == 1
 
-@pytest.fixture(params=["UTC", "Europe/Brussels"])
-def matching_report_zone(request, monkeypatch):
-    # Stable stores daily runtime and rollups by the process clock. Match
-    # the HA and browser clocks here to test display, not calendar migration.
+@pytest.fixture(params=[
+    ("UTC", "UTC", 12, 20),
+    ("Europe/Brussels", "Europe/Brussels", 12, 20),
+    ("UTC", "Europe/Brussels", 12, 20),
+    ("UTC", "Europe/Brussels", 3, 29),
+    ("UTC", "Europe/Brussels", 10, 25),
+])
+def report_calendar(request, monkeypatch):
+    host, name, month, day = request.param
     try:
         with monkeypatch.context() as scoped:
-            scoped.setenv("TZ", request.param)
+            scoped.setenv("TZ", host)
             time.tzset()
-            yield ZoneInfo(request.param)
+            yield datetime(2026, month, day, tzinfo=ZoneInfo(name))
     finally:
         time.tzset()
 
 
 async def test_1446_overnight_rollup_published_to_native_and_yaml_cards(
-    tmp_path, monkeypatch, matching_report_zone,
+    tmp_path, monkeypatch, report_calendar,
 ):
-    before, after = "2026-12-19", "2026-12-20"
-    zone = matching_report_zone
-    midnight = datetime(2026, 12, 20, tzinfo=zone).timestamp()
+    zone = report_calendar.tzinfo
+    midnight = report_calendar.timestamp()
+    before = datetime.fromtimestamp(midnight - 1, zone).date().isoformat()
+    after = report_calendar.date().isoformat()
+    before_label, after_label = (datetime.fromisoformat(day).strftime("%d/%m") for day in (before, after))
     monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.time.time", lambda: midnight + 14000)
     db = await _mk_db(tmp_path)
+    db.report_tz = zone
     try:
         # Use the real runtime edge tracker and persistence, with one long
         # run that started on the previous date and has one later defrost.
@@ -426,22 +434,20 @@ async def test_1446_overnight_rollup_published_to_native_and_yaml_cards(
         _sample(source, False, midnight + 60)
         await source._persist_runtime_acc()
         await _ins(db, midnight - 3600, midnight + 10800, defrost_used=1)
-        await db.async_rollup_day(before)
-        await db.async_rollup_day(after)
-
         coord = _make_coord()
         coord.db = db
         coord.hass = source.hass
-        await coord._refresh_daily_summary_recent()
+        await coord._maybe_rollup_day({"start_ts": midnight - 3600, "end_ts": midnight + 10800})
         attrs = _attrs_daily_summary_recent(DataSnapshot(), coord)
         assert {r["day"]: r["defrost"] for r in attrs["days"]} == {before: 1, after: 0}
+        assert {r["day"]: r["dur_min"] for r in attrs["days"]} == {before: 60, after: 180}
         assert [attrs["events_by_day"][day]["defrost_events"] for day in (before, after)] == [0, 1]
         assert compute(
             await db.async_daily_summary(days=36500), await db.async_runtime_events_by_day(),
             [], cutoff_day=before, last_day=after,
         )["events_7d"] == 1
         case = _fixture("en")
-        case["now"] = datetime(2026, 12, 20, 14, 15, tzinfo=zone).isoformat()
+        case["now"] = report_calendar.replace(hour=14, minute=15).isoformat()
         case["hassConfig"] = {"time_zone": str(zone)}
         case["states"]["sensor.daikin_cycle_ml_daily_summary_recent"]["attributes"] = attrs
         result = _run({"overnight": case})["cases"]["overnight"]
@@ -451,8 +457,8 @@ async def test_1446_overnight_rollup_published_to_native_and_yaml_cards(
 
         yaml = _render(case, "en", states=case["states"], capture_popups=True)
         daily_html = " ".join(yaml["daily-summary"])
-        assert "19/12 · 1\u00d7 Defrost" not in daily_html
-        assert "20/12 · 1\u00d7 Defrost" in daily_html
+        assert f"{before_label} · 1\u00d7 Defrost" not in daily_html
+        assert f"{after_label} · 1\u00d7 Defrost" in daily_html
         tabbed = _text(" ".join(v for v in yaml["daily-summary-tabbed"] if isinstance(v, str)))
         assert "Total defrost 1" in tabbed
         # Pattern Analysis exposes historical counts in its day popups.
@@ -460,8 +466,8 @@ async def test_1446_overnight_rollup_published_to_native_and_yaml_cards(
         assert {
             date: {item["v"] for popup in popups if date in popup.get("title", "")
                    for item in popup.get("items", []) if item.get("k") == "❄ Defrost"}
-            for date in ("19/12", "20/12")
-        } == {"19/12": {"0"}, "20/12": {"1"}}
+            for date in (before_label, after_label)
+        } == {before_label: {"0"}, after_label: {"1"}}
     finally:
         await db.async_close()
 

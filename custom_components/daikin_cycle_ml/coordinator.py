@@ -164,6 +164,7 @@ from .engine.alert_texts import resolve_language
 from .engine.notify_format import escape_for_parse_mode
 from .engine import p1p2 as _p1p2
 from .engine import period_reports as _period_reports
+from .engine import local_calendar as _calendar
 from .storage import report_builder as _report_builder
 from .storage import report_query as _report_query
 from .engine.cop_degradation import (
@@ -801,22 +802,17 @@ def _open_cycle_from_detector(det: Any) -> dict[str, Any] | None:
     return {"start_ts": float(st), "mode": snap.get("mode") or "unknown"}
 
 
-def _days_covered(open_cycle: dict[str, Any] | None, now: float) -> list[str]:
+def _days_covered(
+    open_cycle: dict[str, Any] | None, now: float, zone: datetime.tzinfo | None = None,
+) -> list[str]:
     """Local days from the open cycle's start day up to today (max 3)."""
-    today = time.strftime("%Y-%m-%d", time.localtime(now))
+    today = _calendar.local_date(now, zone)
     if not open_cycle:
-        return [today]
-    days: list[str] = []
-    st = time.localtime(min(float(open_cycle["start_ts"]), now))
-    # step from local noon so a 23 h / 25 h DST day never skips a date
-    t = time.mktime((st.tm_year, st.tm_mon, st.tm_mday, 12, 0, 0, 0, 0, -1))
-    while len(days) < 3:
-        d = time.strftime("%Y-%m-%d", time.localtime(t))
-        days.append(d)
-        if d == today:
-            return days
-        t += 86400.0
-    days.append(today)  # > 48 h is force-closed; keep today regardless
+        return [today.isoformat()]
+    start = _calendar.local_date(min(float(open_cycle["start_ts"]), now), zone)
+    days = [(start + timedelta(days=i)).isoformat() for i in range(min(3, (today - start).days + 1))]
+    if days[-1] != today.isoformat():
+        days.append(today.isoformat())  # > 48 h is force-closed; keep today regardless
     return days
 
 
@@ -1256,7 +1252,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._dhw_present_source: str = "unresolved"
         self.last_attrs: dict[str, Any] = {}
         self.detector = CycleDetector(self.options, dhw_present=self.dhw_present)
-        self.store = CycleStore()
+        self.store = CycleStore(report_tz=_calendar.report_zone(hass))
         self._errors_total = 0
         self._notify_fail_streak: int = 0
         self._notify_fail_target: str = ""
@@ -1483,7 +1479,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # v1.19.3: feed adaptive daily-cycle-count for yesterday
         try:
             if self.db is not None:
-                yesterday = local_day(time.time(), -1)
+                yesterday = self._report_day(time.time(), -1)
                 rows = await self.db.async_daily_summary(days=2)
                 total = sum(
                     int(r.get("cycles", 0) or 0)
@@ -2797,7 +2793,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         )
         self.store.daily_reset_if_needed(now)
         # v1.6.0-C6a: persist OLD-day accumulators BEFORE reset
-        _day_now = time.strftime("%Y-%m-%d", time.localtime(float(now)))
+        _day_now = self._report_day(now)
         if self._runtime_day_key and self._runtime_day_key != _day_now:
             await self._persist_runtime_acc()
         if self._energy_day_key and self._energy_day_key != _day_now:
@@ -3304,13 +3300,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             }
         return acc
 
+    def _report_day(self, ts: float, offset: int = 0) -> str:
+        zone = _calendar.report_zone(getattr(self, "hass", None))
+        return (_calendar.local_date(ts, zone) + timedelta(days=offset)).isoformat()
+
     def _maybe_reset_daily_accumulators(self, now: float) -> None:
         """Reset runtime + energy accumulators on local-day boundary.
 
         Persist-before-reset is done by _async_update_data.
         Throttled persist after each tick via _maybe_persist_accumulators.
         """
-        day = time.strftime("%Y-%m-%d", time.localtime(float(now)))
+        day = self._report_day(now)
         # I8: decoupled gates — runtime and energy resets are independent so
         # that a failed restore in one subsystem cannot wipe the other.
         if self._runtime_day_key != day:
@@ -3510,14 +3510,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         try:
             now = time.time()
-            today = time.strftime("%Y-%m-%d", time.localtime(now))
+            today = self._report_day(now)
             payload = await self.db.async_get_model_state(
                 f"runtime_acc.{today}"
             )
             # A restart just after midnight may have no row for today.
             # Only recover the previous day's edge, never its totals. A
             # current row (including an observed OFF) takes precedence.
-            previous_day = time.strftime("%Y-%m-%d", time.localtime(now - DEFROST_GAP_S))
+            previous_day = self._report_day(now - DEFROST_GAP_S)
             if (
                 payload is None and previous_day != today
                 and isinstance(previous := await self.db.async_get_model_state(
@@ -3527,7 +3527,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 and previous.get("prev_defrost") is True
                 and (last_on := _safe_float_opt(previous.get("defrost_on_ts"))) is not None
                 and 0 <= now - last_on <= DEFROST_GAP_S
-                and time.strftime("%Y-%m-%d", time.localtime(last_on)) == previous_day
+                and self._report_day(last_on) == previous_day
             ):
                 self._prev_defrost = True
                 self._defrost_on_ts = last_on
@@ -3602,7 +3602,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # tests (which skip __init__). Same lazy-init pattern as
             # _ensure_energy_acc for _energy_acc itself.
             self._ensure_energy_acc()
-            today = time.strftime("%Y-%m-%d", time.localtime(time.time()))
+            today = self._report_day(time.time())
             payload = await self.db.async_get_model_state(
                 f"energy_acc.{today}"
             )
@@ -4234,7 +4234,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         out["scheme"] = self.degree_day_scheme
         s = float(getattr(self, "_outdoor_s", 0.0) or 0.0)
         mean = float(getattr(self, "_outdoor_sum", 0.0)) / s if s else None
-        today = time.strftime("%Y-%m-%d", time.localtime(time.time()))
+        today = self._report_day(time.time())
         all_dd = _building_query.today_dd(
             today, mean, getattr(self, "_outdoor_min", None),
             getattr(self, "_outdoor_max", None), out.pop("prev_means", None))
@@ -4990,17 +4990,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not isinstance(end_ts, (int, float)):
             return
         try:
-            end_day = time.strftime(
-                "%Y-%m-%d", time.localtime(float(end_ts))
-            )
+            end_day = self._report_day(float(end_ts))
             await self.db.async_rollup_day(end_day)
             # v1.19.7 #260: cross-midnight — rollup start_day too so the
             # pro-rata attribution applies to both source and target day.
             start_ts = record.get("start_ts")
             if isinstance(start_ts, (int, float)):
-                start_day = time.strftime(
-                    "%Y-%m-%d", time.localtime(float(start_ts))
-                )
+                start_day = self._report_day(float(start_ts))
                 if start_day != end_day:
                     await self.db.async_rollup_day(start_day)
         except Exception:
@@ -5046,7 +5042,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # the rollup so it is visible on every day it covers (a run
             # crossing midnight shows on both days while still going).
             open_cycle = _open_cycle_from_detector(det)
-            for day in _days_covered(open_cycle, now):
+            for day in _days_covered(open_cycle, now, _calendar.report_zone(getattr(self, "hass", None))):
                 await db.async_rollup_day(day, open_cycle=open_cycle)
         except Exception:
             _LOGGER.exception("live daily rollup failed")
@@ -6942,7 +6938,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if not isinstance(baseline_state, dict):
                 return {}
 
-            today = time.strftime("%Y-%m-%d", time.localtime())
+            today = self._report_day(time.time())
             energy_today = await _db.async_get_model_state(
                 f"energy_acc.{today}", default={}
             ) or {}
@@ -7055,7 +7051,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     state[mode] = {"mean": 0.0, "m2": 0.0, "n": 0, "last_day": ""}
 
             # Yesterday's local-day key (matches _energy_day_key convention)
-            yesterday = local_day(time.time(), -1)
+            yesterday = self._report_day(time.time(), -1)
 
             energy_y = await _db.async_get_model_state(
                 f"energy_acc.{yesterday}", default={}
