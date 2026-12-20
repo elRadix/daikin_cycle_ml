@@ -1,5 +1,11 @@
 # Changelog · Building card (native)
 
+## [1.12.3] - 2026-12-20
+
+### Fixed
+
+- Show recent instrument readings independently while DCM waits for a complete measurement.
+
 ## [1.12.2] - Unreleased
 
 ### Added

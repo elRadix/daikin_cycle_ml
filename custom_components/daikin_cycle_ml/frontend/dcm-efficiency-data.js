@@ -124,9 +124,11 @@
     const kw = value === null || factor === undefined ? null : value * factor;
     return Number.isFinite(kw) ? kw : null;
   }
+  // Only an explicit display payload can cross a measurement hold. Never
+  // revive retained attributes, compute COP or combine asynchronous readings.
   /* one sample of thermal_power_live (state + attributes) */
   function sampleOf(t, state, a, unit = a?.unit_of_measurement) {
-    a = state === "unavailable" ? {} : (a || {});
+    a = a?.report_hold ? P.liveUI.displayInputs(state, a, t) : state === "unavailable" ? {} : (a || {});
     return {
       t, kw: thermalKw(state, unit), power: num(a.input_power_w), cop: num(a.input_cop),
       flow: num(a.input_flow_lmin), dt: num(a.input_dt_k), dtSigned: num(a.input_dt_signed_k), rps: num(a.input_rps),
@@ -315,6 +317,8 @@
     const specs = at("hp_specs");
     const tp = st("thermal_power_live");
     const live = sampleOf(now, tp && tp.state, tp && tp.attributes);
+    live.displayOnly = !!tp?.attributes?.display_readings;
+    if (live.displayOnly) live.reportedHeat = num(P.liveUI.displayInputs(tp.state, tp.attributes, now).reported_heat_kw);
     live.inputOperationMode = tp?.attributes?.input_operation_mode;
     /* Source flags can veto published input, not prove freshness in their absence. */
     live.hydraulicsUnavailable = isOn("source_stale") || tp?.attributes?.hydraulics_source_unavailable === true;
@@ -479,20 +483,11 @@
   }
 
   const appendLive = (buf, hass, ids, now) => P.liveUI.appendLive(buf, hass, ids, now);
-  function appendPhaseObservation(list, row) {
-    const prev = list.at(-1);
-    // A changed timestamp with the same state implies missing transitions.
-    if (prev?.recorded && row.t > prev.t && row.state === (prev.on ? "on" : "off"))
-      list.push({ t: prev.t, on: prev.on });
-    list.push(row);
-  }
-
-
   Object.assign(P, {
     data: {
       DOMAIN, LANGS, SUFFIX, BINARY, REQUIRED_ROLES, HISTORY_ROLES, RANGES,
       esc, num, on, mean, pickLang, resolveEntities, sampleOf, roomC, parseHistory, toSpans, windowed,
-      mean10, motion, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive, appendPhaseObservation,
+      mean10, motion, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive,
     },
   });
   if (window.__dcmEffBoot) window.__dcmEffBoot();

@@ -149,7 +149,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.2";
+  const CARD_VERSION = "1.9.3";
   const TAG = "daikin-performance-card";
   const EDITOR_TAG = "daikin-performance-card-editor";
   const PARTS = ["model", "render"];

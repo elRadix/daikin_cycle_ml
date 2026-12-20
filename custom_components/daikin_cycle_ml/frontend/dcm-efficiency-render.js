@@ -92,12 +92,13 @@
     const cop = L.cop10 !== null ? L.cop10 : L.cop;
     const compressorShownRunning = L.running && !L.compressorOffWithoutAux;
     const running = compressorShownRunning ? t.running + (mode ? " · " + mode : "") : a.compressor.k === "c_unconfirmed" ? "—" : t.idle;
-    const power = L.power10 !== null ? L.power10 : L.power, heat = L.kw10 !== null ? L.kw10 : L.kw;
+    const power = L.displayOnly ? L.power : L.power10 !== null ? L.power10 : L.power;
+    const heat = L.displayOnly ? L.reportedHeat : L.kw10 !== null ? L.kw10 : L.kw;
     return P.ui.lead(t.tab_live, running, t.heat_note) + measures(
       tile(t.lwt, unit(L.lwt, f.n1, "°C")) + tile(t.flow, unit(L.flow, f.n1, "l/min")) + tile(t.dt, unit(L.dt, f.n1, "K")), "three")
       + `<div class="eff-live-support"><span><b>${esc(compressorShownRunning ? f.n1(cop) : "—")}</b> ${esc(t.cop10)}</span>`
       + `<span><b>${esc(unit(power, f.n0, "W"))}</b> ${esc(t.elec)}</span>`
-      + `<span><b style="color:${C.lwt}">${esc(unit(L.running ? heat : null, f.n2, "kW"))}</b> ${esc(t.heat_out)}</span></div>`;
+      + `<span><b style="color:${C.lwt}">${L.displayOnly && heat != null ? "≈" + esc(unit(heat, f.n2, "kW")) : esc(unit(L.running ? heat : null, f.n2, "kW"))}</b> ${esc(t.heat_out)}</span></div>`;
   }
 
   /* Liquid − LWT axis: at least −2…10 K, widened to what was measured

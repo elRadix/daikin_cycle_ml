@@ -24,6 +24,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
     async_call_later,
@@ -362,6 +363,7 @@ class DataSnapshot:
     report_hold: str | None = None
     display_balance: dict[str, Any] = field(default_factory=dict)
     display_meter_w: float | None = None
+    display_readings: dict[str, tuple[float, float]] = field(default_factory=dict)
     display_quality: int | None = None
     quality_as_of: float | None = None
     source_entity_ids: tuple[str, ...] | None = None
@@ -2718,10 +2720,46 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             for entity_id in individual_ids
         )
 
+    def _espaltherma_v2_discovery_pair(self, individual_ids: tuple[str, ...]) -> bool:
+        """Recognize the two device records emitted by one ESPAltherma MQTT namespace.
+
+        The upstream discovery contract uses the board's MQTT namespace ID as
+        the aggregate unique ID and for the split device and entity IDs. Only
+        select the complete frame; this is not control pairing or permission to
+        combine readings from the two devices.
+        """
+        entities = er.async_get(self.hass)
+        mono = entities.async_get(self.source_entity)
+        if not individual_ids or mono is None or mono.platform != "mqtt" or not mono.config_entry_id:
+            return False
+        namespace = mono.unique_id
+        if not namespace or not namespace.isascii() or not all(
+            c.isdigit() or "a" <= c <= "z" or c == "_" for c in namespace
+        ):
+            return False
+        devices = dr.async_get(self.hass)
+        board = devices.async_get(mono.device_id) if mono.device_id else None
+        board_id = "ESPAltherma" if namespace == "espaltherma" else f"ESPAltherma-{namespace}"
+        if board is None or ("mqtt", board_id) not in board.identifiers:
+            return False
+        split_id = ("mqtt", f"{namespace}-mqtt-discovery")
+        first = entities.async_get(individual_ids[0])
+        split = devices.async_get(first.device_id) if first is not None and first.device_id else None
+        if split is None or split.id == board.id or split_id not in split.identifiers:
+            return False
+        return all(
+            (entry := entities.async_get(eid)) is not None
+            and entry.platform == "mqtt"
+            and entry.config_entry_id == mono.config_entry_id
+            and entry.device_id == split.id
+            and entry.unique_id.startswith(f"{namespace}_")
+            for eid in individual_ids
+        )
+
     def _resolve_auto_source(self, now: float | None = None) -> _AutoSourceChoice:
         """Coverage-based AUTO source resolution (#281 T8b).
 
-        Q1 (user): v2 wins on tie.
+        Prefer a current complete frame for a verified ESPAltherma v2 split pair.
         Q2 (user): freeze when both empty (preserve GAP-4 stale alert).
         Q3 (user): INFO on first choice, WARNING on switch.
         Q4 (user): populate _source_resolution for diagnostics.
@@ -2793,7 +2831,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 split_fallback = True
                 reason = "composite unavailable or outside freshness window; same-device v2 is current"
 
-        # v2 wins on coverage tie unless the same-device fallback is needed.
+        if (chosen == "individual" and not paired and mono_cov > 0 and not mono_missing
+                and mono_state is not None
+                and getattr(mono_state, "state", None) not in (None, STATE_UNKNOWN, STATE_UNAVAILABLE)
+                and self._espaltherma_v2_discovery_pair(ind_entity_ids)
+                and 0 <= now - mono_state.last_updated.timestamp() <= 4 * UPDATE_INTERVAL_SECONDS):
+            # Every field comes from one published frame. Do not mix it with
+            # individual reports or oscillate back when their values change.
+            chosen = "monolithic"
+            reason = "complete current ESPAltherma v2 MQTT frame"
+
+        # v2 wins on other coverage ties unless the same-device fallback is needed.
         # Preserve native counters when both sources are verified to
         # be the same unit. An unregistered or separate device cannot
         # supplement the individual source, even on a coverage tie.
@@ -3029,11 +3077,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ts = latest_source_report(self.hass.states, (entity,))
             return ts > 0 and 0 <= snap.last_sample_ts - ts <= 4 * UPDATE_INTERVAL_SECONDS
 
-        if recent(getattr(self, "power_sensor", None)) and (not self.buh_power_sensor or (
+        if (meter := getattr(self, "power_sensor", None)) and recent(meter) and (not self.buh_power_sensor or (
                 recent(self.buh_power_sensor) and self._power_from_buh_meter() is not None)):
             watts = self._power_from_meter()
             if watts is not None and math.isfinite(watts):
                 snap.display_meter_w = watts
+                snap.display_readings["input_power_w"] = (
+                    watts, latest_source_report(self.hass.states, (meter,)),
+                )
 
         # A complete, independently reported frame from the same registered
         # unit can supply an instantaneous balance. Never splice partial frames.
@@ -3209,6 +3260,24 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 }
             if individual:
                 if not self._accept_individual_sample(snap, individual):
+                    # A split stream can refresh one instrument at a time.
+                    # Never borrow an AUTO supplement or derive a joint measurement.
+                    for role, key in (
+                        (ATTR_INV_FREQUENCY_RPS, "input_rps"),
+                        (ATTR_FLOW_SENSOR, "input_flow_lmin"),
+                        (ATTR_LEAVING_WATER_BEFORE_BUH, "lwt_c"),
+                        (ATTR_LEAVING_WATER_AFTER_BUH, "lwt_c"),
+                        (ATTR_INLET_WATER_R4T, "return_c"),
+                        (ATTR_OUTDOOR_AIR_R1T, "outdoor_c"),
+                        (ATTR_LW_SETPOINT, "lw_setpoint_c"),
+                        (V2_STATS_HEAT_KEY, "reported_heat_kw"),
+                    ):
+                        entity = individual.get(role)
+                        value = _safe_float_opt(attrs.get(role))
+                        if entity and key not in snap.display_readings and value is not None and math.isfinite(value):
+                            reported = latest_source_report(self.hass.states, (entity,))
+                            if 0 <= now - reported <= 4 * UPDATE_INTERVAL_SECONDS:
+                                snap.display_readings[key] = (value, reported)
                     return await self._frozen_with_history(
                         snap, sample_present=False, composite=composite,
                     )
