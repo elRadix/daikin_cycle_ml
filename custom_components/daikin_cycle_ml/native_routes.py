@@ -207,18 +207,29 @@ def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float,
     desired: Any = slot.get("target_c")
     temp: Any = water.get("tank_c")
     blocked = replace(c, veto="dhw_demand_unverified", reserve_clear=False, slot=None)
-    if (item.instance != "native." + HOT or not c.reserve_clear or not c.disinfection_clear
+    if (item.instance != "native." + HOT or not c.disinfection_clear
             or not finite(start, end, desired, temp, slot.get("as_of"), slot.get("reheat_ts"), usage.get("hp_max_tank_c"))
             or not (0 <= now - slot["as_of"] <= 120 and start <= now < end <= start + 3600
                     and 0 <= temp < desired <= min(60, usage["hp_max_tank_c"]) and desired >= 45)
             or (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active")):
         return blocked
+    # Once the schedule rolls forward, "low" may refer to a draw AFTER
+    # the current run. Preserve its identity only for verified readback.
+    # reserve_clear remains false, so this cannot authorize a new action.
+    if not c.reserve_clear:
+        sample = water.get("tank_sample_ts")
+        until = water.get("until_ts")
+        held = {"target": desired, "switch": "on", "performance": "performance"}.get(c.role)
+        if (not peak or not finite(sample, until) or not 0 <= now - sample <= 120
+                or water.get("heating") is not True or water.get("status") != "low"
+                or until < end or c.readings != (held,)):
+            return blocked
     if c.role == "target":
         low: Any = target.attributes.get("min")
         high: Any = target.attributes.get("max")
         step: Any = target.attributes.get("step")
         current = c.readings[0]
-        if (not finite(low, high, step, current) or not 0.1 <= step <= 5 or not low <= desired <= high
+        if (not finite(low, high, step, current) or not 0.1 <= step <= 5 or not low <= desired <= high or not low <= current <= min(high, 60)
                 or abs(round((desired - low) / step) * step + low - desired) > 1e-6
                 or abs(desired - current) > dict(item.inputs)["boost_k"]
                 or (desired < current and start != slot["reheat_ts"])):
