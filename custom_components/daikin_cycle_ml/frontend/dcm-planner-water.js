@@ -148,7 +148,7 @@
       return repeated && offsetFormatter ? offsetFormatter.format(new Date(v * 1000)) : wall;
     };
     const choice = plan.learned_window;
-    const learned = status === "enough" && choice && fresh(timestamp(choice.as_of))
+    const learned = status === "enough" && choice && !choice.hold_only && fresh(timestamp(choice.as_of))
       && timestamp(choice.start_ts) >= now && timestamp(choice.draw_ts) > choice.start_ts
       && [choice.target_c, choice.demand_kwh, choice.reserve_kwh, choice.cop, choice.compared,
           choice.solar_kwh, choice.estimated_kwh].every(Number.isFinite);
@@ -219,6 +219,7 @@
       until: status === "enough" && until !== null && until >= now
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,
       next: showNext ? {
+        planWindow: learned ? {day: choice.reheat_day, time: choice.reheat, target} : null,
         start, time: immediate ? labels.now : when(start), target,
         targetText: target === null ? null : P.model.fill(labels.target, { temp: temperature(target, 0) }),
         reason: why, fallback, detail,
@@ -335,7 +336,7 @@
     return s + "</svg>";
   }
 
-  function weekly(w, disclosure, narrow) {
+  function weekly(w, disclosure, narrow, windowPlan) {
     const E = P.model.esc, T = w.T, a = w.data, sa = a.setpoint_advice || {};
     const pause = a.pause_reason === "holiday" ? T.holiday : a.pause_reason === "away" ? T.away : "";
     const head = `<section class="hw-week"><h4>${E(T.week)}</h4>`
@@ -346,7 +347,11 @@
       if (index < 0) return "";
       const n = a.profile.weekdays?.[day.weekday]?.days;
       return (day.events || []).map(event => {
-        const need = P.model.num(event.needed_c), cap = P.model.num(a.hp_max_tank_c);
+        // The live plan covers every draw before the following reheat.
+        // Match by the reheat day (which can precede the draw day).
+        const matches = windowPlan?.day && windowPlan.time && windowPlan.day === event.reheat_day
+          && windowPlan.time === event.reheat && Number.isFinite(windowPlan.target);
+        const need = matches ? windowPlan.target : P.model.num(event.needed_c), cap = P.model.num(a.hp_max_tank_c);
         const value = need !== null && cap !== null && Math.ceil(need) <= cap
           ? w.fmt(Math.ceil(need), 0) + " °C" : "—";
         return `<tr><th scope="row">${E(w.days[index])} ${E(event.time)}</th>`
@@ -354,10 +359,10 @@
       }).join("");
     }).join("");
     return head + `<div class="chart">${heatSvg(w, narrow)}</div><div class="muted">${E(T.week_hint)}</div>`
-      + (!pause && w.advice ? `<div class="note adv">${E(w.advice)}</div>` : "")
+      + (!pause && !windowPlan && w.advice ? `<div class="note adv">${E(w.advice)}</div>` : "")
       + (rows ? `<details ${disclosure("weekly")}><summary>${E(T.forecast)}</summary>`
         + `<table><thead><tr><th>${E(T.drawTime)}</th><th>${E(T.frequency)}</th><th>kWh</th><th>°C</th></tr></thead>`
-        + `<tbody>${rows}</tbody></table><p class="muted">${E(T.reserveNote)}</p></details>` : "") + "</section>";
+        + `<tbody>${rows}</tbody></table><p class="muted">${E(windowPlan ? T.planReserveNote : T.reserveNote)}</p></details>` : "") + "</section>";
   }
 
   function schedSvg(w) {
@@ -750,7 +755,7 @@
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
     if (!m.waterComfort && w) return overview + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
-    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow) : "")
+    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow) : "")
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }

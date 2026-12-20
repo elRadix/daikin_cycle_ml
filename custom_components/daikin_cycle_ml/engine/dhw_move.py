@@ -103,7 +103,7 @@ def moved(schedules: Mapping[str, Any], *, mode: str, sched_id: str, weekday: st
     if not isinstance(sched, Mapping):
         return None, "no_block", {}
     meta = _val(sched.get("meta")) or {}
-    if bool(_val(meta.get("isReadOnly"))):
+    if bool(_val(meta.get("isReadOnly"))) or _val(sched.get("settable")) is False:
         return None, "read_only", {}
     acts = _val(_val(sched.get("actions") or {}).get(weekday))
     if not isinstance(acts, Mapping):

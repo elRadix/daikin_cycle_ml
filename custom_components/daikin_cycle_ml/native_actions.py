@@ -39,6 +39,7 @@ class Conditions:
     move: dict[str, Any] = field(default_factory=dict)
     tank_request: str = ""
     boost_limit_c: float | None = None
+    restore_schedule: bool = False
 
 
 @dataclass(frozen=True)

@@ -375,6 +375,10 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         state.returning = True
     if state.count == len(state.changes):
         release = live.return_due or (state.until > 0 and now >= state.until)
+        # Missing the original planning window is normal after a move.
+        # Loss of reserve or a conflicting mandate instead requires restoration.
+        if name == HOT and prefs.get("learned_timing"):
+            release = release or c.restore_schedule
         if name == HOT and state.last.startswith("tank:"):
             release = (release or state.last != c.tank_request or
                        (c.role == "target" and c.slot is not None and c.slot.tank_c is not None

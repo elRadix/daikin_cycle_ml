@@ -785,8 +785,13 @@ class DhwUsage:
     def _active_schedule(self, parsed: dict[str, Any] | None) -> str | None:
         """Resolve unwrapped schedules without granting control to the first list item."""
         selection = self._selected_schedule()
-        if parsed and len(parsed) == 1:
-            mode = next(iter(parsed.values()))
+        modes = [mode for mode in (parsed or {}).values() if mode["schedules"]]
+        if len(modes) > 1:
+            # There is no verified active mode. Never fall back to dictionary order.
+            for mode in modes:
+                mode["enabled"] = False
+        elif modes:
+            mode = modes[0]
             matches = [s for s in mode["schedules"] if s["name"] == selection]
             if (selection and len(matches) == 1 and mode["enabled"] is not False
                     and mode["current"] in (None, matches[0]["id"])):

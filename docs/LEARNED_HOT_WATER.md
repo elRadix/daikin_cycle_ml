@@ -4,7 +4,7 @@
 
 Open **Planner & Control → Hot water → Weekly pattern**. The map shows how often a draw occurred in each half hour over eight weeks. Recent weeks count more. Expand **Expected draws** to compare the frequency with the number of observed weekdays (×). A 100% slot seen once is weak evidence. Advice starts after seven sufficiently covered days with draws.
 
-Check the tank volume and R5T reading first. A single probe can lag or miss small draws because of stratification. The kWh estimate comes from the temperature drop. The temperature column estimates the reheat needed to cover cumulative draws, 20% reserve and modeled losses. A dash means the heat pump capacity is unknown or insufficient. Savings are estimates.
+When a learned plan is available, the draws it covers show the same temperature as the next reheat. Other rows show the weekly estimate. Check the tank volume and R5T reading first. A single probe can lag or miss small draws because of stratification. The kWh estimate comes from the temperature drop. The temperature column estimates the reheat needed to cover cumulative draws, 20% reserve and modeled losses. A dash means the heat pump capacity is unknown or insufficient. Savings are estimates.
 
 Onecta holiday dates on the bound tank or its gateway exclude observed holiday days from learning, even after restart. A full day without draws pauses native smart boosts only with sustained live readings. A small undetected draw can cause a false pause. Normal Daikin heating and disinfection remain in charge.
 
@@ -50,7 +50,7 @@ P1/P2 and Onecta can only request a boost mode with independent confirmation tha
 
 ## Learned timing · Onecta
 
-**English** — Choose **Learned timing** separately to allow a later Onecta start. The Hot Water tab shows this as an optional alternative. The planner tests half-hour delays up to four hours, leaving at least 90 minutes before the first expected draw. It checks reserve, measured compressor capacity, weather, prices, schedule conflicts and hygiene status. Both estimated electricity use and cost must stay equal or decrease. The original duration and temperature stay unchanged. A move temporarily writes the schedule. Verify the return in Ask mode and check recovery if readback fails. An active EMHASS hot-water link blocks the move.
+**English** — Choose **Learned timing** separately to allow a later Onecta start. The Hot Water tab shows this as an optional alternative. The planner tests half-hour delays up to four hours, leaving at least 90 minutes before the first expected draw. It checks reserve, measured compressor capacity, weather, prices, schedule conflicts and hygiene status. Both estimated electricity use and cost must stay equal or decrease. The original duration and temperature stay unchanged. A move temporarily writes the schedule. If reserve drops, telemetry goes stale, or another hot-water request takes priority, the controller requests restoration early. In Ask mode approve the return too. Check recovery if readback fails. Restoring a schedule after a missed start does not guarantee immediate heating. An active EMHASS hot-water link blocks the move.
 
 **Nederlands** — Kies **Aangeleerd tijdstip** apart om een Onecta-blok later te starten. Warm water toont de optie met tijdstip en temperatuur. De planner laat minstens 90 minuten vóór het verwachte verbruik en bewaart de duur en temperatuur. Het schema wordt tijdelijk gewijzigd. Bevestig ook het herstel in de vraagmodus. Controleer bij een leesfout het schema op het toestel.
 

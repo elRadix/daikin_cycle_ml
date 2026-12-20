@@ -69,7 +69,7 @@ async def test_native_learned_ceiling(hass, tmp_path):
     advice = dict(as_of=now, reheats=reheats, days=[dict(weekday="monday", events=[event])])
     usage = dict(profile=profile, standing_loss_k_per_h=0.3, hp_max_tank_c=55, setpoint_advice=advice,
                  comfort_plan=dict(status="enough", tank_c=40, tank_sample_ts=now))
-    schedule = dict(ts=now, source="schedule", reheats=reheats, legionella={"status": "ok"})
+    schedule = dict(ts=now, source="schedule", current={"enabled": True}, reheats=reheats, legionella={"status": "ok"})
     coordinator = SimpleNamespace(dhw_usage=usage, dhw_schedule=schedule)
 
     def evaluate():
@@ -78,6 +78,10 @@ async def test_native_learned_ceiling(hass, tmp_path):
     profile["ready"] = False
     assert evaluate().slot.maximum == 60
     profile["ready"] = True
+    for enabled in (False, None):
+        schedule["current"]["enabled"] = enabled
+        assert not evaluate().reserve_clear
+    schedule["current"]["enabled"] = True
     state = evaluate()
     assert state.slot.maximum == 53
     assert native_actions.plan(site.item, state, now)[0].after == 53

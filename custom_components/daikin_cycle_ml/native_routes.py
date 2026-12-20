@@ -216,10 +216,12 @@ def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float,
     # Once the schedule rolls forward, "low" may refer to a draw AFTER
     # the current run. Preserve its identity only for verified readback.
     # reserve_clear remains false, so this cannot authorize a new action.
+    held = {"target": desired, "switch": "on", "performance": "performance"}.get(c.role)
+    if slot.get("hold_only") and c.readings != (held,):
+        return blocked
     if not c.reserve_clear:
         sample = water.get("tank_sample_ts")
         until = water.get("until_ts")
-        held = {"target": desired, "switch": "on", "performance": "performance"}.get(c.role)
         if (not peak or not finite(sample, until) or not 0 <= now - sample <= 120
                 or water.get("heating") is not True or water.get("status") != "low"
                 or until < end or c.readings != (held,)):
@@ -243,7 +245,8 @@ def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float,
     key = f"tank:learned:{slot['reheat_ts']}:{start}:{end}:{desired}"
     opportunity = Opportunity(c.backend, c.role, current, low, desired, start, end,
                               "boost", True, peak, tank_c=temp, ram_only=c.role == "target", bridge_budget=budget)
-    return replace(c, slot=opportunity, tank_request=key)
+    return replace(c, slot=opportunity, tank_request=key,
+                   reserve_clear=c.reserve_clear and not slot.get("hold_only"))
 
 
 def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State, now: float,
@@ -261,13 +264,16 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     if name == HOT:
         usage = getattr(coordinator, "dhw_usage", None) or {}
         if usage.get("pause_reason"):
-            return replace(c, veto="dhw_absent", reserve_clear=False)
+            return replace(c, veto="dhw_absent", reserve_clear=False, restore_schedule=True)
         sample: Any = water.get("tank_sample_ts")
         c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
                     and 0 <= now - sample <= 120)
         mode_boost = c.role in ("switch", "performance")
-        if dict(item.inputs).get("learned_timing") and dhw_revision is not None:
-            return replace(c, veto="dhw_competing_plan", reserve_clear=False)
+        if dict(item.inputs).get("learned_timing"):
+            if dhw_revision is not None:
+                return replace(c, veto="dhw_competing_plan", reserve_clear=False, restore_schedule=True)
+            if not c.reserve_clear or (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active"):
+                return replace(c, veto="dhw_reserve_required", reserve_clear=False, restore_schedule=True)
         if dict(item.inputs).get("learned_water"):
             if dhw_revision is not None or (auto.get("dhw_move") or {}).get("active"):
                 return replace(c, veto="dhw_competing_plan", reserve_clear=False)
@@ -312,7 +318,6 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                 boost = learned.get("later_block")
                 if (not boost or not finite(learned.get("as_of")) or not 0 <= now - learned["as_of"] <= 120
                         or not dhw_move.WRITE_BEFORE_S <= boost["reheat_ts"] - now <= 1800
-                        or (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active")
                         or (auto.get("dhw_move") or {}).get("active")):
                     return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
             day = None

@@ -120,7 +120,8 @@ def parse_onecta(response: Any) -> dict[str, Any] | None:
             if not name or str(name).lower() == "undefined":
                 undefined.append(str(sid))
             meta = _val(s.get("meta")) or {}
-            scheds.append({"id": str(sid), "name": name, "read_only": bool(_val(meta.get("isReadOnly"))),
+            scheds.append({"id": str(sid), "name": name,
+                           "read_only": bool(_val(meta.get("isReadOnly"))) or _val(s.get("settable")) is False,
                            "action_types": _val(meta.get("actionTypes")) or _val((_val(body.get("meta")) or {})
                                                                                 .get("actionTypes")),
                            "days": _actions(s.get("actions"))})

@@ -64,15 +64,20 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
             or temp is None or maximum is None or power is None or power <= 0
             or loss is None or not 0 <= loss <= 2 or plan.get("reason") == "disinfection_guard"):
         return None
-    # Keep one identity during a confirmed run. Replanning at every reading
-    # would otherwise withdraw the request as soon as the tank warms.
+    # A cached forecast is never permission to start. Reprice the just-opened
+    # hour using current observations. Once running, only allow matching
+    # readback to maintain an existing journal entry.
+    anchor = now
     if (previous and previous["start_ts"] <= now < previous["end_ts"]
             and previous["schedule"] == schedule["reheats"] and previous["target_c"] <= maximum
             and 0 <= now - previous["as_of"] <= 120):
-        return {**previous, "as_of": now}
+        if (previous.get("hold_only") or plan.get("heating") is not False
+                or plan.get("status") != "enough" or now - previous["start_ts"] > 120):
+            return {**previous, "as_of": now, "hold_only": True, "later_block": None}
+        anchor = previous["start_ts"]
     if plan.get("status") != "enough" or plan.get("heating") is not False:
         return None
-    starts = _starts(now, zone, schedule)
+    starts = _starts(anchor, zone, schedule)
     if len(starts) < 2 or starts[0] > now + 24 * HOUR or starts[1] > starts[0] + 25 * HOUR:
         return None
     native, until = starts[:2]
@@ -88,7 +93,7 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
     needed = sum(used for _, used in demand)
     reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed)
     options: list[dict[str, Any]] = []
-    for start in [native, *range(math.ceil(now / HOUR) * HOUR, int(native - HOUR) + 1, HOUR)]:
+    for start in [native, *range(math.ceil(anchor / HOUR) * HOUR, int(native - HOUR) + 1, HOUR)]:
         if start != native and any(start <= at < native for at, _ in draws):
             continue
         outdoor = weather.t_at(forecast["rows"], start + HOUR / 2)
@@ -97,7 +102,7 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
         cop = schedule_model.cop_at(model, outdoor)
         required = (needed + reserve + loss * cap * (until - start) / HOUR) / (cap * comfort.USABLE_SHARE)
         target = max(advice.MIN_TANK_C, math.ceil(comfort.MIN_USE_C + required))
-        heat = cap * (target - temp + loss * (start - now) / HOUR) + before
+        heat = cap * (target - temp + loss * max(0, start - now) / HOUR) + before
         if not (1 <= cop <= 8 and target <= min(60, maximum) and 0 < heat <= power):
             continue
         energy = heat / cop
@@ -119,7 +124,9 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
     best = min(eligible, key=lambda x: (x["cost"], x["estimated_kwh"]))
     reason = "schedule" if best is base else "solar" if best["solar_kwh"] > base["solar_kwh"] else (
         "cop" if best["estimated_kwh"] < base["estimated_kwh"] else "price")
-    return {**best, "as_of": now, "reason": reason, "schedule": schedule["reheats"],
+    local = dt.datetime.fromtimestamp(native, zone)
+    return {**best, "reheat_day": schedule_model.WEEKDAYS[local.weekday()], "reheat": local.strftime("%H:%M"),
+            "as_of": now, "reason": reason, "schedule": schedule["reheats"],
             "reheat_ts": native, "draw_ts": demand[0][0], "demand_kwh": round(needed, 2),
             "reserve_kwh": round(reserve, 2), "compared": len(options),
             "saving_kwh": round(base["estimated_kwh"] - best["estimated_kwh"], 3),
@@ -137,6 +144,7 @@ def later_block(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], schedu
     midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
     # The schedule writer uses seconds from local midnight. Never shift on a clock-change day.
     if ((midnight + dt.timedelta(days=1)).timestamp() - midnight.timestamp() != 86400
+            or schedule["current"].get("read_only")
             or not now < start == window["start_ts"] or draw < start + 2 * HOUR
             or plan.get("status") != "enough" or (plan.get("coverage") or {}).get("draw_count") != 0):
         return None

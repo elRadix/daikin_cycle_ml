@@ -256,6 +256,7 @@ def boost_ceiling(usage: Mapping[str, Any], schedule: Mapping[str, Any], slot: M
     stamp: Any = advice.get("as_of")
     planned: Any = schedule.get("ts")
     if (schedule.get("source") != "schedule" or (schedule.get("legionella") or {}).get("status") != "ok"
+            or (schedule.get("current") or {}).get("enabled") is not True
             or not all(type(x) in (float, int) and math.isfinite(x) for x in (loss, cap, start, reheat, stamp, planned))
             or not (0 <= now - stamp <= 21600 and 0 <= now - planned <= 21600 and 0 <= loss <= 2
                     and start <= now < reheat <= start + 86400)

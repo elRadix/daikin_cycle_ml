@@ -124,7 +124,7 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
                     candidates.append(HOT)
             elif hot.get("learned_water"):
                 learned = water.get("learned_window") or {}
-                if (finite(learned.get("as_of"), learned.get("start_ts"), learned.get("end_ts"))
+                if (not learned.get("hold_only") and finite(learned.get("as_of"), learned.get("start_ts"), learned.get("end_ts"))
                         and 0 <= now - learned["as_of"] <= 120 and learned["start_ts"] <= now < learned["end_ts"]):
                     decisions[HOT] = "review_boost"
                     candidates.append(HOT)
