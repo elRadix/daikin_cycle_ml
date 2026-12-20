@@ -244,6 +244,12 @@ in **Settings** or **Configure → Energy**.
   measured at the tap. To use the one-tap button, see
   [Request or preview extra hot water](#request-or-preview-extra-hot-water). See the [Hot Water guide](../../../docs/design/hot-water-comfort-beta.md).
 
+  Open **Weekly pattern → Next 7 days** to compare each reheat with the first
+  expected draw. The estimated target covers demand through the following
+  reheat. **Schedule** leaves that block to Daikin. The controller checks
+  each start separately. See [seven-day control](../../../docs/LEARNED_HOT_WATER.md#seven-day-control)
+  for prerequisites, test limits and automatic returns.
+
 - **Savings**: a week / month / year switch over the **measured** cost of
   the heat pump's electricity (cost, kWh, the price paid) against the same
   kWh at its usual hours, with the difference and how many days were

@@ -41,7 +41,10 @@ def test_replan_from_current_week_without_skipping_uncertain_days():
     assert learned.choose(**d) is None
     d["schedule"]["reheats"] = [dict(weekday=day, time_s=5*H, schedule="a")
                                 for day in ("wednesday", "thursday")]
-    assert learned.choose(**d) is None
+    week = []
+    assert learned.choose(**d, week=week) is None
+    assert len(week) == 2 and week[-1]["target_c"] is None
+    assert week[-1]["until_ts"] is None
 
 
 @pytest.mark.parametrize("month,day,hours", [(3, 27, 23), (10, 23, 25)])
@@ -102,10 +105,21 @@ async def test_seven_automatic_starts_and_verified_returns(hass, tmp_path, role,
         site.observe()
         assert await site.run() == "confirmed"
         assert site.live.conditions.readings == ({"target": limit, "switch": "on", "performance": "performance"}[role],)
-        assert await site.run(return_due=True) == "returning"
+        # No user/fixture release signal. NCO must undo the change when its
+        # own journal reaches the end of the window, even after a reload.
+        if day:
+            site.now = start + H
+            current = site.live.conditions
+            live = replace(current, frame=replace(current.frame, observed=site.now))
+        else:
+            # Lost permission for this window causes an early return.
+            live = replace(site.live.conditions, slot=None, tank_request="")
+        assert await site.run(conditions=live) == "returning"
         site.observe()
         assert await site.run() == "confirmed"
         assert site.live.conditions.readings == base.readings
+        if not day:
+            assert await site.run(conditions=checked) == "already_applied"
     assert len(site.calls) == 14
 
 

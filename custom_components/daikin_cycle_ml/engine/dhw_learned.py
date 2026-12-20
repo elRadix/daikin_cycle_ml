@@ -28,7 +28,7 @@ def _starts(now: float, end: float, zone: dt.tzinfo, schedule: Mapping[str, Any]
     return sorted(starts)
 
 
-def _target(needed: float, reserve: float, cap: float, loss: float, hours: float) -> int:
+def _target(needed: float, reserve: float, cap: float, loss: float, hours: float) -> float:
     required = (needed + reserve + loss * cap * hours) / (cap * comfort.USABLE_SHARE)
     return max(advice.MIN_TANK_C, math.ceil(comfort.MIN_USE_C + required))
 
@@ -43,14 +43,15 @@ def _week(anchor: float, zone: dt.tzinfo, schedule: Mapping[str, Any], profile: 
     end = (dt.datetime.fromtimestamp(anchor, zone) + dt.timedelta(days=7)).timestamp()
     starts = _starts(anchor, end + 25 * HOUR, zone, schedule)
     result: list[dict[str, Any]] = []
-    for start, until in zip(starts, starts[1:]):
+    for index, start in enumerate(starts):
         if start >= end:
             break
+        until = starts[index + 1] if index + 1 < len(starts) else None
         local = dt.datetime.fromtimestamp(start, zone)
         row: dict[str, Any] = dict(reheat_ts=start, until_ts=until, target_c=None,
                                    reheat_day=schedule_model.WEEKDAYS[local.weekday()], reheat=local.strftime("%H:%M"))
         result.append(row)
-        if until - start > 25 * HOUR or not comfort.hygiene_clear(schedule, start, start + HOUR, zone):
+        if until is None or until - start > 25 * HOUR or not comfort.hygiene_clear(schedule, start, start + HOUR, zone):
             continue
         pattern = comfort._draws(start, until, zone, profile)
         if not pattern or not pattern[0] or pattern[0][0][0] < start + HOUR:
