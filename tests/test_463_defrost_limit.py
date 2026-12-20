@@ -207,3 +207,62 @@ def test_binary_state_uses_dynamic_limit(options, dyn, count, expected) -> None:
     c._defrost_7d = dyn
     c._defrost_7d_sum = count
     assert _states(c)["defrost_excessive"] is expected
+
+
+@pytest.mark.parametrize(("stamp", "today"), [
+    ("2026-01-15T07:00:00+00:00", "2026-01-15"),
+    ("2026-03-29T22:15:00+00:00", "2026-03-30"),
+    ("2026-10-25T23:15:00+00:00", "2026-10-26"),
+])
+async def test_weekly_defrost_uses_seven_home_assistant_dates(monkeypatch, stamp, today) -> None:
+    """#1436: midnight and both DST transitions use HA's calendar."""
+    from datetime import date, datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from tests.test_v1225_dhw_tail_alert import _mock_coord, _mock_store
+
+    now = datetime.fromisoformat(stamp).timestamp()
+    monkeypatch.setattr(time, "time", lambda: now)
+    c = _mock_coord(_mock_store(None))
+    tz = ZoneInfo("Europe/Brussels")
+    c.hass = SimpleNamespace(config=SimpleNamespace(time_zone=tz.key))
+    days = [date.fromisoformat(today) + timedelta(days=d) for d in range(-7, 2)]
+    valid = days[1:-1]
+    rows = [{"day": day.isoformat(), "mode": "heating",
+             "total_duration_s": 3600 if day in valid else 90000} for day in days]
+    events = {day.isoformat(): {"defrost_events": 1 if day in valid else 11} for day in days}
+    hourly = [
+        {"ts_hour": int(datetime(day.year, day.month, day.day, tzinfo=tz).timestamp()) // 3600,
+         "outdoor_mean": 12.0, "n_samples": 1, "mode": "heating"}
+        for day in days
+    ]
+    db = SimpleNamespace(async_query_cop_hourly=AsyncMock(return_value=hourly))
+    await c._refresh_defrost_limit(db, rows, events)
+
+    assert c._defrost_7d_sum == c._defrost_7d["events_7d"] == 7
+    assert c._defrost_7d["run_h_7d"] == 7
+    assert c._defrost_7d["excessive"] is False
+    assert [r["day"] for r in c._defrost_7d["per_day"]] == [d.isoformat() for d in valid]
+    assert all(r["outdoor"] == 12.0 for r in c._defrost_7d["per_day"])
+    db.async_query_cop_hourly.assert_awaited_once_with(
+        since_ts=hourly[1]["ts_hour"] * 3600.0, until_ts=now,
+    )
+    c.hass = None
+    for threshold, excessive in ((6, True), (7, False)):
+        c.options["defrost_7d_count_threshold"] = threshold
+        assert _states(c)["defrost_excessive"] is excessive
+
+
+async def test_event_query_failure_preserves_weekly_defrost_cache() -> None:
+    c = _coord()
+    c._defrost_7d = {"events_7d": 7, "limit_7d": 20}
+    c._defrost_7d_sum = 7
+    c.db = MagicMock(
+        async_daily_summary=AsyncMock(return_value=[{"defrost_count": 99}]),
+        async_runtime_events_by_day=AsyncMock(side_effect=OSError("unavailable")),
+        async_query_cop_hourly=AsyncMock(),
+    )
+    await c._refresh_7d_rollups()
+    assert c._defrost_7d_sum == 7
+    assert c._defrost_7d == {"events_7d": 7, "limit_7d": 20}
+    c.db.async_query_cop_hourly.assert_not_awaited()

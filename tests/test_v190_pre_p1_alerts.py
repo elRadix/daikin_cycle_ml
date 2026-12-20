@@ -43,6 +43,7 @@ from custom_components.daikin_cycle_ml.engine.status_report import (
     ALERT_TITLES,
     build_rich_alert,
 )
+from homeassistant.util import dt as dt_util
 
 _ROOT = Path(__file__).parent.parent / "custom_components" / "daikin_cycle_ml"
 
@@ -82,12 +83,15 @@ def _bare_coord(
 def _fake_db_7d(defrost: int = 0, buh: int = 0, cycles: int = 0) -> Any:
     """Fake db returning a single 7d daily_summary row."""
     row = {
+        "day": dt_util.now().date().isoformat(),
         "defrost_count": defrost,
         "buh_count": buh,
         "cycles": cycles,
     }
     db = MagicMock()
     db.async_daily_summary = AsyncMock(return_value=[row])
+    db.async_runtime_events_by_day = AsyncMock(return_value={})
+    db.async_query_cop_hourly = AsyncMock(return_value=[])
     return db
 
 

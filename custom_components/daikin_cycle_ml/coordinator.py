@@ -6693,17 +6693,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         try:
             rows = await _db.async_daily_summary(days=7)
-            self._defrost_7d_sum = sum(
-                int(r.get("defrost_count", 0) or 0) for r in rows
-            )
             _events: dict[str, dict[str, Any]] = {}
             try:
                 _ev = await _db.async_runtime_events_by_day()
                 if isinstance(_ev, dict):
                     _events = _ev
+                await self._refresh_defrost_limit(_db, rows, _events)
             except Exception:
                 _LOGGER.debug("runtime events 7d failed", exc_info=True)
-            await self._refresh_defrost_limit(_db, rows, _events)
             # #667: the legionella cycle needs the BUH: not counted as overuse (option, on by default)
             if (getattr(self, "options", None) or {}).get("buh_penalty_legionella_waived", True):
                 _leg = getattr(_db, "async_legionella_buh_since", None)
@@ -6760,13 +6757,26 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         follows the weather and the running hours (engine/defrost_limit).
         On a DB error the previous result stays in place."""
         now = time.time()
-        cutoff_day = time.strftime("%Y-%m-%d", time.localtime(now - 7 * 86400.0))
+        tz = ha_timezone(getattr(self, "hass", None))
+        local = datetime.datetime.fromtimestamp(now, tz)
+        today = local.date().isoformat()
+        start = (local - timedelta(days=6)).replace(
+            hour=0, minute=0, second=0, microsecond=0, fold=0,
+        )
+        cutoff_day = start.date().isoformat()
+        start_hour = math.ceil(start.timestamp() / 3600)
         try:
-            hourly = await db.async_query_cop_hourly(since_ts=now - 8 * 86400.0)
+            hourly = await db.async_query_cop_hourly(since_ts=start_hour * 3600.0, until_ts=now)
         except Exception:
             _LOGGER.debug("cop_hourly for defrost limit failed", exc_info=True)
             return
-        res = defrost_limit.compute(rows, events, hourly or [], cutoff_day=cutoff_day)
+
+        def localtime(ts: float) -> time.struct_time:
+            return datetime.datetime.fromtimestamp(ts, tz).timetuple()
+
+        res = defrost_limit.compute(
+            rows, events, hourly or [], cutoff_day=cutoff_day, last_day=today, localtime=localtime,
+        )
         self._defrost_7d = res
         self._defrost_7d_sum = int(res["events_7d"])
 

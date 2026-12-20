@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Count exactly seven Home Assistant calendar dates for the weekly defrost
+  alert and its runtime and weather inputs (#1436).
 - Publish the Adoption Observatory on workflow retries without colliding
   with a previous attempt's Pages artifact (#1105).
 
