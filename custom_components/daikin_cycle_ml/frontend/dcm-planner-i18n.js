@@ -100,6 +100,7 @@
         planReason: { cop: "Higher predicted COP", solar: "Using forecast solar", price: "Using a cheaper tariff", warmer: "Using warmer outdoor air", schedule: "Usual schedule", reserve: "Protecting your reserve", fallback: "Normal schedule fallback" },
       },
       w: {
+        firstDraw: "First draw", weekTargets: "Next 7 days · estimated targets", reheatTime: "Reheat", weekTarget: "Target", weekCheck: "Each start is checked again. Schedule means the Daikin settings take priority.",
         sched: "Hot-water schedule", sched_from: "Read from Daikin Onecta: “{name}”", sched_ro: "read-only on the unit",
         sched_none: "No Onecta hot-water schedule was read. With Daikin Onecta installed it appears here; until then reheats are learned from the runs.",
         sched_learned: "No Onecta schedule read: the reheat times are learned from the hot-water runs.",
@@ -274,6 +275,7 @@
         planReason: { cop: "Hogere verwachte COP", solar: "Op basis van verwachte zonnestroom", price: "Met een goedkoper tarief", warmer: "Met warmere buitenlucht", schedule: "Gebruikelijk schema", reserve: "Om je voorraad te beschermen", fallback: "Terugval op normaal schema" },
       },
       w: {
+        firstDraw: "Eerste afname", weekTargets: "Komende 7 dagen · geschatte doelen", reheatTime: "Opwarmen", weekTarget: "Doel", weekCheck: "Elke start wordt opnieuw gecontroleerd. Bij Schema gelden de Daikin-instellingen.",
         sched: "Warmwaterschema", sched_from: "Gelezen uit Daikin Onecta: “{name}”", sched_ro: "op de unit alleen-lezen",
         sched_none: "Er is geen warmwaterschema uit Onecta gelezen. Met Daikin Onecta geïnstalleerd verschijnt het hier; tot dan worden de opwarmtijden geleerd uit de runs.",
         sched_learned: "Geen Onecta-schema gelezen: de opwarmtijden zijn geleerd uit de warmwaterruns.",
@@ -448,6 +450,7 @@
         planReason: { cop: "COP prévu plus élevé", solar: "Avec la production solaire prévue", price: "Avec un tarif plus bas", warmer: "Avec un air extérieur plus chaud", schedule: "Programme habituel", reserve: "Pour protéger la réserve", fallback: "Repli sur le programme habituel" },
       },
       w: {
+        firstDraw: "1er puisage", weekTargets: "7 prochains jours · températures estimées", reheatTime: "Chauffe", weekTarget: "Cible", weekCheck: "Chaque démarrage est revérifié. Le programme indique que les réglages Daikin restent prioritaires.",
         sched: "Programme d'eau chaude", sched_from: "Lu dans Daikin Onecta : « {name} »", sched_ro: "en lecture seule sur l'appareil",
         sched_none: "Aucun programme d'eau chaude n'a été lu dans Onecta. Avec Daikin Onecta installé, il apparaît ici ; d'ici là, les heures de chauffe sont apprises des cycles.",
         sched_learned: "Aucun programme Onecta lu : les heures de chauffe sont apprises des cycles d'eau chaude.",
@@ -622,6 +625,7 @@
         planReason: { cop: "COP previsto più alto", solar: "Con il solare previsto", price: "Con una tariffa più bassa", warmer: "Con aria esterna più calda", schedule: "Programmazione abituale", reserve: "Per proteggere la riserva", fallback: "Ripiego sulla programmazione abituale" },
       },
       w: {
+        firstDraw: "Primo prelievo", weekTargets: "Prossimi 7 giorni · temperature stimate", reheatTime: "Riscaldamento", weekTarget: "Obiettivo", weekCheck: "Ogni avvio viene ricontrollato. Il programma indica che prevalgono le impostazioni Daikin.",
         sched: "Programma acqua calda", sched_from: "Letto da Daikin Onecta: «{name}»", sched_ro: "in sola lettura sull'unità",
         sched_none: "Nessun programma dell'acqua calda letto da Onecta. Con Daikin Onecta installato appare qui; fino ad allora gli orari di riscaldamento sono appresi dai cicli.",
         sched_learned: "Nessun programma Onecta letto: gli orari di riscaldamento sono appresi dai cicli dell'acqua calda.",
@@ -796,6 +800,7 @@
         planReason: { cop: "Höherer erwarteter COP", solar: "Mit dem erwarteten Solarstrom", price: "Mit einem niedrigeren Tarif", warmer: "Mit wärmerer Außenluft", schedule: "Üblicher Zeitplan", reserve: "Zum Schutz der Reserve", fallback: "Rückfall auf den üblichen Zeitplan" },
       },
       w: {
+        firstDraw: "Erste Entnahme", weekTargets: "Nächste 7 Tage · geschätzte Sollwerte", reheatTime: "Aufheizen", weekTarget: "Ziel", weekCheck: "Jeder Start wird erneut geprüft. Bei Zeitplan gelten die Daikin-Einstellungen.",
         sched: "Warmwasser-Zeitplan", sched_from: "Aus Daikin Onecta gelesen: „{name}“", sched_ro: "am Gerät nur lesbar",
         sched_none: "Kein Warmwasser-Zeitplan aus Onecta gelesen. Mit installiertem Daikin Onecta erscheint er hier; bis dahin werden die Aufheizzeiten aus den Takten gelernt.",
         sched_learned: "Kein Onecta-Zeitplan gelesen: Die Aufheizzeiten werden aus den Warmwassertakten gelernt.",

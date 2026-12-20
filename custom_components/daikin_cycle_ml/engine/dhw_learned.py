@@ -1,4 +1,4 @@
-"""One reversible DHW window, comparing equal comfort across start times."""
+"""Rolling weekly DHW targets with one reversible live window."""
 from __future__ import annotations
 
 import datetime as dt
@@ -16,16 +16,53 @@ HOUR = 3600
 num = comfort._num
 
 
-def _starts(now: float, zone: dt.tzinfo, schedule: Mapping[str, Any]) -> list[float]:
+def _starts(now: float, end: float, zone: dt.tzinfo, schedule: Mapping[str, Any]) -> list[float]:
     """Resolve real local start times, including the next day's first reheat."""
     starts = set()
-    for day in comfort._date_range(now, now + 48 * HOUR, zone):
+    for day in comfort._date_range(now, end, zone):
         for row in schedule["reheats"]:
             if row["weekday"] in ("daily", schedule_model.WEEKDAYS[day.weekday()]):
                 stamp = comfort._civil(day, row["time_s"], zone)
-                if stamp is not None and now <= stamp <= now + 48 * HOUR:
+                if stamp is not None and now <= stamp <= end:
                     starts.add(stamp)
     return sorted(starts)
+
+
+def _target(needed: float, reserve: float, cap: float, loss: float, hours: float) -> float:
+    required = (needed + reserve + loss * cap * hours) / (cap * comfort.USABLE_SHARE)
+    return max(advice.MIN_TANK_C, math.ceil(comfort.MIN_USE_C + required))
+
+
+def _week(anchor: float, zone: dt.tzinfo, schedule: Mapping[str, Any], profile: Mapping[str, Any],
+          cap: float, loss: float, maximum: float) -> list[dict[str, Any]]:
+    """One local week of reheat obligations. None keeps the original Daikin block.
+
+    Compute across midnight and the week boundary, including the first
+    following start as a delimiter. Future rows never authorize a write.
+    """
+    end = (dt.datetime.fromtimestamp(anchor, zone) + dt.timedelta(days=7)).timestamp()
+    starts = _starts(anchor, end + 25 * HOUR, zone, schedule)
+    result: list[dict[str, Any]] = []
+    for index, start in enumerate(starts):
+        if start >= end:
+            break
+        until = starts[index + 1] if index + 1 < len(starts) else None
+        local = dt.datetime.fromtimestamp(start, zone)
+        row: dict[str, Any] = dict(reheat_ts=start, until_ts=until, target_c=None,
+                                   reheat_day=schedule_model.WEEKDAYS[local.weekday()], reheat=local.strftime("%H:%M"))
+        result.append(row)
+        if until is None or until - start > 25 * HOUR or not comfort.hygiene_clear(schedule, start, start + HOUR, zone):
+            continue
+        pattern = comfort._draws(start, until, zone, profile)
+        if not pattern or not pattern[0] or pattern[0][0][0] < start + HOUR:
+            continue
+        draws = pattern[0]
+        needed = sum(used for _, used in draws)
+        reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed)
+        target = _target(needed, reserve, cap, loss, (until - start) / HOUR)
+        if target <= min(60, maximum):
+            row.update(target_c=target, draw_ts=draws[0][0], demand_kwh=needed, reserve_kwh=reserve)
+    return result
 
 
 def _cost(start: float, energy: float, prices: Sequence[Mapping[str, Any]],
@@ -44,7 +81,8 @@ def _cost(start: float, energy: float, prices: Sequence[Mapping[str, Any]],
 
 def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Mapping[str, Any],
            schedule: Mapping[str, Any], forecast: Mapping[str, Any], prices: Sequence[Mapping[str, Any]],
-           spare: Mapping[float, float], previous: Mapping[str, Any], export_rate: float | None = None) -> dict[str, Any] | None:
+           spare: Mapping[float, float], previous: Mapping[str, Any], week: list[dict[str, Any]] | None = None,
+           export_rate: float | None = None) -> dict[str, Any] | None:
     """Compare native time and earlier hours before the next routine draw."""
     plan = water["comfort_plan"]
     current = schedule.get("current") or {}
@@ -68,32 +106,34 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
     # hour using current observations. Once running, only allow matching
     # readback to maintain an existing journal entry.
     anchor = now
+    hold = False
     if (previous and previous["start_ts"] <= now < previous["end_ts"]
             and previous["schedule"] == schedule["reheats"] and previous["target_c"] <= maximum
             and 0 <= now - previous["as_of"] <= 120):
         if (previous.get("hold_only") or plan.get("heating") is not False
                 or plan.get("status") != "enough" or now - previous["start_ts"] > 120):
-            return {**previous, "as_of": now, "hold_only": True, "later_block": None}
-        anchor = previous["start_ts"]
-    if plan.get("status") != "enough" or plan.get("heating") is not False:
+            hold = True
+        else:
+            anchor = previous["start_ts"]
+    cap = advice.kwh_per_k(water["litres"])
+    rows = _week(anchor, zone, schedule, profile, cap, loss, maximum)
+    if week is not None:
+        week.extend(rows)
+    if hold:
+        return {**previous, "as_of": now, "hold_only": True, "later_block": None}
+    if (plan.get("status") != "enough" or plan.get("heating") is not False
+            or not rows or rows[0]["target_c"] is None):
         return None
-    starts = _starts(anchor, zone, schedule)
-    if len(starts) < 2 or starts[0] > now + 24 * HOUR or starts[1] > starts[0] + 25 * HOUR:
+    first = rows[0]
+    native, until = first["reheat_ts"], first["until_ts"]
+    if native > now + 24 * HOUR or not comfort.hygiene_clear(schedule, now, native + HOUR, zone):
         return None
-    native, until = starts[:2]
-    if not comfort.hygiene_clear(schedule, now, native + HOUR, zone):
-        return None
-    pattern = comfort._draws(now, until, zone, profile)
+    pattern = comfort._draws(now, native, zone, profile)
     if pattern is None:
         return None
     draws = pattern[0]
-    demand = [(at, used) for at, used in draws if at >= native]
-    if not demand or demand[0][0] < native + HOUR:
-        return None
-    cap = advice.kwh_per_k(water["litres"])
-    before = sum(used for at, used in draws if at < native)
-    needed = sum(used for _, used in demand)
-    reserve = max(comfort.BUFFER_KWH, advice.RESERVE * needed)
+    before = sum(used for _, used in draws)
+    needed, reserve = first["demand_kwh"], first["reserve_kwh"]
     options: list[dict[str, Any]] = []
     for start in [native, *range(math.ceil(anchor / HOUR) * HOUR, int(native - HOUR) + 1, HOUR)]:
         if start != native and any(start <= at < native for at, _ in draws):
@@ -102,8 +142,7 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
         if outdoor is None or not model["t_min"] <= outdoor <= model["t_max"]:
             continue
         cop = schedule_model.cop_at(model, outdoor)
-        required = (needed + reserve + loss * cap * (until - start) / HOUR) / (cap * comfort.USABLE_SHARE)
-        target = max(advice.MIN_TANK_C, math.ceil(comfort.MIN_USE_C + required))
+        target = first["target_c"] if start == native else _target(needed, reserve, cap, loss, (until - start) / HOUR)
         heat = cap * (target - temp + loss * max(0, start - now) / HOUR) + before
         if not (1 <= cop <= 8 and target <= min(60, maximum) and 0 < heat <= power):
             continue
@@ -126,10 +165,9 @@ def choose(*, now: float, zone: dt.tzinfo, water: Mapping[str, Any], profile: Ma
     best = min(eligible, key=lambda x: (x["cost"], x["estimated_kwh"]))
     reason = "schedule" if best is base else "solar" if best["solar_kwh"] > base["solar_kwh"] else (
         "cop" if best["estimated_kwh"] < base["estimated_kwh"] else "price")
-    local = dt.datetime.fromtimestamp(native, zone)
-    return {**best, "reheat_day": schedule_model.WEEKDAYS[local.weekday()], "reheat": local.strftime("%H:%M"),
+    return {**best, "reheat_day": first["reheat_day"], "reheat": first["reheat"],
             "as_of": now, "reason": reason, "schedule": schedule["reheats"],
-            "reheat_ts": native, "draw_ts": demand[0][0], "demand_kwh": round(needed, 2),
+            "reheat_ts": native, "draw_ts": first["draw_ts"], "demand_kwh": round(needed, 2),
             "reserve_kwh": round(reserve, 2), "compared": len(options),
             "saving_kwh": round(base["estimated_kwh"] - best["estimated_kwh"], 3),
             "saving_cost": None if base["cost"] is None else round(base["cost"] - best["cost"], 3)}

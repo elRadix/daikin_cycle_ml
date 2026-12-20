@@ -68,7 +68,12 @@ CHECK = r"""
   for (const lang of ["en", "nl", "fr", "it"]) {
     result[lang] = {
       normal: model(lang, mk()),
-      learned: model(lang, mk({learned_window: {as_of: now, start_ts: now + 3600, target_c: 51,
+      learned: model(lang, mk({learned_week: [
+        {reheat_ts:now+5400,draw_ts:now+7200,target_c:50},
+        {reheat_ts:now+90000,draw_ts:now+97200,target_c:54,reheat_day:"monday",reheat:"15:00"},
+        {reheat_ts:now+176400,target_c:null},
+        {reheat_ts:now+262800,target_c:59}],
+        learned_window: {reheat_ts:now+5400, as_of: now, start_ts: now + 3600, target_c: 51,
         reheat_day:"monday", reheat:"05:00", later_block: {start_ts: now + 5400, target_c: 52}, reason: "cop", draw_ts: now + 7200, demand_kwh: 1.5, reserve_kwh: 1, compared: 3,
         solar_kwh: 0.4, estimated_kwh: 0.6, cop: 3.2}}), {renderTarget:true, weekly:true}),
       laterFold: model(lang, mk({next:{start_ts:now+5400,target_c:null,reason:"price"}})),
@@ -158,7 +163,12 @@ def _assert_output(result):
     for lang, v in result.items():
         # A 230 L tank and 1.2 kWh draw used to show 46 °C beside the 51 °C live target.
         html = v["learned"]["html"]
-        assert "<td>51 °C</td>" in html and "<td>48 °C</td>" in html and "<td>46 °C</td>" not in html
+        outlook = html.split('data-hw-disclosure="reheats"', 1)[1].split("</details>", 1)[0]
+        assert "51 °C" in outlook and "54 °C" in outlook and "50 °C" not in outlook
+        assert "59 °C" not in outlook and "undefined" not in outlook and outlook.count("<tr>") == 5
+        draws = html.split('data-hw-disclosure="weekly"', 1)[1].split("</details>", 1)[0]
+        assert "<td>51 °C</td>" in draws and "<td>54 °C</td>" in draws
+        assert "<td>46 °C</td>" not in draws and "<td>48 °C</td>" not in draws
         assert "Onecta" in v["learned"]["html"] and "52 °C" in v["learned"]["html"]
         assert v["learned"]["target"] == 51 and "COP" in v["learned"]["html"]
         assert ("1.5 kWh" if lang == "en" else "1,5 kWh") in v["learned"]["html"]
@@ -284,6 +294,8 @@ const assert = require("node:assert/strict");
       const planId = "sensor.test_plan", waterId = "sensor.test_water";
       const flags = {status:"enough", estimated:true, mode:"advice", reason:"reserve_sufficient",
         as_of:now-10, tank_sample_ts:now-20, until_ts:now+3600, heating:false,
+        learned_week:Array.from({length:7},(_,i)=>({reheat_ts:now+3600+i*86400,
+          draw_ts:now+10800+i*86400,target_c:i===4 ? null : i<5 ? 50 : 53})),
         tank_c:47.3, reserve_level:mobile ? "high" : "medium",
         next:{start_ts:now+3600,target_c:49.5,reason:"warmer"},
         scheduled_reheat:{as_of:now-5200,start_ts:now+24*3600,target_c:52}};
@@ -294,7 +306,7 @@ const assert = require("node:assert/strict");
             tank:[{ts:now-4*3600,v:52},{ts:now-3*3600,v:49},{ts:now-3600,v:45},{ts:now-20,v:47}],
             actions:[{kind:"dhw_reheat",start:now+3600,end:now+5400}],
             tank_plan:[{ts:now,v:47},{ts:now+1800,v:45},{ts:now+3600,v:51}]}},
-          [waterId]:{state:"2.4",last_updated:NOW,attributes:{tank_c:47, draws_today:2,standing_loss_kwh_day:1.1,
+          [waterId]:{state:"2.4",last_updated:NOW,attributes:{tank_c:47, hp_max_tank_c:56, profile:{ready:true,weekdays:{}}, draws_today:2,standing_loss_kwh_day:1.1,
             draws:[{onset_ts:now-10800,kwh:.8},{onset_ts:now-3600,kwh:1.6}],comfort_plan:flags}}
         },
         entities:{[planId]:{platform:"daikin_cycle_ml",translation_key:"plan",device_id:"hp"},
@@ -443,6 +455,16 @@ const assert = require("node:assert/strict");
     else { await more.focus(); await page.keyboard.press("Space"); }
     assert.ok(await card.locator(".hw-details").evaluate(el=>el.open));
     assert.match(await card.locator(".hw-week").innerText(), mobile ? /weekly pattern/i : /profil|hebdomadaire/i);
+    const outlook = card.locator('[data-hw-disclosure="reheats"]');
+    await outlook.locator("summary").click();
+    assert.equal(await outlook.locator("tbody tr").count(),7);
+    assert.match(await outlook.innerText(), /53 °C/);
+    assert.ok(await outlook.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
+    if (cfg.shots) {
+      fs.mkdirSync(cfg.shots,{recursive:true});
+      await outlook.screenshot({path:path.join(cfg.shots,mobile?"week-mobile.png":"week-desktop.png")});
+    }
+    await outlook.locator("summary").click();
     const forecast = card.locator('.hw-temperature svg path[stroke-dasharray]');
     const measured = card.locator('.hw-temperature .tank-recorded');
     assert.equal(await forecast.count(),1);
@@ -492,8 +514,10 @@ const assert = require("node:assert/strict");
       await page.evaluate(() => window.setReserve("high",60));
       assert.match(await readout.textContent(), /60[.,]0 °C/);
       await card.screenshot({path:path.join(cfg.shots,"hot-water-hot-" + shape + ".png")});
+      await page.evaluate(() => window.setReserve("high",47.3));
     }
     await page.clock.fastForward(302000);
+    assert.equal(await outlook.count(),0);
     assert.equal(await card.locator(".hw-tank.heating").count(),0);
     assert.equal(await readout.textContent(), mobile ? "47.3 °C" : "47,3 °C");
     assert.match(await tank.getAttribute("class"), /historical/);

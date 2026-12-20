@@ -65,3 +65,52 @@ The controller checks the active Onecta schedule again before moving a block. Sw
 A previously planned solar hour can still qualify during the first 120 seconds. Only the remaining fraction of a full-hour forecast counts. Freshness, battery and tariff checks still apply.
 
 When P1/P2 reports an enabled disinfection timer, learned planning protects the reported interval plus one hour before and two hours after. If the operation day is unknown the check applies every day. Missing start or duration blocks optimization. An explicitly disabled timer still requires a recent recorded tank temperature of at least 60 °C within the existing eight-day observation window. That reading alone cannot confirm a completed disinfection cycle. Native device clearance remains mandatory. The controller never changes the disinfection settings.
+
+## Seven-day control
+
+**English** — In **Planner & Control → Hot water → Weekly pattern**, open **Next 7 days**.
+Each row pairs a scheduled reheat with the first expected draw. Its target covers
+all recurring draws until the following reheat, including across midnight and
+the Sunday–Monday boundary. The calculation uses measured standing losses,
+80% usable capacity and a reserve of at least 1 kWh or 20% of demand, whichever
+is greater. A **Schedule** row leaves that block to Daikin. For example, there
+may be too few observations, a disinfection window or insufficient capacity.
+The estimates roll forward with each refresh. Only the next eligible start
+is priced against current weather, tariffs and surplus solar.
+
+For an authorized native **Learned** profile in **Act**, each eligible window
+runs automatically and the controller verifies changes and returns. **Ask**
+still requires approval. The forecast itself gives no permission to write.
+No permanent weekly program is uploaded. An active, verified Daikin schedule
+provides the baseline. Missing telemetry, holidays, conflicting ownership or
+a failed device check can leave the pump on that baseline. A missed window
+does not authorize a catch-up command. Check the recovery notice and actual
+device state after failed confirmation.
+
+For public testing use **Off** or **Advise**. Compare the table with the
+tank history and confirm the model, cylinder volume and local schedule.
+Automatic runs have been tested with simulated devices. Actual comfort,
+disinfection, backup heater use, restoration and savings need field checks.
+
+**Nederlands** — Open **Warm water → Weekpatroon → Komende 7 dagen**. Elke
+rij toont de opwarming, de eerste verwachte afname en de geschatte temperatuur
+tot de volgende opwarming. Bij **Schema** blijft Daikin aan zet. Alleen een
+apart vrijgegeven regeling kan automatisch bijsturen. Controleer eerst in
+de adviesstand of het verbruik en de reserve kloppen.
+
+**Français** — Dans le profil hebdomadaire, ouvrez **7 prochains jours**.
+Chaque ligne associe la chauffe au premier puisage prévu et à une température
+estimée jusqu’à la chauffe suivante. **Programme** laisse la priorité à Daikin.
+Vérifiez en mode conseil la réserve et la consommation. La commande automatique
+nécessite une autorisation distincte.
+
+**Italiano** — Apri **Prossimi 7 giorni** nel profilo settimanale. Ogni riga
+mostra il riscaldamento, il primo prelievo previsto e la temperatura stimata
+fino al ciclo successivo. **Programma** lascia il controllo a Daikin. Verifica
+prima la riserva in modalità consiglio. Il controllo automatico richiede
+un’autorizzazione separata.
+
+**Deutsch** — Öffne **Nächste 7 Tage** im Wochenprofil. Jede Zeile zeigt die
+Aufheizung, die erste erwartete Entnahme und den geschätzten Sollwert bis zur
+nächsten Aufheizung. Bei **Zeitplan** hat Daikin Vorrang. Prüfe die Reserve
+zuerst im Beratungsmodus. Die Automatik erfordert eine separate Freigabe.
