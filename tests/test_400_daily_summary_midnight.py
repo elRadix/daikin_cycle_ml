@@ -294,3 +294,15 @@ def test_cards_use_events_by_day(card, tab, must_change):
     assert old == empty          # older backend without events: unchanged
     if must_change:
         assert new != old        # real events reach the Events tab
+
+@pytest.mark.parametrize("recorded", [True, -1, 1.5, "1", None, 0, 2])
+async def test_1446_daily_cards_preserve_explicit_count_only(tmp_path, recorded):
+    db = await _mk_db(tmp_path)
+    try:
+        await db.async_set_model_state(f"runtime_acc.{D1}", {"defrost_count": recorded})
+        observed = await db.async_runtime_events_by_day(preserve_unknown_defrost=True)
+        assert observed[D1]["defrost_events"] == (
+            recorded if type(recorded) is int and recorded >= 0 else None
+        )
+    finally:
+        await _close(db)

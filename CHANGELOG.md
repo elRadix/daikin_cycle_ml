@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Show observed defrost starts on their actual dates in daily dashboards;
+  a heating run crossing midnight no longer adds a duplicate. Missing
+  observations are not replaced with the run's defrost flag (#1446).
+
 - Do not count the same observed defrost again at midnight or after a short Home Assistant restart, including one that crosses midnight. Unobserved gaps are not backfilled (#1443).
 - The Efficiency card no longer treats a changed supply or return temperature as a new hydraulic measurement while the source reuses its previous timestamp. Flow warnings supported by a separate fresh reading are unchanged (#1173).
 - Time ESPAltherma outages with the monotonic clock so a clock correction

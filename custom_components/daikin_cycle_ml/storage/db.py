@@ -2929,11 +2929,14 @@ class CycleDB:
             return None
         return float(row[0])
 
-    async def async_runtime_events_by_day(self) -> dict[str, dict[str, Any]]:
+    async def async_runtime_events_by_day(
+        self, *, preserve_unknown_defrost: bool = False,
+    ) -> dict[str, dict[str, Any]]:
         """#400: per-day BUH minutes + defrost events from runtime_acc.<day>.
 
         These are the same accumulators the live *Today* sensors use, so
-        per-day event charts match the Today block.
+        per-day event charts match the Today block. Card readers may opt in
+        to retaining unknown counts; alert consumers keep their legacy shape.
         """
         conn = self._require()
         async with conn.execute(
@@ -2957,12 +2960,21 @@ class CycleDB:
                 buh_s = max(vals) if vals else 0.0
             dfr = v.get("defrost_count")
             bd = v.get("buh_defrost_s")
+            if preserve_unknown_defrost:
+                # The runtime writer records an integer. A missing or malformed
+                # legacy value is not proof of zero observed starts.
+                defrost_events = (
+                    dfr if isinstance(dfr, int) and not isinstance(dfr, bool) and dfr >= 0
+                    else None
+                )
+            else:
+                defrost_events = int(dfr) if isinstance(dfr, (int, float)) else 0
             out[day] = {
                 "buh_min": round(float(buh_s) / 60.0, 1),
                 # BUH during a defrost and its recovery (absent before it was kept)
                 "buh_defrost_min": round(min(float(bd), float(buh_s)) / 60.0, 1)
                 if isinstance(bd, (int, float)) else 0.0,
-                "defrost_events": int(dfr) if isinstance(dfr, (int, float)) else 0,
+                "defrost_events": defrost_events,
             }
         return out
 

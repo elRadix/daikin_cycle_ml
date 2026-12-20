@@ -65,6 +65,9 @@ for (const [name, blocks] of Object.entries(D.cards)) {
     try {
       const o = fn.call({ _config: {} }, hass, D.states, undefined, hass.user, D.vars[name] || {},
                         (s, ...v) => s.map((x, i) => x + (i < v.length ? v[i] : '')).join(''), {});
+      if (D.capture_popups && name === 'pattern-analysis' && ctx.window.__paRegistry) {
+        return Object.values(ctx.window.__paRegistry);
+      }
       return typeof o === 'string' ? o : JSON.stringify(o);
     } catch (e) { return 'THROW: ' + e.message; }
   });
@@ -101,7 +104,10 @@ def _variables() -> dict[str, dict]:
     return {c.parent.name: yaml.safe_load(c.read_text(encoding="utf-8"))["cards"][0]["variables"] for c in CARDS}
 
 
-def _render(dump: dict, lang: str, dark: bool = False, states: dict | None = None) -> dict[str, list[str]]:
+def _render(
+    dump: dict, lang: str, dark: bool = False, states: dict | None = None,
+    *, capture_popups: bool = False,
+) -> dict[str, list]:
     cards = {
         c.parent.name: re.findall(r"\[\[\[(.*?)\]\]\]", c.read_text(encoding="utf-8"), re.S)
         for c in CARDS
@@ -109,7 +115,8 @@ def _render(dump: dict, lang: str, dark: bool = False, states: dict | None = Non
     loc = _localized(dump, lang)
     if states is not None:
         loc["states"] = states
-    payload = {**loc, "lang": lang, "dark": dark, "cards": cards, "vars": _variables()}
+    payload = {**loc, "lang": lang, "dark": dark, "cards": cards, "vars": _variables(),
+               "capture_popups": capture_popups}
     proc = subprocess.run(
         ["node", "-e", RUNNER], input=json.dumps(payload), capture_output=True,
         text=True, timeout=120, check=False,
@@ -210,11 +217,11 @@ def test_event_charts_use_events_by_day(rendered):
     per_cycle: dict[str, int] = {}
     for d in summary["days"]:
         per_cycle[d["day"]] = per_cycle.get(d["day"], 0) + d["defrost"]
-    events = {d: summary["events_by_day"].get(d, {}).get("defrost_events", 0) for d in per_cycle}
+    events = {d: row.get("defrost_events") for d, row in summary["events_by_day"].items()}
     # today: 4 defrost events, but only 3 cycles started today had one
-    assert any(events[d] > per_cycle[d] for d in per_cycle)
-    expected = sum(max(per_cycle[d], events[d]) for d in per_cycle)
-    assert expected != sum(per_cycle.values())
+    assert any((events.get(d) or 0) > per_cycle[d] for d in per_cycle)
+    expected = sum(n for n in events.values() if n is not None)
+    assert expected != sum(max(per_cycle[d], events.get(d) or 0) for d in per_cycle)
     text = _card_text(rendered, "en", "daily-summary")
     assert f"{expected} Defrost" in text
 

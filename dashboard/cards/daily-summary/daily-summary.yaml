@@ -416,6 +416,8 @@ cards:
             var oldestDay = attr(SUMMARY, 'oldest_day', null);
             var rawDays = attr(SUMMARY, 'days', []);
             var totals = attr(SUMMARY, 'totals_by_mode', {});
+            if (!Array.isArray(rawDays)) rawDays = [];
+            var EVENTS_BY_DAY = attr(SUMMARY, 'events_by_day', {}) || {};
 
             /* HP specs (for hero only) */
             var specModel = attr(SPECS, 'model', null);
@@ -426,13 +428,22 @@ cards:
                GROUP BY DATE
                ============================================================ */
             var byDate = {};
+            // #1446: A run's defrost flag refers to its start day, not the event day.
+            var observedDefrost = function(event){
+              var n = event && event.defrost_events;
+              return Number.isSafeInteger(n) && n >= 0 ? n : null;
+            };
+            var runDays = new Set(rawDays.filter(function(row){ return row && row.day; }).map(function(row){ return row.day; }));
+            rawDays = rawDays.concat(Object.keys(EVENTS_BY_DAY).filter(function(day){
+              return !runDays.has(day) && /^\d{4}-\d{2}-\d{2}$/.test(day) && observedDefrost(EVENTS_BY_DAY[day]) > 0;
+            }).map(function(day){ return {day:day, eventsOnly:true}; }));
             for(var ri = 0; ri < rawDays.length; ri++){
               var rd = rawDays[ri];
               var dayKey = rd.day;
               if(!dayKey) continue;
               if(!byDate[dayKey]){
                 byDate[dayKey] = {
-                  day: dayKey, cycles: 0, dur_min: 0, dur_max: 0,
+                  day: dayKey, eventsOnly:!!rd.eventsOnly, cycles: 0, dur_min: 0, dur_max: 0,
                   quality_sum: 0, quality_n: 0,
                   buh: 0, defrost: 0,
                   modes: { heating:{cycles:0,dur:0}, dhw:{cycles:0,dur:0}, cooling:{cycles:0,dur:0} }
@@ -453,24 +464,19 @@ cards:
                 }
               }
               e.buh += (rd.buh || 0);
-              e.defrost += (rd.defrost || 0);
               var mkey = rd.mode || 'unknown';
               if(e.modes[mkey]){
                 e.modes[mkey].cycles += (rd.cycles || 0);
                 e.modes[mkey].dur += (rd.dur_min || 0);
               }
             }
-            /* #427: real per-day defrost events / BUH use (runtime_acc, #400),
-               the same source as the Today block; cycle counts stay the fallback */
-            var _evByDay = {};
-            try { _evByDay = (states[SUMMARY] && states[SUMMARY].attributes && states[SUMMARY].attributes.events_by_day) || {}; } catch (e) {}
-            var daysArr = Object.keys(byDate).map(function(k){
+            var eventDays = Object.keys(byDate).map(function(k){
               var e = byDate[k];
               e.quality_avg = e.quality_n > 0 ? e.quality_sum / e.quality_n : null;
               e.quality_w = e.quality_n;
-              var evD = _evByDay[e.day];
+              var evD = EVENTS_BY_DAY[e.day];
+              e.defrost = observedDefrost(evD);
               if (evD) {
-                if (hasV(evD.defrost_events) && parseFloat(evD.defrost_events) > e.defrost) e.defrost = parseFloat(evD.defrost_events);
                 if (hasV(evD.buh_min) && parseFloat(evD.buh_min) > 0 && e.buh < 1) e.buh = 1;
               }
               return e;
@@ -479,6 +485,7 @@ cards:
             /* ============================================================
                TOTALS
                ============================================================ */
+            var daysArr = eventDays.filter(function(d){ return !d.eventsOnly; });
             var heating = totals.heating || {days:0, cycles:0, dur_min:0, buh:0, defrost:0};
             var dhw = totals.dhw || {days:0, cycles:0, dur_min:0, buh:0, defrost:0};
             var cooling = totals.cooling || {days:0, cycles:0, dur_min:0, buh:0, defrost:0};
@@ -493,8 +500,8 @@ cards:
             };
             var avgQuality = qWAvg(daysArr);
             var totalHours = daysArr.reduce(function(a,d){ return a + d.dur_min; }, 0) / 60;
-            var totalBuh = daysArr.reduce(function(a,d){ return a + d.buh; }, 0);
-            var totalDefrost = daysArr.reduce(function(a,d){ return a + d.defrost; }, 0);
+            var totalBuh = eventDays.reduce(function(a,d){ return a + d.buh; }, 0);
+            var totalDefrost = eventDays.reduce(function(a,d){ return a + d.defrost; }, 0);
             var qColorAll = qColor(avgQuality);
 
             var hasCooling = (cooling.cycles > 0);
@@ -528,9 +535,10 @@ cards:
             var avgCycleDur = totalCycles > 0 ? (totalHours * 60) / totalCycles : null;
             /* #569: per day, not per cycle: with runs of almost 24 h a
                per-cycle share (BUH 78 %, defrost 178 %) looked alarming */
-            var evDays = daysArr.length;
+            var evDays = eventDays.length;
             var buhPerDay = evDays > 0 ? totalBuh / evDays : null;
-            var defrostPerDay = evDays > 0 ? totalDefrost / evDays : null;
+            var observedDefrostDays = eventDays.filter(function(d){ return d.defrost !== null; }).length;
+            var defrostPerDay = observedDefrostDays > 0 ? totalDefrost / observedDefrostDays : null;
 
             var half = Math.floor(daysArr.length / 2);
             var avgQ = qWAvg;
@@ -858,7 +866,7 @@ cards:
             var stPadL = Math.max(56, 26 + 24);
             var stPadR = 12;
             var stPlotW = stW - stPadL - stPadR;
-            var stSlot = stPlotW / Math.max(1, numDays);
+            var stSlot = stPlotW / Math.max(1, eventDays.length);
             var stRowH = 24;
             var stPadT = 8;
             var stPadB = showDateLabel ? 32 : 20;
@@ -880,8 +888,8 @@ cards:
                 strip += '<rect x="'+stPadL+'" y="'+ry2+'" width="'+stPlotW+'" height="20" rx="4" fill="'+CBG.defrost+'"/>';
                 strip += '<text x="'+(stPadL-6)+'" y="'+(ry2+14)+'" text-anchor="end" font-family="ui-monospace,monospace" font-size="10" font-weight="900" fill="'+C.defrost+'">❄️ '+t('legend_defrost')+'</text>';
               }
-              for(var si = 0; si < daysArr.length; si++){
-                var sd = daysArr[si];
+              for(var si = 0; si < eventDays.length; si++){
+                var sd = eventDays[si];
                 var xc = stPadL + si * stSlot + stSlot/2;
                 var badgeW = Math.min(stSlot * 0.5, 26);
                 var badgeFontSize = badgeW < 14 ? 8 : (badgeW < 20 ? 9 : 10);
@@ -902,7 +910,7 @@ cards:
                     strip += '<rect x="'+(xc-badgeW/2)+'" y="'+yd+'" width="'+badgeW+'" height="20" rx="3" fill="'+C.defrost+'"><title>'+weekday(sd.day)+' '+fmtDay(sd.day)+' · '+sd.defrost+'× '+t('tooltip_defrost')+'</title></rect>';
                     strip += '<text x="'+xc+'" y="'+(yd+14)+'" text-anchor="middle" font-family="ui-monospace,monospace" font-size="'+badgeFontSize+'" font-weight="900" fill="white">'+sd.defrost+'</text>';
                   } else {
-                    strip += '<text x="'+xc+'" y="'+(yd+14)+'" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" font-weight="700" fill="rgba(25,118,210,0.25)">·</text>';
+                    strip += '<text x="'+xc+'" y="'+(yd+14)+'" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" font-weight="700" fill="rgba(25,118,210,0.25)">' + (sd.defrost === null ? '—' : '0') + '</text>';
                   }
                 }
                 if(si % labelEvery === 0){
@@ -1053,7 +1061,7 @@ cards:
             /* ===== EVENTS ===== */
             if(hasBuh || hasDefrost){
               r += '<div class="d-sec">';
-              r += '<div class="d-hdr"><span>⚡❄️ '+t('events_chart')+'</span><span>'+fmtBigNum(totalBuh)+' '+t('legend_buh')+' · '+fmtBigNum(totalDefrost)+' '+t('legend_defrost')+'</span></div>';
+              r += '<div class="d-hdr"><span>⚡❄️ '+t('events_chart')+'</span><span>'+fmtBigNum(totalBuh)+' '+t('legend_buh')+' · '+(observedDefrostDays > 0 ? fmtBigNum(totalDefrost) : '—')+' '+t('legend_defrost')+'</span></div>';
               r += strip;
               var evChips = [];
               if(hasBuh) evChips.push({col:C.buh, bg:CBG.buh, label:'⚡ '+t('legend_buh')+' '+v1(buhPerDay)+t('per_day_short')});

@@ -13,12 +13,22 @@ import re
 import shutil
 import subprocess
 import unicodedata
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from tests.test_427_cards_live_states import FIXTURE, _localized
+from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
+from custom_components.daikin_cycle_ml.engine.defrost_limit import compute
+from custom_components.daikin_cycle_ml.sensor import _attrs_daily_summary_recent
+from tests.test_400_daily_summary_midnight import _ins, _mk_db
+from tests.test_427_cards_live_states import FIXTURE, _localized, _render
 from tests.test_436_quality_consistency import DAYS_436
+from tests.test_defrost_count_continuity import _sample
+from tests.test_v2_counters_e2e import _bare_counter_coord
+from tests.test_v171_daily_summary_recent import _make_coord
 
 ROOT = Path(__file__).resolve().parent.parent
 CARD = ROOT / "custom_components/daikin_cycle_ml/frontend/daikin-daily-summary-card.js"
@@ -45,6 +55,7 @@ for (const [name, c] of Object.entries(D.cases)) {
   const r = { ids: m.ids, lang: m.lang, ok: m.ok, days: m.allDays.length, html: {} };
   const days = m.allDays.slice(-(c.config && c.config.window || 7));
   r.stats = K.periodStats(days);
+  r.defrostsByDay = days.map((d) => [d.day, d.defrosts]);
   r.stats.best = r.stats.best && r.stats.best.day; r.stats.worst = r.stats.worst && r.stats.worst.day;
   r.dayq = days.map((d) => [d.day, d.quality === null ? null : Math.round(d.quality), d.runs, d.avg_run]);
   for (const tab of K.TABS) {
@@ -361,3 +372,97 @@ def test_daily_quality_does_not_rank_days_across_scoring_versions():
     assert "Scoring rules changed" in result["html"]["overview"]
     assert [r["quality_version"] for r in made["days"]] == [2, 0, 3, 2]
     assert made["days"][0]["quality_run_version"] == 3
+
+def test_1446_counts_observed_starts_without_borrowing_run_flags():
+    case = _fixture("en")
+    attrs = case["states"]["sensor.daikin_cycle_ml_daily_summary_recent"]["attributes"]
+    attrs["days"] = [
+        {"day": "2026-11-17", "mode": "heating", "cycles": 1, "defrost": 1},
+        {"day": "2026-11-18", "mode": "heating", "cycles": 0, "defrost": 0},
+        {"day": "2026-11-19", "mode": "heating", "cycles": 1, "defrost": 1},
+    ]
+    attrs["events_by_day"] = {
+        "2026-11-17": {"defrost_events": 0},
+        "2026-11-18": {"defrost_events": 1},
+        "2026-11-19": {"defrost_events": None},
+    }
+    result = _run({"overnight": case})["cases"]["overnight"]
+    assert result["defrostsByDay"] == [["2026-11-17", 0], ["2026-11-18", 1], ["2026-11-19", None]]
+    assert result["stats"]["defrosts"] == 1
+
+async def test_1446_overnight_rollup_published_to_native_and_yaml_cards(tmp_path, monkeypatch):
+    before, after = "2026-12-19", "2026-12-20"
+    zone = ZoneInfo("Europe/Brussels")
+    midnight = datetime(2026, 12, 20, tzinfo=zone).timestamp()
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.time.time", lambda: midnight + 14000)
+    db = await _mk_db(tmp_path)
+    db.report_tz = zone
+    try:
+        # Use the real runtime edge tracker and persistence, with one long
+        # run that started on the previous date and has one later defrost.
+        source = _bare_counter_coord()
+        source.db = db
+        source.hass = SimpleNamespace(states={}, config=SimpleNamespace(time_zone=str(zone)))
+        source._last_runtime_tick_ts = midnight - 90
+        _sample(source, False, midnight - 60)
+        await source._persist_runtime_acc()
+        _sample(source, False, midnight)
+        _sample(source, True, midnight + 30)
+        _sample(source, False, midnight + 60)
+        await source._persist_runtime_acc()
+        await _ins(db, midnight - 3600, midnight + 10800, defrost_used=1)
+        await db.async_rollup_day(before)
+        await db.async_rollup_day(after)
+
+        coord = _make_coord()
+        coord.db = db
+        coord.hass = source.hass
+        await coord._refresh_daily_summary_recent()
+        attrs = _attrs_daily_summary_recent(DataSnapshot(), coord)
+        assert {r["day"]: r["defrost"] for r in attrs["days"]} == {before: 1, after: 0}
+        assert [attrs["events_by_day"][day]["defrost_events"] for day in (before, after)] == [0, 1]
+        assert compute(
+            await db.async_daily_summary(days=36500), await db.async_runtime_events_by_day(),
+            [], cutoff_day=before, last_day=after,
+        )["events_7d"] == 1
+        case = _fixture("en")
+        case["now"] = after + "T14:15:00+01:00"
+        case["hassConfig"] = {"time_zone": str(zone)}
+        case["states"]["sensor.daikin_cycle_ml_daily_summary_recent"]["attributes"] = attrs
+        result = _run({"overnight": case})["cases"]["overnight"]
+        assert result["defrostsByDay"] == [[before, 0], [after, 1]]
+        assert result["stats"]["defrosts"] == 1
+        assert "Observed defrosts 1" in _text(result["html"]["events"])
+
+        yaml = _render(case, "en", states=case["states"], capture_popups=True)
+        daily_html = " ".join(yaml["daily-summary"])
+        assert "19/12 · 1\u00d7 Defrost" not in daily_html
+        assert "20/12 · 1\u00d7 Defrost" in daily_html
+        tabbed = _text(" ".join(v for v in yaml["daily-summary-tabbed"] if isinstance(v, str)))
+        assert "Total defrost 1" in tabbed
+        # Pattern Analysis exposes historical counts in its day popups.
+        popups = [item for result in yaml["pattern-analysis"] if isinstance(result, list) for item in result]
+        assert {
+            date: {item["v"] for popup in popups if date in popup.get("title", "")
+                   for item in popup.get("items", []) if item.get("k") == "❄ Defrost"}
+            for date in ("19/12", "20/12")
+        } == {"19/12": {"0"}, "20/12": {"1"}}
+    finally:
+        await db.async_close()
+
+
+def test_1446_observed_only_date_does_not_make_a_cycle_day():
+    case = _fixture("en")
+    attrs = case["states"]["sensor.daikin_cycle_ml_daily_summary_recent"]["attributes"]
+    attrs["days"] = [{"day": "2026-11-17", "mode": "heating", "cycles": 1, "defrost": 1}]
+    attrs["events_by_day"] = {
+        "2026-11-17": {"defrost_events": 0},
+        "2026-11-18": {"defrost_events": 2},
+        "2026-11-19": {"defrost_events": 1.5},
+    }
+    result = _run({"overnight": case})["cases"]["overnight"]
+    assert result["defrostsByDay"] == [["2026-11-17", 0], ["2026-11-18", 2]]
+    assert result["stats"]["defrosts"] == 2 and result["stats"]["days"] == 1
+    assert "2026-11-18" in result["html"]["events"]
+    assert "2026-11-18" not in result["html"]["cycles"]
+    assert "Observed defrosts 2" in _text(result["html"]["overview"])

@@ -1,5 +1,12 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.5.8] - 2026-12-20
+
+### Fixed
+
+- Count observed defrost starts on their actual dates instead of reusing
+  a cross-midnight heating run's defrost flag (#1446).
+
 ## [1.5.7] - 2026-12-19
 
 ### Added

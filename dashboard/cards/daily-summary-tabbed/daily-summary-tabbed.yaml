@@ -577,6 +577,15 @@ cards:
             var specConfigured = attr(SPECS, 'configured', false);
 
             var byDate = {};
+            // #1446: A run's defrost flag refers to its start day, not the event day.
+            var observedDefrost = function(event){
+              var n = event && event.defrost_events;
+              return Number.isSafeInteger(n) && n >= 0 ? n : null;
+            };
+            var runDays = new Set(rawDays.filter(function(row){ return row && row.day; }).map(function(row){ return row.day; }));
+            rawDays = rawDays.concat(Object.keys(EVENTS_BY_DAY).filter(function(day){
+              return !runDays.has(day) && /^\d{4}-\d{2}-\d{2}$/.test(day) && observedDefrost(EVENTS_BY_DAY[day]) > 0;
+            }).map(function(day){ return {day:day, eventsOnly:true}; }));
             for(var ri = 0; ri < rawDays.length; ri++){
               var rd = rawDays[ri];
               var dayKey = rd.day;
@@ -606,7 +615,6 @@ cards:
                 }
               }
               de.buh += (rd.buh || 0);
-              de.defrost += (rd.defrost || 0);
               var mkey = rd.mode || 'unknown';
               if(de.modes[mkey]){
                 de.modes[mkey].cycles += (rd.cycles || 0);
@@ -622,7 +630,8 @@ cards:
               de.quality_avg = de.quality_weight > 0 ? de.quality_sum / de.quality_weight : null;
               de.dur_avg = de.runs > 0 ? de.dur_min / de.runs : 0; /* #436: runs on the day */
               var evD = EVENTS_BY_DAY[de.day]; /* #400: real per-day events (same source as Today block) */
-              if (evD) { if (hasV(evD.defrost_events) && evD.defrost_events > de.defrost) de.defrost = parseFloat(evD.defrost_events); if (hasV(evD.buh_min) && evD.buh_min > 0 && de.buh < 1) de.buh = 1; }
+              de.defrost = observedDefrost(evD);
+              if (evD && hasV(evD.buh_min) && evD.buh_min > 0 && de.buh < 1) de.buh = 1;
               return de;
             }).sort(function(a,b){ return a.day < b.day ? -1 : 1; });
 
@@ -647,7 +656,7 @@ cards:
                 { k:t('r_maxdur'),   v:fmtBigMin(d.dur_max), c:'var(--primary-text-color, #0D47A1)' },
                 { k:t('r_totaldur'), v:fmtBigMin(d.dur_min), c:'var(--primary-text-color, #0D47A1)' },
                 { k:t('r_buh'),      v:String(d.buh||0),     c:(d.buh>0?'#E65100':'var(--disabled-text-color, #94a3b8)') },
-                { k:t('r_defrost'),  v:String(d.defrost||0), c:(d.defrost>0?'#1976D2':'var(--disabled-text-color, #94a3b8)') }
+                { k:t('r_defrost'),  v:(d.defrost === null ? '—' : String(d.defrost)), c:(d.defrost>0?'#1976D2':'var(--disabled-text-color, #94a3b8)') }
               ];
               var modes = [];
               var mmap = { heating:{ic:'🔥', col:C.heating, nm:(LANG==='nl'?'Verwarming':(LANG==='de'?"Heizen":FR('Heating')))},
@@ -1326,9 +1335,9 @@ cards:
               rateSvg += '</svg>';
 
               var totB = sub.reduce(function(a,d){ return a+d.buh; }, 0);
-              var totD = sub.reduce(function(a,d){ return a+d.defrost; }, 0);
+              var totD = sub.reduce(function(a,d){ return d.defrost === null ? a : (a || 0) + d.defrost; }, null);
               var totC = sub.reduce(function(a,d){ return a+d.cycles; }, 0);
-              var avgRatio = totC > 0 ? ((totB + totD) / totC * 100) : 0;
+              var avgRatio = totD !== null && totC > 0 ? ((totB + totD) / totC * 100) : null;
               var lastDefStr = '—';
               if (defLast > 0){
                 var nowS = Date.now()/1000;
@@ -1339,8 +1348,8 @@ cards:
               }
               var stats = statStrip([
                 {l:t('r_totalbuh'), v:String(totB), c:C.buh},
-                {l:t('r_totaldef'), v:String(totD), c:C.defrost},
-                {l:t('r_avgratio'), v:vI(avgRatio)+'%', c:(avgRatio<=15?QGOOD:(avgRatio<=35?QMID:QLOW))},
+                {l:t('r_totaldef'), v:(totD === null ? '—' : String(totD)), c:C.defrost},
+                {l:t('r_avgratio'), v:(avgRatio === null ? '—' : vI(avgRatio)+'%'), c:(avgRatio<=15?QGOOD:(avgRatio<=35?QMID:QLOW))},
                 {l:t('r_lastdef'), v:lastDefStr, c:'var(--secondary-text-color, #546E7A)'}
               ]);
 
@@ -1360,8 +1369,9 @@ cards:
             };
 
             var buildView = function(winSize){
-              var sub = daysAll.slice(-winSize);
-              if (sub.length === 0) return '<div class="pa-view" data-win="'+winSize+'"><div class="pa-empty">⏳ '+t('no_data')+'</div></div>';
+              var eventSub = daysAll.slice(-winSize);
+              var sub = daysAll.filter(function(d){ return !d.eventsOnly; }).slice(-winSize);
+              if (eventSub.length === 0) return '<div class="pa-view" data-win="'+winSize+'"><div class="pa-empty">⏳ '+t('no_data')+'</div></div>';
 
               var h = '<div class="pa-view" data-win="'+winSize+'">';
 
@@ -1412,7 +1422,7 @@ cards:
               if (cfgShowHints) h += '<div class="pa-note">'+t('n_duration')+'</div>';
               h += '</div></div>';
 
-              var ev = buildEvents(sub);
+              var ev = buildEvents(eventSub);
               h += '<div class="tab-pane" data-tab-pane="events">';
               h += ev.today;
               h += '<div class="pa-block">';
