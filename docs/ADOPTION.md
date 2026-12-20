@@ -127,6 +127,13 @@ only. Tests: `tests/test_1105_adoption_sources.py` and
 
 ## Maintenance and recovery
 
+- If the scheduled run is delayed or no run appears, check the Actions
+  history before using **Run workflow** to start a new run on main. A
+  successful data commit is not proof of publication: confirm the deploy
+  job and the last success time in the public dashboard.
+- The Pages deploy uses the artifact from its collect attempt; a whole-run
+  retry uses a new name. For a legacy run that already has two artifacts
+  named `github-pages`, start a new run rather than retrying the old one.
 - A failed run shows a red banner on the dashboard and a "stale" badge after
   three days without a trusted observation.
 - A stale `.lock` (older than an hour) is removed by the next run.

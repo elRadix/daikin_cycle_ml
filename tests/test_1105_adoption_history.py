@@ -333,6 +333,19 @@ def test_deploy_only_when_pages_uses_github_actions():
     assert deploy["if"] == "steps.pages.outputs.build_type == 'workflow'"
 
 
+def test_pages_artifact_depends_on_collector_attempt_not_deploy_attempt():
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "adoption-analytics.yml").read_text())
+    collect, deploy = wf["jobs"]["collect"], wf["jobs"]["deploy"]
+    upload = next(step for step in collect["steps"] if step.get("uses", "").startswith("actions/upload-pages-artifact@"))
+    publish = next(step for step in deploy["steps"] if step.get("uses", "").startswith("actions/deploy-pages@"))
+    # Whole-run retries share a run id but upload a different artifact.
+    assert upload["with"]["name"] == collect["outputs"]["pages_artifact"]
+    assert upload["with"]["name"] == "github-pages-${{ github.run_attempt }}"
+    # A deploy-only retry still needs the name from the successful collect job.
+    assert deploy["needs"] == "collect"
+    assert publish["with"]["artifact_name"] == "${{ needs.collect.outputs.pages_artifact }}"
+
+
 def test_release_only_observation_survives_repo_endpoint_failure(tmp_path):
     repo_url = f"{API}/repos/{REPO}"
     store, saved = run(tmp_path, gh=gh_routes(**{repo_url: http_error(repo_url, 503)}))

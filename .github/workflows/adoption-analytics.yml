@@ -24,6 +24,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      # Artifacts are scoped to the run, not the attempt. Send the producer's
+      # name to deploy so a deploy-only retry still uses the original artifact.
+      pages_artifact: github-pages-${{ github.run_attempt }}
     permissions:
       contents: write
     steps:
@@ -82,6 +86,7 @@ jobs:
         if: always()
         with:
           path: _site
+          name: github-pages-${{ github.run_attempt }}
 
   deploy:
     name: deploy
@@ -113,3 +118,5 @@ jobs:
       - id: deployment
         if: steps.pages.outputs.build_type == 'workflow'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e  # v4.0.5
+        with:
+          artifact_name: ${{ needs.collect.outputs.pages_artifact }}
