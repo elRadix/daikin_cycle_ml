@@ -224,7 +224,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.python == 'true' || needs.changes.outputs.ha_blueprint_binding == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Three sequential upgrade and restart batches can exceed 20 minutes.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:

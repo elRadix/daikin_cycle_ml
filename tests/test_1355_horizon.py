@@ -4,10 +4,11 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from custom_components.daikin_cycle_ml.engine import defrost_schedule as ds, rolling_heat as rh
+from custom_components.daikin_cycle_ml.engine import defrost_schedule as ds
+from custom_components.daikin_cycle_ml.engine import rolling_heat as rh
 from custom_components.daikin_cycle_ml.native_decisions import defrost_delay
 from custom_components.daikin_cycle_ml.native_profiles import SUN
-from tests.test_652_day_plan import H, TZ, _inp
+from tests.test_652_day_plan import TZ, H, _inp
 from tests.test_1086_profiles import decide, native
 
 
@@ -27,6 +28,34 @@ def test_rolling_dst(month, day):
     assert result["next"]["start"] == t
     empty = rh.build(start.date(), TZ, now, dict(data, price_kind="entity"), {}, {}, [])
     assert not empty["next"] and empty["price"][0]["v"] is None
+
+
+@pytest.mark.parametrize(("kind", "end_hours", "weather_hours", "estimated_hours"), [
+    ("fixed", 24, 24, 24),
+    ("dynamic", 7, 24, 7),
+    ("dynamic", 2, 24, None),
+    ("fixed", 24, 5, 5),
+    ("fixed", 24, 0, None),
+    ("entity", 24, 24, None),
+])
+def test_rolling_estimates_report_only_modeled_hours(kind, end_hours, weather_hours, estimated_hours):
+    day = datetime(2026, 12, 19, 20, 0, tzinfo=TZ)
+    now = day.timestamp()
+    prices = [(now, .25)] + ([(now + end_hours * H, None)] if kind == "dynamic" else [])
+    data = _inp(
+        prices=prices, price_kind=kind, solar_wh={}, dhw={}, measured_out={},
+        forecast_t=lambda at: 4.0 if at < now + weather_hours * H else None,
+    )
+
+    plan = rh.build(day.date(), TZ, now, data, {}, {}, [])
+
+    assert len(plan["hp_plan"]) == (estimated_hours or 0)
+    assert plan["heating_estimate_end"] == (
+        None if estimated_hours is None else now + estimated_hours * H
+    )
+    assert (plan["estimates"]["heat_kwh"] is not None) == (estimated_hours is not None)
+    if kind == "entity":
+        assert all(slot["v"] is None for slot in plan["price"])
 
 
 def test_priority():
@@ -66,7 +95,7 @@ def test_defrost_schedule(monkeypatch):
 
 
 def test_rolling_veto():
-    from custom_components.daikin_cycle_ml.native_decisions import rolling_priority, PRICE
+    from custom_components.daikin_cycle_ml.native_decisions import PRICE, rolling_priority
     roll = dict(start=10, now=10, tank_reservations=[100],
                 actions=[dict(kind="solar_boost", start=20, end=50)],
                 defrost_shift=dict(modeled_input_reduction_kwh=.1, reduced_hours=[10]))
@@ -82,7 +111,7 @@ def test_rolling_veto():
 
 
 def test_partial_tank_slots_reserve_but_do_not_reschedule():
-    from custom_components.daikin_cycle_ml.native_decisions import rolling_priority, PRICE
+    from custom_components.daikin_cycle_ml.native_decisions import PRICE, rolling_priority
     day = datetime(2026, 12, 19, 23, 45, tzinfo=TZ)
     now = day.timestamp()
     end = now + 24 * H

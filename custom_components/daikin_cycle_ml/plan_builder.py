@@ -23,10 +23,23 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import onecta_heating, plan_input_watch, planner_coast_tracker, pv_forecast_cache, tariff_preview
+from . import (
+    onecta_heating,
+    plan_input_watch,
+    planner_coast_tracker,
+    pv_forecast_cache,
+    tariff_preview,
+)
 from .const import (
-    ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION,
-    CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K, CONF_WEATHER_ENTITY, MODE_COOLING, MODE_DHW, tolerant_on,
+    ATTR_BUH_STEP1,
+    ATTR_BUH_STEP2,
+    ATTR_DEFROST_OPERATION,
+    CONF_PLAN_COAST_K,
+    CONF_PLAN_PREHEAT_K,
+    CONF_WEATHER_ENTITY,
+    MODE_COOLING,
+    MODE_DHW,
+    tolerant_on,
 )
 from .control_ledger import _points, price_source, tariff
 from .engine import day_expect as de
@@ -104,6 +117,21 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
             paid[start_at] = tariff(src, value)
             paid[end_at] = None
     return sorted(paid.items()), "dynamic" if dynamic else "entity"
+
+
+def _live_entity_price(hass: HomeAssistant, coordinator: Any, kind: str | None) -> float | None:
+    """Display the current generic quote, separately from any forecast."""
+    if kind != "entity":
+        return None
+    src = price_source(coordinator)
+    if src is None or src["kind"] != "entity":
+        return None
+    state = hass.states.get(str(src["entity"]))
+    quote = _num(state.state) if state is not None else None
+    if quote is None or not math.isfinite(quote):
+        return None
+    rate = tariff(src, quote)
+    return rate if rate is not None and math.isfinite(rate) else None
 
 
 def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
@@ -381,6 +409,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     rolling = await hass.async_add_executor_job(
         rolling_heat.build, day, tz, now, rolling_input, future_water, pv.outlook,
         [indexed[h] for h in ahead if h in indexed])
+    rolling["price_now"] = _live_entity_price(hass, coordinator, kind)
     rolling["input_freshness"] = res.get("input_freshness")
     res["rolling"] = rolling
     res["ts"] = now
