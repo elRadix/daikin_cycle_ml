@@ -6,6 +6,15 @@
 
 - Logbook shows structured Native Control and planning notices, approval deadlines, confirmed and unconfirmed readback, and channel delivery status (#1433).
 
+## [2.37.4] - Unreleased
+
+### Fixed
+
+- Make the 24-hour Planner explain which prices and estimates are available,
+  without drawing current-only quotes as forecasts or missing prices as zero.
+- Show the existing Daikin hot-water schedule across midnight. Start-only
+  schedule entries remain markers; no tank settings or control change.
+
 ## [2.37.3] - 2026-12-20
 
 ### Fixed

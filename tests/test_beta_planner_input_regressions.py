@@ -69,6 +69,43 @@ async def test_generic_price_outage_does_not_promote_recorded_rate(hass, monkeyp
     assert await pb.prices(hass, c, HOURS[0]) == ([(HOURS[0], 0.23)], "fixed")
 
 
+@pytest.mark.parametrize(("state", "rate"), [
+    ("0.2547", 0.2547), ("0", 0.0), ("-0.02", -0.02),
+    ("unavailable", None), ("inf", None), (None, None),
+])
+async def test_live_generic_rate_is_displayed_only_as_current_quote(hass, monkeypatch, state, rate):
+    await hass.config.async_set_time_zone("Europe/Brussels")
+    c = await _with_history(hass)
+    hours = await _wire(hass, c, NOON, monkeypatch)
+    entity = "sensor.custom_import_rate"
+    c.energy_setup["lines"]["import_price"] = {"entity": entity}
+    monkeypatch.setattr(pb, "time", SimpleNamespace(time=lambda: NOON))
+    monkeypatch.setattr(pb, "_points", AsyncMock(return_value=[(hours[0], 0.20)]))
+    if state is not None:
+        hass.states.async_set(entity, state)
+    plan = await pb.async_refresh(hass, c, now=NOON)
+
+    assert plan["price_kind"] == "entity" and plan["price"][0]["v"] == 0.20
+    roll = plan["rolling"]
+    assert roll["price_now"] == rate
+    assert all(slot["v"] is None for slot in roll["price"])
+    assert roll["heating_estimate_end"] is None
+
+
+def test_generic_quote_applies_tariff_formula_and_rejects_nonfinite_result(hass):
+    entity = "sensor.custom_import_rate"
+    c = SimpleNamespace(energy_setup={"lines": {"import_price": {"entity": entity}}},
+                        options={"price_factor": 2.0, "price_adder": 0.01})
+    hass.states.async_set(entity, "0.12")
+    assert pb._live_entity_price(hass, c, "entity") == 0.25
+    c.options["price_factor"] = float("inf")
+    assert pb._live_entity_price(hass, c, "entity") is None
+    c.energy_setup["lines"]["import_price"] = {"number": 0.21}
+    assert pb._live_entity_price(hass, c, "entity") is None
+    c.energy_setup["lines"].clear()
+    assert pb._live_entity_price(hass, c, "entity") is None
+
+
 @pytest.mark.parametrize("cached", [False, True])
 async def test_forecast_missing_hour_stays_missing_in_real_plan(hass, monkeypatch, cached):
     await hass.config.async_set_time_zone("Europe/Brussels")

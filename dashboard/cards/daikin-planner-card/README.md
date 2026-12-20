@@ -113,8 +113,18 @@ For setup, permissions and examples, see the
 Choose **Plan → 24 h** for a fresh rolling window. It starts at the forecast
 update and spans 24 elapsed hours, including across midnight and daylight
 saving changes. Today and Tomorrow remain calendar views. Without current
-data the rolling choice is unavailable. Missing rates or production forecasts
-can leave gaps in the estimates.
+data the rolling choice is unavailable.
+
+In **24 h**, a configured fixed tariff applies throughout the window. For
+dynamic tariffs, bars cover only published slots. A price sensor without a
+verified future tariff is shown as a current quote, not drawn as a forecast.
+If you have a fixed contract, configure a fixed import price for grid
+consumption in Home Assistant's Energy dashboard. Heating estimates show the actual end of the modeled
+period; a gap does not mean zero cost or zero heat.
+
+The Daikin hot-water schedule is shown across midnight, alongside any DCM
+proposals. A marker indicates a scheduled start when no end time is known,
+not a measured cycle or an instruction to start. This is a read-only view.
 
 Hot-water reservations come first, then solar surplus and tariff heating.
 A defrost forecast can move optional heat only when the alternative reduces
