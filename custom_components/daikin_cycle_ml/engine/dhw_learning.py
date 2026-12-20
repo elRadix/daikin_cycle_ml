@@ -182,22 +182,31 @@ def metrics(scores: list[Score]) -> dict[str, Any]:
 
 
 def better(old: list[Score], new: list[Score]) -> bool:
+    # Do not let display rounding hide regressions on small samples.
     a, b = metrics(old), metrics(new)
+    before = sum(round(abs(row[3]) * 1000) for row in old)
+    after = sum(round(abs(row[3]) * 1000) for row in new)
     return bool(
-        len(old) >= 7
+        len(old) == len(new) >= 7
         and b["draws"] >= 5
         and b["predictions"] >= 5
         and b["hits"] >= a["hits"]
-        and b["mae"] <= a["mae"]
-        and b["precision"] >= (a["precision"] or 0)
-        and (b["hits"] > a["hits"] or b["mae"] < a["mae"])
+        and after <= before
+        and b["hits"] * a["predictions"] >= a["hits"] * b["predictions"]
+        and (b["hits"] > a["hits"] or after < before)
     )
+
+
+def civil_forecast(rows: Forecast, day: Day, zone: dt.tzinfo) -> Forecast:
+    """Only score times that can actually be shown on this local day."""
+    return [row for row in rows if comfort._civil(day, row[0] * 60, zone) is not None]
 
 
 class Replay:
     """Reuse the chronological prefix only if every prior observation still agrees."""
 
-    def __init__(self) -> None:
+    def __init__(self, zone: dt.tzinfo = dt.UTC) -> None:
+        self.zone = zone
         self.prior: History = {}
         self.old: list[Score] = []
         self.new: list[Score] = []
@@ -216,8 +225,10 @@ class Replay:
             events = sorted(history[date])
             if sum(bool(rows) for rows in self.prior.values()) >= profile.MIN_DAYS:
                 use = better(self.old[-14:], self.new[-14:])
-                self.old.append(match(baseline(date, self.prior), events)[0])
-                self.new.append(match(adaptive(date, self.prior)[0], events)[0])
+                weekly = civil_forecast(baseline(date, self.prior), date, self.zone)
+                self.old.append(match(weekly, events)[0])
+                candidate = civil_forecast(adaptive(date, self.prior)[0], date, self.zone)
+                self.new.append(match(candidate, events)[0])
                 self.scores[date] = self.new[-1] if use else self.old[-1]
             self.prior[date] = events
 
@@ -237,7 +248,7 @@ def learn(history: History, today: Day, replay: Replay | None = None) -> dict[st
             candidate, shift = adaptive(day, prior)
             if i == 0:
                 changed = shift
-            week.append(candidate if use else baseline(day, prior))
+            week.append(civil_forecast(candidate if use else baseline(day, prior), day, state.zone))
     last = [v for d, v in scores.items() if (today - d).days <= 30]
     errors = sorted(max(0.0, s[3]) for s in last)
     return dict(
@@ -270,7 +281,7 @@ class Learner:
         key = (today, zone, litres, tuple((d, tuple(rows)) for d, rows in sorted(history.items())))
         if key != self.key:
             if self.key[1:3] != (zone, litres):
-                self.replay = Replay()
+                self.replay = Replay(zone)
             self.report = learn(history, today, self.replay)
             self.key = key
         return self.report

@@ -136,6 +136,12 @@ async def test_meter_requires_complete_independent_comparable_runs():
             await db.execute("UPDATE cop_samples SET power_basis='from_cop' WHERE ts=?", (stamp,))
             assert await change() is None
             await db.execute("UPDATE cop_samples SET power_basis='meter'")
+        # A bad sample between two closely spaced valid points must not
+        # disappear into a seemingly continuous meter trace.
+        await db.execute("INSERT INTO cop_samples VALUES(450,'dhw','meter',1500,0,1,0)")
+        assert await change() is None
+        await db.execute("DELETE FROM cop_samples WHERE ts IN (450,600)")
+        assert await change() is None
         await db.execute("DELETE FROM cop_samples WHERE ts<=300")
         assert await change() is None
 
@@ -217,3 +223,23 @@ def panel_report():
     )
     plan = dict(tank_c=47.3, heating=False, learned_window=dict(target_c=51))
     return v.live(forecasts, usage, plan, now, UTC, 230, 4)
+
+
+def test_model_choice_compares_errors_before_display_rounding():
+    assert not v.better([(2, 2, 1, 0.001)] * 7, [(2, 2, 2, 0.004)] * 7)
+    assert not v.better([(200, 21, 20, 1)] * 7, [(201, 21, 20, 0)] * 7)
+
+
+def test_dst_gap_is_not_counted_as_a_false_prediction():
+    zone = ZoneInfo("Europe/Brussels")
+    day = date(2026, 3, 29)
+    h = {day - i * v.ONE: [(150, 1.0)] for i in range(1, 50)}
+    learner = v.Learner()
+    assert learner.update(h, day, zone, 230)["week"][0] == []
+    h[day] = []
+    scores = learner.update(h, day + v.ONE, zone, 230)["seven"]
+    assert scores["predictions"] == scores["hits"] == 6 and scores["mae"] == 0
+    assert learner.update(h, day + v.ONE, UTC, 230)["seven"]["predictions"] == 7
+    fold = date(2026, 10, 25)
+    h = {fold - i * v.ONE: [(150, 1.0)] for i in range(1, 50)}
+    assert len(learner.update(h, fold, zone, 230)["week"][0]) == 1

@@ -98,10 +98,10 @@ async def meter_change(conn: Any, start: float, middle: float, end: float) -> fl
     Never extrapolate missing intervals or call this causal savings.
     """
     async with conn.execute(
-        "SELECT c.start_ts,c.end_ts,s.ts,s.power_w FROM cycles c LEFT JOIN cop_samples s "
-        "ON s.ts BETWEEN c.start_ts AND c.end_ts AND s.mode='dhw' AND s.power_basis='meter' "
-        "AND s.power_w>0 AND s.is_transition_artifact=0 AND s.is_reconstructed=0 "
-        "AND COALESCE(s.boiler_active,0)=0 AND c.is_reconstructed=0 "
+        "SELECT c.start_ts,c.end_ts,s.ts,CASE WHEN s.power_basis='meter' AND s.power_w>0 "
+        "AND s.is_transition_artifact=0 AND s.is_reconstructed=0 AND COALESCE(s.boiler_active,0)=0 "
+        "AND c.is_reconstructed=0 THEN s.power_w ELSE 0 END "
+        "FROM cycles c LEFT JOIN cop_samples s ON s.ts BETWEEN c.start_ts AND c.end_ts AND s.mode='dhw' "
         "WHERE c.mode='dhw' AND c.start_ts<? AND (c.end_ts IS NULL OR c.end_ts>?) "
         "ORDER BY c.start_ts,s.ts", (end, start)
     ) as cur:
