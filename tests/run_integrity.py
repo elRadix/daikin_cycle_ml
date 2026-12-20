@@ -56,6 +56,7 @@ def main():
             "--timeout=180",
             "--tb=short",
             "tests/ha_integrity.py",
+            *(["tests/test_live_display.py"] if phase != "seed" else []),
             *(["tests/test_standalone_control.py", "tests/test_native_standalone_act.py", "tests/test_native_function_act.py"] if phase == "upgrade" else []),
         ]
     )

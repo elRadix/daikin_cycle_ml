@@ -479,6 +479,19 @@ class DhwUsage:
                                   battery_configured=bool(battery)),
         )}
 
+    def _published_advice(self, usage: Mapping[str, Any]) -> dict[str, Any] | None:
+        """Recheck the cached recommendation against this refresh's tank history."""
+        cached = self.advice or {}
+        target = (cached.get("advice") or {}).get("setpoint_c")
+        cap = _num(usage.get("hp_max_tank_c"))
+        if target is None or (cap is not None and math.isfinite(cap) and target <= cap):
+            return self.advice
+        if cap is None or not math.isfinite(cap):
+            return {**cached, "advice": None, "needed_c": None, "text": None, "reason": "capacity_unknown"}
+        result = {**cached, "advice": None, "reason": "insufficient_capacity", "hp_max_tank_c": cap}
+        result["text"] = dadv.text(result, str(self.hass.config.language or "en")[:2])
+        return result
+
     def refresh(self, now: float) -> None:
         local_date = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
         day_start = dt_util.start_of_local_day(local_date).timestamp()
@@ -491,7 +504,7 @@ class DhwUsage:
             return
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
-                                      "setpoint_advice": self.advice, "comfort_plan": self._comfort(now, res),
+                                      "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
                                       "extra_boost": self.one_off.public(now)}
         if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:

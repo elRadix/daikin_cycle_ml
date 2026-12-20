@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.28.2] - 2026-12-20
+
+### Fixed
+
+- Show recent instrument readings independently while DCM waits for a complete measurement.
+
 ## [1.28.1] - Unreleased
 
 ### Added

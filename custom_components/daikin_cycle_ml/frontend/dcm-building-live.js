@@ -217,18 +217,34 @@
   };
 
   /* the live view model, from the integration's states and the card options */
+  // Only an explicit display payload can cross a measurement hold. Never
+  // revive retained attributes, compute COP or combine asynchronous readings.
+  function displayInputs(state, attrs, now) {
+    const out = {};
+    if (state === "unavailable" || !attrs?.report_hold) return out;
+    for (const key of ["input_power_w", "input_rps", "reported_heat_kw", "input_flow_lmin", "lwt_c", "return_c", "outdoor_c", "lw_setpoint_c"]) {
+      const pair = attrs.display_readings?.[key];
+      if (!Array.isArray(pair)) continue;
+      const [value, ts] = pair;
+      if (Number.isFinite(value) && Number.isFinite(ts) && ts <= now && now - ts <= 120) out[key] = value;
+    }
+    return out;
+  }
+
   function model(hass, config, ids, m) {
     const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
     const on = (role) => !!st(role) && st(role).state === "on";
     const livePower = st("thermal_power_live");
-    const tp = (livePower && livePower.attributes) || {};
+    const attrs = livePower?.attributes || {};
+    const tp = attrs.report_hold ? displayInputs(livePower.state, attrs, Date.now() / 1000)
+      : livePower?.state === "unavailable" ? {} : attrs;
     const b = m.battery, cfg = config || {};
     const run = on("compressor_running"), defrost = on("defrost_active"), dhw = on("dhw_active");
     const flow = num(tp.input_flow_lmin), lwt = num(tp.lwt_c), ret = num(tp.return_c);
     let dt = num(tp.input_dt_k);
-    if (dt === null && lwt !== null && ret !== null) dt = lwt - ret;
+    if (!attrs.report_hold && dt === null && lwt !== null && ret !== null) dt = lwt - ret;
     let heat = b.heat;
-    if (heat === null) heat = thermalKw(livePower && livePower.state, tp.unit_of_measurement);
+    if (heat === null) heat = thermalKw(livePower && livePower.state, attrs.unit_of_measurement);
     /* #547: today so far against expected, from the heat forecast sensor */
     const hf = st("heat_forecast"), fa = (hf && hf.attributes) || {};
     const today = hf && num(fa.expected_so_far_kwh) !== null ? {
@@ -265,7 +281,7 @@
     return {
       today,
       wx,
-      run, defrost, dhw, buh: on("buh_active"), flowing, flow, lwt, ret, dt, heat, rps: num(tp.input_rps),
+      run, defrost, dhw, buh: on("buh_active"), flowing, flow, lwt, ret, dt, heat, reportedHeat: num(tp.reported_heat_kw), rps: num(tp.input_rps),
       sp: num(tp.lw_setpoint_c), room: b.indoor !== null ? b.indoor : num(tp.room_c), roomSp: num(tp.room_setpoint_c),
       out: b.outdoor !== null ? b.outdoor : num(tp.outdoor_c),
       /* seconds per pulse along the loops: faster at a higher flow */
@@ -400,7 +416,7 @@
       + `<g class="${fanS ? "fan" : ""}" style="transform-origin:33px 191px${fanS ? ";animation-duration:" + fanS.toFixed(2) + "s" : ""}"><path d="M33,191 L33,180 M33,191 L42.5,196.5 M33,191 L23.5,196.5" class="oblade"/></g>`
       + `<text x="66" y="192" text-anchor="middle" class="rps">${L.run && L.rps !== null ? f(L.rps, 0) : "—"}</text><text x="66" y="202" text-anchor="middle" class="ou-s">rps</text>`
       + (L.defrost ? `<text x="62" y="210" class="frost">❄</text>` : "")
-      + `<text x="8" y="229" class="sm b">${E(m.model || t.hp)}${L.run ? " · " + f(L.heat, 1) + " kW" : ""}</text>`
+      + `<text x="8" y="229" class="sm b">${E(m.model || t.hp)}${L.heat === null && L.reportedHeat != null ? " · ≈" + f(L.reportedHeat, 1) + " kW" : L.run ? " · " + f(L.heat, 1) + " kW" : ""}</text>`
       + `<text x="8" y="243" class="sm">ΔT ${L.dt === null ? "—" : f(L.dt, 1) + " K"}${L.flow === null ? "" : " · " + f(L.flow, 1) + " l/min"}</text>`);
     /* pipes with the flow, drawn in its direction */
     const pipe = (arr, col, cls, extra) => arr.map((d) => `<path d="${d}" class="${cls}" stroke="${col}"${extra}/>`).join("");

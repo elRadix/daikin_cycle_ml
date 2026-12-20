@@ -239,8 +239,11 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     assert en["model"]["tabs"] == ["today", "plan", "water", "control"] and en["model"]["ids"]["dhw_usage"] == hid   # #1006: Settings moved to the header gear
     w = _text(en["html"]["water"])
     assert "Last stored tank reading 41.0 °C setpoint 43 °C · ESPAltherma" in w and "1 draw · 36 L at 40 °C" in w
-    assert "Standing loss 0.16 K/h 0.82 kWh/day" in w and "Needed 55 °C above learned maximum" in w
-    assert "Expected demand by Mon 20:00 needs 55 °C in the tank." in w
+    assert "Standing loss 0.16 K/h 0.82 kWh/day" in w
+    # Keep model demand for diagnosis without presenting an unreachable target.
+    assert base["states"][hid]["attributes"]["setpoint_advice"]["needed_c"] == 55
+    assert "above learned maximum" in w and "Needed 55 °C" not in w
+    assert "needs 55 °C in the tank" not in w
     assert "The learned heat-pump maximum is 52 °C." in w and "Raise your setpoint" not in w
     assert "Boost 13:00 instead of 03:00" in w and "9 °C outside, COP 3.1" in w and "saves 0.5 kWh" in w
     assert "Next reheat 03:00 · to 43 °C" in w

@@ -48,7 +48,7 @@
   function retainLivePhases(parsed, previous) {
     for (const [role, rows] of Object.entries(previous.spans)) {
       const list = parsed.spans[role] ||= [], newest = list.at(-1)?.t ?? -Infinity;
-      for (const row of rows) if (!row.recorded && row.t > newest) P.data.appendPhaseObservation(list, row);
+      for (const row of rows) if (!row.recorded && row.t > newest) P.liveUI.appendPhaseObservation(list, row);
     }
   }
   /* #623: one reading cannot tell a shortfall. The last hour of history,
@@ -158,6 +158,7 @@
 
   function water(m) {
     const L = m.live, S = m.specs;
+    if (L.displayOnly && L.lwt !== null) return v("info", "w_no_dt");
     if (L.hydraulicsUnavailable || hydraulicInputUnavailable(L, "supply") || L.lwt === null) return v("info", "w_no_data");
     const DT = dtLimits(S);
     const p = { lwt: r1(L.lwt), ret: r1(L.ret), dt: r1(L.dt), max: S.lwtMax, min: S.lwtMin, buh: S.buhAbove,

@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.37.3] - 2026-12-20
+
+### Fixed
+
+- Show the learned limit instead of suggesting a tank temperature above it.
+
 ## [2.37.2] - Unreleased
 
 ### Added
