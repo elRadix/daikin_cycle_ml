@@ -493,7 +493,8 @@ class DhwUsage:
         return result
 
     def refresh(self, now: float) -> None:
-        day_start = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now)).timestamp()
+        local_date = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
+        day_start = dt_util.start_of_local_day(local_date).timestamp()
         if not self.cache:
             self.coordinator.dhw_usage = {
                 "state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {}),
@@ -718,7 +719,9 @@ class DhwUsage:
         if not items:
             items = dsch.pattern(runs, lambda ts: dt_util.as_local(dt_util.utc_from_timestamp(ts)).weekday(),
                                  _sec_of_day)
-        tomorrow = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now) + timedelta(days=1))
+        local_date = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
+        today = dt_util.start_of_local_day(local_date)
+        tomorrow = dt_util.start_of_local_day(local_date + timedelta(days=1))
         wd = dsch.WEEKDAYS[tomorrow.weekday()]
         next_day = list({it["time_s"]: it for it in items if it["weekday"] in (wd, "daily")}.values())
         model = dsch.cop_model(runs)
@@ -728,7 +731,6 @@ class DhwUsage:
         lang = str(self.hass.config.language or "en")[:2]
         judged = dsch.judge(next_day, day_start=tomorrow.timestamp(), t_at=lambda ts: wf.t_at(rows, ts),
                             model=model, kwh_heat=kwh_heat, lang=lang)
-        today = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now))
         # #642 PR 2: the boost before the next reheats (boost-only blueprint)
         days = [(today.timestamp(), dsch.WEEKDAYS[today.weekday()]), (tomorrow.timestamp(), wd)]
         use = getattr(self.coordinator, "dhw_usage", None) or {}
