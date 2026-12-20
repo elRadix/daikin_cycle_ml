@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.11] - 2026-12-20
+
 ### Added
 
 - [Hot Water Learning v2](docs/LEARNED_HOT_WATER.md#hot-water-learning-v2) compares adaptive routines with the weekly pattern. Planner shows the next expected draw, estimated showers above reserve, prediction quality and metered electricity changes separately from estimated savings (#1453).
@@ -27,6 +29,10 @@ All notable changes to this project are documented here. The format is based on
 - The Planner’s 24-hour view explains tariff coverage and the heating estimate period, and shows the existing Daikin hot-water schedule across midnight without changing any control.
 - Today shows the equipment and DCM-observed defrost counts separately when they disagree, including a reported zero.
 - Defrost warnings explain whether the weekly count, repeated defrosting in mild weather, or both triggered the warning. Detection thresholds are unchanged.
+
+### Tests
+
+- Added rolling hot-water forecast comparisons, local clock changes, corrected history, mixed meter evidence and mobile and desktop Planner checks (#1455). All nine native control simulations remain enabled. Real equipment verification continues under #651 and #1355.
 
 ## [2.0.0-beta.10] - 2026-12-20
 

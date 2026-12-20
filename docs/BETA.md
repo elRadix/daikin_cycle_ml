@@ -1,4 +1,4 @@
-# Test Daikin Cycle ML v2.0.0-beta.10
+# Test Daikin Cycle ML v2.0.0-beta.11
 
 **Start with monitoring and advice.** You can test heating plans, hot water,
 solar forecasts and costs without giving DCM permission to change your pump.
@@ -27,10 +27,10 @@ This is an opt-in prerelease for Home Assistant 2026.9 or newer.
    **Add from link** with `https://github.com/elRadix/daikin_cycle_ml`.
    On HA before 2026.11 use HACS and add the custom repository as an Integration.
 2. Choose **Download** for a new installation or **⋮ → Redownload** to update.
-   Enable **Show beta versions**, select **v2.0.0-beta.10** and confirm.
+   Enable **Show beta versions**, select **v2.0.0-beta.11** and confirm.
 3. Restart Home Assistant. Hard-refresh your browser with **Ctrl + Shift + R**.
    In the Companion App, use **Settings → Companion App → Troubleshooting → Reset frontend cache**.
-4. Verify the installed version is **2.0.0-beta.10**. If you already have DCM,
+4. Verify the installed version is **2.0.0-beta.11**. If you already have DCM,
    go straight to [Existing installation](#existing-installation).
 
 ## New installation
@@ -85,6 +85,14 @@ is Control. Open **Plan** and select a time slot. Compare its price, weather
 and solar forecast with your inputs. Under **Hot water**, compare a scheduled
 period with tank activity. Use **Savings** and **Logbook** to check what
 actually happened. A new installation needs history before estimates appear.
+
+### Check hot water in beta.11
+
+1. Leave control **Off** or in **Advise**. Verify the tank volume, probe reading and local schedule. Keep the unit’s own disinfection schedule enabled.
+2. Open **Planner & Control → Hot water → Weekly pattern → Next 7 days**. Compare the first expected draw with the planned reheat. A schedule fallback leaves that period to Daikin.
+3. Check **Hot water learning** after seven sufficiently observed days with draws. A shower equivalent represents 40 L of mixed water above reserve. Small draws can be missed.
+4. Under **Forecast quality**, compare matched draws with predictions and detected draws. Matches allow 30 minutes either way. Irregular use and temporary routine changes can reduce accuracy. Meter comparisons require two complete observed weeks and suitable electrical readings.
+5. For a report, include the local date, time zone, predicted and observed times, tank volume and effective mode. Remove household identifiers. [Learning and limitations](LEARNED_HOT_WATER.md#hot-water-learning-v2) explains the estimates.
 
 ## Native control (NCO)
 
@@ -194,7 +202,7 @@ does not authorize NCO to control the pump.
 ## Reporting a problem
 
 [Open an issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose)
-with `[2.0.0-beta.10]` in the title. Include your HA version, model, adapter,
+with `[2.0.0-beta.11]` in the title. Include your HA version, model, adapter,
 firmware, previous version, new or migrated setup, effective mode, time zone,
 steps, expected result and actual result. For EMHASS, add the mode and interval.
 Review screenshots and [diagnostics](DIAGNOSTICS.md) before sharing. Remove
