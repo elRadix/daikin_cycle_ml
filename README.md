@@ -351,6 +351,10 @@ v1.36.0 remain under MIT. Full text: [LICENSE](https://github.com/elRadix/daikin
 
 ## Acknowledgements
 
+- **[@benni44](https://github.com/benni44)** contributed
+  the German Home Assistant setup and dashboard-card translations in
+  [#1416](https://github.com/elRadix/daikin_cycle_ml/pull/1416).
+  See the [German card screenshots](docs/assets/releases/v1.42.0/README.md).
 - **ESPAltherma** and [@raomin](https://github.com/raomin): the data source
   that makes this possible.
 - **Daikin Altherma users** on Tweakers, GitHub and the Home Assistant
