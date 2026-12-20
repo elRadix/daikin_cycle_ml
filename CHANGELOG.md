@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- Do not count the same observed defrost again at midnight or after a short same-day Home Assistant restart. Unobserved gaps are not backfilled (#1443).
+- Do not count the same observed defrost again at midnight or after a short Home Assistant restart, including one that crosses midnight. Unobserved gaps are not backfilled (#1443).
 - The Efficiency card no longer treats a changed supply or return temperature as a new hydraulic measurement while the source reuses its previous timestamp. Flow warnings supported by a separate fresh reading are unchanged (#1173).
 - Use Home Assistant calendar dates for the two-point heating-curve window and when the one-time lost-run recovery selects dates to rebuild. Keep all existing summaries and do not rerun completed migrations (#1379).
 - Hot water rechecks Onecta selection before a move and keeps the previous read timestamp until refresh completes. A planned solar start can use remaining forecast surplus for up to two minutes after the hour. Learned planning checks P1/P2 disinfection timing and recent tank observations (#651).
