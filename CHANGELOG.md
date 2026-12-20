@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.42.1] - 2026-12-20
+
 ### Changed
 
 - Check Adoption Observatory sources every four hours while keeping one
@@ -33,6 +35,10 @@ All notable changes to this project are documented here. The format is based on
   alert and its runtime and weather inputs (#1436).
 - Publish the Adoption Observatory on workflow retries without colliding
   with a previous attempt's Pages artifact (#1105).
+
+### Tests
+
+- Cover Home Assistant day boundaries, DST and restart continuity with a UTC host, including upgrades with a fresh legacy defrost observation.
 
 ## [1.42.0] - 2026-12-19
 
@@ -6160,7 +6166,8 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.42.0...HEAD
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.42.1...HEAD
+[1.42.1]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.42.0...v1.42.1
 [1.42.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.41.1...v1.42.0
 [1.41.1]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.41.0...v1.41.1
 [1.41.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.40.4...v1.41.0
