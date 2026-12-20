@@ -157,6 +157,7 @@ def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, 
                 if reheat_s is None:
                     elapsed = float(e["slot"] * 1800)
             e["reheat"] = hhmm(reheat_s) if reheat_s is not None else None
+            e["reheat_day"] = WEEKDAYS[reheat // day_s] if schedule else None
             e["hours"] = round(elapsed / 3600.0, 1) if reheat_s is not None else 0.0
             e["weekday"] = WEEKDAYS[wd]
             windows.setdefault(reheat, []).append((elapsed, e))
@@ -241,3 +242,34 @@ def text(res: Mapping[str, Any], lang: str) -> str | None:
     for r in (res.get("late_reheats") or [])[:1]:
         out += late.format(reheat=r["reheat"], h=f"{r['hours']:g}", time=r["time"], day=days[WEEKDAYS.index(r["weekday"])])
     return out
+
+
+def boost_ceiling(usage: Mapping[str, Any], schedule: Mapping[str, Any], slot: Mapping[str, Any],
+                  now: float) -> float | None:
+    """Limit a native extra boost to the demand served by this exact reheat."""
+    advice = usage.get("setpoint_advice") or {}
+    days = (usage.get("profile") or {}).get("weekdays") or {}
+    loss: Any = usage.get("standing_loss_k_per_h")
+    cap: Any = usage.get("hp_max_tank_c")
+    start: Any = slot.get("start_ts")
+    reheat: Any = slot.get("reheat_ts")
+    stamp: Any = advice.get("as_of")
+    planned: Any = schedule.get("ts")
+    if (schedule.get("source") != "schedule" or (schedule.get("legionella") or {}).get("status") != "ok"
+            or not all(type(x) in (float, int) and math.isfinite(x) for x in (loss, cap, start, reheat, stamp, planned))
+            or not (0 <= now - stamp <= 21600 and 0 <= now - planned <= 21600 and 0 <= loss <= 2
+                    and start <= now < reheat <= start + 86400)
+            or advice.get("reheats") != schedule.get("reheats") or not schedule.get("reheats")):
+        return None
+    needs = []
+    for day in advice.get("days", []):
+        for event in day["events"]:
+            if (event["reheat_day"], event["reheat"]) != (slot.get("weekday"), slot.get("reheat")):
+                continue
+            if days.get(day["weekday"], {}).get("days", 0) < 3 or event["p"] < 0.6:
+                return None
+            needs.append(event["needed_c"])
+    if not needs:
+        return None
+    target = math.ceil(max(needs) + loss * (reheat - start) / 3600)
+    return float(target) if MIN_TANK_C <= target <= min(60, cap) else None

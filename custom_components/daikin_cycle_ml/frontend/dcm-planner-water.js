@@ -300,8 +300,8 @@
     return s + "</svg>";
   }
 
-  function heatSvg(w) {
-    const esc = P.model.esc, W = 640, L = 40, R = 52, PW = W - L - R, ch = 15, H = 7 * ch + 20, cw = PW / SLOTS;
+  function heatSvg(w, narrow) {
+    const esc = P.model.esc, W = narrow ? 340 : 640, L = 40, R = 52, PW = W - L - R, ch = 15, H = 7 * ch + 20, cw = PW / SLOTS;
     let s = `<svg class="tl wh" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(w.T.week)}">`;
     w.hm.rows.forEach((r, j) => {
       const y = 2 + j * ch;
@@ -320,6 +320,31 @@
       s += `<text class="ax" x="${x}" y="${H - 3}">${String(hh).padStart(2, "0")}:00</text>`;
     }
     return s + "</svg>";
+  }
+
+  function weekly(w, disclosure, narrow) {
+    const E = P.model.esc, T = w.T, a = w.data, sa = a.setpoint_advice || {};
+    const pause = a.pause_reason === "holiday" ? T.holiday : a.pause_reason === "away" ? T.away : "";
+    const head = `<section class="hw-week"><h4>${E(T.week)}</h4>`
+      + (pause ? `<p class="note">${E(pause)}</p>` : "");
+    if (!w.ready) return head + `<div class="note">${E(w.learning)}</div></section>`;
+    const rows = (sa.days || []).map(day => {
+      const index = DAYS.indexOf(day.weekday);
+      if (index < 0) return "";
+      const n = a.profile.weekdays?.[day.weekday]?.days;
+      return (day.events || []).map(event => {
+        const need = P.model.num(event.needed_c), cap = P.model.num(a.hp_max_tank_c);
+        const value = need !== null && cap !== null && Math.ceil(need) <= cap
+          ? w.fmt(Math.ceil(need), 0) + " °C" : "—";
+        return `<tr><th scope="row">${E(w.days[index])} ${E(event.time)}</th>`
+          + `<td>${E(w.fmt(event.p * 100, 0))}% · ${E(n)}×</td><td>${E(w.fmt(event.kwh, 1))}</td><td>${E(value)}</td></tr>`;
+      }).join("");
+    }).join("");
+    return head + `<div class="chart">${heatSvg(w, narrow)}</div><div class="muted">${E(T.week_hint)}</div>`
+      + (!pause && w.advice ? `<div class="note adv">${E(w.advice)}</div>` : "")
+      + (rows ? `<details ${disclosure("weekly")}><summary>${E(T.forecast)}</summary>`
+        + `<table><thead><tr><th>${E(T.drawTime)}</th><th>${E(T.frequency)}</th><th>kWh</th><th>°C</th></tr></thead>`
+        + `<tbody>${rows}</tbody></table><p class="muted">${E(T.reserveNote)}</p></details>` : "") + "</section>";
   }
 
   function schedSvg(w) {
@@ -378,13 +403,10 @@
           + `<td class="r">${esc(w.fmt(d.kwh, 2))}</td><td class="r">${esc(w.fmt(d.k, 1))}</td></tr>`).join("") + `</table></div>`
       : `<div class="muted">${esc(T.no_draws)}</div>`;
     return (compact ? "" : tiles)
-      + (w.advice ? `<div class="note adv">${esc(w.advice)}</div>` : "")
       + (compact ? `<h4>${esc(m.T.waterComfort.blueprintPlan)}</h4>` : "") + next
       + schedHtml(w)
       + (!compact && curve ? `<h4>${esc(T.curve)}</h4><div class="chart">${curve}</div>` : "")
       + (compact ? "" : `<h4>${esc(T.today_draws)}</h4>` + draws)
-      + `<h4>${esc(T.week)}</h4>` + (w.ready ? `<div class="chart">${heatSvg(w)}</div><div class="muted">${esc(T.week_hint)}</div>` : "")
-      + (w.learning ? `<div class="note">${esc(w.learning)}</div>` : "")
       + `<h4>${esc(T.safety)}</h4>`
       + w.notes.map((n) => `<div class="note ${n.cls}">${esc(n.text)}</div>`).join("")
       + `<div class="muted">${esc(T.safety_ro)}</div><div class="note">${esc(T.exec)}</div>`;
@@ -463,6 +485,13 @@
   };
 
   const HOT_WATER_DESIGN_STYLE = `
+.hw-week{min-width:0;margin:16px 0;padding:14px;border:1px solid var(--divider-color,#8884);border-radius:16px}
+.hw-week h4{margin:0 0 10px}.hw-week summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.hw-week summary::before{content:"＋";margin-right:8px}.hw-week details[open] summary::before{content:"−"}
+.hw-week table{width:100%;font-size:clamp(11px,3vw,14px);border-collapse:collapse;font-variant-numeric:tabular-nums}
+.hw-week th,.hw-week td{padding:7px 2px;text-align:right;border-bottom:1px solid var(--divider-color,#8884)}
+.hw-week th:first-child{text-align:left}.hw-week .chart{overflow:auto}.hw-week svg{width:100%}.hw-week .tl .sc,.hw-week .tl .ax{font-size:10px}
+
     .hw-design-heading{display:flex;align-items:start;justify-content:space-between;gap:6px;min-width:0}
     .hw-design-heading h2{margin:0;font-size:1.28em}
     .hw-design-heading p{margin:3px 0 0;color:var(--secondary-text-color);font-size:.86em}
@@ -706,8 +735,8 @@
     const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
-    if (!m.waterComfort && w) return overview + boostPanel(m) + detail(m) + controlLink;
-    return overview + boostPanel(m) + stats
+    if (!m.waterComfort && w) return overview + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
+    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow) : "")
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }

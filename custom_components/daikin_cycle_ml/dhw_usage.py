@@ -275,6 +275,8 @@ class DhwUsage:
             self.refresh(now)
             return False
         flags = got[1]
+        if self._holiday(date.fromisoformat(_day_of(now)[0])):
+            flags |= dt_.HOLIDAY
         temp, latest, tank_entity = self._tank_observation()
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
@@ -503,6 +505,8 @@ class DhwUsage:
             }
             return
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
+        res["pause_reason"] = ("holiday" if self.cache[-1][2] & dt_.HOLIDAY else
+                               "away" if dprof.absent(self.cache, res.get("last_draw_ts"), now) else None)
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
@@ -538,6 +542,10 @@ class DhwUsage:
         zone = dt_util.get_default_time_zone()
         covered = dprof.days_of(samples, _day_of, dt_.STEP_S, zone=zone)
 
+        excluded = {_day_of(ts)[0] for ts, _, flags in samples if flags & dt_.HOLIDAY}
+        for day in excluded:
+            covered.pop(day, None)
+
         def learn(events: list[dict[str, Any]]) -> dict[str, Any]:
             return dprof.profile(events, covered, _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S,
                                  today=today, week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7)
@@ -553,7 +561,9 @@ class DhwUsage:
                 "weekday_kwh": {day: row["kwh_day"] for day, row in candidate["weekdays"].items()},
                 "paired_probe_status": "not_validated",
             }
-        self.profile["quiet_weekdays"] = dprof.quiet_weekdays(samples, draws, today_d, zone)
+        quiet_samples = [s for s in samples if _day_of(s[0])[0] not in excluded] if excluded else samples
+        self.profile["quiet_weekdays"] = dprof.quiet_weekdays(quiet_samples, draws, today_d, zone)
+        self.profile["holiday_days"] = len(excluded)
         self.advice = await self.async_advise(now, samples)
         return self.profile
 
@@ -662,7 +672,8 @@ class DhwUsage:
                           loss=getattr(self.coordinator, "dhw_usage", None) or {}, reheats=reheats,
                           last_reheat_s=_sec_of_day(last) if last is not None else None, cop=cop,
                           cop_per_k=per_k, price=_price(self.hass, self.coordinator))
-        res.update({"setpoint_source": src, "cop": round(cop, 2) if cop else None, "cop_per_k": per_k,
+        res.update({"as_of": now, "reheats": sched.get("reheats"), "setpoint_source": src,
+                    "cop": round(cop, 2) if cop else None, "cop_per_k": per_k,
                     "cop_basis": basis, "text": dadv.text(res, str(self.hass.config.language or "en")[:2])})
         return res
 
@@ -681,6 +692,31 @@ class DhwUsage:
                 await self.async_learn()
         except DB_ERRORS as err:
             _LOGGER.warning("hot-water tank sample not stored: %s", err)
+
+    def _holiday(self, today: date) -> bool:
+        """Match both Onecta dates on one management point of the bound device."""
+        from homeassistant.helpers import device_registry as dr  # pylint: disable=import-outside-toplevel
+        from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
+        registry = er.async_get(self.hass)
+        entity = self._onecta_entity()
+        tank = registry.async_get(entity) if entity else None
+        if not tank or not tank.device_id:
+            return False
+        periods: dict[str, dict[str, date]] = {}
+        # Onecta registers the tank as a child and the single climate zone
+        # on its gateway. Never search unrelated gateways in the account.
+        device = dr.async_get(self.hass).async_get(tank.device_id)
+        entries = list(er.async_entries_for_device(registry, tank.device_id))
+        if gateway := getattr(device, "via_device_id", None):
+            entries.extend(er.async_entries_for_device(registry, gateway))
+        for entry in entries:
+            if entry.platform != ONECTA or entry.domain != "sensor" or entry.config_entry_id != tank.config_entry_id:
+                continue
+            point, _, field = entry.unique_id.rpartition("_holiday_")
+            if point and field in ("start_date", "end_date") and (state := self.hass.states.get(entry.entity_id)):
+                if (day := dt_util.parse_date(state.state)) is not None:
+                    periods.setdefault(point, {})[field] = day
+        return any(pair["start_date"] <= today <= pair["end_date"] for pair in periods.values() if len(pair) == 2)
 
     def _onecta_entity(self) -> str | None:
         from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel

@@ -424,11 +424,12 @@ const assert = require("node:assert/strict");
     assert.ok(artwork.w >= (mobile ? 110 : 130) && artwork.h >= (mobile ? 125 : 170), JSON.stringify(artwork));
     assert.ok(artwork.w / artwork.svgW > .9, "actual tank body should use the viewBox");
     assert.ok(artwork.inside && artwork.font >= 18 && artwork.contrast >= 4.5, JSON.stringify(artwork));
+    assert.ok(await card.locator(".hw-week").isVisible());
     const more = card.locator(".hw-details summary").first();
     if (mobile) await more.tap();
     else { await more.focus(); await page.keyboard.press("Space"); }
     assert.ok(await card.locator(".hw-details").evaluate(el=>el.open));
-    assert.match(await card.locator(".hw-details").innerText(), mobile ? /weekly pattern/i : /profil|hebdomadaire/i);
+    assert.match(await card.locator(".hw-week").innerText(), mobile ? /weekly pattern/i : /profil|hebdomadaire/i);
     const forecast = card.locator('.hw-temperature svg path[stroke-dasharray]');
     const measured = card.locator('.hw-temperature .tank-recorded');
     assert.equal(await forecast.count(),1);

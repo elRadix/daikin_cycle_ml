@@ -4,21 +4,28 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
-from homeassistant.components.water_heater import WaterHeaterEntityFeature
+from homeassistant.components.water_heater.const import WaterHeaterEntityFeature
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from . import emhass_loop
-from .engine import dhw_boost, dhw_move
+from .engine import dhw_advice, dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame
 from .engine.p1p2_writes import supports_native
 from .native_actions import Conditions
-from .native_ownership import shared_device
-from .native_decisions import defrost_delay, degraded_signal, finite, forecast, idle_room, rolling_priority
+from .native_decisions import (
+    defrost_delay,
+    degraded_signal,
+    finite,
+    forecast,
+    idle_room,
+    rolling_priority,
+)
 from .native_journal import digest, encode
+from .native_ownership import shared_device
 from .native_prediction import defer
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, curve_channels, identity
 from .native_provider import require
@@ -203,6 +210,9 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     if name not in (HOT, SUN, PRICE):
         return c
     if name == HOT:
+        usage = getattr(coordinator, "dhw_usage", None) or {}
+        if usage.get("pause_reason"):
+            return replace(c, veto="dhw_absent", reserve_clear=False)
         sample: Any = water.get("tank_sample_ts")
         c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
                     and 0 <= now - sample <= 120)
@@ -259,6 +269,11 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     temp = target.domain == "climate"
     limits = ("min_temp", "max_temp") if temp else ("min", "max")
     low, high = (float(target.attributes[key]) for key in limits)
+    if name == HOT and (usage.get("profile") or {}).get("ready"):
+        learned_limit = dhw_advice.boost_ceiling(usage, getattr(coordinator, "dhw_schedule", None) or {}, slot, now)
+        if learned_limit is None or learned_limit <= c.readings[0]:
+            return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
+        high = min(high, learned_limit)
     start, end = ("start_ts", "end_ts") if name == HOT else ("start", "end")
     battery = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery")
     soc: Any = solar.get("soc") if battery else 100

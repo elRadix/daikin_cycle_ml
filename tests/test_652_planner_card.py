@@ -238,6 +238,8 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     en = out["cases"]["en"]
     assert en["model"]["tabs"] == ["today", "plan", "water", "control"] and en["model"]["ids"]["dhw_usage"] == hid   # #1006: Settings moved to the header gear
     w = _text(en["html"]["water"])
+    assert "Expected draws" in w and "20% reserve" in w and "Frequency" in w
+    assert w.index("Weekly pattern") < w.index("Safety")
     assert "Last stored tank reading 41.0 °C setpoint 43 °C · ESPAltherma" in w and "1 draw · 36 L at 40 °C" in w
     assert "Standing loss 0.16 K/h 0.82 kWh/day" in w
     # Keep model demand for diagnosis without presenting an unreachable target.
@@ -444,6 +446,8 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       await wait(60);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       const box = (s) => { const e = q(s); return e ? e.getBoundingClientRect().width : 0; };
+      q(".hw-week summary").click();
+      if (!q(".hw-week details").open || !q(".hw-week tbody tr")) throw new Error("Missing draw forecast");
       return { active: q('[data-tab="water"]') && q('[data-tab="water"]').className, tiles: R.querySelectorAll('.tiles.t4 .tile').length,
         curve: box('svg.wt'), heat: box('svg.wh'), fits: document.documentElement.scrollWidth <= window.innerWidth + 1 };
     }, [D.base, lang, D.resp[lang]]);
