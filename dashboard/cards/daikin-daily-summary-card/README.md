@@ -39,6 +39,10 @@ live run and today's alerts, a **visual editor**, the **card picker**,
 **several heat pumps**, and **no frontend cards from the Marketplace**. Updates arrive with
 the integration: no re-pasting.
 
+On **Today**, if the equipment's defrost count differs from the count DCM
+observed, the tile shows both with their sources. The card does not add the
+counts or change the totals stored in history.
+
 ### Hybrid activity today
 
 ![Hybrid Today view showing three stacked session bars and one expanded timeline](screenshot-hybrid-sessions.png)

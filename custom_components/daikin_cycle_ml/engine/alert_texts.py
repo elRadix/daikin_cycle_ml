@@ -169,6 +169,17 @@ def message_parts(alert_type: str, ctx: Mapping[str, Any], language: str) -> dic
         if parts:
             todo = text["todo_tuned"].format(tuned=localize_number(", ".join(parts), lang))
     used = fields(text["what"]) if what != text["what_plain"] else set()
+    if alert_type == "defrost_excessive":
+        # Old contexts don't record a trigger. Show the facts, not a guessed cause.
+        reasons = []
+        if ctx.get("count_limit_exceeded") is True:
+            reasons.append(text["what_count"])
+        if ctx.get("warm_days") is not None:
+            reasons.append(text["what_warm"])
+        for template in reasons:
+            if detail := fill(template, ctx, lang):
+                what += " " + detail
+                used.update(fields(template))
     return {
         "title": text["title"],
         "level": LEVEL.get(alert_type, LEVEL_INFO),

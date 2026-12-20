@@ -8614,9 +8614,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 "advice": advice_text,
             },
             "defrost_excessive": {
-                "count_7d": int(getattr(self, "_defrost_7d_sum", 0) or 0),
-                "threshold": _defrost_limit_value(self, opts),
-                "run_h_7d": (getattr(self, "_defrost_7d", None) or {}).get("run_h_7d"),
+                **_defrost_context(self, opts),
                 "duration_7d_min": _d7d,
                 "mode": mode_str,
                 "outdoor": _f(out_t),
@@ -9325,6 +9323,28 @@ def _defrost_limit_value(coord: Any, opts: Mapping[str, Any]) -> int:
     if "defrost_7d_count_threshold" in opts or not dl.get("limit_7d"):
         return int(opts.get("defrost_7d_count_threshold", DEFROST_7D_COUNT_THRESHOLD_DEFAULT))
     return int(dl["limit_7d"])
+
+
+def _defrost_context(coord: Any, opts: Mapping[str, Any]) -> dict[str, Any]:
+    """Explain the effective rule without changing how the alert fires."""
+    result = getattr(coord, "_defrost_7d", None) or {}
+    count = int(getattr(coord, "_defrost_7d_sum", 0) or 0)
+    limit = _defrost_limit_value(coord, opts)
+    warm_days = result.get("warm_days", 0)
+    # A configured count replaces both weather-aware triggers.
+    warm_rule = (
+        "defrost_7d_count_threshold" not in opts
+        and warm_days >= defrost_limit.WARM_DAYS
+    )
+    return {
+        "count_7d": count,
+        "threshold": limit,
+        "run_h_7d": result.get("run_h_7d"),
+        "count_limit_exceeded": count > limit,
+        "warm_days": warm_days if warm_rule else None,
+        "warm_c": f"{defrost_limit.WARM_C:g}",
+        "warm_day_events": defrost_limit.WARM_DAY_EVENTS,
+    }
 
 
 def _format_last_ok_ts(ts: Any, zone: datetime.tzinfo | None = None) -> str:

@@ -236,6 +236,46 @@ def test_first_run_note(out):
     assert "The first cycle is still running" not in out["cases"]["en"]["html"]["today"]
 
 
+def _defrost_case(lang: str, state: str, attributes: dict) -> dict:
+    case = _fixture(lang)
+    eid = next(e for e, item in case["entities"].items() if item["translation_key"] == "defrost_count_today")
+    case["states"][eid].update(state=state, attributes=attributes)
+    return case
+
+
+@pytest.mark.parametrize(
+    ("lang", "label", "detail"),
+    [
+        ("en", "Defrosts", "Source: 0 · DCM observed: 1"),
+        ("nl", "Ontdooiingen", "Bron: 0 · DCM telde: 1"),
+        ("fr", "Dégivrages", "Source : 0 · Détectés par DCM : 1"),
+        ("it", "Sbrinamenti", "Fonte: 0 · Rilevati da DCM: 1"),
+        ("de", "Abtauen", "Quelle: 0 · Von DCM erkannt: 1"),
+    ],
+)
+def test_today_distinguishes_defrost_count_sources(lang, label, detail):
+    case = _defrost_case(lang, "0", {"native_count": 0, "computed_count": 1})
+    r = _run({"disagreement": case})["cases"]["disagreement"]
+    assert f"{label} 0 / 1 {detail}" in _text(r["html"]["today"])
+    assert detail not in r["html"]["events"]
+
+
+@pytest.mark.parametrize(
+    ("state", "native", "computed", "value"),
+    [
+        ("2", 2, 2, "2"), ("3", None, 3, "3"), ("0", 0, None, "0"),
+        ("0", None, 0, "0"), ("unknown", None, None, "—"),
+        ("unavailable", 0, 1, "—"), ("3", -1, 3, "3"), ("0", 0, 0.5, "0"),
+        ("3", False, 3, "3"),
+    ],
+)
+def test_today_defrost_count_preserves_single_value_and_unavailable(state, native, computed, value):
+    case = _defrost_case("en", state, {"native_count": native, "computed_count": computed})
+    html = _run({"single": case})["cases"]["single"]["html"]["today"]
+    assert re.search(fr'class="tl">Defrosts</div><div class="tv"[^>]*>{value}</div></div>', html)
+    assert "DCM observed:" not in html
+
+
 def test_card_version_matches_changelog(out):
     log = (ROOT / "dashboard/cards/daikin-daily-summary-card/CHANGELOG.md").read_text(encoding="utf-8")
     assert f"## [{out['version']}]" in log
@@ -299,7 +339,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
   await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement {});"
     + "customElements.define('ha-form', class extends HTMLElement { set data(v){ this._d = v; } get data(){ return this._d; } });" });
   await p.addScriptTag({ content: fs.readFileSync(D.card, 'utf8') });
-  const res = await p.evaluate(async ([s, events]) => {
+  const res = await p.evaluate(async ([s, events, defrost]) => {
     const out = {};
     const el = document.createElement('daikin-daily-summary-card');
     try { el.setConfig({ default_tab: 'nope' }); out.badTab = 'no error'; } catch (e) { out.badTab = e.message; }
@@ -322,6 +362,9 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     out.durationText = duration.textContent;
     out.durationFits = duration.scrollWidth <= duration.clientWidth;
     R().querySelector('[data-tab="today"]').click();
+    el.hass = {...el.hass, states: defrost.states, entities: defrost.entities};
+    const defrostTile = [...R().querySelectorAll('.tile')].find((tile) => tile.querySelector('.tl').textContent === 'Defrosts');
+    out.defrostTile = [defrostTile.querySelector('.tv')?.textContent, defrostTile.querySelector('.ts')?.textContent];
     R().querySelector('.alert').click(); out.alertOpen = !!R().querySelector('.msg');
     R().querySelector('[data-act="more"]').click(); out.alerts = R().querySelectorAll('.alert').length;
     const before = R().getElementById('root').innerHTML;
@@ -344,7 +387,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     R().querySelector('[data-tab="duration"]').click();
     out.noCycleChart = !R().querySelector('.chart');
     return out;
-  }, [D.states, D.events]);
+  }, [D.states, D.events, D.defrost]);
   res.errors = errors;
   process.stdout.write(JSON.stringify(res)); await b.close();
 })().catch((e) => { process.stderr.write(String(e)); process.exit(1); });
@@ -360,7 +403,10 @@ def _playwright() -> bool:
 def test_card_in_chromium():
     proc = subprocess.run(
         ["node", "-e", BROWSER], capture_output=True, text=True, timeout=180, check=False,
-        input=json.dumps({"card": str(CARD), "states": _fixture("en"), "events": _event_only_case()}),
+        input=json.dumps({
+            "card": str(CARD), "states": _fixture("en"), "events": _event_only_case(),
+            "defrost": _defrost_case("en", "0", {"native_count": 0, "computed_count": 1}),
+        }),
     )
     assert proc.returncode == 0, proc.stderr
     r = json.loads(proc.stdout)
@@ -371,6 +417,7 @@ def test_card_in_chromium():
     assert r["bwTab"] == "quality" and r["bwDetail"] is True
     assert r["eventTiles"] == [["Backup heater (min)", "12"], ["Defrosts", "2"]]
     assert r["noCycleChart"]
+    assert r["defrostTile"] == ["0 / 1", "Source: 0 · DCM observed: 1"]
     assert r["durationFits"]
     assert "Avg run segment" in r["durationText"] and "Longest run segment" in r["durationText"]
     assert "not full runs" in r["durationText"]

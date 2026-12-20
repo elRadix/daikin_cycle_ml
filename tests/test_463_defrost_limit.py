@@ -207,3 +207,59 @@ def test_binary_state_uses_dynamic_limit(options, dyn, count, expected) -> None:
     c._defrost_7d = dyn
     c._defrost_7d_sum = count
     assert _states(c)["defrost_excessive"] is expected
+
+
+@pytest.mark.parametrize(
+    ("run_h", "temp", "events", "days", "manual_limit", "active", "count", "warm"),
+    [
+        (2, 12.0, 3, 2, None, True, False, True),
+        (2, 5.0, 6, 2, None, True, True, False),
+        (2, 12.0, 6, 2, None, True, True, True),
+        (2, 12.0, 3, 2, 5, True, True, False),
+        (2, 12.0, 3, 2, 6, False, False, False),
+        (2, 5.0, 5, 2, None, False, False, False),
+    ],
+)
+def test_alert_explains_the_rule_that_triggered(
+    run_h, temp, events, days, manual_limit, active, count, warm,
+) -> None:
+    from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
+    from custom_components.daikin_cycle_ml.engine import alert_texts
+    from custom_components.daikin_cycle_ml.engine.status_report import build_rich_alert
+    from tests.test_v1225_dhw_tail_alert import _mock_coord, _mock_store
+
+    rows, event_rows, hourly = _week(run_h, temp, events, days)
+    coord = _mock_coord(_mock_store(None))
+    coord._defrost_7d = dl.compute(rows, event_rows, hourly, cutoff_day=_day(0))
+    coord._defrost_7d_sum = coord._defrost_7d["events_7d"]
+    if manual_limit is not None:
+        coord.options["defrost_7d_count_threshold"] = manual_limit
+
+    assert _states(coord)["defrost_excessive"] is active
+    ctx = coord._build_alert_context(DataSnapshot())["defrost_excessive"]
+    assert ctx["count_limit_exceeded"] is count
+    assert (ctx["warm_days"] == days) is warm
+    for lang in alert_texts.LANGS:
+        templates = alert_texts.TEXTS[lang].ALERTS["defrost_excessive"]
+        rendered = build_rich_alert("defrost_excessive", "warning", ctx, language=lang)
+        assert "{}" not in rendered and "{" not in rendered
+        assert (alert_texts.fill(templates["what_count"], ctx, lang) in rendered) is count
+        if warm:
+            assert alert_texts.fill(templates["what_warm"], ctx, lang) in rendered
+        else:
+            assert alert_texts.fill(
+                templates["what_warm"], {**ctx, "warm_days": days}, lang,
+            ) not in rendered
+
+
+def test_alert_without_weather_uses_default_limit() -> None:
+    from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
+    from tests.test_v1225_dhw_tail_alert import _mock_coord, _mock_store
+
+    coord = _mock_coord(_mock_store(None))
+    coord._defrost_7d_sum = 31
+    assert _states(coord)["defrost_excessive"] is True
+    ctx = coord._build_alert_context(DataSnapshot())["defrost_excessive"]
+    assert ctx["count_limit_exceeded"] is True
+    assert ctx["threshold"] == 30
+    assert ctx["warm_days"] is None

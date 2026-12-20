@@ -208,3 +208,19 @@ def test_hvac_review_rules() -> None:
     assert at.LEVEL["short_run"] == at.LEVEL_INFO
     assert at.LEVEL["cop_physically_impossible"] == at.LEVEL_WATCH
     assert at.LEVEL["source_stale"] == at.LEVEL_ACT
+
+
+@pytest.mark.parametrize("lang", at.LANGS)
+@pytest.mark.parametrize("extra", [
+    {},  # old persisted context
+    {"warm_days": 2, "warm_c": 10},  # incomplete cause details
+])
+def test_defrost_without_a_complete_reason_only_reports_the_count(lang, extra) -> None:
+    context = {"count_7d": 6, "threshold": 10, "run_h_7d": 9, **extra}
+    parts = at.message_parts("defrost_excessive", context, lang)
+    texts = at.TEXTS[lang].ALERTS["defrost_excessive"]
+    assert parts["what"] == at.fill(texts["what"], context, lang)
+    assert parts["used"] == {"count_7d"}
+    assert "{" not in parts["what"]
+    assert at.fields(texts["what_count"]) == {"threshold"}
+    assert at.fields(texts["what_warm"]) == {"warm_days", "warm_c", "warm_day_events"}

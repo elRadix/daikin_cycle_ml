@@ -1,5 +1,12 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.9] - Unreleased
+
+### Fixed
+
+- Show the equipment count and the DCM-observed defrost count when they differ.
+  A reported zero is distinct from a missing count.
+
 ## [1.7.8] - Unreleased
 
 ### Added
