@@ -616,6 +616,17 @@
           "native_notify_telegram_chat": "Private Telegram-Chat-ID",
           "native_notify_target": "Weiteres Meldeziel ohne Freigabeschaltflächen",
           "native_notify_path": "Pfad zum Home-Assistant-Dashboard"
+        },
+        "data_description": {
+          "native_notifications_enabled": "Aktiviert Meldungen nur für diese Installation. Erteilt keine Steuerfreigabe.",
+          "native_notify_modes": "Wähle die Modi und Planänderungen, für die du Meldungen erhalten möchtest.",
+          "native_notify_admin": "Nur ein bestätigter aktiver Administrator darf über den verknüpften Kanal antworten.",
+          "native_notify_mobile": "Wähle den Companion-App-Dienst für dieses Telefon.",
+          "native_notify_mobile_entry": "Wähle die Registrierung desselben Telefons und Administrators. Sonst erfolgt die Freigabe in Home Assistant.",
+          "native_notify_telegram_event": "Wähle das Update-Ereignis deines Telegram-Bots.",
+          "native_notify_telegram_chat": "Gib die positive ID deines privaten Chats mit dem Bot ein, nicht die einer Gruppe.",
+          "native_notify_target": "Optionales Informationsziel wie notify.mobile_app_phone ohne Freigabeschaltflächen.",
+          "native_notify_path": "Gib den lokalen Dashboard-Pfad mit der Planner-Karte ein, z. B. /lovelace/0."
         }
       },
       "notifications_delivery": {

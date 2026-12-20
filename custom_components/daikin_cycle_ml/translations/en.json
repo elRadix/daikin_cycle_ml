@@ -616,6 +616,17 @@
           "native_notify_telegram_chat": "Telegram private chat ID",
           "native_notify_target": "Additional notify target (no approval buttons)",
           "native_notify_path": "Home Assistant dashboard path"
+        },
+        "data_description": {
+          "native_notifications_enabled": "Opt in for this installation only. Does not authorize a heat pump command.",
+          "native_notify_modes": "Select the modes and plan changes you want to receive.",
+          "native_notify_admin": "Only a verified active administrator may answer a request through a linked channel.",
+          "native_notify_mobile": "Choose the Home Assistant Companion App service for this phone.",
+          "native_notify_mobile_entry": "Select the registration that belongs to the same phone and administrator. Without it, open Home Assistant to approve.",
+          "native_notify_telegram_event": "Select the update event for your configured Telegram bot.",
+          "native_notify_telegram_chat": "Enter the positive ID of your private chat with the bot, not a group.",
+          "native_notify_target": "Optional information-only destination such as notify.mobile_app_phone; no approval buttons.",
+          "native_notify_path": "Use a local path, for example /lovelace/0, that contains your Planner card."
         }
       },
       "notifications_delivery": {

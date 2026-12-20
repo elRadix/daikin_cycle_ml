@@ -616,6 +616,17 @@
           "native_notify_telegram_chat": "ID della chat privata Telegram",
           "native_notify_target": "Destinatario aggiuntivo senza approvazione",
           "native_notify_path": "Percorso dashboard di Home Assistant"
+        },
+        "data_description": {
+          "native_notifications_enabled": "Attiva le notifiche soltanto per questa installazione, senza autorizzare comandi.",
+          "native_notify_modes": "Scegli le modalità e le modifiche della pianificazione da notificare.",
+          "native_notify_admin": "Solo un amministratore attivo e verificato può rispondere tramite il canale associato.",
+          "native_notify_mobile": "Scegli il servizio Companion App del telefono.",
+          "native_notify_mobile_entry": "Scegli la registrazione dello stesso telefono e amministratore. Altrimenti conferma in Home Assistant.",
+          "native_notify_telegram_event": "Scegli l’evento di aggiornamento del bot Telegram configurato.",
+          "native_notify_telegram_chat": "Inserisci l’ID positivo della chat privata con il bot, non quello di un gruppo.",
+          "native_notify_target": "Destinatario informativo facoltativo, ad esempio notify.mobile_app_phone, senza pulsanti di approvazione.",
+          "native_notify_path": "Inserisci il percorso locale della dashboard con la scheda Planner, ad esempio /lovelace/0."
         }
       },
       "notifications_delivery": {

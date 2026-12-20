@@ -616,6 +616,17 @@
                 "native_notify_telegram_chat": "ID de la discussion privée Telegram",
                 "native_notify_target": "Destinataire supplémentaire sans approbation",
                 "native_notify_path": "Chemin du tableau de bord Home Assistant"
+              },
+              "data_description": {
+                "native_notifications_enabled": "Active les notifications uniquement pour cette installation, sans autoriser la commande.",
+                "native_notify_modes": "Choisissez les modes et changements de plan à notifier.",
+                "native_notify_admin": "Seul un administrateur actif et vérifié peut répondre via le canal associé.",
+                "native_notify_mobile": "Sélectionnez le service Companion App de ce téléphone.",
+                "native_notify_mobile_entry": "Sélectionnez l’enregistrement du même téléphone et du même administrateur. Sinon, confirmez dans Home Assistant.",
+                "native_notify_telegram_event": "Choisissez l’événement de mise à jour de votre bot Telegram.",
+                "native_notify_telegram_chat": "Saisissez l’ID positif de votre discussion privée avec le bot, pas celui d’un groupe.",
+                "native_notify_target": "Destinataire d’information facultatif, par exemple notify.mobile_app_phone, sans boutons d’approbation.",
+                "native_notify_path": "Indiquez le chemin local du tableau de bord contenant la carte, par exemple /lovelace/0."
               }
             },
             "notifications_delivery": {

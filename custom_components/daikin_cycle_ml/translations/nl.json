@@ -616,6 +616,17 @@
           "native_notify_telegram_chat": "ID van privéchat op Telegram",
           "native_notify_target": "Extra ontvangstadres (zonder goedkeurknoppen)",
           "native_notify_path": "Pad naar je Home Assistant-dashboard"
+        },
+        "data_description": {
+          "native_notifications_enabled": "Schakel meldingen alleen in voor deze installatie. Dit geeft geen toestemming om de warmtepomp te sturen.",
+          "native_notify_modes": "Kies voor welke standen en planningswijzigingen je meldingen ontvangt.",
+          "native_notify_admin": "Alleen een geverifieerde actieve beheerder mag via een gekoppeld kanaal antwoorden.",
+          "native_notify_mobile": "Kies de meldingsservice van de Home Assistant-app op deze telefoon.",
+          "native_notify_mobile_entry": "Kies de registratie van dezelfde telefoon en beheerder. Zonder koppeling keur je goed in Home Assistant.",
+          "native_notify_telegram_event": "Kies de updategebeurtenis van je ingestelde Telegram-bot.",
+          "native_notify_telegram_chat": "Vul het positieve ID van je privéchat met de bot in, niet van een groep.",
+          "native_notify_target": "Optioneel doel voor informatieve meldingen, zoals notify.mobile_app_phone. Zonder goedkeurknoppen.",
+          "native_notify_path": "Gebruik een lokaal pad naar het dashboard met je Planner-kaart, bijvoorbeeld /lovelace/0."
         }
       },
       "notifications_delivery": {

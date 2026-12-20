@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.daikin_cycle_ml.native_acceptance import review, history, completed
 from custom_components.daikin_cycle_ml.native_device import COMMAND, DOMAIN
 from custom_components.daikin_cycle_ml.native_execution import FEATURE
+from custom_components.daikin_cycle_ml.native_notification_center import NotificationCenter
 from custom_components.daikin_cycle_ml.native_runtime import NativeRuntime
 from custom_components.daikin_cycle_ml.planner_automation import async_register_planner_automation
 from tests.test_1086_field_recovery import connect, disable, tick, ready, Owner
@@ -144,7 +145,13 @@ async def test_denials(hass, tmp_path, freezer):
     tick(s, freezer)
     await s.call(await s.packet(11))
     s.path.unlink()
+    # This fixture calls the production scan on a lightweight runtime. Give
+    # it the same opt-out notification center as a fresh real installation.
+    s.runtime.entry.options = {}
+    s.runtime.notifications = NotificationCenter(s.runtime)
     await NativeRuntime.scan(s.runtime)
+    assert not s.runtime.notifications.settings.enabled
+    assert not s.runtime.notifications.view()
     assert not s.owner.field.samples
 
 
