@@ -78,8 +78,10 @@ ALERTS = {
     },
     "defrost_excessive": {
         "title": "Beaucoup de dégivrages",
-        "what": "{count_7d} dégivrages ces 7 derniers jours ; jusqu'à {threshold} sont normaux pour ce temps et {run_h_7d} h de fonctionnement.",
-        "what_plain": "Plus de dégivrages que la normale pour la météo ces 7 derniers jours.",
+        "what": "{count_7d} dégivrages ces 7 derniers jours.",
+        "what_count": "Le seuil hebdomadaire de {threshold} a été dépassé.",
+        "what_warm": "Pendant {warm_days} jours, il y a eu plus de {warm_day_events} dégivrages alors que la température extérieure moyenne en fonctionnement était d'au moins {warm_c} °C.",
+        "what_plain": "Des dégivrages fréquents ont été signalés ces 7 derniers jours.",
         "todo": "Des dégivrages fréquents sont normaux par temps humide entre environ −5 et +7 °C, mais pas à 10 °C ou plus. Écartez neige et feuilles de l'unité, veillez à ce que l'eau de fonte s'évacue et que l'air froid ne soit pas réaspiré par l'unité (ne grattez jamais la glace). Si la glace reste sur l'unité ou si cela continue, demandez à votre installateur.",
     },
     "buh_excessive": {

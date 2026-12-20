@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Today shows the equipment and DCM-observed defrost counts separately when they disagree, including a reported zero.
+- Defrost warnings explain whether the weekly count, repeated defrosting in mild weather, or both triggered the warning. Detection thresholds are unchanged.
+
 ## [2.0.0-beta.10] - 2026-12-20
 
 ### Fixed

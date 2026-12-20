@@ -78,8 +78,10 @@ ALERTS = {
     },
     "defrost_excessive": {
         "title": "Viele Abtauungen",
-        "what": "{count_7d} Abtauungen in den letzten 7 Tagen. Bei diesem Wetter und {run_h_7d} h Laufzeit sind bis zu {threshold} normal.",
-        "what_plain": "In den letzten 7 Tagen mehr Abtauungen als für das Wetter normal.",
+        "what": "{count_7d} Abtauungen in den letzten 7 Tagen.",
+        "what_count": "Der Wochengrenzwert von {threshold} wurde überschritten.",
+        "what_warm": "An {warm_days} Tagen gab es mehr als {warm_day_events} Abtauungen, obwohl die Außentemperatur während des Betriebs im Mittel bei mindestens {warm_c} °C lag.",
+        "what_plain": "In den letzten 7 Tagen wurde häufiges Abtauen gemeldet.",
         "todo": "Häufiges Abtauen ist bei feuchtem Wetter zwischen etwa −5 und +7 °C normal, nicht aber ab 10 °C. Halte Schnee und Laub vom Gerät fern, sorge dafür, dass Tauwasser ablaufen kann und die kalte Luft nicht ins Gerät zurückströmt (nie Eis abkratzen). Bleibt Eis auf dem Gerät oder hält es an, frage deinen Installateur.",
     },
     "buh_excessive": {

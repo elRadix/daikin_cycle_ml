@@ -78,8 +78,10 @@ ALERTS = {
     },
     "defrost_excessive": {
         "title": "Molti sbrinamenti",
-        "what": "{count_7d} sbrinamenti negli ultimi 7 giorni; fino a {threshold} sono normali per questo clima e {run_h_7d} h di funzionamento.",
-        "what_plain": "Più sbrinamenti del normale per il meteo negli ultimi 7 giorni.",
+        "what": "{count_7d} sbrinamenti negli ultimi 7 giorni.",
+        "what_count": "È stata superata la soglia settimanale di {threshold}.",
+        "what_warm": "In {warm_days} giorni ci sono stati più di {warm_day_events} sbrinamenti con una temperatura esterna media in funzionamento di almeno {warm_c} °C.",
+        "what_plain": "Sono stati segnalati sbrinamenti frequenti negli ultimi 7 giorni.",
         "todo": "Sbrinamenti frequenti sono normali con tempo umido tra circa −5 e +7 °C, ma non a 10 °C o più. Togli neve e foglie dall'unità, assicurati che l'acqua di sbrinamento defluisca e che l'aria fredda non venga riaspirata dall'unità (non raschiare mai il ghiaccio). Se il ghiaccio resta sull'unità o se continua, chiedi al tuo installatore.",
     },
     "buh_excessive": {

@@ -78,8 +78,10 @@ ALERTS = {
     },
     "defrost_excessive": {
         "title": "Many defrosts",
-        "what": "{count_7d} defrosts in the last 7 days; up to {threshold} are normal for this weather and {run_h_7d} h of running.",
-        "what_plain": "More defrosts than normal for the weather in the last 7 days.",
+        "what": "{count_7d} defrosts in the last 7 days.",
+        "what_count": "The weekly limit of {threshold} was exceeded.",
+        "what_warm": "On {warm_days} days there were more than {warm_day_events} defrosts while the outdoor temperature averaged {warm_c} °C or above during operation.",
+        "what_plain": "Frequent defrosting was flagged in the last 7 days.",
         "todo": "Frequent defrosts are normal in humid weather between about −5 and +7 °C, but not at 10 °C or warmer. Keep snow and leaves away from the unit, make sure meltwater can drain away and the cold air does not blow back into the unit (never scrape ice off). If ice stays on the unit or this keeps coming, ask your installer.",
     },
     "buh_excessive": {
