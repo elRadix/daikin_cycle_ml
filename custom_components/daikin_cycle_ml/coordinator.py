@@ -362,6 +362,7 @@ class DataSnapshot:
     report_hold: str | None = None
     display_balance: dict[str, Any] = field(default_factory=dict)
     display_meter_w: float | None = None
+    display_readings: dict[str, tuple[float, float]] = field(default_factory=dict)
     display_quality: int | None = None
     quality_as_of: float | None = None
     source_entity_ids: tuple[str, ...] | None = None
@@ -3029,11 +3030,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ts = latest_source_report(self.hass.states, (entity,))
             return ts > 0 and 0 <= snap.last_sample_ts - ts <= 4 * UPDATE_INTERVAL_SECONDS
 
-        if recent(getattr(self, "power_sensor", None)) and (not self.buh_power_sensor or (
+        if (meter := getattr(self, "power_sensor", None)) and recent(meter) and (not self.buh_power_sensor or (
                 recent(self.buh_power_sensor) and self._power_from_buh_meter() is not None)):
             watts = self._power_from_meter()
             if watts is not None and math.isfinite(watts):
                 snap.display_meter_w = watts
+                snap.display_readings["input_power_w"] = (
+                    watts, latest_source_report(self.hass.states, (meter,)),
+                )
 
         # A complete, independently reported frame from the same registered
         # unit can supply an instantaneous balance. Never splice partial frames.
@@ -3209,6 +3213,24 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 }
             if individual:
                 if not self._accept_individual_sample(snap, individual):
+                    # A split stream can refresh one instrument at a time.
+                    # Never borrow an AUTO supplement or derive a joint measurement.
+                    for role, key in (
+                        (ATTR_INV_FREQUENCY_RPS, "input_rps"),
+                        (ATTR_FLOW_SENSOR, "input_flow_lmin"),
+                        (ATTR_LEAVING_WATER_BEFORE_BUH, "lwt_c"),
+                        (ATTR_LEAVING_WATER_AFTER_BUH, "lwt_c"),
+                        (ATTR_INLET_WATER_R4T, "return_c"),
+                        (ATTR_OUTDOOR_AIR_R1T, "outdoor_c"),
+                        (ATTR_LW_SETPOINT, "lw_setpoint_c"),
+                        (V2_STATS_HEAT_KEY, "reported_heat_kw"),
+                    ):
+                        entity = individual.get(role)
+                        value = _safe_float_opt(attrs.get(role))
+                        if entity and key not in snap.display_readings and value is not None and math.isfinite(value):
+                            reported = latest_source_report(self.hass.states, (entity,))
+                            if 0 <= now - reported <= 4 * UPDATE_INTERVAL_SECONDS:
+                                snap.display_readings[key] = (value, reported)
                     return await self._frozen_with_history(
                         snap, sample_present=False, composite=composite,
                     )

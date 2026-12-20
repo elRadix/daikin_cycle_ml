@@ -380,6 +380,7 @@ def _attrs_thermal_power_live(
     if getattr(s, "report_hold", None) in ("reports_out_of_window", "mixed_reports", "missing_reports", "missing_source"):
         return {"calculation_source": s.display_balance.get("source", "none"),
                 "report_hold": s.report_hold, "heat_arrival_sample": None,
+                "display_readings": s.display_readings,
                 "hydraulics_source_unavailable": True}
     power_w = s.power_w
     cop = s.cop
@@ -403,7 +404,8 @@ def _attrs_thermal_power_live(
         reversed_flow=_flow_reversed(s.attrs, s.mode),
     )
     return {
-        "input_power_w": power_w,
+        "input_power_w": power_w if power_w is not None else getattr(s, "electrical_power_w", None),
+        "input_power_source": "power_meter" if power_w is not None else getattr(s, "electrical_power_source", None),
         "input_cop": cop,
         "input_flow_lmin": flow_lmin,
         "input_dt_k": dt_k,
@@ -964,6 +966,10 @@ def _balance_view(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any
 
 def _unknown_reason(key: str, snap: DataSnapshot, attrs: dict[str, Any]) -> str:
     """Explain missing measurements without substituting a numeric state."""
+    if key == "plan":
+        return str(attrs.get("reason") or ("no_next_action" if attrs.get("hours") else "collecting"))
+    if key == "solar":
+        return str(attrs.get("reason") or "no_current_solar_share")
     if key == "savings":
         return str(attrs.get("status") or "collecting")
     if key in ("cop_degradation_status", "cop_degradation_week_pct", "cop_trend_30d"):

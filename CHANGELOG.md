@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Planner and Solar now explain missing results independently. Hot water advice withholds increases without a known heat-pump limit and rechecks cached suggestions against current tank history.
+- Performance, Efficiency and Building keep independently fresh readings visible when ESPAltherma sensors report at different times. Efficiency records those partial points for new timeline data. The cards use the electrical estimate when a dedicated meter is absent. Combined measurements and control still require the original evidence.
+
+### Tests
+
+- Replay separate and composite ESPAltherma reports, a P1/P2 frame, expiry, recovery and tank advice in `tests/test_live_display.py`. Check the cards with `tests/live_display.cjs`.
+
 ## [2.0.0-beta.9] - 2026-12-20
 
 **Public testing.** Begin with the [illustrated beta guide](docs/BETA.md).

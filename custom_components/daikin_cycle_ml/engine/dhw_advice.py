@@ -19,6 +19,7 @@ Pure (no Home Assistant imports).
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -191,6 +192,9 @@ def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, 
     diff = round(float(setpoint_c) - need, 1)
     out["diff_k"] = diff
     if diff <= -MIN_STEP_K:
+        if not isinstance(cap, (int, float)) or not math.isfinite(cap):
+            out.update(reason="capacity_unknown", needed_c=None)
+            return out
         out["advice"] = {"kind": "raise", "setpoint_c": need, "from_c": setpoint_c}
         return out
     if diff < MIN_STEP_K:

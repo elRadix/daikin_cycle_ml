@@ -268,7 +268,7 @@
       compressor: L.fmin !== null && L.fmax !== null ? `${f.n0(l.rps)} rps · ${f.n0(L.fmin)}–${f.n0(L.fmax)}` : `${f.n0(l.rps)} rps`,
     };
     const note = {
-      thermal: L.thMax === null ? t.miss_hc : L.thSeen ? t.seen : L.thLearned ? t.learned_hmax
+      thermal: L.thMax === null ? (m.key === "data_missing" ? "" : t.miss_hc) : L.thSeen ? t.seen : L.thLearned ? t.learned_hmax
         : L.thEstimate ? f.fill(L.basis === "max" ? t.est_max : t.est_nominal, { kw: L.basis === "max" ? f.n2(L.anchor) : f.n0(L.anchor) })
           : !L.thExact ? f.fill(t.nearest, { from: L.thFrom.join(", "), out: cond.out, lwt: cond.lwt }) : "",
       electrical: L.elMax === null ? t.miss_el : L.elEst ? t.el_est : "",
@@ -287,7 +287,7 @@
       + `<div class="boost"><div class="row"><span class="k">${esc(t.cop_spec)}</span><span class="n">${f.n2(l.cop)} · ${m.copPct === null ? "—" : f.n0(m.copPct) + " %"}</span></div>`
       + `<div class="bar"><i style="width:${copW.toFixed(1)}%"></i><b></b></div><div class="scale"><span>50 %</span><span>${esc(t.spec)} ${f.n2(L.copSpec)}</span><span>150 %</span></div></div>`
       + `<div class="cond"><div><div class="k">${esc(t.outdoor)}</div><div class="v">${cond.out} °C</div></div><div><div class="k">${esc(t.water)}</div><div class="v">${cond.lwt} °C</div></div>`
-      + `<div><div class="k">${esc(t.heat)}</div><div class="v">${f.n1(l.heat)} kW</div></div><div><div class="k">${esc(t.static)}</div><div class="v">${m.staticLoad === null ? "—" : f.n0(m.staticLoad) + " % " + esc(t.of_nominal)}</div></div></div></div>`
+      + `<div><div class="k">${esc(t.heat)}</div><div class="v">${l.heat === null && l.reportedHeat != null ? "≈" + f.n1(l.reportedHeat) : f.n1(l.heat)} kW</div></div><div><div class="k">${esc(t.static)}</div><div class="v">${m.staticLoad === null ? "—" : f.n0(m.staticLoad) + " % " + esc(t.of_nominal)}</div></div></div></div>`
       + (!showReserve ? "" : `<div class="room"><span class="pill" style="background:${C[hz]}">${esc(hz === "bad" ? t.none : hz === "watch" ? t.little : t.headroom)}</span><span>${esc(room)}</span></div>`) + "</div>";
     const verdict = `<div class="vd ${m.lvl}"><span>${m.lvl === "good" ? "✅" : m.lvl === "watch" ? "⚠️" : m.lvl === "bad" ? "⛔" : "ℹ️"}</span><span>${esc(t["v_" + m.key])}${incomplete && l.buh ? " " + esc(t.buh_reported) : ""}</span></div>`;
     const prof = `<button type="button" class="more" data-act="prof" aria-expanded="${ui.prof ? "true" : "false"}">${ui.prof ? "▾" : "▸"} ${esc(t.profile)}</button>` + (ui.prof ? profile(m, t, f, ui) : "");

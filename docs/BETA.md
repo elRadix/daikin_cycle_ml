@@ -1,4 +1,4 @@
-# Test Daikin Cycle ML v2.0.0-beta.9
+# Test Daikin Cycle ML v2.0.0-beta.10
 
 **Start with monitoring and advice.** You can test heating plans, hot water,
 solar forecasts and costs without giving DCM permission to change your pump.
@@ -27,10 +27,10 @@ This is an opt-in prerelease for Home Assistant 2026.9 or newer.
    **Add from link** with `https://github.com/elRadix/daikin_cycle_ml`.
    On HA before 2026.11 use HACS and add the custom repository as an Integration.
 2. Choose **Download** for a new installation or **⋮ → Redownload** to update.
-   Enable **Show beta versions**, select **v2.0.0-beta.9** and confirm.
+   Enable **Show beta versions**, select **v2.0.0-beta.10** and confirm.
 3. Restart Home Assistant. Hard-refresh your browser with **Ctrl + Shift + R**.
    In the Companion App, use **Settings → Companion App → Troubleshooting → Reset frontend cache**.
-4. Verify the installed version is **2.0.0-beta.9**. If you already have DCM,
+4. Verify the installed version is **2.0.0-beta.10**. If you already have DCM,
    go straight to [Existing installation](#existing-installation).
 
 ## New installation
@@ -71,6 +71,8 @@ A separate eligible native profile needs its own authorization, measured
 COP and heat-arrival evidence. Do not remove a working original to force setup.
 
 ## Check that it works
+
+Open **Developer Tools → States** and compare your source with the cards while the pump is running. During a timing hold, individual readings expire after two minutes. An **≈** heat figure is the source estimate. The thermal sensor itself can remain unknown. COP, energy integration, learning and control still require suitable evidence. A blank gauge can also mean the backend lacks that measurement. Onecta control alone does not provide a complete hydraulic sample.
 
 Use **Edit dashboard → Add card → Daikin Cycle ML · Planner & Control**.
 For manual setup use `type: custom:daikin-planner-card`. Select the correct
@@ -192,7 +194,7 @@ does not authorize NCO to control the pump.
 ## Reporting a problem
 
 [Open an issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose)
-with `[2.0.0-beta.9]` in the title. Include your HA version, model, adapter,
+with `[2.0.0-beta.10]` in the title. Include your HA version, model, adapter,
 firmware, previous version, new or migrated setup, effective mode, time zone,
 steps, expected result and actual result. For EMHASS, add the mode and interval.
 Review screenshots and [diagnostics](DIAGNOSTICS.md) before sharing. Remove
