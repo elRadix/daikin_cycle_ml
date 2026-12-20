@@ -2111,7 +2111,7 @@
     },
     "source_type": {
       "options": {
-        "monolithic": "Sammelentität (ESPAltherma v1, sensor.althermasensors)",
+        "monolithic": "Sammelsensor (ESPAltherma v1 oder v2, sensor.althermasensors)",
         "individual": "Einzelentitäten (ESPAltherma v2 Beta, sensor.espaltherma_*)",
         "auto": "Automatische Erkennung (für Neuinstallationen empfohlen)",
         "p1p2": "P1/P2-MQTT-Bridge (Arnold Niessen, ohne ESPAltherma)"

@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Auto uses the current, complete ESPAltherma v2 MQTT frame when Home Assistant discovery links the aggregate and individual readings to the same MQTT namespace. This keeps live heat and COP available when individual reports do not advance together, without combining data across sources or extending the freshness window.
+- Hot-water daily totals and schedule comparisons use Home Assistant's local day, including 23- and 25-hour days.
+
 ## [2.0.0-beta.9] - 2026-12-20
 
 **Public testing.** Begin with the [illustrated beta guide](docs/BETA.md).

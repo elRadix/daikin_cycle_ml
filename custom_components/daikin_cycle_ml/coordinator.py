@@ -24,6 +24,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
     async_call_later,
@@ -2718,10 +2719,46 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             for entity_id in individual_ids
         )
 
+    def _espaltherma_v2_discovery_pair(self, individual_ids: tuple[str, ...]) -> bool:
+        """Recognize the two device records emitted by one ESPAltherma MQTT namespace.
+
+        The upstream discovery contract uses the board's MQTT namespace ID as
+        the aggregate unique ID and for the split device and entity IDs. Only
+        select the complete frame; this is not control pairing or permission to
+        combine readings from the two devices.
+        """
+        entities = er.async_get(self.hass)
+        mono = entities.async_get(self.source_entity)
+        if not individual_ids or mono is None or mono.platform != "mqtt" or not mono.config_entry_id:
+            return False
+        namespace = mono.unique_id
+        if not namespace or not namespace.isascii() or not all(
+            c.isdigit() or "a" <= c <= "z" or c == "_" for c in namespace
+        ):
+            return False
+        devices = dr.async_get(self.hass)
+        board = devices.async_get(mono.device_id) if mono.device_id else None
+        board_id = "ESPAltherma" if namespace == "espaltherma" else f"ESPAltherma-{namespace}"
+        if board is None or ("mqtt", board_id) not in board.identifiers:
+            return False
+        split_id = ("mqtt", f"{namespace}-mqtt-discovery")
+        first = entities.async_get(individual_ids[0])
+        split = devices.async_get(first.device_id) if first is not None and first.device_id else None
+        if split is None or split.id == board.id or split_id not in split.identifiers:
+            return False
+        return all(
+            (entry := entities.async_get(eid)) is not None
+            and entry.platform == "mqtt"
+            and entry.config_entry_id == mono.config_entry_id
+            and entry.device_id == split.id
+            and entry.unique_id.startswith(f"{namespace}_")
+            for eid in individual_ids
+        )
+
     def _resolve_auto_source(self, now: float | None = None) -> _AutoSourceChoice:
         """Coverage-based AUTO source resolution (#281 T8b).
 
-        Q1 (user): v2 wins on tie.
+        Prefer a current complete frame for a verified ESPAltherma v2 split pair.
         Q2 (user): freeze when both empty (preserve GAP-4 stale alert).
         Q3 (user): INFO on first choice, WARNING on switch.
         Q4 (user): populate _source_resolution for diagnostics.
@@ -2793,7 +2830,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 split_fallback = True
                 reason = "composite unavailable or outside freshness window; same-device v2 is current"
 
-        # v2 wins on coverage tie unless the same-device fallback is needed.
+        if (chosen == "individual" and not paired and mono_cov > 0 and not mono_missing
+                and getattr(mono_state, "state", None) not in (None, STATE_UNKNOWN, STATE_UNAVAILABLE)
+                and self._espaltherma_v2_discovery_pair(ind_entity_ids)
+                and 0 <= now - mono_state.last_updated.timestamp() <= 4 * UPDATE_INTERVAL_SECONDS):
+            # Every field comes from one published frame. Do not mix it with
+            # individual reports or oscillate back when their values change.
+            chosen = "monolithic"
+            reason = "complete current ESPAltherma v2 MQTT frame"
+
+        # v2 wins on other coverage ties unless the same-device fallback is needed.
         # Preserve native counters when both sources are verified to
         # be the same unit. An unregistered or separate device cannot
         # supplement the individual source, even on a coverage tie.
