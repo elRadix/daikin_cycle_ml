@@ -572,3 +572,50 @@ async def test_schedule_changes_before_handoff(hass, tmp_path, freezer, name, mo
     schedule = Schedule((), 0)
     assert await s.scan() == "heating_schedule"
     assert len(disabled) == 1 and not s.calls
+
+
+async def test_notification_consent_is_bound_to_the_actual_adapter(hass, tmp_path, freezer):
+    """The live adapter reads the separate consent only for an eligible known route."""
+    from dataclasses import replace
+
+    from custom_components.daikin_cycle_ml.native_actions import Change
+
+    s = await site(hass, tmp_path, freezer, ROOM, "ask")
+    s.owner.configure_notification_ask(True)
+    async_mock_service(hass, "automation", "turn_off")
+    assert await s.scan() == "disabling"
+    s.legacy("off")
+    assert await s.scan() == "native"
+    calls = async_mock_service(hass, "climate", "set_hvac_mode")
+    adapter = Adapter(s.owner, s.runtime, s.cycle, ROOM, s.stored[ROOM], s.profiles[ROOM], s.local)
+    change = Change("climate.hp", "heat", "off", "climate.set_hvac_mode", "hvac_mode")
+    adapter.notice_offer("missing-offer", change, False)
+    assert not s.owner.notification_intents()
+    assert (await s.scan()).startswith("ask:")
+    (intent,) = s.owner.notification_intents()
+    adapter.notice_offer("foreign-route", replace(change, entity="climate.foreign"), False)
+    assert s.owner.notification_intents() == (intent,)
+    result = s.owner.notification_answer(ROOM, intent.ticket, False)
+    assert result["status"] == "declined"
+    assert await s.scan() == "declined"
+    # A new short ticket for the same long-lived declined basis is still
+    # refused and withdrawn by the live adapter.
+    adapter.offer("fresh-observation-ticket", change, False)
+    with pytest.raises(Blocked, match="declined"):
+        adapter.notice_offer(intent.basis, change, False)
+    assert ROOM not in s.owner.offers
+    assert not calls
+
+    # Start a fresh qualified simulated adapter. Approval supplies a timestamp
+    # to the next evidence read but does not issue a service call by itself.
+    s.owner = Live()
+    s.owner.configure_notification_ask(True)
+    s.certify()
+    assert (await s.scan()).startswith("ask:")
+    (intent,) = s.owner.notification_intents()
+    assert s.owner.notification_answer(ROOM, intent.ticket, True)["status"] == "approved"
+    adapter = Adapter(s.owner, s.runtime, s.cycle, ROOM, s.stored[ROOM], s.profiles[ROOM], s.local)
+    evidence = adapter.read()
+    assert evidence.approved_intent == intent.basis
+    assert evidence.approved_at == time.time()
+    assert not calls

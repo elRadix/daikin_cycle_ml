@@ -407,3 +407,31 @@ async def test_options_flow_rejects_bad_path_and_saves_explicit_opt_in(hass):
     result = await flow.async_step_notifications_native({"native_notifications_enabled": True, "native_notify_modes": ["ask"]})
     assert result["data"]["native_notifications_enabled"] is True
     assert result["data"]["native_notify_modes"] == ["ask"]
+
+
+@pytest.mark.parametrize("plan", [None, {"ts": NOW, "actions": []}])
+async def test_real_runtime_publishes_entry_scoped_log_after_scan(hass, monkeypatch, plan):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.daikin_cycle_ml.control import ControlTracker
+    from custom_components.daikin_cycle_ml.native_runtime import NativeRuntime
+
+    entry = MockConfigEntry(domain="daikin_cycle_ml", options={"native_notifications_enabled": True})
+    entry.add_to_hass(hass)
+    tracker = ControlTracker(hass, SimpleNamespace(day_plan=plan), entry.entry_id)
+    runtime = NativeRuntime(hass, entry, tracker)
+    tracker.native = runtime
+    monkeypatch.setattr(runtime, "current", lambda: True)
+    state = {"mode": "off", "phase": "active", "functions": {}}
+    monkeypatch.setattr(runtime, "scan", AsyncMock(return_value=state))
+    delivered = AsyncMock()
+    monkeypatch.setattr(runtime.notifications, "refresh", delivered)
+    runtime.dirty = True
+    await runtime.refresh()
+    delivered.assert_awaited_once_with(state, plan or {})
+    assert "notification_log" not in tracker.summary()
+    runtime.notifications.record(Entry("ask", "declined", NOW, feature=FUNCTION))
+    visible = tracker.summary()["notification_log"]
+    assert visible == [{"mode": "ask", "status": "declined", "ts": NOW, "feature": FUNCTION, "channels": {}}]
+    assert "_audit" not in repr(visible)
+    runtime.stop()
