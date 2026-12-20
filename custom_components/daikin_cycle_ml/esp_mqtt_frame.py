@@ -105,8 +105,12 @@ def individual_frame_report(
             or not isinstance(msg.payload, str) or len(msg.payload) > _MAX_FRAME):
         return 0.0
     start_wall, start_mono = clock
-    reported = start_wall + (msg.timestamp - start_mono)
-    if msg.timestamp < start_mono or not 0 <= now - reported <= ttl:
+    timestamp = msg.timestamp
+    if not isinstance(timestamp, (int, float)) or isinstance(timestamp, bool):
+        return 0.0
+    received = float(timestamp)
+    reported = start_wall + (received - start_mono)
+    if received < start_mono or not 0 <= now - reported <= ttl:
         return 0.0
     try:
         packet = json.loads(msg.payload)

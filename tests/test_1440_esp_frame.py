@@ -19,7 +19,7 @@ TOPIC = "espaltherma/ATTR"
 DISCOVERY = "homeassistant/device/espaltherma/config"
 
 
-@pytest.mark.parametrize("kind", ["complete", "missing", "retained", "separate", "foreign", "expired"])
+@pytest.mark.parametrize("kind", ["complete", "missing", "retained", "separate", "foreign", "expired", "stop_partial", "stop_retained", "stop_power", "stop_buh"])
 async def test_individual_shared_frame(hass, mqtt_discovery, freezer, kind):  # noqa: F811
     freezer.move_to("2026-12-20T14:30:00+00:00")
     entry = MockConfigEntry(domain=k.DOMAIN, data={
@@ -96,18 +96,18 @@ async def test_individual_shared_frame(hass, mqtt_discovery, freezer, kind):  # 
                 del payload[k.ATTR_INLET_WATER_R4T]
             await publish(payload)
             assert hass.states.get(flow).last_reported == stamp
-        if kind in {"complete", "expired"}:
+        if kind in {"complete", "expired"} or kind.startswith("stop_"):
             assert not coord.data.report_hold
             assert values["thermal_power_live"](coord.data, coord) == pytest.approx(3.6)
             assert values["building_heat_balance"](coord.data, coord) is not None
             assert values["heating_curve_advice"](coord.data, coord) == "hold"
             assert coord.data.source_entity_ids and "sensor.althermasensors" not in coord.data.source_entity_ids
             previous = dict(coord.energy_snapshot["heating"])
-            freezer.tick(30 if kind == "complete" else 121)
+            freezer.tick(121 if kind == "expired" else 30)
             coord.data = await coord._async_update_data()
-            assert coord.data.report_hold == ("repeated_report" if kind == "complete" else "reports_out_of_window")
+            assert coord.data.report_hold == ("reports_out_of_window" if kind == "expired" else "repeated_report")
             assert coord.energy_snapshot["heating"] == previous
-            if kind == "complete":
+            if kind != "expired":
                 assert values["heating_curve_advice"](coord.data, coord) == "hold"
                 # Simulate divergence between wall and monotonic clocks.
                 wall, mono = coord._esp_frame_clock
@@ -115,12 +115,22 @@ async def test_individual_shared_frame(hass, mqtt_discovery, freezer, kind):  # 
                 coord.data = await coord._async_update_data()
                 assert coord.data.report_hold == "reports_out_of_window"
                 freezer.tick(30)
-                await publish({
+                stopped = {
                     **frame, k.ATTR_INV_FREQUENCY_RPS: 0, k.ATTR_FLOW_SENSOR: 0,
                     k.V2_STATS_HEAT_KEY: 0, k.ATTR_COP: 0,
-                }, meter_w=0)
-                assert not coord.data.report_hold
-                assert coord.data.state != "running"
+                }
+                if kind.startswith("stop_"):
+                    del stopped[k.ATTR_INLET_WATER_R4T]
+                if kind == "stop_buh":
+                    stopped[k.ATTR_BUH_STEP1] = "ON"
+                await publish(stopped, retained=kind == "stop_retained", meter_w=1000 if kind == "stop_power" else 0)
+                assert coord.energy_snapshot["heating"] == previous
+                if kind in {"complete", "stop_partial"}:
+                    assert not coord.data.report_hold
+                    assert coord.data.state != "running"
+                else:
+                    assert coord.data.report_hold == "reports_out_of_window"
+                    assert coord.data.state == "running"
         else:
             assert coord.data.report_hold == "reports_out_of_window"
             assert values["thermal_power_live"](coord.data, coord) is None
@@ -134,7 +144,7 @@ async def test_individual_shared_frame(hass, mqtt_discovery, freezer, kind):  # 
     ("wrong_role", None), ("bad_namespace", None), ("wrong_device", None),
     ("no_receipt", 0.0), ("bad_json", 0.0), ("non_object", 0.0),
     ("missing_key", 0.0), ("wrong_value", 0.0), ("before_start", 0.0),
-    ("oversized", 0.0),
+    ("oversized", 0.0), ("bad_timestamp", 0.0), ("bool_timestamp", 0.0),
 ])
 def test_shared_frame_evidence_rejects_unproven_input(monkeypatch, variant, expected):
     """Cover boundary data errors separately from the real HA MQTT replay."""
@@ -143,10 +153,9 @@ def test_shared_frame_evidence_rejects_unproven_input(monkeypatch, variant, expe
     from types import SimpleNamespace
     from unittest.mock import Mock
 
+    from custom_components.daikin_cycle_ml.esp_mqtt_frame import individual_frame_report
     from homeassistant.components.mqtt.models import DATA_MQTT
     from homeassistant.helpers import device_registry as dr
-
-    from custom_components.daikin_cycle_ml.esp_mqtt_frame import individual_frame_report
 
     role = k.ATTR_FLOW_SENSOR
     slug = make_json_key(role)
@@ -168,7 +177,7 @@ def test_shared_frame_evidence_rejects_unproven_input(monkeypatch, variant, expe
     }.get(variant, json.dumps({role: 16.8}))
     messages = deque([SimpleNamespace(
         retain=False, topic=TOPIC, subscribed_topic=TOPIC, payload=payload,
-        timestamp=9.0 if variant == "before_start" else 10.0,
+        timestamp={"before_start": 9.0, "bad_timestamp": "10", "bool_timestamp": True}.get(variant, 10.0),
     )] if variant != "no_receipt" else [])
     info = {
         "discovery_data": None if variant == "no_discovery" else {"discovery_payload": config},

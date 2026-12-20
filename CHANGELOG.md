@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- ESPAltherma v2 Individual mode keeps live heat, the building heat balance and curve advice available when unchanged entity values arrive in the same verified MQTT frame. Incomplete, retained and expired frames do not count as new measurements (#1440).
+- ESPAltherma v2 Individual mode keeps live heat, the building heat balance and curve advice available when unchanged entity values arrive in the same verified MQTT frame. Incomplete, retained and expired frames do not count as new production measurements; a verified stop still reaches cycle detection when a production sensor goes quiet (#1440).
 - The Planner’s 24-hour view explains tariff coverage and the heating estimate period, and shows the existing Daikin hot-water schedule across midnight without changing any control.
 - Today shows the equipment and DCM-observed defrost counts separately when they disagree, including a reported zero.
 - Defrost warnings explain whether the weekly count, repeated defrosting in mild weather, or both triggered the warning. Detection thresholds are unchanged.

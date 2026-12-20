@@ -2982,8 +2982,19 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # A wall-clock correction must not make an old receipt fresh.
                 clock = self._esp_frame_clock = (now, mono_now)
             frame = individual_frame_report(self.hass, entities, snap.attrs, clock=clock, now=now, ttl=age_limit)
-        if frame and _detection_blocked(snap.missing_attrs, snap.attrs):
-            frame = 0.0
+            if frame and _detection_blocked(snap.missing_attrs, snap.attrs):
+                frame = 0.0
+            # Preserve the existing stop-only path if a live zero-speed
+            # packet arrived but an unrelated production projection did not.
+            # Do not use partial packets when any other signal indicates heat.
+            if (frame == 0.0 and _rps_from_attrs(snap.attrs) == 0
+                    and not _buh_running(snap.attrs)
+                    and not detect_compressor_on(build_compat_view(snap.attrs), self.options, self._read_power_w())
+                    and individual_frame_report(
+                        self.hass, {ATTR_INV_FREQUENCY_RPS: entities.get(ATTR_INV_FREQUENCY_RPS, "")},
+                        snap.attrs, clock=clock, now=now, ttl=age_limit,
+                    )):
+                frame = None
         if frame is None:
             reports = self._individual_report_times(snap.attrs, entities)
         else:
