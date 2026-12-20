@@ -274,6 +274,13 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                 return replace(c, veto="dhw_competing_plan", reserve_clear=False, restore_schedule=True)
             if not c.reserve_clear or (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active"):
                 return replace(c, veto="dhw_reserve_required", reserve_clear=False, restore_schedule=True)
+        tank = getattr(coordinator, "dhw_tank", None)
+        current_schedule = (getattr(coordinator, "dhw_schedule", None) or {}).get("current") or {}
+        learned_extra = (usage.get("profile") or {}).get("ready") and dhw_revision is None and not mode_boost
+        if c.role == "schedule" or dict(item.inputs).get("learned_water") or learned_extra:
+            if (c.role == "schedule" and (current_schedule.get("enabled") is not True or current_schedule.get("read_only"))
+                    or tank is not None and not tank.schedule_current()):
+                return replace(c, veto="dhw_schedule_unverified", reserve_clear=False)
         if dict(item.inputs).get("learned_water"):
             if dhw_revision is not None or (auto.get("dhw_move") or {}).get("active"):
                 return replace(c, veto="dhw_competing_plan", reserve_clear=False)

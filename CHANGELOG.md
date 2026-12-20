@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water rechecks Onecta selection before a move and keeps the previous read timestamp until refresh completes. A planned solar start can use remaining forecast surplus for up to two minutes after the hour. Learned planning checks P1/P2 disinfection timing and recent tank observations (#651).
+
 - The Planner’s 24-hour view explains tariff coverage and the heating estimate period, and shows the existing Daikin hot-water schedule across midnight without changing any control.
 - Today shows the equipment and DCM-observed defrost counts separately when they disagree, including a reported zero.
 - Defrost warnings explain whether the weekly count, repeated defrosting in mild weather, or both triggered the warning. Detection thresholds are unchanged.

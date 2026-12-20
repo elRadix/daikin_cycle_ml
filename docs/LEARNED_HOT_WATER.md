@@ -57,3 +57,11 @@ P1/P2 and Onecta can only request a boost mode with independent confirmation tha
 **Français** — Choisissez **Horaire appris** pour autoriser un départ Onecta plus tardif. Eau chaude affiche cette option avec l’heure et la température. La durée et la consigne sont conservées, avec au moins 90 minutes avant le puisage prévu. La programmation est modifiée temporairement. En mode Demander, confirmez aussi le rétablissement. Vérifiez le programme sur l’appareil en cas d’erreur de lecture.
 
 **Italiano** — Seleziona **Orario appreso** per autorizzare un avvio Onecta posticipato. Acqua calda mostra questa opzione con ora e temperatura. La durata e la temperatura rimangono invariate, con almeno 90 minuti prima del prelievo previsto. Il programma viene modificato temporaneamente. In modalità Chiedi conferma anche il ripristino. In caso di errore di lettura controlla il programma sul dispositivo.
+
+## Timing checks
+
+The controller checks the active Onecta schedule again before moving a block. Switching the selector off or changing it cancels permission for a new move. During a refresh, the previous schedule keeps its original timestamp.
+
+A previously planned solar hour can still qualify during the first 120 seconds. Only the remaining fraction of a full-hour forecast counts. Freshness, battery and tariff checks still apply.
+
+When P1/P2 reports an enabled disinfection timer, learned planning protects the reported interval plus one hour before and two hours after. If the operation day is unknown the check applies every day. Missing start or duration blocks optimization. An explicitly disabled timer still requires a recent recorded tank temperature of at least 60 °C within the existing eight-day observation window. That reading alone cannot confirm a completed disinfection cycle. Native device clearance remains mandatory. The controller never changes the disinfection settings.

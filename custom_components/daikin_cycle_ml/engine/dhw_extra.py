@@ -81,7 +81,8 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
     return {"state": "unavailable", "reason": "target_limit", "ready_by_ts": ready}
 
 
-def surplus(solar: Mapping[str, Any], now: float, *, battery_configured: bool) -> dict[float, float]:
+def surplus(solar: Mapping[str, Any], now: float, *, battery_configured: bool,
+            pending_start: float | None = None) -> dict[float, float]:
     """Use only the PV planner's fresh, corrected house/battery residual."""
     ts = comfort._num(solar.get("ts"))
     plan = solar.get("plan") or {}
@@ -96,6 +97,12 @@ def surplus(solar: Mapping[str, Any], now: float, *, battery_configured: bool) -
         h, spare = comfort._num(row.get("ts")), comfort._num(row.get("spare"))
         # PV plan writes partial-current-hour kWh, not full-hour kW.
         # Do not expand an unverified partial value into the full hour.
-        if h is not None and spare is not None and h >= ts and h >= now:
+        if h is None or spare is None or h < ts:
+            continue
+        if h >= now:
             out[h] = max(0.0, spare)
+        elif h == pending_start and now - h <= 120:
+            # Only a previously quoted full hour may cross the dispatch boundary.
+            # Discount elapsed production rather than scaling a partial quote up.
+            out[h] = max(0.0, spare) * (1 - (now - h) / HOUR)
     return out
