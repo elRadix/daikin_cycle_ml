@@ -95,6 +95,8 @@ without a timestamp is not used. No other history is reconstructed.
 Run workflow). These checks allow for a late upstream daily snapshot; they
 do not mean Home Assistant publishes six times. History still keeps one
 snapshot per UTC day, keeping the earlier good reading if a later fetch fails.
+The dashboard shows the latest attempted and successful collections in UTC.
+These timestamps are not the upstream publication time.
 It runs only on main:
 GitHub schedules workflows from the default branch only. It collects,
 commits the data to `adoption-data` (three push attempts) and deploys the

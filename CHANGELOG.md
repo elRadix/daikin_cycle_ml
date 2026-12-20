@@ -8,7 +8,8 @@ All notable changes to this project are documented here. The format is based on
 ### Changed
 
 - Check Adoption Observatory sources every four hours while keeping one
-  history snapshot per UTC day (#1105).
+  history snapshot per UTC day. Show the latest attempt and successful
+  collection times on the dashboard (#1105).
 
 ### Fixed
 

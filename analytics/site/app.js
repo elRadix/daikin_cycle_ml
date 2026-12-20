@@ -68,6 +68,12 @@
     }
   }
 
+  function collectionTime(id, value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value) ||
+        !Number.isFinite(Date.parse(value))) return;
+    byId(id).replaceChildren(el("time", { datetime: value }, value.replace("T", " ").replace(/Z$/, " UTC")));
+  }
+
   function banner(s, status) {
     const b = byId("banner");
     const last = s.kpi ? s.kpi.date : null;
@@ -82,8 +88,8 @@
       b.className = "banner" + (last && days(last, today()) <= STALE_DAYS ? " warn" : "");
       b.textContent = msgs.join(" ");
     }
-    byId("fresh").textContent = "Last successful collection: " + fmt(status && status.last_success_utc) +
-      " · last attempt: " + fmt(status && status.last_attempt_utc);
+    collectionTime("last-checked", status && status.last_attempt_utc);
+    collectionTime("last-success", status && status.last_success_utc);
   }
 
   function lineChart(target, series, keys, releases, opts) {

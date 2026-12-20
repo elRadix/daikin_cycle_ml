@@ -221,6 +221,9 @@ def test_build_writes_outputs_and_a_deterministic_site(tmp_path):
     assert {"adoption/index.html", "adoption/app.js", "adoption/data/summary.json", "adoption/data/history.json",
             "adoption/data/tables/history.csv", "adoption/data/badges/installs.svg",
             "adoption/data/reports/2026-W51.md", ".nojekyll"} <= names
+    html = first[Path("adoption/index.html")].decode()
+    assert '<dd id="last-checked">Not available</dd>' in html
+    assert '<dd id="last-success">Not available</dd>' in html
     assert "index.html" not in names  # nothing at the site root: a Pages deploy must not claim it
     assert json.loads(first[Path("adoption/data/reports.json")]) == ["2026-W51"]
     assert "tok" not in "".join(v.decode(errors="ignore") for v in first.values())
