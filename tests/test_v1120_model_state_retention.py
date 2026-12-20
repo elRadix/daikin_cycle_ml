@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 import time
+from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
+import pytest
+
+from custom_components.daikin_cycle_ml.storage import db as db_mod
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
 
 
@@ -128,6 +134,41 @@ async def test_maintenance_returns_model_state_deleted(
         )
         assert "model_state_deleted" in result
         assert result["model_state_deleted"] >= 1
+    finally:
+        await db.async_close()
+
+
+@pytest.mark.parametrize(("now", "zone", "older", "cutoff"), [
+    # Dec 20 in HA, Dec 19 on the UTC host: old rows are retained too long.
+    (datetime(2026, 12, 19, 23, 30, tzinfo=UTC), "Europe/Brussels", "2026-12-18", "2026-12-19"),
+    # Mar 30 00:30 local: subtracting a fixed 24h lands on Mar 28 locally.
+    (datetime(2026, 3, 29, 22, 30, tzinfo=UTC), "Europe/Brussels", "2026-03-28", "2026-03-29"),
+    # Dec 19 in HA, Dec 20 on the UTC host: the cutoff rows are pruned too early.
+    (datetime(2026, 12, 20, 1, 0, tzinfo=UTC), "America/New_York", "2026-12-17", "2026-12-18"),
+])
+async def test_maintenance_prunes_accumulators_by_ha_calendar(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, now: datetime,
+    zone: str, older: str, cutoff: str,
+) -> None:
+    monkeypatch.setattr(db_mod, "time", SimpleNamespace(
+        time=now.timestamp, localtime=time.gmtime, strftime=time.strftime,
+        monotonic=time.monotonic,
+    ))
+    db = CycleDB(tmp_path / "calendar-retention.db", report_tz=ZoneInfo(zone))
+    await db.async_initialize()
+    try:
+        for prefix in ("energy_acc", "runtime_acc", "other_state"):
+            for day in (older, cutoff):
+                await db.async_set_model_state(f"{prefix}.{day}", {"day": day})
+
+        result = await db.async_run_maintenance(model_state_retention_days=1, vacuum=False)
+
+        assert result["model_state_deleted"] == 2
+        for prefix in ("energy_acc", "runtime_acc"):
+            assert await db.async_get_model_state(f"{prefix}.{older}") is None
+            assert await db.async_get_model_state(f"{prefix}.{cutoff}") == {"day": cutoff}
+        assert await db.async_get_model_state(f"other_state.{older}") == {"day": older}
+        assert await db.async_get_model_state(f"other_state.{cutoff}") == {"day": cutoff}
     finally:
         await db.async_close()
 

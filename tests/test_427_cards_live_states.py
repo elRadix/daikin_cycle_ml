@@ -210,13 +210,17 @@ def test_event_charts_use_events_by_day(rendered):
     per_cycle: dict[str, int] = {}
     for d in summary["days"]:
         per_cycle[d["day"]] = per_cycle.get(d["day"], 0) + d["defrost"]
-    events = {d: summary["events_by_day"].get(d, {}).get("defrost_events", 0) for d in per_cycle}
-    # today: 4 defrost events, but only 3 cycles started today had one
-    assert any(events[d] > per_cycle[d] for d in per_cycle)
-    expected = sum(max(per_cycle[d], events[d]) for d in per_cycle)
-    assert expected != sum(per_cycle.values())
+    events = {day: row["defrost_events"] for day, row in summary["events_by_day"].items()}
+    assert events == {"2026-11-17": 6, "2026-11-18": 6, "2026-11-19": 4}
+    # The fixture has both directions of disagreement: seven affected runs
+    # for six observed starts on the 17th, and three for four on the 19th.
+    assert per_cycle["2026-11-17"] == 7
+    assert per_cycle["2026-11-19"] == 3
+    expected = sum(events.values())
     text = _card_text(rendered, "en", "daily-summary")
     assert f"{expected} Defrost" in text
+    daily = dict(re.findall(r"(\d{2}/\d{2}) · (\d+)× Defrost", text))
+    assert daily == {"17/11": "6", "18/11": "6", "19/11": "4"}
 
 
 def test_event_chips_are_per_day(rendered):

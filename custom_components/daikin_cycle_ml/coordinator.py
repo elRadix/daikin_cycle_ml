@@ -3622,7 +3622,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         events: dict[str, dict[str, Any]] = {}
         try:
-            ev = await self.db.async_runtime_events_by_day()
+            ev = await self.db.async_runtime_events_by_day(preserve_unknown_defrost=True)
             if isinstance(ev, dict):
                 events = ev
         except Exception:

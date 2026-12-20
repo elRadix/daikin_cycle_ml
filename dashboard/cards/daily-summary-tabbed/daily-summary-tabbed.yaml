@@ -420,6 +420,7 @@ cards:
               leg_cool: {nl:'Koeling', de: "Kühlen", en:'Cooling'},
               leg_buh:  {nl:'BUH', de: "Heizstab", en:'BUH'},
               leg_defr: {nl:'Defrost', de: "Abtauung", en:'Defrost'},
+              leg_defrost_runs: {nl:'Cycli met ontdooiing', de:'Takte mit Abtauung', en:'Runs with defrost', fr:'Cycles avec dégivrage'},
               no_data:  {nl:'Geen data', de: "Keine Daten", en:'No data'},
               n_overview:{nl:'💡 Tik op een element voor details', de: "💡 Tippe für Details auf einen Eintrag", en:'💡 Tap an item for details'},
               n_quality: {nl:'💡 Tik op een punt of stat voor dag-details', de: "💡 Tippe für Tagesdetails auf einen Punkt oder Wert", en:'💡 Tap a dot or stat for day details'},
@@ -584,7 +585,7 @@ cards:
               if(!byDate[dayKey]){
                 byDate[dayKey] = {
                   day: dayKey, cycles:0, runs:0, dur_min:0, dur_max:0,
-                  quality_sum:0, quality_weight:0, buh:0, defrost:0,
+                  quality_sum:0, quality_weight:0, buh:0, defrost:null, defrostRuns:0,
                   modes:{
                     heating:{cycles:0,dur:0,quality:null},
                     dhw:{cycles:0,dur:0,quality:null},
@@ -606,7 +607,7 @@ cards:
                 }
               }
               de.buh += (rd.buh || 0);
-              de.defrost += (rd.defrost || 0);
+              de.defrostRuns += (rd.defrost || 0);
               var mkey = rd.mode || 'unknown';
               if(de.modes[mkey]){
                 de.modes[mkey].cycles += (rd.cycles || 0);
@@ -622,7 +623,7 @@ cards:
               de.quality_avg = de.quality_weight > 0 ? de.quality_sum / de.quality_weight : null;
               de.dur_avg = de.runs > 0 ? de.dur_min / de.runs : 0; /* #436: runs on the day */
               var evD = EVENTS_BY_DAY[de.day]; /* #400: real per-day events (same source as Today block) */
-              if (evD) { if (hasV(evD.defrost_events) && evD.defrost_events > de.defrost) de.defrost = parseFloat(evD.defrost_events); if (hasV(evD.buh_min) && evD.buh_min > 0 && de.buh < 1) de.buh = 1; }
+              if (evD) { if (Number.isSafeInteger(evD.defrost_events) && evD.defrost_events >= 0) de.defrost = evD.defrost_events; if (hasV(evD.buh_min) && evD.buh_min > 0 && de.buh < 1) de.buh = 1; }
               return de;
             }).sort(function(a,b){ return a.day < b.day ? -1 : 1; });
 
@@ -647,7 +648,7 @@ cards:
                 { k:t('r_maxdur'),   v:fmtBigMin(d.dur_max), c:'var(--primary-text-color, #0D47A1)' },
                 { k:t('r_totaldur'), v:fmtBigMin(d.dur_min), c:'var(--primary-text-color, #0D47A1)' },
                 { k:t('r_buh'),      v:String(d.buh||0),     c:(d.buh>0?'#E65100':'var(--disabled-text-color, #94a3b8)') },
-                { k:t('r_defrost'),  v:String(d.defrost||0), c:(d.defrost>0?'#1976D2':'var(--disabled-text-color, #94a3b8)') }
+                { k:t('r_defrost'),  v:d.defrost === null ? "—" : String(d.defrost), c:(d.defrost>0?'#1976D2':'var(--disabled-text-color, #94a3b8)') }
               ];
               var modes = [];
               var mmap = { heating:{ic:'🔥', col:C.heating, nm:(LANG==='nl'?'Verwarming':(LANG==='de'?"Heizen":FR('Heating')))},
@@ -1301,7 +1302,7 @@ cards:
                 var dd = sub[ri];
                 if (dd.cycles === 0) continue;
                 var buhPct = Math.min(100, (dd.buh / dd.cycles) * 100);
-                var defPct = Math.min(100, (dd.defrost / dd.cycles) * 100);
+                var defPct = Math.min(100, (dd.defrostRuns / dd.cycles) * 100);
                 var x = rX(ri), yBase = rPadT + rPlotH;
                 var hDef = (defPct/100)*rPlotH;
                 var hBuh = (buhPct/100)*rPlotH;
@@ -1326,9 +1327,11 @@ cards:
               rateSvg += '</svg>';
 
               var totB = sub.reduce(function(a,d){ return a+d.buh; }, 0);
-              var totD = sub.reduce(function(a,d){ return a+d.defrost; }, 0);
+              var totD = sub.reduce(function(a,d){ return a+(d.defrost||0); }, 0);
+              var defrostComplete = sub.every(function(d){ return d.defrost !== null; });
+              var defrostRuns = sub.reduce(function(a,d){ return a+d.defrostRuns; }, 0);
               var totC = sub.reduce(function(a,d){ return a+d.cycles; }, 0);
-              var avgRatio = totC > 0 ? ((totB + totD) / totC * 100) : 0;
+              var avgRatio = totC > 0 ? ((totB + defrostRuns) / totC * 100) : 0;
               var lastDefStr = '—';
               if (defLast > 0){
                 var nowS = Date.now()/1000;
@@ -1339,7 +1342,7 @@ cards:
               }
               var stats = statStrip([
                 {l:t('r_totalbuh'), v:String(totB), c:C.buh},
-                {l:t('r_totaldef'), v:String(totD), c:C.defrost},
+                {l:t('r_totaldef'), v:defrostComplete ? String(totD) : '—', c:C.defrost},
                 {l:t('r_avgratio'), v:vI(avgRatio)+'%', c:(avgRatio<=15?QGOOD:(avgRatio<=35?QMID:QLOW))},
                 {l:t('r_lastdef'), v:lastDefStr, c:'var(--secondary-text-color, #546E7A)'}
               ]);
@@ -1429,7 +1432,7 @@ cards:
               h += ev.ratio;
               h += ev.stats;
               h += chipRow([
-                {col:C.defrost, bg:CBG.defrost, label:'❄ '+t('leg_defr')},
+                {col:C.defrost, bg:CBG.defrost, label:'❄ '+t('leg_defrost_runs')},
                 {col:C.buh, bg:CBG.buh, label:'⚡ '+t('leg_buh')},
                 {col:QGOOD, bg:'rgba(46,125,50,0.1)', label:'-- 15%'},
                 {col:QLOW, bg:'rgba(198,40,40,0.1)', label:'-- 35%'}

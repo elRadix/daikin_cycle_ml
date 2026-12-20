@@ -154,7 +154,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.7.9";
+  const CARD_VERSION = "1.7.10";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -242,7 +242,7 @@
       mode_split: "Laufzeit je Betriebsart", trends: "Trends", per_day: "pro Tag",
       good_days: "Gute Tage", mid_days: "Mittlere Tage", low_days: "Schwache Tage",
       total: "Gesamt", avg_day: "Ø pro Tag", max_day: "Tagesmaximum",
-      buh_min: "Heizstab (min)", defrost_events: "Abtauen", per_cycle: "pro Takt",
+      buh_min: "Heizstab (min)", defrost_events: "Beobachtete Abtauungen", per_cycle: "pro Takt",
       quality_chart: "Qualität pro Tag", cycles_chart: "Takte pro Tag",
       duration_chart: "Laufzeit pro Tag", events_chart: "Ereignisse pro Tag",
       good: "Gut ≥ 70", mid: "Mittel 40–70", low: "Niedrig < 40", avg: "Durchschnitt",
@@ -303,7 +303,7 @@
       mode_split: "Runtime per mode", trends: "Trends", per_day: "per day",
       good_days: "Good days", mid_days: "Mid days", low_days: "Low days",
       total: "Total", avg_day: "Avg/day", max_day: "Max day",
-      buh_min: "Backup heater (min)", defrost_events: "Defrosts", per_cycle: "per cycle",
+      buh_min: "Backup heater (min)", defrost_events: "Observed defrosts", per_cycle: "per cycle",
       quality_chart: "Quality per day", cycles_chart: "Cycles per day",
       duration_chart: "Runtime per day", events_chart: "Events per day",
       good: "Good ≥70", mid: "Mid 40–70", low: "Low <40", avg: "average",
@@ -364,7 +364,7 @@
       mode_split: "Bedrijfstijd per modus", trends: "Trends", per_day: "per dag",
       good_days: "Goede dagen", mid_days: "Matige dagen", low_days: "Slechte dagen",
       total: "Totaal", avg_day: "Gem./dag", max_day: "Max dag",
-      buh_min: "Backup heater (min)", defrost_events: "Ontdooiingen", per_cycle: "per cyclus",
+      buh_min: "Backup heater (min)", defrost_events: "Waargenomen ontdooiingen", per_cycle: "per cyclus",
       quality_chart: "Kwaliteit per dag", cycles_chart: "Cycli per dag",
       duration_chart: "Bedrijfstijd per dag", events_chart: "Events per dag",
       good: "Goed ≥70", mid: "Matig 40–70", low: "Laag <40", avg: "gemiddelde",
@@ -425,7 +425,7 @@
       mode_split: "Marche par mode", trends: "Tendances", per_day: "par jour",
       good_days: "Bons jours", mid_days: "Jours moyens", low_days: "Jours faibles",
       total: "Total", avg_day: "Moy./jour", max_day: "Jour max",
-      buh_min: "Appoint (min)", defrost_events: "Dégivrages", per_cycle: "par cycle",
+      buh_min: "Appoint (min)", defrost_events: "Dégivrages observés", per_cycle: "par cycle",
       quality_chart: "Qualité par jour", cycles_chart: "Cycles par jour",
       duration_chart: "Marche par jour", events_chart: "Événements par jour",
       good: "Bon ≥70", mid: "Moyen 40–70", low: "Faible <40", avg: "moyenne",
@@ -486,7 +486,7 @@
       mode_split: "Funzionamento per modalità", trends: "Tendenze", per_day: "al giorno",
       good_days: "Giorni buoni", mid_days: "Giorni medi", low_days: "Giorni scarsi",
       total: "Totale", avg_day: "Media/giorno", max_day: "Giorno max",
-      buh_min: "Resistenza ausiliaria (min)", defrost_events: "Sbrinamenti", per_cycle: "per ciclo",
+      buh_min: "Resistenza ausiliaria (min)", defrost_events: "Sbrinamenti osservati", per_cycle: "per ciclo",
       quality_chart: "Qualità per giorno", cycles_chart: "Cicli per giorno",
       duration_chart: "Funzionamento per giorno", events_chart: "Eventi per giorno",
       good: "Buono ≥70", mid: "Medio 40–70", low: "Scarso <40", avg: "media",
@@ -570,6 +570,9 @@
     return out;
   }
 
+  // A run flag is dated by the heating run start, not by the defrost start.
+  const observedDefrostCount = (v) => Number.isSafeInteger(v) && v >= 0 ? v : null;
+
   /* per-day rows (one per day + mode) -> one object per day */
   function buildDays(attrs) {
     const rows = Array.isArray(attrs && attrs.days) ? attrs.days : [];
@@ -577,7 +580,7 @@
     const by = new Map();
     const dayRow = (day, eventsOnly) => ({
       day, eventsOnly, cycles: 0, runs: 0, dur_min: 0, dur_max: 0,
-      q_sum: 0, q_w: 0, quality: null, q_run: null, q_versions: new Set(), run_versions: new Set(), buh: 0, defrost: 0,
+      q_sum: 0, q_w: 0, quality: null, q_run: null, q_versions: new Set(), run_versions: new Set(), buh: 0,
       buh_min: null, defrost_events: null,
       modes: { heating: null, dhw: null, cooling: null },
     });
@@ -590,7 +593,7 @@
       const dur = num(r.dur_min) || 0;
       d.cycles += cyc; d.runs += runs; d.dur_min += dur;
       d.dur_max = Math.max(d.dur_max, num(r.dur_max) || 0);
-      d.buh += num(r.buh) || 0; d.defrost += num(r.defrost) || 0;
+      d.buh += num(r.buh) || 0;
       const q = num(r.quality_avg);
       if (q !== null) {
         const w = Math.max(1, cyc);
@@ -609,7 +612,7 @@
     // Recorder can have real events on a day without any cycle data.
     for (const [day, e] of Object.entries(ev)) {
       if (!by.has(day) && /^\d{4}-\d{2}-\d{2}$/.test(day)
-          && (nonnegative(e?.buh_min) > 0 || nonnegative(e?.defrost_events) > 0)) {
+          && (nonnegative(e?.buh_min) > 0 || observedDefrostCount(e?.defrost_events) > 0)) {
         by.set(day, dayRow(day, true));
       }
     }
@@ -622,9 +625,8 @@
       const e = ev[d.day];
       if (e) {
         d.buh_min = d.eventsOnly ? nonnegative(e.buh_min) : num(e.buh_min);
-        d.defrost_events = d.eventsOnly ? nonnegative(e.defrost_events) : num(e.defrost_events);
+        d.defrost_events = observedDefrostCount(e.defrost_events);
       }
-      d.defrosts = Math.max(d.defrost, d.defrost_events || 0);
       return d;
     }).sort((a, b) => (a.day < b.day ? -1 : 1));
   }
@@ -633,7 +635,7 @@
   function periodStats(days) {
     const s = {
       days: days.filter((d) => !d.eventsOnly).length, cycles: 0, runs: 0, minutes: 0, q_sum: 0, q_w: 0,
-      buh_min: 0, buh_days: 0, defrosts: 0, longest: 0, buh_known: false, defrost_known: false,
+      buh_min: 0, buh_days: 0, defrosts: 0, longest: 0, buh_known: false, defrost_known: false, defrost_complete: days.length > 0,
       mode_min: { heating: 0, dhw: 0, cooling: 0 }, mode_cycles: { heating: 0, dhw: 0, cooling: 0 },
       good: 0, mid: 0, low: 0, best: null, worst: null, quality_mixed: false,
     };
@@ -641,10 +643,11 @@
       s.cycles += d.cycles; s.runs += d.runs; s.minutes += d.dur_min;
       s.q_sum += d.q_sum; s.q_w += d.q_w;
       s.buh_known ||= !d.eventsOnly || d.buh_min !== null;
-      s.defrost_known ||= !d.eventsOnly || d.defrost_events !== null;
+      s.defrost_known ||= d.defrost_events !== null;
+      s.defrost_complete &&= d.defrost_events !== null;
       s.buh_min += d.buh_min || 0;
       if ((d.buh_min || 0) > 0 || d.buh > 0) s.buh_days += 1;
-      s.defrosts += d.defrosts; s.longest = Math.max(s.longest, d.dur_max);
+      s.defrosts += d.defrost_events ?? 0; s.longest = Math.max(s.longest, d.dur_max);
       for (const m of MODES) {
         if (d.modes[m]) { s.mode_min[m] += d.modes[m].dur_min; s.mode_cycles[m] += d.modes[m].cycles; }
       }
@@ -1065,7 +1068,7 @@
       + (d.eventsOnly && d.buh_min === null ? "" : tile(t.buh_min,
         d.buh_min === null ? f.n0(d.buh) + " ×" : f.n0(d.buh_min), (d.buh_min || d.buh) ? C.buh : null))
       + (d.eventsOnly && d.defrost_events === null ? "" :
-        tile(t.defrost_events, f.n0(d.defrosts), d.defrosts ? C.defrost : null))
+        tile(t.defrost_events, f.n0(d.defrost_events), d.defrost_events ? C.defrost : null))
       + `</div>${modes ? `<div class="modes">${modes}</div>` : ""}</div>`;
   }
 
@@ -1272,18 +1275,18 @@
   }
 
   function renderEvents(days, ps, t, f, ui) {
-    const defrostPerCycle = ps.cycles > 0 && !days.some((d) => d.eventsOnly && d.defrosts > 0)
+    const defrostPerCycle = ps.defrost_complete && ps.cycles > 0 && !days.some((d) => d.eventsOnly && d.defrost_events > 0)
       ? f.n1(ps.defrosts / ps.cycles) : "—";
     return `<div class="sect">${esc(t.events_chart)}</div>`
       + barChart(days, [
-        { key: "defrost", color: C.defrost, get: (d) => d.defrosts },
+        { key: "defrost", color: C.defrost, get: (d) => d.defrost_events },
       ], { tick: (v) => f.n0(v), label: (v) => f.n0(v), avg: null }, f, ui.day)
       + legend([{ c: C.defrost, l: t.defrost_events }])
       + barChart(days, [
         { key: "buh", color: C.buh, get: (d) => d.buh_min || 0 },
       ], { tick: (v) => f.n0(v), label: (v) => f.n0(v), avg: null }, f, ui.day)
       + legend([{ c: C.buh, l: t.buh_min }])
-      + `<div class="tiles">` + tile(t.defrost_events, f.n0(ps.defrost_known ? ps.defrosts : null), ps.defrosts ? C.defrost : null, defrostPerCycle + " " + t.per_cycle)
+      + `<div class="tiles">` + tile(t.defrost_events, f.n0(ps.defrost_known ? ps.defrosts : null), ps.defrosts ? C.defrost : null, defrostPerCycle === "—" ? "" : defrostPerCycle + " " + t.per_cycle)
       + tile(t.buh_min, f.n0(ps.buh_known ? ps.buh_min : null), ps.buh_min ? C.buh : null, f.n0(ps.buh_days) + " " + t.days) + `</div>`;
   }
 

@@ -339,7 +339,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
   await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement {});"
     + "customElements.define('ha-form', class extends HTMLElement { set data(v){ this._d = v; } get data(){ return this._d; } });" });
   await p.addScriptTag({ content: fs.readFileSync(D.card, 'utf8') });
-  const res = await p.evaluate(async ([s, events, defrost]) => {
+  const res = await p.evaluate(async ([s, events, defrost, overnight]) => {
     const out = {};
     const el = document.createElement('daikin-daily-summary-card');
     try { el.setConfig({ default_tab: 'nope' }); out.badTab = 'no error'; } catch (e) { out.badTab = e.message; }
@@ -386,8 +386,20 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     out.eventTiles = [...R().querySelectorAll('.detail .tile')].map(e => [e.querySelector('.tl').textContent, e.querySelector('.tv').textContent]);
     R().querySelector('[data-tab="duration"]').click();
     out.noCycleChart = !R().querySelector('.chart');
+    el.hass = {...el.hass, states: overnight.states, entities: overnight.entities};
+    R().querySelector('[data-tab="events"]').click();
+    const count = (scope) => [...R().querySelectorAll(scope)].find(e =>
+      e.querySelector('.tl')?.textContent === 'Observed defrosts')?.querySelector('.tv')?.textContent;
+    out.overnightTotal = count('.tile');
+    out.overnightDays = [];
+    for (const day of ['2026-11-18', '2026-11-19']) {
+      R().querySelector('.hit[data-day="' + day + '"]')?.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true }));
+      out.overnightDays.push(count('.detail .tile'));
+      R().querySelector('[data-act="close"]')?.click();
+    }
     return out;
-  }, [D.states, D.events, D.defrost]);
+  }, [D.states, D.events, D.defrost, D.overnight]);
   res.errors = errors;
   process.stdout.write(JSON.stringify(res)); await b.close();
 })().catch((e) => { process.stderr.write(String(e)); process.exit(1); });
@@ -406,6 +418,13 @@ def test_card_in_chromium():
         input=json.dumps({
             "card": str(CARD), "states": _fixture("en"), "events": _event_only_case(),
             "defrost": _defrost_case("en", "0", {"native_count": 0, "computed_count": 1}),
+            "overnight": _event_only_case([
+                {"day": "2026-11-18", "mode": "heating", "cycles": 1, "defrost": 1},
+                {"day": "2026-11-19", "mode": "heating", "cycles": 0, "defrost": 0},
+            ], {
+                "2026-11-18": {"defrost_events": 0},
+                "2026-11-19": {"defrost_events": 1},
+            }),
         }),
     )
     assert proc.returncode == 0, proc.stderr
@@ -415,8 +434,9 @@ def test_card_in_chromium():
     assert r["first"] == "today" and r["afterClick"] == "cycles" and r["win"] == "15"
     assert r["detail"] is True and r["closed"] is True
     assert r["bwTab"] == "quality" and r["bwDetail"] is True
-    assert r["eventTiles"] == [["Backup heater (min)", "12"], ["Defrosts", "2"]]
+    assert r["eventTiles"] == [["Backup heater (min)", "12"], ["Observed defrosts", "2"]]
     assert r["noCycleChart"]
+    assert r["overnightTotal"] == "1" and r["overnightDays"] == ["0", "1"]
     assert r["defrostTile"] == ["0 / 1", "Source: 0 · DCM observed: 1"]
     assert r["durationFits"]
     assert "Avg run segment" in r["durationText"] and "Longest run segment" in r["durationText"]
@@ -463,3 +483,63 @@ def test_daily_quality_does_not_rank_days_across_scoring_versions():
     assert "Scoring rules changed" in result["html"]["overview"]
     assert [r["quality_version"] for r in made["days"]] == [2, 0, 3, 2]
     assert made["days"][0]["quality_run_version"] == 3
+
+
+async def test_daily_defrost_starts_follow_the_event_not_the_heating_run(tmp_path):
+    """Pass actual SQLite rollups and runtime events through the HA card payload."""
+    from datetime import datetime
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from zoneinfo import ZoneInfo
+
+    from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
+    from custom_components.daikin_cycle_ml.engine.defrost_limit import compute
+    from custom_components.daikin_cycle_ml.sensor import _attrs_daily_summary_recent
+    from tests.test_400_daily_summary_midnight import _close, _ins, _mk_db
+    from tests.test_v171_daily_summary_recent import _make_coord
+
+    d0, d1 = "2026-11-18", "2026-11-19"
+    zone = ZoneInfo("Europe/Brussels")
+
+    def ts(day, hour):
+        return datetime.fromisoformat(day + "T" + hour).replace(tzinfo=zone).timestamp()
+
+    db = await _mk_db(tmp_path)
+    db.report_tz = zone
+    try:
+        await _ins(db, ts(d0, "23:00"), ts(d1, "04:00"), defrost_used=1)
+        await db.async_set_model_state("runtime_acc." + d0, {"defrost_count": 0})
+        await db.async_set_model_state("runtime_acc." + d1, {"defrost_count": 1})
+        c = _make_coord()
+        c.db = db
+        c.hass = SimpleNamespace(config=SimpleNamespace(time_zone=str(zone)))
+        with patch("custom_components.daikin_cycle_ml.coordinator.time.time",
+                   return_value=ts(d1, "14:15")):
+            await db.async_rollup_day(d0)
+            await db.async_rollup_day(d1)
+            await c._refresh_daily_summary_recent()
+            payload = _attrs_daily_summary_recent(DataSnapshot(), c)
+            weekly = compute(
+                await db.async_daily_summary(days=36500),
+                await db.async_runtime_events_by_day(),
+                [], cutoff_day=d0, last_day=d1,
+            )
+    finally:
+        await _close(db)
+
+    assert {row["day"]: row["defrost"] for row in payload["days"]} == {d0: 1, d1: 0}
+    assert [payload["events_by_day"][d]["defrost_events"] for d in (d0, d1)] == [0, 1]
+    result = _run({"overnight": _event_only_case(payload["days"], payload["events_by_day"])})
+    assert result["cases"]["overnight"]["stats"]["defrosts"] == weekly["events_7d"] == 1
+
+
+@pytest.mark.parametrize("value", [None, -1, 0.5, True, "2", 9007199254740992])
+def test_unobserved_or_invalid_counts_are_not_promoted_from_run_flags(value):
+    day = "2026-11-18"
+    case = _event_only_case(
+        [{"day": day, "mode": "heating", "cycles": 1, "defrost": 1}],
+        {day: {"defrost_events": value}},
+    )
+    out = _run({"legacy": case})["cases"]["legacy"]
+    assert out["stats"]["defrosts"] == 0
+    assert out["stats"]["defrost_known"] is False
