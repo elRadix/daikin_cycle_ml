@@ -185,16 +185,23 @@
     const normal = scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
       && now < scheduleExpiry ? {start: scheduledAt, time: when(scheduledAt),
         target: temperature(temp(scheduled.target_c)), fallback: true} : null;
+    // A native setpoint event does not imply a run duration. Retain an
+    // overlapping window only when the schedule source reports both bounds.
+    const scheduledEnd = timestamp(scheduled.end_ts);
+    const normalWindow = scheduledAt !== null && scheduledEnd !== null && scheduledEnd > scheduledAt
+      && scheduledEnd > now && scheduledAsOf !== null && scheduledAsOf <= now && now < scheduleExpiry
+      ? {start: scheduledAt, end: scheduledEnd} : null;
     const adviceExpiry = !stale ? Math.min(asOf, sample) + maxAge : null;
     // The companion probe can age out before the primary measurement.
     const expiry = Math.min(adviceExpiry ?? Infinity, secondProbe?.current ? secondAt + maxAge : Infinity,
-      normal ? Math.min(normal.start, scheduleExpiry) : Infinity);
+      normal ? Math.min(normal.start, scheduleExpiry) : Infinity,
+      normalWindow ? Math.min(normalWindow.end, scheduleExpiry) : Infinity);
     const expires = Number.isFinite(expiry) ? expiry : null;
     return {
       status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
       heating: tankC !== null && plan.heating === true,
       activity: tankC !== null && typeof plan.heating === "boolean" ? plan.heating : null,
-      tankC, tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, expires,
+      tankC, tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, normalWindow, expires,
       title: history ? labels.lastReadingTitle : labels.status[status], badge: labels.advice, explanation: labels.explanation,
       until: status === "enough" && until !== null && until >= now
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,

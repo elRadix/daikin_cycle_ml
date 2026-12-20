@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- The Planner’s 24-hour view explains tariff coverage and the heating estimate period, and shows the existing Daikin hot-water schedule across midnight without changing any control.
 - Today shows the equipment and DCM-observed defrost counts separately when they disagree, including a reported zero.
 - Defrost warnings explain whether the weekly count, repeated defrosting in mild weather, or both triggered the warning. Detection thresholds are unchanged.
 

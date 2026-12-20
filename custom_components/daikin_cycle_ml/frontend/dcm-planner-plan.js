@@ -26,6 +26,13 @@
       "actions", "time", "action", "why", "status", "next", "lowPrice", "pvPeak", "forecast", "measured",
       "rain", "noActions", "earlier", "schedule", "proposal", "weatherSource", "now", "noDaily", "more", "ask"].map((key, index) => [key, rows[index]]))]));
   const value = (m, key) => (COPY[m.lang] || COPY.en)[key];
+  const ROLLING_COPY = {
+    en: ["Fixed rate", "Published prices", "Current rate", "Future prices unavailable", "Some hours are missing", "Prices through", "Heating estimate through", "Heating estimate unavailable: no price for the first hour.", "Heating estimate unavailable: not enough verified data for the coming hours."],
+    nl: ["Vast tarief", "Gepubliceerde prijzen", "Huidig tarief", "Toekomstige prijzen niet beschikbaar", "Niet alle uren zijn beschikbaar", "Prijzen tot", "Verwarmingsraming tot", "Geen verwarmingsraming: er is geen prijs voor het eerste uur.", "Geen verwarmingsraming: onvoldoende betrouwbare gegevens voor de komende uren."],
+    fr: ["Tarif fixe", "Prix publiés", "Tarif actuel", "Prix futurs indisponibles", "Il manque des heures", "Prix jusqu’à", "Estimation du chauffage jusqu’à", "Estimation du chauffage indisponible : pas de prix pour la première heure.", "Estimation du chauffage indisponible : données fiables insuffisantes pour les prochaines heures."],
+    it: ["Tariffa fissa", "Prezzi pubblicati", "Tariffa attuale", "Prezzi futuri non disponibili", "Mancano alcune ore", "Prezzi fino alle", "Stima del riscaldamento fino alle", "Stima del riscaldamento non disponibile: manca il prezzo della prima ora.", "Stima del riscaldamento non disponibile: mancano dati affidabili per le prossime ore."],
+    de: ["Festpreis", "Veröffentlichte Preise", "Aktueller Tarif", "Künftige Preise nicht verfügbar", "Für einige Stunden fehlen Preise", "Preise bis", "Heizprognose bis", "Keine Heizprognose: Für die erste Stunde fehlt der Preis.", "Keine Heizprognose: Für die nächsten Stunden fehlen verlässliche Daten."],
+  };
   const conditionName = (m, c) => (CONDITION[m.lang] || CONDITION.en)[MM.indexOf(c)] || "";
 
   function normalize(rows, unit) {
@@ -120,8 +127,12 @@
     m.planTimeline = day === "tomorrow" ? P.model.timeline(attrs.outlook)
       : { ...m.tl, now: Math.max(m.tl.now ?? m.waterClock, m.waterClock) };
     m.rollingWindows = [];
+    m.rollingDisplay = null;
     if (day === "rolling") {
       m.planTimeline = P.model.timeline(roll);
+      const estimateEnd = number(roll.heating_estimate_end);
+      m.rollingDisplay = {priceKind: roll.price_kind, current: number(roll.price_now),
+        estimateEnd: estimateEnd !== null && estimateEnd > roll.start && estimateEnd <= roll.end ? estimateEnd : null};
       m.defrostOutlook = roll.defrost_outlook || [];
       m.estimates = roll.estimates;
       m.planComfort = roll.house;
@@ -134,44 +145,64 @@
     m.planOutlook = available;
   }
 
+  function scheduleRows(m, rows, current) {
+    // Match actual instants to the equipment's HA-local weekly schedule.
+    // Sample aligned quarter-hours, not the off-hour rolling bucket boundaries.
+    // Checking the resulting wall time skips spring gaps and distinguishes
+    // both actual occurrences of a repeated autumn hour.
+    let clock;
+    try {
+      clock = new Intl.DateTimeFormat("en-US", {weekday: "long", hourCycle: "h23",
+        hour: "2-digit", minute: "2-digit", timeZone: m.hass.config?.time_zone});
+    } catch { return; }
+    const local = (ts) => Object.fromEntries(clock.formatToParts(ts * 1000).map(({type, value}) => [type, value]));
+    const {start, end} = m.planTimeline;
+    for (let t = Math.floor(start / 900) * 900; t < end; t += 900) {
+      const wall = local(t), minute = 60 * Number(wall.hour) + Number(wall.minute);
+      const entries = current.days?.[wall.weekday.toLowerCase()];
+      for (const entry of Array.isArray(entries) ? entries.slice(0, 24) : []) {
+        if (!entry || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.time)
+            || !(Number.isFinite(entry.action) || (typeof entry.action === "string" && entry.action.trim()))) continue;
+        const target = 60 * Number(entry.time.slice(0, 2)) + Number(entry.time.slice(3));
+        if (target < minute || target >= minute + 15) continue;
+        const ts = t + (target - minute) * 60;
+        if (ts < start || ts >= end) continue;
+        const check = local(ts);
+        if (check.weekday === wall.weekday && check.hour + ":" + check.minute === entry.time) {
+          rows.set(ts, {kind: "scheduled", start: ts, end: null});
+        }
+      }
+    }
+  }
+
   function schedules(m) {
     const tl = m.planTimeline, exact = m.waterComfort?.normal;
     const sch = m.water?.data?.schedule, current = sch?.current;
     const valid = current && current.enabled !== false && !sch.error && Number.isFinite(sch.ts)
       && sch.ts <= m.waterClock && m.waterClock - sch.ts < 21600;
-    let entries;
-    if (valid) {
-      try {
-        const key = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: m.hass.config?.time_zone })
-          .format(tl.start * 1000).toLowerCase();
-        entries = current.days?.[key];
-      } catch { entries = null; }
-    }
     const rows = new Map();
-    for (const entry of Array.isArray(entries) ? entries.slice(0, 24) : []) {
-      if (!entry || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.time)
-          || !(Number.isFinite(entry.action) || (typeof entry.action === "string" && entry.action.trim()))) continue;
-      for (const hour of m.planHours.filter((h) => h.label.slice(0, 2) === entry.time.slice(0, 2))) {
-        const ts = hour.ts + Number(entry.time.slice(3)) * 60;
-        if (m.hhmm(ts) === entry.time) rows.set(ts, { kind: "scheduled", start: ts, end: null });
-      }
-    }
+    if (valid) scheduleRows(m, rows, current);
     // A scheduled setpoint confirms the time, not how long the pump runs.
-    if (exact && number(exact.start) !== null && exact.start >= tl.start && exact.start < tl.end) {
-      rows.set(exact.start, {kind: "scheduled", start: exact.start, end: number(exact.end)});
+    const addExact = (start, end) => {
+      if (start !== null && start < tl.end && (start >= tl.start || (end !== null && end > tl.start))) {
+        rows.set(start, {kind: "scheduled", start, end: end !== null && end > start ? end : null});
+      }
+    };
+    addExact(number(exact?.start), number(exact?.end));
+    if (m.planForecastDay === "rolling" && m.waterComfort?.normalWindow) {
+      addExact(m.waterComfort.normalWindow.start, m.waterComfort.normalWindow.end);
     }
-    return [...rows.values()];
+    return rows;
   }
 
   function slots(m) {
     const windows = m.planForecastDay === "rolling" ? m.rollingWindows : m.planForecastDay === "today" && !m.today?.stale ? m.plan || [] : [];
-    const exact = m.waterComfort?.normal;
-    const rows = windows.map((p) => P.views.planStatus(m, p) === "scheduled" ? {
-      ...p, kind: "scheduled", end: number(exact?.end), when: null, why: null, p, status: "scheduled",
-    } : { ...p, p, status: P.views.planStatus(m, p) });
-    const extra = (m.planForecastDay === "rolling" ? [] : schedules(m)).filter((s) => !rows.some((r) => r.kind === "scheduled" && r.start === s.start)).map((s) => ({
-      ...s, status: "scheduled", p: null,
-    }));
+    const native = schedules(m);
+    // A genuine reschedule remains a separate proposal. A forecast that
+    // merely repeats a confirmed native start is represented only once.
+    const rows = windows.map((p) => ({...p, p, status: P.views.planStatus(m, p)}))
+      .filter((r) => !(native.has(r.start) && r.kind === "dhw_reheat" && r.raw?.moved === false));
+    const extra = [...native.values()].map((s) => ({...s, status: "scheduled", p: null}));
     // A pending approval is a separate dated record from the selected Control
     // sensor; it neither upgrades a recommendation nor proves execution.
     const pending = (m.advice || []).filter((r) => r.status === "open" && r.ask === true
@@ -204,8 +235,8 @@
     const caption = m.planForecastDay === "rolling" ? "24 h" : value(m, m.planForecastDay === "today" ? "titleToday" : "titleTomorrow");
     let s = `<svg class="plan-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${E(caption)}">`;
     for (const [top, bottom, k, units] of graph) {
-      s += rect(L, top, R - L, bottom - top, "plan-lane") + label("titleTomorrow", top + 11, k, "plan-ln");
-      if (units) s += label("titleTomorrow", top + 23, units, "plan-unit");
+      s += rect(L, top, R - L, bottom - top, "plan-lane") + label(0, top + 11, k, "plan-ln");
+      if (units) s += label(0, top + 23, units, "plan-unit");
     }
     if (m.planHour) s += rect(x(m.planHour.ts), 9, step, 230, "plan-picked");
     const counts = new Map(), seen = new Map();
@@ -223,7 +254,13 @@
     const p0 = Math.min(0, ...prices.map((r) => rate(r.v)));
     const p1 = Math.max(0, ...prices.map((r) => rate(r.v)));
     const py = (v) => 65 - (v - p0) / (p1 - p0 || 1) * 52;
-    s += label(L - 4, 17, fmt(p1, 0, m), "plan-scale", "end") + label(L - 4, 68, fmt(p0, 0, m), "plan-scale", "end");
+    if (prices.length) {
+      s += label(L - 4, 17, fmt(p1, 0, m), "plan-scale plan-price-scale", "end");
+      if (p0 !== p1) s += label(L - 4, 68, fmt(p0, 0, m), "plan-scale plan-price-scale", "end");
+    } else if (m.rollingDisplay) {
+      const copy = ROLLING_COPY[m.lang] || ROLLING_COPY.en;
+      s += label((L + R) / 2, 39, copy[3], "plan-axis", "middle");
+    }
     if (p0 < 0 && p1 > 0) s += line(L, py(0), R, py(0), "plan-grid");
     for (const r of prices) {
       const y = py(rate(r.v)), base = py(0);
@@ -264,16 +301,17 @@
     };
     s += trace(tl.solar.map((r) => ({i: r.i, v: r.kw, dashed: true})), sy, "plan-pv", true);
     s += trace(temps.map((r) => ({i: r.i, v: r.v, dashed: r.src !== "measured", atStart: r.src !== "measured"})), ty, "plan-temperature");
-    for (const row of rows) {
+    const bands = rows.filter((r) => r.kind !== "scheduled").concat(rows.filter((r) => r.kind === "scheduled"));
+    for (const row of bands) {
       const xx = x(row.start), yy = ["scheduled", "dhw_reheat"].includes(row.kind) ? 225 : 201;
       if (row.kind === "scheduled" && row.end === null) {
-        s += rect(xx - 2, yy, 5, 11, "plan-action", KIND.scheduled);
+        s += rect(Math.min(R - 5, Math.max(L, xx - 2)), yy, 5, 11, "plan-action plan-schedule-marker", KIND.scheduled);
         continue;
       }
       if (!(row.end > row.start)) continue;
       const ww = x(row.end) - xx;
       if (ww <= 0) continue;
-      s += rect(xx, yy, ww, 11, "plan-action", KIND[row.kind] || KIND.preheat);
+      s += rect(xx, yy, ww, 11, row.kind === "scheduled" ? "plan-action plan-schedule-window" : "plan-action", KIND[row.kind] || KIND.preheat);
       if (ww > 105) s += label(xx + ww / 2, yy + 8, row.kind === "scheduled" ? value(m, "schedule") : m.T.td.kind[row.kind], "plan-bar-label", "middle");
     }
     if (tl.now !== null && tl.now >= tl.start && tl.now < tl.end) {
@@ -303,9 +341,34 @@
       if (r.rain !== null) list.push(value(m, "rain") + " " + r.rain + "%");
       return list.length ? list : [value(m, "noDaily")];
     };
-    let date;
-    try { date = new Intl.DateTimeFormat(m.lang, {weekday:"short", day:"numeric", month:"short", timeZone:m.hass.config?.time_zone}); } catch { date = null; }
+    let date, clockWithOffset;
+    try {
+      const timeZone = m.hass.config?.time_zone;
+      date = new Intl.DateTimeFormat(m.lang, {weekday:"short", day:"numeric", month:"short", timeZone});
+      clockWithOffset = new Intl.DateTimeFormat(m.lang, {hour:"2-digit", minute:"2-digit", hourCycle:"h23", timeZoneName:"shortOffset", timeZone});
+    } catch { date = null; }
     const dailyCaption = (day, ts) => date ? date.format(ts * 1000) + " · " + value(m, day) : value(m, day);
+    const wallTime = (ts, from = tl.start) => {
+      const compact = m.hhmm(ts);
+      const repeated = [1800, 3600, 7200].some((d) => m.hhmm(ts - d) === compact || m.hhmm(ts + d) === compact);
+      const clock = repeated && clockWithOffset ? clockWithOffset.format(ts * 1000) : compact;
+      return (date && date.format(ts * 1000) !== date.format(from * 1000) ? date.format(ts * 1000) + " " : "") + clock;
+    };
+    const rollingCopy = ROLLING_COPY[m.lang] || ROLLING_COPY.en;
+    const tariff = m.rollingDisplay;
+    const priced = tl.price.filter((q) => q.v !== null);
+    const lastPriced = priced.length ? Math.min(tl.end, priced.at(-1).ts + 3600) : null;
+    const tariffTile = !tariff ? detail(value(m, "lowPrice"), [rate(m, tl.priceMin)]) : (() => {
+      const title = lastPriced !== null ? value(m, "lowPrice")
+        : tariff.current === null ? value(m, "price") : rollingCopy[2];
+      const shown = lastPriced !== null ? tl.priceMin : tariff.current;
+      const note = lastPriced === null ? rollingCopy[3] : [
+        tariff.priceKind === "fixed" ? rollingCopy[0] : rollingCopy[1],
+        rollingCopy[5] + " " + wallTime(lastPriced),
+        ...(priced.length < tl.price.length ? [rollingCopy[4]] : []),
+      ].join(" · ");
+      return `<section class="plan-compact"><b>${E(title)}</b>${shown !== null ? `<span>${E(rate(m, shown))}</span>` : ""}<small>${E(note)}</small></section>`;
+    })();
     const next = rows.find((r) => r.status === "proposal" && !r.past);
     const weatherHour = temps.find((q) => q.src === "forecast" && q.provider && q.ts >= (tomorrow ? tl.start : tl.now));
     const label = (i) => E(value(m, i));
@@ -323,12 +386,16 @@
       && comfort.band_k.length === 2 && comfort.band_k.every(Number.isFinite)
       ? " · " + names[4] + " " + fmt(comfort.target_c-comfort.band_k[0],1,m) + "–"
         + fmt(comfort.target_c+comfort.band_k[1],1,m) + " °C" : "";
-    const totals = tomorrow ? "" : `<section class="plan-estimates"><h4>${E(names[0]+range)}</h4><div class="plan-daily">`
+    const estimateEnd = tariff?.estimateEnd;
+    const estimateLine = !tariff ? "" : estimateEnd != null ? rollingCopy[6] + " " + wallTime(estimateEnd)
+      : tl.price[0]?.v === null && tl.t_out[0]?.v !== null && tl.t_out[0]?.v !== undefined ? rollingCopy[7] : rollingCopy[8];
+    const totals = tomorrow ? "" : `<section class="plan-estimates"><h4>${E(names[0]+range)}</h4>`
+      + (estimateLine ? `<p class="muted plan-coverage">${E(estimateLine)}</p>` : "") + `<div class="plan-daily">`
       + detail("COP",[estimate(a.cop,"",2)]) + detail(names[1],[estimate(a.heating_cost,m.hass.config?.currency || "",2)])
       + detail(names[2],[estimate(a.heat_kwh,"kWh",1)]) + detail(names[3],[estimate(a.dhw_kwh,"kWh",1)]) + "</div></section>";
     const tiles = detail(weatherHour ? weatherHour.label + " · " + value(m, "forecast") : value(m, "next"),
       weatherHour ? weatherText(weatherHour.provider) : next ? [m.hhmm(next.start) + " · " + m.T.td.kind[next.kind]] : ["—"])
-      + detail(value(m, "lowPrice"), [rate(m, tl.priceMin)]) + detail(value(m, "pvPeak"), tl.solar.some((r) => r.kw !== null) ? [fmt(tl.solarMax, 1, m) + " kW"] : ["—"]);
+      + tariffTile + detail(value(m, "pvPeak"), tl.solar.some((r) => r.kw !== null) ? [fmt(tl.solarMax, 1, m) + " kW"] : ["—"]);
     const btn = (key, i) => `<button type="button" class="plan-day" data-plan-day="${key}" aria-pressed="${m.planForecastDay === key}">${key === "rolling" ? "24 h" : label(i)}</button>`;
     const seen = new Map(), count = new Map();
     for (const q of m.planHours) count.set(q.label, (count.get(q.label) || 0) + 1);
@@ -371,7 +438,8 @@
     }
     const table = rows.length ? `<table class="plan-table" role="table"><thead><tr>${["time", "action", "why", "status"].map((i) => "<th>" + label(i) + "</th>").join("")}</tr></thead><tbody>`
       + rows.map((r) => {
-        const when = m.hhmm(r.start) + (r.end === null ? "" : "–" + m.hhmm(r.end));
+        const when = (rolling ? wallTime(r.start) : m.hhmm(r.start))
+          + (r.end === null ? "" : "–" + (rolling ? wallTime(r.end, r.start) : m.hhmm(r.end)));
         const active = selected && r.start < selected.ts + 3600 && (r.end ?? r.start + 1) > selected.ts;
         const slot = m.planHours.find((q) => q.ts <= r.start && q.ts + 3600 > r.start);
         const title = r.kind === "scheduled" ? value(m, "hotWater") : r.kind === "ask" ? r.action : m.T.td.kind[r.kind];
@@ -391,6 +459,7 @@
 
   const style = `
     .plan-page h3,.plan-page h4{margin:0;color:var(--primary-text-color)}
+    .plan-coverage{margin:4px 0 0;font-size:12px}
     .plan-page h3{font-size:19px}.plan-page h4{font-size:16px}
     .plan-head,.plan-days{display:flex;align-items:center;justify-content:space-between;gap:7px}
     .plan-head{flex-wrap:wrap}
@@ -403,6 +472,7 @@
     .plan-compact{min-width:0;background:color-mix(in srgb,var(--primary-color,#0097e0) 5%,var(--card-background-color,#fff));border:1px solid var(--divider-color,#dce7f0);border-radius:10px;padding:8px;color:var(--secondary-text-color,#52677a)}
     .plan-compact:first-child,.plan-daily .plan-compact{background:color-mix(in srgb,var(--primary-color,#0097e0) 8%,var(--card-background-color,#fff))}
     .plan-compact b,.plan-compact span{display:block;overflow-wrap:anywhere}
+    .plan-compact small{display:block;margin-top:3px;font-size:11px;overflow-wrap:anywhere}
     .plan-compact b{font-size:12px;margin-bottom:3px;font-weight:650}
     .plan-tiles .plan-compact span{font-size:15px;font-weight:750;color:var(--primary-text-color)}
     .plan-chart,.plan-table{border:1px solid var(--divider-color,#dce7f0);border-radius:12px;padding:8px}

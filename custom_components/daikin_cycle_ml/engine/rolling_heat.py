@@ -66,4 +66,8 @@ def build(day: dt.date, tz: dt.tzinfo, now: float, inp: dict[str, Any],
     plan = dp.build(day=day, tz=tz, now=now, inp=data)
     plan["defrost_outlook"] = risk
     coordinate(plan, dhw["native_reheats"])
+    # Get the end from the accepted power trajectory, after priority deferrals
+    # may have withheld the estimates. Zero-power hours still belong to it.
+    modeled = plan["hp_plan"]
+    plan["heating_estimate_end"] = modeled[-1]["ts"] + dp.H if modeled else None
     return plan

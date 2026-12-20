@@ -214,3 +214,114 @@ async def test_mounted_planner_weather_and_selection(
         capture_output=True, text=True, timeout=40, check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+_ROLLING_BROWSER = r"""
+const assert = require("node:assert/strict"); const fs = require("node:fs");
+const { chromium } = require("playwright");
+const d = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch({args:["--no-sandbox"]});
+  try {
+    const p = await b.newPage({viewport:{width:360,height:900}});
+    const errors = [];
+    p.on("pageerror", e => errors.push(e.message));
+    await p.clock.install({time:new Date((d.now+60)*1000)});
+    await p.setContent("<html><body style='margin:0;font:15px Arial'></body></html>");
+    for (const f of d.files) await p.addScriptTag({path:f});
+    await p.evaluate(({base,pid,wid,now,start,end,wd,next,confirmed}) => {
+      const t = base.states[pid].attributes;
+      const hours = (begin,n) => Array.from({length:n}, (_,i) => ({ts:begin+i*3600,v:null}));
+      Object.assign(t,{start,end,now,ts:now,day:new Date((start+3600)*1000).toISOString().slice(0,10),price:hours(start,(end-start)/3600),
+        outlook:{start:end,end:end+86400,price:hours(end,24)}, actions:[]});
+      const w = base.states[wid].attributes;
+      w.tank_c = 43;
+      Object.assign(w,{schedule:{ts:now,current:{enabled:true,days:{
+        [wd]: [{time:"09:45",action:"comfort"},{time:"11:15",action:50}],
+        [next]: [{time:"02:15",action:"comfort"},{time:"08:15",action:"eco"},{time:"12:15",action:"comfort"}],
+      }}}});
+      w.comfort_plan={mode:"advice",estimated:true,status:"enough",as_of:now,tank_sample_ts:now,tank_c:43,
+        scheduled_reheat:{start_ts:now-19*60,as_of:now,...(confirmed?{end_ts:now+41*60}:{})}};
+      const estimate = {cop:6.15,heating_cost:1.57,heat_kwh:37.9};
+      t.rolling={start:now,now,end:now+86400,price:hours(now,24),price_kind:"entity",price_now:.2547,
+        actions:[{kind:"dhw_reheat",start:now+71*60,end:now+131*60,moved:false}],
+        t_out:hours(now,24).map(q=>({...q,v:8.4,src:"forecast"})),
+        solar:hours(now,24).map((q,i)=>({ts:q.ts,kw:i===2?1.6:null}))};
+      const el = document.createElement("daikin-planner-card"); el.setConfig({default_tab:"plan"}); document.body.append(el);
+      el.hass = {...base,language:"nl",user:{id:"rolling-test"},callWS:async () => ({})};
+      window.priceMode = (mode, lang = "nl") => {
+        const old = el.hass.states[pid], roll = old.attributes.rolling;
+        const values = mode === "fixed" ? Array(24).fill(.2547) : mode === "dynamic" ? [-.02,0,.2,null,.4] : [];
+        const change = {...roll,price_kind:mode,price_now:mode==="entity"?.2547:null,
+          heating_estimate_end:mode==="dynamic"?now+3*3600:mode==="fixed"?now+86400:null,
+          estimates:values.length?estimate:{},price:roll.price.map((r,i)=>({...r,v:values[i]??null}))};
+        el.hass={...el.hass,language:lang,states:{...el.hass.states,[pid]:{...old,last_updated:mode+lang,
+          attributes:{...old.attributes,rolling:change}}}};
+      };
+    },d);
+    const el = p.locator("daikin-planner-card");
+    await el.locator("[data-plan-day='rolling']").click();
+    assert.match(await el.locator(".plan-tiles").innerText(),/Huidig tarief[\s\S]*25,47 ct\/kWh[\s\S]*Toekomstige prijzen niet beschikbaar/);
+    assert.equal(await el.locator(".plan-price-scale, .plan-rate").count(),0);
+    assert.equal(await el.locator(".plan-plot .plan-temperature").count() > 0,true);
+    assert.equal(await el.locator(".plan-plot .plan-pv").count() > 0,true);
+    const nav = el.locator(".plan-table tr").filter({hasText:"Daikin-schema"});
+    assert.equal(await nav.filter({hasText:"11:15"}).count(),1);
+    assert.equal(await nav.filter({hasText:"08:15"}).count(),1);
+    assert.equal(await nav.filter({hasText:"12:15"}).count(),0);
+    assert.equal(await nav.filter({hasText:"02:15"}).count(),d.repeats);
+    assert.equal(await el.locator(".plan-schedule-window").count(),d.confirmed ? 1 : 0);
+    assert.equal(await nav.filter({hasText:"09:45\u201310:45"}).count(),d.confirmed ? 1 : 0);
+    assert.equal(await el.locator(".plan-schedule-marker").count(),2+d.repeats);
+    if (d.repeats === 2) {
+      assert.match(await nav.filter({hasText:"02:15"}).nth(0).innerText(),/GMT\+2/);
+      assert.match(await nav.filter({hasText:"02:15"}).nth(1).innerText(),/GMT\+1/);
+    }
+    if (process.env.PLAN_MOCKUP_SCREENSHOTS && d.confirmed) {
+      await el.screenshot({path:process.env.PLAN_MOCKUP_SCREENSHOTS + "/rolling-current.png"});
+    }
+    await p.evaluate(() => window.priceMode("dynamic"));
+    assert.match(await el.locator(".plan-tiles").innerText(),/Gepubliceerde prijzen[\s\S]*Prijzen tot 15:04[\s\S]*Niet alle uren zijn beschikbaar/);
+    assert.match(await el.locator(".plan-estimates").innerText(),/Verwarmingsraming tot 13:04[\s\S]*6,15/);
+    assert.equal(await el.locator(".plan-rate").count(),4);  // negative and zero prices are valid
+    await p.evaluate(() => window.priceMode("fixed"));
+    assert.match(await el.locator(".plan-tiles").innerText(),/Vast tarief/);
+    assert.match(await el.locator(".plan-coverage").innerText(),/Verwarmingsraming tot [a-z]+ \d+ \w+ \d\d:04/i);
+    assert.equal(await el.locator(".plan-rate").count(),24);
+    if (process.env.PLAN_MOCKUP_SCREENSHOTS && d.confirmed) {
+      await el.screenshot({path:process.env.PLAN_MOCKUP_SCREENSHOTS + "/rolling-fixed.png"});
+    }
+    for (const [lang, heading] of [["en","Current rate"],["fr","Tarif actuel"],["it","Tariffa attuale"],["de","Aktueller Tarif"]]) {
+      await p.evaluate(lang => window.priceMode("entity",lang),lang);
+      assert.ok(await el.locator(".plan-tiles").getByText(heading,{exact:true}).count());
+    }
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
+    assert.deepEqual(errors,[]);
+  } finally { await b.close(); }
+})().catch(err => {console.error(err); process.exit(1);});
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node") or not _playwright(), reason="Playwright unavailable")
+@pytest.mark.parametrize("month,day,repeats,confirmed", [(3, 28, 0, False), (10, 24, 2, False), (12, 20, 1, True)])
+async def test_mounted_rolling_price_coverage_and_native_schedule(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+    month: int, day: int, repeats: int, confirmed: bool,
+) -> None:
+    base = await card._states(hass, monkeypatch)
+    eid = {value["translation_key"]: e for e, value in base["entities"].items()}
+    zone = ZoneInfo("Europe/Brussels")
+    now = datetime(2026, month, day, 10, 4, tzinfo=zone)
+    start = now.replace(hour=0, minute=0)
+    end = start + timedelta(days=1)
+    result = subprocess.run(
+        ["node", "-e", _ROLLING_BROWSER],
+        input=json.dumps({
+            "files": [str(card.FRONT / f) for f in card.FILES], "base": base,
+            "pid": eid["plan"], "wid": eid["dhw_usage"],
+            "now": now.timestamp(), "start": start.timestamp(), "end": end.timestamp(),
+            "wd": now.strftime("%A").lower(), "next": end.strftime("%A").lower(),
+            "repeats": repeats, "confirmed": confirmed,
+        }), capture_output=True, text=True, timeout=40, check=False,
+    )
+    assert result.returncode == 0, result.stderr
