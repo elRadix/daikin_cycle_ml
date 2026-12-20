@@ -3,9 +3,9 @@
   "1d": {
    "base": 40,
    "delta": 0,
-   "from": "2026-12-18",
+   "from": "2026-12-19",
    "pct": 0.0,
-   "to": "2026-12-19"
+   "to": "2026-12-20"
   },
   "30d": null,
   "365d": null,
@@ -16,7 +16,7 @@
    "delta": 0,
    "from": "2026-12-15",
    "pct": 0.0,
-   "to": "2026-12-19"
+   "to": "2026-12-20"
   }
  },
  "ecosystem": {
@@ -39,7 +39,7 @@
    "ha_daikin_altherma4_modbus": 79,
    "local_daikin": 70
   },
-  "date": "2026-12-19",
+  "date": "2026-12-20",
   "discovered": {},
   "missing": [],
   "rank": {
@@ -55,27 +55,33 @@
  },
  "github": {
   "downloads": {
-   "date": "2026-12-19",
+   "date": "2026-12-20",
    "total": 0
   },
-  "downloads_delta": null,
+  "downloads_delta": {
+   "deleted": [],
+   "delta": 0,
+   "from": "2026-12-19",
+   "resets": [],
+   "to": "2026-12-20"
+  },
   "forks_30d": null,
   "latest": {
    "assets": {},
-   "closed_issues": 471,
-   "contributors": 3,
-   "date": "2026-12-19",
+   "closed_issues": 478,
+   "contributors": 4,
+   "date": "2026-12-20",
    "downloads": 0,
-   "forks": 3,
-   "open_issues": 56,
-   "releases": 137,
-   "stars": 30
+   "forks": 4,
+   "open_issues": 55,
+   "releases": 140,
+   "stars": 31
   },
   "stars_30d": null,
   "stars_7d": null
  },
  "kpi": {
-  "date": "2026-12-19",
+  "date": "2026-12-20",
   "prerelease": 2,
   "prerelease_pct": 5.0,
   "stable": 38,
@@ -94,7 +100,7 @@
  },
  "monthly": [
   {
-   "date": "2026-12-19",
+   "date": "2026-12-20",
    "month": "2026-12",
    "total": 40
   }
@@ -1743,20 +1749,56 @@
    "prerelease": true,
    "published": "2026-12-18",
    "version": "2.0.0-beta.8"
+  },
+  {
+   "before_history": false,
+   "days_to": {
+    "10": null,
+    "25": null,
+    "50": null
+   },
+   "latest_count": 0,
+   "prerelease": false,
+   "published": "2026-12-19",
+   "version": "1.42.0"
+  },
+  {
+   "before_history": false,
+   "days_to": {
+    "10": null,
+    "25": null,
+    "50": null
+   },
+   "latest_count": 0,
+   "prerelease": true,
+   "published": "2026-12-19",
+   "version": "2.0.0-beta.9"
+  },
+  {
+   "before_history": false,
+   "days_to": {
+    "10": null,
+    "25": null,
+    "50": null
+   },
+   "latest_count": 0,
+   "prerelease": true,
+   "published": "2026-12-20",
+   "version": "2.0.0-beta.10"
   }
  ],
  "rolling_mean_7d": 40.0,
  "status": {
   "consecutive_failures": 0,
   "ha_etag": "W/\"40e5cdabd611a67172dae8c40e679da1-ssl\"",
-  "last_attempt_utc": "2026-12-19T13:40:41Z",
-  "last_success_utc": "2026-12-19T13:40:41Z",
+  "last_attempt_utc": "2026-12-20T07:42:32Z",
+  "last_success_utc": "2026-12-20T07:42:32Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 0
+  "unchanged_runs": 1
  },
  "traffic": null,
  "unusual": [],
@@ -1765,13 +1807,13 @@
    "count": 0,
    "denominator": 2,
    "pct": 0.0,
-   "version": "2.0.0-beta.8"
+   "version": "2.0.0-beta.10"
   },
   "stable": {
-   "count": 20,
+   "count": 0,
    "denominator": 38,
-   "pct": 52.6,
-   "version": "1.41.1"
+   "pct": 0.0,
+   "version": "1.42.0"
   }
  }
 }
