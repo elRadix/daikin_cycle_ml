@@ -34,7 +34,7 @@ def test_guided_control_in_chromium(tmp_path):
     fixture["devices"]["dcm"]["model"] = "ERGA08EAV3"
     files = [str(card.FRONT / n) for n in [*card.FILES, "dcm-native-commission.js"]]
     data = {"fixture": fixture, "files": files, "langs": card.LANGS, "control": CONTROL,
-            "out": os.environ.get("DCM_GUIDE_SHOTS", str(tmp_path))}
+            "out": os.environ.get("DCM_GUIDE_SHOTS") or os.environ.get("DCM_PROFILE_SHOTS") or str(tmp_path)}
     result = subprocess.run(["node", "-e", BROWSER], input=json.dumps(data), text=True, capture_output=True, timeout=110)
     assert result.returncode == 0, result.stderr[-1800:]
 
@@ -234,3 +234,62 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
   }finally{await browser.close();}
 })().catch(err=>{console.error(err); process.exitCode=1;});
 """
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+def test_offline_comprehension_check(tmp_path):
+    """Test the exercise mechanics only. No human acceptance result is inferred."""
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "docs" / "comfort-trim-check.html"
+    script = r"""
+const assert=require("node:assert/strict"), {chromium}=require("playwright"), fs=require("fs");
+(async()=>{
+  const browser=await chromium.launch(process.env.DCM_TEST_CHROMIUM ? {executablePath:process.env.DCM_TEST_CHROMIUM} : {});
+  try {
+    const page=await browser.newPage({viewport:{width:360,height:740}});
+    const problems=[];
+    page.setDefaultTimeout(7500);
+    page.on("pageerror",error=>problems.push(error.message));
+    page.on("request",r=>{if(/^https?:/.test(r.url())) problems.push(r.url())});
+    await page.context().setOffline(true);
+    await page.clock.install({time:new Date("2026-01-01T10:00:00Z")});
+    await page.goto(process.argv[1]);
+    await page.clock.pauseAt(new Date("2026-01-01T10:01:00Z"));
+    const start=page.locator("#start"),screen=page.locator("#view");
+    await start.click();
+    assert(await screen.isVisible());
+    await page.keyboard.press("Escape");
+    assert(await start.isVisible());
+    await start.press("Enter");
+    await page.clock.fastForward(4999);
+    assert(await screen.isVisible() && !await page.locator("#recall").isVisible());
+    await page.clock.fastForward(1);
+    await page.locator("#recall").waitFor();
+    assert(!await page.locator("img:visible").count());
+    assert(!await page.locator("blockquote").count());
+    for(const id of ["answers","details"]){
+      const form=page.locator("#"+id);
+      for(const field of await form.locator("textarea").all()) await field.fill("private <b>text</b>");
+      await form.locator("button").click();
+      if(id==="answers") assert.equal(await page.locator("img:visible").count(),2);
+    }
+    assert.equal(await page.locator("fieldset b").count(),0);
+    const marks=await page.locator("select").all();
+    assert.equal(marks.length,7);
+    for(const [i,mark] of marks.entries()) await mark.selectOption(i===0?"unclear":"understood");
+    await page.locator("#marks button").click();
+    const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#save").click()]);
+    await download.saveAs(process.argv[2]);
+    const raw=fs.readFileSync(process.argv[2],"utf8");
+    assert(!raw.includes("private"));
+    const data=JSON.parse(raw);
+    assert.deepEqual([data.language,data.repeat,data.recall,data.lookup],["en",true,2,4]);
+    assert.equal(data.duration_ms,5000);
+    assert.equal(await page.locator("fieldset").count(),0);
+    assert.deepEqual(problems,[]);
+  } finally {await browser.close()}
+})().catch(err=>{console.error(err); process.exitCode=1;});
+"""
+    subprocess.run(["node", "-e", script, source.as_uri(), str(tmp_path / "synthetic.json")],
+                   check=True, timeout=45)

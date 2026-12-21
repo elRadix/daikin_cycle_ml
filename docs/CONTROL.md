@@ -89,14 +89,24 @@ full diagnostics download. Nothing is sent automatically.
 
 ### How to check the explanation with a new user
 
-Open the phone example for five seconds, hide it, then ask who is making
-Comfort Trim adjustments, what DCM can do now and which step comes next.
-Record the answers before offering hints. Then ask the user to find the
-feedback requirement, explain whether the counter has started and locate
-the stop action on the [return example](images/control/guide/en-360-return.png).
-Record language, screen size, time and misunderstandings without personal
-data. This human exercise is separate from browser tests and physical
-commissioning.
+Open [the English exercise](comfort-trim-check.html) from a local checkout
+with the images folder in place. Ask a new participant to select **Start
+the five seconds**. The first screen disappears automatically. Record who
+is adjusting Comfort Trim, what DCM can do now and the next step before
+offering hints.
+
+The participant can then inspect both screens to find the required sensor,
+explain whether ESPAltherma can verify the offset, interpret the observation
+period and locate the stop action. Compare the answers with the examples.
+Score recall out of three and the follow-up questions out of four. Record
+any unclear or missed item separately. A repeat after an interruption
+counts as practice.
+
+**Download scores** saves only the scores by topic, repeat flag, exercise
+number, language, viewport and exposure time locally. Written answers stay
+in the tab and are cleared after scoring. There is no automatic upload.
+Browser tests check the timer and export. Human comprehension and physical
+commissioning require separate evidence.
 
 ## Before you start
 

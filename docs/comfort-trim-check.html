@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: file:; form-action 'none'; base-uri 'none'">
+<title>Planner &amp; Control · Five-second check</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f1f6fa;color:#172e3e;font:16px/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:6vh auto;padding:clamp(16px,5vw,36px);background:white;border-radius:20px}
+h1,h2{line-height:1.16;margin:.5em 0;letter-spacing:-.03em} h1{font-size:clamp(26px,5vw,34px)}
+small{font-weight:700;color:#006488;letter-spacing:.07em} p{margin:1em 0}
+button,a{display:inline-block;font:inherit;font-weight:650;padding:12px 19px;border:0;border-radius:10px;background:#00658b;color:white;cursor:pointer}
+button:disabled{opacity:.55} button.secondary{background:#e5f1f7;color:#15425b}
+:focus-visible{outline:3px solid #c45100;outline-offset:3px}
+label,fieldset{display:block;font-weight:600;margin:18px 0}
+textarea,select{font:inherit;font-weight:400;border:1px solid #829ba8;display:block;padding:10px;border-radius:8px;width:100%;margin-top:5px}
+fieldset{border:1px solid #bed3df;border-radius:12px} fieldset p{font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}
+blockquote{border-left:4px solid #027eaa;margin:0;padding:10px;background:#edf7fb;font-weight:400}
+img{display:block;width:min(100%,360px);height:auto;margin:auto}
+#view{position:fixed;inset:0;overflow:hidden;background:white} body:has(#view:not([hidden])){overflow:hidden}
+[hidden]{display:none!important} #notice{color:#8e3800} #score{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:680px){main{margin:0;border-radius:0}}
+</style>
+<main>
+<section id="intro">
+<small>PLANNER &amp; CONTROL · ENGLISH</small>
+<h1>What do you notice first?</h1>
+<p>You’ll see a sample screen for five seconds. Look at it as you normally would. Then answer three questions from memory.</p>
+<p>Keep this tab visible. Use a phone in portrait mode or a desktop browser. There’s no connection to real equipment.</p>
+<p>Answers stay in this tab. The optional download contains only scores, screen dimensions and timing. Leave out names and device details.</p>
+<p id="notice" role="status">Loading both examples…</p>
+<button id="start" disabled>Start the five seconds</button>
+<noscript>Enable JavaScript locally to run the timer.</noscript>
+</section>
+<section id="view" hidden><img id="first" alt="Example Planner screen" src="images/control/guide/en-360-light.png"></section>
+<section id="recall" hidden>
+<small>01 / 03 · FROM MEMORY</small>
+<h2 tabindex="-1">What did you understand?</h2>
+<p>Use your own words. “Unsure” is a useful answer.</p>
+<form autocomplete="off" id="answers">
+<label>Who is adjusting Comfort Trim?<textarea rows="2" required></textarea></label>
+<label>What can DCM do right now?<textarea rows="2" required></textarea></label>
+<label>What would you do next?<textarea rows="2" required></textarea></label>
+<button>Save answers and inspect the examples</button>
+</form>
+</section>
+<section id="lookup" hidden>
+<small>02 / 03 · WITH THE SCREENS VISIBLE</small>
+<h2 tabindex="-1">Find the details</h2>
+<form autocomplete="off" id="details">
+<div id="again"></div>
+<label>Which sensor would you choose if Onecta only shows a number?<textarea rows="2" required></textarea></label>
+<label>Can ESPAltherma verify this Onecta offset?<textarea rows="2" required></textarea></label>
+<label>Has the 14-day period started? What makes a day count?<textarea rows="2" required></textarea></label>
+<img id="second" alt="A second Planner example" src="images/control/guide/en-360-return.png">
+<label>Where could an administrator stop adjustments? Which value still needs checking?<textarea rows="2" required></textarea></label>
+<button>Compare answers</button>
+</form>
+</section>
+<section id="review" hidden>
+<small>03 / 03 · HUMAN REVIEW</small>
+<h2 tabindex="-1">Compare with the examples</h2>
+<p>Mark what the participant understood before seeing the explanations. Use “Unclear” if the answer leaves doubt.</p>
+<form autocomplete="off" id="marks"><button>Show anonymous result</button></form>
+</section>
+<section id="result" hidden>
+<small>LOCAL RESULT · SELF-REPORTED</small>
+<h2 tabindex="-1">Five-second check</h2>
+<p id="score"></p>
+<p>This records comprehension only. It cannot authorize control or qualify equipment.</p>
+<a id="save" download="comfort-trim-result.json">Download scores</a>
+<button id="clear" class="secondary">Clear this session</button>
+</section>
+</main>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const sections=[...document.querySelectorAll("main>section")];
+const prompts=[
+  ["owner","The controller is unverified. DCM is making no Comfort Trim adjustments."],
+  ["capability","Monitoring and advice are available. Equipment control is off."],
+  ["next_step","Continue with advice. Check connections without enabling a second controller."],
+  ["feedback","Leave the field empty. A control number is not an independent offset report."],
+  ["source","No. A calculated ESPAltherma offset cannot verify this Onecta adjustment."],
+  ["observation","There is no recorded history here. The 14 days need valid heating observations on a verified connection."],
+  ["stop","Use Stop automatic control. The original 0 K still needs verification after the confirmed 1 K change."]
+];
+const first=byId("first"), start=byId("start"), view=byId("view"), notice=byId("notice");
+let timer, started, duration, viewport, interrupted=false;
+function show(id){
+  sections.forEach(section=>section.hidden=section.id!==id);
+  window.scrollTo(0,0);
+  byId(id).querySelector("h2,button")?.focus({preventScroll:true});
+}
+Promise.all([first.decode(),byId("second").decode()]).then(()=>{
+  start.disabled=false;
+  notice.textContent="";
+},()=>notice.textContent="The examples could not load. Keep this file beside its images folder.");
+function cancel(){
+  if(view.hidden) return;
+  clearTimeout(timer);
+  interrupted=true;
+  notice.textContent="The view was interrupted. You can practise again, but this will count as a repeat.";
+  show("intro");
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden) cancel()});
+window.addEventListener("resize",cancel);
+document.addEventListener("keydown",event=>{if(event.key==="Escape") cancel()});
+start.onclick=()=>{
+  if(document.hidden || !view.hidden) return;
+  if(innerWidth<320 || innerHeight<480){
+    notice.textContent="Use a window at least 320 pixels wide and 480 pixels high.";
+    return;
+  }
+  viewport=[innerWidth,innerHeight];
+  show("view");
+  started=performance.now();
+  timer=setTimeout(()=>{
+    duration=Math.round(performance.now()-started);
+    if(document.hidden || duration>5250) return cancel();
+    show("recall");
+  },5000);
+};
+byId("answers").onsubmit=event=>{
+  event.preventDefault();
+  byId("again").append(first);
+  show("lookup");
+};
+byId("details").onsubmit=event=>{
+  event.preventDefault();
+  const inputs=document.querySelectorAll("textarea");
+  const form=byId("marks");
+  prompts.forEach(([key,answer],index)=>{
+    const box=document.createElement("fieldset");
+    const title=document.createElement("legend");
+    title.textContent=inputs[index].parentElement.firstChild.textContent;
+    const reply=document.createElement("p");
+    reply.textContent=inputs[index].value;
+    const reference=document.createElement("blockquote");
+    reference.textContent=answer;
+    const select=document.createElement("select");
+    select.required=true;
+    select.name=key;
+    select.setAttribute("aria-label",title.textContent);
+    for(const [value,text] of [["","Choose a result"],["understood","Understood"],["unclear","Unclear"],["missed","Missed"]])
+      select.add(new Option(text,value));
+    box.append(title,reply,reference,select);
+    form.insertBefore(box,form.lastElementChild);
+  });
+  show("review");
+};
+byId("marks").onsubmit=event=>{
+  event.preventDefault();
+  const scores=Object.fromEntries(new FormData(event.target));
+  const outcomes=Object.values(scores);
+  const count=group=>group.filter(item=>item==="understood").length;
+  const report={exercise:"1474",language:"en",viewport,duration_ms:duration,repeat:interrupted,
+    recall:count(outcomes.slice(0,3)),lookup:count(outcomes.slice(3)),scores};
+  byId("score").textContent=(interrupted?"Repeat · ":"")+"From memory "+report.recall+"/3 · With examples "+report.lookup+
+    "/4\n"+duration+" ms · "+viewport.join(" × ")+" px\n"+Object.entries(scores).map(([k,v])=>k.replaceAll("_"," ")+" · "+v).join("\n");
+  byId("save").href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+  document.querySelectorAll("textarea").forEach(input=>input.value="");
+  event.target.replaceChildren();
+  show("result");
+};
+byId("clear").onclick=()=>{URL.revokeObjectURL(byId("save").href); location.reload()};
+</script>
+</html>
