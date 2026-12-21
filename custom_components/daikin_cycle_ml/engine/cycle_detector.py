@@ -180,6 +180,24 @@ def detect_compressor_on(
     return flow is not None and flow > 5.0 and cop is not None and cop > 1.5
 
 
+IDLE_FLOW_LPM: float = 1.0
+
+
+def idle_dhw_label(attrs: Mapping[str, Any]) -> bool:
+    """#1482: the indoor unit reads "DHW" as its idle label, not a tank run.
+
+    When the room thermostat turns off, the I/U operation mode changes to
+    "DHW" while the compressor ramps down for a minute or two (see also
+    #582). A tank run has the 3-way valve on the tank; here the valve
+    explicitly reports the space circuit and no water flows. Without a
+    valve or flow reading nothing changes.
+    """
+    if classify_mode(attrs) != "dhw" or _parse_valve(attrs) != "OFF":
+        return False
+    flow = _safe_float(attrs.get(ATTR_FLOW_SENSOR))
+    return flow is not None and flow < IDLE_FLOW_LPM
+
+
 def classify_mode(attrs: Mapping[str, Any]) -> str:
     """Return "heating"|"cooling"|"dhw"|"unknown".
 
@@ -592,6 +610,8 @@ class CycleDetector:
         rests ON after a power loss, with the compressor off).
         """
         mode = classify_mode(attrs)
+        if mode == "dhw" and idle_dhw_label(attrs):
+            return "unknown"          # #1482: a heating run ramping down
         if not self._dhw_present:
             # Opening has a heating fallback; an ignored DHW reading is
             # not evidence that an already running cooling cycle switched.

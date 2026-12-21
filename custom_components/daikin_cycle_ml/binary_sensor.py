@@ -32,6 +32,7 @@ from .const import (
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot, short_off_pause_of
 from .engine.timer_health import is_stale, latest_source_report
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
+from .engine.cycle_detector import idle_dhw_label
 from .engine.cycle_events import is_run_segment
 from .storage.store import _is_transient_int
 
@@ -219,6 +220,8 @@ def _is_dhw_active(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:
         return s.state == "running" and s.mode == "dhw"
     if not _attr_contains_mode(s.attrs, ATTR_IU_OPERATION_MODE, MODE_DHW):
         return False
+    if idle_dhw_label(s.attrs or {}):
+        return False   # #1482: valve on the space circuit, no flow: not a tank run
     if s.state == "running":
         return True
     return _is_buh_active(s, c)
