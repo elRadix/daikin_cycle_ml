@@ -132,3 +132,43 @@ def test_support_preview_discards_all_free_text(monkeypatch):
     result = preview()
     assert result["model"] is result["dcm"] is None
     assert result["reason"] == "write_budget" and "budget" in result["next"]
+
+
+def test_admin_feedback_age_follows_the_selected_route(monkeypatch):
+    from types import SimpleNamespace as NS
+    from custom_components.daikin_cycle_ml import native_background as bg, native_p1p2, native_pairing
+
+    runtime = NS(status={"mode": "off"}, provider=None, entry=NS(entry_id="fixture"), hass=NS())
+    row = bg.Record("fixture", '{"anchor":"native_trim_v1","entity":"native.main_trim",'
+                    '"inputs":{"backend":"onecta","offset_entity":"number.offset"}}', phase="shadow")
+    monkeypatch.setattr(bg, "report", lambda *_: {"state": "blocked", "reason": "feedback_disagrees_or_stale"})
+    monkeypatch.setattr(bg, "feedback", lambda *_, **kw: "sensor.report")
+    monkeypatch.setattr(bg, "time", NS(time=lambda: 1000))
+    state = NS(state="1", last_reported=NS(timestamp=lambda: 868))
+    runtime.hass.states = {"sensor.report": state}
+    info = bg.details(runtime, row, "admin")
+    assert info["feedback"] == "sensor.report" and info["feedback_age_s"] == 132
+    assert info["reason"] == "feedback_disagrees_or_stale" and "ticket" not in info
+    state.state = "unavailable"
+    assert bg.details(runtime, row, "admin")["feedback_age_s"] is None
+    runtime.hass.states.clear()
+    assert bg.details(runtime, row, "admin")["feedback_age_s"] is None
+
+    pair = NS(target="climate.main", feedback="sensor.report")
+    monkeypatch.setattr(native_pairing, "reviewed_p1p2", lambda *_: pair)
+    monkeypatch.setattr(native_p1p2, "diagnostic", lambda *_: {"feedback_age_s": 17})
+    route = dict(backend="p1p2", target="climate.main", feedback="sensor.report")
+    assert bg.report_age(runtime, route, native=True) == 17
+    assert bg.report_age(runtime, dict(route, feedback="sensor.other"), native=True) is None
+    assert bg.report_age(runtime, dict(route, target="climate.other"), native=True) is None
+    assert bg.report_age(runtime, route, native=False) is None
+    monkeypatch.setattr(native_pairing, "reviewed_p1p2", lambda *_: None)
+    assert bg.report_age(runtime, route, native=True) is None
+
+    def changed(*args, **kwargs):
+        raise bg.Blocked("review_required")
+
+    monkeypatch.setattr(bg, "feedback", changed)
+    assert "feedback" not in bg.details(runtime, row, "admin")
+    monkeypatch.setattr(native_pairing, "reviewed_p1p2", changed)
+    assert bg.report_age(runtime, route, native=True) is None

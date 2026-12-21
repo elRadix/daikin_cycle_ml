@@ -475,6 +475,8 @@
       "heating": "Building · heating days",
       "observation": "Comfort Trim observation",
       "waiting_period": "Waiting for a verified connection. The 14 days begin with valid heating observations.",
+      "age": "Report age",
+      "compare": "The report is too old or differs from the setting. Wait for a new reading and compare both values.",
       "not_started": "Not started. Valid heating observations need a verified connection.",
       "collecting": "Collecting",
       "paused": "Paused until a valid heating observation",
@@ -536,6 +538,8 @@
       "heating": "Gebouw · verwarmingsdagen",
       "observation": "Observatie Comfort Trim",
       "waiting_period": "Wacht op een bevestigde verbinding. De 14 dagen starten bij geldige verwarmingsmetingen.",
+      "age": "Leeftijd meting",
+      "compare": "De meting is te oud of wijkt af van de instelling. Wacht op een nieuwe meting en vergelijk beide waarden.",
       "not_started": "Niet gestart. Geldige verwarmingsmetingen vereisen een bevestigde verbinding.",
       "collecting": "Bezig",
       "paused": "Gepauzeerd tot een geldige verwarmingsmeting",
@@ -597,6 +601,8 @@
       "heating": "Bâtiment · jours de chauffe",
       "observation": "Observation Comfort Trim",
       "waiting_period": "En attente d’une liaison vérifiée. Les 14 jours commencent avec des mesures de chauffage valides.",
+      "age": "Âge du relevé",
+      "compare": "Le relevé est trop ancien ou diffère de la consigne. Attendez une nouvelle mesure et comparez les deux valeurs.",
       "not_started": "Non démarrée. Il faut une liaison vérifiée et des mesures de chauffage valides.",
       "collecting": "En cours",
       "paused": "En pause jusqu’à une mesure de chauffage valide",
@@ -658,6 +664,8 @@
       "heating": "Edificio · giorni di riscaldamento",
       "observation": "Osservazione Comfort Trim",
       "waiting_period": "In attesa di un collegamento verificato. I 14 giorni iniziano con misure valide in riscaldamento.",
+      "age": "Età della lettura",
+      "compare": "La lettura è troppo vecchia o diversa dal valore impostato. Attendi una nuova lettura e confronta i valori.",
       "not_started": "Non avviata. Servono un collegamento verificato e misure valide in riscaldamento.",
       "collecting": "In corso",
       "paused": "In pausa fino a una misura di riscaldamento valida",
@@ -719,6 +727,8 @@
       "heating": "Gebäude · Heiztage",
       "observation": "Comfort Trim beobachten",
       "waiting_period": "Warte auf geprüfte Verbindung. Die 14 Tage beginnen mit gültigen Heizmessungen.",
+      "age": "Alter der Meldung",
+      "compare": "Die Meldung ist zu alt oder weicht vom Sollwert ab. Warte auf eine neue Meldung und vergleiche beide Werte.",
       "not_started": "Noch nicht gestartet. Geprüfte Verbindung und gültige Heizdaten erforderlich.",
       "collecting": "Läuft",
       "paused": "Pausiert bis zur nächsten gültigen Heizmessung",
@@ -905,10 +915,11 @@
       card._nativeKey = key;
     }
     if (!valid) return;
-    if (m.tab === "control" && m.control.attributes.native_control.planner_api === 1
+    const native = m.control.attributes.native_control;
+    if ((m.tab === "control" || (m.tab === "settings" && native.commissioning)) && native.planner_api === 1
         && !pc.pendingNative && !card._nativeRead && !card._nativeTimer) {
       const token = card._nativeRead = {};
-      if (m.control.attributes.native_control.field_api === 1) {
+      if (m.tab === "control" && native.field_api === 1) {
         const started = performance.now();
         card._hass.callWS({type:"daikin_cycle_ml/native_commission", entry_id:pc.entry, action:"field_status"})
           .catch(() => null).then(data => {
@@ -932,12 +943,10 @@
       }
       card._hass.callWS({type:"daikin_cycle_ml/native_commission", entry_id:pc.entry, action:"planner_status"})
         .then(data => {
-          if (card._nativeRead === token && data?.entry === pc.entry) {
-            pc.detail = data;
-            // Do not infer a report time from an entity's last changed value.
-            pc.feedbackStamp = Date.parse(card._hass.states[data.feedback]?.last_reported);
-          }
-        }, () => { if (card._nativeRead === token) pc.feedbackStamp = pc.detail = null; })
+          if (card._nativeRead !== token) return;
+          pc.detail = data?.entry === pc.entry ? data : null;
+          pc.reportAt = performance.now();
+        }, () => { if (card._nativeRead === token) pc.detail = null; })
         .finally(() => {
           if (card._nativeRead !== token || card._pc !== pc) return;
           card._nativeRead = null;
@@ -998,7 +1007,8 @@
       write_budget:"budget", learning_paused:"learning", recovery_required:"recovery",
       target_offline:"unavailable", missing_target:"no_control", unsupported_operation:"unsupported",
     competing_owner:"owner", unverified_reference:"untrusted", missing_budget:"budget",
-    invalid_readback:"untrusted", device_mismatch:"changed",
+    invalid_readback:"untrusted", device_mismatch:"changed", feedback_disagrees_or_stale:"compare",
+    unavailable_or_optimistic:"unavailable", feedback_stale_or_untrusted:"untrusted", p1p2_receipt_unavailable:"untrusted",
   };
 
   function explain(m, reason) {
@@ -1010,6 +1020,14 @@
         : ["other_writer", "competing_or_unknown_owner", "owner_lost"].includes(reason) ? t.ownership
         : ["no_safe_step", "heating_protection", "readiness_or_override", "write_budget"].includes(reason) ? t.safety : hint.unverified;
     return hint[get(problems,reason)] || why;
+  }
+
+  function reportAge(m, check) {
+    // The admin response belongs to this tab, user and installation. Never
+    // infer freshness from a command, last_changed or a previous tab.
+    if (!m.pc?.admin || !check?.feedback || check !== m.pc.detail || check.entry !== m.pc.entry) return null;
+    const age = check.feedback_age_s, elapsed = (performance.now() - m.pc.reportAt) / 1000;
+    return Number.isFinite(age) && age >= 0 && elapsed >= 0 && elapsed < 30 ? Math.floor(age + elapsed) : null;
   }
 
   function background(m, check) {
@@ -1057,8 +1075,13 @@
           action += `<p>${esc((advancedText[m.lang] || advancedText.en)[5])} · ${esc(time)}</p>`;
         }
       }
+      const age = reportAge(m, check);
+      if (reason === "feedback_disagrees_or_stale" && age !== null && check.backend !== "p1p2") {
+        text = t.blocked + ". " + (age > 120 ? hint.stale : hint.compare);
+      }
       const lines = [[words[5], check.entry], [words[6], check.target], [words[7], check.feedback]]
         .filter(([, value]) => value).map(([label, value]) => label + " · " + value);
+      if (age !== null) lines.push(hint.age + " · " + age + " s");
       if (Number.isFinite(check.room)) lines.push(words[1] + " · " + check.room + " → " + check.setpoint + " °C");
       if (check.configured === "ask") lines.push(words[2]);
       action = lines.map(line => `<p style="overflow-wrap:anywhere">${esc(line)}</p>`).join("") + action;
@@ -1618,11 +1641,11 @@
           "feedback_mismatch","manual_takeover","other_writer","competing_or_unknown_owner","owner_lost",
           "no_safe_step","heating_protection","readiness_or_override","waiting_for_independent_report"].includes(why)) ? why : null;
     const model = raw.catalog_model;
-    const stamp = m.pc?.admin && m.pc.feedbackStamp;
+    const age = reportAge(m, m.pc?.detail);
     return JSON.stringify({
       dcm:version(raw.integration_version), planner:version(window.DaikinPlannerCard?.version), ha:version(hass.config?.version),
       model:typeof model === "string" && /^(?:E[A-Z]{3,5}|R[A-Z]{3})\d{2,3}(?:[A-Z]{1,3}\d{1,2})?$/.test(model) ? model : null,
-      detected, modes, feedback_age_s:Number.isFinite(stamp) ? count(Math.floor((Date.now()-stamp)/1000)) : null,
+      detected, modes, feedback_age_s:count(age),
       heating_days:count(gate?.progress?.heating), observed_days:count(gate?.advise_days), required:count(gate?.need_days),
       return_pending:state.recovery, reason,
       next:state.recovery ? h.recovery : check?.state === "blocked" ? explain(m,reason) : h.open

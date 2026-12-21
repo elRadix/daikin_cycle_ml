@@ -124,6 +124,28 @@ def report(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> dict[
         return {"state": "blocked", "reason": str(error) if isinstance(error, Blocked) else "incomplete_evidence"}
 
 
+def report_age(runtime: NativeRuntime, route: dict[str, Any], *, native: bool) -> float | None:
+    """Age for the admin view only. A gateway receipt can predate an HA state update."""
+    sensor = route["feedback"]
+    if native and route["backend"] == "p1p2":
+        from .native_p1p2 import diagnostic
+        from .native_pairing import reviewed_p1p2
+
+        try:
+            pair = reviewed_p1p2(runtime.hass, runtime.entry)
+            if pair and pair.target == route["target"]:
+                if pair.feedback != sensor:
+                    return None
+                age: float | None = diagnostic(runtime.hass, pair)["feedback_age_s"]
+                return age
+        except (ValueError, KeyError, TypeError, OverflowError):
+            return None
+    state = runtime.hass.states.get(sensor)
+    if state is None or state.state in ("unknown", "unavailable"):
+        return None
+    return time.time() - state.last_reported.timestamp()
+
+
 def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
     """Admin-only identifiers stay out of public sensor history."""
     public = runtime.status
@@ -154,6 +176,14 @@ def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
         if result["configured"] == "ask":
             prefs = {p.spec.name: p.value for p in site.plan.preferences}
             result.update(room=site.before.room_c, setpoint=prefs["target_temp"])
+    elif result.get("reason") == "feedback_disagrees_or_stale":
+        # The check failed after resolving a unique route. Keep its failure intact.
+        try:
+            result["feedback"] = feedback(runtime, result["backend"], result["target"], native=row.native)
+        except Blocked:
+            pass
+    if result.get("feedback"):
+        result["feedback_age_s"] = report_age(runtime, result, native=row.native)
     return result
 
 

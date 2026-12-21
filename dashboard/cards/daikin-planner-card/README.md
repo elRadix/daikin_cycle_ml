@@ -16,6 +16,8 @@ before resuming. Legacy recovery has its own check.
 <details>
 <summary>Upgrade examples in English and Dutch</summary>
 
+Administrators can check the age of the independent report in Control and in the local support preview. An unknown age stays blank in Control and appears as `null` in the preview. The time of a command cannot replace the report time.
+
 These examples use synthetic data. Light views show an administrator,
 dark views show a read-only user.
 

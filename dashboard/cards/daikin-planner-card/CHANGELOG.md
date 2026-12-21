@@ -1,8 +1,10 @@
 # Changelog · Planner card (native)
 
-## [2.41.0] - Unreleased
+## [2.42.0] - Unreleased
 
 ### Changed
+
+- Show the selected device report age in the administrator view and support preview. An unavailable report leaves the age unknown (#1474).
 
 - Comfort Trim distinguishes unverified sources, unsupported preferences and missing targets in all five languages (#1474).
 - A control overview separates monitoring, advice, active control, observed heating days and recovery. Function settings show connections and imported settings for review (#1474).

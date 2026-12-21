@@ -49,6 +49,10 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
     const p=await browser.newPage();
     p.setDefaultTimeout(7500);
     const errors=[];
+    const capture=async name=>{
+      assert.equal(await p.evaluate(()=>el._m.lang),"en");
+      await p.screenshot({path:D.out+"/"+name+".png"});
+    };
     p.on("pageerror", e=>errors.push(e.message));
     await p.setContent('<style>body{margin:0;font:14px Arial,sans-serif;background:var(--card-background-color);color:var(--primary-text-color)}ha-card{display:block}</style>');
     await p.evaluate(()=>{
@@ -70,9 +74,11 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
         const el=window.el=body.appendChild(document.createElement("daikin-planner-card"));
         el.setConfig({default_tab:"control",language:lang});
         window.calls=[];
+        window.diag=null;
         el.hass={...D.fixture,language:lang,user:{id:"synthetic",is_admin:admin},config:{time_zone:"Europe/Brussels"},
           callService:()=>calls.push("WRITE"),callWS:async msg=>{
             if(msg.action) calls.push(msg.action);
+            if(msg.action==="planner_status") return window.diag;
             if(msg.type==="frontend/get_user_data") return {value:true};
             if(msg.action==="read_profiles") return {revision:1,review:{},versions:{[trim]:"1.5.3"},
               profiles:{solar_boost:{source:"native",mode:"off",effective:"off",fields:{},values:{},scope:"bound"},
@@ -96,7 +102,7 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
         assert.match(await p.locator('[data-pc-feature="'+trim+'"]').innerText(),/Legacy automation disabled/);
         assert.doesNotMatch(await p.locator("ha-card").innerText(),/Nothing to import/);
       }
-      if(lang==="en"||lang==="nl") await p.screenshot({path:D.out+"/"+name+".png"});
+      if(lang==="en") await capture(name);
       if(lang==="en" && width===360 && admin) {
         const pref=p.locator("[data-pc-advanced]");
         const reason=p.locator('[data-pc-disclosure="reason"]');
@@ -127,7 +133,7 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
           assert.match(await links.innerText(),/Onecta/);
           assert.doesNotMatch(await links.innerText(),/ESPAltherma/);
         }
-        if(lang==="en"&&width===360) await p.screenshot({path:D.out+"/connections.png"});
+        if(lang==="en"&&width===360) await capture("connections");
       }
       if (lang==="en" && width===360) {
         await p.evaluate(()=>{
@@ -142,6 +148,25 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
         assert.deepEqual(await p.evaluate(()=>copies),[]);
         await support.locator("[data-pc-copy]").press("Enter");
         assert.deepEqual(await p.evaluate(()=>copies),[preview]);
+        assert.equal(JSON.parse(preview).feedback_age_s,null);
+        if(admin){
+          const update=async data=>{
+            await p.evaluate(data=>{
+              window.diag=data;
+              window.DaikinPlannerCardParts.control.resetPanel(el);
+              el._draw(true);
+            },data);
+            await p.waitForFunction(()=>!el._nativeRead);
+            return JSON.parse(await support.locator("[data-pc-preview]").textContent());
+          };
+          const report={state:"ready",entry:"dcm-entry",feedback:"sensor.private",feedback_age_s:132};
+          const result=await update(report);
+          assert(result.feedback_age_s>=132 && result.feedback_age_s<140);
+          assert(!JSON.stringify(result).includes("private"));
+          assert.equal((await update({...report,entry:"other"})).feedback_age_s,null);
+          assert.equal((await update({...report,feedback_age_s:-15})).feedback_age_s,null);
+          assert.equal((await update(null)).feedback_age_s,null);
+        } else assert(!(await p.evaluate(()=>calls.includes("planner_status"))));
       }
       assert.deepEqual(await p.evaluate(()=>calls.filter(v=>!["read_profiles","planner_status","field_status"].includes(v))),[]);
       assert.deepEqual(errors,[]);
