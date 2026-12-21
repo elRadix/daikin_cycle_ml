@@ -14,7 +14,10 @@ instead of writing. One record per advice, kept in the control state
 
 - An empty ``action`` is stored as **no advice** with its reason
   (``status: none``), so the score never counts silence as agreement.
-- A new advice of the same automation supersedes the open one.
+- A new advice of the same automation supersedes the open one. A "no
+  advice" report does not withdraw an advice whose time window
+  (``check_ts``) is still ahead or running, unless it waits for an Ask
+  answer: it expires normally and gets its outcome (#1468).
 - A write by the same automation while its advice is open marks it
   ``followed`` (Act mode, or the user applied it).
 - The user can dismiss an open advice (``dismissed``, #645 PR2): it is
@@ -97,11 +100,20 @@ def record(state: dict[str, Any], *, now: float, automation: str, blueprint: str
            data: Mapping[str, Any], room_err_k: float | None = None) -> dict[str, Any]:
     """Store one advice (or one "no advice") and supersede the open one."""
     recs: list[dict[str, Any]] = state.setdefault("advice", [])
+    action = _text(data.get("action"))
     for r in recs:
         if r["automation"] == automation and r.get("status") in LIVE:
+            # #1468: a rolling planner reports "no advice" between windows.
+            # That must not withdraw a windowed advice before its window
+            # ends, or no advice ever reaches its outcome. An Ask question
+            # is still withdrawn: nobody may approve a step the planner dropped.
+            window_end = _num(r.get("check_ts"))
+            if not action and not r.get("ask") and window_end is not None and now < window_end:
+                continue
+            if now > float(r["expires_ts"]):
+                continue  # already ended: settle() expires and scores it, a report never withdraws it
             r["status"] = "superseded"
             r["closed_ts"] = now
-    action = _text(data.get("action"))
     hours = _num(data.get("expires_h"))
     hours = DEFAULT_EXPIRES_H if hours is None or hours <= 0 else min(hours, MAX_EXPIRES_H)
     conf = _text(data.get("confidence")).lower()
@@ -291,12 +303,22 @@ def score(state: Mapping[str, Any], now: float, days: int) -> dict[str, Any]:
         key = ((r["automation"], slot, end) if slot is not None and end is not None
                else (r["automation"], r["ts"]))
         opportunities[key] = r
+    # #1468: an advice that ended without a measurable outcome (for example
+    # timing advice on a fixed tariff) is reported, not silently dropped.
+    unscorable: dict[str, int] = {}
+    for r in opportunities.values():
+        if "outcome" in r and not scored_outcome(r):
+            why = ("fixed_tariff" if r.get("role") == "price_shift" and r.get("price_kind") != "dynamic"
+                   else "no_measurement")
+            unscorable[why] = unscorable.get(why, 0) + 1
     missed = [r for r in opportunities.values()
               if (r.get("status") == "expired" and now > (_num(r.get("expires_ts")) or now)
                   and now >= (_num(r.get("check_ts")) or 0.0)
                   and scored_outcome(r) and r["outcome"]["right"] is True)]
     return {
-        "days": days, "advice": len(given), "no_advice": len(recs) - len(given),
+        # #1468: one advice per opportunity, not one per revision.
+        "days": days, "advice": len(opportunities), "no_advice": len(recs) - len(given),
+        "unscorable": sum(unscorable.values()), "unscorable_reasons": unscorable,
         "followed": len(fol), "dismissed": sum(1 for r in given if r.get("status") == "dismissed"),
         "approved": sum(1 for r in given if r.get("approved_ts")),
         "scored": len(scored), "right": right,

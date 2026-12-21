@@ -1469,6 +1469,7 @@ def _attrs_runtime_compressor_today_s(
     midnight = _local_midnight(now)
     by_mode: dict[str, float] = {"heating": 0.0, "dhw": 0.0, "cooling": 0.0}
     cycle_count = 0
+    closed_s = 0.0   # #1469: own durations of the closed runs that started today
     try:  # v1.22.8 D5: iterate defensively
         for cy in (c.store.cycles_intersecting(midnight, now) or ()):
             try:
@@ -1483,6 +1484,7 @@ def _attrs_runtime_compressor_today_s(
                     by_mode[mode] += ov
             if midnight <= st < now:
                 cycle_count += 1
+                closed_s += max(0.0, en - st)
     except Exception:
         pass
     # the open run counts like in the state (its row is written on close);
@@ -1490,16 +1492,27 @@ def _attrs_runtime_compressor_today_s(
     # heating_s 0)
     if s.state == "running" and s.cycle_start_ts > 0 and s.mode in by_mode:
         by_mode[s.mode] += max(0.0, now - max(float(s.cycle_start_ts), midnight))
-    total = sum(by_mode.values())
+    detected = sum(by_mode.values())
+    # #1469: the state is the firmware counter when there is one; the split
+    # comes from detected runs. Scale the split to that total so the parts
+    # add up to the state; the detected total stays visible.
+    native_total = native_min * 60.0 if native_min is not None else None
+    if native_total is not None and detected > 0:
+        by_mode = {mode: secs * native_total / detected for mode, secs in by_mode.items()}
     return {
         "native_daily": _native_daily(s, c),  # #466
         "source": "native" if native_min is not None else "computed",
         "native_min": native_min,
-        "heating_s": int(by_mode["heating"]),
-        "dhw_s": int(by_mode["dhw"]),
-        "cooling_s": int(by_mode["cooling"]),
+        "heating_s": int(round(by_mode["heating"])),
+        "dhw_s": int(round(by_mode["dhw"])),
+        "cooling_s": int(round(by_mode["cooling"])),
+        "detected_s": int(detected),
+        # Closed, non-transient runs that started today (transient LWT
+        # sampling pulses are counted in cycles_today, not here).
         "cycle_count": cycle_count,
-        "avg_cycle_s": int(total / cycle_count) if cycle_count else None,
+        # #1469: the mean of those runs, not the whole day (cross-midnight
+        # tail and open run included) divided by them.
+        "avg_cycle_s": int(closed_s / cycle_count) if cycle_count else None,
     }
 
 

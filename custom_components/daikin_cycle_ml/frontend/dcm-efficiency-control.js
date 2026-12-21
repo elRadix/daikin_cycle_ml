@@ -144,6 +144,12 @@
     if (sc && sc.advice) {
       const parts = [f.fill(T.s_n, { n: sc.advice, fol: sc.followed, dis: sc.dismissed || 0 })];
       if (sc.scored) parts.push(f.fill(T.s_right, { r: sc.right, s: sc.scored, p: sc.right_pct }));
+      // #1468: say why advice was not scored instead of showing nothing.
+      if (sc.unscorable) {
+        const fixed = (sc.unscorable_reasons || {}).fixed_tariff || 0;
+        if (fixed) parts.push(f.fill(T.s_fixed, { u: fixed }));
+        if (sc.unscorable - fixed > 0) parts.push(f.fill(T.s_unscored, { u: sc.unscorable - fixed }));
+      }
       if (sc.saved_kwh || sc.saved_cost) parts.push(f.fill(T.s_saved, { v: money({ kwh: sc.saved_kwh || null, cost: sc.saved_cost || null }) }));
       if (sc.missed_kwh || sc.missed_cost) parts.push(f.fill(T.s_missed, { v: money({ kwh: sc.missed_kwh || null, cost: sc.missed_cost || null }) }));
       line = `<div class="advs" data-adv-score="1">${esc(T.week + ": " + parts.join(" · "))}</div>`;

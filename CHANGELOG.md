@@ -5,6 +5,18 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- The advice score counts one advice per time window, not every revision,
+  and a "no advice" report no longer withdraws an advice whose window is
+  still ahead or running, so it is scored when it ends. Advice that cannot
+  be scored (for example timing advice on a fixed tariff) is reported with
+  its reason in the score and on the Efficiency card (#1468).
+- `runtime_compressor_today`: `avg_cycle_s` is the mean of today's closed
+  runs, not the whole day divided by them, and with the ESPAltherma firmware
+  counter the heating / hot-water split adds up to the state (new
+  `detected_s` keeps the detected total) (#1469).
+
 ## [2.0.0-beta.11] - 2026-12-20
 
 ### Added
