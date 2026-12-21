@@ -353,3 +353,42 @@ async def test_emhass_tank_backend(hass, tmp_path, freezer, monkeypatch, backend
 
     device = await hass.async_add_executor_job(BusTank if backend == "p1p2" else CloudTank, tmp_path)
     await exercise_tank_mode(hass, tmp_path, freezer, monkeypatch, backend, "act", device)
+
+
+async def test_onecta_discovery_without_synthetic_feedback(hass, tmp_path):
+    """Replay #1439 through upstream 6.2.4 discovery without editing any registry keys."""
+    from tests.test_1338_native_pairing import _setup
+    from tests.test_1474_options import options
+    from tests.test_1334_adapter_isolation import _device
+
+    cloud = await hass.async_add_executor_job(Cloud, tmp_path)
+    from custom_components.daikin_onecta import number, sensor
+    from custom_components.daikin_onecta.device import DaikinOnectaDevice
+
+    device = DaikinOnectaDevice((await cloud.client.get_gateway_devices())[0])
+    coordinator = NS(data={device.id: device}, async_update_listeners=lambda: None)
+
+    def known(platform, uid):
+        return False
+
+    numbers = number._create_numbers(coordinator, known)
+    sensors = sensor._create_device_sensors(coordinator, known)
+    offset = next(n for n in numbers if n.translation_key == "leaving_water_offset")
+    assert offset.native_unit_of_measurement == "°C"
+    assert sensor.SENSOR_DESCRIPTIONS["leavingWaterOffset"].translation_key == "leavingwateroffset"
+    assert all(s.translation_key not in ("leavingwateroffset", "leaving_water_offset", "leaving_water_offset_feedback")
+               and s.unique_id != offset.unique_id + "_feedback" for s in sensors)
+
+    # Keep upstream identities and group only siblings belonging to the same HA device.
+    entry, _, _ = _setup(hass)
+    owner, zone = _device(hass, "daikin_onecta", device.id)
+    device.ha_device_id = zone.id
+    for entity in [offset, *sensors]:
+        if entity.device_info.identifiers == offset.device_info.identifiers:
+            er.async_get(hass).async_get_or_create(
+                "number" if entity is offset else "sensor", owner.domain, entity.unique_id,
+                translation_key=entity.translation_key, config_entry=owner, device_id=zone.id)
+    flow = options(hass, entry)
+    result = await flow.async_step_native_pairing({"route": "onecta-heating_offset"})
+    assert "No independent sensor" in result["description_placeholders"]["preview"]
+    assert not result["data_schema"].schema and flow._pairing_request is None

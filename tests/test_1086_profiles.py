@@ -28,7 +28,7 @@ async def test_settings(hass, tmp_path, monkeypatch):
         assert view["profiles"][p.TRIM]["source"] == "imported"
         assert view["profiles"][p.TRIM]["effective"] == "advise"
         assert view["profiles"][p.ROOM]["effective"] == "off"
-        assert len(view["profiles"]) == 8
+        assert len(view["profiles"]) == 9
         msg = edit(view, p.ROOM, setpoint=22)
         await call(hass, entry, "undo_profile", error="no_previous_settings", **msg)
         await call(hass, entry, "reset_profile", error="unchanged_binding", **msg)

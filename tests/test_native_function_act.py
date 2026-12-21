@@ -8,7 +8,7 @@ from freezegun.api import real_monotonic
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_mock_service
 
-from custom_components.daikin_cycle_ml.native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN
+from custom_components.daikin_cycle_ml.native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
 from custom_components.daikin_cycle_ml.native_standalone import observe
 from tests.test_1086_live_provider import P12, V2, BUDGET, blueprint, call, pilot, real_reload  # noqa:F401
 from tests.test_1086_device_reports import wire
@@ -21,7 +21,7 @@ from tests.test_1086_fleet import CASES
 @pytest.mark.parametrize("name,decision", [
     *((GUARD, b) for b in (P12, V2, "onecta")), ("fixed", "act"),
     (SUN, "reviewed"), (PRICE, "reviewed"),
-    *((feature, choice) for feature in (ROOM, MILD, HOT, SUN, PRICE, CURVE)
+    *((feature, choice) for feature in (ROOM, MILD, SCHEDULE, HOT, SUN, PRICE, CURVE)
       for choice in ("act", "approve", "decline")),
 ])
 async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name, decision):
@@ -32,7 +32,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         decision = "act"
     if fixed:
         name = PRICE
-    _, backend, role, targets, initial, desired = CASES[name]
+    _, backend, role, targets, initial, desired = CASES[MILD if name == SCHEDULE else name]
     if name == GUARD:
         backend, decision = decision, "act"
     if reviewed:
@@ -62,12 +62,12 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             data = dict(entry.data)
             data.pop("p1p2_map")
             hass.config_entries.async_update_entry(entry, data=data)
-        if name in (MILD, CURVE):
+        if name in (MILD, SCHEDULE, CURVE):
             coordinator.data.source_entity_ids = (entry.data["p1p2_map"]["lw_setpoint"],)
             hass.config_entries.async_update_entry(entry, data=dict(entry.data, model="evlq08cv3"))
         coordinator._heat_loss = {"published": True}
         coordinator.indoor_temp_entity = "sensor.indoor"
-        coordinator.backtest = {"history_days": 15, "blueprints": {name: {"days": 15}}}
+        coordinator.backtest = {"history_days": 15, "blueprints": {MILD if name == SCHEDULE else name: {"days": 15}}}
         coordinator.solar_plan = {"learning": {"skill": .8}}
         coordinator.energy_setup = {"lines":{"solar":{"forecast_entries":["pv"]},"import_price":{"status":"found"}}}
         coordinator.day_plan = {"now": now, "house":{"ok":True,"cop":"measured"}, "price_kind":"dynamic"}
@@ -96,10 +96,10 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                                                       device_id=origin.device_id, config_entry=bridge)
                 sensors.append(row.entity_id)
                 mapping[{ROOM:"room_climate", SUN:"lwt_offset", PRICE:"lwt_offset",
-                         MILD:"quiet_mode", HOT:"dhw_target"}.get(name,"curve_1_0"+str(index))] = target
+                         MILD:"quiet_mode", SCHEDULE:"quiet_mode", HOT:"dhw_target"}.get(name,"curve_1_0"+str(index))] = target
         cycle = hass.states.get(registry.async_get_entity_id("sensor", "daikin_cycle_ml",
                                           f"daikin_cycle_ml_{entry.entry_id}_cycle_state"))
-        auto = dict(cycle.attributes["automation"], room_c=22 if name in (ROOM,MILD) else 20, outdoor_c=12,
+        auto = dict(cycle.attributes["automation"], room_c=22 if name in (ROOM,MILD,SCHEDULE) else 20, outdoor_c=12,
                     running=True, run_min=90, defrost=False, curve_learning=name == GUARD, safe_to_adjust=True,
                     price_shift={"want":"preheat","window":{"start":now-50,"end":now+500}},
                     solar_boost={"want":name == SUN,"boost":dict(start=now-20,end=now+7200,extra_k=.6,
@@ -121,6 +121,11 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         publish(initial)
         await hass.async_block_till_done(wait_background_tasks=True)
         request = edit(await command("read_profiles"), name)
+        if name == SCHEDULE:
+            from homeassistant.util import dt as dt_util
+            start = dt_util.as_local(dt_util.utc_from_timestamp(now-900)).strftime("%H:%M")
+            end = dt_util.as_local(dt_util.utc_from_timestamp(now+7200)).strftime("%H:%M")
+            request["values"]["quiet_hours"] = start + "-" + end
         if name == HOT:
             request["values"]["strategy"] = "extra"
         mode = "act" if decision == "act" else "ask"
@@ -131,7 +136,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         if name != GUARD:
             assert name in runtime.live.routes, (state,runtime.status)
             s = await wire(hass, tmp_path, NS(), name, entry.entry_id)
-            s.pin.update(split_hybrid=name == CURVE, expires=now+3600)
+            s.pin.update(split_hybrid=name in (CURVE, MILD, SCHEDULE), expires=now+3600)
             s.save()
             sequence = 0
 
@@ -186,9 +191,14 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             assert row["function"]["sample_age"] == 0
             assert row["function"]["report_budget"] == 100
             assert "public_key" not in row["function"]
+            if name != CURVE:
+                progress = runtime.status["function_progress"][name]
+                assert set(progress) == {"progress", "advise_days", "need_days"}
+                assert progress["progress"]["scored"] and progress["progress"]["last"]
+                assert all(key not in progress["progress"] for key in ("ticket", "binding", "targets", "sensors"))
         args = dict(feature=name, scope=row["scope"], revision=view["revision"])
         await command("authorize_function", **args, ticket="0"*32, error="stale_proposal")
-        service = {ROOM:("climate","set_hvac_mode"),MILD:("select","select_option")}.get(name, ("number","set_value"))
+        service = {ROOM:("climate","set_hvac_mode"),MILD:("select","select_option"),SCHEDULE:("select","select_option")}.get(name, ("number","set_value"))
         if reviewed:
             service = ("climate", "set_temperature")
         calls = async_mock_service(hass,*service)
@@ -290,6 +300,11 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                 assert not calls and not trim
         else:
             assert len(calls) == 1 and state == "waiting_readback", (state,calls)
+            pending = (await command("read_profiles"))["adjustments"][name]
+            assert not pending["steps"][0]["confirmed"]
+            assert pending["steps"][0]["before"] == initial[0]
+            assert pending["steps"][0]["wanted"] == desired[0]
+            assert "adjustments" not in runtime.status
             intermediate = list(initial)
             intermediate[0] = desired[0]
             await report(intermediate)

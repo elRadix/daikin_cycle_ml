@@ -19,12 +19,12 @@ Each physical installation starts unqualified. ESPAltherma v1 is read-only throu
 | Solar surplus | Climate offset | — | Number offset or room setpoint | Insufficient measured surplus, battery priority, peak limit or conflicting target |
 | Heating timing | Climate offset | — | Number offset or room setpoint | Invalid window, conflicting solar demand, comfort veto or unqualified tariff |
 | Curve synchronization | Verified split hybrid, four ordered points | — | — | No explicit request, insufficient budget, stale readings or less than seven days since sync |
+| Quiet Hours | Quiet selector on verified split hybrid | — | — | Active room or turnover control, insufficient hold time or low room temperature |
 | Hybrid source choice | Cost advice | Cost advice | Cost advice | Source selection requires a separate verified actuator. Curve access grants no switching rights |
 | Defrost planning | Heating protection | Heating protection | Heating protection | Never delay or disable equipment defrost. Predictive shifting needs calibrated evidence |
-| Scheduled quiet operation | Quiet selector on verified split hybrid | — | — | Shared with turnover protection. A schedule replaces turnover demand |
 
 A dash means no native write for this route. Monitoring remains available if telemetry
-exists. The eight profiles cover the first eight rows. Efficient Heating Timing shares
+exists. The nine profiles cover the first nine rows. Efficient Heating Timing shares
 the preheat profile. The learning guard offers Off, Advise and internal Act. Other
 profiles require a supported route for Ask or Act. Ask requires approval of the
 specific step. Act permits bounded adjustments and verified restoration. Saving a
@@ -43,13 +43,17 @@ preference alone does not grant either permission.
 
 ## Quiet hours
 
-For a standalone **Mild-weather guard** profile on a supported P1/P2 split hybrid,
-open advanced preferences and set **Quiet hours** to a local 24-hour window such
-as `22:00-06:00`. Set it to `off` to restore ordinary turnover behavior. To
-disable both, select **Off**. A schedule uses the same exclusive selector,
-readiness checks, Ask or Act permission and restoration path. Stop and verify
-an enrolled change before editing the schedule. The changed configuration
-requires renewed qualification.
+Open **Control → Quiet Hours** and set a local 24-hour window such as
+`22:00-06:00`. Save **Off** to disable it. The separate mild-weather guard
+reacts to cycling risk. Both use the same physical selector. Stop the current
+owner and verify the return before changing owners. Room start/stop also
+conflicts with both. Only a verified P1/P2 split hybrid can qualify.
+
+A previously scheduled native guard keeps any live permission and outstanding
+return until stopped. After a safe stop, its window moves to Quiet Hours on
+the same binding. An inactive schedule stays off. An enabled window moves
+to advice only, with a new observation period and separate consent. Imported
+automations and changed bindings never supply a Quiet Hours permit.
 
 The HA time zone determines the window. Repeated local minutes fall in the
 same clock window. Missing minutes in spring are skipped. The controller checks
@@ -217,7 +221,8 @@ A pending return still needs reconciliation. See
 | --- | --- | --- | --- | --- |
 | Room start/stop | P1/P2, ESP v2, Onecta climate | Ask, Act | Ask, Act | Heating mode |
 | Room start/stop | P1/P2, ESP v2, Onecta switch | Ask, Act | Blocked | Switch state |
-| Turnover or quiet hours | P1/P2 selector | Ask, Act | Ask, Act | Selected option |
+| Turnover | P1/P2 selector | Ask, Act | Ask, Act | Selected option |
+| Quiet Hours | P1/P2 selector | No legacy profile | Ask, Act | Selected option and confirmed return |
 | Curve synchronization | P1/P2 field settings | Act | Ask, Act | Each point in order |
 | Hot water | Onecta performance mode | Ask, Act | Ask, Act | Water heater mode |
 | Hot water | Onecta schedule | Ask, Act | Ask, Act | Exact saved and applied schedules |
@@ -235,11 +240,14 @@ Sharing the actuator's object name is insufficient. The curve script supports
 Advise and Act. Native Ask reviews one point at a time. A release during
 a sequence returns only confirmed points, in reverse order.
 
-[Route tests](../../tests/test_1355_routes.py) exercise two modes and
-four scenarios per contract. The first three cover normal return, lost
-application readback and lost return readback. The fourth checks native
-profile eligibility, including six switch refusals. The legacy script
-refusal and standalone Ask are tested together for Curve Sync.
+[Route tests](../../tests/test_1355_routes.py) require 210 scenarios.
+The original 144 cover Ask and Act for 18 contracts, including normal
+return, lost application and return feedback, and standalone eligibility.
+The remaining 66 check lost feedback at both steps on 16 supported native
+routes in both modes and a normal Quiet Hours loop in each mode. They also
+exercise late reports and recovery. The six native switch refusals and
+the legacy Curve Sync Ask refusal remain mandatory. Comfort Trim and the
+internal Learning Guard run in their own suites.
 [Dispatch tests](../../tests/test_1355_dispatch.py) repeat conflicting
 requests in both orders and interrupt storage and permission checks.
 [Process recovery](../../tests/test_imported_recovery.py) reopens the
@@ -272,7 +280,7 @@ a new adjustment, even if a previous proposal was approved.
 
 ### Fresh installation simulation
 
-The HA Docker suite requires 24 fresh cases covering nine goals. Each case
+The HA Docker suite requires 25 fresh cases covering nine profiles. Each case
 runs three cycles and exercises restart, stale input, outage, local override
 and Stop. The checks depend on the kind of control.
 
@@ -280,10 +288,10 @@ and Stop. The checks depend on the kind of control.
 | --- | ---: | --- |
 | Comfort Trim | 3 | One per backend, signed observations, config entry reload, verified return and withdrawal of unattended permission |
 | Learning Guard | 3 | One per backend, config entry reload, stale or missing learning signal, local learning resumption, two clear samples before release and no equipment writes |
-| Room, turnover, water, solar, dynamic and fixed timing, curve | 18 | Fresh profiles in SQLite, service dispatch, separate HA feedback sensors, controller reconstruction during a pending write, confirmed returns and local takeover followed by Stop |
+| Room, turnover, Quiet Hours, water, solar, dynamic and fixed timing, curve | 19 | Fresh profiles in SQLite, service dispatch, separate HA feedback sensors, controller reconstruction during a pending write, confirmed returns and local takeover followed by Stop |
 
-The 18 service scenarios supply simulated qualifications and planning inputs.
-They cover three room routes, one quiet selector, four water methods, three
+The 19 service scenarios supply simulated qualifications and planning inputs.
+They cover three room routes, two uses of the quiet selector, four water methods, three
 solar routes, three routes for each tariff basis and one four-point curve.
 Curve requests represent separate eligible windows. These tests do not
 measure elapsed field qualification time. The HA process restart and upgrade

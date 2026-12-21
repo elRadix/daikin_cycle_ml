@@ -18,6 +18,96 @@ and select your heat pump. **Today** and **Plan** work without EMHASS.
 Native control (NCO) starts **Off**. **Advise** shows recommendations.
 Neither mode issues native commands. Check your pump’s local schedule before upgrading.
 
+## I upgraded Comfort Trim and the old automation is disabled
+
+Keep the old automation disabled. Open **Planner & Control → Control**.
+Look at the installation status and the **Comfort trim** row. If the
+requested mode is **Act** and the effective mode is **Advise**, DCM can
+show advice but makes no Comfort Trim changes. An unknown owner means
+the card has insufficient evidence to identify the controller.
+
+1. **Which sensor should I choose?** Open **View settings → Connections to review**.
+   The Onecta number sets the offset. It cannot verify itself. If no
+   independent reading is listed, leave the selection empty. Use **Check
+   connections** and choose your pump, **Configure → Alternative control
+   routes**. Select the operation first. Check the device, main zone,
+   reading and age. Submit without a target to recheck. Confirm a connection
+   only if it belongs to that physical pump. Authorization is separate.
+2. **Can ESPAltherma check my Onecta offset?** A calculated difference,
+   feedback from a different adapter or a copied value cannot qualify
+   Onecta. [See the offline comparison](roadmap/NC_COMMISSIONING.md#can-espaltherma-verify-the-onecta-offset).
+   A supported ESPAltherma v2 RAM target has its own independent checks.
+3. **Have the 14 days started?** Look for a start date and a last valid
+   observation. The first valid heating observation on a verified route
+   starts the counter. Importing 1.5.3 settings or opening this page
+   starts no timer. A missing progress report does not establish a start
+   date. A scope change or gap over 24 hours starts a new window.
+   A completed window still needs a scored outcome, a backtest, current
+   checks and permission. Building heating days and finalized history
+   are separate.
+4. **How do I stop?** An administrator can use **Stop automatic control**
+   for an enrolled automatic adjustment. In Ask, review the return
+   separately. Watch for a verified return. If recovery is pending,
+   check the original value locally before continuing. Never start a second
+   controller to clear a warning.
+
+DCM can recognize preferences from Comfort Trim 1.5.3. Linked automatic
+commissioning checks the loaded and saved 1.9.3 source. Importing values
+cannot verify that source. Read the [commissioning guide](roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control)
+before changing modes.
+
+### Example screens
+
+All screenshots in this example are in English and use synthetic data for one installation. Light screens
+show administrator controls. Dark screens show read-only access. Theme
+does not determine permissions.
+
+| Screen | Light | Dark |
+|---|---|---|
+| Phone · 360 px | [Administrator](images/control/guide/en-360-light.png) | [Read-only](images/control/guide/en-360-dark.png) |
+| Desktop · 1040 px | [Administrator](images/control/guide/en-1040-light.png) | [Read-only](images/control/guide/en-1040-dark.png) |
+
+![Administrator reviewing the Onecta offset with no eligible sensor](images/control/guide/connections.png)
+
+**Show technical details by default** remembers the choice per user in
+the current browser when local storage is available. You can reopen
+**Take a tour** from the footer. For support, use **Settings → Support
+summary**. Review the text and choose **Copy locally**. A null value means
+the report cannot establish that fact. This preview is separate from the
+full diagnostics download. Nothing is sent automatically.
+
+### Understanding the other cards
+
+| Question | Where to check |
+|---|---|
+| Was performance lower than expected? | In Efficiency check the measured operating conditions and duration. In Performance compare the same operating mode, outdoor temperature and leaving-water temperature. A learned limit and a datasheet reference have different sources. |
+| Why is the building model still learning? | In Building check valid heating days and fit quality. Wait for more representative heating days with usable sensors. |
+| What needs attention today? | Expand **Why today?** in Daily Summary for up to three observations. Device and observed defrost counts may overlap. |
+| Did the plan save money? | Compare measured energy and coverage in Reports with Savings. A forecast, a calculated baseline and a verified comparison are different. Missing comparable periods leave the result inconclusive. |
+| Who scheduled tank heating? | In Hot water compare the Daikin schedule, proposed timing and observed reheats. A temperature setpoint alone cannot prove a heating run. |
+| Is EMHASS controlling the pump? | In Settings, export only means there is no linked plan. With a bridge, inspect the EMHASS plan time, metered intervals and power requests. Check Control for actual permission and independent confirmation. |
+
+### How to check the explanation with a new user
+
+Open [the English exercise](comfort-trim-check.html) from a local checkout
+with the images folder in place. Ask a new participant to select **Start
+the five seconds**. The first screen disappears automatically. Record who
+is adjusting Comfort Trim, what DCM can do now and the next step before
+offering hints.
+
+The participant can then inspect both screens to find the required sensor,
+explain whether ESPAltherma can verify the offset, interpret the observation
+period and locate the stop action. Compare the answers with the examples.
+Score recall out of three and the follow-up questions out of four. Record
+any unclear or missed item separately. A repeat after an interruption
+counts as practice.
+
+**Download scores** saves only the scores by topic, repeat flag, exercise
+number, language, viewport and exposure time locally. Written answers stay
+in the tab and are cleared after scoring. There is no automatic upload.
+Browser tests check the timer and export. Human comprehension and physical
+commissioning require separate evidence.
+
 ## Before you start
 
 [Check the capability matrix](roadmap/NC_CAPABILITY_MATRIX.md) for your function,
@@ -51,8 +141,13 @@ flowchart TD
     J -->|No| M["Block further commands and review locally"]
 ```
 
-Start in **Planner → Control** as a Home Assistant administrator. Pick one
-function, check its limits and save **Ask** or **Automatic**. This only requests control.
+Start in **Planner & Control → Control** as a Home Assistant administrator.
+The [function list](images/control/guide/en-functions.png) separates the
+requested mode from the effective mode. An unverified owner means the
+controller is unknown. Use **Technical details** or the advice counter
+to check the last decision and available evidence. Open **View settings**
+for the matching controls and feedback on this pump.
+Pick one function, check its limits and save **Ask** or **Automatic**. This only requests control.
 Refresh the profile to see the target and feedback. Confirm **Authorize
 automatic control** for that function once the checks pass. Comfort Trim has
 its own confirmation in the Control panel. No blueprint import is needed.
@@ -71,6 +166,7 @@ does not authorize Act. A verified return ends that one adjustment.
 | [Comfort Trim](#automatic-comfort-trim-on-a-new-installation) | Adjusts the heating offset or RAM water target | Fixed room target, limits and return budget |
 | Room start/stop | Toggles a paired heating climate control with minimum run and rest times | Main room sensor, fixed setpoint and frost protection |
 | Mild-weather guard | Enables quiet mode during turnover risk and restores it after the hold | P1/P2 quiet-mode support and exact on/off options |
+| [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 split hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
 | Smart hot water | Moves a supported Onecta schedule or runs a bounded boost | Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
 | Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
@@ -79,7 +175,7 @@ does not authorize Act. A verified return ends that one adjustment.
 
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
 Stock Home Assistant entities alone cannot authorize device writes. For room,
-mild weather, hot water, solar and prices, leave Automatic requested while DCM
+mild weather, Quiet Hours, hot water, solar and prices, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
 backtest and at least 14 days of observations, including a proposed adjustment
 whose direction persists 30–60 minutes later. A different route or settings
@@ -101,19 +197,26 @@ for tank and heating. Then enable Trim. Water requests take priority over new
 Trim changes. Wait for outstanding commands and returns to be confirmed.
 For other combinations stop Trim and verify any return before switching.
 Curve Sync, Solar Boost and price control exclude each other even if they
-use different names for the same heating demand. Room and mild-weather control exclude each other. Two functions
+use different names for the same heating demand. Room control, mild-weather protection and Quiet Hours exclude each other. Two functions
 cannot own the same target. If several routes match, resolve the ambiguity
 before continuing. Only enable functions supported by your actual equipment.
 
-**Scheduled quiet operation.** In the mild-weather profile on a supported
-P1/P2 quiet selector, set quiet hours to a local interval like `22:00-06:00`.
-Use `off` for the usual turnover policy. Choose auto or quiet mode and disable
-house settings and forecast hold for scheduling. The schedule uses the Home
-Assistant time zone, replaces the turnover trigger and respects minimum hold
-and comfort checks. Leave enough time for a complete hold. A return still
-requires confirmation.
+**Quiet Hours.** Select this separate profile and set the Home Assistant
+local interval, for example `22:00-06:00`. Choose **Off** to disable scheduling.
+The mild-weather guard responds to cycling risk instead. Stop it and verify
+the original selector value before requesting Quiet Hours. Neither room
+control nor another owner may claim that selector. Check the room target,
+outdoor threshold and minimum hold. The remaining window must fit the hold.
 
-**To stop**, open the function and select **Stop automatic control**.
+**Upgrading an existing schedule.** An enrolled schedule stays with its old
+owner until you stop it and the return is verified. Once safe, the local
+interval moves into Quiet Hours. Off stays Off. Other requests become advice.
+Review the schedule and qualify it again. The new profile inherits no permission.
+
+**To stop**, open **Review or stop** and select **Stop automatic control**.
+Compare the original and requested values. A pending confirmation means
+the device has yet to confirm the adjustment. Check the return target and
+any expected return time in the selected profile.
 Wait for confirmation of the original value before changing the profile.
 Missing feedback can keep a return pending. After a restart the journal
 retains outstanding commands. If a timeout or external change triggers
@@ -169,9 +272,9 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
    and blocks replay. If asked, restore the original value locally, wait for
    fresh reports and confirm recovery in Control.
 
-![Dutch Planner on mobile with Automatic selected, advice still effective and a fixed room target](images/control/native-act-nl.png)
+![Administrator checking a confirmed adjustment and the original setting before stopping automatic control](images/control/guide/en-360-return.png)
 
-*Example with simulated data. Automatisch requests Act. The effective status at the top still shows Advies until authorization.*
+*Simulated adjustment from 0 K to 1 K. The device confirmed 1 K. A return to 0 K is still pending. Stop automatic control remains available to the administrator.*
 
 ESPAltherma v1 remains
 read-only. Existing installations with a linked automation follow the handover below.

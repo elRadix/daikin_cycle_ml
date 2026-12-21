@@ -60,6 +60,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       p.on("pageerror", e => errors.push(e.message));
       await p.setContent("<style>body{margin:0;font:14px Arial,sans-serif}</style>");
       for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+      // Keep Dutch interaction assertions. Capture only the English examples below.
       await p.evaluate(D => {
         const el = document.body.appendChild(document.createElement("daikin-planner-card"));
         el.setConfig({default_tab:"control"});
@@ -82,10 +83,11 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
             if (m.action === "authorize_function" || m.action === "stop_function")
               window.enrolled = m.action === "authorize_function";
             const enrolled = !!window.enrolled, mode = window.mode || "advise";
+            const quiet=window.feature==="quiet_hours";
             return {functionAct:1,revision:7,profiles:{[window.feature]:{
               fields:{}, values:{}, source:"native", scope:"current", eligibility:"verified_settings",
               mode, effective:enrolled ? mode : "advise", enrolled,
-              function:{backend:"onecta",preferred_backend:"auto",preferred_operation:"auto",operation:"offset",route_options:[{backend:"p1p2",operation:"offset",reason:"not_ready"},{backend:"onecta",operation:"offset",reason:""}],sample_age:8,report_budget:72,targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
+              function:{backend:quiet?"p1p2":"onecta",preferred_backend:"auto",preferred_operation:"auto",operation:quiet?"quiet_mode":"offset",route_options:quiet?[{backend:"p1p2",operation:"quiet_mode",reason:""}]:[{backend:"p1p2",operation:"offset",reason:"not_ready"},{backend:"onecta",operation:"offset",reason:""}],sample_age:8,report_budget:72,targets:[quiet?"select.quiet":"number.heating_offset"],sensors:[quiet?"sensor.quiet_feedback":"sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
                         state:!enrolled ? "awaiting_consent" : mode === "ask" ? "ask_pending" : "monitoring"}
             }}};
           }
@@ -102,9 +104,6 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       }, D);
       await p.getByText("Ingebouwde functies instellen", {exact:true}).waitFor();
       await p.getByText("Wacht op veilige overdracht", {exact:true}).waitFor();
-      if (process.env.DCM_PROFILE_SHOTS) {
-        await p.locator("daikin-planner-card").screenshot({path:process.env.DCM_PROFILE_SHOTS+"/planner-setup-"+width+".png"});
-      }
       const edit = p.locator('[data-pc-profile="damped_lwt_comfort_trim"]');
       await edit.click();
       const editor = p.locator("dcm-native-preferences");
@@ -140,10 +139,6 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await editor.getByText("Geavanceerd",{exact:true}).click();
       assert(await max.isVisible());
       assert.equal(await max.inputValue(),"42");
-      if (process.env.DCM_PROFILE_SHOTS) {
-        const screenshot = p.locator("daikin-planner-card");
-        await screenshot.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/planner-control-"+width+".png"});
-      }
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
       assert(await p.evaluate(() => {
         const card = document.querySelector("daikin-planner-card");
@@ -208,7 +203,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       }, D);
       await p.getByText("Kies een functie",{exact:true}).waitFor();
       await p.getByText(/Adviesdagen 5\/14/).waitFor();
-      assert.equal(await p.locator("[data-pc-feature]").count(),8);
+      assert.equal(await p.locator("[data-pc-feature]").count(),9);
       assert.equal(await p.locator('[data-pc-disclosure="legacy"],[data-pc-blueprint],[data-pc-handoff]').count(),0);
       await edit.click();
       await editor.getByRole("heading", {name:"Comfortbijsturing",exact:true}).waitFor();
@@ -219,9 +214,6 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
       await editor.getByText(/14 dagen advies/).waitFor();
       assert.equal(await editor.getByRole("button",{name:"Automatisch",exact:true}).getAttribute("aria-pressed"),"true");
-      if (process.env.DCM_PROFILE_SHOTS) {
-        await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/native-act-"+width+".png"});
-      }
       await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
       await editor.getByText("Instellingen opgeslagen",{exact:true}).waitFor();
       assert.equal(await p.evaluate(() => calls.find(m => m.action === "save_profile").mode),"act");
@@ -230,23 +222,27 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         m.type === "daikin_cycle_ml/planner_automation")),false);
       await p.getByText("‹ Alle functies",{exact:true}).click();
       const names = await p.locator("[data-pc-profile]").evaluateAll(nodes=>nodes.map(b=>b.dataset.pcProfile));
-      assert.equal(names.length,8);
+      assert.equal(names.length,9);
       for (const feature of names.filter(n=>n!=="damped_lwt_comfort_trim")) {
         await p.evaluate(n=>{window.feature=n;window.calls=[];window.mode=window.enrolled=undefined;},feature);
         await p.locator('[data-pc-profile="'+feature+'"]').click();
         await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
         await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
-        await editor.getByText("Doel · number.heating_offset",{exact:true}).waitFor();
-        await editor.getByText("Voorkeursadapter · Automatisch",{exact:true}).waitFor();
-        await editor.getByText("Geselecteerde adapter · Onecta",{exact:true}).waitFor();
-        await editor.getByText("Bewerking · offset",{exact:true}).waitFor();
-        await editor.getByText("Mogelijke routes (geen toestemming)",{exact:true}).waitFor();
-        await editor.getByText("P1/P2 MQTT · offset · not ready",{exact:true}).waitFor();
-        await editor.getByText("Onecta · offset · Klaar voor controle",{exact:true}).waitFor();
+        if (feature === "quiet_hours") {
+          await editor.getByText("Doel · select.quiet",{exact:true}).waitFor();
+          await editor.getByText("Geselecteerde adapter · P1/P2 MQTT",{exact:true}).waitFor();
+          assert(!/Onecta/.test(await editor.innerText()));
+        } else {
+          await editor.getByText("Doel · number.heating_offset",{exact:true}).waitFor();
+          await editor.getByText("Voorkeursadapter · Automatisch",{exact:true}).waitFor();
+          await editor.getByText("Geselecteerde adapter · Onecta",{exact:true}).waitFor();
+          await editor.getByText("Bewerking · offset",{exact:true}).waitFor();
+          await editor.getByText("Mogelijke routes (geen toestemming)",{exact:true}).waitFor();
+          await editor.getByText("P1/P2 MQTT · offset · not ready",{exact:true}).waitFor();
+          await editor.getByText("Onecta · offset · Klaar voor controle",{exact:true}).waitFor();
+        }
         await editor.getByText("Leeftijd toestelmeting bij vernieuwen · 8 s",{exact:true}).waitFor();
         await editor.getByText("Gemeld schrijfbudget · 72",{exact:true}).waitFor();
-        if (feature === "solar_boost" && process.env.DCM_PROFILE_SHOTS)
-          await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-act-"+width+".png"});
         await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();
         await editor.getByRole("button",{name:"Automatische regeling stoppen"}).click();
         await editor.getByRole("button",{name:"Instellingen opslaan"}).waitFor();
@@ -274,8 +270,6 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(await proposal.locator("code").isVisible(), false);
       assert.match(await proposal.locator("code").textContent(), /number\.set_value .*"value":2/);
       await editor.getByText("Doel · Verwarming offset",{exact:true}).waitFor();
-      if (process.env.DCM_PROFILE_SHOTS)
-        await editor.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/solar-ask-"+width+".png"});
       const choice = width === 390 ? "Weigeren" : "Goedkeuren";
       await editor.getByRole("button",{name:choice,exact:true}).press("Enter");
       await editor.getByText("Voorgestelde ingreep",{exact:true}).waitFor();
@@ -327,7 +321,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           }
           assert.equal(await card.locator('[data-planner-native-mode="ask"]').count(),1);
           assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),language+" "+tab);
-          if (process.env.DCM_PROFILE_SHOTS)
+          if (language === "en" && process.env.DCM_PROFILE_SHOTS)
             await card.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/"+tab+"-"+language+"-"+width+".png"});
         }
         // Mount the real editor with an enrolled profile and a simulated HA transport.
@@ -374,7 +368,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         const sent=await p.evaluate(()=>calls.filter(m=>m.action==="function_approve" || m.action==="function_decline"));
         assert.deepEqual(sent.map(m=>m.action),[answer]);
         assert.equal(sent[0].ticket,"b".repeat(32));
-        if (process.env.DCM_PROFILE_SHOTS)
+        if (language === "en" && process.env.DCM_PROFILE_SHOTS)
           await current.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/expired-"+language+"-"+width+".png"});
       }
       await profileHass.dispose();

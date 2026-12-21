@@ -27,7 +27,7 @@ def test_local_minutes(monkeypatch):
     assert not inside((1350, 360), datetime(2026, 3, 29, 6, tzinfo=zone).timestamp())
     assert inside((1350, 360), datetime(2026, 3, 28, 22, 30, tzinfo=zone).timestamp())
     row = present({MILD: Source("one", "sensor.cycle", "scope", None)}, {"revision": 0, "profiles": {}})[0]
-    assert row["profiles"][MILD]["values"]["quiet_hours"] == "off"
+    assert "quiet_hours" not in row["profiles"][MILD]["fields"]
 
 
 async def test_quiet_selector_and_return(hass, tmp_path, monkeypatch):

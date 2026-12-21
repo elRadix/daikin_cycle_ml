@@ -29,6 +29,9 @@ class Evidence:
                 self.fresh[item.nodeid] = ("trim", params["backend"])
             if item.nodeid.startswith("tests/test_native_function_act.py::test_native_function[") and params["name"] == "learning_phase_guard":
                 self.fresh[item.nodeid] = ("guard", params["decision"])
+            if item.nodeid.startswith("tests/test_1355_routes.py::test_native_feedback["):
+                self.routes[item.nodeid] = (*[params[k] for k in ("name", "backend", "role", "mode")],
+                                            "native-" + str(params["timeout"]))
             if item.nodeid.startswith("tests/test_1355_routes.py::test_route["):
                 self.routes[item.nodeid] = tuple(item.callspec.params[key] for key in
                                                  ("name", "backend", "role", "mode", "timeout"))
@@ -60,13 +63,15 @@ def main():
     missing = evidence.selected - evidence.passed
     from tests.test_1355_routes import PRICE, ROOM, ROUTES
 
+    quiet = ("quiet_hours", "p1p2", "quiet_mode")
     expected = {(name, backend, role, tariff)
                 for name, backend, role in ROUTES if (name, role) != (ROOM, "switch")
                 for tariff in (("fixed", "dynamic") if name == PRICE else ("none",))}
+    expected.add((*quiet, "none"))
     expected.update((feature, backend) for feature in ("trim", "guard")
                     for backend in ("onecta", "espaltherma_v2", "p1p2"))
     fresh = {case for key, case in evidence.fresh.items() if key in evidence.passed}
-    if expected != fresh or len(fresh) < 24:
+    if expected != fresh or len(fresh) < 25:
         print("Incomplete fresh acceptance", sorted(expected ^ fresh))
         return 1
     print("Fresh simulations", len(fresh), "cases x 3 cycles, restart / stale / outage / override / stop")
@@ -83,13 +88,17 @@ def main():
 
     required = {(*route, mode, scenario) for route in ROUTES for mode in ("ask", "act")
                 for scenario in (None, "sending", "returning", "native")}
+    required.update((*route, mode, "native-" + failure)
+                    for route in [*ROUTES, quiet] if (route[0], route[2]) != (ROOM, "switch")
+                    for mode in ("ask", "act") for failure in ("sending", "returning"))
+    required.update((*quiet, mode, "native-None") for mode in ("ask", "act"))
     observed = {case for key, case in evidence.routes.items() if key in evidence.passed}
     routes = len(observed)
     if required - observed:
         print("Missing route scenarios", sorted(map(str, required - observed)))
         return 1
     print("Simulated acceptance", len(evidence.passed), "passed,", routes, "route cases")
-    if missing or evidence.skipped or routes < 144:
+    if missing or evidence.skipped or routes < 210:
         print("Incomplete acceptance", sorted(missing | evidence.skipped))
         return 1
     return 0

@@ -25,7 +25,7 @@ async def test_fresh_native_profiles(hass, tmp_path):
     try:
         assert not hass.states.async_entity_ids("automation")
         view = await call(hass, entry, "read_profiles")
-        assert len(view["profiles"]) == 8
+        assert len(view["profiles"]) == 9
         for name in profiles.CATALOG:
             row = view["profiles"][name]
             assert row["source"] == "native" and row["effective"] == "off"

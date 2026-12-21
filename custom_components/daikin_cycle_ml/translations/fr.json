@@ -10,7 +10,28 @@
     "trim_legacy_mode_act_default": "Agir (par défaut pour cette version)",
     "trim_legacy_mode_act": "Agir (configuré)",
     "trim_legacy_mode_advise": "Conseiller (configuré)",
-    "trim_legacy_mode_ask": "Demander (configuré)"
+    "trim_legacy_mode_ask": "Demander (configuré)",
+    "route_no_control": "Aucune commande compatible. Vérifiez l’adaptateur et la fonction.",
+    "route_missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
+    "route_ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
+    "route_stale": "Mesure de plus de 120 s. Attendez une nouvelle mesure de l’appareil.",
+    "route_unavailable": "Mesure indisponible. Vérifiez la connexion de l’adaptateur.",
+    "route_untrusted": "Origine incertaine. Attendez une mesure directe de l’appareil.",
+    "route_zone": "Vérifiez la zone principale, le mode ou le ballon.",
+    "route_owner": "Une autre installation utilise cette voie. Vérifiez qui la pilote.",
+    "route_budget": "Vérifiez le quota d’écriture et la réserve pour le retour.",
+    "route_mismatch": "La consigne et la mesure diffèrent. Vérifiez l’appareil sur place.",
+    "route_unsupported": "Opération indisponible. Choisissez une autre fonction.",
+    "route_unverified": "Connexion non vérifiée. Vérifiez l’adaptateur et l’appareil.",
+    "route_review": "Vérification possible. Aucune commande autorisée.",
+    "route_changed": "Connexion modifiée. Vérifiez-la à nouveau.",
+    "route_waiting": "En attente de mesures vérifiées.",
+    "route_bridge": "Mesure {age} s · Quota {budget} s · Limite {limit} s. {status} Vérifiez séparément la passerelle indépendante.",
+    "route_onecta_heating_offset": "Onecta · Zone principale en loi d’eau. DCM exige une mesure distincte du décalage en K sur cet appareil. Les estimations ESPAltherma et les copies sont exclues. Sans liaison vérifiée, les 14 jours ne démarrent pas. Les conseils restent disponibles.",
+    "route_p1p2_heating_offset": "P1/P2 · Vérifiez le décalage principal et le quota de la passerelle. Association possible en attendant des données récentes.",
+    "route_onecta_hot_water_boost": "Onecta · Vérifiez le ballon et le retour indépendant du mode boost.",
+    "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Vérifiez la consigne principale et la mesure distincte en °C. L’automatisme exige une consigne temporaire en RAM.",
+    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Vérifiez la consigne du ballon, le retour en °C et le mode RAM uniquement."
   },
     "config": {
         "step": {
@@ -333,19 +354,17 @@
         "step": {
       "native_pairing": {
         "title": "Autres voies de commande",
-        "description": "Choisissez la fonction et la commande. DCM cherche un capteur distinct sur le même adaptateur. L’association n’active aucune commande. Les conseils Comfort Trim restent disponibles. Les 14 jours commencent avec des observations valides sur une liaison vérifiée.\n\nDécalage chauffage Onecta → retour (âge)\n{offsets}\n\n∅ Aucune paire compatible. ? Plusieurs résultats. ⚠ Ancien (>120 s), indisponible ou non fiable. ✓ Retour récent uniquement. ESPAltherma Auto fournit des mesures sans valider Onecta.",
+        "description": "Choisissez la fonction à vérifier. L’association n’active aucune commande.\n\nDécalage chauffage Onecta → retour (âge)\n{offsets}\n\n∅ Aucune paire compatible. ? Plusieurs résultats. ⚠ Ancien (>120 s), indisponible ou non fiable. ✓ Retour récent uniquement. ESPAltherma Auto fournit des mesures sans valider Onecta.",
         "data": {
-          "route": "Fonction",
-          "target": "Entité de commande"
+          "route": "Fonction"
         },
         "data_description": {
-          "route": "Choisissez la fonction exacte prise en charge par l’adaptateur.",
-          "target": "Sélectionnez l’entité qui recevrait la commande."
+          "route": "Choisissez la fonction exacte prise en charge par l’adaptateur."
         }
       },
       "native_pairing_confirm": {
         "title": "Confirmer le raccordement physique",
-        "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande. Vérification P1/P2 : âge du retour {feedback_age}s ; budget {budget_age}s (120s maximum chacun). Blocages : {blockers}. Une passerelle indépendante doit encore être mise en service.",
+        "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande.\n\n{note}",
         "data": {
           "same_physical_pump": "J’ai vérifié la même pompe à chaleur et sa zone ou son ballon"
         },
@@ -1033,6 +1052,16 @@
             "emhass_disconnect": {
                 "title": "Déconnecter",
                 "description": "Supprimer la connexion, le jeton et l’historique de référence ? Le capteur d’export reste disponible."
+      },
+      "native_pairing_target": {
+        "title": "Autres voies de commande",
+        "description": "{operation}\n\n{preview}\n\nSélectionnez une commande ou laissez vide et validez pour revérifier. Aucun ordre envoyé.",
+        "data": {
+          "target": "Entité de commande"
+        },
+        "data_description": {
+          "target": "Sélectionnez l’entité qui recevrait la commande."
+        }
             }
         },
         "error": {
@@ -1047,7 +1076,19 @@
             "trim_limits": "Vérifiez les pas de réglage. La température minimale de départ ne peut pas dépasser le maximum.",
             "emhass_shared_failed": "Vérifiez HTTPS, le compteur et la pompe enregistrée. Enrich nécessite un modèle appris.",
             "emhass_mapping": "Le plan EMHASS actuel ne correspond pas à ce réglage.",
-            "emhass_failed": "Vérifiez HTTPS, le jeton, EMHASS 0.20.0 et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes."
+      "emhass_failed": "Vérifiez HTTPS, le jeton, EMHASS 0.20.0 et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes.",
+      "pair_missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
+      "pair_ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
+      "pair_stale": "Mesure de plus de 120 s. Attendez une nouvelle mesure de l’appareil.",
+      "pair_unavailable": "Mesure indisponible. Vérifiez la connexion de l’adaptateur.",
+      "pair_untrusted": "Origine incertaine. Attendez une mesure directe de l’appareil.",
+      "pair_zone": "Vérifiez la zone principale, le mode ou le ballon.",
+      "pair_owner": "Une autre installation utilise cette voie. Vérifiez qui la pilote.",
+      "pair_budget": "Vérifiez le quota d’écriture et la réserve pour le retour.",
+      "pair_mismatch": "La consigne et la mesure diffèrent. Vérifiez l’appareil sur place.",
+      "pair_unsupported": "Opération indisponible. Choisissez une autre fonction.",
+      "pair_unverified": "Connexion non vérifiée. Vérifiez l’adaptateur et l’appareil.",
+      "pair_changed": "Connexion modifiée. Vérifiez-la à nouveau."
         },
         "abort": {
       "native_pairing_expired": "La vérification a expiré ou les entités ont changé. Recommencez.",

@@ -10,7 +10,28 @@
     "trim_legacy_mode_act_default": "Uitvoeren (standaard voor deze versie)",
     "trim_legacy_mode_act": "Uitvoeren (ingesteld)",
     "trim_legacy_mode_advise": "Adviseren (ingesteld)",
-    "trim_legacy_mode_ask": "Vragen (ingesteld)"
+    "trim_legacy_mode_ask": "Vragen (ingesteld)",
+    "route_no_control": "Geen passende regeling gevonden. Controleer adapter en functie.",
+    "route_missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
+    "route_ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
+    "route_stale": "Meting ouder dan 120 s. Wacht op een nieuwe toestelmeting.",
+    "route_unavailable": "Meting niet beschikbaar. Controleer de adapterverbinding.",
+    "route_untrusted": "Herkomst onzeker. Wacht op een directe toestelmeting.",
+    "route_zone": "Controleer hoofdzone, bedrijfsmodus of boiler.",
+    "route_owner": "Een andere installatie beheert deze verbinding. Controleer eerst het beheer.",
+    "route_budget": "Controleer het schrijfbudget en de reserve voor herstel.",
+    "route_mismatch": "Instelling en meting verschillen. Controleer het toestel ter plaatse.",
+    "route_unsupported": "Functie niet ondersteund. Kies een andere functie.",
+    "route_unverified": "Verbinding niet bevestigd. Controleer adapter en toestel.",
+    "route_review": "Klaar voor controle. Geen toestemming voor aansturing.",
+    "route_changed": "Verbinding gewijzigd. Controleer ze opnieuw.",
+    "route_waiting": "Wacht op bevestigde metingen.",
+    "route_bridge": "Meting {age} s oud · Budget {budget} s oud · Grens {limit} s. {status} Controleer de onafhankelijke gateway apart.",
+    "route_onecta_heating_offset": "Onecta · Weersafhankelijke hoofdzone. DCM vereist een aparte offsetmeting in K van dit toestel. Schattingen via ESPAltherma en kopieën tellen niet mee. Zonder bevestigde verbinding starten de 14 dagen niet. Advies blijft beschikbaar.",
+    "route_p1p2_heating_offset": "P1/P2 · Controleer de verwarmingscorrectie van de hoofdzone en het brugbudget. Koppelen kan in afwachting van verse gegevens.",
+    "route_onecta_hot_water_boost": "Onecta · Controleer de boiler en de onafhankelijke boostmelding.",
+    "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Controleer het verwarmingsdoel en de aparte °C-meting. Automatisch gebruik vereist een tijdelijk RAM-doel.",
+    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Controleer boilerdoel en aparte °C-meting. Verifieer werking in RAM."
   },
   "config": {
     "step": {
@@ -333,19 +354,17 @@
     "step": {
       "native_pairing": {
         "title": "Alternatieve regelroutes",
-        "description": "Kies de functie en regelentiteit. DCM zoekt een aparte sensor op dezelfde adapter. Koppelen activeert geen sturing. Comfort Trim blijft advies geven. De 14 dagen starten pas bij geldige waarnemingen via een geverifieerde route.\n\nOnecta verwarmingscorrectie → terugmelding (ouderdom)\n{offsets}\n\n∅ Geen ondersteund paar. ? Meerdere matches. ⚠ Verouderd (>120 s), niet beschikbaar of onbetrouwbaar. ✓ Alleen een recente melding. ESPAltherma Auto levert meetgegevens, geen Onecta-terugmelding.",
+        "description": "Kies een functie om passende regelingen te bekijken. Koppelen activeert geen aansturing.\n\nOnecta verwarmingscorrectie → terugmelding (ouderdom)\n{offsets}\n\n∅ Geen ondersteund paar. ? Meerdere matches. ⚠ Verouderd (>120 s), niet beschikbaar of onbetrouwbaar. ✓ Alleen een recente melding. ESPAltherma Auto levert meetgegevens, geen Onecta-terugmelding.",
         "data": {
-          "route": "Functie",
-          "target": "Bedieningsentiteit"
+          "route": "Functie"
         },
         "data_description": {
-          "route": "Kies de precieze functie die de adapter ondersteunt.",
-          "target": "Kies de entiteit die de opdracht zou ontvangen."
+          "route": "Kies de precieze functie die de adapter ondersteunt."
         }
       },
       "native_pairing_confirm": {
         "title": "Bevestig de fysieke aansluiting",
-        "description": "Bediening: {target}. Terugmelding: {feedback}. Bevestig alleen als je hebt gecontroleerd dat deze adapter op dezelfde installatie en hoofdzone (of warmwatertank) is aangesloten. Opslaan schakelt geen regeling in. P1/P2-controle: leeftijd terugmelding {feedback_age}s; schrijfbudget {budget_age}s (beide maximaal 120s). Blokkades: {blockers}. Een onafhankelijke gateway moet nog worden gecommissioned.",
+        "description": "Bediening: {target}. Terugmelding: {feedback}. Bevestig alleen als je hebt gecontroleerd dat deze adapter op dezelfde installatie en hoofdzone (of warmwatertank) is aangesloten. Opslaan schakelt geen regeling in.\n\n{note}",
         "data": {
           "same_physical_pump": "Ik heb dezelfde warmtepomp en zone of tank gecontroleerd"
         },
@@ -1033,6 +1052,16 @@
       "emhass_disconnect": {
         "title": "Verbinding verbreken",
         "description": "Verbinding, token en lokale referentiehistoriek verwijderen? De exportsensor blijft beschikbaar."
+      },
+      "native_pairing_target": {
+        "title": "Alternatieve regelroutes",
+        "description": "{operation}\n\n{preview}\n\nKies een passende regeling of laat leeg en verstuur om opnieuw te controleren. Er wordt geen opdracht verstuurd.",
+        "data": {
+          "target": "Bedieningsentiteit"
+        },
+        "data_description": {
+          "target": "Kies de entiteit die de opdracht zou ontvangen."
+        }
       }
     },
     "error": {
@@ -1047,7 +1076,19 @@
       "trim_limits": "Controleer de stapgrootte en zorg dat de minimale aanvoertemperatuur niet hoger is dan de maximale.",
       "emhass_shared_failed": "Controleer HTTPS, meter en de opgeslagen warmtepomp. Enrich vereist een geleerd model.",
       "emhass_mapping": "Het huidige EMHASS-plan komt niet overeen met deze instelling.",
-      "emhass_failed": "Controleer HTTPS-adres, token, EMHASS 0.20.0, aparte meter en instellingen. Synchronisatie vereist een aparte optimizer met last 0 en stappen van 30 minuten."
+      "emhass_failed": "Controleer HTTPS-adres, token, EMHASS 0.20.0, aparte meter en instellingen. Synchronisatie vereist een aparte optimizer met last 0 en stappen van 30 minuten.",
+      "pair_missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
+      "pair_ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
+      "pair_stale": "Meting ouder dan 120 s. Wacht op een nieuwe toestelmeting.",
+      "pair_unavailable": "Meting niet beschikbaar. Controleer de adapterverbinding.",
+      "pair_untrusted": "Herkomst onzeker. Wacht op een directe toestelmeting.",
+      "pair_zone": "Controleer hoofdzone, bedrijfsmodus of boiler.",
+      "pair_owner": "Een andere installatie beheert deze verbinding. Controleer eerst het beheer.",
+      "pair_budget": "Controleer het schrijfbudget en de reserve voor herstel.",
+      "pair_mismatch": "Instelling en meting verschillen. Controleer het toestel ter plaatse.",
+      "pair_unsupported": "Functie niet ondersteund. Kies een andere functie.",
+      "pair_unverified": "Verbinding niet bevestigd. Controleer adapter en toestel.",
+      "pair_changed": "Verbinding gewijzigd. Controleer ze opnieuw."
     },
     "abort": {
       "native_pairing_expired": "De controle is verlopen of de entiteiten zijn gewijzigd. Start de controle opnieuw.",

@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.daikin_cycle_ml.native_acceptance import route_cycles
 from custom_components.daikin_cycle_ml.native_enrollment import build
-from custom_components.daikin_cycle_ml.native_profiles import Source, defaults, transact
+from custom_components.daikin_cycle_ml.native_profiles import SCHEDULE, Source, defaults, transact
 from custom_components.daikin_cycle_ml.native_actions import supported
 from tests.test_1086_fleet import CURVE, HOT, MILD, PRICE, ROOM, SUN, Evidence, Installation, Journal, inventory, make, scenario
 
@@ -27,6 +27,11 @@ ROUTES = [
 ]
 
 
+QUIET_ROUTE = (SCHEDULE, "p1p2", "quiet_mode")
+# No legacy Quiet Hours blueprint exists. Fresh room profiles never infer a power switch.
+NATIVE_ROUTES = [route for route in ROUTES if (route[0], route[2]) != (ROOM, "switch")] + [QUIET_ROUTE]
+
+
 class Standalone(Installation):
     async def send(self, service, payload):
         assert self.live.legacy == "standalone"
@@ -39,7 +44,7 @@ class Standalone(Installation):
 async def standalone_site(hass, tmp_path, name, role, mode, *, existing=None, basis="dynamic", strategy="extra"):
     # The published curve script never supported Ask. Do not invent a YAML
     # input or promote it to Act. Build the separate native profile instead.
-    _, conditions = scenario(name, mode, role == "schedule")
+    _, conditions = scenario(MILD if name == SCHEDULE else name, mode, role == "schedule")
     journal = existing or Journal(hass, tmp_path / "standalone.db", "one")
 
     def initialize():
@@ -53,6 +58,12 @@ async def standalone_site(hass, tmp_path, name, role, mode, *, existing=None, ba
         source = Source("one", "sensor.cycle", "scope", None)
         found = {name: source}
         values = defaults(name, source)["values"]
+        if name == SCHEDULE:
+            from homeassistant.util import dt as dt_util
+
+            def clock(ts):
+                return dt_util.as_local(dt_util.utc_from_timestamp(ts)).strftime("%H:%M")
+            values["quiet_hours"] = clock(0) + "-" + clock(7200)
         if name == HOT:
             values["strategy"] = "move" if role == "schedule" and strategy == "extra" else strategy
         revision = transact(journal, {}, {})["revision"]
@@ -91,8 +102,21 @@ def route_conditions(s, name, backend, role):
 @pytest.mark.parametrize("mode", ["ask", "act"])
 @pytest.mark.parametrize("name,backend,role", ROUTES)
 async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
-    settings = {"control_mode":role} if name == ROOM else {}
     standalone = timeout == "native" or (name == CURVE and mode == "ask")
+    await exercise_route(hass, tmp_path, name, backend, role, mode, timeout, standalone)
+
+
+@pytest.mark.parametrize("mode", ["ask", "act"])
+@pytest.mark.parametrize("name,backend,role,timeout", [
+    (*route, failure) for route in NATIVE_ROUTES for failure in ("sending", "returning")
+] + [(*QUIET_ROUTE, None)])
+async def test_native_feedback(hass, tmp_path, name, backend, role, mode, timeout):
+    """Lost readbacks must also fail closed without an imported automation."""
+    await exercise_route(hass, tmp_path, name, backend, role, mode, timeout, True)
+
+
+async def exercise_route(hass, tmp_path, name, backend, role, mode, timeout, standalone):
+    settings = {"control_mode":role} if name == ROOM else {}
     s = (await standalone_site(hass, tmp_path, name, role, mode) if standalone else
          await make(hass, tmp_path, name, mode=mode, settings=settings, move=role == "schedule"))
     c = route_conditions(s, name, backend, role)
@@ -133,8 +157,13 @@ async def test_route(hass, tmp_path, name, backend, role, mode, timeout):
                 refreshed = replace(stale, frame=replace(stale.frame, observed=s.now))
                 assert await s.run(conditions=refreshed) == "readback_timeout"
                 s.observe()
-                assert await s.run() == "recovery_required"
-                assert await s.run(rollback=True, stopping=True) == "recovery_required"
+                assert await s.run(rollback=False) == "recovery_required"
+                # A standalone stop can reconcile a late return only when
+                # every original value is observed, including all curve points.
+                restored = standalone and rollback and steps == 1
+                assert (s.live.conditions.readings == c.readings) == (rollback and steps == 1)
+                result = await s.run(rollback=True, stopping=True)
+                assert result == ("stopped" if restored else "recovery_required")
                 assert s.calls == sent and s.history == edits
                 return
             s.observe()

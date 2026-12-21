@@ -18,7 +18,7 @@ from .native_fleet import Evidence, Port, Services, holding
 from .native_journal import encode, digest
 from .native_live import Adapter, Editor
 from .native_coordination import coupled
-from .native_profiles import CURVE, GUARD, HOT, PRICE, Source, materialize
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, SCHEDULE, Source, materialize
 from .native_provider import Blocked, require
 from .native_standalone import observe
 
@@ -158,7 +158,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
         if route and route.reviewed:
             key = {"offset": "lwt_offset", "target": "dhw_target", "performance": "dhw"}[route.role]
             controls = {**controls, route.backend: {key: route.targets[0], "write_budget": route.budget}}
-        check = readiness(runtime.hass, runtime.tracker.coordinator, controls)[name]
+        check = readiness(runtime.hass, runtime.tracker.coordinator, controls)[MILD if name == SCHEDULE else name]
         basis = c.day.get("price_kind") if name == PRICE else "dynamic"
         info["basis"] = basis
         fixed = basis == "fixed"
@@ -170,11 +170,12 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
             first = steps[0]
             direction = -1 if str(first.after) == "off" or (
                 isinstance(first.after, (int, float)) and first.after < first.before) else 1
+        progress: dict[str, Any] = {"backtest": bool(check["backtest"]), "ready": bool(check["complete"])}
         days, scored = await runtime.hass.async_add_executor_job(
             observe, runtime.journal, live.device, now, c.frame.observed, direction, 0,
-            live.permitted and (eligible or fixed) and not live.rollback, key)
+            live.permitted and (eligible or fixed) and not live.rollback, key, progress)
         gate = act_allowed(check, bool(check["backtest"]), days, scored and eligible)
-        info.update(gate)
+        info.update(gate, progress=progress)
         # Advice days and the shadow score are entry gates. Once enrolled, advice is no
         # longer recorded, so they cannot age out an administrator's mandate.
         latched = bool(adapter.permit) and set(gate["reasons"]) <= {"advise_days", "shadow_score"}

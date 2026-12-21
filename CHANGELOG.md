@@ -7,9 +7,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner 2.43.0 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
+
+- Planner shows who can adjust Comfort Trim, distinguishes missing and duplicate feedback, and shows administrators the age of the device report (#1474).
+- Alternative control routes now filter the selected operation, show why feedback is missing or unusable and reserve bridge diagnostics for P1/P2 (#1474).
+- [Planner & Control](docs/CONTROL.md#i-upgraded-comfort-trim-and-the-old-automation-is-disabled) shows requested and effective control, learning, return status, EMHASS influence and a support summary you can preview before copying. Daily Summary and Performance explain important findings and comparison conditions (#1474).
 - Model definitions and the ESPAltherma v2 entity catalogue are checked
   against ESPAltherma beta 8370a46. Definitions and entity names are
-  unchanged; only the pinned commit moved (#1465, from main #1477).
+  unchanged. Only the pinned commit moved (#1465, from main #1477).
 - Check Adoption Observatory sources every four hours while keeping one
   history snapshot per UTC day. Show the latest attempt and successful
   collection times on the dashboard (#1105, from main #1430).
