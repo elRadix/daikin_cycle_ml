@@ -81,3 +81,17 @@ async def test_other_adapters(hass, freezer):
     assert "P1/P2" in result["description_placeholders"]["note"]
     assert _preview_reason("competing_owner", None, None) == "owner"
     assert _preview_reason("invalid_write_budget", None, None) == "budget"
+
+
+async def test_offset_without_a_registered_device_cannot_claim_a_sensor(hass):
+    """A matching name on an unbound number must not borrow a pump's feedback."""
+    entry, _, _ = _setup(hass)
+    _, _, pick = _onecta(hass)
+    er.async_get(hass).async_update_entity(pick["target"], device_id=None)
+    route = "onecta-heating_offset"
+    candidate, = review_candidates(hass, entry, route)
+    assert not candidate["feedback"] and not candidate["selectable"]
+    flow = options(hass, entry)
+    result = await flow.async_step_native_pairing({"route": route, "target": pick["target"]})
+    assert result["errors"]["base"] == "pair_missing"
+    assert not result["data_schema"].schema and flow._pairing_request is None
