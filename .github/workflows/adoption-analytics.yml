@@ -1,14 +1,14 @@
 name: Adoption analytics
 
-# #1105: DCM Adoption Observatory. Collects public aggregate counts once a day,
-# keeps history on the adoption-data branch (never main or beta, no release or
+# #1105: DCM Adoption Observatory. Checks public aggregate counts every four hours,
+# keeps one history snapshot per UTC day on the adoption-data branch (never main or beta, no release or
 # tag) and publishes the static dashboard to GitHub Pages. Scheduled runs only
 # happen on the default branch. Optional secret ADOPTION_TRAFFIC_TOKEN adds the
 # 14-day traffic API; without it collection works and traffic is "not configured".
 
 on:
   schedule:
-    - cron: "23 5 * * *"   # daily, off-peak UTC
+    - cron: "23 1,5,9,13,17,21 * * *"   # every four hours, off-peak UTC
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      # Artifacts are scoped to the run, not the attempt. Send the producer's
+      # name to deploy so a deploy-only retry still uses the original artifact.
+      pages_artifact: github-pages-${{ github.run_attempt }}
     permissions:
       contents: write
     steps:
@@ -82,6 +86,7 @@ jobs:
         if: always()
         with:
           path: _site
+          name: github-pages-${{ github.run_attempt }}
 
   deploy:
     name: deploy
@@ -113,3 +118,5 @@ jobs:
       - id: deployment
         if: steps.pages.outputs.build_type == 'workflow'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e  # v4.0.5
+        with:
+          artifact_name: ${{ needs.collect.outputs.pages_artifact }}
