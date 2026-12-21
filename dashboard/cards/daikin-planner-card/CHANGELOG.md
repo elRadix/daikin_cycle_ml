@@ -1,5 +1,26 @@
 # Changelog · Planner card (native)
 
+## [2.43.0] - Unreleased
+
+### Changed
+
+- Show the next check and relevant adapter requirements for all nine profiles in five languages. The overview keeps unconfirmed returns visible when another profile is open (#1474).
+- Native preferences 1.6.0 shows the original value, request, device confirmation and expected return for pending equipment changes. Choose Quiet Hours independently from mild-weather protection on supported P1/P2 split hybrids (#1474).
+
+## [2.42.0] - Unreleased
+
+### Changed
+
+- Lead with the Comfort Trim mode and next step when feedback is missing. Identify multiple possible sensors separately and explain Onecta offset verification (#1474).
+- Show the selected device report age in the administrator view and support preview. An unavailable report leaves the age unknown (#1474).
+
+- Comfort Trim distinguishes unverified sources, unsupported preferences and missing targets in all five languages (#1474).
+- A control overview separates monitoring, advice, active control, observed heating days and recovery. Function settings show connections and imported settings for review (#1474).
+- Preview and copy a short support summary locally in Settings. It contains only recognized codes and bounded measurements (#1474).
+- Remember the technical details preference locally, retain keyboard focus and keep return warnings and authorized stop actions visible during profile review (#1474).
+- Explain EMHASS export-only status and distinguish a current power request from a confirmed device action (#1474).
+- Native preferences 1.5.0 shows relevant heating, room, tank, quiet and curve connections for the selected function. Heating boosts cannot select an ESPAltherma RAM target (#1474).
+
 ## [2.40.2] - Unreleased
 
 ### Fixed

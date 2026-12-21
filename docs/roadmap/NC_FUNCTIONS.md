@@ -2,7 +2,9 @@
 
 Part of [#1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086).
 The beta runs a per-function review from the Native Control backend.
-The seven routes below have been exercised with simulated equipment.
+The seven legacy routes below have been exercised with simulated equipment.
+[Comfort Trim and Quiet Hours](NC_CAPABILITY_MATRIX.md) bring the total to
+nine native profiles. Quiet Hours has no legacy automation to import.
 The backend now builds Home Assistant adapters for imported originals
 during its normal scan. Fresh installations can instead enroll a
 [native profile](../CONTROL.md#checking-a-new-installation). Neither opening

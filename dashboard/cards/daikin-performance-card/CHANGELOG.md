@@ -1,5 +1,11 @@
 # Changelog · Performance card (native)
 
+## [1.10.0] - Unreleased
+
+### Added
+
+- Explain how to compare steady heating with the displayed performance reference (#1474).
+
 ## [1.9.3] - 2026-12-20
 
 ### Fixed

@@ -100,7 +100,7 @@ FIXTURE_NOW = 1795093200          # the fixture's now (2026-11-19 14:00 +01:00)
 
 
 def _cases() -> dict:
-    c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr", "de")}
+    c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr", "it", "de")}
     for lang in ("en", "nl", "fr", "it"):
         live_case = lambda: _with_profile(_case(lang))  # noqa: E731
         c[f"thermal_unavailable_{lang}"] = _set(
@@ -699,3 +699,9 @@ def test_live_verdict_precedence_with_overlapping_signals():
         assert (result[expected]["lvl"], result[expected]["key"], result[expected]["atLimit"]) == (
             "info", expected, False
         )
+
+
+def test_conditions_explain_reference_in_all_locales(out):
+    headings = {out["cases"][lang]["html"].split("data-perf-why><summary>")[1].split("</summary>")[0]
+                for lang in ("en", "nl", "fr", "it", "de")}
+    assert len(headings) == 5 and all(headings)

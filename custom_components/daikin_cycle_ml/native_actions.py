@@ -12,9 +12,10 @@ from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame, _fresh, curve_difference, room_advice
 from .native_decisions import forecast, finite
 from .native_quiet import quiet_start
-from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
 
-ORDER = (GUARD, HOT, ROOM, MILD, SUN, PRICE, CURVE)
+LEGACY_ORDER = (GUARD, HOT, ROOM, MILD, SUN, PRICE, CURVE)
+ORDER = (*LEGACY_ORDER, SCHEDULE)
 CURVE_FIELDS = ("low_amb", "high_amb", "low_amb_lwt", "high_amb_lwt")
 
 
@@ -101,7 +102,7 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
         if p["control_mode"] == "switch" and domain == "switch" and old == ("off" if start else "on"):
             return (Change(target, old, "on" if start else "off", domain),)
         return ()
-    if name == MILD:
+    if name in (MILD, SCHEDULE):
         enabled = quiet_start(p, f, now) if "quiet_hours" in p else room_advice(f, (item,), now) == "turnover_risk"
         if (enabled and domain == "select"
                 and p["method"] in ("quiet_mode", "auto") and old == p["quiet_off_option"]
@@ -179,7 +180,9 @@ def supported(item: FeatureCopy, c: Conditions) -> bool:
         return (not p["house_settings"] and not p["setpoint_entity"] and p["setpoint_unit"] != "fahrenheit"
                 and c.role == p["control_mode"] and target.startswith(c.role+".")
                 and p[c.role+"_entity"] in ("", target))
-    if item.feature == MILD:
+    if item.feature in (MILD, SCHEDULE):
+        if item.feature == SCHEDULE and (c.backend != "p1p2" or not c.split_hybrid):
+            return False
         return (not p["house_settings"] and not p["forecast_hold"] and c.role == "quiet_mode"
                 and p["method"] in ("auto", "quiet_mode") and target.startswith("select.")
                 and p["control_entity"] in ("", target) and p["quiet_on_option"] != p["quiet_off_option"])

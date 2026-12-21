@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, TRIM
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, TRIM
 
 
 def coupled(left: str, right: str) -> bool:
     """Distinct entity IDs can still adjust the same main-zone heating demand."""
-    return ({left, right} == {ROOM, MILD}
+    return (left != right and {left, right} <= {ROOM, MILD, SCHEDULE}
             or (left != right and {left, right} <= {CURVE, PRICE, SUN, TRIM}))
 
 

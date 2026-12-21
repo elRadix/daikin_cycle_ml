@@ -18,6 +18,25 @@ if TYPE_CHECKING:
     from .native_runtime import NativeRuntime
 
 
+class _FeedbackGap(Blocked):
+    """Preserve the stable reason code used by the fallback policy."""
+
+    def __init__(self, *, ambiguous: bool, onecta: bool) -> None:
+        super().__init__("missing_or_ambiguous_feedback")
+        self.status = "ambiguous" if ambiguous else "missing"
+        self.onecta = onecta
+
+
+def blocked_check(error: Exception) -> dict[str, Any]:
+    """Public explanation with no device, installation or registry identifiers."""
+    result = {"state": "blocked", "reason": str(error) if isinstance(error, Blocked) else "incomplete_evidence"}
+    if isinstance(error, _FeedbackGap):
+        result["feedback_status"] = error.status
+        if error.onecta:
+            result["backend"] = "onecta"
+    return result
+
+
 def feedback(runtime: NativeRuntime, backend: str, target: str, *, native: bool = False) -> str:
     """Only explicit feedback roles on the actuator device. Never match by value or display name."""
     if backend == "p1p2":
@@ -47,7 +66,10 @@ def feedback(runtime: NativeRuntime, backend: str, target: str, *, native: bool 
                   if s.domain == "sensor" and s.config_entry_id == dest.config_entry_id
                   and s.platform == dest.platform and (s.translation_key in (role, role + "_feedback")
                   or s.unique_id == dest.unique_id + "_feedback")]
-    require(len(candidates) == 1, "missing_or_ambiguous_feedback")
+    if len(candidates) != 1:
+        raise _FeedbackGap(ambiguous=bool(candidates), onecta=(
+            backend == "onecta" and dest.platform == "daikin_onecta" and dest.domain == "number"
+            and dest.translation_key == "leaving_water_offset"))
     return candidates[0]
 
 
@@ -121,7 +143,29 @@ def report(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> dict[
     try:
         return check(runtime, row)[1]
     except (ValueError, KeyError, TypeError, AttributeError) as error:
-        return {"state": "blocked", "reason": str(error) if isinstance(error, Blocked) else "incomplete_evidence"}
+        return blocked_check(error)
+
+
+def report_age(runtime: NativeRuntime, route: dict[str, Any], *, native: bool) -> float | None:
+    """Age for the admin view only. A gateway receipt can predate an HA state update."""
+    sensor = route["feedback"]
+    if native and route["backend"] == "p1p2":
+        from .native_p1p2 import diagnostic
+        from .native_pairing import reviewed_p1p2
+
+        try:
+            pair = reviewed_p1p2(runtime.hass, runtime.entry)
+            if pair and pair.target == route["target"]:
+                if pair.feedback != sensor:
+                    return None
+                age: float | None = diagnostic(runtime.hass, pair)["feedback_age_s"]
+                return age
+        except (ValueError, KeyError, TypeError, OverflowError):
+            return None
+    state = runtime.hass.states.get(sensor)
+    if state is None or state.state in ("unknown", "unavailable"):
+        return None
+    return time.time() - state.last_reported.timestamp()
 
 
 def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
@@ -134,6 +178,11 @@ def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
     result.update(entry=runtime.entry.entry_id, phase=row.phase, mode=public["mode"],
                   target=inputs.get("esp_target_entity") or inputs.get("offset_entity"),
                   automation=saved["entity"], backend=inputs.get("backend"), pending=bool(row.command))
+    if row.command:
+        # Only the held phase follows a successful, independently observed adjustment.
+        command = json.loads(row.command)
+        result["adjustment"] = {key: command.get(key) for key in ("before", "wanted", "unit", "applied_at")}
+        result["adjustment"]["confirmed"] = row.phase == "held"
     if row.autonomy:
         mandate = Mandate.load(row)
         result.update(feedback=mandate.sensor, stopping=mandate.stopping, baseline=mandate.baseline,
@@ -149,6 +198,14 @@ def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
         if result["configured"] == "ask":
             prefs = {p.spec.name: p.value for p in site.plan.preferences}
             result.update(room=site.before.room_c, setpoint=prefs["target_temp"])
+    elif result.get("reason") == "feedback_disagrees_or_stale":
+        # The check failed after resolving a unique route. Keep its failure intact.
+        try:
+            result["feedback"] = feedback(runtime, result["backend"], result["target"], native=row.native)
+        except Blocked:
+            pass
+    if result.get("feedback"):
+        result["feedback_age_s"] = report_age(runtime, result, native=row.native)
     return result
 
 

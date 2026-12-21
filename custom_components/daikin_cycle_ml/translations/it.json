@@ -10,7 +10,28 @@
     "trim_legacy_mode_act_default": "Agisci (predefinita per questa versione)",
     "trim_legacy_mode_act": "Agisci (configurata)",
     "trim_legacy_mode_advise": "Consiglia (configurata)",
-    "trim_legacy_mode_ask": "Chiedi (configurata)"
+    "trim_legacy_mode_ask": "Chiedi (configurata)",
+    "route_no_control": "Nessun comando compatibile. Verifica adattatore e funzione.",
+    "route_missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
+    "route_ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
+    "route_stale": "Misura più vecchia di 120 s. Attendi una nuova lettura dal dispositivo.",
+    "route_unavailable": "Lettura non disponibile. Controlla la connessione dell’adattatore.",
+    "route_untrusted": "Origine incerta. Attendi un dato diretto dal dispositivo.",
+    "route_zone": "Verifica zona principale, modalità o serbatoio.",
+    "route_owner": "Un altro impianto usa questo collegamento. Verifica chi lo controlla.",
+    "route_budget": "Verifica il limite di scrittura e la riserva per il ripristino.",
+    "route_mismatch": "Impostazione e misura diverse. Verifica il dispositivo sul posto.",
+    "route_unsupported": "Operazione non supportata. Scegli un’altra funzione.",
+    "route_unverified": "Collegamento non verificato. Controlla adattatore e dispositivo.",
+    "route_review": "Verifica possibile. Nessuna autorizzazione al controllo.",
+    "route_changed": "Collegamento cambiato. Verificalo di nuovo.",
+    "route_waiting": "In attesa di misure verificate.",
+    "route_bridge": "Misura {age} s · Quota {budget} s · Limite {limit} s. {status} Verifica separatamente il gateway indipendente.",
+    "route_onecta_heating_offset": "Onecta · Zona principale con curva climatica. Serve una lettura separata dello scostamento in K dallo stesso dispositivo. Stime ESPAltherma e copie sono escluse. Senza collegamento verificato i 14 giorni non iniziano. I consigli restano disponibili.",
+    "route_p1p2_heating_offset": "P1/P2 · Verifica scostamento principale e quota del ponte. Associazione possibile in attesa di dati recenti.",
+    "route_onecta_hot_water_boost": "Onecta · Verifica serbatoio e conferma indipendente del boost.",
+    "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Verifica obiettivo principale e lettura separata in °C. Per il controllo automatico serve un obiettivo temporaneo in RAM.",
+    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Verifica obiettivo accumulo, lettura separata in °C e modalità solo RAM."
   },
   "config": {
     "step": {
@@ -333,19 +354,17 @@
     "step": {
       "native_pairing": {
         "title": "Percorsi di controllo alternativi",
-        "description": "Scegli funzione e comando. DCM cerca un sensore separato sullo stesso adattatore. L’abbinamento non attiva il controllo. I consigli Comfort Trim restano disponibili. I 14 giorni iniziano solo con osservazioni valide su un percorso verificato.\n\nCorrezione riscaldamento Onecta → riscontro (età)\n{offsets}\n\n∅ Nessuna coppia supportata. ? Più corrispondenze. ⚠ Dato vecchio (>120 s), non disponibile o inaffidabile. ✓ Solo dato recente. ESPAltherma Auto fornisce misure senza verificare Onecta.",
+        "description": "Scegli una funzione da verificare. L’associazione non attiva il controllo.\n\nCorrezione riscaldamento Onecta → riscontro (età)\n{offsets}\n\n∅ Nessuna coppia supportata. ? Più corrispondenze. ⚠ Dato vecchio (>120 s), non disponibile o inaffidabile. ✓ Solo dato recente. ESPAltherma Auto fornisce misure senza verificare Onecta.",
         "data": {
-          "route": "Funzione",
-          "target": "Entità di comando"
+          "route": "Funzione"
         },
         "data_description": {
-          "route": "Scegli la funzione esatta supportata dall’adattatore.",
-          "target": "Seleziona l’entità che riceverebbe il comando."
+          "route": "Scegli la funzione esatta supportata dall’adattatore."
         }
       },
       "native_pairing_confirm": {
         "title": "Conferma il collegamento fisico",
-        "description": "Comando: {target}. Riscontro: {feedback}. Conferma solo dopo aver verificato che l’adattatore è collegato a questo impianto e alla sua zona principale (o al suo serbatoio). Il salvataggio non attiva il controllo. Verifica P1/P2: età del riscontro {feedback_age}s; budget {budget_age}s (massimo 120s ciascuno). Blocchi: {blockers}. È ancora necessaria la messa in servizio del gateway indipendente.",
+        "description": "Comando: {target}. Riscontro: {feedback}. Conferma solo dopo aver verificato che l’adattatore è collegato a questo impianto e alla sua zona principale (o al suo serbatoio). Il salvataggio non attiva il controllo.\n\n{note}",
         "data": {
           "same_physical_pump": "Ho verificato la stessa pompa di calore e la zona o il serbatoio"
         },
@@ -1033,6 +1052,16 @@
       "emhass_disconnect": {
         "title": "Disconnetti",
         "description": "Eliminare connessione, token e cronologia locale? Il sensore di esportazione resta disponibile."
+      },
+      "native_pairing_target": {
+        "title": "Percorsi di controllo alternativi",
+        "description": "{operation}\n\n{preview}\n\nScegli un comando o lascia vuoto e conferma per ricontrollare. Nessun comando inviato.",
+        "data": {
+          "target": "Entità di comando"
+        },
+        "data_description": {
+          "target": "Seleziona l’entità che riceverebbe il comando."
+        }
       }
     },
     "error": {
@@ -1047,7 +1076,19 @@
       "trim_limits": "Verifica gli incrementi. La temperatura minima di mandata non può superare la massima.",
       "emhass_shared_failed": "Controlla HTTPS, contatore e pompa salvata. Enrich richiede un modello appreso.",
       "emhass_mapping": "Il piano EMHASS attuale non corrisponde a questa impostazione.",
-      "emhass_failed": "Verifica HTTPS, token, EMHASS 0.20.0 e contatore dedicato. La sincronizzazione richiede un ottimizzatore isolato, carico 0 e intervalli di 30 minuti."
+      "emhass_failed": "Verifica HTTPS, token, EMHASS 0.20.0 e contatore dedicato. La sincronizzazione richiede un ottimizzatore isolato, carico 0 e intervalli di 30 minuti.",
+      "pair_missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
+      "pair_ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
+      "pair_stale": "Misura più vecchia di 120 s. Attendi una nuova lettura dal dispositivo.",
+      "pair_unavailable": "Lettura non disponibile. Controlla la connessione dell’adattatore.",
+      "pair_untrusted": "Origine incerta. Attendi un dato diretto dal dispositivo.",
+      "pair_zone": "Verifica zona principale, modalità o serbatoio.",
+      "pair_owner": "Un altro impianto usa questo collegamento. Verifica chi lo controlla.",
+      "pair_budget": "Verifica il limite di scrittura e la riserva per il ripristino.",
+      "pair_mismatch": "Impostazione e misura diverse. Verifica il dispositivo sul posto.",
+      "pair_unsupported": "Operazione non supportata. Scegli un’altra funzione.",
+      "pair_unverified": "Collegamento non verificato. Controlla adattatore e dispositivo.",
+      "pair_changed": "Collegamento cambiato. Verificalo di nuovo."
     },
     "abort": {
       "native_pairing_expired": "La verifica è scaduta o le entità sono cambiate. Ripeti la verifica.",

@@ -285,6 +285,36 @@
       }).join("") + "</ul></section>";
   }
 
+  const exchange = {
+    en:["Export only. The diagnostic sensor provides local data. No EMHASS plan is linked.",
+        "The bridge compares planned pump power with available meter readings. A plan alone cannot confirm a change.",
+        "Fresh power request. Check Control for permission and device confirmation.",
+        "No current power request to Comfort Trim."],
+    nl:["Alleen export. De diagnosesensor levert lokale gegevens. Er is geen EMHASS-plan gekoppeld.",
+        "De verbinding vergelijkt het geplande vermogen met beschikbare metingen. Een plan alleen bevestigt geen wijziging.",
+        "Actueel vermogensverzoek. Controleer bij Regeling de toestemming en bevestiging door het toestel.",
+        "Geen actueel vermogensverzoek aan Comfort Trim."],
+    fr:["Export uniquement. La sonde de diagnostic fournit des données locales. Aucun plan EMHASS lié.",
+        "Le pont compare la puissance prévue aux mesures disponibles. Un plan seul ne confirme aucun changement.",
+        "Demande de puissance récente. Vérifiez le consentement et la confirmation de l’appareil dans Pilotage.",
+        "Aucune demande de puissance actuelle pour Comfort Trim."],
+    it:["Solo esportazione. Il sensore diagnostico fornisce dati locali. Nessun piano EMHASS collegato.",
+        "Il collegamento confronta la potenza prevista con le misure disponibili. Il piano da solo non conferma una modifica.",
+        "Richiesta di potenza recente. Controlla il consenso e la conferma del dispositivo in Controllo.",
+        "Nessuna richiesta di potenza attuale per Comfort Trim."],
+    de:["Nur Export. Der Diagnosesensor stellt lokale Daten bereit. Kein EMHASS-Plan verknüpft.",
+        "Die Verbindung vergleicht die geplante Leistung mit verfügbaren Messwerten. Ein Plan allein bestätigt keine Änderung.",
+        "Aktuelle Leistungsanforderung. Prüfe Freigabe und Gerätebestätigung in der Steuerung.",
+        "Keine aktuelle Leistungsanforderung für Comfort Trim."]
+  };
+
+  function exportNote(m) {
+    const id = m.ids.emhass, entity = id && m.hass?.states?.[id];
+    return entity?.state === "not_configured" && entity.attributes?.bridge_configured === false
+      && !entity.attributes.restored && !m.hass.entities?.[id]?.disabled_by
+      ? `<p class="note" data-em-export>EMHASS · ${(exchange[m.lang] || exchange.en)[0]}</p>` : "";
+  }
+
   function emhassView(m) {
     const b = m.emhass, t = m.T.em, fmt = (v, unit = " kWh") =>
       Number.isFinite(v) ? v.toLocaleString(m.lang, {maximumFractionDigits: 3}) + unit : "—";
@@ -358,7 +388,9 @@
     }
     const signal = b.feedback;
     const asking = Number.isFinite(m.emhassFeedbackExpiry);
-    const direction = asking ? signal.step : 0;
+    const direction = asking && !broken && !drift ? signal.step : 0;
+    const words = exchange[m.lang] || exchange.en;
+    const effect = broken || drift ? "" : `<p data-em-effect>${words[1]} ${words[direction === 1 || direction === -1 ? 2 : 3]}</p>`;
     const feedback = signal ? `<div class="em-feedback"><div class="em-head"><b>${t.feedback}</b>
       <strong>${asking ? fmt(signal.watts," W") : "—"}</strong></div>
       <small>${direction === 1 ? t.increase : direction === -1 ? t.decrease : t.steady}</small></div>` : "";
@@ -388,7 +420,7 @@
     const history = b.reference_slots > 0 ? `<h3>${t.history}</h3>
       <div class="em-head"><span>${t.diff} · ${fmt(b.reference_slots,"")} ${t.slots}</span><b>${signed(b.reference_delta_kwh)}</b></div>
       <small>${t.explain}</small>` : "";
-    return `<section class="em-section">${head}${upcoming()}${feedback}${forecast}
+    return `<section class="em-section">${head}${effect}${upcoming()}${feedback}${forecast}
       ${graph || !hint ? `<h3>${t.title}</h3>${totals}${graph ? coverage : ""}${series}
       ${history}<h3>${t.study}</h3><div class="em-grid">${money}</div>` : ""}
       <div class="em-footer">${setup}<a href="https://github.com/elRadix/daikin_cycle_ml/blob/beta/docs/EMHASS_BRIDGE.md" target="_blank" rel="noopener noreferrer">${t.guide}</a></div></section>`;
@@ -410,7 +442,7 @@
     else if (m.tab === "savings") h += m.sv ? P.views.renderSavings(m) : savingsTable(m);
     else if (m.tab === "advice") h += P.views.renderAdvice(m);
     else if (m.tab === "control") h += P.control.render(m);
-    else h += P.settings.render(m) + P.control.diagnostics(m);
+    else h += P.settings.render(m) + exportNote(m) + P.control.diagnostics(m);
     if (["today", "plan"].includes(m.tab)) {
       if (m.powerLimitBlocked) h += `<div class="note warn" data-power-limit-warning>${esc(T.powerLimitWarning)}</div>`;
       const info = inputFreshness(m) + (m.heatingSchedule

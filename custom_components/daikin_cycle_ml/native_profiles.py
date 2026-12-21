@@ -28,6 +28,9 @@ GUARD = "learning_phase_guard"
 CURVE = "p1p2_curve_sync"
 ROOM = "room_temp_climate_start_stop"
 MILD = "mild_weather_turnover_guard"
+SCHEDULE = "quiet_hours"
+# A native-only profile. Reuse the pinned selector schema, never an automation or a mandate.
+CATALOG[SCHEDULE] = CATALOG[MILD]
 HOT = "smart_hot_water"
 SUN = "solar_boost"
 PRICE = "cheap_hours_preheat"
@@ -129,7 +132,7 @@ def sources(hass: HomeAssistant, journal: Journal, cycle: State, items: tuple[Fe
         if names and (len(names) != 1 or not copy or copy.digest != CATALOG[name]):
             reason = "ambiguous_or_unverified"
         refs: list[Any] = []
-        if name in (PRICE, HOT, SUN, ROOM, MILD, TRIM):
+        if name in (PRICE, HOT, SUN, ROOM, MILD, SCHEDULE, TRIM):
             roles = ({"lwt_offset", "room_climate", "lwt_target", "write_budget", "heat_pump_switch",
                       "quiet_mode", "power_limit"} if name != HOT else {"write_budget"})
             if name in (HOT, SUN):
@@ -172,6 +175,8 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
         for key in ("house_settings", "follow_room_setpoint", "follow_advice"):
             if key in values:
                 values[key] = False
+    if name == SCHEDULE:
+        values.update(quiet_hours="22:00-06:00", method="quiet_mode")
     return {"mode": "advise" if item and item.enabled and dict(item.inputs).get("run_mode") == "advise"
             else "off", "values": values}
 
@@ -185,10 +190,12 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
         # Validate all existing controls against the corresponding pinned schema.
         # The additional mandate exists only for a newly enrolled native profile.
         values = {**values, "strategy": "extra" if strategy == "learned" else "move"}
-    if name == MILD and not source.copy and type(values) is dict:
+    if name in (MILD, SCHEDULE) and not source.copy and type(values) is dict:
         values = values.copy()
         schedule = values.pop(QUIET.name, "off")
-        require(schedule == "off" or hours(schedule) is not None, "invalid_preferences")
+        require(hours(schedule) is not None or (name == MILD and schedule == "off"), "invalid_preferences")
+        if name == SCHEDULE:
+            require(values.get("method") == "quiet_mode", "invalid_preferences")
     require((settings["mode"] in ("off", "advise") or
              (not source.copy and (settings["mode"] == "act" or
                                    (settings["mode"] == "ask" and name != GUARD))))
@@ -201,7 +208,7 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
     if name == CURVE and not copy:
         inputs["reset_offset"] = False
     result = validated(source.entry, copy.instance if copy else f"{domain}.native_{name}",
-                       f"daikin_cycle_ml/{name}.yaml", CATALOG[name], settings["mode"] != "off", inputs)
+                       f"daikin_cycle_ml/{_ARTIFACTS[CATALOG[name]][1]}.yaml", CATALOG[name], settings["mode"] != "off", inputs)
     if result is None or (name == CURVE and values["low_amb_lwt"] < values["high_amb_lwt"]):
         raise ValueError("Invalid native settings")
     associated = result.associate(source.entry, "main", frozenset(result.references))
@@ -210,7 +217,7 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
         flag = "learned_water" if strategy == "learned" else "learned_timing"
         return replace(associated, inputs=(*associated.inputs, (flag, True)))
     if schedule != "off":
-        return replace(associated, inputs=(*associated.inputs, (QUIET.name, schedule)))
+        return replace(associated, feature=name, inputs=(*associated.inputs, (QUIET.name, schedule)))
     return associated
 
 
@@ -220,6 +227,30 @@ def initial(name: str, src: Source) -> dict[str, Any]:
         "version": item.version, "digest": item.digest, "enabled": item.enabled, "config": src.original,
         "instance": item.instance, "explicit": sorted(item.explicit), "inputs": dict(item.inputs)}
     return {"scope": src.scope, "binding": src.binding, "original": original, "current": defaults(name, src), "previous": None}
+
+
+def split_schedule(records: dict[str, Any], found: dict[str, Source]) -> bool:
+    """Move an old standalone schedule only after its original owner has stopped.
+
+    Preserve the audited revision. A new profile always needs its own review,
+    observation period and explicit authorization, even on the same selector.
+    """
+    prior = records.get(MILD)
+    if (not prior or prior["original"] or prior.get("permit") or SCHEDULE in records
+            or SCHEDULE not in found or MILD not in found or found[MILD].reason
+            or prior["scope"] != found[MILD].scope):
+        return False
+    old = prior["current"]
+    values = old["values"]
+    if not hours(values.get(QUIET.name)):
+        return False
+    src = found[SCHEDULE]
+    setting = {"values": dict(values, method="quiet_mode"), "mode": "off" if old["mode"] == "off" else "advise"}
+    materialize(SCHEDULE, src, setting)
+    records[SCHEDULE] = dict(initial(SCHEDULE, src), current=setting, sensor=src.sensor)
+    prior["current"] = {"values": {k: v for k, v in values.items() if k != QUIET.name}, "mode": "off"}
+    prior["previous"] = None
+    return True
 
 
 def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]) -> dict[str, Any]:
@@ -248,6 +279,7 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                     saved["binding"] = src.binding
                     changed = True
                 require(saved["binding"] == src.binding, "binding_changed")
+        changed = split_schedule(records, found) or changed
         action = request.get("action")
         if action in ("authorize_function", "stop_function"):
             key = request["feature"]
@@ -272,6 +304,8 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                 del record["permit"]
                 record["current"]["mode"] = "advise"
                 changed = True
+        if action == "stop_function":
+            changed = split_schedule(records, found) or changed
         if action in ("save_profile", "undo_profile", "reset_profile"):
             key = request.get("feature", "")
             require(key in found and request.get("revision") == data["revision"] and not changed,
@@ -290,6 +324,8 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                 setting = (record["previous"] if action == "undo_profile" else
                            {"mode": request.get("mode"), "values": request.get("values")})
                 require(setting is not None, "no_previous_settings")
+                require(key != MILD or not isinstance(setting["values"], dict)
+                        or setting["values"].get(QUIET.name, "off") == "off", "invalid_preferences")
                 materialize(key, src, setting)
                 record["previous"], record["current"] = record["current"], setting
                 record["sensor"] = src.sensor
@@ -329,9 +365,9 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
         if name == HOT and not source.copy:
             spec = rows[name]["fields"]["strategy"]
             spec["choices"] = (*spec["choices"], "learned", "learned_timing")
-        if name == MILD and not source.copy:
+        if name == SCHEDULE or (name == MILD and hours(current["values"].get(QUIET.name))):
             rows[name]["fields"][QUIET.name] = asdict(QUIET)
-            rows[name]["values"] = {QUIET.name: QUIET.default, **current["values"]}
+            rows[name]["values"] = {QUIET.name: current["values"][QUIET.name], **current["values"]}
     return {"revision": data["revision"], "profiles": rows}, tuple(enabled)
 
 

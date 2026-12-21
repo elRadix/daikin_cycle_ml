@@ -7,7 +7,7 @@ import sys
 import pytest
 
 
-@pytest.mark.parametrize("kind", ["pass", "runtime skip", "collection skip", "missing fresh", "missing migration"])
+@pytest.mark.parametrize("kind", ["pass", "runtime skip", "collection skip", "missing fresh", "missing migration", "missing quiet"])
 def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
     tests = tmp_path / "tests"
     tests.mkdir()
@@ -15,6 +15,12 @@ def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
     runner = Path(__file__).with_name("run_nco_acceptance.py").read_text()
     (tests / "run_nco_acceptance.py").write_text(runner)
     (tests / "run_ha_native_matrix.py").write_text("import pytest\n")
+    quiet = ("quiet_hours", "p1p2", "quiet_mode")
+    native = [(str(i), "backend", "role") for i in range(12)]
+    native += [("price", str(i), "offset") for i in range(3)] + [quiet]
+    loss = [(*route, failure) for route in native for failure in ("sending", "returning")]
+    if kind != "missing quiet":
+        loss.append((*quiet, None))
     (tests / "test_1355_routes.py").write_text(
         "import pytest\n"
         "ROOM, PRICE = 'room', 'price'\n"
@@ -25,12 +31,16 @@ def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
         "@pytest.mark.parametrize('mode', ['ask', 'act'])\n"
         "@pytest.mark.parametrize('timeout', [None, 'sending', 'returning', 'native'])\n"
         "def test_route(name, backend, role, mode, timeout): pass\n"
+        f"@pytest.mark.parametrize('name,backend,role,timeout', {loss!r})\n"
+        "@pytest.mark.parametrize('mode', ['ask', 'act'])\n"
+        "def test_native_feedback(name, backend, role, timeout, mode): pass\n"
     )
     # Keep the fake collection independent of the runner's required-case logic.
     cases = [(str(i), "backend", "role", "none") for i in range(12)]
     cases.extend(("price", str(i), "offset", rate) for i in range(3) for rate in ("fixed", "dynamic"))
     if kind == "missing fresh":
         cases.pop()
+    cases.append((*quiet, "none"))
     (tests / "test_1355_fresh.py").write_text(
         "import pytest\n"
         f"@pytest.mark.parametrize('name,backend,role,tariff', {cases!r})\n"
@@ -65,6 +75,7 @@ def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
     for name in ("1086_live_routes", "1086_device_reports", "upgrade_takeover", "imported_recovery"):
         (tests / f"test_{name}.py").write_text("def test_case(): pass\n")
     probe = {
+        "missing quiet": "def test_probe(): pass\n",
         "missing migration": "def test_probe(): pass\n",
         "missing fresh": "def test_probe(): pass\n",
         "pass": "def test_probe(): pass\n",
@@ -85,13 +96,16 @@ def test_acceptance_rejects_skipped_scenarios(tmp_path, kind):
         assert result.returncode == 1, result.stdout[-3000:] + result.stderr
         assert "Incomplete fresh acceptance [('price', '2', 'offset', 'dynamic')]" in result.stdout
         return
-    assert "Fresh simulations 24 cases" in result.stdout, result.stdout[-3000:] + result.stderr
+    assert "Fresh simulations 25 cases" in result.stdout, result.stdout[-3000:] + result.stderr
     if kind == "missing migration":
         assert result.returncode == 1, result.stdout[-3000:] + result.stderr
         assert "Incomplete migration acceptance [('learning_phase_guard', 'ha', 'pause')]" in result.stdout
         return
     assert "Migration simulations 22 cases" in result.stdout
-    assert "144 route cases" in result.stdout, result.stdout[-3000:] + result.stderr
+    if kind == "missing quiet":
+        assert result.returncode == 1 and "Missing route scenarios" in result.stdout and "quiet_hours" in result.stdout
+        return
+    assert "210 route cases" in result.stdout, result.stdout[-3000:] + result.stderr
     if kind == "pass":
         assert result.returncode == 0 and "Incomplete acceptance" not in result.stdout
     else:

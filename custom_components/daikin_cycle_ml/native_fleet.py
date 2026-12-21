@@ -23,7 +23,7 @@ from .native_actions import Change, Conditions, ORDER, plan, supported
 from .native_archive import recover
 from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
-from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, PRICE, ROOM
+from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, PRICE, ROOM, SCHEDULE
 from .native_provider import Blocked, require
 from .native_quiet import quiet_hold
 
@@ -199,7 +199,7 @@ def holding(journal: Journal) -> dict[str, bool]:
     return result
 
 
-def obligations(journal: Journal) -> dict[str, str]:
+def obligations(journal: Journal, details: dict[str, Any] | None = None) -> dict[str, str]:
     """Report durable obligations independently of installation telemetry or expired authority."""
     result = {}
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True)) as db:
@@ -211,6 +211,15 @@ def obligations(journal: Journal) -> dict[str, str]:
             checksum, payload = json.loads(raw)
             require(checksum == digest(payload), "journal_changed")
             state = State(**json.loads(payload))
+            if details is not None and state.changes:
+                # Private admin view only. Keep full program payloads and pending
+                # commands out of history. A dispatch is not confirmation.
+                details[name] = dict(sent=state.sent, until=state.until, returning=state.returning,
+                    steps=[dict(entity=step["entity"],
+                                before=step["before"] if isinstance(step["before"], (str, float, int)) else None,
+                                wanted=step["after"] if isinstance(step["after"], (str, float, int)) else None,
+                                confirmed=state.phase != "recovery" and i < state.count)
+                           for i, step in enumerate(state.changes)])
             # A timeout may leave a pending effect. A mismatch can leave changes.
             # Both require reconciliation before ordinary progress can resume.
             if state.phase == "recovery":
@@ -390,7 +399,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             dwell = prefs["min_off_minutes" if stopped else "min_on_minutes"]
             opposite = "consider_start" if stopped else "consider_stop"
             release = now - state.held_since >= dwell * 60 and room_advice(c.frame, (item,), now) == opposite
-        if name == MILD:
+        if name in (MILD, SCHEDULE):
             if "quiet_hours" in prefs:
                 release = release or not quiet_hold(prefs, c.frame, now)
             else:

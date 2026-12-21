@@ -213,10 +213,19 @@ async def test_emhass_planner(hass, monkeypatch):
     for lang in card.LANGS:
         case = out["cases"][lang]
         assert "emhass" in case["model"]["tabs"]
+        assert "data-em-effect" in case["html"]["emhass"]
         assert 'class="em-bars"' in case["html"]["emhass"] and "900 W" in case["html"]["emhass"]
     state["state"] = "unavailable"
     stale = card._node({"en": base})["cases"]["en"]["html"]["emhass"]
     assert "900 W" not in stale and "Connection broken" in stale and "⛓️‍💥" in stale
+    state.update(state="not_configured", attributes={"bridge_configured": False, "status": "partial"})
+    monkeypatch.setattr(card, "TABS", ["settings"])
+    export = card._node({"en": base})["cases"]["en"]
+    assert "emhass" not in export["model"]["tabs"]
+    assert "Export only" in export["html"]["settings"] and "900 W" not in export["html"]["settings"]
+    state["attributes"]["restored"] = True
+    assert "Export only" not in card._node({"en": base})["cases"]["en"]["html"]["settings"]
+
 
 
 async def test_conflicting_interval_stays_excluded(hass, freezer, monkeypatch):

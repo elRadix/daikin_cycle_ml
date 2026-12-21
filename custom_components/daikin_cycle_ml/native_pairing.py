@@ -169,6 +169,80 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
             "origin": list(origin), "status": "needs_physical_confirmation", "can_write": False}
 
 
+def _matches(row: er.RegistryEntry, backend: str, operation: str) -> bool:
+    """Filter the registry by the operation before displaying any choices."""
+    platform, domain, role = _OPERATIONS[backend, operation]
+    if row.disabled_by or row.platform != platform or row.domain != domain:
+        return False
+    if backend == "p1p2":
+        return bool(native_p1p2._TARGET.fullmatch(row.unique_id))
+    if backend == "onecta":
+        return role == "performance" or row.translation_key == "leaving_water_offset"
+    pattern = _ESP_LWT if operation == "heating_target" else _ESP_DHW
+    return bool(pattern.search(row.entity_id))
+
+
+def _preview_reason(reason: str, state: Any, age: float | None) -> str:
+    """Only refine evidence failures. A different failure keeps its own cause."""
+    if reason in ("untrusted_feedback", "feedback_stale_or_untrusted"):
+        if not state or state.state in ("unknown", "unavailable"):
+            return "unavailable"
+        if age is not None and age > 120:
+            return "stale"
+        return "untrusted"
+    if reason in ("unverified_main_zone", "ambiguous_ram_target", "ambiguous_tank", "bridge_mapping"):
+        return "zone"
+    if reason in ("another_installation_uses_route", "competing_owner"):
+        return "owner"
+    if "budget" in reason:
+        return "budget"
+    return {"feedback_disagrees": "mismatch", "target_offline": "unavailable",
+            "unsupported_operation": "unsupported", "missing": "missing", "ambiguous": "ambiguous",
+            "": "review"}.get(reason, "unverified")
+
+
+def _check_owner(hass: HomeAssistant, entry: Any, route: dict[str, Any], data: dict[str, Any]) -> None:
+    """Preview uses cached reviews. Confirmation repeats the check under lock."""
+    # A removed DCM installation no longer owns a read-only review.
+    # Keep disabled/reconfigured entries reserved until explicitly unlinked.
+    installations = {other.entry_id for other in hass.config_entries.async_entries(DOMAIN)}
+    require(not any(
+        bool(_devices(choice) & _devices(route))
+        for other, choices in data.items() if other != entry.entry_id and other in installations
+        for choice in choices.values()), "another_installation_uses_route")
+
+
+def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[str, Any]]:
+    """Read-only admin preview. No tokens, claims, consent or persistent state."""
+    backend, operation = route.split("-", 1)
+    rows = []
+    for row in er.async_get(hass).entities.values():
+        if not _matches(row, backend, operation):
+            continue
+        target = row.entity_id
+        siblings = _candidates(hass, row, backend, operation)
+        sensor = siblings[0] if len(siblings) == 1 else ""
+        state = hass.states.get(sensor) if sensor else None
+        age = time.time() - state.last_reported.timestamp() if state else None
+        reason = "ambiguous" if siblings else "missing"
+        selectable = False
+        if sensor:
+            try:
+                pair = _snapshot(hass, entry, dict(backend=backend, operation=operation,
+                                                   target=target, feedback=sensor))
+                _check_owner(hass, entry, pair, _review(hass).saved or {})
+                # P1/P2 identity may be reviewed while waiting for fresh independent reports.
+                diag = pair.get("diagnostic", {})
+                reason = next(iter(diag.get("blockers", ())), "")
+                age = diag.get("feedback_age_s", age)
+                selectable = True
+            except (ValueError, KeyError, TypeError, OverflowError) as err:
+                reason = str(err)
+        rows.append(dict(target=target, feedback=sensor, age=age, selectable=selectable,
+                         reason=_preview_reason(reason, state, age)))
+    return sorted(rows, key=lambda item: item["target"])
+
+
 def _trusted(hass: HomeAssistant, entity: str) -> Any:
     from .native_p1p2_receipts import trusted_state
 
@@ -279,13 +353,7 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
         else:
             pick = {field: request[field] for field in ("backend", "operation", "target", "feedback")}
             route = _snapshot(hass, entry, pick)
-            # A removed DCM installation no longer owns a read-only review.
-            # Keep disabled/reconfigured entries reserved until explicitly unlinked.
-            installations = {other.entry_id for other in hass.config_entries.async_entries(DOMAIN)}
-            require(not any(
-                bool(_devices(choice) & _devices(route))
-                for other, choices in data.items() if other != entry.entry_id and other in installations
-                for choice in choices.values()), "another_installation_uses_route")
+            _check_owner(hass, entry, route, data)
             if action == "review":
                 token = uuid4().hex
                 review.pending[user] = (entry.entry_id, route["binding"], now + 300, token)

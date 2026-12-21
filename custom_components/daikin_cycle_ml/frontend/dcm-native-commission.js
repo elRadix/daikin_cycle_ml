@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.4.2";
+  const CARD_VERSION = "1.6.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -238,14 +238,14 @@
       "Vorschau der eingestellten Spanne", "Standard", "Einstellung gespeichert", "Festes Raumziel"],
   };
   const names = {
-    en: ["Room start/stop", "Mild weather protection", "Hot water", "Solar surplus", "Preheat on tariff", "Learning guard", "Heating curve"],
-    nl: ["Kamerregeling start/stop", "Pendelbeperking", "Slim warm water", "Zonneoverschot", "Voorverwarmen op tarief", "Bewaking leerfase", "Stooklijn synchroniseren"],
-    fr: ["Marche/arrêt par température", "Protection mi-saison", "Eau chaude", "Surplus solaire", "Préchauffage selon le tarif", "Protection pendant l’apprentissage", "Courbe de chauffe"],
-    it: ["Avvio/arresto per temperatura", "Protezione clima mite", "Acqua calda", "Surplus solare", "Preriscaldamento per tariffa", "Protezione apprendimento", "Curva climatica"],
-    de: ["Start/Stopp nach Temperatur", "Schutz bei mildem Wetter", "Warmwasser", "Solarüberschuss", "Vorheizen nach Tarif", "Lernschutz", "Heizkurve"],
+    en: ["Room start/stop", "Mild weather protection", "Hot water", "Solar surplus", "Preheat on tariff", "Learning guard", "Heating curve", "Quiet Hours"],
+    nl: ["Kamerregeling start/stop", "Pendelbeperking", "Slim warm water", "Zonneoverschot", "Voorverwarmen op tarief", "Bewaking leerfase", "Stooklijn synchroniseren", "Stille uren"],
+    fr: ["Marche/arrêt par température", "Protection mi-saison", "Eau chaude", "Surplus solaire", "Préchauffage selon le tarif", "Protection pendant l’apprentissage", "Courbe de chauffe", "Heures silencieuses"],
+    it: ["Avvio/arresto per temperatura", "Protezione clima mite", "Acqua calda", "Surplus solare", "Preriscaldamento per tariffa", "Protezione apprendimento", "Curva climatica", "Ore silenziose"],
+    de: ["Start/Stopp nach Temperatur", "Schutz bei mildem Wetter", "Warmwasser", "Solarüberschuss", "Vorheizen nach Tarif", "Lernschutz", "Heizkurve", "Ruhezeiten"],
   };
   const list = ["room_temp_climate_start_stop", "mild_weather_turnover_guard", "smart_hot_water", "solar_boost",
-    "cheap_hours_preheat", "learning_phase_guard", "p1p2_curve_sync"];
+    "cheap_hours_preheat", "learning_phase_guard", "p1p2_curve_sync", "quiet_hours"];
   const everyday = ["setpoint", "hysteresis", "turnover_fallback", "min_hold_minutes", "strategy", "boost_k",
     "max_room_c", "offset_up_k", "battery_first_soc", "peak_limit_kw", "import_tolerance_kw", "room_up_k",
     "low_amb", "high_amb", "low_amb_lwt", "high_amb_lwt"];
@@ -523,13 +523,107 @@
         status.className = "pf-toolbar";
         add(status, "small", text[20] + " · " + (modeName(row.effective)));
         add(status, "small", row.source === "imported" ? text[4] : row.eligibility === "verified_settings" ? text[24] : text[23]);
-        if (this.view.ownership) {
+        if (isTrim && this.view.ownership) {
           const owner = this.view.ownership;
           add(card, "span", name(trim) + " · " + (owner === "unclaimed" ? w[12] : display(owner)));
         }
         if (row.eligibility && !row.reason)
           add(card, "span", row.eligibility === "verified_settings" ? w[10] : w[11]);
         if (row.reason) add(card, "span", display(row.reason));
+        // The inventory is returned only by the authenticated administrative profile read.
+        const labels = window.DaikinPlannerCardParts?.control?.routes;
+        const guide = labels?.[language] || labels?.en;
+        const schedule = feature === "quiet_hours";
+        const tips = window.DaikinPlannerCardParts?.control?.functionHelp?.(
+          language,feature,row.function?.state || row.reason,this.view.phases?.[feature],row.stopping,row.function,this.ha.config?.time_zone);
+        if (tips && guide) {
+          const note = add(card,"div");
+          note.dataset.functionGuide = feature;
+          if (!isTrim) {
+            add(note,"strong",row.enrolled && ["act","ask"].includes(row.effective) ? tips.owner : tips.unknown);
+            if (l) add(note,"div",l[10]+" "+modeName(row.mode)+" · "+text[20]+" "+modeName(row.effective));
+          }
+          add(note,"div",tips.hint);
+          if (tips.next) add(note,"div",tips.next).setAttribute("role","status");
+          if (tips.learning.length) {
+            const progress = add(note,"details");
+            add(progress,"summary",tips.learning[0]);
+            for (const line of tips.learning.slice(1)) add(progress,"div",line);
+          }
+          const adjustment = this.view.adjustments?.[feature];
+          if (adjustment?.steps?.length && this.ha.user?.is_admin) {
+            const pending = add(note,"div");
+            pending.dataset.functionReturn = feature;
+            pending.setAttribute("role","status");
+            for (const step of adjustment.steps) {
+              add(pending,"strong",this.friendly(step.entity));
+              add(pending,"div",guide.before+" · "+(step.before ?? "—")+" / "+guide.wanted+" · "+(step.wanted ?? "—"));
+              add(pending,"div",guide.confirmed+" · "+(step.confirmed ? (step.wanted ?? guide.ok) : guide.pending));
+              const time = adjustment.until > 0 && !adjustment.returning ? " · "+this.clock(adjustment.until,language) : "";
+              add(pending,"div",guide.restore+" · "+(step.before ?? "—")+time);
+            }
+          }
+        }
+        if (guide && this.view.connections && this.ha.user?.is_admin) {
+          const links = add(card,"details");
+          links.dataset.connectionReview = "";
+          add(links,"summary",guide.routes);
+          add(links,"p",guide.caution);
+          const ops = {
+            "p1p2-heating_offset":["P1/P2",guide.offset], "onecta-heating_offset":["Onecta",guide.offset],
+            "onecta-hot_water_boost":["Onecta",guide.water], "espaltherma_v2-heating_target":["ESPAltherma v2",guide.heat],
+            "espaltherma_v2-hot_water_target":["ESPAltherma v2",guide.water]
+          };
+          const boost = feature === "solar_boost" || feature === "cheap_hours_preheat";
+          const curve = feature === "p1p2_curve_sync";
+          const hot = feature === "smart_hot_water";
+          const move = hot && row.values?.strategy === "move";
+          let count = 0;
+          for (const [key,[adapter,operation]] of Object.entries(ops)) {
+            // A RAM target and an offset are different operations. Only
+            // Comfort Trim can use a separate ESPAltherma heating target.
+            if (key.includes("hot_water") ? !hot || move
+                : key.endsWith("heating_target") ? !isTrim : !isTrim && !boost) continue;
+            for (const candidate of this.view.connections[key] || []) {
+              count++;
+              const section = add(links,"p");
+              add(section,"strong",adapter+" · "+operation);
+              add(section,"div",this.friendly(candidate.target));
+              if (candidate.feedback) {
+                const state = this.ha.states[candidate.feedback];
+                const value = state && Number.isFinite(Number(state.state)) ? state.state+" "+(state.attributes?.unit_of_measurement || "") : "—";
+                const age = Number.isFinite(candidate.age) ? " · "+candidate.age.toFixed(1)+" s" : "";
+                add(section,"div",this.friendly(candidate.feedback)+" · "+value+age);
+              }
+              add(section,"small",guide[candidate.reason] || guide.unknown);
+            }
+          }
+          for (const [adapter,roles] of Object.entries(this.view.controls || {})) {
+            const scope = {"onecta":"Onecta","p1p2":"P1/P2","espaltherma_v2":"ESPAltherma v2"}[adapter];
+            if (!scope) continue;
+            const relevant = feature === "mild_weather_turnover_guard" || schedule ? (adapter === "p1p2" ? ["quiet_mode"] : [])
+              : feature === "room_temp_climate_start_stop" ? ["room_climate"]
+              : boost ? ["lwt_offset",...(adapter === "onecta" ? ["room_climate"] : [])]
+              : isTrim ? ["lwt_offset","lwt_target"]
+              : hot && !move ? ["dhw","dhw_boost","dhw_target"]
+              : curve && adapter === "p1p2" ? ["curve_1_00","curve_1_01","curve_1_02","curve_1_03"] : [];
+            const shown = Object.entries(this.view.connections)
+              .filter(([id]) => id.startsWith(adapter+"-"))
+              .flatMap(([,items]) => items.map(item => item.target));
+            for (const key of relevant) {
+              if (typeof roles?.[key] !== "string" || !roles[key] || shown.includes(roles[key])) continue;
+              const title = key === "quiet_mode" ? guide.quiet : hot ? guide.water : curve ? name(feature)
+                : key === "lwt_offset" ? guide.offset : key === "lwt_target" ? guide.heat : guide.room;
+              add(links,"p",scope+" · "+title+" · "+this.friendly(roles[key])+" · "+guide.unverified);
+              count++;
+            }
+          }
+          if (!count && !guard) add(links,"p",move ? guide.schedule : guide.no_control);
+          const link = add(links,"a",guide.open);
+          link.style.color = "var(--primary-color,#057bac)";
+          link.href = "/config/integrations/integration/daikin_cycle_ml";
+          if (isTrim && this.view.versions?.[feature] === "1.5.3") add(card,"p",guide.legacy);
+        }
         const form = add(card, "form");
         form.dataset.profileForm = "";
         form.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:10px";
@@ -600,10 +694,11 @@
         add(more, "summary", text[10]);
         if (isTrim) add(more, "p", text[11]);
         const inputs = {}, entries = Object.entries(row.fields || {});
+        if (schedule) entries.sort(([a],[b]) => Number(b === "quiet_hours") - Number(a === "quiet_hours"));
         const trimLabels = {target_temp: text[25], deadband: text[8], min_offset: text[12],
           max_offset: text[13], min_lwt: text[14], max_lwt: text[15], cooldown_hours: text[16]};
         const comfort = new Set(["target_temp", "follow_room_setpoint", "deadband"]);
-        const primary = new Set([...everyday, "target_temp", "room_hysteresis", "min_room_c", "target_c",
+        const primary = new Set([...everyday, "quiet_hours", "target_temp", "room_hysteresis", "min_room_c", "target_c",
           "dhw_target_c", "min_surplus_w", "price_threshold"]);
         const wrappers = {};
         for (const [k,spec] of entries) {
@@ -612,16 +707,19 @@
           const label = add(home, "label");
           label.className = "pf-row";
           wrappers[k] = label;
+          if (schedule && (["method","power_normal","power_cutoff"].includes(k)
+            || (["forecast_hold","house_settings"].includes(k) && !row.values[k]))) label.style.display = "none";
           const quiet = {en:"Quiet hours",nl:"Stille uren",fr:"Heures silencieuses",it:"Ore silenziose",
           de:"Ruhezeiten"};
-          const fieldName = k === "quiet_hours" ? (quiet[language] || quiet.en) + " · 22:00-06:00 / off" : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
+          const fieldName = k === "quiet_hours" ? (quiet[language] || quiet.en) + (schedule ? " · HH:MM-HH:MM" : " · 22:00-06:00 / off") : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
           const title = add(label, "span", fieldName + (unit ? " (" + unit + ")" : ""));
           if (isTrim && k === "deadband") add(title, "small", text[9]).style.display = "block";
           const control = inputs[k] = field(spec.choices.length ? "select" : "input", "", label);
           control.dataset.preference = k;
           if (k === "quiet_hours") {
-            control.pattern = "off|([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]";
+            control.pattern = (schedule ? "" : "off|") + "([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]";
             control.placeholder = "22:00-06:00";
+            if (schedule) control.pattern = "(?!([0-9]{2}:[0-9]{2})-\\1$)" + control.pattern;
           }
           const timing = {
             en: "Learned timing · move Onecta block later",

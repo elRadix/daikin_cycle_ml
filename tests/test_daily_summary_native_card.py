@@ -543,3 +543,17 @@ def test_unobserved_or_invalid_counts_are_not_promoted_from_run_flags(value):
     out = _run({"legacy": case})["cases"]["legacy"]
     assert out["stats"]["defrosts"] == 0
     assert out["stats"]["defrost_known"] is False
+
+
+def test_findings_use_observed_values_and_never_combine_counts():
+    cases = {}
+    for lang in ("en", "nl", "fr", "it", "de"):
+        case = _defrost_case(lang, "0", {"native_count": 0, "computed_count": 3})
+        for role, value in (("runtime_buh_today", "600"), ("quality_today", "27"), ("cycles_today", "4")):
+            eid = next(e for e, item in case["entities"].items() if item["translation_key"] == role)
+            case["states"][eid].update(state=value, attributes={})
+        cases[lang] = case
+    for result in _run(cases)["cases"].values():
+        html = result["html"]["today"]
+        assert html.count("data-daily-finding") == 3
+        assert "0 / 3" in html and "undefined" not in html

@@ -11,6 +11,37 @@ before resuming. Legacy recovery has its own check.
 
 **[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
 
+[Upgrading Comfort Trim, reviewing feedback and reading the 14-day counter](../../../docs/CONTROL.md#i-upgraded-comfort-trim-and-the-old-automation-is-disabled)
+
+<details>
+<summary>Upgrade and recovery examples</summary>
+
+Administrators can check the age of the independent report in Control and in the local support preview. An unknown age stays blank in Control and appears as `null` in the preview. The time of a command cannot replace the report time.
+
+Open a function to check which control and independent reading it needs.
+**Review or stop** opens an active profile. Keep the original value handy
+until the device confirms the return. Quiet Hours uses Home Assistant local
+time and requires its own permission. See the [adapter table](../../../docs/roadmap/NC_CAPABILITY_MATRIX.md#profile-and-gateway-coverage).
+
+![Nine functions with separate mode and next steps](../../../docs/images/control/guide/en-functions.png)
+![Quiet Hours on a phone with an unverified P1/P2 connection](../../../docs/images/control/guide/en-quiet-hours.png)
+
+Capture new screenshots in English. Test each supported language separately.
+These examples use synthetic data. Light views show an administrator,
+dark views show a read-only user.
+
+| English phone | English phone · dark |
+|---|---|
+| ![Phone admin](../../../docs/images/control/guide/en-360-light.png) | ![Phone read only](../../../docs/images/control/guide/en-360-dark.png) |
+
+![Stopping automatic control during a pending return](../../../docs/images/control/guide/en-360-return.png)
+
+![Desktop administrator](../../../docs/images/control/guide/en-1040-light.png)
+![Desktop read only](../../../docs/images/control/guide/en-1040-dark.png)
+![Reviewing a missing independent sensor](../../../docs/images/control/guide/connections.png)
+
+</details>
+
 ## Installation
 
 1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.
