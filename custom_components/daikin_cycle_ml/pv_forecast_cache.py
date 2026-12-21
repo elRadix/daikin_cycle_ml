@@ -7,6 +7,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from itertools import pairwise
 from typing import Any
 
 import aiosqlite
@@ -17,7 +18,7 @@ from .energy_setup import async_solar_forecast_by_entry
 
 _LOGGER = logging.getLogger(__name__)
 KEY = "planner_pv_forecast_v1"
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 SCOPE_UNAVAILABLE = {"status": "unavailable", "reason": "forecast_scope_ambiguous"}
 HOUR = 3600.0
 
@@ -55,11 +56,10 @@ def _finite(v: Any) -> float | None:
     return float(v) if math.isfinite(v) else None
 
 
-def _bucket_between(rows: Mapping[str, Any], first: float, end: float) -> dict[float, float]:
-    # Infer the grid from the whole payload, not just the requested
-    # range. A missing half-hour must not turn a mixed feed into hourly.
-    points: dict[float, float] = {}
-    cadence = int(HOUR)
+def _provider_slots(rows: Mapping[str, Any]) -> tuple[dict[float, float | None], int]:
+    # Provider spacing is independent of the receiving bucket's phase.
+    # Include invalid-value timestamps in the grid, but never in coverage.
+    points: dict[float, float | None] = {}
     for iso, value in rows.items():
         if not isinstance(iso, str):
             continue
@@ -69,16 +69,33 @@ def _bucket_between(rows: Mapping[str, Any], first: float, end: float) -> dict[f
             continue
         if stamp.tzinfo is None or not (ts := stamp.timestamp()).is_integer():
             continue
-        cadence = math.gcd(cadence, int((ts - first) % HOUR))
         v = _finite(value)
-        if v is not None and v >= 0 and first <= ts < end:
-            points[ts] = v  # equivalent offsets name the same interval
-    buckets: dict[float, list[float]] = {}
+        points[ts] = v if v is not None and v >= 0 else None
+
+    cadence = int(HOUR)
+    for left, right in pairwise(sorted(points)):
+        cadence = math.gcd(cadence, int(right - left))
+
+    return points, cadence
+
+
+def _bucket_between(rows: Mapping[str, Any], first: float, end: float) -> dict[float, float]:
+    points, cadence = _provider_slots(rows)
+    # Each provider slot contributes only the share overlapping this hour.
+    # A missing slot is never zero, even when the hole crosses a boundary.
+    buckets: dict[float, tuple[float, float]] = {}
     for ts, value in points.items():
-        start = first + ((ts - first) // HOUR) * HOUR
-        buckets.setdefault(start, []).append(value)
-    needed = int(HOUR) // cadence
-    return {start: sum(values) for start, values in buckets.items() if len(values) == needed}
+        start, stop = max(ts, first), min(ts + cadence, end)
+        if value is None or start >= stop:
+            continue
+        boundary = first + ((start - first) // HOUR) * HOUR
+        while start < stop:
+            part = min(stop, boundary + HOUR) - start
+            covered, energy = buckets.get(boundary, (0.0, 0.0))
+            buckets[boundary] = covered + part, energy + value * (part / cadence)
+            start += part
+            boundary += HOUR
+    return {start: energy for start, (covered, energy) in buckets.items() if covered == HOUR}
 
 
 def _bucket(rows: Mapping[str, Any], hours: Sequence[float]) -> dict[float, float]:

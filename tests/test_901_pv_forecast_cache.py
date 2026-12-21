@@ -194,3 +194,26 @@ def test_expired_pv_slots_do_not_mark_a_recovered_provider_as_cached():
     past_only = pv._combine([{0.0: values[0.0]}], [{}], hours, H)
     assert past_only.watt_hours == {0.0: 80.0}
     assert past_only.status == {"status": "unavailable"}
+
+
+async def test_fractional_timezone_uses_full_provider_intervals(hass, monkeypatch):
+    add, feeds = _platform(hass, monkeypatch)
+    add("a")
+    add("b")
+    hours = day_hours(date(2026, 12, 22), ZoneInfo("Asia/Kathmandu"))
+    start = hours[0]
+    utc_hour = start // H * H
+    db = SimpleNamespace(async_get_model_state=AsyncMock(return_value=None), async_set_model_state=AsyncMock())
+    feeds["a"] = {"wh_hours": {42: 999, _iso(utc_hour): 0, _iso(utc_hour + H): 800,
+                              _iso(utc_hour + 2 * H): 400, _iso(utc_hour + 3 * H): 400}}
+    # The second source has an actual half-hour hole in the second UTC hour.
+    feeds["b"] = {"wh_hours": {_iso(utc_hour): 200, _iso(utc_hour + H / 2): 0,
+                              _iso(utc_hour + H): 400, _iso(utc_hour + 2 * H): 200,
+                              _iso(utc_hour + 2.5 * H): 200, _iso(utc_hour + 3 * H): 200}}
+    planner = await pv.async_read(hass, _coord(db, "a", "b"), hours, start)
+    assert planner.watt_hours == {hours[0]: 500, hours[2]: 800}
+    live = await pv.async_live_hourly(hass, ["a", "b"], {})
+    assert live == {utc_hour: 200, utc_hour + 2 * H: 800}
+    local_feed = {"wh_hours": {_iso(start): 400, _iso(start + H): 800, _iso(start + 2 * H): 0}}
+    feeds["a"] = local_feed
+    assert await pv.async_live_hourly(hass, ["a"], {}) == {utc_hour + H: 700, utc_hour + 2 * H: 200}

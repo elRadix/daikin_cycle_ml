@@ -320,6 +320,8 @@ from Planner and forecast-based Solar Boost. Measured solar production
 is unchanged. Distinct forecasts for independent meters are added only
 for hours complete across every source. Missing sub-hour readings are
 not zero when the provider's timestamps reveal a shorter interval.
+Provider intervals that straddle a displayed hour contribute only their
+overlapping share, and every displayed hour must have full coverage.
 After sunset, the rolling plan can show partial coverage from tomorrow
 even when today's forecast has ended. A successful fetch does not
 establish when a provider generated its model.
