@@ -8,7 +8,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.const import DOMAIN
-from custom_components.daikin_cycle_ml.native_pairing import CHOICES, COMMAND, KEY, administer
+from custom_components.daikin_cycle_ml.native_pairing import CHOICES, COMMAND, KEY, administer, review_candidates
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.planner_automation import async_register_planner_automation
 from homeassistant.exceptions import Unauthorized
@@ -120,6 +120,10 @@ async def test_mixed_or_reused_adapter_feedback_is_rejected(hass):
     second_source = _role(hass, foreign, "sensor", "other_altherma")
     second = MockConfigEntry(domain=DOMAIN, data={"source_type": "monolithic", "source_sensor": second_source})
     second.add_to_hass(hass)
+    preview, = review_candidates(hass, second, "onecta-heating_offset")
+    assert preview["reason"] == "owner" and not preview["selectable"]
+    own, = review_candidates(hass, entry, "onecta-heating_offset")
+    assert own["selectable"]
     with pytest.raises(Blocked, match="another_installation_uses_route"):
         await _choose(hass, second, pick)
     _role(hass, cloud, "number", "second_offset", "leaving_water_offset")

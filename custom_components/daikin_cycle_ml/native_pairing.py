@@ -201,6 +201,17 @@ def _preview_reason(reason: str, state: Any, age: float | None) -> str:
             "": "review"}.get(reason, "unverified")
 
 
+def _check_owner(hass: HomeAssistant, entry: Any, route: dict[str, Any], data: dict[str, Any]) -> None:
+    """Preview uses cached reviews. Confirmation repeats the check under lock."""
+    # A removed DCM installation no longer owns a read-only review.
+    # Keep disabled/reconfigured entries reserved until explicitly unlinked.
+    installations = {other.entry_id for other in hass.config_entries.async_entries(DOMAIN)}
+    require(not any(
+        bool(_devices(choice) & _devices(route))
+        for other, choices in data.items() if other != entry.entry_id and other in installations
+        for choice in choices.values()), "another_installation_uses_route")
+
+
 def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[str, Any]]:
     """Read-only admin preview. No tokens, claims, consent or persistent state."""
     backend, operation = route.split("-", 1)
@@ -219,6 +230,7 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
             try:
                 pair = _snapshot(hass, entry, dict(backend=backend, operation=operation,
                                                    target=target, feedback=sensor))
+                _check_owner(hass, entry, pair, _review(hass).saved or {})
                 # P1/P2 identity may be reviewed while waiting for fresh independent reports.
                 diag = pair.get("diagnostic", {})
                 reason = next(iter(diag.get("blockers", ())), "")
@@ -341,13 +353,7 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
         else:
             pick = {field: request[field] for field in ("backend", "operation", "target", "feedback")}
             route = _snapshot(hass, entry, pick)
-            # A removed DCM installation no longer owns a read-only review.
-            # Keep disabled/reconfigured entries reserved until explicitly unlinked.
-            installations = {other.entry_id for other in hass.config_entries.async_entries(DOMAIN)}
-            require(not any(
-                bool(_devices(choice) & _devices(route))
-                for other, choices in data.items() if other != entry.entry_id and other in installations
-                for choice in choices.values()), "another_installation_uses_route")
+            _check_owner(hass, entry, route, data)
             if action == "review":
                 token = uuid4().hex
                 review.pending[user] = (entry.entry_id, route["binding"], now + 300, token)
