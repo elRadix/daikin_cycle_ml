@@ -107,10 +107,13 @@ whether another controller is already in charge.
 | Allow automatic adjustments | **Act** | On eligible installations, DCM checks the result and requests a return when needed. |
 
 **Start with Advise.** Check **Control readiness** before enabling a function.
-[Request Act separately for each of the eight built-in functions](docs/CONTROL.md#automatic-control-by-function).
+[Request Act separately for each of the nine built-in functions](docs/CONTROL.md#automatic-control-by-function).
 No blueprint import is needed. Equipment changes require independent device
 feedback, a qualified route and explicit administrator authorization.
 If a function is blocked, check your heat pump’s own schedule.
+[Quiet Hours](docs/roadmap/NC_CAPABILITY_MATRIX.md#quiet-hours) has its own
+schedule, observation history and permission. It shares a selector with the
+mild-weather guard on eligible P1/P2 split hybrids. Choose one at a time.
 
 **Upgrading from v1?** Back up Home Assistant and check the local heating
 and hot-water schedules first. Legacy control can stop before a native

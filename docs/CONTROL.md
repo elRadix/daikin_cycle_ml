@@ -141,8 +141,13 @@ flowchart TD
     J -->|No| M["Block further commands and review locally"]
 ```
 
-Start in **Planner → Control** as a Home Assistant administrator. Pick one
-function, check its limits and save **Ask** or **Automatic**. This only requests control.
+Start in **Planner & Control → Control** as a Home Assistant administrator.
+The [function list](images/control/guide/en-functions.png) separates the
+requested mode from the effective mode. An unverified owner means the
+controller is unknown. Use **Technical details** or the advice counter
+to check the last decision and available evidence. Open **View settings**
+for the matching controls and feedback on this pump.
+Pick one function, check its limits and save **Ask** or **Automatic**. This only requests control.
 Refresh the profile to see the target and feedback. Confirm **Authorize
 automatic control** for that function once the checks pass. Comfort Trim has
 its own confirmation in the Control panel. No blueprint import is needed.
@@ -161,6 +166,7 @@ does not authorize Act. A verified return ends that one adjustment.
 | [Comfort Trim](#automatic-comfort-trim-on-a-new-installation) | Adjusts the heating offset or RAM water target | Fixed room target, limits and return budget |
 | Room start/stop | Toggles a paired heating climate control with minimum run and rest times | Main room sensor, fixed setpoint and frost protection |
 | Mild-weather guard | Enables quiet mode during turnover risk and restores it after the hold | P1/P2 quiet-mode support and exact on/off options |
+| [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 split hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
 | Smart hot water | Moves a supported Onecta schedule or runs a bounded boost | Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
 | Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
@@ -169,7 +175,7 @@ does not authorize Act. A verified return ends that one adjustment.
 
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
 Stock Home Assistant entities alone cannot authorize device writes. For room,
-mild weather, hot water, solar and prices, leave Automatic requested while DCM
+mild weather, Quiet Hours, hot water, solar and prices, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
 backtest and at least 14 days of observations, including a proposed adjustment
 whose direction persists 30–60 minutes later. A different route or settings
@@ -191,19 +197,26 @@ for tank and heating. Then enable Trim. Water requests take priority over new
 Trim changes. Wait for outstanding commands and returns to be confirmed.
 For other combinations stop Trim and verify any return before switching.
 Curve Sync, Solar Boost and price control exclude each other even if they
-use different names for the same heating demand. Room and mild-weather control exclude each other. Two functions
+use different names for the same heating demand. Room control, mild-weather protection and Quiet Hours exclude each other. Two functions
 cannot own the same target. If several routes match, resolve the ambiguity
 before continuing. Only enable functions supported by your actual equipment.
 
-**Scheduled quiet operation.** In the mild-weather profile on a supported
-P1/P2 quiet selector, set quiet hours to a local interval like `22:00-06:00`.
-Use `off` for the usual turnover policy. Choose auto or quiet mode and disable
-house settings and forecast hold for scheduling. The schedule uses the Home
-Assistant time zone, replaces the turnover trigger and respects minimum hold
-and comfort checks. Leave enough time for a complete hold. A return still
-requires confirmation.
+**Quiet Hours.** Select this separate profile and set the Home Assistant
+local interval, for example `22:00-06:00`. Choose **Off** to disable scheduling.
+The mild-weather guard responds to cycling risk instead. Stop it and verify
+the original selector value before requesting Quiet Hours. Neither room
+control nor another owner may claim that selector. Check the room target,
+outdoor threshold and minimum hold. The remaining window must fit the hold.
 
-**To stop**, open the function and select **Stop automatic control**.
+**Upgrading an existing schedule.** An enrolled schedule stays with its old
+owner until you stop it and the return is verified. Once safe, the local
+interval moves into Quiet Hours. Off stays Off. Other requests become advice.
+Review the schedule and qualify it again. The new profile inherits no permission.
+
+**To stop**, open **Review or stop** and select **Stop automatic control**.
+Compare the original and requested values. A pending confirmation means
+the device has yet to confirm the adjustment. Check the return target and
+any expected return time in the selected profile.
 Wait for confirmation of the original value before changing the profile.
 Missing feedback can keep a return pending. After a restart the journal
 retains outstanding commands. If a timeout or external change triggers

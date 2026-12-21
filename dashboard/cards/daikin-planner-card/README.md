@@ -18,6 +18,14 @@ before resuming. Legacy recovery has its own check.
 
 Administrators can check the age of the independent report in Control and in the local support preview. An unknown age stays blank in Control and appears as `null` in the preview. The time of a command cannot replace the report time.
 
+Open a function to check which control and independent reading it needs.
+**Review or stop** opens an active profile. Keep the original value handy
+until the device confirms the return. Quiet Hours uses Home Assistant local
+time and requires its own permission. See the [adapter table](../../../docs/roadmap/NC_CAPABILITY_MATRIX.md#profile-and-gateway-coverage).
+
+![Nine functions with separate mode and next steps](../../../docs/images/control/guide/en-functions.png)
+![Quiet Hours on a phone with an unverified P1/P2 connection](../../../docs/images/control/guide/en-quiet-hours.png)
+
 Capture new screenshots in English. Test each supported language separately.
 These examples use synthetic data. Light views show an administrator,
 dark views show a read-only user.

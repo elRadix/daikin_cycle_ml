@@ -91,6 +91,20 @@ separate ownership. P1/P2 and Onecta also require a verified device-enforced
 a tank command still needs confirmation or recovery. Both paths retain
 all nine gates. Container replay cannot qualify a physical installation.
 
+## Review each profile
+
+Open **Planner & Control → Control**. Each of the [nine profiles](../CONTROL.md#automatic-control-by-function)
+shows its effective mode and next check. Use the advice counter to review the
+observation period, the last valid sample and any reset. Completing that
+period never authorizes control. Curve Sync has separate point and budget
+checks. Learning Guard pauses new starts internally.
+
+For **Quiet Hours**, check local time, comfort limits and the independent
+P1/P2 selector reading. Stop any room or mild-weather controller first.
+[Review or stop](NC_CAPABILITY_MATRIX.md#quiet-hours) the current profile
+and wait for a verified return. A prior authorization cannot move to this
+profile. If the device is unsupported, leave the schedule off.
+
 ## Choose a control route on a multi-adapter installation
 
 You can keep more than one adapter for monitoring. Choose one writer for
