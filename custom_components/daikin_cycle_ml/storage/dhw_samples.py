@@ -3,8 +3,13 @@ is connected). Data migration v36 adds the table to existing databases;
 rows older than the cycle retention are pruned with the cycles."""
 from __future__ import annotations
 
+import asyncio
+import sqlite3
 from collections.abc import Iterable
 from typing import Any
+
+# Two retries only, retaining the original minute bucket and observation.
+SAMPLE_RETRY_DELAYS_S = (0.05, 0.15)
 
 MIGRATION_MARKER = "data_migration_v36_completed"
 BACKFILL_MARKER = "dhw_tank_backfill_completed"
@@ -38,6 +43,30 @@ async def insert(conn: Any, rows: Iterable[tuple[float, float, int]], *, preserv
     await cur.close()
     await conn.commit()
     return int(n)
+
+
+async def insert_live(conn: Any, row: tuple[float, float, int]) -> None:
+    """Retry a rejected single-row write, not a bulk operation or commit."""
+    ts, temp, flags = row
+    args = (int(ts), temp, flags)
+    sql = "INSERT OR REPLACE INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?)"
+    for delay in SAMPLE_RETRY_DELAYS_S:
+        try:
+            cur = await conn.execute(sql, args)
+        except sqlite3.OperationalError as err:
+            # The low byte identifies the primary code (also covers
+            # extended BUSY and LOCKED codes). Do not retry other errors.
+            if (getattr(err, "sqlite_errorcode", 0) & 0xFF) not in (
+                sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED
+            ):
+                raise
+            await asyncio.sleep(delay)
+        else:
+            break
+    else:
+        cur = await conn.execute(sql, args)
+    await cur.close()
+    await conn.commit()
 
 
 async def fetch(conn: Any, since: float) -> list[tuple[float, float, int]]:

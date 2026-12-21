@@ -225,3 +225,72 @@ def test_starts_attrs_survives_store_exception():
     assert a["computed_count"] == 0
     assert a["per_mode"] == {"heating": 0, "dhw": 0, "cooling": 0}
     assert a["source"] == "computed"
+
+
+async def _defrost_sensor(c, monkeypatch):
+    from types import SimpleNamespace
+
+    c.entry = SimpleNamespace(entry_id="defrost", data={}, runtime_data=c)
+    c.hass = SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Brussels", currency="EUR"))
+    c.data = _mk_snap()
+    c.data.is_hybrid = False
+    monkeypatch.setattr(S, "_migrate_entity_ids", lambda *_args: None)
+    monkeypatch.setattr(S, "async_remove_stale_entities", lambda *_args: None)
+    entities = []
+    await S.async_setup_entry(c.hass, c.entry, entities.extend)
+    return next(e for e in entities if e.translation_key == "defrost_count_today")
+
+
+async def test_native_defrost_outage_does_not_publish_conflicting_computed_counter(monkeypatch):
+    from datetime import UTC, datetime
+
+    now = datetime(2026, 12, 20, 22, 40, tzinfo=UTC).timestamp()
+    monkeypatch.setattr(S, "_now", lambda: now)
+    c = _mk_coord(snap_over={"defrost_count": 4.0})
+    sensor = await _defrost_sensor(c, monkeypatch)
+    c.data.attrs = {"Stats: Defrosts today": 3}
+    assert sensor.native_value == 3
+    assert sensor.extra_state_attributes["source"] == "native"
+
+    c.data.attrs = {"Stats: Defrosts today": "unavailable"}
+    assert sensor.native_value is None
+    attrs = sensor.extra_state_attributes
+    assert attrs["source"] == "native_missing"
+    assert attrs["native_count"] is None
+    assert attrs["computed_count"] == 4
+
+    c.data.attrs = {"Stats: Defrosts today": 3}
+    assert sensor.native_value == 3
+    c.data.attrs = {"Stats: Defrosts today": 4}
+    assert sensor.native_value == 4
+
+    # A legitimate native midnight reset is a numeric zero, not unknown.
+    now += 60 * 25
+    c.data.attrs = {"Stats: Defrosts today": 0}
+    assert sensor.native_value == 0
+    assert sensor.extra_state_attributes["source"] == "native"
+
+
+async def test_defrost_counter_uses_computed_when_no_native_daily_observation(monkeypatch):
+    from datetime import UTC, datetime
+
+    now = datetime(2026, 12, 20, 22, 58, tzinfo=UTC).timestamp()
+    monkeypatch.setattr(S, "_now", lambda: now)
+    c = _mk_coord(snap_over={"defrost_count": 4.0})
+    sensor = await _defrost_sensor(c, monkeypatch)
+    assert sensor.native_value == 4
+    assert sensor.extra_state_attributes["source"] == "computed"
+    c.data.attrs = {"Stats: Defrosts today": 3}
+    assert sensor.native_value == 3
+    now += 60 * 5
+    c.data.attrs = {"Stats: Defrosts today": 4, "Stats: Compressor run today (min)": 200}
+    c.runtime_snapshot["defrost_count"] = 0.0
+    assert sensor.native_value == 0
+    assert sensor.extra_state_attributes["source"] == "computed"
+
+    c.runtime_snapshot["defrost_count"] = "invalid"
+    assert sensor.native_value == 0
+
+    c.data = None
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes is None
