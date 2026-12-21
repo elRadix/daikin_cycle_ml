@@ -341,3 +341,11 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
 @pytest.mark.usefixtures("real_reload")
 async def test_reviewed_p1p2_independent_gateway_cycle(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     await test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, "reviewed_p1p2", "act")
+
+
+@blueprint.HASS
+async def test_reviewed_p1p2_independent_gateway_drills(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
+    """#1462: the reviewed route (raw receipts + signed gateway) runs the same
+    drills as the direct route: stale evidence, unavailable readback, user
+    override, release, an exhausted write budget, stop and reload."""
+    await test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, "reviewed_p1p2", "drills")
