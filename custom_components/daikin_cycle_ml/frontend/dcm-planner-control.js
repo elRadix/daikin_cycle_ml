@@ -273,7 +273,7 @@
     de: ["Sieh, was aktiv ist und was im Modus Beraten bleibt.", "Alle Aktualisierungen ansehen ({n})", "1 Hinweis", "Komprimiert",
       "Diese Automation ist deaktiviert", "Leistung zeigt Leistung und Verlauf", "Versionen prüfen", "Nur Metadaten", "Eingestellter Modus"],
   };
-  const COMMISSIONING_GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/8e9dfe8e7a2e531fdb7836cf61609826c1e41bf1/docs/roadmap/NC_COMMISSIONING.md";
+  const COMMISSIONING_GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/4d77ee6ab2c8561571f91de69f248b5bd0983276/docs/roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control";
   const TRIM = "damped_lwt_comfort_trim";
   const ACTIVE_PHASES = ["active", "sending", "held", "returning"];
   const FUNCTIONS = [TRIM, "smart_hot_water", "solar_boost", "cheap_hours_preheat", "room_temp_climate_start_stop",
@@ -432,6 +432,119 @@
   const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external"].includes(state) ? state : "unknown";
   const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
   const manager = () => window.DCMBlueprintManager;
+
+  const routes = {
+    "en": {
+      "missing": "No independent sensor. Keep advice or check another adapter.",
+      "ambiguous": "Several sensors match. Check for duplicate devices.",
+      "stale": "Report older than 120 s. Wait for a new device report.",
+      "unavailable": "Reading unavailable. Check the adapter connection.",
+      "untrusted": "Origin unverified. Wait for a direct device report.",
+      "zone": "Check the main zone, operating mode or tank.",
+      "owner": "Another installation owns this route. Review ownership before switching.",
+      "budget": "Check the bridge write budget and reserve for return.",
+      "mismatch": "Setting and report disagree. Check the device locally.",
+      "unsupported": "Unsupported operation. Choose a different function.",
+      "unverified": "Connection unverified. Check the adapter and device.",
+      "review": "Ready for review only. No control granted.",
+      "changed": "Connection changed. Review it again.",
+      "waiting": "Waiting for verified measurements.",
+      "details": "Technical details",
+      "open": "Check connections",
+      "help": "Setup guide",
+      "learning": "Learning in progress. Wait for valid heating observations.",
+      "recovery": "Return pending. Verify the original setting locally before resuming.",
+      "pair": "No unique feedback sensor. Check connections for missing or duplicate reports."
+    },
+    "nl": {
+      "missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
+      "ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
+      "stale": "Meting ouder dan 120 s. Wacht op een nieuwe toestelmeting.",
+      "unavailable": "Meting niet beschikbaar. Controleer de adapterverbinding.",
+      "untrusted": "Herkomst onzeker. Wacht op een directe toestelmeting.",
+      "zone": "Controleer hoofdzone, bedrijfsmodus of boiler.",
+      "owner": "Een andere installatie beheert deze verbinding. Controleer eerst het beheer.",
+      "budget": "Controleer het schrijfbudget en de reserve voor herstel.",
+      "mismatch": "Instelling en meting verschillen. Controleer het toestel ter plaatse.",
+      "unsupported": "Functie niet ondersteund. Kies een andere functie.",
+      "unverified": "Verbinding niet bevestigd. Controleer adapter en toestel.",
+      "review": "Klaar voor controle. Geen toestemming voor aansturing.",
+      "changed": "Verbinding gewijzigd. Controleer ze opnieuw.",
+      "waiting": "Wacht op bevestigde metingen.",
+      "details": "Technische details",
+      "open": "Verbindingen controleren",
+      "help": "Installatiegids",
+      "learning": "Leerfase actief. Wacht op geldige verwarmingsmetingen.",
+      "recovery": "Herstel in afwachting. Controleer eerst lokaal de oorspronkelijke instelling.",
+      "pair": "Geen unieke terugmeldsensor. Controleer de verbindingen op ontbrekende of dubbele metingen."
+    },
+    "fr": {
+      "missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
+      "ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
+      "stale": "Mesure de plus de 120 s. Attendez une nouvelle mesure de l’appareil.",
+      "unavailable": "Mesure indisponible. Vérifiez la connexion de l’adaptateur.",
+      "untrusted": "Origine incertaine. Attendez une mesure directe de l’appareil.",
+      "zone": "Vérifiez la zone principale, le mode ou le ballon.",
+      "owner": "Une autre installation utilise cette voie. Vérifiez qui la pilote.",
+      "budget": "Vérifiez le quota d’écriture et la réserve pour le retour.",
+      "mismatch": "La consigne et la mesure diffèrent. Vérifiez l’appareil sur place.",
+      "unsupported": "Opération indisponible. Choisissez une autre fonction.",
+      "unverified": "Connexion non vérifiée. Vérifiez l’adaptateur et l’appareil.",
+      "review": "Vérification possible. Aucune commande autorisée.",
+      "changed": "Connexion modifiée. Vérifiez-la à nouveau.",
+      "waiting": "En attente de mesures vérifiées.",
+      "details": "Détails techniques",
+      "open": "Vérifier les connexions",
+      "help": "Guide de configuration",
+      "learning": "Apprentissage en cours. Attendez des mesures de chauffage valides.",
+      "recovery": "Retour en attente. Vérifiez le réglage initial sur place avant de reprendre.",
+      "pair": "Pas de capteur unique. Vérifiez les retours manquants ou en double."
+    },
+    "it": {
+      "missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
+      "ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
+      "stale": "Misura più vecchia di 120 s. Attendi una nuova lettura dal dispositivo.",
+      "unavailable": "Lettura non disponibile. Controlla la connessione dell’adattatore.",
+      "untrusted": "Origine incerta. Attendi un dato diretto dal dispositivo.",
+      "zone": "Verifica zona principale, modalità o serbatoio.",
+      "owner": "Un altro impianto usa questo collegamento. Verifica chi lo controlla.",
+      "budget": "Verifica il limite di scrittura e la riserva per il ripristino.",
+      "mismatch": "Impostazione e misura diverse. Verifica il dispositivo sul posto.",
+      "unsupported": "Operazione non supportata. Scegli un’altra funzione.",
+      "unverified": "Collegamento non verificato. Controlla adattatore e dispositivo.",
+      "review": "Verifica possibile. Nessuna autorizzazione al controllo.",
+      "changed": "Collegamento cambiato. Verificalo di nuovo.",
+      "waiting": "In attesa di misure verificate.",
+      "details": "Dettagli tecnici",
+      "open": "Verifica collegamenti",
+      "help": "Guida alla configurazione",
+      "learning": "Apprendimento in corso. Attendi dati di riscaldamento validi.",
+      "recovery": "Ripristino in attesa. Verifica prima l’impostazione originale sul posto.",
+      "pair": "Nessun sensore univoco. Verifica letture mancanti o duplicate."
+    },
+    "de": {
+      "missing": "Kein unabhängiger Sensor. Nutze die Beratung oder prüfe einen anderen Adapter.",
+      "ambiguous": "Mehrere passende Sensoren. Prüfe doppelte Geräte.",
+      "stale": "Messung älter als 120 s. Warte auf eine neue Gerätemeldung.",
+      "unavailable": "Messwert fehlt. Prüfe die Adapterverbindung.",
+      "untrusted": "Herkunft unklar. Warte auf eine direkte Gerätemeldung.",
+      "zone": "Prüfe Hauptzone, Betriebsart oder Speicher.",
+      "owner": "Eine andere Anlage nutzt diesen Weg. Prüfe die Zuständigkeit.",
+      "budget": "Prüfe Schreibbudget und Reserve für die Rückkehr.",
+      "mismatch": "Einstellung und Messung weichen ab. Prüfe das Gerät vor Ort.",
+      "unsupported": "Funktion nicht unterstützt. Wähle eine andere.",
+      "unverified": "Verbindung ungeprüft. Prüfe Adapter und Gerät.",
+      "review": "Zur Prüfung bereit. Keine Steuerfreigabe.",
+      "changed": "Verbindung geändert. Prüfe sie erneut.",
+      "waiting": "Warte auf geprüfte Messungen.",
+      "details": "Technische Details",
+      "open": "Verbindungen prüfen",
+      "help": "Einrichtungshilfe",
+      "learning": "Lernphase aktiv. Warte auf gültige Heizdaten.",
+      "recovery": "Rückkehr ausstehend. Prüfe vor dem Fortsetzen den Ausgangswert am Gerät.",
+      "pair": "Kein eindeutiger Rückmeldesensor. Prüfe fehlende oder doppelte Meldungen."
+    }
+  };
 
   const commissioning = {
     en: {
@@ -680,6 +793,13 @@
     const valid = ["ready", "waiting", "verifying", "monitoring", "verified", "blocked"];
     const phase = valid.includes(check.state) ? check.state : "blocked";
     const reason = check.reason;
+    const hint = routes[m.lang] || routes.en;
+    const problem = get({
+      missing_or_ambiguous_feedback:"pair", independent_feedback_required:"pair", untrusted_feedback:"untrusted",
+      feedback_disagrees:"mismatch", binding_changed:"changed", unverified_main_zone:"zone",
+      write_budget:"budget", learning_paused:"learning", recovery_required:"recovery",
+      target_offline:"unavailable", missing_target:"no_control", unsupported_operation:"unsupported",
+    },reason);
     let text = t[phase];
     if (phase === "blocked") {
       const why = reason === "unverified_source" ? t.source
@@ -688,7 +808,7 @@
         : ["uncertain_command", "interrupted_handoff", "feedback_mismatch", "manual_takeover"].includes(reason) ? t.failed
         : ["other_writer", "competing_or_unknown_owner", "owner_lost"].includes(reason) ? t.ownership
         : ["no_safe_step", "heating_protection", "readiness_or_override", "write_budget"].includes(reason) ? t.safety : t.pair;
-      text += ". " + why;
+      text += ". " + (hint[problem] || why);
     }
     const pc = m.pc;
     const button = (action, label) => `<button class="pc-action pc-action-primary" data-pc-native="${action}"`
@@ -721,6 +841,12 @@
       action = lines.map(line => `<p style="overflow-wrap:anywhere">${esc(line)}</p>`).join("") + action;
     }
     if (["off", "advise"].includes(check.configured)) text += " " + t.readonly;
+    if (phase === "blocked") {
+      const connection = pc?.admin ? `<a class="pc-action" href="/config/integrations/integration/daikin_cycle_ml">${esc(hint.open)}</a>` : "";
+      const code = /^[a-z][a-z0-9_]{0,60}$/.test(reason || "") ? esc(reason) : "—";
+      action += `<p>${connection} <a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(hint.help)}</a></p>`
+        + `<details data-pc-disclosure="reason"><summary>${esc(hint.details)}</summary><code style="overflow-wrap:anywhere">${code}</code></details>`;
+    }
     const feedback = pc?.responseFor === check && pc.response;
     return `<section class="pc-hero" data-pc-check="${phase}"><small>${esc(t.title)} · Comfort Trim</small>`
       + `<p role="status">${esc(text)}</p>${action}` + (feedback ? `<p role="status">${esc(t[feedback])}</p>` : "") + "</section>";
@@ -1238,6 +1364,6 @@
     });
     return true;
   }
-  P.control = {mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, commissioningGuide: COMMISSIONING_GUIDE};
+  P.control = {routes, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, commissioningGuide: COMMISSIONING_GUIDE};
   window.__dcmPlannerBoot?.();
 })();

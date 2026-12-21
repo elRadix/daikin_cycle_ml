@@ -48,6 +48,32 @@ choose native control.
   If a command is uncertain, check the device locally. Do not retry or
   enable a second controller. See [recovery](NC_UNATTENDED.md).
 
+### Check an alternative connection before pairing
+
+In **Settings → Devices & services → Daikin Cycle ML → Configure → Alternative control routes**,
+choose the operation first. The next screen lists the checks for each matching device. Leave
+the target empty and submit to refresh. Check the physical pump and zone or tank before
+confirming. A review does not grant permission to adjust the equipment.
+
+For Comfort Trim, the Onecta number sets the offset. DCM also needs a separate, current
+reading from the same Onecta device in weather-dependent mode. With no matching sensor,
+keep advice enabled or review another eligible connection. ESPAltherma Auto, a temperature
+reading, a calculated deviation or a template copying the number cannot confirm this change.
+The 14-day observation period needs a verified connection and valid heating observations.
+
+**Onecta 6.2.4 compatibility.** The pinned upstream Altherma fixture exposes the offset
+number but supplies no eligible separate readback. The upstream sensor description
+(`leavingwateroffset`, temperature difference in °C) alone creates no such measurement.
+The test in `tests/ha_native_matrix.py` runs upstream number and sensor discovery with the
+original registry keys. Its separate simulated control exercise supplies independent reports
+explicitly. That simulation cannot qualify the installed adapter.
+
+For alternative Onecta routes we require exactly one same-device sensor with the actuator
+unique ID plus `_feedback` or the explicit `leaving_water_offset_feedback` role. Historical
+installation-scoped bindings additionally recognize `leaving_water_offset` within their
+verified source. Both require a matching independent value in K. The P1/P2 deviation
+channel has its own identity checks. An arbitrary temperature sensor cannot substitute.
+
 ## EMHASS power feedback
 
 The optional [closed-loop heating setting](../EMHASS_BRIDGE.md#optional-closed-loop-heating)

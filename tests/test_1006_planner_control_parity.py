@@ -135,7 +135,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
             || root.getElementById(panel.getAttribute("aria-labelledby"))?.textContent)(q("[role=tabpanel]")),
           header:q(".head .hs").textContent, mode:q("[data-planner-native-mode]").dataset.plannerNativeMode,
           fits:document.documentElement.scrollWidth <= innerWidth+1,
-          guide:Boolean(q(".sg a[href$='NC_COMMISSIONING.md']")),
+          guide:Boolean(q(".sg a[href$='NC_COMMISSIONING.md#automatic-checks-in-planner--control']")),
         };
       },key);
       result[name].screens.push(row);
@@ -167,7 +167,7 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
         assert screen["tabs"] == ["Vandaag", "Plan", "Warm water", "Besparing", "Logboek", "Regeling", "Instellingen"]
         assert "Alle updates bekijken (2)" in screen["updates"]
         assert screen["mode"] == "off" and screen["legacyClosed"] and screen["nativeButtons"] == 0
-        assert screen["guide"].endswith("8e9dfe8e7a2e531fdb7836cf61609826c1e41bf1/docs/roadmap/NC_COMMISSIONING.md")
+        assert screen["guide"].endswith("4d77ee6ab2c8561571f91de69f248b5bd0983276/docs/roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control")
 
         assert screen["chips"][:4] == ["Advies", "Uitvoeren", "Uit", "Voorbeeld"]
         assert screen["icons"] >= 4
@@ -255,7 +255,7 @@ const {chromium} = require("playwright"), fs = require("fs"), assert = require("
 const D = JSON.parse(fs.readFileSync(0, "utf8"));
 (async () => {
   const b = await chromium.launch();
-  for (const language of ["en", "nl", "fr", "it"]) {
+  for (const language of ["en", "nl", "fr", "it", "de"]) {
     const p = await b.newPage({viewport:{width:360,height:900}});
     await p.setContent('<body style="font:15px Arial"><daikin-planner-card></daikin-planner-card></body>');
     for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
