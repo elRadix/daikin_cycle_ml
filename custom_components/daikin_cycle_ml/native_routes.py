@@ -1,6 +1,7 @@
 """Resolve main-zone HA channels and planner windows. No authorization from entity names."""
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -28,7 +29,7 @@ from .native_journal import digest, encode
 from .native_ownership import shared_device
 from .native_prediction import defer
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, curve_channels, identity
-from .native_provider import require
+from .native_provider import Blocked, require
 
 
 @dataclass(frozen=True)
@@ -39,10 +40,13 @@ class Route:
     sensors: tuple[str, ...]
     budget: str
     binding: str
+    reviewed: bool = False
+    receipt_binding: str = ""
 
 
 _HEAT_WRITES = frozenset({("onecta", "offset", "number"), ("onecta", "room", "climate"),
                           ("p1p2", "offset", "climate")})
+_FALLBACK_ERRORS = frozenset({"ambiguous_target", "device_mismatch", "missing_or_ambiguous_feedback", "missing_budget"})
 
 
 def _implemented(feature: str, backend: str, role: str, entity: str) -> bool:
@@ -104,7 +108,140 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
 
 
 def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
-         coordinator: Any, local: set[str]) -> Route:
+         coordinator: Any, local: set[str], *, pinned: str = "", allow_alternate: bool = True) -> Route:
+    """Choose a route before enrollment; an issued mandate must keep its exact binding."""
+    if not item.instance.startswith("native.") or item.feature not in (SUN, PRICE, HOT) or not allow_alternate:
+        only = _bind(hass, entry, cycle, item, scope, coordinator, local)
+        require(not pinned or only.binding == pinned, "binding_changed")
+        return only
+    primary: Route | None = None
+    failure: Blocked | None = None
+    try:
+        primary = _bind(hass, entry, cycle, item, scope, coordinator, local)
+    except Blocked as error:
+        # Only missing/unsupported routes may be replaced; ownership and source failures are not bypassed.
+        if str(error) not in _FALLBACK_ERRORS:
+            raise
+        failure = error
+    if primary and (primary.binding == pinned or (not pinned and available(hass, primary, item))):
+        return primary
+    for backend, operation, role in alternate_choices(item):
+        try:
+            alternate = _alternate(hass, entry, cycle, item, scope, coordinator, backend, operation, role)
+        except Blocked:
+            continue
+        if alternate and (alternate.binding == pinned or (not pinned and available(hass, alternate, item))):
+            return alternate
+    require(not pinned, "binding_changed")
+    if primary:
+        return primary  # expose the actual blocker; never erase the original discovery
+    assert failure
+    raise failure
+
+
+def alternate_choices(item: FeatureCopy) -> tuple[tuple[str, str, str], ...]:
+    """The same equivalent operation candidates used by selection and diagnostics."""
+    prefs = dict(item.inputs)
+    choices: tuple[tuple[str, str, str], ...]
+    if item.feature in (SUN, PRICE):
+        choices = (("onecta", "heating_offset", "offset"),)
+    elif item.feature == HOT and prefs.get("strategy") == "extra":
+        choices = (("espaltherma_v2", "hot_water_target", "target"), ("onecta", "hot_water_boost", "performance"))
+    else:
+        return ()
+    return tuple((backend, operation, role) for backend, operation, role in choices
+                 if prefs.get("backend", "auto") in ("auto", backend)
+                 and prefs.get("method", "auto") in ("auto", role))
+
+
+def route_options(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
+                  coordinator: Any, local: set[str], *, pinned: bool) -> list[dict[str, str]]:
+    """Read-only commissioning diagnostics: candidate readiness is not write authority."""
+    if not item.instance.startswith("native.") or item.feature not in (SUN, PRICE, HOT):
+        return []
+    rows = []
+    try:
+        primary = _bind(hass, entry, cycle, item, scope, coordinator, local)
+        rows.append(dict(backend=primary.backend, operation=primary.role, reason=route_reason(hass, primary, item)))
+    except Blocked as error:
+        rows.append(dict(backend=str(dict(item.inputs).get("backend", "auto")), operation="primary", reason=str(error)))
+        if str(error) not in _FALLBACK_ERRORS:
+            return rows  # mirror selection: do not advertise a bypass of ownership/source failures
+    for backend, operation, role in alternate_choices(item):
+        try:
+            alternate = _alternate(hass, entry, cycle, item, scope, coordinator, backend, operation, role)
+            reason = ("binding_pinned" if pinned else route_reason(hass, alternate, item)) if alternate else "review_required"
+        except Blocked as error:
+            reason = str(error)
+        rows.append(dict(backend=backend, operation=role, reason=reason))
+    return rows
+
+
+def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
+               coordinator: Any, backend: str, operation: str, role: str) -> Route | None:
+    from .native_pairing import reviewed_alternate
+
+    pair = reviewed_alternate(hass, entry, backend, operation)
+    if pair is None:
+        return None
+    prefs = dict(item.inputs)
+    target, sensor = pair["target"], pair["feedback"]
+    require(prefs.get("control_entity", "") in ("", target), "ambiguous_target")
+    require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"]
+            and item.zone == "main" and prefs["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
+    linked = [identity(hass, ref) for ref in sorted(getattr(coordinator.data, "source_entity_ids", ()) or ())]
+    require(all(row and (row[5], row[4]) == tuple(pair["origin"]) for row in linked), "ambiguous_source")
+    refs = [identity(hass, ref) for ref in (cycle.entity_id, *(v for _, v in item.references))]
+    require(all(refs), "unverified_reference")
+    binding = digest(encode([entry.entry_id, item.zone, scope, item.instance, pair["binding"], linked, refs]))
+    return Route(backend, role, (target,), (sensor,), "", binding, True)
+
+
+def route_reason(hass: HomeAssistant, route: Route, item: FeatureCopy) -> str:
+    """Discovery blocker only: independent qualification and enrollment still follow."""
+    try:
+        now = time.time()
+        observe(hass, route, now)
+        if route.role == "target":
+            target = hass.states.get(route.targets[0])
+            require(target and target.attributes.get("ram_only") is True, "ram_target_unverified")
+        if route.budget:
+            budget = float(route_budget(hass, route, now))
+            require(budget.is_integer() and 0 <= budget <= 100 and
+                    budget >= 2 * len(route.targets) + int(dict(item.inputs).get("min_write_budget", 0)), "not_ready")
+    except Blocked as error:
+        return str(error)
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return "incomplete_evidence"
+    return ""
+
+
+def available(hass: HomeAssistant, route: Route, item: FeatureCopy) -> bool:
+    return not route_reason(hass, route, item)
+
+
+def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
+          coordinator: Any, local: set[str]) -> Route:
+    # Only independently configured native heating-offset functions may
+    # use a confirmed alternative. Never broaden imported blueprint controls.
+    if item.instance.startswith("native.") and item.feature in (SUN, PRICE):
+        from .native_pairing import reviewed_p1p2
+
+        pair = reviewed_p1p2(hass, entry)
+        if pair is not None:
+            prefs = dict(item.inputs)
+            require(prefs.get("backend", "auto") in ("auto", "p1p2")
+                    and prefs.get("method") in ("auto", "offset")
+                    and prefs.get("control_entity", "") in ("", pair.target), "ambiguous_target")
+            require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"]
+                    and item.zone == "main" and prefs["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
+            sources = getattr(coordinator.data, "source_entity_ids", ()) or ()
+            linked = [identity(hass, ref) for ref in sorted(sources)]
+            require(all(row and (row[5], row[4]) == pair.origin for row in linked), "ambiguous_source")
+            refs = [identity(hass, ref) for ref in (cycle.entity_id, *(v for _, v in item.references))]
+            require(all(refs), "unverified_reference")
+            binding = digest(encode([entry.entry_id, item.zone, scope, item.instance, pair.binding, linked, refs]))
+            return Route("p1p2", "offset", (pair.target,), (pair.feedback,), pair.budget, binding, True, pair.binding)
     backend, role, targets = channels(item, cycle, coordinator)
     if backend == "p1p2" and role in ("curve", "quiet_mode"):
         capability = "field_settings" if role == "curve" else "quiet_mode"
@@ -164,7 +301,27 @@ def fresh(hass: HomeAssistant, entity: str, now: float) -> State:
     return state
 
 
+def raw_observation(hass: HomeAssistant, route: Route, now: float) -> Any:
+    """Only an explicitly reviewed main-zone offset may use the live receiver."""
+    if route.receipt_binding:
+        from .native_p1p2_receipts import observation
+
+        require(route.reviewed and route.backend == "p1p2" and route.role == "offset"
+                and len(route.targets) == len(route.sensors) == 1, "p1p2_receipt_binding_changed")
+        raw = observation(hass, route.receipt_binding, route.targets[0], route.sensors[0], route.budget, now)
+        require(raw is not None, "p1p2_receipt_unavailable")
+        return raw
+    return None
+
+
+def route_budget(hass: HomeAssistant, route: Route, now: float) -> str | int:
+    raw = raw_observation(hass, route, now)
+    return raw.budget.value if raw is not None else fresh(hass, route.budget, now).state
+
+
 def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, ...], float]:
+    if (raw := raw_observation(hass, route, now)) is not None:
+        return (float(raw.offset.value),), raw.offset.measured
     values: list[Any] = []
     times = []
     for target, sensor in zip(route.targets, route.sensors, strict=True):
@@ -172,6 +329,10 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
         require(feedback and (route.role != "pause" or feedback.state in ("on", "off")), "invalid_readback")
         assert feedback
         state = hass.states.get(target)
+        if route.reviewed and route.backend == "p1p2":
+            from .native_p1p2 import live_offset
+
+            state = live_offset(hass, target)
         require(state and state.state not in ("unknown", "unavailable"), "target_offline")
         assert state
         times.append(feedback.last_reported.timestamp())
@@ -188,8 +349,16 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
             unit = feedback.attributes.get("unit_of_measurement")
             value = float(feedback.state)
             actual = state.attributes["temperature"] if target.startswith("climate.") else state.state
-            require(unit == ("K" if offset else "°C") and finite(value) and value == float(actual),
-                    "feedback_disagrees")
+            # P1P2MQTT labels its canonical deviation sensor °C. Only that
+            # exact verified delta channel is equivalent to K; never accept an
+            # arbitrary absolute-temperature sensor or alternate unit.
+            delta_alias = False
+            if offset and route.backend == "p1p2" and unit == "°C":
+                from .native_p1p2 import celsius_delta
+
+                delta_alias = celsius_delta(hass, target, sensor)
+            require((unit == ("K" if offset else "°C") or delta_alias)
+                    and finite(value) and value == float(actual), "feedback_disagrees")
         else:
             value = feedback.state
             require(value == state.state, "feedback_disagrees")

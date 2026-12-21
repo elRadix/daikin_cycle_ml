@@ -347,7 +347,7 @@
       },
       "native_pairing_confirm": {
         "title": "Bevestig de fysieke aansluiting",
-        "description": "Bediening: {target}. Terugmelding: {feedback}. Bevestig alleen als je hebt gecontroleerd dat deze adapter op dezelfde installatie en hoofdzone (of warmwatertank) is aangesloten. Opslaan schakelt geen regeling in.",
+        "description": "Bediening: {target}. Terugmelding: {feedback}. Bevestig alleen als je hebt gecontroleerd dat deze adapter op dezelfde installatie en hoofdzone (of warmwatertank) is aangesloten. Opslaan schakelt geen regeling in. P1/P2-controle: leeftijd terugmelding {feedback_age}s; schrijfbudget {budget_age}s (beide maximaal 120s). Blokkades: {blockers}. Een onafhankelijke gateway moet nog worden gecommissioned.",
         "data": {
           "same_physical_pump": "Ik heb dezelfde warmtepomp en zone of tank gecontroleerd"
         },
@@ -2121,6 +2121,7 @@
   "selector": {
     "native_pairing_route": {
       "options": {
+        "p1p2-heating_offset": "P1/P2 · Stooklijncorrectie",
         "onecta-heating_offset": "Onecta · Stooklijncorrectie",
         "onecta-hot_water_boost": "Onecta · Warmwaterboost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Doel aanvoerwater",

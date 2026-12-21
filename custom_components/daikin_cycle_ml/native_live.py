@@ -24,7 +24,7 @@ from .native_profiles import GUARD, HOT, PRICE, SUN
 from .native_coordination import coupled
 from .native_provider import Blocked, require
 from . import emhass_loop
-from .native_routes import Route, bind, frame_for, fresh, observe, window
+from .native_routes import Route, bind, frame_for, observe, route_budget, window
 
 
 class Editor(Protocol):
@@ -238,7 +238,10 @@ class Adapter:
         tracker = runtime.tracker
         coordinator = tracker.coordinator
         require(self.hass.states.get(self.cycle.entity_id) is self.cycle, "cycle_changed")
-        route = bind(self.hass, runtime.entry, self.cycle, item, self.route_scope, coordinator, self.local)
+        permit = getattr(self, "permit", None) or {}
+        pinned = permit.get("binding") or self.owner.field.pins.get(name, ("", ""))[0]
+        route = bind(self.hass, runtime.entry, self.cycle, item, self.route_scope, coordinator, self.local,
+                     pinned=pinned if self.standalone else "", allow_alternate=name not in self.owner.field.sources)
         self.owner.routes[name] = route
         values, observed = observe(self.hass, route, now)
         mode = dict(item.inputs)["run_mode"]
@@ -273,7 +276,13 @@ class Adapter:
             self.owner.cleanup[name] = reason
         reserve = proof.reserve
         if route.budget:
-            reserve = min(reserve, int(fresh(self.hass, route.budget, now).state))
+            budget = route_budget(self.hass, route, now)
+            if route.reviewed:
+                remaining = float(budget)
+                require(remaining.is_integer() and 0 <= remaining <= 100, "invalid_write_budget")
+                reserve = min(reserve, int(remaining))
+            else:
+                reserve = min(reserve, int(budget))
         frame = frame_for(tracker, self.cycle, item, now)
         if name == GUARD:
             observed = frame.observed
@@ -285,6 +294,7 @@ class Adapter:
         require(supported(item, c) and (route.role != "target" or proof.ram_only), "unsupported_mapping")
         target = self.hass.states.get(route.targets[0])
         assert target
+        require(route.role != "target" or target.attributes.get("ram_only") is not False, "ram_target_unverified")
         options = getattr(runtime.entry, "options", {})
         dhw_revision = options.get(emhass_loop.DHW)
         if dhw_revision is not None and not (dhw_revision == options.get("emhass_link") == options.get("emhass_trim_revision")):

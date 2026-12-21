@@ -115,7 +115,7 @@ class Autonomous(Provider):
         expected = ConfiguredMode.ASK if self.mandate.ask is not None else ConfiguredMode.ACT
         if self.mandate.automatic:
             from .native_background import feedback
-            require(feedback(self.runtime, self.backend, self.target) == self.mandate.sensor, "binding_changed")
+            require(feedback(self.runtime, self.backend, self.target, native=self.native) == self.mandate.sensor, "binding_changed")
         require(self.mode is expected and scope(self) == self.mandate.scope, "commission_changed")
         discover_trim(self, self.mandate.scope)
 
@@ -187,12 +187,12 @@ class Autonomous(Provider):
         """Require a device transition and a subsequent fresh report on the proved route."""
         actuator, state = self.states()
         now = time.time()
-        report = self.reported_at
         sending = row.phase != "held"
         if sending and time.monotonic() - self.sent_mono > 120:
             self.conflict = True
         require(not self.conflict and self.sent_at and json.loads(row.command)["id"] == self.token,
                 "uncertain_command")
+        report = self.report_time()
         require(self.edge and self.edge.last_changed == state.last_changed and self.repeated_reading(state)
                 and 0 <= now - report <= 30 and self.edge.context.id != actuator.context.id,
                 "waiting_for_independent_report")

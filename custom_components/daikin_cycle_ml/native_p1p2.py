@@ -1,0 +1,152 @@
+"""Reviewed P1/P2 main-zone offset and bridge budget identity.
+
+Stock P1P2MQTT publishes the main-zone climate/readback and the budget as
+different MQTT discovery devices. A shared broker or similar entity name
+does not pair them. Require the exact upstream unique IDs and discovery
+identifiers, then bind those registry records to an explicit pump review.
+"""
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
+from .blueprint_support import installation_entity_identity, installation_source_identity
+from .const import MODEL_CHOICES, MODEL_BASISPROFIEL, MODEL_CUSTOM, resolve_model_key
+from .native_journal import digest, encode
+from .native_ownership import shared_device
+from .native_profiles import identity
+from .native_provider import Blocked, live, require
+
+_TARGET = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_LWT_Heating\Z")
+
+
+@dataclass(frozen=True)
+class OffsetPair:
+    target: str
+    feedback: str
+    budget: str
+    origin: tuple[str, str]
+    devices: tuple[str, ...]
+    binding: str
+
+
+def _device_matches(hass: HomeAssistant, device: str, expected: str) -> bool:
+    row = dr.async_get(hass).async_get(device)
+    return bool(row and ("mqtt", expected) in row.identifiers
+                and getattr(row, "model", None) == "P1P2MQTT_bridge")
+
+
+def _offset_identity(hass: HomeAssistant, target: str, feedback: str) -> tuple[str, tuple[str, str]]:
+    """Only the main-zone deviation channel has the upstream delta semantics."""
+    registry = er.async_get(hass)
+    dest = registry.async_get(target)
+    read = registry.async_get(feedback)
+    match = _TARGET.fullmatch(dest.unique_id) if dest else None
+    scope = installation_entity_identity(hass, target, "mqtt")
+    require(dest and read and match and scope and dest.domain == "climate" and read.domain == "sensor"
+            and installation_entity_identity(hass, feedback, "mqtt") == scope, "p1p2_offset_identity")
+    assert match and read and scope
+    bridge = match.group(1)
+    require(read.unique_id == f"P1P2MQTT_{bridge}_S0_Deviation_Heating_0"
+            and _device_matches(hass, scope[0], bridge + "_LWT"), "p1p2_offset_identity")
+    return bridge, scope
+
+
+def celsius_delta(hass: HomeAssistant, target: str, feedback: str) -> bool:
+    """Upstream labels the exact deviation sensor °C; its values are deltas, not absolute temperatures."""
+    try:
+        _offset_identity(hass, target, feedback)
+    except Blocked:
+        return False
+    return True
+
+
+def resolve(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> OffsetPair:
+    bridge, destination = _offset_identity(hass, target, feedback)
+    origin = installation_source_identity(hass, entry)
+    require(origin, "missing_source")
+    assert origin
+    registry = er.async_get(hass)
+    budget_uid = f"P1P2MQTT_{bridge}_S8_Write_Budget_8"
+    candidates = [row for row in er.async_entries_for_config_entry(registry, destination[1])
+                  if row.domain == "number" and row.unique_id == budget_uid
+                  and row.platform == "mqtt" and not row.disabled_by]
+    require(len(candidates) == 1, "missing_or_ambiguous_budget")
+    budget = candidates[0].entity_id
+    budget_scope = installation_entity_identity(hass, budget, "mqtt")
+    require(budget_scope and budget_scope[1] == destination[1]
+            and _device_matches(hass, budget_scope[0], bridge + "_Bridge"), "bridge_budget_pairing")
+    assert budget_scope
+    devices = tuple(sorted({origin[0], destination[0], budget_scope[0]}))
+    require(not any(shared_device(hass, entry.entry_id, dev) for dev in devices), "competing_owner")
+    settings = {**entry.data, **entry.options}
+    model = settings.get("model")
+    require(isinstance(model, str) and resolve_model_key(model.strip().lower()) in MODEL_CHOICES
+            and resolve_model_key(model.strip().lower()) not in (MODEL_BASISPROFIEL, MODEL_CUSTOM),
+            "p1p2_capability_unverified")
+    refs = [identity(hass, ref) for ref in (target, feedback, budget)]
+    require(all(refs), "unverified_reference")
+    source_refs = (settings.get("source_sensor"), (settings.get("p1p2_map") or {}).get("lw_setpoint"),
+                   *getattr(getattr(getattr(entry, "runtime_data", None), "data", None), "source_entity_ids", ()))
+    source_ids = [identity(hass, ref) for ref in source_refs if ref]
+    fingerprint = digest(encode([entry.entry_id, "main", "p1p2", "offset", origin, destination,
+                                 budget_scope, bridge, model, settings.get("source_type"), source_ids, refs]))
+    return OffsetPair(target, feedback, budget, origin, devices, fingerprint)
+
+
+def live_offset(hass: HomeAssistant, target: str) -> State:
+    """The upstream deviation climate denotes the weather-dependent heating channel."""
+    state = live(hass, target)
+    require(state.state == "heat" and state.attributes.get("temperature_unit", hass.config.units.temperature_unit) == "°C",
+            "bridge_mapping")
+    return state
+
+
+def diagnostic(hass: HomeAssistant, pair: OffsetPair, now: float | None = None) -> dict[str, Any]:
+    """Report the actual blockers; a review never makes stale data fresh."""
+    from .native_routes import Route, fresh, observe
+
+    now = time.time() if now is None else now
+    from .native_p1p2_receipts import observation, registered
+
+    if registered(hass, pair.binding) is not None:
+        try:
+            raw = observation(hass, pair.binding, pair.target, pair.feedback, pair.budget, now)
+            assert raw is not None
+            return {"feedback_age_s": round(now-raw.offset.measured, 1),
+                    "budget_age_s": round(now-raw.budget.measured, 1), "blockers": [],
+                    "max_age_s": 30, "requires_independent_gateway": True}
+        except (ValueError, KeyError, TypeError, OverflowError):
+            return {"feedback_age_s": None, "budget_age_s": None, "blockers": ["p1p2_raw_receipts_unavailable"],
+                    "max_age_s": 30, "requires_independent_gateway": True}
+    ages = {}
+    blockers = []
+    for role, entity in (("feedback", pair.feedback), ("budget", pair.budget)):
+        state = hass.states.get(entity)
+        ages[role] = None if state is None else round(now - state.last_reported.timestamp(), 1)
+        try:
+            fresh(hass, entity, now)
+        except Blocked:
+            blockers.append(role + "_stale_or_untrusted")
+    try:
+        live_offset(hass, pair.target)
+        observe(hass, Route("p1p2", "offset", (pair.target,), (pair.feedback,), pair.budget, pair.binding, True), now)
+    except (ValueError, KeyError, TypeError, OverflowError) as err:
+        if "feedback_stale_or_untrusted" not in blockers:
+            blockers.append(str(err) if isinstance(err, Blocked) else "invalid_feedback")
+    if not any(reason.startswith("budget_") for reason in blockers):
+        state = hass.states.get(pair.budget)
+        assert state
+        try:
+            value = float(state.state)
+            require(value.is_integer() and 0 <= value <= 100, "invalid_write_budget")
+        except (ValueError, OverflowError):
+            blockers.append("invalid_write_budget")
+    return {"feedback_age_s": ages["feedback"], "budget_age_s": ages["budget"],
+            "blockers": blockers, "max_age_s": 120, "requires_independent_gateway": True}

@@ -348,3 +348,182 @@ that visible but expired data blocks adjustment and that fresh readings
 restore monitoring safely. Never deliberately interrupt a live appliance.
 The check observes gateway events and reads the journal. It does not
 send a test command, provoke a fault or grant permission.
+
+## P1/P2 receive-path preflight
+
+For E-series P1P2MQTT 0.9.58rc34, first query the bridge output mode and
+filter using the upstream read-only `J` and `S` commands. Output mode bit
+`0x0001` enables CRC-checked raw receive packets, `0x0002` retains decoded
+parameters, and `0x0004` enables bridge pseudo-packets. A bridge with
+mode `0x0002` and filter `1` sends decoded changed values only; unchanged
+feedback and budget entities can become stale even while the bus is live.
+
+Do not change settings blindly. With installation owner approval, record the
+old mode, enable only the needed receive and pseudo-packet bits while keeping
+existing outputs, measure message rates and health, and restore the old
+mode if unhealthy. Do not write heat-pump parameters, persist bridge settings
+or restart for preflight. Filter `0` requests unfiltered decoded output and
+can produce substantially more MQTT traffic; do not enable it as a shortcut.
+It does not guarantee every decoded entity receives a periodic report.
+In a bounded field preflight the unchanged budget arrived as a new,
+non-retained MQTT message without changing the HA entity's `last_reported`,
+and the decoded deviation did not receive a new message in the test window.
+The original mode and filter were restored. HA MQTT suppresses entity state
+writes when tracked attributes have not changed unless an entity supports
+and enables `force_update`. Merely enabling unfiltered output or examining
+an unchanged state cannot prove fresh independent feedback. Never rewrite
+the stock discovery configuration or manufacture an entity update to make
+the freshness gate pass.
+
+Use [p1p2_preflight.py](../../scripts/p1p2_preflight.py) on a separate host
+with a broker ACL restricted to subscribing to the exact bridge receive
+topic. Feed JSON lines with `topic`, `payload`, `retain`, `dup`, and an
+independently recorded timezone-aware ISO-8601 `received_at` timestamp:
+
+    python scripts/p1p2_preflight.py --topic P1P2/R/P1P2MQTT/bridge0 --bridge-timezone Europe/Brussels < capture.jsonl
+
+Use the actual reviewed bridge timezone and identifier; the example is not
+an installation template. The tool recognizes the timestamp format of the
+pinned firmware, including the space after `R` observed on version
+0.9.58rc34, rejects corrupt packets, retained deliveries, stale/future
+clock data and ambiguous daylight-saving wall times, and separates received
+main-zone heating-deviation observations from bridge budget pseudo-packets.
+Unsynchronized bridge clocks and console captures remain unverified. A
+recent candidate is not proof of broker isolation or a physical route.
+
+This preflight does not create HA entities, enroll a reporter, sign reports,
+change bridge output, write settings, or lower the existing freshness gate.
+In particular, raw packet output alone does not refresh the stock decoded
+HA feedback and budget entities under filter `1`. A safe end-to-end solution
+must obtain real recurring decoded feedback (or a separately reviewed
+independent observation path with equivalent freshness), not republish
+cached values as new measurements. Actual equipment review, local scope pin,
+verified operating permissions, and the existing signed report workflow are
+still required before any Ask/Act command is eligible.
+
+### Reviewed raw receipt verifier in DCM
+
+After the administrator confirms the exact main-zone P1/P2 offset pair, DCM
+subscribes read-only to that bridge's canonical raw receive topic. It does
+not change the bridge mode, filter, firmware or MQTT discovery. The bridge
+clock must use the same local timezone as Home Assistant; an ambiguous or
+nonexistent local timestamp is rejected. Enable raw receive and pseudo-packet
+reporting only during an authorized deployment or supervised test.
+
+For this reviewed route, the verifier requires both a CRC-valid received
+heating-offset frame and a separate bridge write-budget frame within 30
+seconds, using strictly newer embedded timestamps. Retained messages,
+nonzero MQTT QoS, other topics, stale measurements, conflicting same-second
+values and disconnected or replaced MQTT transports cannot refresh the route.
+It also requires the actual decoded sensor, actuator setpoint and budget to
+agree numerically and rejects user/automation-originated or restored feedback.
+Repeated unchanged raw readings do not modify any Home Assistant entity.
+
+The external gateway independently subscribes and signs the report. DCM checks
+the signed offset measurement timestamp and write budget against its own raw
+receipt before accepting the report. Receipt mismatch does not give the
+gateway permission; it waits for a new matching measurement, never retries a
+signed packet of uncertain delivery. The reviewed route requires two distinct
+matching signed reports and existing device/ownership, authority, reserve,
+protection, readback and recovery checks. A post-command transition of the
+actual HA feedback entity and subsequent independent repeated readings remain
+necessary. No alternative route inherits a previous mandate.
+
+The raw verifier currently covers main-zone heating offset for Comfort Trim,
+Solar Boost and Cheap Hours Pre-heat only. Seeing other P1/P2 parameters is
+not qualification for room, cooling, field settings, quiet or DHW writes.
+
+Alternatively, the optional `paho-mqtt>=2` TLS capture subscribes directly
+for a bounded period, requiring a dedicated read-only broker principal.
+Set `P1P2_MQTT_USERNAME` and `P1P2_MQTT_PASSWORD` in the gateway's private
+environment rather than on the command line. Supply the actual broker host
+and CA bundle if not in system trust:
+
+    python scripts/p1p2_preflight.py --broker mqtt.example.invalid --topic P1P2/R/P1P2MQTT/bridge0 --bridge-timezone Europe/Brussels --seconds 30
+
+No raw packet contents, values, secrets or topic identifiers appear in the
+summary. Transport health and recent observations are reported separately;
+a healthy capture does not qualify a device or authorize control. A failed
+connection, refused subscription, disconnect, or absence of received bus
+frames returns a nonzero exit status.
+
+### Operation-specific P1/P2 evidence
+
+The E-series descriptor does not imply that every entity is writable on
+all equipment. The main-zone weather-dependent heating deviation has
+produced a changed-value received feedback and a matching actual LWT
+change in an operator-authorized full-electric field test. It consumed
+one bridge write-budget unit. This is evidence for that offset operation,
+not autonomous qualification or a blanket capability grant.
+
+The passive parser also reports *candidate* observations separately for:
+
+- controller heating request, room on/off flag and room target; the latter
+  two cannot qualify a room-control operation on an LWT-controlled unit;
+- global Altherma enable, never a substitute for a space-only control;
+- quiet-active state, which does not establish a requested selector or a
+  supported quiet-mode write on a full-electric model;
+- DHW boost flag, independent of DHW demand, and the controller requested
+  DHW temperature; and
+- the indoor unit's separately received DHW target response, mapped by
+  stock discovery as `S1_DHW_Setpoint_1` (`400010`, payload bytes 4–5)
+  rather than the controller request (`000010`). Packet `400013` is
+  system settings/flow and must not be used as DHW target evidence.
+
+The DHW target route needs a dedicated bounded, budget-accounted and
+verified-return contract. Do not treat a P1/P2 temperature write as an
+ESPAltherma RAM-only change. The boost route requires its own mode
+readback, device-enforced limit and disinfection protections. A quiet
+selector or field-setting readout is not evidence that the underlying
+write works. No changes to these control permissions follow from the
+passive parser.
+
+### Independent main-zone offset relay adapter
+
+The optional [p1p2_gateway.py](../../scripts/p1p2_gateway.py) connects a
+live, exact-topic TLS MQTT subscription to `Reporter` for the reviewed
+heating-offset scope of Comfort Trim, Solar Boost or Cheap-hours Preheat.
+The local integrator must supply a dedicated authenticated HA socket,
+a reviewed scope, protected signing key, and an independent callback
+returning current `AuthorityEvidence` for the exact binding. Unknown or
+stale authority, budget or device measurement blocks reporting. That
+callback must establish real current exclusivity, permission, protection
+and settling; it must not use constant approval flags or HA optimistic
+command echoes. The provider may be absent until field qualification.
+
+The adapter preserves the firmware's actual receive timestamp and only
+uses CRC-valid live receive packets. It signs positive or negative
+locally established authority facts without changing them. Separate
+bridge pseudo-packets supply the budget, not the offset. A fresh same-value
+report requires a new device timestamp; a replay, retained packet or
+ambiguous same-second budget cannot refresh the observation. A disconnect,
+queue overflow or rejected relay packet stops the subscription or report
+path; reconnect requires a newly measured budget. The existing HA relay's
+strict independent-report expiry and readback/pairing checks remain intact.
+No device command, MQTT publish, bridge configuration, pin provisioning,
+DHW or global-power route or permission bypass is introduced.
+
+Run the provisioned adapter as a separate process with the optional service
+launcher. The site module's named factory must return an async context manager
+that yields an `OffsetGateway` built with a locally reviewed scope, a real
+independent authority callback, and a `Reporter` with an authenticated HA
+connection and protected Ed25519 key. Close that connection on exit. The
+service enforces verified MQTT TLS, requires a dedicated broker principal in
+its private environment, and stops on transport failure; it cannot provision
+broker ACLs or create the independent authority. Verify the principal's
+read-only ACL at the broker before starting. The launcher never substitutes
+constant permission flags or a simulation for the site factory.
+
+    python -m scripts.p1p2_gateway_service --provider my_site.authority:gateway --broker mqtt.example.invalid
+
+The module and broker above are placeholders; the operator must provision the
+actual local provider and private environment first. Pass `--ca-file` for a
+private CA bundle. Neither a service start nor the command is commissioning.
+
+This component is not a turnkey safety authority or a commissioning result.
+In particular, the stock HA offset and budget sensors must still receive
+fresh genuine updates. Do not feed stale cached values into the relay or
+weaken the existing HA freshness requirement. Before a live installation,
+verify the exact bridge/topic and receive-path isolation, and establish the
+trusted local authority and HA feedback path. The current software tests
+use a synthetic broker and keys, not equipment or real authorization.

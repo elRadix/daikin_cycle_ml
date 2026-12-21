@@ -83,8 +83,32 @@ when reporting for several entries. Check the physical labels locally.
 A missing or different serial does not prove that two pumps are distinct.
 
 Under **Configure → Alternative control routes**, an administrator can
-review Onecta or ESPAltherma v2 candidates with separate feedback.
-A saved candidate cannot take over, even on loss of the active adapter.
+review Onecta or ESPAltherma v2 candidates with separate feedback, or the
+P1/P2 main-zone heating deviation. For P1/P2, select the climate and its
+separate deviation sensor. The bridge write budget must belong to the same
+canonical bridge identity, even when MQTT discovery registers its `_Bridge`
+and `_LWT` devices separately. Confirm that the telemetry source and bridge
+are physically connected to the same pump. The P1/P2 review reports the
+age of both offset and budget; unchanged, retained or old state is not
+independent confirmation. A review never grants write authority. Native
+Comfort Trim, Solar Boost and Cheap Hours still require a separately trusted
+bus-report gateway, commissioning, availability and all existing safety
+gates. No unsupported quiet-mode or curve writes are enabled. Before initial
+native enrollment, Comfort Trim and the heating-offset functions can choose
+an alternative reviewed Onecta offset if the P1/P2 route lacks valid feedback
+or budget. A reviewed ESPAltherma absolute RAM heating target is not an
+equivalent weather-dependent offset and is not automatically substituted.
+It requires proven release to the current device curve, including after
+bridge loss, before it can qualify as that fallback. Existing pinned absolute
+routes keep their original binding for recovery. Native hot-water extra
+can consider a reviewed RAM-only ESPAltherma target or Onecta performance mode
+only when the requested method and tank constraints allow it. The original
+imported blueprint, active mandate, field pin, or unresolved return never
+switches adapters. Alternate discovery still requires independent reports,
+readiness, and explicit enrollment before a write. Stop native control and
+confirm any required return before unlinking a route.
+If a binding disappears during a command, the pending recovery remains blocked
+until the original binding or verified local recovery is available.
 Check for competing entries on both the source and destination if the
 review is rejected. Recheck the device and permissions before retrying.
 

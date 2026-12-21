@@ -347,7 +347,7 @@
       },
       "native_pairing_confirm": {
         "title": "Confirm the physical connection",
-        "description": "Control: {target}. Feedback: {feedback}. Confirm only after checking that this adapter is connected to this installation and main zone (or its hot-water tank). Saving does not enable control.",
+        "description": "Control: {target}. Feedback: {feedback}. Confirm only after checking that this adapter is connected to this installation and main zone (or its hot-water tank). Saving does not enable control. P1/P2 review: feedback age {feedback_age}s; budget age {budget_age}s (both must be at most 120s). Blockers: {blockers}. Independent gateway commissioning is still required.",
         "data": {
           "same_physical_pump": "I verified the same heat pump and zone or tank"
         },
@@ -2121,6 +2121,7 @@
   "selector": {
     "native_pairing_route": {
       "options": {
+        "p1p2-heating_offset": "P1/P2 · Heating curve offset",
         "onecta-heating_offset": "Onecta · Heating curve offset",
         "onecta-hot_water_boost": "Onecta · Hot-water boost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Leaving-water target",

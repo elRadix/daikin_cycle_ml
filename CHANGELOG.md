@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Native control can select an explicitly reviewed equivalent alternate adapter before enrollment when a preferred route lacks valid feedback or write reserve. Existing mandates, field pins and unresolved returns retain their original route; unsupported capabilities and non-RAM ESPAltherma targets are not substituted (#1463).
+
+- Native control can review the main-zone P1/P2 deviation and separate bridge write-budget devices when the selected heat-pump telemetry comes from another adapter. The route requires explicit physical pairing, verified registry identities, fresh independent feedback and existing commissioning evidence; no legacy automation gains write authority (#1461).
+
+- Reviewed P1/P2 offset routes now cross-check live raw receive and bridge-budget receipts against independently signed gateway reports and decoded Home Assistant values, rejecting stale, replayed and conflicting messages without refreshing entity timestamps artificially (#1462).
+
 ## [2.0.0-beta.11] - 2026-12-20
 
 ### Added

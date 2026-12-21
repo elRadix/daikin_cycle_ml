@@ -347,7 +347,7 @@
       },
       "native_pairing_confirm": {
         "title": "Physische Verbindung bestätigen",
-        "description": "Steuerung: {target}. Rückmeldung: {feedback}. Bestätige erst, nachdem du geprüft hast, dass dieser Adapter mit dieser Installation und der Hauptzone (oder ihrem Warmwasserspeicher) verbunden ist. Das Speichern aktiviert keine Steuerung.",
+        "description": "Steuerung: {target}. Rückmeldung: {feedback}. Bestätige erst, nachdem du geprüft hast, dass dieser Adapter mit dieser Installation und der Hauptzone (oder ihrem Warmwasserspeicher) verbunden ist. Das Speichern aktiviert keine Steuerung. P1/P2-Prüfung: Alter der Rückmeldung {feedback_age}s; Budget {budget_age}s (jeweils maximal 120s). Blockaden: {blockers}. Eine unabhängige Gateway-Inbetriebnahme ist weiterhin erforderlich.",
         "data": {
           "same_physical_pump": "Ich habe dieselbe Wärmepumpe und Zone bzw. denselben Speicher geprüft"
         },
@@ -2121,6 +2121,7 @@
   "selector": {
     "native_pairing_route": {
       "options": {
+        "p1p2-heating_offset": "P1/P2 · Heizkurvenverschiebung",
         "onecta-heating_offset": "Onecta · Verschiebung der Heizkurve",
         "onecta-hot_water_boost": "Onecta · Warmwasser-Boost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Vorlaufziel",

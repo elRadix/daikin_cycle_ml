@@ -48,17 +48,64 @@ def observe(journal: Journal, binding: str, now: float, stamp: float, error: flo
         return max(0, int((data["last"]-data["since"])//86400)), data["scored"]
 
 
-def route(runtime: Any, cycle: Any) -> tuple[str, str, str]:
-    """Resolve telemetry, registry device, main channel, limits and independent sensor."""
+def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | None = None,
+          minimum: int = 20) -> tuple[str, str, str]:
+    """Choose a reviewed alternate only when commissioning a new, idle trim route."""
+    from .native_pairing import reviewed_alternate, reviewed_p1p2
+    from .native_p1p2 import diagnostic
+
+    def bound_route(backend: str, target: str, *, native: bool = True) -> tuple[str, str, str]:
+        sensor = feedback(runtime, backend, target, native=native)
+        bound = resolve(runtime, backend, target, sensor, cycle, native=native)
+        return backend, target, digest(repr(bound))
+
+    if pinned:
+        return bound_route(*pinned)
+    pair = reviewed_p1p2(runtime.hass, runtime.entry)
+    if pair is not None:
+        if not diagnostic(runtime.hass, pair)["blockers"]:
+            budget = runtime.hass.states.get(pair.budget)
+            if budget and float(budget.state) >= minimum + 2:
+                return bound_route("p1p2", pair.target)
+    else:
+        # An already installation-scoped P1/P2 route stays preferred when it is usable.
+        from .native_routes import Route as LiveRoute, fresh, observe as live_observe
+
+        direct = (cycle.attributes["controls"].get("p1p2") or {}).get("lwt_offset")
+        if direct:
+            try:
+                sensor = feedback(runtime, "p1p2", direct)
+                bound = resolve(runtime, "p1p2", direct, sensor, cycle)
+                assert bound.budget
+                now = time.time()
+                live_observe(runtime.hass, LiveRoute("p1p2", "offset", (direct,), (sensor,), bound.budget.entity, ""), now)
+                budget_value = float(fresh(runtime.hass, bound.budget.entity, now).state)
+                require(budget_value.is_integer() and minimum + 2 <= budget_value <= 100, "write_budget")
+                return "p1p2", direct, digest(repr(bound))
+            except (ValueError, KeyError, TypeError, OverflowError):
+                pass
+    # An absolute ESP RAM target is not a weather-dependent deviation.
+    # Without a separately verified release to the *current* device curve,
+    # restoring the captured absolute target could hold an obsolete setpoint.
+    # A reviewed RAM-only mapping alone cannot establish that equivalence.
+    # Existing installation-scoped absolute routes and pinned recoveries are
+    # resolved by their own paths, not promoted as offset fallbacks here.
+    try:
+        choice = reviewed_alternate(runtime.hass, runtime.entry, "onecta", "heating_offset")
+        if choice:
+            return bound_route("onecta", choice["target"])
+    except Blocked:
+        pass
+    if pair is not None:
+        # Preserve its original diagnostic when there is no verified alternative.
+        return bound_route("p1p2", pair.target)
     candidates = []
     for backend in ("p1p2", "espaltherma_v2", "onecta"):
         key = "lwt_target" if backend == "espaltherma_v2" else "lwt_offset"
         target = (cycle.attributes["controls"].get(backend) or {}).get(key)
         if target:
             try:
-                sensor = feedback(runtime, backend, target)
-                bound = resolve(runtime, backend, target, sensor, cycle)
-                candidates.append((backend, target, digest(repr(bound))))
+                candidates.append(bound_route(backend, target, native=False))
             except Blocked:
                 continue
     require(len(candidates) == 1, "missing_or_ambiguous_feedback")
@@ -77,7 +124,8 @@ def exclusive(runtime: Any, cycle: Any, data: dict[str, Any], sensor: str = "") 
             and not any(i["enabled"] and (entry in (i["source_entry_id"], i["entry_id"])
                         or data["target"] in i["targets"]) for i in discover_instances(runtime.hass).values()),
             "competing_or_unknown_owner")
-    require(route(runtime, cycle) == (data["inputs"]["backend"], data["target"], data["route"]),
+    require(route(runtime, cycle, pinned=(data["inputs"]["backend"], data["target"]))
+            == (data["inputs"]["backend"], data["target"], data["route"]),
             "binding_changed")
 
 
@@ -95,9 +143,14 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     runtime.native_gate = {}
     if profile["source"] != "native" or profile["effective"] != "advise":
         return row
-    backend, target, fingerprint = route(runtime, cycle)
-    absolute = backend == "espaltherma_v2"
     prefs = profile["values"]
+    pinned = None
+    if row and row.native and (row.autonomy or row.command or runtime.provider or runtime.transfer
+                               or FEATURE in runtime.live.field.pins or FEATURE in runtime.live.field.sources):
+        prior = json.loads(row.original)
+        pinned = prior["inputs"]["backend"], prior["target"]
+    backend, target, fingerprint = route(runtime, cycle, pinned=pinned, minimum=int(prefs.get("min_write_budget", 20)))
+    absolute = backend == "espaltherma_v2"
     inputs = dict(prefs, backend=backend, run_mode=profile["mode"], dcm_sensor=cycle.entity_id,
                   esp_working_memory=absolute)
     inputs["esp_target_entity" if absolute else "offset_entity"] = target
@@ -113,7 +166,9 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     days, scored = await runtime.hass.async_add_executor_job(
         observe, runtime.journal, digest(anchor), time.time(), tracker.coordinator.data.last_sample_ts,
         prefs["target_temp"]-room if valid else 0, prefs["deadband"], valid)
-    check = readiness(runtime.hass, tracker.coordinator, cycle.attributes["controls"])[FEATURE]
+    controls = cycle.attributes["controls"]
+    controls = {**controls, backend: {"lwt_target" if absolute else "lwt_offset": target}}
+    check = readiness(runtime.hass, tracker.coordinator, controls)[FEATURE]
     runtime.native_gate = dict(act_allowed(check, bool(check.get("backtest")), days, scored), gated=True)
     status["native_trim"] = runtime.native_gate
     if profile["mode"] in ("ask", "act"):

@@ -19,7 +19,7 @@ from .native_field import Authority, Report
 from .native_journal import digest, encode
 from .native_ownership import isolate
 from .native_provider import Blocked, require
-from .native_routes import Route, observe
+from .native_routes import Route, observe, raw_observation
 
 COMMAND = f"{DOMAIN}/native_device"
 SOURCES = {"p1p2": "bus_receive", "espaltherma_v2": "ram_readback", "onecta": "gateway_poll"}
@@ -84,7 +84,14 @@ def unpack(route: Route, rows: list[Any]) -> tuple[Any, ...]:
 def discover_trim(site: Any, binding: str) -> None:
     field = site.runtime.live.field
     role = "target" if site.backend == "espaltherma_v2" else "offset"
-    field.trim = Route(site.backend, role, (site.target,), (site.route.feedback.entity,), "", binding)
+    from .native_provider import ReviewedRoute
+
+    if isinstance(site.route, ReviewedRoute):
+        assert site.route.budget
+        field.trim = Route(site.backend, role, (site.target,), (site.route.feedback.entity,),
+                           site.route.budget.entity, binding, True, site.route.review_binding)
+    else:
+        field.trim = Route(site.backend, role, (site.target,), (site.route.feedback.entity,), "", binding)
     field.roles[FEATURE] = site.selected.automation_id, site.mode.value
 
 
@@ -99,6 +106,9 @@ async def enroll_trim(site: Any, binding: str) -> bool:
     require("invalid" not in pins, "invalid_policy")
     site.verify()
     signed = binding in pins or FEATURE in runtime.live.field.measured
+    from .native_provider import ReviewedRoute
+
+    require(not isinstance(site.route, ReviewedRoute) or signed, "waiting_for_independent_report")
     if signed:
         discover_trim(site, binding)
         verify_trim(site)
@@ -172,6 +182,10 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
         require(type(measured) in (float, int) and 0 <= time.time()-measured <= 120
                 and measured > field.measured.get(name, 0), "stale_measurement")
         field.measured[name] = measured
+        if (receipt := raw_observation(runtime.hass, route, time.time())) is not None:
+            require(measured == receipt.offset.measured and observed == receipt.offset.measured
+                    and type(packet["reserve"]) is int and packet["reserve"] == receipt.budget.value,
+                    "p1p2_signed_receipt_mismatch")
         require(type(pin["expires"]) in (int, float) and type(pin["reserve"]) is int
                 and type(packet["reserve"]) is int and type(packet["last_sync"]) in (int, float)
                 and 0 <= packet["last_sync"] <= measured and isinstance(packet["curve_request"], str)

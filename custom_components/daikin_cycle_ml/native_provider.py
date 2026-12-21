@@ -80,9 +80,52 @@ class Route:
     budget: Channel | None
 
 
-def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycle: State) -> Route:
+@dataclass(frozen=True)
+class ReviewedRoute(Route):
+    review_binding: str
+
+
+@dataclass(frozen=True)
+class ReviewedAlternateRoute(Route):
+    review_binding: str
+
+
+def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycle: State, *, native: bool = False) -> Route:
     """Match a registered actuator to independently selected installation controls."""
     hass = runtime.hass
+    if native and backend == "p1p2":
+        from .native_pairing import reviewed_p1p2
+        from .native_p1p2 import live_offset
+        from .native_p1p2_receipts import observation, trusted_state
+
+        pair = reviewed_p1p2(hass, runtime.entry)
+        if pair is not None:
+            require((target, sensor) == (pair.target, pair.feedback), "review_required")
+            state = live_offset(hass, pair.target)
+            require(observation(hass, pair.binding, pair.target, pair.feedback, pair.budget, time.time()),
+                    "p1p2_receipt_unavailable")
+            readback = trusted_state(hass, pair.feedback)
+            require(readback.attributes.get("unit_of_measurement") in ("K", "°C"), "feedback_unit")
+            attrs = state.attributes
+            limits = nc.QuantityLimits(nc.Unit.KELVIN_DELTA, number(attrs.get("min_temp")),
+                                       number(attrs.get("max_temp")), number(attrs.get("target_temp_step")))
+            return ReviewedRoute(channel(hass, target, "mqtt"), channel(hass, sensor, "mqtt"), limits,
+                                 channel(hass, pair.budget, "mqtt"), pair.binding)
+    if native and backend in ("onecta", "espaltherma_v2"):
+        from .native_pairing import reviewed_alternate
+
+        absolute = backend == "espaltherma_v2"
+        alternate = reviewed_alternate(hass, runtime.entry, backend, "heating_target" if absolute else "heating_offset")
+        if alternate is not None:
+            require((target, sensor) == (alternate["target"], alternate["feedback"]), "review_required")
+            attrs = live(hass, target).attributes
+            require((attrs.get("ram_only") is True and attrs.get("unit_of_measurement") == "°C") if absolute
+                    else attrs.get("device_class") == "temperature_delta", "unsupported_route")
+            platform = "mqtt" if absolute else "daikin_onecta"
+            limits = nc.QuantityLimits(nc.Unit.CELSIUS if absolute else nc.Unit.KELVIN_DELTA,
+                                       number(attrs.get("min")), number(attrs.get("max")), number(attrs.get("step")))
+            return ReviewedAlternateRoute(channel(hass, target, platform), channel(hass, sensor, platform),
+                                          limits, None, alternate["binding"])
     controls = cycle.attributes["controls"]
     roles = controls.get(backend) or {}
     absolute = backend == "espaltherma_v2"
@@ -156,7 +199,7 @@ class Provider:
         require((self.native or data["enabled"]) and (inputs.get("run_mode") in ("ask", "act") or (passive and standby)) and self.target, "explicit_mode_and_target")
         self.mode = policy.ConfiguredMode(inputs["run_mode"])
         require(row.entry == runtime.entry.entry_id, "foreign_record")
-        self.route = resolve(runtime, self.backend, self.target, sensor, self.cycle())
+        self.route = resolve(runtime, self.backend, self.target, sensor, self.cycle(), native=self.native)
         dest = self.route.target
         role = nc.Role.LWT_ABSOLUTE if self.backend == "espaltherma_v2" else nc.Role.LWT_OFFSET
         self.binding = nc.BindingSnapshot(
@@ -240,16 +283,36 @@ class Provider:
         if self.route.budget is None:
             return None
         state = live(self.hass, self.route.budget.entity)
+        raw = self.raw_reading()
         left = number(state.state)
         require(left.is_integer() and self.minimum + reserve <= left <= 100
-                and 0 <= time.time() - state.last_reported.timestamp() <= 120, "write_budget")
+                and (raw is not None or 0 <= time.time() - state.last_reported.timestamp() <= 120), "write_budget")
         return int(left)
+
+    def raw_reading(self) -> Any:
+        if isinstance(self.route, ReviewedRoute):
+            from .native_p1p2_receipts import observation
+
+            assert self.route.budget
+            raw = observation(self.hass, self.route.review_binding, self.target, self.route.feedback.entity,
+                              self.route.budget.entity, time.time())
+            require(raw is not None, "p1p2_receipt_unavailable")
+            return raw
+        return None
 
     def value(self) -> nc.Quantity:
         actuator, sensor = self.states()
+        raw = self.raw_reading()
+        if isinstance(self.route, ReviewedRoute):
+            from .native_p1p2 import live_offset
+            from .native_p1p2_receipts import trusted_state
+
+            actuator = live_offset(self.hass, self.target)
+            sensor = trusted_state(self.hass, self.route.feedback.entity)
+            require(sensor.attributes.get("unit_of_measurement") in ("K", "°C"), "feedback_unit")
         v = number(sensor.state)
         target = actuator.attributes.get("temperature") if actuator.domain == "climate" else actuator.state
-        require(number(target) == v and 0 <= time.time() - sensor.last_reported.timestamp() <= 120,
+        require(number(target) == v and (raw is not None or 0 <= time.time() - sensor.last_reported.timestamp() <= 120),
                 "feedback_disagrees_or_stale")
         return nc.Quantity(v, self.route.limits.unit)
 
@@ -353,11 +416,21 @@ class Provider:
             self.runtime.schedule()
 
     def repeated_reading(self, state: State) -> bool:
+        if (raw := self.raw_reading()) is not None:
+            return bool(raw.previous and raw.previous.value == raw.offset.value
+                        and raw.previous.measured > state.last_changed.timestamp() > self.sent_at
+                        and raw.offset.measured >= raw.previous.measured + 1
+                        and not state.context.parent_id and state.context.id != self.context_id
+                        and not state.attributes.get("retained") and not state.context.user_id)
         return (self.reported_at == state.last_reported.timestamp()
                 and self.reported_at >= state.last_changed.timestamp() + 1
                 and state.last_changed.timestamp() > self.sent_at
                 and not state.context.parent_id and state.context.id != self.context_id
                 and not state.attributes.get("retained") and not state.context.user_id)
+
+    def report_time(self) -> float:
+        raw = self.raw_reading()
+        return float(raw.offset.measured) if raw is not None else self.reported_at
 
     def selection(self) -> TrimSelection:
         return self.selected
@@ -408,7 +481,8 @@ class Provider:
         self.verify()
         state = self.states()[1]
         actual = self.value()
-        age = time.time() - state.last_reported.timestamp()
+        raw = self.raw_reading()
+        age = time.time() - (raw.offset.measured if raw is not None else state.last_reported.timestamp())
         require(row.phase == ("returning" if returning else "sending") and self.sent_at
                 and state.last_changed.timestamp() > self.sent_at and 0 <= age < 30
                 and not state.context.user_id and actual.magnitude == observed

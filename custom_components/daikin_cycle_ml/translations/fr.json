@@ -347,7 +347,7 @@
       },
       "native_pairing_confirm": {
         "title": "Confirmer le raccordement physique",
-        "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande.",
+        "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande. Vérification P1/P2 : âge du retour {feedback_age}s ; budget {budget_age}s (120s maximum chacun). Blocages : {blockers}. Une passerelle indépendante doit encore être mise en service.",
         "data": {
           "same_physical_pump": "J’ai vérifié la même pompe à chaleur et sa zone ou son ballon"
         },
@@ -2121,6 +2121,7 @@
     "selector": {
     "native_pairing_route": {
       "options": {
+        "p1p2-heating_offset": "P1/P2 · Décalage de la loi d’eau",
         "onecta-heating_offset": "Onecta · Décalage de la loi d’eau",
         "onecta-hot_water_boost": "Onecta · Boost eau chaude",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Consigne d’eau départ",
