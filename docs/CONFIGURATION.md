@@ -311,6 +311,14 @@ forecast, tank) with where each was found, lets an administrator change
 the price sensors and the tank litres, and links to the Energy dashboard
 settings and to this step.
 
+When you link several forecasts to one solar production meter, DCM uses
+the lowest estimate for each hour. It adds forecasts from independent
+meters. Meters that share a forecast entry form one group. For separate
+arrays that should add together, configure independent meters and forecast
+entries. Solar Boost requires fresh data from every configured entry.
+After sunset, the rolling plan can show partial coverage from tomorrow
+even when today's forecast has ended.
+
 For Planner input outages, weather and selected solar forecasts retain valid
 same-source slots. The tariff preview retains verified published quotes,
 including a supported explicitly selected Nord Pool tariff. Its saved daily

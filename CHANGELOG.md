@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- The Planner uses the lowest hourly estimate from forecasts linked to the same solar meter and adds independent meters. Rolling PV availability now includes tomorrow after sunset (#1472).
+- Hourly compressor starts now include firmware-reported restarts during defrost. Slow accumulator writes continue in the background after a short wait and report failures (#1472).
+
 - Alternative control routes shows Onecta offset feedback age and availability before submission. Explicit offset targets remain pinned during fallback (#1461, #1463).
 - The optional P1/P2 gateway supports local key provisioning and signed challenges to an independent site supervisor. Equipment commissioning remains separate (#1462).
 

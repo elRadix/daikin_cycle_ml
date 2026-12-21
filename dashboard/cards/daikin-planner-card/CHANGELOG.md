@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.40.1] - Unreleased
+
+### Fixed
+
+- The 24-hour view shows solar forecast coverage for the selected window, including tomorrow after sunset (#1472).
+
 ## [2.40.0] - Unreleased
 
 ### Added

@@ -95,11 +95,14 @@ def from_preferences(prefs: Mapping[str, Any] | None) -> dict[str, Any]:
     out: dict[str, Any] = {"solar": [], "forecast_entries": [], "battery": [], "gas": [],
                            "grid": {"import": [], "export": [], "import_price": None,
                                     "export_price": None}, "devices": []}
+    by_meter: dict[str, set[str]] = {}
     for src in (prefs or {}).get("energy_sources") or []:
         kind = _get(src, "type")
         if kind == "solar" and src.get("stat_energy_from"):
             out["solar"].append(src["stat_energy_from"])
-            out["forecast_entries"] += [e for e in src.get("config_entry_solar_forecast") or [] if e]
+            entries = [e for e in src.get("config_entry_solar_forecast") or [] if e]
+            out["forecast_entries"] += entries
+            by_meter.setdefault(src["stat_energy_from"], set()).update(entries)
         elif kind == "grid":
             g = _grid(src)
             out["grid"]["import"] += g["import"]
@@ -115,6 +118,16 @@ def from_preferences(prefs: Mapping[str, Any] | None) -> dict[str, Any]:
     out["devices"] = [{"entity": d.get("stat_consumption"), "name": d.get("name")}
                       for d in (prefs or {}).get("device_consumption") or [] if _get(d, "stat_consumption")]
     out["forecast_entries"] = list(dict.fromkeys(out["forecast_entries"]))
+    # A forecast attached to two meters links their groups. It can only
+    # contribute once, even when the groups overlap transitively.
+    groups: list[set[str]] = []
+    for entries_on_meter in by_meter.values():
+        for group in groups.copy():
+            if group & entries_on_meter:
+                entries_on_meter.update(group)
+                groups.remove(group)
+        groups.append(entries_on_meter)
+    out["forecast_groups"] = [sorted(group) for group in groups if len(group) > 1]
     return out
 
 
@@ -216,7 +229,8 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
     p = from_preferences(prefs)
     lines: dict[str, dict[str, Any]] = {}
     ed = "energy_dashboard"
-    lines["solar"] = (_line("found", ed, entities=p["solar"], forecast_entries=p["forecast_entries"])
+    lines["solar"] = (_line("found", ed, entities=p["solar"], forecast_entries=p["forecast_entries"],
+                           forecast_groups=p["forecast_groups"])
                       if p["solar"] else _line("missing"))
     g = p["grid"]
     lines["grid"] = (_line("found", ed, imports=g["import"], exports=g["export"])
@@ -266,7 +280,7 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
         elif key == "solar" and isinstance(val, str) and val:
             # The override replaces the meter, not the forecast linkage.
             lines[key] = _line("override", "user", entities=[val], **{
-                k: lines[key].get(k) for k in ("forecast_entries", "forecast")
+                k: lines[key].get(k) for k in ("forecast_entries", "forecast_groups", "forecast")
             })
         elif key == "battery" and isinstance(val, str) and val:
             # Override the charge-level sensor, not the dashboard's energy meters.

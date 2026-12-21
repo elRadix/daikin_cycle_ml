@@ -147,7 +147,7 @@ def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
 async def solar(hass: HomeAssistant, coordinator: Any) -> dict[float, float]:
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("solar") or {})
     ids = list(dict.fromkeys(str(e) for e in line.get("forecast_entries") or []))
-    return await pv_forecast_cache.async_live_hourly(hass, ids) if ids else {}
+    return await pv_forecast_cache.async_live_hourly(hass, ids, line) if ids else {}
 
 
 async def _hourly_rows(conn: Any, start: float) -> list[tuple[float, str, float | None, float | None]]:
@@ -411,6 +411,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         [indexed[h] for h in ahead if h in indexed])
     rolling["price_now"] = _live_entity_price(hass, coordinator, kind)
     rolling["input_freshness"] = res.get("input_freshness")
+    if pv.status is not None:
+        rolling["input_freshness"] = {**res["input_freshness"], "pv": pv.rolling_status(rolling["solar"], now)}
     res["rolling"] = rolling
     res["ts"] = now
     coordinator.day_plan = res

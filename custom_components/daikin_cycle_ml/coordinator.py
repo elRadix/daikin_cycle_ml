@@ -73,6 +73,7 @@ from .const import (
     DB_BUSY_MAX_SKIPS,
     REFRESH_TICK_BUDGET_S,
     PERSIST_TICK_BUDGET_S,
+    PERSIST_INLINE_GRACE_S,
     COP_DS_WINDOW_S,
     COP_VS_DATASHEET_LOW_PCT,
     DEFAULT_ADAPTIVE_MIN_SAMPLES,
@@ -3426,6 +3427,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 boiler_on=snap.boiler_active is True and _boiler_signals_trusted(snap),
                 **self._energy_observation_flags(now, snap),
             )
+            self._tick_mark("accumulate")
             await self._persist_accumulators_bounded(now)
             self._tick_mark("persist_acc")
             await self._maybe_collect_cop_sample(now, snap)
@@ -4185,11 +4187,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         return True
 
     async def _persist_accumulators_bounded(self, now: float) -> None:
-        """#423: the accumulator write may hold the tick PERSIST_TICK_BUDGET_S.
+        """Allow fast checkpoints to finish before reading DB views.
 
-        prod-1 had 3-10 s ticks every night (02:30-04:00) waiting on this
-        write (host disk I/O). A slower write finishes in the background; a
-        new one is skipped while it is still pending.
+        Hand off slow writes after a short grace period. Keep one task so the
+        following tick cannot overlap it and shutdown can drain it in order.
         """
         pending = getattr(self, "_persist_task", None)
         if pending is not None and not pending.done():
@@ -4197,12 +4198,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         task = asyncio.ensure_future(self._maybe_persist_accumulators(now))
         self._persist_task = task
         t0 = time.monotonic()
-        try:
-            await asyncio.wait_for(asyncio.shield(task), PERSIST_TICK_BUDGET_S)
-        except TimeoutError:
-            task.add_done_callback(self._late_task_timer("persist_acc", t0))
-            _LOGGER.debug("accumulator write slower than %.0fs; tick continues",
-                          PERSIST_TICK_BUDGET_S)
+        done, _ = await asyncio.wait({task}, timeout=min(PERSIST_INLINE_GRACE_S, PERSIST_TICK_BUDGET_S))
+        if done:
+            task.result()
+            return
+        task.add_done_callback(_log_late_refresh)
+        task.add_done_callback(self._late_task_timer("persist_acc", t0))
 
     async def _maybe_persist_accumulators(self, now: float) -> None:
         """Persist runtime + energy accumulators throttled at 30s.
