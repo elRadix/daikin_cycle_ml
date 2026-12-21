@@ -311,13 +311,18 @@ forecast, tank) with where each was found, lets an administrator change
 the price sensors and the tank litres, and links to the Energy dashboard
 settings and to this step.
 
-When you link several forecasts to one solar production meter, DCM uses
-the lowest estimate for each hour. It adds forecasts from independent
-meters. Meters that share a forecast entry form one group. For separate
-arrays that should add together, configure independent meters and forecast
-entries. Solar Boost requires fresh data from every configured entry.
+Choose one forecast in the Energy dashboard for each solar production
+meter. It should cover all panels measured by that meter. If several
+forecasts are linked to one meter, a forecast is shared by several
+meters, or only some meters have forecasts, DCM cannot infer which
+panels each forecast represents. It withholds the combined forecast
+from Planner and forecast-based Solar Boost. Measured solar production
+is unchanged. Distinct forecasts for independent meters are added only
+for hours complete across every source. Missing sub-hour readings are
+not zero when the provider's timestamps reveal a shorter interval.
 After sunset, the rolling plan can show partial coverage from tomorrow
-even when today's forecast has ended.
+even when today's forecast has ended. A successful fetch does not
+establish when a provider generated its model.
 
 For Planner input outages, weather and selected solar forecasts retain valid
 same-source slots. The tariff preview retains verified published quotes,

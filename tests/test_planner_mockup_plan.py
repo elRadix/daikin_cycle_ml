@@ -243,7 +243,7 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
       w.comfort_plan={mode:"advice",estimated:true,status:"enough",as_of:now,tank_sample_ts:now,tank_c:43,
         scheduled_reheat:{start_ts:now-19*60,as_of:now,...(confirmed?{end_ts:now+41*60}:{})}};
       const estimate = {cop:6.15,heating_cost:1.57,heat_kwh:37.9};
-      t.input_freshness = {pv:{status:"unavailable"}};
+      t.input_freshness = {pv:{status:"unavailable",reason:"forecast_scope_ambiguous"}};
       t.rolling={start:now,now,end:now+86400,price:hours(now,24),price_kind:"entity",price_now:.2547,
         input_freshness:{pv:{status:"partial",cached_hours:0,updated_ts:now}},
         actions:[{kind:"dhw_reheat",start:now+71*60,end:now+131*60,moved:false}],
@@ -263,7 +263,7 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
     },d);
     const el = p.locator("daikin-planner-card");
     const info = el.locator(".input-freshness");
-    assert.match(await info.textContent(), /Zonneprognose: Niet beschikbaar/);
+    assert.match(await info.textContent(), /Zonneprognose: Controleer het Energiedashboard/);
     await el.locator("[data-plan-day='rolling']").click();
     assert.match(await info.textContent(), /Zonneprognose: Onvolledige dekking/);
     assert.match(await el.locator(".plan-tiles").innerText(),/Huidig tarief[\s\S]*25,47 ct\/kWh[\s\S]*Toekomstige prijzen niet beschikbaar/);

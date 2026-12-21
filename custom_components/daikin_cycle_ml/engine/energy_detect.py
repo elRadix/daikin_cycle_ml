@@ -118,16 +118,13 @@ def from_preferences(prefs: Mapping[str, Any] | None) -> dict[str, Any]:
     out["devices"] = [{"entity": d.get("stat_consumption"), "name": d.get("name")}
                       for d in (prefs or {}).get("device_consumption") or [] if _get(d, "stat_consumption")]
     out["forecast_entries"] = list(dict.fromkeys(out["forecast_entries"]))
-    # A forecast attached to two meters links their groups. It can only
-    # contribute once, even when the groups overlap transitively.
-    groups: list[set[str]] = []
-    for entries_on_meter in by_meter.values():
-        for group in groups.copy():
-            if group & entries_on_meter:
-                entries_on_meter.update(group)
-                groups.remove(group)
-        groups.append(entries_on_meter)
-    out["forecast_groups"] = [sorted(group) for group in groups if len(group) > 1]
+    # Energy preferences describe meter links, not which panels are forecast.
+    # Require one distinct forecast per configured production meter before
+    # adding the entries. A provider can otherwise cover any subset of meters.
+    count = len(out["forecast_entries"])
+    out["forecast_scope_ambiguous"] = bool(count) and (
+        count != len(by_meter) or any(len(entries) != 1 for entries in by_meter.values())
+    )
     return out
 
 
@@ -230,7 +227,7 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
     lines: dict[str, dict[str, Any]] = {}
     ed = "energy_dashboard"
     lines["solar"] = (_line("found", ed, entities=p["solar"], forecast_entries=p["forecast_entries"],
-                           forecast_groups=p["forecast_groups"])
+                           forecast_scope_ambiguous=p["forecast_scope_ambiguous"])
                       if p["solar"] else _line("missing"))
     g = p["grid"]
     lines["grid"] = (_line("found", ed, imports=g["import"], exports=g["export"])
@@ -280,7 +277,7 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
         elif key == "solar" and isinstance(val, str) and val:
             # The override replaces the meter, not the forecast linkage.
             lines[key] = _line("override", "user", entities=[val], **{
-                k: lines[key].get(k) for k in ("forecast_entries", "forecast_groups", "forecast")
+                k: lines[key].get(k) for k in ("forecast_entries", "forecast_scope_ambiguous", "forecast")
             })
         elif key == "battery" and isinstance(val, str) and val:
             # Override the charge-level sensor, not the dashboard's energy meters.

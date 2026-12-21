@@ -152,10 +152,10 @@ def test_corrupt_or_mismatched_persisted_rows_are_not_served():
     src = ["pv", "2026-12-01"]
     hours = [200.0, 3800.0]
     now = 500.0
-    old = {"a": {"source": src, "rows": [
+    old = {"a": {"source": src, "version": pv.CACHE_VERSION, "rows": [
         "bad", [200, 1], [3600, 1, 450], [200, -1, 450], [200, None, 450], [200, 1, True], [200, 1, 700],
         [200, 1, 50], [200, 1, 450],
-    ]}, "b": {"source": src, "rows": "bad"}}
+    ]}, "b": {"source": src, "version": pv.CACHE_VERSION, "rows": "bad"}}
     assert pv._stored(old, "a", src, hours, now) == {200.0: (1.0, 450.0)}
     assert pv._stored(old, "b", src, hours, now) == {}
     assert not pv._stored(old, "unknown", src, hours, now)
@@ -175,7 +175,7 @@ async def test_stalled_provider_uses_same_day_snapshot(hass, monkeypatch):
     db = SimpleNamespace(async_get_model_state=AsyncMock(), async_set_model_state=AsyncMock())
     h = day_hours(date(2026, 12, 15), UTC)
     identity = ["pv", hass.config_entries.async_get_entry("a").modified_at.isoformat()]
-    db.async_get_model_state.return_value = {"a": {"source": identity, "rows": [[h[0], 50, h[0]]]}}
+    db.async_get_model_state.return_value = {"a": {"source": identity, "version": pv.CACHE_VERSION, "rows": [[h[0], 50, h[0]]]}}
     async def stalled(*args):
         await asyncio.sleep(60)
     monkeypatch.setattr(websocket_api, "async_get_energy_platforms", AsyncMock(return_value={"pv": stalled}))

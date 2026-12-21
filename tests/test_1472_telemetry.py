@@ -16,36 +16,48 @@ from tests.test_901_pv_forecast_cache import H, _iso, _platform
 from tests.test_v1228_runtime_sync import _mk_coord, _mk_snap
 
 
-async def test_providers_on_one_meter_are_not_separate_generation(hass, monkeypatch):
-    add, feeds = _platform(hass, monkeypatch)
-    now = NOON
-    tomorrow = now + 24 * H
-    for name, wh in (("open", 7211), ("ml", 1790), ("solcast", 1992.5), ("annex", 700)):
-        add(name)
-        feeds[name] = {"wh_hours": {_iso(now): wh, _iso(tomorrow): wh / 2}}
-    prefs = _prefs(("open", "ml", "solcast", "open"), ("annex",))
-    c = SimpleNamespace(energy_setup=energy_detect.detect(prefs, [], overrides={"energy_solar": "sensor.pv"}),
-                        db=AsyncMock())
-    c.db.async_get_model_state.return_value = None
-    # Lower envelope per meter for ambiguous providers. Add independent meters.
-    assert await pb.solar(hass, c) == {now: 2490, tomorrow: 1245}
-    first = await pv.async_read(hass, c, [now], now, outlook_hours=[tomorrow])
-    assert first.watt_hours == {now: 2490} and first.outlook == {tomorrow: 1245}
-    c.db.async_get_model_state.return_value = c.db.async_set_model_state.await_args.args[1]
-    del feeds["solcast"]
+@pytest.mark.parametrize("meters", [
+    (("a", "b"),), (("a",), ("a",)), (("a",), ()), (("a", "b"), ("c",)),
+])
+async def test_ambiguous_or_incomplete_meter_scope_withholds_pv(hass, monkeypatch, meters):
+    reader = AsyncMock()
+    monkeypatch.setattr(pv, "async_solar_forecast_by_entry", reader)
+    energy = energy_detect.detect(_prefs(*meters), [], overrides={"energy_solar": "sensor.pv"})
+    c = SimpleNamespace(energy_setup=energy, db=AsyncMock())
+    assert energy["lines"]["solar"]["entities"] == ["sensor.pv"]
     assert await pb.solar(hass, c) == {}
-    cached = await pv.async_read(hass, c, [now], now + 1, outlook_hours=[tomorrow])
-    assert cached.watt_hours == {now: 2490} and cached.status["status"] == "cached"
-    assert cached.outlook == {}
+    first = await pv.async_read(hass, c, [NOON], NOON, outlook_hours=[NOON + H])
+    assert first.watt_hours == first.outlook == {}
+    assert first.status == {"status": "unavailable", "reason": "forecast_scope_ambiguous"}
+    assert first.rolling_status([{"ts": NOON, "kw": None}], NOON) == first.status
+    reader.assert_not_awaited()
+    c.db.async_get_model_state.assert_not_awaited()
 
 
-async def test_multiple_meters_sharing_a_provider_cannot_count_it_twice(hass, monkeypatch):
+async def test_separate_meter_forecasts_need_every_sub_hour(hass, monkeypatch):
     add, feeds = _platform(hass, monkeypatch)
-    for name, wh in (("a", 900), ("b", 1500), ("c", 750)):
-        add(name)
-        feeds[name] = {"wh_hours": {_iso(NOON): wh}}
-    c = SimpleNamespace(energy_setup=energy_detect.detect(_prefs(("a", "b"), ("b", "c")), []))
-    assert await pb.solar(hass, c) == {NOON: 750}
+    a = add("a")
+    add("b")
+    now = NOON
+    # The next hour establishes a half-hour cadence. An explicit zero is a
+    # complete interval, but a missing second half is not an hourly quote.
+    feeds["a"] = {"wh_hours": {_iso(now): 500, _iso(now + H): 600, _iso(now + 1.5 * H): 0}}
+    feeds["b"] = {"wh_hours": {_iso(now): 800, _iso(now + H): 900}}
+    c = SimpleNamespace(energy_setup=energy_detect.detect(_prefs(("a", "a"), ("b",)), []), db=AsyncMock())
+    c.db.async_get_model_state.return_value = {
+        "a": {"source": [a.domain, a.modified_at.isoformat()], "rows": [[now, 500, now]]},
+    }
+    assert await pb.solar(hass, c) == {now + H: 1500}
+    p = await pv.async_read(hass, c, [now, now + H], now)
+    assert p.watt_hours == {now + H: 1500} and p.status["status"] == "partial"
+    # The unrendered next hour still prevents half an hour being mistaken
+    # for a complete interval in the outlook.
+    assert (await pv.async_read(hass, c, [now + H], now, outlook_hours=[now])).outlook == {}
+    feeds["a"]["wh_hours"][_iso(now + H / 2)] = 0
+    assert await pb.solar(hass, c) == {now: 1300, now + H: 1500}
+    del feeds["b"]
+    assert await pb.solar(hass, c) == {}
+    assert pv._bucket({_iso(now): 500, _iso(now + H / 2): None}, [now]) == {}
 
 
 async def test_rolling_pv_after_sunset_uses_the_rendered_horizon(hass, monkeypatch):

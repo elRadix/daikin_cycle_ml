@@ -314,7 +314,7 @@
     const inputs = m.T?.inputFreshness;
     const sourceStatus = (kind) => {
       const row = m.inputFreshness?.find((input) => input.kind === kind);
-      return row && (row.partlyCached ? inputs?.partlyCached : inputs?.status?.[row.status]);
+      return row && (row.scopeAmbiguous ? inputs?.scopeAmbiguous : row.partlyCached ? inputs?.partlyCached : inputs?.status?.[row.status]);
     };
     const flat = m.today?.win?.flat;
     const price = !m.today?.stale && Number.isFinite(flat) ? m.cash(flat) + "/kWh"

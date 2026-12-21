@@ -132,7 +132,8 @@
       const updated = timestamp(rec.updated_ts), covered = timestamp(rec.covered_until_ts);
       const usableCoverage = covered !== null && covered > now;
       const status = rec.status === "cached" && covered !== null && !usableCoverage ? "unavailable" : rec.status;
-      out.push({ kind, status, partlyCached: status === "partial" && Number.isFinite(rec.cached_hours) && rec.cached_hours > 0,
+      out.push({ kind, status, scopeAmbiguous: kind === "pv" && rec.reason === "forecast_scope_ambiguous",
+        partlyCached: status === "partial" && Number.isFinite(rec.cached_hours) && rec.cached_hours > 0,
         updated: updated !== null && updated <= now ? clock.format(updated * 1000) : null,
         through: status !== "unavailable" && usableCoverage ? clock.format(covered * 1000) : null });
     }

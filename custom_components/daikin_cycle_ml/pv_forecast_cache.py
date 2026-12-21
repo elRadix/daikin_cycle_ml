@@ -17,6 +17,8 @@ from .energy_setup import async_solar_forecast_by_entry
 
 _LOGGER = logging.getLogger(__name__)
 KEY = "planner_pv_forecast_v1"
+CACHE_VERSION = 2
+SCOPE_UNAVAILABLE = {"status": "unavailable", "reason": "forecast_scope_ambiguous"}
 HOUR = 3600.0
 
 
@@ -33,7 +35,7 @@ class Snapshot:
         """Assess the actual 24-hour rows, which can straddle two source hours."""
         known = [row["ts"] for row in rows if row["kw"] is not None]
         if not known:
-            return {"status": "unavailable"}
+            return dict(SCOPE_UNAVAILABLE) if self.status == SCOPE_UNAVAILABLE else {"status": "unavailable"}
         cached = sum(any(h < t + HOUR and t < h + HOUR for h in self.cached) for t in known)
         covered = None
         for row in rows:
@@ -54,52 +56,48 @@ def _finite(v: Any) -> float | None:
 
 
 def _bucket_between(rows: Mapping[str, Any], first: float, end: float) -> dict[float, float]:
+    # Infer the grid from the whole payload, not just the requested
+    # range. A missing half-hour must not turn a mixed feed into hourly.
     points: dict[float, float] = {}
+    cadence = int(HOUR)
     for iso, value in rows.items():
-        v = _finite(value)
-        if v is None or v < 0 or not isinstance(iso, str):
+        if not isinstance(iso, str):
             continue
         try:
             stamp = datetime.fromisoformat(iso.replace("Z", "+00:00"))
         except ValueError:
             continue
-        if stamp.tzinfo is not None and first <= (ts := stamp.timestamp()) < end:
+        if stamp.tzinfo is None or not (ts := stamp.timestamp()).is_integer():
+            continue
+        cadence = math.gcd(cadence, int((ts - first) % HOUR))
+        v = _finite(value)
+        if v is not None and v >= 0 and first <= ts < end:
             points[ts] = v  # equivalent offsets name the same interval
-    out: dict[float, float] = {}
+    buckets: dict[float, list[float]] = {}
     for ts, value in points.items():
         start = first + ((ts - first) // HOUR) * HOUR
-        out[start] = out.get(start, 0.0) + value
-    return out
+        buckets.setdefault(start, []).append(value)
+    needed = int(HOUR) // cadence
+    return {start: sum(values) for start, values in buckets.items() if len(values) == needed}
 
 
 def _bucket(rows: Mapping[str, Any], hours: Sequence[float]) -> dict[float, float]:
     return _bucket_between(rows, hours[0], hours[-1] + HOUR)
 
 
-def _total(values: Sequence[float], groups: Sequence[Sequence[int]]) -> float:
-    """Reserve only energy supported by every forecast for the same meter."""
-    grouped = {i for group in groups for i in group}
-    independent = sum(v for i, v in enumerate(values) if i not in grouped)
-    return independent + sum(min(values[i] for i in group) for group in groups)
-
-
-def _groups(ids: Sequence[str], line: Mapping[str, Any]) -> list[list[int]]:
-    return [[ids.index(eid) for eid in group] for group in line.get("forecast_groups", [])]
-
-
 async def async_live_hourly(hass: HomeAssistant, ids: Sequence[str], line: Mapping[str, Any]) -> dict[float, float]:
-    """Use only hours with fresh readings from every configured array."""
+    """Accept only complete hours from every unambiguous production source."""
+    if line.get("forecast_scope_ambiguous"):
+        return {}
     raw = await async_solar_forecast_by_entry(hass, list(ids))
-    # Align to UTC hours, just as the live planner's previous raw input did.
     lines = [_bucket_between(raw.get(eid, {}), 0.0, math.inf) for eid in ids]
     common = set.intersection(*(set(line) for line in lines))
-    groups = _groups(ids, line)
-    return {h: _total([r[h] for r in lines], groups) for h in sorted(common)}
+    return {h: sum(r[h] for r in lines) for h in sorted(common)}
 
 
 def _stored(storage: Any, key: str, source: list[str], hours: Sequence[float], now: float) -> dict[float, tuple[float, float]]:
     line = storage.get(key) if isinstance(storage, Mapping) else None
-    if not isinstance(line, Mapping) or line.get("source") != source:
+    if not isinstance(line, Mapping) or line.get("source") != source or line.get("version") != CACHE_VERSION:
         return {}
     out: dict[float, tuple[float, float]] = {}
     rows = line.get("rows") or []
@@ -115,14 +113,14 @@ def _stored(storage: Any, key: str, source: list[str], hours: Sequence[float], n
 
 
 def _combine(lines: Sequence[dict[float, tuple[float, float]]], fresh: Sequence[dict[float, float]],
-             hours: Sequence[float], now: float, groups: Sequence[Sequence[int]] = ()) -> Snapshot:
+             hours: Sequence[float], now: float) -> Snapshot:
     combined: dict[float, float] = {}
     cached: set[float] = set()
     updated: list[float] = []
     future = [h for h in hours if h + HOUR > now]
     for h in hours:
         if all(h in r for r in lines):
-            combined[h] = _total([r[h][0] for r in lines], groups)
+            combined[h] = sum(r[h][0] for r in lines)
             # Keep elapsed values for the chart, but report freshness for the outlook.
             if h + HOUR > now:
                 if not all(h in r for r in fresh):
@@ -157,16 +155,17 @@ async def async_read(hass: HomeAssistant, coordinator: Any, hours: Sequence[floa
     ids = list(dict.fromkeys(str(e) for e in (lines.get("solar") or {}).get("forecast_entries") or []))
     if not ids:
         return Snapshot({}, None)
+    if lines["solar"].get("forecast_scope_ambiguous"):
+        return Snapshot({}, dict(SCOPE_UNAVAILABLE))
     lock = getattr(coordinator, "_pv_forecast_cache_lock", None)
     if not isinstance(lock, asyncio.Lock):
         lock = coordinator._pv_forecast_cache_lock = asyncio.Lock()
     async with lock:
-        return await _read_locked(hass, coordinator.db, ids, hours, now, outlook_hours,
-                                  _groups(ids, lines["solar"]))
+        return await _read_locked(hass, coordinator.db, ids, hours, now, outlook_hours)
 
 
 async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequence[float], now: float,
-                       outlook_hours: Sequence[float], groups: Sequence[Sequence[int]]) -> Snapshot:
+                       outlook_hours: Sequence[float]) -> Snapshot:
     try:
         previous = await db.async_get_model_state(KEY)
     except aiosqlite.Error:
@@ -186,16 +185,16 @@ async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequ
         best.append(saved)
         fresh.append(values)
         if saved:
-            cache[eid] = {"source": identity, "rows": [[h, v, ts] for h, (v, ts) in sorted(saved.items())]}
+            cache[eid] = {"source": identity, "version": CACHE_VERSION, "rows": [[h, v, ts] for h, (v, ts) in sorted(saved.items())]}
     if cache != (previous or {}):
         try:
             await db.async_set_model_state(KEY, cache)
         except aiosqlite.Error:
             _LOGGER.debug("Could not store Planner PV forecast", exc_info=True)
-    current = _combine(best, fresh, hours, now, groups)
+    current = _combine(best, fresh, hours, now)
     if not outlook_hours:
         return current
     outlook = [_bucket(raw.get(eid, {}), outlook_hours) for eid in ids]
     common = set.intersection(*(set(line) for line in outlook))
     return Snapshot(current.watt_hours, current.status,
-                    {h: _total([r[h] for r in outlook], groups) for h in sorted(common)}, current.cached)
+                    {h: sum(r[h] for r in outlook) for h in sorted(common)}, current.cached)

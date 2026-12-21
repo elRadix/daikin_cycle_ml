@@ -32,20 +32,20 @@ def _prefs(*groups):
     ], "device_consumption": [{"stat_consumption": "sensor.hp"}]}
 
 
-@pytest.mark.parametrize(("groups", "call_ids", "wh"), [
-    ((("home",), ("home",)), ["home"], 1500),
-    ((("home",), ("annex",)), ["home", "annex"], 2200),
+@pytest.mark.parametrize(("groups", "entry_ids", "call_ids", "wh"), [
+    ((("home",), ("home",)), ["home"], [], []),
+    ((("home",), ("annex",)), ["home", "annex"], ["home", "annex"], [2200]),
 ])
-async def test_planner_sums_each_forecast_config_entry_once(monkeypatch, groups, call_ids, wh):
+async def test_planner_sums_distinct_forecasts_without_guessing_shared_scope(monkeypatch, groups, entry_ids, call_ids, wh):
     provider = AsyncMock(side_effect=lambda _, eid: {"wh_hours": {
         "2026-12-01T10:00:00+00:00": {"home": 1500, "annex": 700}[eid]}})
     monkeypatch.setattr(websocket_api, "async_get_energy_platforms", AsyncMock(return_value={"pv": provider}))
     hass = SimpleNamespace(config_entries=SimpleNamespace(async_get_entry=lambda _: SimpleNamespace(domain="pv")))
     c = SimpleNamespace(energy_setup=ed.detect(_prefs(*groups), []))
     got = await plan_builder.solar(hass, c)
-    assert c.energy_setup["lines"]["solar"]["forecast_entries"] == call_ids
+    assert c.energy_setup["lines"]["solar"]["forecast_entries"] == entry_ids
     assert [args[1] for args, _ in provider.await_args_list] == call_ids
-    assert list(got.values()) == [wh]
+    assert list(got.values()) == wh
 
 
 @pytest.mark.parametrize(("groups", "opts", "meters", "forecast"), [
