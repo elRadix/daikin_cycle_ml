@@ -412,6 +412,6 @@ normal tank setting, and disinfection are not changed.
 |---|---|
 | "The plan sensor was not found" | Update the integration and restart Home Assistant. |
 | No colours in the price lane | Add your tariff or price sensor in Settings → Dashboards → Energy (electricity grid). A fixed tariff has no cheap or dear hours. |
-| No sun lane | Add a solar forecast (Forecast.Solar, Solcast) in the Energy dashboard. |
+| No sun lane | In the Energy dashboard, link one forecast covering the panels measured by each solar meter. DCM leaves ambiguous links and incomplete forecast hours blank. |
 | Only the hot-water action, no pre-heat | The house plan needs the measured heat loss (14 steady days) and the heat storage learned from 3 nights (a room sensor). |
 | No outdoor forecast | Set a weather entity in Configure → Home profile. |

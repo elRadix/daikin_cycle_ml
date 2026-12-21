@@ -59,6 +59,7 @@ from .engine.runtime_source import (
     read_native_compressor_minutes,
     read_native_compressor_starts,
     read_native_defrost_count,
+    read_native_hourly_starts,
 )  # v1.22.8
 from .engine.thermal import (
     compute_thermal_power_live as _compute_thermal_power_live,
@@ -1572,8 +1573,7 @@ def _buh_energy(
 def _attrs_compressor_starts_today(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> dict[str, Any]:
-    """v1.22.8: source-honest attrs. Entity state may be native; per-mode/
-    last-hour splits remain computed because firmware exposes no split."""
+    """Use independent firmware counters when available. Modes come from cycles."""
     attrs = _today_attrs(s, c)
     starts = _starts_today(s, c)
     per_mode: dict[str, int] = {"heating": 0, "dhw": 0, "cooling": 0}
@@ -1582,6 +1582,9 @@ def _attrs_compressor_starts_today(
             per_mode[mode] += 1
     hour_ago = _now() - 3600.0
     recent = sum(1 for ts, _m in starts if ts >= hour_ago)
+    hourly = None
+    if not s.report_hold and not _attrs_source_health(s, c)["is_stale"]:
+        hourly = read_native_hourly_starts(attrs)
     computed_count = len(starts)
     native_count = read_native_compressor_starts(attrs)
     return {
@@ -1591,8 +1594,9 @@ def _attrs_compressor_starts_today(
         "computed_count": computed_count,
         "per_mode": per_mode,
         "per_mode_source": "computed",
-        "starts_last_hour": recent,
-        "starts_last_hour_source": "computed",
+        "starts_last_hour": hourly if hourly is not None else recent,
+        "starts_last_hour_source": "native" if hourly is not None else "computed",
+        "computed_starts_last_hour": recent,
     }
 
 

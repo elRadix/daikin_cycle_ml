@@ -40,7 +40,7 @@ def register(hass, mqtt, device, entity_id):
     )
 
 
-async def prepare(hass, tmp_path, *, standalone=False, source_setup=None, **overrides):
+async def prepare(hass, tmp_path, *, standalone=False, source_setup=None, disable_polling=False, **overrides):
     hass.config.config_dir = str(tmp_path)
     mqtt = MockConfigEntry(domain="mqtt")
     mqtt.add_to_hass(hass)
@@ -54,7 +54,7 @@ async def prepare(hass, tmp_path, *, standalone=False, source_setup=None, **over
     hass.states.async_set(TARGET, "heat", {"temperature": -1})
     mapping = p1p2.detect(data, "bridge0_").mapping
     assert mapping["lw_setpoint"] == SETPOINT
-    entry = MockConfigEntry(domain=DOMAIN, entry_id="testnc1", data={
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="testnc1", pref_disable_polling=disable_polling, data={
         "model": "epra12eav3", "source_type": "p1p2", "p1p2_prefix": "bridge0_", "p1p2_map": mapping})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -326,6 +326,7 @@ async def test_entry_reload_with_installed_automation_saves_first_copy_and_redac
 
 async def test_retirement_does_not_capture_a_sibling_as_trim(monkeypatch):
     from unittest.mock import AsyncMock
+
     from custom_components.daikin_cycle_ml import native_retirement
     from custom_components.daikin_cycle_ml.native_profiles import ROOM
 

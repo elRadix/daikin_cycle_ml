@@ -70,6 +70,12 @@ def read_native_compressor_starts(attrs: dict[str, Any]) -> float | None:
     return _read_float(attrs, "Stats: Compressor starts today")
 
 
+def read_native_hourly_starts(attrs: dict[str, Any]) -> int | None:
+    """The firmware counts physical restarts even inside one heating cycle."""
+    starts = _read_float(attrs, "Stats: Compressor starts last hour")
+    return int(starts) if starts is not None and starts.is_integer() else None
+
+
 def defrost_count_today(attrs: dict[str, Any], computed: int) -> tuple[int, str]:
     """Defrost count today: native ``Stats: Defrosts today`` (v2) → computed."""
     native = _read_float(attrs, "Stats: Defrosts today")

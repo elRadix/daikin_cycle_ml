@@ -130,6 +130,9 @@
     m.rollingDisplay = null;
     if (day === "rolling") {
       m.planTimeline = P.model.timeline(roll);
+      if (m.tab === "plan" && roll.input_freshness) {
+        m.inputFreshness = P.model.inputFreshness(roll.input_freshness, m.hass, m.lang, m.waterClock);
+      }
       const estimateEnd = number(roll.heating_estimate_end);
       m.rollingDisplay = {priceKind: roll.price_kind, current: number(roll.price_now),
         estimateEnd: estimateEnd !== null && estimateEnd > roll.start && estimateEnd <= roll.end ? estimateEnd : null};

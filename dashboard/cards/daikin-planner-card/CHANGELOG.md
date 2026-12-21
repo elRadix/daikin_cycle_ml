@@ -14,6 +14,12 @@
 - Explain EMHASS export-only status and distinguish a current power request from a confirmed device action (#1474).
 - Native preferences 1.5.0 shows relevant heating, room, tank, quiet and curve connections for the selected function. Heating boosts cannot select an ESPAltherma RAM target (#1474).
 
+## [2.40.1] - Unreleased
+
+### Fixed
+
+- The 24-hour view shows solar forecast coverage for the selected window, including tomorrow after sunset (#1472). It also explains when the Energy dashboard's forecast-to-meter links prevent a reliable combined forecast.
+
 ## [2.40.0] - Unreleased
 
 ### Added
