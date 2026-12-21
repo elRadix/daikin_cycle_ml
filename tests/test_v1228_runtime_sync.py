@@ -7,6 +7,7 @@ import pytest
 
 from custom_components.daikin_cycle_ml import sensor as S
 from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
+from tests.test_1012_card_settings_persistence import real_reload  # noqa: F401
 
 
 # "today" counters and samples at "now - x" fall on yesterday just after
@@ -294,3 +295,64 @@ async def test_defrost_counter_uses_computed_when_no_native_daily_observation(mo
     c.data = None
     assert sensor.native_value is None
     assert sensor.extra_state_attributes is None
+
+
+@pytest.mark.usefixtures("real_reload")
+@pytest.mark.parametrize("restore_path", ["reload", "saved_restart", "next_day"])
+async def test_defrost_counter_ha_reload_through_native_gap(hass, monkeypatch, restore_path):
+    from datetime import UTC, datetime
+
+    from homeassistant.helpers import entity_registry as er, restore_state
+
+    from tests.test_1012_card_settings_persistence import _install
+
+    now = datetime(2026, 12, 20, 22, 40, tzinfo=UTC).timestamp()
+    monkeypatch.setattr(S, "_now", lambda: now)
+    hass.config.time_zone = "Europe/Brussels"
+    entry = await _install(hass, "defrost_reload")
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", "daikin_cycle_ml", f"daikin_cycle_ml_{entry.entry_id}_defrost_count_today"
+    )
+    assert entity_id
+
+    async def report(count):
+        c = entry.runtime_data
+        c.data.attrs = {"Stats: Defrosts today": count}
+        c.async_set_updated_data(c.data)
+        await hass.async_block_till_done()
+
+    old = entry.runtime_data
+    old._defrost_count_today = 4
+    await old._persist_runtime_acc()
+    await report(3)
+    assert hass.states.get(entity_id).state == "3"
+    await report("unavailable")
+    assert hass.states.get(entity_id).state == "unknown"
+
+    if restore_path == "reload":
+        assert await hass.config_entries.async_reload(entry.entry_id)
+    else:
+        # Use the same HA store dump/load used on stop/start. The unload
+        # records a separate in-memory state, which async_load replaces.
+        cache = restore_state.async_get(hass)
+        await cache.async_dump_states()
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await cache.async_load()
+        if restore_path == "next_day":
+            now += 60 * 25
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data is not old
+
+    state = hass.states.get(entity_id)
+    if restore_path == "next_day":
+        assert state.attributes["source"] == "computed"
+        await report(0)
+        assert hass.states.get(entity_id).state == "0"
+    else:
+        assert state.state == "unknown"
+        assert state.attributes["source"] == "native_missing"
+        assert state.attributes["computed_count"] == 4
+        await report(3)
+        assert hass.states.get(entity_id).state == "3"
+    assert await hass.config_entries.async_unload(entry.entry_id)

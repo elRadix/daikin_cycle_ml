@@ -17,6 +17,7 @@ import logging
 import math
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
@@ -30,6 +31,7 @@ from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
 from .blueprint_support import automation_attrs
 from .const import (
@@ -1053,10 +1055,36 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
             return None
 
 
-class DaikinCycleMLDefrostSensor(DaikinCycleMLSensor):
+@dataclass(frozen=True, slots=True)
+class _DefrostRestoreData(ExtraStoredData):
+    """Persist authority, never the displayed count."""
+
+    unique_id: str | None
+    day: date
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"unique_id": self.unique_id, "native_day": self.day.isoformat()}
+
+
+class DaikinCycleMLDefrostSensor(DaikinCycleMLSensor, RestoreEntity):
     """Keep the daily total on one source through a native-data gap."""
 
     _native_defrost_day: date | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Restore today's authority before publishing to Recorder."""
+        if (stored := await self.async_get_last_extra_data()) is not None:
+            data = stored.as_dict()
+            today = datetime.fromtimestamp(_now(), ha_timezone(self.hass)).date()
+            if data.get("unique_id") == self.unique_id and data.get("native_day") == today.isoformat():
+                self._native_defrost_day = today
+        await super().async_added_to_hass()
+
+    @property
+    def extra_restore_state_data(self) -> ExtraStoredData | None:
+        if self._native_defrost_day is None:
+            return None
+        return _DefrostRestoreData(self.unique_id, self._native_defrost_day)
 
     @property
     def native_value(self) -> Any:
