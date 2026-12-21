@@ -154,7 +154,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.7.10";
+  const CARD_VERSION = "1.8.0";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -1159,6 +1159,27 @@
       t.defrost_counts.replace("{native}", native).replace("{computed}", computed));
   }
 
+  const findings = {
+    en: ["Why today?", "Check when the backup heater ran against hot water and outdoor temperature.", "Compare the two counts shown above. Do not add them together.", "Compare the length of completed runs on similar days in Duration.", "Compare defrosts in Events on equally cold and humid days."],
+    nl: ["Waarom vandaag?", "Vergelijk de bijverwarming met warmwatergebruik en buitentemperatuur.", "Vergelijk de twee tellingen hierboven. Tel ze niet op.", "Vergelijk de duur van afgeronde cycli op vergelijkbare dagen bij Duur.", "Vergelijk ontdooiingen bij Gebeurtenissen op even koude en vochtige dagen."],
+    fr: ["Pourquoi aujourd’hui ?", "Comparez les périodes d’appoint à l’eau chaude et à la température extérieure.", "Comparez les deux comptages ci-dessus sans les additionner.", "Comparez la durée des cycles terminés sur des jours similaires dans Durée.", "Comparez les dégivrages dans Événements par temps aussi froid et humide."],
+    it: ["Perché oggi?", "Confronta l’uso della resistenza con l’acqua calda e la temperatura esterna.", "Confronta i due conteggi qui sopra senza sommarli.", "Confronta la durata dei cicli conclusi in giorni simili in Durata.", "Confronta gli sbrinamenti in Eventi in giorni altrettanto freddi e umidi."],
+    de: ["Warum heute?", "Vergleiche den Heizstabeinsatz mit Warmwasser und Außentemperatur.", "Vergleiche die beiden Zählungen oben. Zähle sie nicht zusammen.", "Vergleiche die Laufzeiten abgeschlossener Takte an ähnlichen Tagen unter Dauer.", "Vergleiche Abtauungen unter Ereignisse an ähnlich kalten und feuchten Tagen."],
+  };
+
+  function dailyFindings(m, t, f) {
+    const td = m.today, d = td.defrosts, words = findings[m.lang] || findings.en;
+    const rows = [];
+    const add = (label, value, index) => rows.push(`<li data-daily-finding><b>${esc(label)} · ${esc(value)}</b> ${esc(words[index])}</li>`);
+    if (td.buh_s > 0) add(t.buh_today, f.dur(td.buh_s / 60), 1);
+    if (d.native !== undefined) add(t.defrost_today, f.n0(d.native) + " / " + f.n0(d.computed), 2);
+    // Match the quality scale. Do not diagnose short cycling from the score alone.
+    if (td.quality !== null && td.quality >= 0 && td.quality < 40 && td.cycles > 0 && !td.hybrid)
+      add(t.quality_today, f.n0(td.quality), 3);
+    if (d.native === undefined && d.value > 0) add(t.defrost_today, f.n0(d.value), 4);
+    return rows.length ? `<details class="note"><summary>${esc(words[0])} · ${rows.length}</summary><ul>${rows.join("")}</ul></details>` : "";
+  }
+
   function renderToday(m, t, f, ui) {
     const td = m.today;
     const clock = td.started_at || td.hybrid?.sessions?.length ? runClock(m.lang, m.timeZone, m.now) : null;
@@ -1187,6 +1208,7 @@
       + tile(t.buh_today, td.buh_s === null ? "—" : f.dur(td.buh_s / 60), td.buh_s ? C.buh : null)
       + renderDefrostTile(td.defrosts, t, f)
       + `</div>`;
+    s += dailyFindings(m, t, f);
     if (td.sv) s += svLine(td.sv, t, f, m.now, m.lang, m.timeZone);
     s += `<div class="sect">${esc(t.alerts_today)}${td.alerts.length ? ` · ${td.alerts.length}` : ""}</div>`;
     if (!td.alerts.length) {

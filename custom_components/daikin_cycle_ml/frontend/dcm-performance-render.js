@@ -249,6 +249,14 @@
       + (ui.msg ? `<div class="pmsg ${ui.msgErr ? "err" : ""}">${esc(ui.msg)}</div>` : "") + `</div>`;
   }
 
+  const compare = {
+    en: ["Why compare these conditions?", "Compare steady heating at similar outdoor and leaving-water temperatures. Defrost and hot water change the load. A profile value is a reference, not a measured result."],
+    nl: ["Waarom deze omstandigheden vergelijken?", "Vergelijk stabiele verwarming bij gelijkaardige buiten- en aanvoertemperaturen. Ontdooien en warm water veranderen de belasting. Een profielwaarde is een referentie, geen meting."],
+    fr: ["Pourquoi ces conditions ?", "Comparez un chauffage stable à températures extérieures et de départ similaires. Dégivrage et eau chaude modifient la charge. Le profil fournit une référence théorique."],
+    it: ["Perché queste condizioni?", "Confronta il riscaldamento stabile con temperature esterne e di mandata simili. Sbrinamento e acqua calda cambiano il carico. Il profilo è un riferimento teorico."],
+    de: ["Warum diese Bedingungen?", "Vergleiche gleichmäßiges Heizen bei ähnlichen Außen- und Vorlauftemperaturen. Abtauen und Warmwasser ändern die Last. Profilwerte dienen als Referenz."]
+  };
+
   function render(m, cfg, ui) {
     const M = P.model, esc = M.esc, t = I18N[m.lang] || I18N.en, f = makeFmt(m.lang), L = m.limits, l = m.live;
     const subline = ["Daikin Cycle ML", m.model].filter(Boolean).join(" · ");
@@ -290,9 +298,11 @@
       + `<div><div class="k">${esc(t.heat)}</div><div class="v">${l.heat === null && l.reportedHeat != null ? "≈" + f.n1(l.reportedHeat) : f.n1(l.heat)} kW</div></div><div><div class="k">${esc(t.static)}</div><div class="v">${m.staticLoad === null ? "—" : f.n0(m.staticLoad) + " % " + esc(t.of_nominal)}</div></div></div></div>`
       + (!showReserve ? "" : `<div class="room"><span class="pill" style="background:${C[hz]}">${esc(hz === "bad" ? t.none : hz === "watch" ? t.little : t.headroom)}</span><span>${esc(room)}</span></div>`) + "</div>";
     const verdict = `<div class="vd ${m.lvl}"><span>${m.lvl === "good" ? "✅" : m.lvl === "watch" ? "⚠️" : m.lvl === "bad" ? "⛔" : "ℹ️"}</span><span>${esc(t["v_" + m.key])}${incomplete && l.buh ? " " + esc(t.buh_reported) : ""}</span></div>`;
+    const guidance = compare[m.lang] || compare.en;
+    const why = `<details class="hint" data-perf-why><summary>${esc(guidance[0])}</summary>${esc(guidance[1])}</details>`;
     const prof = `<button type="button" class="more" data-act="prof" aria-expanded="${ui.prof ? "true" : "false"}">${ui.prof ? "▾" : "▸"} ${esc(t.profile)}</button>` + (ui.prof ? profile(m, t, f, ui) : "");
     const hs = m.house && m.key !== "defrost" ? `<div class="house">🏠 ${esc(f.fill(t.house, { need: f.n1(m.house.needKw), out: cond.out, ua: f.n0(m.house.ua), heat: f.n1(l.heat) }))}</div>` : "";
-    return head + `<div class="body"><div class="hs">${esc([t.sub, m.meta].filter(Boolean).join(" · "))}</div>${cluster}${verdict}${hs}${prof}</div>`;
+    return head + `<div class="body"><div class="hs">${esc([t.sub, m.meta].filter(Boolean).join(" · "))}</div>${cluster}${verdict}${hs}${why}${prof}</div>`;
   }
 
   Object.assign(P, { render: { I18N, C, makeFmt, dial, render } });
