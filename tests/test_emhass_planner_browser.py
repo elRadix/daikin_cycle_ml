@@ -109,6 +109,7 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
       mapping:{load_index:2, meter:"sensor.<img src=x>", step_seconds:900},
       plan:[{start_utc:t-900,end_utc:t,watts:999}, {start_utc:t,end_utc:t+900,watts:900,heating_watts:700}]});
     assert.equal(await card.locator(".em-strip i").count(), 1);
+    assert.match(await card.locator("[data-em-effect]").innerText(), /Fresh power request/);
     assert.match(await card.locator(".em-feedback").innerText(), /500 W[\s\S]*Increase requested/);
     assert.match(await card.locator(".em-future").innerText(), /700 W/);
     assert.match(await card.locator(".em-cost").innerText(), /4.32 → 4.16/);
