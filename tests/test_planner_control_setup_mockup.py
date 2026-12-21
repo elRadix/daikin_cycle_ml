@@ -83,10 +83,11 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
             if (m.action === "authorize_function" || m.action === "stop_function")
               window.enrolled = m.action === "authorize_function";
             const enrolled = !!window.enrolled, mode = window.mode || "advise";
+            const quiet=window.feature==="quiet_hours";
             return {functionAct:1,revision:7,profiles:{[window.feature]:{
               fields:{}, values:{}, source:"native", scope:"current", eligibility:"verified_settings",
               mode, effective:enrolled ? mode : "advise", enrolled,
-              function:{backend:"onecta",preferred_backend:"auto",preferred_operation:"auto",operation:"offset",route_options:[{backend:"p1p2",operation:"offset",reason:"not_ready"},{backend:"onecta",operation:"offset",reason:""}],sample_age:8,report_budget:72,targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
+              function:{backend:quiet?"p1p2":"onecta",preferred_backend:"auto",preferred_operation:"auto",operation:quiet?"quiet_mode":"offset",route_options:quiet?[{backend:"p1p2",operation:"quiet_mode",reason:""}]:[{backend:"p1p2",operation:"offset",reason:"not_ready"},{backend:"onecta",operation:"offset",reason:""}],sample_age:8,report_budget:72,targets:[quiet?"select.quiet":"number.heating_offset"],sensors:[quiet?"sensor.quiet_feedback":"sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
                         state:!enrolled ? "awaiting_consent" : mode === "ask" ? "ask_pending" : "monitoring"}
             }}};
           }
@@ -202,7 +203,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       }, D);
       await p.getByText("Kies een functie",{exact:true}).waitFor();
       await p.getByText(/Adviesdagen 5\/14/).waitFor();
-      assert.equal(await p.locator("[data-pc-feature]").count(),8);
+      assert.equal(await p.locator("[data-pc-feature]").count(),9);
       assert.equal(await p.locator('[data-pc-disclosure="legacy"],[data-pc-blueprint],[data-pc-handoff]').count(),0);
       await edit.click();
       await editor.getByRole("heading", {name:"Comfortbijsturing",exact:true}).waitFor();
@@ -221,19 +222,25 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         m.type === "daikin_cycle_ml/planner_automation")),false);
       await p.getByText("‹ Alle functies",{exact:true}).click();
       const names = await p.locator("[data-pc-profile]").evaluateAll(nodes=>nodes.map(b=>b.dataset.pcProfile));
-      assert.equal(names.length,8);
+      assert.equal(names.length,9);
       for (const feature of names.filter(n=>n!=="damped_lwt_comfort_trim")) {
         await p.evaluate(n=>{window.feature=n;window.calls=[];window.mode=window.enrolled=undefined;},feature);
         await p.locator('[data-pc-profile="'+feature+'"]').click();
         await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
         await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
-        await editor.getByText("Doel · number.heating_offset",{exact:true}).waitFor();
-        await editor.getByText("Voorkeursadapter · Automatisch",{exact:true}).waitFor();
-        await editor.getByText("Geselecteerde adapter · Onecta",{exact:true}).waitFor();
-        await editor.getByText("Bewerking · offset",{exact:true}).waitFor();
-        await editor.getByText("Mogelijke routes (geen toestemming)",{exact:true}).waitFor();
-        await editor.getByText("P1/P2 MQTT · offset · not ready",{exact:true}).waitFor();
-        await editor.getByText("Onecta · offset · Klaar voor controle",{exact:true}).waitFor();
+        if (feature === "quiet_hours") {
+          await editor.getByText("Doel · select.quiet",{exact:true}).waitFor();
+          await editor.getByText("Geselecteerde adapter · P1/P2 MQTT",{exact:true}).waitFor();
+          assert(!/Onecta/.test(await editor.innerText()));
+        } else {
+          await editor.getByText("Doel · number.heating_offset",{exact:true}).waitFor();
+          await editor.getByText("Voorkeursadapter · Automatisch",{exact:true}).waitFor();
+          await editor.getByText("Geselecteerde adapter · Onecta",{exact:true}).waitFor();
+          await editor.getByText("Bewerking · offset",{exact:true}).waitFor();
+          await editor.getByText("Mogelijke routes (geen toestemming)",{exact:true}).waitFor();
+          await editor.getByText("P1/P2 MQTT · offset · not ready",{exact:true}).waitFor();
+          await editor.getByText("Onecta · offset · Klaar voor controle",{exact:true}).waitFor();
+        }
         await editor.getByText("Leeftijd toestelmeting bij vernieuwen · 8 s",{exact:true}).waitFor();
         await editor.getByText("Gemeld schrijfbudget · 72",{exact:true}).waitFor();
         await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();

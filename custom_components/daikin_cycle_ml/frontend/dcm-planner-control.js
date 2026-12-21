@@ -53,7 +53,7 @@
       owner: {"manual": "You control the heat pump.", "blueprint": "Blueprints control the heat pump.", "mixed": "A blueprint and outside changes were detected.", "external": "Control changed outside the blueprints.", "unknown": "Current control is unknown."},
       mode: {"off": "Off", "advise": "Advise", "ask": "Ask", "act": "Act", "enabled": "Enabled"},
       version: {"missing": "Not installed", "current": "Current", "update_available": "Update available", "newer": "Newer local version", "unverified": "Unverified", "unavailable": "Unavailable"},
-      names: {"room_temp_climate_start_stop": "Room start / stop", "damped_lwt_comfort_trim": "Comfort trim", "mild_weather_turnover_guard": "Mild-weather guard", "cheap_hours_preheat": "Efficient Heating Timing", "smart_hot_water": "Smart hot water", "solar_boost": "Solar boost", "learning_phase_guard": "Learning-phase guard", "p1p2_curve_sync": "Heating-curve sync"},
+      names: {"room_temp_climate_start_stop": "Room start / stop", "damped_lwt_comfort_trim": "Comfort trim", "mild_weather_turnover_guard": "Mild-weather guard", "cheap_hours_preheat": "Efficient Heating Timing", "smart_hot_water": "Smart hot water", "solar_boost": "Solar boost", "learning_phase_guard": "Learning-phase guard", "p1p2_curve_sync": "Heating-curve sync", "quiet_hours": "Quiet Hours"},
       fixedHint: "Plan around better heat-pump efficiency, not a cheaper tariff.",
     },
     nl: {
@@ -104,7 +104,7 @@
       owner: {"manual": "Je regelt de warmtepomp zelf.", "blueprint": "Blueprints regelen de warmtepomp.", "mixed": "Een blueprint en externe wijzigingen zijn gedetecteerd.", "external": "De regeling is buiten de blueprints gewijzigd.", "unknown": "De huidige regeling is onbekend."},
       mode: {"off": "Uit", "advise": "Advies", "ask": "Vragen", "act": "Uitvoeren", "enabled": "Ingeschakeld"},
       version: {"missing": "Niet geïnstalleerd", "current": "Actueel", "update_available": "Update beschikbaar", "newer": "Nieuwere lokale versie", "unverified": "Niet geverifieerd", "unavailable": "Niet beschikbaar"},
-      names: {"room_temp_climate_start_stop": "Kamerregeling", "damped_lwt_comfort_trim": "Comfortcorrectie", "mild_weather_turnover_guard": "Bewaking bij zacht weer", "cheap_hours_preheat": "Slim verwarmen op het juiste uur", "smart_hot_water": "Slim warm water", "solar_boost": "Zonneboost", "learning_phase_guard": "Bewaking leerfase", "p1p2_curve_sync": "Stooklijn synchroniseren"},
+      names: {"room_temp_climate_start_stop": "Kamerregeling", "damped_lwt_comfort_trim": "Comfortcorrectie", "mild_weather_turnover_guard": "Bewaking bij zacht weer", "cheap_hours_preheat": "Slim verwarmen op het juiste uur", "smart_hot_water": "Slim warm water", "solar_boost": "Zonneboost", "learning_phase_guard": "Bewaking leerfase", "p1p2_curve_sync": "Stooklijn synchroniseren", "quiet_hours": "Stille uren"},
       fixedHint: "Plan op rendement, niet op een goedkoper tarief.",
     },
     fr: {
@@ -155,7 +155,7 @@
       owner: {"manual": "Vous pilotez la pompe à chaleur.", "blueprint": "Les blueprints pilotent la pompe à chaleur.", "mixed": "Un blueprint et des changements externes ont été détectés.", "external": "Le pilotage a été modifié hors des blueprints.", "unknown": "Le pilotage actuel est inconnu."},
       mode: {"off": "Désactivé", "advise": "Conseil", "ask": "Demander", "act": "Action", "enabled": "Activé"},
       version: {"missing": "Non installé", "current": "À jour", "update_available": "Mise à jour disponible", "newer": "Version locale plus récente", "unverified": "Non vérifié", "unavailable": "Indisponible"},
-      names: {"room_temp_climate_start_stop": "Démarrage / arrêt sur la température ambiante", "damped_lwt_comfort_trim": "Ajustement confort", "mild_weather_turnover_guard": "Protection par temps doux", "cheap_hours_preheat": "Chauffer au bon moment", "smart_hot_water": "Eau chaude intelligente", "solar_boost": "Boost solaire", "learning_phase_guard": "Protection de l’apprentissage", "p1p2_curve_sync": "Synchronisation de la courbe de chauffe"},
+      names: {"room_temp_climate_start_stop": "Démarrage / arrêt sur la température ambiante", "damped_lwt_comfort_trim": "Ajustement confort", "mild_weather_turnover_guard": "Protection par temps doux", "cheap_hours_preheat": "Chauffer au bon moment", "smart_hot_water": "Eau chaude intelligente", "solar_boost": "Boost solaire", "learning_phase_guard": "Protection de l’apprentissage", "p1p2_curve_sync": "Synchronisation de la courbe de chauffe", "quiet_hours": "Heures silencieuses"},
       fixedHint: "Planifiez selon le rendement, pas selon un tarif moins cher.",
     },
     it: {
@@ -206,7 +206,7 @@
       owner: {"manual": "Controlli tu la pompa di calore.", "blueprint": "I blueprint controllano la pompa di calore.", "mixed": "Sono stati rilevati un blueprint e cambiamenti esterni.", "external": "Il controllo è cambiato al di fuori dei blueprint.", "unknown": "Il controllo attuale non è noto."},
       mode: {"off": "Disattivato", "advise": "Consiglio", "ask": "Chiedi", "act": "Azione", "enabled": "Attivo"},
       version: {"missing": "Non installato", "current": "Aggiornato", "update_available": "Aggiornamento disponibile", "newer": "Versione locale più recente", "unverified": "Non verificato", "unavailable": "Non disponibile"},
-      names: {"room_temp_climate_start_stop": "Avvio / arresto su temperatura ambiente", "damped_lwt_comfort_trim": "Correzione comfort", "mild_weather_turnover_guard": "Protezione per clima mite", "cheap_hours_preheat": "Riscaldamento al momento giusto", "smart_hot_water": "Acqua calda intelligente", "solar_boost": "Boost solare", "learning_phase_guard": "Protezione fase di apprendimento", "p1p2_curve_sync": "Sincronizzazione curva climatica"},
+      names: {"room_temp_climate_start_stop": "Avvio / arresto su temperatura ambiente", "damped_lwt_comfort_trim": "Correzione comfort", "mild_weather_turnover_guard": "Protezione per clima mite", "cheap_hours_preheat": "Riscaldamento al momento giusto", "smart_hot_water": "Acqua calda intelligente", "solar_boost": "Boost solare", "learning_phase_guard": "Protezione fase di apprendimento", "p1p2_curve_sync": "Sincronizzazione curva climatica", "quiet_hours": "Ore silenziose"},
       fixedHint: "Pianifica in base al rendimento, non a una tariffa più economica.",
     },
     de: {
@@ -257,7 +257,7 @@
       owner: {"manual": "Du steuerst die Wärmepumpe.", "blueprint": "Die Blueprints steuern die Wärmepumpe.", "mixed": "Ein Blueprint und externe Änderungen wurden erkannt.", "external": "Die Steuerung wurde außerhalb der Blueprints geändert.", "unknown": "Die aktuelle Steuerung ist nicht bekannt."},
       mode: {"off": "Aus", "advise": "Beraten", "ask": "Fragen", "act": "Handeln", "enabled": "Aktiv"},
       version: {"missing": "Nicht installiert", "current": "Aktuell", "update_available": "Aktualisierung verfügbar", "newer": "Neuere lokale Version", "unverified": "Nicht geprüft", "unavailable": "Nicht verfügbar"},
-      names: {"room_temp_climate_start_stop": "Start / Stopp nach Raumtemperatur", "damped_lwt_comfort_trim": "Komfortkorrektur", "mild_weather_turnover_guard": "Schutz bei mildem Wetter", "cheap_hours_preheat": "Zum richtigen Zeitpunkt heizen", "smart_hot_water": "Intelligentes Warmwasser", "solar_boost": "Solar-Boost", "learning_phase_guard": "Schutz der Lernphase", "p1p2_curve_sync": "Abgleich der Heizkurve"},
+      names: {"room_temp_climate_start_stop": "Start / Stopp nach Raumtemperatur", "damped_lwt_comfort_trim": "Komfortkorrektur", "mild_weather_turnover_guard": "Schutz bei mildem Wetter", "cheap_hours_preheat": "Zum richtigen Zeitpunkt heizen", "smart_hot_water": "Intelligentes Warmwasser", "solar_boost": "Solar-Boost", "learning_phase_guard": "Schutz der Lernphase", "p1p2_curve_sync": "Abgleich der Heizkurve", "quiet_hours": "Ruhezeiten"},
       fixedHint: "Plant nach Effizienz, nicht nach einem günstigeren Tarif.",
     },
   };
@@ -277,7 +277,7 @@
   const TRIM = "damped_lwt_comfort_trim";
   const ACTIVE_PHASES = ["active", "sending", "held", "returning"];
   const FUNCTIONS = [TRIM, "smart_hot_water", "solar_boost", "cheap_hours_preheat", "room_temp_climate_start_stop",
-    "mild_weather_turnover_guard", "learning_phase_guard", "p1p2_curve_sync"];
+    "mild_weather_turnover_guard", "learning_phase_guard", "p1p2_curve_sync", "quiet_hours"];
   const setupText = {
     en: ["Set up built-in functions", "Planner & Control", "Native advice",
       "Choose a function", "Open a function to adjust its advice. Live control is authorized separately.",
@@ -330,6 +330,9 @@
     .pc-health summary{cursor:pointer;padding:7px 0;font-weight:600}
     .pc-setup-grid ul{margin:8px 0 0}
     .pc-setup-grid .pc-versions li{flex-wrap:wrap}
+    .pc-setup-grid .pc-versions details{font-size:.92em;overflow-wrap:anywhere}
+    .pc-setup-grid .pc-versions summary{color:var(--primary-color,#057bac);cursor:pointer;padding:4px 0}
+    .pc-setup-grid .pc-versions details a{color:var(--primary-color,#057bac)}
     .pc-setup-grid .pc-versions li .pc-grow{min-width:135px}
     .pc-setup-grid .pc-versions li .pc-action{margin:0;min-height:36px}
     .pc-setup-aside{display:grid;gap:12px;align-content:start}
@@ -427,13 +430,14 @@
     },
   };
   const GLYPH = {
+    moon: "M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z",
     house: "M3 10l9-7 9 7v10H3z m6 10v-6h6v6",
     water: "M12 2C10 6 6 10 6 15a6 6 0 0 0 12 0c0-5-4-9-6-13zm-3 13c0 1 1 3 2 3",
     sun: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10",
     bolt: "M13 2 5 14h6l-1 8 9-12h-6z",
   };
   const glyph = (id) => {
-    const key = id === "smart_hot_water" ? "water" : id === "solar_boost" ? "sun" : id === "cheap_hours_preheat" ? "bolt" : "house";
+    const key = id === "quiet_hours" ? "moon" : id === "smart_hot_water" ? "water" : id === "solar_boost" ? "sun" : id === "cheap_hours_preheat" ? "bolt" : "house";
     return `<span class="pc-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${GLYPH[key]}"/></svg></span>`;
   };
@@ -1162,6 +1166,9 @@
         ...(raw.trim_advice === true && raw.mode === "off" ? {[TRIM]:"advise"} : {})},
       requests: raw.requested_modes || {},
       outcomes: raw.functions || {},
+      progress: raw.function_progress || {},
+      stopping: Array.isArray(raw.stopping_functions) ? raw.stopping_functions : [],
+      advice: raw.native_advice?.decisions || {},
       trimGate: raw.native_trim,
       preferences: raw.preferences,
       migration: raw.migration_phases,
@@ -1196,6 +1203,89 @@
     if (["unsupported_mapping","unsupported_operation","p1p2_capability_unverified"].includes(result)) return 15;
     return 0;
   }
+
+  // Match FUNCTIONS in display order. No adapter gains eligibility from this text.
+  const guidance = {
+    en: [
+      "Check the heating offset and its independent reading, or a supported temporary water target.",
+      "Check tank reserve and disinfection first. Match the boost, temporary target or Onecta schedule to its own device report.",
+      "Check measured surplus, battery priority and peak demand. Verify the offset or Onecta room target independently.",
+      "Check the forecast and tariff window. A fixed price needs an efficiency gain. Verify the offset or Onecta room target.",
+      "Pair the room thermostat with its own feedback. Check room demand and minimum run and rest times.",
+      "Limit cycling above the outdoor threshold. Verify quiet mode on a P1/P2 split hybrid. Stop Quiet Hours before switching.",
+      "Pause new actions during learning. Two fresh readings outside learning allow starts again. No device command.",
+      "Check all four ordered points on a P1/P2 split hybrid, the weekly interval and write budget. All-electric field settings are unsupported.",
+      "Use local Home Assistant time. Check room comfort and minimum hold. Only a verified P1/P2 split hybrid can use this selector. Stop mild-weather control first."
+    ],
+    nl: [
+      "Controleer de verwarmingscorrectie met een onafhankelijke meting of kies een ondersteund tijdelijk waterdoel.",
+      "Controleer de tankreserve en desinfectie. Koppel de boost, het tijdelijke doel of het Onecta-schema aan de juiste terugmelding.",
+      "Controleer het gemeten overschot, de batterijprioriteit en de piek. Verifieer de correctie of het Onecta-kamerdoel onafhankelijk.",
+      "Controleer de voorspelling en het tariefvenster. Een vast tarief vereist efficiëntiewinst. Verifieer de correctie of het Onecta-kamerdoel.",
+      "Koppel de kamerthermostaat aan zijn eigen terugmelding. Controleer de warmtevraag en de minimale draai- en rusttijd.",
+      "Beperk pendelen boven de buitengrens. Verifieer de stille modus op een P1/P2-splithybride. Stop eerst Stille uren.",
+      "Pauzeer nieuwe acties tijdens het leren. Twee verse metingen buiten de leerfase laten starten weer toe. Geen toestelcommando.",
+      "Controleer de vier geordende punten op een P1/P2-splithybride, de weektermijn en het schrijfbudget. Geen veldinstellingen voor volledig elektrische toestellen.",
+      "Gebruik de lokale tijd van Home Assistant. Controleer het kamercomfort en de minimumduur. Alleen voor een geverifieerde P1/P2-splithybride. Stop eerst de pendelbeperking."
+    ],
+    fr: [
+      "Vérifiez la correction de chauffage avec une mesure indépendante ou une consigne d’eau temporaire compatible.",
+      "Vérifiez la réserve et la désinfection du ballon. Associez la marche forcée, la consigne temporaire ou le programme Onecta au bon retour.",
+      "Vérifiez le surplus mesuré, la priorité batterie et la pointe. Confirmez la correction ou la consigne ambiante Onecta par une mesure indépendante.",
+      "Vérifiez les prévisions et le tarif. Un prix fixe exige un gain de rendement. Vérifiez la correction ou la consigne ambiante Onecta.",
+      "Associez le thermostat à son retour indépendant. Vérifiez la demande et les durées minimales de marche et de repos.",
+      "Limitez les cycles au-dessus du seuil extérieur. Vérifiez le mode silencieux sur un hybride split P1/P2. Arrêtez les heures silencieuses avant le changement.",
+      "Suspendez les démarrages pendant l’apprentissage. Deux relevés récents hors apprentissage autorisent la reprise. Aucune commande à la pompe.",
+      "Vérifiez les quatre points ordonnés sur un hybride split P1/P2, le délai hebdomadaire et le budget. Réglages terrain indisponibles en tout électrique.",
+      "Utilisez l’heure locale de Home Assistant. Vérifiez le confort et la durée minimale. Hybride split P1/P2 vérifié uniquement. Arrêtez d’abord la protection mi-saison."
+    ],
+    it: [
+      "Controlla la correzione con una lettura indipendente o usa una temperatura dell’acqua temporanea compatibile.",
+      "Verifica riserva e disinfezione del serbatoio. Abbina il boost, il valore temporaneo o il programma Onecta alla rispettiva lettura.",
+      "Verifica surplus misurato, priorità della batteria e picco. Conferma la correzione o la temperatura ambiente Onecta con una lettura indipendente.",
+      "Verifica previsioni e tariffa. A prezzo fisso serve un guadagno di efficienza. Conferma la correzione o la temperatura ambiente Onecta.",
+      "Associa il termostato alla sua lettura indipendente. Verifica la richiesta e i tempi minimi di funzionamento e riposo.",
+      "Limita i cicli oltre la soglia esterna. Verifica la modalità silenziosa su un ibrido split P1/P2. Disattiva prima le ore silenziose.",
+      "Sospendi gli avvii durante l’apprendimento. Due letture recenti fuori dalla fase di apprendimento consentono la ripresa. Nessun comando alla pompa.",
+      "Controlla i quattro punti in ordine su un ibrido split P1/P2, l’intervallo settimanale e il budget. Impostazioni di campo non disponibili sui modelli elettrici puri.",
+      "Usa l’ora locale di Home Assistant. Controlla comfort e durata minima. Solo per ibridi split P1/P2 verificati. Ferma prima la protezione clima mite."
+    ],
+    de: [
+      "Prüfe die Heizkorrektur mit einer unabhängigen Messung oder nutze einen unterstützten temporären Wassersollwert.",
+      "Prüfe Speicherreserve und Desinfektion. Ordne Boost, temporären Sollwert oder Onecta-Zeitplan der passenden Rückmeldung zu.",
+      "Prüfe Überschuss, Batterievorrang und Spitzenlast. Bestätige Korrektur oder Onecta-Raumsollwert unabhängig.",
+      "Prüfe Prognose und Tarifzeit. Ein Festpreis erfordert einen Effizienzgewinn. Prüfe Korrektur oder Onecta-Raumsollwert.",
+      "Kopple den Raumthermostat mit seiner unabhängigen Rückmeldung. Prüfe Wärmebedarf sowie Mindestlauf- und Ruhezeit.",
+      "Begrenze Takten über der Außengrenze. Prüfe den leisen Modus an einem P1/P2-Split-Hybridgerät. Beende zuerst die Ruhezeiten.",
+      "Pausiere Starts während des Lernens. Zwei frische Messungen außerhalb der Lernphase erlauben neue Starts. Kein Gerätebefehl.",
+      "Prüfe vier geordnete Punkte am P1/P2-Split-Hybridgerät, Wochenfrist und Schreibbudget. Keine Feldeinstellungen bei rein elektrischen Geräten.",
+      "Nutze die Ortszeit von Home Assistant. Prüfe Raumkomfort und Mindestdauer. Nur für geprüfte P1/P2-Split-Hybridgeräte. Beende zuerst den Schutz bei mildem Wetter."
+    ]
+  };
+  const reviewStop = {en:"Review or stop",nl:"Nakijken of stoppen",fr:"Vérifier ou arrêter",it:"Verifica o arresta",de:"Prüfen oder stoppen"};
+  function functionHelp(lang, id, result, phase, stopping, gate, zone) {
+    const h = routes[lang] || routes.en, actions = followUp[lang] || followUp.en;
+    const why = nextCheck(phase,result);
+    const reason = get({fresh_reports_required:"waiting", waiting_for_independent_report:"waiting",
+      waiting_for_learning_state:"waiting", qualification_required:"unverified", ambiguous_target:"ambiguous",
+      return_reserve:"budget", authority_changed:"changed", binding_changed:"changed", missing_identity:"unverified",
+      waiting_readback:"waiting", sending:"waiting", returning:"recovery"},result) || get(problems,result);
+    const next = stopping ? h.recovery : why ? actions[why] : reason ? h[reason] : "";
+    const hint = (guidance[lang] || guidance.en)[FUNCTIONS.indexOf(id)] || h.unverified;
+    const p = gate?.progress, learning = [];
+    if (p && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)) {
+      const date = stamp => Number.isFinite(stamp) ? new Date(stamp * 1000).toLocaleString(lang, {
+        timeZone:zone, month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
+      learning.push(h.advice+" · "+gate.advise_days+"/"+gate.need_days+" · "+
+        (!p.last ? h.pending : gate.advise_days >= gate.need_days ? h.complete : p.collecting ? h.collecting : h.paused));
+      if (["gap","scope"].includes(p.reset)) learning.push(h[p.reset]);
+      learning.push(h.since+" · "+date(p.since), h.last+" · "+date(p.last),
+        h.score+" · "+(p.scored ? h.ok : h.pending), h.backtest+" · "+(p.backtest ? h.ok : h.pending), h.permission);
+    }
+    const n = nativeText[lang] || nativeText.en;
+    return {hint, next, learning, owner:n.nativeOwner, unknown:n.sourceUnknown, stop:reviewStop[lang] || reviewStop.en};
+  }
+
 
   function overallMode(state) {
     if (!state) return "unknown";
@@ -1291,16 +1381,27 @@
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
       const effective = ownMode || (confirmed ? state.mode : state?.mode === "off" ? "off" : "unknown");
       const requested = get(state?.requests, id);
-      const why = nextCheck(get(state?.migration, id), get(state?.outcomes, id));
+      const phase = get(state?.migration,id), result = get(state?.outcomes,id) || get(state?.advice,id);
+      const why = nextCheck(phase,result);
+      const guide = functionHelp(m.lang,id,result,phase,state?.stopping.includes(id),get(state?.progress,id),m.hass?.config?.time_zone);
       const decisions = advancedText[m.lang] || advancedText.en;
       const decision = get({ask_pending:2,confirmed:3,restored:4},get(state?.outcomes,id));
       const last = decision ? `<small>${esc(decisions[1])} · ${esc(decisions[decision])}</small>` : "";
       const saved = ["ask","act","advise"].includes(requested) && requested !== effective
         ? `<small data-pc-requested>${esc(help[0])} · ${esc(t.mode[requested])} / ${esc(help[1])} · ${esc(t.mode[effective] || n.unknown)}</small>` : "";
-      const featureNote = why ? help[why] : !confirmed && id !== TRIM && state ? n.notQualified : "";
-      const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(u[5] + " · " + t.names[id])}">${esc(u[5])}</button>` : "";
+      const h = routes[m.lang] || routes.en, key = "why-"+id;
+      const featureNote = guide.next || (id !== TRIM && state && !confirmed ? guide.hint : "");
+      const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
+      const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(title + " · " + t.names[id])}">${esc(title)}</button>` : "";
+      const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
+      const extra = id === TRIM || !state ? "" : `<details data-pc-disclosure="${key}"${expanded ? " open" : ""}>`
+        + `<summary>${esc(guide.learning[0] || h.details)}</summary>`
+        + (featureNote === guide.hint ? "" : `<small>${esc(guide.hint)}</small>`)
+        + guide.learning.slice(1).map(line=>`<small>${esc(line)}</small>`).join("")
+        + (result ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "")
+        + `<a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(h.help)}</a></details>`;
       return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(owner)}</small>`
-        + old + saved + last + (featureNote ? `<small data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + old + saved + last + (featureNote ? `<small data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + extra + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
@@ -1625,7 +1726,11 @@
       const state = nativeStatus(m);
       const essential = state.recovery || state.check?.enrolled || state.check?.stopping
         ? healthPanel(m,state,overallMode(state)) + (state.check ? background(m,state.check) : "") : "";
-      return `<div class="pc-hub">${setupStyle}${essential}<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button></div>`;
+      const h = routes[m.lang] || routes.en;
+      const pending = FUNCTIONS.filter(id => id !== TRIM && id !== pc.profile &&
+        (state.stopping.includes(id) || ["return_pending","readback_pending","recovery"].includes(get(state.migration,id))))
+        .map(id => `<p role="status"><button type="button" class="pc-action" data-pc-profile="${id}">${esc(t.names[id])}</button> ${esc(get(state.migration,id) === "readback_pending" ? h.waiting : h.recovery)}</p>`).join("");
+      return `<div class="pc-hub">${setupStyle}${essential}${pending}<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button></div>`;
     }
     const native = renderNative(m, t, nativeStatus(m) ? installed : []);
     if (!installed.length) return `<div class="pc-hub">${native}${fieldPanel(m,t,open)}</div>`;
@@ -1682,6 +1787,12 @@
       dcm:version(raw.integration_version), planner:version(window.DaikinPlannerCard?.version), ha:version(hass.config?.version),
       model:typeof model === "string" && /^(?:E[A-Z]{3,5}|R[A-Z]{3})\d{2,3}(?:[A-Z]{1,3}\d{1,2})?$/.test(model) ? model : null,
       detected, modes, feedback_age_s:count(age),
+      observations:Object.fromEntries(FUNCTIONS.filter(id => get(state.progress,id)?.progress).map(id => {
+        const gate = state.progress[id];
+        return [id,{days:count(gate.advise_days), required:count(gate.need_days), evaluated:gate.progress.scored === true}];
+      })),
+      pending:FUNCTIONS.filter(id => state.stopping.includes(id)
+        || ["return_pending","readback_pending","recovery"].includes(get(state.migration,id))),
       heating_days:count(gate?.progress?.heating), observed_days:count(gate?.advise_days), required:count(gate?.need_days),
       return_pending:state.recovery, reason,
       next:state.recovery ? h.recovery : check?.state === "blocked" ? explain(m,reason) : h.open
@@ -1785,6 +1896,6 @@
     });
     return true;
   }
-  P.control = {routes, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, commissioningGuide: COMMISSIONING_GUIDE};
+  P.control = {routes, functionHelp, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, commissioningGuide: COMMISSIONING_GUIDE};
   window.__dcmPlannerBoot?.();
 })();

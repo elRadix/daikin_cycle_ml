@@ -39,7 +39,7 @@ def test_guided_control_in_chromium(tmp_path):
     assert result.returncode == 0, result.stderr[-1800:]
 
 
-BROWSER = r"""
+PRELUDE = r"""
 const fs=require("fs"),{chromium}=require("playwright"),assert=require("node:assert/strict");
 const D=JSON.parse(fs.readFileSync(0,"utf8"));
 (async()=>{
@@ -62,6 +62,10 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
         getItem:key=>prefs.get(key)??null,setItem:(key,val)=>prefs.set(key,val),removeItem:key=>prefs.delete(key)}});
     });
     for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+"""
+
+
+BROWSER = PRELUDE + r"""
     for(const lang of D.langs) for(const [width,dark,admin] of [[360,false,true],[1040,true,false],[360,true,false],[1040,false,true]]){
       const name=lang+"-"+width+"-"+(dark?"dark":"light");
       await p.setViewportSize({width,height:960});
@@ -293,3 +297,121 @@ const assert=require("node:assert/strict"), {chromium}=require("playwright"), fs
 """
     subprocess.run(["node", "-e", script, source.as_uri(), str(tmp_path / "synthetic.json")],
                    check=True, timeout=45)
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+def test_nine_guided_profiles(tmp_path):
+    """Render the integration's profile schema in each language, including returns."""
+    from custom_components.daikin_cycle_ml.native_profiles import (
+        TRIM, HOT, SUN, ROOM, MILD, GUARD, CURVE, PRICE, SCHEDULE, Source, present,
+    )
+
+    fixture = blocked_case("missing_or_ambiguous_feedback")
+    attrs = fixture["states"][CONTROL]["attributes"]
+    attrs.update(blueprints={}, blueprint_catalog={})
+    keys = [TRIM, HOT, SUN, PRICE, ROOM, MILD, GUARD, CURVE, SCHEDULE]
+    sources = {key: Source("one", SENSOR, key, None) for key in keys}
+    view = present(sources, {"revision": 0, "profiles": {}})[0]
+    view.update(functionAct=1, review={}, connections={}, controls={
+        "onecta": {"quiet_mode": "select.wrong"}, "p1p2": {"quiet_mode": "select.quiet"}})
+    fixture["states"]["select.quiet"] = {"state": "off", "attributes": {"friendly_name": "Outdoor unit · Quiet mode"}}
+    now = int(time.time())
+    progress = {"advise_days": 6, "need_days": 14,
+                "progress": {"last": now, "since": now-6*86400, "collecting": True, "scored": True, "backtest": False}}
+    view["profiles"][HOT].update(mode="ask", effective="advise", function=dict(progress, state="readiness_required"))
+    attrs["native_control"] = dict(mode="off", phase="shadow", planner_api=1, trim_advice=True,
+        requested_modes={HOT: "ask"}, function_modes={HOT: "advise"}, function_progress={HOT: progress})
+    fixture["states"][PLAN]["attributes"].update(ts=now, now=now, start=now-3600, end=now+82800)
+    fixture["states"][SENSOR]["attributes"]["automation"] = {"running": False, "defrost": False}
+    fixture["states"][SENSOR]["last_updated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+    files = [str(card.FRONT / n) for n in [*card.FILES, "dcm-native-commission.js"]]
+    data = {"fixture": fixture, "files": files, "langs": card.LANGS, "control": CONTROL, "keys": keys, "view": view,
+            "out": os.environ.get("DCM_GUIDE_SHOTS") or os.environ.get("DCM_PROFILE_SHOTS") or str(tmp_path)}
+    result = subprocess.run(["node", "-e", NINE], input=json.dumps(data), text=True, capture_output=True, timeout=100)
+    assert result.returncode == 0, result.stderr[-1800:]
+
+
+NINE = PRELUDE + r"""
+    const list=p.locator("ul.pc-versions").filter({has:p.locator("[data-pc-feature]")});
+    const editor=p.locator("dcm-native-preferences");
+    const back=()=>p.locator(".pc-setup-back").click();
+    const show=async id=>{
+      await p.locator('[data-pc-profile="'+id+'"]').click();
+      await editor.locator('[data-function-guide="'+id+'"]').waitFor();
+      assert(!/undefined|NaN|\[object Object\]/.test(await editor.innerText()),id);
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id);
+    };
+    const quiet="quiet_hours";
+    for (const lang of D.langs) {
+      await p.setViewportSize({width:lang==="en"?1040:360,height:1024});
+      await p.evaluate(({D,lang})=>{
+        document.body.replaceChildren();
+        const theme=["#ffffff","#192e3d","#455f73","#eef5fa","#cfdce6","#00699a"];
+        ["card-background-color","primary-text-color","secondary-text-color","secondary-background-color","divider-color","primary-color"]
+          .forEach((key,i)=>document.body.style.setProperty("--"+key,theme[i]));
+        const el=window.el=document.body.appendChild(document.createElement("daikin-planner-card"));
+        el.setConfig({default_tab:"control",language:lang});
+        window.calls=[];
+        window.view=D.view;
+        el.hass={...D.fixture,language:lang,user:{id:"synthetic",is_admin:true},config:{time_zone:"Europe/Brussels"},
+          callService:()=>calls.push("WRITE"),callWS:async msg=>{
+            if(msg.action) calls.push(msg.action);
+            if(msg.type==="frontend/get_user_data") return {value:true};
+            if(msg.action==="read_profiles") return structuredClone(view);
+            return {};
+          }};
+      },{D,lang});
+      await list.waitFor();
+      assert.deepEqual(await list.locator("[data-pc-feature]").evaluateAll(ns=>ns.map(n=>n.dataset.pcFeature)),D.keys);
+      assert.match(await list.innerText(),/6\/14/);
+      if(lang==="en"){
+        assert.equal(await p.evaluate(()=>el._m.lang),"en");
+        await list.screenshot({path:D.out+"/en-functions.png"});
+        await p.setViewportSize({width:360,height:980});
+      }
+      const hints=new Set();
+      for(const id of D.keys){
+        await show(id);
+        const tips=editor.locator("[data-function-guide]");
+        hints.add(await tips.innerText());
+        if(id==="smart_hot_water") assert.match(await tips.innerText(),/6\/14/);
+        if(id===quiet){
+          const hours=editor.locator('[data-preference="quiet_hours"]');
+          assert.equal(await hours.inputValue(),"22:00-06:00");
+          assert(await hours.evaluate(n=>n.validity.valid));
+          const links=editor.locator("[data-connection-review]");
+          await links.locator("summary").click();
+          assert.match(await links.innerText(),/P1\/P2/);
+          assert.doesNotMatch(await links.innerText(),/Onecta|wrong/);
+          if(lang==="en"){
+            assert.equal(await p.evaluate(()=>el._m.lang),"en");
+            await editor.screenshot({path:D.out+"/en-quiet-hours.png"});
+          }
+          for(const bad of ["off","23:00-23:00","24:00-01:00"]){
+            await hours.fill(bad);
+            assert(!(await hours.evaluate(n=>n.validity.valid)));
+          }
+        }
+        await back();
+      }
+      assert.equal(hints.size,9);
+      await p.evaluate(()=>{
+        view.profiles.quiet_hours={...view.profiles.quiet_hours,mode:"act",effective:"advise",enrolled:true,
+          stopping:true,function:{state:"recovery_required",backend:"p1p2",sensors:["sensor.reading"],targets:["select.quiet"]}};
+        view.phases={quiet_hours:"recovery"};
+        view.adjustments={quiet_hours:{returning:true,steps:[
+          {entity:"select.quiet",before:"Normal",wanted:"Level 1",confirmed:false}]}};
+      });
+      await show(quiet);
+      const returned=editor.locator('[data-function-return="quiet_hours"]');
+      assert.match(await returned.innerText(),/Normal.*Level 1/);
+      if(lang==="en"){
+        assert.match(await returned.innerText(),/Device confirmed · Pending/);
+        assert(await editor.getByRole("button",{name:"Stop automatic control"}).isDisabled());
+      }
+      assert(!await p.evaluate(()=>calls.some(c=>!["read_profiles","planner_status"].includes(c))),JSON.stringify(await p.evaluate(()=>calls)));
+    }
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exit(1)});
+"""

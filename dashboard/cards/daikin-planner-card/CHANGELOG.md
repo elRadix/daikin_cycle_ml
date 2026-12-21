@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.43.0] - Unreleased
+
+### Changed
+
+- Show the next check and relevant adapter requirements for all nine profiles in five languages. The overview keeps unconfirmed returns visible when another profile is open (#1474).
+- Native preferences 1.6.0 shows the original value, request, device confirmation and expected return for pending equipment changes. Choose Quiet Hours independently from mild-weather protection on supported P1/P2 split hybrids (#1474).
+
 ## [2.42.0] - Unreleased
 
 ### Changed
