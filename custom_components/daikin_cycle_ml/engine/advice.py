@@ -14,10 +14,9 @@ instead of writing. One record per advice, kept in the control state
 
 - An empty ``action`` is stored as **no advice** with its reason
   (``status: none``), so the score never counts silence as agreement.
-- A new advice of the same automation supersedes the open one. A "no
-  advice" report does not withdraw an advice whose time window
-  (``check_ts``) is still ahead or running, unless it waits for an Ask
-  answer: it expires normally and gets its outcome (#1468).
+- A new advice (or "no advice") of the same automation supersedes the
+  open one: the planner withdrew it (#962). An advice that already ended is
+  never withdrawn; it expires and gets its outcome (#1468).
 - A write by the same automation while its advice is open marks it
   ``followed`` (Act mode, or the user applied it).
 - The user can dismiss an open advice (``dismissed``, #645 PR2): it is
@@ -103,13 +102,6 @@ def record(state: dict[str, Any], *, now: float, automation: str, blueprint: str
     action = _text(data.get("action"))
     for r in recs:
         if r["automation"] == automation and r.get("status") in LIVE:
-            # #1468: a rolling planner reports "no advice" between windows.
-            # That must not withdraw a windowed advice before its window
-            # ends, or no advice ever reaches its outcome. An Ask question
-            # is still withdrawn: nobody may approve a step the planner dropped.
-            window_end = _num(r.get("check_ts"))
-            if not action and not r.get("ask") and window_end is not None and now < window_end:
-                continue
             if now > float(r["expires_ts"]):
                 continue  # already ended: settle() expires and scores it, a report never withdraws it
             r["status"] = "superseded"
@@ -296,13 +288,18 @@ def score(state: Mapping[str, Any], now: float, days: int) -> dict[str, Any]:
     # A revision withdrawn before delivery never represents a missed chance.
     # A completed window must have independent outcome evidence in its favor.
     opportunities: dict[tuple[Any, ...], dict[str, Any]] = {}
+    revised: set[tuple[Any, ...]] = set()
     for r in given:
-        if r.get("status") == "superseded":
-            continue
         slot, end = _num(r.get("slot_ts")), _num(r.get("check_ts"))
         key = ((r["automation"], slot, end) if slot is not None and end is not None
                else (r["automation"], r["ts"]))
+        if r.get("status") == "superseded":
+            revised.add(key)
+            continue
         opportunities[key] = r
+    # #1468: a window whose every revision the planner withdrew was shown,
+    # but cannot be scored; count it once instead of not at all.
+    withdrawn = len(revised - opportunities.keys())
     # #1468: an advice that ended without a measurable outcome (for example
     # timing advice on a fixed tariff) is reported, not silently dropped.
     unscorable: dict[str, int] = {}
@@ -318,6 +315,7 @@ def score(state: Mapping[str, Any], now: float, days: int) -> dict[str, Any]:
     return {
         # #1468: one advice per opportunity, not one per revision.
         "days": days, "advice": len(opportunities), "no_advice": len(recs) - len(given),
+        "withdrawn": withdrawn,
         "unscorable": sum(unscorable.values()), "unscorable_reasons": unscorable,
         "followed": len(fol), "dismissed": sum(1 for r in given if r.get("status") == "dismissed"),
         "approved": sum(1 for r in given if r.get("approved_ts")),

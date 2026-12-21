@@ -121,7 +121,7 @@
     const esc = P.data.esc, T = t.adv, list = (c.a.advice || []).filter((r) => r && r.automation && r.id)
       .sort((x, y) => (live(x) ? 0 : 1) - (live(y) ? 0 : 1));   /* open / approved advice first, then "no advice" */
     const sc = (c.a.advice_score || {})["7d"] || null;
-    if (!list.length && !(sc && sc.advice)) return "";
+    if (!list.length && !(sc && (sc.advice || sc.withdrawn))) return "";
     const cur = new Intl.NumberFormat(c.lang, { style: "currency", currency: c.cur, maximumFractionDigits: 2 });
     const money = (m) => (!m ? "" : [m.kwh !== undefined && m.kwh !== null ? f.fill("{v} kWh", { v: m.kwh }) : "",
       m.cost !== undefined && m.cost !== null ? cur.format(m.cost) : ""].filter(Boolean).join(" · "));
@@ -141,9 +141,10 @@
         + (btn ? `<div class="bpb">${btn}</div>` : "") + `</li>`;
     }).join("");
     let line = "";
-    if (sc && sc.advice) {
+    if (sc && (sc.advice || sc.withdrawn)) {
       const parts = [f.fill(T.s_n, { n: sc.advice, fol: sc.followed, dis: sc.dismissed || 0 })];
       if (sc.scored) parts.push(f.fill(T.s_right, { r: sc.right, s: sc.scored, p: sc.right_pct }));
+      if (sc.withdrawn) parts.push(f.fill(T.s_withdrawn, { w: sc.withdrawn }));   // #1468
       // #1468: say why advice was not scored instead of showing nothing.
       if (sc.unscorable) {
         const fixed = (sc.unscorable_reasons || {}).fixed_tariff || 0;

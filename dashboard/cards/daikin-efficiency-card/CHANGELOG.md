@@ -4,8 +4,9 @@
 
 ### Fixed
 
-- The advice score says how many advice could not be scored and why (for
-  example timing advice on a fixed tariff), instead of showing nothing (#1468).
+- The advice score says how many advice the planner withdrew and how many
+  could not be scored and why (for example timing advice on a fixed
+  tariff), instead of showing nothing (#1468).
 
 ## [1.28.2] - 2026-12-20
 

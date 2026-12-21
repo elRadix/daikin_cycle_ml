@@ -1,11 +1,11 @@
 """#1468 / #1469: replays of a live 2.0.0-beta.11 install.
 
-#1468: the Efficient Heating Timing blueprint reports every 10-60 min. Each
-"no advice" report superseded the open Coast advice before its window
-ended, so in 7 days 58 advice were counted and none was scored. The
-fixture is the install's real advice log; the replay feeds the same
-reports to ``record`` (an advice that was closed without a newer advice at
-that moment was closed by a "no advice" report).
+#1468: the Efficient Heating Timing blueprint reports every 10-60 min and
+revised or withdrew every Coast advice before its window (a "no advice"
+report withdraws it, #962). The score counted 58 advice in 7 days and
+showed 0 scored with no reason. The fixture is the install's real advice
+log; the replay feeds the same reports to ``record`` (an advice closed
+without a newer advice at that moment was closed by a "no advice" report).
 
 #1469: one day with a heating run carried over from yesterday, a 53 min
 hot-water run and an open run. avg_cycle_s divided the whole day by the
@@ -46,27 +46,36 @@ def _replay() -> tuple[dict, list[dict], float]:
     return state, log, end
 
 
-def test_no_advice_report_does_not_withdraw_an_open_window():
+def test_withdrawn_windows_are_counted_once_and_explained():
     state, log, end = _replay()
     given = [r for r in state["advice"] if r["status"] != "none"]
-    assert len(given) == len(log)
-    # Before #1468 every one of them was superseded and none got an outcome.
-    expired = [r for r in given if r["status"] == "expired"]
-    assert expired and all("outcome" in r for r in expired)
-    # A newer advice for the same automation still replaces the old one.
-    assert any(r["status"] == "superseded" for r in given)
-
-
-def test_score_counts_opportunities_and_says_why_they_are_unscored():
-    state, log, end = _replay()
+    assert len(given) == len(log) and all(r["status"] == "superseded" for r in given)
     score = adv.score(state, end, 7)
-    # Revisions are not separate advice; the fixed tariff cannot be scored.
-    assert score["advice"] == 8 and len(log) == 30   # 8 coast windows, 30 revisions
+    windows = {(r["slot_ts"], r["check_ts"]) for r in log}
+    # Before #1468 these 30 withdrawn windows read as 30 "advice" with no score
+    # and no reason; now they are reported as withdrawn by the planner.
+    assert score["advice"] == 0 and score["withdrawn"] == len(windows) == 30
     assert score["scored"] == 0 and score["right_pct"] is None
-    assert score["unscorable"] > 0 and score["unscorable_reasons"] == {"fixed_tariff": score["unscorable"]}
 
 
-def test_ask_and_unwindowed_advice_are_still_withdrawn():
+def test_an_ended_advice_is_never_withdrawn_and_fixed_tariff_is_named():
+    state: dict = {}
+    t0 = 1_800_000_000.0
+    first = adv.record(state, now=t0, automation="automation.p", blueprint="cheap_hours_preheat", role="price_shift",
+                       data={"action": "Coast 1-2", "slot_ts": t0 + 600, "check_ts": t0 + 4200, "expires_h": 4200 / 3600})
+    first["price_kind"] = "entity"
+    # The next report comes after the window ended, before settle() ran.
+    adv.record(state, now=t0 + 4300, automation="automation.p", blueprint="cheap_hours_preheat", role="price_shift",
+               data={"action": ""})
+    assert first["status"] == "open"          # before #1468: superseded, never scored
+    adv.settle(state, t0 + 4300)
+    assert first["status"] == "expired" and "outcome" in first
+    score = adv.score(state, t0 + 4300, 7)
+    assert score["advice"] == 1 and score["withdrawn"] == 0
+    assert score["unscorable"] == 1 and score["unscorable_reasons"] == {"fixed_tariff": 1}
+
+
+def test_no_advice_still_withdraws_open_advice():
     state: dict = {}
     t0 = 1_800_000_000.0
     ask = adv.record(state, now=t0, automation="automation.p", blueprint="cheap_hours_preheat", role="price_shift",
@@ -81,9 +90,9 @@ def test_ask_and_unwindowed_advice_are_still_withdrawn():
     assert trim["status"] == "superseded"  # no window: unchanged behaviour
     windowed = adv.record(state, now=t0, automation="automation.w", blueprint="solar_boost", role="solar_boost",
                           data={"action": "Boost", "slot_ts": t0 + 600, "check_ts": t0 + 4200})
-    adv.record(state, now=t0 + 4300, automation="automation.w", blueprint="solar_boost", role="solar_boost",
+    adv.record(state, now=t0 + 60, automation="automation.w", blueprint="solar_boost", role="solar_boost",
                data={"action": ""})
-    assert windowed["status"] == "superseded"   # after its window ended
+    assert windowed["status"] == "superseded"   # #962: the planner withdrew it
 
 
 # ---------- #1469 ----------
@@ -153,15 +162,17 @@ def test_card_says_why_advice_is_not_scored():
     from tests.test_efficiency_native_card import FRONT, ORDER, _text
 
     state, _log, end = _replay()
-    score = adv.score(state, end, 7)
+    score = adv.score(state, end, 7)           # the install: every window withdrawn
+    score.update(advice=1, unscorable=1, unscorable_reasons={"fixed_tariff": 1})   # plus one that ran its course
     payload = {"files": [str(FRONT / f) for f in ORDER], "langs": ["en", "nl", "fr", "it", "de"], "score": score}
     proc = subprocess.run(["node", "-e", SCORE_NODE], input=json.dumps(payload), capture_output=True, text=True,
                           timeout=60, check=False)
     assert proc.returncode == 0, proc.stderr
     html = json.loads(proc.stdout)
-    words = {"en": "not scorable on a fixed tariff", "nl": "vast tarief", "fr": "tarif fixe",
-             "it": "tariffa fissa", "de": "festem Tarif"}
-    for lang, word in words.items():
+    words = {"en": ("not scorable on a fixed tariff", "withdrawn by the planner"),
+             "nl": ("vast tarief", "ingetrokken"), "fr": ("tarif fixe", "retirés"),
+             "it": ("tariffa fissa", "ritirati"), "de": ("festem Tarif", "zurückgezogen")}
+    for lang, (fixed, withdrawn) in words.items():
         text = _text(html[lang])
-        assert word in text and f"{score['unscorable']} " in text, (lang, text)
-        assert not any(bad in text for bad in ("undefined", "NaN", "{u}")), lang
+        assert fixed in text and withdrawn in text and f"{score['withdrawn']} " in text, (lang, text)
+        assert not any(bad in text for bad in ("undefined", "NaN", "{u}", "{w}")), lang
