@@ -2,7 +2,7 @@
  "396954734": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-25T22:08:26Z",
   "tag": "v0.4.0"
@@ -10,7 +10,7 @@
  "397174251": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-26T09:32:22Z",
   "tag": "v0.5.0"
@@ -18,7 +18,7 @@
  "397275043": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-26T14:59:14Z",
   "tag": "v0.6.0"
@@ -26,7 +26,7 @@
  "397318646": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-26T16:50:52Z",
   "tag": "v0.7.0"
@@ -34,7 +34,7 @@
  "397419709": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-26T22:39:37Z",
   "tag": "v1.0.0"
@@ -42,7 +42,7 @@
  "397630727": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-27T11:56:13Z",
   "tag": "v1.0.1"
@@ -50,7 +50,7 @@
  "397704557": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-27T15:34:49Z",
   "tag": "v1.0.2"
@@ -58,7 +58,7 @@
  "397754147": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-27T18:04:56Z",
   "tag": "v1.1.0"
@@ -66,7 +66,7 @@
  "397832728": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-27T22:09:41Z",
   "tag": "v1.1.1"
@@ -74,7 +74,7 @@
  "398466861": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-09-28T17:22:37Z",
   "tag": "v1.2.0"
@@ -82,7 +82,7 @@
  "398620721": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-28T20:59:34Z",
   "tag": "v1.2.1"
@@ -90,7 +90,7 @@
  "399092386": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-29T11:44:54Z",
   "tag": "v1.3.0"
@@ -98,7 +98,7 @@
  "399249119": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-09-29T14:49:11Z",
   "tag": "v1.3.1"
@@ -106,7 +106,7 @@
  "399289612": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-29T15:35:59Z",
   "tag": "v1.3.2"
@@ -114,7 +114,7 @@
  "399361205": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-09-29T17:09:40Z",
   "tag": "v1.4.0"
@@ -122,7 +122,7 @@
  "401845659": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-02T13:32:36Z",
   "tag": "v1.4.1"
@@ -130,7 +130,7 @@
  "402050843": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-02T18:15:57Z",
   "tag": "v1.4.2"
@@ -138,7 +138,7 @@
  "402062192": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-02T18:33:36Z",
   "tag": "v1.4.3"
@@ -146,7 +146,7 @@
  "402083948": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-02T19:07:51Z",
   "tag": "v1.4.4"
@@ -154,7 +154,7 @@
  "402184172": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-02T22:01:54Z",
   "tag": "v1.4.5"
@@ -162,7 +162,7 @@
  "402440308": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-03T09:41:44Z",
   "tag": "v1.5.0"
@@ -170,7 +170,7 @@
  "402450684": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-03T10:07:23Z",
   "tag": "v1.5.1"
@@ -178,7 +178,7 @@
  "402462662": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-03T10:42:00Z",
   "tag": "v1.5.2"
@@ -186,7 +186,7 @@
  "402466428": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-03T10:52:16Z",
   "tag": "v1.5.3"
@@ -194,7 +194,7 @@
  "404568395": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-10-06T10:12:32Z",
   "tag": "v1.6.0-rc1"
@@ -202,7 +202,7 @@
  "404707812": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-06T12:58:20Z",
   "tag": "v1.6.0"
@@ -210,7 +210,7 @@
  "404838647": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-06T14:44:10Z",
   "tag": "v1.6.1"
@@ -218,7 +218,7 @@
  "404910208": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-06T15:59:51Z",
   "tag": "v1.6.2"
@@ -226,7 +226,7 @@
  "404945323": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-06T16:42:53Z",
   "tag": "v1.6.3"
@@ -234,7 +234,7 @@
  "405019341": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-06T18:21:02Z",
   "tag": "v1.6.4"
@@ -242,7 +242,7 @@
  "405158870": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-06T21:32:53Z",
   "tag": "v1.6.5"
@@ -250,7 +250,7 @@
  "405461055": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-07T06:46:19Z",
   "tag": "v1.6.6"
@@ -258,7 +258,7 @@
  "405543452": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-07T08:27:38Z",
   "tag": "v1.6.7"
@@ -266,7 +266,7 @@
  "405651932": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-07T10:40:31Z",
   "tag": "v1.7.0"
@@ -274,7 +274,7 @@
  "405739479": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-10-07T12:28:25Z",
   "tag": "v1.7.1-pre.1"
@@ -282,7 +282,7 @@
  "406014551": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-10-07T17:48:30Z",
   "tag": "v1.7.1-pre.2"
@@ -290,7 +290,7 @@
  "406020699": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-07T17:56:41Z",
   "tag": "v1.7.1"
@@ -298,7 +298,7 @@
  "406667646": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-08T09:43:00Z",
   "tag": "v1.7.2"
@@ -306,7 +306,7 @@
  "407057708": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-08T16:44:33Z",
   "tag": "v1.8.0"
@@ -314,7 +314,7 @@
  "407196182": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-08T19:36:03Z",
   "tag": "v1.8.1"
@@ -322,7 +322,7 @@
  "417733674": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-19T20:45:45Z",
   "tag": "v1.9.0"
@@ -330,7 +330,7 @@
  "417813318": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-19T22:21:54Z",
   "tag": "v1.9.1"
@@ -338,7 +338,7 @@
  "418364473": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-20T12:18:36Z",
   "tag": "v1.9.2"
@@ -346,7 +346,7 @@
  "418931788": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-20T22:10:02Z",
   "tag": "v1.10.0"
@@ -354,7 +354,7 @@
  "419186258": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-21T05:20:39Z",
   "tag": "v1.11.0"
@@ -362,7 +362,7 @@
  "419215520": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-21T06:10:49Z",
   "tag": "v1.11.1"
@@ -370,7 +370,7 @@
  "419282723": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-21T07:46:18Z",
   "tag": "v1.11.2"
@@ -378,7 +378,7 @@
  "419596323": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-21T13:30:27Z",
   "tag": "v1.11.3"
@@ -386,7 +386,7 @@
  "420031332": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-21T20:36:31Z",
   "tag": "v1.12.0"
@@ -394,7 +394,7 @@
  "420124407": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-21T22:39:31Z",
   "tag": "v1.12.1"
@@ -402,7 +402,7 @@
  "420705163": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-22T12:38:23Z",
   "tag": "v1.12.2"
@@ -410,7 +410,7 @@
  "421057104": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-22T18:24:17Z",
   "tag": "v1.12.3"
@@ -418,7 +418,7 @@
  "422858661": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-24T16:53:06Z",
   "tag": "v1.12.4"
@@ -426,7 +426,7 @@
  "423432760": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-25T13:49:48Z",
   "tag": "v1.12.5"
@@ -434,7 +434,7 @@
  "423565450": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-25T17:55:42Z",
   "tag": "v1.12.6"
@@ -442,7 +442,7 @@
  "423646141": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-25T20:33:34Z",
   "tag": "v1.12.7"
@@ -450,7 +450,7 @@
  "423692536": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-25T22:11:09Z",
   "tag": "v1.12.8"
@@ -458,7 +458,7 @@
  "424539835": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-26T17:11:59Z",
   "tag": "v1.12.9"
@@ -466,7 +466,7 @@
  "425651634": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-27T15:38:00Z",
   "tag": "v1.13.0"
@@ -474,7 +474,7 @@
  "426865560": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-28T15:43:16Z",
   "tag": "v1.13.1"
@@ -482,7 +482,7 @@
  "427192016": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-28T21:06:49Z",
   "tag": "v1.13.2"
@@ -490,7 +490,7 @@
  "427722605": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-29T10:27:25Z",
   "tag": "v1.14.0"
@@ -498,7 +498,7 @@
  "429053222": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-30T13:15:18Z",
   "tag": "v1.15.0"
@@ -506,7 +506,7 @@
  "429427411": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-30T19:46:47Z",
   "tag": "v1.15.1"
@@ -514,7 +514,7 @@
  "429496213": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-30T21:14:29Z",
   "tag": "v1.15.2"
@@ -522,7 +522,7 @@
  "430000650": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-31T14:56:49Z",
   "tag": "v1.16.0"
@@ -530,7 +530,7 @@
  "430192079": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-10-31T21:18:03Z",
   "tag": "v1.17.0"
@@ -538,7 +538,7 @@
  "430421621": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-01T07:17:39Z",
   "tag": "v1.17.1"
@@ -546,7 +546,7 @@
  "430555207": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-01T12:02:51Z",
   "tag": "v1.18.0"
@@ -554,7 +554,7 @@
  "430798496": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-01T19:14:59Z",
   "tag": "v1.19.0"
@@ -562,7 +562,7 @@
  "430835921": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-01T20:25:24Z",
   "tag": "v1.19.1"
@@ -570,7 +570,7 @@
  "430885909": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-01T22:00:15Z",
   "tag": "v1.19.2"
@@ -578,7 +578,7 @@
  "430915884": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-01T23:00:43Z",
   "tag": "v1.19.3"
@@ -586,7 +586,7 @@
  "431818664": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-11-02T18:19:33Z",
   "tag": "cop-energy-v1.0.0"
@@ -594,7 +594,7 @@
  "431956344": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-02T20:51:27Z",
   "tag": "v1.19.4"
@@ -602,7 +602,7 @@
  "432002367": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-02T21:43:55Z",
   "tag": "v1.19.5"
@@ -610,7 +610,7 @@
  "432854727": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-03T15:10:13Z",
   "tag": "v1.19.6"
@@ -618,7 +618,7 @@
  "433856653": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-04T11:57:08Z",
   "tag": "v1.19.7"
@@ -626,7 +626,7 @@
  "435009145": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-05T09:41:02Z",
   "tag": "v1.19.8"
@@ -634,7 +634,7 @@
  "436204640": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-06T07:13:01Z",
   "tag": "v1.19.9"
@@ -642,7 +642,7 @@
  "436873107": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-06T18:57:21Z",
   "tag": "v1.19.10"
@@ -650,7 +650,7 @@
  "437915106": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-07T23:36:20Z",
   "tag": "v1.20.0"
@@ -658,7 +658,7 @@
  "438441780": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-08T18:39:17Z",
   "tag": "v1.21.0"
@@ -666,7 +666,7 @@
  "439659452": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-09T21:21:22Z",
   "tag": "v1.22.0"
@@ -674,7 +674,7 @@
  "441042213": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-10T23:15:02Z",
   "tag": "v1.22.1"
@@ -682,7 +682,7 @@
  "441616597": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-11T11:42:12Z",
   "tag": "v1.22.2"
@@ -690,7 +690,7 @@
  "442021625": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-11T17:45:29Z",
   "tag": "v1.22.3"
@@ -698,7 +698,7 @@
  "443290357": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-12T17:30:19Z",
   "tag": "v1.22.4"
@@ -706,7 +706,7 @@
  "444124816": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-13T11:02:38Z",
   "tag": "v1.22.5"
@@ -714,7 +714,7 @@
  "444697954": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-13T20:22:23Z",
   "tag": "v1.22.6"
@@ -722,7 +722,7 @@
  "445111891": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-14T07:28:20Z",
   "tag": "v1.22.7"
@@ -730,7 +730,7 @@
  "446329171": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-15T20:04:03Z",
   "tag": "v1.22.8"
@@ -738,7 +738,7 @@
  "447549930": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-16T20:07:53Z",
   "tag": "v1.22.9"
@@ -746,7 +746,7 @@
  "447731298": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-16T23:13:50Z",
   "tag": "v1.22.10"
@@ -754,7 +754,7 @@
  "450244685": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-18T16:20:04Z",
   "tag": "v1.23.0"
@@ -762,7 +762,7 @@
  "450385526": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-18T18:23:19Z",
   "tag": "v1.23.1"
@@ -770,7 +770,7 @@
  "450534399": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-18T20:43:39Z",
   "tag": "v1.23.2"
@@ -778,7 +778,7 @@
  "450628941": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-18T22:20:16Z",
   "tag": "v1.23.3"
@@ -786,7 +786,7 @@
  "451302109": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-19T12:16:16Z",
   "tag": "v1.24.0"
@@ -794,7 +794,7 @@
  "451727837": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-19T18:06:20Z",
   "tag": "v1.24.1"
@@ -802,7 +802,7 @@
  "452023962": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-19T22:44:35Z",
   "tag": "v1.25.0"
@@ -810,7 +810,7 @@
  "452299649": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-20T05:20:02Z",
   "tag": "v1.26.0"
@@ -818,7 +818,7 @@
  "452333720": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-20T06:12:43Z",
   "tag": "v1.26.1"
@@ -826,7 +826,7 @@
  "453536317": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-21T08:06:09Z",
   "tag": "v1.27.0"
@@ -834,7 +834,7 @@
  "453663219": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-21T12:06:17Z",
   "tag": "v1.27.1"
@@ -842,7 +842,7 @@
  "453864481": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-21T17:38:18Z",
   "tag": "v1.28.0"
@@ -850,7 +850,7 @@
  "453897042": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-21T18:35:01Z",
   "tag": "v1.28.1"
@@ -858,7 +858,7 @@
  "454020507": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-21T22:12:51Z",
   "tag": "v1.29.0"
@@ -866,7 +866,7 @@
  "454058018": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-21T23:28:14Z",
   "tag": "v1.29.1"
@@ -874,7 +874,7 @@
  "454487265": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-22T14:00:17Z",
   "tag": "v1.30.0"
@@ -882,7 +882,7 @@
  "454767391": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-22T21:36:01Z",
   "tag": "v1.30.1"
@@ -890,7 +890,7 @@
  "455131897": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-23T08:03:19Z",
   "tag": "v1.31.0"
@@ -898,7 +898,7 @@
  "461548059": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-28T12:35:56Z",
   "tag": "v1.32.0"
@@ -906,7 +906,7 @@
  "461888252": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-28T21:58:01Z",
   "tag": "v1.33.0"
@@ -914,7 +914,7 @@
  "462330823": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-29T12:24:05Z",
   "tag": "v1.34.0"
@@ -922,7 +922,7 @@
  "462352203": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-29T12:59:54Z",
   "tag": "v1.34.1"
@@ -930,7 +930,7 @@
  "462490374": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-29T16:27:22Z",
   "tag": "v1.35.0"
@@ -938,7 +938,7 @@
  "462681821": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-29T21:31:14Z",
   "tag": "v1.36.0"
@@ -946,7 +946,7 @@
  "462759432": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-11-29T23:50:34Z",
   "tag": "v1.36.1"
@@ -954,7 +954,7 @@
  "470598534": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-05T19:28:56Z",
   "tag": "v1.37.0"
@@ -962,7 +962,7 @@
  "471263128": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-06T14:40:16Z",
   "tag": "v1.38.0"
@@ -970,7 +970,7 @@
  "471490759": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-06T19:55:59Z",
   "tag": "v1.39.0"
@@ -978,7 +978,7 @@
  "472641111": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-07T17:13:56Z",
   "tag": "v1.40.0"
@@ -986,7 +986,7 @@
  "472842672": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-07T20:23:26Z",
   "tag": "v1.40.1"
@@ -994,7 +994,7 @@
  "479314928": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-12T08:50:23Z",
   "tag": "v1.40.2"
@@ -1002,7 +1002,7 @@
  "480712238": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-13T18:58:37Z",
   "tag": "v1.40.3"
@@ -1010,7 +1010,7 @@
  "480742034": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-13T19:37:36Z",
   "tag": "v2.0.0-beta.1"
@@ -1018,7 +1018,7 @@
  "481332635": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-14T08:53:02Z",
   "tag": "v1.40.4"
@@ -1026,7 +1026,7 @@
  "481350558": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-14T09:08:59Z",
   "tag": "v2.0.0-beta.2"
@@ -1034,7 +1034,7 @@
  "482238652": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-14T20:16:10Z",
   "tag": "v2.0.0-beta.3"
@@ -1042,7 +1042,7 @@
  "482986601": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-15T09:51:40Z",
   "tag": "v1.41.0"
@@ -1050,7 +1050,7 @@
  "483029083": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-15T10:20:17Z",
   "tag": "v2.0.0-beta.4"
@@ -1058,7 +1058,7 @@
  "487055297": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-17T21:36:46Z",
   "tag": "v1.41.1"
@@ -1066,7 +1066,7 @@
  "487543892": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-18T07:40:38Z",
   "tag": "v2.0.0-beta.5"
@@ -1074,7 +1074,7 @@
  "487601582": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-18T08:38:17Z",
   "tag": "v2.0.0-beta.6"
@@ -1082,7 +1082,7 @@
  "487772579": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-18T11:09:02Z",
   "tag": "v2.0.0-beta.7"
@@ -1090,7 +1090,7 @@
  "488187638": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-18T16:42:50Z",
   "tag": "v2.0.0-beta.8"
@@ -1098,7 +1098,7 @@
  "489501954": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": false,
   "published_utc": "2026-12-19T22:24:36Z",
   "tag": "v1.42.0"
@@ -1106,7 +1106,7 @@
  "489534954": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-19T23:16:14Z",
   "tag": "v2.0.0-beta.9"
@@ -1114,9 +1114,25 @@
  "489607892": {
   "assets": {},
   "deleted": false,
-  "last_seen_utc": "2026-12-20T20:37:11Z",
+  "last_seen_utc": "2026-12-21T00:31:49Z",
   "prerelease": true,
   "published_utc": "2026-12-20T01:25:54Z",
   "tag": "v2.0.0-beta.10"
+ },
+ "490468442": {
+  "assets": {},
+  "deleted": false,
+  "last_seen_utc": "2026-12-21T00:31:49Z",
+  "prerelease": false,
+  "published_utc": "2026-12-20T22:34:05Z",
+  "tag": "v1.42.1"
+ },
+ "490499547": {
+  "assets": {},
+  "deleted": false,
+  "last_seen_utc": "2026-12-21T00:31:49Z",
+  "prerelease": true,
+  "published_utc": "2026-12-20T23:20:45Z",
+  "tag": "v2.0.0-beta.11"
  }
 }
