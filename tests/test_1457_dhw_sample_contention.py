@@ -232,3 +232,24 @@ async def test_commit_failure_rolls_back_without_publishing_a_sample(tmp_path, m
         assert usage.cache == []
         assert not writer.in_transaction
         assert await ds.fetch(writer, 0) == []
+
+
+async def test_sampling_skips_validation_when_coordinator_db_is_cleared(tmp_path, monkeypatch):
+    """The isolated write can finish after coordinator setup has rolled back."""
+    db = tmp_path / "tank.db"
+    async with aiosqlite.connect(db) as writer:
+        await ds.migrate_v36(writer)
+        usage = _sampler(writer, monkeypatch, db)
+        real_validation = dhw_usage.DhwUsage._record_temperature_validation.__get__(usage)
+        monkeypatch.setattr(usage, "_record_temperature_validation", real_validation)
+        real_insert = ds.insert_live
+
+        async def insert_during_rollback(path, row, remember):
+            usage.coordinator.db = None
+            await real_insert(path, row, remember)
+
+        monkeypatch.setattr(ds, "insert_live", insert_during_rollback)
+        assert await usage.async_sample(NOW)
+        assert usage.cache == [EXPECTED]
+        assert await ds.fetch(writer, 0) == [EXPECTED]
+        assert usage._validation_state is None
