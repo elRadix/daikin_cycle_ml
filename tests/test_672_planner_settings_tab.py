@@ -255,7 +255,12 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       q('[data-sf="price_adder"]').value = '0.025';
       q('[data-sf="price_adder"]').dispatchEvent(new Event('input',{bubbles:true,composed:true}));
       q('[data-sf="price_adder"]').dispatchEvent(new Event('change',{bubbles:true,composed:true})); await wait(25);
-      q('[data-st="save"]').click(); q('[data-st="save"]').click(); await wait(450);
+      q('[data-st="save"]').click(); q('[data-st="save"]').click();
+      // The mock updates its store before the card receives the reload response.
+      // Wait for that response and redraw even on a busy mobile renderer.
+      for (let attempt = 0; attempt < 120 && (q('.dirty') || q('[data-st="save"]').disabled); attempt++) {
+        await wait(25);
+      }
       res.tariffSaved = {field:q('[data-sf="price_adder"]').value, stored:resp.fields.find(x => x.key === "price_adder").value,
         profile:q('[aria-checked="true"]').getAttribute('data-stp'), clean:!q('.dirty')};
       const remount=document.createElement('daikin-planner-card'); remount.setConfig({language:lang});

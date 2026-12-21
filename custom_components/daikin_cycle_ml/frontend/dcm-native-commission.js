@@ -746,8 +746,26 @@
             de: ["Alter der Messung bei der Aktualisierung", "Gemeldete verfügbare Schreibvorgänge", "Prüfe Gerät und unabhängigen Sensor. Verbinde das Gateway für signierte Messungen und warte auf zwei neue Messwerte.", "Prüfe vor der lokalen Rücksetzung Rückmeldung, Budget und Ausgangswert.", "Fester Tarif · nur Effizienz", "Prüfe aktuelle Vorhersagen, gemessenen COP und Komfortgrenzen."]
           };
           const h = help[language] || help.en;
-          const backend = {p1p2:"P1/P2 MQTT", espaltherma_v2:"ESPAltherma v2", onecta:"Onecta"}[info.backend];
-          if (backend) add(review,"small",backend);
+          const adapters = {p1p2:"P1/P2 MQTT", espaltherma_v2:"ESPAltherma v2", onecta:"Onecta", ha:"Home Assistant"};
+          const routeWords = {
+            en:["Preferred adapter", "Selected adapter", "Automatic", "Operation", "Route candidates (not authorization)", "Ready for review"],
+            nl:["Voorkeursadapter", "Geselecteerde adapter", "Automatisch", "Bewerking", "Mogelijke routes (geen toestemming)", "Klaar voor controle"],
+            fr:["Adaptateur préféré", "Adaptateur sélectionné", "Automatique", "Opération", "Routes possibles (sans autorisation)", "Prêt pour vérification"],
+            it:["Adattatore preferito", "Adattatore selezionato", "Automatico", "Operazione", "Percorsi possibili (senza autorizzazione)", "Pronto per verifica"],
+            de:["Bevorzugter Adapter", "Ausgewählter Adapter", "Automatisch", "Vorgang", "Mögliche Routen (keine Freigabe)", "Bereit zur Prüfung"]
+          };
+          const rw = routeWords[language] || routeWords.en;
+          const backend = adapters[info.backend];
+          if (info.preferred_backend) add(review,"small",rw[0]+" · "+(adapters[info.preferred_backend] || (info.preferred_backend === "auto" ? rw[2] : display(info.preferred_backend))));
+          if (backend) add(review,"small",rw[1]+" · "+backend);
+          if (info.operation) add(review,"small",rw[3]+" · "+display(info.operation));
+          if (Array.isArray(info.route_options) && info.route_options.length) {
+            add(review,"strong",rw[4]);
+            for (const option of info.route_options) {
+              const adapter = adapters[option.backend] || (option.backend === "auto" ? rw[2] : display(option.backend));
+              add(review,"small",adapter+" · "+display(option.operation)+" · "+(option.reason ? display(option.reason) : rw[5]));
+            }
+          }
           if (Number.isInteger(info.sample_age) && info.sample_age >= 0)
             add(review,"small",h[0]+" · "+info.sample_age+" s");
           if (Number.isInteger(info.report_budget)) add(review,"small",h[1]+" · "+info.report_budget);

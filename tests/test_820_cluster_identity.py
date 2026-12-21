@@ -72,7 +72,7 @@ def test_invalid_mode_identity_fails_closed(old):
         km.train(_rows("heating"), previous={"version": 2, **old})
 
 
-async def test_production_restart_and_recompute_preserve_legacy_mode_identity(db):
+async def test_production_restart_and_recompute_preserve_legacy_mode_identity(db):  # noqa: F811 — imported pytest fixture
     now = time.time()
     for i in range(12):
         await db.async_insert_cycle(_rec(now - 3600 * (i + 1), dur_min=(10, 40, 160)[i % 3]))
@@ -99,7 +99,7 @@ async def test_production_restart_and_recompute_preserve_legacy_mode_identity(db
     assert all(r["cluster_id"] is None for r in rows if r["mode"] == "cooling")
 
 
-async def test_production_ambiguous_generation_never_rewrites_existing_ids(db):
+async def test_production_ambiguous_generation_never_rewrites_existing_ids(db):  # noqa: F811 — imported pytest fixture
     now = time.time()
     for i in range(12):
         await db.async_insert_cycle(_rec(now - 3600 * (i + 1), dur_min=40))

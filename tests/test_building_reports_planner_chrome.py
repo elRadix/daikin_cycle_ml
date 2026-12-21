@@ -101,7 +101,7 @@ const { chromium } = require("playwright"); const data = JSON.parse(fs.readFileS
 
 
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
-def test_native_headers_and_settings_at_320_and_960px(tmp_path: Path, reports) -> None:
+def test_native_headers_and_settings_at_320_and_960px(tmp_path: Path, reports) -> None:  # noqa: F811 — imported pytest fixture
     def files(parts):
         return [str(FRONT / part) for part in ["dcm-setup.js", *parts]]
 

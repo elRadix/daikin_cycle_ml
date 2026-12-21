@@ -333,21 +333,19 @@
         "step": {
       "native_pairing": {
         "title": "Autres voies de commande",
-        "description": "Choisissez la fonction, l’entité de commande et le capteur de retour distinct. Aucun ordre n’est envoyé.",
+        "description": "Choisissez la fonction et la commande. DCM cherche un capteur distinct sur le même adaptateur. L’association n’active aucune commande. Les conseils Comfort Trim restent disponibles. Les 14 jours commencent avec des observations valides sur une liaison vérifiée.\n\nDécalage chauffage Onecta → retour (âge)\n{offsets}\n\n∅ Aucune paire compatible. ? Plusieurs résultats. ⚠ Ancien (>120 s), indisponible ou non fiable. ✓ Retour récent uniquement. ESPAltherma Auto fournit des mesures sans valider Onecta.",
         "data": {
           "route": "Fonction",
-          "target": "Entité de commande",
-          "feedback": "Capteur de retour indépendant"
+          "target": "Entité de commande"
         },
         "data_description": {
           "route": "Choisissez la fonction exacte prise en charge par l’adaptateur.",
-          "target": "Sélectionnez l’entité qui recevrait la commande.",
-          "feedback": "Choisissez un capteur de retour distinct du même adaptateur, pas l’entité de commande."
+          "target": "Sélectionnez l’entité qui recevrait la commande."
         }
       },
       "native_pairing_confirm": {
         "title": "Confirmer le raccordement physique",
-        "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande.",
+        "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande. Vérification P1/P2 : âge du retour {feedback_age}s ; budget {budget_age}s (120s maximum chacun). Blocages : {blockers}. Une passerelle indépendante doit encore être mise en service.",
         "data": {
           "same_physical_pump": "J’ai vérifié la même pompe à chaleur et sa zone ou son ballon"
         },
@@ -1053,6 +1051,7 @@
         },
         "abort": {
       "native_pairing_expired": "La vérification a expiré ou les entités ont changé. Recommencez.",
+      "native_pairing_in_use": "Le pilotage natif maintient ou rétablit encore une valeur par cette voie, ou une fonction est inscrite. Arrêtez d'abord le pilotage natif dans Planification et pilotage, puis modifiez la vérification.",
             "trim_unavailable": "Aucune copie P1/P2 correspondante. Consultez le réglage de confort dans Planner et vérifiez que l’automatisation et la passerelle d’origine restent accessibles et inchangées.",
             "trim_changed": "Impossible de vérifier ou d’enregistrer cette copie. Rouvrez les préférences et vérifiez les réglages actuels.",
             "emhass_changed": "Paramètres modifiés · vérifier la connexion"
@@ -2121,6 +2120,7 @@
     "selector": {
     "native_pairing_route": {
       "options": {
+        "p1p2-heating_offset": "P1/P2 · Décalage de la loi d’eau",
         "onecta-heating_offset": "Onecta · Décalage de la loi d’eau",
         "onecta-hot_water_boost": "Onecta · Boost eau chaude",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Consigne d’eau départ",

@@ -54,7 +54,13 @@ class SensorCommission:
             observed = float(state.state)
         except ValueError:
             return None
-        if not expected or state.attributes.get("unit_of_measurement") != expected or observed != packet.value.magnitude:
+        reported = state.attributes.get("unit_of_measurement")
+        if expected == "K" and reported == "°C":
+            from .native_p1p2 import celsius_delta
+
+            if celsius_delta(self.hass, self.authority.selection().target, self.sensor):
+                reported = "K"
+        if not expected or reported != expected or observed != packet.value.magnitude:
             return None
         return packet
 

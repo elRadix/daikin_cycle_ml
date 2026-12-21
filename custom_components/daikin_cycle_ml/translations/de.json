@@ -333,21 +333,19 @@
     "step": {
       "native_pairing": {
         "title": "Alternative Steuerungswege",
-        "description": "Wähle die Funktion, die Entität, die Änderungen erhalten würde, und ihren separaten Rückmeldesensor. Diese Prüfung sendet keine Befehle.",
+        "description": "Funktion und Stellglied auswählen. DCM sucht einen separaten Sensor am selben Adapter. Die Kopplung aktiviert keine Steuerung. Comfort Trim gibt weiterhin Empfehlungen. Die 14 Tage beginnen erst mit gültigen Beobachtungen über eine bestätigte Verbindung.\n\nOnecta-Heizkorrektur → Rückmeldung (Alter)\n{offsets}\n\n∅ Kein geeignetes Paar. ? Mehrere Treffer. ⚠ Veraltet (>120 s), nicht verfügbar oder unzuverlässig. ✓ Nur aktuelle Meldung. ESPAltherma Auto liefert Messwerte, keine Onecta-Rückmeldung.",
         "data": {
           "route": "Funktion",
-          "target": "Steuerentität",
-          "feedback": "Unabhängiger Rückmeldesensor"
+          "target": "Steuerentität"
         },
         "data_description": {
           "route": "Wähle genau die Funktion, die der Adapter unterstützt.",
-          "target": "Wähle die Entität, die den Befehl erhalten würde.",
-          "feedback": "Wähle eine separate Rückmeldung vom selben Adapter. Wähle nicht erneut die Steuerentität."
+          "target": "Wähle die Entität, die den Befehl erhalten würde."
         }
       },
       "native_pairing_confirm": {
         "title": "Physische Verbindung bestätigen",
-        "description": "Steuerung: {target}. Rückmeldung: {feedback}. Bestätige erst, nachdem du geprüft hast, dass dieser Adapter mit dieser Installation und der Hauptzone (oder ihrem Warmwasserspeicher) verbunden ist. Das Speichern aktiviert keine Steuerung.",
+        "description": "Steuerung: {target}. Rückmeldung: {feedback}. Bestätige erst, nachdem du geprüft hast, dass dieser Adapter mit dieser Installation und der Hauptzone (oder ihrem Warmwasserspeicher) verbunden ist. Das Speichern aktiviert keine Steuerung. P1/P2-Prüfung: Alter der Rückmeldung {feedback_age}s; Budget {budget_age}s (jeweils maximal 120s). Blockaden: {blockers}. Eine unabhängige Gateway-Inbetriebnahme ist weiterhin erforderlich.",
         "data": {
           "same_physical_pump": "Ich habe dieselbe Wärmepumpe und Zone bzw. denselben Speicher geprüft"
         },
@@ -1053,6 +1051,7 @@
     },
     "abort": {
       "native_pairing_expired": "Die Prüfung ist abgelaufen oder die Entitäten haben sich geändert. Starte die Prüfung erneut.",
+      "native_pairing_in_use": "Die native Steuerung hält über diesen Weg noch einen Wert oder setzt ihn zurück, oder eine Funktion ist angemeldet. Beende zuerst die native Steuerung unter Planung und Steuerung und ändere danach die Prüfung.",
       "trim_unavailable": "Keine passende P1/P2-Kopie verfügbar. Prüfe Comfort Trim im Planer und ob die ursprüngliche Automation und die Bridge noch verfügbar und unverändert sind.",
       "trim_changed": "Diese Kopie konnte nicht geprüft oder gespeichert werden. Öffne die Einstellungen erneut und prüfe die aktuellen Werte.",
       "emhass_changed": "Einstellungen geändert · Verbindung prüfen"
@@ -2121,6 +2120,7 @@
   "selector": {
     "native_pairing_route": {
       "options": {
+        "p1p2-heating_offset": "P1/P2 · Heizkurvenverschiebung",
         "onecta-heating_offset": "Onecta · Verschiebung der Heizkurve",
         "onecta-hot_water_boost": "Onecta · Warmwasser-Boost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Vorlaufziel",

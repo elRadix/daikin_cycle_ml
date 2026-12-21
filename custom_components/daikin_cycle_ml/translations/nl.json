@@ -333,21 +333,19 @@
     "step": {
       "native_pairing": {
         "title": "Alternatieve regelroutes",
-        "description": "Kies de functie, de bedieningsentiteit en de aparte sensor voor terugmelding. Deze controle verstuurt geen opdrachten.",
+        "description": "Kies de functie en regelentiteit. DCM zoekt een aparte sensor op dezelfde adapter. Koppelen activeert geen sturing. Comfort Trim blijft advies geven. De 14 dagen starten pas bij geldige waarnemingen via een geverifieerde route.\n\nOnecta verwarmingscorrectie → terugmelding (ouderdom)\n{offsets}\n\n∅ Geen ondersteund paar. ? Meerdere matches. ⚠ Verouderd (>120 s), niet beschikbaar of onbetrouwbaar. ✓ Alleen een recente melding. ESPAltherma Auto levert meetgegevens, geen Onecta-terugmelding.",
         "data": {
           "route": "Functie",
-          "target": "Bedieningsentiteit",
-          "feedback": "Onafhankelijke terugmeldsensor"
+          "target": "Bedieningsentiteit"
         },
         "data_description": {
           "route": "Kies de precieze functie die de adapter ondersteunt.",
-          "target": "Kies de entiteit die de opdracht zou ontvangen.",
-          "feedback": "Kies een aparte terugmeldsensor van dezelfde adapter. Kies niet opnieuw de bedieningsentiteit."
+          "target": "Kies de entiteit die de opdracht zou ontvangen."
         }
       },
       "native_pairing_confirm": {
         "title": "Bevestig de fysieke aansluiting",
-        "description": "Bediening: {target}. Terugmelding: {feedback}. Bevestig alleen als je hebt gecontroleerd dat deze adapter op dezelfde installatie en hoofdzone (of warmwatertank) is aangesloten. Opslaan schakelt geen regeling in.",
+        "description": "Bediening: {target}. Terugmelding: {feedback}. Bevestig alleen als je hebt gecontroleerd dat deze adapter op dezelfde installatie en hoofdzone (of warmwatertank) is aangesloten. Opslaan schakelt geen regeling in. P1/P2-controle: leeftijd terugmelding {feedback_age}s; schrijfbudget {budget_age}s (beide maximaal 120s). Blokkades: {blockers}. Een onafhankelijke gateway moet nog worden gecommissioned.",
         "data": {
           "same_physical_pump": "Ik heb dezelfde warmtepomp en zone of tank gecontroleerd"
         },
@@ -1053,6 +1051,7 @@
     },
     "abort": {
       "native_pairing_expired": "De controle is verlopen of de entiteiten zijn gewijzigd. Start de controle opnieuw.",
+      "native_pairing_in_use": "Native regeling houdt via deze route nog een waarde vast of zet die terug, of er is een functie ingeschreven. Stop eerst de native regeling in Planning en regeling en wijzig daarna de controle.",
       "trim_unavailable": "Geen overeenkomende P1/P2-kopie beschikbaar. Bekijk de comfortcorrectie in Planner en controleer of de oorspronkelijke automatisering en de bridge nog beschikbaar en ongewijzigd zijn.",
       "trim_changed": "De kopie kon niet worden gecontroleerd of opgeslagen. Open de voorkeuren opnieuw en controleer de huidige instellingen.",
       "emhass_changed": "Instellingen gewijzigd · controleer verbinding"
@@ -2121,6 +2120,7 @@
   "selector": {
     "native_pairing_route": {
       "options": {
+        "p1p2-heating_offset": "P1/P2 · Stooklijncorrectie",
         "onecta-heating_offset": "Onecta · Stooklijncorrectie",
         "onecta-hot_water_boost": "Onecta · Warmwaterboost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Doel aanvoerwater",

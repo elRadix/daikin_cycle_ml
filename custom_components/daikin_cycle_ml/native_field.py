@@ -15,7 +15,7 @@ from .native_journal import encode
 from .native_execution import FEATURE
 from .native_managed import ConfigurationOwner, Managed
 from .native_provider import require
-from .native_routes import Route, observe
+from .native_routes import Route, observe, raw_observation
 
 if TYPE_CHECKING:
     from .native_live import Adapter, Qualification
@@ -130,6 +130,9 @@ class FieldProvider:
                 and type(report.reserve) is int and report.reserve >= 0
                 and (report.permitted is True or report.rollback is True), "field_authority_missing")
         values, observed = observe(runtime.hass, route, now)
+        if (raw := raw_observation(runtime.hass, route, now)) is not None:
+            require(name in self.pins and report.measured == raw.offset.measured
+                    and report.reserve <= raw.budget.value, "p1p2_signed_receipt_mismatch")
         require(0 <= now-report.received <= 120 and (route.role == "pause" or observed == report.received)
                 and report.sensors == route.sensors and encode(report.readings) == encode(values),
                 "packet_mismatch")

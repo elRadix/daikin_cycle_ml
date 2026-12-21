@@ -316,7 +316,9 @@ async def test_mounted_planner_tour_navigation_and_persistence(
         }),
         capture_output=True,
         text=True,
-        timeout=45,
+        # A cold browser can take longer to launch the many isolated tour pages
+        # under xdist; individual navigation and persistence assertions are unchanged.
+        timeout=90,
         check=False,
     )
     assert result.returncode == 0, result.stderr

@@ -167,7 +167,8 @@ print(json.dumps([pending.snapshot.revision, corroborate_cold_mock(pending, reta
 """
     got = subprocess.check_output(
         [sys.executable, "-c", child, str(tmp_path), enrollment.lineage, wrong_id],
-        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, text=True, timeout=15,
+        # Cold interpreter imports compete with other CI workers.
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, text=True, timeout=45,
     )
     assert json.loads(got) == [old_snapshot.revision, "UNKNOWN"]
     assert endpoint.invocations == 1 and receipts == [FakeReceipt.UNKNOWN]

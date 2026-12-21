@@ -333,21 +333,19 @@
     "step": {
       "native_pairing": {
         "title": "Alternative control routes",
-        "description": "Select the operation, the entity that would receive changes, and its separate feedback sensor. This review sends no commands.",
+        "description": "Select the operation and control entity. DCM checks for a separate sensor on the same adapter. Pairing enables no control. Comfort Trim advice remains available. The 14 days start only with valid observations on a verified route.\n\nOnecta heating offset → feedback (age)\n{offsets}\n\n∅ No supported pair. ? Multiple matches. ⚠ Stale (>120 s), unavailable or untrusted. ✓ Fresh report only. ESPAltherma Auto provides telemetry, not Onecta feedback.",
         "data": {
           "route": "Operation",
-          "target": "Control entity",
-          "feedback": "Independent feedback sensor"
+          "target": "Control entity"
         },
         "data_description": {
           "route": "Choose the exact operation the adapter supports.",
-          "target": "Select the entity that would receive the command.",
-          "feedback": "Select separate feedback from the same adapter. Do not select the control entity again."
+          "target": "Select the entity that would receive the command."
         }
       },
       "native_pairing_confirm": {
         "title": "Confirm the physical connection",
-        "description": "Control: {target}. Feedback: {feedback}. Confirm only after checking that this adapter is connected to this installation and main zone (or its hot-water tank). Saving does not enable control.",
+        "description": "Control: {target}. Feedback: {feedback}. Confirm only after checking that this adapter is connected to this installation and main zone (or its hot-water tank). Saving does not enable control. P1/P2 review: feedback age {feedback_age}s; budget age {budget_age}s (both must be at most 120s). Blockers: {blockers}. Independent gateway commissioning is still required.",
         "data": {
           "same_physical_pump": "I verified the same heat pump and zone or tank"
         },
@@ -1053,6 +1051,7 @@
     },
     "abort": {
       "native_pairing_expired": "The review expired or the entities changed. Start the review again.",
+      "native_pairing_in_use": "Native control still holds or returns a value through this route, or a function is enrolled. Stop native control in Planner & Control first, then change the review.",
       "trim_unavailable": "No matching P1/P2 copy is available. Review Comfort Trim in Planner and check that the original automation and bridge are still available and unchanged.",
       "trim_changed": "Could not verify or save this copy. Reopen the preferences and check the current settings.",
       "emhass_changed": "Settings changed · review connection"
@@ -2121,6 +2120,7 @@
   "selector": {
     "native_pairing_route": {
       "options": {
+        "p1p2-heating_offset": "P1/P2 · Heating curve offset",
         "onecta-heating_offset": "Onecta · Heating curve offset",
         "onecta-hot_water_boost": "Onecta · Hot-water boost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Leaving-water target",

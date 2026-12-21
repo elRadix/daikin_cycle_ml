@@ -382,6 +382,8 @@ async def test_runtime_import_and_automatic_handoff(hass, tmp_path, freezer, ret
         for entity in ("climate.zone", "sensor.zone"):
             register(hass, bridge, device, entity)
             hass.states.async_set(entity, "heat")
+        # Same object names alone cannot prove independent room-mode feedback.
+        er.async_get(hass).async_update_entity("sensor.zone", new_unique_id="zone_feedback")
         hass.states.async_set(BUDGET, "100")
         controls = {"p1p2": dict(cycle.attributes["controls"]["p1p2"], room_climate="climate.zone", write_budget=BUDGET)}
         auto = dict(cycle.attributes["automation"], running=True, room_c=22, outdoor_c=12, run_min=90,

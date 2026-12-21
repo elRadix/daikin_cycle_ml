@@ -165,7 +165,7 @@ async def test_db_cop_samples_count(tmp_path):
         await asyncio.sleep(0.05)
 
 
-async def test_db_fetch_cycles_empty(tmp_path):
+async def test_initialized_fixture_fetch_cycles_empty(tmp_path):
     db = await _mkdb(tmp_path, "fc.db")
     try:
         rows = await db.async_fetch_cycles(days=1)

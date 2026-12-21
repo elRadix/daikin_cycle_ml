@@ -153,7 +153,12 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
     c = live.conditions
     now = time.time()
     if name != CURVE:
-        check = readiness(runtime.hass, runtime.tracker.coordinator, adapter.cycle.attributes["controls"])[name]
+        controls = adapter.cycle.attributes["controls"]
+        route = runtime.live.routes.get(name)
+        if route and route.reviewed:
+            key = {"offset": "lwt_offset", "target": "dhw_target", "performance": "dhw"}[route.role]
+            controls = {**controls, route.backend: {key: route.targets[0], "write_budget": route.budget}}
+        check = readiness(runtime.hass, runtime.tracker.coordinator, controls)[name]
         basis = c.day.get("price_kind") if name == PRICE else "dynamic"
         info["basis"] = basis
         fixed = basis == "fixed"
@@ -208,8 +213,17 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                 info["binding"] = saved["scope"]
             else:
                 require(not busy and name not in ports, "competing_owner")
+                require(not held.get(name, False) or permit, "recovery_required")
                 adapter = NativeAdapter(runtime, cycle, name, saved)
                 adapter.holding = retain
+                # This checklist is informational. A diagnostic failure cannot change admission.
+                from .native_routes import route_options
+                try:
+                    info["route_options"] = route_options(runtime.hass, runtime.entry, cycle, adapter.item,
+                            adapter.route_scope, runtime.tracker.coordinator, adapter.local,
+                            pinned=bool(permit or name in runtime.live.field.sources))
+                except (ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError):
+                    info["route_options"] = []
                 live = Adapter.read(adapter)
                 route = runtime.live.routes[name]
                 info.update(binding=live.device, targets=route.targets, sensors=route.sensors)

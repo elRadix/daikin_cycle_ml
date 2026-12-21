@@ -7,6 +7,32 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Alternative control routes shows Onecta offset feedback age and availability before submission. Explicit offset targets remain pinned during fallback (#1461, #1463).
+- The optional P1/P2 gateway supports local key provisioning and signed challenges to an independent site supervisor. Equipment commissioning remains separate (#1462).
+
+- Native control can select an explicitly reviewed equivalent alternate adapter before enrollment when a preferred route lacks valid feedback or write reserve. Existing mandates, field pins and unresolved returns retain their original route; unsupported capabilities and non-RAM ESPAltherma targets are not substituted (#1463).
+
+- Native control can review the main-zone P1/P2 deviation and separate bridge write-budget devices when the selected heat-pump telemetry comes from another adapter. The route requires explicit physical pairing, verified registry identities, fresh independent feedback and existing commissioning evidence; no legacy automation gains write authority (#1461).
+
+- Reviewed P1/P2 offset routes now cross-check live raw receive and bridge-budget receipts against independently signed gateway reports and decoded Home Assistant values, rejecting stale, replayed and conflicting messages without refreshing entity timestamps artificially (#1462).
+
+- A P1/P2 review no longer disturbs other native control (#1464, #1057):
+  - A broken review (disabled budget entity, changed model, invalid time
+    zone) blocks only the P1/P2 route. The rest of the scan, and the return
+    of commands already running, continue.
+  - The review fingerprint uses configured identities only. A sensor that is
+    briefly unavailable no longer invalidates the review.
+  - Functions set to another backend, method or entity keep their own route,
+    and an existing mandate keeps its original route after a review is added.
+  - A pinned Onecta alternate whose readback is only stale stays the same
+    route; the stale readback blocks it instead of reading as
+    `binding_changed`.
+  - The comfort-trim route is re-resolved the way it was chosen.
+  - A bridge clock up to 2 s ahead of Home Assistant is accepted, as in the
+    preflight. A signed report one frame behind HA's receipt is refused
+    without dropping the current sample.
+  - A review cannot be removed or replaced while native control holds or
+    returns a value, or a function is enrolled.
 - The advice score explains why nothing was scored: windows the planner
   withdrew before they started are counted once as `withdrawn` instead of
   as advice, and advice that cannot be scored is reported with its reason

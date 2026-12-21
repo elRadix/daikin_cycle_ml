@@ -7,6 +7,10 @@ import time
 from itertools import count
 
 
+class RelayRejected(RuntimeError):
+    """A definitive negative response, not an uncertain delivery or transport error."""
+
+
 class Reporter:
     """One trusted installation scope on a dedicated, already authenticated connection."""
 
@@ -44,11 +48,22 @@ class Reporter:
             await self.socket.send_json(dict(id=number, type="daikin_cycle_ml/native_device",
                                              entry_id=self.scope["entry"], feature=self.scope["feature"], **fields))
             response = await self.socket.receive_json()
-        if response["type"] != "result" or response["id"] != number or not response["success"]:
-            raise RuntimeError(response.get("error", "unexpected relay response"))
+        if response["type"] != "result" or response["id"] != number:
+            raise RuntimeError("unexpected relay response")
+        if response["success"] is False:
+            raise RelayRejected(response.get("error", "relay rejected"))
+        if response["success"] is not True:
+            raise RuntimeError("unexpected relay response")
         return response["result"]
 
-    async def publish(self, event):
+    @staticmethod
+    def pending_receipt(error, expected):
+        return (expected is not None and isinstance(error.args[0], dict)
+                and error.args[0].get("code") == "device_blocked"
+                and error.args[0].get("message") in ("p1p2_receipt_stale", "p1p2_receipt_unavailable",
+                     "p1p2_receipt_disagrees", "p1p2_signed_receipt_mismatch", "wrong_channel"))
+
+    async def publish(self, event, *, expected_observed=None):
         """Call only from the trusted receive path. Never sign a channel supplied by a caller."""
         async with self.lock:
             record = dict(event)
@@ -56,14 +71,29 @@ class Reporter:
                     or record["cached"] is not False or not 0 <= time.time()-record["measured"] <= 120
                     or "channel" in record or "drills" in record):
                 raise ValueError("untrusted device observation")
-            channel = await self.request()
+            try:
+                channel = await self.request()
+            except RelayRejected as error:
+                if self.pending_receipt(error, expected_observed):
+                    return None
+                raise
             if channel["scope"] != self.scope:
                 raise ValueError("installation changed")
+            if expected_observed is not None:
+                if expected_observed != record["measured"]:
+                    raise ValueError("wrong receipt measurement")
+                if channel["observed"] != expected_observed or not 0 <= time.time()-expected_observed <= 30:
+                    return None  # independent HA receiver has not caught up or already advanced
             if self.pending or self.drills:
                 record["drills"] = self.drills.copy()
             packet = json.dumps(dict(record, channel=channel), allow_nan=False, separators=(",", ":"))
             signature = self.signer.sign(b"DCM-device-v1\0" + packet.encode())
-            result = await self.request(packet=packet, signature=signature.hex())
+            try:
+                result = await self.request(packet=packet, signature=signature.hex())
+            except RelayRejected as error:
+                if self.pending_receipt(error, expected_observed):
+                    return None  # explicitly rejected; never retry the same packet
+                raise
             if result["received"] != record["sequence"]:
                 raise RuntimeError("unconfirmed delivery")
             return result
