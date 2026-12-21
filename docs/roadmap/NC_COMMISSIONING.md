@@ -271,3 +271,37 @@ permission to issue a command. It does not modify the active adapter, the
 heat pump, or any Home Assistant automation. See
 [#1338](https://github.com/elRadix/daikin_cycle_ml/issues/1338) for the remaining
 standalone commissioning and cross-adapter ownership work.
+
+## Can ESPAltherma verify the Onecta offset?
+
+No. Subtracting a weather curve from a reported leaving-water setpoint
+produces an **observation-only estimate**. A setpoint rounded to a whole
+degree may hide a change. The controller may also use a different outdoor
+average, an updated curve, a setpoint limit or an override. Never select
+a derived sensor, a template or a command echo as independent feedback.
+
+[Offline comparison](../../tools/assess_esp_offset.py) uses a clamped
+two-point heating curve in °C and compares the difference in K against
+a separately supplied reference for the same pump, zone and instant.
+The reference label records the caller's assumption. The script cannot
+authenticate evidence and has no path to the integration. For an offline
+replay, pipe a JSON array with the fields in the
+[synthetic example](../../tests/test_1474_offset_study.py) to
+`python tools/assess_esp_offset.py`. Use a synchronized device report
+for each input, with ages in seconds and curve revisions captured at
+the time of the report.
+
+| Synthetic result | Count or error |
+|---|---|
+| Input snapshots | 11 |
+| Excluded | 6 · curve change, defrost, hot water, override, stale reference, setpoint limit |
+| Compared | 5 |
+| Exact matches | 3 |
+| Signed errors after rounding | +0.25 K and −0.50 K |
+| Mean absolute error | 0.15 K |
+| Maximum absolute error | 0.50 K |
+
+These are deliberately chosen examples, not field accuracy statistics.
+The 501 matches reported in [discussion #1439](https://github.com/elRadix/daikin_cycle_ml/discussions/1439)
+have not been independently replayed. A real study needs time-aligned
+references, excluded intervals and mismatches as well as successful matches.
