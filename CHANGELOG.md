@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Model definitions and the ESPAltherma v2 entity catalogue are checked
+  against ESPAltherma beta 8370a46. Definitions and entity names are
+  unchanged; only the pinned commit moved (#1465).
+
 ## [1.42.1] - 2026-12-20
 
 ### Changed
