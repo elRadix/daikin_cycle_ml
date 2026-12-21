@@ -435,6 +435,9 @@
 
   const commissioning = {
     en: {
+      source: "Check the source and saved Comfort Trim settings. Keep other controllers unchanged.",
+      preferences: "Review the imported settings and fixed room target in Control.",
+      target: "Select the mode and heating target explicitly in Control.",
       title: "Automatic checks",
       ready: "Pairing, feedback and ownership checked. No test command sent.",
       verifying: "Checking the equipment response. Further changes are on hold.",
@@ -454,13 +457,12 @@
       safety: "Waiting for a fresh reading or a safe heating window.",
       owner: "DCM owns Comfort Trim",
       sent: "Request sent. Waiting for the next update.",
-      source: "Check the enabled Comfort Trim automation, its saved configuration and fixed target.",
-      source: "Controleer de ingeschakelde Comfort Trim-automatisering, de opgeslagen instellingen en het vaste doel.",
-      source: "Vérifiez que Comfort Trim est actif, puis contrôlez les réglages enregistrés et la consigne fixe.",
-      source: "Verifica che Comfort Trim sia attivo, la configurazione salvata e il valore fisso.",
       readonly: "No equipment changes in this mode.",
     },
     nl: {
+      source: "Controleer de bron en de opgeslagen Comfort Trim-instellingen. Laat andere regelaars ongewijzigd.",
+      preferences: "Controleer de geïmporteerde instellingen en het vaste kamerdoel in Regeling.",
+      target: "Kies in Regeling uitdrukkelijk de stand en het verwarmingsdoel.",
       title: "Automatische controle",
       ready: "Koppeling, terugmelding en beheer gecontroleerd. Geen testopdracht verstuurd.",
       verifying: "De reactie van het toestel wordt gecontroleerd. Verdere wijzigingen zijn gepauzeerd.",
@@ -483,6 +485,9 @@
       readonly: "In deze modus wijzigt DCM niets aan het toestel.",
     },
     fr: {
+      source: "Vérifiez la source et les réglages enregistrés de Comfort Trim. Laissez les autres commandes en place.",
+      preferences: "Vérifiez les réglages importés et la consigne ambiante fixe dans Pilotage.",
+      target: "Sélectionnez le mode et la cible de chauffage dans Pilotage.",
       title: "Contrôle automatique",
       ready: "Appairage, mesure et pilotage vérifiés. Aucune commande de test envoyée.",
       verifying: "Vérification de la réponse de l’appareil. Les autres modifications sont suspendues.",
@@ -505,6 +510,9 @@
       readonly: "Ce mode ne modifie aucun réglage de l’appareil.",
     },
     it: {
+      source: "Verifica la fonte e le impostazioni salvate di Comfort Trim. Lascia invariati gli altri controlli.",
+      preferences: "Verifica le impostazioni importate e la temperatura ambiente fissa in Controllo.",
+      target: "Scegli esplicitamente la modalità e il comando del riscaldamento in Controllo.",
       title: "Controllo automatico",
       ready: "Associazione, riscontro e gestione verificati. Nessun comando di prova inviato.",
       verifying: "Verifica della risposta del dispositivo. Modifiche sospese.",
@@ -527,6 +535,9 @@
       readonly: "Questa modalità non modifica il dispositivo.",
     },
     de: {
+      source: "Prüfe die Quelle und die gespeicherten Comfort-Trim-Einstellungen. Lass andere Regler unverändert.",
+      preferences: "Prüfe die übernommenen Einstellungen und den festen Raumsollwert unter Steuerung.",
+      target: "Wähle unter Steuerung den Modus und das Heizziel ausdrücklich aus.",
       title: "Automatische Steuerung",
       ready: "Verknüpfung, Rückmeldung und Verwaltung geprüft. Kein Testbefehl gesendet.",
       verifying: "Antwort des Geräts wird geprüft. Änderungen ausgesetzt.",
@@ -671,7 +682,9 @@
     const reason = check.reason;
     let text = t[phase];
     if (phase === "blocked") {
-      const why = ["unverified_source", "unsupported_preferences", "explicit_mode_and_target"].includes(reason) ? t.source
+      const why = reason === "unverified_source" ? t.source
+        : reason === "unsupported_preferences" ? t.preferences
+        : reason === "explicit_mode_and_target" ? t.target
         : ["uncertain_command", "interrupted_handoff", "feedback_mismatch", "manual_takeover"].includes(reason) ? t.failed
         : ["other_writer", "competing_or_unknown_owner", "owner_lost"].includes(reason) ? t.ownership
         : ["no_safe_step", "heating_protection", "readiness_or_override", "write_budget"].includes(reason) ? t.safety : t.pair;

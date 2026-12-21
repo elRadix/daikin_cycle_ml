@@ -297,6 +297,10 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       }
     }
     assert.equal(await p.evaluate(()=>bg.calls.length),4);
+    await p.evaluate(()=>bg.refresh({state:"blocked",configured:"advise",reason:"unverified_source"}));
+    assert.doesNotMatch(await area.innerText(),/undefined/);
+    await area.screenshot({path:D.out+"/blocked-"+language+".png"});
+    assert.equal(await p.evaluate(()=>bg.calls.length),4);
     await p.close();
   }
   await b.close();

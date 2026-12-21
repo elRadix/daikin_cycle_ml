@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.41.0] - Unreleased
+
+### Changed
+
+- Comfort Trim distinguishes unverified sources, unsupported preferences and missing targets in all five languages (#1474).
+
 ## [2.40.0] - Unreleased
 
 ### Added
