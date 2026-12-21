@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot water: the setpoint advice counts the weekly disinfection as a reheat (from the P1/P2 field settings, else the run that last reached 60 °C), so draws after it are no longer counted from the previous scheduled reheat. While every learned weekday has low confidence, it gives no needed temperature or reheat hint; the Planner shows "still learning" (Planner card 2.40.2). A live install was told 91 °C was needed from one learned day per weekday (#1480).
 - Planner and forecast-based Solar Boost no longer combine forecasts with ambiguous meter coverage or treat incomplete sub-hour readings as a full hour. Rolling PV availability includes tomorrow after sunset (#1472).
 - Hourly compressor starts now include firmware-reported restarts during defrost. Slow accumulator writes continue in the background after a short wait and report failures (#1472).
 

@@ -21,6 +21,12 @@
 - Explain EMHASS export-only status and distinguish a current power request from a confirmed device action (#1474).
 - Native preferences 1.5.0 shows relevant heating, room, tank, quiet and curve connections for the selected function. Heating boosts cannot select an ESPAltherma RAM target (#1474).
 
+## [2.40.2] - Unreleased
+
+### Fixed
+
+- Hot water: while every learned weekday still has low confidence, the needed-temperature tile shows "still learning" instead of a capacity verdict from single days (#1480).
+
 ## [2.40.1] - Unreleased
 
 ### Fixed

@@ -143,3 +143,27 @@ async def test_review_is_not_removed_while_native_control_uses_it(hass):
 
 async def _row(value):
     return value
+
+
+async def test_one_bridge_serves_one_installation(hass):
+    """#1462: two DCM installations cannot review the same P1/P2 bridge, and
+    each keeps its own raw-receipt observer scope."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.daikin_cycle_ml.const import DOMAIN
+
+    s = site(hass)
+    pair = await confirm(hass, s)
+    other_source = s.role(s.device("other_ESPAltherma", "ESP32"), "sensor", "other_esp", "other_telemetry", "online")
+    second = MockConfigEntry(domain=DOMAIN, data=dict(source_type="monolithic", source_sensor=other_source,
+                                                      model="epra12eav3"))
+    second.add_to_hass(hass)
+    with pytest.raises(Blocked, match="another_installation_uses_route"):
+        await administer(hass, second, "admin", {"action": "review", **s.pick})
+    assert reviewed_p1p2(hass, second) is None and reviewed_p1p2(hass, s.entry) == pair
+    # Observer scopes are per reviewed binding: a second receiver for the same
+    # binding is refused instead of sharing (or hijacking) the first one.
+    hass.data.setdefault(receipts.KEY, {})[pair.binding] = object()
+    runtime = NS(hass=hass, entry=s.entry, raw_p1p2=None)
+    with pytest.raises(Blocked, match="p1p2_receipt_scope_in_use"):
+        await receipts.synchronize(runtime)
