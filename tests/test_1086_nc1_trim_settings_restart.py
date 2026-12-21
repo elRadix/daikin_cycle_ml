@@ -1,9 +1,9 @@
 """Reopen inert Comfort Trim preferences in a fresh HA context."""
 
-from functools import partial
 import json
 import sqlite3
 from contextlib import asynccontextmanager, closing
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -94,7 +94,9 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
         # installed version from the first load (including its defaults).
         from custom_components.daikin_cycle_ml import planner_automation as pa
         setup = None if installed == "current_explicit" else partial(install_without_explicit_mode, archived=archived)
-        entry, cycle, row = await prepare(first, tmp_path, source_setup=setup)
+        # Test saved preferences with settled telemetry on both boots.
+        # A concurrent state replacement must still refuse an in-flight read.
+        entry, cycle, row = await prepare(first, tmp_path, source_setup=setup, disable_polling=True)
         first.config.language = language
         await pa._trim_status(first, pa._cycle_states(first), cycle, AUTO, capture=entry)
         # MockConfigEntry setup is synthetic on first boot only; this genuine HA
@@ -135,7 +137,7 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
         assert second is not first
         second.config.language = language
         restored = second.config_entries.async_get_entry(entry_id)
-        assert restored is not None and restored is not entry
+        assert restored is not None and restored is not entry and restored.pref_disable_polling
         # Only the external telemetry is supplied again. HA restores entries
         # and entity/device IDs from Store, and reloads the same saved YAML.
         assert identities(second, cycle_id) == stable
@@ -155,6 +157,7 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
             assert await async_setup_component(second, "automation", yaml.safe_load(config))
             await second.async_block_till_done(wait_background_tasks=True)
             reopened = await form(second, restored)
+            assert reopened["type"] == "form" and reopened["step_id"] == "trim_settings", reopened
             assert {k: v for k, v in reopened["description_placeholders"].items() if k != "changes" and not k.startswith("preview_")} == {"version": version, "revision": "1", "legacy_mode": legacy_mode}
             assert "21 °C → 19.5 °C" in reopened["description_placeholders"]["changes"]
             assert reopened["data_schema"]({}) == changes

@@ -973,6 +973,8 @@ DETECTOR_STATE_KEY = "cycle_detector_state"
 DETECTOR_PERSIST_S = 900.0
 # #423: longest the tick waits for the accumulator write (rest in background)
 PERSIST_TICK_BUDGET_S = 2.0
+# Give a normal checkpoint 50 ms before handing it off to the background.
+PERSIST_INLINE_GRACE_S = 0.05
 # #515: ticks the read-only DB refreshes may skip while that write is pending
 DB_BUSY_MAX_SKIPS = 10
 # #515: longest one database refresh may hold the tick (rest in background)

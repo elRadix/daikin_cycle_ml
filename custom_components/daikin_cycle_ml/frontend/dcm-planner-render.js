@@ -280,7 +280,7 @@
       + inputs.map((x) => {
         const details = [x.updated ? fill(t.updated, { date: x.updated }) : null,
           x.through ? fill(t.through, { date: x.through }) : null].filter(Boolean);
-        return `<li><b>${esc(t.sources[x.kind])}:</b> ${esc(x.partlyCached ? t.partlyCached : t.status[x.status])}`
+        return `<li><b>${esc(t.sources[x.kind])}:</b> ${esc(x.scopeAmbiguous ? t.scopeAmbiguous : x.partlyCached ? t.partlyCached : t.status[x.status])}`
           + (details.length ? `<small>${esc(details.join(" · "))}</small>` : "") + "</li>";
       }).join("") + "</ul></section>";
   }
