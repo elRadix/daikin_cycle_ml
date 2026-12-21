@@ -18,10 +18,26 @@ if TYPE_CHECKING:
     from .native_runtime import NativeRuntime
 
 
-def feedback(runtime: NativeRuntime, backend: str, target: str) -> str:
+def feedback(runtime: NativeRuntime, backend: str, target: str, *, native: bool = False) -> str:
     """Only explicit feedback roles on the actuator device. Never match by value or display name."""
     if backend == "p1p2":
+        if native:
+            from .native_pairing import reviewed_p1p2
+
+            pair = reviewed_p1p2(runtime.hass, runtime.entry)
+            # A review of another climate entity does not re-route an
+            # existing installation-scoped P1/P2 mandate (#1464).
+            if pair is not None and pair.target == target:
+                return pair.feedback
         return "sensor." + target.split(".", 1)[-1]
+    if native and backend in ("onecta", "espaltherma_v2"):
+        from .native_pairing import reviewed_alternate
+
+        operation = "heating_target" if backend == "espaltherma_v2" else "heating_offset"
+        # Identity only: feedback freshness is checked where it is read (#1464).
+        choice = reviewed_alternate(runtime.hass, runtime.entry, backend, operation, live=False)
+        if choice is not None and choice["target"] == target:
+            return str(choice["feedback"])
     registry = er.async_get(runtime.hass)
     dest = registry.async_get(target)
     require(dest and dest.device_id and backend in ("onecta", "espaltherma_v2"), "unsupported_route")
@@ -51,7 +67,7 @@ def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]
     backend = inputs.get("backend")
     target = inputs.get("esp_target_entity" if backend == "espaltherma_v2" else "offset_entity")
     require(target and backend and (row.native or runtime.hass.states.is_state(data["entity"], "on")), "explicit_mode_and_target")
-    sensor = feedback(runtime, backend, target)
+    sensor = feedback(runtime, backend, target, native=row.native)
     site = Provider(runtime, row, "", sensor, standby=True, passive=True)
     site.verify()
     prefs = {p.spec.name: p.value for p in site.plan.preferences}

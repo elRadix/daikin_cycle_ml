@@ -317,7 +317,9 @@ const assert = require("node:assert/strict");
       card.setConfig({device_id:"hp", default_tab:"water"}); card.hass=hass;
       document.body.append(card);
       window.setSecondProbe = (enabled) => {
-        if (enabled) flags.second_probe_display = {temp_c:52,reported_ts:now-290};
+        // The Playwright clock continues advancing during preceding UI actions.
+        // Anchor this newly arriving report to the clock at receipt, not setup.
+        if (enabled) flags.second_probe_display = {temp_c:52,reported_ts:Date.now()/1000-290};
         else delete flags.second_probe_display;
         hass.states[waterId].last_updated = "second probe " + enabled;
         card.hass = hass;

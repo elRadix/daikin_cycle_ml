@@ -106,7 +106,8 @@ async def test_flow_and_schedule(hass, monkeypatch, freezer):
     monkeypatch.setattr(ui, "model", AsyncMock(return_value=MODEL))
     flow = hass.config_entries.options
     first = await start(hass, entry, "emhass_existing")
-    submit = lambda data: flow.async_configure(first["flow_id"], user_input=data)
+    def submit(data):
+        return flow.async_configure(first["flow_id"], user_input=data)
     assert (await submit(DATA))["errors"]
     review = await submit(DATA)
     assert review["step_id"] == "emhass_review" and CFG["token"] not in str(review)

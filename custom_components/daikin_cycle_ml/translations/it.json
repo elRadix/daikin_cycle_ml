@@ -333,21 +333,19 @@
     "step": {
       "native_pairing": {
         "title": "Percorsi di controllo alternativi",
-        "description": "Scegli la funzione, l’entità di comando e il sensore di riscontro separato. Non vengono inviati comandi.",
+        "description": "Scegli funzione e comando. DCM cerca un sensore separato sullo stesso adattatore. L’abbinamento non attiva il controllo. I consigli Comfort Trim restano disponibili. I 14 giorni iniziano solo con osservazioni valide su un percorso verificato.\n\nCorrezione riscaldamento Onecta → riscontro (età)\n{offsets}\n\n∅ Nessuna coppia supportata. ? Più corrispondenze. ⚠ Dato vecchio (>120 s), non disponibile o inaffidabile. ✓ Solo dato recente. ESPAltherma Auto fornisce misure senza verificare Onecta.",
         "data": {
           "route": "Funzione",
-          "target": "Entità di comando",
-          "feedback": "Sensore di riscontro indipendente"
+          "target": "Entità di comando"
         },
         "data_description": {
           "route": "Scegli la funzione esatta supportata dall’adattatore.",
-          "target": "Seleziona l’entità che riceverebbe il comando.",
-          "feedback": "Seleziona un sensore di riscontro separato dello stesso adattatore, non l’entità di comando."
+          "target": "Seleziona l’entità che riceverebbe il comando."
         }
       },
       "native_pairing_confirm": {
         "title": "Conferma il collegamento fisico",
-        "description": "Comando: {target}. Riscontro: {feedback}. Conferma solo dopo aver verificato che l’adattatore è collegato a questo impianto e alla sua zona principale (o al suo serbatoio). Il salvataggio non attiva il controllo.",
+        "description": "Comando: {target}. Riscontro: {feedback}. Conferma solo dopo aver verificato che l’adattatore è collegato a questo impianto e alla sua zona principale (o al suo serbatoio). Il salvataggio non attiva il controllo. Verifica P1/P2: età del riscontro {feedback_age}s; budget {budget_age}s (massimo 120s ciascuno). Blocchi: {blockers}. È ancora necessaria la messa in servizio del gateway indipendente.",
         "data": {
           "same_physical_pump": "Ho verificato la stessa pompa di calore e la zona o il serbatoio"
         },
@@ -1053,6 +1051,7 @@
     },
     "abort": {
       "native_pairing_expired": "La verifica è scaduta o le entità sono cambiate. Ripeti la verifica.",
+      "native_pairing_in_use": "Il controllo nativo mantiene o ripristina ancora un valore tramite questo percorso, oppure una funzione è iscritta. Ferma prima il controllo nativo in Pianificazione e controllo, poi modifica la verifica.",
       "trim_unavailable": "Nessuna copia P1/P2 corrispondente. Controlla la regolazione comfort in Planner e verifica che l’automazione originale e il bridge siano disponibili e invariati.",
       "trim_changed": "Impossibile verificare o salvare la copia. Riapri le preferenze e controlla le impostazioni attuali.",
       "emhass_changed": "Impostazioni cambiate · verifica connessione"
@@ -2121,6 +2120,7 @@
   "selector": {
     "native_pairing_route": {
       "options": {
+        "p1p2-heating_offset": "P1/P2 · Scostamento curva di riscaldamento",
         "onecta-heating_offset": "Onecta · Correzione curva climatica",
         "onecta-hot_water_boost": "Onecta · Boost acqua calda",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Temperatura acqua di mandata",

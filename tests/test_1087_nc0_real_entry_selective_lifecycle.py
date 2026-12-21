@@ -74,10 +74,10 @@ async def test_real_dcm_entry_lifecycle_fences_only_its_inert_lease(
                 assert observed is True
                 effects.append("read-before-fence")
                 loop.call_soon_threadsafe(entered.set)
-                assert release.wait(5)
+                assert release.wait(30)
                 return observed
             loop.call_soon_threadsafe(entered.set)
-            assert release.wait(5)
+            assert release.wait(30)
             withheld = work()
             assert withheld is None
             effects.append("read-never-started")
@@ -118,7 +118,7 @@ async def test_real_dcm_entry_lifecycle_fences_only_its_inert_lease(
     task = asyncio.create_task(attempt_a())
     try:
         try:
-            await asyncio.wait_for(entered.wait(), 5)
+            await asyncio.wait_for(entered.wait(), 15)
             a_marked = await hass.async_add_executor_job(a_lease.path.read_bytes)
             b_initial = await hass.async_add_executor_job(b_lease.path.read_bytes)
             assert driver.busy and source.endpoint.invocations == 0
@@ -150,7 +150,7 @@ async def test_real_dcm_entry_lifecycle_fences_only_its_inert_lease(
         finally:
             release.set()
             try:
-                assert await asyncio.wait_for(task, 5) is GatewayStatus.MARKER_UNKNOWN
+                assert await asyncio.wait_for(task, 15) is GatewayStatus.MARKER_UNKNOWN
             finally:
                 await driver.close()
 

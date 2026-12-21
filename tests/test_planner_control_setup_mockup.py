@@ -85,7 +85,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
             return {functionAct:1,revision:7,profiles:{[window.feature]:{
               fields:{}, values:{}, source:"native", scope:"current", eligibility:"verified_settings",
               mode, effective:enrolled ? mode : "advise", enrolled,
-              function:{backend:"onecta",sample_age:8,report_budget:72,targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
+              function:{backend:"onecta",preferred_backend:"auto",preferred_operation:"auto",operation:"offset",route_options:[{backend:"p1p2",operation:"offset",reason:"not_ready"},{backend:"onecta",operation:"offset",reason:""}],sample_age:8,report_budget:72,targets:["number.heating_offset"],sensors:["sensor.offset_feedback"],advise_days:15,need_days:14,ticket:"a".repeat(32),
                         state:!enrolled ? "awaiting_consent" : mode === "ask" ? "ask_pending" : "monitoring"}
             }}};
           }
@@ -152,7 +152,9 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       }));
       await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
       await editor.getByText("Instellingen opgeslagen",{exact:true}).waitFor();
-      const writes = await p.evaluate(() => window.calls.filter(c=>c.type === "daikin_cycle_ml/native_commission"));
+      // Background field/planner status polls are read-only and can interleave
+      // on slow CI hosts. Keep the exact action sequence for all other calls.
+      const writes = await p.evaluate(() => window.calls.filter(c=>c.type === "daikin_cycle_ml/native_commission" && !["field_status","planner_status"].includes(c.action)));
       assert.deepEqual(writes.map(m=>m.action), ["read_profiles","save_profile"]);
       assert.equal(writes[1].feature,"damped_lwt_comfort_trim");
       assert.equal(writes[1].revision,4);
@@ -235,6 +237,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
         await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
         await editor.getByText("Doel · number.heating_offset",{exact:true}).waitFor();
+        await editor.getByText("Voorkeursadapter · Automatisch",{exact:true}).waitFor();
+        await editor.getByText("Geselecteerde adapter · Onecta",{exact:true}).waitFor();
+        await editor.getByText("Bewerking · offset",{exact:true}).waitFor();
+        await editor.getByText("Mogelijke routes (geen toestemming)",{exact:true}).waitFor();
+        await editor.getByText("P1/P2 MQTT · offset · not ready",{exact:true}).waitFor();
+        await editor.getByText("Onecta · offset · Klaar voor controle",{exact:true}).waitFor();
         await editor.getByText("Leeftijd toestelmeting bij vernieuwen · 8 s",{exact:true}).waitFor();
         await editor.getByText("Gemeld schrijfbudget · 72",{exact:true}).waitFor();
         if (feature === "solar_boost" && process.env.DCM_PROFILE_SHOTS)
@@ -242,7 +250,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();
         await editor.getByRole("button",{name:"Automatische regeling stoppen"}).click();
         await editor.getByRole("button",{name:"Instellingen opslaan"}).waitFor();
-        const actions = await p.evaluate(()=>calls.filter(m=>m.action));
+        const actions = await p.evaluate(()=>calls.filter(m=>m.action && !["field_status","planner_status"].includes(m.action)));
         assert.deepEqual(actions.map(m=>m.action), ["read_profiles","save_profile","authorize_function","stop_function"]);
         assert.equal(actions[1].mode,"act");
         assert.equal(actions[2].feature,feature);
@@ -271,7 +279,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const choice = width === 390 ? "Weigeren" : "Goedkeuren";
       await editor.getByRole("button",{name:choice,exact:true}).press("Enter");
       await editor.getByText("Voorgestelde ingreep",{exact:true}).waitFor();
-      const asked = await p.evaluate(()=>calls.filter(m=>m.action));
+      const asked = await p.evaluate(()=>calls.filter(m=>m.action && !["field_status","planner_status"].includes(m.action)));
       assert.deepEqual(asked.map(m=>m.action), ["read_profiles","save_profile","authorize_function","function_status",
         width === 390 ? "function_decline" : "function_approve","read_profiles","function_status"]);
       assert.equal(asked[1].mode,"ask");

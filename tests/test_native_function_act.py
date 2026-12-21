@@ -20,17 +20,25 @@ from tests.test_1086_fleet import CASES
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize("name,decision", [
     *((GUARD, b) for b in (P12, V2, "onecta")), ("fixed", "act"),
+    (SUN, "reviewed"), (PRICE, "reviewed"),
     *((feature, choice) for feature in (ROOM, MILD, HOT, SUN, PRICE, CURVE)
       for choice in ("act", "approve", "decline")),
 ])
 async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name, decision):
     monkeypatch.setattr(hass.loop, "time", real_monotonic)
     fixed = name == "fixed"
+    reviewed = decision == "reviewed"
+    if reviewed:
+        decision = "act"
     if fixed:
         name = PRICE
     _, backend, role, targets, initial, desired = CASES[name]
     if name == GUARD:
         backend, decision = decision, "act"
+    if reviewed:
+        from tests.test_1086_nc1_trim_shadow import TARGET
+        backend, targets = P12, (TARGET,)
+        initial, desired = (-1,), (1,)
     entry, runtime, sensor, _, trim, _ = await pilot(
         hass, tmp_path, monkeypatch, freezer, backend, "act", standalone=True)
     coordinator = entry.runtime_data
@@ -75,7 +83,12 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         unit = {"target":"°C","curve":"°C","offset":"K"}.get(role,"state")
         mapping = {"write_budget":BUDGET, "lwt_offset":"climate.bridge0_lwt_deviation_heating"} if backend == P12 else {}
         sensors = []
-        if name != GUARD:
+        if reviewed:
+            from tests.test_native_standalone_act import review_bridge
+            publish_bridge = await review_bridge(hass, entry, runtime, sensor, user, monkeypatch, freezer)
+            sensors = [sensor]
+            mapping = {}
+        elif name != GUARD:
             for index, target in enumerate(targets):
                 domain, uid = target.split(".")
                 for key, ident in ((domain, uid), ("sensor", uid+"_feedback")):
@@ -95,10 +108,13 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
 
         def publish(values):
             coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
-            for target, feedback, v in zip(targets, sensors, values):
-                hass.states.async_set(target, str(v), {"min":30 if name == HOT else -10,
-                                      "max":60 if name == HOT else 10}, force_update=True)
-                hass.states.async_set(feedback, str(v), {"unit_of_measurement":unit}, force_update=True)
+            if reviewed:
+                publish_bridge(values[0])
+            else:
+                for target, feedback, v in zip(targets, sensors, values):
+                    hass.states.async_set(target, str(v), {"min":30 if name == HOT else -10,
+                                          "max":60 if name == HOT else 10}, force_update=True)
+                    hass.states.async_set(feedback, str(v), {"unit_of_measurement":unit}, force_update=True)
             hass.states.async_set(cycle.entity_id, cycle.state, dict(cycle.attributes, controls={backend:mapping},
                                   automation=dict(auto)))
 
@@ -125,7 +141,8 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                 freezer.tick(2)
                 publish(values)
                 await hass.async_block_till_done(wait_background_tasks=True)
-                await s.call(dict(channel=await s.call(), sequence=sequence, measured=time.time(), cached=False,
+                await s.call(dict(channel=await s.call(), sequence=sequence,
+                    measured=int(time.time()) if reviewed else time.time(), cached=False,
                     rows=[[unit,v] for v in values], exclusive=True, permitted=True, reserve=100,
                     disinfection_clear=True, settled=False, release=False, rollback=rollback,
                     curve_request="request", last_sync=now-864000))
@@ -163,12 +180,17 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         assert row["effective"] == "advise"
         if name != GUARD:
             assert row["function"]["backend"] == backend
+            assert row["function"]["preferred_backend"] == row["values"].get("backend", "auto")
+            assert row["function"]["preferred_operation"] == row["values"].get("method", row["values"].get("control_mode", "auto"))
+            assert row["function"]["operation"]
             assert row["function"]["sample_age"] == 0
             assert row["function"]["report_budget"] == 100
             assert "public_key" not in row["function"]
         args = dict(feature=name, scope=row["scope"], revision=view["revision"])
         await command("authorize_function", **args, ticket="0"*32, error="stale_proposal")
         service = {ROOM:("climate","set_hvac_mode"),MILD:("select","select_option")}.get(name, ("number","set_value"))
+        if reviewed:
+            service = ("climate", "set_temperature")
         calls = async_mock_service(hass,*service)
         with monkeypatch.context() as patch:
             patch.setitem(runtime.function_reviews[name], "until", 0)
@@ -251,14 +273,16 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                     await scan()
                     assert runtime.guard_pause is expected
                 if turn == 0:
-                    freezer.tick(121)
-                    await scan()
-                    assert runtime.guard_pause
+                    # Age the measurement alone. Jumping HA's entire clock also
+                    # schedules unrelated refreshes that can replace the sample.
+                    coordinator.data.last_sample_ts = time.time() - 121
+                    assert await scan() == "learning_paused"
+                    assert runtime.guard_pause and runtime.clear_since is None
                 if turn == 1:
                     auto["curve_learning"] = None
                     publish(initial)
-                    await scan()
-                    assert runtime.guard_pause
+                    assert await scan() == "learning_paused"
+                    assert runtime.guard_pause and runtime.clear_since is None
                 # A local learning request overrides a previously clear state.
                 auto["curve_learning"] = True
                 publish(initial)
@@ -270,6 +294,22 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             intermediate[0] = desired[0]
             await report(intermediate)
             assert len(calls) == (2 if name == CURVE and mode == "act" else 1)
+            if reviewed:
+                assert calls[0].data["temperature"] == desired[0]
+                auto["solar_boost"] = {"want": False}
+                auto["price_shift"] = {"want": "none"}
+                publish(intermediate)
+                # A P1/P2 climate change is observed independently of the
+                # service call; the return requires a signed rollback while
+                # the ordinary manual-change precaution remains active.
+                result = await report(intermediate, rollback=True)
+                if len(calls) < 2:
+                    result = await report(intermediate, rollback=True)
+                assert len(calls) == 2 and calls[-1].data["temperature"] == initial[0], (result, runtime.status)
+                await report(initial, rollback=True)
+                await scan()
+                assert len(calls) == 2
+                return
             if name == CURVE:
                 for i in range(1,4):
                     if mode == "ask":

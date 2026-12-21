@@ -1,10 +1,11 @@
 """Which P1/P2 bridge writes the unit's controller accepts.
 
-The P1/P2 MQTT bridge sends a value to Home Assistant only when it
-changes on the Daikin side (or on an explicit MQTT rebuild). After a
-write the controller ignored, Home Assistant still shows the requested
-value: an ignored write cannot be detected afterwards, so the unit type
-decides before writing.
+With the stock changed-value output filter, an unchanged decoded value
+may age indefinitely. A supported dashboard operation can produce a new
+received bus value after a write, but service acceptance, target state,
+or an unchanged value is not independent confirmation. Restricted field
+settings and quiet mode can appear writable even when the equipment
+ignores their commands, so the unit type decides before writing.
 
 From the P1/P2 bridge developer:
 
@@ -87,7 +88,8 @@ def support(model: Any = None, unit_model: Any = None, family: Any = None) -> di
         "field_settings": level,
         "quiet_mode": level,
         "lwt_offset": "yes",
-        # the bridge does not report back: a write is sent, never confirmed
+        # Static model capability is never physical, per-route confirmation.
+        # Runtime device feedback must independently qualify each operation.
         "confirmed_by_unit": False,
     }
 

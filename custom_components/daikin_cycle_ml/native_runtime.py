@@ -218,6 +218,9 @@ class NativeRuntime:
     @callback
     def stop(self) -> None:
         self.stopped = True
+        from .native_p1p2_receipts import close
+
+        close(self)
         self.notifications.close()
         for name in tuple(self.live.field.listeners):
             self.live.field.detach(name)
@@ -310,8 +313,12 @@ class NativeRuntime:
                 current["effective"] = native_enrollment.mode(current, current["function"]["state"])
                 route = self.live.routes.get(key)
                 if route:
-                    current["function"].update(backend=route.backend, targets=route.targets, sensors=route.sensors)
+                    current["function"].update(backend=route.backend, targets=route.targets, sensors=route.sensors,
+                                               operation=route.role)
                     current["function"].update(_feedback(self.live.field.samples.get(key), route.binding))
+                current["function"]["preferred_backend"] = current["values"].get("backend", "auto")
+                current["function"]["preferred_operation"] = current["values"].get("method",
+                                                                            current["values"].get("control_mode", "auto"))
         view["functionAct"] = 1
         view["ownership"] = native_notice.ownership(self.status)
         view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}
@@ -319,7 +326,12 @@ class NativeRuntime:
 
     async def scan(self) -> dict[str, Any]:
         from .planner_automation import _cycle_states, async_trim_inventory
+        from .native_pairing import load_reviews
 
+        await load_reviews(self.hass)
+        from .native_p1p2_receipts import synchronize
+
+        await synchronize(self)
         settings = self.notifications.settings
         self.live.configure_notification_ask(settings.enabled and "ask" in settings.modes)
         if self.live.field.pins:

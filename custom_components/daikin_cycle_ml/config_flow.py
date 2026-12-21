@@ -1454,6 +1454,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         )
 
     _pairing_request: dict[str, Any] | None = None
+    _pairing_diagnostic: dict[str, Any] = {}
 
     async def async_step_native_pairing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Review an alternate entity pair without changing the configured writer."""
@@ -1462,9 +1463,13 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         errors = {}
         if user_input is not None:
             backend, operation = user_input["route"].split("-", 1)
-            pick = {"backend": backend, "operation": operation,
-                    "target": user_input["target"], "feedback": user_input["feedback"]}
+            self._pairing_request = None
             try:
+                target = user_input["target"]
+                feedback = native_pairing.feedback_for(self.hass, backend, operation, target)
+                if user_input.get("feedback", feedback) != feedback:
+                    raise ValueError("feedback changed")
+                pick = {"backend": backend, "operation": operation, "target": target, "feedback": feedback}
                 view = await native_pairing.administer(
                     self.hass, self.config_entry, self.flow_id, {"action": "review", **pick},
                 )
@@ -1472,18 +1477,19 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 errors["base"] = "native_pairing_unverified"
             else:
                 self._pairing_request = {**pick, "review_token": view["review_token"]}
+                self._pairing_diagnostic = view.get("diagnostic", {})
                 return await self.async_step_native_pairing_confirm()
         return self.async_show_form(
             step_id="native_pairing", errors=errors, last_step=False,
+            description_placeholders={"offsets": native_pairing.offset_preview(self.hass)},
             data_schema=vol.Schema({
                 vol.Required("route"): selector.SelectSelector(selector.SelectSelectorConfig(
                     translation_key="native_pairing_route", mode=selector.SelectSelectorMode.DROPDOWN,
                     options=list(native_pairing.CHOICES),
                 )),
                 vol.Required("target"): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain=["number", "water_heater"]),
+                    selector.EntitySelectorConfig(domain=["number", "water_heater", "climate"]),
                 ),
-                vol.Required("feedback"): _ENTITY_SELECTOR,
             }),
         )
 
@@ -1502,15 +1508,21 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 try:
                     await native_pairing.administer(self.hass, self.config_entry, self.flow_id,
                         {"action": "confirm", **request, "same_physical_pump": True})
-                except (ValueError, KeyError, TypeError, OSError, OverflowError):
-                    return self.async_abort(reason="native_pairing_expired")
+                except (ValueError, KeyError, TypeError, OSError, OverflowError) as err:
+                    # #1464: a review that native control still depends on is not replaced.
+                    in_use = str(err) == "route_in_use"
+                    return self.async_abort(reason="native_pairing_in_use" if in_use else "native_pairing_expired")
                 self._pairing_request = None
+                self._pairing_diagnostic = {}
                 # Pairing lives in its private store; completing this options
                 # flow gives HA the unchanged options (no update or reload).
                 return self.async_create_entry(title="", data=dict(self.config_entry.options))
         return self.async_show_form(
             step_id="native_pairing_confirm", errors=errors, last_step=True,
-            description_placeholders={"target": request["target"], "feedback": request["feedback"]},
+            description_placeholders={"target": request["target"], "feedback": request["feedback"],
+                "feedback_age": str(self._pairing_diagnostic.get("feedback_age_s", "—")),
+                "budget_age": str(self._pairing_diagnostic.get("budget_age_s", "—")),
+                "blockers": ", ".join(self._pairing_diagnostic.get("blockers", [])) or "—"},
             data_schema=vol.Schema({vol.Required("same_physical_pump", default=False): selector.BooleanSelector()}),
         )
 

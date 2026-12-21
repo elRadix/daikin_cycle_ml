@@ -119,7 +119,7 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
 
 
 @pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
-def test_download_and_copy_from_actual_settings_on_every_native_card(reports):
+def test_download_and_copy_from_actual_settings_on_every_native_card(reports):  # noqa: F811 — imported pytest fixture
     specs = [
         ("daily-summary", ["daikin-daily-summary-card.js"], daily_fixture("en")),
         ("efficiency", EFF_ORDER, eff_case("en")),
