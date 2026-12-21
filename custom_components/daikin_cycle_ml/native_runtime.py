@@ -322,6 +322,9 @@ class NativeRuntime:
         # Private, request-scoped inventory. Never put registry IDs or readings in public history.
         from .native_pairing import CHOICES, review_candidates
 
+        if request.get("action") == "read_profiles":
+            view["adjustments"] = {}
+            view["phases"] = await self.hass.async_add_executor_job(obligations, self.journal, view["adjustments"])
         view["connections"] = {route: review_candidates(self.hass, self.entry, route) for route in CHOICES}
         view["controls"] = cycle.attributes.get("controls") or {}
         view["versions"] = {item.feature: item.version for item in items}
@@ -470,8 +473,15 @@ class NativeRuntime:
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
             status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
             status["requested_modes"] = {k: v["mode"] for k, v in rows.items() if v["source"] == "native"}
-            status["function_modes"] = {k: native_enrollment.mode(rows[k], outcomes.get(k))
-                                        for k in self.function_reviews}
+            status["function_modes"] = {k: native_enrollment.mode(row_info, outcomes.get(k))
+                                        for k, row_info in rows.items() if k != FEATURE and
+                                        (k in self.function_reviews or row_info["effective"] == "advise")}
+            # No target, sensor, binding, enrollment ticket or user identifiers.
+            status["function_progress"] = {
+                k: {field: review[field] for field in ("advise_days", "need_days", "progress")}
+                for k, review in self.function_reviews.items() if "progress" in review
+            }
+            status["stopping_functions"] = [k for k, value in rows.items() if value.get("stopping")]
             deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
             imported = sum(v["source"] == "imported" for v in rows.values())
             state = "deferred" if deferred else "imported" if imported else "ready"

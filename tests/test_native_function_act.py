@@ -191,6 +191,11 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             assert row["function"]["sample_age"] == 0
             assert row["function"]["report_budget"] == 100
             assert "public_key" not in row["function"]
+            if name != CURVE:
+                progress = runtime.status["function_progress"][name]
+                assert set(progress) == {"progress", "advise_days", "need_days"}
+                assert progress["progress"]["scored"] and progress["progress"]["last"]
+                assert all(key not in progress["progress"] for key in ("ticket", "binding", "targets", "sensors"))
         args = dict(feature=name, scope=row["scope"], revision=view["revision"])
         await command("authorize_function", **args, ticket="0"*32, error="stale_proposal")
         service = {ROOM:("climate","set_hvac_mode"),MILD:("select","select_option"),SCHEDULE:("select","select_option")}.get(name, ("number","set_value"))
@@ -295,6 +300,11 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                 assert not calls and not trim
         else:
             assert len(calls) == 1 and state == "waiting_readback", (state,calls)
+            pending = (await command("read_profiles"))["adjustments"][name]
+            assert not pending["steps"][0]["confirmed"]
+            assert pending["steps"][0]["before"] == initial[0]
+            assert pending["steps"][0]["wanted"] == desired[0]
+            assert "adjustments" not in runtime.status
             intermediate = list(initial)
             intermediate[0] = desired[0]
             await report(intermediate)

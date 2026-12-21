@@ -170,11 +170,12 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
             first = steps[0]
             direction = -1 if str(first.after) == "off" or (
                 isinstance(first.after, (int, float)) and first.after < first.before) else 1
+        progress: dict[str, Any] = {"backtest": bool(check["backtest"]), "ready": bool(check["complete"])}
         days, scored = await runtime.hass.async_add_executor_job(
             observe, runtime.journal, live.device, now, c.frame.observed, direction, 0,
-            live.permitted and (eligible or fixed) and not live.rollback, key)
+            live.permitted and (eligible or fixed) and not live.rollback, key, progress)
         gate = act_allowed(check, bool(check["backtest"]), days, scored and eligible)
-        info.update(gate)
+        info.update(gate, progress=progress)
         # Advice days and the shadow score are entry gates. Once enrolled, advice is no
         # longer recorded, so they cannot age out an administrator's mandate.
         latched = bool(adapter.permit) and set(gate["reasons"]) <= {"advise_days", "shadow_score"}

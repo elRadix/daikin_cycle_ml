@@ -199,7 +199,7 @@ def holding(journal: Journal) -> dict[str, bool]:
     return result
 
 
-def obligations(journal: Journal) -> dict[str, str]:
+def obligations(journal: Journal, details: dict[str, Any] | None = None) -> dict[str, str]:
     """Report durable obligations independently of installation telemetry or expired authority."""
     result = {}
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True)) as db:
@@ -211,6 +211,15 @@ def obligations(journal: Journal) -> dict[str, str]:
             checksum, payload = json.loads(raw)
             require(checksum == digest(payload), "journal_changed")
             state = State(**json.loads(payload))
+            if details is not None and state.changes:
+                # Private admin view only. Keep full program payloads and pending
+                # commands out of history. A dispatch is not confirmation.
+                details[name] = dict(sent=state.sent, until=state.until, returning=state.returning,
+                    steps=[dict(entity=step["entity"],
+                                before=step["before"] if isinstance(step["before"], (str, float, int)) else None,
+                                wanted=step["after"] if isinstance(step["after"], (str, float, int)) else None,
+                                confirmed=state.phase != "recovery" and i < state.count)
+                           for i, step in enumerate(state.changes)])
             # A timeout may leave a pending effect. A mismatch can leave changes.
             # Both require reconciliation before ordinary progress can resume.
             if state.phase == "recovery":
