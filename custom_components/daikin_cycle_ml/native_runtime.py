@@ -319,6 +319,12 @@ class NativeRuntime:
                 current["function"]["preferred_backend"] = current["values"].get("backend", "auto")
                 current["function"]["preferred_operation"] = current["values"].get("method",
                                                                             current["values"].get("control_mode", "auto"))
+        # Private, request-scoped inventory. Never put registry IDs or readings in public history.
+        from .native_pairing import CHOICES, review_candidates
+
+        view["connections"] = {route: review_candidates(self.hass, self.entry, route) for route in CHOICES}
+        view["controls"] = cycle.attributes.get("controls") or {}
+        view["versions"] = {item.feature: item.version for item in items}
         view["functionAct"] = 1
         view["ownership"] = native_notice.ownership(self.status)
         view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}
@@ -341,6 +347,8 @@ class NativeRuntime:
         status: dict[str, Any] = {"mode": "off", "phase": "recovery_required" if row else "no_source"}
         cycles = _cycle_states(self.hass)
         cycle = cycles.get(self.entry.entry_id)
+        from .const import VERSION
+        status["integration_version"] = VERSION
         status["planner_api"] = 1
         status["field_api"] = 1
         status["commissioning"] = {"state": "blocked", "reason": "unverified_source"}
@@ -458,6 +466,7 @@ class NativeRuntime:
             status["cleanup_pending"] = self.live.cleanup.copy()
             status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
+            status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
             status["requested_modes"] = {k: v["mode"] for k, v in rows.items() if v["source"] == "native"}
             status["function_modes"] = {k: native_enrollment.mode(rows[k], outcomes.get(k))
                                         for k in self.function_reviews}

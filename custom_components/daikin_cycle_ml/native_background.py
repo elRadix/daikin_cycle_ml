@@ -134,6 +134,11 @@ def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
     result.update(entry=runtime.entry.entry_id, phase=row.phase, mode=public["mode"],
                   target=inputs.get("esp_target_entity") or inputs.get("offset_entity"),
                   automation=saved["entity"], backend=inputs.get("backend"), pending=bool(row.command))
+    if row.command:
+        # Only the held phase follows a successful, independently observed adjustment.
+        command = json.loads(row.command)
+        result["adjustment"] = {key: command.get(key) for key in ("before", "wanted", "unit", "applied_at")}
+        result["adjustment"]["confirmed"] = row.phase == "held"
     if row.autonomy:
         mandate = Mandate.load(row)
         result.update(feedback=mandate.sensor, stopping=mandate.stopping, baseline=mandate.baseline,

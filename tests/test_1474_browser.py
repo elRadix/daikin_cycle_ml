@@ -1,0 +1,94 @@
+"""Read-only mobile and desktop evidence for the #1439 upgrade path."""
+from __future__ import annotations
+
+import json
+import os
+import time
+import subprocess
+
+import pytest
+
+from tests import test_652_planner_card as card
+from tests.test_1006_planner_control import CONTROL, PLAN, SENSOR
+from tests.test_1474_control import blocked_case
+from tests.test_native_cards_responsive import _playwright
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+def test_guided_control_in_chromium(tmp_path):
+    fixture = blocked_case("missing_or_ambiguous_feedback")
+    fixture["states"][CONTROL]["attributes"]["native_control"].update(
+        trim_advice=True, requested_modes={"damped_lwt_comfort_trim": "act"})
+    fixture["states"][SENSOR]["attributes"]["entity_map"] = {"binary_sensor": {"source_stale": "binary_sensor.stale"}}
+    fixture["states"]["binary_sensor.stale"] = {"state": "off", "attributes": {}}
+    now = int(time.time())
+    fixture["states"][PLAN]["attributes"].update(ts=now, now=now, start=now-3600, end=now+82800)
+    fixture["states"][SENSOR]["attributes"]["automation"] = {"running": False, "defrost": False}
+    fixture["states"][SENSOR]["last_updated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+    fixture["devices"]["dcm"]["model"] = "ERGA08EAV3"
+    files = [str(card.FRONT / n) for n in [*card.FILES, "dcm-native-commission.js"]]
+    data = {"fixture": fixture, "files": files, "langs": card.LANGS, "control": CONTROL,
+            "out": os.environ.get("DCM_GUIDE_SHOTS", str(tmp_path))}
+    result = subprocess.run(["node", "-e", BROWSER], input=json.dumps(data), text=True, capture_output=True, timeout=110)
+    assert result.returncode == 0, result.stderr[-1800:]
+
+
+BROWSER = r"""
+const fs=require("fs"),{chromium}=require("playwright"),assert=require("node:assert/strict");
+const D=JSON.parse(fs.readFileSync(0,"utf8"));
+(async()=>{
+  fs.mkdirSync(D.out,{recursive:true});
+  const browser=await chromium.launch(process.env.DCM_TEST_CHROMIUM ? {executablePath:process.env.DCM_TEST_CHROMIUM} : {});
+  const trim="damped_lwt_comfort_trim";
+  try {
+    const p=await browser.newPage();
+    p.setDefaultTimeout(7500);
+    const errors=[];
+    p.on("pageerror", e=>errors.push(e.message));
+    await p.setContent('<style>body{margin:0;font:14px Arial,sans-serif;background:var(--card-background-color);color:var(--primary-text-color)}ha-card{display:block}</style>');
+    for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+    for(const lang of D.langs) for(const [width,dark,admin] of [[360,false,true],[1040,true,false],[360,true,false],[1040,false,true]]){
+      const name=lang+"-"+width+"-"+(dark?"dark":"light");
+      await p.setViewportSize({width,height:960});
+      await p.evaluate(({D,dark,admin,lang,trim})=>{
+        const body=document.body;
+        body.replaceChildren();
+        const theme=dark?["#18262f","#edf4f8","#bacbd6","#253b48","#465d6c","#75d3ff"]:
+          ["#ffffff","#192e3d","#455f73","#eef5fa","#cfdce6","#00699a"];
+        ["card-background-color","primary-text-color","secondary-text-color","secondary-background-color","divider-color","primary-color"]
+          .forEach((key,i)=>body.style.setProperty("--"+key,theme[i]));
+        const el=window.el=body.appendChild(document.createElement("daikin-planner-card"));
+        el.setConfig({default_tab:"control",language:lang});
+        window.calls=[];
+        el.hass={...D.fixture,language:lang,user:{id:"synthetic",is_admin:admin},config:{time_zone:"Europe/Brussels"},
+          callService:()=>calls.push("WRITE"),callWS:async msg=>{
+            if(msg.action) calls.push(msg.action);
+            if(msg.type==="frontend/get_user_data") return {value:true};
+            if(msg.action==="read_profiles") return {revision:1,review:{},versions:{[trim]:"1.5.3"},
+              profiles:{[trim]:{source:"imported",mode:"advise",effective:"advise",fields:{},values:{},scope:"bound"}},
+              connections:{"onecta-heating_offset":[{target:"number.demo_offset",feedback:"",reason:"missing"}]}};
+            return {};
+          }};
+      },{D,dark,admin,lang,trim});
+      const health=p.locator("[data-pc-health]");
+      await health.waitFor();
+      const panel=p.locator("[data-pc-check]");
+      assert(!/undefined|NaN|\[object Object\]/.test(await panel.innerText()),name);
+      assert.equal(await panel.locator("button").count(),0);
+      assert.equal(await p.locator("[data-pc-profile]").count()>0,admin);
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name);
+      if(lang==="en"||lang==="nl") await p.screenshot({path:D.out+"/"+name+".png"});
+      if(admin){
+        await p.locator('[data-pc-profile="'+trim+'"]').click();
+        const links=p.locator("[data-connection-review]");
+        await links.locator("summary").click();
+        assert.match(await links.innerText(),/Onecta/);
+        assert(!/undefined|NaN/.test(await links.innerText()));
+        if(lang==="en"&&width===360) await p.screenshot({path:D.out+"/connections.png"});
+      }
+      assert.deepEqual(await p.evaluate(()=>calls.filter(v=>!["read_profiles","planner_status","field_status"].includes(v))),[]);
+      assert.deepEqual(errors,[]);
+    }
+  }finally{await browser.close();}
+})().catch(err=>{console.error(err); process.exitCode=1;});
+"""

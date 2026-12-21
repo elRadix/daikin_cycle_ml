@@ -530,6 +530,56 @@
         if (row.eligibility && !row.reason)
           add(card, "span", row.eligibility === "verified_settings" ? w[10] : w[11]);
         if (row.reason) add(card, "span", display(row.reason));
+        // The inventory is returned only by the authenticated administrative profile read.
+        const labels = window.DaikinPlannerCardParts?.control?.routes;
+        const guide = labels?.[language] || labels?.en;
+        if (guide && this.view.connections && this.ha.user?.is_admin) {
+          const links = add(card,"details");
+          links.dataset.connectionReview = "";
+          add(links,"summary",guide.routes);
+          add(links,"p",guide.caution);
+          const ops = {
+            "p1p2-heating_offset":["P1/P2",guide.offset], "onecta-heating_offset":["Onecta",guide.offset],
+            "onecta-hot_water_boost":["Onecta",guide.water], "espaltherma_v2-heating_target":["ESPAltherma v2",guide.heat],
+            "espaltherma_v2-hot_water_target":["ESPAltherma v2",guide.water]
+          };
+          const heating = isTrim || feature === "solar_boost" || feature === "cheap_hours_preheat";
+          const hot = feature === "smart_hot_water";
+          let count = 0;
+          for (const [key,[adapter,operation]] of Object.entries(ops)) {
+            if (!(key.includes("hot_water") ? hot : heating)) continue;
+            for (const candidate of this.view.connections[key] || []) {
+              count++;
+              const section = add(links,"p");
+              add(section,"strong",adapter+" · "+operation);
+              add(section,"div",this.friendly(candidate.target));
+              if (candidate.feedback) {
+                const state = this.ha.states[candidate.feedback];
+                const value = state && Number.isFinite(Number(state.state)) ? state.state+" "+(state.attributes?.unit_of_measurement || "") : "—";
+                const age = Number.isFinite(candidate.age) ? " · "+candidate.age.toFixed(1)+" s" : "";
+                add(section,"div",this.friendly(candidate.feedback)+" · "+value+age);
+              }
+              add(section,"small",guide[candidate.reason] || guide.unknown);
+            }
+          }
+          for (const [adapter,roles] of Object.entries(this.view.controls || {})) {
+            const scope = {"onecta":"Onecta","p1p2":"P1/P2","espaltherma_v2":"ESPAltherma v2"}[adapter];
+            if (!scope) continue;
+            const relevant = feature === "mild_weather_turnover_guard" ? ["quiet_mode","room_climate"]
+              : feature === "room_temp_climate_start_stop" || heating ? ["room_climate"]
+              : hot ? ["dhw","dhw_boost","dhw_target"] : [];
+            for (const key of relevant) {
+              if (typeof roles?.[key] !== "string" || !roles[key]) continue;
+              const title = key === "quiet_mode" ? guide.quiet : hot ? guide.water : guide.room;
+              add(links,"p",scope+" · "+title+" · "+this.friendly(roles[key])+" · "+guide.unknown);
+              count++;
+            }
+          }
+          if (!count) add(links,"p",guide.unknown);
+          const link = add(links,"a",guide.open);
+          link.href = "/config/integrations/integration/daikin_cycle_ml";
+          if (isTrim && this.view.versions?.[feature] === "1.5.3") add(card,"p",guide.legacy);
+        }
         const form = add(card, "form");
         form.dataset.profileForm = "";
         form.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:10px";

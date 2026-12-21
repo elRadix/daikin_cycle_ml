@@ -34,3 +34,64 @@ def test_blocked_messages_are_localized_and_distinct(monkeypatch):
             messages.append(message)
         assert starts[lang] in messages[0]
         assert len(set(messages)) == len(reasons)
+
+
+def test_progress_tracks_valid_observations_without_granting_control(tmp_path):
+    import sqlite3
+    from types import SimpleNamespace
+
+    from custom_components.daikin_cycle_ml.native_standalone import observe
+    from custom_components.daikin_cycle_ml.engine.readiness import act_allowed
+
+    journal = SimpleNamespace(path=tmp_path / "test.sqlite")
+    with sqlite3.connect(journal.path) as db:
+        db.execute("CREATE TABLE model_state (key TEXT PRIMARY KEY, value_json TEXT, updated_ts REAL)")
+    db.close()
+    info = {}
+    start = 1_700_000_000
+
+    def read(day, valid=True, scope="a"):
+        now = start + day * 86400
+        return observe(journal, scope, now, now, 0, .5, valid, progress=info)
+
+    assert read(0, False) == (0, False) and info["since"] is None
+    for i in range(15):
+        days, scored = read(i)
+    assert days == 14 and not scored and info["since"] == start and info["collecting"]
+    assert not act_allowed({"complete": True}, True, days, scored)["allowed"]
+    assert read(14.5, False) == (14, False) and not info["collecting"]
+    assert read(16) == (0, False) and info["reset"] == "gap"
+    assert read(16, scope="b") == (0, False) and info["reset"] == "scope"
+    assert read(17, scope="b") == (1, False) and info["reset"] == "scope"
+
+
+def test_learning_and_recovery_visible_in_control(monkeypatch):
+    monkeypatch.setattr(card, "TABS", ("control",))
+    case = blocked_case("missing_or_ambiguous_feedback")
+    attrs = case["states"][CONTROL]["attributes"]["native_control"]
+    attrs.update(trim_advice=True, recovery_pending=True)
+    first = card._node({"one": case})["cases"]["one"]["html"]["control"]
+    assert "14 days begin" in first and "Return pending" in first
+    attrs["native_trim"] = {"advise_days": 3, "need_days": 14, "progress": {
+        "since": 1700000000, "last": 1700259200, "history": 21, "heating": 10, "history_need": 14,
+        "heating_need": 14, "reset": "gap", "collecting": False, "model": False}}
+    again = card._node({"one": case})["cases"]["one"]["html"]["control"]
+    assert "3 / 14" in again and "gap over 24" in again and "Paused" in again and "10 / 14" in again
+    assert "Not started" not in again and "undefined" not in again
+
+
+def test_adjustment_distinguishes_proposal_from_confirmation():
+    import json
+    from types import SimpleNamespace as NS
+    from custom_components.daikin_cycle_ml.native_background import details
+    from custom_components.daikin_cycle_ml.native_journal import Record
+
+    original = {"anchor": "native_trim_v1", "entity": "native.main_trim",
+                "inputs": {"backend": "onecta", "offset_entity": "number.offset"}}
+    command = {"before": 0, "wanted": 1, "unit": "kelvin_delta", "applied_at": 1234}
+    runtime = NS(status={"mode": "act"}, provider=None, entry=NS(entry_id="fixture"))
+    for phase in ("sending", "held", "returning"):
+        row = Record("fixture", json.dumps(original), phase=phase, command=json.dumps(dict(command, id="private")))
+        evidence = details(runtime, row, "admin")
+        assert evidence["pending"]
+        assert evidence["adjustment"] == dict(command, confirmed=phase == "held")

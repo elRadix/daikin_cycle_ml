@@ -320,6 +320,10 @@
     .pc-setup-title p,.pc-setup-box p{margin:0;color:var(--secondary-text-color);line-height:1.45}
     .pc-setup-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
     .pc-setup-box{border:1px solid var(--divider-color,#dce7ef);border-radius:13px;padding:13px;min-width:0}
+    .pc-health dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin:6px 0}
+    .pc-health dt{font-size:.87em;color:var(--secondary-text-color);line-height:1.45}
+    .pc-health dd{font-weight:600;margin:2px 0;overflow-wrap:anywhere}
+    .pc-health summary{cursor:pointer;padding:7px 0;font-weight:600}
     .pc-setup-grid ul{margin:8px 0 0}
     .pc-setup-grid .pc-versions li{flex-wrap:wrap}
     .pc-setup-grid .pc-versions li .pc-grow{min-width:135px}
@@ -454,7 +458,41 @@
       "help": "Setup guide",
       "learning": "Learning in progress. Wait for valid heating observations.",
       "recovery": "Return pending. Verify the original setting locally before resuming.",
-      "pair": "No unique feedback sensor. Check connections for missing or duplicate reports."
+      "pair": "No unique feedback sensor. Check connections for missing or duplicate reports.",
+      "health": "Installation status",
+      "monitor": "Monitoring",
+      "active": "Receiving data",
+      "unknown": "Unverified",
+      "control": "Control mode",
+      "history": "Finalized days",
+      "heating": "Building · heating days",
+      "observation": "Comfort Trim observation",
+      "waiting_period": "Waiting for a verified connection. The 14 days begin with valid heating observations.",
+      "not_started": "Not started. Valid heating observations need a verified connection.",
+      "collecting": "Collecting",
+      "paused": "Paused until a valid heating observation",
+      "complete": "Observation period complete",
+      "scope": "Restarted after a connection or setting changed",
+      "gap": "Restarted after a gap over 24 h or a clock change",
+      "since": "Started",
+      "last": "Last valid reading",
+      "score": "Advice evaluated",
+      "backtest": "Historical check",
+      "ok": "Passed",
+      "pending": "Pending",
+      "permission": "Finishing observation never grants control. Approval is separate.",
+      "before": "Original",
+      "wanted": "Requested change",
+      "confirmed": "Device confirmed",
+      "restore": "Return target",
+      "routes": "Connections to review",
+      "caution": "Check the pump and zone. Detection does not authorize control or change your preferred connection.",
+      "room": "Room control",
+      "quiet": "Quiet mode",
+      "offset": "Heating offset",
+      "water": "Hot water",
+      "heat": "Heating target",
+      "legacy": "Imported settings from 1.5.3 can be reviewed. Linked automatic control requires verified 1.9.3 settings. Keep the old automation disabled."
     },
     "nl": {
       "missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
@@ -476,7 +514,41 @@
       "help": "Installatiegids",
       "learning": "Leerfase actief. Wacht op geldige verwarmingsmetingen.",
       "recovery": "Herstel in afwachting. Controleer eerst lokaal de oorspronkelijke instelling.",
-      "pair": "Geen unieke terugmeldsensor. Controleer de verbindingen op ontbrekende of dubbele metingen."
+      "pair": "Geen unieke terugmeldsensor. Controleer de verbindingen op ontbrekende of dubbele metingen.",
+      "health": "Installatiestatus",
+      "monitor": "Monitoring",
+      "active": "Ontvangt gegevens",
+      "unknown": "Niet bevestigd",
+      "control": "Regelstand",
+      "history": "Afgesloten dagen",
+      "heating": "Gebouw · verwarmingsdagen",
+      "observation": "Observatie Comfort Trim",
+      "waiting_period": "Wacht op een bevestigde verbinding. De 14 dagen starten bij geldige verwarmingsmetingen.",
+      "not_started": "Niet gestart. Geldige verwarmingsmetingen vereisen een bevestigde verbinding.",
+      "collecting": "Bezig",
+      "paused": "Gepauzeerd tot een geldige verwarmingsmeting",
+      "complete": "Observatieperiode voltooid",
+      "scope": "Herstart na wijziging van verbinding of instelling",
+      "gap": "Herstart na ruim 24 uur zonder meting of een klokwijziging",
+      "since": "Gestart",
+      "last": "Laatste geldige meting",
+      "score": "Advies beoordeeld",
+      "backtest": "Historische controle",
+      "ok": "Geslaagd",
+      "pending": "In afwachting",
+      "permission": "Na observatie blijft aparte toestemming voor regeling vereist.",
+      "before": "Oorspronkelijk",
+      "wanted": "Gevraagde wijziging",
+      "confirmed": "Bevestigd door toestel",
+      "restore": "Hersteldoel",
+      "routes": "Te controleren verbindingen",
+      "caution": "Controleer toestel en zone. Detectie geeft geen toestemming en wijzigt je voorkeur niet.",
+      "room": "Kamerregeling",
+      "quiet": "Stille modus",
+      "offset": "Verwarmingscorrectie",
+      "water": "Warm water",
+      "heat": "Verwarmingsdoel",
+      "legacy": "Instellingen uit 1.5.3 zijn in te zien. Gekoppelde automatische regeling vereist bevestigde instellingen van 1.9.3. Laat de oude automatisering uit."
     },
     "fr": {
       "missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
@@ -498,7 +570,41 @@
       "help": "Guide de configuration",
       "learning": "Apprentissage en cours. Attendez des mesures de chauffage valides.",
       "recovery": "Retour en attente. Vérifiez le réglage initial sur place avant de reprendre.",
-      "pair": "Pas de capteur unique. Vérifiez les retours manquants ou en double."
+      "pair": "Pas de capteur unique. Vérifiez les retours manquants ou en double.",
+      "health": "État de l’installation",
+      "monitor": "Suivi",
+      "active": "Données reçues",
+      "unknown": "Non vérifié",
+      "control": "Mode de pilotage",
+      "history": "Jours finalisés",
+      "heating": "Bâtiment · jours de chauffe",
+      "observation": "Observation Comfort Trim",
+      "waiting_period": "En attente d’une liaison vérifiée. Les 14 jours commencent avec des mesures de chauffage valides.",
+      "not_started": "Non démarrée. Il faut une liaison vérifiée et des mesures de chauffage valides.",
+      "collecting": "En cours",
+      "paused": "En pause jusqu’à une mesure de chauffage valide",
+      "complete": "Période d’observation terminée",
+      "scope": "Reprise après modification de la liaison ou d’un réglage",
+      "gap": "Reprise après plus de 24 h sans mesure ou un changement d’heure",
+      "since": "Début",
+      "last": "Dernière mesure valide",
+      "score": "Conseil évalué",
+      "backtest": "Vérification historique",
+      "ok": "Réussi",
+      "pending": "En attente",
+      "permission": "La fin de l’observation ne donne aucune autorisation de pilotage.",
+      "before": "Initial",
+      "wanted": "Modification demandée",
+      "confirmed": "Confirmé par l’appareil",
+      "restore": "Valeur de retour",
+      "routes": "Connexions à vérifier",
+      "caution": "Vérifiez la pompe et la zone. La détection ne donne aucune autorisation et conserve votre préférence.",
+      "room": "Commande d’ambiance",
+      "quiet": "Mode silencieux",
+      "offset": "Décalage de chauffe",
+      "water": "Eau chaude",
+      "heat": "Consigne de chauffage",
+      "legacy": "Les réglages 1.5.3 restent consultables. Le pilotage lié exige les réglages 1.9.3 vérifiés. Gardez l’ancienne automatisation désactivée."
     },
     "it": {
       "missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
@@ -520,7 +626,41 @@
       "help": "Guida alla configurazione",
       "learning": "Apprendimento in corso. Attendi dati di riscaldamento validi.",
       "recovery": "Ripristino in attesa. Verifica prima l’impostazione originale sul posto.",
-      "pair": "Nessun sensore univoco. Verifica letture mancanti o duplicate."
+      "pair": "Nessun sensore univoco. Verifica letture mancanti o duplicate.",
+      "health": "Stato impianto",
+      "monitor": "Monitoraggio",
+      "active": "Dati ricevuti",
+      "unknown": "Non verificato",
+      "control": "Modalità controllo",
+      "history": "Giorni consolidati",
+      "heating": "Edificio · giorni di riscaldamento",
+      "observation": "Osservazione Comfort Trim",
+      "waiting_period": "In attesa di un collegamento verificato. I 14 giorni iniziano con misure valide in riscaldamento.",
+      "not_started": "Non avviata. Servono un collegamento verificato e misure valide in riscaldamento.",
+      "collecting": "In corso",
+      "paused": "In pausa fino a una misura di riscaldamento valida",
+      "complete": "Periodo di osservazione completato",
+      "scope": "Riavvio dopo cambio di collegamento o impostazione",
+      "gap": "Riavvio dopo più di 24 ore senza dati o cambio dell’ora",
+      "since": "Inizio",
+      "last": "Ultima misura valida",
+      "score": "Consiglio valutato",
+      "backtest": "Verifica storica",
+      "ok": "Superato",
+      "pending": "In attesa",
+      "permission": "Al termine serve un’autorizzazione separata per il controllo.",
+      "before": "Originale",
+      "wanted": "Modifica richiesta",
+      "confirmed": "Confermato dal dispositivo",
+      "restore": "Valore da ripristinare",
+      "routes": "Collegamenti da verificare",
+      "caution": "Verifica pompa e zona. Il rilevamento non autorizza il controllo e non cambia la preferenza.",
+      "room": "Controllo ambiente",
+      "quiet": "Modalità silenziosa",
+      "offset": "Scostamento riscaldamento",
+      "water": "Acqua calda",
+      "heat": "Obiettivo riscaldamento",
+      "legacy": "Puoi verificare le impostazioni 1.5.3. Il controllo collegato richiede quelle verificate della 1.9.3. Lascia disattivata la vecchia automazione."
     },
     "de": {
       "missing": "Kein unabhängiger Sensor. Nutze die Beratung oder prüfe einen anderen Adapter.",
@@ -542,7 +682,41 @@
       "help": "Einrichtungshilfe",
       "learning": "Lernphase aktiv. Warte auf gültige Heizdaten.",
       "recovery": "Rückkehr ausstehend. Prüfe vor dem Fortsetzen den Ausgangswert am Gerät.",
-      "pair": "Kein eindeutiger Rückmeldesensor. Prüfe fehlende oder doppelte Meldungen."
+      "pair": "Kein eindeutiger Rückmeldesensor. Prüfe fehlende oder doppelte Meldungen.",
+      "health": "Anlagenstatus",
+      "monitor": "Überwachung",
+      "active": "Daten empfangen",
+      "unknown": "Ungeprüft",
+      "control": "Steuerungsmodus",
+      "history": "Abgeschlossene Tage",
+      "heating": "Gebäude · Heiztage",
+      "observation": "Comfort Trim beobachten",
+      "waiting_period": "Warte auf geprüfte Verbindung. Die 14 Tage beginnen mit gültigen Heizmessungen.",
+      "not_started": "Noch nicht gestartet. Geprüfte Verbindung und gültige Heizdaten erforderlich.",
+      "collecting": "Läuft",
+      "paused": "Pausiert bis zur nächsten gültigen Heizmessung",
+      "complete": "Beobachtungszeit abgeschlossen",
+      "scope": "Neustart nach Änderung der Verbindung oder Einstellung",
+      "gap": "Neustart nach über 24 Stunden ohne Messung oder Zeitänderung",
+      "since": "Beginn",
+      "last": "Letzte gültige Messung",
+      "score": "Empfehlung ausgewertet",
+      "backtest": "Rücktest",
+      "ok": "Bestanden",
+      "pending": "Ausstehend",
+      "permission": "Nach der Beobachtung ist eine separate Freigabe erforderlich.",
+      "before": "Ausgangswert",
+      "wanted": "Angeforderte Änderung",
+      "confirmed": "Vom Gerät bestätigt",
+      "restore": "Rückkehrwert",
+      "routes": "Verbindungen prüfen",
+      "caution": "Prüfe Gerät und Zone. Erkennung erteilt keine Freigabe und ändert deine Auswahl nicht.",
+      "room": "Raumregelung",
+      "quiet": "Leiser Betrieb",
+      "offset": "Heizversatz",
+      "water": "Warmwasser",
+      "heat": "Heizsollwert",
+      "legacy": "Einstellungen aus 1.5.3 sind einsehbar. Verknüpfte Automatik erfordert geprüfte Einstellungen aus 1.9.3. Lass die alte Automation deaktiviert."
     }
   };
 
@@ -807,7 +981,7 @@
         : reason === "explicit_mode_and_target" ? t.target
         : ["uncertain_command", "interrupted_handoff", "feedback_mismatch", "manual_takeover"].includes(reason) ? t.failed
         : ["other_writer", "competing_or_unknown_owner", "owner_lost"].includes(reason) ? t.ownership
-        : ["no_safe_step", "heating_protection", "readiness_or_override", "write_budget"].includes(reason) ? t.safety : t.pair;
+        : ["no_safe_step", "heating_protection", "readiness_or_override", "write_budget"].includes(reason) ? t.safety : hint.unverified;
       text += ". " + (hint[problem] || why);
     }
     const pc = m.pc;
@@ -834,6 +1008,14 @@
       if (check.stopping) action = check.pending ? button("reconcile_stopped", words[3]) : "";
       if (check.reason === "declined" || (check.configured === "ask" && check.ticket === "")) text = words[8];
       if (check.pending && phase === "blocked") text += " " + words[9];
+      const adjustment = check.adjustment;
+      if (adjustment && Number.isFinite(adjustment.before) && Number.isFinite(adjustment.wanted)) {
+        const unit = {kelvin_delta:"K",celsius:"°C"}[adjustment.unit] || "";
+        const fact = (key, value) => `<p>${esc(hint[key])} · ${esc(value)} ${unit}</p>`;
+        action += fact("before",adjustment.before) + fact("wanted",adjustment.wanted)
+          + (adjustment.confirmed === true ? fact("confirmed",adjustment.wanted) : "")
+          + fact("restore",adjustment.before);
+      }
       const lines = [[words[5], check.entry], [words[6], check.target], [words[7], check.feedback]]
         .filter(([, value]) => value).map(([label, value]) => label + " · " + value);
       if (Number.isFinite(check.room)) lines.push(words[1] + " · " + check.room + " → " + check.setpoint + " °C");
@@ -845,7 +1027,7 @@
       const connection = pc?.admin ? `<a class="pc-action" href="/config/integrations/integration/daikin_cycle_ml">${esc(hint.open)}</a>` : "";
       const code = /^[a-z][a-z0-9_]{0,60}$/.test(reason || "") ? esc(reason) : "—";
       action += `<p>${connection} <a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(hint.help)}</a></p>`
-        + `<details data-pc-disclosure="reason"><summary>${esc(hint.details)}</summary><code style="overflow-wrap:anywhere">${code}</code></details>`;
+        + `<details data-pc-disclosure="reason"${m.controlOpen?.has("reason") ? " open" : ""}><summary>${esc(hint.details)}</summary><code style="overflow-wrap:anywhere">${code}</code></details>`;
     }
     const feedback = pc?.responseFor === check && pc.response;
     return `<section class="pc-hero" data-pc-check="${phase}"><small>${esc(t.title)} · Comfort Trim</small>`
@@ -881,7 +1063,8 @@
     const check = managed ? detail || {...raw.commissioning, ticket:null, enrolled:false} : raw.commissioning;
     return {
       check: check?.state && check.state !== "supervised" ? check : null,
-      functions: raw.function_modes || {},
+      functions: {...(raw.function_modes || {}),
+        ...(raw.trim_advice === true && raw.mode === "off" ? {[TRIM]:"advise"} : {})},
       requests: raw.requested_modes || {},
       outcomes: raw.functions || {},
       trimGate: raw.native_trim,
@@ -923,6 +1106,32 @@
     if (!state) return "unknown";
     const modes = [state.mode, ...FUNCTIONS.map(id => get(state.functions, id))];
     return ["act", "ask", "advise"].find(value => modes.includes(value)) || state.mode;
+  }
+
+  function healthPanel(m, state, mode) {
+    if (!state) return "";
+    const {esc} = P.model, h = routes[m.lang] || routes.en, t = T[m.lang] || T.en;
+    const gate = state.trimGate, p = gate?.progress;
+    const stale = m.hass.states[m.ids.cycle_state]?.attributes?.entity_map?.binary_sensor?.source_stale;
+    const live = m.today?.live?.observed && (!stale || m.hass.states[stale]?.state === "off");
+    const count = (value, total) => Number.isInteger(value) ? value + " / " + total : "—";
+    const yes = ok => ok ? h.ok : h.pending;
+    const date = stamp => Number.isFinite(stamp) ? new Date(stamp * 1000).toLocaleString(m.lang, {
+      timeZone:m.hass.config?.time_zone, month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
+    const row = (key, value) => `<div><dt>${esc(h[key])}</dt><dd>${esc(value)}</dd></div>`;
+    const recovery = state.recovery || state.check?.stopping || state.check?.phase === "returning";
+    const summary = row("monitor", live ? h.active : h.unknown) + row("control", t.mode[mode] || h.unknown);
+    const missing = ["missing_or_ambiguous_feedback","independent_feedback_required"].includes(state.check?.reason);
+    const progress = !p ? (missing && !state.check?.enrolled
+      ? `<p>${esc(h.observation)} · ${esc(h.waiting_period)}</p>` : "") : `<details data-pc-disclosure="learning"${m.controlOpen?.has("learning") ? " open" : ""}>
+      <summary>${esc(h.observation)} · ${esc(count(gate.advise_days,gate.need_days))}</summary>
+      <p>${esc(!p.last ? h.not_started : gate.advise_days >= gate.need_days ? h.complete : p.collecting ? h.collecting : h.paused)}</p>
+      ${["gap","scope"].includes(p.reset) ? `<p>${esc(h[p.reset])}</p>` : ""}
+      <dl>${row("history",count(p.history,p.history_need))}${row("heating",count(p.heating,p.heating_need)+" · "+yes(p.model))}
+        ${row("since",date(p.since))}${row("last",date(p.last))}${row("score",yes(p.scored))}${row("backtest",yes(p.backtest))}</dl>
+      <p>${esc(h.permission)}</p></details>`;
+    return `<section class="pc-setup-box pc-health" data-pc-health><h4>${esc(h.health)}</h4><dl>${summary}</dl>
+      ${recovery ? `<p role="status"><b>${esc(h.recovery)}</b></p>` : ""}${progress}</section>`;
   }
 
   function renderNative(m, t, installed) {
@@ -1001,7 +1210,7 @@
     const progress = gate && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)
       ? `<p data-pc-trim-progress>` + esc([t.names[TRIM], step[0] + " " + gate.advise_days + "/" + gate.need_days,
         ...["readiness","backtest","shadow_score"].map((k,i) => gate.reasons?.includes(k) && step[i+1])].filter(Boolean).join(" · ")) + "</p>" : "";
-    const setup = setupStyle + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3><p>${esc(u[1])}</p></div>
+    const setup = setupStyle + healthPanel(m,state,mode) + (check ? background(m, check) : "") + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3><p>${esc(u[1])}</p></div>
       <span class="pc-chip" data-pc-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</span></div>
       <div class="pc-setup-grid"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
       <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
@@ -1010,7 +1219,7 @@
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
       + (check ? "</section>" : `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`)
-      + (check ? background(m, check) : perFunction ? "" : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`);
+      + (check || perFunction ? "" : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`);
   }
 
   const incomplete = pc => ["unavailable", "partial"].includes(pc.inventory?.status);

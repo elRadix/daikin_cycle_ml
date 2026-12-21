@@ -21,7 +21,7 @@ KEY = "native.main.trim.observation.1"
 
 
 def observe(journal: Journal, binding: str, now: float, stamp: float, error: float,
-            band: float, valid: bool, key: str = KEY) -> tuple[int, bool]:
+            band: float, valid: bool, key: str = KEY, progress: dict[str, Any] | None = None) -> tuple[int, bool]:
     """Score only a subsequent independent room sample, never the prediction itself."""
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -32,8 +32,10 @@ def observe(journal: Journal, binding: str, now: float, stamp: float, error: flo
             require(checksum == digest(raw), "history_invalid")
             data = json.loads(raw)
         if data.get("scope") != binding or not 0 <= now-data["last"] <= 86400:
-            data = dict(scope=binding, since=now, last=0, scored=False)
-        if valid and type(stamp) in (float, int) and 0 <= now-stamp <= 120 and stamp > data["last"]:
+            reset = ("scope" if data.get("scope") != binding else "gap") if data else None
+            data = dict(scope=binding, since=now, last=0, scored=False, reset=reset)
+        accepted = valid and type(stamp) in (float, int) and 0 <= now-stamp <= 120 and stamp > data["last"]
+        if accepted:
             pending = data.get("pending")
             if pending and stamp-pending[0] >= 1800:
                 if stamp-pending[0] <= 3600 and error*pending[1] > 0 and abs(error) > band:
@@ -45,7 +47,13 @@ def observe(journal: Journal, binding: str, now: float, stamp: float, error: flo
             raw = encode(data)
             db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                        (key, encode([digest(raw), raw]), now))
-        return max(0, int((data["last"]-data["since"])//86400)), data["scored"]
+        days = max(0, int((data["last"]-data["since"])//86400))
+        if progress is not None:
+            # Consecutive scans of one recent observation do not mean learning paused.
+            collecting = valid and now - data["last"] <= 120
+            progress.update(since=data["since"] if data["last"] else None, last=data["last"] or None,
+                            reset=data.get("reset"), scored=data["scored"], collecting=collecting)
+        return days, data["scored"]
 
 
 def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | tuple[str, str, str] | None = None,
@@ -184,14 +192,23 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
              and auto.get("heating") is True and auto.get("defrost") is False
              and auto.get("curve_learning") is False and not tracker.state.get("held")
              and not any(time.time()-c["ts"] <= 1800 for c in tracker.state["changes"]))
+    progress: dict[str, Any] = {}
     days, scored = await runtime.hass.async_add_executor_job(
         observe, runtime.journal, digest(anchor), time.time(), tracker.coordinator.data.last_sample_ts,
-        prefs["target_temp"]-room if valid else 0, prefs["deadband"], valid)
+        prefs["target_temp"]-room if valid else 0, prefs["deadband"], valid, KEY, progress)
     controls = cycle.attributes["controls"]
     controls = {**controls, backend: {"lwt_target" if absolute else "lwt_offset": target}}
     check = readiness(runtime.hass, tracker.coordinator, controls)[FEATURE]
     runtime.native_gate = dict(act_allowed(check, bool(check.get("backtest")), days, scored), gated=True)
-    status["native_trim"] = runtime.native_gate
+    from .engine.heat_loss import MIN_DAYS
+    from .engine.readiness import MIN_HISTORY_DAYS
+
+    model = getattr(tracker.coordinator, "_heat_loss", None) or {}
+    history = getattr(tracker.coordinator, "backtest", None) or {}
+    progress.update(history=history.get("history_days"), history_need=MIN_HISTORY_DAYS,
+                    heating=model.get("valid_days"), heating_need=MIN_DAYS, model=bool(model.get("published")),
+                    backtest=bool(check.get("backtest")))
+    status["native_trim"] = dict(runtime.native_gate, progress=progress)
     if profile["mode"] in ("ask", "act"):
         runtime.anchor = anchor
         if not row or (not row.autonomy and not row.command and row.original != anchor):
