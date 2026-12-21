@@ -465,6 +465,8 @@
       "health": "Installation status",
       "advice": "Advice",
       "disabled": "Legacy automation disabled",
+      "pause": "Review which Home Assistant automations may pause. No heat-pump target is needed.",
+      "schedule": "Review the Onecta tank schedule. A boost is a different operation.",
       "monitor": "Monitoring",
       "active": "Receiving data",
       "unknown": "Unverified",
@@ -524,6 +526,8 @@
       "health": "Installatiestatus",
       "advice": "Advies",
       "disabled": "Oude automatisering uitgeschakeld",
+      "pause": "Controleer welke Home Assistant-automatiseringen mogen pauzeren. Er is geen warmtepompdoel nodig.",
+      "schedule": "Controleer het boilerschema in Onecta. Een boost is een andere functie.",
       "monitor": "Monitoring",
       "active": "Ontvangt gegevens",
       "unknown": "Niet bevestigd",
@@ -583,6 +587,8 @@
       "health": "État de l’installation",
       "advice": "Conseil",
       "disabled": "Ancienne automatisation désactivée",
+      "pause": "Vérifiez les automatisations Home Assistant à suspendre. Aucune commande de pompe requise.",
+      "schedule": "Vérifiez le programme du ballon dans Onecta. Le mode boost est distinct.",
       "monitor": "Suivi",
       "active": "Données reçues",
       "unknown": "Non vérifié",
@@ -642,6 +648,8 @@
       "health": "Stato impianto",
       "advice": "Consiglio",
       "disabled": "Automazione precedente disattivata",
+      "pause": "Controlla quali automazioni di Home Assistant sospendere. Non serve un comando della pompa.",
+      "schedule": "Controlla il programma del serbatoio in Onecta. Il boost è un’altra funzione.",
       "monitor": "Monitoraggio",
       "active": "Dati ricevuti",
       "unknown": "Non verificato",
@@ -701,6 +709,8 @@
       "health": "Anlagenstatus",
       "advice": "Beratung",
       "disabled": "Bisherige Automation deaktiviert",
+      "pause": "Prüfe, welche Home Assistant-Automationen pausieren dürfen. Kein Wärmepumpenziel nötig.",
+      "schedule": "Prüfe den Speicherzeitplan in Onecta. Boost ist eine andere Funktion.",
       "monitor": "Überwachung",
       "active": "Daten empfangen",
       "unknown": "Ungeprüft",
@@ -1598,7 +1608,8 @@
     const controls = hass.states[m.ids.cycle_state].attributes.controls, detected = {};
     for (const adapter of ["p1p2","espaltherma_v2","onecta"]) {
       const roles = get(controls,adapter);
-      if (roles) detected[adapter] = ["lwt_offset","lwt_target","room_climate","dhw","dhw_boost","dhw_target","quiet_mode"]
+      if (roles) detected[adapter] = ["lwt_offset","lwt_target","lwt_absolute","room_climate","dhw","dhw_boost",
+        "dhw_target","dhw_setpoint","quiet_mode","curve_1_00","curve_1_01","curve_1_02","curve_1_03"]
         .filter(key => typeof get(roles,key) === "string" && roles[key]);
     }
     const gate = state.trimGate, why = check?.reason;

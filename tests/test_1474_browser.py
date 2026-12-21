@@ -60,7 +60,7 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
     for(const lang of D.langs) for(const [width,dark,admin] of [[360,false,true],[1040,true,false],[360,true,false],[1040,false,true]]){
       const name=lang+"-"+width+"-"+(dark?"dark":"light");
       await p.setViewportSize({width,height:960});
-      await p.evaluate(({D,dark,admin,lang,trim})=>{
+      await p.evaluate(({D,dark,admin,lang,trim,width})=>{
         const body=document.body;
         body.replaceChildren();
         const theme=dark?["#18262f","#edf4f8","#bacbd6","#253b48","#465d6c","#75d3ff"]:
@@ -75,11 +75,13 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
             if(msg.action) calls.push(msg.action);
             if(msg.type==="frontend/get_user_data") return {value:true};
             if(msg.action==="read_profiles") return {revision:1,review:{},versions:{[trim]:"1.5.3"},
-              profiles:{[trim]:{source:"imported",mode:"advise",effective:"advise",fields:{},values:{},scope:"bound"}},
-              connections:{"onecta-heating_offset":[{target:"number.demo_offset",feedback:"",reason:"missing"}]}};
+              profiles:{solar_boost:{source:"native",mode:"off",effective:"off",fields:{},values:{},scope:"bound"},
+                [trim]:{source:"imported",mode:"advise",effective:"advise",fields:{},values:{},scope:"bound"}},
+              connections:{"espaltherma_v2-heating_target":lang==="en"&&width===1040
+                ? [{target:"number.demo_ram",feedback:"",reason:"missing"}] : [],"onecta-heating_offset":[{target:"number.demo_offset",feedback:"",reason:"missing"}]}};
             return {};
           }};
-      },{D,dark,admin,lang,trim});
+      },{D,dark,admin,lang,trim,width});
       const health=p.locator("[data-pc-health]");
       await health.waitFor();
       const panel=p.locator("[data-pc-check]");
@@ -117,6 +119,14 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
         await links.locator("summary").click();
         assert.match(await links.innerText(),/Onecta/);
         assert(!/undefined|NaN/.test(await links.innerText()));
+        if(lang==="en"&&width===1040) {
+          assert.match(await links.innerText(),/ESPAltherma/);
+          await p.locator(".pc-setup-back").click();
+          await p.locator('[data-pc-profile="solar_boost"]').click();
+          await links.locator("summary").click();
+          assert.match(await links.innerText(),/Onecta/);
+          assert.doesNotMatch(await links.innerText(),/ESPAltherma/);
+        }
         if(lang==="en"&&width===360) await p.screenshot({path:D.out+"/connections.png"});
       }
       if (lang==="en" && width===360) {

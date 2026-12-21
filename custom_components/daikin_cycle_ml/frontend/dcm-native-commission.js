@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.4.2";
+  const CARD_VERSION = "1.5.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -543,11 +543,16 @@
             "onecta-hot_water_boost":["Onecta",guide.water], "espaltherma_v2-heating_target":["ESPAltherma v2",guide.heat],
             "espaltherma_v2-hot_water_target":["ESPAltherma v2",guide.water]
           };
-          const heating = isTrim || feature === "solar_boost" || feature === "cheap_hours_preheat";
+          const boost = feature === "solar_boost" || feature === "cheap_hours_preheat";
+          const curve = feature === "p1p2_curve_sync";
           const hot = feature === "smart_hot_water";
+          const move = hot && row.values?.strategy === "move";
           let count = 0;
           for (const [key,[adapter,operation]] of Object.entries(ops)) {
-            if (!(key.includes("hot_water") ? hot : heating)) continue;
+            // A RAM target and an offset are different operations. Only
+            // Comfort Trim can use a separate ESPAltherma heating target.
+            if (key.includes("hot_water") ? !hot || move
+                : key.endsWith("heating_target") ? !isTrim : !isTrim && !boost) continue;
             for (const candidate of this.view.connections[key] || []) {
               count++;
               const section = add(links,"p");
@@ -565,17 +570,24 @@
           for (const [adapter,roles] of Object.entries(this.view.controls || {})) {
             const scope = {"onecta":"Onecta","p1p2":"P1/P2","espaltherma_v2":"ESPAltherma v2"}[adapter];
             if (!scope) continue;
-            const relevant = feature === "mild_weather_turnover_guard" ? ["quiet_mode","room_climate"]
-              : feature === "room_temp_climate_start_stop" || heating ? ["room_climate"]
-              : hot ? ["dhw","dhw_boost","dhw_target"] : [];
+            const relevant = feature === "mild_weather_turnover_guard" ? ["quiet_mode"]
+              : feature === "room_temp_climate_start_stop" ? ["room_climate"]
+              : boost ? ["lwt_offset",...(adapter === "onecta" ? ["room_climate"] : [])]
+              : isTrim ? ["lwt_offset","lwt_target"]
+              : hot && !move ? ["dhw","dhw_boost","dhw_target"]
+              : curve ? ["curve_1_00","curve_1_01","curve_1_02","curve_1_03"] : [];
+            const shown = Object.entries(this.view.connections)
+              .filter(([id]) => id.startsWith(adapter+"-"))
+              .flatMap(([,items]) => items.map(item => item.target));
             for (const key of relevant) {
-              if (typeof roles?.[key] !== "string" || !roles[key]) continue;
-              const title = key === "quiet_mode" ? guide.quiet : hot ? guide.water : guide.room;
-              add(links,"p",scope+" · "+title+" · "+this.friendly(roles[key])+" · "+guide.unknown);
+              if (typeof roles?.[key] !== "string" || !roles[key] || shown.includes(roles[key])) continue;
+              const title = key === "quiet_mode" ? guide.quiet : hot ? guide.water : curve ? name(feature)
+                : key === "lwt_offset" ? guide.offset : key === "lwt_target" ? guide.heat : guide.room;
+              add(links,"p",scope+" · "+title+" · "+this.friendly(roles[key])+" · "+guide.unverified);
               count++;
             }
           }
-          if (!count) add(links,"p",guide.unknown);
+          if (!count) add(links,"p",guard ? guide.pause : move ? guide.schedule : guide.no_control);
           const link = add(links,"a",guide.open);
           link.style.color = "var(--primary-color,#057bac)";
           link.href = "/config/integrations/integration/daikin_cycle_ml";

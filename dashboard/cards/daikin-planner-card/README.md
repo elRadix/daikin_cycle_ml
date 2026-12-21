@@ -13,6 +13,26 @@ before resuming. Legacy recovery has its own check.
 
 [Upgrading Comfort Trim, reviewing feedback and reading the 14-day counter](../../../docs/CONTROL.md#i-upgraded-comfort-trim-and-the-old-automation-is-disabled)
 
+<details>
+<summary>Upgrade examples in English and Dutch</summary>
+
+These examples use synthetic data. Light views show an administrator,
+dark views show a read-only user.
+
+| English phone | English phone · dark |
+|---|---|
+| ![Phone admin](../../../docs/images/control/guide/en-360-light.png) | ![Phone read only](../../../docs/images/control/guide/en-360-dark.png) |
+
+| Nederlands | Nederlands · donker |
+|---|---|
+| ![Beheerder](../../../docs/images/control/guide/nl-360-light.png) | ![Alleen lezen](../../../docs/images/control/guide/nl-360-dark.png) |
+
+![Desktop administrator](../../../docs/images/control/guide/en-1040-light.png)
+![Desktop read only](../../../docs/images/control/guide/en-1040-dark.png)
+![Reviewing a missing independent sensor](../../../docs/images/control/guide/connections.png)
+
+</details>
+
 ## Installation
 
 1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.

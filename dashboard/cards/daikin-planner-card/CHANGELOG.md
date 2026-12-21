@@ -9,6 +9,7 @@
 - Preview and copy a short support summary locally in Settings. It contains only recognized codes and bounded measurements (#1474).
 - Remember the technical details preference locally, retain keyboard focus and keep return warnings and authorized stop actions visible during profile review (#1474).
 - Explain EMHASS export-only status and distinguish a current power request from a confirmed device action (#1474).
+- Native preferences 1.5.0 shows relevant heating, room, tank, quiet and curve connections for the selected function. Heating boosts cannot select an ESPAltherma RAM target (#1474).
 
 ## [2.40.0] - Unreleased
 
