@@ -888,7 +888,12 @@ blueprint can report what it **would** do instead of writing it. It calls
   other kinds stays *unscored* until its measurement exists.
 - The `control` sensor shows the open advice (`advice`) and the score over
   7 and 30 days (`advice_score`: advice, followed, dismissed, scored,
-  right, saved and missed kWh / cost).
+  right, withdrawn, unscorable with the reason, saved and missed kWh /
+  cost). A newer advice or a *no advice* report withdraws the open advice;
+  a window withdrawn before it ran counts once as *withdrawn*, not as
+  advice. An advice whose window already ended is never withdrawn: it
+  expires and is scored. Timing advice on a fixed tariff cannot be scored
+  and is shown as such (#1468).
 - **In the Efficiency card** the Control tab lists the open advice under
   *Advice*: the action, the best time, the saving (or what is lost), the
   confidence and why, with the automation it comes from, and a line with

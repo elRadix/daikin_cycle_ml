@@ -33,6 +33,16 @@ All notable changes to this project are documented here. The format is based on
     without dropping the current sample.
   - A review cannot be removed or replaced while native control holds or
     returns a value, or a function is enrolled.
+- The advice score explains why nothing was scored: windows the planner
+  withdrew before they started are counted once as `withdrawn` instead of
+  as advice, and advice that cannot be scored is reported with its reason
+  (for example timing advice on a fixed tariff), also on the Efficiency
+  card. An advice whose window already ended is no longer withdrawn by a
+  later report; it expires and is scored (#1468).
+- `runtime_compressor_today`: `avg_cycle_s` is the mean of today's closed
+  runs, not the whole day divided by them, and with the ESPAltherma firmware
+  counter the heating / hot-water split adds up to the state (new
+  `detected_s` keeps the detected total) (#1469).
 
 ## [2.0.0-beta.11] - 2026-12-20
 

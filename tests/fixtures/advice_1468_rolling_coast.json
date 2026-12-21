@@ -1,0 +1,488 @@
+{
+ "_note": "#1468: Efficient Heating Timing advice log of a live 2.0.0-beta.11 install (fixed tariff), control sensor advice_log, 2026-12-17..19. Every revision was superseded.",
+ "automation": "automation.daikin_cycle_ml_cheap_hours_pre_heat",
+ "blueprint": "cheap_hours_preheat",
+ "role": "price_shift",
+ "advice_log": [
+  {
+   "ts": 1797498600.3813415,
+   "expires_ts": 1797508800.0003865,
+   "action": "Coast 11:00-13:00",
+   "status": "superseded",
+   "slot_ts": 1797501600,
+   "check_ts": 1797508800,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.7,
+   "expected": {
+    "cost": 0.21
+   },
+   "closed_ts": 1797499560.380169,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797499560.380169,
+   "expires_ts": 1797505200.000413,
+   "action": "Coast 11:00-12:00",
+   "status": "superseded",
+   "slot_ts": 1797501600,
+   "check_ts": 1797505200,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.9,
+   "expected": {
+    "cost": 0.11
+   },
+   "closed_ts": 1797500164.7109513,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797507600.4546478,
+   "expires_ts": 1797516000.0008767,
+   "action": "Coast 13:00-15:00",
+   "status": "superseded",
+   "slot_ts": 1797508800,
+   "check_ts": 1797516000,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": 0.6,
+   "expected": {
+    "cost": 0.37
+   },
+   "closed_ts": 1797508200.4364052,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797522960.3857775,
+   "expires_ts": 1797526800.0041726,
+   "action": "Coast 17:00-18:00",
+   "status": "superseded",
+   "slot_ts": 1797523200,
+   "check_ts": 1797526800,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.7,
+   "expected": {
+    "cost": 0.11
+   },
+   "closed_ts": 1797523920.3918192,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797523920.3918192,
+   "expires_ts": 1797530400.0003622,
+   "action": "Coast 18:00-19:00",
+   "status": "superseded",
+   "slot_ts": 1797526800,
+   "check_ts": 1797530400,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.7,
+   "expected": {
+    "cost": 0.16
+   },
+   "closed_ts": 1797524761.81712,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797529320.3796167,
+   "expires_ts": 1797537600.0003378,
+   "action": "Coast 19:00-21:00",
+   "status": "superseded",
+   "slot_ts": 1797530400,
+   "check_ts": 1797537600,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.6,
+   "expected": {
+    "cost": 0.21
+   },
+   "closed_ts": 1797531120.3818357,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797531120.3818357,
+   "expires_ts": 1797541200.0004127,
+   "action": "Coast 20:00-22:00",
+   "status": "superseded",
+   "slot_ts": 1797534000,
+   "check_ts": 1797541200,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.9,
+   "expected": {
+    "cost": 0.21
+   },
+   "closed_ts": 1797533761.169548,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797533761.169548,
+   "expires_ts": 1797537600.000328,
+   "action": "Coast 20:00-21:00",
+   "status": "superseded",
+   "slot_ts": 1797534000,
+   "check_ts": 1797537600,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.8,
+   "expected": {
+    "cost": 0.16
+   },
+   "closed_ts": 1797534480.912648,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797535561.2765622,
+   "expires_ts": 1797541200.0003812,
+   "action": "Coast 21:00-22:00",
+   "status": "superseded",
+   "slot_ts": 1797537600,
+   "check_ts": 1797541200,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.8,
+   "expected": {
+    "cost": 0.16
+   },
+   "closed_ts": 1797536521.968024,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797536521.968024,
+   "expires_ts": 1797544800.0003421,
+   "action": "Coast 21:00-23:00",
+   "status": "superseded",
+   "slot_ts": 1797537600,
+   "check_ts": 1797544800,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.8,
+   "expected": {
+    "cost": 0.26
+   },
+   "closed_ts": 1797537363.3082812,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797537363.3082812,
+   "expires_ts": 1797548400.0003412,
+   "action": "Coast 21:00-00:00",
+   "status": "superseded",
+   "slot_ts": 1797537600,
+   "check_ts": 1797548400,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.1,
+   "expected": {
+    "cost": 0.32
+   },
+   "closed_ts": 1797538083.3893554,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797549121.4834414,
+   "expires_ts": 1797555600.0003083,
+   "action": "Coast 01:00-02:00",
+   "status": "superseded",
+   "slot_ts": 1797552000,
+   "check_ts": 1797555600,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.9,
+   "expected": {
+    "cost": 0.11
+   },
+   "closed_ts": 1797549961.076597,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797554521.1123686,
+   "expires_ts": 1797562800.0004156,
+   "action": "Coast 02:00-04:00",
+   "status": "superseded",
+   "slot_ts": 1797555600,
+   "check_ts": 1797562800,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1,
+   "expected": {
+    "cost": 0.21
+   },
+   "closed_ts": 1797555361.0669608,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797555361.0669608,
+   "expires_ts": 1797566400.0003638,
+   "action": "Coast 02:00-05:00",
+   "status": "superseded",
+   "slot_ts": 1797555600,
+   "check_ts": 1797566400,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.6,
+   "expected": {
+    "cost": 0.32
+   },
+   "closed_ts": 1797555842.7718801,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797555842.7718801,
+   "expires_ts": 1797570000.0003462,
+   "action": "Coast 03:00-06:00",
+   "status": "superseded",
+   "slot_ts": 1797559200,
+   "check_ts": 1797570000,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.6,
+   "expected": {
+    "cost": 0.32
+   },
+   "closed_ts": 1797558120.4180098,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797558120.4180098,
+   "expires_ts": 1797566400.0012848,
+   "action": "Coast 03:00-05:00",
+   "status": "superseded",
+   "slot_ts": 1797559200,
+   "check_ts": 1797566400,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.6,
+   "expected": {
+    "cost": 0.26
+   },
+   "closed_ts": 1797559440.3793817,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797559440.3793817,
+   "expires_ts": 1797573600.0003636,
+   "action": "Coast 04:00-07:00",
+   "status": "superseded",
+   "slot_ts": 1797562800,
+   "check_ts": 1797573600,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.5,
+   "expected": {
+    "cost": 0.32
+   },
+   "closed_ts": 1797560760.378696,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797560760.378696,
+   "expires_ts": 1797566400.000383,
+   "action": "Coast 04:00-05:00",
+   "status": "superseded",
+   "slot_ts": 1797562800,
+   "check_ts": 1797566400,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.4,
+   "expected": {
+    "cost": 0.11
+   },
+   "closed_ts": 1797561720.3780704,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797563520.3818476,
+   "expires_ts": 1797573600.0004416,
+   "action": "Coast 05:00-07:00",
+   "status": "superseded",
+   "slot_ts": 1797566400,
+   "check_ts": 1797573600,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1,
+   "expected": {
+    "cost": 0.21
+   },
+   "closed_ts": 1797564360.3778327,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797568080.3792365,
+   "expires_ts": 1797577200.0003455,
+   "action": "Coast 06:00-08:00",
+   "status": "superseded",
+   "slot_ts": 1797570000,
+   "check_ts": 1797577200,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.4,
+   "expected": {
+    "cost": 0.21
+   },
+   "closed_ts": 1797568920.3813555,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797570720.3882647,
+   "expires_ts": 1797577200.0004206,
+   "action": "Coast 07:00-08:00",
+   "status": "superseded",
+   "slot_ts": 1797573600,
+   "check_ts": 1797577200,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.8,
+   "expected": {
+    "cost": 0.11
+   },
+   "closed_ts": 1797571560.3896785,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797574320.4306476,
+   "expires_ts": 1797580800.0004337,
+   "action": "Coast 08:00-09:00",
+   "status": "superseded",
+   "slot_ts": 1797577200,
+   "check_ts": 1797580800,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -0.7,
+   "expected": {
+    "cost": 0.16
+   },
+   "closed_ts": 1797577920.3905132,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797605040.7086027,
+   "expires_ts": 1797613200.0011566,
+   "action": "Coast 17:00-18:00",
+   "status": "superseded",
+   "slot_ts": 1797609600,
+   "check_ts": 1797613200,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.2,
+   "expected": {
+    "cost": 0.15
+   },
+   "closed_ts": 1797609480.7791054,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797612241.037561,
+   "expires_ts": 1797616800.000445,
+   "action": "Coast 18:00-19:00",
+   "status": "superseded",
+   "slot_ts": 1797613200,
+   "check_ts": 1797616800,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.1,
+   "expected": {
+    "cost": 0.16
+   },
+   "closed_ts": 1797614041.789333,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797623042.6873777,
+   "expires_ts": 1797627600.0004318,
+   "action": "Coast 21:00-22:00",
+   "status": "superseded",
+   "slot_ts": 1797624000,
+   "check_ts": 1797627600,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1,
+   "expected": {
+    "cost": 0.11
+   },
+   "closed_ts": 1797624842.2022457,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797634920.2368777,
+   "expires_ts": 1797645600.0003986,
+   "action": "Coast 01:00-03:00",
+   "status": "superseded",
+   "slot_ts": 1797638400,
+   "check_ts": 1797645600,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.5,
+   "expected": {
+    "cost": 0.26
+   },
+   "closed_ts": 1797637440.2352502,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797644640.2357948,
+   "expires_ts": 1797649200.0004618,
+   "action": "Coast 03:00-04:00",
+   "status": "superseded",
+   "slot_ts": 1797645600,
+   "check_ts": 1797649200,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.1,
+   "expected": {
+    "cost": 0.1
+   },
+   "closed_ts": 1797645840.23629,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797645840.23629,
+   "expires_ts": 1797652800.000359,
+   "action": "Coast 04:00-05:00",
+   "status": "superseded",
+   "slot_ts": 1797649200,
+   "check_ts": 1797652800,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.3,
+   "expected": {
+    "cost": 0.16
+   },
+   "closed_ts": 1797649080.2358873,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797650880.238157,
+   "expires_ts": 1797656400.000333,
+   "action": "Coast 05:00-06:00",
+   "status": "superseded",
+   "slot_ts": 1797652800,
+   "check_ts": 1797656400,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.2,
+   "expected": {
+    "cost": 0.11
+   },
+   "closed_ts": 1797653640.6841817,
+   "confidence": "medium"
+  },
+  {
+   "ts": 1797696840.2372913,
+   "expires_ts": 1797703200.0003893,
+   "action": "Coast 18:00-19:00",
+   "status": "superseded",
+   "slot_ts": 1797699600,
+   "check_ts": 1797703200,
+   "price_kind": "entity",
+   "comfort_k": -0.5,
+   "room_err_k": -1.1,
+   "expected": {
+    "cost": 0.16
+   },
+   "closed_ts": 1797697800.2642653,
+   "confidence": "medium"
+  }
+ ]
+}
