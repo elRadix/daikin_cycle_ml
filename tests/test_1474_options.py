@@ -95,3 +95,57 @@ async def test_offset_without_a_registered_device_cannot_claim_a_sensor(hass):
     result = await flow.async_step_native_pairing({"route": route, "target": pick["target"]})
     assert result["errors"]["base"] == "pair_missing"
     assert not result["data_schema"].schema and flow._pairing_request is None
+
+
+async def test_options_manager_rechecks_then_confirms_without_services(hass, freezer):
+    """Use HA's public menu and form API with a synthetic Onecta device."""
+    from unittest.mock import patch
+    entry, _, _ = _setup(hass)
+    cloud, mode, pick = _onecta(hass)
+    target, sensor = pick["target"], pick["feedback"]
+    original = dict(entry.options)
+    flows = hass.config_entries.options
+    with patch.object(type(hass.services), "async_call", wraps=hass.services.async_call) as services:
+        start = await flows.async_init(entry.entry_id)
+        fid = start["flow_id"]
+        assert "native_pairing" in start["menu_options"]
+
+        async def submit(**fields):
+            return await flows.async_configure(fid, user_input=fields)
+
+        op = await submit(next_step_id="native_pairing")
+        assert op["step_id"] == "native_pairing"
+        hass.states.async_set(sensor, "unavailable")
+        hold = await submit(route="onecta-heating_offset")
+        assert "unavailable" in hold["description_placeholders"]["preview"]
+        assert not hold["data_schema"].schema
+        hass.states.async_set(sensor, "1", {"unit_of_measurement": "K"})
+        freezer.tick(121)
+        hass.states.async_set(mode, "weather_dependent", force_update=True)
+        stale = await submit()
+        assert "121.0 s" in stale["description_placeholders"]["preview"] and not stale["data_schema"].schema
+        hass.states.async_set(sensor, "2", {"unit_of_measurement": "K"})
+        hass.states.async_set(target, "1", force_update=True)
+        mismatch = await submit()
+        assert "disagree" in mismatch["description_placeholders"]["preview"]
+        hass.states.async_set(sensor, "1", {"unit_of_measurement": "K"})
+        reg = er.async_get(hass)
+        backup = reg.async_get(sensor)
+        reg.async_update_entity(sensor, device_id=None)
+        missing = await submit()
+        assert "No independent sensor" in missing["description_placeholders"]["preview"]
+        reg.async_update_entity(sensor, device_id=backup.device_id)
+        other = reg.async_get_or_create("sensor", "daikin_onecta", "another_offset_feedback",
+            config_entry=cloud[0], device_id=backup.device_id, translation_key="leaving_water_offset_feedback")
+        ambiguous = await submit()
+        assert "Several sensors" in ambiguous["description_placeholders"]["preview"]
+        reg.async_remove(other.entity_id)
+        ready = await submit()
+        assert ready["data_schema"].schema["target"].config["include_entities"] == [target]
+        review = await submit(target=target)
+        assert review["step_id"] == "native_pairing_confirm" and "P1/P2" not in review["description_placeholders"]["note"]
+        refusal = await submit(same_physical_pump=False)
+        assert "same_physical_pump" in refusal["errors"]
+        saved = await submit(same_physical_pump=True)
+        assert saved["type"] == "create_entry" and dict(entry.options) == original
+        services.assert_not_called()
