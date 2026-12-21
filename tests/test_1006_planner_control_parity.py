@@ -63,27 +63,42 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
 (async () => {
   const b = await chromium.launch();
   const result = {};
-  for (const [name, width, dark] of [["mobile-nl", 420, false], ["narrow-nl-dark", 320, true]]) {
+  const locales = process.env.DCM_PLANNER_PARITY_SHOTS ? ["nl","en"] : ["nl"];
+  for (const lang of locales) for (const [width, dark] of [[420,false],[320,true]]) {
+    const name=dark ? "narrow-"+lang+"-dark" : "mobile-"+lang;
     const p = await b.newPage({viewport:{width,height:1000},colorScheme:dark?"dark":"light",deviceScaleFactor:1.75});
     const foreground = dark ? "#e1ebef" : "#142730", muted = dark ? "#a4b9c3" : "#4b606c",
       secondary = dark ? "#293a43" : "#edf2f4", surface = dark ? "#1b2a34" : "#fff";
     const errors = []; p.on("pageerror", e => errors.push(e.message));
-    await p.setContent(`<!doctype html><html lang="nl"><body style="margin:0;padding:10px;font:15px Arial,sans-serif;background:${secondary};
+    await p.setContent(`<!doctype html><html lang="${lang}"><body style="margin:0;padding:10px;font:15px Arial,sans-serif;background:${secondary};
       color:${foreground};--primary-text-color:${foreground};--secondary-text-color:${muted};--card-background-color:${surface};
       --secondary-background-color:${secondary};--divider-color:${dark ? "#40545e" : "#d5e0e5"}"><div id="mount"></div></body></html>`);
     await p.addScriptTag({content:"customElements.define('ha-card',class extends HTMLElement {connectedCallback(){this.style.display='block';"
       + "this.style.background='var(--card-background-color)';this.style.borderRadius='20px';this.style.border='1px solid var(--divider-color)';}});"});
     for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
-    result[name] = await p.evaluate(async D => {
+    const capture=async suffix=>{
+      if(lang!=="en") return;
+      assert.equal(await p.evaluate(()=>hub.el._m.lang),"en");
+      await p.locator("daikin-planner-card").screenshot({path:D.out+"/"+suffix+".png"});
+    };
+    result[name] = await p.evaluate(async ({D,lang}) => {
+      if(lang==="en"){
+        const labels={"Kamerregeling":"Room control","Slim warm water":"Smart hot water","Zonneboost":"Solar boost"};
+        for(const state of Object.values(D.fixture.states)){
+          const attrs=state.attributes;
+          if(labels[attrs?.friendly_name]) attrs.friendly_name=labels[attrs.friendly_name];
+          if(attrs?.controllers?.test) attrs.controllers.test.name="Room control";
+        }
+      }
       const reads=[], writes=[], el=document.createElement("daikin-planner-card");
       el.setConfig({default_tab:"control"}); document.getElementById("mount").appendChild(el);
-      el.hass={...D.fixture,language:"nl",user:{id:"synthetic",is_admin:true},callWS:async (m) => {
+      el.hass={...D.fixture,language:lang,user:{id:"synthetic",is_admin:true},callWS:async (m) => {
         reads.push(m.type);
         if(m.type==="blueprint/list") return D.inventory;
         if(m.service==="get_card_setup") return {response:{entry_id:m.service_data.entry_id,
           checks:[],fields:[],rules:{},version:"2.0.0-beta.4",model:"EPRA12EAV3"}};
         return {kind:"existing",automation:D.link,mode:"advise",editor_url:"/config/automation/edit/linked",
-          inputs:{room_sensor:"Woonkamer",room_down_k:.3,min_room_c:21.5}};
+          inputs:{room_sensor:lang==="nl"?"Woonkamer":"Living room",room_down_k:.3,min_room_c:21.5}};
       },callService:(...a)=>writes.push(a)};
       window.hub={el,reads,writes};
       const root=el.shadowRoot, q=s=>root.querySelector(s);
@@ -99,9 +114,9 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         icons:root.querySelectorAll(".pc-row summary .pc-glyph").length,
         noDiagFooter: !q("[data-diag=copy]").offsetParent && !q(".dsb [data-ds=toggle]"),
         fits:document.documentElement.scrollWidth <= innerWidth+1};
-    },D);
-    await p.locator("daikin-planner-card").screenshot({path:D.out + "/" + name + ".png"});
-    if (name === "mobile-nl") {
+    },{D,lang});
+    await capture(name);
+    if (!dark) {
       const r=await p.evaluate(async (D) => {
         const {el,reads,writes}=window.hub, q=s=>el.shadowRoot.querySelector(s), wait=()=>new Promise(r=>setTimeout(r,60));
         q('[data-pc-disclosure="legacy"] > summary').click(); await wait();
@@ -111,7 +126,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         return {updateText,apply,reads,writes};
       },D);
       Object.assign(result[name],r);
-      await p.locator("daikin-planner-card").screenshot({path:D.out+"/updates-nl.png"});
+      await capture("updates-en");
       await p.evaluate(async (D) => {
         const {el}=window.hub,q=s=>el.shadowRoot.querySelector(s);
         q(".pc-update > summary").click();
@@ -120,7 +135,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         await new Promise(r=>setTimeout(r,60));
       },D);
       result[name].editor = await p.evaluate(() => window.hub.el.shadowRoot.querySelector(".pc-native a")?.getAttribute("href"));
-      await p.locator("daikin-planner-card").screenshot({path:D.out+"/settings-nl.png"});
+      await capture("settings-en");
     }
     const keys = ["today", "plan", "water", "savings", "advice", "control", "settings"];
     result[name].screens = [];
@@ -139,10 +154,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         };
       },key);
       result[name].screens.push(row);
-      if (process.env.DCM_PLANNER_PARITY_SHOTS)
-        await p.locator("daikin-planner-card").screenshot({path:D.out+"/"+name+"-"+key+".png"});
+      await capture(name+"-"+key);
     }
-    result[name].errors=errors;
+    assert.deepEqual(errors,[]);
+    if (lang==="nl") result[name].errors=errors;
+    else delete result[name];
+    await p.close();
   }
   await b.close(); process.stdout.write(JSON.stringify(result));
 })().catch(err=>{console.error(err);process.exit(1)});
@@ -279,7 +296,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     await area.waitFor({timeout:4000});
     assert.equal(await p.evaluate(()=>bg.calls.length),0);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
-    await area.screenshot({path:D.out+"/"+language+".png"});
+    if(language==="en") await area.screenshot({path:D.out+"/"+language+".png"});
     await action.click({timeout:3000});
     assert.equal(await p.evaluate(()=>bg.calls[0].action),"select_act");
     for (const [mode, state, enrolled, admin, expected] of [
@@ -299,7 +316,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.equal(await p.evaluate(()=>bg.calls.length),4);
     await p.evaluate(()=>bg.refresh({state:"blocked",configured:"advise",reason:"unverified_source"}));
     assert.doesNotMatch(await area.innerText(),/undefined/);
-    await area.screenshot({path:D.out+"/blocked-"+language+".png"});
+    if(language==="en") await area.screenshot({path:D.out+"/blocked-"+language+".png"});
     assert.equal(await p.evaluate(()=>bg.calls.length),4);
     await p.close();
   }
@@ -410,7 +427,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.match(await outcome.innerText(),/0 kWh/);
     assert.equal(await field.locator('[data-pc-outcome="smart_hot_water"] table').count(),0);
     assert(await field.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
-    if(process.env.DCM_PROFILE_SHOTS)
+    if(language==="en" && process.env.DCM_PROFILE_SHOTS)
       await outcome.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/meter-"+language+"-"+width+".png"});
     await outcome.locator("summary").press("Enter");
     assert.doesNotMatch(await field.innerText(),/\b(?:NO-)?GO\b|\d\/9/);
@@ -438,7 +455,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.equal(await editor.locator("form select").inputValue(),"advise");
     await p.evaluate(()=>ctx.el._set({tab:"control"}));
     await p.locator('[data-pc-native="decline"]').waitFor();
-    if(width===360) await check.screenshot({path:D.out+"/planner-"+language+".png"});
+    if(width===360 && language==="en") await check.screenshot({path:D.out+"/planner-"+language+".png"});
     await p.evaluate(()=>ctx.render("first",false));
     assert.equal(await check.count(),0);
     await p.evaluate(()=>ctx.render("second",true,false));

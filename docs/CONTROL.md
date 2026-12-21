@@ -58,7 +58,7 @@ before changing modes.
 
 ### Example screens
 
-These screenshots use synthetic data for one installation. Light screens
+All screenshots in this example are in English and use synthetic data for one installation. Light screens
 show administrator controls. Dark screens show read-only access. Theme
 does not determine permissions.
 
@@ -66,7 +66,6 @@ does not determine permissions.
 |---|---|---|
 | Phone · 360 px | [Administrator](images/control/guide/en-360-light.png) | [Read-only](images/control/guide/en-360-dark.png) |
 | Desktop · 1040 px | [Administrator](images/control/guide/en-1040-light.png) | [Read-only](images/control/guide/en-1040-dark.png) |
-| Nederlands · 360 px | [Beheerder](images/control/guide/nl-360-light.png) | [Alleen lezen](images/control/guide/nl-360-dark.png) |
 
 ![Administrator reviewing the Onecta offset with no eligible sensor](images/control/guide/connections.png)
 
@@ -94,7 +93,7 @@ Open the phone example for five seconds, hide it, then ask who is making
 Comfort Trim adjustments, what DCM can do now and which step comes next.
 Record the answers before offering hints. Then ask the user to find the
 feedback requirement, explain whether the counter has started and locate
-the return action on the [return example](images/control/return.png).
+the stop action on the [return example](images/control/guide/en-360-return.png).
 Record language, screen size, time and misunderstandings without personal
 data. This human exercise is separate from browser tests and physical
 commissioning.
@@ -250,9 +249,9 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
    and blocks replay. If asked, restore the original value locally, wait for
    fresh reports and confirm recovery in Control.
 
-![Dutch Planner on mobile with Automatic selected, advice still effective and a fixed room target](images/control/native-act-nl.png)
+![Administrator checking a confirmed adjustment and the original setting before stopping automatic control](images/control/guide/en-360-return.png)
 
-*Example with simulated data. Automatisch requests Act. The effective status at the top still shows Advies until authorization.*
+*Simulated adjustment from 0 K to 1 K. The device confirmed 1 K. A return to 0 K is still pending. Stop automatic control remains available to the administrator.*
 
 ESPAltherma v1 remains
 read-only. Existing installations with a linked automation follow the handover below.
