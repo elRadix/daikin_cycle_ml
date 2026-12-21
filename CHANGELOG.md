@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Model definitions and the ESPAltherma v2 entity catalogue are checked
+  against ESPAltherma beta 8370a46. Definitions and entity names are
+  unchanged; only the pinned commit moved (#1465, from main #1477).
 - Check Adoption Observatory sources every four hours while keeping one
   history snapshot per UTC day. Show the latest attempt and successful
   collection times on the dashboard (#1105, from main #1430).
