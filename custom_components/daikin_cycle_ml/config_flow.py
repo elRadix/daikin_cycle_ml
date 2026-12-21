@@ -1456,41 +1456,78 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
     _pairing_request: dict[str, Any] | None = None
     _pairing_diagnostic: dict[str, Any] = {}
 
-    async def async_step_native_pairing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Review an alternate entity pair without changing the configured writer."""
-        from . import native_pairing  # noqa: PLC0415
+    _pairing_route: str
 
-        errors = {}
+    async def async_step_native_pairing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose the operation before exposing targets from the registry."""
+        from . import native_pairing
+
+        self._pairing_request = None
         if user_input is not None:
-            backend, operation = user_input["route"].split("-", 1)
-            self._pairing_request = None
-            try:
-                target = user_input["target"]
-                feedback = native_pairing.feedback_for(self.hass, backend, operation, target)
-                if user_input.get("feedback", feedback) != feedback:
-                    raise ValueError("feedback changed")
-                pick = {"backend": backend, "operation": operation, "target": target, "feedback": feedback}
-                view = await native_pairing.administer(
-                    self.hass, self.config_entry, self.flow_id, {"action": "review", **pick},
-                )
-            except (ValueError, KeyError, TypeError, OSError, OverflowError):
-                errors["base"] = "native_pairing_unverified"
-            else:
-                self._pairing_request = {**pick, "review_token": view["review_token"]}
-                self._pairing_diagnostic = view.get("diagnostic", {})
-                return await self.async_step_native_pairing_confirm()
+            self._pairing_route = user_input["route"]
+            return await self.async_step_native_pairing_target(user_input)
         return self.async_show_form(
-            step_id="native_pairing", errors=errors, last_step=False,
+            step_id="native_pairing", last_step=False,
             description_placeholders={"offsets": native_pairing.offset_preview(self.hass)},
             data_schema=vol.Schema({
                 vol.Required("route"): selector.SelectSelector(selector.SelectSelectorConfig(
                     translation_key="native_pairing_route", mode=selector.SelectSelectorMode.DROPDOWN,
                     options=list(native_pairing.CHOICES),
                 )),
-                vol.Required("target"): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain=["number", "water_heater", "climate"]),
-                ),
             }),
+        )
+
+    async def _pairing_labels(self) -> dict[str, str]:
+        from homeassistant.helpers.translation import async_get_translations
+
+        lang = str(self.context.get("language") or self.hass.config.language)
+        messages = await async_get_translations(self.hass, lang, "common", [DOMAIN])
+        prefix = f"component.{DOMAIN}.common.route_"
+        return {key.removeprefix(prefix): text for key, text in messages.items() if key.startswith(prefix)}
+
+    async def async_step_native_pairing_target(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show only relevant targets. A blank submission refreshes the preview."""
+        from . import native_pairing
+
+        self._pairing_request = None
+        backend, operation = self._pairing_route.split("-", 1)
+        errors = {}
+        labels = await self._pairing_labels()
+        rows = native_pairing.review_candidates(self.hass, self.config_entry, self._pairing_route)
+        choices = [r["target"] for r in rows if r["selectable"]]
+        target = (user_input or {}).get("target")
+        if target and user_input:
+            match = next((r for r in rows if r["target"] == target), None)
+            if not match or target not in choices:
+                errors["base"] = "pair_" + (match["reason"] if match else "changed")
+            else:
+                try:
+                    feedback = native_pairing.feedback_for(self.hass, backend, operation, target)
+                    if user_input.get("feedback", feedback) != feedback:
+                        raise ValueError("feedback changed")
+                    pick = {"backend": backend, "operation": operation, "target": target, "feedback": feedback}
+                    view = await native_pairing.administer(
+                        self.hass, self.config_entry, self.flow_id, {"action": "review", **pick},
+                    )
+                except (ValueError, KeyError, TypeError, OSError, OverflowError) as err:
+                    errors["base"] = ("pair_owner" if str(err) == "another_installation_uses_route"
+                                      else "native_pairing_unverified")
+                else:
+                    self._pairing_request = {**pick, "review_token": view["review_token"]}
+                    self._pairing_diagnostic = view.get("diagnostic", {})
+                    return await self.async_step_native_pairing_confirm()
+        lines = []
+        for row in rows:
+            age = "" if row["age"] is None else f' · {row["age"]:.1f} s'
+            lines.append(f'- `{row["target"]}` → `{row["feedback"] or "—"}`{age} · {labels[row["reason"]]}')
+        fields = {}
+        if choices:
+            fields[vol.Optional("target")] = selector.EntitySelector(
+                selector.EntitySelectorConfig(include_entities=choices))
+        return self.async_show_form(
+            step_id="native_pairing_target", errors=errors, last_step=False, data_schema=vol.Schema(fields),
+            description_placeholders={"operation": labels[self._pairing_route.replace("-", "_")],
+                                      "preview": "\n".join(lines) or labels["no_control"]},
         )
 
     async def async_step_native_pairing_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -1517,12 +1554,17 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 # Pairing lives in its private store; completing this options
                 # flow gives HA the unchanged options (no update or reload).
                 return self.async_create_entry(title="", data=dict(self.config_entry.options))
+        labels = await self._pairing_labels()
+        diag = self._pairing_diagnostic
+        note = labels[self._pairing_route.replace("-", "_")]
+        if diag:
+            note += "\n\n" + labels["bridge"].format(
+                age="—" if diag["feedback_age_s"] is None else diag["feedback_age_s"],
+                budget="—" if diag["budget_age_s"] is None else diag["budget_age_s"], limit=diag["max_age_s"],
+                status=labels["waiting" if diag["blockers"] else "review"])
         return self.async_show_form(
             step_id="native_pairing_confirm", errors=errors, last_step=True,
-            description_placeholders={"target": request["target"], "feedback": request["feedback"],
-                "feedback_age": str(self._pairing_diagnostic.get("feedback_age_s", "—")),
-                "budget_age": str(self._pairing_diagnostic.get("budget_age_s", "—")),
-                "blockers": ", ".join(self._pairing_diagnostic.get("blockers", [])) or "—"},
+            description_placeholders={"target": request["target"], "feedback": request["feedback"], "note": note},
             data_schema=vol.Schema({vol.Required("same_physical_pump", default=False): selector.BooleanSelector()}),
         )
 

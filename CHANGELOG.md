@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format is based on
 ### Changed
 
 - Planner explains why Comfort Trim is blocked and where to review its settings (#1474).
+- Alternative control routes now filter the selected operation, show why feedback is missing or unusable and reserve bridge diagnostics for P1/P2 (#1474).
 
 - Check Adoption Observatory sources every four hours while keeping one
   history snapshot per UTC day. Show the latest attempt and successful

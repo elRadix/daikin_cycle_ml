@@ -10,7 +10,28 @@
     "trim_legacy_mode_act_default": "Handeln (Standard der Version)",
     "trim_legacy_mode_act": "Handeln (eingestellt)",
     "trim_legacy_mode_advise": "Beraten (eingestellt)",
-    "trim_legacy_mode_ask": "Fragen (eingestellt)"
+    "trim_legacy_mode_ask": "Fragen (eingestellt)",
+    "route_no_control": "Keine passende Steuerung. Prüfe Adapter und Funktion.",
+    "route_missing": "Kein unabhängiger Sensor. Nutze die Beratung oder prüfe einen anderen Adapter.",
+    "route_ambiguous": "Mehrere passende Sensoren. Prüfe doppelte Geräte.",
+    "route_stale": "Messung älter als 120 s. Warte auf eine neue Gerätemeldung.",
+    "route_unavailable": "Messwert fehlt. Prüfe die Adapterverbindung.",
+    "route_untrusted": "Herkunft unklar. Warte auf eine direkte Gerätemeldung.",
+    "route_zone": "Prüfe Hauptzone, Betriebsart oder Speicher.",
+    "route_owner": "Eine andere Anlage nutzt diesen Weg. Prüfe die Zuständigkeit.",
+    "route_budget": "Prüfe Schreibbudget und Reserve für die Rückkehr.",
+    "route_mismatch": "Einstellung und Messung weichen ab. Prüfe das Gerät vor Ort.",
+    "route_unsupported": "Funktion nicht unterstützt. Wähle eine andere.",
+    "route_unverified": "Verbindung ungeprüft. Prüfe Adapter und Gerät.",
+    "route_review": "Zur Prüfung bereit. Keine Steuerfreigabe.",
+    "route_changed": "Verbindung geändert. Prüfe sie erneut.",
+    "route_waiting": "Warte auf geprüfte Messungen.",
+    "route_bridge": "Messalter {age} s · Budgetalter {budget} s · Grenze {limit} s. {status} Prüfe das unabhängige Gateway separat.",
+    "route_onecta_heating_offset": "Onecta · Witterungsgeführte Hauptzone. DCM braucht eine separate Rückmeldung der Verschiebung in K von diesem Gerät. ESPAltherma-Schätzungen und Kopien zählen nicht. Ohne geprüfte Verbindung starten die 14 Tage nicht. Beratung bleibt verfügbar.",
+    "route_p1p2_heating_offset": "P1/P2 · Prüfe Heizversatz der Hauptzone und Brückenbudget. Kopplung auch vor neuen Messwerten möglich.",
+    "route_onecta_hot_water_boost": "Onecta · Prüfe Speicher und unabhängige Boost-Rückmeldung.",
+    "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Prüfe Heizsollwert und separate Messung in °C. Automatik erfordert einen temporären RAM-Sollwert.",
+    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Prüfe Speichersollwert, eigene Messung in °C und reinen RAM-Betrieb."
   },
   "config": {
     "step": {
@@ -333,19 +354,17 @@
     "step": {
       "native_pairing": {
         "title": "Alternative Steuerungswege",
-        "description": "Funktion und Stellglied auswählen. DCM sucht einen separaten Sensor am selben Adapter. Die Kopplung aktiviert keine Steuerung. Comfort Trim gibt weiterhin Empfehlungen. Die 14 Tage beginnen erst mit gültigen Beobachtungen über eine bestätigte Verbindung.\n\nOnecta-Heizkorrektur → Rückmeldung (Alter)\n{offsets}\n\n∅ Kein geeignetes Paar. ? Mehrere Treffer. ⚠ Veraltet (>120 s), nicht verfügbar oder unzuverlässig. ✓ Nur aktuelle Meldung. ESPAltherma Auto liefert Messwerte, keine Onecta-Rückmeldung.",
+        "description": "Wähle die zu prüfende Funktion. Kopplung aktiviert keine Steuerung.\n\nOnecta-Heizkorrektur → Rückmeldung (Alter)\n{offsets}\n\n∅ Kein geeignetes Paar. ? Mehrere Treffer. ⚠ Veraltet (>120 s), nicht verfügbar oder unzuverlässig. ✓ Nur aktuelle Meldung. ESPAltherma Auto liefert Messwerte, keine Onecta-Rückmeldung.",
         "data": {
-          "route": "Funktion",
-          "target": "Steuerentität"
+          "route": "Funktion"
         },
         "data_description": {
-          "route": "Wähle genau die Funktion, die der Adapter unterstützt.",
-          "target": "Wähle die Entität, die den Befehl erhalten würde."
+          "route": "Wähle genau die Funktion, die der Adapter unterstützt."
         }
       },
       "native_pairing_confirm": {
         "title": "Physische Verbindung bestätigen",
-        "description": "Steuerung: {target}. Rückmeldung: {feedback}. Bestätige erst, nachdem du geprüft hast, dass dieser Adapter mit dieser Installation und der Hauptzone (oder ihrem Warmwasserspeicher) verbunden ist. Das Speichern aktiviert keine Steuerung. P1/P2-Prüfung: Alter der Rückmeldung {feedback_age}s; Budget {budget_age}s (jeweils maximal 120s). Blockaden: {blockers}. Eine unabhängige Gateway-Inbetriebnahme ist weiterhin erforderlich.",
+        "description": "Steuerung: {target}. Rückmeldung: {feedback}. Bestätige erst, nachdem du geprüft hast, dass dieser Adapter mit dieser Installation und der Hauptzone (oder ihrem Warmwasserspeicher) verbunden ist. Das Speichern aktiviert keine Steuerung.\n\n{note}",
         "data": {
           "same_physical_pump": "Ich habe dieselbe Wärmepumpe und Zone bzw. denselben Speicher geprüft"
         },
@@ -1033,6 +1052,16 @@
       "emhass_disconnect": {
         "title": "Trennen",
         "description": "Verbindung, Zugangsdaten und lokalen Referenzverlauf entfernen? Der Exportsensor bleibt verfügbar."
+      },
+      "native_pairing_target": {
+        "title": "Alternative Steuerungswege",
+        "description": "{operation}\n\n{preview}\n\nWähle eine passende Steuerung oder bestätige leer, um erneut zu prüfen. Es wird kein Befehl gesendet.",
+        "data": {
+          "target": "Steuerentität"
+        },
+        "data_description": {
+          "target": "Wähle die Entität, die den Befehl erhalten würde."
+        }
       }
     },
     "error": {
@@ -1047,7 +1076,19 @@
       "trim_limits": "Prüfe die Schrittweiten und stelle sicher, dass die minimale Wassertemperatur das Maximum nicht überschreitet.",
       "emhass_shared_failed": "Prüfe HTTPS, Zähler und eine gespeicherte Wärmepumpentopologie. Anreichern braucht ein erlerntes Modell.",
       "emhass_mapping": "Der aktuelle EMHASS-Plan passt nicht zu dieser Einstellung.",
-      "emhass_failed": "Prüfe HTTPS-Adresse, Token, EMHASS 0.20.0, eigenen Zähler und Einstellungen. Die Synchronisierung erfordert einen isolierten Optimierer mit Last 0 und 30-Minuten-Zeitfenstern."
+      "emhass_failed": "Prüfe HTTPS-Adresse, Token, EMHASS 0.20.0, eigenen Zähler und Einstellungen. Die Synchronisierung erfordert einen isolierten Optimierer mit Last 0 und 30-Minuten-Zeitfenstern.",
+      "pair_missing": "Kein unabhängiger Sensor. Nutze die Beratung oder prüfe einen anderen Adapter.",
+      "pair_ambiguous": "Mehrere passende Sensoren. Prüfe doppelte Geräte.",
+      "pair_stale": "Messung älter als 120 s. Warte auf eine neue Gerätemeldung.",
+      "pair_unavailable": "Messwert fehlt. Prüfe die Adapterverbindung.",
+      "pair_untrusted": "Herkunft unklar. Warte auf eine direkte Gerätemeldung.",
+      "pair_zone": "Prüfe Hauptzone, Betriebsart oder Speicher.",
+      "pair_owner": "Eine andere Anlage nutzt diesen Weg. Prüfe die Zuständigkeit.",
+      "pair_budget": "Prüfe Schreibbudget und Reserve für die Rückkehr.",
+      "pair_mismatch": "Einstellung und Messung weichen ab. Prüfe das Gerät vor Ort.",
+      "pair_unsupported": "Funktion nicht unterstützt. Wähle eine andere.",
+      "pair_unverified": "Verbindung ungeprüft. Prüfe Adapter und Gerät.",
+      "pair_changed": "Verbindung geändert. Prüfe sie erneut."
     },
     "abort": {
       "native_pairing_expired": "Die Prüfung ist abgelaufen oder die Entitäten haben sich geändert. Starte die Prüfung erneut.",

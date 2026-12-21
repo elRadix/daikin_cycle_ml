@@ -10,7 +10,28 @@
     "trim_legacy_mode_act_default": "Act (version default)",
     "trim_legacy_mode_act": "Act (configured)",
     "trim_legacy_mode_advise": "Advise (configured)",
-    "trim_legacy_mode_ask": "Ask (configured)"
+    "trim_legacy_mode_ask": "Ask (configured)",
+    "route_no_control": "No compatible control found. Check the adapter and operation.",
+    "route_missing": "No independent sensor. Keep advice or check another adapter.",
+    "route_ambiguous": "Several sensors match. Check for duplicate devices.",
+    "route_stale": "Report older than 120 s. Wait for a new device report.",
+    "route_unavailable": "Reading unavailable. Check the adapter connection.",
+    "route_untrusted": "Origin unverified. Wait for a direct device report.",
+    "route_zone": "Check the main zone, operating mode or tank.",
+    "route_owner": "Another installation owns this route. Review ownership before switching.",
+    "route_budget": "Check the bridge write budget and reserve for return.",
+    "route_mismatch": "Setting and report disagree. Check the device locally.",
+    "route_unsupported": "Unsupported operation. Choose a different function.",
+    "route_unverified": "Connection unverified. Check the adapter and device.",
+    "route_review": "Ready for review only. No control granted.",
+    "route_changed": "Connection changed. Review it again.",
+    "route_waiting": "Waiting for verified measurements.",
+    "route_bridge": "Feedback age {age} s · Budget age {budget} s · Limit {limit} s. {status} Verify the independent gateway separately.",
+    "route_onecta_heating_offset": "Onecta · Main zone in weather-dependent mode. DCM needs a separate offset reading in K from this device. ESPAltherma estimates and copies do not qualify. Without a verified route the 14 days cannot start. Advice remains available.",
+    "route_p1p2_heating_offset": "P1/P2 · Check the main heating offset and bridge budget. Pairing is possible while waiting for fresh data.",
+    "route_onecta_hot_water_boost": "Onecta · Check the tank and independent boost indication.",
+    "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Check the main heating target and separate °C reading. Automatic use requires a temporary RAM target.",
+    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Check the tank target and separate °C reading. Verify RAM-only operation."
   },
   "config": {
     "abort": {
@@ -681,19 +702,17 @@
     "step": {
       "native_pairing": {
         "title": "Alternative control routes",
-        "description": "Select the operation and control entity. DCM checks for a separate sensor on the same adapter. Pairing enables no control. Comfort Trim advice remains available. The 14 days start only with valid observations on a verified route.\n\nOnecta heating offset → feedback (age)\n{offsets}\n\n∅ No supported pair. ? Multiple matches. ⚠ Stale (>120 s), unavailable or untrusted. ✓ Fresh report only. ESPAltherma Auto provides telemetry, not Onecta feedback.",
+        "description": "Select an operation to check compatible controls. Pairing never enables control.\n\nOnecta heating offset → feedback (age)\n{offsets}\n\n∅ No supported pair. ? Multiple matches. ⚠ Stale (>120 s), unavailable or untrusted. ✓ Fresh report only. ESPAltherma Auto provides telemetry, not Onecta feedback.",
         "data": {
-          "route": "Operation",
-          "target": "Control entity"
+          "route": "Operation"
         },
         "data_description": {
-          "route": "Choose the exact operation the adapter supports.",
-          "target": "Select the entity that would receive the command."
+          "route": "Choose the exact operation the adapter supports."
         }
       },
       "native_pairing_confirm": {
         "title": "Confirm the physical connection",
-        "description": "Control: {target}. Feedback: {feedback}. Confirm only after checking that this adapter is connected to this installation and main zone (or its hot-water tank). Saving does not enable control. P1/P2 review: feedback age {feedback_age}s; budget age {budget_age}s (both must be at most 120s). Blockers: {blockers}. Independent gateway commissioning is still required.",
+        "description": "Control: {target}. Feedback: {feedback}. Confirm only after checking that this adapter is connected to this installation and main zone (or its hot-water tank). Saving does not enable control.\n\n{note}",
         "data": {
           "same_physical_pump": "I verified the same heat pump and zone or tank"
         },
@@ -1381,6 +1400,16 @@
       "emhass_disconnect": {
         "title": "Disconnect",
         "description": "Remove the connection, credentials and local reference history? The export sensor stays available."
+      },
+      "native_pairing_target": {
+        "title": "Alternative control routes",
+        "description": "{operation}\n\n{preview}\n\nSelect a matching control to review, or leave blank and submit to recheck. No equipment command is sent.",
+        "data": {
+          "target": "Control entity"
+        },
+        "data_description": {
+          "target": "Select the entity that would receive the command."
+        }
       }
     },
     "error": {
@@ -1395,7 +1424,19 @@
       "trim_limits": "Check the step sizes and make sure the minimum water temperature does not exceed the maximum.",
       "emhass_shared_failed": "Check HTTPS, meter and one saved heat pump topology. Enrich needs a learned model.",
       "emhass_mapping": "The current EMHASS plan does not match this setting.",
-      "emhass_failed": "Check the HTTPS address, token, EMHASS 0.20.0, dedicated meter and settings. Sync requires an isolated optimizer with load 0 and 30-minute slots."
+      "emhass_failed": "Check the HTTPS address, token, EMHASS 0.20.0, dedicated meter and settings. Sync requires an isolated optimizer with load 0 and 30-minute slots.",
+      "pair_missing": "No independent sensor. Keep advice or check another adapter.",
+      "pair_ambiguous": "Several sensors match. Check for duplicate devices.",
+      "pair_stale": "Report older than 120 s. Wait for a new device report.",
+      "pair_unavailable": "Reading unavailable. Check the adapter connection.",
+      "pair_untrusted": "Origin unverified. Wait for a direct device report.",
+      "pair_zone": "Check the main zone, operating mode or tank.",
+      "pair_owner": "Another installation owns this route. Review ownership before switching.",
+      "pair_budget": "Check the bridge write budget and reserve for return.",
+      "pair_mismatch": "Setting and report disagree. Check the device locally.",
+      "pair_unsupported": "Unsupported operation. Choose a different function.",
+      "pair_unverified": "Connection unverified. Check the adapter and device.",
+      "pair_changed": "Connection changed. Review it again."
     },
     "abort": {
       "native_pairing_expired": "The review expired or the entities changed. Start the review again.",
