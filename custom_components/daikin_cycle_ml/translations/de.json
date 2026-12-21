@@ -333,16 +333,14 @@
     "step": {
       "native_pairing": {
         "title": "Alternative Steuerungswege",
-        "description": "Wähle die Funktion, die Entität, die Änderungen erhalten würde, und ihren separaten Rückmeldesensor. Diese Prüfung sendet keine Befehle.",
+        "description": "Funktion und Stellglied auswählen. DCM sucht einen separaten Sensor am selben Adapter. Die Kopplung aktiviert keine Steuerung. Comfort Trim gibt weiterhin Empfehlungen. Die 14 Tage beginnen erst mit gültigen Beobachtungen über eine bestätigte Verbindung.\n\nOnecta-Heizkorrektur → Rückmeldung (Alter)\n{offsets}\n\n∅ Kein geeignetes Paar. ? Mehrere Treffer. ⚠ Veraltet (>120 s), nicht verfügbar oder unzuverlässig. ✓ Nur aktuelle Meldung. ESPAltherma Auto liefert Messwerte, keine Onecta-Rückmeldung.",
         "data": {
           "route": "Funktion",
-          "target": "Steuerentität",
-          "feedback": "Unabhängiger Rückmeldesensor"
+          "target": "Steuerentität"
         },
         "data_description": {
           "route": "Wähle genau die Funktion, die der Adapter unterstützt.",
-          "target": "Wähle die Entität, die den Befehl erhalten würde.",
-          "feedback": "Wähle eine separate Rückmeldung vom selben Adapter. Wähle nicht erneut die Steuerentität."
+          "target": "Wähle die Entität, die den Befehl erhalten würde."
         }
       },
       "native_pairing_confirm": {

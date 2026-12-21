@@ -681,16 +681,14 @@
     "step": {
       "native_pairing": {
         "title": "Alternative control routes",
-        "description": "Select the operation, the entity that would receive changes, and its separate feedback sensor. This review sends no commands.",
+        "description": "Select the operation and control entity. DCM checks for a separate sensor on the same adapter. Pairing enables no control. Comfort Trim advice remains available. The 14 days start only with valid observations on a verified route.\n\nOnecta heating offset → feedback (age)\n{offsets}\n\n∅ No supported pair. ? Multiple matches. ⚠ Stale (>120 s), unavailable or untrusted. ✓ Fresh report only. ESPAltherma Auto provides telemetry, not Onecta feedback.",
         "data": {
           "route": "Operation",
-          "target": "Control entity",
-          "feedback": "Independent feedback sensor"
+          "target": "Control entity"
         },
         "data_description": {
           "route": "Choose the exact operation the adapter supports.",
-          "target": "Select the entity that would receive the command.",
-          "feedback": "Select separate feedback from the same adapter. Do not select the control entity again."
+          "target": "Select the entity that would receive the command."
         }
       },
       "native_pairing_confirm": {

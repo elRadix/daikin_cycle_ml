@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Alternative control routes shows Onecta offset feedback age and availability before submission. Explicit offset targets remain pinned during fallback (#1461, #1463).
+- The optional P1/P2 gateway supports local key provisioning and signed challenges to an independent site supervisor. Equipment commissioning remains separate (#1462).
+
 - Native control can select an explicitly reviewed equivalent alternate adapter before enrollment when a preferred route lacks valid feedback or write reserve. Existing mandates, field pins and unresolved returns retain their original route; unsupported capabilities and non-RAM ESPAltherma targets are not substituted (#1463).
 
 - Native control can review the main-zone P1/P2 deviation and separate bridge write-budget devices when the selected heat-pump telemetry comes from another adapter. The route requires explicit physical pairing, verified registry identities, fresh independent feedback and existing commissioning evidence; no legacy automation gains write authority (#1461).

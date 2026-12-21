@@ -333,16 +333,14 @@
     "step": {
       "native_pairing": {
         "title": "Percorsi di controllo alternativi",
-        "description": "Scegli la funzione, l’entità di comando e il sensore di riscontro separato. Non vengono inviati comandi.",
+        "description": "Scegli funzione e comando. DCM cerca un sensore separato sullo stesso adattatore. L’abbinamento non attiva il controllo. I consigli Comfort Trim restano disponibili. I 14 giorni iniziano solo con osservazioni valide su un percorso verificato.\n\nCorrezione riscaldamento Onecta → riscontro (età)\n{offsets}\n\n∅ Nessuna coppia supportata. ? Più corrispondenze. ⚠ Dato vecchio (>120 s), non disponibile o inaffidabile. ✓ Solo dato recente. ESPAltherma Auto fornisce misure senza verificare Onecta.",
         "data": {
           "route": "Funzione",
-          "target": "Entità di comando",
-          "feedback": "Sensore di riscontro indipendente"
+          "target": "Entità di comando"
         },
         "data_description": {
           "route": "Scegli la funzione esatta supportata dall’adattatore.",
-          "target": "Seleziona l’entità che riceverebbe il comando.",
-          "feedback": "Seleziona un sensore di riscontro separato dello stesso adattatore, non l’entità di comando."
+          "target": "Seleziona l’entità che riceverebbe il comando."
         }
       },
       "native_pairing_confirm": {

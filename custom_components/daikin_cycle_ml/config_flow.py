@@ -1463,9 +1463,13 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         errors = {}
         if user_input is not None:
             backend, operation = user_input["route"].split("-", 1)
-            pick = {"backend": backend, "operation": operation,
-                    "target": user_input["target"], "feedback": user_input["feedback"]}
+            self._pairing_request = None
             try:
+                target = user_input["target"]
+                feedback = native_pairing.feedback_for(self.hass, backend, operation, target)
+                if user_input.get("feedback", feedback) != feedback:
+                    raise ValueError("feedback changed")
+                pick = {"backend": backend, "operation": operation, "target": target, "feedback": feedback}
                 view = await native_pairing.administer(
                     self.hass, self.config_entry, self.flow_id, {"action": "review", **pick},
                 )
@@ -1477,6 +1481,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 return await self.async_step_native_pairing_confirm()
         return self.async_show_form(
             step_id="native_pairing", errors=errors, last_step=False,
+            description_placeholders={"offsets": native_pairing.offset_preview(self.hass)},
             data_schema=vol.Schema({
                 vol.Required("route"): selector.SelectSelector(selector.SelectSelectorConfig(
                     translation_key="native_pairing_route", mode=selector.SelectSelectorMode.DROPDOWN,
@@ -1485,7 +1490,6 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 vol.Required("target"): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain=["number", "water_heater", "climate"]),
                 ),
-                vol.Required("feedback"): _ENTITY_SELECTOR,
             }),
         )
 

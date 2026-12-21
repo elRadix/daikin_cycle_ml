@@ -64,6 +64,50 @@ def _review(hass: HomeAssistant) -> Review:
     return cast(Review, hass.data[KEY])
 
 
+def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operation: str) -> list[str]:
+    """Only independent siblings with an operation-specific registry identity."""
+    platform, domain, role = _OPERATIONS[backend, operation]
+    scope = installation_entity_identity(hass, row.entity_id, platform)
+    if not scope or row.domain != domain:
+        return []
+    return [r.entity_id for r in er.async_entries_for_device(er.async_get(hass), scope[0])
+            if r.domain == "sensor" and installation_entity_identity(hass, r.entity_id, platform) == scope
+            and (native_p1p2.celsius_delta(hass, row.entity_id, r.entity_id) if backend == "p1p2" else
+                 r.unique_id == row.unique_id + "_feedback" or
+                 (role == "offset" and r.translation_key == "leaving_water_offset_feedback"))]
+
+
+def feedback_for(hass: HomeAssistant, backend: str, operation: str, target: str) -> str:
+    row = er.async_get(hass).async_get(target)
+    candidates = _candidates(hass, row, backend, operation) if row else []
+    require(len(candidates) == 1, "independent_feedback_required")
+    return candidates[0]
+
+
+def offset_preview(hass: HomeAssistant) -> str:
+    """Explain Onecta offset discovery before a user submits the Options form."""
+    now = time.time()
+    lines = []
+    for row in er.async_get(hass).entities.values():
+        if (row.platform != "daikin_onecta" or row.domain != "number"
+                or row.translation_key != "leaving_water_offset" or row.disabled_by):
+            continue
+        sensors = _candidates(hass, row, "onecta", "heating_offset")
+        label = "∅" if not sensors else "?"
+        if len(sensors) == 1:
+            sensor = sensors[0]
+            state = hass.states.get(sensor)
+            age = f"{now - state.last_reported.timestamp():.1f} s" if state else "—"
+            try:
+                fresh(hass, sensor, now)
+                status = "✓"
+            except Blocked:
+                status = "⚠"
+            label = f"{sensor} ({age}) {status}"
+        lines.append(f"- {row.entity_id} → {label}")
+    return "\n".join(sorted(lines)) or "∅"
+
+
 def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str]) -> dict[str, Any]:
     backend, operation = pick["backend"], pick["operation"]
     target, sensor = pick["target"], pick["feedback"]
@@ -103,20 +147,15 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str]) -> dict[str
             require(zone_offsets == [row] and len(modes) == 1
                     and _setpoint_of(fresh(hass, modes[0], now).state) == "weather_dependent", "unverified_main_zone")
             refs.append(identity(hass, modes[0]))
-            feedback = [r for r in siblings if r.domain == "sensor" and
-                        (r.unique_id == row.unique_id + "_feedback"
-                         or r.translation_key == "leaving_water_offset_feedback")]
         else:
             require([r for r in siblings if r.domain == "water_heater"] == [row], "ambiguous_tank")
-            feedback = [r for r in siblings if r.domain == "sensor" and r.unique_id == row.unique_id + "_feedback"]
     else:
         pattern = _ESP_LWT if operation == "heating_target" else _ESP_DHW
         candidates = [r for r in siblings if r.domain == "number" and pattern.search(r.entity_id)
                       and not any(word in (r.entity_id + " " + r.unique_id).lower()
                                   for word in ("additional", "zone_2", "zone2", "_add_"))]
         require(candidates == [row], "ambiguous_ram_target")
-        feedback = [r for r in siblings if r.domain == "sensor" and r.unique_id == row.unique_id + "_feedback"]
-    require(feedback == [readback], "independent_feedback_required")
+    require(_candidates(hass, row, backend, operation) == [sensor], "independent_feedback_required")
     # This proves that the requested adapter exposes a distinct live readback, not
     # that the adapter is wired to the same pump or that a subsequent write is safe.
     observe(hass, Route(backend, role, (target,), (sensor,), "", ""), now)

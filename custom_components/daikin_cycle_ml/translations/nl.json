@@ -333,16 +333,14 @@
     "step": {
       "native_pairing": {
         "title": "Alternatieve regelroutes",
-        "description": "Kies de functie, de bedieningsentiteit en de aparte sensor voor terugmelding. Deze controle verstuurt geen opdrachten.",
+        "description": "Kies de functie en regelentiteit. DCM zoekt een aparte sensor op dezelfde adapter. Koppelen activeert geen sturing. Comfort Trim blijft advies geven. De 14 dagen starten pas bij geldige waarnemingen via een geverifieerde route.\n\nOnecta verwarmingscorrectie → terugmelding (ouderdom)\n{offsets}\n\n∅ Geen ondersteund paar. ? Meerdere matches. ⚠ Verouderd (>120 s), niet beschikbaar of onbetrouwbaar. ✓ Alleen een recente melding. ESPAltherma Auto levert meetgegevens, geen Onecta-terugmelding.",
         "data": {
           "route": "Functie",
-          "target": "Bedieningsentiteit",
-          "feedback": "Onafhankelijke terugmeldsensor"
+          "target": "Bedieningsentiteit"
         },
         "data_description": {
           "route": "Kies de precieze functie die de adapter ondersteunt.",
-          "target": "Kies de entiteit die de opdracht zou ontvangen.",
-          "feedback": "Kies een aparte terugmeldsensor van dezelfde adapter. Kies niet opnieuw de bedieningsentiteit."
+          "target": "Kies de entiteit die de opdracht zou ontvangen."
         }
       },
       "native_pairing_confirm": {

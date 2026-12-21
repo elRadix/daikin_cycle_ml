@@ -186,7 +186,8 @@ def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy,
         return None
     prefs = dict(item.inputs)
     target, sensor = pair["target"], pair["feedback"]
-    require(prefs.get("control_entity", "") in ("", target), "ambiguous_target")
+    require(prefs.get("control_entity", "") in ("", target)
+            and prefs.get(role + "_entity", "") in ("", target), "ambiguous_target")
     require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"]
             and item.zone == "main" and prefs["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
     linked = [identity(hass, ref) for ref in sorted(getattr(coordinator.data, "source_entity_ids", ()) or ())]
@@ -232,6 +233,7 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
             prefs = dict(item.inputs)
             require(prefs.get("backend", "auto") in ("auto", "p1p2")
                     and prefs.get("method") in ("auto", "offset")
+                    and prefs.get("offset_entity", "") in ("", pair.target)
                     and prefs.get("control_entity", "") in ("", pair.target), "ambiguous_target")
             require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"]
                     and item.zone == "main" and prefs["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")

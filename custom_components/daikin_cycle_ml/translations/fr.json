@@ -333,16 +333,14 @@
         "step": {
       "native_pairing": {
         "title": "Autres voies de commande",
-        "description": "Choisissez la fonction, l’entité de commande et le capteur de retour distinct. Aucun ordre n’est envoyé.",
+        "description": "Choisissez la fonction et la commande. DCM cherche un capteur distinct sur le même adaptateur. L’association n’active aucune commande. Les conseils Comfort Trim restent disponibles. Les 14 jours commencent avec des observations valides sur une liaison vérifiée.\n\nDécalage chauffage Onecta → retour (âge)\n{offsets}\n\n∅ Aucune paire compatible. ? Plusieurs résultats. ⚠ Ancien (>120 s), indisponible ou non fiable. ✓ Retour récent uniquement. ESPAltherma Auto fournit des mesures sans valider Onecta.",
         "data": {
           "route": "Fonction",
-          "target": "Entité de commande",
-          "feedback": "Capteur de retour indépendant"
+          "target": "Entité de commande"
         },
         "data_description": {
           "route": "Choisissez la fonction exacte prise en charge par l’adaptateur.",
-          "target": "Sélectionnez l’entité qui recevrait la commande.",
-          "feedback": "Choisissez un capteur de retour distinct du même adaptateur, pas l’entité de commande."
+          "target": "Sélectionnez l’entité qui recevrait la commande."
         }
       },
       "native_pairing_confirm": {

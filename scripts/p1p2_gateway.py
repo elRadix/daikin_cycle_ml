@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -47,14 +48,14 @@ class OffsetGateway:
                 or scope.get("backend") != "p1p2" or scope.get("source") != "bus_receive"
                 or scope.get("role") != "offset" or scope.get("mode") not in ("ask", "act")
                 or len(scope.get("targets", [])) != 1 or len(scope.get("sensors", [])) != 1
-                or not scope.get("binding") or not topic.startswith("P1P2/R/")
-                or any(c in topic for c in ("+", "#"))):
+                or not scope.get("binding") or not re.fullmatch(r"P1P2/R/P1P2MQTT/[A-Za-z0-9_-]+", topic)):
             raise ValueError("a reviewed, single P1/P2 heating-offset scope is required")
         self.reporter, self.topic, self.timezone, self.authority = reporter, topic, timezone, authority
         self.binding = scope["binding"]
         self.budget: tuple[float, int] | None = None
         self.last_budget = 0.0
         self.last_offset = 0.0
+        self.last_report = 0.0
         self.connected = False
         self.counts: Counter[str] = Counter()
 
@@ -106,7 +107,9 @@ class OffsetGateway:
         if self.budget is None or not 0 <= now - self.budget[0] <= _MAX_AGE:
             self.counts["budget_missing_or_stale"] += 1
             return
-        facts = self.authority()
+        facts = await asyncio.to_thread(self.authority)
+        if not self.connected or self.budget is None:
+            return
         # Authority may be sampled synchronously by the provider. Validate
         # it against the clock after the callback, while rechecking all ages.
         now = time.time()
@@ -133,11 +136,18 @@ class OffsetGateway:
             self.counts["relay_failed"] += 1
             self.stop()  # No automatic retry of uncertain delivery or stale data.
             raise
+        if result is not None:
+            self.last_report = measured
         self.counts["reports_waiting" if result is None else "reports_received"] += 1
 
     def diagnostics(self) -> dict[str, Any]:
         """No raw packet, topic, scope identity, credential, or key exposure."""
         return dict(connected=self.connected, can_write=False,
+                    operation="heating_offset", backend="p1p2", zone="main",
+                    feature=self.reporter.scope["feature"], mode=self.reporter.scope["mode"],
+                    unsupported=["dhw_boost", "room_power", "quiet", "field_settings"],
+                    budget=None if self.budget is None else self.budget[1],
+                    report_age_s=None if not self.last_report else round(time.time() - self.last_report, 1),
                     budget_age_s=None if self.budget is None else round(time.time() - self.budget[0], 1),
                     offset_age_s=None if not self.last_offset else round(time.time() - self.last_offset, 1),
                     counts=dict(self.counts))

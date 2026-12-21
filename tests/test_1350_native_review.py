@@ -140,9 +140,14 @@ async def test_stop_after_manual_takeover(hass, tmp_path, monkeypatch, freezer, 
         def unreadable(_journal):
             raise sqlite3.OperationalError("locked")
         with monkeypatch.context() as patch:
-            # An unreadable journal opens no forward path; the review still runs.
+            # Unknown ownership must block both forward control and new consent tickets.
             patch.setattr(native_enrollment, "holding", unreadable)
-            assert await t.scan() == "awaiting_consent"
+            assert await t.scan() == "recovery_required"
+            assert "ticket" not in t.runtime.function_reviews[SUN] and not t.calls
+        assert await t.scan() == "awaiting_consent"
+        old_ticket = t.row["function"]["ticket"]
+        t.row = (await t.command("read_profiles"))["profiles"][SUN]
+        assert t.row["function"]["ticket"] != old_ticket
         await applied(t)
         # The signed report itself schedules a scan: the takeover is already journaled.
         assert await t.report([1]) == "recovery_required"

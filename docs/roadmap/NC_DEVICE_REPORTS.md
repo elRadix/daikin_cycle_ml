@@ -527,3 +527,40 @@ weaken the existing HA freshness requirement. Before a live installation,
 verify the exact bridge/topic and receive-path isolation, and establish the
 trusted local authority and HA feedback path. The current software tests
 use a synthetic broker and keys, not equipment or real authorization.
+
+### Local gateway provisioning for a reviewed main-zone offset
+
+The bundled provider `scripts.p1p2_site:gateway` is an alternative to writing
+a site factory. It requires an **independent local safety supervisor**.
+The MQTT bridge alone cannot establish exclusivity, permission, protection
+or verified return. Without that supervisor leave the relay disabled.
+No part of this procedure creates field evidence.
+
+1. On a dedicated Unix gateway install Python 3.13, aiohttp, cryptography
+   and paho-mqtt 2. Use a private directory owned by the service account.
+   Generate a separate Ed25519 key there, keeping its 32 raw private bytes
+   and the HA token in separate owner-only files. Pin only the public key
+   and reviewed scope in HA as described above. Keep the supervisor's
+   signing key separate from both HA and the gateway.
+2. Set `P1P2_SITE` to an owner-only JSON file. Provide the exact `scope`,
+   gateway `public_key` and distinct `authority_key` (raw public keys in hex),
+   `key_file`, `token_file`, `authority_socket` (absolute local paths),
+   verified `websocket` (wss with path /api/websocket), exact `bridge` suffix,
+   IANA `timezone` matching HA and bridge, and finite Unix `expires`.
+   Confirm the pump, zone, sensor, broker ACL, model and physical receive path
+   before setting `physical_review` to true. Use the same or earlier deadline
+   as the HA policy. The provider cannot change the HA pin.
+3. For each new received offset the supervisor receives a newline-terminated
+   JSON request with `binding` and a random `challenge` over a Unix stream.
+   Independently verify the binding and return both fields with the actual
+   measured Unix time in `measured` and literal booleans for `exclusive`,
+   `permitted`, `disinfection_clear`, `settled`, `release` and `rollback`.
+   Sign the exact JSON bytes prefixed by ASCII DCM-authority-v1 and one
+   zero byte. Return the hex Ed25519 signature, one space, the exact JSON
+   and a newline within one second and 4096 bytes. Never manufacture facts
+   from this request. Invalid responses stop the process.
+4. After the read-only preflight, use the service command above with
+   `--provider scripts.p1p2_site:gateway`. Verify the HA receipt path
+   independently. Stop the service and revoke the pin on any discrepancy.
+   Recheck the binding and perform a fresh physical review before restarting.
+   The subscriber has no MQTT publish or equipment control path.

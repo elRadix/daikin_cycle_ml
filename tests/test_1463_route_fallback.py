@@ -44,6 +44,12 @@ async def test_offset_fallback_before_enrollment_only(hass, freezer, monkeypatch
     alternative = select(hass, s, copy)
     assert alternative.backend == "onecta" and alternative.targets == (cloud["target"],)
     assert alternative.binding != primary.binding
+    assert select(hass, s, item(s, feature, offset_entity=s.target)) == primary
+    assert select(hass, s, item(s, feature, offset_entity=cloud["target"])) == alternative
+    with pytest.raises(Blocked, match="ambiguous_target"):
+        select(hass, s, item(s, feature, offset_entity="number.other_pump"))
+    with pytest.raises(Blocked, match="cycle_mismatch"):
+        select(hass, s, replace(copy, zone="additional"))
     options = route_options(hass, s.entry, s.cycle, copy, "scope", s.coordinator, set(), pinned=False)
     assert options == [dict(backend="p1p2", operation="offset", reason="not_ready"),
                        dict(backend="onecta", operation="offset", reason="")]
