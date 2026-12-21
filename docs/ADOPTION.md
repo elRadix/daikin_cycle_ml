@@ -90,8 +90,14 @@ without a timestamp is not used. No other history is reconstructed.
 
 ## Workflow
 
-`.github/workflows/adoption-analytics.yml` runs daily at 05:23 UTC and on
-demand (Actions -> Adoption analytics -> Run workflow). It runs only on main:
+`.github/workflows/adoption-analytics.yml` runs at 01:23, 05:23, 09:23,
+13:23, 17:23 and 21:23 UTC, and on demand (Actions -> Adoption analytics ->
+Run workflow). These checks allow for a late upstream daily snapshot; they
+do not mean Home Assistant publishes six times. History still keeps one
+snapshot per UTC day, keeping the earlier good reading if a later fetch fails.
+The dashboard shows the latest attempted and successful collections in UTC.
+These timestamps are not the upstream publication time.
+It runs only on main:
 GitHub schedules workflows from the default branch only. It collects,
 commits the data to `adoption-data` (three push attempts) and deploys the
 site to Pages only when explicitly enabled. It never tags, releases or writes to main or beta. All
@@ -127,6 +133,13 @@ only. Tests: `tests/test_1105_adoption_sources.py` and
 
 ## Maintenance and recovery
 
+- If the scheduled run is delayed or no run appears, check the Actions
+  history before using **Run workflow** to start a new run on main. A
+  successful data commit is not proof of publication: confirm the deploy
+  job and the last success time in the public dashboard.
+- The Pages deploy uses the artifact from its collect attempt; a whole-run
+  retry uses a new name. For a legacy run that already has two artifacts
+  named `github-pages`, start a new run rather than retrying the old one.
 - A failed run shows a red banner on the dashboard and a "stale" badge after
   three days without a trusted observation.
 - A stale `.lock` (older than an hour) is removed by the next run.

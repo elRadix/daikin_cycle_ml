@@ -236,6 +236,13 @@ written when missing. Created by data migration `v37`. **Kept forever.**
 | `reports_state` | Last period-reports build (days, periods, last final day) |
 | `data_migration_*` | One marker per data migration ([§5](#5-migrations)) |
 
+Daily runtime and energy keys, observed defrost starts and live cycle
+rollups use the configured Home Assistant calendar, including 23- and
+25-hour days. Existing daily keys are not migrated to a different
+calendar. When the configured and host day boundaries differ, the
+startup repair skips closed calendar days rather than guessing how to
+split legacy aggregates.
+
 ## 4. Retention and maintenance
 
 Daily at 03:00 (when `retention_enabled` is on, Configure → Advanced):

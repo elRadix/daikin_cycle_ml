@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Check Adoption Observatory sources every four hours while keeping one
+  history snapshot per UTC day. Show the latest attempt and successful
+  collection times on the dashboard (#1105, from main #1430).
+
 ### Fixed
 
 - Alternative control routes shows Onecta offset feedback age and availability before submission. Explicit offset targets remain pinned during fallback (#1461, #1463).
@@ -43,6 +49,13 @@ All notable changes to this project are documented here. The format is based on
   runs, not the whole day divided by them, and with the ESPAltherma firmware
   counter the heating / hot-water split adds up to the state (new
   `detected_s` keeps the detected total) (#1469).
+- Publish the Adoption Observatory on workflow retries without colliding
+  with a previous attempt's Pages artifact (#1105, from main #1430).
+- Preserve a freshly started defrost across the calendar upgrade when the
+  Home Assistant day rolls over before the host day (#1379, from main #1452).
+- The startup repair no longer re-rolls a closed day whose Home Assistant and
+  host-clock boundaries differ, so it cannot duplicate time already recorded
+  in a legacy host-clock summary (#1379, from main #1450).
 
 ## [2.0.0-beta.11] - 2026-12-20
 

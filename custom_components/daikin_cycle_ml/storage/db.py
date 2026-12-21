@@ -3465,8 +3465,20 @@ class CycleDB:
         rebuilt = 0
         local_today = _dt.date.fromisoformat(report_dates.local_day(time.time(), self.report_tz))
         for offset in range(int(days)):
-            day = (local_today - _dt.timedelta(days=offset)).isoformat()
+            date = local_today - _dt.timedelta(days=offset)
+            day = date.isoformat()
             try:
+                # #1450 (from main): do not re-roll a closed day on startup
+                # when the HA calendar and the host clock split it
+                # differently; its samples may already belong to a
+                # neighbouring legacy (host-clock) summary. Live rollups use
+                # the HA boundaries.
+                if offset and self.report_tz is not None and any(
+                    _dt.datetime.combine(d, _dt.time.min, tzinfo=self.report_tz).timestamp()
+                    != _dt.datetime.combine(d, _dt.time.min).timestamp()
+                    for d in (date, date + _dt.timedelta(days=1))
+                ):
+                    continue
                 await self.async_rollup_day(day)
                 rebuilt += 1
             except Exception:  # pragma: no cover - defensive

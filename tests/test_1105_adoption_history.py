@@ -221,6 +221,9 @@ def test_build_writes_outputs_and_a_deterministic_site(tmp_path):
     assert {"adoption/index.html", "adoption/app.js", "adoption/data/summary.json", "adoption/data/history.json",
             "adoption/data/tables/history.csv", "adoption/data/badges/installs.svg",
             "adoption/data/reports/2026-W51.md", ".nojekyll"} <= names
+    html = first[Path("adoption/index.html")].decode()
+    assert '<dd id="last-checked">Not available</dd>' in html
+    assert '<dd id="last-success">Not available</dd>' in html
     assert "index.html" not in names  # nothing at the site root: a Pages deploy must not claim it
     assert json.loads(first[Path("adoption/data/reports.json")]) == ["2026-W51"]
     assert "tok" not in "".join(v.decode(errors="ignore") for v in first.values())
@@ -333,6 +336,19 @@ def test_deploy_only_when_pages_uses_github_actions():
     assert deploy["if"] == "steps.pages.outputs.build_type == 'workflow'"
 
 
+def test_pages_artifact_depends_on_collector_attempt_not_deploy_attempt():
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "adoption-analytics.yml").read_text())
+    collect, deploy = wf["jobs"]["collect"], wf["jobs"]["deploy"]
+    upload = next(step for step in collect["steps"] if step.get("uses", "").startswith("actions/upload-pages-artifact@"))
+    publish = next(step for step in deploy["steps"] if step.get("uses", "").startswith("actions/deploy-pages@"))
+    # Whole-run retries share a run id but upload a different artifact.
+    assert upload["with"]["name"] == collect["outputs"]["pages_artifact"]
+    assert upload["with"]["name"] == "github-pages-${{ github.run_attempt }}"
+    # A deploy-only retry still needs the name from the successful collect job.
+    assert deploy["needs"] == "collect"
+    assert publish["with"]["artifact_name"] == "${{ needs.collect.outputs.pages_artifact }}"
+
+
 def test_release_only_observation_survives_repo_endpoint_failure(tmp_path):
     repo_url = f"{API}/repos/{REPO}"
     store, saved = run(tmp_path, gh=gh_routes(**{repo_url: http_error(repo_url, 503)}))
@@ -364,3 +380,18 @@ def test_pages_needs_explicit_adoption_opt_in():
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "adoption-analytics.yml").read_text())
     deploy = wf["jobs"]["deploy"]
     assert "vars.ADOPTION_PUBLISH_PAGES == 'true'" in deploy["if"]
+
+
+def test_adoption_checks_every_four_hours_off_the_hour():
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "adoption-analytics.yml").read_text())
+    # PyYAML follows YAML 1.1 and interprets the Actions key `on` as True.
+    assert wf[True]["schedule"] == [{"cron": "23 1,5,9,13,17,21 * * *"}]
+
+
+def test_six_adoption_checks_keep_one_snapshot_per_utc_day(tmp_path):
+    for hour in (1, 5, 9, 13, 17, 21):
+        store, saved = run(tmp_path, now=NOW.replace(hour=hour))
+    assert saved["first_retrieved_utc"] == "2026-12-19T01:23:00Z"
+    assert saved["retrieved_utc"] == "2026-12-19T21:23:00Z"
+    assert saved["revisions"] == 6
+    assert [s["date"] for s in store.snapshots() if s["provenance"] == "automated"] == ["2026-12-19"]
