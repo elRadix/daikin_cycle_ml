@@ -1508,8 +1508,10 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 try:
                     await native_pairing.administer(self.hass, self.config_entry, self.flow_id,
                         {"action": "confirm", **request, "same_physical_pump": True})
-                except (ValueError, KeyError, TypeError, OSError, OverflowError):
-                    return self.async_abort(reason="native_pairing_expired")
+                except (ValueError, KeyError, TypeError, OSError, OverflowError) as err:
+                    # #1464: a review that native control still depends on is not replaced.
+                    in_use = str(err) == "route_in_use"
+                    return self.async_abort(reason="native_pairing_in_use" if in_use else "native_pairing_expired")
                 self._pairing_request = None
                 self._pairing_diagnostic = {}
                 # Pairing lives in its private store; completing this options

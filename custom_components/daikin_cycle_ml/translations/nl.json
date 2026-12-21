@@ -1051,6 +1051,7 @@
     },
     "abort": {
       "native_pairing_expired": "De controle is verlopen of de entiteiten zijn gewijzigd. Start de controle opnieuw.",
+      "native_pairing_in_use": "Native regeling houdt via deze route nog een waarde vast of zet die terug, of er is een functie ingeschreven. Stop eerst de native regeling in Planning en regeling en wijzig daarna de controle.",
       "trim_unavailable": "Geen overeenkomende P1/P2-kopie beschikbaar. Bekijk de comfortcorrectie in Planner en controleer of de oorspronkelijke automatisering en de bridge nog beschikbaar en ongewijzigd zijn.",
       "trim_changed": "De kopie kon niet worden gecontroleerd of opgeslagen. Open de voorkeuren opnieuw en controleer de huidige instellingen.",
       "emhass_changed": "Instellingen gewijzigd · controleer verbinding"

@@ -1399,6 +1399,7 @@
     },
     "abort": {
       "native_pairing_expired": "The review expired or the entities changed. Start the review again.",
+      "native_pairing_in_use": "Native control still holds or returns a value through this route, or a function is enrolled. Stop native control in Planner & Control first, then change the review.",
       "trim_unavailable": "No matching P1/P2 copy is available. Review Comfort Trim in Planner and check that the original automation and bridge are still available and unchanged.",
       "trim_changed": "Could not verify or save this copy. Reopen the preferences and check the current settings.",
       "emhass_changed": "Settings changed · review connection"

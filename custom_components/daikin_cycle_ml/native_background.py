@@ -25,17 +25,18 @@ def feedback(runtime: NativeRuntime, backend: str, target: str, *, native: bool 
             from .native_pairing import reviewed_p1p2
 
             pair = reviewed_p1p2(runtime.hass, runtime.entry)
-            if pair is not None:
-                require(pair.target == target, "review_required")
+            # A review of another climate entity does not re-route an
+            # existing installation-scoped P1/P2 mandate (#1464).
+            if pair is not None and pair.target == target:
                 return pair.feedback
         return "sensor." + target.split(".", 1)[-1]
     if native and backend in ("onecta", "espaltherma_v2"):
         from .native_pairing import reviewed_alternate
 
         operation = "heating_target" if backend == "espaltherma_v2" else "heating_offset"
-        choice = reviewed_alternate(runtime.hass, runtime.entry, backend, operation)
-        if choice is not None:
-            require(choice["target"] == target, "review_required")
+        # Identity only: feedback freshness is checked where it is read (#1464).
+        choice = reviewed_alternate(runtime.hass, runtime.entry, backend, operation, live=False)
+        if choice is not None and choice["target"] == target:
             return str(choice["feedback"])
     registry = er.async_get(runtime.hass)
     dest = registry.async_get(target)

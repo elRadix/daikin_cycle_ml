@@ -1051,6 +1051,7 @@
         },
         "abort": {
       "native_pairing_expired": "La vérification a expiré ou les entités ont changé. Recommencez.",
+      "native_pairing_in_use": "Le pilotage natif maintient ou rétablit encore une valeur par cette voie, ou une fonction est inscrite. Arrêtez d'abord le pilotage natif dans Planification et pilotage, puis modifiez la vérification.",
             "trim_unavailable": "Aucune copie P1/P2 correspondante. Consultez le réglage de confort dans Planner et vérifiez que l’automatisation et la passerelle d’origine restent accessibles et inchangées.",
             "trim_changed": "Impossible de vérifier ou d’enregistrer cette copie. Rouvrez les préférences et vérifiez les réglages actuels.",
             "emhass_changed": "Paramètres modifiés · vérifier la connexion"

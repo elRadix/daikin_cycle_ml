@@ -108,7 +108,10 @@ def offset_preview(hass: HomeAssistant) -> str:
     return "\n".join(sorted(lines)) or "∅"
 
 
-def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str]) -> dict[str, Any]:
+def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bool = True) -> dict[str, Any]:
+    """Revalidate a review. live=False checks identity only: a slow-polling
+    cloud readback (Onecta) must not turn an unchanged route into a changed
+    one; the provider checks readback age on every read (#1464)."""
     backend, operation = pick["backend"], pick["operation"]
     target, sensor = pick["target"], pick["feedback"]
     rule = _OPERATIONS.get((backend, operation))
@@ -144,8 +147,9 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str]) -> dict[str
         zone_offsets = [r for r in siblings if r.domain == "number" and r.translation_key == "leaving_water_offset"]
         if role == "offset":
             modes = [r.entity_id for r in siblings if r.domain == "sensor" and r.translation_key == "setpointmode"]
-            require(zone_offsets == [row] and len(modes) == 1
-                    and _setpoint_of(fresh(hass, modes[0], now).state) == "weather_dependent", "unverified_main_zone")
+            require(zone_offsets == [row] and len(modes) == 1, "unverified_main_zone")
+            mode = fresh(hass, modes[0], now) if live else _trusted(hass, modes[0])
+            require(_setpoint_of(mode.state) == "weather_dependent", "unverified_main_zone")
             refs.append(identity(hass, modes[0]))
         else:
             require([r for r in siblings if r.domain == "water_heater"] == [row], "ambiguous_tank")
@@ -158,10 +162,17 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str]) -> dict[str
     require(_candidates(hass, row, backend, operation) == [sensor], "independent_feedback_required")
     # This proves that the requested adapter exposes a distinct live readback, not
     # that the adapter is wired to the same pump or that a subsequent write is safe.
-    observe(hass, Route(backend, role, (target,), (sensor,), "", ""), now)
+    if live:
+        observe(hass, Route(backend, role, (target,), (sensor,), "", ""), now)
     fingerprint = digest(encode([entry.entry_id, "main", origin, destination, operation, refs]))
     return {**pick, "zone": "main", "binding": fingerprint, "device": destination[0],
             "origin": list(origin), "status": "needs_physical_confirmation", "can_write": False}
+
+
+def _trusted(hass: HomeAssistant, entity: str) -> Any:
+    from .native_p1p2_receipts import trusted_state
+
+    return trusted_state(hass, entity)
 
 
 def _devices(choice: dict[str, Any]) -> set[str]:
@@ -195,7 +206,7 @@ def reviewed_p1p2(hass: HomeAssistant, entry: Any) -> native_p1p2.OffsetPair | N
 
 
 def reviewed_alternate(hass: HomeAssistant, entry: Any, backend: str,
-                       operation: str) -> dict[str, Any] | None:
+                       operation: str, *, live: bool = True) -> dict[str, Any] | None:
     """Revalidate an alternate review; a stored entity or matching value is not authority."""
     review = hass.data.get(KEY)
     if not isinstance(review, Review) or review.saved is None:
@@ -203,7 +214,7 @@ def reviewed_alternate(hass: HomeAssistant, entry: Any, backend: str,
     choice = review.saved.get(entry.entry_id, {}).get(f"{backend}:{operation}")
     if choice is None:
         return None
-    route = _snapshot(hass, entry, choice)
+    route = _snapshot(hass, entry, choice, live=live)
     require(choice["binding"] == route["binding"], "review_required")
     installations = {other.entry_id for other in hass.config_entries.async_entries(DOMAIN)}
     require(not any(_devices(route) & _devices(peer)
@@ -218,6 +229,22 @@ def readiness_controls(hass: HomeAssistant, entry: Any, controls: dict[str, Any]
     if pair is None:
         return controls
     return {**controls, "p1p2": {"lwt_offset": pair.target, "write_budget": pair.budget}}
+
+
+async def _in_use(entry: Any) -> bool:
+    """Native control still holds or returns a value, or a function is enrolled.
+
+    Conservative: any active obligation of the installation blocks removing or
+    replacing a review, because the return path re-resolves its route through
+    that review (#1464). Stop native control first, then edit the review.
+    """
+    runtime = getattr(getattr(getattr(entry, "runtime_data", None), "control", None), "native", None)
+    if runtime is None:
+        return False
+    if runtime.provider is not None or runtime.transfer is not None or runtime.reserved or runtime.live.field.pins:
+        return True
+    row = await runtime.journal.read()
+    return bool(row and (row.autonomy or row.command))
 
 
 async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[str, Any]) -> dict[str, Any]:
@@ -245,6 +272,8 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
             return {"routes": routes}
         key = request["backend"] + ":" + request["operation"]
         require((request["backend"], request["operation"]) in _OPERATIONS, "unsupported_operation")
+        if action in ("remove", "confirm") and key in saved:
+            require(not await _in_use(entry), "route_in_use")
         if action == "remove":
             saved.pop(key, None)
         else:

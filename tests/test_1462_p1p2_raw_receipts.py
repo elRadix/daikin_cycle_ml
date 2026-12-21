@@ -42,7 +42,9 @@ def test_independent_decoder_rejects_bad_envelopes_crc_and_ambiguous_time():
                   frame(stamp, offset=15)):
         assert receipts.decode(value, tz, stamp) is None
     assert receipts.decode(payload, tz, stamp+31) is None
-    assert receipts.decode(payload, tz, stamp-1) is None
+    # #1464: the bridge clock may lead HA by up to SKEW seconds (as the preflight allows), not more.
+    assert receipts.decode(payload, tz, stamp-receipts.SKEW) is not None
+    assert receipts.decode(payload, tz, stamp-receipts.SKEW-1) is None
     assert receipts.decode(payload.replace(payload[1:20], "2026-10-25 02:30:00"), ZoneInfo("Europe/Brussels"), stamp) is None
 
 
@@ -116,11 +118,13 @@ async def test_real_ha_raw_subscription_and_signed_gateway_cross_check(
         measured = await send()
         with pytest.raises(Blocked, match="p1p2_signed_receipt_mismatch"):
             ingest(runtime, SUN, sign(measured, 3, reserve=99), pins)
-        assert SUN not in runtime.live.field.samples
+        # #1464: refused, but a frame the two sides have not both seen yet is
+        # "not caught up", not a contradiction: the current sample stays.
+        assert runtime.live.field.samples[SUN].repeated
         measured = await send()
         with pytest.raises(Blocked, match="p1p2_signed_receipt_mismatch"):
             ingest(runtime, SUN, sign(measured-1, 4), pins)
-        assert SUN not in runtime.live.field.samples
+        assert runtime.live.field.samples[SUN].repeated   # #1464: same, for an offset frame
         # Decoded mismatch blocks even with new CRC-valid raw measurement.
         hass.states.async_set(s.budget, "99")
         with pytest.raises(Blocked, match="p1p2_receipt_disagrees"):
@@ -268,6 +272,7 @@ async def test_subscribe_failure_unavailable_retry_and_invalid_timezone(hass, mo
     await receipts.synchronize(runtime)
     assert first.closed and runtime.raw_p1p2 is not first
     monkeypatch.setattr(hass.config, "time_zone", "Invalid/Zone")
-    with pytest.raises(receipts.ZoneInfoNotFoundError):
-        await receipts.synchronize(runtime)
+    # #1464: a broken P1/P2 setup blocks only that route; the scan goes on.
+    await receipts.synchronize(runtime)
     assert runtime.raw_p1p2 is None and not hass.data[receipts.KEY]
+    assert runtime.raw_p1p2_blocker == "p1p2_review_invalid"

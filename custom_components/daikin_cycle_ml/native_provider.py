@@ -99,8 +99,9 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
         from .native_p1p2_receipts import observation, trusted_state
 
         pair = reviewed_p1p2(hass, runtime.entry)
-        if pair is not None:
-            require((target, sensor) == (pair.target, pair.feedback), "review_required")
+        # A review of another climate entity leaves an installation-scoped route alone (#1464).
+        if pair is not None and target == pair.target:
+            require(sensor == pair.feedback, "review_required")
             state = live_offset(hass, pair.target)
             require(observation(hass, pair.binding, pair.target, pair.feedback, pair.budget, time.time()),
                     "p1p2_receipt_unavailable")
@@ -115,9 +116,11 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
         from .native_pairing import reviewed_alternate
 
         absolute = backend == "espaltherma_v2"
-        alternate = reviewed_alternate(hass, runtime.entry, backend, "heating_target" if absolute else "heating_offset")
-        if alternate is not None:
-            require((target, sensor) == (alternate["target"], alternate["feedback"]), "review_required")
+        # Identity only: the readback age is checked on every read below (#1464).
+        alternate = reviewed_alternate(hass, runtime.entry, backend, "heating_target" if absolute else "heating_offset",
+                                       live=False)
+        if alternate is not None and target == alternate["target"]:
+            require(sensor == alternate["feedback"], "review_required")
             attrs = live(hass, target).attributes
             require((attrs.get("ram_only") is True and attrs.get("unit_of_measurement") == "°C") if absolute
                     else attrs.get("device_class") == "temperature_delta", "unsupported_route")

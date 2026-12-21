@@ -92,8 +92,11 @@ def resolve(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> Offs
             "p1p2_capability_unverified")
     refs = [identity(hass, ref) for ref in (target, feedback, budget)]
     require(all(refs), "unverified_reference")
-    source_refs = (settings.get("source_sensor"), (settings.get("p1p2_map") or {}).get("lw_setpoint"),
-                   *getattr(getattr(getattr(entry, "runtime_data", None), "data", None), "source_entity_ids", ()))
+    # Only configured identities. The coordinator rebuilds source_entity_ids
+    # on every tick (a briefly unavailable sensor drops out of it), so it
+    # would invalidate a confirmed review by itself; the routes still check
+    # every live source against the reviewed origin (#1464).
+    source_refs = (settings.get("source_sensor"), *sorted(str(v) for v in (settings.get("p1p2_map") or {}).values() if v))
     source_ids = [identity(hass, ref) for ref in source_refs if ref]
     fingerprint = digest(encode([entry.entry_id, "main", "p1p2", "offset", origin, destination,
                                  budget_scope, bridge, model, settings.get("source_type"), source_ids, refs]))

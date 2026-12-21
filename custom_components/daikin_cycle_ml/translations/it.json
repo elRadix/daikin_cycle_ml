@@ -1051,6 +1051,7 @@
     },
     "abort": {
       "native_pairing_expired": "La verifica è scaduta o le entità sono cambiate. Ripeti la verifica.",
+      "native_pairing_in_use": "Il controllo nativo mantiene o ripristina ancora un valore tramite questo percorso, oppure una funzione è iscritta. Ferma prima il controllo nativo in Pianificazione e controllo, poi modifica la verifica.",
       "trim_unavailable": "Nessuna copia P1/P2 corrispondente. Controlla la regolazione comfort in Planner e verifica che l’automazione originale e il bridge siano disponibili e invariati.",
       "trim_changed": "Impossibile verificare o salvare la copia. Riapri le preferenze e controlla le impostazioni attuali.",
       "emhass_changed": "Impostazioni cambiate · verifica connessione"

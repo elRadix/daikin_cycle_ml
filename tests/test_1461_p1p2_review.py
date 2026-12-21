@@ -102,8 +102,11 @@ async def test_confirmed_route_separate_budget_and_renamed_feedback(hass, freeze
     assert route.reviewed and route.budget == s.budget and route.sensors == (s.readback,)
     assert observe(hass, route, time.time())[0] == (0.0,)
     assert feedback(s.rt, "p1p2", s.target, native=True) == s.readback
-    with pytest.raises(Blocked, match="review_required"):
-        feedback(s.rt, "p1p2", "climate.foreign", native=True)
+    # #1464: a review of one climate does not re-route another one; the foreign
+    # entity gets the installation-scoped lookup, which resolve() then refuses.
+    assert feedback(s.rt, "p1p2", "climate.foreign", native=True) == "sensor.foreign"
+    with pytest.raises(Blocked):
+        trim_resolve(s.rt, "p1p2", "climate.foreign", "sensor.foreign", s.cycle, native=True)
     trim = trim_resolve(s.rt, "p1p2", s.target, s.readback, s.cycle, native=True)
     assert isinstance(trim, ReviewedRoute) and trim.budget.entity == s.budget
     assert trim_route(s.rt, s.cycle)[:2] == ("p1p2", s.target)

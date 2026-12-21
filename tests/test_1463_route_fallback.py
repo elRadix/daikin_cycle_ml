@@ -8,7 +8,7 @@ from custom_components.daikin_cycle_ml.engine.native_feature_inventory import Fe
 from custom_components.daikin_cycle_ml.native_pairing import administer
 from custom_components.daikin_cycle_ml.native_profiles import HOT, PRICE, SUN
 from custom_components.daikin_cycle_ml.native_provider import Blocked
-from custom_components.daikin_cycle_ml.native_routes import bind, route_options
+from custom_components.daikin_cycle_ml.native_routes import bind, route_options, route_reason
 from tests.test_1334_adapter_isolation import _device, _role
 from tests.test_1338_native_pairing import _choose, _onecta, _esp
 from tests.test_1461_p1p2_review import site, confirm, attach_receipts
@@ -65,10 +65,11 @@ async def test_offset_fallback_before_enrollment_only(hass, freezer, monkeypatch
     report(100)
     assert select(hass, s, copy, pinned=alternative.binding) == alternative
     assert select(hass, s, copy) == primary
-    # Stale/unknown alternate feedback fails closed, not back to primary under that mandate.
+    # Stale alternate feedback fails closed, not back to primary under that mandate.
+    # #1464: the mandate keeps its unchanged route; the stale readback blocks it.
     freezer.tick(121)
-    with pytest.raises(Blocked, match="binding_changed"):
-        select(hass, s, copy, pinned=alternative.binding)
+    assert select(hass, s, copy, pinned=alternative.binding) == alternative
+    assert route_reason(hass, alternative, copy) == "untrusted_feedback"
     hass.states.async_set(mode, "weather_dependent")
     hass.states.async_set(cloud["feedback"], "1", {"unit_of_measurement": "K"})
     assert select(hass, s, copy).backend == "onecta"

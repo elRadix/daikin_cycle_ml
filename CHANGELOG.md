@@ -16,6 +16,24 @@ All notable changes to this project are documented here. The format is based on
 
 - Reviewed P1/P2 offset routes now cross-check live raw receive and bridge-budget receipts against independently signed gateway reports and decoded Home Assistant values, rejecting stale, replayed and conflicting messages without refreshing entity timestamps artificially (#1462).
 
+- A P1/P2 review no longer disturbs other native control (#1464, #1057):
+  - A broken review (disabled budget entity, changed model, invalid time
+    zone) blocks only the P1/P2 route. The rest of the scan, and the return
+    of commands already running, continue.
+  - The review fingerprint uses configured identities only. A sensor that is
+    briefly unavailable no longer invalidates the review.
+  - Functions set to another backend, method or entity keep their own route,
+    and an existing mandate keeps its original route after a review is added.
+  - A pinned Onecta alternate whose readback is only stale stays the same
+    route; the stale readback blocks it instead of reading as
+    `binding_changed`.
+  - The comfort-trim route is re-resolved the way it was chosen.
+  - A bridge clock up to 2 s ahead of Home Assistant is accepted, as in the
+    preflight. A signed report one frame behind HA's receipt is refused
+    without dropping the current sample.
+  - A review cannot be removed or replaced while native control holds or
+    returns a value, or a function is enrolled.
+
 ## [2.0.0-beta.11] - 2026-12-20
 
 ### Added

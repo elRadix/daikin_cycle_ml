@@ -18,6 +18,7 @@ from .native_execution import FEATURE
 from .native_field import Authority, Report
 from .native_journal import digest, encode
 from .native_ownership import isolate
+from .native_p1p2_receipts import SKEW
 from .native_provider import Blocked, require
 from .native_routes import Route, observe, raw_observation
 
@@ -152,6 +153,15 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
     require(encode(packet["channel"]) == encode(channel), "wrong_channel")
     sequence = packet["sequence"]
     require(type(sequence) is int and sequence > field.high.get(name, 0), "replayed_report")
+    # The gateway and HA's receiver see the same bus frames at slightly
+    # different moments. A signed packet that names a different offset or
+    # budget frame than HA's latest receipt is "not caught up yet", not a
+    # contradiction: refuse it without invalidating the current sample, as
+    # the gateway itself does (#1464).
+    if (receipt := raw_observation(runtime.hass, route, time.time())) is not None:
+        require(packet.get("measured") == receipt.offset.measured and observed == receipt.offset.measured
+                and type(packet.get("reserve")) is int and packet["reserve"] == receipt.budget.value,
+                "p1p2_signed_receipt_mismatch")
     # A newer authenticated contradiction must invalidate the previous authorization.
     try:
         # A mode command cannot encode a temperature. Only a fresh, signed
@@ -179,13 +189,9 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
                 and packet["cached"] is False and all(type(packet[k]) is bool for k in FLAGS),
                 "invalid_report")
         measured = packet["measured"]
-        require(type(measured) in (float, int) and 0 <= time.time()-measured <= 120
+        require(type(measured) in (float, int) and -SKEW <= time.time()-measured <= 120
                 and measured > field.measured.get(name, 0), "stale_measurement")
         field.measured[name] = measured
-        if (receipt := raw_observation(runtime.hass, route, time.time())) is not None:
-            require(measured == receipt.offset.measured and observed == receipt.offset.measured
-                    and type(packet["reserve"]) is int and packet["reserve"] == receipt.budget.value,
-                    "p1p2_signed_receipt_mismatch")
         require(type(pin["expires"]) in (int, float) and type(pin["reserve"]) is int
                 and type(packet["reserve"]) is int and type(packet["last_sync"]) in (int, float)
                 and 0 <= packet["last_sync"] <= measured and isinstance(packet["curve_request"], str)

@@ -48,7 +48,7 @@ def observe(journal: Journal, binding: str, now: float, stamp: float, error: flo
         return max(0, int((data["last"]-data["since"])//86400)), data["scored"]
 
 
-def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | None = None,
+def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | tuple[str, str, str] | None = None,
           minimum: int = 20) -> tuple[str, str, str]:
     """Choose a reviewed alternate only when commissioning a new, idle trim route."""
     from .native_pairing import reviewed_alternate, reviewed_p1p2
@@ -60,7 +60,28 @@ def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | None = None,
         return backend, target, digest(repr(bound))
 
     if pinned:
-        return bound_route(*pinned)
+        kept_backend, kept_target = pinned[0], pinned[1]
+        fingerprint = pinned[2] if len(pinned) == 3 else ""
+        # A route chosen as installation-scoped (native=False) must be
+        # re-resolved the same way, or a review that became fresh in the
+        # meantime yields another fingerprint (#1464). Try the reviewed
+        # resolution first, then the installation-scoped one, and keep the
+        # one that reproduces the recorded fingerprint.
+        first: tuple[str, str, str] | None = None
+        failure: Blocked | None = None
+        for native in (True, False):
+            try:
+                found = bound_route(kept_backend, kept_target, native=native)
+            except Blocked as error:
+                failure = failure or error
+                continue
+            if not fingerprint or found[2] == fingerprint:
+                return found
+            first = first or found
+        if first is not None:
+            return first  # the caller reports binding_changed
+        assert failure
+        raise failure
     pair = reviewed_p1p2(runtime.hass, runtime.entry)
     if pair is not None:
         if not diagnostic(runtime.hass, pair)["blockers"]:
@@ -124,7 +145,7 @@ def exclusive(runtime: Any, cycle: Any, data: dict[str, Any], sensor: str = "") 
             and not any(i["enabled"] and (entry in (i["source_entry_id"], i["entry_id"])
                         or data["target"] in i["targets"]) for i in discover_instances(runtime.hass).values()),
             "competing_or_unknown_owner")
-    require(route(runtime, cycle, pinned=(data["inputs"]["backend"], data["target"]))
+    require(route(runtime, cycle, pinned=(data["inputs"]["backend"], data["target"], data["route"]))
             == (data["inputs"]["backend"], data["target"], data["route"]),
             "binding_changed")
 
@@ -144,11 +165,11 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     if profile["source"] != "native" or profile["effective"] != "advise":
         return row
     prefs = profile["values"]
-    pinned = None
+    pinned: tuple[str, str, str] | None = None
     if row and row.native and (row.autonomy or row.command or runtime.provider or runtime.transfer
                                or FEATURE in runtime.live.field.pins or FEATURE in runtime.live.field.sources):
         prior = json.loads(row.original)
-        pinned = prior["inputs"]["backend"], prior["target"]
+        pinned = prior["inputs"]["backend"], prior["target"], prior.get("route", "")
     backend, target, fingerprint = route(runtime, cycle, pinned=pinned, minimum=int(prefs.get("min_write_budget", 20)))
     absolute = backend == "espaltherma_v2"
     inputs = dict(prefs, backend=backend, run_mode=profile["mode"], dcm_sensor=cycle.entity_id,

@@ -22,6 +22,7 @@ from scripts.p1p2_preflight import classify
 
 _FEATURES = frozenset({"damped_lwt_comfort_trim", "solar_boost", "cheap_hours_preheat"})
 _MAX_AGE = 30
+_SKEW = 2  # same bridge clock lead as the preflight and Home Assistant (#1464)
 
 
 @dataclass(frozen=True)
@@ -86,7 +87,7 @@ class OffsetGateway:
             return  # unrelated legitimate traffic is frequent; it is not an offset or budget
         now = time.time()
         measured = observation.measured
-        if measured is None or not 0 <= now - measured <= _MAX_AGE:
+        if measured is None or not -_SKEW <= now - measured <= _MAX_AGE:
             self.counts["unusable_measurement"] += 1
             return
         assert observation.value is not None
@@ -104,7 +105,7 @@ class OffsetGateway:
             self.counts["replayed_offset"] += 1
             return
         self.last_offset = measured
-        if self.budget is None or not 0 <= now - self.budget[0] <= _MAX_AGE:
+        if self.budget is None or not -_SKEW <= now - self.budget[0] <= _MAX_AGE:
             self.counts["budget_missing_or_stale"] += 1
             return
         facts = await asyncio.to_thread(self.authority)
@@ -113,7 +114,7 @@ class OffsetGateway:
         # Authority may be sampled synchronously by the provider. Validate
         # it against the clock after the callback, while rechecking all ages.
         now = time.time()
-        if not 0 <= now - measured <= _MAX_AGE or not 0 <= now - self.budget[0] <= _MAX_AGE:
+        if not -_SKEW <= now - measured <= _MAX_AGE or not -_SKEW <= now - self.budget[0] <= _MAX_AGE:
             self.counts["unusable_measurement"] += 1
             return
         if (not isinstance(facts, AuthorityEvidence) or facts.binding != self.binding

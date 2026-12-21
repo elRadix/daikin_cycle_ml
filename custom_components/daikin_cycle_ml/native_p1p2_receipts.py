@@ -25,6 +25,10 @@ from .native_provider import Blocked, require
 
 KEY = "daikin_cycle_ml.native_p1p2_receipts"
 TTL = 30
+# The bridge stamps frames with its own clock. Accept the same small lead
+# over the HA clock as scripts/p1p2_preflight.py; a larger lead is a clock
+# fault and never qualifies (#1464).
+SKEW = 2
 _FRAME = re.compile(
     r"R ?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+"
     r"(?:(T)\s+\d+\.\d+:\s*|(P)\s+)([0-9A-Fa-f]+)\s*\Z"
@@ -59,7 +63,7 @@ def decode(payload: str, timezone: ZoneInfo, now: float) -> tuple[str, Receipt] 
         if len(candidates) != 1:
             return None
         measured = candidates.pop()
-        if not 0 <= now - measured <= TTL:
+        if not -SKEW <= now - measured <= TTL:
             return None
         frame = bytes.fromhex(match[4])
     except (ValueError, OverflowError):
@@ -161,7 +165,7 @@ class Receiver:
                 and reviewed_p1p2(self.runtime.hass, self.runtime.entry) == self.pair,
                 "p1p2_receipt_unavailable")
         offset, budget = self.receipts.get("offset"), self.receipts.get("budget")
-        require(offset and budget and all(0 <= now-r.measured <= TTL for r in (offset, budget)),
+        require(offset and budget and all(-SKEW <= now-r.measured <= TTL for r in (offset, budget)),
                 "p1p2_receipt_stale")
         assert offset and budget
         hass = self.runtime.hass
@@ -213,13 +217,19 @@ async def synchronize(runtime: Any) -> None:
     hass = runtime.hass
     try:
         pair = reviewed_p1p2(hass, runtime.entry)
-        if pair is None:
-            close(runtime)
-            return
-        timezone = ZoneInfo(hass.config.time_zone)
-    except (Blocked, ZoneInfoNotFoundError, ValueError):
+        timezone = ZoneInfo(hass.config.time_zone) if pair is not None else None
+    except (ZoneInfoNotFoundError, ValueError, KeyError, TypeError) as error:
+        # A broken P1/P2 review blocks only the P1/P2 route: without a
+        # receiver its observation stays unavailable, and every caller of
+        # reviewed_p1p2 meets the same blocker. The rest of the scan, and the
+        # return of commands already running elsewhere, must go on (#1464).
         close(runtime)
-        raise
+        runtime.raw_p1p2_blocker = str(error) if isinstance(error, Blocked) else "p1p2_review_invalid"
+        return
+    runtime.raw_p1p2_blocker = ""
+    if pair is None or timezone is None:
+        close(runtime)
+        return
     old = getattr(runtime, "raw_p1p2", None)
     if (old is not None and old.pair == pair and old.timezone == timezone and old.unsub
             and old.transport is hass.data.get(DATA_MQTT)):

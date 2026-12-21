@@ -120,15 +120,25 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     try:
         primary = _bind(hass, entry, cycle, item, scope, coordinator, local)
     except Blocked as error:
+        if pinned and (direct := _direct(hass, entry, cycle, item, scope, coordinator, local, pinned)):
+            return direct  # a broken P1/P2 review never moves an existing mandate (#1464)
         # Only missing/unsupported routes may be replaced; ownership and source failures are not bypassed.
         if str(error) not in _FALLBACK_ERRORS:
             raise
         failure = error
     if primary and (primary.binding == pinned or (not pinned and available(hass, primary, item))):
         return primary
+    if pinned and primary is not None and primary.reviewed:
+        # A mandate issued before the P1/P2 review keeps its original
+        # installation-scoped route; the review must not re-route it (#1464).
+        if direct := _direct(hass, entry, cycle, item, scope, coordinator, local, pinned):
+            return direct
     for backend, operation, role in alternate_choices(item):
         try:
-            alternate = _alternate(hass, entry, cycle, item, scope, coordinator, backend, operation, role)
+            # A pinned mandate needs the same route, not a fresh readback:
+            # a stale Onecta poll must not read as binding_changed (#1464).
+            alternate = _alternate(hass, entry, cycle, item, scope, coordinator, backend, operation, role,
+                                   live=not pinned)
         except Blocked:
             continue
         if alternate and (alternate.binding == pinned or (not pinned and available(hass, alternate, item))):
@@ -138,6 +148,16 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
         return primary  # expose the actual blocker; never erase the original discovery
     assert failure
     raise failure
+
+
+def _direct(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
+            coordinator: Any, local: set[str], pinned: str) -> Route | None:
+    """The installation-scoped route, only when it is exactly the pinned one."""
+    try:
+        direct = _bind(hass, entry, cycle, item, scope, coordinator, local, reviewed=False)
+    except Blocked:
+        return None
+    return direct if direct.binding == pinned else None
 
 
 def alternate_choices(item: FeatureCopy) -> tuple[tuple[str, str, str], ...]:
@@ -179,10 +199,10 @@ def route_options(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCo
 
 
 def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
-               coordinator: Any, backend: str, operation: str, role: str) -> Route | None:
+               coordinator: Any, backend: str, operation: str, role: str, *, live: bool = True) -> Route | None:
     from .native_pairing import reviewed_alternate
 
-    pair = reviewed_alternate(hass, entry, backend, operation)
+    pair = reviewed_alternate(hass, entry, backend, operation, live=live)
     if pair is None:
         return None
     prefs = dict(item.inputs)
@@ -223,19 +243,19 @@ def available(hass: HomeAssistant, route: Route, item: FeatureCopy) -> bool:
 
 
 def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
-          coordinator: Any, local: set[str]) -> Route:
+          coordinator: Any, local: set[str], *, reviewed: bool = True) -> Route:
     # Only independently configured native heating-offset functions may
     # use a confirmed alternative. Never broaden imported blueprint controls.
     if item.instance.startswith("native.") and item.feature in (SUN, PRICE):
         from .native_pairing import reviewed_p1p2
 
-        pair = reviewed_p1p2(hass, entry)
-        if pair is not None:
-            prefs = dict(item.inputs)
-            require(prefs.get("backend", "auto") in ("auto", "p1p2")
-                    and prefs.get("method") in ("auto", "offset")
-                    and prefs.get("offset_entity", "") in ("", pair.target)
-                    and prefs.get("control_entity", "") in ("", pair.target), "ambiguous_target")
+        prefs = dict(item.inputs)
+        # A review only adds a candidate. A function configured for another
+        # backend, method or entity keeps its own route (#1464).
+        wanted = reviewed and prefs.get("backend", "auto") in ("auto", "p1p2") and prefs.get("method") in ("auto", "offset")
+        pair = reviewed_p1p2(hass, entry) if wanted else None
+        if pair is not None and (prefs.get("offset_entity", "") in ("", pair.target)
+                                 and prefs.get("control_entity", "") in ("", pair.target)):
             require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"]
                     and item.zone == "main" and prefs["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
             sources = getattr(coordinator.data, "source_entity_ids", ()) or ()
