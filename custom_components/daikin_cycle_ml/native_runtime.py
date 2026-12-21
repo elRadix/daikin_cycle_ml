@@ -446,7 +446,7 @@ class NativeRuntime:
                     if await native_standalone.prepare(self, cycle, rows[FEATURE], None, status):
                         self.dirty = True
                 except Blocked as error:
-                    status["commissioning"] = {"state": "blocked", "reason": str(error)}
+                    status["commissioning"] = native_background.blocked_check(error)
             manual = self.function_ports.copy()
             ports = manual.copy()
             errors = self.live.review(self, cycle, archive, rows, {i.instance for i in items}, ports)

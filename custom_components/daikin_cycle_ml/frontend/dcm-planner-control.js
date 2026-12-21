@@ -321,6 +321,8 @@
     .pc-setup-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
     .pc-setup-box{border:1px solid var(--divider-color,#dce7ef);border-radius:13px;padding:13px;min-width:0}
     .pc-hero a:not(.pc-action){color:var(--primary-color,#057bac);text-decoration:underline}
+    .pc-health [data-trim-advice]{border-bottom:1px solid var(--divider-color,#aaa);padding-bottom:8px;margin-bottom:10px}
+    .pc-health [data-trim-advice] h4{font-size:1.13em}
     .pc-health input{vertical-align:middle;accent-color:var(--primary-color,#057bac)}
     .pc-health dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin:6px 0}
     .pc-health dt{font-size:.87em;color:var(--secondary-text-color);line-height:1.45}
@@ -442,7 +444,7 @@
   const routes = {
     "en": {
       "no_control": "No compatible control found. Check the adapter and operation.",
-      "missing": "No independent sensor. Keep advice or check another adapter.",
+      "missing": "No independent sensor. Continue with advice or check another adapter.",
       "ambiguous": "Several sensors match. Check for duplicate devices.",
       "stale": "Report older than 120 s. Wait for a new device report.",
       "unavailable": "Reading unavailable. Check the adapter connection.",
@@ -475,6 +477,10 @@
       "heating": "Building · heating days",
       "observation": "Comfort Trim observation",
       "waiting_period": "Waiting for a verified connection. The 14 days begin with valid heating observations.",
+      "adviceOnly": "Advice only",
+      "keepAdvice": "DCM makes no adjustments. Keep using advice while you check connections.",
+      "onectaOffset": "Onecta needs a separate offset sensor. Leave the field empty if only a number appears. ESPAltherma cannot verify this offset.",
+      "noHistory": "No observation history available.",
       "age": "Report age",
       "compare": "The report is too old or differs from the setting. Wait for a new reading and compare both values.",
       "not_started": "Not started. Valid heating observations need a verified connection.",
@@ -538,6 +544,10 @@
       "heating": "Gebouw · verwarmingsdagen",
       "observation": "Observatie Comfort Trim",
       "waiting_period": "Wacht op een bevestigde verbinding. De 14 dagen starten bij geldige verwarmingsmetingen.",
+      "adviceOnly": "Alleen advies",
+      "keepAdvice": "DCM voert geen aanpassingen uit. Gebruik advies terwijl je de verbindingen controleert.",
+      "onectaOffset": "Onecta vereist een aparte offsetsensor. Laat het veld leeg als je alleen een getal ziet. ESPAltherma kan deze offset niet bevestigen.",
+      "noHistory": "Geen observatiegeschiedenis beschikbaar.",
       "age": "Leeftijd meting",
       "compare": "De meting is te oud of wijkt af van de instelling. Wacht op een nieuwe meting en vergelijk beide waarden.",
       "not_started": "Niet gestart. Geldige verwarmingsmetingen vereisen een bevestigde verbinding.",
@@ -601,6 +611,10 @@
       "heating": "Bâtiment · jours de chauffe",
       "observation": "Observation Comfort Trim",
       "waiting_period": "En attente d’une liaison vérifiée. Les 14 jours commencent avec des mesures de chauffage valides.",
+      "adviceOnly": "Conseils uniquement",
+      "keepAdvice": "DCM ne modifie aucun réglage. Gardez les conseils et vérifiez les connexions.",
+      "onectaOffset": "Onecta exige un capteur de décalage distinct. Si seul un nombre apparaît, laissez le champ vide. ESPAltherma ne peut pas confirmer ce décalage.",
+      "noHistory": "Historique d’observation indisponible.",
       "age": "Âge du relevé",
       "compare": "Le relevé est trop ancien ou diffère de la consigne. Attendez une nouvelle mesure et comparez les deux valeurs.",
       "not_started": "Non démarrée. Il faut une liaison vérifiée et des mesures de chauffage valides.",
@@ -664,6 +678,10 @@
       "heating": "Edificio · giorni di riscaldamento",
       "observation": "Osservazione Comfort Trim",
       "waiting_period": "In attesa di un collegamento verificato. I 14 giorni iniziano con misure valide in riscaldamento.",
+      "adviceOnly": "Solo consigli",
+      "keepAdvice": "DCM non modifica le impostazioni. Continua con i consigli e controlla i collegamenti.",
+      "onectaOffset": "Onecta richiede un sensore di offset separato. Se vedi solo un numero, lascia il campo vuoto. ESPAltherma non può verificare questo offset.",
+      "noHistory": "Cronologia delle osservazioni non disponibile.",
       "age": "Età della lettura",
       "compare": "La lettura è troppo vecchia o diversa dal valore impostato. Attendi una nuova lettura e confronta i valori.",
       "not_started": "Non avviata. Servono un collegamento verificato e misure valide in riscaldamento.",
@@ -727,6 +745,10 @@
       "heating": "Gebäude · Heiztage",
       "observation": "Comfort Trim beobachten",
       "waiting_period": "Warte auf geprüfte Verbindung. Die 14 Tage beginnen mit gültigen Heizmessungen.",
+      "adviceOnly": "Nur Beratung",
+      "keepAdvice": "DCM nimmt keine Änderungen vor. Nutze weiter die Beratung und prüfe die Verbindungen.",
+      "onectaOffset": "Onecta braucht einen eigenen Offset-Sensor. Erscheint nur eine Zahl, lass das Feld leer. ESPAltherma kann diesen Offset nicht bestätigen.",
+      "noHistory": "Kein Beobachtungsverlauf verfügbar.",
       "age": "Alter der Meldung",
       "compare": "Die Meldung ist zu alt oder weicht vom Sollwert ab. Warte auf eine neue Meldung und vergleiche beide Werte.",
       "not_started": "Noch nicht gestartet. Geprüfte Verbindung und gültige Heizdaten erforderlich.",
@@ -1030,6 +1052,11 @@
     return Number.isFinite(age) && age >= 0 && elapsed >= 0 && elapsed < 30 ? Math.floor(age + elapsed) : null;
   }
 
+  function feedbackProblem(check) {
+    return check?.state === "blocked"
+      && ["missing_or_ambiguous_feedback","independent_feedback_required"].includes(check.reason);
+  }
+
   function background(m, check) {
     const words = detailText[m.lang] || detailText.en;
     const t = commissioning[m.lang] || commissioning.en, esc = P.model.esc;
@@ -1038,7 +1065,11 @@
     const reason = check.reason;
     const hint = routes[m.lang] || routes.en;
     let text = t[phase];
-    if (phase === "blocked") text += ". " + explain(m,reason);
+    if (phase === "blocked") {
+      const match = feedbackProblem(check) && ["missing","ambiguous"].includes(check.feedback_status);
+      text += ". " + (match ? hint[check.feedback_status] : explain(m,reason));
+      if (feedbackProblem(check) && check.backend === "onecta") text += " " + hint.onectaOffset;
+    }
     const pc = m.pc;
     const button = (action, label) => `<button class="pc-action pc-action-primary" data-pc-native="${action}"`
       + ` data-revision="${esc(check.ticket || "")}"${pc.pendingNative ? " disabled" : ""}>${esc(label)}</button>`;
@@ -1211,16 +1242,21 @@
     const summary = row("monitor", live ? h.active : h.unknown)
       + row("advice",advice ? t.mode.enabled : h.unknown)
       + row("control", mode === "advise" ? t.mode.off : t.mode[mode] || h.unknown);
-    const missing = ["missing_or_ambiguous_feedback","independent_feedback_required"].includes(state.check?.reason);
+    const missing = feedbackProblem(state.check);
+    const trimAdvice = missing && !recovery && !state.check.enrolled && state.mode === "off"
+      && get(state.functions,TRIM) === "advise";
+    const owner = (nativeText[m.lang] || nativeText.en).sourceUnknown;
+    const headline = trimAdvice ? `<div data-trim-advice><h4>Comfort Trim · ${esc(h.adviceOnly)}</h4>
+      <p><b>${esc(owner)}.</b> ${esc(h.keepAdvice)}</p></div>` : "";
     const progress = !p ? (missing && !state.check?.enrolled
-      ? `<p>${esc(h.observation)} · ${esc(h.waiting_period)}</p>` : "") : `<details data-pc-disclosure="learning"${(m.controlOpen?.has("learning") || (advanced(m) && !m.controlClosed?.has("learning"))) ? " open" : ""}>
+      ? `<p>${esc(h.observation)} · ${esc(h.noHistory)} ${esc(h.waiting_period)}</p>` : "") : `<details data-pc-disclosure="learning"${(m.controlOpen?.has("learning") || (advanced(m) && !m.controlClosed?.has("learning"))) ? " open" : ""}>
       <summary>${esc(h.observation)} · ${esc(count(gate.advise_days,gate.need_days))}</summary>
       <p>${esc(!p.last ? h.not_started : gate.advise_days >= gate.need_days ? h.complete : p.collecting ? h.collecting : h.paused)}</p>
       ${["gap","scope"].includes(p.reset) ? `<p>${esc(h[p.reset])}</p>` : ""}
       <dl>${row("history",count(p.history,p.history_need))}${row("heating",count(p.heating,p.heating_need)+" · "+yes(p.model))}
         ${row("since",date(p.since))}${row("last",date(p.last))}${row("score",yes(p.scored))}${row("backtest",yes(p.backtest))}</dl>
       <p>${esc(h.permission)}</p></details>`;
-    return `<section class="pc-setup-box pc-health" data-pc-health><h4>${esc(h.health)}</h4><dl>${summary}</dl>
+    return `<section class="pc-setup-box pc-health" data-pc-health>${headline}<h4>${esc(h.health)}</h4><dl>${summary}</dl>
       ${recovery ? `<p role="status"><b>${esc(h.recovery)}</b></p>` : ""}${progress}${preference}</section>`;
   }
 

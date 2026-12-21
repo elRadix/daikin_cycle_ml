@@ -149,3 +149,30 @@ async def test_options_manager_rechecks_then_confirms_without_services(hass, fre
         saved = await submit(same_physical_pump=True)
         assert saved["type"] == "create_entry" and dict(entry.options) == original
         services.assert_not_called()
+
+
+async def test_planner_reports_absence_and_duplicates_without_identifiers(hass):
+    from types import SimpleNamespace
+    from custom_components.daikin_cycle_ml.native_background import Blocked, blocked_check, feedback
+
+    cloud, _, pick = _onecta(hass)
+    er.async_get(hass).async_remove(pick["feedback"])
+    runtime = SimpleNamespace(hass=hass)
+
+    def check():
+        with pytest.raises(Blocked, match="missing_or_ambiguous_feedback") as failure:
+            feedback(runtime, "onecta", pick["target"])
+        return blocked_check(failure.value)
+
+    expected = {"state": "blocked", "reason": "missing_or_ambiguous_feedback",
+                "feedback_status": "missing", "backend": "onecta"}
+    assert check() == expected
+    for name in ("left", "right"):
+        _role(hass, cloud, "sensor", name, "leaving_water_offset_feedback")
+    assert check() == dict(expected, feedback_status="ambiguous")
+    other = _role(hass, cloud, "number", "other", "other")
+    with pytest.raises(Blocked) as failure:
+        feedback(runtime, "espaltherma_v2", other)
+    assert "backend" not in blocked_check(failure.value)
+    assert blocked_check(Blocked("unverified_source")) == {"state": "blocked", "reason": "unverified_source"}
+    assert blocked_check(KeyError("private")) == {"state": "blocked", "reason": "incomplete_evidence"}

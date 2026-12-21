@@ -18,6 +18,25 @@ if TYPE_CHECKING:
     from .native_runtime import NativeRuntime
 
 
+class _FeedbackGap(Blocked):
+    """Preserve the stable reason code used by the fallback policy."""
+
+    def __init__(self, *, ambiguous: bool, onecta: bool) -> None:
+        super().__init__("missing_or_ambiguous_feedback")
+        self.status = "ambiguous" if ambiguous else "missing"
+        self.onecta = onecta
+
+
+def blocked_check(error: Exception) -> dict[str, Any]:
+    """Public explanation with no device, installation or registry identifiers."""
+    result = {"state": "blocked", "reason": str(error) if isinstance(error, Blocked) else "incomplete_evidence"}
+    if isinstance(error, _FeedbackGap):
+        result["feedback_status"] = error.status
+        if error.onecta:
+            result["backend"] = "onecta"
+    return result
+
+
 def feedback(runtime: NativeRuntime, backend: str, target: str, *, native: bool = False) -> str:
     """Only explicit feedback roles on the actuator device. Never match by value or display name."""
     if backend == "p1p2":
@@ -47,7 +66,10 @@ def feedback(runtime: NativeRuntime, backend: str, target: str, *, native: bool 
                   if s.domain == "sensor" and s.config_entry_id == dest.config_entry_id
                   and s.platform == dest.platform and (s.translation_key in (role, role + "_feedback")
                   or s.unique_id == dest.unique_id + "_feedback")]
-    require(len(candidates) == 1, "missing_or_ambiguous_feedback")
+    if len(candidates) != 1:
+        raise _FeedbackGap(ambiguous=bool(candidates), onecta=(
+            backend == "onecta" and dest.platform == "daikin_onecta" and dest.domain == "number"
+            and dest.translation_key == "leaving_water_offset"))
     return candidates[0]
 
 
@@ -121,7 +143,7 @@ def report(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> dict[
     try:
         return check(runtime, row)[1]
     except (ValueError, KeyError, TypeError, AttributeError) as error:
-        return {"state": "blocked", "reason": str(error) if isinstance(error, Blocked) else "incomplete_evidence"}
+        return blocked_check(error)
 
 
 def report_age(runtime: NativeRuntime, route: dict[str, Any], *, native: bool) -> float | None:

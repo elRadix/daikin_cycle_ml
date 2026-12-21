@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Lead with the Comfort Trim mode and next step when feedback is missing. Identify multiple possible sensors separately and explain Onecta offset verification (#1474).
 - Show the selected device report age in the administrator view and support preview. An unavailable report leaves the age unknown (#1474).
 
 - Comfort Trim distinguishes unverified sources, unsupported preferences and missing targets in all five languages (#1474).

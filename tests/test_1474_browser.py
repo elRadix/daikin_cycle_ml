@@ -24,6 +24,7 @@ def test_guided_control_in_chromium(tmp_path):
     fixture["states"][LINK].update(state="off", attributes={"friendly_name": "Comfort Trim 1.5.3"})
     attrs["native_control"].update(preferences={"imported": 1},
         trim_advice=True, requested_modes={"damped_lwt_comfort_trim": "act"})
+    attrs["native_control"]["commissioning"].update(feedback_status="missing", backend="onecta")
     fixture["states"][SENSOR]["attributes"]["entity_map"] = {"binary_sensor": {"source_stale": "binary_sensor.stale"}}
     fixture["states"]["binary_sensor.stale"] = {"state": "off", "attributes": {}}
     now = int(time.time())
@@ -102,7 +103,66 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
         assert.match(await p.locator('[data-pc-feature="'+trim+'"]').innerText(),/Legacy automation disabled/);
         assert.doesNotMatch(await p.locator("ha-card").innerText(),/Nothing to import/);
       }
-      if(lang==="en") await capture(name);
+      assert(await health.locator("[data-trim-advice]").isVisible());
+      assert.match(await panel.innerText(),/ESPAltherma/);
+      if(lang==="en"){
+        assert.match(await health.innerText(),/Comfort Trim · Advice only/);
+        assert.match(await panel.innerText(),/No independent sensor/);
+        assert(await panel.evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight));
+        await capture(name);
+      }
+      if(admin && width===360){
+        const change=async (check,status={})=>{
+          await p.evaluate(({check,status,control,initial})=>{
+            window.diag=check?{entry:"dcm-entry",...check}:null;
+            window.DaikinPlannerCardParts.control.resetPanel(el);
+            el._hass.states[control].attributes.native_control={...initial,...status};
+            el._draw(true);
+          },{check,status,control:D.control,initial:D.fixture.states[D.control].attributes.native_control});
+          await p.waitForFunction(()=>!el._nativeRead);
+          assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name);
+          const text=await panel.innerText();
+          assert(!/undefined|NaN|\[object Object\]/.test(text));
+          return text;
+        };
+        const blocked={state:"blocked",configured:"advise",backend:"onecta"};
+        const paired={...blocked,feedback:"sensor.demo",target:"number.demo"};
+        const messages=[await panel.innerText()];
+        for(const [check,expected] of [
+          [{...blocked,reason:"missing_or_ambiguous_feedback",feedback_status:"ambiguous"},/Several sensors/],
+          [{...paired,reason:"feedback_disagrees_or_stale",feedback_age_s:132},/older than 120 s/],
+          [{...paired,reason:"feedback_disagrees",feedback_age_s:10},/disagree/],
+          [{...paired,reason:"unavailable_or_optimistic"},/Reading unavailable/],
+          [{...paired,state:"ready",feedback_age_s:9},/No test command sent/]
+        ]){
+          const value=await change(check);
+          if(lang==="en") assert.match(value,expected);
+          messages.push(value);
+          assert.equal(await panel.locator("button").count(),0);
+          assert.equal(await health.locator("[data-trim-advice]").count(),check.feedback_status?1:0);
+        }
+        assert.equal(new Set(messages).size,6);
+        const unknown=await change({...blocked,reason:"unverified_source"});
+        assert(!unknown.includes("ESPAltherma"));
+        const live={mode:"act",phase:"held",trim_advice:false,recovery_pending:true};
+        const held={...paired,state:"verified",enrolled:true,configured:"act",phase:"held",pending:true,
+          feedback_age_s:12,adjustment:{before:0,wanted:1,unit:"kelvin_delta",confirmed:true}};
+        await change(held,live);
+        const stop=panel.locator('[data-pc-native="stop_unattended"]');
+        assert(await stop.isVisible());
+        if(lang==="en"){
+          assert.match(await health.innerText(),/Return pending/);
+          assert.match(await panel.innerText(),/Device confirmed/);
+          await capture("en-360-return");
+        }
+        await p.locator("[data-pc-advanced]").press("Space");
+        assert(await stop.isVisible());
+        await p.locator('[data-pc-profile="'+trim+'"]').click();
+        assert(await stop.isVisible());
+        await p.locator(".pc-setup-back").click();
+        await p.locator("[data-pc-advanced]").press("Space");
+        await change(null);
+      }
       if(lang==="en" && width===360 && admin) {
         const pref=p.locator("[data-pc-advanced]");
         const reason=p.locator('[data-pc-disclosure="reason"]');
