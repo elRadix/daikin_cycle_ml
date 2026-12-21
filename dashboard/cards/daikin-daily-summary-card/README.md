@@ -13,6 +13,11 @@ paste**, and it updates with the integration.
 
 ![Tab tour](showcase.gif)
 
+On **Today**, expand **Why today?** to see up to three observations
+with a follow-up check. Compare backup heat with hot-water demand and
+outdoor conditions. When two defrost counts disagree, compare their
+sources without adding them. Low quality alone cannot establish the cause.
+
 ![Today tab](screenshot-today.png)
 ![Overview tab](screenshot-overview.png)
 ![Quality tab, day details open](screenshot-quality.png)

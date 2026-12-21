@@ -5,6 +5,7 @@
 ### Added
 
 - Explain up to three observations about backup heat, defrost and low quality, with a follow-up check for each (#1474).
+- Give long tile labels more room on phones and translate the Dutch backup heater label (#1474).
 
 ## [1.7.10] - Unreleased
 

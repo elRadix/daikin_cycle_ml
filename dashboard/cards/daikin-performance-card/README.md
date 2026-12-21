@@ -10,6 +10,11 @@ itself: nothing to install, no YAML to paste.
 
 **[Installation](#installation)** · **[Options](#options)** · **[What the dials show](#what-the-dials-show)** · **[Model profile](#model-profile)** · **[Where the maximum heat comes from](#where-the-maximum-heat-comes-from)** · **[Troubleshooting](#troubleshooting)**
 
+Expand **Why compare these conditions?** below the verdict. For a useful
+comparison, choose steady heating runs with similar outdoor and leaving-water
+temperatures. Check the source below the dial before comparing a measured
+value with a learned limit, an estimate or a datasheet value.
+
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
 | Phone | Model profile | Dark |
