@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.40.2] - Unreleased
+
+### Fixed
+
+- Hot water: while every learned weekday still has low confidence, the needed-temperature tile shows "still learning" instead of a capacity verdict from single days (#1480).
+
 ## [2.40.1] - Unreleased
 
 ### Fixed

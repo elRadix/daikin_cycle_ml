@@ -748,13 +748,16 @@ class DhwUsage:
         reheats: dict[str, list[int]] = {}
         for it in sched.get("reheats") or []:
             reheats.setdefault(str(it["weekday"]), []).append(int(it["time_s"]))
+        # #1480: the weekly disinfection heats the tank too (not in the Onecta schedule).
+        disinfection = dadv.with_disinfection(reheats, dadv.disinfection_reheats(
+            sched.get("legionella"), runs, _local_weekday_s))
         last = next((ts for ts, _t, f in reversed(samples) if f & dt_.HEATING), None)
         sp, src = self.setpoint()
         res = dadv.advise(self.profile or {}, litres=litres_of(self.coordinator), setpoint_c=sp,
                           loss=getattr(self.coordinator, "dhw_usage", None) or {}, reheats=reheats,
                           last_reheat_s=_sec_of_day(last) if last is not None else None, cop=cop,
                           cop_per_k=per_k, price=_price(self.hass, self.coordinator))
-        res.update({"as_of": now, "reheats": sched.get("reheats"), "setpoint_source": src,
+        res.update({"as_of": now, "reheats": sched.get("reheats"), "disinfection": disinfection, "setpoint_source": src,
                     "cop": round(cop, 2) if cop else None, "cop_per_k": per_k,
                     "cop_basis": basis, "text": dadv.text(res, str(self.hass.config.language or "en")[:2])})
         return res
@@ -971,6 +974,12 @@ def _price(hass: HomeAssistant, coordinator: Any) -> float | None:
 def _day_of(ts: float) -> tuple[str, int]:
     loc = dt_util.as_local(dt_util.utc_from_timestamp(ts))
     return loc.date().isoformat(), loc.weekday()
+
+
+def _local_weekday_s(ts: float) -> tuple[int, int]:
+    """Local weekday (Monday 0) and second of the day of a timestamp."""
+    t = dt_util.as_local(dt_util.utc_from_timestamp(ts))
+    return t.weekday(), t.hour * 3600 + t.minute * 60 + t.second
 
 
 def _sec_of_day(ts: float) -> int:
