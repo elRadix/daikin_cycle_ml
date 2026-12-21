@@ -1,2 +1,4 @@
 homeassistant==2026.12.2
 SQLAlchemy==2.1.9
+# The HA 2026.12.2 test fixture still patches habluetooth.util.recover_adapter.
+habluetooth==9.0.0

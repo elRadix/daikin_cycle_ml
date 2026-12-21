@@ -86,7 +86,10 @@ async def test_registered_disabled_by_default_then_reads_entry_fixture(hass, mon
     assert await ConfigEntries.async_reload(hass.config_entries, coord.entry.entry_id)
     await hass.async_block_till_done()
     state = hass.states.get(eid)
-    assert state.state == "partial"
+    assert state.state == "not_configured"
+    assert state.attributes["status"] == "partial"
+    assert state.attributes["bridge_configured"] is False
+    assert "bridge" not in state.attributes
     assert state.attributes["heat_topology"] is None and state.attributes["heat_topology_json"] is None
     assert state.attributes["heat_pump"]["carnot_efficiency"] == pytest.approx(.38)
 
@@ -139,6 +142,7 @@ async def test_model_cache_interval_and_failure_are_safe(hass, monkeypatch):
     monkeypatch.setattr(ex, "_load_model", probe)
     sensor = ex.EMHASSExportSensor(coord)
     await sensor.async_update()
-    assert sensor.native_value == "partial"
+    assert sensor.native_value == "not_configured"
+    assert sensor.extra_state_attributes["status"] == "partial"
     await sensor.async_update()
     assert probe.await_count == 1

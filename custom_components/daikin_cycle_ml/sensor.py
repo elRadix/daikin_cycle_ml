@@ -17,7 +17,8 @@ import logging
 import math
 import time
 from collections.abc import Callable, Mapping
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -30,6 +31,7 @@ from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
 from .blueprint_support import automation_attrs
 from .const import (
@@ -82,6 +84,7 @@ from .engine.thermal import (
 )
 from .engine.timer_health import is_stale
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
+from .ha_clock import ha_timezone
 from .storage.store import _is_transient_int
 from .engine.cycle_events import SPLIT_GAP_S, continues
 from .const import MAX_CYCLE_DURATION_S
@@ -1052,6 +1055,61 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
             return None
 
 
+@dataclass(frozen=True, slots=True)
+class _DefrostRestoreData(ExtraStoredData):
+    """Persist authority, never the displayed count."""
+
+    unique_id: str | None
+    day: date
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"unique_id": self.unique_id, "native_day": self.day.isoformat()}
+
+
+class DaikinCycleMLDefrostSensor(DaikinCycleMLSensor, RestoreEntity):
+    """Keep the daily total on one source through a native-data gap."""
+
+    _native_defrost_day: date | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Restore today's authority before publishing to Recorder."""
+        if (stored := await self.async_get_last_extra_data()) is not None:
+            data = stored.as_dict()
+            today = datetime.fromtimestamp(_now(), ha_timezone(self.hass)).date()
+            if data.get("unique_id") == self.unique_id and data.get("native_day") == today.isoformat():
+                self._native_defrost_day = today
+        await super().async_added_to_hass()
+
+    @property
+    def extra_restore_state_data(self) -> ExtraStoredData | None:
+        if self._native_defrost_day is None:
+            return None
+        return _DefrostRestoreData(self.unique_id, self._native_defrost_day)
+
+    @property
+    def native_value(self) -> Any:
+        snap = self.snapshot()
+        if snap is None:
+            return None
+        attrs, _daily, today = _defrost_today_attrs(snap, self.coordinator)
+        native = read_native_defrost_count(attrs)
+        if native is not None:
+            self._native_defrost_day = today
+            return int(native)
+        if self._native_defrost_day == today:
+            # Unknown does not publish an invented increment to HA statistics.
+            return None
+        return _computed_defrost_count(self.coordinator)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        attrs = super().extra_state_attributes
+        if attrs is not None and attrs["source"] == "computed" and self.native_value is None:
+            attrs["source"] = "native_missing"
+            attrs["reason_unknown"] = "native_defrost_counter_missing"
+        return attrs
+
+
 def _value_cop_degradation_status(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> Any:
@@ -1289,15 +1347,29 @@ def _value_compressor_starts_today(
 def _value_defrost_count_today(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> int:
-    attrs = _today_attrs(s, c)
+    attrs, _daily, _today = _defrost_today_attrs(s, c)
+    value, _src = defrost_count_today(attrs, _computed_defrost_count(c))
+    return value
+
+
+def _defrost_today_attrs(
+    s: DataSnapshot, c: DaikinCycleMLCoordinator
+) -> tuple[dict[str, Any], bool, date]:
+    now = _now()
+    local = datetime.fromtimestamp(now, ha_timezone(getattr(c, "hass", None)))
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0, fold=0)
+    minutes = (now - midnight.timestamp()) / 60.0
+    raw = _resolve_attrs(s, c)
+    return daily_attrs(raw, minutes), native_today_is_daily(raw, minutes), local.date()
+
+
+def _computed_defrost_count(c: DaikinCycleMLCoordinator) -> int:
     snap = c.runtime_snapshot
     _snap = snap if isinstance(snap, dict) else {}
     try:
-        computed = int(_snap.get("defrost_count", 0) or 0)
+        return int(_snap.get("defrost_count", 0) or 0)
     except (TypeError, ValueError):
-        computed = 0
-    value, _src = defrost_count_today(attrs, computed)
-    return value
+        return 0
 
 
 def _value_defrost_duration_today_s(
@@ -1516,13 +1588,13 @@ def _attrs_defrost_count_today(
 ) -> dict[str, Any]:
     """v1.22.8: source-honest attrs. Firmware exposes count but not duration."""
     snap = c.runtime_snapshot
-    attrs = _today_attrs(s, c)
+    attrs, native_daily, _today = _defrost_today_attrs(s, c)
     _snap = snap if isinstance(snap, dict) else {}
-    computed_count = int(_snap.get("defrost_count", 0) or 0)
+    computed_count = _computed_defrost_count(c)
     dur = float(_snap.get("defrost_duration_s", 0.0) or 0.0)
     native_count = read_native_defrost_count(attrs)
     return {
-        "native_daily": _native_daily(s, c),  # #466
+        "native_daily": native_daily,
         "source": "native" if native_count is not None else "computed",
         "native_count": int(native_count) if native_count is not None else None,
         "computed_count": computed_count,
@@ -2340,7 +2412,11 @@ async def async_setup_entry(
         hk = frozenset(d["key"] for d in SENSOR_DEFS if d.get("requires_hybrid"))
         async_remove_stale_entities(hass, entry.entry_id, hk)
     entities: list[SensorEntity] = [
-        (DaikinCycleMLLargeSensor if spec["key"] in LARGE_ATTR_SENSORS else DaikinCycleMLSensor)(
+        (
+            DaikinCycleMLDefrostSensor if spec["key"] == "defrost_count_today"
+            else DaikinCycleMLLargeSensor if spec["key"] in LARGE_ATTR_SENSORS
+            else DaikinCycleMLSensor
+        )(
             coord,
             key=spec["key"],
             name=spec["name"],

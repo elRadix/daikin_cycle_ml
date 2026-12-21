@@ -18,6 +18,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Show EMHASS as not configured without a connection, and hide its Planner tab after disconnect without removing manual model export (#1459).
+- Retry briefly when SQLite is busy saving a live hot-water tank sample, keeping the original observation. The write no longer holds up reads on the shared connection or leaves an uncommitted sample behind if cancelled. If the write still fails, existing one-off requests are checked without granting new start permission (#1457).
+- During a temporary loss of the native defrost count, show the total as unknown instead of switching to a conflicting DCM count. The observed count remains available separately, including across a same-day Home Assistant reload or clean restart (#1458).
+
 - Daily Summary and bundled dashboard cards show observed defrost starts on their actual dates. A heating run that crosses midnight no longer adds a phantom defrost, and missing counts remain unknown (#1446).
 - Do not count the same observed defrost again at midnight or after a short Home Assistant restart, including one that crosses midnight. Unobserved gaps are not backfilled (#1443).
 - The Efficiency card no longer treats a changed supply or return temperature as a new hydraulic measurement while the source reuses its previous timestamp. Flow warnings supported by a separate fresh reading are unchanged (#1173).

@@ -3,8 +3,17 @@ is connected). Data migration v36 adds the table to existing databases;
 rows older than the cycle retention are pruned with the cycles."""
 from __future__ import annotations
 
-from collections.abc import Iterable
+import asyncio
+import sqlite3
+from asyncio import sleep
+from collections.abc import Callable, Iterable
 from typing import Any
+
+import aiosqlite
+
+# Two retries only, retaining the original minute bucket and observation.
+SAMPLE_RETRY_DELAYS_S = (0.05, 0.15)
+SAMPLE_BUSY_TIMEOUT_S = 0.1
 
 MIGRATION_MARKER = "data_migration_v36_completed"
 BACKFILL_MARKER = "dhw_tank_backfill_completed"
@@ -38,6 +47,56 @@ async def insert(conn: Any, rows: Iterable[tuple[float, float, int]], *, preserv
     await cur.close()
     await conn.commit()
     return int(n)
+
+
+async def insert_live(
+    path: str, row: tuple[float, float, int], on_commit: Callable[[], None],
+) -> None:
+    """Store one live observation without borrowing the shared DB transaction."""
+    async with aiosqlite.connect(path, timeout=SAMPLE_BUSY_TIMEOUT_S) as conn:
+        await _execute_live_insert(conn, row)
+        # Once COMMIT is submitted it can complete despite caller cancellation.
+        # Finish that bounded operation and its cache update before unwinding.
+        async def finish() -> None:
+            await conn.commit()
+            on_commit()
+
+        completion = asyncio.gather(finish(), return_exceptions=True)
+        cancelled = False
+        while not completion.done():
+            try:
+                await asyncio.shield(completion)
+            except asyncio.CancelledError:
+                # A second shutdown cancellation cannot interrupt COMMIT either.
+                cancelled = True
+        if cancelled:
+            raise asyncio.CancelledError
+        (failure,) = completion.result()
+        if isinstance(failure, BaseException):
+            raise failure
+
+
+async def _execute_live_insert(conn: aiosqlite.Connection, row: tuple[float, float, int]) -> None:
+    """Retry a rejected single-row write, not a bulk operation or commit."""
+    ts, temp, flags = row
+    args = (int(ts), temp, flags)
+    sql = "INSERT OR REPLACE INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?)"
+    for delay in SAMPLE_RETRY_DELAYS_S:
+        try:
+            cur = await conn.execute(sql, args)
+        except sqlite3.OperationalError as err:
+            # The low byte identifies the primary code (also covers
+            # extended BUSY and LOCKED codes). Do not retry other errors.
+            if (getattr(err, "sqlite_errorcode", 0) & 0xFF) not in (
+                sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED
+            ):
+                raise
+            await sleep(delay)
+        else:
+            break
+    else:
+        cur = await conn.execute(sql, args)
+    await cur.close()
 
 
 async def fetch(conn: Any, since: float) -> list[tuple[float, float, int]]:

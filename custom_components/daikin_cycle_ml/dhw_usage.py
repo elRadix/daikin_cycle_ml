@@ -289,13 +289,14 @@ class DhwUsage:
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
         row = (float(int(now) // dt_.STEP_S * dt_.STEP_S), got[0], flags)
-        conn = self._conn()
-        await ds.insert(conn, [row])
-        self.cache = [s for s in self.cache if s[0] >= now - WEEK_S and s[0] != row[0]] + [row]
+        def remember() -> None:
+            self.cache = [s for s in self.cache if s[0] >= now - WEEK_S and s[0] != row[0]] + [row]
+
+        await ds.insert_live(self.coordinator.db.path, row, remember)
         if now - self.last_prune >= PRUNE_EVERY_S:
             opts = getattr(self.coordinator, "options", None) or {}
             days = int(opts.get("cycle_retention_days") or 90)
-            await ds.prune(conn, now - days * 86400)
+            await ds.prune(self._conn(), now - days * 86400)
             self.last_prune = now
         self.refresh(now)
         await self._record_temperature_validation(now, temp, latest, tank_entity)
@@ -759,10 +760,19 @@ class DhwUsage:
         return res
 
     async def _on_interval(self, _now: Any = None) -> None:
+        sample_failed = False
         try:
             await self.async_sample()
+        except DB_ERRORS as err:
+            sample_failed = True
+            _LOGGER.warning("hot-water tank sample not stored: %s", err)
+        try:
             now = time.time()
-            await self.one_off.async_tick(now)
+            # Keep request bookkeeping alive, but do not grant any new
+            # start permission or refresh the plan after a storage failure.
+            await self.one_off.async_tick(now, allow_start=not sample_failed)
+            if sample_failed:
+                return
             if await self._maybe_backfill(now):
                 self.cache = await ds.fetch(self._conn(), now - WEEK_S)
                 await self.async_learn(now)
@@ -773,7 +783,7 @@ class DhwUsage:
                 await self.async_learn()
                 self.refresh(time.time())
         except DB_ERRORS as err:
-            _LOGGER.warning("hot-water tank sample not stored: %s", err)
+            _LOGGER.warning("hot-water scheduled processing could not finish: %s", err)
 
     def _holiday(self, today: date) -> bool:
         """Match both Onecta dates on one management point of the bound device."""

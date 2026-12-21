@@ -149,6 +149,25 @@ async def test_stale_tank_waits_and_native_run_can_satisfy_without_a_command(has
 
 
 @HASS
+async def test_storage_failure_revokes_start_permission_but_still_expires(hass, tmp_path, hass_admin_user):
+    r = _Rig(hass, hass_admin_user)
+    await r.setup(tmp_path)
+    assert (await r.call(mode="queue"))["state"] == "scheduled"
+    r.advance(r.start)
+    q = r.usage.one_off
+    await q.async_tick(r.now)
+    assert q.signal(r.now)["want"]
+    await q.async_tick(r.now, allow_start=False)
+    assert q.public(r.now)["state"] == "scheduled"
+    assert not q.signal(r.now)["want"]
+    r.advance(r.due)
+    await q.async_tick(r.now, allow_start=False)
+    assert q.public(r.now)["state"] == "expired"
+    assert not r.writes
+    await _stop(hass)
+
+
+@HASS
 async def test_cancel_stale_identity_permissions_and_expiry(hass, tmp_path, hass_admin_user, hass_read_only_user):
     r = _Rig(hass, hass_admin_user)
     await r.setup(tmp_path)

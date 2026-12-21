@@ -83,6 +83,7 @@
     const entity = id && hass?.states?.[id];
     const bridge = entity?.attributes?.bridge;
     if (!bridge || !["captured", "unavailable"].includes(bridge.status)
+        || entity.attributes.bridge_configured === false
         || entity.attributes.restored || hass.entities?.[id]?.disabled_by) return null;
     return ["unknown", "unavailable"].includes(entity.state) ? { status: "unavailable" } : bridge;
   }

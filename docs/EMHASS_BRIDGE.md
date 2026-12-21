@@ -513,8 +513,10 @@ Skip this section if you use the wizard. Use this alternative to copy a house mo
    belonging to the desired Daikin device. It is disabled by default.
 2. In **Developer tools → States**, find the enabled entity. Its ID is normally
    `sensor.daikin_cycle_ml_emhass`; on multiple units, use the entity listed
-   under the correct device. Check `status`, `missing`, and the values in
-   `house`, `heat_pump`, and `tank`. When the status is `ready`, copy the
+   under the correct device. Its state is `not_configured` without a bridge;
+   that does not prevent manual export. Check the **attributes** `status`,
+   `missing`, and the values in `house`, `heat_pump`, and `tank`. When the
+   export status is `ready`, copy the
    JSON text from `heat_topology_json`. If it is `partial`, read the missing
    entries and don't fill them with zero.
 3. In the EMHASS web UI, open **Configuration** and find **Heat topology**.

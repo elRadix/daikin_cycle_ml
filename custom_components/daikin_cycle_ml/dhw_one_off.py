@@ -307,9 +307,11 @@ class DhwOneOff:
             self._publish(now)
             return self.public(now)
 
-    async def async_tick(self, now: float) -> None:
-        """Refresh forecasts only at the appointed time, not by rolling out the deadline."""
+    async def async_tick(self, now: float, *, allow_start: bool = True) -> None:
+        """Advance requests; only refresh start eligibility with healthy storage."""
         async with self._lock:
+            if not allow_start:
+                self._checked = None
             row = self.row
             if not self._loaded or row.get("state") not in PENDING:
                 return
@@ -330,7 +332,7 @@ class DhwOneOff:
             elif state == "active":
                 if not self._own_hold():
                     await self._save({**row, "state": "unavailable", "reason": "manual_override"})
-            elif now >= row["start_ts"]:
+            elif allow_start and now >= row["start_ts"]:
                 # An unconfirmed proposal is not permission. Re-evaluate the
                 # same need in the original window; paused or busy means wait.
                 candidate, _ = self._candidate()
