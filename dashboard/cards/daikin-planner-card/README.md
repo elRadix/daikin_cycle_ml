@@ -11,6 +11,8 @@ before resuming. Legacy recovery has its own check.
 
 **[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
 
+[Upgrading Comfort Trim, reviewing feedback and reading the 14-day counter](../../../docs/CONTROL.md#i-upgraded-comfort-trim-and-the-old-automation-is-disabled)
+
 ## Installation
 
 1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.

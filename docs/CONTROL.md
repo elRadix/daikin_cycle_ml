@@ -18,6 +18,87 @@ and select your heat pump. **Today** and **Plan** work without EMHASS.
 Native control (NCO) starts **Off**. **Advise** shows recommendations.
 Neither mode issues native commands. Check your pump’s local schedule before upgrading.
 
+## I upgraded Comfort Trim and the old automation is disabled
+
+Keep the old automation disabled. Open **Planner & Control → Control**.
+Look at the installation status and the **Comfort trim** row. If the
+requested mode is **Act** and the effective mode is **Advise**, DCM can
+show advice but makes no Comfort Trim changes. An unknown owner means
+the card has insufficient evidence to identify the controller.
+
+1. **Which sensor should I choose?** Open **View settings → Connections to review**.
+   The Onecta number sets the offset. It cannot verify itself. If no
+   independent reading is listed, leave the selection empty. Use **Check
+   connections** and choose your pump, **Configure → Alternative control
+   routes**. Select the operation first. Check the device, main zone,
+   reading and age. Submit without a target to recheck. Confirm a connection
+   only if it belongs to that physical pump. Authorization is separate.
+2. **Can ESPAltherma check my Onecta offset?** A calculated difference,
+   feedback from a different adapter or a copied value cannot qualify
+   Onecta. [See the offline comparison](roadmap/NC_COMMISSIONING.md#can-espaltherma-verify-the-onecta-offset).
+   A supported ESPAltherma v2 RAM target has its own independent checks.
+3. **Have the 14 days started?** Look for a start date and a last valid
+   observation. The first valid heating observation on a verified route
+   starts the counter. Importing 1.5.3 settings or opening this page
+   starts no timer. A missing progress report does not establish a start
+   date. A scope change or gap over 24 hours starts a new window.
+   A completed window still needs a scored outcome, a backtest, current
+   checks and permission. Building heating days and finalized history
+   are separate.
+4. **How do I stop?** An administrator can use **Stop automatic control**
+   for an enrolled automatic adjustment. In Ask, review the return
+   separately. Watch for a verified return. If recovery is pending,
+   check the original value locally before continuing. Never start a second
+   controller to clear a warning.
+
+DCM can recognize preferences from Comfort Trim 1.5.3. Linked automatic
+commissioning checks the loaded and saved 1.9.3 source. Importing values
+cannot verify that source. Read the [commissioning guide](roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control)
+before changing modes.
+
+### Example screens
+
+These screenshots use synthetic data for one installation. Light screens
+show administrator controls. Dark screens show read-only access. Theme
+does not determine permissions.
+
+| Screen | Light | Dark |
+|---|---|---|
+| Phone · 360 px | [Administrator](images/control/guide/en-360-light.png) | [Read-only](images/control/guide/en-360-dark.png) |
+| Desktop · 1040 px | [Administrator](images/control/guide/en-1040-light.png) | [Read-only](images/control/guide/en-1040-dark.png) |
+| Nederlands · 360 px | [Beheerder](images/control/guide/nl-360-light.png) | [Alleen lezen](images/control/guide/nl-360-dark.png) |
+
+![Administrator reviewing the Onecta offset with no eligible sensor](images/control/guide/connections.png)
+
+**Show technical details by default** remembers the choice per user in
+the current browser when local storage is available. You can reopen
+**Take a tour** from the footer. For support, use **Settings → Support
+summary**. Review the text and choose **Copy locally**. A null value means
+the report cannot establish that fact. This preview is separate from the
+full diagnostics download. Nothing is sent automatically.
+
+### Understanding the other cards
+
+| Question | Where to check |
+|---|---|
+| Was performance lower than expected? | In Efficiency check the measured operating conditions and duration. In Performance compare the same operating mode, outdoor temperature and leaving-water temperature. A learned limit and a datasheet reference have different sources. |
+| Why is the building model still learning? | In Building check valid heating days and fit quality. Wait for more representative heating days with usable sensors. |
+| What needs attention today? | Expand **Why today?** in Daily Summary for up to three observations. Device and observed defrost counts may overlap. |
+| Did the plan save money? | Compare measured energy and coverage in Reports with Savings. A forecast, a calculated baseline and a verified comparison are different. Missing comparable periods leave the result inconclusive. |
+| Who scheduled tank heating? | In Hot water compare the Daikin schedule, proposed timing and observed reheats. A temperature setpoint alone cannot prove a heating run. |
+| Is EMHASS controlling the pump? | In Settings, export only means there is no linked plan. With a bridge, inspect the EMHASS plan time, metered intervals and power requests. Check Control for actual permission and independent confirmation. |
+
+### How to check the explanation with a new user
+
+Open the phone example for five seconds, hide it, then ask who is making
+Comfort Trim adjustments, what DCM can do now and which step comes next.
+Record the answers before offering hints. Then ask the user to find the
+feedback requirement, explain whether the counter has started and locate
+the return action on the [return example](images/control/return.png).
+Record language, screen size, time and misunderstandings without personal
+data. This human exercise is separate from browser tests and physical
+commissioning.
+
 ## Before you start
 
 [Check the capability matrix](roadmap/NC_CAPABILITY_MATRIX.md) for your function,
