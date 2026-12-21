@@ -10,11 +10,11 @@ from custom_components.daikin_cycle_ml.native_profiles import Source, transact
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_routes import Route, observe
 from tests.test_1355_routes import (
-    CURVE, PRICE, ROOM, ROUTES, Standalone, route_conditions, standalone_site,
+    CURVE, PRICE, NATIVE_ROUTES, Standalone, route_conditions, standalone_site,
 )
 
 CASES = [(name, backend, role, tariff)
-         for name, backend, role in ROUTES if (name, role) != (ROOM, "switch")
+         for name, backend, role in NATIVE_ROUTES
          for tariff in (("fixed", "dynamic") if name == PRICE else ("none",))]
 
 
