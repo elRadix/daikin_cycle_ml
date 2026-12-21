@@ -118,6 +118,14 @@ async def test_trim_uses_verified_alternate_without_moving_old_binding(hass, fre
     await review(hass, s, dict(backend="espaltherma_v2", operation="heating_target", target=target, feedback=actual))
     original = route(s.rt, s.cycle)
     assert original[:2] == ("p1p2", s.target)
+    # A full budget and unchanged HA states cannot refresh a 30-second raw receipt.
+    # An idle review can offer the fresh alternative. A mandate stays pinned.
+    freezer.tick(31)
+    assert route(s.rt, s.cycle)[:2] == ("onecta", cloud["target"])
+    with pytest.raises(Blocked, match="p1p2_receipt_stale"):
+        route(s.rt, s.cycle, pinned=original[:2])
+    report(100)
+    assert route(s.rt, s.cycle) == original
     hass.states.async_set(s.budget, "20")
     report(20)
     alternate = route(s.rt, s.cycle)
