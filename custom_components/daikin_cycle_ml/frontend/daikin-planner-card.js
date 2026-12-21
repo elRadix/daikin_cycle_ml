@@ -347,6 +347,8 @@
           (node) => node.getAttribute("data-advice-details")));
         this._m.controlOpen = new Set(Array.from(root.querySelectorAll("details[data-pc-disclosure][open]"),
           (node) => node.getAttribute("data-pc-disclosure")));
+        this._m.controlClosed = new Set(Array.from(root.querySelectorAll("details[data-pc-disclosure]:not([open])"),
+          (node) => node.getAttribute("data-pc-disclosure")));
         const ctlReg = this._hass.entities?.[ids.cycle_state];
         P.control.sync(this, this._m, ctlReg?.config_entry_id || dcmDiagEntry(this._hass, { cycle_state: ids.cycle_state }));
         this._m.tourAvailable = !this.preview && this._m.status === "ok";

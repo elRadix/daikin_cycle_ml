@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 from tests import test_652_planner_card as card
-from tests.test_1006_planner_control import CONTROL, PLAN, SENSOR
+from tests.test_1006_planner_control import CONTROL, LINK, PLAN, SENSOR
 from tests.test_1474_control import blocked_case
 from tests.test_native_cards_responsive import _playwright
 
@@ -17,7 +17,12 @@ from tests.test_native_cards_responsive import _playwright
 @pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
 def test_guided_control_in_chromium(tmp_path):
     fixture = blocked_case("missing_or_ambiguous_feedback")
-    fixture["states"][CONTROL]["attributes"]["native_control"].update(
+    attrs = fixture["states"][CONTROL]["attributes"]
+    trim = "damped_lwt_comfort_trim"
+    attrs["blueprints"] = {LINK: {"blueprint": trim, "enabled": False}}
+    attrs["blueprint_catalog"] = {trim: {"domain": "automation"}}
+    fixture["states"][LINK].update(state="off", attributes={"friendly_name": "Comfort Trim 1.5.3"})
+    attrs["native_control"].update(preferences={"imported": 1},
         trim_advice=True, requested_modes={"damped_lwt_comfort_trim": "act"})
     fixture["states"][SENSOR]["attributes"]["entity_map"] = {"binary_sensor": {"source_stale": "binary_sensor.stale"}}
     fixture["states"]["binary_sensor.stale"] = {"state": "off", "attributes": {}}
@@ -46,6 +51,11 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
     const errors=[];
     p.on("pageerror", e=>errors.push(e.message));
     await p.setContent('<style>body{margin:0;font:14px Arial,sans-serif;background:var(--card-background-color);color:var(--primary-text-color)}ha-card{display:block}</style>');
+    await p.evaluate(()=>{
+      const prefs = new Map();
+      Object.defineProperty(window,"localStorage",{configurable:true,value:{
+        getItem:key=>prefs.get(key)??null,setItem:(key,val)=>prefs.set(key,val),removeItem:key=>prefs.delete(key)}});
+    });
     for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
     for(const lang of D.langs) for(const [width,dark,admin] of [[360,false,true],[1040,true,false],[360,true,false],[1040,false,true]]){
       const name=lang+"-"+width+"-"+(dark?"dark":"light");
@@ -75,9 +85,32 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
       const panel=p.locator("[data-pc-check]");
       assert(!/undefined|NaN|\[object Object\]/.test(await panel.innerText()),name);
       assert.equal(await panel.locator("button").count(),0);
+      assert.equal(await panel.locator('a[href="/config/integrations/integration/daikin_cycle_ml"]').count(),admin?1:0);
+      assert.equal(await panel.locator('a[href$="NC_COMMISSIONING.md#automatic-checks-in-planner--control"]').count(),1);
+      assert(!/undefined|NaN|\[object Object\]/.test(await p.locator("ha-card").innerText()),name);
       assert.equal(await p.locator("[data-pc-profile]").count()>0,admin);
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name);
+      if (lang==="en") {
+        assert.match(await p.locator('[data-pc-feature="'+trim+'"]').innerText(),/Legacy automation disabled/);
+        assert.doesNotMatch(await p.locator("ha-card").innerText(),/Nothing to import/);
+      }
       if(lang==="en"||lang==="nl") await p.screenshot({path:D.out+"/"+name+".png"});
+      if(lang==="en" && width===360 && admin) {
+        const pref=p.locator("[data-pc-advanced]");
+        const reason=p.locator('[data-pc-disclosure="reason"]');
+        assert.equal(await pref.isChecked(),false);
+        await pref.press("Space");
+        assert(await reason.evaluate(el=>el.open));
+        await p.evaluate(()=>el._draw(true));
+        assert(await pref.evaluate(el=>el.getRootNode().activeElement===el));
+        await p.locator('[role="tab"][data-tab="today"]').click();
+        await p.locator('[role="tab"][data-tab="control"]').click();
+        assert(await pref.isChecked() && await reason.evaluate(el=>el.open));
+        await p.evaluate(()=>{delete el._pc.advanced;el._draw(true)});
+        assert(await pref.isChecked());
+        await pref.press("Space");
+        assert(!await reason.evaluate(el=>el.open));
+      }
       if(admin){
         await p.locator('[data-pc-profile="'+trim+'"]').click();
         const links=p.locator("[data-connection-review]");
@@ -91,7 +124,7 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
           window.copies=[];
           Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>copies.push(text)}});
         });
-        await p.locator('[data-tab="settings"]').click();
+        await p.locator('[role="tab"][data-tab="settings"]').click();
         const support=p.locator('[data-pc-disclosure="support"]');
         await support.locator("summary").press("Enter");
         const preview=await support.locator("[data-pc-preview]").textContent();

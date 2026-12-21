@@ -273,7 +273,7 @@
     de: ["Sieh, was aktiv ist und was im Modus Beraten bleibt.", "Alle Aktualisierungen ansehen ({n})", "1 Hinweis", "Komprimiert",
       "Diese Automation ist deaktiviert", "Leistung zeigt Leistung und Verlauf", "Versionen prüfen", "Nur Metadaten", "Eingestellter Modus"],
   };
-  const COMMISSIONING_GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/4d77ee6ab2c8561571f91de69f248b5bd0983276/docs/roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control";
+  const COMMISSIONING_GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/c0f08043ef213c52ceab6e836da8c5d26b1c2d28/docs/roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control";
   const TRIM = "damped_lwt_comfort_trim";
   const ACTIVE_PHASES = ["active", "sending", "held", "returning"];
   const FUNCTIONS = [TRIM, "smart_hot_water", "solar_boost", "cheap_hours_preheat", "room_temp_climate_start_stop",
@@ -320,6 +320,8 @@
     .pc-setup-title p,.pc-setup-box p{margin:0;color:var(--secondary-text-color);line-height:1.45}
     .pc-setup-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
     .pc-setup-box{border:1px solid var(--divider-color,#dce7ef);border-radius:13px;padding:13px;min-width:0}
+    .pc-hero a:not(.pc-action){color:var(--primary-color,#057bac);text-decoration:underline}
+    .pc-health input{vertical-align:middle;accent-color:var(--primary-color,#057bac)}
     .pc-health dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin:6px 0}
     .pc-health dt{font-size:.87em;color:var(--secondary-text-color);line-height:1.45}
     .pc-health dd{font-weight:600;margin:2px 0;overflow-wrap:anywhere}
@@ -461,6 +463,8 @@
       "recovery": "Return pending. Verify the original setting locally before resuming.",
       "pair": "No unique feedback sensor. Check connections for missing or duplicate reports.",
       "health": "Installation status",
+      "advice": "Advice",
+      "disabled": "Legacy automation disabled",
       "monitor": "Monitoring",
       "active": "Receiving data",
       "unknown": "Unverified",
@@ -518,6 +522,8 @@
       "recovery": "Herstel in afwachting. Controleer eerst lokaal de oorspronkelijke instelling.",
       "pair": "Geen unieke terugmeldsensor. Controleer de verbindingen op ontbrekende of dubbele metingen.",
       "health": "Installatiestatus",
+      "advice": "Advies",
+      "disabled": "Oude automatisering uitgeschakeld",
       "monitor": "Monitoring",
       "active": "Ontvangt gegevens",
       "unknown": "Niet bevestigd",
@@ -575,6 +581,8 @@
       "recovery": "Retour en attente. Vérifiez le réglage initial sur place avant de reprendre.",
       "pair": "Pas de capteur unique. Vérifiez les retours manquants ou en double.",
       "health": "État de l’installation",
+      "advice": "Conseil",
+      "disabled": "Ancienne automatisation désactivée",
       "monitor": "Suivi",
       "active": "Données reçues",
       "unknown": "Non vérifié",
@@ -632,6 +640,8 @@
       "recovery": "Ripristino in attesa. Verifica prima l’impostazione originale sul posto.",
       "pair": "Nessun sensore univoco. Verifica letture mancanti o duplicate.",
       "health": "Stato impianto",
+      "advice": "Consiglio",
+      "disabled": "Automazione precedente disattivata",
       "monitor": "Monitoraggio",
       "active": "Dati ricevuti",
       "unknown": "Non verificato",
@@ -689,6 +699,8 @@
       "recovery": "Rückkehr ausstehend. Prüfe vor dem Fortsetzen den Ausgangswert am Gerät.",
       "pair": "Kein eindeutiger Rückmeldesensor. Prüfe fehlende oder doppelte Meldungen.",
       "health": "Anlagenstatus",
+      "advice": "Beratung",
+      "disabled": "Bisherige Automation deaktiviert",
       "monitor": "Überwachung",
       "active": "Daten empfangen",
       "unknown": "Ungeprüft",
@@ -1030,6 +1042,10 @@
         action += fact("before",adjustment.before) + fact("wanted",adjustment.wanted)
           + (adjustment.confirmed === true ? fact("confirmed",adjustment.wanted) : "")
           + fact("restore",adjustment.before);
+        if (adjustment.confirmed === true && Number.isFinite(adjustment.applied_at)) {
+          const time = new Date(adjustment.applied_at*1000).toLocaleString(m.lang,{timeZone:m.hass.config?.time_zone});
+          action += `<p>${esc((advancedText[m.lang] || advancedText.en)[5])} · ${esc(time)}</p>`;
+        }
       }
       const lines = [[words[5], check.entry], [words[6], check.target], [words[7], check.feedback]]
         .filter(([, value]) => value).map(([label, value]) => label + " · " + value);
@@ -1042,7 +1058,7 @@
       const connection = pc?.admin ? `<a class="pc-action" href="/config/integrations/integration/daikin_cycle_ml">${esc(hint.open)}</a>` : "";
       const code = /^[a-z][a-z0-9_]{0,60}$/.test(reason || "") ? esc(reason) : "—";
       action += `<p>${connection} <a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(hint.help)}</a></p>`
-        + `<details data-pc-disclosure="reason"${m.controlOpen?.has("reason") ? " open" : ""}><summary>${esc(hint.details)}</summary><code style="overflow-wrap:anywhere">${code}</code></details>`;
+        + `<details data-pc-disclosure="reason"${(m.controlOpen?.has("reason") || (advanced(m) && !m.controlClosed?.has("reason"))) ? " open" : ""}><summary>${esc(hint.details)}</summary><code style="overflow-wrap:anywhere">${code}</code></details>`;
     }
     const feedback = pc?.responseFor === check && pc.response;
     return `<section class="pc-hero" data-pc-check="${phase}"><small>${esc(t.title)} · Comfort Trim</small>`
@@ -1123,10 +1139,33 @@
     return ["act", "ask", "advise"].find(value => modes.includes(value)) || state.mode;
   }
 
+  function advancedKey(m) {
+    const id = m.hass?.user?.id;
+    return id ? "dcm.planner.advanced.v1." + id : null;
+  }
+
+  function advanced(m) {
+    if (m.pc?.advanced !== undefined) return m.pc.advanced;
+    const key = advancedKey(m);
+    try { return !!key && window.localStorage.getItem(key) === "1"; }
+    catch (_) { return false; }
+  }
+
+  // This preference changes presentation only. The status, return and stop
+  // controls remain outside disclosures, including during a profile review.
+  const advancedText = {
+    en:["Show technical details by default","Last decision","Awaiting approval","Confirmed","Returned","Applied at"],
+    nl:["Technische details standaard tonen","Laatste beslissing","Wacht op toestemming","Bevestigd","Hersteld","Toegepast om"],
+    fr:["Afficher les détails techniques par défaut","Dernière décision","En attente d’accord","Confirmé","Rétabli","Appliqué à"],
+    it:["Mostra sempre i dettagli tecnici","Ultima decisione","In attesa di consenso","Confermato","Ripristinato","Applicato alle"],
+    de:["Technische Details standardmäßig anzeigen","Letzte Entscheidung","Freigabe ausstehend","Bestätigt","Zurückgesetzt","Angewendet um"]
+  };
+
   function healthPanel(m, state, mode) {
     if (!state) return "";
     const {esc} = P.model, h = routes[m.lang] || routes.en, t = T[m.lang] || T.en;
     const gate = state.trimGate, p = gate?.progress;
+    const preference = `<label style="display:block;margin-top:8px;font-size:.88em"><input type="checkbox" data-pc-advanced${advanced(m) ? " checked" : ""}> ${esc((advancedText[m.lang] || advancedText.en)[0])}</label>`;
     const stale = m.hass.states[m.ids.cycle_state]?.attributes?.entity_map?.binary_sensor?.source_stale;
     const live = m.today?.live?.observed && (!stale || m.hass.states[stale]?.state === "off");
     const count = (value, total) => Number.isInteger(value) ? value + " / " + total : "—";
@@ -1135,10 +1174,13 @@
       timeZone:m.hass.config?.time_zone, month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
     const row = (key, value) => `<div><dt>${esc(h[key])}</dt><dd>${esc(value)}</dd></div>`;
     const recovery = state.recovery || state.check?.stopping || state.check?.phase === "returning";
-    const summary = row("monitor", live ? h.active : h.unknown) + row("control", t.mode[mode] || h.unknown);
+    const advice = FUNCTIONS.some(id => get(state.functions,id) === "advise");
+    const summary = row("monitor", live ? h.active : h.unknown)
+      + row("advice",advice ? t.mode.enabled : h.unknown)
+      + row("control", mode === "advise" ? t.mode.off : t.mode[mode] || h.unknown);
     const missing = ["missing_or_ambiguous_feedback","independent_feedback_required"].includes(state.check?.reason);
     const progress = !p ? (missing && !state.check?.enrolled
-      ? `<p>${esc(h.observation)} · ${esc(h.waiting_period)}</p>` : "") : `<details data-pc-disclosure="learning"${m.controlOpen?.has("learning") ? " open" : ""}>
+      ? `<p>${esc(h.observation)} · ${esc(h.waiting_period)}</p>` : "") : `<details data-pc-disclosure="learning"${(m.controlOpen?.has("learning") || (advanced(m) && !m.controlClosed?.has("learning"))) ? " open" : ""}>
       <summary>${esc(h.observation)} · ${esc(count(gate.advise_days,gate.need_days))}</summary>
       <p>${esc(!p.last ? h.not_started : gate.advise_days >= gate.need_days ? h.complete : p.collecting ? h.collecting : h.paused)}</p>
       ${["gap","scope"].includes(p.reset) ? `<p>${esc(h[p.reset])}</p>` : ""}
@@ -1146,7 +1188,7 @@
         ${row("since",date(p.since))}${row("last",date(p.last))}${row("score",yes(p.scored))}${row("backtest",yes(p.backtest))}</dl>
       <p>${esc(h.permission)}</p></details>`;
     return `<section class="pc-setup-box pc-health" data-pc-health><h4>${esc(h.health)}</h4><dl>${summary}</dl>
-      ${recovery ? `<p role="status"><b>${esc(h.recovery)}</b></p>` : ""}${progress}</section>`;
+      ${recovery ? `<p role="status"><b>${esc(h.recovery)}</b></p>` : ""}${progress}${preference}</section>`;
   }
 
   function renderNative(m, t, installed) {
@@ -1174,17 +1216,22 @@
       const rawMode = get(state?.functions, id);
       const ownMode = ["off","advise","ask","act"].includes(rawMode) ? rawMode : null;
       const confirmed = ownMode === "act" || ownMode === "ask" || (state !== null && state.mode !== "off" && id === TRIM);
+      const disabled = legacy(id).length > 0 && legacy(id).every(([,bp]) => bp.enabled === false);
+      const old = disabled ? `<small>${esc((routes[m.lang] || routes.en).disabled)}</small>` : "";
       const owner = confirmed ? (id === TRIM && check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
       const effective = ownMode || (confirmed ? state.mode : state?.mode === "off" ? "off" : "unknown");
       const requested = get(state?.requests, id);
       const why = nextCheck(get(state?.migration, id), get(state?.outcomes, id));
+      const decisions = advancedText[m.lang] || advancedText.en;
+      const decision = get({ask_pending:2,confirmed:3,restored:4},get(state?.outcomes,id));
+      const last = decision ? `<small>${esc(decisions[1])} · ${esc(decisions[decision])}</small>` : "";
       const saved = ["ask","act","advise"].includes(requested) && requested !== effective
         ? `<small data-pc-requested>${esc(help[0])} · ${esc(t.mode[requested])} / ${esc(help[1])} · ${esc(t.mode[effective] || n.unknown)}</small>` : "";
       const featureNote = why ? help[why] : !confirmed && id !== TRIM && state ? n.notQualified : "";
       const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(u[5] + " · " + t.names[id])}">${esc(u[5])}</button>` : "";
       return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(owner)}</small>`
-        + saved + (featureNote ? `<small data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + old + saved + last + (featureNote ? `<small data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
@@ -1229,7 +1276,7 @@
       <span class="pc-chip" data-pc-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</span></div>
       <div class="pc-setup-grid"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
       <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
-      <div class="pc-setup-aside">${linked}<section class="pc-setup-box"><h4>${esc(u[13])}</h4><p>${esc(u[14])}</p></section></div></div>`;
+      <div class="pc-setup-aside">${linked || `<section class="pc-setup-box"><h4>${esc(u[13])}</h4><p>${esc(u[14])}</p></section>`}</div></div>`;
     return setup + `<section class="pc-hero" data-pc-native-status>${progress}<small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
@@ -1244,6 +1291,10 @@
     const admin = hass?.user?.is_admin === true && hass.connected !== false;
     const user = hass?.user?.id ?? null;
     const key = JSON.stringify([entry, m.ids.cycle_state, m.ids.control, user, admin, catalog]);
+    if (card._pc && card._pc.key !== key) {
+      m.controlOpen?.clear();
+      m.controlClosed?.clear();
+    }
     if (card._pc?.key !== key) card._pc = { key, entry, admin, sensor: m.ids.cycle_state, inventory: null, request: null };
     const pc = card._pc, api = manager();
     m.pc = pc;
@@ -1502,7 +1553,10 @@
     const legacy = (nativeText[m.lang] || nativeText.en).legacy;
     if (pc.profile && nativeStatus(m) && pc.admin) {
       const u = setupText[m.lang] || setupText.en;
-      return `<div class="pc-hub">${setupStyle}<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button></div>`;
+      const state = nativeStatus(m);
+      const essential = state.recovery || state.check?.enrolled || state.check?.stopping
+        ? healthPanel(m,state,overallMode(state)) + (state.check ? background(m,state.check) : "") : "";
+      return `<div class="pc-hub">${setupStyle}${essential}<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button></div>`;
     }
     const native = renderNative(m, t, nativeStatus(m) ? installed : []);
     if (!installed.length) return `<div class="pc-hub">${native}${fieldPanel(m,t,open)}</div>`;
@@ -1578,6 +1632,15 @@
     return support(m,nativeStatus(m)) + `<footer class="pc-footer"><button class="pc-link" type="button" data-pc-diagnostics>${P.model.esc(label)} <span aria-hidden="true">↗</span></button></footer>`;
   }
   function click(card, el) {
+    if (el.hasAttribute("data-pc-advanced")) {
+      const key = advancedKey(card._m);
+      card._pc.advanced = el.checked;
+      try { if (key) window.localStorage.setItem(key,el.checked ? "1" : "0"); }
+      catch (_) { /* Private browsing can restrict storage. Keep the session choice. */ }
+      for (const node of card.shadowRoot.querySelectorAll('[data-pc-disclosure="reason"],[data-pc-disclosure="learning"]'))
+        node.open = el.checked;
+      return true;
+    }
     if (el.hasAttribute("data-pc-copy")) {
       const wrap = el.closest("details"), preview = wrap?.querySelector("[data-pc-preview]");
       const labels = supportLabels[card._m.lang] || supportLabels.en;

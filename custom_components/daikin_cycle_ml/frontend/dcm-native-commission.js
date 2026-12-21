@@ -577,6 +577,7 @@
           }
           if (!count) add(links,"p",guide.unknown);
           const link = add(links,"a",guide.open);
+          link.style.color = "var(--primary-color,#057bac)";
           link.href = "/config/integrations/integration/daikin_cycle_ml";
           if (isTrim && this.view.versions?.[feature] === "1.5.3") add(card,"p",guide.legacy);
         }
