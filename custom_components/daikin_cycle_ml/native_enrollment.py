@@ -18,7 +18,7 @@ from .native_fleet import Evidence, Port, Services, holding
 from .native_journal import encode, digest
 from .native_live import Adapter, Editor
 from .native_coordination import coupled
-from .native_profiles import CURVE, GUARD, HOT, PRICE, Source, materialize
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, SCHEDULE, Source, materialize
 from .native_provider import Blocked, require
 from .native_standalone import observe
 
@@ -158,7 +158,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
         if route and route.reviewed:
             key = {"offset": "lwt_offset", "target": "dhw_target", "performance": "dhw"}[route.role]
             controls = {**controls, route.backend: {key: route.targets[0], "write_budget": route.budget}}
-        check = readiness(runtime.hass, runtime.tracker.coordinator, controls)[name]
+        check = readiness(runtime.hass, runtime.tracker.coordinator, controls)[MILD if name == SCHEDULE else name]
         basis = c.day.get("price_kind") if name == PRICE else "dynamic"
         info["basis"] = basis
         fixed = basis == "fixed"

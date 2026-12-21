@@ -147,7 +147,7 @@ async def test_planner_only(hass, tmp_path, monkeypatch, freezer, hass_admin_use
 
     try:
         view = await cmd("read_profiles")
-        assert len(view["profiles"]) == 8
+        assert len(view["profiles"]) == 9
         name, profile = next((k, v) for k, v in view["profiles"].items() if not v["reason"])
         await cmd("save_profile", feature=name, scope=profile["scope"], values=profile["values"],
                   mode="off", revision=view["revision"])

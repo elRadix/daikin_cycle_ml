@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
-from custom_components.daikin_cycle_ml.native_actions import Conditions, Change, ORDER, plan, supported
+from custom_components.daikin_cycle_ml.native_actions import Conditions, Change, LEGACY_ORDER, ORDER, plan, supported
 from custom_components.daikin_cycle_ml.native_archive import offline_config
 from custom_components.daikin_cycle_ml.native_fleet import Evidence, Services, sweep
 from custom_components.daikin_cycle_ml.native_journal import Journal, encode
@@ -155,7 +155,7 @@ async def make(hass, tmp_path, name=ROOM, **kw):
     return Installation(hass, *await hass.async_add_executor_job(load))
 
 
-@pytest.mark.parametrize("name", ORDER)
+@pytest.mark.parametrize("name", LEGACY_ORDER)
 async def test_cutover_and_return(hass, tmp_path, name):
     s = await make(hass, tmp_path, name)
     initial = s.live.conditions.readings

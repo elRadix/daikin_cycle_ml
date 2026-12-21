@@ -23,7 +23,7 @@ from .native_actions import Change, Conditions, ORDER, plan, supported
 from .native_archive import recover
 from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
-from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, PRICE, ROOM
+from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, PRICE, ROOM, SCHEDULE
 from .native_provider import Blocked, require
 from .native_quiet import quiet_hold
 
@@ -390,7 +390,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             dwell = prefs["min_off_minutes" if stopped else "min_on_minutes"]
             opposite = "consider_start" if stopped else "consider_stop"
             release = now - state.held_since >= dwell * 60 and room_advice(c.frame, (item,), now) == opposite
-        if name == MILD:
+        if name in (MILD, SCHEDULE):
             if "quiet_hours" in prefs:
                 release = release or not quiet_hold(prefs, c.frame, now)
             else:

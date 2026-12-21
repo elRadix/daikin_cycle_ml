@@ -28,7 +28,7 @@ from .native_decisions import (
 from .native_journal import digest, encode
 from .native_ownership import shared_device
 from .native_prediction import defer
-from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, curve_channels, identity
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, curve_channels, identity
 from .native_provider import Blocked, require
 
 
@@ -54,7 +54,7 @@ def _implemented(feature: str, backend: str, role: str, entity: str) -> bool:
     domain = entity.partition(".")[0]
     if feature == ROOM:
         return role == domain == "climate"
-    if feature == MILD:
+    if feature in (MILD, SCHEDULE):
         return backend == "p1p2" and role == "quiet_mode" and domain == "select"
     return (backend, role, domain) in _HEAT_WRITES
 
@@ -94,7 +94,7 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
     if name == ROOM:
         # Stock mode_altherma_on is global power, never a room actuator.
         roles = {"climate": "room_climate"}
-    if name == MILD:
+    if name in (MILD, SCHEDULE):
         roles = {"quiet_mode": "quiet_mode"}
     method = p.get("control_mode", p.get("method"))
     choices = [(backend, role, (mapping[key],)) for backend, mapping in controls.items()

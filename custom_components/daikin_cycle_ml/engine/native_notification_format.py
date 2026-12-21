@@ -19,7 +19,7 @@ _STATUSES = (
 _FEATURES = (
     "damped_lwt_comfort_trim", "smart_hot_water", "solar_boost", "cheap_hours_preheat",
     "room_temp_climate_start_stop", "mild_weather_turnover_guard", "learning_phase_guard",
-    "p1p2_curve_sync", "dhw_reheat", "preheat", "coast", "scheduled",
+    "p1p2_curve_sync", "dhw_reheat", "preheat", "coast", "scheduled", "quiet_hours",
 )
 _REASONS = (
     "hot_water_priority", "solar_priority", "manual_takeover", "missing_prices",
@@ -42,7 +42,7 @@ _CATALOG = {
         "Stopped|Return scheduled|Waiting for return confirmation|Original value confirmed|Return not confirmed|"
         "Delivery failed|Channel unavailable|Status unavailable",
         "Comfort correction|Smart hot water|Solar boost|Efficient heating timing|Room control|Mild-weather guard|"
-        "Learning guard|Heating curve sync|Hot water reheat|Preheat|Coast|Daikin schedule",
+        "Learning guard|Heating curve sync|Hot water reheat|Preheat|Coast|Daikin schedule|Quiet hours",
         "Hot water takes priority|Solar surplus takes priority|Someone else took control|Future prices are missing|"
         "Measurements are no longer current|Comfort limits would be exceeded|Another controller is using the same target|"
         "Weather forecast is missing|Planning conditions changed|This device or adapter does not support the change|"
@@ -63,7 +63,7 @@ _CATALOG = {
         "Melding niet bezorgd|Kanaal niet beschikbaar|Status niet beschikbaar",
         "Comfortcorrectie|Slim warm water|Zonneboost|Slim verwarmen op het juiste uur|Kamerregeling|"
         "Bewaking bij zacht weer|Bewaking leerfase|Stooklijn synchroniseren|Warm water opwarmen|"
-        "Voorverwarmen|Uitrollen|Daikin-schema",
+        "Voorverwarmen|Uitrollen|Daikin-schema|Stille uren",
         "Warm water heeft voorrang|Zonoverschot heeft voorrang|Iemand anders heeft de regeling overgenomen|"
         "Toekomstige stroomprijzen ontbreken|De metingen zijn niet meer actueel|De comfortgrenzen zouden worden overschreden|"
         "Een andere regeling gebruikt dezelfde instelling|De weersverwachting ontbreekt|De planning is veranderd|De warmtepomp of adapter ondersteunt dit niet|"
@@ -83,7 +83,7 @@ _CATALOG = {
         "Valeur d’origine confirmée|Retour non confirmé|Échec de l’envoi|Canal indisponible|État indisponible",
         "Correction de confort|Eau chaude intelligente|Boost solaire|Chauffage au bon moment|"
         "Régulation ambiante|Protection par temps doux|Protection de l’apprentissage|"
-        "Synchronisation de la courbe de chauffe|Réchauffage de l’eau chaude|Préchauffage|Pause de chauffe|Programme Daikin",
+        "Synchronisation de la courbe de chauffe|Réchauffage de l’eau chaude|Préchauffage|Pause de chauffe|Programme Daikin|Heures silencieuses",
         "L’eau chaude est prioritaire|Le surplus solaire est prioritaire|Un autre pilotage a repris la main|"
         "Les tarifs à venir manquent|Les mesures ne sont plus à jour|Les limites de confort seraient dépassées|"
         "Une autre régulation utilise le même réglage|La prévision météo manque|Les conditions de planification ont changé|L’appareil ou l’adaptateur ne prend pas en charge ce réglage|"
@@ -103,7 +103,7 @@ _CATALOG = {
         "Valore originale confermato|Ripristino non confermato|Invio non riuscito|Canale non disponibile|Stato non disponibile",
         "Correzione comfort|Acqua calda intelligente|Boost solare|Riscaldamento al momento giusto|"
         "Controllo ambiente|Protezione con clima mite|Protezione fase di apprendimento|"
-        "Sincronizzazione curva climatica|Riscaldamento acqua calda|Preriscaldamento|Pausa di riscaldamento|Programma Daikin",
+        "Sincronizzazione curva climatica|Riscaldamento acqua calda|Preriscaldamento|Pausa di riscaldamento|Programma Daikin|Ore silenziose",
         "L’acqua calda ha la priorità|Il surplus solare ha la priorità|Un altro controllo è intervenuto|"
         "Mancano le tariffe future|Le misurazioni non sono più aggiornate|I limiti di comfort verrebbero superati|"
         "Un altro controllo usa la stessa impostazione|Mancano le previsioni meteo|Le condizioni di pianificazione sono cambiate|Il dispositivo o l’adattatore non supporta la modifica|"
@@ -123,7 +123,7 @@ _CATALOG = {
         "Ausgangswert bestätigt|Rückkehr nicht bestätigt|Zustellung fehlgeschlagen|Kanal nicht verfügbar|Status nicht verfügbar",
         "Komfortkorrektur|Intelligentes Warmwasser|Solar-Boost|Zum richtigen Zeitpunkt heizen|"
         "Raumregelung|Schutz bei mildem Wetter|Schutz der Lernphase|Heizkurve abgleichen|"
-        "Warmwasser nachheizen|Vorheizen|Heizpause|Daikin-Zeitplan",
+        "Warmwasser nachheizen|Vorheizen|Heizpause|Daikin-Zeitplan|Ruhezeiten",
         "Warmwasser hat Vorrang|Solarüberschuss hat Vorrang|Eine andere Regelung hat übernommen|"
         "Künftige Strompreise fehlen|Die Messwerte sind nicht mehr aktuell|Komfortgrenzen würden überschritten|"
         "Eine andere Regelung nutzt denselben Sollwert|Die Wettervorhersage fehlt|Die Planungsbedingungen haben sich geändert|Das Gerät oder der Adapter unterstützt die Änderung nicht|"

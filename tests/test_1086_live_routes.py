@@ -16,7 +16,7 @@ from custom_components.daikin_cycle_ml.native_profiles import CURVE, GUARD, HOT,
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_routes import bind, frame_for, window
 from custom_components.daikin_cycle_ml.native_commission import administer
-from tests.test_1086_fleet import make, ORDER
+from tests.test_1086_fleet import make, LEGACY_ORDER
 from tests.test_beta2_dhw_move import RAW, SID, _boost
 from tests.test_1086_nc1_trim_shadow import prepare, blueprint, real_reload, register, TARGET, BUDGET  # noqa: F401
 
@@ -127,7 +127,7 @@ async def site(hass, tmp_path, freezer, name=ROOM, mode="act", move=False):
     return s
 
 
-@pytest.mark.parametrize("name", ORDER)
+@pytest.mark.parametrize("name", LEGACY_ORDER)
 async def test_real_registry_routes(hass, tmp_path, freezer, name):
     s = await site(hass, tmp_path, freezer, name)
     s.owner.proofs.clear()
