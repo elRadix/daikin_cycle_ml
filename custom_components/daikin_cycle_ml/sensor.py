@@ -1328,7 +1328,7 @@ def _defrost_today_attrs(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> tuple[dict[str, Any], bool, date]:
     now = _now()
-    local = datetime.fromtimestamp(now, ha_timezone(c.hass))
+    local = datetime.fromtimestamp(now, ha_timezone(getattr(c, "hass", None)))
     midnight = local.replace(hour=0, minute=0, second=0, microsecond=0, fold=0)
     minutes = (now - midnight.timestamp()) / 60.0
     raw = _resolve_attrs(s, c)

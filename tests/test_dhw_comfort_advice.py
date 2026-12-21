@@ -255,14 +255,14 @@ async def test_unexpected_draw_and_sensor_silence_do_not_leak_across_tanks(hass,
 
     ma, mb = monitor(a), monitor(b)
     put = AsyncMock()
-    monkeypatch.setattr(dhw_usage.ds, "insert", put)
+    monkeypatch.setattr(dhw_usage.ds, "insert_live", put)
     monkeypatch.setattr(DhwUsage, "_conn", lambda _: None)
     usage = {"kwh_drawn":0,"standing_loss_k_per_h":0.1}
     with patch.object(dt_util,"DEFAULT_TIME_ZONE",dt.UTC), patch.object(dhw_usage.dt_,"usage", return_value=usage):
         for src, item in [(a,ma),(b,mb)]:
             hass.states.async_set(src,"59",timestamp=NOW)
             await item.async_sample(NOW)
-            assert put.await_args.args[1][0][2] & dhw_tank.OBSERVED
+            assert put.await_args.args[1][2] & dhw_tank.OBSERVED
             assert item.coordinator.dhw_usage["comfort_plan"]["status"] == "enough"
         now = NOW+301
         for item in (ma,mb):
@@ -273,10 +273,10 @@ async def test_unexpected_draw_and_sensor_silence_do_not_leak_across_tanks(hass,
         mb.coordinator.data.attrs[ATTR_DHW_TANK_TEMP] = 43.0
         await mb.async_sample(now)
         assert mb.coordinator.dhw_usage["comfort_plan"]["status"] == "low"
-        assert put.await_args.args[1][0][2] & dhw_tank.OBSERVED
+        assert put.await_args.args[1][2] & dhw_tank.OBSERVED
         await ma.async_sample(now)
         assert ma.coordinator.dhw_usage["comfort_plan"]["reason"] == "tank_stale"
-        assert not put.await_args.args[1][0][2] & dhw_tank.OBSERVED
+        assert not put.await_args.args[1][2] & dhw_tank.OBSERVED
 
 
 def test_stale_observation_can_be_shown_without_making_reserve_or_advice_live():
