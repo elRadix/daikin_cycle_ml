@@ -212,3 +212,42 @@ async def test_route_checklist_does_not_invent_authority_or_offer_imported_alter
     candidate = native_routes.Route("onecta", "offset", ("number.offset",), ("sensor.offset",), "", "")
     assert native_routes.route_reason(hass, candidate, copy) == "incomplete_evidence"
     assert not native_routes.available(hass, candidate, copy)
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+async def test_global_power_is_never_room_control(hass, explicit):
+    from custom_components.daikin_cycle_ml.native_profiles import ROOM
+
+    s = site(hass)
+    target = "switch.mode_altherma_on"
+    hass.states.async_set(s.cycle.entity_id, "idle", {
+        "configured_entry_id": s.entry.entry_id, "controls": {
+            "p1p2": {"heat_pump_switch": target, "write_budget": s.budget}}})
+    s.cycle = hass.states.get(s.cycle.entity_id)
+    copy = item(s, ROOM, control_mode="switch", switch_entity=target if explicit else "")
+    with pytest.raises(Blocked, match="ambiguous_target"):
+        select(hass, s, copy)
+
+
+@pytest.mark.parametrize("role", ["room_climate", "dhw_boost"])
+async def test_same_object_name_is_not_mode_evidence(hass, role):
+    from custom_components.daikin_cycle_ml.native_profiles import ROOM
+
+    s = site(hass)
+    owner = _device(hass, "mqtt", "adapter")
+    target = _role(hass, owner, "climate" if role == "room_climate" else "switch", "operation")
+    source = _role(hass, owner, "sensor", "telemetry")
+    budget = _role(hass, owner, "number", "budget", state="80")
+    _role(hass, owner, "sensor", "operation")
+    hass.config_entries.async_update_entry(s.entry, data=dict(s.entry.data, source_sensor=source))
+    s.coordinator.data.source_entity_ids = (source,)
+    hass.states.async_set(s.cycle.entity_id, "idle", {
+        "configured_entry_id": s.entry.entry_id, "controls": {
+            "p1p2": {role: target, "write_budget": budget}}})
+    s.cycle = hass.states.get(s.cycle.entity_id)
+    copy = (item(s, ROOM, control_mode="climate") if role == "room_climate"
+            else item(s, HOT, strategy="extra", method="switch"))
+    with pytest.raises(Blocked, match="missing_or_ambiguous_feedback"):
+        select(hass, s, copy)
+    independent = _role(hass, owner, "sensor", "operation_feedback")
+    assert select(hass, s, copy).sensors == (independent,)

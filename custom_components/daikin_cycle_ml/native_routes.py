@@ -53,7 +53,7 @@ def _implemented(feature: str, backend: str, role: str, entity: str) -> bool:
     """Only equivalents of the requested operation may be candidates."""
     domain = entity.partition(".")[0]
     if feature == ROOM:
-        return (role, domain) in (("climate", "climate"), ("switch", "switch"))
+        return role == domain == "climate"
     if feature == MILD:
         return backend == "p1p2" and role == "quiet_mode" and domain == "select"
     return (backend, role, domain) in _HEAT_WRITES
@@ -92,7 +92,8 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
         return choices[0]
     roles = {"offset": "lwt_offset", "room": "room_climate"}
     if name == ROOM:
-        roles = {"climate": "room_climate", "switch": "heat_pump_switch"}
+        # Stock mode_altherma_on is global power, never a room actuator.
+        roles = {"climate": "room_climate"}
     if name == MILD:
         roles = {"quiet_mode": "quiet_mode"}
     method = p.get("control_mode", p.get("method"))
@@ -278,7 +279,8 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
             matches = [r.entity_id for r in er.async_entries_for_device(registry, endpoint[5])
                        if r.domain == "sensor" and r.config_entry_id == endpoint[4] and r.platform == endpoint[3]
                        and (r.unique_id == endpoint[2] + "_feedback" or
-                            (backend == "p1p2" and r.entity_id == "sensor." + target.split(".")[1]) or
+                            (backend == "p1p2" and item.feature not in (ROOM, HOT)
+                             and r.entity_id == "sensor." + target.split(".")[1]) or
                             (backend == "onecta" and role == "offset" and
                              r.translation_key in ("leaving_water_offset", "leaving_water_offset_feedback")))]
             require(len(matches) == 1 and matches[0] != source, "missing_or_ambiguous_feedback")

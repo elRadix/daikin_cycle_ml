@@ -12,7 +12,7 @@ Each physical installation starts unqualified. ESPAltherma v1 is read-only throu
 | Goal | P1/P2 MQTT | ESPAltherma v2 | Onecta | When a change is withheld |
 | --- | --- | --- | --- | --- |
 | Comfort Trim | Weather-dependent LWT deviation in K | Temporary RAM water target in °C | Leaving-water offset in K | Unknown feedback, local override, cooldown or unsupported room settings |
-| Start or stop room heating | Climate or imported switch | Climate or imported switch | Climate or imported switch | Unpaired demand, inadequate rest/run time or heating protection |
+| Start or stop room heating | Room climate | Room climate | Room climate | Unpaired demand, inadequate rest/run time or heating protection |
 | Limit mild-weather cycling | Quiet selector on verified split hybrid | — | — | Unknown model, unsupported options or competing room control |
 | Protect curve learning | Internal | Internal | Internal | No equipment command. Pause starts until two fresh clear observations |
 | Smart hot water | Bounded boost switch | RAM tank target | Schedule move or bounded performance mode | Low reserve, unverified disinfection clearance or ambiguous method |
@@ -228,8 +228,10 @@ A pending return still needs reconciliation. See
 
 Fresh room profiles use climate control. A switch on the same device
 cannot substitute for it. For switch-only installations leave the native
-function off and check the local schedule. A matched imported switch
-configuration requires separate qualification. The curve script supports
+function off and check the local schedule. An imported switch contract can be simulated, but discovery excludes
+the global Altherma switch even when explicitly selected. Room and boost
+feedback on P1/P2 require a separate operation-specific registry identity.
+Sharing the actuator's object name is insufficient. The curve script supports
 Advise and Act. Native Ask reviews one point at a time. A release during
 a sequence returns only confirmed points, in reverse order.
 

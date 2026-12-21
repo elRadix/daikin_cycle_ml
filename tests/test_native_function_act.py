@@ -273,14 +273,16 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                     await scan()
                     assert runtime.guard_pause is expected
                 if turn == 0:
-                    freezer.tick(121)
-                    await scan()
-                    assert runtime.guard_pause
+                    # Age the measurement alone. Jumping HA's entire clock also
+                    # schedules unrelated refreshes that can replace the sample.
+                    coordinator.data.last_sample_ts = time.time() - 121
+                    assert await scan() == "learning_paused"
+                    assert runtime.guard_pause and runtime.clear_since is None
                 if turn == 1:
                     auto["curve_learning"] = None
                     publish(initial)
-                    await scan()
-                    assert runtime.guard_pause
+                    assert await scan() == "learning_paused"
+                    assert runtime.guard_pause and runtime.clear_since is None
                 # A local learning request overrides a previously clear state.
                 auto["curve_learning"] = True
                 publish(initial)
