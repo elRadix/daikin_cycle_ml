@@ -180,6 +180,20 @@ def detect_compressor_on(
     return flow is not None and flow > 5.0 and cop is not None and cop > 1.5
 
 
+def is_dhw_idle_label(attrs: Mapping[str, Any]) -> bool:
+    """The bare indoor DHW label can appear as space heating winds down.
+
+    Use it as no mode evidence only when the valve explicitly points to the
+    space circuit and measured flow is zero to one 0.1 L/min telemetry step.
+    Missing/invalid measurements and compound DHW modes are not evidence.
+    """
+    raw = attrs.get(ATTR_IU_OPERATION_MODE)
+    if not isinstance(raw, str) or raw.strip().upper() != OP_MODE_DHW or _parse_valve(attrs) != "OFF":
+        return False
+    flow = _safe_float(attrs.get(ATTR_FLOW_SENSOR))
+    return flow is not None and 0 <= flow <= 0.1
+
+
 def classify_mode(attrs: Mapping[str, Any]) -> str:
     """Return "heating"|"cooling"|"dhw"|"unknown".
 
@@ -188,6 +202,9 @@ def classify_mode(attrs: Mapping[str, Any]) -> str:
     valve is diverted to the tank and heating is paused (not
     concurrent). Reference: issue #116, handoff v91.0 R441/R442.
     """
+    if is_dhw_idle_label(attrs):
+        # Do not let the outdoor refrigerant mode create a split instead.
+        return "unknown"
     for raw in (attrs.get(ATTR_IU_OPERATION_MODE), attrs.get(ATTR_OPERATION_MODE)):
         if isinstance(raw, str):
             mode = _mode_from_text(raw)

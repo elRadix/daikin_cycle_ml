@@ -181,7 +181,8 @@ def _low_confidence(prof: Mapping[str, Any]) -> bool:
 
 def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, loss: Mapping[str, Any],
            reheats: Mapping[str, Sequence[int]], last_reheat_s: int | None, cop: float | None,
-           cop_per_k: float, price: float | None) -> dict[str, Any]:
+           cop_per_k: float, price: float | None,
+           disinfection: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
     out: dict[str, Any] = {"setpoint_c": setpoint_c, "needed_c": None, "days": [], "advice": None,
                            "late_reheats": [], "reason": None}
     if not prof.get("ready"):
@@ -193,6 +194,9 @@ def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, 
     week_s = 7 * day_s
     schedule = sorted({wd * day_s + t for wd in range(7)
                        for t in (*reheats.get("daily", ()), *reheats.get(WEEKDAYS[wd], ()))})
+    fixed_reheats = {t for t in schedule if any(
+        WEEKDAYS[t // day_s] == r["weekday"] and abs(t % day_s - r["time_s"]) < SAME_REHEAT_S
+        for r in disinfection)}
     windows: dict[int, list[tuple[float, dict[str, Any]]]] = {}
     grouped = {wd: events(prof, wd) for wd in range(7)}
     for wd, evs in grouped.items():
@@ -217,7 +221,7 @@ def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, 
             windows.setdefault(reheat, []).append((elapsed, e))
 
     worst: dict[str, Any] | None = None
-    for group in windows.values():
+    for reheat, group in windows.items():
         drawn_kwh = 0.0
         for _, e in sorted(group, key=lambda event: event[0]):
             drawn_kwh += e["kwh"]
@@ -227,7 +231,8 @@ def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, 
             if worst is None or e["needed_c"] > worst["needed_c"]:
                 worst = e
         big = max((e for _, e in group), key=lambda e: e["kwh"])
-        if schedule and big["hours"] > LATE_H:
+        # Disinfection heats the tank, but is not a daily reheat users should move.
+        if schedule and reheat not in fixed_reheats and big["hours"] > LATE_H:
             out["late_reheats"].append({k: big[k] for k in ("weekday", "time", "reheat", "hours")})
     for wd, evs in grouped.items():
         if evs:

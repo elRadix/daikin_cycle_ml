@@ -18,11 +18,11 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
-from homeassistant.core import HomeAssistant
 
 from custom_components.daikin_cycle_ml import dhw_usage
 from custom_components.daikin_cycle_ml.engine import dhw_advice as dadv
 from custom_components.daikin_cycle_ml.engine import dhw_schedule as dsch
+from homeassistant.core import HomeAssistant
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "dhw_1480_disinfection.json").read_text())
 NOW = 1797892640.0          # 2026-12-21 23:37 Europe/Brussels, as published
@@ -97,6 +97,11 @@ async def test_replay_counts_monday_from_sunday_disinfection(hass: HomeAssistant
     assert old["worst"] == {"weekday": "monday", "time": "08:00", "needed_c": 91.3}
     assert res["needed_c"] < old["needed_c"]
     assert res["worst"] != old["worst"]
+    # The manufacturer disinfection still replenishes tank capacity; only
+    # the ordinary 11:00 reheat may appear in "move it closer" advice.
+    assert res["late_reheats"] == [{"weekday": "thursday", "time": "10:00", "reheat": "11:00", "hours": 23.0}]
+    assert "The 11:01 reheat" not in dadv.text(res, "en")
+    assert "The 11:00 reheat" in dadv.text(res, "en")
 
 
 def test_field_settings_name_the_disinfection_day_and_hour() -> None:
@@ -105,7 +110,7 @@ def test_field_settings_name_the_disinfection_day_and_hour() -> None:
         return dsch.legionella(NOW - 86400, NOW - 30 * 86400, NOW, fields)
 
     # Bridge values are floats: 2-00 = 7 (Sunday), 2-02 = 11 h.
-    sunday = leg(**{"interval": 7.0, "enabled": 1.0, "start_hour": 11.0})
+    sunday = leg(interval=7.0, enabled=1.0, start_hour=11.0)
     assert dadv.disinfection_reheats(sunday, [], _local) == [
         {"weekday": "sunday", "time_s": 39600, "source": "field_settings"}]
     daily = dadv.disinfection_reheats(leg(interval=0.0, enabled=1.0, start_hour=23.0), [], _local)
@@ -136,6 +141,25 @@ def test_a_scheduled_reheat_at_the_same_time_is_not_added_twice() -> None:
     assert dadv.with_disinfection(reheats, same) == [] and reheats == _reheats()
     sunday = [{"weekday": "sunday", "time_s": 39600, "source": "field_settings"}]
     assert dadv.with_disinfection(reheats, sunday) == sunday and reheats["sunday"] == [39600]
+
+
+@pytest.mark.parametrize("offset_s", [0, 1800])
+def test_shared_reheat_and_disinfection_never_suggest_moving(offset_s: int) -> None:
+    reheats = {"daily": [39600], "sunday": [39600]}
+    fixed = [{"weekday": "sunday", "time_s": 39600 + offset_s, "source": "field_settings"}]
+    assert dadv.with_disinfection(reheats, fixed) == []
+    prof = _confident()
+    kwargs = dict(litres=FIXTURE["litres"], setpoint_c=FIXTURE["setpoint_c"],
+                  loss=FIXTURE["loss"], reheats=reheats, last_reheat_s=None,
+                  cop=3.77, cop_per_k=0.025, price=None)
+    baseline = dadv.advise(prof, **kwargs)
+    result = dadv.advise(prof, **kwargs, disinfection=fixed)
+    assert result["needed_c"] == baseline["needed_c"] and result["days"] == baseline["days"]
+    # Sunday is reserved for disinfection; a normal Wednesday reheat at
+    # the exact same clock time still has a Thursday move hint.
+    assert "monday" in {r["weekday"] for r in baseline["late_reheats"]}
+    assert "monday" not in {r["weekday"] for r in result["late_reheats"]}
+    assert "thursday" in {r["weekday"] for r in result["late_reheats"]}
 
 
 def test_confidence_gate_needs_every_weekday_low() -> None:

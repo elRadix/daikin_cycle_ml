@@ -37,7 +37,7 @@ from ..const import (
     ATTR_LEAVING_WATER_BEFORE_BUH,
     tolerant_on,
 )
-from .cycle_detector import classify_mode
+from .cycle_detector import classify_mode, is_dhw_idle_label
 from .thermal import _flow_dt_kw, flow_from_attrs
 
 INDOOR_RANGE = (0.0, 40.0)
@@ -111,11 +111,11 @@ def space_heat_kw(view: Mapping[str, Any]) -> float | None:
 
 def heat_known_off(view: Mapping[str, Any]) -> bool:
     """True when the house surely gets no heat from the unit: the water goes
-    to the tank, or the pump is stopped (flow 0) outside a defrost."""
+    to the tank, or the hydraulic readings show no flow outside a defrost."""
     if tolerant_on(view.get(ATTR_3WAY_VALVE)):
         return True
     flow = flow_from_attrs(dict(view))
-    return flow == 0.0 and not tolerant_on(view.get(ATTR_DEFROST_OPERATION))
+    return (flow == 0.0 or is_dhw_idle_label(view)) and not tolerant_on(view.get(ATTR_DEFROST_OPERATION))
 
 
 def tick(acc: dict[str, Any], view: Mapping[str, Any], *, dt_s: float,
