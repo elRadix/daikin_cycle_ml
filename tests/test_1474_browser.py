@@ -86,6 +86,20 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
         assert(!/undefined|NaN/.test(await links.innerText()));
         if(lang==="en"&&width===360) await p.screenshot({path:D.out+"/connections.png"});
       }
+      if (lang==="en" && width===360) {
+        await p.evaluate(()=>{
+          window.copies=[];
+          Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>copies.push(text)}});
+        });
+        await p.locator('[data-tab="settings"]').click();
+        const support=p.locator('[data-pc-disclosure="support"]');
+        await support.locator("summary").press("Enter");
+        const preview=await support.locator("[data-pc-preview]").textContent();
+        assert.equal(JSON.parse(preview).reason,"missing_or_ambiguous_feedback");
+        assert.deepEqual(await p.evaluate(()=>copies),[]);
+        await support.locator("[data-pc-copy]").press("Enter");
+        assert.deepEqual(await p.evaluate(()=>copies),[preview]);
+      }
       assert.deepEqual(await p.evaluate(()=>calls.filter(v=>!["read_profiles","planner_status","field_status"].includes(v))),[]);
       assert.deepEqual(errors,[]);
     }

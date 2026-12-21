@@ -439,6 +439,7 @@
 
   const routes = {
     "en": {
+      "no_control": "No compatible control found. Check the adapter and operation.",
       "missing": "No independent sensor. Keep advice or check another adapter.",
       "ambiguous": "Several sensors match. Check for duplicate devices.",
       "stale": "Report older than 120 s. Wait for a new device report.",
@@ -495,6 +496,7 @@
       "legacy": "Imported settings from 1.5.3 can be reviewed. Linked automatic control requires verified 1.9.3 settings. Keep the old automation disabled."
     },
     "nl": {
+      "no_control": "Geen passende regeling gevonden. Controleer adapter en functie.",
       "missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
       "ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
       "stale": "Meting ouder dan 120 s. Wacht op een nieuwe toestelmeting.",
@@ -551,6 +553,7 @@
       "legacy": "Instellingen uit 1.5.3 zijn in te zien. Gekoppelde automatische regeling vereist bevestigde instellingen van 1.9.3. Laat de oude automatisering uit."
     },
     "fr": {
+      "no_control": "Aucune commande compatible. Vérifiez l’adaptateur et la fonction.",
       "missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
       "ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
       "stale": "Mesure de plus de 120 s. Attendez une nouvelle mesure de l’appareil.",
@@ -607,6 +610,7 @@
       "legacy": "Les réglages 1.5.3 restent consultables. Le pilotage lié exige les réglages 1.9.3 vérifiés. Gardez l’ancienne automatisation désactivée."
     },
     "it": {
+      "no_control": "Nessun comando compatibile. Verifica adattatore e funzione.",
       "missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
       "ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
       "stale": "Misura più vecchia di 120 s. Attendi una nuova lettura dal dispositivo.",
@@ -663,6 +667,7 @@
       "legacy": "Puoi verificare le impostazioni 1.5.3. Il controllo collegato richiede quelle verificate della 1.9.3. Lascia disattivata la vecchia automazione."
     },
     "de": {
+      "no_control": "Keine passende Steuerung. Prüfe Adapter und Funktion.",
       "missing": "Kein unabhängiger Sensor. Nutze die Beratung oder prüfe einen anderen Adapter.",
       "ambiguous": "Mehrere passende Sensoren. Prüfe doppelte Geräte.",
       "stale": "Messung älter als 120 s. Warte auf eine neue Gerätemeldung.",
@@ -905,8 +910,12 @@
       }
       card._hass.callWS({type:"daikin_cycle_ml/native_commission", entry_id:pc.entry, action:"planner_status"})
         .then(data => {
-          if (card._nativeRead === token && data?.entry === pc.entry) pc.detail = data;
-        }, () => { if (card._nativeRead === token) pc.detail = null; })
+          if (card._nativeRead === token && data?.entry === pc.entry) {
+            pc.detail = data;
+            // Do not infer a report time from an entity's last changed value.
+            pc.feedbackStamp = Date.parse(card._hass.states[data.feedback]?.last_reported);
+          }
+        }, () => { if (card._nativeRead === token) pc.feedbackStamp = pc.detail = null; })
         .finally(() => {
           if (card._nativeRead !== token || card._pc !== pc) return;
           card._nativeRead = null;
@@ -961,6 +970,26 @@
   }
 
 
+  const problems = {
+      missing_or_ambiguous_feedback:"pair", independent_feedback_required:"pair", untrusted_feedback:"untrusted",
+      feedback_disagrees:"mismatch", binding_changed:"changed", unverified_main_zone:"zone",
+      write_budget:"budget", learning_paused:"learning", recovery_required:"recovery",
+      target_offline:"unavailable", missing_target:"no_control", unsupported_operation:"unsupported",
+    competing_owner:"owner", unverified_reference:"untrusted", missing_budget:"budget",
+    invalid_readback:"untrusted", device_mismatch:"changed",
+  };
+
+  function explain(m, reason) {
+    const t = commissioning[m.lang] || commissioning.en, hint = routes[m.lang] || routes.en;
+    const why = reason === "unverified_source" ? t.source
+        : reason === "unsupported_preferences" ? t.preferences
+        : reason === "explicit_mode_and_target" ? t.target
+        : ["uncertain_command", "interrupted_handoff", "feedback_mismatch", "manual_takeover"].includes(reason) ? t.failed
+        : ["other_writer", "competing_or_unknown_owner", "owner_lost"].includes(reason) ? t.ownership
+        : ["no_safe_step", "heating_protection", "readiness_or_override", "write_budget"].includes(reason) ? t.safety : hint.unverified;
+    return hint[get(problems,reason)] || why;
+  }
+
   function background(m, check) {
     const words = detailText[m.lang] || detailText.en;
     const t = commissioning[m.lang] || commissioning.en, esc = P.model.esc;
@@ -968,22 +997,8 @@
     const phase = valid.includes(check.state) ? check.state : "blocked";
     const reason = check.reason;
     const hint = routes[m.lang] || routes.en;
-    const problem = get({
-      missing_or_ambiguous_feedback:"pair", independent_feedback_required:"pair", untrusted_feedback:"untrusted",
-      feedback_disagrees:"mismatch", binding_changed:"changed", unverified_main_zone:"zone",
-      write_budget:"budget", learning_paused:"learning", recovery_required:"recovery",
-      target_offline:"unavailable", missing_target:"no_control", unsupported_operation:"unsupported",
-    },reason);
     let text = t[phase];
-    if (phase === "blocked") {
-      const why = reason === "unverified_source" ? t.source
-        : reason === "unsupported_preferences" ? t.preferences
-        : reason === "explicit_mode_and_target" ? t.target
-        : ["uncertain_command", "interrupted_handoff", "feedback_mismatch", "manual_takeover"].includes(reason) ? t.failed
-        : ["other_writer", "competing_or_unknown_owner", "owner_lost"].includes(reason) ? t.ownership
-        : ["no_safe_step", "heating_protection", "readiness_or_override", "write_budget"].includes(reason) ? t.safety : hint.unverified;
-      text += ". " + (hint[problem] || why);
-    }
+    if (phase === "blocked") text += ". " + explain(m,reason);
     const pc = m.pc;
     const button = (action, label) => `<button class="pc-action pc-action-primary" data-pc-native="${action}"`
       + ` data-revision="${esc(check.ticket || "")}"${pc.pendingNative ? " disabled" : ""}>${esc(label)}</button>`;
@@ -1504,12 +1519,76 @@
       + `</div></details><footer class="pc-footer"><small>${esc(history)}</small></footer></div>`;
   }
 
+  // Construct the preview from an allowlist. Neither the full diagnostic
+  // export nor any free-form name, identifier, error or state is copied.
+  const supportLabels = {
+    en:["Support summary","Copy locally","Copied","Select and copy the text above","Nothing is uploaded."],
+    nl:["Samenvatting voor hulp","Lokaal kopiëren","Gekopieerd","Selecteer en kopieer de tekst hierboven","Er wordt niets verzonden."],
+    fr:["Résumé pour l’assistance","Copier localement","Copié","Sélectionnez et copiez le texte ci-dessus","Aucun envoi automatique."],
+    it:["Riepilogo per assistenza","Copia in locale","Copiato","Seleziona e copia il testo sopra","Nessun invio automatico."],
+    de:["Supportübersicht","Lokal kopieren","Kopiert","Text oben auswählen und kopieren","Nichts wird hochgeladen."]
+  };
+
+  function supportText(m, state) {
+    const hass = m.hass, raw = m.control.attributes.native_control;
+    const h = routes[m.lang] || routes.en, check = state.check;
+    const version = v => typeof v === "string" && /^v?\d{1,4}\.\d{1,2}\.\d{1,3}(?:-(?:beta|rc)\.\d{1,3})?$/.test(v) ? v : null;
+    const count = v => Number.isInteger(v) && v >= 0 && v <= 99999 ? v : null;
+    const validMode = v => ["off","advise","ask","act"].includes(v) ? v : null;
+    const modes = {};
+    for (const id of FUNCTIONS) {
+      const current = validMode(get(state.functions,id)) ?? (id === TRIM ? state.mode : null);
+      const requested = validMode(get(state.requests,id));
+      if (current || requested) modes[id] = {requested, effective:current};
+    }
+    const controls = hass.states[m.ids.cycle_state].attributes.controls, detected = {};
+    for (const adapter of ["p1p2","espaltherma_v2","onecta"]) {
+      const roles = get(controls,adapter);
+      if (roles) detected[adapter] = ["lwt_offset","lwt_target","room_climate","dhw","dhw_boost","dhw_target","quiet_mode"]
+        .filter(key => typeof get(roles,key) === "string" && roles[key]);
+    }
+    const gate = state.trimGate, why = check?.reason;
+    const reason = typeof why === "string" && (Object.hasOwn(problems,why)
+      || ["unverified_source","unsupported_preferences","explicit_mode_and_target","uncertain_command","interrupted_handoff",
+          "feedback_mismatch","manual_takeover","other_writer","competing_or_unknown_owner","owner_lost",
+          "no_safe_step","heating_protection","readiness_or_override","waiting_for_independent_report"].includes(why)) ? why : null;
+    const model = raw.catalog_model;
+    const stamp = m.pc?.admin && m.pc.feedbackStamp;
+    return JSON.stringify({
+      dcm:version(raw.integration_version), planner:version(window.DaikinPlannerCard?.version), ha:version(hass.config?.version),
+      model:typeof model === "string" && /^(?:E[A-Z]{3,5}|R[A-Z]{3})\d{2,3}(?:[A-Z]{1,3}\d{1,2})?$/.test(model) ? model : null,
+      detected, modes, feedback_age_s:Number.isFinite(stamp) ? count(Math.floor((Date.now()-stamp)/1000)) : null,
+      heating_days:count(gate?.progress?.heating), observed_days:count(gate?.advise_days), required:count(gate?.need_days),
+      return_pending:state.recovery, reason,
+      next:state.recovery ? h.recovery : check?.state === "blocked" ? explain(m,reason) : h.open
+    },null,2);
+  }
+
+  function support(m, state) {
+    if (!state) return "";
+    const s = supportLabels[m.lang] || supportLabels.en, esc = P.model.esc;
+    return `<details data-pc-disclosure="support"${m.controlOpen?.has("support") ? " open" : ""}><summary>${esc(s[0])}</summary>
+      <p>${esc(s[4])}</p><pre data-pc-preview style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:text">${esc(supportText(m,state))}</pre>
+      <button type="button" class="pc-action" data-pc-copy>${esc(s[1])}</button> <span role="status"></span></details>`;
+  }
+
   function diagnostics(m) {
     if (!m.ids.control) return "";
     const label = (T[m.lang] || T.en).diagnostics;
-    return `<footer class="pc-footer"><button class="pc-link" type="button" data-pc-diagnostics>${P.model.esc(label)} <span aria-hidden="true">↗</span></button></footer>`;
+    return support(m,nativeStatus(m)) + `<footer class="pc-footer"><button class="pc-link" type="button" data-pc-diagnostics>${P.model.esc(label)} <span aria-hidden="true">↗</span></button></footer>`;
   }
   function click(card, el) {
+    if (el.hasAttribute("data-pc-copy")) {
+      const wrap = el.closest("details"), preview = wrap?.querySelector("[data-pc-preview]");
+      const labels = supportLabels[card._m.lang] || supportLabels.en;
+      if (preview && wrap.open) {
+        const status = wrap.querySelector('[role="status"]');
+        const done = index => { status.textContent = labels[index]; };
+        try { navigator.clipboard.writeText(preview.textContent).then(() => done(2), () => done(3)); }
+        catch (_) { done(3); }
+      }
+      return true;
+    }
     if (el.hasAttribute("data-pc-retry")) {
       const pc = card._pc;
       if (card._m.tab === "control" && pc?.admin && !pc.loading && incomplete(pc)) {

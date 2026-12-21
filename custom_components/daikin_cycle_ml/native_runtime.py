@@ -347,7 +347,9 @@ class NativeRuntime:
         status: dict[str, Any] = {"mode": "off", "phase": "recovery_required" if row else "no_source"}
         cycles = _cycle_states(self.hass)
         cycle = cycles.get(self.entry.entry_id)
-        from .const import VERSION
+        from .const import MODEL_CHOICES, VERSION
+        model = self.entry.data.get("model")
+        status["catalog_model"] = str(model).upper() if model in MODEL_CHOICES else None
         status["integration_version"] = VERSION
         status["planner_api"] = 1
         status["field_api"] = 1

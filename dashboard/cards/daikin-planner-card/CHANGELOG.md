@@ -6,6 +6,7 @@
 
 - Comfort Trim distinguishes unverified sources, unsupported preferences and missing targets in all five languages (#1474).
 - A control overview separates monitoring, advice, active control, observed heating days and recovery. Function settings show connections and imported settings for review (#1474).
+- Preview and copy a short support summary locally in Settings. It contains only recognized codes and bounded measurements (#1474).
 
 ## [2.40.0] - Unreleased
 

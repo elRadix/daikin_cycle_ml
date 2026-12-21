@@ -95,3 +95,40 @@ def test_adjustment_distinguishes_proposal_from_confirmation():
         evidence = details(runtime, row, "admin")
         assert evidence["pending"]
         assert evidence["adjustment"] == dict(command, confirmed=phase == "held")
+
+
+def test_support_preview_discards_all_free_text(monkeypatch):
+    from html import unescape
+    import json
+    from tests.test_1006_planner_control import PLAN
+
+    monkeypatch.setattr(card, "TABS", ("settings",))
+    case = blocked_case("private_reason")
+    raw = case["states"][CONTROL]["attributes"]["native_control"]
+    raw.update(catalog_model="EPRA12EAV3", integration_version="2.0.0-beta.11", trim_advice=True,
+               requested_modes={"damped_lwt_comfort_trim": "act", "private_target": "ask"},
+               native_trim={"advise_days": 4, "need_days": 14, "progress": {"heating": 7}},
+               serial="SN-3456", token="password", url="https://private.invalid")
+    case["states"][SENSOR]["attributes"]["controls"] = {"onecta": {"lwt_offset": "number.private_person"}}
+    case["states"][PLAN]["attributes"]["name"] = "Example Person"
+    case["config"] = {"version": "2026.12.2", "location_name": "Family residence"}
+
+    def preview():
+        html = card._node({"one": case})["cases"]["one"]["html"]["settings"]
+        text = unescape(html.split("<pre data-pc-preview")[1].split(">", 1)[1].split("</pre>")[0])
+        for private in ("dcm-entry", "private", "Example Person", "Family residence", "SN-3456",
+                        "password", "https:", "number.", "sensor.", "automation.", "DUMMY"):
+            assert private not in text
+        return json.loads(text)
+
+    result = preview()
+    assert result["reason"] is None and result["model"] == "EPRA12EAV3"
+    assert result["ha"] == "2026.12.2" and result["dcm"] == "2.0.0-beta.11" and result["planner"]
+    assert result["modes"]["damped_lwt_comfort_trim"] == {"requested": "act", "effective": "advise"}
+    assert result["observed_days"] == 4 and result["heating_days"] == 7
+    assert result["detected"] == {"onecta": ["lwt_offset"]}
+    raw.update(catalog_model="EPRA12EAV3-DUMMY", integration_version="private.invalid")
+    raw["commissioning"]["reason"] = "write_budget"
+    result = preview()
+    assert result["model"] is result["dcm"] is None
+    assert result["reason"] == "write_budget" and "budget" in result["next"]
