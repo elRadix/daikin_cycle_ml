@@ -227,7 +227,7 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
     lines: dict[str, dict[str, Any]] = {}
     ed = "energy_dashboard"
     lines["solar"] = (_line("found", ed, entities=p["solar"], forecast_entries=p["forecast_entries"],
-                           forecast_scope_ambiguous=p["forecast_scope_ambiguous"])
+                           forecast_scope_ambiguous=p["forecast_scope_ambiguous"] or None)
                       if p["solar"] else _line("missing"))
     g = p["grid"]
     lines["grid"] = (_line("found", ed, imports=g["import"], exports=g["export"])
