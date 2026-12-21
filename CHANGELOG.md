@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Show EMHASS as not configured without a connection, and hide its Planner tab after disconnect without removing manual model export (#1459).
 - Retry briefly when SQLite is busy saving a live hot-water tank sample, keeping the original observation. If the write still fails, existing one-off requests are checked without granting new start permission (#1457).
 - During a temporary loss of the native defrost count, show the total as unknown instead of switching to a conflicting DCM count. The observed count remains available separately (#1458).
 

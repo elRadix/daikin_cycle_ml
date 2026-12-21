@@ -79,13 +79,20 @@ async def test_ui(hass, monkeypatch):
     eid = er.async_get(hass).async_get_entity_id(
         "sensor", "daikin_cycle_ml", f"daikin_cycle_ml_{entry.entry_id}_emhass"
     )
-    assert hass.states.get(eid).attributes["bridge"]["status"] == "unavailable"
+    connected = hass.states.get(eid)
+    assert connected.attributes["bridge"]["status"] == "unavailable"
+    assert connected.attributes["bridge_configured"] is True
+    assert connected.state == connected.attributes["status"]
     stop = await start(hass, entry, "emhass_disconnect")
     await flow.async_configure(stop["flow_id"], user_input={})
     assert await ConfigEntries.async_reload(hass.config_entries, entry.entry_id)
     await hass.async_block_till_done()
     assert await ui.settings(hass, entry) is None
-    assert "bridge" not in hass.states.get(eid).attributes
+    disconnected = hass.states.get(eid)
+    assert "bridge" not in disconnected.attributes
+    assert disconnected.attributes["bridge_configured"] is False
+    assert disconnected.state == "not_configured"
+    assert disconnected.attributes["status"] == "partial"
     await hass.config_entries.async_remove(entry.entry_id)
 
 
@@ -181,8 +188,10 @@ async def test_emhass_planner(hass, monkeypatch):
     eid = next(i for i, e in base["entities"].items() if e["translation_key"] == "emhass")
     upcoming = card._clock(base) or T
     state = {
-        "state": "ready",
+        "state": "partial",
         "attributes": {
+            "status": "partial",
+            "bridge_configured": True,
             "bridge": {
                 "status": "captured",
                 "paired_slots": 1,
@@ -280,7 +289,8 @@ async def test_disconnect_cannot_recreate_history_after_an_in_flight_refresh(has
         raise TimeoutError
 
     monkeypatch.setattr(api, "request", delayed_request)
-    refresh = asyncio.create_task(bridge.update(None))
+    sensor = entities[-1]
+    refresh = asyncio.create_task(sensor.async_update())
     try:
         await asyncio.wait_for(request_entered.wait(), 2)
         stop = await start(hass, entry, "emhass_disconnect")
@@ -290,6 +300,12 @@ async def test_disconnect_cannot_recreate_history_after_an_in_flight_refresh(has
     finally:
         release_request.set()
         await refresh
+    assert sensor.native_value == "not_configured"
+    assert sensor.extra_state_attributes["bridge_configured"] is False
+    assert "bridge" not in sensor.extra_state_attributes
+    assert sensor.coordinator.emhass_report is None
+    await sensor.async_update()  # closed bridges must never resume API calls
+    assert sensor.native_value == "not_configured"
     assert await history_store(hass, entry.entry_id).async_load() is None
     await hass.config_entries.async_remove(entry.entry_id)
 

@@ -194,6 +194,26 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
       assert.match(await slots.nth(1).getAttribute(attr), /02:30 UTC\+1[\s\S]*0\.771/);
       assert.match(await slots.nth(2).getAttribute(attr), /^02:45 · /);
     }
+    const emTab = card.locator('[role="tab"][data-tab="emhass"]');
+    assert.equal(await emTab.count(), 1);
+    // A disconnected bridge must not be inferred from a retained snapshot.
+    await card.evaluate(el => {
+      const h = el.hass, key = "sensor.dcm_emhass", old = h.states[key];
+      const gone = {...old, state: "not_configured", last_updated: "disconnected",
+        attributes: {...old.attributes, bridge_configured: false, status: "partial"}};
+      el.hass = {...h, states: {...h.states, [key]: gone}};
+    });
+    assert.equal(await emTab.count(), 0);
+    assert.equal(await card.locator('[role="tab"][data-tab="plan"]').count(), 1);
+    assert.doesNotMatch(await card.innerText(), /Connection broken|900 W/);
+    await card.evaluate(el => {
+      const h = el.hass, key = "sensor.dcm_emhass";
+      const {[key]: _disabled, ...states} = h.states;
+      el.hass = {...h, states};
+    });
+    assert.equal(await emTab.count(), 0);
+    await card.locator('[role="tab"][data-tab="plan"]').click();
+    assert.equal(await card.locator('[role="tab"][data-tab="plan"][aria-selected="true"]').count(), 1);
     assert.deepEqual(errors, []);
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exit(1); });

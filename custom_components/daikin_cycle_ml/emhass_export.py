@@ -266,10 +266,14 @@ class EMHASSExportSensor(DaikinCycleMLEntity, SensorEntity):
             self._updated_at = now
         payload = export(self.coordinator, now, self._model)
         bridge = self._bridge
-        if bridge is not None:
+        if bridge is not None and not bridge.closed:
             report = await bridge.update(payload["heat_topology"])
-            if self._bridge is bridge:
+            if self._bridge is bridge and not bridge.closed:
                 payload["bridge"] = report
                 self.coordinator.emhass_report = report
-        self._attr_native_value = payload["status"]
+        configured = "bridge" in payload
+        payload["bridge_configured"] = configured
+        # The device state describes connection setup first, while the
+        # unchanged export status and topology remain useful without a bridge.
+        self._attr_native_value = payload["status"] if configured else "not_configured"
         self._attr_extra_state_attributes = payload
