@@ -20,7 +20,7 @@ Pure (no Home Assistant imports).
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from .dhw_profile import WEEKDAYS
@@ -125,6 +125,60 @@ def _reheat_before(slot_s: int, reheats: Sequence[int], fallback_s: int | None) 
     return best, ((slot_s - best) % 86400) / 3600.0
 
 
+# #1480: the weekly disinfection heats the tank like a reheat. The bridge's
+# field settings name it (2-00: 0 daily, 1..7 Monday..Sunday; 2-02 start hour);
+# without them, the run that brought the tank to 60 °C (legionella.last_hot_ts)
+# while the disinfection status is "ok" gives its weekday and start.
+def _num(v: Any) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
+DISINFECTION_MATCH_S = 3 * 3600          # the peak can follow the run's end (stratification)
+SAME_REHEAT_S = 3600                     # within an hour of a scheduled reheat: the same one
+
+
+def disinfection_reheats(legionella: Mapping[str, Any] | None, runs: Sequence[Mapping[str, Any]],
+                         local: Callable[[float], tuple[int, int]]) -> list[dict[str, Any]]:
+    """The disinfection runs to add to the advice's reheats (weekday, time_s, source)."""
+    leg = legionella or {}
+    if leg.get("status") != "ok":
+        return []
+    sched = leg.get("scheduled") or {}
+    day, hour = _num(sched.get("interval")), _num(sched.get("start_hour"))
+    if (sched.get("enabled") not in (0, False, "0", "off") and day is not None and day in range(8)
+            and hour is not None and 0 <= hour < 24):
+        days = range(7) if day == 0 else (int(day) - 1,)
+        return [{"weekday": WEEKDAYS[d], "time_s": int(hour * 3600), "source": "field_settings"} for d in days]
+    hot = _num(leg.get("last_hot_ts"))
+    if hot is None:
+        return []
+    match = [r for r in runs if _num(r.get("start_ts")) is not None and _num(r.get("end_ts")) is not None
+             and float(r["start_ts"]) <= hot <= float(r["end_ts"]) + DISINFECTION_MATCH_S]
+    if not match:
+        return []
+    wd, sec = local(float(max(match, key=lambda r: float(r["start_ts"]))["start_ts"]))
+    return [{"weekday": WEEKDAYS[wd], "time_s": int(sec), "source": "observed"}]
+
+
+def with_disinfection(reheats: dict[str, list[int]], extra: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Add the disinfection runs that are not already a scheduled reheat; return the added ones."""
+    added = []
+    for d in extra:
+        same = reheats.get(d["weekday"], [])
+        if any(abs(t - d["time_s"]) < SAME_REHEAT_S for t in same):
+            continue
+        reheats.setdefault(d["weekday"], []).append(d["time_s"])
+        added.append(dict(d))
+    return added
+
+
+def _low_confidence(prof: Mapping[str, Any]) -> bool:
+    """#1480: every learned weekday rests on too few days to speak."""
+    confs = [d.get("confidence") for d in (prof.get("weekdays") or {}).values()
+             if isinstance(d, Mapping) and "confidence" in d]
+    return bool(confs) and all(c == "low" for c in confs)
+
+
 def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, loss: Mapping[str, Any],
            reheats: Mapping[str, Sequence[int]], last_reheat_s: int | None, cop: float | None,
            cop_per_k: float, price: float | None) -> dict[str, Any]:
@@ -178,6 +232,10 @@ def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, 
     for wd, evs in grouped.items():
         if evs:
             out["days"].append({"weekday": WEEKDAYS[wd], "events": evs, "needed_c": max(e["needed_c"] for e in evs)})
+    if worst is not None and _low_confidence(prof):
+        # Keep the per-day view; no verdict, setpoint or reheat hint from single days.
+        out.update(reason="low_confidence", late_reheats=[])
+        return out
     if worst is None:
         out["reason"] = "no_pattern"
         return out
