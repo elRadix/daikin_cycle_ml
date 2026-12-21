@@ -289,13 +289,14 @@ class DhwUsage:
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
         row = (float(int(now) // dt_.STEP_S * dt_.STEP_S), got[0], flags)
-        conn = self._conn()
-        await ds.insert_live(conn, row)
-        self.cache = [s for s in self.cache if s[0] >= now - WEEK_S and s[0] != row[0]] + [row]
+        def remember() -> None:
+            self.cache = [s for s in self.cache if s[0] >= now - WEEK_S and s[0] != row[0]] + [row]
+
+        await ds.insert_live(self.coordinator.db.path, row, remember)
         if now - self.last_prune >= PRUNE_EVERY_S:
             opts = getattr(self.coordinator, "options", None) or {}
             days = int(opts.get("cycle_retention_days") or 90)
-            await ds.prune(conn, now - days * 86400)
+            await ds.prune(self._conn(), now - days * 86400)
             self.last_prune = now
         self.refresh(now)
         await self._record_temperature_validation(now, temp, latest, tank_entity)

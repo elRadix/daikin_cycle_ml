@@ -246,7 +246,7 @@ async def test_unexpected_draw_and_sensor_silence_do_not_leak_across_tanks(hass,
     def monitor(src):
         snap = SimpleNamespace(attrs={ATTR_DHW_TANK_TEMP: 59.0}, source_entity_ids=(src,),
                                last_sample_ts=NOW, last_success_ts=NOW, state="idle")
-        c = SimpleNamespace(source_entity="sensor.unused", data=snap, dhw_present=True,
+        c = SimpleNamespace(source_entity="sensor.unused", data=snap, dhw_present=True, db=SimpleNamespace(path="unused", async_get_model_state=AsyncMock(), async_set_model_state=AsyncMock()),
             options={"energy_tank":200}, dhw_schedule=args["schedule"], _source_resolution={"mapping":{"dhw_tank":src}})
         result = DhwUsage(hass,c)
         result.profile = args["learned"]
@@ -254,7 +254,7 @@ async def test_unexpected_draw_and_sensor_silence_do_not_leak_across_tanks(hass,
         return result
 
     ma, mb = monitor(a), monitor(b)
-    put = AsyncMock()
+    put = AsyncMock(side_effect=lambda _path, _row, on_commit: on_commit())
     monkeypatch.setattr(dhw_usage.ds, "insert_live", put)
     monkeypatch.setattr(DhwUsage, "_conn", lambda _: None)
     usage = {"kwh_drawn":0,"standing_loss_k_per_h":0.1}
