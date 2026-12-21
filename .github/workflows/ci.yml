@@ -158,7 +158,8 @@ jobs:
       - name: Install exact Home Assistant
         env:
           HA_VERSION: ${{ matrix.ha }}
-        run: uv pip install --system "homeassistant==$HA_VERSION" aiosqlite
+        # The standalone smoke script imports MQTT before HA loads integrations.
+        run: uv pip install --system "homeassistant==$HA_VERSION" aiosqlite paho-mqtt==2.1.0
       - name: Load and reload official blueprints on two installations
         env:
           PYTHONPATH: ${{ github.workspace }}
