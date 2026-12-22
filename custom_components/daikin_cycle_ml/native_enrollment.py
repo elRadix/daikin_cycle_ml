@@ -19,6 +19,7 @@ from .native_live import Adapter, Editor
 from .native_coordination import coupled
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, Source, materialize
 from .native_provider import Blocked, require
+from .native_self_check import confirms
 from .native_observation import gate as verdict, key_for, observe, settings, source
 
 # Modes an administrator enrolls separately. Ask needs no unattended mandate per change,
@@ -80,7 +81,8 @@ class NativeAdapter(Adapter):
                 (installation_source_identity(self.hass, other) or (None,))[0] == device[0]
                 for other in self.hass.config_entries.async_entries(DOMAIN)), "shared_installation")
         # A failed audit blocks new changes, never the return of one already made.
-        require(self.name in self.owner.field.pins and (not self.owner.field.audit_failed or self.holding),
+        require((self.name in self.owner.field.pins or confirms(self, route))
+                and (not self.owner.field.audit_failed or self.holding),
                 "waiting_for_independent_report")
         require(not editor and not any(info["enabled"] and (entry.entry_id in
                 (info["entry_id"], info["source_entry_id"]) or set(route.targets).intersection(info["targets"]))

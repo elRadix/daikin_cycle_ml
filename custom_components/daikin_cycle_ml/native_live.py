@@ -24,6 +24,7 @@ from .native_profiles import GUARD, HOT, PRICE, ROOM, SUN
 from .native_coordination import coupled
 from .native_provider import Blocked, require
 from . import emhass_loop
+from .native_self_check import confirms, proof as self_proof
 from .native_routes import Route, bind, frame_for, observe, route_budget, window
 
 
@@ -244,6 +245,13 @@ class Adapter:
                      pinned=pinned if self.standalone else "", allow_alternate=name not in self.owner.field.sources)
         self.owner.routes[name] = route
         values, observed = observe(self.hass, route, now)
+        slow = confirms(self, route)
+        if slow:
+            # Any report of the ESP32 renews the time. One scan keeps its first reading.
+            seen = getattr(self, "seen", None)
+            if seen and seen[0] == values and seen[1] <= observed <= seen[1] + 60:
+                observed = seen[1]
+            self.seen = values, observed
         mode = dict(item.inputs)["run_mode"]
         require(mode in ("act", "ask") and (self.standalone or "run_mode" in self.config["use_blueprint"]["input"]), "advisory_only")
         self.owner.field.roles[name] = item.instance, mode
@@ -251,6 +259,7 @@ class Adapter:
         sample = self.owner.field.samples.get(name)
         observed_device = sample.report.measured if sample and sample.report.measured else observed
         proof = (self.owner.field.issue(self, route, observed, values, now) if name in self.owner.field.samples
+                 else self_proof(route, observed) if slow
                  else None if self.standalone else self.owner.proofs.get(route.binding))
         require(proof and proof.binding == route.binding and now < proof.expires <= now+300
                 and all(v is True for v in (proof.independent, proof.continuity, proof.exclusive,
@@ -323,7 +332,7 @@ class Adapter:
                         return_due=proof.release or cancelled, rollback=proof.rollback,
                         editor_revision=revision, cleanup_reason=reason,
                         meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
-                        meter_at=observed_device,
+                        meter_at=observed_device, slow=slow,
                         cleanup=proof.retire and self.editor is not None and not reason)
 
     def offer(self, key: str, change: Change, returning: bool) -> None:

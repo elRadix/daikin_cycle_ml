@@ -217,12 +217,24 @@ or another system turned off. A stop ends when one of these is true:
   not ask first in Ask mode.
 - The room or outdoor value is missing after the minimum rest time.
 
-Hot water running in the meantime does not delay this. While Home Assistant or
-ESPAltherma is offline, DCM cannot end a stop. Turn heating back on in the
-Onecta app or at the unit if that takes long.
+Hot water running in the meantime does not delay this.
+
+ESPAltherma's own signal confirms each stop and start, so this function needs no
+[signed device reports](roadmap/NC_DEVICE_REPORTS.md). This applies to heating
+on/off only. All other functions still need them. If you do have a gateway that
+signs reports, DCM uses that. The connection review, the observation days and
+your authorization stay required.
+
+- A confirmation may take up to 5 minutes. DCM sends a restart of heating again
+  when the heat pump does not follow.
+- When DCM cannot check the heat pump for 30 minutes during a stop, for example
+  because the ESP32 is offline, it turns heating back on and tells you.
+- While Home Assistant itself is off, DCM cannot end a stop. Turn heating back
+  on in the Onecta app or at the unit if that takes long.
 
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
-Stock Home Assistant entities alone cannot authorize device writes. For room,
+Stock Home Assistant entities alone cannot authorize device writes. The one
+exception is heating on/off by Room start/stop, confirmed by ESPAltherma. For
 mild weather, Quiet Hours, hot water, solar and prices, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
 backtest and the observation days of that function, including a proposed adjustment
