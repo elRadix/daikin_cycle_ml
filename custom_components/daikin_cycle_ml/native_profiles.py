@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from itertools import permutations
 import sqlite3
 import time
 from contextlib import closing
@@ -14,6 +15,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
 from .engine.native_feature_inventory import FeatureCopy, _ARTIFACTS, validated
+from .engine.native_trim_preferences import InputSpec
 from .native_archive import preserve
 from .native_journal import Journal, digest, encode
 from .native_provider import require
@@ -34,6 +36,34 @@ CATALOG[SCHEDULE] = CATALOG[MILD]
 HOT = "smart_hot_water"
 SUN = "solar_boost"
 PRICE = "cheap_hours_preheat"
+BACKENDS = ("p1p2", "onecta", "espaltherma_v2")
+ORDER = InputSpec("backend_order", "select", ",".join(BACKENDS),
+                  choices=tuple(",".join(order) for order in permutations(BACKENDS)))
+
+
+def priority(values: dict[str, Any]) -> list[str]:
+    value = values.get(ORDER.name, ORDER.default)
+    require(value in ORDER.choices, "invalid_preferences")
+    return str(value).split(",")
+
+
+def trim_device(profile: dict[str, Any], selection: str) -> None:
+    """Only show the target of an unchanged native profile in the admin editor."""
+    if selection and profile["source"] == "native" and not profile["reason"]:
+        anchor = json.loads(selection)
+        if anchor["scope"] == profile["scope"]:
+            profile["device"] = dict(backend=anchor["inputs"]["backend"], targets=[anchor["target"]])
+
+
+def display_backends(rows: dict[str, Any], reviews: dict[str, Any], routes: dict[str, Any],
+                     selection: str) -> dict[str, str]:
+    """Expose adapter names only. An Onecta schedule can be blocked before binding."""
+    result = {key: route.backend for key, route in routes.items() if key in reviews}
+    if HOT in reviews and rows[HOT]["values"].get("strategy") in ("move", "learned_timing"):
+        result[HOT] = "onecta"
+    if selection:
+        result[TRIM] = json.loads(selection)["inputs"]["backend"]
+    return result
 
 
 def fields(name: str) -> dict[str, Any]:
@@ -183,6 +213,11 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
 
 def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
     values = settings["values"]
+    order = ORDER.default
+    if not source.copy and name in (TRIM, HOT, SUN, PRICE) and isinstance(values, dict):
+        priority(values)
+        values = values.copy()
+        order = values.pop(ORDER.name, ORDER.default)
     schedule = "off"
     strategy = values.get("strategy") if name == HOT and not source.copy and type(values) is dict else None
     learned = strategy in ("learned", "learned_timing")
@@ -213,6 +248,8 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
         raise ValueError("Invalid native settings")
     associated = result.associate(source.entry, "main", frozenset(result.references))
     assert associated is not None
+    if order != ORDER.default:
+        associated = replace(associated, inputs=(*associated.inputs, (ORDER.name, order)))
     if learned:
         flag = "learned_water" if strategy == "learned" else "learned_timing"
         return replace(associated, inputs=(*associated.inputs, (flag, True)))
@@ -253,16 +290,35 @@ def split_schedule(records: dict[str, Any], found: dict[str, Source]) -> bool:
     return True
 
 
+def _profile_snapshot(db: sqlite3.Connection, entry: str) -> dict[str, Any]:
+    row = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
+    if not row:
+        return {"entry": entry, "profiles": {}, "revision": 0}
+    checksum, payload = json.loads(row[0])
+    data: dict[str, Any] = json.loads(payload)
+    require(digest(payload) == checksum and data["entry"] == entry, "profile_recovery")
+    return data
+
+
+def _passive(records: dict[str, Any]) -> bool:
+    # Permits, binding backfills and schedule migrations need a serialized read.
+    if any(item.get("permit") or "binding" not in item for item in records.values()):
+        return False
+    values = records.get(MILD, {}).get("current", {}).get("values", {})
+    return not hours(values.get(QUIET.name))
+
+
 def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]) -> dict[str, Any]:
     """One per-entry transaction. Keep the initial source and each administrator revision."""
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
-        data: dict[str, Any] = {"entry": journal.entry, "profiles": {}, "revision": 0}
-        if row:
-            checksum, payload = json.loads(row[0])
-            data = json.loads(payload)
-            require(digest(payload) == checksum and data["entry"] == journal.entry, "profile_recovery")
+        # Pure native reviews can use a single committed snapshot. Never
+        # promote that snapshot to a writer or use it for an enrolled profile.
+        data = None
+        if request.get("action") in (None, "read_profiles") and not any(src.copy for src in found.values()):
+            data = _profile_snapshot(db, journal.entry)
+        if data is None or not _passive(data["profiles"]):
+            db.execute("BEGIN IMMEDIATE")
+            data = _profile_snapshot(db, journal.entry)
         records = data["profiles"]
         changed = False
         for name, src in found.items():
@@ -362,6 +418,9 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
                       "source": "imported" if saved and saved["original"] else "native",
                       "effective": "off" if reason or not saved else "advise" if current["mode"] in ("act", "ask") else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}
+        if name in (TRIM, HOT, SUN, PRICE) and not source.copy:
+            rows[name]["fields"][ORDER.name] = asdict(ORDER)
+            rows[name]["values"] = {ORDER.name: ORDER.default, **current["values"]}
         if name == HOT and not source.copy:
             spec = rows[name]["fields"]["strategy"]
             spec["choices"] = (*spec["choices"], "learned", "learned_timing")
@@ -457,11 +516,17 @@ def score(journal: Journal, scope: str, now: float, observed: float, room: float
 
     key = KEY + ".forecast"
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
-        prior = json.loads(row[0]) if row else {}
-        record = match_interval(prior, scope, now, observed, room, interval, clear)
-        if record != prior:
+        def prediction() -> tuple[dict[str, Any], bool]:
+            row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
+            prior = json.loads(row[0]) if row else {}
+            result = match_interval(prior, scope, now, observed, room, interval, clear)
+            return result, result != prior
+
+        record, changed = prediction()
+        if changed:
+            db.execute("BEGIN IMMEDIATE")
+            record, changed = prediction()
+        if changed:
             db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                        (key, encode(record), now))
     count = record["matched"]

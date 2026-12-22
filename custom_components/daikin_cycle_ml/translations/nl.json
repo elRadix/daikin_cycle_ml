@@ -14,7 +14,7 @@
     "route_no_control": "Geen passende regeling gevonden. Controleer adapter en functie.",
     "route_missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
     "route_ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
-    "route_stale": "Meting ouder dan 120 s. Wacht op een nieuwe toestelmeting.",
+    "route_stale": "Laatste meting is ouder dan 120 s. Je kunt nu koppelen. DCM wacht op een nieuwe meting voordat het iets wijzigt.",
     "route_unavailable": "Meting niet beschikbaar. Controleer de adapterverbinding.",
     "route_untrusted": "Herkomst onzeker. Wacht op een directe toestelmeting.",
     "route_zone": "Controleer hoofdzone, bedrijfsmodus of boiler.",
@@ -23,15 +23,25 @@
     "route_mismatch": "Instelling en meting verschillen. Controleer het toestel ter plaatse.",
     "route_unsupported": "Functie niet ondersteund. Kies een andere functie.",
     "route_unverified": "Verbinding niet bevestigd. Controleer adapter en toestel.",
-    "route_review": "Klaar voor controle. Geen toestemming voor aansturing.",
+    "route_review": "Klaar om te koppelen. Dit start geen aansturing.",
     "route_changed": "Verbinding gewijzigd. Controleer ze opnieuw.",
     "route_waiting": "Wacht op bevestigde metingen.",
     "route_bridge": "Meting {age} s oud · Budget {budget} s oud · Grens {limit} s. {status} Controleer de onafhankelijke gateway apart.",
     "route_onecta_heating_offset": "Onecta · Weersafhankelijke hoofdzone. DCM vereist een aparte offsetmeting in K van dit toestel. Schattingen via ESPAltherma en kopieën tellen niet mee. Zonder bevestigde verbinding starten de 14 dagen niet. Advies blijft beschikbaar.",
     "route_p1p2_heating_offset": "P1/P2 · Controleer de verwarmingscorrectie van de hoofdzone en het brugbudget. Koppelen kan in afwachting van verse gegevens.",
+    "route_p1p2_hot_water_target": "P1/P2 · Controleer de gewenste warmwatertemperatuur, de onafhankelijke terugmelding en het schrijfbudget van de brug.",
+    "route_p1p2_hot_water_boost": "P1/P2 · Controleer de boiler, de onafhankelijke boostmelding en het schrijfbudget van de brug.",
+    "route_onecta_hot_water_schedule": "Onecta · Controleer de boiler en de onafhankelijke terugmelding van het warmwaterschema. Een boostmelding bevestigt het schema niet.",
     "route_onecta_hot_water_boost": "Onecta · Controleer de boiler en de onafhankelijke boostmelding.",
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Controleer het verwarmingsdoel en de aparte °C-meting. Automatisch gebruik vereist een tijdelijk RAM-doel.",
-    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Controleer boilerdoel en aparte °C-meting. Verifieer werking in RAM."
+    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Controleer boilerdoel en aparte °C-meting. Verifieer werking in RAM.",
+    "controller_main": "Hoofd",
+    "controller_backup": "Reserve",
+    "controller_last": "Laatste",
+    "controller_connected": "gekoppeld",
+    "controller_found": "gevonden, nog niet gekoppeld",
+    "controller_mixed": "De functies gebruiken nu een verschillende volgorde. Bewaren geeft ze allemaal dezelfde.",
+    "controller_offline": "De bewaarde volgorde is nog niet beschikbaar. DCM start nog op."
   },
   "config": {
     "step": {
@@ -353,13 +363,13 @@
   "options": {
     "step": {
       "native_pairing": {
-        "title": "Alternatieve regelroutes",
-        "description": "Kies een functie om passende regelingen te bekijken. Koppelen activeert geen aansturing.\n\nOnecta verwarmingscorrectie → terugmelding (ouderdom)\n{offsets}\n\n∅ Geen ondersteund paar. ? Meerdere matches. ⚠ Verouderd (>120 s), niet beschikbaar of onbetrouwbaar. ✓ Alleen een recente melding. ESPAltherma Auto levert meetgegevens, geen Onecta-terugmelding.",
+        "title": "Regelaar koppelen",
+        "description": "Kies wat je wilt koppelen. Alleen de regelingen die in je Home Assistant gevonden zijn staan in de lijst. Koppelen start geen aansturing.",
         "data": {
-          "route": "Functie"
+          "route": "Regeling"
         },
         "data_description": {
-          "route": "Kies de precieze functie die de adapter ondersteunt."
+          "route": "De volgende stap toont het passende toestel en de meting."
         }
       },
       "native_pairing_confirm": {
@@ -376,7 +386,7 @@
         "title": "Daikin Cycle ML opties",
         "description": "Kies een sectie om te bewerken.",
         "menu_options": {
-          "native_pairing": "Alternatieve regelroutes",
+          "controllers": "Hoofd- en reserveregelaar",
           "device": "Apparaat",
           "pendulum": "Pendelen",
           "quality_ml": "Kwaliteit & ML",
@@ -392,7 +402,7 @@
           "emhass": "EMHASS"
         },
         "menu_option_descriptions": {
-          "native_pairing": "Bekijk een route via Onecta of ESPAltherma v2 zonder de actieve regeling te wijzigen.",
+          "controllers": "Kies welke adapter verwarming en warm water regelt en welke het overneemt",
           "device": "Sensoren en cyclusdetectie-drempels",
           "pendulum": "Pendel- en setpoint-oscillatiedetectie",
           "quality_ml": "Kwaliteitsscore-drempels",
@@ -1058,13 +1068,63 @@
         "description": "Verbinding, token en lokale referentiehistoriek verwijderen? De exportsensor blijft beschikbaar."
       },
       "native_pairing_target": {
-        "title": "Alternatieve regelroutes",
+        "title": "Regelaar koppelen",
         "description": "{operation}\n\n{preview}\n\nKies een passende regeling of laat leeg en verstuur om opnieuw te controleren. Er wordt geen opdracht verstuurd.",
         "data": {
           "target": "Bedieningsentiteit"
         },
         "data_description": {
           "target": "Kies de entiteit die de opdracht zou ontvangen."
+        }
+      },
+      "controllers": {
+        "title": "Hoofd- en reserveregelaar",
+        "description": "**Verwarming**\n{heating}\n\n**Warm water**\n{water}\n\nDCM gebruikt de eerste regelaar die gekoppeld is en een goede meting geeft. Je keuze hier start geen aansturing. {note}",
+        "menu_options": {
+          "controllers_heating": "Verwarming: kies hoofd en reserve",
+          "controllers_water": "Warm water: kies hoofd en reserve",
+          "native_pairing": "Regelaar koppelen",
+          "controllers_remove": "Regelaar ontkoppelen"
+        },
+        "menu_option_descriptions": {
+          "controllers_heating": "P1/P2, Onecta of ESPAltherma v2 voor de watertemperatuur",
+          "controllers_water": "P1/P2, Onecta of ESPAltherma v2 voor de boiler",
+          "native_pairing": "Koppel een P1/P2-, Onecta- of ESPAltherma v2-regeling aan deze warmtepomp",
+          "controllers_remove": "Verwijder een bewaarde koppeling"
+        }
+      },
+      "controllers_heating": {
+        "title": "Hoofd en reserve voor verwarming",
+        "description": "{now}\n\nDCM probeert eerst de hoofdregelaar en daarna de reserve. De overblijvende komt als laatste. Dit geldt voor alle native functies voor verwarming. {note}",
+        "data": {
+          "main": "Hoofdregelaar",
+          "backup": "Reserveregelaar"
+        },
+        "data_description": {
+          "main": "Wordt eerst gebruikt als hij gekoppeld is en een goede meting geeft.",
+          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Een lopende wijziging eindigt altijd op de regelaar die ze startte."
+        }
+      },
+      "controllers_water": {
+        "title": "Hoofd en reserve voor warm water",
+        "description": "{now}\n\nDCM probeert eerst de hoofdregelaar en daarna de reserve. De overblijvende komt als laatste. Dit geldt voor alle native functies voor warm water. {note}",
+        "data": {
+          "main": "Hoofdregelaar",
+          "backup": "Reserveregelaar"
+        },
+        "data_description": {
+          "main": "Wordt eerst gebruikt als hij gekoppeld is en een goede meting geeft.",
+          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Een lopende wijziging eindigt altijd op de regelaar die ze startte."
+        }
+      },
+      "controllers_remove": {
+        "title": "Regelaar ontkoppelen",
+        "description": "DCM vergeet deze koppeling. Je warmtepomp en de adapter zelf veranderen niet.",
+        "data": {
+          "route": "Koppeling"
+        },
+        "data_description": {
+          "route": "Je kunt hem altijd opnieuw koppelen."
         }
       }
     },
@@ -1085,7 +1145,7 @@
       "emhass_failed": "Controleer HTTPS-adres, token, EMHASS 0.20.0, aparte meter en instellingen. Synchronisatie vereist een aparte optimizer met last 0 en stappen van 30 minuten.",
       "pair_missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
       "pair_ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
-      "pair_stale": "Meting ouder dan 120 s. Wacht op een nieuwe toestelmeting.",
+      "pair_stale": "Laatste meting is ouder dan 120 s. Je kunt nu koppelen. DCM wacht op een nieuwe meting voordat het iets wijzigt.",
       "pair_unavailable": "Meting niet beschikbaar. Controleer de adapterverbinding.",
       "pair_untrusted": "Herkomst onzeker. Wacht op een directe toestelmeting.",
       "pair_zone": "Controleer hoofdzone, bedrijfsmodus of boiler.",
@@ -1094,7 +1154,11 @@
       "pair_mismatch": "Instelling en meting verschillen. Controleer het toestel ter plaatse.",
       "pair_unsupported": "Functie niet ondersteund. Kies een andere functie.",
       "pair_unverified": "Verbinding niet bevestigd. Controleer adapter en toestel.",
-      "pair_changed": "Verbinding gewijzigd. Controleer ze opnieuw."
+      "pair_changed": "Verbinding gewijzigd. Controleer ze opnieuw.",
+      "controllers_same": "Kies twee verschillende regelaars.",
+      "controllers_in_use": "De native regeling is actief of zet een waarde terug. Stop ze eerst in Planning en regeling.",
+      "controllers_imported": "Deze functies komen uit een geïmporteerde automatisering en houden hun eigen adapter.",
+      "controllers_failed": "Niet bewaard. Wacht tot DCM gestart is, controleer de functies in Planning en regeling en probeer opnieuw."
     },
     "abort": {
       "native_pairing_expired": "De controle is verlopen of de entiteiten zijn gewijzigd. Start de controle opnieuw.",
@@ -2169,8 +2233,11 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Stooklijncorrectie",
         "onecta-heating_offset": "Onecta · Stooklijncorrectie",
+        "p1p2-hot_water_boost": "P1/P2 · Warmwaterboost",
+        "onecta-hot_water_schedule": "Onecta · Warmwaterschema",
         "onecta-hot_water_boost": "Onecta · Warmwaterboost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Doel aanvoerwater",
+        "p1p2-hot_water_target": "P1/P2 · Doel warm water",
         "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Doel warm water"
       }
     },
@@ -2285,6 +2352,13 @@
       "options": {
         "proportional": "Evenredig",
         "hp_first": "Warmtepomp eerst"
+      }
+    },
+    "controller": {
+      "options": {
+        "p1p2": "P1/P2",
+        "onecta": "Onecta",
+        "espaltherma_v2": "ESPAltherma v2"
       }
     }
   },

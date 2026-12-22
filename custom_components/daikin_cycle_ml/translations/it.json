@@ -14,7 +14,7 @@
     "route_no_control": "Nessun comando compatibile. Verifica adattatore e funzione.",
     "route_missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
     "route_ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
-    "route_stale": "Misura più vecchia di 120 s. Attendi una nuova lettura dal dispositivo.",
+    "route_stale": "L’ultima misura ha più di 120 s. Puoi collegarlo ora. DCM attende una nuova misura prima di modificare qualcosa.",
     "route_unavailable": "Lettura non disponibile. Controlla la connessione dell’adattatore.",
     "route_untrusted": "Origine incerta. Attendi un dato diretto dal dispositivo.",
     "route_zone": "Verifica zona principale, modalità o serbatoio.",
@@ -23,15 +23,25 @@
     "route_mismatch": "Impostazione e misura diverse. Verifica il dispositivo sul posto.",
     "route_unsupported": "Operazione non supportata. Scegli un’altra funzione.",
     "route_unverified": "Collegamento non verificato. Controlla adattatore e dispositivo.",
-    "route_review": "Verifica possibile. Nessuna autorizzazione al controllo.",
+    "route_review": "Pronto per il collegamento. Non avvia il controllo.",
     "route_changed": "Collegamento cambiato. Verificalo di nuovo.",
     "route_waiting": "In attesa di misure verificate.",
     "route_bridge": "Misura {age} s · Quota {budget} s · Limite {limit} s. {status} Verifica separatamente il gateway indipendente.",
     "route_onecta_heating_offset": "Onecta · Zona principale con curva climatica. Serve una lettura separata dello scostamento in K dallo stesso dispositivo. Stime ESPAltherma e copie sono escluse. Senza collegamento verificato i 14 giorni non iniziano. I consigli restano disponibili.",
     "route_p1p2_heating_offset": "P1/P2 · Verifica scostamento principale e quota del ponte. Associazione possibile in attesa di dati recenti.",
+    "route_p1p2_hot_water_target": "P1/P2 · Verifica la temperatura impostata per l’acqua calda, la lettura indipendente e la quota di scrittura del ponte.",
+    "route_p1p2_hot_water_boost": "P1/P2 · Verifica il serbatoio, il segnale di boost indipendente e la quota di scrittura del ponte.",
+    "route_onecta_hot_water_schedule": "Onecta · Verifica il serbatoio e la lettura indipendente della programmazione. Il segnale di boost non conferma la programmazione.",
     "route_onecta_hot_water_boost": "Onecta · Verifica serbatoio e conferma indipendente del boost.",
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Verifica obiettivo principale e lettura separata in °C. Per il controllo automatico serve un obiettivo temporaneo in RAM.",
-    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Verifica obiettivo accumulo, lettura separata in °C e modalità solo RAM."
+    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Verifica obiettivo accumulo, lettura separata in °C e modalità solo RAM.",
+    "controller_main": "Principale",
+    "controller_backup": "Riserva",
+    "controller_last": "Ultimo",
+    "controller_connected": "collegato",
+    "controller_found": "trovato, non ancora collegato",
+    "controller_mixed": "Le funzioni usano ora ordini diversi. Il salvataggio assegna a tutte lo stesso.",
+    "controller_offline": "L’ordine salvato non è ancora disponibile. DCM si sta avviando."
   },
   "config": {
     "step": {
@@ -353,13 +363,13 @@
   "options": {
     "step": {
       "native_pairing": {
-        "title": "Percorsi di controllo alternativi",
-        "description": "Scegli una funzione da verificare. L’associazione non attiva il controllo.\n\nCorrezione riscaldamento Onecta → riscontro (età)\n{offsets}\n\n∅ Nessuna coppia supportata. ? Più corrispondenze. ⚠ Dato vecchio (>120 s), non disponibile o inaffidabile. ✓ Solo dato recente. ESPAltherma Auto fornisce misure senza verificare Onecta.",
+        "title": "Collega un controllore",
+        "description": "Scegli cosa collegare. L’elenco mostra solo i comandi trovati in Home Assistant. Il collegamento non avvia il controllo.",
         "data": {
-          "route": "Funzione"
+          "route": "Comando"
         },
         "data_description": {
-          "route": "Scegli la funzione esatta supportata dall’adattatore."
+          "route": "Il passaggio successivo mostra il dispositivo corrispondente e la sua misura."
         }
       },
       "native_pairing_confirm": {
@@ -376,7 +386,7 @@
         "title": "Opzioni Daikin Cycle ML",
         "description": "Scegli una sezione da modificare.",
         "menu_options": {
-          "native_pairing": "Percorsi di controllo alternativi",
+          "controllers": "Controllore principale e di riserva",
           "device": "Dispositivo",
           "pendulum": "Pendolamento",
           "quality_ml": "Qualità & ML",
@@ -392,7 +402,7 @@
           "emhass": "EMHASS"
         },
         "menu_option_descriptions": {
-          "native_pairing": "Verifica un percorso Onecta o ESPAltherma v2 senza modificare il controllo attivo.",
+          "controllers": "Scegli quale adattatore controlla riscaldamento e acqua calda e quale subentra",
           "device": "Sensori e soglie di rilevamento cicli",
           "pendulum": "Rilevamento pendolamento e oscillazione setpoint",
           "quality_ml": "Soglie di valutazione della qualità",
@@ -1058,13 +1068,63 @@
         "description": "Eliminare connessione, token e cronologia locale? Il sensore di esportazione resta disponibile."
       },
       "native_pairing_target": {
-        "title": "Percorsi di controllo alternativi",
+        "title": "Collega un controllore",
         "description": "{operation}\n\n{preview}\n\nScegli un comando o lascia vuoto e conferma per ricontrollare. Nessun comando inviato.",
         "data": {
           "target": "Entità di comando"
         },
         "data_description": {
           "target": "Seleziona l’entità che riceverebbe il comando."
+        }
+      },
+      "controllers": {
+        "title": "Controllore principale e di riserva",
+        "description": "**Riscaldamento**\n{heating}\n\n**Acqua calda**\n{water}\n\nDCM usa il primo controllore collegato che fornisce una misura valida. La scelta qui non avvia il controllo. {note}",
+        "menu_options": {
+          "controllers_heating": "Riscaldamento: scegli principale e riserva",
+          "controllers_water": "Acqua calda: scegli principale e riserva",
+          "native_pairing": "Collega un controllore",
+          "controllers_remove": "Scollega un controllore"
+        },
+        "menu_option_descriptions": {
+          "controllers_heating": "P1/P2, Onecta o ESPAltherma v2 per la temperatura dell’acqua",
+          "controllers_water": "P1/P2, Onecta o ESPAltherma v2 per il serbatoio",
+          "native_pairing": "Collega un comando P1/P2, Onecta o ESPAltherma v2 a questa pompa di calore",
+          "controllers_remove": "Rimuovi un collegamento salvato"
+        }
+      },
+      "controllers_heating": {
+        "title": "Principale e riserva per il riscaldamento",
+        "description": "{now}\n\nDCM prova prima il controllore principale, poi la riserva. Il terzo è usato per ultimo. Vale per tutte le funzioni native di riscaldamento. {note}",
+        "data": {
+          "main": "Controllore principale",
+          "backup": "Controllore di riserva"
+        },
+        "data_description": {
+          "main": "Usato per primo se è collegato e fornisce una misura valida.",
+          "backup": "Usato se il principale non è disponibile prima dell’avvio del controllo. Una modifica in corso termina sempre sul controllore che l’ha avviata."
+        }
+      },
+      "controllers_water": {
+        "title": "Principale e riserva per l’acqua calda",
+        "description": "{now}\n\nDCM prova prima il controllore principale, poi la riserva. Il terzo è usato per ultimo. Vale per tutte le funzioni native di acqua calda. {note}",
+        "data": {
+          "main": "Controllore principale",
+          "backup": "Controllore di riserva"
+        },
+        "data_description": {
+          "main": "Usato per primo se è collegato e fornisce una misura valida.",
+          "backup": "Usato se il principale non è disponibile prima dell’avvio del controllo. Una modifica in corso termina sempre sul controllore che l’ha avviata."
+        }
+      },
+      "controllers_remove": {
+        "title": "Scollega un controllore",
+        "description": "DCM dimentica questo collegamento. La pompa di calore e l’adattatore non cambiano.",
+        "data": {
+          "route": "Collegamento"
+        },
+        "data_description": {
+          "route": "Puoi ricollegarlo in qualsiasi momento."
         }
       }
     },
@@ -1085,7 +1145,7 @@
       "emhass_failed": "Verifica HTTPS, token, EMHASS 0.20.0 e contatore dedicato. La sincronizzazione richiede un ottimizzatore isolato, carico 0 e intervalli di 30 minuti.",
       "pair_missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
       "pair_ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
-      "pair_stale": "Misura più vecchia di 120 s. Attendi una nuova lettura dal dispositivo.",
+      "pair_stale": "L’ultima misura ha più di 120 s. Puoi collegarlo ora. DCM attende una nuova misura prima di modificare qualcosa.",
       "pair_unavailable": "Lettura non disponibile. Controlla la connessione dell’adattatore.",
       "pair_untrusted": "Origine incerta. Attendi un dato diretto dal dispositivo.",
       "pair_zone": "Verifica zona principale, modalità o serbatoio.",
@@ -1094,7 +1154,11 @@
       "pair_mismatch": "Impostazione e misura diverse. Verifica il dispositivo sul posto.",
       "pair_unsupported": "Operazione non supportata. Scegli un’altra funzione.",
       "pair_unverified": "Collegamento non verificato. Controlla adattatore e dispositivo.",
-      "pair_changed": "Collegamento cambiato. Verificalo di nuovo."
+      "pair_changed": "Collegamento cambiato. Verificalo di nuovo.",
+      "controllers_same": "Scegli due controllori diversi.",
+      "controllers_in_use": "Il controllo nativo è attivo o sta ripristinando un valore. Fermalo prima in Pianificazione e controllo.",
+      "controllers_imported": "Queste funzioni provengono da un’automazione importata e mantengono il proprio adattatore.",
+      "controllers_failed": "Non salvato. Attendi l’avvio di DCM, controlla le funzioni in Pianificazione e controllo e riprova."
     },
     "abort": {
       "native_pairing_expired": "La verifica è scaduta o le entità sono cambiate. Ripeti la verifica.",
@@ -2169,8 +2233,11 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Scostamento curva di riscaldamento",
         "onecta-heating_offset": "Onecta · Correzione curva climatica",
+        "p1p2-hot_water_boost": "P1/P2 · Boost acqua calda",
+        "onecta-hot_water_schedule": "Onecta · Programma acqua calda",
         "onecta-hot_water_boost": "Onecta · Boost acqua calda",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Temperatura acqua di mandata",
+        "p1p2-hot_water_target": "P1/P2 · Temperatura acqua calda",
         "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Temperatura acqua calda"
       }
     },
@@ -2285,6 +2352,13 @@
       "options": {
         "proportional": "Proporzionale",
         "hp_first": "Prima la pompa di calore"
+      }
+    },
+    "controller": {
+      "options": {
+        "p1p2": "P1/P2",
+        "onecta": "Onecta",
+        "espaltherma_v2": "ESPAltherma v2"
       }
     }
   },

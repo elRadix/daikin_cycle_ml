@@ -124,6 +124,8 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
                 if (not chance.ram_only or chance.current != old
                         or not 0 < abs(chance.maximum - old) <= p["boost_k"]):
                     return ()
+                if domain == "climate":
+                    return (Change(target, old, chance.maximum, "climate.set_temperature", "temperature"),)
                 return (Change(target, old, chance.maximum, "number.set_value", "value"),)
         if state.role in ("switch", "performance"):
             chance = state.slot
@@ -194,6 +196,7 @@ def supported(item: FeatureCopy, c: Conditions) -> bool:
             return c.backend == "onecta" and c.role == "schedule" and target.startswith("water_heater.")
         return (item.version == "1.1.5" and p["strategy"] == "extra" and p["method"] in ("auto", c.role)
                 and (c.backend, c.role, target.split(".")[0]) in {
+                    ("p1p2", "target", "climate"),
                     ("espaltherma_v2", "target", "number"), ("p1p2", "switch", "switch"),
                     ("onecta", "performance", "water_heater")})
     return (p["method"] in ("auto", c.role) and (c.backend, c.role, target.split(".")[0]) in

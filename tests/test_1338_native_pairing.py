@@ -190,7 +190,8 @@ async def test_options_flow_checks_physical_connection_without_reload(hass):
     _, _, pick = _onecta(hass)
     flow = DaikinCycleMLOptionsFlow()
     flow.hass, flow.handler, flow.flow_id = hass, entry.entry_id, "pairing-flow"
-    assert "native_pairing" in (await flow.async_step_init())["menu_options"]
+    assert "controllers" in (await flow.async_step_init())["menu_options"]            # #1527
+    assert "native_pairing" in (await flow.async_step_controllers())["menu_options"]
     assert (await flow.async_step_native_pairing_confirm())["reason"] == "native_pairing_expired"
     assert (await flow.async_step_native_pairing())["step_id"] == "native_pairing"
     data = {"route": "onecta-heating_offset", "target": pick["target"], "feedback": pick["feedback"]}

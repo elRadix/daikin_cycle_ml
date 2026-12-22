@@ -40,7 +40,10 @@ COMMAND = f"{DOMAIN}/native_pairing"
 KEY = f"{DOMAIN}.native_pairing"
 _OPERATIONS = {
     ("p1p2", "heating_offset"): ("mqtt", "climate", "offset"),
+    ("p1p2", "hot_water_target"): ("mqtt", "climate", "target"),
+    ("p1p2", "hot_water_boost"): ("mqtt", "switch", "switch"),
     ("onecta", "heating_offset"): ("daikin_onecta", "number", "offset"),
+    ("onecta", "hot_water_schedule"): ("daikin_onecta", "water_heater", "schedule"),
     ("onecta", "hot_water_boost"): ("daikin_onecta", "water_heater", "performance"),
     ("espaltherma_v2", "heating_target"): ("mqtt", "number", "target"),
     ("espaltherma_v2", "hot_water_target"): ("mqtt", "number", "target"),
@@ -70,11 +73,25 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
     scope = installation_entity_identity(hass, row.entity_id, platform)
     if not scope or row.domain != domain:
         return []
-    return [r.entity_id for r in er.async_entries_for_device(er.async_get(hass), scope[0])
+    registry = er.async_get(hass)
+    if backend == "p1p2" and role == "target":
+        expected = row.unique_id.removesuffix("_S0_DHW_Setpoint_0") + "_S1_DHW_Setpoint_1"
+        return [r.entity_id for r in er.async_entries_for_device(registry, scope[0])
+                if r.domain == "sensor" and r.unique_id == expected
+                and installation_entity_identity(hass, r.entity_id, "mqtt") == scope]
+    siblings = [r.entity_id for r in er.async_entries_for_device(registry, scope[0])
             if r.domain == "sensor" and installation_entity_identity(hass, r.entity_id, platform) == scope
-            and (native_p1p2.celsius_delta(hass, row.entity_id, r.entity_id) if backend == "p1p2" else
+            and (native_p1p2.celsius_delta(hass, row.entity_id, r.entity_id) if backend == "p1p2" and role == "offset" else
                  r.unique_id == row.unique_id + "_feedback" or
                  (role == "offset" and r.translation_key == "leaving_water_offset_feedback"))]
+
+    if siblings or role not in ("performance", "switch"):
+        return siblings
+    # A separate ESP Powerful DHW bit is evidence of boost, never tank
+    # temperature, demand or power. A review must identify the same pump.
+    return [r.entity_id for r in registry.entities.values()
+            if r.domain == "binary_sensor" and r.unique_id == "espaltherma_powerful_dhw_operation_onoff"
+            and r.device_id != scope[0] and installation_entity_identity(hass, r.entity_id, "mqtt")]
 
 
 def feedback_for(hass: HomeAssistant, backend: str, operation: str, target: str) -> str:
@@ -84,40 +101,22 @@ def feedback_for(hass: HomeAssistant, backend: str, operation: str, target: str)
     return candidates[0]
 
 
-def offset_preview(hass: HomeAssistant) -> str:
-    """Explain Onecta offset discovery before a user submits the Options form."""
-    now = time.time()
-    lines = []
-    for row in er.async_get(hass).entities.values():
-        if (row.platform != "daikin_onecta" or row.domain != "number"
-                or row.translation_key != "leaving_water_offset" or row.disabled_by):
-            continue
-        sensors = _candidates(hass, row, "onecta", "heating_offset")
-        label = "∅" if not sensors else "?"
-        if len(sensors) == 1:
-            sensor = sensors[0]
-            state = hass.states.get(sensor)
-            age = f"{now - state.last_reported.timestamp():.1f} s" if state else "—"
-            try:
-                fresh(hass, sensor, now)
-                status = "✓"
-            except Blocked:
-                status = "⚠"
-            label = f"{sensor} ({age}) {status}"
-        lines.append(f"- {row.entity_id} → {label}")
-    return "\n".join(sorted(lines)) or "∅"
-
-
-def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bool = True) -> dict[str, Any]:
+def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bool = True,
+              aged: bool = False) -> dict[str, Any]:
     """Revalidate a review. live=False checks identity only: a slow-polling
     cloud readback (Onecta) must not turn an unchanged route into a changed
-    one; the provider checks readback age on every read (#1464)."""
+    one; the provider checks readback age on every read (#1464).
+
+    aged=True reviews a connection from its last report, however old: a boost
+    bit or tank target reports only when it changes, so a 120 s limit made
+    those connections impossible to select (#1527). Its origin and value are
+    still checked, and selecting a route for control needs live=True."""
     backend, operation = pick["backend"], pick["operation"]
     target, sensor = pick["target"], pick["feedback"]
     rule = _OPERATIONS.get((backend, operation))
     require(rule and target != sensor, "unsupported_operation")
     assert rule
-    if backend == "p1p2":
+    if backend == "p1p2" and operation == "heating_offset":
         pair = native_p1p2.resolve(hass, entry, target, sensor)
         # Review identity separately from live readiness. A stale report
         # can never qualify a write, but need not prevent pairing the pump.
@@ -129,9 +128,11 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     platform, domain, role = rule
     origin = installation_source_identity(hass, entry)
     destination = installation_entity_identity(hass, target, platform)
-    require(origin and destination and origin != destination
-            and installation_entity_identity(hass, sensor, platform) == destination, "inconsistent_registry")
-    assert origin and destination
+    cross = sensor.startswith("binary_sensor.") and role in ("performance", "switch")
+    report = installation_entity_identity(hass, sensor, "mqtt" if cross else platform)
+    require(origin and destination and origin != destination and report
+            and (cross or report == destination), "inconsistent_registry")
+    assert origin and destination and report
     require(not shared_device(hass, entry.entry_id, origin[0])
             and not shared_device(hass, entry.entry_id, destination[0]), "another_installation_uses_route")
     registry = er.async_get(hass)
@@ -139,16 +140,26 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
                 if installation_entity_identity(hass, row.entity_id, platform) == destination]
     row = registry.async_get(target)
     readback = registry.async_get(sensor)
-    require(row and row.domain == domain and readback and readback.domain == "sensor", "unsupported_operation")
+    require(row and row.domain == domain and readback and readback.domain == ("binary_sensor" if cross else "sensor"),
+            "unsupported_operation")
     assert row and readback
     refs = [identity(hass, target), identity(hass, sensor)]
     now = time.time()
-    if backend == "onecta":
+    details: dict[str, Any] = {}
+    if cross:
+        require(not shared_device(hass, entry.entry_id, report[0]), "another_installation_uses_route")
+        details["devices"] = sorted({destination[0], report[0]})
+    if backend == "p1p2":
+        require(_matches(row, backend, operation), "unsupported_operation")
+        tank = native_p1p2.tank_pair(hass, entry, target, sensor, role)
+        details.update(budget=tank.budget, devices=sorted({*tank.devices, report[0]}))
+        refs.append(identity(hass, tank.budget))
+    elif backend == "onecta":
         zone_offsets = [r for r in siblings if r.domain == "number" and r.translation_key == "leaving_water_offset"]
         if role == "offset":
             modes = [r.entity_id for r in siblings if r.domain == "sensor" and r.translation_key == "setpointmode"]
             require(zone_offsets == [row] and len(modes) == 1, "unverified_main_zone")
-            mode = fresh(hass, modes[0], now) if live else _trusted(hass, modes[0])
+            mode = fresh(hass, modes[0], now) if live and not aged else _trusted(hass, modes[0])
             require(_setpoint_of(mode.state) == "weather_dependent", "unverified_main_zone")
             refs.append(identity(hass, modes[0]))
         else:
@@ -163,9 +174,11 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     # This proves that the requested adapter exposes a distinct live readback, not
     # that the adapter is wired to the same pump or that a subsequent write is safe.
     if live:
-        observe(hass, Route(backend, role, (target,), (sensor,), "", ""), now)
+        latest = hass.states.get(sensor)
+        as_of = min(now, latest.last_reported.timestamp()) if aged and latest else now
+        observe(hass, Route(backend, role, (target,), (sensor,), "", ""), as_of)
     fingerprint = digest(encode([entry.entry_id, "main", origin, destination, operation, refs]))
-    return {**pick, "zone": "main", "binding": fingerprint, "device": destination[0],
+    return {**pick, **details, "zone": "main", "binding": fingerprint, "device": destination[0],
             "origin": list(origin), "status": "needs_physical_confirmation", "can_write": False}
 
 
@@ -175,9 +188,12 @@ def _matches(row: er.RegistryEntry, backend: str, operation: str) -> bool:
     if row.disabled_by or row.platform != platform or row.domain != domain:
         return False
     if backend == "p1p2":
-        return bool(native_p1p2._TARGET.fullmatch(row.unique_id))
+        if role == "offset":
+            return bool(native_p1p2._TARGET.fullmatch(row.unique_id))
+        match = native_p1p2.TANK.fullmatch(row.unique_id)
+        return bool(match and match[2] == ("Boost" if role == "switch" else "Setpoint"))
     if backend == "onecta":
-        return role == "performance" or row.translation_key == "leaving_water_offset"
+        return role in ("performance", "schedule") or row.translation_key == "leaving_water_offset"
     pattern = _ESP_LWT if operation == "heating_target" else _ESP_DHW
     return bool(pattern.search(row.entity_id))
 
@@ -229,18 +245,29 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
         if sensor:
             try:
                 pair = _snapshot(hass, entry, dict(backend=backend, operation=operation,
-                                                   target=target, feedback=sensor))
+                                                   target=target, feedback=sensor), aged=True)
                 _check_owner(hass, entry, pair, _review(hass).saved or {})
-                # P1/P2 identity may be reviewed while waiting for fresh independent reports.
+                # Identity may be reviewed while waiting for fresh independent reports.
                 diag = pair.get("diagnostic", {})
-                reason = next(iter(diag.get("blockers", ())), "")
                 age = diag.get("feedback_age_s", age)
+                reason = next(iter(diag.get("blockers", ())), "" if "diagnostic" in pair or age is None or age <= 120
+                              else "feedback_stale_or_untrusted")
                 selectable = True
             except (ValueError, KeyError, TypeError, OverflowError) as err:
                 reason = str(err)
         rows.append(dict(target=target, feedback=sensor, age=age, selectable=selectable,
                          reason=_preview_reason(reason, state, age)))
     return sorted(rows, key=lambda item: item["target"])
+
+
+def connection_reason(hass: HomeAssistant, entry: Any, choice: dict[str, Any]) -> str:
+    """"" for an intact saved connection, else why it needs another review."""
+    state = hass.states.get(choice["feedback"])
+    age = time.time() - state.last_reported.timestamp() if state else None
+    try:
+        return "" if _snapshot(hass, entry, choice, aged=True)["binding"] == choice["binding"] else "changed"
+    except (ValueError, KeyError, TypeError, OverflowError) as err:
+        return _preview_reason(str(err), state, age)
 
 
 def _trusted(hass: HomeAssistant, entity: str) -> Any:
@@ -334,7 +361,7 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
             routes = []
             for choice in saved.values():
                 try:
-                    current = _snapshot(hass, entry, choice)
+                    current = _snapshot(hass, entry, choice, aged=True)
                     good = current["binding"] == choice["binding"]
                 except (ValueError, KeyError, TypeError, OverflowError):
                     good = False
@@ -352,7 +379,7 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
             saved.pop(key, None)
         else:
             pick = {field: request[field] for field in ("backend", "operation", "target", "feedback")}
-            route = _snapshot(hass, entry, pick)
+            route = _snapshot(hass, entry, pick, aged=True)
             _check_owner(hass, entry, route, data)
             if action == "review":
                 token = uuid4().hex

@@ -119,7 +119,7 @@ class NativeRuntime:
         self.function_reviews: dict[str, dict[str, Any]] = {}
         self.guard_pause = False
         self.reserved = False
-        self.water_binding = self.water_sensor = ""
+        self.water_binding = self.water_sensor = self.water_target = ""
         self.water_first = False
         self.enrolled: set[str] = set()
         self.clear_since: float | None = None
@@ -246,6 +246,8 @@ class NativeRuntime:
                     # DB loss, cancellation of a device call or ambiguous ownership
                     # must never enable a second writer or leak private configuration.
                     error_name = type(error).__name__
+                    if isinstance(error, sqlite3.Error):
+                        error_name += f" code={getattr(error, 'sqlite_errorcode', None)}"
                     status = {"mode": "off", "phase": "recovery_required"}
 
                 # The config entry starts unloading before HA cancels its tasks.
@@ -306,6 +308,7 @@ class NativeRuntime:
         profile = view["profiles"][FEATURE]
         if profile["mode"] in ("ask", "act") and self.status.get("mode") == profile["mode"] and self.anchor:
             profile["effective"] = profile["mode"]
+        profiles.trim_device(profile, self.anchor)
         for key, info in self.function_reviews.items():
             current = view["profiles"][key]
             if info["revision"] == view["revision"]:
@@ -363,7 +366,7 @@ class NativeRuntime:
         status["features"] = sorted(i.feature for i in items)
         status["unverified"] = len(instances) - len(items)
         transfer = self.transfer
-        self.water_binding = self.water_sensor = ""
+        self.water_binding = self.water_sensor = self.water_target = ""
         self.water_first = False
         if row and row.native:
             stored: dict[str, Any] = {}
@@ -371,6 +374,7 @@ class NativeRuntime:
             self.reserved = any(key != profiles.GUARD and data.get("permit") for key, data in stored.items())
             self.water_binding = water_pair(stored, cycle.attributes.get("controls") or {})
             if self.water_binding:
+                self.water_target = stored[profiles.HOT]["permit"].get("tank_target", "")
                 self.water_sensor = stored[profiles.HOT]["permit"]["feedback"]
                 phases = await self.hass.async_add_executor_job(obligations, self.journal)
                 self.water_first = water_priority(phases.get(profiles.HOT, ""), cycle.attributes["automation"])
@@ -472,6 +476,8 @@ class NativeRuntime:
             status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
             status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
+            status["function_backends"] = profiles.display_backends(
+                rows, self.function_reviews, self.live.routes, self.anchor)
             status["requested_modes"] = {k: v["mode"] for k, v in rows.items() if v["source"] == "native"}
             status["function_modes"] = {k: native_enrollment.mode(row_info, outcomes.get(k))
                                         for k, row_info in rows.items() if k != FEATURE and

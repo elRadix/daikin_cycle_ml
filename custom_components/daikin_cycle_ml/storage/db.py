@@ -3134,6 +3134,16 @@ class CycleDB:
         async with self._model_write_lock:
             conn = self._require()
             args = (key, json.dumps(value), time.time())
+            # A shared WAL reader can hold an obsolete snapshot. Its upgrade
+            # to a writer can fail immediately even with a busy timeout.
+            # Isolate only the two periodic counters. The lock above keeps
+            # snapshots ordered, and no unrelated transaction is committed.
+            if (self._journal_mode == "wal" and self._path != ":memory:"
+                    and key.startswith(("runtime_acc.", "energy_acc."))):
+                async with aiosqlite.connect(self._path, timeout=10.0) as writer:
+                    await writer.execute(sql, args)
+                    await writer.commit()
+                return
             try:
                 await conn.execute(sql, args)
             except sqlite3.OperationalError as err:

@@ -95,7 +95,9 @@ async def test_hot_water_only_uses_reviewed_equivalent_and_ram_mode(hass):
     with pytest.raises(Blocked, match="ambiguous_target"):
         select(hass, s, item(s, HOT, strategy="extra", method="target"))
     hass.states.async_set(esp["target"], "47", {"ram_only": True})
-    selected = select(hass, s, copy)
+    assert select(hass, s, copy).backend == "onecta"
+    preferred = item(s, HOT, strategy="extra", backend_order="espaltherma_v2,p1p2,onecta")
+    selected = select(hass, s, preferred)
     assert selected.backend == "espaltherma_v2" and selected.role == "target"
     assert select(hass, s, item(s, HOT, strategy="extra", method="performance")).targets == (target,)
     hass.states.async_set(esp["target"], "47", {"ram_only": False})
@@ -197,9 +199,13 @@ async def test_route_checklist_does_not_invent_authority_or_offer_imported_alter
     assert options[0]["reason"]
     assert route_options(hass, s.entry, s.cycle, replace(copy, instance="automation.old"),
                          "scope", s.coordinator, set(), pinned=False) == []
-    assert native_routes.alternate_choices(item(s, HOT, strategy="move")) == ()
+    # A missing or unrecognized tank strategy must not inherit boost or schedule alternatives.
+    assert native_routes.alternate_choices(item(s, HOT)) == ()
+    assert native_routes.alternate_choices(item(s, HOT, strategy="unknown")) == ()
+    assert native_routes.alternate_choices(item(s, HOT, strategy="move", backend="p1p2")) == ()
+    assert native_routes.alternate_choices(item(s, HOT, strategy="move")) == (("onecta", "hot_water_schedule", "schedule"),)
     assert native_routes.alternate_choices(item(s, HOT, strategy="extra", method="target")) == (
-        ("espaltherma_v2", "hot_water_target", "target"),)
+        ("p1p2", "hot_water_target", "target"), ("espaltherma_v2", "hot_water_target", "target"),)
 
     def reject(*_args, **_kwargs):
         raise Blocked("feedback_disagrees")

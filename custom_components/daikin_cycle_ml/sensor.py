@@ -1001,6 +1001,13 @@ def _unknown_reason(key: str, snap: DataSnapshot, attrs: dict[str, Any]) -> str:
     return str(attrs.get("reason") or snap.report_hold or "insufficient_data")
 
 
+_DAILY_METER_READERS = {
+    "compressor_starts_today": read_native_compressor_starts,
+    "runtime_compressor_today": read_native_compressor_minutes,
+    "runtime_buh_today": read_native_buh_minutes,
+}
+
+
 class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
     """Sensor backed by coordinator snapshot + cycle store."""
 
@@ -1037,6 +1044,13 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
         if snap is None:
             return None
         try:
+            # During startup a frozen snapshot can precede the firmware
+            # counters. A temporary computed value can look like a meter
+            # reset to Recorder. Keep a valid native reading if present.
+            if getattr(snap, "report_hold", None) in ("partial_source", "missing_source"):
+                reader = _DAILY_METER_READERS.get(self._key)
+                if reader is not None and reader(_today_attrs(snap, self.coordinator)) is None:
+                    return None
             value = self._value_fn(snap, self.coordinator)
         except Exception:
             _LOGGER.exception("Sensor %s value_fn failed", self._key)

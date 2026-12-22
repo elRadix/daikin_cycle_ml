@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [2.0.0-beta.12] - 2026-12-22
 
+- Choose the adapter order for each native heating or hot-water function. DCM tries P1/P2, Onecta and then ESPAltherma v2 by default. Added tank connection reviews, independent boost feedback and device labels in Planner. Active commands keep their original restoration route (#1508).
+
 ### Changed
 
 - Planner 2.43.1 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
@@ -23,6 +25,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **Configure → Main and backup controller** replaces Alternative control routes. It shows the main, backup and last adapter (P1/P2, Onecta or ESPAltherma v2) for heating and for hot water with their connection, and lets you change the order, connect and disconnect. Hot-water connections can now be selected when their last report is older than 120 s. DCM still needs a fresh report before it controls anything (#1527).
+- After a restart, the hot-water setpoint advice follows the Onecta schedule as soon as it arrives. It could say there was no regular reheat for up to 6 hours. The schedule is also checked again once the weather forecast has loaded (#1526).
+- Restore the P1/P2 hot-water target and boost screens and the Onecta schedule screen in Alternative control routes. All eight previews and confirmation descriptions are tested in five languages (#1514).
+- Avoid requesting a SQLite write lock for unchanged native profile reviews, repeated room observations and unchanged forecast scores. Recheck new evidence under the writer lock before storing it (#1512).
+- Keep daily compressor starts and compressor and backup heater runtimes unknown while the source is missing or incomplete and the corresponding native counter is absent. This prevents a temporary computed value from creating a false meter reset in Home Assistant Recorder (#1472).
+- Keep up to 240 hot-water readings in memory when the initial SQLite retries run out. Fill missing minutes with the original measurements on the next successful sample. A restart clears the in-memory queue. Keep new hot-water starts blocked while recovery is pending (#1457, #1508).
+- Isolate runtime and energy checkpoints from shared SQLite readers on WAL installations. A busy writer can take up to ten seconds to clear before the save fails (#1508).
 - Preserve separately verified electricity during eligible unassisted heating intervals where heat/COP accounting rejects the sample. Show committed additional observations in electrical energy attributes, Efficiency and Reports without changing Recorder's numeric energy states, paired COP or historical report comparison metrics. Unverifiable intervals are left unknown; no historical backfill (#1488, initial scope).
 
 - Show a split-meter electrical total only when the main and backup readings are both fresh. Keep an independently measured COP separate from a missing total, and do not infer COP or solar coverage from the main meter alone (#1500).
@@ -111,6 +120,8 @@ All notable changes to this project are documented here. The format is based on
 - Added replays of a live beta.11 install for advice scoring and the runtime split (#1468, #1469), the hot-water disinfection reheat and low-confidence advice (#1480) and the I/U "DHW" idle label (#1482). Added P1/P2 gateway, raw receipt, preflight, review, route fallback and installation isolation tests (#1461 to #1464), Planner setup, control and Quiet Hours tests with a browser check (#1474), forecast and telemetry replays (#1472), hot-water sample contention (#1457) and the Home Assistant daily calendar (#1379). All nine native control simulations remain enabled. Real equipment verification continues under #1355, #1453 and #1462.
 
 - Added coverage for missing reheat schedules, forecast gaps, usable PV surplus, local day boundaries, stale meters, measured costs, missing power and sparse Reports charts (#1483, #1486, #1487, #1490, #1493, #1497, #1503, #1504).
+
+- Added a replay of a live restart where the hot-water advice ran before the schedule loaded (#1526), and options-flow checks in five languages for the main and backup controller, including that an old report can be connected but not used for control (#1527).
 
 ## [2.0.0-beta.11] - 2026-12-20
 

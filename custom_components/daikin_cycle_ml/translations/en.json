@@ -14,7 +14,7 @@
     "route_no_control": "No compatible control found. Check the adapter and operation.",
     "route_missing": "No independent sensor. Keep advice or check another adapter.",
     "route_ambiguous": "Several sensors match. Check for duplicate devices.",
-    "route_stale": "Report older than 120 s. Wait for a new device report.",
+    "route_stale": "Last reading is older than 120 s. You can connect it now. DCM waits for a new reading before it changes anything.",
     "route_unavailable": "Reading unavailable. Check the adapter connection.",
     "route_untrusted": "Origin unverified. Wait for a direct device report.",
     "route_zone": "Check the main zone, operating mode or tank.",
@@ -23,15 +23,25 @@
     "route_mismatch": "Setting and report disagree. Check the device locally.",
     "route_unsupported": "Unsupported operation. Choose a different function.",
     "route_unverified": "Connection unverified. Check the adapter and device.",
-    "route_review": "Ready for review only. No control granted.",
+    "route_review": "Ready to connect. This does not start control.",
     "route_changed": "Connection changed. Review it again.",
     "route_waiting": "Waiting for verified measurements.",
     "route_bridge": "Feedback age {age} s · Budget age {budget} s · Limit {limit} s. {status} Verify the independent gateway separately.",
     "route_onecta_heating_offset": "Onecta · Main zone in weather-dependent mode. DCM needs a separate offset reading in K from this device. ESPAltherma estimates and copies do not qualify. Without a verified route the 14 days cannot start. Advice remains available.",
     "route_p1p2_heating_offset": "P1/P2 · Check the main heating offset and bridge budget. Pairing is possible while waiting for fresh data.",
+    "route_p1p2_hot_water_target": "P1/P2 · Check the hot-water target, its separate readback and the bridge write budget.",
+    "route_p1p2_hot_water_boost": "P1/P2 · Check the tank, independent boost indication and bridge write budget.",
+    "route_onecta_hot_water_schedule": "Onecta · Check the tank and a separate readback of its schedule. A boost indication cannot verify a schedule.",
     "route_onecta_hot_water_boost": "Onecta · Check the tank and independent boost indication.",
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Check the main heating target and separate °C reading. Automatic use requires a temporary RAM target.",
-    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Check the tank target and separate °C reading. Verify RAM-only operation."
+    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Check the tank target and separate °C reading. Verify RAM-only operation.",
+    "controller_main": "Main",
+    "controller_backup": "Backup",
+    "controller_last": "Last",
+    "controller_connected": "connected",
+    "controller_found": "found, not connected yet",
+    "controller_mixed": "The functions now use different orders. Saving gives them all the same one.",
+    "controller_offline": "The saved order is not available yet. DCM is still starting."
   },
   "config": {
     "step": {
@@ -353,13 +363,13 @@
   "options": {
     "step": {
       "native_pairing": {
-        "title": "Alternative control routes",
-        "description": "Select an operation to check compatible controls. Pairing never enables control.\n\nOnecta heating offset → feedback (age)\n{offsets}\n\n∅ No supported pair. ? Multiple matches. ⚠ Stale (>120 s), unavailable or untrusted. ✓ Fresh report only. ESPAltherma Auto provides telemetry, not Onecta feedback.",
+        "title": "Connect a controller",
+        "description": "Choose what you want to connect. Only the controls found in your Home Assistant are listed. Connecting does not start control.",
         "data": {
-          "route": "Operation"
+          "route": "Control"
         },
         "data_description": {
-          "route": "Choose the exact operation the adapter supports."
+          "route": "The next step shows the matching device and its reading."
         }
       },
       "native_pairing_confirm": {
@@ -376,7 +386,7 @@
         "title": "Daikin Cycle ML options",
         "description": "Choose a section to edit.",
         "menu_options": {
-          "native_pairing": "Alternative control routes",
+          "controllers": "Main and backup controller",
           "device": "Device",
           "pendulum": "Pendulum",
           "quality_ml": "Quality & ML",
@@ -392,7 +402,7 @@
           "emhass": "EMHASS"
         },
         "menu_option_descriptions": {
-          "native_pairing": "Review an Onecta or ESPAltherma v2 route without changing the active controller.",
+          "controllers": "Choose which adapter controls heating and hot water, and which one takes over",
           "device": "Sensors and cycle-detection thresholds",
           "pendulum": "Pendulum and setpoint-oscillation detection",
           "quality_ml": "Quality scoring thresholds",
@@ -1058,13 +1068,63 @@
         "description": "Remove the connection, credentials and local reference history? The export sensor stays available."
       },
       "native_pairing_target": {
-        "title": "Alternative control routes",
+        "title": "Connect a controller",
         "description": "{operation}\n\n{preview}\n\nSelect a matching control to review, or leave blank and submit to recheck. No equipment command is sent.",
         "data": {
           "target": "Control entity"
         },
         "data_description": {
           "target": "Select the entity that would receive the command."
+        }
+      },
+      "controllers": {
+        "title": "Main and backup controller",
+        "description": "**Heating**\n{heating}\n\n**Hot water**\n{water}\n\nDCM uses the first controller that is connected and gives a good reading. Your choice here does not start control. {note}",
+        "menu_options": {
+          "controllers_heating": "Heating: choose main and backup",
+          "controllers_water": "Hot water: choose main and backup",
+          "native_pairing": "Connect a controller",
+          "controllers_remove": "Disconnect a controller"
+        },
+        "menu_option_descriptions": {
+          "controllers_heating": "P1/P2, Onecta or ESPAltherma v2 for the water temperature",
+          "controllers_water": "P1/P2, Onecta or ESPAltherma v2 for the tank",
+          "native_pairing": "Link a P1/P2, Onecta or ESPAltherma v2 control to this heat pump",
+          "controllers_remove": "Remove a saved connection"
+        }
+      },
+      "controllers_heating": {
+        "title": "Main and backup for heating",
+        "description": "{now}\n\nDCM tries the main controller first, then the backup. The remaining one is used last. This applies to all native heating functions. {note}",
+        "data": {
+          "main": "Main controller",
+          "backup": "Backup controller"
+        },
+        "data_description": {
+          "main": "Used first when it is connected and gives a good reading.",
+          "backup": "Used when the main controller is not available before control starts. A running change always finishes on the controller that started it."
+        }
+      },
+      "controllers_water": {
+        "title": "Main and backup for hot water",
+        "description": "{now}\n\nDCM tries the main controller first, then the backup. The remaining one is used last. This applies to all native hot-water functions. {note}",
+        "data": {
+          "main": "Main controller",
+          "backup": "Backup controller"
+        },
+        "data_description": {
+          "main": "Used first when it is connected and gives a good reading.",
+          "backup": "Used when the main controller is not available before control starts. A running change always finishes on the controller that started it."
+        }
+      },
+      "controllers_remove": {
+        "title": "Disconnect a controller",
+        "description": "DCM forgets this connection. Your heat pump and the adapter itself do not change.",
+        "data": {
+          "route": "Connection"
+        },
+        "data_description": {
+          "route": "You can connect it again at any time."
         }
       }
     },
@@ -1085,7 +1145,7 @@
       "emhass_failed": "Check the HTTPS address, token, EMHASS 0.20.0, dedicated meter and settings. Sync requires an isolated optimizer with load 0 and 30-minute slots.",
       "pair_missing": "No independent sensor. Keep advice or check another adapter.",
       "pair_ambiguous": "Several sensors match. Check for duplicate devices.",
-      "pair_stale": "Report older than 120 s. Wait for a new device report.",
+      "pair_stale": "Last reading is older than 120 s. You can connect it now. DCM waits for a new reading before it changes anything.",
       "pair_unavailable": "Reading unavailable. Check the adapter connection.",
       "pair_untrusted": "Origin unverified. Wait for a direct device report.",
       "pair_zone": "Check the main zone, operating mode or tank.",
@@ -1094,7 +1154,11 @@
       "pair_mismatch": "Setting and report disagree. Check the device locally.",
       "pair_unsupported": "Unsupported operation. Choose a different function.",
       "pair_unverified": "Connection unverified. Check the adapter and device.",
-      "pair_changed": "Connection changed. Review it again."
+      "pair_changed": "Connection changed. Review it again.",
+      "controllers_same": "Choose two different controllers.",
+      "controllers_in_use": "Native control is active or returning a value. Stop it in Planner & Control first.",
+      "controllers_imported": "These functions come from an imported automation and keep their own adapter.",
+      "controllers_failed": "Not saved. Wait until DCM has started and check the functions in Planner & Control, then try again."
     },
     "abort": {
       "native_pairing_expired": "The review expired or the entities changed. Start the review again.",
@@ -2169,8 +2233,11 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Heating curve offset",
         "onecta-heating_offset": "Onecta · Heating curve offset",
+        "p1p2-hot_water_boost": "P1/P2 · Hot-water boost",
+        "onecta-hot_water_schedule": "Onecta · Hot-water schedule",
         "onecta-hot_water_boost": "Onecta · Hot-water boost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Leaving-water target",
+        "p1p2-hot_water_target": "P1/P2 · Hot-water target",
         "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Hot-water target"
       }
     },
@@ -2285,6 +2352,13 @@
       "options": {
         "proportional": "Proportional",
         "hp_first": "Heat pump first"
+      }
+    },
+    "controller": {
+      "options": {
+        "p1p2": "P1/P2",
+        "onecta": "Onecta",
+        "espaltherma_v2": "ESPAltherma v2"
       }
     }
   },

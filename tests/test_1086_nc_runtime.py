@@ -717,5 +717,15 @@ async def test_current_runtime_still_reports_recovery_and_warns_once(
         assert runtime.live.declined["solar"] == ("declined", 456)
         assert scan.await_count == 2
         assert caplog.text.count("Native control paused for recovery (OSError)") == 1
+        import sqlite3
+        error = sqlite3.OperationalError("private diagnostic detail")
+        error.sqlite_errorcode = sqlite3.SQLITE_BUSY
+        scan.side_effect = error
+        runtime.status = {"mode": "off", "phase": "shadow"}
+        runtime.schedule()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert runtime.status["phase"] == "recovery_required"
+        assert "OperationalError code=5" in caplog.text
+        assert "private diagnostic detail" not in caplog.text
     finally:
         await hass.config_entries.async_unload(entry.entry_id)

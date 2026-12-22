@@ -11,9 +11,18 @@ from typing import Any
 
 import aiosqlite
 
-# Two retries only, retaining the original minute bucket and observation.
-SAMPLE_RETRY_DELAYS_S = (0.05, 0.15)
+# A rollup can hold the WAL writer for several seconds (#1457). Keep
+# individual waits short for cancellation. Eight 100 ms busy waits plus
+# 4.1 s of backoff stay within the shared connection's 5 s busy budget.
+SAMPLE_RETRY_DELAYS_S = (0.05, 0.15, 0.30, 0.60, 1.0, 1.0, 1.0)
 SAMPLE_BUSY_TIMEOUT_S = 0.1
+
+Sample = tuple[float, float, int]
+
+
+class SampleBusy(sqlite3.OperationalError):
+    """The live INSERT was rejected before a commit could be attempted."""
+
 
 MIGRATION_MARKER = "data_migration_v36_completed"
 BACKFILL_MARKER = "dhw_tank_backfill_completed"
@@ -50,16 +59,29 @@ async def insert(conn: Any, rows: Iterable[tuple[float, float, int]], *, preserv
 
 
 async def insert_live(
-    path: str, row: tuple[float, float, int], on_commit: Callable[[], None],
+    path: str, row: Sample, on_commit: Callable[[list[Sample]], None],
+    pending: list[Sample],
 ) -> None:
     """Store one live observation without borrowing the shared DB transaction."""
     async with aiosqlite.connect(path, timeout=SAMPLE_BUSY_TIMEOUT_S) as conn:
-        await _execute_live_insert(conn, row)
+        try:
+            await _execute_live_insert(conn, row)
+        except sqlite3.OperationalError as err:
+            if _busy(err):
+                raise SampleBusy(str(err)) from err
+            raise
+        restored: list[Sample] = []
+        if pending:
+            # We already own the writer. Fill gaps only, preserving newer
+            # observations, including a replacement in the current minute.
+            await conn.executemany(
+                "INSERT OR IGNORE INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?)", pending)
+            restored = await fetch(conn, min(s[0] for s in pending))
         # Once COMMIT is submitted it can complete despite caller cancellation.
         # Finish that bounded operation and its cache update before unwinding.
         async def finish() -> None:
             await conn.commit()
-            on_commit()
+            on_commit(restored)
 
         completion = asyncio.gather(finish(), return_exceptions=True)
         cancelled = False
@@ -76,6 +98,10 @@ async def insert_live(
             raise failure
 
 
+def _busy(err: sqlite3.OperationalError) -> bool:
+    return (getattr(err, "sqlite_errorcode", 0) & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+
+
 async def _execute_live_insert(conn: aiosqlite.Connection, row: tuple[float, float, int]) -> None:
     """Retry a rejected single-row write, not a bulk operation or commit."""
     ts, temp, flags = row
@@ -87,9 +113,7 @@ async def _execute_live_insert(conn: aiosqlite.Connection, row: tuple[float, flo
         except sqlite3.OperationalError as err:
             # The low byte identifies the primary code (also covers
             # extended BUSY and LOCKED codes). Do not retry other errors.
-            if (getattr(err, "sqlite_errorcode", 0) & 0xFF) not in (
-                sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED
-            ):
+            if not _busy(err):
                 raise
             await sleep(delay)
         else:
