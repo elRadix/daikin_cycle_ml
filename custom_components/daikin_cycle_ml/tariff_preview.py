@@ -340,7 +340,9 @@ async def async_configured_preview(hass: HomeAssistant, coordinator: Any, now: f
     rows: list[tc.Quote] = []
     if sensor is not None and sensor.state not in ("unavailable", "unknown"):
         attrs = sensor.attributes
-        if attrs.get("unit_of_measurement") not in ("EUR/kWh", "€/kWh"):
+        from . import quote_currency  # pylint: disable=import-outside-toplevel
+        if (attrs.get("unit_of_measurement") not in ("EUR/kWh", "€/kWh")
+                or not quote_currency.observation_consistent(attrs, ("raw_today", "raw_tomorrow"))):
             return {}
         raw = [r for k in ("raw_today", "raw_tomorrow") if isinstance(lst := attrs.get(k), list) for r in lst]
         rows = sorted({(s, e, p) for s, e, v in _intervals(raw, rate_key="value")

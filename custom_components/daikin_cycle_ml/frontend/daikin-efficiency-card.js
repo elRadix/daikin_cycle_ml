@@ -343,7 +343,7 @@
           const st = id && this._hass.states[id];
           return st ? id + "@" + (st.last_updated || st.state) : "-";
         });
-        return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length + "#" + (this._hass.config?.unit_system?.temperature || "")
+        return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length + "#" + (this._hass.config?.unit_system?.temperature || "") + "#" + (this._hass.config?.currency || "")
           + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
       }
       _draw() {

@@ -65,6 +65,32 @@
     return `<section class="eff-frame"><h4>${e(title)}</h4>` + (note ? `<p>${e(note)}</p>` : "") + body + `</section>`;
   }
 
+  /* Today electricity presentation keeps the independent meter-only amount
+     out of the denominator of its per-mode COP. */
+  function todayEnergy(attrs) {
+    const n = P.data.num;
+    const observed = k => n(attrs[k + "_observed_el_kwh"]) ?? n(attrs[k + "_el_kwh"]);
+    return {
+      el: observed("total"), th: n(attrs.total_th_kwh),
+      unpairedEl: n(attrs.total_unpaired_el_kwh), unpairedDuration: n(attrs.total_unpaired_duration_s),
+      modes: ["heating", "dhw", "cooling"].map(k => ({
+        k, el: observed(k), pairedEl: n(attrs[k + "_el_kwh"]), th: n(attrs[k + "_th_kwh"]),
+      })),
+    };
+  }
+
+  function todayEnergyModes(modes, t, f, ui) {
+    const esc = P.data.esc;
+    const rows = modes.filter(x => (x.el || 0) > 0 || (x.th || 0) > 0);
+    if (!rows.length) return "";
+    const body = rows.map(x => {
+      const paired = x.pairedEl ?? x.el;
+      return `<div class="mr"><span>${esc(t[x.k])}</span><span>${esc(f.n1(x.el))} kWh ${esc(t.elec)}</span>`
+        + `<span>${esc(f.n1(x.th))} kWh ${esc(t.heat_out)}</span><b>COP ${esc(f.n2(paired > 0 ? x.th / paired : null))}</b></div>`;
+    }).join("");
+    return sec(ui, "today-mode", t.by_mode, rows.map(x => t[x.k]).join(" · "), "", `<div class="mt">${body}</div>`);
+  }
+
   function loadOpen() {
     try {
       const v = JSON.parse(window.localStorage.getItem(KEY) || "{}");
@@ -265,6 +291,6 @@
     @media (prefers-reduced-motion: reduce) { details.sec > summary::after { transition: none; } .st.on .dot { animation: none; } }
   `;
 
-  Object.assign(P, { ui: { sec, isOpen, onToggle, tabButton, onTabKey, loadOpen, saveOpen, status, stats, summarize, design, lead, frame, STYLE, KEY } });
+  Object.assign(P, { ui: { sec, isOpen, onToggle, tabButton, onTabKey, loadOpen, saveOpen, status, stats, summarize, design, lead, frame, todayEnergy, todayEnergyModes, STYLE, KEY } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

@@ -25,6 +25,8 @@ from custom_components.daikin_cycle_ml.engine import price_cost as pc
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from tests.test_639_savings import _now, _with_history
+from tests.test_1489_avoided_cost_retry import _audited_history, _event, _registered_price
+from custom_components.daikin_cycle_ml import fixed_tariff, plan_builder
 
 H = 3600.0
 DAY0 = dt.datetime(2026, 12, 10, tzinfo=dt.UTC).timestamp()
@@ -78,17 +80,29 @@ def test_usual_shape_and_day_cost() -> None:
                                 "days_saved": 0, "normal_cost": None, "saved": None, "cheap_share": None}
 
 
-def _wire(c: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """The price entity (spot 0.00 at night, 0.20 by day, + 10 ct) and the
+def _wire(c: Any, monkeypatch: pytest.MonkeyPatch, *, legacy_adder: bool = False) -> Any:
+    """The explicitly denominated all-in price (0.10 night, 0.30 day) and the
     heat pump meter (flat 0.5 kWh, the last final day shifted to the night)."""
     now = _now()
-    c.energy_setup = {"lines": {"import_price": {"status": "found", "entity": "sensor.spot"}}}
-    c.options = {**c.options, "price_factor": 1.0, "price_adder": 0.1}        # #643 PR 1: + 10 ct network and taxes
+    c.hass.config.currency = "EUR"
+    entity = _registered_price(c.hass)
+    c.energy_setup = {"lines": {"import_price": {"status": "found", "entity": entity.entity_id}}}
+    # The legacy extra charge retains its raw arithmetic but has no separately
+    # established denomination. The ordinary fixture instead supplies genuine
+    # all-in EUR quotes as independent Recorder observations.
+    c.options = {**c.options, "price_factor": 1.0, "price_adder": 0.1 if legacy_adder else 0.0}
     tz = dt_util.get_default_time_zone()                      # Home Assistant's days, not the container's
     last = dt.datetime.fromtimestamp(now, tz).date()
 
     def local_hour(h: float) -> int:
         return dt.datetime.fromtimestamp(h, tz).hour
+
+    def rate(h: float) -> float:
+        return (0.0 if local_hour(h) < 6 else 0.2) if legacy_adder else (0.1 if local_hour(h) < 6 else 0.3)
+
+    quote_start = int((now - 90 * 86400) // H) * int(H)
+    quotes = [_event(h, rate(h)) for h in range(quote_start, int(now + 86400), int(H))]
+    _audited_history(c.hass, monkeypatch, quotes)
 
     async def hourly(hass: HomeAssistant, ids: list[str], start: dt.datetime,
                      end: dt.datetime) -> dict[str, dict[float, float]]:
@@ -104,10 +118,11 @@ def _wire(c: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     async def points(hass: HomeAssistant, entity: str, start: float) -> list[tuple[float, float]]:
         pts, h = [], start - 2 * H
         while h < now + 86400.0:                       # spot 0.00 in the night, 0.20 by day (the state history)
-            pts.append((h, 0.0 if local_hour(h) < 6 else 0.2))
+            pts.append((h, rate(h)))
             h += H
         return pts
     monkeypatch.setattr(cl, "_points", points)
+    monkeypatch.setattr(plan_builder, "_points", points)
     return points
 
 
@@ -119,7 +134,8 @@ async def test_cost_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest.M
     await st.async_refresh(hass, c, now=now)
     res = c.price_cost
     y = res["yesterday"]
-    assert res["reason"] is None and res["price"]["formula"] == {"a": 1.0, "b": 0.1} and y is not None
+    assert res["reason"] is None and "formula" not in res["price"] and y is not None
+    assert res["currency"] == "EUR" and res["currency_status"] == "confirmed" and y["currency"] == "EUR"
     assert y["day"] == (last - dt.timedelta(days=2)).isoformat() and y["kwh"] == 10.5
     assert y["cost"] == pytest.approx(6 * 1.0 * 0.1 + 18 * 0.25 * 0.3)
     assert y["normal_cost"] == pytest.approx(10.5 * (6 * 0.1 + 18 * 0.3) / 24) and y["saved"] > 0
@@ -140,12 +156,28 @@ async def test_cost_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest.M
     assert diag is not None and "days" not in diag and diag["n_days"] == len(c.price_cost["days"])
 
 
+async def test_unverified_price_adder_preserves_ledger_but_not_money_display(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    c = await _with_history(hass)
+    _wire(c, monkeypatch, legacy_adder=True)
+    await st.async_refresh(hass, c, now=_now())
+    projected = c.price_cost["yesterday"]
+    raw = (await c.db.async_get_model_state(pct.STATE_KEY))["days"][projected["day"]]
+    assert c.price_cost["price"]["formula"] == {"a": 1.0, "b": 0.1}
+    assert raw["cost"] == pytest.approx(1.95)
+    assert projected["currency_status"] == "unverified"
+    assert "cost" not in projected and c.price_cost["periods"]["month"]["cost"] is None
+
+
 async def test_without_price_meter_or_days(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     c = await _with_history(hass)
     tz = dt.UTC
     c.energy_setup = {"lines": {}}
     assert await pct.async_update(hass, c, final=[], by_day={}, tz=tz) == {"reason": "no_price"}
-    c.energy_setup = {"lines": {"import_price": {"number": 0.25}}}
+    hass.config.currency = "EUR"
+    selected = {"source_type": "ha_energy_fixed", "statistic_id": "sensor.grid_import", "number": 0.25}
+    confirmed = fixed_tariff.confirmation(selected, "EUR", DAY0 - H)
+    c.energy_setup = {"lines": {"import_price": {"number": 0.25,
+                                                "price_evidence": fixed_tariff.evidence(selected, confirmed, "EUR")}}}
     monkeypatch.setattr(es, "meters", lambda hass, coordinator: {"heat_pump": None})
     assert (await pct.async_update(hass, c, final=[], by_day={}, tz=tz))["reason"] == "no_meter"
     monkeypatch.setattr(es, "meters", lambda hass, coordinator: {"heat_pump": "sensor.hp"})
@@ -156,6 +188,7 @@ async def test_without_price_meter_or_days(hass: HomeAssistant, monkeypatch: pyt
     # a fixed tariff: the cost, no counterfactual; no final day yet: no periods
     res = await pct.async_update(hass, c, final=["2026-12-10"], by_day={}, tz=tz)
     assert res["yesterday"]["reason"] == "flat_price" and res["yesterday"]["cost"] == pytest.approx(3.0)
+    assert res["yesterday"]["currency"] == "EUR"
     assert (await pct.async_update(hass, c, final=[], by_day={}, tz=tz))["periods"] == {}
     # a price entity without recorded states: no hours priced
     c.energy_setup = {"lines": {"import_price": {"entity": "sensor.spot"}}}

@@ -280,7 +280,8 @@
         const emhassScope = ids.emhass ? JSON.stringify([ids.emhass, emhassReg?.device_id,
           emhassReg?.config_entry_id, emhassMapping?.entry_id, emhassMapping?.revision]) : null;
         const zone = this._hass.config?.time_zone;
-        const sig = JSON.stringify([this._hass.connected, zone, emhassScope, emhass?.status, emhass?.api_connected, emhassState?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
+        const currency = this._hass.config?.currency;
+        const sig = JSON.stringify([this._hass.connected, zone, currency, emhassScope, emhass?.status, emhass?.api_connected, emhassState?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
           cycle?.last_reported, liveFlags, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (weather?.last_updated || "-") + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
@@ -350,7 +351,7 @@
         this._m.tourAvailable = !this.preview && this._m.status === "ok";
         this._m.tour = P.tour.sync(this);
         if (this._m.status === "ok") {
-          P.plan.prepare(this._m, st?.attributes || {}, this._ui);
+          P.plan.prepare(this._m, this._m.planAttributes, this._ui);
           if (this._ui.planDay === "rolling" && !this._m.canRoll) {
             // A recovered rolling forecast has a different time axis.
             this._ui = { ...this._ui, planDay: "today", hour: null };
@@ -361,7 +362,7 @@
         const displayNow = Date.now() / 1000;
         const rollingStart = M.num(st?.attributes?.rolling?.start);
         const displayDeadlines = this._m.tab === "today"
-          ? [this._m.today?.live?.expires, this._m.today?.auto?.rate ? this._m.today?.tariff?.expires : null]
+          ? [this._m.today?.live?.expires, this._m.today?.scalarExpiry, this._m.today?.auto?.rate ? this._m.today?.tariff?.expires : null]
           : this._m.tab === "plan" && this._m.canRoll && rollingStart !== null ? [rollingStart + 1800] : [];
         // Redraw even when HA sends no new events. The rolling boundary is
         // inclusive; wait beyond it, without scheduling a loop for expired data.

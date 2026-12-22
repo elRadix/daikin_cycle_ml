@@ -14,6 +14,8 @@ def _make_coord(
     last_runtime: float = 0.0,
 ) -> DaikinCycleMLCoordinator:
     c = DaikinCycleMLCoordinator.__new__(DaikinCycleMLCoordinator)
+    c.db = None  # constructorless legacy fixture has no independent meter ledger
+    c._unpaired_ledger = None
     c._persist_runtime_acc = AsyncMock(return_value=None)
     c._persist_energy_acc = AsyncMock(return_value=None)
     c._last_runtime_persist_ts = last_runtime

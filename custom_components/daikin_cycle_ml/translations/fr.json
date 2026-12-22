@@ -885,6 +885,8 @@
                 "title": "Énergie",
                 "description": "Trouvé automatiquement (tableau de bord Énergie, intégrations connues, le code du modèle) :\n\n{found}\n\nModifiez seulement ce qui est faux. Vide = automatique.",
                 "data": {
+                    "fixed_import_currency": "Devise du tarif fixe d'achat (code ISO)",
+                    "fixed_export_currency": "Devise du tarif fixe d'injection (code ISO)",
                     "energy_solar": "Production solaire",
                     "energy_import_price": "Prix d'achat",
                     "energy_export_price": "Prix de revente",
@@ -906,6 +908,8 @@
                     "gas_price_kwh": "Prix du gaz (par kWh)"
                 },
                 "data_description": {
+                    "fixed_import_currency": "Saisissez la devise réelle du tarif affiché, sans conversion. Vide conserve une confirmation existante.",
+                    "fixed_export_currency": "Saisissez la devise réelle du tarif affiché, sans conversion. Vide conserve une confirmation existante.",
                     "energy_tank": "0 = d'après le code du modèle (par exemple ETVX…S18 = 180 L).",
                     "price_factor": "Votre prix de prélèvement = facteur x le capteur de prix + supplément, pour un capteur de prix spot sans taxes ni marge du fournisseur (par exemple 1,06 pour 6 % de TVA). 1 = le capteur est déjà le prix payé. Pas utilisé pour un tarif fixe.",
                     "price_adder": "Ajouté par kWh après le facteur : frais de réseau, taxes, marge du fournisseur, dans la devise du capteur. 0 = rien à ajouter.",
@@ -1065,6 +1069,8 @@
             }
         },
         "error": {
+          "invalid_fixed_currency": "Saisissez le code de devise à trois lettres (par exemple EUR).",
+          "fixed_source_changed": "Le tarif fixe a changé. Rouvrez Énergie et confirmez la source actuelle.",
           "nco_invalid_path": "Choisissez un chemin de tableau de bord local, par exemple /lovelace/0.",
           "nco_invalid_target": "Saisissez un destinataire Home Assistant, par exemple notify.my_phone.",
           "nco_invalid_admin": "Choisissez un administrateur Home Assistant actif.",

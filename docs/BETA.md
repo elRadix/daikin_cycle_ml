@@ -109,10 +109,17 @@ pump and allow up to 15 minutes for the first plan.
 | **Control → View settings** | Check the selected pump, owner, effective mode and next step for [each function](#which-functions-can-i-test). Keep it Off or in Advise. |
 | **Plan → Tomorrow** | Hourly details can use a saved outdoor forecast. Missing hours stay blank. A missing tariff interval can also leave a gap. |
 | **Solar Boost** | A sunny hour can lose to a later one if battery charging leaves less power for heating. Compare usable surplus and the battery reserve. Check for missing forecast hours before assuming there is no solar production. |
-| **Today and Savings** | A measured period can appear even if yesterday or the lifetime total is unknown. Check partial coverage and the sensor currency if an amount is missing. |
+| **Today and Savings** | A measured period can appear even if yesterday or the lifetime total is unknown. Check partial coverage and [tariff currency](CONFIGURATION.md#49-energy) if an amount is missing. Changing the Home Assistant currency does not convert earlier prices. |
 | **Building and COP & Energy** | A measured zero is a reading. A blank or unknown value means the evidence is missing. With separate meters, both readings need fresh values and power units for a total. A separately measured COP can still appear. |
 | **Reports** | Gaps show where observations are missing. Reconnecting refreshes the report. Earlier measurements are preserved. |
 | **Efficiency → Advice → This week** | Withdrawn advice and windows without a measurable outcome are counted separately from right and wrong. |
+
+**Using a fixed rate in Home Assistant Energy?** Open **Configure → Energy**.
+When a single grid meter and fixed rate are identified, confirm the actual
+three-letter currency, for example EUR. Confirm import and feed-in separately
+and recheck after changing the meter or rate. A dedicated cost or compensation
+statistic takes priority. Confirmation applies going forward. Earlier amounts
+can stay blank while kWh readings remain visible.
 
 ### Check hot water
 
@@ -273,9 +280,12 @@ does not authorize NCO to control the pump.
 
 ## Known limitations
 
-- [Heating electricity can be undercounted](https://github.com/elRadix/daikin_cycle_ml/issues/1488)
-  if the meter reports without a usable heat measurement. Compare with the
-  dedicated meter before interpreting savings. [Backup-heater runtime](https://github.com/elRadix/daikin_cycle_ml/issues/1476)
+- During unassisted heating, Efficiency and Reports can show [additional
+  metered electricity](ENTITIES.md#22-runtime-and-energy) when the heat
+  measurement is missing. This requires supported composite telemetry.
+  Separate meters, hybrid operation and backup heating are excluded from
+  this correction. Paired COP, Recorder totals and past reports stay unchanged.
+- [Backup-heater runtime](https://github.com/elRadix/daikin_cycle_ml/issues/1476)
   can still be uncertain when water circulates without a measured temperature rise.
 - Simulations cover representative installations. Firmware behavior, physical
   returns and competing controllers still need local verification. Unattended

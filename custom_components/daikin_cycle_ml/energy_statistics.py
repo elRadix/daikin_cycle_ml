@@ -22,7 +22,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util.unit_conversion import EnergyConverter
 
-from . import control_ledger
+from . import control_ledger, quote_currency
 from .const import DOMAIN
 from .engine import energy_totals as et
 from .engine import period_reports as pr
@@ -199,8 +199,11 @@ def _avoidance_scope(
     # of the day, Recorder's entity-id history could refer to a different source.
     # Require currency per kWh, not cents, other currencies or unlabeled numbers.
     if (
-        entry is None or entry.disabled or entry.modified_at.timestamp() > bounds[0]
-        or not (unit == f"{currency}/kWh" or (currency == "EUR" and unit == "€/kWh"))
+        entry is None or entry.disabled or entry.platform in ("energy", "daikin_cycle_ml")
+        or entry.modified_at.timestamp() > bounds[0]
+        or not currency or quote_currency.unit_currency(unit) != currency
+        or state is None
+        or not quote_currency.observation_consistent(state.attributes, quote_currency.provider_keys(entry.platform, state.attributes))
     ):
         return None
     return {
@@ -225,8 +228,13 @@ def _bounded_quote(raw: Mapping[str, Any]) -> tuple[float, float, float] | None:
     return (start, end, value)
 
 
-def _declared_quotes(platform: str, state: str, attributes: Mapping[str, Any]) -> list[tuple[float, float, float]]:
-    """Only explicit endpoints can prove a past tariff interval."""
+def _declared_quotes(platform: str, state: str, attributes: Mapping[str, Any]) -> list[tuple[float, float, float]] | None:
+    """Only explicit endpoints can prove a past tariff interval.
+
+    None means contradictory denomination, not an ordinary missing quote.
+    """
+    if not quote_currency.observation_consistent(attributes, quote_currency.provider_keys(platform, attributes)):
+        return None
     if platform == "nordpool":
         rows = [
             raw for kind in ("raw_today", "raw_tomorrow")
@@ -324,18 +332,38 @@ def _apply_avoided_cost(
         res.pop("pending_avoided_cost", None)
 
 
+def _record_currency(proof: dict[str, Any], key: str, currency: str | None) -> None:
+    """A missing or incompatible contribution can never verify a lifetime total."""
+    if key not in proof:
+        proof[key] = currency
+    elif proof[key] != currency:
+        proof[key] = None
+
+
+def _currency_history(acc: Mapping[str, Any]) -> dict[str, Any]:
+    existing = acc.get("monetary_currency")
+    proof = dict(existing) if isinstance(existing, Mapping) else {}
+    for key in ("heat_cost", "avoided_cost"):
+        if acc.get(f"days_{key}"):
+            proof.setdefault(key, None)
+    return proof
+
+
 async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence[str],
                        by_day: Mapping[str, Mapping[str, Mapping[str, Any]]],
                        blocks: Mapping[str, Mapping[str, Any]], tz: dt.tzinfo) -> dict[str, Any]:
     """Add the finalised days after the stored ``through`` day."""
     db = coordinator.db
     configured_zone = hass.config.time_zone
+    currency = hass.config.currency
     stored = await db.async_get_model_state(TOTALS_KEY)
     acc = stored if isinstance(stored, dict) and stored.get("v") == et.TOTALS_VERSION else et.empty()
     new = [d for d in final if acc["through"] is None or d > acc["through"]]
     src = control_ledger.price_source(coordinator)
     m = meters(hass, coordinator)
-    from .price_cost_tracker import BACKFILL_DAYS, STATE_KEY  # pylint: disable=import-outside-toplevel
+    from .price_cost_tracker import BACKFILL_DAYS, STATE_KEY, _confirmed_fixed_currency, _fixed_evidence  # pylint: disable=import-outside-toplevel
+    evidence = _fixed_evidence(coordinator)
+    proof = _currency_history(acc)
     # Pending valuation expires by the HA calendar, not by the cadence of
     # newly finalized reports. Only the previous BACKFILL_DAYS are eligible.
     cutoff = (dt.datetime.now(tz).date() - dt.timedelta(days=BACKFILL_DAYS)).isoformat()
@@ -352,11 +380,18 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
             if d in pending_avoided and (scope := _avoidance_scope(hass, src, d, tz)) is not None:
                 if pending_avoided[d].get("scope") == scope:
                     retry_avoided[d] = scope
+    current_scopes: dict[str, Mapping[str, Any]] = {}
+    if src is not None and src["kind"] == "entity" and not (src.get("formula") or {}).get("b"):
+        current_scopes = {day: scope for day in new
+                          if (scope := _avoidance_scope(hass, src, day, tz)) is not None}
     prices = await control_ledger.day_prices(hass, src, new, tz)
+    verified = await _verified_retry_prices(hass, src, current_scopes) if src is not None and current_scopes else {}
     audited_prices = await _verified_retry_prices(hass, src, retry_avoided) if src is not None else {}
     green = await _green_for_totals(hass, m, new, final, tz, acc)
     items = [et.day_item(d, blocks.get(d), ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("el_kwh"),
                          prices[d], green[d]) for d in new]
+    priced: Mapping[str, Any] = {}
+    recovered_currency: list[str | None] = []
     if src is not None and src["kind"] != "fixed":
         for it in items:
             d = it["day"]
@@ -385,9 +420,24 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
             row = priced.get(d) or {}
             if context == source and _complete_cost(row) and isinstance(cost := row.get("cost"), (int, float)):
                 recovered.append(float(cost))
+                recovered_currency.append(row.get("currency"))
                 del pending[d]
     else:
         pending, recovered = {}, []
+    stable = (hass.config.time_zone == configured_zone and hass.config.currency == currency
+              and control_ledger.price_source(coordinator) == src and _fixed_evidence(coordinator) == evidence)
+    for it in items:
+        day = it["day"]
+        fixed = (_confirmed_fixed_currency(evidence, currency, _green_day_bounds(day, tz)[0])
+                 if stable and src is not None and src["kind"] == "fixed" else None)
+        same_quote = (stable and src is not None and day in current_scopes
+                      and verified.get(day) is not None and prices[day] == verified[day]
+                      and _avoidance_scope(hass, src, day, tz) == current_scopes[day])
+        if it["avoided_cost"] is not None:
+            _record_currency(proof, "avoided_cost", currency if same_quote else fixed)
+        if it["heat_cost"] is not None:
+            row_currency = priced.get(day, {}).get("currency")
+            _record_currency(proof, "heat_cost", fixed or row_currency)
     res = et.fold(acc, items)
     _merge_green_retries(res, green, new, m, tz, final)
     # The wall clock may have crossed midnight during Recorder work. Do not
@@ -402,7 +452,17 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
             if d in pending_avoided and hass.config.time_zone == configured_zone
             and current_src == src and _avoidance_scope(hass, src, d, tz) == retry_avoided[d]
         }
+    previous_pending = set(pending_avoided)
     _apply_avoided_cost(res, pending_avoided, audited_prices)
+    for day in previous_pending - set(pending_avoided):
+        # The original observation and current scope already agree; never
+        # infer denomination of an unconfirmed monetary adder.
+        retry_currency = retry_avoided[day]["currency"] if not ((src or {}).get("formula") or {}).get("b") else None
+        _record_currency(proof, "avoided_cost", retry_currency)
+    for row_currency in recovered_currency:
+        _record_currency(proof, "heat_cost", row_currency)
+    if proof:
+        res["monetary_currency"] = proof
     if recovered:
         res["heat_cost"] = round(res["heat_cost"] + sum(recovered), 4)
         res["days_heat_cost"] += len(recovered)

@@ -953,9 +953,14 @@ def _total(c: Any, key: str) -> float | None:
     return et.state(getattr(c, "energy_totals", None), key)
 
 
+def _published_hybrid(c: Any) -> dict[str, Any]:
+    from .hybrid_cost_tracker import published  # pylint: disable=import-outside-toplevel
+    return published(c)
+
+
 def _right_pct(c: Any) -> float | None:
-    """#644 PR 2: the month's right-source share in %."""
-    share = (((getattr(c, "hybrid_cost", None) or {}).get("periods") or {}).get("month") or {}).get("right_share")
+    """#644 PR 2: the month's right-source share in %, with proven comparable rates."""
+    share = (_published_hybrid(c)["periods"].get("month") or {}).get("right_share")
     return round(float(share) * 100, 1) if isinstance(share, (int, float)) else None
 
 
@@ -1036,6 +1041,14 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
         except Exception:
             _LOGGER.exception("Sensor %s value_fn failed", self._key)
             return None
+        if self._key in ("avoided_cost_total", "heat_cost_total"):
+            key = self._key.removesuffix("_total")
+            scope = (getattr(self.coordinator, "energy_totals", None) or {}).get("monetary_currency") or {}
+            # Recorder must never acquire a numeric state with a denomination
+            # assigned from new HA configuration at reload.
+            if (scope.get(key) != self._attr_native_unit_of_measurement
+                    or scope.get(key) != self.hass.config.currency):
+                return None
         if isinstance(value, float):
             return round(value, 2)
         return value
@@ -1497,6 +1510,8 @@ def _value_energy_kwh(
     def _fn(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> float:
         snap = c.energy_snapshot or {}
         mode_data = snap.get(mode) or {}
+        # Keep Recorder's established monotonic series separate from the
+        # additional day-scoped observations exposed in attributes.
         return round(float(mode_data.get(kind, 0.0)), 3)
     return _fn
 
@@ -1533,6 +1548,24 @@ def _attrs_energy_snapshot(
         sum(float((snap.get(m) or {}).get("el", 0.0)) for m in _ENERGY_MODES),
         3,
     )
+    correction = getattr(c, "unpaired_energy_snapshot", None)
+    if isinstance(correction, dict) and correction:
+        total_el = total_duration = 0.0
+        for mode in _ENERGY_MODES:
+            extra = correction.get(mode)
+            if extra is None:
+                continue
+            el, duration = extra["el"], extra["duration_s"]
+            total_el += el
+            total_duration += duration
+            out[f"{mode}_unpaired_el_kwh"] = round(el, 3)
+            out[f"{mode}_unpaired_duration_s"] = duration
+            out[f"{mode}_observed_el_kwh"] = round(float((snap.get(mode) or {}).get("el", 0.0)) + el, 3)
+        out["total_unpaired_el_kwh"] = round(total_el, 3)
+        out["total_unpaired_duration_s"] = total_duration
+        out["total_observed_el_kwh"] = round(
+            sum(float((snap.get(m) or {}).get("el", 0.0)) for m in _ENERGY_MODES) + total_el, 3
+        )
     return out
 
 
@@ -2412,8 +2445,7 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "state_class": SensorStateClass.MEASUREMENT,
         "unit": "%",
         "value_fn": lambda s, c: _right_pct(c),
-        "attr_fn": lambda s, c: {"now": getattr(c, "hybrid_cost_now", None),
-                                 **{k: v for k, v in (getattr(c, "hybrid_cost", None) or {}).items()}},
+        "attr_fn": lambda s, c: _published_hybrid(c),
     },
     {
         "key": "boiler_contribution_today_pct",

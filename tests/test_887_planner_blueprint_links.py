@@ -17,6 +17,8 @@ async def test_planner_contextual_native_links(hass, monkeypatch):
     now = a["ts"]
     a["now"] = now
     a["price_kind"] = "fixed"
+    a["price_evidence"] = {"status": "confirmed", "currency": "EUR",
+        "verified_price_ts": [row["ts"] for row in a["price"]], "cost_status": "confirmed"}
 
     def action(kind, offset, **kwargs):
         return {"kind": kind, "start": now + offset, "end": now + offset + 900, **kwargs}
@@ -53,7 +55,8 @@ async def test_dutch_plan_keeps_mild_weather_as_optional_context(hass, monkeypat
     pid = next(k for k, v in base["entities"].items() if v["translation_key"] == "plan")
     a = base["states"][pid]["attributes"]
     now = a["ts"]
-    a.update(now=now, price_kind="fixed", house={"ok": True}, next=None,
+    a.update(now=now, price_kind="fixed", price_evidence={"status": "confirmed", "currency": "EUR",
+                 "verified_price_ts": [row["ts"] for row in a["price"]], "cost_status": "confirmed"}, house={"ok": True}, next=None,
              actions=[{"kind": "mild", "start": now + 1800, "end": now + 5400}])
     missing = deepcopy(base)
     missing["states"][pid]["attributes"].update(price=[], price_kind=None, house=None)

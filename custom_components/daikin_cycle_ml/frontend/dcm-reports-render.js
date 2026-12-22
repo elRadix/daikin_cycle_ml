@@ -143,6 +143,9 @@
   function energy(m, f) {
     const T = m.T, E = P.model.esc;
     let h = "";
+    if (Number.isFinite(m.data.observed_el_kwh) && m.data.unpaired_duration_s > 0) {
+      h += `<div class="note">${E(T.unpaired_energy)}: <b>${E(f(m.data.observed_el_kwh, 3))} ${E(T.kwh)}</b> (+${E(f(m.data.unpaired_el_kwh, 3))} ${E(T.kwh)}, ${E(f(m.data.unpaired_duration_s / 60, 1))} ${E(T.min)})</div>`;
+    }
     const modes = Object.entries(m.byMode);
     if (modes.length) {
       h += `<h4>${E(T.by_mode)}</h4><div class="tw"><table><tr><th></th><th>${E(T.m.el_kwh)}</th><th>${E(T.m.th_kwh)}</th><th>${E(T.m.cop)}</th><th>${E(T.m.runtime_h)}</th></tr>`
@@ -387,6 +390,8 @@
       if (Array.isArray(a.support_c)) t += ` (${f(a.support_c[0], 1)}–${f(a.support_c[1], 1)} °C)`;
       h += `<div class="note${a.action === "lower" || a.action === "raise" ? " warn" : ""}" data-hs="advice">${E(t)}</div>`;
     }
+    if (hs.currencyUnverified) h += `<div class="note" data-hs="currency">${E(S.currency_unverified)}</div>`;
+    if (hs.currencyExcluded > 0) h += `<div class="muted" data-hs="currency-days">${E(fill(S.currency_excluded, {n: hs.currencyExcluded}))}</div>`;
     if (!p || !p.days) return h + `<div class="muted" data-hs="wait">${E(S.wait)}</div>`;
     const kv = (label, a, b) => `<div class="kv"><span>${E(label)}</span><b>${E(a)}</b><small class="muted">${E(b)}</small></div>`;
     h += `<div class="note${p.lost > 0.5 ? " warn" : ""}" data-hs="period">${E(fill(S.head, { per: S.per[hs.ptype],

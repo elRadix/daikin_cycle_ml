@@ -38,12 +38,16 @@ async def _wire(hass: HomeAssistant, c: Any, now: float, monkeypatch: pytest.Mon
     tz = dt_util.get_default_time_zone()
     hours = dp.day_hours(dt.datetime.fromtimestamp(now, tz).date(), tz)
     er.async_get(hass).async_get_or_create("sensor", "nordpool", "kwh_be", suggested_object_id="nordpool_kwh_be_eur")
-    raw = [{"start": dt_util.utc_from_timestamp(h).isoformat(), "value": _price(i)} for i, h in enumerate(hours)]
-    hass.states.async_set(PRICE, "0.24", {"raw_today": raw, "raw_tomorrow": []})
+    hass.config.currency = "EUR"
+    raw = [{"start": dt_util.utc_from_timestamp(h).isoformat(),
+            "end": dt_util.utc_from_timestamp(h + H).isoformat(), "value": _price(i)} for i, h in enumerate(hours)]
+    hass.states.async_set(PRICE, "0.24", {"unit_of_measurement": "EUR/kWh", "raw_today": raw, "raw_tomorrow": []})
+    export = er.async_get(hass).async_get_or_create("sensor", "mqtt", "fixture_feed", suggested_object_id="fixture_feed")
+    hass.states.async_set(export.entity_id, "0.05", {"unit_of_measurement": "EUR/kWh"})
     # the energy auto-detect from Energy dashboard preferences (production code, R397)
     prefs = {"energy_sources": [
         {"type": "grid", "stat_energy_from": "sensor.p1_import", "entity_energy_price": PRICE,
-         "stat_energy_to": "sensor.p1_export", "number_energy_price_export": 0.05},
+         "stat_energy_to": "sensor.p1_export", "entity_energy_price_export": export.entity_id},
         {"type": "solar", "stat_energy_from": "sensor.pv_energy", "config_entry_solar_forecast": ["fc1"]}]}
 
     async def preferences(hass: HomeAssistant) -> dict[str, Any]:
@@ -87,6 +91,8 @@ async def test_plan_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest.M
     hours = await _wire(hass, c, now, monkeypatch)
     res = await pb.async_refresh(hass, c, now=now)
     assert c.day_plan is res and res["price_kind"] == "dynamic"
+    assert res["price_evidence"]["cost_status"] == "confirmed"
+    assert all(ts + H > now for ts in res["price_evidence"]["verified_price_ts"])
     assert res["price"][13]["v"] == 0.17 and res["price"][13]["level"] == "cheap"
     assert res["solar"][13]["kw"] == 3.0                                    # both half hours in one hour
     assert [r["mode"] for r in res["runs"]] == ["heating", "dhw"] and res["runs"][0]["defrost"]

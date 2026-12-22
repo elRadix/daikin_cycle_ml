@@ -18,6 +18,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from .engine import energy_detect as ed
+from . import fixed_tariff
 
 _LOGGER = logging.getLogger(__name__)
 SOLAR_PROVIDER_TIMEOUT_S = 10.0
@@ -40,13 +41,24 @@ async def async_preferences(hass: HomeAssistant) -> dict[str, Any] | None:
 async def async_detect(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     """Run the detection for one config entry."""
     entry = getattr(coordinator, "entry", None)
-    opts = {**dict(getattr(entry, "data", None) or {}), **dict(getattr(entry, "options", None) or {})}
     prefs = await async_preferences(hass)
+    # Read options after the asynchronous preference lookup.
+    opts = {**dict(getattr(entry, "data", None) or {}), **dict(getattr(entry, "options", None) or {})}
     ents = _entities(hass)
     own = [v for k, v in opts.items() if isinstance(v, str) and v.startswith("sensor.")
            and ("power" in k or "energy" in k)]
     res = ed.detect(prefs, ents, model=" ".join(str(opts.get(k) or "") for k in ("model_code", "model")), overrides=opts,
                     heat_pump_entities=own)
+    records = fixed_tariff.confirmed_records(opts.get(fixed_tariff.OPTION))
+    for direction in fixed_tariff.DIRECTIONS:
+        line = res["lines"][f"{direction}_price"]
+        selected = fixed_tariff.source(prefs, direction, line)
+        if "number" in line:
+            line["fixed_source"] = selected
+            line["price_evidence"] = fixed_tariff.evidence(selected, records.get(direction), hass.config.currency)
+        elif direction in records:
+            # An entity override or removed fixed rate invalidates prior confirmation.
+            line["price_evidence"] = {"status": "source_changed"}
     solar = res["lines"]["solar"]
     doms = []
     for eid in solar.get("forecast_entries") or []:
@@ -98,6 +110,16 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]
     """Re-scan and keep the result on the coordinator."""
     res = await async_detect(hass, coordinator)
     coordinator.energy_setup = res
+    entry = getattr(coordinator, "entry", None)
+    options = dict(getattr(entry, "options", None) or {})
+    records = fixed_tariff.confirmed_records(options.get(fixed_tariff.OPTION))
+    remaining = {
+        direction: record for direction, record in records.items()
+        if res["lines"][f"{direction}_price"].get("price_evidence", {}).get("status") != "source_changed"
+    }
+    # Reappearance after a known source change must not revive the old rate.
+    if entry is not None and remaining != records:
+        hass.config_entries.async_update_entry(entry, options={**options, fixed_tariff.OPTION: remaining})
     return res
 
 

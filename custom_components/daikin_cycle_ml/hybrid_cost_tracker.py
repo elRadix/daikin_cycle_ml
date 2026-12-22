@@ -25,14 +25,17 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from . import control_ledger as cl
 from . import energy_statistics as es
+from .fixed_tariff import valid_currency
 from .engine import boiler_gas as bg
 from .engine import day_expect as de
 from .engine import hybrid_cost as hc
 from .engine import period_reports as pr
-from .price_cost_tracker import PERIODS, RECENT_DAYS, _hour_prices, _shift, _start
+from .price_cost_tracker import (PERIODS, RECENT_DAYS, _hour_prices, _shift, _start,
+                                 _confirmed_fixed_currency, _fixed_evidence, _verified_day_currencies)
 
 STATE_KEY = "hybrid_cost_v1"
 KEEP_DAYS = 400
@@ -127,13 +130,81 @@ def _measured_weather(bands: Mapping[str, Any], outdoor: float | None) -> dict[s
     return {}
 
 
+def _source_currency(hass: HomeAssistant, coordinator: Any, source: Mapping[str, Any] | None,
+                     *, gas: bool = False) -> str | None:
+    """Current independent quote denomination; gas's bare fixed number is not proof."""
+    currency = hass.config.currency
+    if not valid_currency(currency) or source is None:
+        return None
+    if source.get("kind") == "fixed":
+        return None if gas else _confirmed_fixed_currency(_fixed_evidence(coordinator), currency, dt.datetime.now(dt.UTC).timestamp())
+    if (source.get("formula") or {}).get("b"):
+        return None
+    entity_id = source.get("entity")
+    if not isinstance(entity_id, str):
+        return None
+    entity = er.async_get(hass).async_get(entity_id)
+    state = hass.states.get(entity_id)
+    if entity is None or entity.disabled or entity.platform in ("energy", "daikin_cycle_ml") or state is None:
+        return None
+    rate = _num(state.state)
+    if rate is None or not math.isfinite(rate):
+        return None
+    unit = state.attributes.get("unit_of_measurement")
+    # Keep the first evidence scope deliberately to actual per-kWh rates.
+    # A converted volumetric gas quote needs independent verification of its
+    # originally declared denomination and meter unit, not an assumed kWh.
+    if gas and (source.get("formula") or {}).get("a", 1) != 1:
+        return None
+    if unit == f"{currency}/kWh" or (currency == "EUR" and unit == "€/kWh"):
+        return currency
+    return None
+
+
+def _currency_period(rows: Sequence[Mapping[str, Any]], currency: str) -> dict[str, Any]:
+    """The money/choice comparison is restricted to matched denominations."""
+    usable = [row for row in rows if row.get("reason") is None]
+    known = [row for row in usable if row.get("currency") == currency and valid_currency(currency)]
+    result = hc.aggregate(known)
+    if not known:
+        result = {"days": 0}
+    return {**result, "currency": currency, "days_unpriced_currency": len(usable) - len(known)}
+
+
+def published(coordinator: Any) -> dict[str, Any]:
+    """Public view only: never change the raw hybrid input to native decisions."""
+    raw = getattr(coordinator, "hybrid_cost", None) or {}
+    currency = getattr(getattr(getattr(coordinator, "hass", None), "config", None), "currency", None)
+    live = getattr(coordinator, "hybrid_cost_now", None) or {}
+    now = None
+    if valid_currency(currency) and live.get("currency") == currency:
+        now = dict(live)
+        if (now.get("advice") or {}).get("currency") != currency:
+            now["advice"] = None
+    periods = {}
+    for key, period in (raw.get("periods") or {}).items():
+        evidence = (raw.get("published_periods") or {}).get(key) or {}
+        if valid_currency(currency) and evidence.get("currency") == currency:
+            periods[key] = evidence
+        else:
+            periods[key] = {"days": 0, "days_unpriced_currency": period.get("days", 0)}
+    return {"now": now, "periods": periods, "reason": raw.get("reason"),
+            "eta_source": raw.get("eta_source"), "currency": currency,
+            "currency_unverified": bool(live and not now),
+            "days": [row for row in raw.get("days", []) if valid_currency(currency) and row.get("currency") == currency]}
+
+
 def live(hass: HomeAssistant, coordinator: Any) -> dict[str, Any] | None:
     if not is_hybrid(coordinator):
         return None
     eta, eta_src = eta_of(coordinator)
     fn = getattr(coordinator, "_outdoor_now", None)
     t_out = _num(fn()) if callable(fn) else None
-    el_now, gas_now = _now_price(hass, cl.price_source(coordinator)), _now_price(hass, gas_source(hass, coordinator))
+    src, gsrc = cl.price_source(coordinator), gas_source(hass, coordinator)
+    el_now, gas_now = _now_price(hass, src), _now_price(hass, gsrc)
+    currency = _source_currency(hass, coordinator, src)
+    if currency != _source_currency(hass, coordinator, gsrc, gas=True):
+        currency = None
     bands = _measured_weather(_bands(coordinator), t_out)
     out = hc.compare(el_now, gas_now, eta, de.cop_at(bands, t_out))
     centres = [float(k) + de.BAND_K / 2 for k in bands]
@@ -153,7 +224,9 @@ def live(hass: HomeAssistant, coordinator: Any) -> dict[str, Any] | None:
         adv.update(always=None, action=None, reason="insufficient_weather_coverage")
     adv["support_c"] = list(support) if support is not None else None
     adv["el_from"] = "month_paid" if paid is not None else "now"
-    return {**out, "eta": eta, "eta_source": eta_src, "t_out": t_out, "advice": adv}
+    month = (((getattr(coordinator, "price_cost", None) or {}).get("periods") or {}).get("month") or {})
+    adv["currency"] = currency if paid is None or month.get("currency") == currency else None
+    return {**out, "eta": eta, "eta_source": eta_src, "t_out": t_out, "advice": adv, "currency": currency}
 
 
 def _paid(coordinator: Any) -> float | None:
@@ -203,6 +276,7 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
     src, gsrc = cl.price_source(coordinator), gas_source(hass, coordinator)
     if src is None or gsrc is None:
         return _empty(coordinator, "no_price" if src is None else "no_gas_price")
+    currency, zone, evidence = hass.config.currency, hass.config.time_zone, _fixed_evidence(coordinator)
     stored = await coordinator.db.async_get_model_state(STATE_KEY)
     st: dict[str, Any] = dict(stored) if isinstance(stored, dict) else {}
     days: dict[str, Any] = dict(st.get("days") or {})
@@ -238,6 +312,9 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         hours = sorted({h for h in hp if lo <= h < hi} | {float(r["start_ts"]) // H * H for r in runs})
         el = await _hour_prices(hass, src, lo, hours)
         gas = await _hour_prices(hass, gsrc, lo, hours)
+        el_proof = await _verified_day_currencies(hass, src, todo, tz, el) if src["kind"] == "entity" else {}
+        gas_proof = (await _verified_day_currencies(hass, gsrc, todo, tz, gas)
+                     if gsrc["kind"] == "entity" and (gsrc.get("formula") or {}).get("a", 1) == 1 else {})
         cops = await _cop_hours(coordinator, lo, hi)
         bands, cv = _bands(coordinator), meter.cv()
         for d in todo:
@@ -253,7 +330,18 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
                                   eta=eta, cop_at=run_cop, cv=cv)
             items += hc.judge_hours({h: (hp[h], cops.get(h, day_cop), el.get(h), gas.get(h))
                                      for h in hp if d_lo <= h < d_hi}, eta=eta)
-            days[d] = hc.day_item(d, items, eta=eta, eta_source=eta_src)
+            row = hc.day_item(d, items, eta=eta, eta_source=eta_src)
+            el_currency = (_confirmed_fixed_currency(evidence, currency, d_lo)
+                           if src["kind"] == "fixed" else el_proof.get(d))
+            if (el_currency == gas_proof.get(d) == currency and valid_currency(currency)
+                    and hass.config.currency == currency and hass.config.time_zone == zone
+                    and cl.price_source(coordinator) == src and gas_source(hass, coordinator) == gsrc
+                    and _fixed_evidence(coordinator) == evidence):
+                row["currency"] = currency
+            previous = days.get(d, {})
+            if previous.get("currency") and previous.get("currency") != row.get("currency"):
+                continue
+            days[d] = row
             closed_counts[d] = len(day_runs)
         days = dict(sorted(days.items())[-KEEP_DAYS:])
     new = {"v": hc.COST_VERSION, "since": since, "days": days,
@@ -263,13 +351,16 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
     last = final[-1] if final else None
     ssm = pr.season_start_month(getattr(coordinator, "options", None))
     periods: dict[str, Any] = {}
+    published_periods: dict[str, Any] = {}
     if last is not None:
         for ptype in PERIODS:
             key = pr.period_key(ptype, last, ssm)
             lo_d, hi_d = pr.period_bounds(ptype, key, ssm)
-            periods[ptype] = {"key": key, **hc.aggregate(v for d, v in days.items() if lo_d <= d <= hi_d)}
+            selected = [v for d, v in days.items() if lo_d <= d <= hi_d]
+            periods[ptype] = {"key": key, **hc.aggregate(selected)}
+            published_periods[ptype] = {"key": key, **_currency_period(selected, hass.config.currency)}
     out = {"reason": None, "since": since, "gas_price": gsrc, "eta": eta, "eta_source": eta_src,
-           "yesterday": days.get(last) if last else None, "periods": periods,
+           "yesterday": days.get(last) if last else None, "periods": periods, "published_periods": published_periods,
            "days": [days[d] for d in sorted(days)[-RECENT_DAYS:]]}
     coordinator.hybrid_cost = out
     return out
