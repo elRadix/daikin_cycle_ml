@@ -222,9 +222,28 @@ cards:
             var gc=function(n){n=parseFloat(n);return n>=5.5?C.a:n>=5?'#29B6F6':n>=4.5?'#4FC3F7':n>=4?'#81D4FA':n>=3.5?C.wn:n>=3?'#FB923C':n>0?C.bd:C.mu;};
             var arc=function(cx,cy,r,a1,a2){var r1=(a1-90)*Math.PI/180,r2=(a2-90)*Math.PI/180,x1=cx+r*Math.cos(r1),y1=cy+r*Math.sin(r1),x2=cx+r*Math.cos(r2),y2=cy+r*Math.sin(r2);return 'M '+x1.toFixed(1)+' '+y1.toFixed(1)+' A '+r+' '+r+' 0 '+((a2-a1)>180?1:0)+' 1 '+x2.toFixed(1)+' '+y2.toFixed(1);};
             var thS=_dcmR('sensor.daikin_cycle_ml_thermal_power_live');
-            var th=S(thS), elW=S(_dcmR('sensor.daikin_cycle_ml_electrical_power_estimated'))||A(thS,'input_power_w',0);
-            var inCop=A(thS,'input_cop',null);
-            var iC=(inCop!=null&&inCop>0)?inCop:(elW>0.5?th/(elW/1000):0);
+            var elS=_dcmR('sensor.daikin_cycle_ml_electrical_power_estimated');
+            var liveNum=function(x){
+              if ((typeof x!=='number' && typeof x!=='string') || String(x).trim()==='') return null;
+              var n=Number(x); return isFinite(n)&&n>=0 ? n : null;
+            };
+            var rawElScope=A(elS,'split_power',null), rawThScope=A(thS,'split_power',null);
+            var elAvailable=states[elS]&&states[elS].state!=='unavailable';
+            var thAvailable=states[thS]&&states[thS].state!=='unavailable';
+            var scoped=!!(rawElScope||rawThScope);
+            var split=(elAvailable&&rawElScope)||(thAvailable&&rawThScope)||null;
+            var tNow=Date.now()/1000;
+            var usableThermal=thAvailable&&!A(thS,'report_hold',null);
+            var inputW=usableThermal ? liveNum(A(thS,'input_power_w',null)) : null;
+            var elW=scoped?(split&&Number.isFinite(split.total_until)&&tNow<=split.total_until?liveNum(split.total_w):null):
+              liveNum(states[elS]&&states[elS].state);
+            if (!scoped&&elW===null) elW=inputW;
+            var inCop=scoped?(split&&Number.isFinite(split.cop_until)&&tNow<=split.cop_until?liveNum(split.cop):null):
+              (usableThermal?liveNum(A(thS,'input_cop',null)):null);
+            var paired=split&&split.cop_scope==='paired_total'&&elW>0&&inCop>0;
+            var th=scoped&&A(thS,'calculation_source',null)==='power_cop'?
+              (paired?elW*inCop/1000:null):liveNum(states[thS]&&states[thS].state);
+            var iC=inCop>0 ? inCop : null;
             var rp=A(thS,'input_rps',0)||0, dtK=A(thS,'input_dt_k',0)||0, fl=A(thS,'input_flow_lmin',0)||0;
             var stS=states[_dcmR('sensor.daikin_cycle_ml_cycle_state')], run=stS&&stS.state==='running';
             var cur=states[_dcmR('sensor.daikin_cycle_ml_current_cycle')];
@@ -325,11 +344,7 @@ cards:
               fan+='<circle r="7" fill="'+modeCol+'"/>';
               [0,120,240].forEach(function(a){fan+='<path d="M 0,-8 Q 15,-13 17,-37 Q 6,-24 0,-13 Z" fill="'+modeCol+'" opacity="0.92" transform="rotate('+a+')"/>';});
               fan+='</g></g></svg>';
-              var pEl = elW / 1000;
-              var pTh = th;
-              var cop = pTh > 0 ? pTh / pEl : 0;
-              var elPct = cop > 0 ? (1 / cop) * 100 : 0;
-              if(elPct > 100) elPct = 100;
+              var elPct = elW > 0 && th > 0 && (scoped ? paired : inputW === elW) ? Math.min(100, elW / (1000 * th) * 100) : null;
               var p3='<div style="background:linear-gradient(135deg,'+modeCol+'14,'+C.sf+');border:1.5px solid '+modeCol+'55;border-radius:14px;padding:14px;margin-bottom:8px;position:relative;overflow:hidden">';
               p3+='<div style="position:absolute;top:-40px;right:-40px;width:140px;height:140px;background:'+modeCol+';border-radius:50%;opacity:0.10;filter:blur(30px);pointer-events:none"></div>';
               p3+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;position:relative">';
@@ -344,12 +359,14 @@ cards:
               p3+='<div style="text-align:center;min-width:90px">'+fan+'<div style="font-size:10.5px;font-weight:800;color:'+C.mu+';margin-top:3px;letter-spacing:0.4px">'+(rp>0?fi(rp)+' RPS':'—')+'</div></div>';
               p3+='<div style="text-align:center"><div style="font-size:10.5px;font-weight:900;letter-spacing:0.6px;color:'+C.mu+';margin-bottom:3px">'+modeIc+' '+T('THERMISCH','THERMAL', "THERMISCH")+'</div>';
               p3+='<div class="dkN" style="font-size:1.65em;color:'+modeCol+';line-height:1">'+f2(th)+'<span style="font-size:0.5em;color:'+C.mu+';margin-left:3px">kW</span></div></div></div>';
-              p3+='<div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:900;margin-bottom:4px;position:relative">';
-              p3+='<span style="color:'+C.wn+'">⚡ '+T('IN','IN', "EIN")+' ('+f1(elPct)+'%)</span>';
-              p3+='<span style="color:'+modeCol+'">'+T('OUT','OUT', "AUS")+' ('+f1(100-elPct)+'%) 🔥</span></div>';
-              p3+='<div style="position:relative;height:14px;background:'+C.sf2+';border-radius:7px;overflow:hidden;margin-bottom:12px">';
-              p3+='<div style="position:absolute;top:0;left:0;height:100%;width:'+elPct+'%;background:linear-gradient(90deg,'+C.wn+'cc,'+C.wn+')"></div>';
-              p3+='<div style="position:absolute;top:0;left:'+elPct+'%;height:100%;width:'+(100-elPct)+'%;background:linear-gradient(90deg,'+modeCol+'cc,'+modeCol+')"></div></div>';
+              if (elPct!==null) {
+                p3+='<div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:900;margin-bottom:4px;position:relative">';
+                p3+='<span style="color:'+C.wn+'">⚡ '+T('IN','IN', "EIN")+' ('+f1(elPct)+'%)</span>';
+                p3+='<span style="color:'+modeCol+'">'+T('OUT','OUT', "AUS")+' ('+f1(100-elPct)+'%) 🔥</span></div>';
+                p3+='<div style="position:relative;height:14px;background:'+C.sf2+';border-radius:7px;overflow:hidden;margin-bottom:12px">';
+                p3+='<div style="position:absolute;top:0;left:0;height:100%;width:'+elPct+'%;background:linear-gradient(90deg,'+C.wn+'cc,'+C.wn+')"></div>';
+                p3+='<div style="position:absolute;top:0;left:'+elPct+'%;height:100%;width:'+(100-elPct)+'%;background:linear-gradient(90deg,'+modeCol+'cc,'+modeCol+')"></div></div>';
+              }
               p3+='<div style="text-align:center;margin-bottom:12px;position:relative"><span style="display:inline-flex;align-items:center;gap:8px;background:'+modeCol+';color:#fff;padding:6px 18px;border-radius:16px;font-size:14px;font-weight:900;box-shadow:0 3px 12px '+modeCol+'55">';
               p3+='<span style="opacity:0.9">'+T('COP','COP', "COP")+'</span><span class="dkN" style="font-size:18px">'+f2(iC)+'</span><span style="opacity:0.85;font-size:12px">· '+gd(iC)+'</span></span></div>';
               p3+='<div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;position:relative">';

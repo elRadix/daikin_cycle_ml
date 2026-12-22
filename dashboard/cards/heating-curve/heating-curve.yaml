@@ -465,8 +465,11 @@ cards:
 
           var inFlow = aN(S_THERM, 'input_flow_lmin', null);
           var inDT = aN(S_THERM, 'input_dt_k', null);
-          var inPw = aN(S_THERM, 'input_power_w', null);
-          var inCop = aN(S_THERM, 'input_cop', null);
+          var inSplit = attr(S_THERM, 'split_power', null), inNow = Date.now() / 1000;
+          var inPw = inSplit ? (Number.isFinite(inSplit.total_until) && inNow <= inSplit.total_until &&
+            Number.isFinite(inSplit.total_w) ? inSplit.total_w : null) : aN(S_THERM, 'input_power_w', null);
+          var inCop = inSplit ? (inSplit.cop_scope === 'paired_total' && Number.isFinite(inSplit.cop_until) &&
+            inNow <= inSplit.cop_until && Number.isFinite(inSplit.cop) ? inSplit.cop : null) : aN(S_THERM, 'input_cop', null);
           var balDemand = null, balSupply = null, balNet = null;
           if (inFlow !== null && inDT !== null && inFlow > 0 && inDT > 0) {
             balDemand = (inFlow * inDT * 4.18) / 60;
