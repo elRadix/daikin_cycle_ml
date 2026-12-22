@@ -197,11 +197,7 @@
         + tile(t.exp_tomorrow, f.n1(X.tm) + " kWh", X.tmCop !== null ? "COP " + f.n1(X.tmCop) : "") + `</div>`;
     }
     if (T.wx) more += `<div class="note">${P.data.esc(T.wx.k === "none" ? t.wx_none : t.wx_err.replace("{e}", T.wx.e))}</div>`;
-    const rows = T.modes.filter((x) => (x.el || 0) > 0 || (x.th || 0) > 0);
-    if (rows.length) {
-      s += P.ui.sec(ui, "today-mode", t.by_mode, rows.map((x) => t[x.k]).join(" · "), "", `<div class="mt">` + rows.map((x) => `<div class="mr"><span>${P.data.esc(t[x.k])}</span><span>${P.data.esc(f.n1(x.el))} kWh ${P.data.esc(t.elec)}</span>`
-        + `<span>${P.data.esc(f.n1(x.th))} kWh ${P.data.esc(t.heat_out)}</span><b>COP ${P.data.esc(f.n2((x.pairedEl ?? x.el) > 0 ? x.th / (x.pairedEl ?? x.el) : null))}</b></div>`).join("") + `</div>`);
-    }
+    s += U.todayEnergyModes(T.modes, t, f, ui);
     s += U.sec(ui, "today-context", W.operating, "", lv(a, "cycles", "events"),
       more + verdict(a, "cycles", V, t, f) + verdict(a, "events", V, t, f) + (a.events.k === "ev_none" ? "" : eventCoverage(a, V)));
     return s;
