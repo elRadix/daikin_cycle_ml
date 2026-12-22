@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
@@ -171,6 +171,7 @@ def _local_day(ts: float) -> str:
 
 def _estimate_buh_s(
     rows: list[dict[str, Any]], events_by_day: Mapping[str, Any] | None,
+    day_at: Callable[[float], str] = _local_day,
 ) -> dict[Any, float]:
     """BUH seconds for cycles without ``buh_s``: the day's recorded BUH
     minutes shared over that day's BUH cycles by run length."""
@@ -178,7 +179,7 @@ def _estimate_buh_s(
     by_day: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
         if r.get("buh_used") and _num(r.get("buh_s")) is None:
-            by_day.setdefault(_local_day(float(r["start_ts"])), []).append(r)
+            by_day.setdefault(day_at(float(r["start_ts"])), []).append(r)
     for day, cycles in by_day.items():
         ev = (events_by_day or {}).get(day) or {}
         minutes = _num(ev.get("buh_min")) if isinstance(ev, Mapping) else None
@@ -203,16 +204,19 @@ def rescore_history(
     rows: list[dict[str, Any]],
     options: Mapping[str, Any] | None = None,
     events_by_day: Mapping[str, Any] | None = None,
+    *,
+    day_at: Callable[[float], str] = _local_day,
 ) -> dict[Any, int | None]:
     """Score stored cycles (ordered by start) with the #421 formula.
 
     Rebuilds what the live pipeline knew at close: the pause before each
     cycle (start - previous end; a gap <= SEGMENT_GAP_S is a split, no
     pause), split segments, and the day's short-run ratio. Cycles rebuilt
-    from COP samples only (is_reconstructed, no dT) keep no score.
+    from COP samples only (is_reconstructed, no dT) keep no score. The day
+    resolver must match the calendar that keyed the daily runtime events.
     """
     sr_s = _opt(options, "short_run_threshold_min", 20) * 60
-    buh_est = _estimate_buh_s(rows, events_by_day)
+    buh_est = _estimate_buh_s(rows, events_by_day, day_at)
     scores: dict[Any, int | None] = {}
     day_cycles: dict[str, int] = {}
     day_short: dict[str, int] = {}
@@ -224,7 +228,7 @@ def rescore_history(
         continued = gap_before is not None and 0 <= gap_before <= SEGMENT_GAP_S
         ends_split = nxt is not None and 0 <= float(nxt["start_ts"]) - end <= SEGMENT_GAP_S
         segment = continued or ends_split
-        day = _local_day(start)
+        day = day_at(start)
         dur = _num(r.get("duration_s"))
         if not segment and dur is not None and dur < sr_s:
             day_short[day] = day_short.get(day, 0) + 1

@@ -288,7 +288,7 @@ and leaves the data untouched for the next attempt.
 | `v36` | Created `dhw_tank_samples` (#651) |
 | `v37` | Created `control_savings` (#652, marker `data_migration_v37_completed`) |
 | `v38` | Added `cop_samples.power_basis` / `power_stability`; older rows stay unknown and keep their values (#1222, marker `data_migration_v38_completed`) |
-| `quality_v2` | Rescored every cycle with the proportional penalties |
+| `quality_v2` | Applies proportional cycle-quality penalties on the existing one-time pass. Daily heater and short-run evidence uses the Home Assistant calendar. Completed passes are not rerun and finalized daily summaries are not overwritten by this correction. |
 | `off_s_relearn` | Relearned pauses from the cycle order |
 | `ml_v2` | Replayed every cycle into the ML v2 models |
 

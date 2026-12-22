@@ -49,6 +49,12 @@ class Snapshot:
         return {"status": status, "cached_hours": cached, "covered_until_ts": covered,
                 "updated_ts": (self.status or {}).get("updated_ts") if cached else now}
 
+    def outlook_status(self, rows: Sequence[Mapping[str, Any]], now: float) -> dict[str, Any] | None:
+        """Assess Tomorrow's rendered PV slots without carrying over today's cache."""
+        if self.status is None:
+            return None
+        return Snapshot({}, self.status).rolling_status(rows, now)
+
 
 def _finite(v: Any) -> float | None:
     if isinstance(v, bool) or not isinstance(v, (int, float)):

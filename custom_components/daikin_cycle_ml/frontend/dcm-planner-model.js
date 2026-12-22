@@ -312,7 +312,8 @@
       ids.dhw_usage && hass.states[ids.dhw_usage], T.waterComfort, hass, lang, m.waterClock) : null;
     m.emhass = emhassBridge(hass, ids);
     if (m.emhass) {
-      m.emhassPlan = emhassUpcoming(m.emhass, m.waterClock);
+      m.emhassStreamOffline = hass.connected === false;
+      m.emhassPlan = m.emhassStreamOffline ? [] : emhassUpcoming(m.emhass, m.waterClock);
       const b = m.emhass;
       if (m.emhassPlan.length && b.validation === "matched" && Number.isFinite(b.feedback?.watts)
           && emhassValidTime(b.as_of) && m.waterClock >= b.as_of && m.waterClock <= b.as_of + 120) {

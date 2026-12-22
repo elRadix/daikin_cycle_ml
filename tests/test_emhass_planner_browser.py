@@ -114,6 +114,30 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
     assert.match(await card.locator(".em-future").innerText(), /700 W/);
     assert.match(await card.locator(".em-cost").innerText(), /4.32 → 4.16/);
     assert.match(await card.locator(".em-totals").innerText(), /\+0.03 kWh/);
+    const liveSections = card.locator(".em-future,.em-cost,.em-feedback");
+    for (const [language, heading] of [["en","Home Assistant disconnected"],["nl","Verbinding met Home Assistant verbroken"],
+      ["fr","Home Assistant déconnecté"],["it","Home Assistant disconnesso"],["de","Home Assistant getrennt"]]) {
+      await card.evaluate((el,language) => {
+        el.setConfig({language,default_tab:"emhass"});
+        el.hass = {...el.hass,connected:false};
+      }, language);
+      assert.equal(await liveSections.count(),0);
+      assert.equal(await card.locator("[data-em-effect]").count(),0);
+      assert.equal(await card.locator(".em-slot").count(),3);
+      assert.equal(await card.locator("[data-emhass-disclosure=setup]").count(),1);
+      assert.equal(await card.locator(".em-section [role=status]").innerText(),heading);
+    }
+    await card.evaluate(el => {
+      el.setConfig({language:"en",default_tab:"emhass"});
+      el.hass = {...el.hass,connected:true};
+    });
+    assert.equal(await liveSections.count(),3);
+    await card.evaluate(el => {
+      const h = {...el.hass};
+      delete h.connected;
+      el.hass = h;
+    });
+    assert.equal(await liveSections.count(),3);
     await card.locator("[data-emhass-disclosure=setup] summary").click();
     assert.match(await card.locator(".em-footer").innerText(), /sensor.<img src=x>/);
     assert.match(await card.locator(".em-footer").innerText(), /Preheat option[\s\S]*Tank control option/i);

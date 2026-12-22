@@ -21,6 +21,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Show Tomorrow’s own PV availability in Planner, and expire 24-hour views and dynamic tariff previews when Home Assistant sends no new events (#1472).
+- Hide live EMHASS requests and future costs when the Home Assistant browser connection drops; retain the last comparison.
+- Use the Home Assistant day boundary for daily compressor telemetry while keeping valid starts before midnight in the rolling last hour (#1379, #1472).
+- Use the Home Assistant calendar when the existing one-time historical cycle quality rescore joins daily heater data and counts short runs. Completed migrations are not rerun (#1379).
+
 - Hot-water advice counts disinfection toward estimated tank capacity without suggesting that its timing be moved (#1480).
 - Hot water active no longer turns on for a minute or two at the end of a heating run. When the room thermostat turns off, the indoor unit reads "DHW" while the compressor ramps down, with the 3-way valve on the space circuit and no flow. DCM now reads that as the idle label, so the cards no longer count these minutes as hot water, and the detector no longer splits the ramp-down off as a short hot-water run (#1482).
 - Hot water: the setpoint advice counts the weekly disinfection as a reheat (from the P1/P2 field settings, else the run that last reached 60 °C), so draws after it are no longer counted from the previous scheduled reheat. While every learned weekday has low confidence, it gives no needed temperature or reheat hint; the Planner shows "still learning" (Planner card 2.40.2). A live install was told 91 °C was needed from one learned day per weekday (#1480).

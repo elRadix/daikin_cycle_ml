@@ -128,6 +128,10 @@
       : { ...m.tl, now: Math.max(m.tl.now ?? m.waterClock, m.waterClock) };
     m.rollingWindows = [];
     m.rollingDisplay = null;
+    if (day === "tomorrow" && m.tab === "plan") {
+      const outlook = P.model.inputFreshness({pv: attrs.outlook?.input_freshness?.pv}, m.hass, m.lang, m.waterClock);
+      m.inputFreshness = [...(m.inputFreshness || []).filter((row) => row.kind !== "pv"), ...outlook];
+    }
     if (day === "rolling") {
       m.planTimeline = P.model.timeline(roll);
       if (m.tab === "plan" && roll.input_freshness) {
@@ -144,7 +148,8 @@
       m.rollingWindows = P.views.planModel({...m, planned, tl:m.planTimeline}, roll);
     }
     m.planHours = m.planTimeline.price.map((r) => ({ i: r.i, ts: r.ts, label: m.hhmm(r.ts) }));
-    m.planHour = ui?.hour === null || ui?.hour === undefined ? null : m.planHours[ui.hour] || null;
+    const keptView = !ui?.planDay || ui.planDay === day;
+    m.planHour = !keptView || ui?.hour === null || ui?.hour === undefined ? null : m.planHours[ui.hour] || null;
     m.planOutlook = available;
   }
 
