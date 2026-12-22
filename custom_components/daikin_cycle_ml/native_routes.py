@@ -44,9 +44,12 @@ class Route:
     receipt_binding: str = ""
 
 
+SPACE_BIT = "espaltherma_space_heating_operation_onoff"
 _HEAT_WRITES = frozenset({("onecta", "offset", "number"), ("onecta", "room", "climate"),
                           ("p1p2", "offset", "climate")})
-_FALLBACK_ERRORS = frozenset({"ambiguous_target", "device_mismatch", "missing_or_ambiguous_feedback", "missing_budget"})
+# Functions that may use an operator-reviewed connection of another controller.
+_ALTERNATES = (SUN, PRICE, HOT, ROOM)
+_FALLBACK_ERRORS = frozenset({"ambiguous_target", "missing_target", "device_mismatch", "missing_or_ambiguous_feedback", "missing_budget"})
 
 
 def _implemented(feature: str, backend: str, role: str, entity: str) -> bool:
@@ -104,6 +107,7 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
                and p.get(role+"_entity", "") in ("", mapping[key])
                and p.get("control_entity", "") in ("", mapping[key])
                and _implemented(name, backend, role, mapping[key])]
+    require(choices or name != ROOM, "missing_target")
     require(len(choices) == 1, "ambiguous_target")
     return choices[0]
 
@@ -111,7 +115,7 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
 def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
          coordinator: Any, local: set[str], *, pinned: str = "", allow_alternate: bool = True) -> Route:
     """Choose a route before enrollment; an issued mandate must keep its exact binding."""
-    if not item.instance.startswith("native.") or item.feature not in (SUN, PRICE, HOT) or not allow_alternate:
+    if not item.instance.startswith("native.") or item.feature not in _ALTERNATES or not allow_alternate:
         only = _bind(hass, entry, cycle, item, scope, coordinator, local)
         require(not pinned or only.binding == pinned, "binding_changed")
         return only
@@ -148,12 +152,16 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
             # a stale Onecta poll must not read as binding_changed (#1464).
             alternate = _alternate(hass, entry, cycle, item, scope, coordinator, backend, operation, role,
                                    live=not pinned)
-        except Blocked:
+        except Blocked as error:
+            if item.feature == ROOM:
+                failure = error         # the saved connection explains more than "no control"
             continue
         if alternate and pinned and alternate.binding == pinned:
             return alternate
         if alternate and not pinned and available(hass, alternate, item):
             candidates.append(alternate)
+        elif alternate and item.feature == ROOM:
+            failure = Blocked(route_reason(hass, alternate, item) or "binding_changed")
     if candidates:
         return min(candidates, key=lambda route: order.index(route.backend))
     require(not pinned, "binding_changed")
@@ -198,6 +206,8 @@ def alternate_choices(item: FeatureCopy) -> tuple[tuple[str, str, str], ...]:
     choices: tuple[tuple[str, str, str], ...]
     if item.feature in (SUN, PRICE):
         choices = (("onecta", "heating_offset", "offset"),)
+    elif item.feature == ROOM:
+        choices = (("onecta", "space_heating", "climate"), ("p1p2", "space_heating", "switch"))
     elif item.feature == HOT and prefs.get("strategy") == "move":
         choices = (("onecta", "hot_water_schedule", "schedule"),)
     elif item.feature == HOT and prefs.get("strategy") == "extra":
@@ -213,7 +223,7 @@ def alternate_choices(item: FeatureCopy) -> tuple[tuple[str, str, str], ...]:
 def route_options(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
                   coordinator: Any, local: set[str], *, pinned: bool) -> list[dict[str, str]]:
     """Read-only commissioning diagnostics: candidate readiness is not write authority."""
-    if not item.instance.startswith("native.") or item.feature not in (SUN, PRICE, HOT):
+    if not item.instance.startswith("native.") or item.feature not in _ALTERNATES:
         return []
     rows = []
     try:
@@ -367,6 +377,30 @@ def fresh(hass: HomeAssistant, entity: str, now: float) -> State:
     return state
 
 
+def switched(hass: HomeAssistant, sensor: str, now: float) -> tuple[State, float]:
+    """An on/off bit that ESPAltherma only sends when it changes (#1535).
+
+    Its last value is current while the same device keeps reporting. The time
+    is that of the device's newest report."""
+    state = hass.states.get(sensor)
+    row = er.async_get(hass).async_get(sensor)
+    require(state and state.state in ("on", "off") and row and row.device_id
+            and not any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored"))
+            and not state.context.user_id and not state.context.parent_id, "untrusted_feedback")
+    assert state and row and row.device_id
+    reports = [state.last_reported.timestamp()]
+    if now - reports[0] > 120:
+        for peer in er.async_entries_for_device(er.async_get(hass), row.device_id):
+            other = hass.states.get(peer.entity_id)
+            if (other and peer.config_entry_id == row.config_entry_id and other.state not in ("unknown", "unavailable")
+                    and not any(other.attributes.get(k) for k in ("retained", "assumed_state", "restored"))
+                    and peer.domain in ("sensor", "binary_sensor")):
+                reports.append(other.last_reported.timestamp())
+    newest = max((stamp for stamp in reports if stamp <= now), default=0.0)
+    require(now - newest <= 120, "untrusted_feedback")
+    return state, newest
+
+
 def raw_observation(hass: HomeAssistant, route: Route, now: float) -> Any:
     """Only an explicitly reviewed main-zone offset may use the live receiver."""
     if route.receipt_binding:
@@ -391,7 +425,13 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
     values: list[Any] = []
     times = []
     for target, sensor in zip(route.targets, route.sensors, strict=True):
-        feedback = hass.states.get(sensor) if route.role == "pause" else fresh(hass, sensor, now)
+        space = bool(route.reviewed and sensor.startswith("binary_sensor.")
+                     and er.async_get(hass).async_get(sensor).unique_id == SPACE_BIT)  # type: ignore[union-attr]
+        seen = 0.0
+        if space:
+            feedback, seen = switched(hass, sensor, now)
+        else:
+            feedback = hass.states.get(sensor) if route.role == "pause" else fresh(hass, sensor, now)
         require(feedback and (route.role != "pause" or feedback.state in ("on", "off")), "invalid_readback")
         assert feedback
         state = hass.states.get(target)
@@ -401,7 +441,7 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
             state = live_offset(hass, target)
         require(state and state.state not in ("unknown", "unavailable"), "target_offline")
         assert state
-        times.append(feedback.last_reported.timestamp())
+        times.append(seen or feedback.last_reported.timestamp())
         if route.backend == "p1p2" and route.role == "target":
             require(state.state == "heat" and state.attributes.get("target_temp_step") == 1
                     and state.attributes.get("ram_only") is not False
@@ -416,6 +456,11 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
         if route.role == "schedule":
             value: Any = feedback.attributes["schedules"]
             require(not route.reviewed or bool(value and value == state.attributes.get("schedules")), "feedback_disagrees")
+        elif space:
+            wanted = {"climate": {"heat": "on", "off": "off"}, "switch": {"on": "on", "off": "off"}}[route.role]
+            require(state.state in wanted and not state.attributes.get("assumed_state"), "unsupported_operation")
+            require(wanted[state.state] == feedback.state, "feedback_disagrees")
+            value = state.state
         elif sensor.startswith("binary_sensor.") and route.role in ("switch", "performance"):
             require(feedback.state in ("on", "off"), "invalid_readback")
             value = {"on": "performance", "off": "heat_pump"}[feedback.state] if route.role == "performance" else feedback.state
@@ -631,6 +676,12 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     return replace(c, slot=chance, battery_soc=soc, veto=veto)
 
 
+def room_setpoint(auto: dict[str, Any]) -> float | None:
+    """Only a real thermostat or setpoint entity. The home profile's reference is an assumption."""
+    value = auto.get("room_setpoint_c") if auto.get("room_setpoint_source") in ("entity", "controller") else None
+    return value if finite(value) else None
+
+
 def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Frame:
     auto, snap = cycle.attributes["automation"], tracker.coordinator.data
     day = getattr(tracker.coordinator, "day_plan", None) or {}
@@ -640,7 +691,7 @@ def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Fram
                   auto.get("room_c"), auto.get("outdoor_c"), auto.get("running"), auto.get("run_min"),
                   auto.get("defrost"), auto.get("curve_learning"),
                   any(now-change["ts"] <= 1800 for change in tracker.state["changes"]),
-                  auto.get("safe_to_adjust") is True and not held)
+                  auto.get("safe_to_adjust") is True and not held, room_setpoint(auto))
     if item.feature == ROOM and idle_room(frame, now, (item,), auto, snap, held) is not None:
         return replace(frame, protections_clear=True, elapsed_minutes=(snap.last_sample_ts-snap.last_record["end_ts"])/60)
     return frame

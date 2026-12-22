@@ -29,6 +29,8 @@
     "route_bridge": "Feedback age {age} s · Budget age {budget} s · Limit {limit} s. {status} Verify the independent gateway separately.",
     "route_onecta_heating_offset": "Onecta · Main zone in weather-dependent mode. DCM needs a separate offset reading in K from this device. ESPAltherma estimates and copies do not qualify. Without a verified route the 14 days cannot start. Advice remains available.",
     "route_p1p2_heating_offset": "P1/P2 · Check the main heating offset and bridge budget. Pairing is possible while waiting for fresh data.",
+    "route_onecta_space_heating": "Onecta · Stops and starts space heating with the main-zone thermostat. ESPAltherma must confirm this with its own space-heating signal. Hot water keeps running.",
+    "route_p1p2_space_heating": "P1/P2 · Stops and starts space heating with the bridge switch Altherma_On. Check on your unit that hot water keeps running while it is off. ESPAltherma must confirm the change.",
     "route_p1p2_hot_water_target": "P1/P2 · Check the hot-water target, its separate readback and the bridge write budget.",
     "route_p1p2_hot_water_boost": "P1/P2 · Check the tank, independent boost indication and bridge write budget.",
     "route_onecta_hot_water_schedule": "Onecta · Check the tank and a separate readback of its schedule. A boost indication cannot verify a schedule.",
@@ -1079,15 +1081,17 @@
       },
       "controllers": {
         "title": "Main and backup controller",
-        "description": "**Heating**\n{heating}\n\n**Hot water**\n{water}\n\nDCM uses the first controller that is connected and gives a good reading. Your choice here does not start control. {note}",
+        "description": "**Heating**\n{heating}\n\n**Heating on/off**\n{room}\n\n**Hot water**\n{water}\n\nDCM uses the first controller that is connected and gives a good reading. Your choice here does not start control. {note}",
         "menu_options": {
           "controllers_heating": "Heating: choose main and backup",
+          "controllers_room": "Heating on/off: choose main and backup",
           "controllers_water": "Hot water: choose main and backup",
           "native_pairing": "Connect a controller",
           "controllers_remove": "Disconnect a controller"
         },
         "menu_option_descriptions": {
           "controllers_heating": "P1/P2, Onecta or ESPAltherma v2 for the water temperature",
+          "controllers_room": "Onecta or P1/P2, for Room start/stop",
           "controllers_water": "P1/P2, Onecta or ESPAltherma v2 for the tank",
           "native_pairing": "Link a P1/P2, Onecta or ESPAltherma v2 control to this heat pump",
           "controllers_remove": "Remove a saved connection"
@@ -1096,6 +1100,18 @@
       "controllers_heating": {
         "title": "Main and backup for heating",
         "description": "{now}\n\nDCM tries the main controller first, then the backup. The remaining one is used last. This applies to all native heating functions. {note}",
+        "data": {
+          "main": "Main controller",
+          "backup": "Backup controller"
+        },
+        "data_description": {
+          "main": "Used first when it is connected and gives a good reading.",
+          "backup": "Used when the main controller is not available before control starts. A running change always finishes on the controller that started it."
+        }
+      },
+      "controllers_room": {
+        "title": "Main and backup for heating on/off",
+        "description": "{now}\n\nDCM tries the main controller first, then the backup. The remaining one is used last. This applies to Room start/stop. {note}",
         "data": {
           "main": "Main controller",
           "backup": "Backup controller"
@@ -2233,6 +2249,8 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Heating curve offset",
         "onecta-heating_offset": "Onecta · Heating curve offset",
+        "onecta-space_heating": "Onecta · Space heating on/off",
+        "p1p2-space_heating": "P1/P2 · Space heating on/off",
         "p1p2-hot_water_boost": "P1/P2 · Hot-water boost",
         "onecta-hot_water_schedule": "Onecta · Hot-water schedule",
         "onecta-hot_water_boost": "Onecta · Hot-water boost",

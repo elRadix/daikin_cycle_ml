@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.6.0";
+  const CARD_VERSION = "1.6.1";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -577,6 +577,7 @@
           add(links,"p",guide.caution);
           const ops = {
             "p1p2-heating_offset":["P1/P2",guide.offset], "onecta-heating_offset":["Onecta",guide.offset],
+            "onecta-space_heating":["Onecta",guide.space], "p1p2-space_heating":["P1/P2",guide.space],
             "p1p2-hot_water_boost":["P1/P2",guide.water+" · Boost"],
             "p1p2-hot_water_target":["P1/P2",guide.water+" · °C"],
             "onecta-hot_water_schedule":["Onecta",guide.schedule],
@@ -591,8 +592,10 @@
           for (const [key,[adapter,operation]] of Object.entries(ops)) {
             // A RAM target and an offset are different operations. Only
             // Comfort Trim can use a separate ESPAltherma heating target.
-            if (key.includes("hot_water") ? !hot || move !== key.endsWith("_schedule")
-                : key.endsWith("heating_target") ? !isTrim : !isTrim && !boost) continue;
+            const space = key.endsWith("space_heating"), room = feature === "room_temp_climate_start_stop";
+            if (space !== room) continue;
+            if (!space && (key.includes("hot_water") ? !hot || move !== key.endsWith("_schedule")
+                : key.endsWith("heating_target") ? !isTrim : !isTrim && !boost)) continue;
             for (const candidate of this.view.connections[key] || []) {
               count++;
               const section = add(links,"p");
@@ -711,7 +714,7 @@
           "dhw_target_c", "min_surplus_w", "price_threshold"]);
         const wrappers = {};
         for (const [k,spec] of entries) {
-          const home = (isTrim ? comfort.has(k) : primary.has(k)) ? basics : more;
+          const home = (isTrim ? comfort.has(k) : primary.has(k) || k === "follow_room_setpoint") ? basics : more;
           const unit = isTrim && k === "deadband" ? "°C" : spec.unit;
           const label = add(home, "label");
           label.className = "pf-row";
@@ -722,7 +725,7 @@
           de:"Ruhezeiten"};
           const orderLabel = {en:"Adapter priority",nl:"Adaptervolgorde",fr:"Priorité des adaptateurs",
             it:"Priorità degli adattatori",de:"Adapterreihenfolge"};
-          const fieldName = k === "backend_order" ? orderLabel[language] || orderLabel.en : k === "quiet_hours" ? (quiet[language] || quiet.en) + (schedule ? " · HH:MM-HH:MM" : " · 22:00-06:00 / off") : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
+          const fieldName = k === "backend_order" ? orderLabel[language] || orderLabel.en : k === "quiet_hours" ? (quiet[language] || quiet.en) + (schedule ? " · HH:MM-HH:MM" : " · 22:00-06:00 / off") : !isTrim && k === "follow_room_setpoint" ? text[5] : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
           const title = add(label, "span", fieldName + (unit ? " (" + unit + ")" : ""));
           if (isTrim && k === "deadband") add(title, "small", text[9]).style.display = "block";
           const control = inputs[k] = field(spec.choices.length ? "select" : "input", "", label);
@@ -759,6 +762,14 @@
           }
           control.value = row.values[k];
           control.required = control.type !== "checkbox";
+        }
+        if (!isTrim && inputs.follow_room_setpoint && inputs.setpoint) {
+          // The fixed target is not used while DCM follows the configured room setpoint.
+          const follow = inputs.follow_room_setpoint, toggle = () => {
+            wrappers.setpoint.style.display = follow.checked ? "none" : "";
+          };
+          follow.onchange = toggle;
+          toggle();
         }
         if (isTrim && inputs.follow_room_setpoint && inputs.target_temp && inputs.deadband) {
           const follow = inputs.follow_room_setpoint, fixed = inputs.target_temp;
@@ -896,7 +907,7 @@
           };
           const pos = {awaiting_consent:0, qualification_required:1, fresh_reports_required:1,
             waiting_for_independent_report:1, readiness_required:2, competing_owner:3, resource_in_use:3,
-            monitoring:4, idle:4, learning_paused:5, ambiguous_target:6, missing_or_ambiguous_feedback:6,
+            monitoring:4, idle:4, learning_paused:5, ambiguous_target:6, missing_target:6, missing_or_ambiguous_feedback:6,
             ask_pending:7, declined:8}[info.state];
           add(review,"span",row.stopping ? a[2] : (states[language] || states.en)[pos] || (info.state ? display(info.state) : a[4]));
           // The proposal comes first; it is placed synchronously and filled once read.

@@ -29,6 +29,8 @@
     "route_bridge": "Messalter {age} s · Budgetalter {budget} s · Grenze {limit} s. {status} Prüfe das unabhängige Gateway separat.",
     "route_onecta_heating_offset": "Onecta · Witterungsgeführte Hauptzone. DCM braucht eine separate Rückmeldung der Verschiebung in K von diesem Gerät. ESPAltherma-Schätzungen und Kopien zählen nicht. Ohne geprüfte Verbindung starten die 14 Tage nicht. Beratung bleibt verfügbar.",
     "route_p1p2_heating_offset": "P1/P2 · Prüfe Heizversatz der Hauptzone und Brückenbudget. Kopplung auch vor neuen Messwerten möglich.",
+    "route_onecta_space_heating": "Onecta · Stoppt und startet die Heizung mit dem Thermostat der Hauptzone. ESPAltherma muss dies mit seiner eigenen Messung bestätigen. Warmwasser läuft weiter.",
+    "route_p1p2_space_heating": "P1/P2 · Stoppt und startet die Heizung mit dem Brückenschalter Altherma_On. Prüfe am Gerät, dass Warmwasser weiterläuft, wenn er aus ist. ESPAltherma muss die Änderung bestätigen.",
     "route_p1p2_hot_water_target": "P1/P2 · Prüfe den Warmwassersollwert, die unabhängige Rückmeldung und das Schreibbudget der Brücke.",
     "route_p1p2_hot_water_boost": "P1/P2 · Prüfe den Speicher, die unabhängige Boost-Anzeige und das Schreibbudget der Brücke.",
     "route_onecta_hot_water_schedule": "Onecta · Prüfe den Speicher und die unabhängige Rückmeldung zum Zeitplan. Eine Boost-Anzeige bestätigt den Zeitplan nicht.",
@@ -1079,15 +1081,17 @@
       },
       "controllers": {
         "title": "Haupt- und Ersatzregler",
-        "description": "**Heizung**\n{heating}\n\n**Warmwasser**\n{water}\n\nDCM nutzt den ersten Regler, der verbunden ist und einen guten Messwert liefert. Deine Auswahl hier startet keine Steuerung. {note}",
+        "description": "**Heizung**\n{heating}\n\n**Heizung ein/aus**\n{room}\n\n**Warmwasser**\n{water}\n\nDCM nutzt den ersten Regler, der verbunden ist und einen guten Messwert liefert. Deine Auswahl hier startet keine Steuerung. {note}",
         "menu_options": {
           "controllers_heating": "Heizung: Haupt- und Ersatzregler wählen",
+          "controllers_room": "Heizung ein/aus: Haupt- und Ersatzregler wählen",
           "controllers_water": "Warmwasser: Haupt- und Ersatzregler wählen",
           "native_pairing": "Regler verbinden",
           "controllers_remove": "Regler trennen"
         },
         "menu_option_descriptions": {
           "controllers_heating": "P1/P2, Onecta oder ESPAltherma v2 für die Wassertemperatur",
+          "controllers_room": "Onecta oder P1/P2, für die Raumregelung",
           "controllers_water": "P1/P2, Onecta oder ESPAltherma v2 für den Speicher",
           "native_pairing": "Eine P1/P2-, Onecta- oder ESPAltherma-v2-Steuerung mit dieser Wärmepumpe verbinden",
           "controllers_remove": "Eine gespeicherte Verbindung entfernen"
@@ -1096,6 +1100,18 @@
       "controllers_heating": {
         "title": "Haupt- und Ersatzregler für die Heizung",
         "description": "{now}\n\nDCM versucht zuerst den Hauptregler, dann den Ersatz. Der übrige kommt zuletzt. Das gilt für alle nativen Funktionen für Heizung. {note}",
+        "data": {
+          "main": "Hauptregler",
+          "backup": "Ersatzregler"
+        },
+        "data_description": {
+          "main": "Wird zuerst genutzt, wenn er verbunden ist und einen guten Messwert liefert.",
+          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Eine laufende Änderung endet immer auf dem Regler, der sie begonnen hat."
+        }
+      },
+      "controllers_room": {
+        "title": "Haupt- und Ersatzregler für Heizung ein/aus",
+        "description": "{now}\n\nDCM versucht zuerst den Hauptregler, dann den Ersatz. Der übrige kommt zuletzt. Das gilt für die Raumregelung. {note}",
         "data": {
           "main": "Hauptregler",
           "backup": "Ersatzregler"
@@ -2233,6 +2249,8 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Heizkurvenverschiebung",
         "onecta-heating_offset": "Onecta · Verschiebung der Heizkurve",
+        "onecta-space_heating": "Onecta · Heizung ein/aus",
+        "p1p2-space_heating": "P1/P2 · Heizung ein/aus",
         "p1p2-hot_water_boost": "P1/P2 · Warmwasser-Boost",
         "onecta-hot_water_schedule": "Onecta · Warmwasserzeitplan",
         "onecta-hot_water_boost": "Onecta · Warmwasser-Boost",

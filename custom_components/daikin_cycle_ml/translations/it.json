@@ -29,6 +29,8 @@
     "route_bridge": "Misura {age} s · Quota {budget} s · Limite {limit} s. {status} Verifica separatamente il gateway indipendente.",
     "route_onecta_heating_offset": "Onecta · Zona principale con curva climatica. Serve una lettura separata dello scostamento in K dallo stesso dispositivo. Stime ESPAltherma e copie sono escluse. Senza collegamento verificato i 14 giorni non iniziano. I consigli restano disponibili.",
     "route_p1p2_heating_offset": "P1/P2 · Verifica scostamento principale e quota del ponte. Associazione possibile in attesa di dati recenti.",
+    "route_onecta_space_heating": "Onecta · Ferma e riavvia il riscaldamento con il termostato della zona principale. ESPAltherma deve confermarlo con la propria misura. L’acqua calda continua.",
+    "route_p1p2_space_heating": "P1/P2 · Ferma e riavvia il riscaldamento con l’interruttore Altherma_On del ponte. Verifica sull’unità che l’acqua calda continui quando è spento. ESPAltherma deve confermare la modifica.",
     "route_p1p2_hot_water_target": "P1/P2 · Verifica la temperatura impostata per l’acqua calda, la lettura indipendente e la quota di scrittura del ponte.",
     "route_p1p2_hot_water_boost": "P1/P2 · Verifica il serbatoio, il segnale di boost indipendente e la quota di scrittura del ponte.",
     "route_onecta_hot_water_schedule": "Onecta · Verifica il serbatoio e la lettura indipendente della programmazione. Il segnale di boost non conferma la programmazione.",
@@ -1079,15 +1081,17 @@
       },
       "controllers": {
         "title": "Controllore principale e di riserva",
-        "description": "**Riscaldamento**\n{heating}\n\n**Acqua calda**\n{water}\n\nDCM usa il primo controllore collegato che fornisce una misura valida. La scelta qui non avvia il controllo. {note}",
+        "description": "**Riscaldamento**\n{heating}\n\n**Riscaldamento acceso/spento**\n{room}\n\n**Acqua calda**\n{water}\n\nDCM usa il primo controllore collegato che fornisce una misura valida. La scelta qui non avvia il controllo. {note}",
         "menu_options": {
           "controllers_heating": "Riscaldamento: scegli principale e riserva",
+          "controllers_room": "Riscaldamento acceso/spento: scegli principale e riserva",
           "controllers_water": "Acqua calda: scegli principale e riserva",
           "native_pairing": "Collega un controllore",
           "controllers_remove": "Scollega un controllore"
         },
         "menu_option_descriptions": {
           "controllers_heating": "P1/P2, Onecta o ESPAltherma v2 per la temperatura dell’acqua",
+          "controllers_room": "Onecta o P1/P2, per la regolazione in base alla stanza",
           "controllers_water": "P1/P2, Onecta o ESPAltherma v2 per il serbatoio",
           "native_pairing": "Collega un comando P1/P2, Onecta o ESPAltherma v2 a questa pompa di calore",
           "controllers_remove": "Rimuovi un collegamento salvato"
@@ -1096,6 +1100,18 @@
       "controllers_heating": {
         "title": "Principale e riserva per il riscaldamento",
         "description": "{now}\n\nDCM prova prima il controllore principale, poi la riserva. Il terzo è usato per ultimo. Vale per tutte le funzioni native di riscaldamento. {note}",
+        "data": {
+          "main": "Controllore principale",
+          "backup": "Controllore di riserva"
+        },
+        "data_description": {
+          "main": "Usato per primo se è collegato e fornisce una misura valida.",
+          "backup": "Usato se il principale non è disponibile prima dell’avvio del controllo. Una modifica in corso termina sempre sul controllore che l’ha avviata."
+        }
+      },
+      "controllers_room": {
+        "title": "Principale e riserva per riscaldamento acceso/spento",
+        "description": "{now}\n\nDCM prova prima il controllore principale, poi la riserva. Il terzo è usato per ultimo. Vale per la regolazione in base alla stanza. {note}",
         "data": {
           "main": "Controllore principale",
           "backup": "Controllore di riserva"
@@ -2233,6 +2249,8 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Scostamento curva di riscaldamento",
         "onecta-heating_offset": "Onecta · Correzione curva climatica",
+        "onecta-space_heating": "Onecta · Riscaldamento acceso/spento",
+        "p1p2-space_heating": "P1/P2 · Riscaldamento acceso/spento",
         "p1p2-hot_water_boost": "P1/P2 · Boost acqua calda",
         "onecta-hot_water_schedule": "Onecta · Programma acqua calda",
         "onecta-hot_water_boost": "Onecta · Boost acqua calda",

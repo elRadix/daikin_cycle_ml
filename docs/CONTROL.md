@@ -164,7 +164,7 @@ does not authorize Act. A verified return ends that one adjustment.
 | Function | What Act does | What to verify |
 |---|---|---|
 | [Comfort Trim](#automatic-comfort-trim-on-a-new-installation) | Adjusts the heating offset or RAM water target | Fixed room target, limits and return budget |
-| Room start/stop | Toggles a paired heating climate control with minimum run and rest times | Main room sensor, fixed setpoint and frost protection |
+| [Room start/stop](#room-startstop-with-your-own-room-sensor) | Stops space heating when the room is warm and starts it again, through the main or backup controller | Main room sensor, fixed or followed setpoint, heating on/off connection and frost limit |
 | Mild-weather guard | Enables quiet mode during turnover risk and restores it after the hold | P1/P2 quiet-mode support and exact on/off options |
 | [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 split hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
@@ -172,6 +172,40 @@ does not authorize Act. A verified return ends that one adjustment.
 | Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
 | Cheap-hours preheat | Shifts heating within an eligible window and returns at its end | Dynamic prices or a separately qualified fixed-rate efficiency window, measured house plan and comfort checks |
 | Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 split hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
+
+### Room start/stop with your own room sensor
+
+You do not need a Daikin room thermostat. The room temperature can come from
+any sensor you selected in DCM, such as Loxone, KNX or Zigbee. Turn on **Follow
+room thermostat** in the function's settings to use the room setpoint from
+**Configure** instead of a fixed target. DCM does not follow the reference
+temperature of the home profile: without a real setpoint it changes nothing.
+
+1. Open **Configure → Main and backup controller → Connect a controller**.
+2. Choose **Onecta · Space heating on/off**, **P1/P2 · Space heating on/off** or
+   both, one after the other. Only the main zone is offered.
+3. Choose the order under **Heating on/off: choose main and backup**.
+
+ESPAltherma v2 has to report *Space heating Operation ON/OFF*. DCM uses it to
+check that heating really stopped, because it reads the heat pump itself. This
+value is only sent when it changes. DCM accepts an older value while the same
+ESP32 still sends other measurements, and refuses it when the ESP32 is silent.
+
+For P1/P2, check on your unit that hot water keeps working while `Altherma_On`
+is off. If it does not, use Onecta.
+
+DCM only ends a stop that it started itself. It never turns on heating that you
+or another system turned off. A stop ends when one of these is true:
+
+- The room is colder than the target minus the margin, after the minimum rest time.
+- It gets colder outside than the turnover limit, after the minimum rest time.
+- The outdoor temperature reaches the frost limit. DCM does not wait, and does
+  not ask first in Ask mode.
+- The room or outdoor value is missing after the minimum rest time.
+
+Hot water running in the meantime does not delay this. While Home Assistant or
+ESPAltherma is offline, DCM cannot end a stop. Turn heating back on in the
+Onecta app or at the unit if that takes long.
 
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
 Stock Home Assistant entities alone cannot authorize device writes. For room,

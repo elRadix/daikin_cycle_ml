@@ -35,6 +35,7 @@ from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
 from .native_provider import Blocked, Provider
 from .native_autonomy import Autonomous, drive
+from .native_routes import room_setpoint
 from .native_migration import Editor, Transfer
 from .native_trim_discovery import InstalledTrim
 from .storage.migration import _per_entry_db_path
@@ -522,7 +523,7 @@ class NativeRuntime:
                       int(day.get("now") or cycle.last_updated.timestamp()), snap.last_sample_ts,
                       auto.get("room_c"), auto.get("outdoor_c"), auto.get("running"), auto.get("run_min"),
                       auto.get("defrost"), auto.get("curve_learning"), manual,
-                      auto.get("safe_to_adjust") is True and not self.tracker.state.get("held"))
+                      auto.get("safe_to_adjust") is True and not self.tracker.state.get("held"), room_setpoint(auto))
         blocked = frozenset(self.tracker.blocked())
         reason = _joint_heat_reason(coordinator, now)
         forecast = None

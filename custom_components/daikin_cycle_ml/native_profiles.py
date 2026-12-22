@@ -40,6 +40,10 @@ BACKENDS = ("p1p2", "onecta", "espaltherma_v2")
 ORDER = InputSpec("backend_order", "select", ",".join(BACKENDS),
                   choices=tuple(",".join(order) for order in permutations(BACKENDS)))
 
+ORDERED = (TRIM, HOT, SUN, PRICE, ROOM)
+# Room start/stop may follow the room setpoint that is configured in DCM (#1535).
+FOLLOW = InputSpec("follow_room_setpoint", "boolean", False)
+
 
 def priority(values: dict[str, Any]) -> list[str]:
     value = values.get(ORDER.name, ORDER.default)
@@ -214,10 +218,14 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
 def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
     values = settings["values"]
     order = ORDER.default
-    if not source.copy and name in (TRIM, HOT, SUN, PRICE) and isinstance(values, dict):
+    follow = False
+    if not source.copy and name in ORDERED and isinstance(values, dict):
         priority(values)
         values = values.copy()
         order = values.pop(ORDER.name, ORDER.default)
+        if name == ROOM:
+            follow = values.pop(FOLLOW.name, FOLLOW.default)
+            require(type(follow) is bool, "invalid_preferences")
     schedule = "off"
     strategy = values.get("strategy") if name == HOT and not source.copy and type(values) is dict else None
     learned = strategy in ("learned", "learned_timing")
@@ -250,6 +258,8 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
     assert associated is not None
     if order != ORDER.default:
         associated = replace(associated, inputs=(*associated.inputs, (ORDER.name, order)))
+    if follow:
+        associated = replace(associated, inputs=(*associated.inputs, (FOLLOW.name, True)))
     if learned:
         flag = "learned_water" if strategy == "learned" else "learned_timing"
         return replace(associated, inputs=(*associated.inputs, (flag, True)))
@@ -418,9 +428,12 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
                       "source": "imported" if saved and saved["original"] else "native",
                       "effective": "off" if reason or not saved else "advise" if current["mode"] in ("act", "ask") else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}
-        if name in (TRIM, HOT, SUN, PRICE) and not source.copy:
+        if name in ORDERED and not source.copy:
             rows[name]["fields"][ORDER.name] = asdict(ORDER)
             rows[name]["values"] = {ORDER.name: ORDER.default, **current["values"]}
+            if name == ROOM:
+                rows[name]["fields"][FOLLOW.name] = asdict(FOLLOW)
+                rows[name]["values"].setdefault(FOLLOW.name, FOLLOW.default)
         if name == HOT and not source.copy:
             spec = rows[name]["fields"]["strategy"]
             spec["choices"] = (*spec["choices"], "learned", "learned_timing")
