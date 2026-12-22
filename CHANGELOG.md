@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Give live hot-water samples up to 4.9 seconds of SQLite busy waits and backoff during writer contention. Keep the original reading and minute, and continue to block new starts if storage fails (#1457).
 - Preserve separately verified electricity during eligible unassisted heating intervals where heat/COP accounting rejects the sample. Show committed additional observations in electrical energy attributes, Efficiency and Reports without changing Recorder's numeric energy states, paired COP or historical report comparison metrics. Unverifiable intervals are left unknown; no historical backfill (#1488, initial scope).
 
 - Show a split-meter electrical total only when the main and backup readings are both fresh. Keep an independently measured COP separate from a missing total, and do not infer COP or solar coverage from the main meter alone (#1500).

@@ -101,7 +101,7 @@ async def test_exhausted_sample_does_not_skip_scheduler_tick(tmp_path, monkeypat
         usage.schedule_ts = usage.profile_ts = NOW
         await usage._on_interval()
         assert "tank sample not stored: database is locked" in caplog.text
-        assert pause.await_count == 2
+        assert pause.await_count == len(ds.SAMPLE_RETRY_DELAYS_S) == 7
         tick.assert_awaited_once_with(NOW, allow_start=False)
         backfill.assert_not_awaited()
         assert usage.cache == []
@@ -253,3 +253,32 @@ async def test_sampling_skips_validation_when_coordinator_db_is_cleared(tmp_path
         assert usage.cache == [EXPECTED]
         assert await ds.fetch(writer, 0) == [EXPECTED]
         assert usage._validation_state is None
+
+
+async def test_live_sample_survives_longer_wal_writer(tmp_path, monkeypatch):
+    """A writer can outlast the first three attempts on a busy installation."""
+    db = tmp_path / "tank.db"
+    async with aiosqlite.connect(db) as reader, aiosqlite.connect(db) as holder:
+        await reader.execute("PRAGMA journal_mode=WAL")
+        await ds.migrate_v36(reader)
+        usage = _sampler(reader, monkeypatch, db)
+        await holder.execute("BEGIN IMMEDIATE")
+        attempts = 0
+
+        async def pause(delay):
+            nonlocal attempts
+            attempts += 1
+            assert not usage.cache
+            assert await ds.fetch(reader, 0) == []
+            usage.coordinator.data.attrs[ATTR_DHW_TANK_TEMP] = 43.0
+            # Release during backoff, without a wall-clock race in CI.
+            if attempts == 6:
+                await holder.rollback()
+
+        monkeypatch.setattr(ds, "sleep", pause)
+        assert await usage.async_sample(NOW)
+        assert attempts == 6
+        assert usage.cache == [EXPECTED]
+        assert await ds.fetch(reader, 0) == [EXPECTED]
+        waits = ds.SAMPLE_RETRY_DELAYS_S
+        assert sum(waits) + (len(waits) + 1) * ds.SAMPLE_BUSY_TIMEOUT_S <= 5.0
