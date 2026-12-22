@@ -290,16 +290,35 @@ def split_schedule(records: dict[str, Any], found: dict[str, Source]) -> bool:
     return True
 
 
+def _profile_snapshot(db: sqlite3.Connection, entry: str) -> dict[str, Any]:
+    row = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
+    if not row:
+        return {"entry": entry, "profiles": {}, "revision": 0}
+    checksum, payload = json.loads(row[0])
+    data: dict[str, Any] = json.loads(payload)
+    require(digest(payload) == checksum and data["entry"] == entry, "profile_recovery")
+    return data
+
+
+def _passive(records: dict[str, Any]) -> bool:
+    # Permits, binding backfills and schedule migrations need a serialized read.
+    if any(item.get("permit") or "binding" not in item for item in records.values()):
+        return False
+    values = records.get(MILD, {}).get("current", {}).get("values", {})
+    return not hours(values.get(QUIET.name))
+
+
 def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]) -> dict[str, Any]:
     """One per-entry transaction. Keep the initial source and each administrator revision."""
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
-        data: dict[str, Any] = {"entry": journal.entry, "profiles": {}, "revision": 0}
-        if row:
-            checksum, payload = json.loads(row[0])
-            data = json.loads(payload)
-            require(digest(payload) == checksum and data["entry"] == journal.entry, "profile_recovery")
+        # Pure native reviews can use a single committed snapshot. Never
+        # promote that snapshot to a writer or use it for an enrolled profile.
+        data = None
+        if request.get("action") in (None, "read_profiles") and not any(src.copy for src in found.values()):
+            data = _profile_snapshot(db, journal.entry)
+        if data is None or not _passive(data["profiles"]):
+            db.execute("BEGIN IMMEDIATE")
+            data = _profile_snapshot(db, journal.entry)
         records = data["profiles"]
         changed = False
         for name, src in found.items():
@@ -497,11 +516,17 @@ def score(journal: Journal, scope: str, now: float, observed: float, room: float
 
     key = KEY + ".forecast"
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
-        prior = json.loads(row[0]) if row else {}
-        record = match_interval(prior, scope, now, observed, room, interval, clear)
-        if record != prior:
+        def prediction() -> tuple[dict[str, Any], bool]:
+            row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
+            prior = json.loads(row[0]) if row else {}
+            result = match_interval(prior, scope, now, observed, room, interval, clear)
+            return result, result != prior
+
+        record, changed = prediction()
+        if changed:
+            db.execute("BEGIN IMMEDIATE")
+            record, changed = prediction()
+        if changed:
             db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                        (key, encode(record), now))
     count = record["matched"]

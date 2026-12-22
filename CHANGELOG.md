@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Restore the P1/P2 hot-water target and boost screens and the Onecta schedule screen in Alternative control routes. All eight previews and confirmation descriptions are tested in five languages (#1514).
+- Avoid requesting a SQLite write lock for unchanged native profile reviews, repeated room observations and unchanged forecast scores. Recheck new evidence under the writer lock before storing it (#1512).
 - Keep daily compressor starts and compressor and backup heater runtimes unknown while the source is missing or incomplete and the corresponding native counter is absent. This prevents a temporary computed value from creating a false meter reset in Home Assistant Recorder (#1472).
 - Keep up to 240 hot-water readings in memory when the initial SQLite retries run out. Fill missing minutes with the original measurements on the next successful sample. A restart clears the in-memory queue. Keep new hot-water starts blocked while recovery is pending (#1457, #1508).
 - Isolate runtime and energy checkpoints from shared SQLite readers on WAL installations. A busy writer can take up to ten seconds to clear before the save fails (#1508).

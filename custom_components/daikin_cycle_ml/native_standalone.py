@@ -25,17 +25,24 @@ def observe(journal: Journal, binding: str, now: float, stamp: float, error: flo
             band: float, valid: bool, key: str = KEY, progress: dict[str, Any] | None = None) -> tuple[int, bool]:
     """Score only a subsequent independent room sample, never the prediction itself."""
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
-        data: dict[str, Any] = {}
-        if row:
-            checksum, raw = json.loads(row[0])
-            require(checksum == digest(raw), "history_invalid")
-            data = json.loads(raw)
-        if data.get("scope") != binding or not 0 <= now-data["last"] <= 86400:
-            reset = ("scope" if data.get("scope") != binding else "gap") if data else None
-            data = dict(scope=binding, since=now, last=0, scored=False, reset=reset)
-        accepted = valid and type(stamp) in (float, int) and 0 <= now-stamp <= 120 and stamp > data["last"]
+        def observation() -> tuple[dict[str, Any], bool]:
+            row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
+            data: dict[str, Any] = {}
+            if row:
+                checksum, raw = json.loads(row[0])
+                require(checksum == digest(raw), "history_invalid")
+                data = json.loads(raw)
+            if data.get("scope") != binding or not 0 <= now-data["last"] <= 86400:
+                reset = ("scope" if data.get("scope") != binding else "gap") if data else None
+                data = dict(scope=binding, since=now, last=0, scored=False, reset=reset)
+            accepted = valid and type(stamp) in (float, int) and 0 <= now-stamp <= 120 and stamp > data["last"]
+            return data, accepted
+
+        data, accepted = observation()
+        if accepted:
+            # A different sample may have committed while acquiring the lock.
+            db.execute("BEGIN IMMEDIATE")
+            data, accepted = observation()
         if accepted:
             pending = data.get("pending")
             if pending and stamp-pending[0] >= 1800:

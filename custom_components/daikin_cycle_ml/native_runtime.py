@@ -246,6 +246,8 @@ class NativeRuntime:
                     # DB loss, cancellation of a device call or ambiguous ownership
                     # must never enable a second writer or leak private configuration.
                     error_name = type(error).__name__
+                    if isinstance(error, sqlite3.Error):
+                        error_name += f" code={getattr(error, 'sqlite_errorcode', None)}"
                     status = {"mode": "off", "phase": "recovery_required"}
 
                 # The config entry starts unloading before HA cancels its tasks.

@@ -176,3 +176,27 @@ async def test_planner_reports_absence_and_duplicates_without_identifiers(hass):
     assert "backend" not in blocked_check(failure.value)
     assert blocked_check(Blocked("unverified_source")) == {"state": "blocked", "reason": "unverified_source"}
     assert blocked_check(KeyError("private")) == {"state": "blocked", "reason": "incomplete_evidence"}
+
+
+@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de"])
+async def test_all_operation_descriptions(hass, language):
+    """The selector, preview and confirmation must agree even without a match."""
+    from custom_components.daikin_cycle_ml.native_pairing import CHOICES
+
+    entry, _, _ = _setup(hass)
+    flow = options(hass, entry)
+    hass.config.language = language
+    initial = await flow.async_step_native_pairing()
+    choices = initial["data_schema"].schema["route"].config["options"]
+    assert tuple(choices) == CHOICES
+    assert len(choices) == 8
+    for route in choices:
+        preview = await flow.async_step_native_pairing({"route": route})
+        assert preview["step_id"] == "native_pairing_target"
+        info = preview["description_placeholders"]
+        assert info["operation"] and info["preview"]
+        assert flow._pairing_request is None
+        # Exercise only the confirmation form's text. Never submit the form.
+        flow._pairing_request = {"target": "number.example", "feedback": "sensor.example"}
+        confirmation = await flow.async_step_native_pairing_confirm()
+        assert confirmation["description_placeholders"]["note"] == info["operation"]

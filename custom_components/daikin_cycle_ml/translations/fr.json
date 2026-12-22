@@ -29,6 +29,9 @@
     "route_bridge": "Mesure {age} s · Quota {budget} s · Limite {limit} s. {status} Vérifiez séparément la passerelle indépendante.",
     "route_onecta_heating_offset": "Onecta · Zone principale en loi d’eau. DCM exige une mesure distincte du décalage en K sur cet appareil. Les estimations ESPAltherma et les copies sont exclues. Sans liaison vérifiée, les 14 jours ne démarrent pas. Les conseils restent disponibles.",
     "route_p1p2_heating_offset": "P1/P2 · Vérifiez le décalage principal et le quota de la passerelle. Association possible en attendant des données récentes.",
+    "route_p1p2_hot_water_target": "P1/P2 · Vérifiez la consigne d’eau chaude, sa lecture indépendante et le quota d’écriture de la passerelle.",
+    "route_p1p2_hot_water_boost": "P1/P2 · Vérifiez le ballon, le témoin indépendant de marche forcée et le quota d’écriture de la passerelle.",
+    "route_onecta_hot_water_schedule": "Onecta · Vérifiez le ballon et la lecture indépendante de son programme. Le témoin de marche forcée ne confirme pas le programme.",
     "route_onecta_hot_water_boost": "Onecta · Vérifiez le ballon et le retour indépendant du mode boost.",
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Vérifiez la consigne principale et la mesure distincte en °C. L’automatisme exige une consigne temporaire en RAM.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Vérifiez la consigne du ballon, le retour en °C et le mode RAM uniquement."

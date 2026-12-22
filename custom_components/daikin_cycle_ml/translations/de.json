@@ -29,6 +29,9 @@
     "route_bridge": "Messalter {age} s · Budgetalter {budget} s · Grenze {limit} s. {status} Prüfe das unabhängige Gateway separat.",
     "route_onecta_heating_offset": "Onecta · Witterungsgeführte Hauptzone. DCM braucht eine separate Rückmeldung der Verschiebung in K von diesem Gerät. ESPAltherma-Schätzungen und Kopien zählen nicht. Ohne geprüfte Verbindung starten die 14 Tage nicht. Beratung bleibt verfügbar.",
     "route_p1p2_heating_offset": "P1/P2 · Prüfe Heizversatz der Hauptzone und Brückenbudget. Kopplung auch vor neuen Messwerten möglich.",
+    "route_p1p2_hot_water_target": "P1/P2 · Prüfe den Warmwassersollwert, die unabhängige Rückmeldung und das Schreibbudget der Brücke.",
+    "route_p1p2_hot_water_boost": "P1/P2 · Prüfe den Speicher, die unabhängige Boost-Anzeige und das Schreibbudget der Brücke.",
+    "route_onecta_hot_water_schedule": "Onecta · Prüfe den Speicher und die unabhängige Rückmeldung zum Zeitplan. Eine Boost-Anzeige bestätigt den Zeitplan nicht.",
     "route_onecta_hot_water_boost": "Onecta · Prüfe Speicher und unabhängige Boost-Rückmeldung.",
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Prüfe Heizsollwert und separate Messung in °C. Automatik erfordert einen temporären RAM-Sollwert.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Prüfe Speichersollwert, eigene Messung in °C und reinen RAM-Betrieb."
