@@ -116,6 +116,7 @@ async def test_meter_requires_complete_independent_comparable_runs():
         CREATE TABLE cycles(start_ts REAL,end_ts REAL,mode TEXT,is_reconstructed INTEGER DEFAULT 0);
         CREATE TABLE cop_samples(ts REAL,mode TEXT,power_basis TEXT,power_w REAL,is_transition_artifact INTEGER,
                                  is_reconstructed INTEGER DEFAULT 0, boiler_active INTEGER DEFAULT 0);
+        CREATE TABLE dhw_cop_meter_gaps(ts REAL PRIMARY KEY NOT NULL);
         INSERT INTO cycles(start_ts,end_ts,mode) VALUES(0,1200,'dhw'),(1800,3000,'dhw');
         """)
 

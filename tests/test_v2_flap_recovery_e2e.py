@@ -94,6 +94,7 @@ def _bare(source_type=SOURCE_TYPE_AUTO):
     c.source_type = source_type
     c.individual_prefix = DEFAULT_INDIVIDUAL_PREFIX
     c.source_entity = "sensor.althermasensors"
+    c.buh_power_sensor = None
     c.options = {}
     c.store = MagicMock()
     c.store.daily_reset_if_needed = MagicMock(return_value=False)
