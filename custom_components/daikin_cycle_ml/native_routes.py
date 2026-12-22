@@ -425,9 +425,10 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
     values: list[Any] = []
     times = []
     for target, sensor in zip(route.targets, route.sensors, strict=True):
-        space = bool(route.reviewed and sensor.startswith("binary_sensor.")
-                     and er.async_get(hass).async_get(sensor).unique_id == SPACE_BIT)  # type: ignore[union-attr]
+        row = er.async_get(hass).async_get(sensor) if route.reviewed else None
+        space = bool(row and row.domain == "binary_sensor" and row.unique_id == SPACE_BIT)
         seen = 0.0
+        feedback: State | None
         if space:
             feedback, seen = switched(hass, sensor, now)
         else:
