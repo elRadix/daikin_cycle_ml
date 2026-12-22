@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 global.window = {};
-for (const part of ["performance-model","efficiency-data","efficiency-live-ui","building-model","building-live"])
+for (const part of ["performance-model","efficiency-data","efficiency-live-ui","efficiency-ui","building-model","building-live"])
   require("../custom_components/daikin_cycle_ml/frontend/dcm-" + part + ".js");
 const t = Date.now()/1000;
 const a = { report_hold:"mixed_reports", hydraulics_source_unavailable:true, input_cop:99,
