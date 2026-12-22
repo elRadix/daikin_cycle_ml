@@ -10,7 +10,8 @@ fixed step (``STEP_S``). ``flags`` bit 0 = the heat pump heats the tank
   highest value of the last ``REF_WINDOW_S`` outside a reheat (standing
   loss never falls that fast) and ends when no new low came for ``LAG_S``
   or a reheat starts. Its size is the fall from that reference to the
-  lowest value.
+  lowest value. A fall that levels off for ``LEVEL_S`` and then goes on is
+  a second draw (#1530: two showers a quarter of an hour apart).
 - **Standing loss:** the slope of quiet stretches (no reheat, no draw,
   ``SETTLE_S`` after a reheat) of at least ``QUIET_MIN_S``, as K/h,
   weighted by their length.
@@ -35,6 +36,8 @@ ONSET_K = 1.0           # fall below the recent maximum that starts a draw
 MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
 REF_WINDOW_S = 1800     # the reference: highest value of the last 30 min
 LAG_S = 1200            # a draw ends 20 min after its last new low
+LEVEL_S = 600           # level this long inside a fall: the tap was closed
+LEVEL_K = 0.2           # level = at most this much lower
 SETTLE_S = 1800         # stratification settles after a reheat
 POST_HEAT_S = 600       # no draw starts in the first 10 min after a reheat
 QUIET_MIN_S = 3 * 3600  # shortest stretch used for the standing loss
@@ -54,6 +57,25 @@ def litres_40(kwh_: float) -> float:
     return kwh_ / (KWH_PER_K_L * (SHOWER_C - MAINS_C))
 
 
+def _split(points: Sequence[tuple[float, float]]) -> list[tuple[int, int]]:
+    """Index ranges of the separate draws in one continuous fall. Only a level
+    stretch with a real fall on both sides splits it, so the steps of a coarse
+    sensor never cut one draw into pieces too small to count."""
+    out: list[tuple[int, int]] = []
+    start = i = 0
+    last = min(v for _, v in points)
+    while i < len(points):
+        j = i
+        while j + 1 < len(points) and points[i][1] - points[j + 1][1] <= LEVEL_K:
+            j += 1
+        if (points[j][0] - points[i][0] >= LEVEL_S and points[start][1] - points[i][1] >= MIN_DRAW_K
+                and points[j][1] - last >= MIN_DRAW_K):
+            out.append((start, i))
+            start = i = j
+        i += 1
+    return [*out, (start, len(points) - 1)]
+
+
 def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
     """Every draw in ``samples`` (sorted by time)."""
     out: list[dict[str, Any]] = []
@@ -65,10 +87,15 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
     def close() -> None:
         nonlocal cur
         if cur is not None and cur["ref"] - cur["low"] >= MIN_DRAW_K:
-            k = round(cur["ref"] - cur["low"], 1)
-            e = kwh(k, litres)
-            out.append({"ts": cur["ts"], "onset_ts": cur["onset"], "end_ts": cur["low_ts"], "k": k,
-                        "kwh": round(e, 2), "litres_40": round(litres_40(e))})
+            points = [p for p in cur["points"] if p[0] <= cur["low_ts"]]
+            for a, b in _split(points):
+                top = points[a][1]
+                low, end = min((v, t) for t, v in points[a:b + 1])
+                k = round(top - low, 1)
+                e = kwh(k, litres)
+                onset = next((t for t, v in points[a:b + 1] if top - v >= ONSET_K), end)
+                out.append({"ts": points[a][0], "onset_ts": onset, "end_ts": end, "k": k,
+                            "kwh": round(e, 2), "litres_40": round(litres_40(e))})
         cur = None
 
     for ts, temp, flags in samples:
@@ -82,6 +109,7 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
             last_heat = ts
             continue
         if cur is not None:
+            cur["points"].append((ts, temp))
             if temp < cur["low"]:
                 cur["low"], cur["low_ts"] = temp, ts
             elif ts - cur["low_ts"] >= LAG_S:
@@ -96,7 +124,8 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
         recent.append((ts, temp))
         if ref is not None and ref - temp >= ONSET_K:
             start = max(t for t, v in recent if v == ref)
-            cur = {"ts": start, "ref": ref, "low": temp, "low_ts": ts, "onset": ts}
+            cur = {"ts": start, "ref": ref, "low": temp, "low_ts": ts,
+                   "points": [p for p in recent if p[0] >= start]}
     close()
     return out
 

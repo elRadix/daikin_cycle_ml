@@ -25,7 +25,7 @@ from typing import Any
 
 import aiosqlite
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
@@ -38,9 +38,11 @@ from .const import (
     MODE_DHW,
     tolerant_on,
 )
+from .dhw_history_repair import HistoryRepair
 from .dhw_one_off import DhwOneOff
 from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, reported_v2_model
 from .engine import dhw_advice as dadv
+from .engine import dhw_balance as balance
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
 from .engine import dhw_extra as extra
@@ -178,25 +180,46 @@ def _bound_entity(hass: HomeAssistant, coordinator: Any, candidates: Sequence[st
     return candidates[0] if len(candidates) == 1 and len(hass.config_entries.async_entries(DOMAIN)) <= 1 else None
 
 
+def _attribute_points(hass: HomeAssistant, entity: str, start: float, end: float) -> list[tuple[float, float | None]]:
+    """#1530: the tank temperature in every report of a combined sensor. Its own
+    state hardly ever changes, so a query for state changes misses the readings.
+    One day at a time: each row carries every attribute of the heat pump."""
+    from homeassistant.components.recorder import history  # pylint: disable=import-outside-toplevel
+    out: list[tuple[float, float | None]] = []
+    since = start
+    while since < end:
+        until = min(since + 86400, end)
+        res = history.get_significant_states(
+            hass, dt_util.utc_from_timestamp(since), dt_util.utc_from_timestamp(until), [entity],
+            include_start_time_state=since == start, significant_changes_only=False)
+        for st in res.get(entity, []):
+            if isinstance(st, State):
+                out.append((st.last_updated.timestamp(), dhw_tank_temp_from_attrs(dict(st.attributes))))
+        since = until
+    return out
+
+
 async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: float) -> list[tuple[float, float | None]]:
     if "recorder" not in hass.config.components:
         return []
     from homeassistant.components.recorder import history  # pylint: disable=import-outside-toplevel
     from homeassistant.helpers.recorder import get_instance  # pylint: disable=import-outside-toplevel
-    res = await get_instance(hass).async_add_executor_job(
+    instance = get_instance(hass)
+    if attr:
+        points: list[tuple[float, float | None]] = await instance.async_add_executor_job(
+            _attribute_points, hass, entity, start, time.time())
+        return points
+    res = await instance.async_add_executor_job(
         lambda: history.state_changes_during_period(
-            hass, dt_util.utc_from_timestamp(start), None, entity, not attr, False, None, True))
+            hass, dt_util.utc_from_timestamp(start), None, entity, True, False, None, True))
     out: list[tuple[float, float | None]] = []
     for st in res.get(entity, []):
-        if attr:
-            v = dhw_tank_temp_from_attrs(dict(st.attributes))
-        else:
-            try:
-                v = float(st.state)
-            except ValueError:
-                v = None
-            if v is not None and v < -20.0:
-                v = None
+        try:
+            v = float(st.state)
+        except ValueError:
+            v = None
+        if v is not None and v < -20.0:
+            v = None
         out.append((st.last_updated.timestamp(), v if v is not None and math.isfinite(v) else None))
     return out
 
@@ -230,6 +253,7 @@ class DhwUsage:
         self._window: dict[str, Any] | None = None
         self._validation_state: dict[str, Any] | None = None
         self.one_off = DhwOneOff(self)
+        self.repair = HistoryRepair(self)
 
     def _conn(self) -> Any:
         return self.coordinator.db._require()
@@ -242,6 +266,7 @@ class DhwUsage:
             await db.async_set_model_state(ds.MIGRATION_MARKER, {"completed": True, "created": self.migrated})
         await self.one_off.async_load()
         now = time.time()
+        await self.repair.async_run(now)
         await self._maybe_backfill(now)
         self.cache = await ds.fetch(conn, now - WEEK_S)
         await self.async_learn(now)
@@ -609,6 +634,16 @@ class DhwUsage:
             return None
         return cylinder_litres(model)
 
+    async def _measured_draws(self, samples: list[ds.Sample]) -> list[dict[str, Any]]:
+        """#1530: the draws, sized by the heat of the reheats when the volume is known."""
+        litres = known_tank_litres(self.coordinator)
+        found = dt_.draws(samples, litres_of(self.coordinator))
+        loss = dt_.standing_loss(samples, found)
+        if litres is None or loss is None or not samples:
+            return found
+        runs = await ds.dhw_cycles(self._conn(), samples[0][0], all_runs=True)
+        return balance.reconcile(found, samples, runs, litres, dt_.kwh(loss["k_per_h"], litres) * 24)
+
     async def async_learn(self, now: float | None = None) -> dict[str, Any]:
         """#651 phase 2: the weekly pattern from the last ``WEEKS`` weeks."""
         now = time.time() if now is None else now
@@ -616,7 +651,7 @@ class DhwUsage:
         samples = await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S)
         today = _day_of(now)[0]
         today_d = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
-        draws = dt_.draws(samples, litres_of(self.coordinator))
+        draws = await self._measured_draws(samples)
         zone = dt_util.get_default_time_zone()
         covered = dprof.days_of(samples, _day_of, dt_.STEP_S, zone=zone)
 
@@ -818,7 +853,7 @@ class DhwUsage:
             await self.one_off.async_tick(now, allow_start=not sample_failed)
             if sample_failed:
                 return
-            if await self._maybe_backfill(now):
+            if await self.repair.async_run(now) or await self._maybe_backfill(now):
                 self.cache = await ds.fetch(self._conn(), now - WEEK_S)
                 await self.async_learn(now)
                 self.refresh(now)
@@ -1057,6 +1092,7 @@ async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     out["setpoint_advice"] = {k: adv.get(k) for k in ("setpoint_c", "setpoint_source", "needed_c", "reason",
                                                        "advice", "late_reheats", "cop", "cop_per_k", "cop_basis")}
     return {"store": await ds.stats(usage._conn()), "backfill": usage.backfill,
+            "history_repair": usage.repair.result,                           # #1530
             "migrated_v36": usage.migrated, "litres": litres_of(coordinator), "summary": out,
             "schedule": getattr(coordinator, "dhw_schedule", None),           # #642
             "onecta_schedule_raw": usage.schedule_raw,
