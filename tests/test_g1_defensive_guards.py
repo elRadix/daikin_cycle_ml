@@ -24,9 +24,14 @@ def test_errors_total_class_default():
     assert DaikinCycleMLCoordinator._errors_total == 0
 
 
-def test_cycles_today_skips_future_start_ts():
+def _store_at_noon():
     s = CycleStore(day_at=lambda ts: datetime.fromtimestamp(ts, UTC).date().isoformat())
     now = datetime(2026, 12, 22, 12, tzinfo=UTC).timestamp()
+    return s, now
+
+
+def test_cycles_today_skips_future_start_ts():
+    s, now = _store_at_noon()
     s.add_cycle(
         {
             "start_ts": now - 60,
@@ -46,12 +51,11 @@ def test_cycles_today_skips_future_start_ts():
         }
     )
     today = s.cycles_today(now)
-    assert len(today) == 1, f"expected 1 past cycle, got {len(today)}"
+    assert [cycle["start_ts"] for cycle in today] == [now - 60]
 
 
 def test_cycles_today_60s_tolerance():
-    s = CycleStore(day_at=lambda ts: datetime.fromtimestamp(ts, UTC).date().isoformat())
-    now = datetime(2026, 12, 22, 12, tzinfo=UTC).timestamp()
+    s, now = _store_at_noon()
     s.add_cycle(
         {
             "start_ts": now + 30,
@@ -62,13 +66,27 @@ def test_cycles_today_60s_tolerance():
         }
     )
     today = s.cycles_today(now)
-    assert len(today) == 1, "30s future within tolerance should pass"
+    assert [cycle["start_ts"] for cycle in today] == [now + 30]
+    s.add_cycle({"start_ts": now + 60, "duration_s": 60, "mode": "heating"})
+    s.add_cycle({"start_ts": now + 61, "duration_s": 60, "mode": "heating"})
+    assert [cycle["start_ts"] for cycle in s.cycles_today(now)] == [now + 30, now + 60]
 
 
 def test_cycles_today_non_numeric_start_ts_skipped():
-    s = CycleStore(day_at=lambda ts: datetime.fromtimestamp(ts, UTC).date().isoformat())
-    now = datetime(2026, 12, 22, 12, tzinfo=UTC).timestamp()
+    s, now = _store_at_noon()
     s.add_cycle({"start_ts": "invalid", "duration_s": 60, "mode": "heating"})
     s.add_cycle({"start_ts": None, "duration_s": 60, "mode": "heating"})
     s.add_cycle({"start_ts": now - 60, "duration_s": 60, "mode": "heating"})
-    assert len(s.cycles_today(now)) == 1
+    assert [cycle["start_ts"] for cycle in s.cycles_today(now)] == [now - 60]
+
+
+def test_cycles_today_respects_midnight_even_within_clock_skew_tolerance():
+    midnight = datetime(2026, 12, 22).timestamp()
+    s = CycleStore()
+    before = s.add_cycle({"start_ts": midnight - 24, "duration_s": 60, "mode": "heating"})
+    after = s.add_cycle({"start_ts": midnight + 15, "duration_s": 60, "mode": "heating"})
+
+    # A start 30 seconds ahead can still be tomorrow. At 00:00:36 the
+    # cycle that started 60 seconds ago belongs to the previous day.
+    assert s.cycles_today(midnight - 15) == [before]
+    assert s.cycles_today(midnight + 36) == [after]
