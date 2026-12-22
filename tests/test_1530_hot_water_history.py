@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.core import State
@@ -173,6 +174,26 @@ async def test_history_that_is_not_ready_is_asked_again(usage: Any, monkeypatch:
         assert not usage.repair.result["completed"]
     assert await usage.repair.async_run(now + 2 * hr.RETRY_S) is True
     assert (await ds.fetch(usage._conn(), 0))[0][0] == T0 + 86400
+
+
+@pytest.mark.parametrize("live", [None, ("sensor.other_r5t", False)])
+async def test_an_unavailable_source_at_startup_is_still_the_imported_one(
+    usage: Any, monkeypatch: pytest.MonkeyPatch, live: Any,
+) -> None:
+    """Live install: the ESPAltherma sensor was not up yet when the repair ran."""
+    await _broken(usage)
+    usage.coordinator.source_entity = "sensor.mono"
+    monkeypatch.setattr(du, "history_entity", lambda *_: live)
+    assert await usage.repair.async_run(T0 + 5 * 86400) is True
+    assert usage.repair.result["completed"] and usage.repair.result["restored"] > 4000
+
+
+async def test_setup_does_not_wait_for_the_repair(usage: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    await _broken(usage)
+    monkeypatch.setattr(usage, "async_learn", AsyncMock())
+    monkeypatch.setattr(usage, "refresh", lambda _now: None)
+    await usage.async_setup()
+    assert usage.repair.result is None
 
 
 async def test_another_sensor_or_a_new_install_restores_nothing(usage: Any, monkeypatch: pytest.MonkeyPatch) -> None:

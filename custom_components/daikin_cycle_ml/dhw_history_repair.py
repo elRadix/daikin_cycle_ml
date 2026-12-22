@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 MARKER = "dhw_tank_history_repair_v1"
 FROZEN_S = 12 * 3600       # no tank keeps one temperature this long
-RETRY_S = 6 * 3600
+RETRY_S = 600              # the recorder clears its oldest day every night
 
 
 def mark_reported(rows: Sequence[ds.Sample], points: Sequence[tuple[float, float | None]],
@@ -46,7 +46,8 @@ def mark_reported(rows: Sequence[ds.Sample], points: Sequence[tuple[float, float
 
 
 class HistoryRepair:
-    """One per DhwUsage; runs before the learning, retried until history answers."""
+    """One per DhwUsage. Runs from the minute tick, never during setup: reading two
+    weeks of reports takes a while and the heat pump's sensor may not be up yet."""
 
     def __init__(self, usage: DhwUsage) -> None:
         self.usage = usage
@@ -96,7 +97,11 @@ class HistoryRepair:
     async def _history(self, entity: str, start: float, end: float) -> list[ds.Sample] | None:
         """The minutes of the period from the same sensor; None to try again later."""
         from . import dhw_usage as du  # pylint: disable=import-outside-toplevel,cyclic-import
-        found = du.history_entity(self.usage.hass, self.usage.coordinator)
+        coordinator = self.usage.coordinator
+        # At startup the combined sensor can be unavailable, and history_entity would
+        # then name another one: the import already says which sensor it read.
+        found = ((entity, True) if entity == getattr(coordinator, "source_entity", None)
+                 else du.history_entity(self.usage.hass, coordinator))
         if found is None:
             return None
         if found[0] != entity:      # another tank sensor by now: never mix two series
