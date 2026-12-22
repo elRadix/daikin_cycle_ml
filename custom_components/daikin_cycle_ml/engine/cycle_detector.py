@@ -180,18 +180,22 @@ def detect_compressor_on(
     return flow is not None and flow > 5.0 and cop is not None and cop > 1.5
 
 
-def is_dhw_idle_label(attrs: Mapping[str, Any]) -> bool:
-    """The bare indoor DHW label can appear as space heating winds down.
+IDLE_FLOW_LPM: float = 1.0
 
-    Use it as no mode evidence only when the valve explicitly points to the
-    space circuit and measured flow is zero to one 0.1 L/min telemetry step.
-    Missing/invalid measurements and compound DHW modes are not evidence.
+
+def idle_dhw_label(attrs: Mapping[str, Any]) -> bool:
+    """#1482: the indoor unit reads "DHW" as its idle label, not a tank run.
+
+    When the room thermostat turns off, the I/U operation mode changes to
+    "DHW" while the compressor ramps down for a minute or two (see also
+    #582). A tank run has the 3-way valve on the tank; here the valve
+    explicitly reports the space circuit and no water flows. Without a
+    valve or flow reading nothing changes.
     """
-    raw = attrs.get(ATTR_IU_OPERATION_MODE)
-    if not isinstance(raw, str) or raw.strip().upper() != OP_MODE_DHW or _parse_valve(attrs) != "OFF":
+    if classify_mode(attrs) != "dhw" or _parse_valve(attrs) != "OFF":
         return False
     flow = _safe_float(attrs.get(ATTR_FLOW_SENSOR))
-    return flow is not None and 0 <= flow <= 0.1
+    return flow is not None and flow < IDLE_FLOW_LPM
 
 
 def classify_mode(attrs: Mapping[str, Any]) -> str:
@@ -202,9 +206,6 @@ def classify_mode(attrs: Mapping[str, Any]) -> str:
     valve is diverted to the tank and heating is paused (not
     concurrent). Reference: issue #116, handoff v91.0 R441/R442.
     """
-    if is_dhw_idle_label(attrs):
-        # Do not let the outdoor refrigerant mode create a split instead.
-        return "unknown"
     for raw in (attrs.get(ATTR_IU_OPERATION_MODE), attrs.get(ATTR_OPERATION_MODE)):
         if isinstance(raw, str):
             mode = _mode_from_text(raw)
@@ -609,6 +610,8 @@ class CycleDetector:
         rests ON after a power loss, with the compressor off).
         """
         mode = classify_mode(attrs)
+        if mode == "dhw" and idle_dhw_label(attrs):
+            return "unknown"          # #1482: a heating run ramping down
         if not self._dhw_present:
             # Opening has a heating fallback; an ignored DHW reading is
             # not evidence that an already running cooling cycle switched.

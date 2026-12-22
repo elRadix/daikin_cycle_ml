@@ -29,16 +29,11 @@ from .const import (
     UPDATE_INTERVAL_SECONDS,
     tolerant_on,
 )
-from .coordinator import (
-    DaikinCycleMLConfigEntry,
-    DaikinCycleMLCoordinator,
-    DataSnapshot,
-    short_off_pause_of,
-)
-from .engine.cycle_detector import is_dhw_idle_label
-from .engine.cycle_events import is_run_segment
+from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot, short_off_pause_of
 from .engine.timer_health import is_stale, latest_source_report
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
+from .engine.cycle_detector import idle_dhw_label
+from .engine.cycle_events import is_run_segment
 from .storage.store import _is_transient_int
 
 PARALLEL_UPDATES = 0  # read-only platform, HA serializes updates
@@ -220,13 +215,13 @@ def _is_dhw_active(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:
     is therefore NOT a valid DHW signal. #487: a source without any I/U
     operation mode (EDLA ESPAltherma v1) has only the valve; there the
     detector's running DHW run (valve ON while the compressor runs) counts.
-    A bare indoor DHW idle label is not evidence while the water loop is
-    explicitly on the space circuit with effectively no flow (#1482).
     """
     if not isinstance((s.attrs or {}).get(ATTR_IU_OPERATION_MODE), str):
         return s.state == "running" and s.mode == "dhw"
-    if not _attr_contains_mode(s.attrs, ATTR_IU_OPERATION_MODE, MODE_DHW) or is_dhw_idle_label(s.attrs):
+    if not _attr_contains_mode(s.attrs, ATTR_IU_OPERATION_MODE, MODE_DHW):
         return False
+    if idle_dhw_label(s.attrs or {}):
+        return False   # #1482: valve on the space circuit, no flow: not a tank run
     if s.state == "running":
         return True
     return _is_buh_active(s, c)
