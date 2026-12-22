@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Keep daily compressor starts and compressor and backup heater runtimes unknown while the source is missing or incomplete and the corresponding native counter is absent. This prevents a temporary computed value from creating a false meter reset in Home Assistant Recorder (#1472).
 - Keep up to 240 hot-water readings in memory when the initial SQLite retries run out. Fill missing minutes with the original measurements on the next successful sample. A restart clears the in-memory queue. Keep new hot-water starts blocked while recovery is pending (#1457, #1508).
 - Isolate runtime and energy checkpoints from shared SQLite readers on WAL installations. A busy writer can take up to ten seconds to clear before the save fails (#1508).
 - Preserve separately verified electricity during eligible unassisted heating intervals where heat/COP accounting rejects the sample. Show committed additional observations in electrical energy attributes, Efficiency and Reports without changing Recorder's numeric energy states, paired COP or historical report comparison metrics. Unverifiable intervals are left unknown; no historical backfill (#1488, initial scope).
