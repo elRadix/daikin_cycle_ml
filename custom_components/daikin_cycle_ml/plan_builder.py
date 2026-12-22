@@ -316,6 +316,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     tz = dt_util.get_default_time_zone()
     day = dt.datetime.fromtimestamp(now, tz).date()
     hours = dp.day_hours(day, tz)
+    _, civil_end = dp.day_bounds(day, tz)
     conn = coordinator.db._require()               # pylint: disable=protected-access
     rows = await _hourly_rows(conn, now - SUPPLY_DAYS * 86400.0)
     measured: dict[float, float] = {}
@@ -350,12 +351,13 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
 
     tomorrow = day + timedelta(days=1)
     outlook_hours = dp.day_hours(tomorrow, tz)
+    outlook_start, outlook_end = dp.day_bounds(tomorrow, tz)
     pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now, outlook_hours=outlook_hours)
     solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
     inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
            "solar_wh": pv.watt_hours, "measured_out": measured,
            "forecast_t": forecast_at,
-           "runs": await _runs(conn, hours[0], hours[-1] + 3600.0, now),
+           "runs": await _runs(conn, hours[0], civil_end, now),
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
            "dhw": dhw_inputs(coordinator, hours[0]), "house": house,
            "solar_plan": solar_plan}   # #641 PR 3
@@ -375,7 +377,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     # Outlook is display-only, not a plan. Never roll today's generic entity
     # quote or recommended actions into tomorrow without a published horizon.
     outlook_rates = pr if kind in ("fixed", "dynamic") else []
-    res["outlook"] = {"start": outlook_hours[0], "end": outlook_hours[-1] + dp.H,
+    res["outlook"] = {"start": outlook_start, "end": outlook_end,
                       "day": tomorrow.isoformat(), "price": dp.price_row(outlook_hours, outlook_rates, complete=True),
                       "solar": dp.solar_row(outlook_hours, pv.outlook)}
     if outlook_pv := pv.outlook_status(res["outlook"]["solar"], now):
@@ -418,7 +420,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         if preview.get("status"):
             res["tariff_preview"] = preview
     res["defrost_outlook"] = [indexed[h] for h in hours if h in indexed]
-    future_water = dhw_inputs(coordinator, outlook_hours[0])
+    future_water = dhw_inputs(coordinator, outlook_start)
     rolling_input = dict(inp, forecast_t=lambda t: complete_forecast(t-dp.H/2, t+dp.H/2))
     rolling = await hass.async_add_executor_job(
         rolling_heat.build, day, tz, now, rolling_input, future_water, pv.outlook,

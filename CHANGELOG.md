@@ -21,6 +21,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Reports retry immediately when Home Assistant reconnects instead of waiting up to 15 minutes. Replies from before the disconnect are ignored.
+- Recover missed daily reports at startup using the Home Assistant calendar, even before midnight on a host in another time zone.
+- P1/P2 diagnostics distinguish saved mappings from the selected bridge’s last usable poll.
+- Keep Planner Today and Tomorrow aligned to local midnight on half-hour daylight-saving days without treating the remaining partial interval as a full planning hour.
+- Without a regular hot-water schedule, show the learned draw pattern and approximate timing without recommending a setpoint or reheat move from disinfection alone (#1480).
+- Keep the daily defrost total on one source and withhold same-day counter regressions, including after Home Assistant reload, so Recorder does not count them as resets. Daily Summary explains why the counter is temporarily unknown (#1458).
 - Solar Boost uses complete live PV forecasts in time zones offset by a half or quarter hour, without applying UTC-hour bias corrections to differently aligned slots (#1472).
 - Solar Boost now ranks windows by PV surplus the heat pump can use after reserving battery charge, not by gross surplus alone.
 - Planner preserves gaps in recorded tariffs and keeps valid published prices when another provider period is malformed.

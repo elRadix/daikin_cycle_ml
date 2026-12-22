@@ -155,13 +155,70 @@ async def test_configure_steps_of_a_p1p2_entry(hass, _no_reload, monkeypatch):
     assert r["description_placeholders"]["source_sensor"] == "sensor.althermasensors"
 
 
-def test_diagnostics_source_of_a_bridge():
-    coord = SimpleNamespace(source_type="p1p2", p1p2_map=MAP, p1p2_prefix="bridge0_", source_entity="sensor.althermasensors")
+@pytest.mark.parametrize(("saved", "read", "reason"), [
+    (False, 12, None),
+    (True, 0, "no_usable_readings"),
+    (True, 1, None),
+])
+def test_diagnostics_source_of_a_bridge(saved, read, reason):
+    coord = SimpleNamespace(
+        source_type="p1p2", p1p2_map=MAP if saved else {}, p1p2_prefix="bridge0_",
+        _source_resolution={"mode": "p1p2", "saved_map": saved, "prefix": "bridge0_",
+                            "mapping": MAP, "roles": len(MAP), "read": read},
+    )
     out = diag._source_full(None, coord)
-    assert out == {"entity_id": None, "type": "p1p2", "prefix": "bridge0_", "mapped": len(MAP),
-                   "available": True, "reason": None}
-    coord.p1p2_map = {}
-    assert diag._source_full(None, coord)["reason"] == "no_map"
+    assert out == {"entity_id": None, "type": "p1p2", "prefix": "bridge0_",
+                   "mapped": len(MAP), "configured_mapped": len(MAP) if saved else 0,
+                   "read": read, "available": read > 0, "reason": reason}
+
+
+@pytest.mark.parametrize("poll", [
+    None,
+    {"mode": "individual"},
+    {"saved_map": False},
+    {"mapping": {"flow": "sensor.other_sensors_flow"}},
+    {"prefix": "other_"},
+    {"prefix": 17},
+    {"read": True},
+    {"read": -1},
+    {"read": 1000},
+])
+def test_diagnostics_bridge_needs_a_matching_completed_poll(poll):
+    snapshot = {"mode": "p1p2", "saved_map": True, "prefix": "bridge0_",
+                "mapping": MAP, "roles": len(MAP), "read": 1}
+    coord = SimpleNamespace(source_type="p1p2", p1p2_map=MAP, p1p2_prefix="bridge0_",
+                            _source_resolution=None if poll is None else {**snapshot, **poll})
+    out = diag._source_full(None, coord)
+    assert out == {"entity_id": None, "type": "p1p2", "prefix": None,
+                   "mapped": 0, "configured_mapped": len(MAP), "read": None,
+                   "available": False, "reason": "not_sampled"}
+
+
+def test_diagnostics_bridge_with_no_resolved_map():
+    coord = SimpleNamespace(
+        source_type="p1p2", p1p2_map={}, p1p2_prefix="bridge0_",
+        _source_resolution={"mode": "p1p2", "saved_map": False, "prefix": "bridge0_",
+                            "mapping": {}, "roles": 0, "read": 0},
+    )
+    assert diag._source_full(None, coord) == {
+        "entity_id": None, "type": "p1p2", "prefix": "bridge0_", "mapped": 0,
+        "configured_mapped": 0, "read": 0, "available": False, "reason": "no_map",
+    }
+
+
+@pytest.mark.parametrize(("configured", "selected"), [
+    (None, "bridge0_"),
+    ("sensor.bridge0_", "bridge0_"),
+    ("", ""),
+])
+def test_diagnostics_accepts_coordinator_selected_prefix(configured, selected):
+    coord = SimpleNamespace(
+        source_type="p1p2", p1p2_map={}, p1p2_prefix=configured,
+        _source_resolution={"mode": "p1p2", "saved_map": False, "prefix": selected,
+                            "mapping": {"flow": f"sensor.{selected}sensors_flow"}, "read": 1},
+    )
+    out = diag._source_full(None, coord)
+    assert out["prefix"] == selected and out["available"] and out["read"] == 1
 
 
 async def test_setup_wizard_offers_the_room_sensor_and_names_the_source(hass):

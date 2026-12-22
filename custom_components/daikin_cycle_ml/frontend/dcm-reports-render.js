@@ -484,6 +484,7 @@
       + `<div class="hs">${E(["Daikin Cycle ML", m.model, m.label].filter(Boolean).join(" · "))}</div></div>${badge}${headGear(m, E)}</div>`;
     if (!m.ok) return h + `<div class="body"><div class="note">${E(T.no_entity)}</div></div>`;
     h += `<div class="body">` + controls(m);
+    if (m.offline) return h + `<div class="note" role="status">${E(T.offline)}</div></div>`;
     if (m.error) return h + `<div class="note err">${E(P.model.fill(T.error, { msg: m.error }))}</div></div>`;
     if (!m.resp) return h + `<div class="note">${E(T.loading)}</div></div>`;
     if (!m.found) return h + `<div class="note">${E(m.available.length ? T.not_found : T.none)}</div></div>`;

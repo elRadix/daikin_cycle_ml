@@ -156,7 +156,10 @@ async def test_native_export_reports_only_bridge_discovery_metadata(hass):
         coord = entry.runtime_data
         await coord.async_refresh()
         exported = await async_get_config_entry_diagnostics(hass, entry)
-        assert exported["source"]["available"] is False
+        assert exported["source"]["available"] is True
+        assert exported["source"]["mapped"] == len(known)
+        assert exported["source"]["read"] == exported["source_resolution"]["read"] > 0
+        assert exported["source"]["configured_mapped"] == 0
         assert exported["source_resolution"]["bridge_discovery"] == {
             "status": "reported", "reported_sw_version": "0.9.58rc34", "reason": None,
         }

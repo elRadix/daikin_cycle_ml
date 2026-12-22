@@ -379,17 +379,40 @@ def _individual_source(hass: HomeAssistant, coord: Any, source_id: str | None,
     }
 
 
+def _p1p2_source(coord: Any, resolution: Mapping[str, Any]) -> dict[str, Any]:
+    """Describe the selected source's last poll, not its current liveness."""
+    configured = getattr(coord, "p1p2_map", None) or {}
+    configured_prefix = getattr(coord, "p1p2_prefix", None)
+    if not configured and isinstance(configured_prefix, str):
+        # Auto-detection normalizes a qualified prefix to its object ID.
+        configured_prefix = configured_prefix.split(".", 1)[-1]
+    mapping = resolution.get("mapping")
+    prefix = resolution.get("prefix")
+    read = resolution.get("read")
+    common = {"entity_id": None, "type": "p1p2", "configured_mapped": len(configured)}
+    # The coordinator already resolved the selected bridge. A diagnostics
+    # export must neither rescan siblings nor reinterpret the saved map.
+    if (resolution.get("mode") != SOURCE_TYPE_P1P2
+            or resolution.get("saved_map") is not bool(configured)
+            or not isinstance(mapping, Mapping)
+            or (configured and mapping != configured)
+            or (prefix is not None and not isinstance(prefix, str))
+            or (configured_prefix is not None and prefix != configured_prefix)
+            or type(read) is not int or not 0 <= read <= len(mapping)):
+        return {**common, "prefix": None, "mapped": 0, "read": None,
+                "available": False, "reason": "not_sampled"}
+    return {**common, "prefix": prefix, "mapped": len(mapping), "read": read,
+            "available": read > 0,
+            "reason": None if read else "no_usable_readings" if mapping else "no_map"}
+
+
 def _source_full(hass: HomeAssistant, coord: Any) -> dict[str, Any]:  # # DIAG-V1224
     source_type = getattr(coord, "source_type", None)
-    if source_type == "p1p2":
-        # #533: the bridge has no single source sensor; see source_resolution.
-        mapping = getattr(coord, "p1p2_map", None) or {}
-        return {"entity_id": None, "type": "p1p2", "prefix": getattr(coord, "p1p2_prefix", None),
-                "mapped": len(mapping), "available": bool(mapping),
-                "reason": None if mapping else "no_map"}
-    source_id = getattr(coord, "source_entity", None)
     raw_resolution = getattr(coord, "_source_resolution", None)
     resolution = raw_resolution if isinstance(raw_resolution, Mapping) else {}
+    if source_type == SOURCE_TYPE_P1P2:
+        return _p1p2_source(coord, resolution)
+    source_id = getattr(coord, "source_entity", None)
     if source_type == SOURCE_TYPE_INDIVIDUAL or (
         source_type == SOURCE_TYPE_AUTO and resolution.get("chosen") == SOURCE_TYPE_INDIVIDUAL
     ):

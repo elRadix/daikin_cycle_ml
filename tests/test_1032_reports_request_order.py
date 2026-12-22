@@ -97,6 +97,79 @@ const files = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.match(output.afterError[2], /current refresh error/);
     assert.deepEqual(output.afterRetry, output.duringRefresh);
     assert.deepEqual(output.recovered, ["recovered", false, "", false]);
+
+    const reconnect = await page.evaluate(async () => {
+      const card = document.createElement("daikin-reports-card"), calls = [];
+      const states = { "sensor.test_last_month_report": { state: "ok", last_updated: "unchanged", attributes: {} } };
+      let tick, intervalMs;
+      const originalInterval = window.setInterval;
+      window.setInterval = (fn, ms) => { tick = fn; intervalMs = ms; return 0; };
+      card.setConfig({ period_type: "month" });
+      document.querySelector("main").appendChild(card);
+      window.setInterval = originalInterval;
+      const assign = connected => {
+        card.hass = { language: "en", connected, states, callWS: req => {
+          if (!connected) {
+            calls.push({ disconnected: true });
+            return Promise.reject(new Error("Home Assistant socket offline"));
+          }
+          return new Promise((resolve, reject) => calls.push({ data: req.service_data, resolve, reject }));
+        } };
+      };
+      const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+      const reply = (idx, marker) => calls[idx].resolve({ response: { found: true, marker } });
+      const snapshot = () => ({
+        count: calls.length, marker: card._resp?.marker, loading: !!card._ui.loading,
+        error: card.shadowRoot.querySelector(".note.err")?.textContent || "",
+        status: card.shadowRoot.querySelector("[role=status]")?.textContent || "",
+      });
+      assign(false); tick(); assign(false);
+      await settle();
+      const offline = snapshot();
+      if (offline.count !== 0) return { offline };
+      assign(true); assign(true);
+      const connecting = snapshot();
+      // Retire both requests (including a same-key timer refresh) on disconnect.
+      tick();
+      assign(false); tick();
+      const disconnected = snapshot();
+      assign(true); assign(true);
+      const recovering = snapshot();
+      const keysMatch = JSON.stringify(calls[0].data) === JSON.stringify(calls[2].data);
+      reply(0, "pre-disconnect report");
+      await settle();
+      const afterStaleSuccess = snapshot();
+      reply(2, "fresh report");
+      await settle();
+      const recovered = snapshot();
+      calls[1].reject(new Error("pre-disconnect failure"));
+      await settle();
+      const afterStaleError = snapshot();
+      assign(true);
+      // The scheduled refresh is still 15 minutes; normal updates do not retry errors.
+      tick();
+      calls[3].reject(new Error("permission denied"));
+      await settle();
+      assign(true);
+      return { intervalMs, keysMatch, offline, connecting, disconnected, recovering,
+        afterStaleSuccess, recovered, afterStaleError, permanentError: snapshot() };
+    });
+    assert.equal(reconnect.offline.count, 0);
+    assert.match(reconnect.offline.status, /Waiting for Home Assistant to reconnect/);
+    assert.equal(reconnect.offline.error, "");
+    assert.equal(reconnect.connecting.count, 1);
+    assert.equal(reconnect.connecting.loading, true);
+    assert.equal(reconnect.disconnected.count, 2);
+    assert.equal(reconnect.disconnected.loading, false);
+    assert.match(reconnect.disconnected.status, /Waiting for Home Assistant to reconnect/);
+    assert.equal(reconnect.recovering.count, 3);
+    assert.equal(reconnect.intervalMs, 900000);
+    assert.equal(reconnect.keysMatch, true);
+    assert.deepEqual(reconnect.afterStaleSuccess, reconnect.recovering);
+    assert.deepEqual(reconnect.recovered, { count: 3, marker: "fresh report", loading: false, error: "", status: "" });
+    assert.deepEqual(reconnect.afterStaleError, reconnect.recovered);
+    assert.equal(reconnect.permanentError.count, 4);
+    assert.match(reconnect.permanentError.error, /permission denied/);
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });
 """], input=json.dumps([str(FRONT / f) for f in FILES]), capture_output=True, text=True, timeout=60, check=False,

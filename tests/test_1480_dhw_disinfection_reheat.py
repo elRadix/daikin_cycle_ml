@@ -197,8 +197,15 @@ LABELS = {"en": "still learning", "nl": "nog aan het leren", "fr": "encore en ap
           "it": "ancora in apprendimento", "de": "lernt noch"}
 
 
-def test_planner_tile_says_still_learning_in_every_language() -> None:
-    """The needed-temperature tile at low confidence (#1480), from the replayed advice."""
+NO_REGULAR_LABELS = {"en": "no regular reheat", "nl": "geen regelmatige opwarming",
+                     "fr": "pas de chauffe régulière", "it": "nessun riscaldamento regolare",
+                     "de": "keine regelmäßige Aufheizung"}
+
+
+@pytest.mark.parametrize(("reason", "labels"), [("low_confidence", LABELS), ("no_regular_reheat", NO_REGULAR_LABELS)])
+def test_planner_tile_explains_why_advice_is_unavailable(reason: str, labels: dict[str, str]) -> None:
+    """No needed-temperature value at low confidence or without regular reheats."""
+
     import shutil
     import subprocess
 
@@ -206,14 +213,58 @@ def test_planner_tile_says_still_learning_in_every_language() -> None:
 
     if not shutil.which("node"):
         pytest.skip("node not installed")
-    advice = _advise(copy.deepcopy(FIXTURE["profile"]), _reheats())
+    if reason == "low_confidence":
+        advice = _advise(copy.deepcopy(FIXTURE["profile"]), _reheats())
+    else:
+        advice = _advise(_confident(), {})
+    assert advice["reason"] == reason
     advice["text"] = dadv.text(advice, "en")
     check = TILE.replace("ADVICE", json.dumps(advice))
     proc = subprocess.run(["node", "-e", NODE_LOADER], input=json.dumps({"files": FILES, "check": check}),
                           capture_output=True, text=True, timeout=60, check=False)
     assert proc.returncode == 0, proc.stderr
     tiles = json.loads(proc.stdout)
-    assert set(tiles) == set(LABELS)
+    assert set(tiles) == set(labels)
     for lang, tile in tiles.items():
-        # Before #1480 this tile read "above learned maximum" and the text 91 °C.
-        assert tile["sub"] == LABELS[lang] and tile["v"] == "—", (lang, tile)
+        assert tile["sub"] == labels[lang] and tile["v"] == "—", (lang, tile)
+
+
+@pytest.mark.parametrize("provenance", ["observed", "field_settings", None])
+@pytest.mark.parametrize("has_sample", [False, True])
+async def test_without_regular_reheats_only_shows_approximate_timing(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, provenance: str | None, has_sample: bool,
+) -> None:
+    usage = await _usage(hass, monkeypatch)
+    usage.profile = _confident()
+    schedule = usage.coordinator.dhw_schedule
+    schedule["reheats"] = []
+    schedule["legionella"] = {
+        **FIXTURE["legionella"],
+        **({"scheduled": {"interval": 7, "start_hour": 11, "enabled": 1}}
+           if provenance == "field_settings" else {}),
+        **({"status": "off"} if provenance is None else {}),
+    }
+    # Monday 11:00 Brussels time, after the Sunday disinfection. This
+    # observation is a daily time reference, not a repeatable schedule.
+    sample_ts = NOW - 12 * 3600 - 37 * 60 - 20
+    samples = [(sample_ts, 48.3, dhw_usage.dt_.HEATING)] if has_sample else []
+    result = await usage.async_advise(NOW, samples)
+    assert result["reason"] == "no_regular_reheat"
+    assert result["needed_c"] is None and result["advice"] is None and result["text"] is None
+    assert "worst" not in result and result["late_reheats"] == []
+    assert [row["source"] for row in result["disinfection"]] == ([provenance] if provenance else [])
+    assert result["reheats"] == []
+    assert result["days"]
+    events = [event for day in result["days"] for event in day["events"]]
+    assert all(event["reheat_day"] is None and event["needed_c"] is None for event in events)
+    if has_sample:
+        assert {event["reheat"] for event in events} == {"11:00"}
+        assert 0 < max(event["hours"] for event in events) < 24
+    else:
+        assert {event["reheat"] for event in events} == {None}
+        assert {event["hours"] for event in events} == {0.0}
+
+
+def test_missing_schedule_and_missing_draws_retains_no_pattern_reason() -> None:
+    result = _advise({"ready": True, "weekdays": {}}, {})
+    assert result["reason"] == "no_pattern" and result["days"] == []
