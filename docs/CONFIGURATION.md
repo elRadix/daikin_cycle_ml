@@ -281,6 +281,35 @@ in this order:
 The scan runs at start-up, whenever the Energy dashboard changes and after
 this step is saved. Diagnostics show it under `energy_setup`.
 
+**Fixed tariffs and currency (beta).** Home Assistant Energy records fixed
+rates as numbers without their currency. In **Configure → Energy**, the
+fixed import/feed-in currency fields appear only for a uniquely identified
+grid meter and rate. Enter the actual three-letter currency (for example
+EUR) of the shown tariff; this does not convert it. An empty field leaves
+the existing confirmation alone. Confirm again when the meter or rate
+changes. Import and export are confirmed separately. A dedicated cost or
+feed-in compensation statistic takes precedence over a retained fixed number;
+that inactive rate is not available for currency confirmation.
+
+DCM records the currency and confirmation time for that exact selected
+rate. A Home Assistant display-currency change does not convert it.
+Planner keeps current and future confirmed rates, including zero and
+negative prices, separate from historical observations. It leaves past
+slots and any slot starting before confirmation unlabelled; the current
+quote and prospective heating estimates can still be shown when confirmed.
+A selected fixed rate cannot prove a historical cost before confirmation.
+Known source changes discard the old confirmation; changes and reversions
+while Home Assistant is offline cannot be observed. An incompatible or
+unknown price currency withholds the affected monetary display, not
+independent kWh readings or the equipment safety checks.
+
+For price entities, currency must be explicitly declared per kWh by the
+selected registry source. A forecast slot requires matching bounded
+provider quotes; old Recorder numbers cannot inherit today's currency.
+Generated Energy cost sensors, inferred intervals and undenominated
+adders are not accepted as quote evidence. No automatic FX conversion or
+historical relabelling is performed.
+
 **Auto tariff preview (beta).** When there is no configured import price,
 Planner can show current and upcoming rates from compatible Home Assistant
 integrations. Explicit prices, the Energy dashboard and **Not used** still

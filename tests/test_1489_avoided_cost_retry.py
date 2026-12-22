@@ -344,3 +344,65 @@ def test_only_explicit_nordpool_rows_and_civil_end():
         assert es._mean_declared_quotes(set(quotes + quotes + [(lo-3600,lo,.1)]),lo,hi) == pytest.approx(.4)
         assert es._mean_declared_quotes(set(quotes[:-1]),lo,hi) is None
         assert es._mean_declared_quotes(set(quotes) | {(lo,lo+1800,.5)},lo,hi) is None
+
+
+@pytest.mark.parametrize(("field", "conflict", "matching"), [
+    ("currency", "GBP", "EUR"),
+    ("unit", "GBP/kWh", "€/kWh"),
+    ("unit_of_measurement", "ct/kWh", "EUR/kWh"),
+])
+async def test_nested_quote_denomination_poison_entire_recorded_day(hass, monkeypatch, tmp_path, field, conflict, matching):
+    """A conflicting duplicate must not disappear behind another complete quote list."""
+    hass.config.currency = "EUR"
+    registry = er.async_get(hass)
+    entity = registry.async_get_or_create("sensor", "nordpool", "nested-proof", suggested_object_id="price")
+    registered = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
+    object.__setattr__(entity, "created_at", registered)
+    object.__setattr__(entity, "modified_at", registered)
+    hass.states.async_set(entity.entity_id, ".25", {"unit_of_measurement": "EUR/kWh"})
+    start = dt.datetime.fromisoformat(DAY).replace(tzinfo=dt.UTC).timestamp()
+    rows = [{**_event(start+i*3600, .25)[3], "value": .25, field: matching} for i in range(24)]
+    # Good list plus conflicting duplicate in a separate actual observation.
+    bad = [dict(row) for row in rows]
+    bad[0][field] = conflict
+    events = []
+    _audited_history(hass, monkeypatch, events)
+    points = AsyncMock(return_value=[])
+    monkeypatch.setattr(control_ledger, "_points", points)
+    monkeypatch.setattr(es, "meters", lambda *_: METER)
+    db = CycleDB(tmp_path / "nested.db")
+    await db.async_open()
+    try:
+        await db.async_initialize()
+        c = SimpleNamespace(db=db, energy_setup={"lines":{"import_price":{"entity":entity.entity_id}}}, options={})
+        src = control_ledger.price_source(c)
+        assert src is not None
+        async def refresh():
+            return await es.async_update(hass,c,final=[DAY],by_day={DAY:{}},blocks={DAY:{"saved_kwh":2.}},tz=dt.UTC)
+        first = await refresh()
+        assert DAY in first["pending_avoided_cost"] and first["days_avoided_cost"] == 0
+        events.extend([
+            (start, ".25", "EUR/kWh", {"raw_today": rows}),
+            (start+3600, ".25", "EUR/kWh", {"raw_today": bad}),
+        ])
+        rejected = await refresh()
+        assert DAY in rejected["pending_avoided_cost"] and rejected["days_avoided_cost"] == 0
+        hourly = {start+i*3600: .25 for i in range(24)}
+        assert await price_cost_tracker._verified_day_currencies(hass,src,[DAY],dt.UTC,hourly) == {}
+        assert es._declared_quotes("nordpool",".25", {"unit_of_measurement":"EUR/kWh","raw_today":bad}) is None
+        # The next Recorder read supplies complete consistent evidence only.
+        events.pop()
+        assert await price_cost_tracker._verified_day_currencies(hass,src,[DAY],dt.UTC,hourly) == {DAY:"EUR"}
+        restored = await refresh()
+        assert restored["days_avoided_cost"] == 1 and restored["avoided_cost"] == pytest.approx(.5)
+        assert restored["days_savings_kwh"] == 1 and restored["savings_kwh"] == 2.
+        assert "pending_avoided_cost" not in restored and await refresh() == restored
+    finally:
+        await db.async_close()
+
+
+def test_nested_top_level_currency_conflict_is_not_an_empty_observation():
+    row = _event(dt.datetime(2026, 1, 2, tzinfo=dt.UTC).timestamp(), .25)[3]
+    assert es._declared_quotes("test",".25", {**row, "unit_of_measurement":"EUR/kWh","currency":"GBP"}) is None
+    assert es._declared_quotes("test",".25", {**row, "unit_of_measurement":"EUR/kWh","unit":"GBP/kWh"}) is None
+    assert es._declared_quotes("test",".25", {**row, "unit_of_measurement":"€/kWh","unit":"EUR/kWh"})

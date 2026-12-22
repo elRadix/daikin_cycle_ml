@@ -8,6 +8,7 @@ from .model_metadata import effective_supply_phases
 import json
 import logging
 import math
+import time
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -1724,7 +1725,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         # Flatten section() input one level: {section: {k: v}} -> {k: v}
         flat: dict[str, Any] = {}
         for k, v in user_input.items():
-            if isinstance(v, dict):
+            if isinstance(v, dict) and k != "confirmed_fixed_tariff_v1":
                 flat.update(v)
             else:
                 flat[k] = v
@@ -2351,7 +2352,9 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         """#658: what was found for solar, prices, battery, gas and the P1
         peak; the user only changes what is wrong (empty = automatic)."""
         from .engine import energy_detect as _ed  # noqa: PLC0415
+        from . import energy_setup, fixed_tariff  # noqa: PLC0415
         keys = [f"energy_{k}" for k in _ed.OVERRIDABLE]
+        errors: dict[str, str] = {}
         if user_input is not None:
             data: dict[str, Any] = {k: user_input.get(k) for k in keys}
             data[_ed.CONF_NOT_USED] = list(user_input.get(_ed.CONF_NOT_USED) or [])
@@ -2365,14 +2368,40 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             data["price_adder"] = user_input.get("price_adder", 0.0)
             data["plan_preheat_k"] = user_input.get("plan_preheat_k", 1.0)   # #672: house plan band
             data["plan_coast_k"] = user_input.get("plan_coast_k", 0.5)
-            return self._save(data)
+            chosen = {direction: user_input.get(f"fixed_{direction}_currency")
+                      for direction in fixed_tariff.DIRECTIONS
+                      if user_input.get(f"fixed_{direction}_currency")}
+            if chosen:
+                prefs = await energy_setup.async_preferences(self.hass)
+                current = {**dict(self.config_entry.data), **dict(self.config_entry.options), **data}
+                rows = _ed.detect(prefs, [], overrides=current)["lines"]
+                records = fixed_tariff.confirmed_records(current.get(fixed_tariff.OPTION))
+                for direction, code in chosen.items():
+                    key = f"fixed_{direction}_currency"
+                    selected = fixed_tariff.source(prefs, direction, rows[f"{direction}_price"])
+                    if not isinstance(code, str) or not fixed_tariff.valid_currency(code):
+                        errors[key] = "invalid_fixed_currency"
+                    elif selected is None or selected != getattr(self, "_fixed_tariff_sources", {}).get(direction):
+                        errors[key] = "fixed_source_changed"
+                    else:
+                        records[direction] = fixed_tariff.confirmation(selected, code, time.time())
+                data[fixed_tariff.OPTION] = records
+            if not errors:
+                return self._save(data)
         c: dict[str, Any] = dict(self.config_entry.options or {})
         found = getattr(getattr(self.config_entry, "runtime_data", None), "energy_setup", None) or {}
+        self._fixed_tariff_sources = {
+            direction: ((found.get("lines") or {}).get(f"{direction}_price") or {}).get("fixed_source")
+            for direction in fixed_tariff.DIRECTIONS
+        }
         schema: dict[Any, Any] = {}
         for key in keys:
             sel = (_num(0, 1000, 10, "L") if key == "energy_tank" else _WEATHER_SELECTOR
                    if key == "energy_weather" else _ENTITY_SELECTOR)
             schema[vol.Optional(key, description={"suggested_value": c.get(key)})] = sel
+        for direction, selected in self._fixed_tariff_sources.items():
+            if selected:
+                schema[vol.Optional(f"fixed_{direction}_currency")] = str
         schema[vol.Optional("gas_calorific_kwh_m3", description={"suggested_value": c.get("gas_calorific_kwh_m3")})] = \
             _num(8, 13, 0.1, "kWh/m³")  # #644
         schema[vol.Optional("gas_price_kwh", description={"suggested_value": c.get("gas_price_kwh")})] = \
@@ -2392,8 +2421,10 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         schema[vol.Optional(_ed.CONF_NOT_USED, default=list(c.get(_ed.CONF_NOT_USED) or []))] = \
             selector.SelectSelector(selector.SelectSelectorConfig(
                 options=list(_ed.OVERRIDABLE), multiple=True, translation_key="energy_line"))
-        return self.async_show_form(step_id="energy", data_schema=vol.Schema(schema),
-                                    description_placeholders={"found": _ed.summary(found)})
+        details = "\\n".join(f"{d}: {s['statistic_id']} = {s['number']}/kWh"
+                            for d, s in self._fixed_tariff_sources.items() if s)
+        return self.async_show_form(step_id="energy", data_schema=vol.Schema(schema), errors=errors,
+                                    description_placeholders={"found": _ed.summary(found) + "\\n" + details})
 
     async def async_step_advanced(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

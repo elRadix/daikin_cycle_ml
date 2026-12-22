@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -369,10 +370,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
               smart_hot_water:{mode:"ask",cycles:9,expires:99,missing:[],equipment:true}},
             attribution:{solar_boost:{matched:1,comparisons:[{
               baseline_start:1796913600,applied_at:1797000000,restored_at:1797000900,window_end:1797001800,
+              // Explicitly denominated synthetic comparison; not legacy money.
+              currency:"EUR",currency_status:"confirmed",
               actual_room_mean_c:21,baseline_room_mean_c:20.9,actual_cost:1.75,baseline_cost:1,
               actual:{heat_kwh:6,electricity_kwh:3,gas_kwh:0,solar_kwh:.25},
               baseline:{heat_kwh:6,electricity_kwh:2,gas_kwh:0,solar_kwh:.1}
-            }],estimated_cost_saved:-.75},
+            }],estimated_cost_saved:-.75,currency:"EUR",currency_status:"confirmed"},
               smart_hot_water:{matched:0,comparisons:[],estimated_cost_saved:null}},
             supervised:{status:"GO",missing:[],expires:220,measured:100,reserve:20},
             autonomous:{status:"NO-GO",missing:["stop"],events:[],drills:{restart:98},cycles:1},
@@ -425,6 +428,16 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert(returnTime.endsWith(format(1797000900)), ranges);
     assert.match(await outcome.innerText(),/1[.,]75/);
     assert.match(await outcome.innerText(),/0 kWh/);
+    // Loss of aggregate denomination does not discard measured windows.
+    await p.evaluate(()=>{const row=ctx.el._pc.field.backends.p1p2.attribution.solar_boost;
+      delete row.currency_status; ctx.el._draw(true);});
+    assert.doesNotMatch(await outcome.innerText(),/-0[.,]75/);
+    assert.match(await outcome.innerText(),/1[.,]75/);
+    assert.match(await outcome.innerText(),/0 kWh/);
+    assert.equal(await outcome.locator("tbody tr").count(),6);
+    await p.evaluate(()=>{const row=ctx.el._pc.field.backends.p1p2.attribution.solar_boost;
+      row.currency_status="confirmed"; ctx.el._draw(true);});
+    assert.match(await outcome.innerText(),/-0[.,]75/);
     assert.equal(await field.locator('[data-pc-outcome="smart_hot_water"] table').count(),0);
     assert(await field.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
     if(language==="en" && process.env.DCM_PROFILE_SHOTS)
@@ -517,3 +530,34 @@ setImmediate(()=>{
 """
     subprocess.run(["node", "-e", script, str((card.FRONT / "dcm-planner-control.js").resolve())],
                    check=True, timeout=15)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node unavailable")
+def test_native_attribution_cost_requires_aggregate_and_every_pair_currency():
+    script = r"""
+const assert = require("node:assert/strict"); const fs = require("node:fs");
+const path = require("node:path"); global.window = {};
+for (const part of ["model", "control"]) {
+  eval(fs.readFileSync(path.join(process.argv[1], "dcm-planner-" + part + ".js"), "utf8"));
+}
+const cost = window.DaikinPlannerCardParts.control.attributionCost;
+const hass = {config:{currency:"EUR"}};
+const pair = {currency:"EUR",currency_status:"confirmed",baseline_cost:1,actual_cost:1.75};
+const proved = {currency:"EUR",currency_status:"confirmed",matched:1,comparisons:[pair],estimated_cost_saved:-.75};
+assert.equal(cost(proved,hass),-.75);
+assert.equal(cost({...proved,currency_status:undefined},hass),null);
+assert.equal(cost({...proved,currency:"GBP"},hass),null);
+assert.equal(cost(proved,{config:{currency:"GBP"}}),null);
+assert.equal(cost({...proved,comparisons:[{...pair,currency_status:undefined}]},hass),null);
+assert.equal(cost({...proved,comparisons:[{...pair,currency:"GBP"}]},hass),null);
+assert.equal(cost({...proved,comparisons:[{...pair,actual_cost:null}]},hass),null);
+assert.equal(cost({...proved,estimated_cost_saved:0},hass),null);
+assert.equal(cost({...proved,matched:2},hass),null);
+assert.equal(cost({...proved,comparisons:[{...pair,actual_cost:1}],estimated_cost_saved:0},hass),0);
+assert.equal(cost({...proved,matched:2,comparisons:[pair,{...pair,currency:"GBP"}],estimated_cost_saved:-1.5},hass),null);
+"""
+    result = subprocess.run(
+        ["node", "-e", script, str(card.FRONT)],
+        text=True, capture_output=True, timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr

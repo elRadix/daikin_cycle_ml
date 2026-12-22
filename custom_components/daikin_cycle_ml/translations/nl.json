@@ -885,6 +885,8 @@
         "title": "Energie",
         "description": "Automatisch gevonden (Energie-dashboard, bekende integraties, de modelcode):\n\n{found}\n\nWijzig alleen wat niet klopt. Leeg = automatisch.",
         "data": {
+          "fixed_import_currency": "Valuta vast importtarief (ISO-code)",
+          "fixed_export_currency": "Valuta vast teruglevertarief (ISO-code)",
           "energy_solar": "Zonneproductie",
           "energy_import_price": "Afnameprijs",
           "energy_export_price": "Terugleverprijs",
@@ -906,6 +908,8 @@
           "gas_price_kwh": "Gasprijs (per kWh)"
         },
         "data_description": {
+          "fixed_import_currency": "Vul de werkelijke valutacode van het getoonde tarief in, zonder omrekening. Leeg behoudt een bestaande bevestiging.",
+          "fixed_export_currency": "Vul de werkelijke valutacode van het getoonde tarief in, zonder omrekening. Leeg behoudt een bestaande bevestiging.",
           "energy_tank": "0 = uit de modelcode (bijvoorbeeld ETVX…S18 = 180 L).",
           "price_factor": "Je afnameprijs = factor x de prijssensor + opslag, voor een spotprijssensor zonder belastingen of leveranciersopslag (bijvoorbeeld 1,06 voor 6 % btw). 1 = de sensor is al de prijs die je betaalt. Niet gebruikt bij een vast tarief.",
           "price_adder": "Per kWh opgeteld na de factor: nettarieven, belastingen, de opslag van je leverancier, in de munt van de sensor. 0 = niets erbij.",
@@ -1065,6 +1069,8 @@
       }
     },
     "error": {
+      "invalid_fixed_currency": "Vul de werkelijke drieletterige valutacode in (bijvoorbeeld EUR).",
+      "fixed_source_changed": "Het vaste tarief is gewijzigd. Open Energie opnieuw en bevestig de huidige bron.",
       "nco_invalid_path": "Kies een lokaal dashboardpad, bijvoorbeeld /lovelace/0.",
       "nco_invalid_target": "Gebruik een Home Assistant-meldingsdoel, bijvoorbeeld notify.my_phone.",
       "nco_invalid_admin": "Kies een actieve Home Assistant-beheerder.",

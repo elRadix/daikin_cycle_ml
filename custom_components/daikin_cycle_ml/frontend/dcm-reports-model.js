@@ -278,8 +278,13 @@
       plan: spl && (obj(spl.plan) || (spl.reason === "no_forecast" ? { reason: spl.reason } : null)), learning: spl && obj(spl.learning), missed: obj(soa.missed) };
     /* #644 PR 2 (hybrids): heat pump or boiler, by the cost of heat */
     const hsa = at("heat_source_cost"), hper = obj(hsa.periods) || {};
-    m.hs = !st("heat_source_cost") ? null : { reason: hsa.reason || null, now: obj(hsa.now), eta: hsa.eta_source || null,
-      period: obj(hper[s.type]) || obj(hper.month), ptype: obj(hper[s.type]) ? s.type : "month" };
+    const currency = hass.config?.currency, period = obj(hper[s.type]) || obj(hper.month);
+    const proven = (v) => !!v && /^[A-Z]{3}$/.test(v.currency || "") && v.currency === currency;
+    const hybridNow = proven(hsa.now) ? {...hsa.now, advice: proven(hsa.now.advice) ? hsa.now.advice : null} : null;
+    m.hs = !st("heat_source_cost") ? null : { reason: hsa.reason || null, now: hybridNow, eta: hsa.eta_source || null,
+      currencyUnverified: hsa.currency_unverified === true || (!!hsa.now?.cheaper && !hybridNow),
+      currencyExcluded: proven(period) ? period.days_unpriced_currency || 0 : (period?.days || period?.days_unpriced_currency || 0),
+      period: proven(period) ? period : null, ptype: obj(hper[s.type]) ? s.type : "month" };
     m.currency = (hass.config && hass.config.currency) || null;
     m.alerts = Object.entries(data.alerts || {}).sort((a, b) => b[1] - a[1]);
     m.checks = Object.entries(data.checks || {}).sort((a, b) => b[1] - a[1]);

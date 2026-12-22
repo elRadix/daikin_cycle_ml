@@ -158,11 +158,17 @@
   function measuredTariff(hass, ids) {
     const entity = ids.heat_cost_total && hass.states[ids.heat_cost_total];
     if (!entity || entity.state === "unavailable") return null;
+    const tariff = entity.attributes?.tariff;
+    const currency = hass.config?.currency;
+    // The entity's unit belongs to the current HA config, including after
+    // config-entry reload. Only the ledger's denomination attestation can
+    // establish the currency of monetary values carried from storage.
+    if (!tariff || tariff.currency_status !== "confirmed"
+        || !/^[A-Z]{3}$/.test(tariff.currency || "")
+        || tariff.currency !== currency) return null;
     const unit = entity.attributes?.unit_of_measurement;
-    const currency = hass.config?.currency || "EUR"; // match money() fallback
-    // Do not relabel an already published amount when HA's display currency changes.
     if (typeof unit === "string" && /^[A-Z]{3}$/.test(unit) && unit !== currency) return null;
-    return entity.attributes?.tariff || null;
+    return tariff;
   }
 
   function hasMeasuredPeriod(period) {
@@ -196,6 +202,7 @@
         { cost: cash(mo.cost), n: mo.days, v: ms === null ? "" : cash(Math.abs(ms)), d: mo.days_saved || 0 }));
       if (mo.days_partial) lines.push(fill(T.cost.partial_days, { n: mo.days_partial }));
     }
+    if (num(mo?.days_unpriced_currency) > 0) lines.push(fill(T.cost.currency_excluded, { n: mo.days_unpriced_currency }));
     return lines.length ? { lines, saved, actual, normal } : null;
   }
 
@@ -310,14 +317,54 @@
     return { i, title: fill(T.hour_title, hourWindow(ts, hhmm)), rows };
   }
 
-  function savingsRows(attrs) {
+  function currencyMatches(evidence, hass) {
+    return /^[A-Z]{3}$/.test(evidence?.currency || "")
+      && evidence.currency === hass.config?.currency
+      && (!evidence.currency_status || evidence.currency_status === "confirmed");
+  }
+
+  function savingsRows(attrs, hass) {
     const ctl = (attrs && attrs.controllers) || {};
     const list = Array.isArray(ctl) ? ctl : Object.keys(ctl).map((k) => Object.assign({ id: k }, ctl[k]));
     return list.map((c) => {
-      const per = (k) => { const b = c[k] || {}; return { cost: num(b.cost_delta), kwh: num(b.kwh_delta) }; };
+      const per = (k) => { const b = c[k] || {}; return { cost: currencyMatches(b, hass) ? num(b.cost_delta) : null, kwh: num(b.kwh_delta) }; };
       return { name: c.blueprint || c.id || "?", role: c.role || null, week: per("week"), month: per("month"),
         season: per("season"), total: per("total") };
     });
+  }
+
+  // Monetary fields belong to the snapshot's denomination, not the current HA
+  // display setting. Keep non-monetary observations and proposals independent.
+  function planAttributes(raw, hass, inheritedKind = null) {
+    const kind = raw.price_kind || inheritedKind;
+    // Each view attests its own slots, including fixed rates confirmed
+    // prospectively. Never extend a current confirmation backwards in time.
+    const evidence = raw.price_evidence;
+    const currency = hass.config?.currency;
+    const confirmed = evidence?.status === "confirmed" && /^[A-Z]{3}$/.test(evidence.currency || "")
+      && evidence.currency === currency;
+    const verifiedSlots = new Set(Array.isArray(evidence?.verified_price_ts) ? evidence.verified_price_ts : []);
+    const priceSafe = confirmed;
+    const costSafe = priceSafe && evidence.cost_status === "confirmed";
+    const action = ac => costSafe || !ac ? ac : {...ac, saving_cost: null};
+    const result = {...raw};
+    result.price = Array.isArray(raw.price) ? raw.price.map(r => priceSafe && verifiedSlots.has(r.ts)
+      ? r : {...r, v: null, level: null}) : raw.price;
+    if (!priceSafe || evidence.current_status !== "confirmed") result.price_now = null;
+    // The preview has its own currency, freshness and provider checks; it
+    // cannot authenticate native plan prices, or override a selected fixed rate.
+    if (!priceSafe && kind === "fixed") result.tariff_preview = null;
+    if (!costSafe) {
+      result.saving_cost = null;
+      result.actions = Array.isArray(raw.actions) ? raw.actions.map(action) : raw.actions;
+      result.next = action(raw.next);
+      if (raw.house) result.house = {...raw.house, flat_cost: null, plan_cost: null, saving_cost: null};
+      if (raw.estimates) result.estimates = {...raw.estimates, heating_cost: null};
+    }
+    for (const key of ["rolling", "outlook"]) {
+      if (raw[key]) result[key] = planAttributes(raw[key], hass, kind);
+    }
+    return result;
   }
 
   function buildModel(hass, config, ui) {
@@ -342,7 +389,8 @@
     if (m.emhass && (!st || num(st.attributes?.start)===null || num(st.attributes?.end)===null))
       return Object.assign(m, {status:"external", tab:"emhass", tabs:["emhass"], hhmm:clock(hass,lang)});
     if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });
-    const a = st.attributes || {};
+    const a = planAttributes(st.attributes || {}, hass);
+    m.planAttributes = a;
     const control = ids.control && hass.states[ids.control];
     const powerLimit = control?.attributes?.espaltherma_power_limit;
     const cap = powerLimit?.entity && hass.states[powerLimit.entity];
@@ -352,7 +400,7 @@
     if (num(a.start) === null || num(a.end) === null) return Object.assign(m, { status: "waiting", tab: "today" });
     const hhmm = clock(hass, lang), cash = money(hass, lang);
     const sv = ids.savings && hass.states[ids.savings];
-    const rows = savingsRows(sv && sv.attributes);
+    const rows = savingsRows(sv && sv.attributes, hass);
     const tl = timeline(a);
     m.tl = tl;
     /* #652 ph3: the Hot water tab, only while a tank reports */
@@ -365,7 +413,7 @@
     m.adviceView = P.views ? P.views.advicePage(m.advice, ui) : null;
     m.potential = P.views ? P.views.potentialModel(hass, ids) : null;
     const costPeriods = measuredTariff(hass, ids)?.periods;
-    if (rows.length || m.cost || m.potential || P.views?.PERIODS.some((period) => hasMeasuredPeriod(costPeriods?.[period]))) {
+    if (rows.length || m.cost || m.potential || P.views?.PERIODS.some((period) => hasMeasuredPeriod(costPeriods?.[period]) || num(costPeriods?.[period]?.days_unpriced_currency) > 0)) {
       m.tabs.push("savings");
     }
     m.control = control && !["unknown", "unavailable"].includes(control.state) ? control : null;
@@ -430,6 +478,6 @@
   }
 
   P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
-    savingsRows, buildModel, clock, money, costView, measuredTariff, hasMeasuredPeriod, inputFreshness };
+    savingsRows, currencyMatches, buildModel, clock, money, costView, measuredTariff, hasMeasuredPeriod, inputFreshness };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

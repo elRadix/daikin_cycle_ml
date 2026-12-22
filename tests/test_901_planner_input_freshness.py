@@ -172,16 +172,25 @@ def _price_snapshot(kind: str, lang: str = "en") -> dict[str, Any]:
     case = _case({}, lang)
     a = case["states"][PLAN]["attributes"]
     a["price_kind"] = "fixed" if kind in ("fixed", "stale") else "dynamic"
+
     if kind == "stale":
         a.update(ts=NOW - 3700, now=NOW - 3700)
     for i, row in enumerate(a["price"]):
         row["v"] = None if kind == "missing" else 0.25 if kind in ("fixed", "stale") else (i + 1) / 100
+    # Synthetic interval quotes explicitly have EUR denomination. Keep a
+    # separate case without proof, rather than implicitly authorizing values.
+    if kind in ("fixed", "stale", "dynamic"):
+        a["price_evidence"] = {"status": "confirmed", "currency": "EUR",
+                               "verified_price_ts": [r["ts"] for r in a["price"]],
+                               "cost_status": "confirmed"}
     return case
 
 
 def test_today_price_tile_does_not_promote_a_stale_plan_slot() -> None:
     cases = {kind: _price_snapshot(kind) for kind in ("stale", "fixed", "dynamic", "missing")}
     cases.update({lang: _price_snapshot("stale", lang) for lang in ("nl", "fr", "it")})
+    cases["dynamic_unverified"] = _price_snapshot("dynamic")
+    del cases["dynamic_unverified"]["states"][PLAN]["attributes"]["price_evidence"]
     for age in (3600, 3601):
         case = cases[f"age_{age}"] = _price_snapshot("fixed")
         case["states"][PLAN]["attributes"]["ts"] = NOW - age
@@ -194,6 +203,7 @@ def test_today_price_tile_does_not_promote_a_stale_plan_slot() -> None:
     assert "fixed price" not in tiles["stale"]
     assert "€0.25/kWh" in tiles["fixed"] and "fixed price" in tiles["fixed"]
     assert "€0.12/kWh" in tiles["dynamic"]
+    assert "—" in tiles["dynamic_unverified"] and "/kWh" not in tiles["dynamic_unverified"]
     assert "—" in tiles["missing"] and "/kWh" not in tiles["missing"]
     assert tiles["age_3600"] == tiles["fixed"]
     assert tiles["age_3601"] == tiles["stale"]

@@ -21,6 +21,9 @@ def _case(feed: dict[str, Any], *, lang: str = "en", fixed: bool = False) -> dic
         "start": start, "end": start + 86400, "hours": 24, "ts": NOW, "now": NOW,
         "price": [{"ts": start + i * 3600, "v": 0.25 if fixed else None} for i in range(24)],
         "price_kind": "fixed" if fixed else None, "actions": [], "tariff_preview": feed,
+        "price_evidence": {"status": "confirmed", "currency": "EUR",
+                           "verified_price_ts": [start + i * 3600 for i in range(24)],
+                           "cost_status": "confirmed"} if fixed else None,
     }
     return {
         "states": {entity: {"state": "ok", "attributes": attributes}},

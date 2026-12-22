@@ -142,7 +142,7 @@ const P = win.DaikinReportsCardParts, M = P.model;
 const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.customCards, version: win.DaikinReportsCard.version,
   i18n: P.i18n, cases: {} };
 for (const [name, c] of Object.entries(D.cases)) {
-  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang } };
+  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang }, config:c.ha_config };
   const res = {};
   for (const tab of D.tabs) {
     const ui = Object.assign({ tab }, c.ui || {});

@@ -75,10 +75,15 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
     await p.evaluate(({base, pid, now}) => {
       const t = base.states[pid].attributes;
       t.estimates = {heat_kwh:21.3, cop:3.75, heating_cost:0, dhw_kwh:null};
+      // The deliberately injected estimate is confirmed synthetic EUR money.
+      // Keep genuine Today slot evidence instead of attesting historical rows.
+      t.price_evidence = {...t.price_evidence,status:"confirmed",currency:"EUR",cost_status:"confirmed"};
       t.weather_entity = "weather.test_one";
       t.t_out = t.price.map((r,i) => ({ts:r.ts,v:i===2?5:null,src:i===2?"measured":null}));
       const examplePv = {9:0.2,10:0.6,11:1.6,12:2.6,13:3.2,14:2.6,15:1.2,16:0.4};
       for (const [i,row] of t.outlook.price.entries()) row.v = 0.18 + (i % 7) * 0.025;
+      t.outlook.price_evidence = {status:"confirmed",currency:"EUR",cost_status:"unconfirmed",
+        current_status:"unconfirmed",verified_price_ts:t.outlook.price.map(r=>r.ts)};
       for (const [i,row] of t.outlook.solar.entries()) row.kw = examplePv[i] ?? 0;
       const ctl = Object.keys(base.entities).find(e => base.entities[e].translation_key === "control");
       base.states[ctl].state = "manual";
@@ -246,6 +251,8 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
       const estimate = {cop:6.15,heating_cost:1.57,heat_kwh:37.9};
       t.input_freshness = {pv:{status:"unavailable",reason:"forecast_scope_ambiguous"}};
       t.rolling={start:now,now,end:now+86400,price:hours(now,24),price_kind:"entity",price_now:.2547,
+        price_evidence:{status:"confirmed",currency:"EUR",current_status:"confirmed",
+          cost_status:"unconfirmed",verified_price_ts:[]},
         input_freshness:{pv:{status:"partial",cached_hours:0,updated_ts:now}},
         actions:[{kind:"dhw_reheat",start:now+71*60,end:now+131*60,moved:false}],
         t_out:hours(now,24).map(q=>({...q,v:8.4,src:"forecast"})),
@@ -258,6 +265,10 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
         const change = {...roll,price_kind:mode,price_now:mode==="entity"?.2547:null,
           heating_estimate_end:mode==="dynamic"?now+3*3600:mode==="fixed"?now+86400:null,
           estimates:values.length?estimate:{},price:roll.price.map((r,i)=>({...r,v:values[i]??null}))};
+        change.price_evidence = {status:"confirmed",currency:"EUR",
+          current_status:mode==="entity"?"confirmed":"unconfirmed",
+          cost_status:values.length?"confirmed":"unconfirmed",
+          verified_price_ts:change.price.filter(r=>Number.isFinite(r.v)).map(r=>r.ts)};
         el.hass={...el.hass,language:lang,states:{...el.hass.states,[pid]:{...old,last_updated:mode+lang,
           attributes:{...old.attributes,rolling:change}}}};
       };

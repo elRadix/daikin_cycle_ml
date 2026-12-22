@@ -885,6 +885,8 @@
         "title": "Energie",
         "description": "Automatisch gefunden (Energie-Dashboard, bekannte Integrationen, Modellcode):\n\n{found}\n\nÄndere nur, was falsch ist. Leer = automatisch.",
         "data": {
+          "fixed_import_currency": "Währung des festen Bezugstarifs (ISO-Code)",
+          "fixed_export_currency": "Währung des festen Einspeisetarifs (ISO-Code)",
           "energy_solar": "Solarertrag",
           "energy_import_price": "Bezugspreis",
           "energy_export_price": "Einspeisevergütung",
@@ -906,6 +908,8 @@
           "gas_price_kwh": "Gaspreis (je kWh)"
         },
         "data_description": {
+          "fixed_import_currency": "Geben Sie die tatsächliche Währung des angezeigten Tarifs ein, ohne Umrechnung. Leer behält eine bestehende Bestätigung.",
+          "fixed_export_currency": "Geben Sie die tatsächliche Währung des angezeigten Tarifs ein, ohne Umrechnung. Leer behält eine bestehende Bestätigung.",
           "energy_tank": "0 = aus dem Modellcode (zum Beispiel ETVX…S18 = 180 L).",
           "price_factor": "Dein Bezugspreis = Faktor x Preissensor + Aufschlag, für einen Spotpreis-Sensor ohne Steuern oder Aufschlag des Anbieters (zum Beispiel 1,19 für 19 % MwSt.). 1 = der Sensor ist bereits der Preis, den du zahlst. Bei einem festen Tarif nicht genutzt.",
           "price_adder": "Wird nach dem Faktor je kWh addiert: Netzentgelte, Steuern, Aufschlag des Anbieters, in der Währung des Sensors. 0 = nichts zu addieren.",
@@ -1065,6 +1069,8 @@
       }
     },
     "error": {
+      "invalid_fixed_currency": "Geben Sie den dreistelligen Währungscode ein (z. B. EUR).",
+      "fixed_source_changed": "Der Festtarif hat sich geändert. Öffnen Sie Energie erneut und bestätigen Sie die aktuelle Quelle.",
       "nco_invalid_path": "Wähle einen lokalen Dashboard-Pfad, z. B. /lovelace/0.",
       "nco_invalid_target": "Nutze ein Home-Assistant-Meldeziel, z. B. notify.my_phone.",
       "nco_invalid_admin": "Wähle einen aktiven Home-Assistant-Administrator.",

@@ -128,6 +128,11 @@
     const band = Array.isArray(house.band_k) ? house.band_k.map(M.num) : null;
     // A matching hour in an old timeline is still only a previous observation.
     const cur = stale ? null : tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
+    // A verified current scalar is not a forecast slot. The rolling snapshot
+    // carries it independently, and only while that same snapshot is fresh.
+    const roll = a.rolling;
+    const scalar = !stale && roll?.start === snapshotNow && roll.end - roll.start === 86400
+      && clockNow >= roll.start && clockNow - roll.start <= 1800 ? M.num(roll.price_now) : null;
     const auto = autoTariff(a.tariff_preview, now, stale, lang, ctx.timeZone);
     const sun = tl.solar.find((r) => now !== null && r.ts <= now && now < r.ts + 3600);
     const peak = tl.solar.filter((r) => r.kw !== null && (now === null || r.ts + 3600 > now)).sort((x, y) => y.kw - x.kw)[0];
@@ -167,9 +172,9 @@
     kpis.push(m.tabs.includes("water") ? { c: "water", k: waterLabel, v: tank || T.none,
       sub: !tank ? m.waterComfort?.reason || null : null } : saving);
     const detailsKpis = [
-      { c: "price", k: T.price_now, v: stale ? T.none : cur && cur.v !== null ? cash(cur.v) + "/kWh" : auto?.rate || T.none,
+      { c: "price", k: T.price_now, v: stale ? T.none : cur && cur.v !== null ? cash(cur.v) + "/kWh" : scalar !== null ? cash(scalar) + "/kWh" : auto?.rate || T.none,
         sub: stale ? td.price_stale : cur && cur.level ? T.levels[cur.level]
-          : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : auto?.label || td.no_price,
+          : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : scalar !== null ? td.price_rate : auto?.label || td.no_price,
         level: cur && cur.level },
     ];
     if (m.tabs.includes("water")) detailsKpis.push(saving);
@@ -182,6 +187,7 @@
       cost: p.cost, saving: p.cost === null || Math.abs(p.cost) < 0.005 ? null : p.cost > 0 ? cash(p.cost) : "+" + cash(-p.cost) }));
     const tlOpen = !!(ctx.ui && ctx.ui.tl);
     return { hero, scheduled, decision, kpis, detailsKpis, detailLabel, live, nextBlock, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
+      scalarExpiry: scalar !== null ? roll.start + 1800 : null,
       selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
       alt: tl.priceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.priceMin), hi: cash(tl.priceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };

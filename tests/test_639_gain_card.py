@@ -69,7 +69,7 @@ async def test_gain_per_blueprint_in_the_control_tab(hass: HomeAssistant) -> Non
     assert bps["automation.mild_guard"]["reason_verdict"] == "first_48h"           # the guard just started
     assert bps["automation.comfort_trim"]["reason_verdict"] != "first_48h"
     tot = sav["attributes"]["controllers"]["automation.comfort_trim"]["total"]
-    assert tot["days_judged"] > 0 and tot["kwh_delta"] is not None and tot["cost_delta"] is not None
+    assert tot["days_judged"] > 0 and tot["kwh_delta"] is not None and tot["cost_delta"] is None  # fixed rate has no confirmed denomination
     cases = {lang: _case(lang, ctl, sav) for lang in LANGS}
     cases["no_ledger"] = _case("en", ctl, None)
     out = _run(cases)
@@ -79,7 +79,8 @@ async def test_gain_per_blueprint_in_the_control_tab(hass: HomeAssistant) -> Non
     en = _text(html["en"])
     word = "saved" if tot["kwh_delta"] >= 0 else "more used"
     k = f"{abs(tot['kwh_delta']):.1f}".rstrip("0").rstrip(".")
-    assert f"Since 28 Nov: {k} kWh {word} (€" in en or f"Since Nov 28: {k} kWh {word} (€" in en, en
+    assert f"Since 28 Nov: {k} kWh {word}" in en or f"Since Nov 28: {k} kWh {word}" in en, en
+    assert f"{k} kWh {word} (€" not in en
     assert f"over {tot['days_judged']} days judged" in en
     assert "Gain: measured after the first 48 h of control." in en
     assert 'data-gain="automation.comfort_trim"' in html["en"] and 'data-gain="automation.mild_guard"' in html["en"]
@@ -87,6 +88,18 @@ async def test_gain_per_blueprint_in_the_control_tab(hass: HomeAssistant) -> Non
     assert "Winst: gemeten na de eerste 48 u regeling." in _text(html["nl"])
     assert "Depuis le 28 nov." in _text(html["fr"]) and "jours évalués" in _text(html["fr"])
     assert "Dal 28 nov" in _text(html["it"]) and "giorni valutati" in _text(html["it"])
+    # Synthetic period contract: a proven cost has its own currency.
+    verified = json.loads(json.dumps(sav))
+    p = verified["attributes"]["controllers"]["automation.comfort_trim"]["total"]
+    p.update(cost_delta=0.25, currency="EUR", cost_days=1)
+    euro = _case("en", ctl, verified)
+    euro["hass_config"] = {"currency": "EUR"}
+    gbp = {**euro, "hass_config": {"currency": "GBP"}}
+    cases2 = _run({"match": euro, "mismatch": gbp})["cases"]
+    assert "€0.25" in _text(cases2["match"]["html"]["control"])
+    mismatch = _text(cases2["mismatch"]["html"]["control"])
+    assert f"{k} kWh {word}" in mismatch and "£0.25" not in mismatch and "€0.25" not in mismatch
+
     # no savings sensor: the guard still waits, the trim shows nothing
     no = _text(html["no_ledger"])
     assert 'data-gain="automation.comfort_trim"' not in html["no_ledger"] and "first 48 h of control" in no

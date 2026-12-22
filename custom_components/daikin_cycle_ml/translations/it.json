@@ -885,6 +885,8 @@
         "title": "Energia",
         "description": "Trovato automaticamente (dashboard Energia, integrazioni note, il codice del modello):\n\n{found}\n\nCambia solo ciò che è sbagliato. Vuoto = automatico.",
         "data": {
+          "fixed_import_currency": "Valuta tariffa fissa di acquisto (codice ISO)",
+          "fixed_export_currency": "Valuta tariffa fissa di immissione (codice ISO)",
           "energy_solar": "Produzione fotovoltaica",
           "energy_import_price": "Prezzo di prelievo",
           "energy_export_price": "Prezzo di immissione",
@@ -906,6 +908,8 @@
           "gas_price_kwh": "Prezzo del gas (per kWh)"
         },
         "data_description": {
+          "fixed_import_currency": "Inserire la valuta effettiva della tariffa visualizzata, senza conversione. Vuoto mantiene una conferma esistente.",
+          "fixed_export_currency": "Inserire la valuta effettiva della tariffa visualizzata, senza conversione. Vuoto mantiene una conferma esistente.",
           "energy_tank": "0 = dal codice del modello (per esempio ETVX…S18 = 180 L).",
           "price_factor": "Il tuo prezzo di prelievo = fattore x il sensore di prezzo + maggiorazione, per un sensore di prezzo spot senza tasse né ricarico del fornitore (per esempio 1,10 per il 10 % di IVA). 1 = il sensore è già il prezzo che paghi. Non usato con una tariffa fissa.",
           "price_adder": "Aggiunta per kWh dopo il fattore: oneri di rete, tasse, ricarico del fornitore, nella valuta del sensore. 0 = niente da aggiungere.",
@@ -1065,6 +1069,8 @@
       }
     },
     "error": {
+      "invalid_fixed_currency": "Inserire il codice valuta a tre lettere (ad esempio EUR).",
+      "fixed_source_changed": "La tariffa fissa è cambiata. Riaprire Energia e confermare la fonte corrente.",
       "nco_invalid_path": "Scegli un percorso locale, per esempio /lovelace/0.",
       "nco_invalid_target": "Usa un destinatario Home Assistant, per esempio notify.my_phone.",
       "nco_invalid_admin": "Scegli un amministratore Home Assistant attivo.",

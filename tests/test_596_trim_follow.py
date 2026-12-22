@@ -161,6 +161,8 @@ async def test_trim_falls_back_to_the_room_rule(hass: HomeAssistant, tmp_path: P
 
 @HASS
 async def test_follow_input_off_keeps_the_room_rule(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    # Keep HA clock off the blueprint /2-minute scheduled trigger while mounting the test.
+    freezer.move_to("2026-01-15T12:01:15+00:00")
     hass.states.async_set(OFFSET, "0")
     hass.states.async_set(ADV, "-2")
     freezer.tick(7200)

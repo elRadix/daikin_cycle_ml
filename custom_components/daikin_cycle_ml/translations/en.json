@@ -885,6 +885,8 @@
         "title": "Energy",
         "description": "Found automatically (Energy dashboard, known integrations, the model code):\n\n{found}\n\nChange only what is wrong. Empty = automatic.",
         "data": {
+          "fixed_import_currency": "Fixed import rate currency (ISO code)",
+          "fixed_export_currency": "Fixed feed-in rate currency (ISO code)",
           "energy_solar": "Solar production",
           "energy_import_price": "Import price",
           "energy_export_price": "Feed-in price",
@@ -906,6 +908,8 @@
           "gas_price_kwh": "Gas price (per kWh)"
         },
         "data_description": {
+          "fixed_import_currency": "Enter the actual three-letter currency code of the shown rate, not a conversion. Empty keeps an existing confirmation.",
+          "fixed_export_currency": "Enter the actual three-letter currency code of the shown rate, not a conversion. Empty keeps an existing confirmation.",
           "energy_tank": "0 = from the model code (for example ETVX…S18 = 180 L).",
           "price_factor": "Your import price = factor x the price sensor + adder, for a spot price sensor without taxes or supplier mark-up (for example 1.06 for 6 % VAT). 1 = the sensor is already the price you pay. Not used for a fixed tariff.",
           "price_adder": "Added per kWh after the factor: network costs, taxes, the supplier's mark-up, in the sensor's currency. 0 = nothing to add.",
@@ -1065,6 +1069,8 @@
       }
     },
     "error": {
+      "invalid_fixed_currency": "Enter the actual three-letter currency code (for example EUR).",
+      "fixed_source_changed": "The selected fixed rate changed. Reopen Energy and confirm the current source.",
       "nco_invalid_path": "Choose a local dashboard path, for example /lovelace/0.",
       "nco_invalid_target": "Use a Home Assistant notify target, for example notify.my_phone.",
       "nco_invalid_admin": "Choose an active Home Assistant administrator.",

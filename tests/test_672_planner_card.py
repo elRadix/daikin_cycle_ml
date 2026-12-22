@@ -44,12 +44,12 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
     t = card._text(html)
     assert "Advice only" in t and "updated 12:00" in t and "not updated" not in t       # fresh plan
     assert "Next recommendation · 13:00–14:00 Hot water at 13:00 instead of 19:00" in t
-    assert "saves €0.29 · modelled" in t and "No effect on the room" in t
+    assert "saves €0.21 · modelled" in t and "No effect on the room" in t
     assert "Room 20.4 °C Room target 20.5 °C plan 20.0–21.5 °C" in t                      # room_c + band from the plan
-    assert "Saving today €0.41 modelled" in t and "Price now €0.27/kWh cheap" in t
+    assert "Saving today €0.36 modelled" in t and "Price now €0.17/kWh cheap" in t
     assert "Solar now — peak 3.0 kW at 13:00" in t                                       # no forecast for the hour itself
-    assert "Cheapest ahead: 12:00–16:00 · €0.27/kWh" in t and "Dearest ahead: 17:00–21:00 · €0.41/kWh" in t
-    assert 'class="pc"' in html and 'aria-label="Price per hour today from €0.27 to €0.41 per kWh' in html
+    assert "Cheapest ahead: 12:00–16:00 · €0.17/kWh" in t and "Dearest ahead: 17:00–21:00 · €0.31/kWh" in t
+    assert 'class="pc"' in html and 'aria-label="Price per hour today from €0.17 to €0.31 per kWh' in html
     assert "Upcoming actions Open plan 15:00–16:00 Pre-heat 19:00–21:00 Coast" in t
     assert '<details class="tlx">' in html and 'data-act="tl"' in html                # details are opt-in
     assert "Electricity cost Measured €1.95 At the usual hours €2.63" in t and 'class="cb"' in html
@@ -72,6 +72,8 @@ async def test_today_edge_cases(hass: HomeAssistant, monkeypatch: pytest.MonkeyP
     fixed = _copy(base)
     fa = fixed["states"][pid]["attributes"]
     fa["price_kind"] = "fixed"
+    fa["price_evidence"] = {"status": "confirmed", "currency": "EUR",
+        "verified_price_ts": [row["ts"] for row in fa["price"]], "cost_status": "confirmed"}
     fa["price"] = [dict(p, v=0.25, level=None) for p in fa["price"]]
     fa["actions"], fa["next"] = [], None
     variable = _copy(neg)
@@ -126,7 +128,7 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert i1 < i2 < i3                                                          # time order
     assert "Why: Heating the tank earlier costs less" in p and "Room may rise up to +1.0 °C (21.5 °C)" in p
     assert "Room may drop up to −0.5 °C (20.0 °C)" in p and "the room may rise up to 1.0 °C above your setpoint" in p
-    assert "Details Price €0.27/kWh · cheap Outside 6.0 °C · forecast Sun 3.0 kW · forecast" in p and "Usual time 19:00" in p and "Basis modelled" in p
+    assert "Details Price €0.17/kWh · cheap Outside 6.0 °C · forecast Sun 3.0 kW · forecast" in p and "Usual time 19:00" in p and "Basis modelled" in p
     assert "Forecast context" in p and "Expensive 17:00–21:00" in p
     assert p.count("Viewing this card does not apply the plan.") == 1
     s = card._text(out["cases"]["en"]["html"]["savings"])
@@ -134,8 +136,8 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert "Heat pump electricity 46.5 kWh" in s
     assert "Difference: €0.68 less than at the usual hours" in s
     assert "Measured €10.95 · Usual hours €11.62" in s and "a comparison, not a measurement" in s
-    assert "Modelled opportunities today" in s and "Pre-heat and coast Estimated to cost €0.12 less." in s
-    assert "Hot water moves Estimated to cost €0.29 less." in s
+    assert "Modelled opportunities today" in s and "Pre-heat and coast Estimated to cost €0.15 less." in s
+    assert "Hot water moves Estimated to cost €0.21 less." in s
     assert "not added to the measured cost" in s and "Water Temperature Comfort Trim" in s
     assert 'data-sp="week"' in out["cases"]["en"]["html"]["savings"]
     for lang, words in (("nl", ("Waarom:", "Gemeten stroomkosten", "Berekende kansen vandaag")),
@@ -165,7 +167,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       if (fixed) {
         const st = Object.keys(B.entities).find((key) => B.entities[key].translation_key === 'plan');
         const a = B.states[st].attributes;
-        a.price_kind = "fixed"; a.price = a.price.map((r) => ({...r, v: .25, level: null}));
+        a.price_kind = "fixed"; a.price_evidence = {status:"confirmed",currency:"EUR",verified_price_ts:a.price.map(r=>r.ts),cost_status:"confirmed"}; a.price = a.price.map((r) => ({...r, v: .25, level: null}));
         a.actions = []; a.next = null; a.saving_cost = 0;
       }
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));

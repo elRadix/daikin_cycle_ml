@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from . import (
     onecta_heating,
     plan_input_watch,
+    plan_tariff_evidence,
     planner_coast_tracker,
     pv_forecast_cache,
     tariff_preview,
@@ -325,6 +326,10 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             measured.setdefault(h, o)
     weather = coordinator._weather_aligned(now, for_planning=True)   # pylint: disable=protected-access
     wrows = weather.get("rows") or []
+    original_prices = dict((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {})
+    original_source = price_source(coordinator)
+    import_quote = plan_tariff_evidence.snapshot(hass, (original_source or {}).get("entity"))
+    export_quote = plan_tariff_evidence.snapshot(hass, (original_prices.get("export_price") or {}).get("entity"))
     pr, kind = await prices(hass, coordinator, hours[0])
     room, target = _room(hass, coordinator)
     fit = getattr(coordinator, "_heat_loss", None) or {}
@@ -434,6 +439,48 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     rolling["input_freshness"] = res.get("input_freshness")
     if pv.status is not None:
         rolling["input_freshness"] = {**res["input_freshness"], "pv": pv.rolling_status(rolling["solar"], now)}
+    lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
+    current = lines.get("import_price") or {}
+    feed = lines.get("export_price") or {}
+    export_status = None
+    if inp["export_price"] is not None:
+        export_status = "unconfirmed"
+        if feed != original_prices.get("export_price"):
+            export_status = "source_changed"
+        elif "number" in feed:
+            exp = feed.get("price_evidence") or {}
+            if (exp.get("status") == "confirmed" and exp.get("currency") == hass.config.currency
+                    and exp.get("unit") == f"{hass.config.currency}/kWh"
+                    and isinstance(exp.get("confirmed_ts"), (int, float))
+                    and not isinstance(exp["confirmed_ts"], bool)
+                    and 0 < exp["confirmed_ts"] <= now
+                    and inp["export_price"] == feed.get("number")):
+                export_status = "confirmed"
+        elif export_quote is not None and plan_tariff_evidence.unchanged(hass, export_quote):
+            if export_quote.currency == hass.config.currency and inp["export_price"] == _num(export_quote.state.state):
+                export_status = "confirmed"
+    if kind == "fixed":
+        proof = dict(current.get("price_evidence") or {"status": "unconfirmed"})
+        # The plan was built across awaits. Never attest a different rate.
+        if not pr or pr[0][1] != current.get("number") or current != original_prices.get("import_price"):
+            proof = {"status": "source_changed"}
+        rate = pr[0][1] if pr else None
+        # The scalar is a quote from the confirmed source now; it is not
+        # a whole observation for the partially elapsed hour.
+        res["price_now"] = rolling["price_now"] = rate
+        for view in (res, rolling, res["outlook"]):
+            view["price_evidence"] = plan_tariff_evidence.fixed_evidence(
+                proof, hass.config.currency, rate, view, now, export_status)
+    elif kind in ("entity", "dynamic"):
+        for view in (res, rolling, res["outlook"]):
+            if (import_quote is not None and original_source is not None
+                    and original_source == price_source(coordinator)
+                    and plan_tariff_evidence.unchanged(hass, import_quote)):
+                view["price_evidence"] = plan_tariff_evidence.evidence(
+                    import_quote, original_source, hass.config.currency, pr, view, now, export_status)
+            else:
+                view["price_evidence"] = {"status": "unconfirmed", "verified_price_ts": [],
+                                          "cost_status": "unconfirmed", "current_status": "unconfirmed"}
     res["rolling"] = rolling
     res["ts"] = now
     coordinator.day_plan = res

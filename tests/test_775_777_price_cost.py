@@ -11,6 +11,8 @@ import pytest
 from custom_components.daikin_cycle_ml import control_ledger, energy_statistics as es, price_cost_tracker as tracker
 from custom_components.daikin_cycle_ml.engine import day_plan, price_cost
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
+from custom_components.daikin_cycle_ml import fixed_tariff
+from tests.test_1489_avoided_cost_retry import _audited_history, _event, _registered_price
 
 H = 3600
 
@@ -53,12 +55,16 @@ async def test_real_daily_and_cumulative_ledgers_recover_without_double_count(
     await db.async_open()
     try:
         await db.async_initialize()
-        c=SimpleNamespace(db=db, energy_setup={"lines":{"import_price":{"entity":"sensor.price"}}}, options={})
+        hass.config.currency = "EUR"
+        ent = _registered_price(hass)
+        c=SimpleNamespace(db=db, energy_setup={"lines":{"import_price":{"entity":ent.entity_id}}}, options={})
         monkeypatch.setattr(es,"meters",lambda *_: {"heat_pump":"sensor.hp","solar":[],"export":[]})
         empty={}
         full={"sensor.hp":{start+i*H:float((i<12)==(pattern=="first")) for i in range(24)}}
         by_day={day:{"all":{"data":{"el_kwh":12,"th_kwh":36}}}}
         point=[(start,.25)] if pattern=="flat" else [(start,.10),(start+12*H,.50)]
+        events = [_event(start+i*H, .25 if pattern=="flat" else .10 if i<12 else .50) for i in range(24)]
+        _audited_history(hass, monkeypatch, events)
         hourly=AsyncMock(side_effect=[empty,full])
         monkeypatch.setattr(es,"_hourly",hourly)
         monkeypatch.setattr(control_ledger,"_points",AsyncMock(return_value=point))
@@ -70,6 +76,7 @@ async def test_real_daily_and_cumulative_ledgers_recover_without_double_count(
                 assert total["days_heat_cost"]==0
             else:
                 assert daily["yesterday"]["cost"]==pytest.approx(cost)
+                assert daily["yesterday"]["currency"] == "EUR"
                 assert total["heat_cost"]==pytest.approx(cost)
                 assert total["days_heat_cost"]==1
         assert hourly.await_count==2
@@ -122,7 +129,11 @@ async def test_daily_tariff_keeps_partial_cost_during_a_worse_recorder_read(hass
     await db.async_open()
     try:
         await db.async_initialize()
-        c = SimpleNamespace(db=db, energy_setup={"lines":{"import_price":{"number":.25}}}, options={})
+        hass.config.currency = "EUR"
+        selected = {"source_type":"ha_energy_fixed", "statistic_id":"sensor.grid_import", "number":.25}
+        record = fixed_tariff.confirmation(selected, "EUR", start-H)
+        c = SimpleNamespace(db=db, energy_setup={"lines":{"import_price":{"number":.25,
+            "price_evidence": fixed_tariff.evidence(selected, record, "EUR")}}}, options={})
         monkeypatch.setattr(es, "meters", lambda *_: {"heat_pump":"sensor.hp","solar":[],"export":[]})
         partial = {"sensor.hp": {start+i*H: 1.0 for i in range(20)}}
         complete = {"sensor.hp": {start+i*H: 1.0 for i in range(24)}}
@@ -131,7 +142,7 @@ async def test_daily_tariff_keeps_partial_cost_during_a_worse_recorder_read(hass
         async def refresh():
             return (await tracker.async_update(hass, c, final=[day], by_day={}, tz=dt.UTC))["yesterday"]
         first = await refresh()
-        assert first["reason"] == "partial" and first["cost"] == 5
+        assert first["reason"] == "partial" and first["cost"] == 5 and first["currency"] == "EUR"
         assert await refresh() == first  # transient outage must not erase measured cost
         recovered = await refresh()
         assert recovered["reason"] == "flat_price" and recovered["cost"] == 6

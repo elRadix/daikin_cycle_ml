@@ -101,6 +101,14 @@ async def day_prices(hass: HomeAssistant, src: Mapping[str, Any] | None, days: S
     return {d: tariff(src, mean_over(pts, *_bounds(d, tz), complete=True)) if pts else None for d in days}
 
 
+def _currency_aggregate(rows: Sequence[Mapping[str, Any]], currency: str) -> dict[str, Any]:
+    """KWh includes all judged rows; money only includes proven matching rows."""
+    known = [row for row in rows if row.get("currency") == currency and row.get("cost_delta") is not None]
+    projected = [row if row in known else {**row, "cost_delta": None} for row in rows]
+    return {**cs.aggregate(projected), "currency": currency, "cost_days": len(known),
+            "days_unpriced_currency": sum(row.get("cost_delta") is not None for row in rows) - len(known)}
+
+
 async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, final: Sequence[str],
                        by_day: Mapping[str, Mapping[str, Mapping[str, Any]]],
                        blocks: Mapping[str, Mapping[str, Any]], controllers: Mapping[str, Mapping[str, Any]],
@@ -111,17 +119,37 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
     have = await store.days(conn)
     recent = (dt.date.fromisoformat(today) - dt.timedelta(days=RECOMPUTE_DAYS)).isoformat()
     todo = [d for d in final if d >= recent or d not in have] if controllers else []
+    from . import energy_statistics as es  # pylint: disable=import-outside-toplevel
+    from .price_cost_tracker import _confirmed_fixed_currency, _fixed_evidence  # pylint: disable=import-outside-toplevel
     src = price_source(coordinator)
+    currency, zone = hass.config.currency, hass.config.time_zone
+    evidence = _fixed_evidence(coordinator)
+    scopes: dict[str, Mapping[str, Any]] = {}
+    if src is not None and src["kind"] == "entity" and not (src.get("formula") or {}).get("b"):
+        scopes = {d: scope for d in todo if (scope := es._avoidance_scope(hass, src, d, tz)) is not None}
     prices = await day_prices(hass, src, todo, tz)
+    audited = await es._verified_retry_prices(hass, src, scopes) if src is not None and scopes else {}
+    prior = {(r["day"], r["controller"]): r
+             for r in await store.fetch(conn, todo[0], todo[-1])} if todo else {}
     rows: list[dict[str, Any]] = []
     for day in todo:
         modes = by_day[day]
         price = prices[day]
+        stable = (price_source(coordinator) == src and hass.config.currency == currency
+                  and hass.config.time_zone == zone and _fixed_evidence(coordinator) == evidence)
+        proven = (_confirmed_fixed_currency(evidence, currency, _bounds(day, tz)[0])
+                  if stable and src is not None and src["kind"] == "fixed" else None)
+        if (stable and src is not None and day in scopes and audited.get(day) is not None
+                and audited[day] == price and es._avoidance_scope(hass, src, day, tz) == scopes[day]):
+            proven = currency
         for r in cs.day_rows(day, controllers, block=blocks.get(day),
                              heating=(modes.get("heating") or {}).get("data"),
                              t_out=de.t_out_of((modes.get(pr.ALL) or {}).get("data") or {}),
                              price=price, now=now, tz=tz):
-            rows.append({**r, "confidence": "low", "price": price})
+            previous = prior.get((day, r["controller"])) or {}
+            if previous.get("currency") and previous.get("currency") != proven:
+                continue
+            rows.append({**r, "confidence": "low", "price": price, "currency": proven})
     await store.upsert(conn, rows)
     ledger = await store.fetch(conn, "0000-00-00", today)
     last = final[-1] if final else today
@@ -132,8 +160,8 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
                                  "first_day": mine[0]["day"], "last_day": mine[-1]["day"]}
         for ptype in PERIODS:
             lo, hi = pr.period_bounds(ptype, pr.period_key(ptype, last, ssm), ssm)
-            entry[ptype] = cs.aggregate([r for r in mine if lo <= r["day"] <= hi])
-        entry["total"] = cs.aggregate(mine)
+            entry[ptype] = _currency_aggregate([r for r in mine if lo <= r["day"] <= hi], hass.config.currency)
+        entry["total"] = _currency_aggregate(mine, hass.config.currency)
         out[name] = entry
     result: dict[str, Any] = {"controllers": out, "price": src, "rows_written": len(rows)}
     # Separate rolling study. Never add external results to blueprint totals.

@@ -16,6 +16,7 @@ without shifting.
 from __future__ import annotations
 
 import datetime as dt
+import math
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
@@ -74,10 +75,99 @@ def shifted_days(coordinator: Any, tz: dt.tzinfo) -> set[str]:
             for a in c.get("actions") or [] if a.get("kind") in ("hold", "step") and a.get("ts")}
 
 
+def _fixed_evidence(coordinator: Any) -> dict[str, Any]:
+    line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("import_price") or {})
+    evidence = line.get("price_evidence")
+    return dict(evidence) if isinstance(evidence, Mapping) else {}
+
+
+def _confirmed_fixed_currency(evidence: Mapping[str, Any], currency: str, lo: float) -> str | None:
+    confirmed = evidence.get("confirmed_ts")
+    if (evidence.get("status") == "confirmed" and evidence.get("currency") == currency
+            and evidence.get("unit") == f"{currency}/kWh"
+            and isinstance(confirmed, (int, float)) and not isinstance(confirmed, bool)
+            and math.isfinite(confirmed) and confirmed <= lo):
+        return currency
+    return None
+
+
+def _published_day(row: Mapping[str, Any], currency: str) -> dict[str, Any]:
+    """Do not retrofit HA's present currency onto an old numeric ledger row."""
+    out = dict(row)
+    if row.get("currency") != currency:
+        for key in ("cost", "price_paid", "price_mean", "eur_per_kwh_heat", "normal_cost", "saved"):
+            out.pop(key, None)
+        out["currency_status"] = "unverified" if not row.get("currency") else "currency_mismatch"
+    return out
+
+
+def _published_period(items: Sequence[Mapping[str, Any]], currency: str) -> dict[str, Any]:
+    known = [row for row in items if row.get("currency") == currency and row.get("cost") is not None]
+    result = pc.aggregate(known)
+    missing = sum(row.get("cost") is not None and row.get("currency") != currency for row in items)
+    return {**result, "cost": result["cost"] if known else None, "currency": currency,
+            "days_unpriced_currency": missing}
+
+async def _verified_day_currencies(
+    hass: HomeAssistant, src: Mapping[str, Any], days: Sequence[str], tz: dt.tzinfo,
+    priced: Mapping[float, float | None],
+) -> dict[str, str]:
+    """Accept an exact declared quote history, never today's unit alone."""
+    if "recorder" not in hass.config.components or (src.get("formula") or {}).get("b"):
+        return {}
+    scopes = {d: scope for d in days if (scope := es._avoidance_scope(hass, src, d, tz)) is not None}
+    if not scopes:
+        return {}
+    from homeassistant.components.recorder.history import get_significant_states
+    from homeassistant.helpers.recorder import get_instance
+
+    entity = src["entity"]
+    start = min(s["bounds"][0] for s in scopes.values())
+    end = max(s["bounds"][1] for s in scopes.values())
+
+    def read() -> dict[str, str]:
+        observed = get_significant_states(
+            hass, dt.datetime.fromtimestamp(start, dt.UTC) - dt.timedelta(microseconds=1),
+            dt.datetime.fromtimestamp(end, dt.UTC), entity_ids=[entity],
+            include_start_time_state=False, significant_changes_only=False,
+        ).get(entity, [])
+        out: dict[str, str] = {}
+        for day, scope in scopes.items():
+            lo, hi = scope["bounds"]
+            samples = [state for state in observed
+                       if not isinstance(state, dict) and lo <= state.last_updated.timestamp() < hi]
+            if not samples or any(isinstance(state, dict) for state in observed):
+                continue
+            if any(state.attributes.get("unit_of_measurement") != scope["unit"] for state in samples):
+                continue
+            observations = [es._declared_quotes(scope["platform"], state.state, state.attributes) for state in samples]
+            if any(quotes is None for quotes in observations):
+                continue
+            quotes = {quote for observation in observations if observation is not None for quote in observation}
+            hours = [(h, p) for h, p in priced.items() if lo <= h < hi and p is not None]
+            matches = []
+            for h, p in hours:
+                quoted = cl.tariff(src, es._mean_declared_quotes(quotes, h, h + H))
+                matches.append(quoted is not None and h + H <= hi and math.isclose(quoted, p, abs_tol=1e-8))
+            if matches and all(matches):
+                out[day] = scope["currency"]
+        return out
+
+    try:
+        verified = await get_instance(hass).async_add_executor_job(read)
+    except Exception:
+        return {}
+    return {d: currency for d, currency in verified.items()
+            if es._avoidance_scope(hass, src, d, tz) == scopes[d]}
+
+
 async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence[str],
                        by_day: Mapping[str, Mapping[str, Mapping[str, Any]]], tz: dt.tzinfo,
                        exclude: Collection[str] = ()) -> dict[str, Any]:
     src = cl.price_source(coordinator)
+    currency = hass.config.currency
+    evidence = _fixed_evidence(coordinator)
+    zone = hass.config.time_zone
     meter = es.meters(hass, coordinator)["heat_pump"]
     if src is None or not isinstance(meter, str):
         out: dict[str, Any] = {"reason": "no_price" if src is None else "no_meter"}
@@ -94,6 +184,7 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         hp = (await es._hourly(hass, [meter], start, end)).get(meter) or {}   # pylint: disable=protected-access
         hours = sorted(h for h in hp if h >= _start(todo[0], tz))
         prices = await _hour_prices(hass, src, _start(todo[0], tz), hours)
+        verified = await _verified_day_currencies(hass, src, todo, tz, prices) if src["kind"] == "entity" else {}
         for d in todo:
             lo, hi = _start(d, tz), _start(_shift(d, 1), tz)
             before = [_shift(d, -k) for k in range(pc.PROFILE_DAYS, 0, -1)]
@@ -102,7 +193,18 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
             heat = (((by_day.get(d) or {}).get(pr.ALL) or {}).get("data") or {}).get("th_kwh")
             item = pc.day_item(d, rows, heat_kwh=heat, usual=usual, fixed=src["kind"] == "fixed",
                                expected_hours=round((hi - lo) / H))
-            if item["priced_hours"] >= days.get(d, {}).get("priced_hours", 0):
+            known = (_confirmed_fixed_currency(evidence, currency, lo) if src["kind"] == "fixed"
+                     else verified.get(d))
+            if (known == currency and cl.price_source(coordinator) == src
+                    and _fixed_evidence(coordinator) == evidence and hass.config.currency == currency
+                    and hass.config.time_zone == zone and item.get("cost") is not None):
+                item["currency"] = known
+            prior = days.get(d, {})
+            # Never replace an already denominated partial period with an
+            # unverified or differently denominated recalculation.
+            if prior.get("currency") and prior.get("currency") != item.get("currency"):
+                continue
+            if item["priced_hours"] >= prior.get("priced_hours", 0):
                 days[d] = item
         days = dict(sorted(days.items())[-KEEP_DAYS:])
         await coordinator.db.async_set_model_state(STATE_KEY, {"v": pc.COST_VERSION, "days": days})
@@ -113,9 +215,10 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         for ptype in PERIODS:
             key = pr.period_key(ptype, last, ssm)
             lo_d, hi_d = pr.period_bounds(ptype, key, ssm)
-            periods[ptype] = {"key": key, **pc.aggregate(v for d, v in days.items() if lo_d <= d <= hi_d)}
-    out = {"reason": None, "price": src, "yesterday": days.get(last) if last else None, "periods": periods,
-           "days": [days[d] for d in sorted(days)[-RECENT_DAYS:]]}
+            periods[ptype] = {"key": key, **_published_period([v for d, v in days.items() if lo_d <= d <= hi_d], hass.config.currency)}
+    out = {"reason": None, "price": src, "currency": hass.config.currency, "currency_status": "confirmed",
+           "yesterday": _published_day(days[last], hass.config.currency) if last in days else None, "periods": periods,
+           "days": [_published_day(days[d], hass.config.currency) for d in sorted(days)[-RECENT_DAYS:]]}
     coordinator.price_cost = out
     return out
 
