@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Observation days are no longer lost. The 14 days and the shadow score stay when you change a target, limit, mode or controller, or when measurements pause for more than a day. DCM now records them for every control function, also when it is off or has no connection yet. Existing counts are kept. Only a different heat pump or main sensor starts again (#1537).
 - **Room start/stop** works on heat pumps without a Daikin room thermostat, with any room sensor. Connect heating on/off through Onecta, P1/P2 or both under **Configure → Main and backup controller** and choose which one is used first. ESPAltherma has to confirm each stop. The function can follow your own room setpoint, and says there is no usable control instead of reporting several (#1535).
 - A stop by Room start/stop now also ends at the frost limit, when the room or outdoor sensor fails and after a hot-water run. It could stay active in all three cases (#1535).
 - Hot-water learning gets its lost days back. The first import missed the tank readings of a combined ESPAltherma sensor and stored days of normal use as one constant temperature, which counted as "away". Existing installs are repaired once, about a minute after startup, as far back as Home Assistant's history goes (#1530).

@@ -38,10 +38,11 @@ the card has no confirmed route to show.
    Onecta. [See the offline comparison](roadmap/NC_COMMISSIONING.md#can-espaltherma-verify-the-onecta-offset).
    A supported ESPAltherma v2 RAM target has its own independent checks.
 3. **Have the 14 days started?** Look for a start date and a last valid
-   observation. The first valid heating observation on a verified route
-   starts the counter. Importing 1.5.3 settings or opening this page
-   starts no timer. A missing progress report does not establish a start
-   date. A scope change or gap over 24 hours starts a new window.
+   observation. The first valid measurement starts the counter of every
+   function, also when it is off or has no connection yet. Days stay when
+   you change a target, limit, mode or controller, and after a pause. Time
+   without valid measurements is not added. Only a different heat pump or
+   main sensor starts again.
    A completed window still needs a scored outcome, a backtest, current
    checks and permission. Building heating days and finalized history
    are separate.
@@ -332,9 +333,9 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
    adjustment limits and cooldown. Start with **Advise**. No blueprint or EMHASS
    installation is required.
 2. Check the room sensor, published heat-loss model and backtest. Allow at least
-   14 days of observations on the same settings and main zone. DCM checks whether
-   a room deviation persists 30–60 minutes later. A gap over one day restarts
-   the observation period.
+   14 days of observations on the same heat pump. DCM checks whether a room
+   deviation persists 30–60 minutes later. Changed settings and pauses keep the
+   days that were already recorded.
 3. Pair one supported control route with independent feedback. Set up a
    [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) for signed device reports.
    Stock HA entities alone cannot meet this requirement. Leave other controllers

@@ -286,7 +286,7 @@ async def test_tank_grid_and_readiness_input(hass, monkeypatch):
     monkeypatch.setattr(admission,"readiness",validate)
     runtime = NS(hass=hass,live=NS(routes={HOT:selected}),tracker=NS(coordinator=s.coordinator))
     with pytest.raises(Blocked,match="no_authority"):
-        await admission.qualify(NS(name=HOT,runtime=runtime,cycle=s.cycle),NS(conditions=verified),{})
+        await admission.qualify(NS(name=HOT,runtime=runtime,cycle=s.cycle),NS(conditions=verified),{},{})
 
 
 def test_solver_step_default_is_limited_to_numeric_targets():

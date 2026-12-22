@@ -23,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background
+from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation
 from .native_live import Live, Qualification
 from .native_notification_center import NotificationCenter
 from .native_coordination import water_pair, water_turn, water_priority
@@ -504,6 +504,8 @@ class NativeRuntime:
                         cycle.attributes["automation"].get("room_c"), result.get("forecast"),
                         result["decisions"][profiles.PRICE] in ("review_price_window", "no_opportunity")
                         and result["priority"] in ("keep_native", profiles.PRICE))
+            if self.current():
+                await native_observation.record(self, cycle, rows, status)
         except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error):
             state = "recovery"
         profiles.notice(self.hass, self.entry.entry_id, self.migration, state)

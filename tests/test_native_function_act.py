@@ -9,7 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.daikin_cycle_ml.native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
-from custom_components.daikin_cycle_ml.native_standalone import observe
+from custom_components.daikin_cycle_ml.native_observation import observe, source
 from tests.test_1086_live_provider import P12, V2, BUDGET, blueprint, call, pilot, real_reload  # noqa:F401
 from tests.test_1086_device_reports import wire
 from tests.test_1086_profiles import edit
@@ -160,7 +160,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                 for n in range(31):
                     ts = now - 15*86400 + n*43200
                     for stamp in (ts-1801,ts):
-                        await hass.async_add_executor_job(observe, runtime.journal, s.scope["binding"],
+                        await hass.async_add_executor_job(observe, runtime.journal, source(runtime, cycle),
                             stamp, stamp, 1, 0, True, "native.observation."+name + (".efficiency" if fixed else ""))
                 state = await scan()
         assert state == "awaiting_consent", (state,runtime.function_reviews)
