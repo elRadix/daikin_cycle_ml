@@ -99,7 +99,9 @@ async def test_frozen_heating_flow_warning_requires_more_than_the_old_cycle_labe
             _async_dispatch_alerts=AsyncMock(),
             _tick_buh_and_defrost=Mock(),
             _stopped_buh_loop=None,
+            _unpaired_ledger=None,
         )
+        coord._break_unpaired = lambda: DaikinCycleMLCoordinator._break_unpaired(coord)
         source = "sensor.foreign" if opts.get("foreign") else "sensor.selected"
         snap = DataSnapshot(
             attrs=attrs,

@@ -3095,6 +3095,36 @@ class CycleDB:
             async with aiosqlite.connect(self._path) as conn:
                 await write(conn)
 
+    async def async_commit_unpaired_energy(
+        self, key: str, expected: dict[str, Any] | None, value: dict[str, Any],
+    ) -> bool:
+        """CAS one complete day checkpoint using an isolated writer."""
+        if self._path == ":memory:":
+            return False
+        async with aiosqlite.connect(self._path, timeout=0.1) as conn:
+            try:
+                await conn.execute("BEGIN IMMEDIATE")
+                async with conn.execute(
+                    "SELECT value_json FROM model_state WHERE key=?", (key,)
+                ) as cur:
+                    row = await cur.fetchone()
+                old = json.loads(row[0]) if row else None
+                if old == value:
+                    await conn.rollback()
+                    return True  # successful write with uncertain acknowledgement
+                if old != expected or (row is not None and old is None):
+                    await conn.rollback()
+                    return False
+                await conn.execute(
+                    "INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                    (key, json.dumps(value, allow_nan=False), time.time()),
+                )
+                await conn.commit()
+                return True
+            except (Exception, asyncio.CancelledError):
+                await conn.rollback()
+                raise
+
     async def async_set_model_state(self, key: str, value: Any) -> None:
         # Native journal writes use a separate connection. A concurrent read
         # can make SQLite reject a write immediately instead of waiting for
