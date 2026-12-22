@@ -89,9 +89,11 @@ def test_meter_power_is_summed_each_tick_and_survives_a_restart():
     c = _bare()
     c.buh_power_sensor = OPTS["buh_power_sensor_entity"]
     meter = MagicMock(state="3000", attributes={"unit_of_measurement": "W"})
+    from datetime import UTC, datetime
+    meter.last_reported = datetime.fromtimestamp(1000, UTC)
     c.hass = MagicMock()
     c.hass.states.get = MagicMock(return_value=meter)
-    c._last_runtime_tick_ts = 1000.0
+    c._buh_meter_report_prev = c._last_runtime_tick_ts = 1000.0
     c._tick_buh_and_defrost({ATTR_BUH_STEP1: True}, 1030.0)      # 3 kW for 30 s
     assert c._buh_meter_kwh == pytest.approx(0.025)
     meter.state = "0"

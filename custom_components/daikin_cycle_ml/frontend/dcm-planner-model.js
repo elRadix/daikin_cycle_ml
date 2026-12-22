@@ -157,7 +157,12 @@
   // invalidate separately measured tariff periods; unavailable may be stale.
   function measuredTariff(hass, ids) {
     const entity = ids.heat_cost_total && hass.states[ids.heat_cost_total];
-    return entity && entity.state !== "unavailable" ? entity.attributes?.tariff || null : null;
+    if (!entity || entity.state === "unavailable") return null;
+    const unit = entity.attributes?.unit_of_measurement;
+    const currency = hass.config?.currency || "EUR"; // match money() fallback
+    // Do not relabel an already published amount when HA's display currency changes.
+    if (typeof unit === "string" && /^[A-Z]{3}$/.test(unit) && unit !== currency) return null;
+    return entity.attributes?.tariff || null;
   }
 
   function hasMeasuredPeriod(period) {

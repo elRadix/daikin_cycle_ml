@@ -1,6 +1,7 @@
 """Only instantaneous electrical power counts for the backup heater."""
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 
 import pytest
@@ -16,7 +17,7 @@ def _meter(entity, value, unit, device_class):
         attributes["unit_of_measurement"] = unit
     if device_class is not None:
         attributes["device_class"] = device_class
-    return State(entity, value, attributes)
+    return State(entity, value, attributes, last_reported=datetime.fromtimestamp(1700000000, UTC))
 
 
 @pytest.mark.parametrize(("value", "unit", "device_class"), [
@@ -74,7 +75,7 @@ def test_main_energy_guard_and_unconfigured_heater_fallback_remain():
 def test_energy_counter_does_not_accumulate_as_meter_power():
     states = {BUH: _meter(BUH, "0.8", "kW", "power")}
     c = _coord(states)
-    c._last_runtime_tick_ts = 1700000000
+    c._buh_meter_report_prev = c._last_runtime_tick_ts = 1700000000
     c._buh_meter_kwh = 0.0
     c._tick_report_acc = Mock()
     c._tick_buh_and_defrost({}, 1700000030)
@@ -88,4 +89,6 @@ def test_energy_counter_does_not_accumulate_as_meter_power():
 
     states[BUH] = _meter(BUH, "800", "W", "power")
     c._tick_buh_and_defrost({}, 1700000090)
+    assert c._buh_meter_kwh == pytest.approx(expected_kwh)  # recovery does not bridge the invalid interval
+    c._tick_buh_and_defrost({}, 1700000120)
     assert c._buh_meter_kwh == pytest.approx(2 * expected_kwh)

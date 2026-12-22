@@ -141,23 +141,24 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     const assert = (ok, caseName) => { if (!ok) throw Error(caseName); };
     const period = (cost, days = 1) => ({cost, days, kwh:23});
     const partial = {...period(9.20), days_partial:1};
-    function mount(state, tariff, {keepLedger = false} = {}) {
+    function mount(state, tariff, {keepLedger = false, unit, currency = "EUR"} = {}) {
       const base = structuredClone(D.base);
       const measured = base.states[D.cost];
       measured.state = state;
       measured.attributes.tariff = tariff;
+      if (unit) measured.attributes.unit_of_measurement = unit;
       for (const [id, row] of Object.entries(base.entities)) {
         if ((!keepLedger && row.translation_key === "savings") || row.translation_key === "solar") delete base.states[id];
       }
       const el = document.createElement("daikin-planner-card"); el.setConfig({language:"en"});
       document.body.replaceChildren(el);
-      el.hass = {...base, config:{...base.config, currency:"EUR"}, language:"en"};
+      el.hass = {...base, config:{...base.config, currency}, language:"en"};
       const q = sel => el.shadowRoot.querySelector(sel);
       const today = q("[data-cost]");
       const bars = q(".cb");
       const button = q('[data-tab="savings"]');
       if (button) button.click();
-      return {q, today, bars, button, select:key=>q('[data-sp="' + key + '"]').click(),
+      return {el, q, today, bars, button, select:key=>q('[data-sp="' + key + '"]').click(),
         measured:()=>q('[data-savings="measured"]')?.textContent || ""};
     }
     const blockedDay = {day:"2026-12-20", reason:"no_data"};
@@ -186,6 +187,30 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert(!d.today && !d.measured(), "unavailable entity does not present stale amounts");
     const e = mount("unknown", {yesterday:blockedDay, periods:{}}, {keepLedger:true});
     assert(!e.today && !e.measured(), "all costs unavailable");
+    const f = mount("unknown", {periods:{month:partial}}, {unit:"EUR", currency:"GBP", keepLedger:true});
+    assert(!f.today && !f.measured(), "mismatched explicit currency must not be relabeled");
+    const g = mount("unknown", {periods:{month:partial}}, {unit:"GBP", currency:"GBP"});
+    assert(g.today?.textContent.includes("£9.20") && g.measured().includes("£9.20"), "matching source returns");
+    const unmatchedFallback = mount("unknown", {periods:{month:partial}}, {unit:"GBP", currency:null, keepLedger:true});
+    assert(!unmatchedFallback.today && !unmatchedFallback.measured(), "display fallback must not invent EUR provenance");
+    // A real dashboard stays mounted as the currency changes. A redraw from a
+    // later state event must not give the old amounts the new currency symbol.
+    const live = mount("unknown", {periods:{month:partial}}, {unit:"EUR", keepLedger:true});
+    const old = live.el.hass;
+    live.el.hass = {...old, config:{...old.config, currency:"GBP"}};
+    const initialCosts = live.measured();
+    assert(!initialCosts.includes("£9.20"), "config change must not relabel old costs");
+    const updatedState = (unit, lastUpdated) => {
+      const current = live.el.hass;
+      const entity = current.states[D.cost];
+      live.el.hass = {...current, states:{...current.states, [D.cost]:{...entity, last_updated:lastUpdated,
+        attributes:{...entity.attributes, unit_of_measurement:unit}}}};
+    };
+    updatedState("EUR", "2026-12-22T01:00:00+00:00");
+    assert(!live.measured(), "a normal state redraw hides stale EUR meter periods");
+    updatedState("GBP", "2026-12-22T01:00:01+00:00");
+    assert(live.measured().includes("£9.20"), "new matching measured source restores costs");
+
   }, D);
   assert.deepEqual(errors, []);
   await b.close();
