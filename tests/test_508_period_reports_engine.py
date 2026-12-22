@@ -297,3 +297,14 @@ def test_aggregate_empty():
     assert agg["cop"] is None and agg["run_mean_min"] is None and agg["lwt_mean"] is None
     assert agg["outdoor_mean"] is None and agg["outdoor_min"] is None
     assert agg["coverage_days"] is None and agg["checks"] == {}
+
+
+def test_cop_recheck_preserves_saved_clock_flags_without_inferring_new_ones():
+    """The COP migration has no trusted timezone for an archived report."""
+    # A clock finding can exist even when the saved day length is ordinary.
+    ordinary = {pr.ALL: {"data": {"day_len_s": 86_400}, "checks": ["clock"]}}
+    assert "clock" in pr.recheck_day(ordinary)[pr.ALL][1]
+
+    # A verified half-hour day legitimately did not carry this finding.
+    half_hour = {pr.ALL: {"data": {"day_len_s": 84_600}, "checks": []}}
+    assert "clock" not in pr.recheck_day(half_hour)[pr.ALL][1]
