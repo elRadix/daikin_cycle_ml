@@ -221,6 +221,8 @@ class DhwUsage:
         self.profile: dict[str, Any] | None = None
         self.volume_training: dict[str, Any] | None = None
         self.advice: dict[str, Any] | None = None
+        self._advised_with: tuple[Any, ...] | None = None
+        self._judged_without_forecast = False
         self.learner = learning.Learner()
         self.meter_change: float | None = None
         self.profile_ts = 0.0
@@ -751,6 +753,7 @@ class DhwUsage:
 
     async def async_advise(self, now: float, samples: list[tuple[float, float, int]]) -> dict[str, Any]:
         """#651 phase 3: the tank temperature the pattern needs (advice only)."""
+        self._advised_with = self._advice_inputs()
         runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
         # Storage returns samples ordered by timestamp. Never fit a run's COP
         # to an earlier run's or a stale tank temperature after a reporting gap.
@@ -782,6 +785,24 @@ class DhwUsage:
                     "cop_basis": basis, "text": dadv.text(res, str(self.hass.config.language or "en")[:2])})
         return res
 
+    def _forecast_rows(self) -> list[dict[str, Any]]:
+        return (getattr(self.coordinator, "_weather", None) or {}).get("rows") or []
+
+    def _advice_inputs(self) -> tuple[Any, ...]:
+        """What the setpoint advice takes from the schedule."""
+        sched = getattr(self.coordinator, "dhw_schedule", None) or {}
+        leg = sched.get("legionella") or {}
+        return sched.get("reheats"), leg.get("status"), leg.get("scheduled"), leg.get("last_hot_ts")
+
+    async def _readvise(self, now: float) -> None:
+        """#1526: at startup the pattern is learned before Onecta answers. Advice
+        made without the schedule, or with another one, is worked out again now
+        instead of at the next relearn (6 h)."""
+        if self.advice is None or self._advised_with == self._advice_inputs():
+            return
+        self.advice = await self.async_advise(now, await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S))
+        self.refresh(now)
+
     async def _on_interval(self, _now: Any = None) -> None:
         try:
             await self.async_sample()
@@ -801,8 +822,10 @@ class DhwUsage:
                 self.cache = await ds.fetch(self._conn(), now - WEEK_S)
                 await self.async_learn(now)
                 self.refresh(now)
-            if time.time() - self.schedule_ts >= SCHEDULE_EVERY_S or self.move_due_soon(time.time()):
+            if (time.time() - self.schedule_ts >= SCHEDULE_EVERY_S or self.move_due_soon(time.time())
+                    or (self._judged_without_forecast and self._forecast_rows())):
                 await self.async_judge_schedule()
+                await self._readvise(time.time())
             if time.time() - self.profile_ts >= PROFILE_EVERY_S or _day_of(now) != _day_of(self.profile_ts):
                 await self.async_learn()
                 self.refresh(time.time())
@@ -931,7 +954,8 @@ class DhwUsage:
                         and r["end_ts"] - r["start_ts"] >= 1200)
         learned_kw = powers[len(powers) // 4] if len(powers) >= 5 else None
         heat = [float(r["kwh"]) for r in runs if r.get("kwh")]
-        rows = (getattr(self.coordinator, "_weather", None) or {}).get("rows") or []
+        rows = self._forecast_rows()
+        self._judged_without_forecast = not rows
         kwh_heat = sum(heat) / len(heat) if heat else 2.0
         lang = str(self.hass.config.language or "en")[:2]
         judged = dsch.judge(next_day, day_start=tomorrow.timestamp(), t_at=lambda ts: wf.t_at(rows, ts),
