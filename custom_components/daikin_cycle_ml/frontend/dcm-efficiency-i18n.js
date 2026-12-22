@@ -10,6 +10,7 @@
 
   const I18N = {
     de: {
+      unpaired_energy: "Strommessungen ohne Wärmewert enthalten; nicht im COP",
       title: "Effizienz", subtitle: "Wassertemperatur · COP · Heizkurve",
       tab_live: "Live", tab_today: "Heute", tab_eff: "Effizienz", tab_curve: "Heizkurve", tab_advice: "Empfehlung", tab_control: "Steuerung",
       running: "In Betrieb", idle: "Verdichter aus", heating: "Heizen", dhw: "Warmwasser", cooling: "Kühlen",
@@ -91,6 +92,7 @@
       ], tab_today_short: "Heute", pt_band_short: "Mittelwert, gemessen im stabilen Heizbetrieb in diesem Außentemperaturbereich.", pt_hour_title: "Heizstunde", pt_close_button: "Punktdetails schließen", cop_hour_pick: "Wähle einen Balken, um die Messwerte zu sehen", cop_hour_partial: "laufende Stunde", cop_hour_rollup: "Stundenzusammenfassung, kein Live-Wert.", c2_adv: "Empfohlene Kurve (deine Tage)", c2_cur: "Aktuelle Kurve des Geräts", c2_cool: "Tag: Raum zu kühl", c2_ok: "Tag: Raum OK", c2_warm: "Tag: Raum zu warm", c2_conf: { measured: "gemessen", interpolated: "interpoliert", extrapolated: "hochgerechnet" }, c2_txt: "Empfohlene Kurve: {lo}° bei {la}° außen, {hi}° bei {ha}° außen, aus {d} Tagen{now}. Stelle sie in den Vor-Ort-Einstellungen [1-00]..[1-03] ein.", c2_now: "; das Gerät steht auf {clo}° / {chi}°", c2_wait: "Empfohlene Kurve: nach 14 Heiztagen in 3 Außentemperaturbereichen ({d} bisher)."
     },
     en: {
+      unpaired_energy: "Includes meter-only observations, excluded from COP",
       title: "Efficiency", subtitle: "Water temperature · COP · heating curve",
       tab_live: "Live", tab_today: "Today", tab_today_short: "Today", tab_eff: "Efficiency", tab_curve: "Curve", tab_advice: "Advice", tab_control: "Control",
       running: "Running", idle: "Compressor off", heating: "Heating", dhw: "Hot water", cooling: "Cooling",
@@ -176,6 +178,7 @@
       ],
     },
     nl: {
+      unpaired_energy: "Inclusief stroommetingen zonder warmtewaarde, niet in COP",
       title: "Rendement", subtitle: "Watertemperatuur · COP · stooklijn",
       tab_live: "Live", tab_today: "Vandaag", tab_today_short: "Vandaag", tab_eff: "Rendement", tab_curve: "Stooklijn", tab_advice: "Advies", tab_control: "Regeling",
       running: "In bedrijf", idle: "Compressor uit", heating: "Verwarmen", dhw: "Warm water", cooling: "Koelen",
@@ -261,6 +264,7 @@
       ],
     },
     fr: {
+      unpaired_energy: "Inclut les mesures électriques sans chaleur, hors COP",
       title: "Rendement", subtitle: "Température d'eau · COP · loi d'eau",
       tab_live: "Direct", tab_today: "Aujourd'hui", tab_today_short: "Ce jour", tab_eff: "Rendement", tab_curve: "Loi d'eau", tab_advice: "Conseil", tab_control: "Pilotage",
       running: "En marche", idle: "Compresseur arrêté", heating: "Chauffage", dhw: "Eau chaude", cooling: "Rafraîchissement",
@@ -346,6 +350,7 @@
       ],
     },
     it: {
+      unpaired_energy: "Incluse le misure elettriche senza calore, escluse dal COP",
       title: "Efficienza", subtitle: "Temperatura acqua · COP · curva climatica",
       tab_live: "Live", tab_today: "Oggi", tab_today_short: "Oggi", tab_eff: "Efficienza", tab_curve: "Curva", tab_advice: "Consigli", tab_control: "Controllo",
       running: "In funzione", idle: "Compressore spento", heating: "Riscaldamento", dhw: "Acqua calda", cooling: "Raffrescamento",

@@ -76,6 +76,22 @@ Entity ids are shown for an English install
 The energy sensors are `total_increasing` and reset at midnight: the
 Energy dashboard reads them directly.
 
+For a verified, unassisted space-heating interval with fresh, independently
+reported electrical meter data but rejected legacy heat/COP accounting,
+the electrical states can include additional recorded electricity once the
+new observation is committed. This initial scope is limited to the supported
+composite telemetry route; separate-meter, hybrid, backup-heater, unknown-mode,
+and unverifiable intervals are not reconstructed. New attributes
+`heating_unpaired_el_kwh`, `heating_unpaired_duration_s` and
+`heating_observed_el_kwh` (also `total_` equivalents) distinguish the extra
+electricity, its observed seconds, and the sum of legacy booked and additional
+electricity. Their absence means no additional observation; a zero value with
+positive duration is a real observation. Existing `*_el_kwh` and `*_th_kwh`
+attributes and paired COP inputs retain their original semantics. Reports
+show additional observations separately from their legacy historical metrics;
+no past interval is inferred or rewritten. Uncommitted observations may be
+lost on interruption; there is no attempt to book energy over downtime.
+
 ### 2.3 Live power
 
 | Key | Unit | Meaning |

@@ -17,6 +17,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..engine.period_reports import CP_WATER, MODES, runtime_event_totals
+from ..engine.unpaired_energy import payload_for_day
 
 
 def report_zone(hass: Any) -> dt.tzinfo | None:
@@ -118,9 +119,11 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
             out[row.pop("day")]["modes"][row.pop("mode")]["daily_summary"] = row
 
     async with conn.execute(
-        "SELECT key, value_json FROM model_state WHERE (key >= ? AND key <= ?) OR (key >= ? AND key <= ?)",
+        "SELECT key, value_json FROM model_state WHERE (key >= ? AND key <= ?) "
+        "OR (key >= ? AND key <= ?) OR (key >= ? AND key <= ?)",
         (f"energy_acc.{first_day}", f"energy_acc.{last_day}",
-         f"runtime_acc.{first_day}", f"runtime_acc.{last_day}"),
+         f"runtime_acc.{first_day}", f"runtime_acc.{last_day}",
+         f"unpaired_energy_acc.{first_day}", f"unpaired_energy_acc.{last_day}"),
     ) as cur:
         for r in await cur.fetchall():
             kind, day = r["key"].split(".", 1)
@@ -136,8 +139,14 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
                     out[day]["modes"][m]["th_kwh"] = val.get(f"{m}_th_kwh")
                     if val.get(f"{m}_boiler_heat_unattributed") is True:
                         out[day]["modes"][m]["boiler_heat_unattributed"] = True
-            else:
+            elif kind == "runtime_acc":
                 out[day]["runtime_acc"] = val
+            elif isinstance(tz, ZoneInfo):
+                observed = payload_for_day(val, day, tz.key)
+                if observed is not None:
+                    for m, extra in observed["modes"].items():
+                        out[day]["modes"][m]["unpaired_el_kwh"] = extra["el"]
+                        out[day]["modes"][m]["unpaired_duration_s"] = extra["duration_s"]
 
     hourly: dict[tuple[str, str], dict[str, float]] = defaultdict(lambda: defaultdict(float))
     temps_run: dict[str, dict[str, Any]] = defaultdict(lambda: {"n": 0.0, "sum": 0.0, "min": None, "max": None})
@@ -231,6 +240,23 @@ async def first_source_day(conn: Any, tz: dt.tzinfo | None = None) -> str | None
             row = await cur.fetchone()
             if row and row[0]:
                 days.append(str(row[0]))
+    if isinstance(tz, ZoneInfo):
+        # A committed meter-only day may exist even when the ordinary energy
+        # accumulator could not be written. Find its actual validated date,
+        # not merely the oldest malformed model-state key.
+        async with conn.execute(
+            "SELECT key, value_json FROM model_state WHERE key LIKE 'unpaired_energy_acc.%' ORDER BY key"
+        ) as cur:
+            async for row in cur:
+                day = row["key"].split(".", 1)[1]
+                try:
+                    value = json.loads(row["value_json"])
+                except (TypeError, ValueError):
+                    continue
+                payload = payload_for_day(value, day, tz.key)
+                if payload is not None and payload["modes"]:
+                    days.append(day)
+                    break
     async with conn.execute("SELECT MIN(ts_hour) FROM cop_hourly") as cur:
         row = await cur.fetchone()
         if row and row[0] is not None:

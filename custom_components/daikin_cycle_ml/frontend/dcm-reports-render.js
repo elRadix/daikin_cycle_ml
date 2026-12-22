@@ -143,6 +143,9 @@
   function energy(m, f) {
     const T = m.T, E = P.model.esc;
     let h = "";
+    if (Number.isFinite(m.data.observed_el_kwh) && m.data.unpaired_duration_s > 0) {
+      h += `<div class="note">${E(T.unpaired_energy)}: <b>${E(f(m.data.observed_el_kwh, 3))} ${E(T.kwh)}</b> (+${E(f(m.data.unpaired_el_kwh, 3))} ${E(T.kwh)}, ${E(f(m.data.unpaired_duration_s / 60, 1))} ${E(T.min)})</div>`;
+    }
     const modes = Object.entries(m.byMode);
     if (modes.length) {
       h += `<h4>${E(T.by_mode)}</h4><div class="tw"><table><tr><th></th><th>${E(T.m.el_kwh)}</th><th>${E(T.m.th_kwh)}</th><th>${E(T.m.cop)}</th><th>${E(T.m.runtime_h)}</th></tr>`

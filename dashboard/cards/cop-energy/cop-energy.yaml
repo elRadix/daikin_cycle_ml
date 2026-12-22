@@ -250,7 +250,13 @@ cards:
             var cm=cur?cur.state:'idle', du=A(_dcmR('sensor.daikin_cycle_ml_current_cycle'),'duration_min',0);
             var eR=_dcmR('sensor.daikin_cycle_ml_thermal_energy_heating_today');
             var E={thH:A(eR,'heating_th_kwh',0),elH:A(eR,'heating_el_kwh',0),thD:A(eR,'dhw_th_kwh',0),elD:A(eR,'dhw_el_kwh',0),thC:A(eR,'cooling_th_kwh',0),elC:A(eR,'cooling_el_kwh',0),thT:A(eR,'total_th_kwh',0),elT:A(eR,'total_el_kwh',0)};
-            var copT=E.elT>0?E.thT/E.elT:0;
+            var pairedEl={h:E.elH,d:E.elD,c:E.elC,t:E.elT};
+            E.elH=A(eR,'heating_observed_el_kwh',E.elH);
+            E.elD=A(eR,'dhw_observed_el_kwh',E.elD);
+            E.elC=A(eR,'cooling_observed_el_kwh',E.elC);
+            E.elT=A(eR,'total_observed_el_kwh',E.elT);
+            var unpaired=A(eR,'total_unpaired_duration_s',0);
+            var copT=pairedEl.t>0?E.thT/pairedEl.t:0;
             var P4=[
               {l:T('24u','24h', "24 h"),v:S(_dcmR('sensor.daikin_cycle_ml_cop_mean_day')),n:A(_dcmR('sensor.daikin_cycle_ml_cop_mean_day'),'n_samples',0),ic:'⏱'},
               {l:T('Week','Week', "Woche"),v:S(_dcmR('sensor.daikin_cycle_ml_cop_mean_week')),n:A(_dcmR('sensor.daikin_cycle_ml_cop_mean_week'),'n_samples',0),ic:'📅'},
@@ -399,6 +405,7 @@ cards:
             p4+='<div style="display:flex;align-items:center;color:'+C.mu+'"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>';
             p4+='<div style="text-align:center"><div style="font-size:9.5px;font-weight:800;color:'+C.mu+';letter-spacing:0.5px;margin-bottom:2px">🌡 '+T('THERM','THERM', "WÄRME")+'</div>';
             p4+='<div class="dkN" style="font-size:15px;color:'+C.a+'">'+f2(E.thT)+'</div></div></div>';
+            if(unpaired>0) p4+='<div style="font-size:10px;color:'+C.mu+';margin-bottom:8px">'+T('Stroommetingen zonder warmtewaarde inbegrepen (niet in COP)','Meter-only observations included (not in COP)', "Strommessungen ohne Wärmewert enthalten (nicht im COP)")+'</div>';
             if(E.thT > 0){
               var mixH = (E.thH / E.thT) * 100;
               var mixD = (E.thD / E.thT) * 100;
@@ -411,8 +418,8 @@ cards:
               p4+='</div>';
             }
             p4+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
-            var renderModeCard=function(icon,name,th,el,color){
-              var cop = el > 0 ? th/el : 0;
+            var renderModeCard=function(icon,name,th,el,color,paired){
+              var cop = paired > 0 ? th/paired : 0;
               var cgc = cop > 0 ? gc(cop) : C.mu;
               var h='<div style="background:'+C.sf2+';border:1px solid '+C.b2+';border-radius:8px;padding:8px 10px">';
               h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
@@ -423,9 +430,9 @@ cards:
               h+='<div><span style="color:'+C.wn+';font-weight:900">'+f2(el)+'</span> kWh El</div></div></div>';
               return h;
             };
-            if(E.thH > 0 || E.elH > 0) p4+=renderModeCard('🔥', T('Verw','Heat', "Wärme"), E.thH, E.elH, C.bd);
-            if(E.thD > 0 || E.elD > 0) p4+=renderModeCard('💧', T('SWW','DHW', "WW"), E.thD, E.elD, C.pu);
-            if(E.thC > 0 || E.elC > 0) p4+=renderModeCard('❄️', T('Koel','Cool', "Kühlen"), E.thC, E.elC, '#38BDF8');
+            if(E.thH > 0 || E.elH > 0) p4+=renderModeCard('🔥', T('Verw','Heat', "Wärme"), E.thH, E.elH, C.bd, pairedEl.h);
+            if(E.thD > 0 || E.elD > 0) p4+=renderModeCard('💧', T('SWW','DHW', "WW"), E.thD, E.elD, C.pu, pairedEl.d);
+            if(E.thC > 0 || E.elC > 0) p4+=renderModeCard('❄️', T('Koel','Cool', "Kühlen"), E.thC, E.elC, '#38BDF8', pairedEl.c);
             p4+='</div></div>';
             r+=p4;
             r+='</div>';

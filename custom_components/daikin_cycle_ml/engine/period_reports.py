@@ -228,6 +228,11 @@ def build_mode_row(src: Mapping[str, Any], *, sample_interval_s: float) -> dict[
     }
     if src.get("boiler_heat_unattributed") is True:
         row.update(boiler_heat_unattributed=True, th_kwh=None, cop=None)
+    extra = _num(src.get("unpaired_el_kwh"))
+    duration = _num(src.get("unpaired_duration_s"))
+    if extra is not None and extra >= 0 and duration is not None and duration > 0:
+        row.update(unpaired_el_kwh=extra, unpaired_duration_s=duration,
+                   observed_el_kwh=_r(el + extra, 3))
     return row
 
 
@@ -393,6 +398,11 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
         # #495: room, signed space heat and sun of the day (building engine)
         **building_day_fields(rt),
     }
+    duration = tot("unpaired_duration_s")
+    if duration > 0:
+        extra = tot("unpaired_el_kwh")
+        row.update(unpaired_el_kwh=extra, unpaired_duration_s=duration,
+                   observed_el_kwh=_r(el + extra, 3))
     return row
 
 
@@ -482,7 +492,14 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
         for r in days
     )
     heat_attributable = not any("boiler_heat_unattributed" in (r.get("checks") or ()) for r in days)
+    duration = s(days, "unpaired_duration_s")
+    observed: dict[str, Any] = {}
+    if duration > 0:
+        extra = s(days, "unpaired_el_kwh")
+        observed.update(unpaired_el_kwh=extra, unpaired_duration_s=duration,
+                        observed_el_kwh=_r(s(with_data, "el_kwh") + extra, 3))
     return {
+        **observed,
         "el_kwh": _r(s(with_data, "el_kwh"), 2) if energy_known else None,
         "th_kwh": _r(s(with_data, "th_kwh"), 2) if energy_known and heat_attributable else None,
         "cop": _r(v_th / v_el) if v_el >= MIN_EL_KWH else None,

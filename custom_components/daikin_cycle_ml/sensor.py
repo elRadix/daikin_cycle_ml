@@ -1491,13 +1491,21 @@ def _buh_energy_kwh_est(
 _ENERGY_MODES = ("heating", "dhw", "cooling")
 
 
+def _observed_meter_correction(c: DaikinCycleMLCoordinator, mode: str) -> float:
+    snapshot = getattr(c, "unpaired_energy_snapshot", None)
+    if not isinstance(snapshot, dict):
+        return 0.0
+    return float((snapshot.get(mode) or {}).get("el", 0.0))
+
+
 def _value_energy_kwh(
     mode: str, kind: str
 ) -> Callable[[DataSnapshot, DaikinCycleMLCoordinator], float]:
     def _fn(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> float:
         snap = c.energy_snapshot or {}
         mode_data = snap.get(mode) or {}
-        return round(float(mode_data.get(kind, 0.0)), 3)
+        extra = _observed_meter_correction(c, mode) if kind == "el" else 0.0
+        return round(float(mode_data.get(kind, 0.0)) + extra, 3)
     return _fn
 
 
@@ -1509,6 +1517,7 @@ def _value_energy_total_kwh(
         return round(
             sum(
                 float((snap.get(m) or {}).get(kind, 0.0))
+                + (_observed_meter_correction(c, m) if kind == "el" else 0.0)
                 for m in _ENERGY_MODES
             ),
             3,
@@ -1533,6 +1542,24 @@ def _attrs_energy_snapshot(
         sum(float((snap.get(m) or {}).get("el", 0.0)) for m in _ENERGY_MODES),
         3,
     )
+    correction = getattr(c, "unpaired_energy_snapshot", None)
+    if isinstance(correction, dict) and correction:
+        total_el = total_duration = 0.0
+        for mode in _ENERGY_MODES:
+            extra = correction.get(mode)
+            if extra is None:
+                continue
+            el, duration = extra["el"], extra["duration_s"]
+            total_el += el
+            total_duration += duration
+            out[f"{mode}_unpaired_el_kwh"] = round(el, 3)
+            out[f"{mode}_unpaired_duration_s"] = duration
+            out[f"{mode}_observed_el_kwh"] = round(float((snap.get(mode) or {}).get("el", 0.0)) + el, 3)
+        out["total_unpaired_el_kwh"] = round(total_el, 3)
+        out["total_unpaired_duration_s"] = total_duration
+        out["total_observed_el_kwh"] = round(
+            sum(float((snap.get(m) or {}).get("el", 0.0)) for m in _ENERGY_MODES) + total_el, 3
+        )
     return out
 
 

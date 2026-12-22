@@ -447,8 +447,12 @@
       },
       today: {
         cop: val("cop_combined_today"), copHeating: val("cop_today"),
-        el: num(elA.total_el_kwh), th: num(elA.total_th_kwh),
-        modes: ["heating", "dhw", "cooling"].map((k) => ({ k, el: num(elA[k + "_el_kwh"]), th: num(elA[k + "_th_kwh"]) })),
+        el: num(elA.total_observed_el_kwh) ?? num(elA.total_el_kwh), th: num(elA.total_th_kwh),
+        unpairedEl: num(elA.total_unpaired_el_kwh), unpairedDuration: num(elA.total_unpaired_duration_s),
+        modes: ["heating", "dhw", "cooling"].map((k) => ({
+          k, el: num(elA[k + "_observed_el_kwh"]) ?? num(elA[k + "_el_kwh"]),
+          pairedEl: num(elA[k + "_el_kwh"]), th: num(elA[k + "_th_kwh"]),
+        })),
         runtime_s: durationSeconds(st("runtime_compressor_today")), buh_s: durationSeconds(st("runtime_buh_today")),
         /* BUH time outside a defrost and its recovery (older integrations: all of it) */
         buhOut: num(at("runtime_buh_today").outside_defrost_s) !== null ? num(at("runtime_buh_today").outside_defrost_s) : durationSeconds(st("runtime_buh_today")),

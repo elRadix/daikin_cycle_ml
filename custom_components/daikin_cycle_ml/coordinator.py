@@ -153,6 +153,7 @@ from .const import (
 )
 from .control import control_alerts
 from .engine import energy_evidence as _energy_evidence
+from .engine import unpaired_energy
 from .engine.action_engine import generate_advice
 from .engine.anomaly_engine import AnomalyResult, evaluate_behaviour
 from .engine.attribute_compat import build_compat_view
@@ -2403,12 +2404,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         except (TypeError, ValueError):
             return None
 
+    _unpaired_power_state: Any = None
+    _unpaired_ledger: unpaired_energy.Ledger | None = None
+
     def _read_power_w(self) -> float | None:
         """FEAT-2: read power sensor and normalize to Watt."""
+        self._unpaired_power_state = None
         ps = getattr(self, "power_sensor", None)
         if not ps:
             return None
         state = self.hass.states.get(ps)
+        self._unpaired_power_state = state
         if state is None:
             return None
         try:
@@ -2975,6 +2981,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._last_runtime_tick_ts = self._last_energy_tick_ts = now
         self._buh_meter_report_prev = None
         self._energy_evidence_previous = None
+        self._break_unpaired()
         self.detector.interrupt_interval()
 
     def _individual_report_times(
@@ -3085,6 +3092,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     ) -> DataSnapshot:
         """Keep the live cycle and evaluate source health without a detector tick."""
         self._energy_evidence_previous = None
+        self._break_unpaired()
         if self._stopped_buh_loop is not None:
             self._stopped_buh_loop.reset()
         # An open cycle can persist while an unrelated critical role is absent.
@@ -3253,6 +3261,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not self._runtime_day_key and self.db is not None:
             await self._restore_runtime_acc()
         self._maybe_reset_daily_accumulators(now)
+        await self._prepare_unpaired(now)
         # #417: restore a running cycle BEFORE the first detection. The
         # restore ran after the first refresh, whose tick had already
         # opened (and persisted) a new cycle: every HA restart during a
@@ -3420,7 +3429,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # ~60s off-gap -> short_off alert. last_success_ts is
                 # intentionally NOT frozen so source_stale still tracks
                 # real sensor liveness.
-                return await self._frozen_with_history(snap)
+                return await self._freeze_with_unpaired_meter(snap, state)
             if p1p2_run_signal_lost:
                 snap.power_w = self._read_power_w()
                 if snap.power_w is not None and not math.isfinite(snap.power_w):
@@ -3431,6 +3440,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._track_setpoint(attrs)
             if not p1p2_run_signal_lost:
                 snap.power_w = self._read_power_w()
+            captured_meter = self._unpaired_power_state
             snap.cop, _cop_src = self._read_cop_effective(now, attrs)
             snap.cop_source = _cop_src
             if _cop_src == "cop_sensor" and self.cop_sensor_entity:
@@ -3511,6 +3521,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._tick_buh_and_defrost(
                 attrs, now, skip_buh_runtime=self._skip_inline_buh_runtime(snap, state),
             )
+            point = self._unpaired_endpoint(now, snap, captured_meter, state)
             self._tick_energy(
                 attrs, now,
                 mode=snap.mode,
@@ -3518,6 +3529,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 cop=snap.cop,
                 boiler_on=snap.boiler_active is True and _boiler_signals_trusted(snap),
                 **self._energy_observation_flags(now, snap),
+                unpaired_point=point,
             )
             self._tick_mark("accumulate")
             await self._persist_accumulators_bounded(now)
@@ -3577,6 +3589,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 snap.hydraulic_observation = window.update(snap, self.source_entity, metadata)
                 self._hydraulic_window = window
         except Exception as err:
+            self._break_unpaired()
             snap.errors = 1
             self._errors_total += 1
             snap.errors_total = self._errors_total
@@ -4324,6 +4337,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._last_runtime_persist_ts = now
         if (now - self._last_energy_persist_ts) >= interval:
             await self._persist_energy_acc()
+            await self._persist_unpaired()
             self._last_energy_persist_ts = now
         await self._maybe_refresh_weather(now)  # #547 A PR 4 (hourly)
 
@@ -5221,6 +5235,161 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _energy_evidence: dict[str, Any] | None = None
     _energy_evidence_previous: tuple[float, str, str] | None = None
 
+    @property
+    def unpaired_energy_snapshot(self) -> dict[str, dict[str, float]]:
+        ledger = self._unpaired_ledger
+        if ledger is None:
+            return {}
+        day = _forecast_day(getattr(self, "hass", None), time.time())
+        if (ledger.start, ledger.end, ledger.zone) != (day.today, day.tomorrow, day.zone_key):
+            return {}
+        return {mode: dict(values) for mode, values in (ledger.committed or {}).get("modes", {}).items()}
+
+    def _break_unpaired(self) -> None:
+        if self._unpaired_ledger is not None:
+            self._unpaired_ledger.previous = None
+
+    async def _prepare_unpaired(self, now: float) -> None:
+        if not getattr(self, "power_sensor", None) or self.db is None:
+            self._break_unpaired()
+            return
+        day = _forecast_day(self.hass, now)
+        existing = self._unpaired_ledger
+        if existing and (existing.start, existing.end, existing.zone) == (day.today, day.tomorrow, day.zone_key):
+            return
+        if existing is not None:
+            await self._persist_unpaired()
+        self._unpaired_ledger = None
+        key = day.local.date().isoformat()
+        try:
+            raw = await self.db.async_get_model_state("unpaired_energy_acc." + key)
+        except Exception:
+            return
+        data = unpaired_energy.payload_for_day(raw, key, day.zone_key)
+        if raw is not None and data is None:
+            return  # do not overwrite malformed or differently scoped history
+        self._unpaired_ledger = unpaired_energy.Ledger(key, day.zone_key, day.today, day.tomorrow, data)
+
+    async def _persist_unpaired(self) -> None:
+        ledger = self._unpaired_ledger
+        if self.db is None or ledger is None or ledger.payload == ledger.committed or not ledger.payload["modes"]:
+            return
+        value = ledger.payload
+        try:
+            if await self.db.async_commit_unpaired_energy("unpaired_energy_acc." + ledger.day, ledger.committed, value):
+                ledger.committed = value
+        except Exception:
+            _LOGGER.debug("Unpaired meter checkpoint failed", exc_info=True)
+
+    async def _freeze_with_unpaired_meter(
+        self, snap: DataSnapshot, source_state: Any,
+    ) -> DataSnapshot:
+        """Only hydraulic-partial frames can independently own electricity.
+
+        Leave detector, paired thermal/COP, runtime, control and the frozen
+        display contract unchanged. Advancing the paired integrator clock
+        only on a booked correction prevents it later claiming that interval.
+        """
+        ledger = self._unpaired_ledger
+        allowed_missing = {ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T, ATTR_LEAVING_WATER_AFTER_BUH}
+        point = None
+        previous = ledger.previous if ledger is not None else None
+        now = snap.last_sample_ts
+        if (
+            ledger is not None
+            and self.source_type in (SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_AUTO)
+            and snap.missing_attrs
+            and set(snap.missing_attrs).issubset(allowed_missing)
+            and snap.attrs.get(ATTR_WATER_PUMP_OPERATION) in (True, "ON")
+        ):
+            frozen = self.detector.snapshot()
+            meter = getattr(self, "power_sensor", None)
+            meter_state = self.hass.states.get(meter) if meter else None
+            raw_read = unpaired_energy.trusted(meter_state, meter, now) if meter else None
+            if raw_read is not None:
+                # The normal freeze path does not populate operating flags
+                # or a live scalar, so derive a private candidate from the
+                # selected frame; never publish this synthetic snapshot.
+                compat = build_compat_view(snap.attrs)
+                candidate = replace(
+                    snap, state=self.detector.state, mode=frozen.get("mode", "unknown"),
+                    cycle_start_ts=float(frozen.get("start_ts") or 0.0),
+                    is_bivalent=_bivalent_present_from_attrs(compat),
+                    boiler_active=_boiler_active_from_attrs(compat),
+                    power_w=raw_read.watts,
+                )
+                point = self._unpaired_endpoint(now, candidate, meter_state, source_state)
+        result = await self._frozen_with_history(snap)
+        if ledger is not None and ledger is self._unpaired_ledger and point is not None:
+            # _frozen_source_snapshot erased continuity for all holds.
+            # Restore only this independently qualified partial frame's exact
+            # predecessor; never reconstruct an endpoint after a full outage.
+            if previous is not None and self._last_energy_tick_ts <= previous.now:
+                ledger.previous = previous
+            before = ledger.payload
+            ledger.observe(point, True)
+            if ledger.payload is not before:
+                self._last_energy_tick_ts = now
+                # No per-frame writes faster than the existing checkpoint
+                # cadence. A failed write is retried at normal cadence or
+                # normal shutdown; committed-only views stay monotonic.
+                if now - getattr(self, "_last_unpaired_hold_persist_ts", 0.0) >= ENERGY_PERSIST_INTERVAL_S:
+                    self._last_unpaired_hold_persist_ts = now
+                    await self._persist_unpaired()
+        return result
+
+    def _unpaired_endpoint(
+        self, now: float, snap: DataSnapshot, state: Any, source_state: Any,
+    ) -> unpaired_energy.Endpoint | None:
+        if self._unpaired_ledger is None or getattr(self, "buh_power_sensor", None):
+            return None
+        if snap.state != "running" or snap.mode != "heating" or snap.is_hybrid or snap.is_bivalent:
+            return None
+        if not snap.cycle_start_ts or snap.source_entity_ids != (self.source_entity,):
+            return None
+        if classify_mode(snap.attrs) != "heating":
+            return None
+        # A real zero speed contradicts compressor operation; unlike a
+        # missing optional frequency it must never be treated as fallback.
+        rps = _rps_from_attrs(snap.attrs)
+        if rps is not None and rps <= 0:
+            return None
+        if not (_rps_from_attrs(snap.attrs) or 0) > 0 and not (
+            snap.attrs.get(ATTR_WATER_PUMP_OPERATION) is True
+            or snap.attrs.get(ATTR_WATER_PUMP_OPERATION) == "ON"
+        ):
+            return None
+        def explicitly_off(value: Any) -> bool:
+            return value is False or isinstance(value, str) and value.strip().upper() == "OFF"
+        if not all(explicitly_off(snap.attrs.get(key)) for key in (ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION)):
+            return None
+        if snap.boiler_active is True:
+            return None
+        # Bind the timestamp to the exact selected composite frame, not
+        # a later source state published while the detector was awaiting I/O.
+        if getattr(source_state, "entity_id", None) != self.source_entity:
+            return None
+        if source_state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return None
+        reported = getattr(source_state, "last_reported", None)
+        if not isinstance(reported, datetime.datetime) or not 0 <= now - reported.timestamp() <= unpaired_energy.MAX_GAP:
+            return None
+        meter = self.power_sensor
+        if not meter:
+            return None
+        observed = unpaired_energy.trusted(state, meter, now)
+        if observed is None or observed.watts != snap.power_w:
+            return None
+        # With missing frequency, require the same configured meter threshold
+        # used by the running detector, and an explicitly active pump above.
+        if rps is None:
+            from .const import DEFAULT_FALLBACK_POWER_THRESHOLD_W
+            if observed.watts <= float(self.options.get(
+                "fallback_power_threshold_w", DEFAULT_FALLBACK_POWER_THRESHOLD_W
+            )):
+                return None
+        return unpaired_energy.Endpoint(now, observed, self.source_entity, snap.mode, snap.cycle_start_ts)
+
     def _fresh_energy_meter(self, now: float, watts: float | None) -> bool:
         """Only explicit power units and a recent source report count."""
         entity = getattr(self, "power_sensor", None)
@@ -5281,6 +5450,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         boiler_on: bool = False,
         meter_observed: bool | None = None,
         thermal_observed: bool = False,
+        unpaired_point: unpaired_energy.Endpoint | None = None,
     ) -> None:
         """Accumulate thermal + electrical kWh for one tick. Never raises.
 
@@ -5294,6 +5464,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         observed_day: _ForecastDay | None = None
         electrical = thermal = "unverified"
         active_heating = False
+        rejected = False
         try:
             last = self._last_energy_tick_ts or now
             raw_dt = now - last
@@ -5365,6 +5536,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 reversed_flow=_flow_reversed(attrs, m),  # #570: defrost cools the water
             )
             if kw_th is None:
+                rejected = not buh_on
                 # R286b: BUH-only fallback — BUH is resistive, treat as
                 # 100 percent efficient electrical-to-thermal for the
                 # electrical accumulator only. Skip thermal to avoid mixing
@@ -5407,6 +5579,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             active_heating = False
             _LOGGER.exception("energy tick failed")
         finally:
+            if self._unpaired_ledger is not None:
+                self._unpaired_ledger.observe(unpaired_point, rejected and active_heating)
             if meter_observed is not None:
                 if active_heating and observed_day is not None:
                     try:
@@ -7483,7 +7657,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if pending is not None and not pending.done():
             with contextlib.suppress(Exception):
                 await pending
-        saves: tuple[str, ...] = ("_persist_runtime_acc", "_persist_energy_acc", "_persist_detector_state")
+        saves: tuple[str, ...] = ("_persist_runtime_acc", "_persist_energy_acc", "_persist_detector_state", "_persist_unpaired")
         # A normal stop or reload can arrive between periodic checkpoints.
         # Don't rewrite untouched learner state on an idle/partial startup.
         if getattr(self, "_ml_cycle_seen", False):

@@ -178,6 +178,7 @@
       [unit(T.th, f.n1, "kWh") + " " + t.th_today, unit(T.el, f.n1, "kWh") + " " + t.el_today].join(" · "))
       + measures(tile(t.el_today, unit(T.el, f.n1, "kWh")) + tile(t.th_today, unit(T.th, f.n1, "kWh"))
         + tile(t.runtime, f.dur(T.runtime_s)) + tile(t.starts, f.n0(T.starts)));
+    if (T.unpairedDuration > 0) s += `<div class="note">${P.data.esc(t.unpaired_energy)}: +${P.data.esc(f.n2(T.unpairedEl))} kWh</div>`;
     const hours = P.charts.copBars(m.curve.recentAll, m.now, t, f,
       { selected: ui.copHour, lang: m.lang, timeZone: m.timeZone });
     const colours = { heating: C.lwt, dhw: C.dhw, cooling: C.out };
@@ -199,7 +200,7 @@
     const rows = T.modes.filter((x) => (x.el || 0) > 0 || (x.th || 0) > 0);
     if (rows.length) {
       s += P.ui.sec(ui, "today-mode", t.by_mode, rows.map((x) => t[x.k]).join(" · "), "", `<div class="mt">` + rows.map((x) => `<div class="mr"><span>${P.data.esc(t[x.k])}</span><span>${P.data.esc(f.n1(x.el))} kWh ${P.data.esc(t.elec)}</span>`
-        + `<span>${P.data.esc(f.n1(x.th))} kWh ${P.data.esc(t.heat_out)}</span><b>COP ${P.data.esc(f.n2(x.el > 0 ? x.th / x.el : null))}</b></div>`).join("") + `</div>`);
+        + `<span>${P.data.esc(f.n1(x.th))} kWh ${P.data.esc(t.heat_out)}</span><b>COP ${P.data.esc(f.n2((x.pairedEl ?? x.el) > 0 ? x.th / (x.pairedEl ?? x.el) : null))}</b></div>`).join("") + `</div>`);
     }
     s += U.sec(ui, "today-context", W.operating, "", lv(a, "cycles", "events"),
       more + verdict(a, "cycles", V, t, f) + verdict(a, "events", V, t, f) + (a.events.k === "ev_none" ? "" : eventCoverage(a, V)));
