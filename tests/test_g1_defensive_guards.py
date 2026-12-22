@@ -1,5 +1,7 @@
 """v1.14.0: defensive guards — bare coordinator fixtures + cycles_today."""
 
+from datetime import UTC, datetime
+
 from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
 from custom_components.daikin_cycle_ml.storage.store import CycleStore
 
@@ -23,10 +25,8 @@ def test_errors_total_class_default():
 
 
 def test_cycles_today_skips_future_start_ts():
-    s = CycleStore()
-    import time
-
-    now = time.time()
+    s = CycleStore(day_at=lambda ts: datetime.fromtimestamp(ts, UTC).date().isoformat())
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC).timestamp()
     s.add_cycle(
         {
             "start_ts": now - 60,
@@ -50,10 +50,8 @@ def test_cycles_today_skips_future_start_ts():
 
 
 def test_cycles_today_60s_tolerance():
-    s = CycleStore()
-    import time
-
-    now = time.time()
+    s = CycleStore(day_at=lambda ts: datetime.fromtimestamp(ts, UTC).date().isoformat())
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC).timestamp()
     s.add_cycle(
         {
             "start_ts": now + 30,
@@ -68,10 +66,8 @@ def test_cycles_today_60s_tolerance():
 
 
 def test_cycles_today_non_numeric_start_ts_skipped():
-    s = CycleStore()
-    import time
-
-    now = time.time()
+    s = CycleStore(day_at=lambda ts: datetime.fromtimestamp(ts, UTC).date().isoformat())
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC).timestamp()
     s.add_cycle({"start_ts": "invalid", "duration_s": 60, "mode": "heating"})
     s.add_cycle({"start_ts": None, "duration_s": 60, "mode": "heating"})
     s.add_cycle({"start_ts": now - 60, "duration_s": 60, "mode": "heating"})
