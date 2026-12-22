@@ -116,7 +116,7 @@ async def test_options_manager_rechecks_then_confirms_without_services(hass, fre
             return await flows.async_configure(fid, user_input=fields)
 
         overview = await submit(next_step_id="controllers")
-        assert overview["menu_options"] == ["controllers_heating", "controllers_water", "native_pairing"]
+        assert overview["menu_options"] == ["controllers_heating", "controllers_room", "controllers_water", "native_pairing"]
         op = await submit(next_step_id="native_pairing")
         assert op["step_id"] == "native_pairing"
         hass.states.async_set(sensor, "unavailable")
@@ -193,7 +193,7 @@ async def test_all_operation_descriptions(hass, language):
     initial = await flow.async_step_native_pairing()
     choices = initial["data_schema"].schema["route"].config["options"]
     assert tuple(choices) == CHOICES
-    assert len(choices) == 8
+    assert len(choices) == 10          # #1535: heating on/off through Onecta and P1/P2
     for route in choices:
         preview = await flow.async_step_native_pairing({"route": route})
         assert preview["step_id"] == "native_pairing_target"

@@ -29,6 +29,8 @@
     "route_bridge": "Mesure {age} s · Quota {budget} s · Limite {limit} s. {status} Vérifiez séparément la passerelle indépendante.",
     "route_onecta_heating_offset": "Onecta · Zone principale en loi d’eau. DCM exige une mesure distincte du décalage en K sur cet appareil. Les estimations ESPAltherma et les copies sont exclues. Sans liaison vérifiée, les 14 jours ne démarrent pas. Les conseils restent disponibles.",
     "route_p1p2_heating_offset": "P1/P2 · Vérifiez le décalage principal et le quota de la passerelle. Association possible en attendant des données récentes.",
+    "route_onecta_space_heating": "Onecta · Arrête et relance le chauffage avec le thermostat de la zone principale. ESPAltherma doit le confirmer par sa propre mesure. L’eau chaude continue.",
+    "route_p1p2_space_heating": "P1/P2 · Arrête et relance le chauffage avec l’interrupteur Altherma_On de la passerelle. Vérifiez sur votre appareil que l’eau chaude continue quand il est éteint. ESPAltherma doit confirmer le changement.",
     "route_p1p2_hot_water_target": "P1/P2 · Vérifiez la consigne d’eau chaude, sa lecture indépendante et le quota d’écriture de la passerelle.",
     "route_p1p2_hot_water_boost": "P1/P2 · Vérifiez le ballon, le témoin indépendant de marche forcée et le quota d’écriture de la passerelle.",
     "route_onecta_hot_water_schedule": "Onecta · Vérifiez le ballon et la lecture indépendante de son programme. Le témoin de marche forcée ne confirme pas le programme.",
@@ -1079,15 +1081,17 @@
             },
             "controllers": {
                 "title": "Régulateur principal et de secours",
-                "description": "**Chauffage**\n{heating}\n\n**Eau chaude**\n{water}\n\nDCM utilise le premier régulateur associé dont la mesure est correcte. Votre choix ici ne lance aucun pilotage. {note}",
+                "description": "**Chauffage**\n{heating}\n\n**Chauffage marche/arrêt**\n{room}\n\n**Eau chaude**\n{water}\n\nDCM utilise le premier régulateur associé dont la mesure est correcte. Votre choix ici ne lance aucun pilotage. {note}",
                 "menu_options": {
                     "controllers_heating": "Chauffage : choisir le principal et le secours",
+                    "controllers_room": "Chauffage marche/arrêt : choisir le principal et le secours",
                     "controllers_water": "Eau chaude : choisir le principal et le secours",
                     "native_pairing": "Associer un régulateur",
                     "controllers_remove": "Dissocier un régulateur"
                 },
                 "menu_option_descriptions": {
                     "controllers_heating": "P1/P2, Onecta ou ESPAltherma v2 pour la température de l’eau",
+                    "controllers_room": "Onecta ou P1/P2, pour la régulation selon la pièce",
                     "controllers_water": "P1/P2, Onecta ou ESPAltherma v2 pour le ballon",
                     "native_pairing": "Associer une commande P1/P2, Onecta ou ESPAltherma v2 à cette pompe à chaleur",
                     "controllers_remove": "Supprimer une association enregistrée"
@@ -1096,6 +1100,18 @@
             "controllers_heating": {
                 "title": "Principal et secours pour le chauffage",
                 "description": "{now}\n\nDCM essaie d’abord le régulateur principal, puis celui de secours. Le troisième vient en dernier. Ce choix vaut pour toutes les fonctions natives de chauffage. {note}",
+                "data": {
+                  "main": "Régulateur principal",
+                  "backup": "Régulateur de secours"
+                },
+                "data_description": {
+                  "main": "Utilisé en premier s’il est associé et que sa mesure est correcte.",
+                  "backup": "Utilisé si le principal est indisponible avant le début du pilotage. Une modification en cours se termine toujours sur le régulateur qui l’a lancée."
+                }
+              },
+              "controllers_room": {
+                "title": "Principal et secours pour chauffage marche/arrêt",
+                "description": "{now}\n\nDCM essaie d’abord le régulateur principal, puis celui de secours. Le troisième vient en dernier. Ce choix vaut pour la régulation selon la pièce. {note}",
                 "data": {
                     "main": "Régulateur principal",
                     "backup": "Régulateur de secours"
@@ -2233,6 +2249,8 @@
             "options": {
                 "p1p2-heating_offset": "P1/P2 · Décalage de la loi d’eau",
                 "onecta-heating_offset": "Onecta · Décalage de la loi d’eau",
+                "onecta-space_heating": "Onecta · Chauffage marche/arrêt",
+                "p1p2-space_heating": "P1/P2 · Chauffage marche/arrêt",
                 "p1p2-hot_water_boost": "P1/P2 · Boost eau chaude",
                 "onecta-hot_water_schedule": "Onecta · Programme d’eau chaude",
                 "onecta-hot_water_boost": "Onecta · Boost eau chaude",

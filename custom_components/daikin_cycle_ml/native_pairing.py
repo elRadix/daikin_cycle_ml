@@ -34,20 +34,26 @@ from . import native_p1p2
 from .native_ownership import shared_device
 from .native_profiles import identity
 from .native_provider import Blocked, require
-from .native_routes import Route, fresh, observe
+from .native_routes import SPACE_BIT, Route, fresh, observe
 
 COMMAND = f"{DOMAIN}/native_pairing"
 KEY = f"{DOMAIN}.native_pairing"
 _OPERATIONS = {
     ("p1p2", "heating_offset"): ("mqtt", "climate", "offset"),
+    ("p1p2", "space_heating"): ("mqtt", "switch", "switch"),
     ("p1p2", "hot_water_target"): ("mqtt", "climate", "target"),
     ("p1p2", "hot_water_boost"): ("mqtt", "switch", "switch"),
     ("onecta", "heating_offset"): ("daikin_onecta", "number", "offset"),
+    ("onecta", "space_heating"): ("daikin_onecta", "climate", "climate"),
     ("onecta", "hot_water_schedule"): ("daikin_onecta", "water_heater", "schedule"),
     ("onecta", "hot_water_boost"): ("daikin_onecta", "water_heater", "performance"),
     ("espaltherma_v2", "heating_target"): ("mqtt", "number", "target"),
     ("espaltherma_v2", "hot_water_target"): ("mqtt", "number", "target"),
 }
+# ESPAltherma reads these bits from the unit itself, apart from Onecta and P1/P2.
+_ESP_BITS = {"hot_water_boost": "espaltherma_powerful_dhw_operation_onoff",
+             "space_heating": SPACE_BIT}
+_ONECTA_CLIMATES = ("room_temperature", "leaving_water_temperature", "leaving_water_offset")
 CHOICES = tuple(f"{backend}-{operation}" for backend, operation in _OPERATIONS)
 
 
@@ -85,12 +91,14 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
                  r.unique_id == row.unique_id + "_feedback" or
                  (role == "offset" and r.translation_key == "leaving_water_offset_feedback"))]
 
-    if siblings or role not in ("performance", "switch"):
+    if operation == "space_heating":
+        siblings = []           # only the unit itself can confirm that heating stopped
+    if siblings or operation not in _ESP_BITS:
         return siblings
     # A separate ESP Powerful DHW bit is evidence of boost, never tank
     # temperature, demand or power. A review must identify the same pump.
     return [r.entity_id for r in registry.entities.values()
-            if r.domain == "binary_sensor" and r.unique_id == "espaltherma_powerful_dhw_operation_onoff"
+            if r.domain == "binary_sensor" and r.unique_id == _ESP_BITS[operation]
             and r.device_id != scope[0] and installation_entity_identity(hass, r.entity_id, "mqtt")]
 
 
@@ -128,7 +136,7 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     platform, domain, role = rule
     origin = installation_source_identity(hass, entry)
     destination = installation_entity_identity(hass, target, platform)
-    cross = sensor.startswith("binary_sensor.") and role in ("performance", "switch")
+    cross = sensor.startswith("binary_sensor.") and operation in _ESP_BITS
     report = installation_entity_identity(hass, sensor, "mqtt" if cross else platform)
     require(origin and destination and origin != destination and report
             and (cross or report == destination), "inconsistent_registry")
@@ -151,7 +159,8 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
         details["devices"] = sorted({destination[0], report[0]})
     if backend == "p1p2":
         require(_matches(row, backend, operation), "unsupported_operation")
-        tank = native_p1p2.tank_pair(hass, entry, target, sensor, role)
+        tank = (native_p1p2.space_pair(hass, entry, target, sensor) if operation == "space_heating"
+                else native_p1p2.tank_pair(hass, entry, target, sensor, role))
         details.update(budget=tank.budget, devices=sorted({*tank.devices, report[0]}))
         refs.append(identity(hass, tank.budget))
     elif backend == "onecta":
@@ -162,6 +171,8 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
             mode = fresh(hass, modes[0], now) if live and not aged else _trusted(hass, modes[0])
             require(_setpoint_of(mode.state) == "weather_dependent", "unverified_main_zone")
             refs.append(identity(hass, modes[0]))
+        elif operation == "space_heating":
+            require(_matches(row, backend, operation), "unverified_main_zone")
         else:
             require([r for r in siblings if r.domain == "water_heater"] == [row], "ambiguous_tank")
     else:
@@ -176,7 +187,7 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     if live:
         latest = hass.states.get(sensor)
         as_of = min(now, latest.last_reported.timestamp()) if aged and latest else now
-        observe(hass, Route(backend, role, (target,), (sensor,), "", ""), as_of)
+        observe(hass, Route(backend, role, (target,), (sensor,), "", "", operation == "space_heating"), as_of)
     fingerprint = digest(encode([entry.entry_id, "main", origin, destination, operation, refs]))
     return {**pick, **details, "zone": "main", "binding": fingerprint, "device": destination[0],
             "origin": list(origin), "status": "needs_physical_confirmation", "can_write": False}
@@ -190,9 +201,13 @@ def _matches(row: er.RegistryEntry, backend: str, operation: str) -> bool:
     if backend == "p1p2":
         if role == "offset":
             return bool(native_p1p2._TARGET.fullmatch(row.unique_id))
+        if operation == "space_heating":
+            return bool(native_p1p2.SPACE.fullmatch(row.unique_id))
         match = native_p1p2.TANK.fullmatch(row.unique_id)
         return bool(match and match[2] == ("Boost" if role == "switch" else "Setpoint"))
     if backend == "onecta":
+        if operation == "space_heating":
+            return row.translation_key in _ONECTA_CLIMATES and "climatecontrolmainzone" in row.unique_id.lower()
         return role in ("performance", "schedule") or row.translation_key == "leaving_water_offset"
     pattern = _ESP_LWT if operation == "heating_target" else _ESP_DHW
     return bool(pattern.search(row.entity_id))

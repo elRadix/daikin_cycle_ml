@@ -41,6 +41,7 @@ class Conditions:
     tank_request: str = ""
     boost_limit_c: float | None = None
     restore_schedule: bool = False
+    stop_only: bool = False  # reviewed room route: DCM ends its own stops, never someone else's
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,11 @@ class Change:
             payload[self.attribute] = value
             return self.operation, payload
         return self.operation + ".turn_" + value, payload
+
+
+def _room_method(item: FeatureCopy, state: Conditions) -> str:
+    """Only a connection the operator reviewed may use the bridge switch (#1535)."""
+    return state.role if state.stop_only and item.instance.startswith("native.") else str(dict(item.inputs)["control_mode"])
 
 
 def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]:
@@ -97,9 +103,12 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
         if decision not in ("consider_start", "consider_stop"):
             return ()
         start = decision == "consider_start"
-        if p["control_mode"] == "climate" and domain == "climate" and old == ("off" if start else "heat"):
+        if start and state.stop_only:
+            return ()               # never turn on what DCM did not turn off itself (#1535)
+        method = _room_method(item, state)
+        if method == "climate" and domain == "climate" and old == ("off" if start else "heat"):
             return (Change(target, old, "heat" if start else "off", "climate.set_hvac_mode", "hvac_mode"),)
-        if p["control_mode"] == "switch" and domain == "switch" and old == ("off" if start else "on"):
+        if method == "switch" and domain == "switch" and old == ("off" if start else "on"):
             return (Change(target, old, "on" if start else "off", domain),)
         return ()
     if name in (MILD, SCHEDULE):
@@ -180,7 +189,7 @@ def supported(item: FeatureCopy, c: Conditions) -> bool:
         return False
     if item.feature == ROOM:
         return (not p["house_settings"] and not p["setpoint_entity"] and p["setpoint_unit"] != "fahrenheit"
-                and c.role == p["control_mode"] and target.startswith(c.role+".")
+                and c.role in ("climate", "switch") and c.role == _room_method(item, c) and target.startswith(c.role+".")
                 and p[c.role+"_entity"] in ("", target))
     if item.feature in (MILD, SCHEDULE):
         if item.feature == SCHEDULE and (c.backend != "p1p2" or not c.split_hybrid):

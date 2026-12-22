@@ -73,6 +73,8 @@ def resolve(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> Offs
 
 
 TANK = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_DHW_(Setpoint|Boost)_0\Z")
+# Heating/cooling on or off on the user interface. Hot water has its own setting.
+SPACE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Altherma_On_0\Z")
 
 
 def tank_pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, role: str) -> OffsetPair:
@@ -119,6 +121,17 @@ def _pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, bridge: s
     fingerprint = digest(encode([entry.entry_id, "main", "p1p2", role, origin, destination,
                                  budget_scope, bridge, model, settings.get("source_type"), source_ids, refs]))
     return OffsetPair(target, feedback, budget, origin, devices, fingerprint)
+
+
+def space_pair(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> OffsetPair:
+    """The bridge's space-heating switch with its write budget (#1535)."""
+    row = er.async_get(hass).async_get(target)
+    match = SPACE.fullmatch(row.unique_id) if row else None
+    destination = installation_entity_identity(hass, target, "mqtt")
+    require(match and destination and _device_matches(hass, destination[0], match[1] + "_Mode"),
+            "bridge_mapping")
+    assert match and destination
+    return _pair(hass, entry, target, feedback, match[1], destination, "space_heating")
 
 
 def live_offset(hass: HomeAssistant, target: str) -> State:

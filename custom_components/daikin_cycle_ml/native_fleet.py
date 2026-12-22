@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .engine.native_feature_inventory import FeatureCopy, inventory
-from .engine.native_heat_plan import _fresh, room_advice
+from .engine.native_heat_plan import _fresh, room_advice, room_release
 from .native_actions import Change, Conditions, ORDER, plan, supported
 from .native_archive import recover
 from .native_coordination import coupled
@@ -340,6 +340,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     c, name = live.conditions, item.feature
     values = dict(zip(c.targets, c.readings, strict=True))
     prefs = dict(item.inputs)
+    stopped = name == ROOM and bool(state.changes) and state.changes[0]["after"] == "off"
     if state.pending:
         if live.generation <= state.generation or c.frame.observed <= state.sent:
             if now - state.sent > 120:
@@ -395,10 +396,11 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         if name == GUARD:
             release = not c.frame.learning and c.settled
         if name == ROOM:
-            stopped = state.changes[0]["after"] == "off"
-            dwell = prefs["min_off_minutes" if stopped else "min_on_minutes"]
-            opposite = "consider_start" if stopped else "consider_stop"
-            release = now - state.held_since >= dwell * 60 and room_advice(c.frame, (item,), now) == opposite
+            if stopped:
+                release = bool(room_release(c.frame, prefs, now - state.held_since))
+            else:
+                release = (now - state.held_since >= prefs["min_on_minutes"] * 60
+                           and room_advice(c.frame, (item,), now) == "consider_stop")
         if name in (MILD, SCHEDULE):
             if "quiet_hours" in prefs:
                 release = release or not quiet_hold(prefs, c.frame, now)
@@ -412,7 +414,10 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         state.returning = True
     # A rollback restores the original values. It needs the reserve, not a
     # forward permit or a fresh planning frame.
-    require((live.rollback and state.returning)
+    # Turning heating back on is always the safe direction (#1535).
+    resume = stopped and state.returning
+    urgent = resume and room_release(c.frame, prefs, now - state.held_since) in ("frost", "sensor")
+    require((live.rollback and state.returning) or resume
             or (live.permitted and _fresh(replace(c.frame, learning=False) if name == GUARD else c.frame, now)),
             "protected")
     if not state.returning:
@@ -439,7 +444,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
                             (c.slot.kind, c.slot.start, c.slot.end) if c.slot else None]))
     approved = (live.approved == ticket or live.approved_intent == intent) and 0 <= now - live.approved_at <= 30
     # An administrator's Stop is the answer for the return. Forward changes always ask.
-    if live.mode == "ask" and not (live.stopping and state.returning) and not approved:
+    if live.mode == "ask" and not (live.stopping and state.returning) and not urgent and not approved:
         port.offer(ticket, command, state.returning)
         if isinstance(port, Services) and port.notice_offer is not None:
             port.notice_offer(intent, command, state.returning)

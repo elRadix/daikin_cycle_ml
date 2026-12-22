@@ -1489,7 +1489,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         saved = await nc.connections(self.hass, self.config_entry)
         return self.async_show_menu(
             step_id="controllers",
-            menu_options=["controllers_heating", "controllers_water", "native_pairing",
+            menu_options=["controllers_heating", "controllers_room", "controllers_water", "native_pairing",
                           *(["controllers_remove"] if saved else [])],
             description_placeholders={key: lines[key] for key in (*nc.FUNCTIONS, "note")},
         )
@@ -1519,6 +1519,9 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
 
     async def async_step_controllers_heating(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._choose_controllers("heating", user_input)
+
+    async def async_step_controllers_room(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._choose_controllers("room", user_input)
 
     async def async_step_controllers_water(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._choose_controllers("water", user_input)

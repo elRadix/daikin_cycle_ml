@@ -11,13 +11,14 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from .native_pairing import administer, connection_reason, review_candidates
-from .native_profiles import HOT, ORDER, PRICE, SUN, TRIM, priority
+from .native_profiles import HOT, ORDER, PRICE, ROOM, SUN, TRIM, priority
 from .native_provider import require
 
 NAMES = {"p1p2": "P1/P2", "onecta": "Onecta", "espaltherma_v2": "ESPAltherma v2"}
-FUNCTIONS = {"heating": (TRIM, SUN, PRICE), "water": (HOT,)}
+FUNCTIONS = {"heating": (TRIM, SUN, PRICE), "room": (ROOM,), "water": (HOT,)}
 ROUTES = {
     "heating": ("p1p2-heating_offset", "onecta-heating_offset", "espaltherma_v2-heating_target"),
+    "room": ("onecta-space_heating", "p1p2-space_heating"),
     "water": ("p1p2-hot_water_target", "p1p2-hot_water_boost", "onecta-hot_water_schedule",
               "onecta-hot_water_boost", "espaltherma_v2-hot_water_target"),
 }

@@ -29,6 +29,8 @@
     "route_bridge": "Meting {age} s oud · Budget {budget} s oud · Grens {limit} s. {status} Controleer de onafhankelijke gateway apart.",
     "route_onecta_heating_offset": "Onecta · Weersafhankelijke hoofdzone. DCM vereist een aparte offsetmeting in K van dit toestel. Schattingen via ESPAltherma en kopieën tellen niet mee. Zonder bevestigde verbinding starten de 14 dagen niet. Advies blijft beschikbaar.",
     "route_p1p2_heating_offset": "P1/P2 · Controleer de verwarmingscorrectie van de hoofdzone en het brugbudget. Koppelen kan in afwachting van verse gegevens.",
+    "route_onecta_space_heating": "Onecta · Stopt en start de verwarming met de thermostaat van de hoofdzone. ESPAltherma moet dit bevestigen met zijn eigen meting. Warm water blijft werken.",
+    "route_p1p2_space_heating": "P1/P2 · Stopt en start de verwarming met de brugschakelaar Altherma_On. Controleer op je toestel dat warm water blijft werken als die uit staat. ESPAltherma moet de wijziging bevestigen.",
     "route_p1p2_hot_water_target": "P1/P2 · Controleer de gewenste warmwatertemperatuur, de onafhankelijke terugmelding en het schrijfbudget van de brug.",
     "route_p1p2_hot_water_boost": "P1/P2 · Controleer de boiler, de onafhankelijke boostmelding en het schrijfbudget van de brug.",
     "route_onecta_hot_water_schedule": "Onecta · Controleer de boiler en de onafhankelijke terugmelding van het warmwaterschema. Een boostmelding bevestigt het schema niet.",
@@ -1079,15 +1081,17 @@
       },
       "controllers": {
         "title": "Hoofd- en reserveregelaar",
-        "description": "**Verwarming**\n{heating}\n\n**Warm water**\n{water}\n\nDCM gebruikt de eerste regelaar die gekoppeld is en een goede meting geeft. Je keuze hier start geen aansturing. {note}",
+        "description": "**Verwarming**\n{heating}\n\n**Verwarming aan/uit**\n{room}\n\n**Warm water**\n{water}\n\nDCM gebruikt de eerste regelaar die gekoppeld is en een goede meting geeft. Je keuze hier start geen aansturing. {note}",
         "menu_options": {
           "controllers_heating": "Verwarming: kies hoofd en reserve",
+          "controllers_room": "Verwarming aan/uit: kies hoofd en reserve",
           "controllers_water": "Warm water: kies hoofd en reserve",
           "native_pairing": "Regelaar koppelen",
           "controllers_remove": "Regelaar ontkoppelen"
         },
         "menu_option_descriptions": {
           "controllers_heating": "P1/P2, Onecta of ESPAltherma v2 voor de watertemperatuur",
+          "controllers_room": "Onecta of P1/P2, voor de kamerregeling",
           "controllers_water": "P1/P2, Onecta of ESPAltherma v2 voor de boiler",
           "native_pairing": "Koppel een P1/P2-, Onecta- of ESPAltherma v2-regeling aan deze warmtepomp",
           "controllers_remove": "Verwijder een bewaarde koppeling"
@@ -1096,6 +1100,18 @@
       "controllers_heating": {
         "title": "Hoofd en reserve voor verwarming",
         "description": "{now}\n\nDCM probeert eerst de hoofdregelaar en daarna de reserve. De overblijvende komt als laatste. Dit geldt voor alle native functies voor verwarming. {note}",
+        "data": {
+          "main": "Hoofdregelaar",
+          "backup": "Reserveregelaar"
+        },
+        "data_description": {
+          "main": "Wordt eerst gebruikt als hij gekoppeld is en een goede meting geeft.",
+          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Een lopende wijziging eindigt altijd op de regelaar die ze startte."
+        }
+      },
+      "controllers_room": {
+        "title": "Hoofd en reserve voor verwarming aan/uit",
+        "description": "{now}\n\nDCM probeert eerst de hoofdregelaar en daarna de reserve. De overblijvende komt als laatste. Dit geldt voor de kamerregeling. {note}",
         "data": {
           "main": "Hoofdregelaar",
           "backup": "Reserveregelaar"
@@ -2233,6 +2249,8 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Stooklijncorrectie",
         "onecta-heating_offset": "Onecta · Stooklijncorrectie",
+        "onecta-space_heating": "Onecta · Verwarming aan/uit",
+        "p1p2-space_heating": "P1/P2 · Verwarming aan/uit",
         "p1p2-hot_water_boost": "P1/P2 · Warmwaterboost",
         "onecta-hot_water_schedule": "Onecta · Warmwaterschema",
         "onecta-hot_water_boost": "Onecta · Warmwaterboost",

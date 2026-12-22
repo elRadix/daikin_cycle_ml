@@ -20,7 +20,7 @@ from .native_field import FieldProvider
 from .native_managed import Managed
 from .native_fleet import Evidence, Port, Services
 from .native_journal import encode
-from .native_profiles import GUARD, HOT, PRICE, SUN
+from .native_profiles import GUARD, HOT, PRICE, ROOM, SUN
 from .native_coordination import coupled
 from .native_provider import Blocked, require
 from . import emhass_loop
@@ -290,6 +290,7 @@ class Adapter:
         c = Conditions(frame, route.backend, route.role, route.targets, values,
                        boost_limit_c=proof.boost_limit_c, day=getattr(coordinator, "day_plan", None) or {}, settled=proof.settled,
                        disinfection_clear=proof.disinfection_clear, split_hybrid=proof.split_hybrid,
+                       stop_only=name == ROOM and route.reviewed,
                        curve_request=proof.curve_request, days_since_sync=int((now-proof.last_sync)/86400))
         require(supported(item, c) and (route.role != "target" or proof.ram_only), "unsupported_mapping")
         target = self.hass.states.get(route.targets[0])
