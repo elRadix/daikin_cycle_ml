@@ -77,21 +77,26 @@ pytest --no-cov tests/<file>    # one file, no coverage
 | Tests | `pytest -q` (100 % coverage) |
 | Ruff | `ruff check --no-fix --select E,F,W --ignore E501,E402,F401 custom_components tests` |
 | Mypy | `mypy --strict custom_components/daikin_cycle_ml` |
-| Pylint | 10.00 / 10 on the integration code |
+| Pylint | The [build job](../.github/workflows/ci.yml) runs Pylint with `--fail-under=8.0` on tracked Python files outside tests and docs. |
 | Markdown | `bash scripts/check-markdown.sh` (fenced code, no HTML in `docs/`) |
 
 ## 5. CI workflows
 
-Pull requests run one workflow, `ci.yml` (#575). Its jobs are the required
-checks `ruff`, `build` (pylint), `mypy` and `coverage` (full suite, 100 %
-gate, split over the runner's cores with pytest-xdist), plus the markdown
-`guard`. A `changes` job reads the files of the PR first:
+In [CI](../.github/workflows/ci.yml), `changes` selects jobs by the files in
+the pull request. Full beta PR runs split pytest across four runners and
+combine coverage before enforcing 100% on statements and branches.
 
-| Change | What runs |
+| Change | Checks |
 |---|---|
-| Python, `pyproject.toml`, `.pylintrc`, requirements, `ci.yml` | everything |
-| Only Markdown, images or LICENSE | `coverage` runs only the tests that read Markdown (seconds); ruff, pylint and mypy are skipped |
-| Anything else (cards, dashboard YAML, JSON) | full suite; ruff, pylint and mypy are skipped |
+| Python, release metadata or Python tooling matched by the workflow | Ruff, strict mypy, ML container, nine native simulations and build with Pylint. Build requires the simulation job to pass. |
+| Blueprint or binding files matched by the workflow | Home Assistant binding tests on 2026.9.0 and 2026.12.2, plus native simulations. Manual CI also runs these checks. |
+| Documentation, images or LICENSE only | The coverage job runs the documentation tests. A changelog update can also trigger the Python checks. |
+| Other code, including cards and dashboard YAML | Full pytest suite with the coverage gate. |
+| Markdown or the Markdown guard | Markdown checks. |
+
+[EMHASS Docker](../.github/workflows/emhass-pair.yml) has its own file
+filters. When reporting acceptance, identify the revision tested by each
+workflow and keep simulated results separate from field commissioning.
 
 A skipped job counts as passed for the ruleset. Path filters stay off the
 workflow itself: a workflow skipped by a filter never reports and blocks
