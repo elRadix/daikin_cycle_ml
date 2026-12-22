@@ -265,7 +265,6 @@ class DhwUsage:
             await db.async_set_model_state(ds.MIGRATION_MARKER, {"completed": True, "created": self.migrated})
         await self.one_off.async_load()
         now = time.time()
-        await self.repair.async_run(now)
         await self._maybe_backfill(now)
         self.cache = await ds.fetch(conn, now - WEEK_S)
         await self.async_learn(now)
