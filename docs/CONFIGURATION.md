@@ -287,7 +287,9 @@ fixed import/feed-in currency fields appear only for a uniquely identified
 grid meter and rate. Enter the actual three-letter currency (for example
 EUR) of the shown tariff; this does not convert it. An empty field leaves
 the existing confirmation alone. Confirm again when the meter or rate
-changes. Import and export are confirmed separately.
+changes. Import and export are confirmed separately. A dedicated cost or
+feed-in compensation statistic takes precedence over a retained fixed number;
+that inactive rate is not available for currency confirmation.
 
 DCM records the currency and confirmation time for that exact selected
 rate. A Home Assistant display-currency change does not convert it.

@@ -1510,6 +1510,24 @@
       "Keine Verbindung mit dieser Installation verknüpft.","Weitere Verbindungen","Hier nicht in Gebrauch","Noch abzuschließende Prüfungen"]
   };
 
+  function attributionCost(value, hass) {
+    const pairs = value?.comparisons;
+    if (!Array.isArray(pairs) || !pairs.length || value.matched !== pairs.length
+        || value.currency_status !== "confirmed" || !P.model.currencyMatches(value, hass)
+        || !Number.isFinite(value.estimated_cost_saved)) return null;
+    let sum = 0;
+    for (const pair of pairs) {
+      if (pair?.currency_status !== "confirmed" || !P.model.currencyMatches(pair, hass)) return null;
+      const baseline = pair.baseline_cost ?? pair.baseline?.cost;
+      const actual = pair.actual_cost ?? pair.actual?.cost;
+      if (![baseline, actual].every(Number.isFinite)) return null;
+      sum += baseline - actual;
+    }
+    // Back-end pair costs and deltas are rounded independently to five places.
+    if (Math.abs(sum - value.estimated_cost_saved) > (pairs.length + 1) * 0.00001) return null;
+    return value.estimated_cost_saved;
+  }
+
   function fieldPanel(m, t, open) {
     const pc = m.pc;
     if (!pc?.admin || !nativeStatus(m) || m.control.attributes.native_control.field_api !== 1) return "";
@@ -1557,9 +1575,10 @@
                      ["gas_kwh","kWh"],["solar_kwh","kWh"],["cost",""]];
       const rows = cells.map(([field,unit], i) => {
         const values = ["baseline","actual"].map(side => pair[side+"_"+field] ?? pair[side]?.[field]);
-        if (!values.every(Number.isFinite)) return "";
+        if (unit && !values.every(Number.isFinite)) return "";
         const show = v => unit ? v.toLocaleString(m.lang,{maximumFractionDigits:3})+" "+unit
-          : P.model.currencyMatches(pair, m.hass) ? cash(v) : "—";
+          : values.every(Number.isFinite) && pair.currency_status === "confirmed"
+            && P.model.currencyMatches(pair, m.hass) ? cash(v) : "—";
         return '<tr><th scope="row" style="text-align:left">'+meter[i+3]+'</th>'
           + values.map(v=>"<td>"+esc(show(v))+"</td>").join("")+"</tr>";
       });
@@ -1586,8 +1605,12 @@
       const comparisons = FUNCTIONS.filter(id => get(row.attribution, id)).map(id => {
         const value = row.attribution[id];
         const count = Array.isArray(value.comparisons) ? value.comparisons.length : 0;
-        const valid = count > 0 && value.matched === count && Number.isFinite(value.estimated_cost_saved);
-        const amount = valid ? value.estimated_cost_saved.toLocaleString(m.lang, {maximumFractionDigits:5}) : "";
+        const valid = count > 0 && value.matched === count;
+        const cost = attributionCost(value, m.hass);
+        const unknown = ({en:"Currency not verified",nl:"Valuta niet bevestigd",fr:"Devise non vérifiée",
+          it:"Valuta non verificata",de:"Währung nicht bestätigt"})[m.lang] || "Currency not verified";
+        const amount = cost === null ? "— ("+unknown+")"
+          : cost.toLocaleString(m.lang, {maximumFractionDigits:5})+" "+value.currency;
         const note = valid ? labels[7]+" · "+count+" · "+labels[8]+" · "+amount : labels[9];
         const latest = valid ? value.comparisons.reduce((a,b) => b?.applied_at > a?.applied_at ? b : a) : null;
         return `<div data-pc-outcome="${id}" style="overflow-wrap:anywhere"><b>${esc(t.names[id])}</b><br>${esc(note)}`
@@ -1897,6 +1920,6 @@
     });
     return true;
   }
-  P.control = {routes, functionHelp, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, commissioningGuide: COMMISSIONING_GUIDE};
+  P.control = {routes, functionHelp, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, attributionCost, commissioningGuide: COMMISSIONING_GUIDE};
   window.__dcmPlannerBoot?.();
 })();

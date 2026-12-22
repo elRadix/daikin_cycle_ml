@@ -27,24 +27,28 @@ def source(prefs: Mapping[str, Any] | None, direction: str,
         return None
     suffix = "from" if direction == "import" else "to"
     stat = f"stat_energy_{suffix}"
-    seen: list[tuple[Any, Any, Any]] = []
+    money = "stat_cost" if direction == "import" else "stat_compensation"
+    seen: list[tuple[Any, Any, Any, Any]] = []
     meters: list[Any] = []
     for grid in (prefs or {}).get("energy_sources") or []:
         if grid.get("type") != "grid":
             continue
         for flow in grid.get(f"flow_{suffix}") or []:
             meters.append(flow.get(stat))
-            seen.append((flow.get(stat), flow.get("entity_energy_price"), flow.get("number_energy_price")))
+            seen.append((flow.get(stat), flow.get("entity_energy_price"), flow.get("number_energy_price"), flow.get(money)))
         if grid.get(stat):
             meters.append(grid[stat])
             extra = "_export" if direction == "export" else ""
             seen.append((grid[stat], grid.get(f"entity_energy_price{extra}"),
-                         grid.get(f"number_energy_price{extra}")))
-    quotes = [(meter, entity, raw) for meter, entity, raw in seen if entity or raw is not None]
+                         grid.get(f"number_energy_price{extra}"), grid.get(money)))
+    # HA gives a dedicated monetary statistic precedence over a generated
+    # cost sensor. Its retained rate is not proof of the active tariff.
+    quotes = [row for row in seen if row[1] or row[2] is not None or row[3] is not None]
     if len(quotes) != 1:
         return None
-    meter, entity, raw = quotes[0]
-    if not isinstance(meter, str) or not meter or meters.count(meter) != 1 or entity or _number(raw) != number:
+    meter, entity, raw, monetary_stat = quotes[0]
+    if (not isinstance(meter, str) or not meter or meters.count(meter) != 1
+            or entity or monetary_stat is not None or _number(raw) != number):
         return None
     return {"source_type": "ha_energy_fixed", "statistic_id": meter, "number": number}
 

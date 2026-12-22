@@ -17,7 +17,14 @@ def _live(bands, outdoor, setting=4):
     )
     c.boiler_meter = BoilerMeter.__new__(BoilerMeter)
     c.boiler_meter.coordinator = c
-    return ht.live(SimpleNamespace(states={}), c)
+    # These synthetic prices test the raw weather-support calculation, not
+    # published monetary proof. Model HA's configuration without inventing
+    # denomination evidence for either unconfirmed fixed rate.
+    hass = SimpleNamespace(states={}, config=SimpleNamespace(currency="EUR"))
+    result = ht.live(hass, c)
+    assert result is not None
+    assert result["currency"] is None and result["advice"]["currency"] is None
+    return result
 
 
 @pytest.mark.parametrize(("bands", "outdoor"), [
