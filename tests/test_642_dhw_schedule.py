@@ -176,7 +176,9 @@ async def test_judge_from_runs_with_a_forecast(hass: HomeAssistant, monkeypatch:
     c = entry.runtime_data
     usage = c.dhw_tank
     now = time.time()
-    runs = [{**r, "start_ts": now - 86400 * 14 + (r["start_ts"] - _runs()[0]["start_ts"])} for r in _runs()]
+    starts = [now - 86400 * 14 + (r["start_ts"] - _runs()[0]["start_ts"]) for r in _runs()]
+    # dhw_cycles always returns end_ts; the interval now works the advice out too (#1526)
+    runs = [{**r, "start_ts": ts, "end_ts": ts + 3600} for r, ts in zip(_runs(), starts, strict=True)]
 
     async def cycles(conn: Any, since: float) -> list[dict[str, Any]]:
         return runs
