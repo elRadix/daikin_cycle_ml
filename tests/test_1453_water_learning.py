@@ -43,6 +43,24 @@ def test_walk_forward_selection_cache_and_corrections():
     assert not v.better([(1, 1, 1, 0)] * 12, [(1, 1, 1, 0)] * 12)
 
 
+def test_reserve_ignores_days_without_a_forecast():
+    """#1533: two weeks of a steady 6 kWh a day. The weekly forecast had no
+    prediction yet, so each whole day used to count as a shortfall."""
+    steady = {TODAY - v.ONE * i: [(420, 1.0), (1290, 5.0)] for i in range(14, 0, -1)}
+    r = v.learn(steady, TODAY)
+    assert r["adaptive"] and r["baseline"]["predictions"] == 0 and r["candidate"]["hits"] > 0
+    assert r["reserve_kwh"] == 1.0
+
+
+def test_reserve_covers_the_misses_of_the_forecast_in_use():
+    h = {day: [(420, 1.2), (1140, 0.7)] for day in history()}
+    assert v.learn(h, TODAY)["reserve_kwh"] == 1.0
+    for i in range(2, 30, 6):
+        h[TODAY - i * v.ONE] = [(420, 1.2), (1140, 4.7)]
+    r = v.learn(h, TODAY)
+    assert r["adaptive"] and r["reserve_kwh"] == pytest.approx(4.0)
+
+
 def test_separate_routines_change_and_one_to_one_matching():
     h = {day: [(420, 1), (470, 2)] if day.weekday() < 5 else [(600, 1)] for day in history()}
     assert len(v.adaptive(TODAY, h)[0]) == 2
