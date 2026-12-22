@@ -29,6 +29,9 @@
     "route_bridge": "Misura {age} s · Quota {budget} s · Limite {limit} s. {status} Verifica separatamente il gateway indipendente.",
     "route_onecta_heating_offset": "Onecta · Zona principale con curva climatica. Serve una lettura separata dello scostamento in K dallo stesso dispositivo. Stime ESPAltherma e copie sono escluse. Senza collegamento verificato i 14 giorni non iniziano. I consigli restano disponibili.",
     "route_p1p2_heating_offset": "P1/P2 · Verifica scostamento principale e quota del ponte. Associazione possibile in attesa di dati recenti.",
+    "route_p1p2_hot_water_target": "P1/P2 · Verifica la temperatura impostata per l’acqua calda, la lettura indipendente e la quota di scrittura del ponte.",
+    "route_p1p2_hot_water_boost": "P1/P2 · Verifica il serbatoio, il segnale di boost indipendente e la quota di scrittura del ponte.",
+    "route_onecta_hot_water_schedule": "Onecta · Verifica il serbatoio e la lettura indipendente della programmazione. Il segnale di boost non conferma la programmazione.",
     "route_onecta_hot_water_boost": "Onecta · Verifica serbatoio e conferma indipendente del boost.",
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Verifica obiettivo principale e lettura separata in °C. Per il controllo automatico serve un obiettivo temporaneo in RAM.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Verifica obiettivo accumulo, lettura separata in °C e modalità solo RAM."

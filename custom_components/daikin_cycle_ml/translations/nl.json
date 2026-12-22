@@ -29,6 +29,9 @@
     "route_bridge": "Meting {age} s oud · Budget {budget} s oud · Grens {limit} s. {status} Controleer de onafhankelijke gateway apart.",
     "route_onecta_heating_offset": "Onecta · Weersafhankelijke hoofdzone. DCM vereist een aparte offsetmeting in K van dit toestel. Schattingen via ESPAltherma en kopieën tellen niet mee. Zonder bevestigde verbinding starten de 14 dagen niet. Advies blijft beschikbaar.",
     "route_p1p2_heating_offset": "P1/P2 · Controleer de verwarmingscorrectie van de hoofdzone en het brugbudget. Koppelen kan in afwachting van verse gegevens.",
+    "route_p1p2_hot_water_target": "P1/P2 · Controleer de gewenste warmwatertemperatuur, de onafhankelijke terugmelding en het schrijfbudget van de brug.",
+    "route_p1p2_hot_water_boost": "P1/P2 · Controleer de boiler, de onafhankelijke boostmelding en het schrijfbudget van de brug.",
+    "route_onecta_hot_water_schedule": "Onecta · Controleer de boiler en de onafhankelijke terugmelding van het warmwaterschema. Een boostmelding bevestigt het schema niet.",
     "route_onecta_hot_water_boost": "Onecta · Controleer de boiler en de onafhankelijke boostmelding.",
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Controleer het verwarmingsdoel en de aparte °C-meting. Automatisch gebruik vereist een tijdelijk RAM-doel.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Controleer boilerdoel en aparte °C-meting. Verifieer werking in RAM."
