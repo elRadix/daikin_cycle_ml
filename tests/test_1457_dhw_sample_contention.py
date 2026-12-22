@@ -244,9 +244,9 @@ async def test_sampling_skips_validation_when_coordinator_db_is_cleared(tmp_path
         monkeypatch.setattr(usage, "_record_temperature_validation", real_validation)
         real_insert = ds.insert_live
 
-        async def insert_during_rollback(path, row, remember):
+        async def insert_during_rollback(path, row, remember, pending):
             usage.coordinator.db = None
-            await real_insert(path, row, remember)
+            await real_insert(path, row, remember, pending)
 
         monkeypatch.setattr(ds, "insert_live", insert_during_rollback)
         assert await usage.async_sample(NOW)

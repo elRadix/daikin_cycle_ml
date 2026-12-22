@@ -60,6 +60,7 @@ from .storage import dhw_samples as ds
 
 _LOGGER = logging.getLogger(__name__)
 WEEK_S = 7 * 86400
+MAX_PENDING_MINUTES = 240
 BACKFILL_DAYS = 10
 BACKFILL_RETRY_S = 6 * 3600
 RECORDER_HOLD_S = 1800
@@ -207,6 +208,8 @@ class DhwUsage:
         self.hass = hass
         self.coordinator = coordinator
         self.cache: list[tuple[float, float, int]] = []
+        self._sample_lock = asyncio.Lock()
+        self._pending_samples: dict[float, ds.Sample] = {}
         self.last_prune = 0.0
         self.backfill: dict[str, Any] | None = None
         self.backfill_retry_at = 0.0
@@ -289,10 +292,25 @@ class DhwUsage:
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
         row = (float(int(now) // dt_.STEP_S * dt_.STEP_S), got[0], flags)
-        def remember() -> None:
-            self.cache = [s for s in self.cache if s[0] >= now - WEEK_S and s[0] != row[0]] + [row]
 
-        await ds.insert_live(self.coordinator.db.path, row, remember)
+        def remember(restored: list[ds.Sample]) -> None:
+            if restored:
+                self._pending_samples.clear()
+                self.cache = [s for s in self.cache if now - WEEK_S <= s[0] < restored[0][0]] + restored
+            else:
+                self.cache = [s for s in self.cache if s[0] >= now - WEEK_S and s[0] != row[0]] + [row]
+
+        async with self._sample_lock:
+            try:
+                await ds.insert_live(self.coordinator.db.path, row, remember, list(self._pending_samples.values()))
+            except ds.SampleBusy:
+                # Replay only the frozen measurement. Never replay a tick,
+                # a control approval, validation event or failed commit.
+                self._pending_samples[row[0]] = row
+                if len(self._pending_samples) > MAX_PENDING_MINUTES:
+                    del self._pending_samples[min(self._pending_samples)]
+                    _LOGGER.warning("Tank sample queue full, oldest minute discarded")
+                raise
         if now - self.last_prune >= PRUNE_EVERY_S:
             opts = getattr(self.coordinator, "options", None) or {}
             days = int(opts.get("cycle_retention_days") or 90)
@@ -765,9 +783,10 @@ class DhwUsage:
         return res
 
     async def _on_interval(self, _now: Any = None) -> None:
-        sample_failed = False
         try:
             await self.async_sample()
+            # A missing reading cannot clear a previous storage hold.
+            sample_failed = bool(self._pending_samples)
         except DB_ERRORS as err:
             sample_failed = True
             _LOGGER.warning("hot-water tank sample not stored: %s", err)
