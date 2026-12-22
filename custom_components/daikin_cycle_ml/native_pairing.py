@@ -174,8 +174,8 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     # This proves that the requested adapter exposes a distinct live readback, not
     # that the adapter is wired to the same pump or that a subsequent write is safe.
     if live:
-        report = hass.states.get(sensor)
-        as_of = min(now, report.last_reported.timestamp()) if aged and report else now
+        latest = hass.states.get(sensor)
+        as_of = min(now, latest.last_reported.timestamp()) if aged and latest else now
         observe(hass, Route(backend, role, (target,), (sensor,), "", ""), as_of)
     fingerprint = digest(encode([entry.entry_id, "main", origin, destination, operation, refs]))
     return {**pick, **details, "zone": "main", "binding": fingerprint, "device": destination[0],
