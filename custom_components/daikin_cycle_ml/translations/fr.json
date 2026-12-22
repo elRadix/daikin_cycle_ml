@@ -14,7 +14,7 @@
     "route_no_control": "Aucune commande compatible. Vérifiez l’adaptateur et la fonction.",
     "route_missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
     "route_ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
-    "route_stale": "Mesure de plus de 120 s. Attendez une nouvelle mesure de l’appareil.",
+    "route_stale": "La dernière mesure date de plus de 120 s. Vous pouvez associer dès maintenant. DCM attend une nouvelle mesure avant toute modification.",
     "route_unavailable": "Mesure indisponible. Vérifiez la connexion de l’adaptateur.",
     "route_untrusted": "Origine incertaine. Attendez une mesure directe de l’appareil.",
     "route_zone": "Vérifiez la zone principale, le mode ou le ballon.",
@@ -23,7 +23,7 @@
     "route_mismatch": "La consigne et la mesure diffèrent. Vérifiez l’appareil sur place.",
     "route_unsupported": "Opération indisponible. Choisissez une autre fonction.",
     "route_unverified": "Connexion non vérifiée. Vérifiez l’adaptateur et l’appareil.",
-    "route_review": "Vérification possible. Aucune commande autorisée.",
+    "route_review": "Prêt à associer. Cela ne lance aucun pilotage.",
     "route_changed": "Connexion modifiée. Vérifiez-la à nouveau.",
     "route_waiting": "En attente de mesures vérifiées.",
     "route_bridge": "Mesure {age} s · Quota {budget} s · Limite {limit} s. {status} Vérifiez séparément la passerelle indépendante.",
@@ -34,7 +34,14 @@
     "route_onecta_hot_water_schedule": "Onecta · Vérifiez le ballon et la lecture indépendante de son programme. Le témoin de marche forcée ne confirme pas le programme.",
     "route_onecta_hot_water_boost": "Onecta · Vérifiez le ballon et le retour indépendant du mode boost.",
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Vérifiez la consigne principale et la mesure distincte en °C. L’automatisme exige une consigne temporaire en RAM.",
-    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Vérifiez la consigne du ballon, le retour en °C et le mode RAM uniquement."
+    "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Vérifiez la consigne du ballon, le retour en °C et le mode RAM uniquement.",
+    "controller_main": "Principal",
+    "controller_backup": "Secours",
+    "controller_last": "Dernier",
+    "controller_connected": "associé",
+    "controller_found": "trouvé, pas encore associé",
+    "controller_mixed": "Les fonctions utilisent actuellement des ordres différents. L’enregistrement leur donne le même.",
+    "controller_offline": "L’ordre enregistré n’est pas encore disponible. DCM démarre."
   },
     "config": {
         "step": {
@@ -334,7 +341,7 @@
             }
         },
         "error": {
-      "model_unavailable": "Ce modèle ne peut pas être sélectionné comme nouveau modèle. Choisissez un modèle pris en charge, le profil de base ou un modèle personnalisé.",
+            "model_unavailable": "Ce modèle ne peut pas être sélectionné comme nouveau modèle. Choisissez un modèle pris en charge, le profil de base ou un modèle personnalisé.",
             "entity_not_found": "Capteur introuvable",
             "missing_attributes": "Il manque au capteur une ou plusieurs valeurs ESPAltherma obligatoires. La liste est dans la description ; vous pouvez aussi passer en correspondance manuelle.",
             "invalid_json": "JSON invalide",
@@ -355,31 +362,31 @@
     },
     "options": {
         "step": {
-      "native_pairing": {
-        "title": "Autres voies de commande",
-        "description": "Choisissez la fonction à vérifier. L’association n’active aucune commande.\n\nDécalage chauffage Onecta → retour (âge)\n{offsets}\n\n∅ Aucune paire compatible. ? Plusieurs résultats. ⚠ Ancien (>120 s), indisponible ou non fiable. ✓ Retour récent uniquement. ESPAltherma Auto fournit des mesures sans valider Onecta.",
-        "data": {
-          "route": "Fonction"
-        },
-        "data_description": {
-          "route": "Choisissez la fonction exacte prise en charge par l’adaptateur."
-        }
-      },
-      "native_pairing_confirm": {
-        "title": "Confirmer le raccordement physique",
-        "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande.\n\n{note}",
-        "data": {
-          "same_physical_pump": "J’ai vérifié la même pompe à chaleur et sa zone ou son ballon"
-        },
-        "data_description": {
-          "same_physical_pump": "Confirmez uniquement après avoir vérifié le raccordement. Cela n’autorise aucune commande."
-        }
-      },
+            "native_pairing": {
+                "title": "Associer un régulateur",
+                "description": "Choisissez ce que vous voulez associer. Seules les commandes trouvées dans votre Home Assistant sont proposées. L’association ne lance aucun pilotage.",
+                "data": {
+                    "route": "Commande"
+                },
+                "data_description": {
+                    "route": "L’étape suivante affiche l’appareil correspondant et sa mesure."
+                }
+            },
+            "native_pairing_confirm": {
+                "title": "Confirmer le raccordement physique",
+                "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande.\n\n{note}",
+                "data": {
+                    "same_physical_pump": "J’ai vérifié la même pompe à chaleur et sa zone ou son ballon"
+                },
+                "data_description": {
+                    "same_physical_pump": "Confirmez uniquement après avoir vérifié le raccordement. Cela n’autorise aucune commande."
+                }
+            },
             "init": {
                 "title": "Options de Daikin Cycle ML",
                 "description": "Choisir la partie à modifier.",
                 "menu_options": {
-          "native_pairing": "Autres voies de commande",
+                    "controllers": "Régulateur principal et de secours",
                     "device": "Appareil",
                     "pendulum": "Cycles courts",
                     "quality_ml": "Qualité et apprentissage",
@@ -395,7 +402,7 @@
                     "emhass": "EMHASS"
                 },
                 "menu_option_descriptions": {
-          "native_pairing": "Vérifiez une voie Onecta ou ESPAltherma v2 sans modifier la commande active.",
+                    "controllers": "Choisir l’adaptateur qui pilote le chauffage et l’eau chaude, et celui qui prend le relais",
                     "device": "Capteurs, seuils de détection et confort",
                     "pendulum": "Cycles courts et consigne instable",
                     "quality_ml": "Seuils de notation de la qualité",
@@ -624,30 +631,30 @@
                 "description": "Résultat : **{status}**\n\nAlertes envoyées : **{count}**\n\nAperçu :\n```\n{preview}\n```\n\nValider pour revenir au menu."
             },
             "notifications_native": {
-              "title": "Planificateur et pilotage intégré",
-              "description": "Choisissez les types de notifications et leurs destinataires. L’approbation nécessite un compte et un canal vérifiés. Sinon, ouvrez le tableau de bord Home Assistant authentifié.",
-              "data": {
-                "native_notifications_enabled": "Envoyer les notifications du pilotage intégré",
-                "native_notify_modes": "Modes à notifier",
-                "native_notify_admin": "Administrateur Home Assistant autorisé",
-                "native_notify_mobile": "Service de notification de l’application Companion",
-                "native_notify_mobile_entry": "Enregistrement mobile correspondant pour les actions",
-                "native_notify_telegram_event": "Entité d’événement du bot Telegram",
-                "native_notify_telegram_chat": "ID de la discussion privée Telegram",
-                "native_notify_target": "Destinataire supplémentaire sans approbation",
-                "native_notify_path": "Chemin du tableau de bord Home Assistant"
-              },
-              "data_description": {
-                "native_notifications_enabled": "Active les notifications uniquement pour cette installation, sans autoriser la commande.",
-                "native_notify_modes": "Choisissez les modes et changements de plan à notifier.",
-                "native_notify_admin": "Seul un administrateur actif et vérifié peut répondre via le canal associé.",
-                "native_notify_mobile": "Sélectionnez le service Companion App de ce téléphone.",
-                "native_notify_mobile_entry": "Sélectionnez l’enregistrement du même téléphone et du même administrateur. Sinon, confirmez dans Home Assistant.",
-                "native_notify_telegram_event": "Choisissez l’événement de mise à jour de votre bot Telegram.",
-                "native_notify_telegram_chat": "Saisissez l’ID positif de votre discussion privée avec le bot, pas celui d’un groupe.",
-                "native_notify_target": "Destinataire d’information facultatif, par exemple notify.mobile_app_phone, sans boutons d’approbation.",
-                "native_notify_path": "Indiquez le chemin local du tableau de bord contenant la carte, par exemple /lovelace/0."
-              }
+                "title": "Planificateur et pilotage intégré",
+                "description": "Choisissez les types de notifications et leurs destinataires. L’approbation nécessite un compte et un canal vérifiés. Sinon, ouvrez le tableau de bord Home Assistant authentifié.",
+                "data": {
+                    "native_notifications_enabled": "Envoyer les notifications du pilotage intégré",
+                    "native_notify_modes": "Modes à notifier",
+                    "native_notify_admin": "Administrateur Home Assistant autorisé",
+                    "native_notify_mobile": "Service de notification de l’application Companion",
+                    "native_notify_mobile_entry": "Enregistrement mobile correspondant pour les actions",
+                    "native_notify_telegram_event": "Entité d’événement du bot Telegram",
+                    "native_notify_telegram_chat": "ID de la discussion privée Telegram",
+                    "native_notify_target": "Destinataire supplémentaire sans approbation",
+                    "native_notify_path": "Chemin du tableau de bord Home Assistant"
+                },
+                "data_description": {
+                    "native_notifications_enabled": "Active les notifications uniquement pour cette installation, sans autoriser la commande.",
+                    "native_notify_modes": "Choisissez les modes et changements de plan à notifier.",
+                    "native_notify_admin": "Seul un administrateur actif et vérifié peut répondre via le canal associé.",
+                    "native_notify_mobile": "Sélectionnez le service Companion App de ce téléphone.",
+                    "native_notify_mobile_entry": "Sélectionnez l’enregistrement du même téléphone et du même administrateur. Sinon, confirmez dans Home Assistant.",
+                    "native_notify_telegram_event": "Choisissez l’événement de mise à jour de votre bot Telegram.",
+                    "native_notify_telegram_chat": "Saisissez l’ID positif de votre discussion privée avec le bot, pas celui d’un groupe.",
+                    "native_notify_target": "Destinataire d’information facultatif, par exemple notify.mobile_app_phone, sans boutons d’approbation.",
+                    "native_notify_path": "Indiquez le chemin local du tableau de bord contenant la carte, par exemple /lovelace/0."
+                }
             },
             "notifications_delivery": {
                 "title": "Envoi",
@@ -986,7 +993,7 @@
                     "token": "Jeton API EMHASS",
                     "meter": "Compteur électrique de la pompe à chaleur",
                     "dedicated_meter_confirmed": "Ce compteur mesure uniquement cette pompe",
-          "heating_only_meter": "Ce compteur mesure uniquement le chauffage des locaux",
+                    "heating_only_meter": "Ce compteur mesure uniquement le chauffage des locaux",
                     "baseline": "Capteur de référence indépendant (facultatif)",
                     "witness": "Capteur de contrôle et de confort (facultatif)",
                     "mode": "Mode",
@@ -1004,7 +1011,7 @@
                     "token": "Utilisez un jeton EMHASS de 16 caractères minimum. N’utilisez pas de jeton Home Assistant.",
                     "meter": "Choisissez un compteur cumulatif en Wh ou kWh. Un relevé par minute ou plus améliore les estimations.",
                     "dedicated_meter_confirmed": "Excluez le compteur général, les panneaux solaires et la batterie.",
-          "heating_only_meter": "Activez uniquement si ce compteur exclut l’eau chaude et les autres usages. Laissez désactivé pour un compteur qui mesure toute la pompe à chaleur.",
+                    "heating_only_meter": "Activez uniquement si ce compteur exclut l’eau chaude et les autres usages. Laissez désactivé pour un compteur qui mesure toute la pompe à chaleur.",
                     "baseline": "Pour les économies vérifiées, choisissez la prévision indépendante disponible avant l’intervalle. Sinon, laissez les deux champs vides.",
                     "witness": "Associez ce capteur à la référence pour vérifier ensuite l’exécution, le confort et le tarif.",
                     "mode": "Monitor lit les plans. Enrich adapte un modèle existant. Append ajoute une pompe absente pour une requête. Thermal battery utilise une charge numérotée. Reliez la programmation une fois sauf pour Monitor.",
@@ -1030,7 +1037,7 @@
                     "token": "Utilisez un jeton EMHASS de 16 caractères minimum. N’utilisez pas de jeton Home Assistant.",
                     "meter": "Choisissez un compteur cumulatif en Wh ou kWh. Un relevé par minute ou plus améliore les estimations.",
                     "dedicated_meter_confirmed": "Excluez le compteur général, les panneaux solaires et la batterie.",
-          "heating_only_meter": "Activez uniquement si ce compteur exclut l’eau chaude et les autres usages. Laissez désactivé pour un compteur qui mesure toute la pompe à chaleur.",
+                    "heating_only_meter": "Activez uniquement si ce compteur exclut l’eau chaude et les autres usages. Laissez désactivé pour un compteur qui mesure toute la pompe à chaleur.",
                     "load_index": "Comptez à partir de zéro. Choisissez 0 pour P_deferrable0.",
                     "step_seconds": "Reprenez le pas de temps EMHASS. La synchronisation automatique exige 30 minutes.",
                     "sync": "Laissez désactivé pour lire les plans uniquement. Un nouveau calcul remplace le dernier plan sur le serveur.",
@@ -1043,7 +1050,7 @@
                     "token": "Jeton API EMHASS",
                     "meter": "Compteur électrique de la pompe à chaleur",
                     "dedicated_meter_confirmed": "Ce compteur mesure uniquement cette pompe",
-          "heating_only_meter": "Ce compteur mesure uniquement le chauffage des locaux",
+                    "heating_only_meter": "Ce compteur mesure uniquement le chauffage des locaux",
                     "load_index": "Indice de charge de chauffage",
                     "step_seconds": "Intervalle du plan",
                     "sync": "Synchroniser le modèle toutes les 30 minutes",
@@ -1059,49 +1066,103 @@
             "emhass_disconnect": {
                 "title": "Déconnecter",
                 "description": "Supprimer la connexion, le jeton et l’historique de référence ? Le capteur d’export reste disponible."
-      },
-      "native_pairing_target": {
-        "title": "Autres voies de commande",
-        "description": "{operation}\n\n{preview}\n\nSélectionnez une commande ou laissez vide et validez pour revérifier. Aucun ordre envoyé.",
-        "data": {
-          "target": "Entité de commande"
-        },
-        "data_description": {
-          "target": "Sélectionnez l’entité qui recevrait la commande."
-        }
+            },
+            "native_pairing_target": {
+                "title": "Associer un régulateur",
+                "description": "{operation}\n\n{preview}\n\nSélectionnez une commande ou laissez vide et validez pour revérifier. Aucun ordre envoyé.",
+                "data": {
+                    "target": "Entité de commande"
+                },
+                "data_description": {
+                    "target": "Sélectionnez l’entité qui recevrait la commande."
+                }
+            },
+            "controllers": {
+                "title": "Régulateur principal et de secours",
+                "description": "**Chauffage**\n{heating}\n\n**Eau chaude**\n{water}\n\nDCM utilise le premier régulateur associé dont la mesure est correcte. Votre choix ici ne lance aucun pilotage. {note}",
+                "menu_options": {
+                    "controllers_heating": "Chauffage : choisir le principal et le secours",
+                    "controllers_water": "Eau chaude : choisir le principal et le secours",
+                    "native_pairing": "Associer un régulateur",
+                    "controllers_remove": "Dissocier un régulateur"
+                },
+                "menu_option_descriptions": {
+                    "controllers_heating": "P1/P2, Onecta ou ESPAltherma v2 pour la température de l’eau",
+                    "controllers_water": "P1/P2, Onecta ou ESPAltherma v2 pour le ballon",
+                    "native_pairing": "Associer une commande P1/P2, Onecta ou ESPAltherma v2 à cette pompe à chaleur",
+                    "controllers_remove": "Supprimer une association enregistrée"
+                }
+            },
+            "controllers_heating": {
+                "title": "Principal et secours pour le chauffage",
+                "description": "{now}\n\nDCM essaie d’abord le régulateur principal, puis celui de secours. Le troisième vient en dernier. Ce choix vaut pour toutes les fonctions natives de chauffage. {note}",
+                "data": {
+                    "main": "Régulateur principal",
+                    "backup": "Régulateur de secours"
+                },
+                "data_description": {
+                    "main": "Utilisé en premier s’il est associé et que sa mesure est correcte.",
+                    "backup": "Utilisé si le principal est indisponible avant le début du pilotage. Une modification en cours se termine toujours sur le régulateur qui l’a lancée."
+                }
+            },
+            "controllers_water": {
+                "title": "Principal et secours pour l’eau chaude",
+                "description": "{now}\n\nDCM essaie d’abord le régulateur principal, puis celui de secours. Le troisième vient en dernier. Ce choix vaut pour toutes les fonctions natives de production d’eau chaude. {note}",
+                "data": {
+                    "main": "Régulateur principal",
+                    "backup": "Régulateur de secours"
+                },
+                "data_description": {
+                    "main": "Utilisé en premier s’il est associé et que sa mesure est correcte.",
+                    "backup": "Utilisé si le principal est indisponible avant le début du pilotage. Une modification en cours se termine toujours sur le régulateur qui l’a lancée."
+                }
+            },
+            "controllers_remove": {
+                "title": "Dissocier un régulateur",
+                "description": "DCM oublie cette association. La pompe à chaleur et l’adaptateur ne changent pas.",
+                "data": {
+                    "route": "Association"
+                },
+                "data_description": {
+                    "route": "Vous pouvez l’associer à nouveau à tout moment."
+                }
             }
         },
         "error": {
-          "invalid_fixed_currency": "Saisissez le code de devise à trois lettres (par exemple EUR).",
-          "fixed_source_changed": "Le tarif fixe a changé. Rouvrez Énergie et confirmez la source actuelle.",
-          "nco_invalid_path": "Choisissez un chemin de tableau de bord local, par exemple /lovelace/0.",
-          "nco_invalid_target": "Saisissez un destinataire Home Assistant, par exemple notify.my_phone.",
-          "nco_invalid_admin": "Choisissez un administrateur Home Assistant actif.",
-          "nco_invalid_mobile": "Choisissez un service mobile valide et son enregistrement correspondant.",
-          "nco_invalid_telegram": "Choisissez une entité Telegram, un ID de discussion privée positif et un administrateur.",
-      "native_pairing_unverified": "DCM n’a pas pu vérifier les entités choisies et le retour actuel. Vérifiez l’adaptateur, la fonction et le capteur.",
-      "native_pairing_confirm_required": "Confirmez le raccordement avant d’enregistrer.",
+            "invalid_fixed_currency": "Saisissez le code de devise à trois lettres (par exemple EUR).",
+            "fixed_source_changed": "Le tarif fixe a changé. Rouvrez Énergie et confirmez la source actuelle.",
+            "nco_invalid_path": "Choisissez un chemin de tableau de bord local, par exemple /lovelace/0.",
+            "nco_invalid_target": "Saisissez un destinataire Home Assistant, par exemple notify.my_phone.",
+            "nco_invalid_admin": "Choisissez un administrateur Home Assistant actif.",
+            "nco_invalid_mobile": "Choisissez un service mobile valide et son enregistrement correspondant.",
+            "nco_invalid_telegram": "Choisissez une entité Telegram, un ID de discussion privée positif et un administrateur.",
+            "native_pairing_unverified": "DCM n’a pas pu vérifier les entités choisies et le retour actuel. Vérifiez l’adaptateur, la fonction et le capteur.",
+            "native_pairing_confirm_required": "Confirmez le raccordement avant d’enregistrer.",
             "invalid_profile": "Ces valeurs n'ont pas été enregistrées : {problem}",
             "trim_limits": "Vérifiez les pas de réglage. La température minimale de départ ne peut pas dépasser le maximum.",
             "emhass_shared_failed": "Vérifiez HTTPS, le compteur et la pompe enregistrée. Enrich nécessite un modèle appris.",
             "emhass_mapping": "Le plan EMHASS actuel ne correspond pas à ce réglage.",
-      "emhass_failed": "Vérifiez HTTPS, le jeton, EMHASS 0.20.0 et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes.",
-      "pair_missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
-      "pair_ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
-      "pair_stale": "Mesure de plus de 120 s. Attendez une nouvelle mesure de l’appareil.",
-      "pair_unavailable": "Mesure indisponible. Vérifiez la connexion de l’adaptateur.",
-      "pair_untrusted": "Origine incertaine. Attendez une mesure directe de l’appareil.",
-      "pair_zone": "Vérifiez la zone principale, le mode ou le ballon.",
-      "pair_owner": "Une autre installation utilise cette voie. Vérifiez qui la pilote.",
-      "pair_budget": "Vérifiez le quota d’écriture et la réserve pour le retour.",
-      "pair_mismatch": "La consigne et la mesure diffèrent. Vérifiez l’appareil sur place.",
-      "pair_unsupported": "Opération indisponible. Choisissez une autre fonction.",
-      "pair_unverified": "Connexion non vérifiée. Vérifiez l’adaptateur et l’appareil.",
-      "pair_changed": "Connexion modifiée. Vérifiez-la à nouveau."
+            "emhass_failed": "Vérifiez HTTPS, le jeton, EMHASS 0.20.0 et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes.",
+            "pair_missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
+            "pair_ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
+            "pair_stale": "La dernière mesure date de plus de 120 s. Vous pouvez associer dès maintenant. DCM attend une nouvelle mesure avant toute modification.",
+            "pair_unavailable": "Mesure indisponible. Vérifiez la connexion de l’adaptateur.",
+            "pair_untrusted": "Origine incertaine. Attendez une mesure directe de l’appareil.",
+            "pair_zone": "Vérifiez la zone principale, le mode ou le ballon.",
+            "pair_owner": "Une autre installation utilise cette voie. Vérifiez qui la pilote.",
+            "pair_budget": "Vérifiez le quota d’écriture et la réserve pour le retour.",
+            "pair_mismatch": "La consigne et la mesure diffèrent. Vérifiez l’appareil sur place.",
+            "pair_unsupported": "Opération indisponible. Choisissez une autre fonction.",
+            "pair_unverified": "Connexion non vérifiée. Vérifiez l’adaptateur et l’appareil.",
+            "pair_changed": "Connexion modifiée. Vérifiez-la à nouveau.",
+            "controllers_same": "Choisissez deux régulateurs différents.",
+            "controllers_in_use": "Le pilotage natif est actif ou rétablit une valeur. Arrêtez-le d’abord dans Planification et pilotage.",
+            "controllers_imported": "Ces fonctions viennent d’une automatisation importée et gardent leur propre adaptateur.",
+            "controllers_failed": "Non enregistré. Attendez le démarrage de DCM, vérifiez les fonctions dans Planification et pilotage, puis réessayez."
         },
         "abort": {
-      "native_pairing_expired": "La vérification a expiré ou les entités ont changé. Recommencez.",
-      "native_pairing_in_use": "Le pilotage natif maintient ou rétablit encore une valeur par cette voie, ou une fonction est inscrite. Arrêtez d'abord le pilotage natif dans Planification et pilotage, puis modifiez la vérification.",
+            "native_pairing_expired": "La vérification a expiré ou les entités ont changé. Recommencez.",
+            "native_pairing_in_use": "Le pilotage natif maintient ou rétablit encore une valeur par cette voie, ou une fonction est inscrite. Arrêtez d'abord le pilotage natif dans Planification et pilotage, puis modifiez la vérification.",
             "trim_unavailable": "Aucune copie P1/P2 correspondante. Consultez le réglage de confort dans Planner et vérifiez que l’automatisation et la passerelle d’origine restent accessibles et inchangées.",
             "trim_changed": "Impossible de vérifier ou d’enregistrer cette copie. Rouvrez les préférences et vérifiez les réglages actuels.",
             "emhass_changed": "Paramètres modifiés · vérifier la connexion"
@@ -1314,7 +1375,7 @@
                 "name": "Part solaire"
             },
             "emhass": {
-              "name": "Export EMHASS"
+                "name": "Export EMHASS"
             },
             "plan": {
                 "name": "Planification"
@@ -1456,34 +1517,34 @@
         }
     },
     "services": {
-    "request_dhw_boost": {
-      "description": "Estimez le meilleur moment ou programmez une chauffe si le blueprint Eau chaude intelligente est prêt en mode Extra/Agir.",
-      "fields": {
-        "entry_id": {
-          "description": "La pompe à chaleur concernée.",
-          "name": "Entrée de configuration"
+        "request_dhw_boost": {
+            "description": "Estimez le meilleur moment ou programmez une chauffe si le blueprint Eau chaude intelligente est prêt en mode Extra/Agir.",
+            "fields": {
+                "entry_id": {
+                    "description": "La pompe à chaleur concernée.",
+                    "name": "Entrée de configuration"
+                },
+                "mode": {
+                    "description": "Aperçu (par défaut) ou programmation d’une seule chauffe.",
+                    "name": "Mode"
+                }
+            },
+            "name": "Supplément ponctuel d’eau chaude"
         },
-        "mode": {
-          "description": "Aperçu (par défaut) ou programmation d’une seule chauffe.",
-          "name": "Mode"
-        }
-      },
-      "name": "Supplément ponctuel d’eau chaude"
-    },
-    "cancel_dhw_boost": {
-      "description": "Annulez une demande précise d’eau chaude supplémentaire.",
-      "fields": {
-        "entry_id": {
-          "description": "La pompe à chaleur concernée.",
-          "name": "Entrée de configuration"
+        "cancel_dhw_boost": {
+            "description": "Annulez une demande précise d’eau chaude supplémentaire.",
+            "fields": {
+                "entry_id": {
+                    "description": "La pompe à chaleur concernée.",
+                    "name": "Entrée de configuration"
+                },
+                "request_id": {
+                    "description": "L’identifiant de la demande en cours.",
+                    "name": "Identifiant de demande"
+                }
+            },
+            "name": "Annuler le supplément d’eau chaude"
         },
-        "request_id": {
-          "description": "L’identifiant de la demande en cours.",
-          "name": "Identifiant de demande"
-        }
-      },
-      "name": "Annuler le supplément d’eau chaude"
-    },
         "reset_counters": {
             "name": "Remettre les compteurs à zéro",
             "description": "Remet à zéro les compteurs du jour (tous ou une partie).",
@@ -2168,18 +2229,18 @@
         }
     },
     "selector": {
-    "native_pairing_route": {
-      "options": {
-        "p1p2-heating_offset": "P1/P2 · Décalage de la loi d’eau",
-        "onecta-heating_offset": "Onecta · Décalage de la loi d’eau",
-        "p1p2-hot_water_boost": "P1/P2 · Boost eau chaude",
-        "onecta-hot_water_schedule": "Onecta · Programme d’eau chaude",
-        "onecta-hot_water_boost": "Onecta · Boost eau chaude",
-        "espaltherma_v2-heating_target": "ESPAltherma v2 · Consigne d’eau départ",
-        "p1p2-hot_water_target": "P1/P2 · Consigne eau chaude",
-        "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Consigne eau chaude"
-      }
-    },
+        "native_pairing_route": {
+            "options": {
+                "p1p2-heating_offset": "P1/P2 · Décalage de la loi d’eau",
+                "onecta-heating_offset": "Onecta · Décalage de la loi d’eau",
+                "p1p2-hot_water_boost": "P1/P2 · Boost eau chaude",
+                "onecta-hot_water_schedule": "Onecta · Programme d’eau chaude",
+                "onecta-hot_water_boost": "Onecta · Boost eau chaude",
+                "espaltherma_v2-heating_target": "ESPAltherma v2 · Consigne d’eau départ",
+                "p1p2-hot_water_target": "P1/P2 · Consigne eau chaude",
+                "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Consigne eau chaude"
+            }
+        },
         "alert_kind": {
             "options": {
                 "status_summary": "Bilan quotidien",
@@ -2292,6 +2353,13 @@
                 "proportional": "Proportionnelle",
                 "hp_first": "Pompe à chaleur d'abord"
             }
+        },
+        "controller": {
+            "options": {
+                "p1p2": "P1/P2",
+                "onecta": "Onecta",
+                "espaltherma_v2": "ESPAltherma v2"
+            }
         }
     },
     "exceptions": {
@@ -2329,7 +2397,7 @@
             "message": "{value} n'est pas une valeur valide pour {key}."
         },
         "native_only": {
-          "message": "DCM v2 utilise la commande native. Ouvrez le planificateur pour examiner les réglages."
+            "message": "DCM v2 utilise la commande native. Ouvrez le planificateur pour examiner les réglages."
         },
         "not_a_blueprint": {
             "message": "{entity} n'utilise pas de blueprint officiel Daikin Cycle ML."

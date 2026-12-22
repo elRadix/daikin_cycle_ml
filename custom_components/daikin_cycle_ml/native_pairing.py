@@ -101,34 +101,16 @@ def feedback_for(hass: HomeAssistant, backend: str, operation: str, target: str)
     return candidates[0]
 
 
-def offset_preview(hass: HomeAssistant) -> str:
-    """Explain Onecta offset discovery before a user submits the Options form."""
-    now = time.time()
-    lines = []
-    for row in er.async_get(hass).entities.values():
-        if (row.platform != "daikin_onecta" or row.domain != "number"
-                or row.translation_key != "leaving_water_offset" or row.disabled_by):
-            continue
-        sensors = _candidates(hass, row, "onecta", "heating_offset")
-        label = "∅" if not sensors else "?"
-        if len(sensors) == 1:
-            sensor = sensors[0]
-            state = hass.states.get(sensor)
-            age = f"{now - state.last_reported.timestamp():.1f} s" if state else "—"
-            try:
-                fresh(hass, sensor, now)
-                status = "✓"
-            except Blocked:
-                status = "⚠"
-            label = f"{sensor} ({age}) {status}"
-        lines.append(f"- {row.entity_id} → {label}")
-    return "\n".join(sorted(lines)) or "∅"
-
-
-def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bool = True) -> dict[str, Any]:
+def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bool = True,
+              aged: bool = False) -> dict[str, Any]:
     """Revalidate a review. live=False checks identity only: a slow-polling
     cloud readback (Onecta) must not turn an unchanged route into a changed
-    one; the provider checks readback age on every read (#1464)."""
+    one; the provider checks readback age on every read (#1464).
+
+    aged=True reviews a connection from its last report, however old: a boost
+    bit or tank target reports only when it changes, so a 120 s limit made
+    those connections impossible to select (#1527). Its origin and value are
+    still checked, and selecting a route for control needs live=True."""
     backend, operation = pick["backend"], pick["operation"]
     target, sensor = pick["target"], pick["feedback"]
     rule = _OPERATIONS.get((backend, operation))
@@ -177,7 +159,7 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
         if role == "offset":
             modes = [r.entity_id for r in siblings if r.domain == "sensor" and r.translation_key == "setpointmode"]
             require(zone_offsets == [row] and len(modes) == 1, "unverified_main_zone")
-            mode = fresh(hass, modes[0], now) if live else _trusted(hass, modes[0])
+            mode = fresh(hass, modes[0], now) if live and not aged else _trusted(hass, modes[0])
             require(_setpoint_of(mode.state) == "weather_dependent", "unverified_main_zone")
             refs.append(identity(hass, modes[0]))
         else:
@@ -192,7 +174,9 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     # This proves that the requested adapter exposes a distinct live readback, not
     # that the adapter is wired to the same pump or that a subsequent write is safe.
     if live:
-        observe(hass, Route(backend, role, (target,), (sensor,), "", ""), now)
+        latest = hass.states.get(sensor)
+        as_of = min(now, latest.last_reported.timestamp()) if aged and latest else now
+        observe(hass, Route(backend, role, (target,), (sensor,), "", ""), as_of)
     fingerprint = digest(encode([entry.entry_id, "main", origin, destination, operation, refs]))
     return {**pick, **details, "zone": "main", "binding": fingerprint, "device": destination[0],
             "origin": list(origin), "status": "needs_physical_confirmation", "can_write": False}
@@ -261,18 +245,29 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
         if sensor:
             try:
                 pair = _snapshot(hass, entry, dict(backend=backend, operation=operation,
-                                                   target=target, feedback=sensor))
+                                                   target=target, feedback=sensor), aged=True)
                 _check_owner(hass, entry, pair, _review(hass).saved or {})
-                # P1/P2 identity may be reviewed while waiting for fresh independent reports.
+                # Identity may be reviewed while waiting for fresh independent reports.
                 diag = pair.get("diagnostic", {})
-                reason = next(iter(diag.get("blockers", ())), "")
                 age = diag.get("feedback_age_s", age)
+                reason = next(iter(diag.get("blockers", ())), "" if "diagnostic" in pair or age is None or age <= 120
+                              else "feedback_stale_or_untrusted")
                 selectable = True
             except (ValueError, KeyError, TypeError, OverflowError) as err:
                 reason = str(err)
         rows.append(dict(target=target, feedback=sensor, age=age, selectable=selectable,
                          reason=_preview_reason(reason, state, age)))
     return sorted(rows, key=lambda item: item["target"])
+
+
+def connection_reason(hass: HomeAssistant, entry: Any, choice: dict[str, Any]) -> str:
+    """"" for an intact saved connection, else why it needs another review."""
+    state = hass.states.get(choice["feedback"])
+    age = time.time() - state.last_reported.timestamp() if state else None
+    try:
+        return "" if _snapshot(hass, entry, choice, aged=True)["binding"] == choice["binding"] else "changed"
+    except (ValueError, KeyError, TypeError, OverflowError) as err:
+        return _preview_reason(str(err), state, age)
 
 
 def _trusted(hass: HomeAssistant, entity: str) -> Any:
@@ -366,7 +361,7 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
             routes = []
             for choice in saved.values():
                 try:
-                    current = _snapshot(hass, entry, choice)
+                    current = _snapshot(hass, entry, choice, aged=True)
                     good = current["binding"] == choice["binding"]
                 except (ValueError, KeyError, TypeError, OverflowError):
                     good = False
@@ -384,7 +379,7 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
             saved.pop(key, None)
         else:
             pick = {field: request[field] for field in ("backend", "operation", "target", "feedback")}
-            route = _snapshot(hass, entry, pick)
+            route = _snapshot(hass, entry, pick, aged=True)
             _check_owner(hass, entry, route, data)
             if action == "review":
                 token = uuid4().hex

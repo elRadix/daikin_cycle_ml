@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **Configure → Main and backup controller** replaces Alternative control routes. It shows the main, backup and last adapter (P1/P2, Onecta or ESPAltherma v2) for heating and for hot water with their connection, and lets you change the order, connect and disconnect. Hot-water connections can now be selected when their last report is older than 120 s. DCM still needs a fresh report before it controls anything (#1527).
 - After a restart, the hot-water setpoint advice follows the Onecta schedule as soon as it arrives. It could say there was no regular reheat for up to 6 hours. The schedule is also checked again once the weather forecast has loaded (#1526).
 - Restore the P1/P2 hot-water target and boost screens and the Onecta schedule screen in Alternative control routes. All eight previews and confirmation descriptions are tested in five languages (#1514).
 - Avoid requesting a SQLite write lock for unchanged native profile reviews, repeated room observations and unchanged forecast scores. Recheck new evidence under the writer lock before storing it (#1512).
