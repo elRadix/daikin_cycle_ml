@@ -196,9 +196,13 @@ rate (#547), and `savings`: the period against the frozen baseline (#639).
 
 The hot-water tank temperature (R5T) once a minute while a tank is
 connected (#651): `ts` (primary key, whole minutes), `temp` and `flags`
-(1 = the heat pump heats the tank, 2 = the electric heater runs as well).
-Created by data migration `v36`; filled once from the recorder history
-(marker `dhw_tank_backfill_completed`). Pruned daily past
+(1 = the heat pump heats the tank, 2 = the electric heater runs as well,
+4 = a real tank report, 8 = holiday). Created by data migration `v36`;
+filled once from the recorder history (marker
+`dhw_tank_backfill_completed`). Marker `dhw_tank_history_repair_v1`: one
+repair of an earlier import (#1530) removes stretches of one constant
+temperature of 12 hours or more and reads the reports again. Live
+observed rows are never overwritten. Pruned daily past
 `cycle_retention_days`.
 
 ### 2.11 `control_savings`

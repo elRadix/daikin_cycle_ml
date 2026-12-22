@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot-water learning gets its lost days back. The first import missed the tank readings of a combined ESPAltherma sensor and stored days of normal use as one constant temperature, which counted as "away". Existing installs are repaired once, as far back as Home Assistant's history goes (#1530).
+- Two showers shortly after each other count as two draws, and the learned draw sizes follow the heat the next reheat put back into the tank instead of one sensor reading (#1530).
 - **Configure → Main and backup controller** replaces Alternative control routes. It shows the main, backup and last adapter (P1/P2, Onecta or ESPAltherma v2) for heating and for hot water with their connection, and lets you change the order, connect and disconnect. Hot-water connections can now be selected when their last report is older than 120 s. DCM still needs a fresh report before it controls anything (#1527).
 - After a restart, the hot-water setpoint advice follows the Onecta schedule as soon as it arrives. It could say there was no regular reheat for up to 6 hours. The schedule is also checked again once the weather forecast has loaded (#1526).
 - Restore the P1/P2 hot-water target and boost screens and the Onecta schedule screen in Alternative control routes. All eight previews and confirmation descriptions are tested in five languages (#1514).
