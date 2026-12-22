@@ -23,8 +23,8 @@ Neither mode issues native commands. Check your pump’s local schedule before u
 Keep the old automation disabled. Open **Planner & Control → Control**.
 Look at the installation status and the **Comfort trim** row. If the
 requested mode is **Act** and the effective mode is **Advise**, DCM can
-show advice but makes no Comfort Trim changes. An unknown owner means
-the card has insufficient evidence to identify the controller.
+show advice but makes no Comfort Trim changes. **No adapter selected** means
+the card has no confirmed route to show.
 
 1. **Which sensor should I choose?** Open **View settings → Connections to review**.
    The Onecta number sets the offset. It cannot verify itself. If no
@@ -69,7 +69,7 @@ does not determine permissions.
 
 ![Administrator reviewing the Onecta offset with no eligible sensor](images/control/guide/connections.png)
 
-**Show technical details by default** remembers the choice per user in
+**Show more info by default** remembers the choice per user in
 the current browser when local storage is available. You can reopen
 **Take a tour** from the footer. For support, use **Settings → Support
 summary**. Review the text and choose **Copy locally**. A null value means
@@ -143,8 +143,8 @@ flowchart TD
 
 Start in **Planner & Control → Control** as a Home Assistant administrator.
 The [function list](images/control/guide/en-functions.png) separates the
-requested mode from the effective mode. An unverified owner means the
-controller is unknown. Use **Technical details** or the advice counter
+requested mode from the effective mode. The adapter line indicates whether
+DCM has active control. Use **More info** or the advice counter
 to check the last decision and available evidence. Open **View settings**
 for the matching controls and feedback on this pump.
 Pick one function, check its limits and save **Ask** or **Automatic**. This only requests control.

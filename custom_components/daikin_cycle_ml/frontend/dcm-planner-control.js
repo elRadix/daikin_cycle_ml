@@ -355,7 +355,7 @@
       approvals: "Approvals", noApproval: "No native approval available from Planner.",
       externalApproval: "Review and confirm in the commissioning card. Pending requests are not reported here.",
       features: "Functions", noFunctions: "No function has a verified native or linked status yet.",
-      nativeOwner: "Controlled by DCM", sourceUnknown: "Control owner not verified",
+      nativeOwner: "Controlled by DCM", sourceUnknown: "No adapter selected",
       legacyOwner: "Linked blueprint · {n} enabled", matched: "Installed function recognized",
       legacy: "Blueprints and transition", guide: "Read the commissioning guide ↗",
       other: "Other functions", notQualified: "Not available for native control",
@@ -372,7 +372,7 @@
       approvals: "Goedkeuringen", noApproval: "Vanuit Planner is geen native goedkeuring beschikbaar.",
       externalApproval: "Gebruik de inbedrijfstellingskaart voor controle en bevestiging. Openstaande aanvragen staan hier niet.",
       features: "Functies", noFunctions: "Er is nog geen functie met een geverifieerde native of gekoppelde status.",
-      nativeOwner: "Geregeld door DCM", sourceUnknown: "Eigenaar niet geverifieerd",
+      nativeOwner: "Geregeld door DCM", sourceUnknown: "Geen adapter geselecteerd",
       legacyOwner: "Gekoppelde blueprint · {n} ingeschakeld", matched: "Geïnstalleerde functie herkend",
       legacy: "Blueprints en overdracht", guide: "Lees de gids voor inbedrijfstelling ↗",
       other: "Overige functies", notQualified: "Niet beschikbaar voor native regeling",
@@ -389,7 +389,7 @@
       approvals: "Approbations", noApproval: "Aucune approbation du pilotage intégré disponible dans le Planificateur.",
       externalApproval: "Vérifiez et confirmez dans la carte de mise en service. Les demandes en attente ne sont pas affichées ici.",
       features: "Fonctions", noFunctions: "Aucune fonction n’a encore un statut intégré ou associé vérifié.",
-      nativeOwner: "Piloté par DCM", sourceUnknown: "Responsable du pilotage non vérifié",
+      nativeOwner: "Piloté par DCM", sourceUnknown: "Aucun adaptateur sélectionné",
       legacyOwner: "Blueprint associé · {n} activé(s)", matched: "Fonction installée reconnue",
       legacy: "Blueprints et transfert", guide: "Lire le guide de mise en service ↗",
       other: "Autres fonctions", notQualified: "Non disponible pour le pilotage intégré",
@@ -406,7 +406,7 @@
       approvals: "Approvazioni", noApproval: "Nessuna approvazione del controllo integrato disponibile nel Pianificatore.",
       externalApproval: "Controlla e conferma nella scheda di messa in servizio. Le richieste in sospeso non sono visibili qui.",
       features: "Funzioni", noFunctions: "Nessuna funzione ha ancora uno stato integrato o associato verificato.",
-      nativeOwner: "Gestito da DCM", sourceUnknown: "Titolare del controllo non verificato",
+      nativeOwner: "Gestito da DCM", sourceUnknown: "Nessun adattatore selezionato",
       legacyOwner: "Blueprint associato · {n} attivo/i", matched: "Funzione installata riconosciuta",
       legacy: "Blueprint e passaggio di controllo", guide: "Leggi la guida alla messa in servizio ↗",
       other: "Altre funzioni", notQualified: "Non disponibile per il controllo integrato",
@@ -423,7 +423,7 @@
       approvals: "Freigaben", noApproval: "Im Planer sind keine Freigaben für die integrierte Steuerung verfügbar.",
       externalApproval: "Prüfe und bestätige in der Inbetriebnahmekarte. Offene Anfragen sind hier nicht sichtbar.",
       features: "Funktionen", noFunctions: "Noch keine Funktion hat einen geprüften integrierten oder verknüpften Status.",
-      nativeOwner: "Von DCM verwaltet", sourceUnknown: "Inhaber der Steuerung nicht geprüft",
+      nativeOwner: "Von DCM verwaltet", sourceUnknown: "Kein Adapter ausgewählt",
       legacyOwner: "Verknüpfter Blueprint · {n} aktiv", matched: "Installierte Funktion erkannt",
       legacy: "Blueprint und Steuerungsübergang", guide: "Anleitung zur Inbetriebnahme lesen ↗",
       other: "Weitere Funktionen", notQualified: "Nicht verfügbar für die integrierte Steuerung",
@@ -443,6 +443,18 @@
   };
   const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external"].includes(state) ? state : "unknown";
   const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
+  const deviceNames = {
+    en:["Controlled via ","no active control"],
+    nl:["Aangestuurd via ","geen actieve aansturing"],
+    fr:["Piloté via ","aucune commande active"],
+    it:["Controllo tramite ","nessun controllo attivo"],
+    de:["Gesteuert über ","keine aktive Steuerung"]
+  };
+  function adapterLabel(lang, state, id, active) {
+    const [via, inactive] = deviceNames[lang] || deviceNames.en;
+    const name = get({onecta:"Onecta",p1p2:"P1/P2",espaltherma_v2:"ESPAltherma v2",ha:"Home Assistant"},get(state?.backends,id));
+    return name ? (active ? via+name : name+" · "+inactive) : "";
+  }
   const manager = () => window.DCMBlueprintManager;
 
   const routes = {
@@ -1336,7 +1348,7 @@
     const missing = feedbackProblem(state.check);
     const trimAdvice = missing && !recovery && !state.check.enrolled && state.mode === "off"
       && get(state.functions,TRIM) === "advise";
-    const owner = (nativeText[m.lang] || nativeText.en).sourceUnknown;
+    const owner = adapterLabel(m.lang, state, TRIM, false) || (nativeText[m.lang] || nativeText.en).sourceUnknown;
     const headline = trimAdvice ? `<div data-trim-advice><h4>Comfort Trim · ${esc(h.adviceOnly)}</h4>
       <p><b>${esc(owner)}.</b> ${esc(h.keepAdvice)}</p></div>` : "";
     const progress = !p ? (missing && !state.check?.enrolled
@@ -1380,18 +1392,8 @@
       const old = disabled ? `<small>${esc((routes[m.lang] || routes.en).disabled)}</small>` : "";
       const owner = confirmed ? (id === TRIM && check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
-      const deviceNames = {
-        en:["Controlled via ","no active control","No adapter selected"],
-        nl:["Aangestuurd via ","geen actieve aansturing","Geen adapter geselecteerd"],
-        fr:["Piloté via ","aucune commande active","Aucun adaptateur sélectionné"],
-        it:["Controllo tramite ","nessun controllo attivo","Nessun adattatore selezionato"],
-        de:["Gesteuert über ","keine aktive Steuerung","Kein Adapter ausgewählt"]
-      };
-      const [via,inactive,unassigned] = deviceNames[m.lang] || deviceNames.en;
-      const backendName = {onecta:"Onecta",p1p2:"P1/P2",espaltherma_v2:"ESPAltherma v2",ha:"Home Assistant"}[get(state?.backends,id)];
       const active = confirmed && !state?.stopping.includes(id) && !state?.recovery && !state?.starting;
-      const device = backendName ? (active ? via+backendName : backendName+" · "+inactive)
-        : !confirmed && !enabled(id) && owner === n.sourceUnknown ? unassigned : "";
+      const device = adapterLabel(m.lang, state, id, active);
       const effective = ownMode || (confirmed ? state.mode : state?.mode === "off" ? "off" : "unknown");
       const requested = get(state?.requests, id);
       const phase = get(state?.migration,id), result = get(state?.outcomes,id) || get(state?.advice,id);

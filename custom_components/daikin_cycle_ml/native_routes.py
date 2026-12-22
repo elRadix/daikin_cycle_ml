@@ -442,9 +442,12 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
     return tuple(values), min(times)
 
 
-def tank_grid(target: State) -> tuple[Any, Any, Any]:
-    keys = ("min_temp", "max_temp", "target_temp_step") if target.domain == "climate" else ("min", "max", "step")
-    return target.attributes.get(keys[0]), target.attributes.get(keys[1]), target.attributes.get(keys[2])
+def tank_grid(target: State, *, number_step: int | None = None) -> tuple[Any, Any, Any]:
+    """Only legacy numeric EMHASS targets may use an implicit one-degree step."""
+    attrs = target.attributes
+    if target.domain == "climate":
+        return attrs.get("min_temp"), attrs.get("max_temp"), attrs.get("target_temp_step")
+    return attrs.get("min"), attrs.get("max"), attrs.get("step", number_step if target.domain == "number" else None)
 
 
 def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float, budget: int,
@@ -552,7 +555,7 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                 opportunity = Opportunity(c.backend, c.role, limit, 30, limit, tank_slot.start, tank_slot.end,
                                           "boost", True, peak, tank_c=temp, bridge_budget=budget)
                 return replace(c, slot=opportunity, tank_request=f"{tank_slot.key}|{float(limit)}")
-            low, high, step = map(float, tank_grid(target))
+            low, high, step = map(float, tank_grid(target, number_step=1))
             ceiling = min(high, tank_slot.limit)
             # Round down to the actual RAM target grid, never above the
             # approved solver limit. Device minimum anchors the grid.

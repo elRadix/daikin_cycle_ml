@@ -224,6 +224,12 @@ async def test_scoped_candidates_and_pins(hass, monkeypatch):
     assert select(hass,s,picked).binding == "cloud"
     args=(hass,s.entry,s.cycle,picked,"scope",s.coordinator,set())
     assert nr.route_options(*args,pinned=False)[1]["backend"] == "onecta"
+    # A unique primary may also be found by the same adapter-scoped probe.
+    with monkeypatch.context() as scoped:
+        scoped.setattr(nr, "_bind", lambda *a, **k: candidates(*a, **k) if k else
+                       nr.Route("onecta","performance",("water_heater.tank",),("sensor.mode",),"","cloud"))
+        rows = nr.route_options(*args, pinned=False)
+        assert rows.count(dict(backend="onecta", operation="performance", reason="")) == 1
     monkeypatch.setattr(nr,"route_reason",lambda *args:"stale")
     with pytest.raises(Blocked,match="ambiguous_target"):
         select(hass,s,copy)
@@ -281,3 +287,14 @@ async def test_tank_grid_and_readiness_input(hass, monkeypatch):
     runtime = NS(hass=hass,live=NS(routes={HOT:selected}),tracker=NS(coordinator=s.coordinator))
     with pytest.raises(Blocked,match="no_authority"):
         await admission.qualify(NS(name=HOT,runtime=runtime,cycle=s.cycle),NS(conditions=verified),{})
+
+
+def test_solver_step_default_is_limited_to_numeric_targets():
+    from homeassistant.core import State
+
+    numeric = State("number.tank", "47", {"min": 30, "max": 60})
+    climate = State("climate.tank", "heat", {"min_temp": 30, "max_temp": 60})
+    assert tank_grid(numeric) == (30, 60, None)
+    assert tank_grid(numeric, number_step=1) == (30, 60, 1)
+    assert tank_grid(climate, number_step=1) == (30, 60, None)
+    assert tank_grid(State("number.tank", "47", {"step": 0}), number_step=1)[2] == 0
