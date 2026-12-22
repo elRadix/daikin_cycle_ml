@@ -182,7 +182,8 @@ or the separate meter cannot establish that it is at zero. DCM leaves these
 samples out of stored COP evidence and learning rather than treating a system
 COP as compressor-only. A rejected hot-water COP sample or a fresh, directly
 metered backup-heater draw between samples leaves a gap in that confirmed
-hot-water run, so the week comparison cannot interpolate across it. This does
+hot-water run. The week comparison cannot interpolate across it, and the
+optional shadow learner starts a new pair after a gap or restart. This does
 not change live COP or rewrite existing reports.
 
 Outdoor model codes with V3 or W1 supply suffixes now suggest one or three phases respectively when no explicit setting exists. Confirm the actual outdoor supply; indoor 9W auxiliary heater codes do not establish compressor phases. Existing manual selections are retained. For Hot Water, enter the actual cylinder litres under Energy when the detected indoor model size is missing or incorrect. S18/S23/S26 identify conventional 180/230/260 L cylinders; ECH2O stores are not inferred as potable capacity.

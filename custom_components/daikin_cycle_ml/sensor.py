@@ -1827,7 +1827,7 @@ def _attrs_electrical_power_estimated(
         "buh_step2_on": str(attrs.get(BUH_STEP2_KEY, "")).strip().upper() == "ON",
         # optional backup-heater meter, included in the state when set
         "buh_power_sensor": opts.get("buh_power_sensor_entity"),
-        "buh_meter_w": getattr(c, "_last_buh_meter_w", None),
+        "buh_meter_w": getattr(s, "display_buh_meter_w", None),
     }
 
 

@@ -392,6 +392,10 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         res.setdefault("input_freshness", {})["pv"] = pv.status
     if weather_status := weather.get("cache_status"):
         res.setdefault("input_freshness", {})["weather"] = weather_status
+        # Only an all-cached horizon establishes provenance for individual
+        # outlook points. A mixed horizon has no per-slot receipt metadata.
+        if weather_status.get("status") == "cached" and any(row["v"] is not None for row in res["outlook"]["t_out"]):
+            res["outlook"].setdefault("input_freshness", {})["weather"] = weather_status
     if joint_heat := _joint_heat_status(coordinator, now):
         res["joint_heat_advice"] = joint_heat
     from .heat_arrival_tracker import async_plan_start

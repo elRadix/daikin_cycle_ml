@@ -173,8 +173,10 @@ def test_buh_meter_kwh_without_a_main_meter_and_never_stale() -> None:
     c._buh_meter_kwh = 0.0
     c._last_buh_meter_w = 3000.0                                          # stale from an earlier read
     st = MagicMock(state="3000", attributes={"unit_of_measurement": "W"})
+    from datetime import UTC, datetime
+    st.last_reported = datetime.fromtimestamp(1000, UTC)
     c.hass.states.get = MagicMock(return_value=st)
-    c._last_runtime_tick_ts = 1000.0
+    c._buh_meter_report_prev = c._last_runtime_tick_ts = 1000.0
     c._tick_buh_and_defrost({ATTR_BUH_STEP1: "ON", ATTR_DEFROST_OPERATION: "OFF"}, 1030.0)
     assert c._buh_meter_kwh == pytest.approx(3.0 * 30 / 3600)
     st.state = "0"                                                        # heater off: the meter says 0

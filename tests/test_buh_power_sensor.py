@@ -109,7 +109,7 @@ def test_sensor_attributes_expose_buh_meter():
     c = _coord({MAIN: _state("435"), BUH: _state("3000")})
     c.options = {"buh_power_sensor_entity": BUH}
     c._power_from_meter()
-    s = SimpleNamespace(attrs={}, electrical_power_source="power_meter")
+    s = SimpleNamespace(attrs={}, electrical_power_source="power_meter", display_buh_meter_w=3000.0)
     attrs = _attrs_electrical_power_estimated(s, c)  # type: ignore[arg-type]
     assert attrs["buh_power_sensor"] == BUH
     assert attrs["buh_meter_w"] == 3000.0

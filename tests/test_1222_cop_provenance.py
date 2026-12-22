@@ -409,7 +409,7 @@ async def test_rejected_dhw_split_meter_observation_breaks_integration_after_reo
         c._power_from_buh_meter = lambda: C._power_from_buh_meter(c)
         c._resolve_cop_sample_mode.return_value = "dhw"
         c._last_cop_sample_ts = T0
-        c._dhw_meter_gap_cycle_start = None
+        c._dhw_meter_gap_window = None
         s = c.data
         s.cop, s.cop_source = (None, "heat_unknown") if case.startswith("unknown_cop") else (2.75, "computed_power_meter")
         backup_off = case in ("unknown_cop_backup_off", "between_off")
@@ -451,7 +451,7 @@ async def test_rejected_dhw_split_meter_observation_breaks_integration_after_reo
             with patch.object(db, "async_store_cop_sample", AsyncMock(return_value="failed")) as failed:
                 await C._maybe_collect_cop_sample(c, t, s)
                 failed.assert_awaited_once()
-                assert getattr(c, "_dhw_meter_gap_cycle_start", None) is None
+                assert getattr(c, "_dhw_meter_gap_window", None) is None
         await C._maybe_collect_cop_sample(c, t, s)
         if case in ("between_samples", "between_write_retry"):
             assert c._last_cop_sample_ts == T0
@@ -459,13 +459,13 @@ async def test_rejected_dhw_split_meter_observation_breaks_integration_after_reo
             with patch.object(db, "async_store_cop_sample", wraps=db.async_store_cop_sample) as store:
                 await C._maybe_collect_cop_sample(c, t + 30.0, s)
                 store.assert_not_awaited()
-                # Replay another positive draw between the already persisted
-                # +330 and +630 endpoints: one gap still excludes the whole run.
+                # An accepted COP endpoint closes the previous marker window;
+                # a second draw must be recorded for the shadow learner too.
                 c._last_cop_sample_ts = T0 + 330.
                 t = T0 + 480.
                 s.last_success_ts = t
                 await C._maybe_collect_cop_sample(c, t, s)
-                store.assert_not_awaited()
+                store.assert_awaited_once_with({"ts": t, "dhw_meter_gap": True})
         if case == "gap_write_failed":
             assert c._last_cop_sample_ts == T0
             c.db.async_store_cop_sample.assert_awaited_once_with({"ts": t, "dhw_meter_gap": True})
@@ -515,5 +515,80 @@ async def test_dhw_meter_gaps_follow_cop_retention(monkeypatch) -> None:
         await db.async_run_maintenance(cop_retention_days=2, vacuum=False)
         async with db._require().execute("SELECT ts FROM dhw_cop_meter_gaps ORDER BY ts") as cur:
             assert [float(row[0]) for row in await cur.fetchall()] == [recent]
+    finally:
+        await db.async_close()
+
+
+@pytest.mark.parametrize("case", ["off_cadence", "no_gap", "reopen", "repeated"])
+async def test_live_dhw_shadow_does_not_train_across_meter_gap(tmp_path, case) -> None:
+    from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator as C
+    from custom_components.daikin_cycle_ml.const import ATTR_BUH_STEP1
+    from tests.test_218_evlq_hybrid import _cop_coord
+
+    c = _cop_coord("running", False)
+    c.entry.entry_id = "entry"
+    c.hass = MagicMock()
+    c.power_sensor, c.buh_power_sensor = "sensor.main", "sensor.backup"
+    c._power_from_buh_meter = lambda: C._power_from_buh_meter(c)
+    c._resolve_cop_sample_mode.return_value = "dhw"
+    c._last_mode_change_ts = 0.0
+    c._cop_power_prev = None
+    s = c.data
+    s.mode, s.cycle_start_ts = "dhw", T0
+    s.source_entity_ids = ("sensor.source",)
+    s.power_w, s.electrical_power_source = 900., "power_meter"
+    c.db = CycleDB(str(tmp_path / "shadow.db"))
+    await c.db.async_initialize()
+    try:
+        reports = (0, 1000, 0, 1000, 0) if case == "repeated" else (
+            0, 0 if case == "no_gap" else 1000, 0
+        )
+        for i, watts in enumerate(reports):
+            if case == "reopen" and i == 2:
+                await c.db.async_close()
+                c.db = CycleDB(str(tmp_path / "shadow.db"))
+                await c.db.async_initialize()
+                c._dhw_meter_gap_window = None
+                c._cop_power_prev = None
+            t = s.cycle_start_ts + i * 150
+            s.last_success_ts = t
+            s.cop, s.cop_source = (None, "heat_unknown") if watts else (2.75, "computed_power_meter")
+            s.electrical_power_w = 900. + watts
+            s.attrs[ATTR_BUH_STEP1] = "ON" if watts else "OFF"
+            c.hass.states.get.side_effect = lambda eid: State(
+                eid, str(watts if eid == c.buh_power_sensor else 900),
+                {"unit_of_measurement": "W"},
+                last_reported=datetime.fromtimestamp(t, UTC))
+            await C._maybe_collect_cop_sample(c, t, s)
+        expected = [] if case == "no_gap" else [T0 + 150, T0 + 450] if case == "repeated" else [T0 + 150]
+        async with c.db._require().execute("SELECT ts FROM dhw_cop_meter_gaps ORDER BY ts") as cur:
+            assert [r[0] for r in await cur.fetchall()] == expected
+        async with c.db._require().execute("SELECT power_stability FROM cop_samples ORDER BY ts") as cur:
+            assert [r[0] for r in await cur.fetchall()] == (
+                ["unknown", "similar_endpoints"] if case == "no_gap" else ["unknown"] * (len(expected) + 1)
+            )
+        saved = await c.db.async_get_model_state(ml_shadow.KEY)
+        assert len(saved["dhw"]["train"]) == int(case == "no_gap")
+        assert saved["dhw"]["pending"]["at"] == T0 + 150 * (len(reports) - 1)
+    finally:
+        await c.db.async_close()
+
+
+async def test_shadow_meter_gap_query_uses_open_previous_bound_and_only_adjacent_split_samples() -> None:
+    from types import SimpleNamespace
+
+    db = CycleDB(":memory:")
+    await db.async_initialize()
+    try:
+        split = SimpleNamespace(db=db, buh_power_sensor="sensor.backup")
+        for t in (T0, T0 + 330):
+            assert await db.async_store_cop_sample({"ts": t, "dhw_meter_gap": True}) == "stored"
+        assert not await ml_shadow._crosses_dhw_meter_gap(SimpleNamespace(db=db), T0, T0 + 330)
+        assert not await ml_shadow._crosses_dhw_meter_gap(split, T0, T0 + 299)
+        assert not await ml_shadow._crosses_dhw_meter_gap(split, T0, T0 + 361)
+        assert not await ml_shadow._crosses_dhw_meter_gap(split, T0, T0 + 300)
+        assert await ml_shadow._crosses_dhw_meter_gap(split, T0, T0 + 330)
+        split._observed_dhw_meter_gap_ts = T0 + 150
+        assert await ml_shadow._crosses_dhw_meter_gap(split, T0, T0 + 300)
     finally:
         await db.async_close()

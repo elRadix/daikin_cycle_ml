@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Planner Tomorrow identifies saved outdoor forecasts in hourly details when the live weather feed is unavailable (#1495).
+- Hide measured Planner tariff amounts when their cost sensor explicitly reports a different currency (#1494).
 - Tomorrow shows the integration's hourly outdoor forecast even when the browser cannot subscribe to the weather entity (#1495).
 - Show measured period totals and partial coverage even when yesterday or the lifetime total is unknown (#1491).
 - Refresh Planner times when Home Assistant changes its time zone without updating any entities (#1492).

@@ -21,6 +21,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Prevent optional split-meter hot-water Shadow learning from pairing samples across backup-heater draw, uncertain restart continuity, or a clock rewind (#1498).
+- Planner Tomorrow identifies saved outdoor forecasts in hourly details when the live weather feed is unavailable (#1495).
+- Show a configured backup-heater meter as unknown once its reports expire and leave meter gaps out of backup-only energy accounting (#1499).
+- Hide measured Planner tariff amounts when their cost sensor explicitly reports a different currency (#1494).
 - Show the configured hourly weather forecast in Planner Tomorrow even when the browser cannot subscribe to the weather entity. Missing hours remain blank (#1495).
 - Daily Reports no longer flag valid 23½- or 24½-hour daylight-saving days as clock problems (#1496).
 - Show independently measured costs in Planner Today and Savings when yesterday or the lifetime total is unknown, with partial coverage shown separately (#1491).
