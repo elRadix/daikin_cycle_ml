@@ -68,7 +68,13 @@ def test_runtime_period_uses_home_assistant_midnight_on_dst_day(monkeypatch):
 
 
 def test_p1p2_diagnostics_keeps_bridge_identity():
-    coordinator = SimpleNamespace(source_type="p1p2", p1p2_prefix="bridge", p1p2_map={"flow": "sensor.bridge_flow"})
+    mapping = {"flow": "sensor.bridge_flow"}
+    coordinator = SimpleNamespace(
+        source_type="p1p2", p1p2_prefix=None, p1p2_map=mapping,
+        _source_resolution={"mode": "p1p2", "saved_map": True, "prefix": "bridge",
+                            "mapping": mapping, "read": 1},
+    )
     out = diag._source_full(SimpleNamespace(), coordinator)
     assert out["entity_id"] is None and out["type"] == "p1p2"
-    assert out["available"] and out["mapped"] == 1
+    assert out["available"] and out["mapped"] == out["configured_mapped"] == out["read"] == 1
+    assert out["prefix"] == "bridge"

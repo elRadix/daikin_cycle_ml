@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS cop_samples (
 -- back-filled by the v34 data migration.
 CREATE INDEX IF NOT EXISTS idx_cop_samples_ts ON cop_samples(ts);
 CREATE INDEX IF NOT EXISTS idx_cop_samples_outdoor ON cop_samples(outdoor);
+CREATE TABLE IF NOT EXISTS dhw_cop_meter_gaps (ts REAL PRIMARY KEY NOT NULL);
 
 CREATE TABLE IF NOT EXISTS cop_hourly (
     ts_hour INTEGER NOT NULL,

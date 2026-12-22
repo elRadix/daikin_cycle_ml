@@ -239,7 +239,10 @@ def test_first_run_note(out):
 def _defrost_case(lang: str, state: str, attributes: dict) -> dict:
     case = _fixture(lang)
     eid = next(e for e, item in case["entities"].items() if item["translation_key"] == "defrost_count_today")
-    case["states"][eid].update(state=state, attributes=attributes)
+    # Mimic distinct HA attribute-report timestamps across status changes.
+    reason = attributes.get("reason_unknown")
+    updated = {"native_defrost_counter_missing": "12", "defrost_counter_regressed": "13"}.get(reason, "11")
+    case["states"][eid].update(state=state, attributes=attributes, last_updated=f"2026-11-18T{updated}:00:00+00:00")
     return case
 
 
@@ -274,6 +277,32 @@ def test_today_defrost_count_preserves_single_value_and_unavailable(state, nativ
     html = _run({"single": case})["cases"]["single"]["html"]["today"]
     assert re.search(fr'class="tl">Defrosts</div><div class="tv"[^>]*>{value}</div></div>', html)
     assert "DCM observed:" not in html
+
+
+@pytest.mark.parametrize(
+    ("lang", "label", "detail"),
+    [
+        ("en", "Defrosts", "The counter went down today. The daily total is temporarily unknown."),
+        ("nl", "Ontdooiingen", "De teller is vandaag gedaald. Het dagtotaal is voorlopig onbekend."),
+        ("fr", "Dégivrages", "Le compteur a baissé aujourd’hui. Le total du jour reste provisoirement inconnu."),
+        ("it", "Sbrinamenti", "Il contatore è diminuito oggi. Il totale del giorno è temporaneamente sconosciuto."),
+        ("de", "Abtauen", "Der Zähler ist heute gesunken. Die Tageszahl bleibt vorerst unbekannt."),
+    ],
+)
+def test_today_explains_only_unknown_regressed_counter_in_all_languages(lang, label, detail):
+    reason = {"native_count": 987, "computed_count": 654, "reason_unknown": "defrost_counter_regressed"}
+    cases = _run({
+        "regressed": _defrost_case(lang, "unknown", reason),
+        "unavailable": _defrost_case(lang, "unavailable", reason),
+        "missing": _defrost_case(lang, "unknown", {**reason, "reason_unknown": "native_defrost_counter_missing"}),
+    })["cases"]
+    assert f"{label} — {detail}" in _text(cases["regressed"]["html"]["today"])
+    for case in cases.values():
+        today = case["html"]["today"]
+        assert "987" not in today and "654" not in today
+        assert "defrost_counter_regressed" not in today
+    assert all(detail not in cases[name]["html"]["today"] for name in ("unavailable", "missing"))
+    assert detail not in cases["regressed"]["html"]["events"]
 
 
 def test_card_version_matches_changelog(out):
@@ -339,7 +368,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
   await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement {});"
     + "customElements.define('ha-form', class extends HTMLElement { set data(v){ this._d = v; } get data(){ return this._d; } });" });
   await p.addScriptTag({ content: fs.readFileSync(D.card, 'utf8') });
-  const res = await p.evaluate(async ([s, events, defrost, overnight]) => {
+  const res = await p.evaluate(async ([s, events, defrost, unavailable, regressed, overnight]) => {
     const out = {};
     const el = document.createElement('daikin-daily-summary-card');
     try { el.setConfig({ default_tab: 'nope' }); out.badTab = 'no error'; } catch (e) { out.badTab = e.message; }
@@ -363,8 +392,17 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     out.durationFits = duration.scrollWidth <= duration.clientWidth;
     R().querySelector('[data-tab="today"]').click();
     el.hass = {...el.hass, states: defrost.states, entities: defrost.entities};
-    const defrostTile = [...R().querySelectorAll('.tile')].find((tile) => tile.querySelector('.tl').textContent === 'Defrosts');
-    out.defrostTile = [defrostTile.querySelector('.tv')?.textContent, defrostTile.querySelector('.ts')?.textContent];
+    const defrostTile = () => {
+      const tile = [...R().querySelectorAll('.tile')].find((el) => el.querySelector('.tl').textContent === 'Defrosts');
+      return [tile.querySelector('.tv')?.textContent, tile.querySelector('.ts')?.textContent];
+    };
+    out.defrostTile = defrostTile();
+    el.hass = {...el.hass, states: unavailable.states};
+    out.unavailableTile = defrostTile();
+    el.hass = {...el.hass, states: regressed.states};
+    out.regressedTile = defrostTile();
+    el.hass = {...el.hass, states: defrost.states};
+    out.recoveredTile = defrostTile();
     R().querySelector('.alert').click(); out.alertOpen = !!R().querySelector('.msg');
     R().querySelector('[data-act="more"]').click(); out.alerts = R().querySelectorAll('.alert').length;
     const before = R().getElementById('root').innerHTML;
@@ -399,7 +437,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       R().querySelector('[data-act="close"]')?.click();
     }
     return out;
-  }, [D.states, D.events, D.defrost, D.overnight]);
+  }, [D.states, D.events, D.defrost, D.unavailable, D.regressed, D.overnight]);
   res.errors = errors;
   process.stdout.write(JSON.stringify(res)); await b.close();
 })().catch((e) => { process.stderr.write(String(e)); process.exit(1); });
@@ -418,6 +456,12 @@ def test_card_in_chromium():
         input=json.dumps({
             "card": str(CARD), "states": _fixture("en"), "events": _event_only_case(),
             "defrost": _defrost_case("en", "0", {"native_count": 0, "computed_count": 1}),
+            "unavailable": _defrost_case("en", "unknown", {
+                "native_count": 987, "computed_count": 654, "reason_unknown": "native_defrost_counter_missing",
+            }),
+            "regressed": _defrost_case("en", "unknown", {
+                "native_count": 987, "computed_count": 654, "reason_unknown": "defrost_counter_regressed",
+            }),
             "overnight": _event_only_case([
                 {"day": "2026-11-18", "mode": "heating", "cycles": 1, "defrost": 1},
                 {"day": "2026-11-19", "mode": "heating", "cycles": 0, "defrost": 0},
@@ -438,6 +482,9 @@ def test_card_in_chromium():
     assert r["noCycleChart"]
     assert r["overnightTotal"] == "1" and r["overnightDays"] == ["0", "1"]
     assert r["defrostTile"] == ["0 / 1", "Source: 0 · DCM observed: 1"]
+    assert r["unavailableTile"] == ["—", None]
+    assert r["regressedTile"] == ["—", "The counter went down today. The daily total is temporarily unknown."]
+    assert r["recoveredTile"] == r["defrostTile"]
     assert r["durationFits"]
     assert "Avg run segment" in r["durationText"] and "Longest run segment" in r["durationText"]
     assert "not full runs" in r["durationText"]

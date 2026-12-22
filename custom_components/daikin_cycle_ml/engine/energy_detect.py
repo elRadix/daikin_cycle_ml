@@ -166,7 +166,10 @@ def _price_quotes(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, 
     keys = keys or tuple(k for k, v in attrs.items() if isinstance(v, list))
     rows: dict[float, tuple[float | None, float]] = {}
     for key in keys:
-        for item in attrs.get(key) or []:
+        period = attrs.get(key)
+        if not isinstance(period, Sequence) or isinstance(period, (str, bytes, bytearray)):
+            continue
+        for item in period:
             if not isinstance(item, Mapping):
                 continue
             t = next((_ts(item[k]) for k in tkeys if k in item), None)

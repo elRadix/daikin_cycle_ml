@@ -193,10 +193,23 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         loc = _local(ts, tz)
         return ("weekend" if loc.weekday() >= 5 else "workday", loc.hour)
 
-    forecast = {ts: wh / 1000.0 for ts, wh in (await plan_builder.solar(hass, coordinator)).items()}
+    day = _local(now, tz).date()
+    day_h = dp.day_hours(day, tz)
+    fractional = bool(day_h and day_h[0] % dp.H)
+    local: dict[float, float] = {}
+    if fractional:
+        # Never pass a cross-midnight partial hour to the full-hour optimizer.
+        end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tzinfo=tz).timestamp()
+        day_h = [h for h in day_h if h + dp.H <= end]
+        utc, local = await plan_builder.solar_grids(hass, coordinator, day_h)
+    else:
+        utc = await plan_builder.solar(hass, coordinator)
+    # Recorder measurements and pending bias evidence remain on the UTC grid.
+    forecast = {ts: wh / 1000.0 for ts, wh in utc.items()}
+    has_forecast = bool(forecast or local)
     m = solar_tracker.meters(hass, coordinator)
-    out: dict[str, Any] = {"ts": round(now), "reason": solar_tracker.reason(m) or (None if forecast else "no_forecast")}
-    if not forecast and not m["solar"]:
+    out: dict[str, Any] = {"ts": round(now), "reason": solar_tracker.reason(m) or (None if has_forecast else "no_forecast")}
+    if not has_forecast and not m["solar"]:
         # nothing to remember or learn: no database work (a house without solar)
         coordinator.solar_plan = out
         return out
@@ -232,8 +245,11 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         ramp = await _ramp(conn, now)
         cop = await _cop(conn, now)
         cap, cap_src = store_kwh_k(coordinator)
-        day_h = dp.day_hours(_local(now, tz).date(), tz)
-        pv, used = sp.corrected({h: forecast[h] for h in day_h if h in forecast}, state, slot_of)
+        if fractional:
+            # UTC statistics cannot calibrate a differently aligned hour.
+            pv, used = {h: wh / 1000.0 for h, wh in local.items()}, False
+        else:
+            pv, used = sp.corrected({h: forecast[h] for h in day_h if h in forecast}, state, slot_of)
         # Do not publish unreserved PV as spare, including to tariff planning.
         res = sp.plan(hours=day_h, now=now, pv_kwh=pv if allocatable else {},
                       base_kw=lambda h: sp.base_at(base, *key_of(h)), hp_kw=_hp_normal(coordinator, series["hp"],

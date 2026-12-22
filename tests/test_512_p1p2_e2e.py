@@ -135,7 +135,10 @@ async def test_saved_map_and_bridge_offline(hass) -> None:
         assert telemetry["status"] == "no_usable_readings"
         assert telemetry["role_status"] == dict.fromkeys(mapping, "unavailable")
         exported = await async_get_config_entry_diagnostics(hass, entry)
-        assert exported["source"]["available"] is True  # legacy saved mapping flag
+        assert exported["source"]["available"] is False
+        assert exported["source"]["reason"] == "no_usable_readings"
+        assert exported["source"]["read"] == 0
+        assert exported["source"]["configured_mapped"] == len(mapping)
         assert exported["source_resolution"]["telemetry"] == telemetry
         assert snap.last_success_ts == before
         # An unrelated ESPAltherma entity cannot mask the bridge outage.

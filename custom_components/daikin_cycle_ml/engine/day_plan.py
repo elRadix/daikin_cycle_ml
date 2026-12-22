@@ -56,11 +56,17 @@ PREHEAT_MIN_SAVING = 0.02  # share of the flat cost before the house plan is sho
 COMFORT_PENALTY = 5.0      # per K below the target per hour (well above any price)
 
 
-def day_hours(day: dt.date, tz: dt.tzinfo) -> list[float]:
-    """Hour starts of the local day (23 / 24 / 25)."""
+def day_bounds(day: dt.date, tz: dt.tzinfo) -> tuple[float, float]:
+    """Two civil midnights; a local day need not contain a whole number of hours."""
     start = dt.datetime.combine(day, dt.time(), tzinfo=tz).timestamp()
     end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tzinfo=tz).timestamp()
-    return [start + k * H for k in range(int(round((end - start) / H)))]
+    return start, end
+
+
+def day_hours(day: dt.date, tz: dt.tzinfo) -> list[float]:
+    """Starts of complete one-hour slots wholly within the civil day."""
+    start, end = day_bounds(day, tz)
+    return [start + k * H for k in range(int((end - start) // H))]
 
 
 def step_mean(points: Sequence[tuple[float, float | None]], start: float, end: float, *, complete: bool = False) -> float | None:
@@ -360,8 +366,9 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
     """The timeline of ``day``; ``inp`` holds the inputs the runner found
     (every key optional): prices, price_kind, export_price, solar_wh,
     measured_out, forecast_t, runs, tank_samples, dhw, house."""
-    hours = inp.get("planning_hours") or day_hours(day, tz)
-    end = hours[-1] + H
+    planning_hours = inp.get("planning_hours")
+    hours = planning_hours or day_hours(day, tz)
+    end = hours[-1] + H if planning_hours else day_bounds(day, tz)[1]
     price = price_row(hours, inp.get("prices") or [], complete=inp.get("price_kind") == "dynamic")
     solar = solar_row(hours, inp.get("solar_wh") or {}) if inp.get("solar_wh") else []
     fc: Callable[[float], float | None] = inp.get("forecast_t") or (lambda ts: None)

@@ -3634,6 +3634,7 @@ class CycleDB:
             )
             cop_deleted = cur.rowcount or 0
             await cur.close()
+            await conn.execute("DELETE FROM dhw_cop_meter_gaps WHERE ts < ?", (cop_cutoff,))
         except Exception:
             _LOGGER.exception("cop_samples prune failed")
 
@@ -4047,6 +4048,7 @@ class CycleDB:
             "power_basis TEXT,"
             "power_stability TEXT)"
         )
+        await conn.execute("CREATE TABLE IF NOT EXISTS dhw_cop_meter_gaps (ts REAL PRIMARY KEY NOT NULL)")
         # Issue #218 (Block B): self-healing for pre-v22 DBs.
         # If table already existed without boiler_active, add it now.
         # Idempotent, ~1ms PRAGMA per call.
@@ -4276,6 +4278,9 @@ class CycleDB:
         return await self.async_store_cop_sample(sample) != "failed"
 
     async def _exec_cop_insert(self, conn: Any, sample: dict[str, Any]) -> None:
+        if sample.get("dhw_meter_gap") is True:
+            await conn.execute("INSERT OR IGNORE INTO dhw_cop_meter_gaps(ts) VALUES (?)", (float(sample["ts"]),))
+            return
         # v1.19.9 #123: accept is_transition_artifact from caller
         # (3-tier classifier flags suspect samples but keeps them
         # in DB for audit; default 0 preserves legacy behavior).

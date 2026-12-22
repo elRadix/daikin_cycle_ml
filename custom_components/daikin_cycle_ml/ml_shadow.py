@@ -92,6 +92,34 @@ def _advance(state: dict[str, Any], row: dict[str, Any], power: Any, report: flo
             "rows": [*state.get("rows", []), record][-KEEP:]}
 
 
+def _endpoint_binding(coord: Any, snap: Any) -> tuple[object, ...]:
+    external = getattr(coord, "cop_sensor_entity", None) if snap.cop_source == "cop_sensor" else None
+    return (snap.source_entity_ids or (), getattr(coord, "power_sensor", None), snap.cop_source,
+            external, getattr(coord, "buh_power_sensor", None))
+
+
+def observe_endpoint_context(coord: Any, snap: Any, mode: str) -> None:
+    """Break split-DHW continuity before queuing a differently bound sample."""
+    owned = getattr(coord, "_ml_shadow_dhw_endpoint", None)
+    if isinstance(owned, tuple) and (mode != "dhw" or owned[0] != _endpoint_binding(coord, snap)):
+        coord._ml_shadow_dhw_endpoint = None
+
+
+async def _crosses_dhw_meter_gap(coord: Any, previous: float, now: float) -> bool:
+    """Reject a live or durable gap in the eligible endpoint interval."""
+    backup = getattr(coord, "buh_power_sensor", None)
+    elapsed = now - previous
+    if not isinstance(backup, str) or not backup or not COP_SAMPLE_INTERVAL_S <= elapsed <= COP_SAMPLE_INTERVAL_S + 60:
+        return False
+    observed = getattr(coord, "_observed_dhw_meter_gap_ts", None)
+    if isinstance(observed, (int, float)) and previous < observed <= now:
+        return True
+    async with coord.db._require().execute(
+        "SELECT 1 FROM dhw_cop_meter_gaps WHERE ts > ? AND ts <= ? LIMIT 1", (previous, now),
+    ) as cur:
+        return await cur.fetchone() is not None
+
+
 async def collect(coord: Any, snap: Any, row: dict[str, Any]) -> None:
     """An accepted COP observation is a sampled proxy, never a meter interval."""
     try:
@@ -114,6 +142,15 @@ async def collect(coord: Any, snap: Any, row: dict[str, Any]) -> None:
         ledger: dict[str, Any] = saved if isinstance(saved, dict) and saved.get("scope") == scope else {"scope": scope}
         ledger["cop_source"] = snap.cop_source if snap.cop_source in COP_TAGS else "unknown"
         current = ledger.get(mode, {})
+        backup = getattr(coord, "buh_power_sensor", None)
+        split_dhw = mode == "dhw" and isinstance(backup, str) and bool(backup)
+        if split_dhw and (pending := current.get("pending")) and current.get("at", -1) < now:
+            previous = pending["at"]
+            owns_previous = (_endpoint_binding(coord, snap), previous) == getattr(coord, "_ml_shadow_dhw_endpoint", None)
+            if not owns_previous or await _crosses_dhw_meter_gap(coord, previous, now):
+                # A prior process may have seen a gap that never reached SQLite.
+                # Reseed from this sample instead of trusting persisted continuity.
+                current = {**current, "pending": None}
         updated = _advance(current, row, snap.power_w, report, quality)
         if current == updated:
             return
@@ -124,6 +161,8 @@ async def collect(coord: Any, snap: Any, row: dict[str, Any]) -> None:
         ledger[mode] = updated
         hourly.observe(ledger.setdefault(hourly.MODEL, {}), row, quality)
         await coord.db.async_set_model_state(KEY, ledger)
+        if split_dhw:
+            coord._ml_shadow_dhw_endpoint = (_endpoint_binding(coord, snap), now) if updated["pending"] else None
         coord._ml_shadow = summary(ledger)
     except Exception:  # noqa: BLE001 - optional diagnostics must not interrupt sampling
         _LOGGER.debug("COP shadow evidence unavailable", exc_info=True)

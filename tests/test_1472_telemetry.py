@@ -26,6 +26,7 @@ async def test_ambiguous_or_incomplete_meter_scope_withholds_pv(hass, monkeypatc
     c = SimpleNamespace(energy_setup=energy, db=AsyncMock())
     assert energy["lines"]["solar"]["entities"] == ["sensor.pv"]
     assert await pb.solar(hass, c) == {}
+    assert await pb.solar_grids(hass, c, [NOON + H / 4]) == ({}, {})
     first = await pv.async_read(hass, c, [NOON], NOON, outlook_hours=[NOON + H])
     assert first.watt_hours == first.outlook == {}
     assert first.status == {"status": "unavailable", "reason": "forecast_scope_ambiguous"}
@@ -71,6 +72,9 @@ async def test_rolling_pv_after_sunset_uses_the_rendered_horizon(hass, monkeypat
     monkeypatch.setattr(pv, "async_solar_forecast_by_entry", AsyncMock(return_value={"fc1": rows}))
     plan = await pb.async_refresh(hass, c, now=now)
     assert plan["input_freshness"]["pv"] == {"status": "unavailable"}
+    assert plan["outlook"]["input_freshness"]["pv"] == {
+        "status": "partial", "cached_hours": 0, "updated_ts": now, "covered_until_ts": None,
+    }
     rolling = plan["rolling"]
     assert sum(r["kw"] is not None for r in rolling["solar"]) == 8
     assert rolling["input_freshness"]["pv"] == {
@@ -80,8 +84,12 @@ async def test_rolling_pv_after_sunset_uses_the_rendered_horizon(hass, monkeypat
     rows.clear()
     none = await pb.async_refresh(hass, c, now=now)
     assert none["rolling"]["input_freshness"]["pv"] == {"status": "unavailable"}
+    assert none["outlook"]["input_freshness"]["pv"] == {"status": "unavailable"}
     rows.update({_iso(hours[0] + i * H): 0 for i in range(48)})
     complete = await pb.async_refresh(hass, c, now=now)
+    assert complete["outlook"]["input_freshness"]["pv"] == {
+        "status": "fresh", "cached_hours": 0, "updated_ts": now, "covered_until_ts": midnight + 24 * H,
+    }
     status = complete["rolling"]["input_freshness"]["pv"]
     assert status["status"] == "fresh" and status["covered_until_ts"] == now + 24 * H
     rows.pop(_iso(hours[-1]))
@@ -145,3 +153,9 @@ async def test_pending_write_does_not_spend_the_tick_budget_or_overlap(caplog):
     assert c._late_tasks["persist_acc"]["count"] == 1
     with pytest.raises(RuntimeError, match="deferred write failed"):
         await c._persist_accumulators_bounded(3.0)
+
+
+def test_tomorrow_pv_status_not_configured():
+    from custom_components.daikin_cycle_ml.pv_forecast_cache import Snapshot
+
+    assert Snapshot({}, None).outlook_status([], 0) is None

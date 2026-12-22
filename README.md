@@ -21,10 +21,16 @@ Monitoring and planning run locally without a cloud account. Onecta uses the Dai
 
 **[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.12.md)
 
-**New in beta.12** · Planner & Control explains setup, who controls each function
-and what it has learned. Hot-water advice counts the weekly disinfection and waits
-for enough learned days. Hot water active no longer flashes at the end of a heating
-run. [Release notes](docs/releases/v2.0.0-beta.12.md) list every fix.
+Check [Releases](https://github.com/elRadix/daikin_cycle_ml/releases) for availability.
+If beta.12 is not listed, use the [beta.11 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.11/docs/BETA.md) for beta.11.
+
+**New in beta.12** · Planner & Control 2.43.1 shows the owner, effective mode
+and learning progress for [nine functions](docs/BETA.md#which-functions-can-i-test).
+[Quiet Hours](docs/BETA.md#quiet-hours) has its own schedule and needs fresh
+permission after migration. Solar Boost accounts for battery priority. Hot-water
+advice protects the weekly disinfection schedule. The cards distinguish missing
+measurements from zero and Reports shows gaps. [See the checks](docs/BETA.md#check-in-beta12)
+and [full changelog](CHANGELOG.md#200-beta12---2026-12-22).
 
 **New installation?** Add Planner & Control and try **Today → Plan** with native
 control Off. No blueprint or EMHASS server is required. Try [NCO in Advise](docs/BETA.md#native-control-nco)
@@ -41,8 +47,8 @@ Unattended operation and automatic blueprint removal remain outside public testi
 
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
-[![Version](https://img.shields.io/badge/version-2.0.0--beta.12-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.12)
-[![Tests](https://img.shields.io/badge/tests-16091-brightgreen.svg)](#quality)
+[![Version](https://img.shields.io/badge/version-2.0.0--beta.12-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
+[![Tests](https://img.shields.io/badge/tests-16331-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
 [![Pylint](https://img.shields.io/badge/pylint-10.00%2F10-brightgreen.svg)](https://pylint.readthedocs.io/)

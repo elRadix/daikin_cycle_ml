@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .model_metadata import effective_supply_phases
+from . import split_power_display as _split_power
 
 import asyncio
 import contextlib
@@ -156,7 +157,7 @@ from .engine.action_engine import generate_advice
 from .engine.anomaly_engine import AnomalyResult, evaluate_behaviour
 from .engine.attribute_compat import build_compat_view
 from .engine.attribute_reader import missing_required, read
-from .engine import defrost_limit, hydraulic_evidence
+from .engine import buh_runtime_evidence, defrost_limit, hydraulic_evidence
 from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
@@ -337,6 +338,7 @@ class DataSnapshot:
     cop_sensor_report_ts: float = 0.0
     electrical_power_w: float | None = None
     electrical_power_source: str = "none"
+    split_power_display: _split_power.SplitPowerDisplay | None = None
     setpoint_oscillating: bool = False
     datasheet: dict[str, Any] | None = None
     datasheet_model: str | None = None
@@ -365,6 +367,7 @@ class DataSnapshot:
     report_hold: str | None = None
     display_balance: dict[str, Any] = field(default_factory=dict)
     display_meter_w: float | None = None
+    display_buh_meter_w: float | None = None
     display_readings: dict[str, tuple[float, float]] = field(default_factory=dict)
     display_quality: int | None = None
     quality_as_of: float | None = None
@@ -1163,6 +1166,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _defrost_prior_s: float | None = None  # v1.20.0 #280
     _last_defrost_ts: float = 0.0
     _last_runtime_tick_ts: float = 0.0
+    _buh_meter_report_prev: float | None = None
     # #508: whole-day outdoor temperature (time-weighted) + data coverage
     _outdoor_sum: float = 0.0
     _outdoor_s: float = 0.0
@@ -2511,7 +2515,25 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         bs = getattr(self, "buh_power_sensor", None)
         if not bs:
             return None
-        st = self.hass.states.get(bs)
+        return DaikinCycleMLCoordinator._buh_meter_w_from_state(self.hass.states.get(bs))
+
+    def _fresh_buh_meter_report(self, now: float) -> tuple[float, float] | None:
+        """Use a new-enough independent HA report for BUH display and accounting."""
+        meter = getattr(self, "buh_power_sensor", None)
+        if not meter or meter == getattr(self, "power_sensor", None):
+            return None
+        state = self.hass.states.get(meter)
+        reported = getattr(state, "last_reported", None)
+        if not isinstance(reported, datetime.datetime):
+            return None
+        stamp = reported.timestamp()
+        if not 0 <= now - stamp <= ENERGY_DT_CAP_S:
+            return None
+        watts = self._buh_meter_w_from_state(state)
+        return (watts, stamp) if watts is not None else None
+
+    @staticmethod
+    def _buh_meter_w_from_state(st: Any) -> float | None:
         if st is None:
             return None
         # A legacy template can omit class/units (watts). An explicit energy
@@ -2951,6 +2973,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     def _break_individual_interval(self, now: float) -> None:
         self._individual_reports = None
         self._last_runtime_tick_ts = self._last_energy_tick_ts = now
+        self._buh_meter_report_prev = None
         self._energy_evidence_previous = None
         self.detector.interrupt_interval()
 
@@ -3028,11 +3051,42 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._individual_reports = reports
         return True
 
+    _stopped_buh_loop: buh_runtime_evidence.StoppedLoop | None = None
+
+    def _skip_inline_buh_runtime(self, snap: DataSnapshot, state: Any) -> bool:
+        """Skip runtime booking only; never clear raw request/safety bits."""
+        evidence = self._stopped_buh_loop
+        report = getattr(state, "last_reported", None)
+        raw = getattr(state, "attributes", None)
+        if (
+            self.source_type not in (SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_AUTO)
+            or snap.source_entity_ids != (self.source_entity,) or snap.hydraulics_source_unavailable
+            or not isinstance(raw, Mapping) or not isinstance(report, datetime.datetime)
+            or self.hass.states.get(self.source_entity) is not state
+            or self.buh_power_sensor or snap.is_hybrid or snap.is_bivalent
+            or self.options.get("custom_attribute_map")
+            or self.entry.data.get("custom_attribute_map") or self.entry.data.get("attribute_map")
+            or self._prev_defrost
+            or (self._last_defrost_end_ts
+                and snap.last_sample_ts - self._last_defrost_end_ts <= DEFROST_BUH_RECOVERY_S)
+        ):
+            if evidence is not None:
+                evidence.reset()
+            return False
+        if evidence is None:
+            evidence = self._stopped_buh_loop = buh_runtime_evidence.StoppedLoop()
+        return evidence.observe(
+            self.source_entity, raw, reported=report.timestamp(),
+            now=snap.last_sample_ts, ttl=2 * UPDATE_INTERVAL_SECONDS,
+        )
+
     async def _frozen_source_snapshot(
         self, snap: DataSnapshot, *, sample_present: bool = True,
     ) -> DataSnapshot:
         """Keep the live cycle and evaluate source health without a detector tick."""
         self._energy_evidence_previous = None
+        if self._stopped_buh_loop is not None:
+            self._stopped_buh_loop.reset()
         # An open cycle can persist while an unrelated critical role is absent.
         # Only an explicitly stopped, unassisted selected composite can veto
         # the card's live flow warning; unknown and borrowed signals cannot.
@@ -3065,6 +3119,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if self._individual_reports is not None:
                 self._break_individual_interval(snap.last_sample_ts)
             self._last_runtime_tick_ts = snap.last_sample_ts
+            self._buh_meter_report_prev = None
         await self._async_dispatch_alerts(snap, source_only=True)
         return snap
 
@@ -3097,7 +3152,25 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if snap.report_hold == "repeated_report":
             snap.display_balance = dict(self.thermal_battery or {})
         self._display_during_hold(snap, composite)
+        self._publish_split_power_display(snap)
         return snap
+
+    def _publish_split_power_display(self, snap: DataSnapshot, *, same_tick: bool = False) -> None:
+        backup = getattr(self, "buh_power_sensor", None)
+        if not isinstance(backup, str) or not backup:
+            return
+        primary = getattr(self, "power_sensor", None)
+        cop_entity = getattr(self, "cop_sensor_entity", None)
+        states = self.hass.states
+        snap.split_power_display = _split_power.observe(
+            now=snap.last_sample_ts,
+            primary=states.get(primary) if primary else None,
+            backup=states.get(backup),
+            external=states.get(cop_entity) if cop_entity and snap.cop_source == "cop_sensor" else None,
+            external_report=snap.cop_sensor_report_ts, cop=snap.cop, cop_source=snap.cop_source,
+            computed_watts=snap.electrical_power_w, computed_source=snap.electrical_power_source,
+            source_report=snap.last_success_ts, same_tick=same_tick,
+        )
 
     def _display_during_hold(self, snap: DataSnapshot, composite: _AutoSourceChoice | None) -> None:
         """Use independent instruments for display only, never integrate across a gap."""
@@ -3152,12 +3225,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # A failed, missing or frozen sample breaks the acquisition interval.
         window = getattr(self, "_hydraulic_window", None)
         self._hydraulic_window: hydraulic_evidence.Window | None = None
+        timing_scope = (self.source_type, self.source_entity)
+        if getattr(self, "_hydraulic_timing_scope", None) != timing_scope:
+            self._hydraulic_timing_scope = timing_scope
+            self._hydraulic_input_watermarks: hydraulic_evidence.InputWatermarks | None = None
+            window = None
         snap = DataSnapshot(
             last_sample_ts=now,
             last_success_ts=getattr(previous, "last_success_ts", 0.0),
             # Installation type is known even before telemetry arrives.
             is_hybrid=self._is_hybrid_install(),
         )
+        if buh_report := self._fresh_buh_meter_report(now):
+            snap.display_buh_meter_w = buh_report[0]
+        else:
+            self._buh_meter_report_prev = None
         self.store.daily_reset_if_needed(now)
         # v1.6.0-C6a: persist OLD-day accumulators BEFORE reset
         _day_now = self._report_day(now)
@@ -3316,11 +3398,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
             raw = getattr(state, "attributes", None)
             metadata = raw.get(hydraulic_evidence.KEY) if isinstance(raw, Mapping) else None
-            if metadata is not None:
-                input_watermarks = getattr(self, "_hydraulic_input_watermarks", None)
-                if input_watermarks is None:
-                    input_watermarks = self._hydraulic_input_watermarks = hydraulic_evidence.InputWatermarks()
-                metadata = input_watermarks.qualify(snap, self.source_entity, metadata)
+            input_watermarks = getattr(self, "_hydraulic_input_watermarks", None)
+            if metadata is not None and input_watermarks is None:
+                input_watermarks = self._hydraulic_input_watermarks = hydraulic_evidence.InputWatermarks()
+            if state is not None and input_watermarks is not None:
+                if input_watermarks.has_timed_inputs and (
+                    not isinstance(metadata, Mapping) or metadata.get("source") != self.source_entity
+                ):
+                    # No valid timestamps in this composite frame; not a legacy source.
+                    snap.hydraulic_observation = {"valid_until": {}}
+                    metadata = None
+                else:
+                    metadata = input_watermarks.qualify(snap, self.source_entity, metadata)
             if _should_freeze:
                 if metadata is not None:
                     snap.hydraulic_observation = hydraulic_evidence.Window().update(snap, self.source_entity, metadata)
@@ -3347,6 +3436,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if _cop_src == "cop_sensor" and self.cop_sensor_entity:
                 snap.cop_sensor_report_ts = latest_source_report(self.hass.states, (self.cop_sensor_entity,))
             snap.electrical_power_w, snap.electrical_power_source = self._compute_electrical_power(now, attrs)
+            self._publish_split_power_display(snap, same_tick=True)
             # Hybrid (EVLQ) fields — issue #218
             _compat_hybrid = build_compat_view(attrs)
             # #288: bivalent (HP + external boiler) opt-in via the source.
@@ -3418,7 +3508,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             snap.cycle_start_ts = float(
                 self.detector.snapshot().get("start_ts") or 0.0
             )
-            self._tick_buh_and_defrost(attrs, now)
+            self._tick_buh_and_defrost(
+                attrs, now, skip_buh_runtime=self._skip_inline_buh_runtime(snap, state),
+            )
             self._tick_energy(
                 attrs, now,
                 mode=snap.mode,
@@ -4847,7 +4939,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # now instead of at 03:00 (#542 day reports of earlier days,
                 # missed nightly builds), as the Reports card promises
                 state = await self.db.async_get_model_state(_report_builder.REPORTS_STATE_KEY) or {}
-                yesterday = local_day(time.time(), -1)
+                today = datetime.date.fromisoformat(self._report_day(time.time()))
+                yesterday = (today - datetime.timedelta(days=1)).isoformat()
                 if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
                         or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
                         or state.get("checks_v") != _period_reports.CHECKS_VERSION  # #570: recheck once
@@ -5007,13 +5100,25 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._event_hours_dirty = False
         return hours
 
-    def _tick_buh_and_defrost(self, attrs: dict[str, Any], now: float) -> None:
+    def _tick_buh_and_defrost(
+        self, attrs: dict[str, Any], now: float, *, skip_buh_runtime: bool = False,
+    ) -> None:
         """Accumulate BUH-runtime + defrost-events for one tick. Never raises."""
         try:
             last = self._last_runtime_tick_ts or now
             raw_dt = now - last
             dt_s = max(0.0, min(raw_dt, ENERGY_DT_CAP_S))
             self._last_runtime_tick_ts = now
+            # A fresh reading can update the live diagnostic immediately.
+            # Only book energy if the previous observed meter report is
+            # also still qualified: the first recovery cannot fill a gap.
+            if getattr(self, "buh_power_sensor", None):
+                report = self._fresh_buh_meter_report(now)
+                previous = self._buh_meter_report_prev
+                self._buh_meter_report_prev = report[1] if report is not None else None
+                self._last_buh_meter_w = report[0] if report is not None else None
+                if report is not None and previous is not None and 0 <= now - previous <= ENERGY_DT_CAP_S:
+                    self._buh_meter_kwh += report[0] * dt_s / 3_600_000.0
             if raw_dt > ENERGY_DT_WARN_S:
                 _LOGGER.warning(
                     "buh tick gap %.1fs exceeds %.0fs threshold; capped at %.0fs",
@@ -5034,15 +5139,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             s2 = attrs.get(ATTR_BUH_STEP2)
             step1_on = _is_valid_state(s1) and tolerant_on(s1)
             step2_on = _is_valid_state(s2) and tolerant_on(s2)
-            if step1_on:
+            # Keep raw-event exclusion for COP degradation/learning even
+            # when strongly contrary telemetry rules out runtime booking.
+            if step1_on or step2_on:
+                self._mark_event_hour(now)
+            if step1_on and not skip_buh_runtime:
                 self._buh_step1_s += dt_s
-            if step2_on:
+            if step2_on and not skip_buh_runtime:
                 self._buh_step2_s += dt_s
             # v1.22.7: wall-time counter — one dt_s per tick regardless of
             # step1+step2 both ON. Fixes 2x inflation (60s per 30s wall-time).
-            if step1_on or step2_on:
+            if (step1_on or step2_on) and not skip_buh_runtime:
                 self._buh_total_s += dt_s
-                self._mark_event_hour(now)
                 # the unit runs the backup heater to protect the water during
                 # a defrost and to win back the heat it took: part of the
                 # defrost, not a capacity or settings problem
@@ -5051,16 +5159,6 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 if d_now or self._prev_defrost or (
                         self._last_defrost_end_ts and now - self._last_defrost_end_ts <= DEFROST_BUH_RECOVERY_S):
                     self._buh_defrost_s += dt_s
-            # #515: energy from the backup heater's own meter, when set.
-            # #605: read every tick; it was the value cached by the main
-            # meter's read, so without a main meter (or while it read 0) the
-            # BUH meter was never read, and a stale value kept counting
-            if getattr(self, "buh_power_sensor", None):
-                meter_w = self._power_from_buh_meter()
-                self._last_buh_meter_w = meter_w
-                if isinstance(meter_w, (int, float)) and meter_w > 0:
-                    self._buh_meter_kwh += float(meter_w) * dt_s / 3_600_000.0
-
             defrost_raw = attrs.get(ATTR_DEFROST_OPERATION)
             if not _is_valid_state(defrost_raw):
                 # v1.20.0 #280 + v1.22.5 #308: partial attrs or sensor dropout.
@@ -6823,6 +6921,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._last_mode_change_ts = now
             self._last_observed_mode = _new_mode
 
+    _dhw_meter_gap_window: tuple[float, float] | None = None
+    _observed_dhw_meter_gap_ts: float | None = None
+    _ml_shadow_dhw_endpoint: tuple[tuple[object, ...], float] | None = None
+
     async def _maybe_collect_cop_sample(
         self, now: float, snap: DataSnapshot | None = None,
     ) -> None:
@@ -6831,6 +6933,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # A backwards wall-clock adjustment can leave the interval marker
         # and a persisted row in the future. Only seed from eligible history.
         if self._last_cop_sample_ts > now:
+            self._ml_shadow_dhw_endpoint = None
             self._last_cop_sample_ts = 0.0
             self._cop_sample_seed_done = False
         if not getattr(self, "_cop_sample_seed_done", False):
@@ -6849,6 +6952,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 )
         interval = COP_SAMPLE_INTERVAL_S
         if (now - self._last_cop_sample_ts) < interval:
+            if snap is not None:
+                await _mark_observed_dhw_meter_gap(self, now, snap)
             return
         # v1.19.9 #122/#127-Q3: settle window after mode transition.
         # Daikin compressor needs ~300s to reach steady-state after
@@ -6877,6 +6982,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "(age=%.0fs < %.0fs)",
                     _age, _settle_s,
                 )
+                if snap is not None:
+                    await _mark_observed_dhw_meter_gap(self, now, snap)
                 return
         data_obj = snap if snap is not None else getattr(self, "data", None)
         cop_attrs: dict[str, Any] = {}
@@ -6888,6 +6995,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             last_report = snap.last_success_ts
             if (not math.isfinite(last_report) or last_report <= 0
                     or not 0 <= now - last_report <= SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS):
+                return
+            if snap.state == "running" and not _cop_scope_verified(self, now, snap):
+                # A known DHW scope rejection matters even without a COP
+                # scalar, otherwise adjacent valid samples bridge the gap.
+                if self._resolve_cop_sample_mode(snap) == "dhw":
+                    _observe_dhw_meter_gap(self, now)
+                    result = await self.db.async_store_cop_sample({"ts": now, "dhw_meter_gap": True})
+                    if result in ("stored", "queued"):
+                        self._last_cop_sample_ts = now
                 return
             if snap.cop_source == "cop_sensor" and not self._cop_sensor_report_fresh(snap, now):
                 return
@@ -7014,6 +7130,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         _mode = self._resolve_cop_sample_mode(snap) if snap is not None else self._resolve_cop_sample_mode()
         sample_power = snap.power_w if snap is not None else _read_power_safe(self)
+        buh_active = _buh_running(source_attrs)
+        if snap is None and not _cop_scope_verified(self, now, None):
+            return
         supply = sample.lwt if _mode == "cooling" else _r1t_before
         row = {
             'ts': now,
@@ -7032,7 +7151,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             'boiler_active': 1 if _ba else 0,
             'boiler_mode': _boiler_mode,
             # #239: kept for system COP, left out of the curve advice
-            'buh_active': 1 if _buh_running(source_attrs) else 0,
+            'buh_active': 1 if buh_active else 0,
             # #473: heat, electrical input and compressor speed of the sample
             **_sample_heat_fields(
                 sample.flow_lmin, supply,
@@ -7097,9 +7216,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             str(_mode), _as_opt_float(row.get('cop'))
         ):
             row['is_transition_artifact'] = 1
+        shadow_endpoint = False
         if snap is not None:
+            from . import ml_shadow
+            ml_shadow.observe_endpoint_context(self, snap, str(_mode))
             result = await self.db.async_store_cop_sample(row)
             accepted = result in ("stored", "queued")
+            backup_meter = getattr(self, "buh_power_sensor", None)
+            # Split-meter DHW shadow cannot train on a queued observation.
+            # Preserve established acceptance for other providers and modes.
+            shadow_endpoint = result == "stored" or str(_mode) != "dhw" or not (
+                isinstance(backup_meter, str) and backup_meter
+            )
         else:
             accepted = await self.db.async_insert_cop_sample(row)
         if accepted:
@@ -7107,8 +7235,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._cop_power_prev = (
                 (now, report, sample_power) if report is not None and sample_power is not None else None
             )
-            if snap is not None:
-                from . import ml_shadow
+            if snap is not None and shadow_endpoint:
                 await ml_shadow.collect(self, snap, row)
 
     # ---------- Batch 6b-3b alert dispatch ----------
@@ -7189,7 +7316,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return None
         try:
             stats: dict[str, Any] = await self.db.async_rescore_all_cycles(
-                lambda rows, events: rescore_history(rows, self.options, events)
+                lambda rows, events: rescore_history(rows, self.options, events, day_at=self._report_day)
             )
             return stats
         except Exception:
@@ -9377,6 +9504,63 @@ def _cop_meter_report(coord: Any, now: float, watts: float | None) -> tuple[str,
     except (TypeError, ValueError):
         return None
     return (entity, stamp) if reported_watts == watts else None
+
+
+async def _mark_observed_dhw_meter_gap(coord: DaikinCycleMLCoordinator, now: float, snap: DataSnapshot) -> None:
+    """Keep a fresh confirmed BUH draw between ordinary COP samples."""
+    from .binary_sensor import SOURCE_STALE_FACTOR
+
+    start = snap.cycle_start_ts
+    window = (start, coord._last_cop_sample_ts)
+    backup = getattr(coord, "buh_power_sensor", None)
+    if (
+        snap.state != "running" or snap.mode != "dhw"
+        or not 0 < start <= now or window == getattr(coord, "_dhw_meter_gap_window", None)
+        or snap.last_success_ts <= 0
+        or not 0 <= now - snap.last_success_ts <= SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS
+        or not isinstance(backup, str) or not backup or not getattr(coord, "power_sensor", None)
+    ):
+        return
+    power = _cop_backup_w(coord, now, backup)
+    if power is not None and power > 0:
+        _observe_dhw_meter_gap(coord, now)
+        result = await coord.db.async_store_cop_sample({"ts": now, "dhw_meter_gap": True})
+        if result in ("stored", "queued"):
+            coord._dhw_meter_gap_window = window
+
+
+def _observe_dhw_meter_gap(coord: DaikinCycleMLCoordinator, now: float) -> None:
+    """Break live endpoint continuity before attempting a best-effort write."""
+    coord._observed_dhw_meter_gap_ts = now
+    coord._cop_power_prev = None
+    coord._ml_shadow_dhw_endpoint = None
+
+
+def _cop_scope_verified(coord: DaikinCycleMLCoordinator, now: float, snap: DataSnapshot | None) -> bool:
+    """On split installs, require the stored COP to belong to the main input."""
+    backup = getattr(coord, "buh_power_sensor", None)
+    if not isinstance(backup, str) or not backup:
+        return True
+    # Without a fresh explicit zero and matching full input, do not let an
+    # ambiguous scalar feed curve or ML shadow consumers.
+    return (
+        snap is not None and not _buh_running(snap.attrs)
+        and _cop_backup_w(coord, now, backup) == 0
+        and snap.electrical_power_source == "power_meter"
+        and snap.power_w is not None and snap.electrical_power_w == snap.power_w
+        and _cop_meter_report(coord, now, snap.power_w) is not None
+    )
+
+
+def _cop_backup_w(coord: DaikinCycleMLCoordinator, now: float, backup: str) -> float | None:
+    """Get fresh backup power only from a device distinct from the main meter."""
+    if backup == getattr(coord, "power_sensor", None):
+        return None
+    state = coord.hass.states.get(backup)
+    reported = getattr(state, "last_reported", None)
+    if not isinstance(reported, datetime.datetime) or not 0 <= now - reported.timestamp() <= ENERGY_DT_CAP_S:
+        return None
+    return coord._power_from_buh_meter()
 
 
 def _sample_heat_fields(

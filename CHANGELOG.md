@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
-- Planner 2.43.0 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
+- Planner 2.43.1 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
 
 - Planner shows who can adjust Comfort Trim, distinguishes missing and duplicate feedback, and shows administrators the age of the device report (#1474).
 - Alternative control routes now filter the selected operation, show why feedback is missing or unusable and reserve bridge diagnostics for P1/P2 (#1474).
@@ -23,6 +23,36 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Show a split-meter electrical total only when the main and backup readings are both fresh. Keep an independently measured COP separate from a missing total, and do not infer COP or solar coverage from the main meter alone (#1500).
+- Distinguish missing electrical input and COP from explicitly reported zero in the Building and COP & Energy cards (#1501).
+- Leave visible gaps in Reports charts when no hourly or daily observation was recorded, instead of joining the surrounding measurements (#1502).
+- Prevent optional split-meter hot-water Shadow learning from pairing samples across backup-heater draw, uncertain restart continuity, or a clock rewind (#1498).
+- Planner Tomorrow identifies saved outdoor forecasts in hourly details when the live weather feed is unavailable (#1495).
+- Show a configured backup-heater meter as unknown once its reports expire and leave meter gaps out of backup-only energy accounting (#1499).
+- Hide measured Planner tariff amounts when their cost sensor explicitly reports a different currency (#1494).
+- Show the configured hourly weather forecast in Planner Tomorrow even when the browser cannot subscribe to the weather entity. Missing hours remain blank (#1495).
+- Daily Reports no longer flag valid 23½- or 24½-hour daylight-saving days as clock problems (#1496).
+- Show independently measured costs in Planner Today and Savings when yesterday or the lifetime total is unknown, with partial coverage shown separately (#1491).
+- Refresh Planner times when Home Assistant changes its time zone without updating any entities (#1492).
+- Efficiency no longer treats missing or foreign timestamps as untimed evidence after the selected source has supplied timed hydraulic readings. A genuinely fresh zero still warns (#1173).
+- Recover avoided-cost savings when complete, verified in-day tariff history becomes available later, without counting saved energy or measured heating cost twice (#1489).
+- Keep compressor-only readings out of paired COP evidence when a separately metered backup heater contributes power or cannot be verified off. Hot-water electricity comparisons do not interpolate across rejected samples or a directly metered backup-heater draw between samples (#1222).
+- DCM-computed backup-heater runtime no longer accrues from a raw request on a confirmed stopped water loop in a matched ETVX12S23EJ6V composite. Heater status, control safeguards and other layouts still use the raw source (#1476).
+- Reports retry immediately when Home Assistant reconnects instead of waiting up to 15 minutes. Replies from before the disconnect are ignored.
+- Recover missed daily reports at startup using the Home Assistant calendar, even before midnight on a host in another time zone.
+- P1/P2 diagnostics distinguish saved mappings from the selected bridge’s last usable poll.
+- Keep Planner Today and Tomorrow aligned to local midnight on half-hour daylight-saving days without treating the remaining partial interval as a full planning hour.
+- Without a regular hot-water schedule, show the learned draw pattern and approximate timing without recommending a setpoint or reheat move from disinfection alone (#1480).
+- Keep the daily defrost total on one source and withhold same-day counter regressions, including after Home Assistant reload, so Recorder does not count them as resets. Daily Summary explains why the counter is temporarily unknown (#1458).
+- Solar Boost uses complete live PV forecasts in time zones offset by a half or quarter hour, without applying UTC-hour bias corrections to differently aligned slots (#1472).
+- Solar Boost now ranks windows by PV surplus the heat pump can use after reserving battery charge, not by gross surplus alone.
+- Planner preserves gaps in recorded tariffs and keeps valid published prices when another provider period is malformed.
+- Show Tomorrow’s own PV availability in Planner, and expire 24-hour views and dynamic tariff previews when Home Assistant sends no new events (#1472).
+- Hide live EMHASS requests and future costs when the Home Assistant browser connection drops; retain the last comparison.
+- Use the Home Assistant day boundary for daily compressor telemetry while keeping valid starts before midnight in the rolling last hour (#1379, #1472).
+- Use the Home Assistant calendar when the existing one-time historical cycle quality rescore joins daily heater data and counts short runs. Completed migrations are not rerun (#1379).
+
+- Hot-water advice counts disinfection toward estimated tank capacity without suggesting that its timing be moved (#1480).
 - Hot water active no longer turns on for a minute or two at the end of a heating run. When the room thermostat turns off, the indoor unit reads "DHW" while the compressor ramps down, with the 3-way valve on the space circuit and no flow. DCM now reads that as the idle label, so the cards no longer count these minutes as hot water, and the detector no longer splits the ramp-down off as a short hot-water run (#1482).
 - Hot water: the setpoint advice counts the weekly disinfection as a reheat (from the P1/P2 field settings, else the run that last reached 60 °C), so draws after it are no longer counted from the previous scheduled reheat. While every learned weekday has low confidence, it gives no needed temperature or reheat hint; the Planner shows "still learning" (Planner card 2.40.2). A live install was told 91 °C was needed from one learned day per weekday (#1480).
 - Planner and forecast-based Solar Boost no longer combine forecasts with ambiguous meter coverage or treat incomplete sub-hour readings as a full hour. Rolling PV availability includes tomorrow after sunset (#1472).
@@ -75,6 +105,8 @@ All notable changes to this project are documented here. The format is based on
 ### Tests
 
 - Added replays of a live beta.11 install for advice scoring and the runtime split (#1468, #1469), the hot-water disinfection reheat and low-confidence advice (#1480) and the I/U "DHW" idle label (#1482). Added P1/P2 gateway, raw receipt, preflight, review, route fallback and installation isolation tests (#1461 to #1464), Planner setup, control and Quiet Hours tests with a browser check (#1474), forecast and telemetry replays (#1472), hot-water sample contention (#1457) and the Home Assistant daily calendar (#1379). All nine native control simulations remain enabled. Real equipment verification continues under #1355, #1453 and #1462.
+
+- Added coverage for missing reheat schedules, forecast gaps, usable PV surplus, local day boundaries, stale meters, measured costs, missing power and sparse Reports charts (#1483, #1486, #1487, #1490, #1493, #1497, #1503, #1504).
 
 ## [2.0.0-beta.11] - 2026-12-20
 
@@ -7941,7 +7973,10 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.9...beta
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.12...beta
+[2.0.0-beta.12]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.11...v2.0.0-beta.12
+[2.0.0-beta.11]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.10...v2.0.0-beta.11
+[2.0.0-beta.10]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.9...v2.0.0-beta.10
 [2.0.0-beta.9]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.8...v2.0.0-beta.9
 [2.0.0-beta.8]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.7...v2.0.0-beta.8
 [2.0.0-beta.7]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.6...v2.0.0-beta.7

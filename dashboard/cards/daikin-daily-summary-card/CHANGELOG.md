@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.8.1] - Unreleased
+
+### Fixed
+
+- Explain why the live defrost total is unknown when its selected counter drops during the same day. The card does not show stale counter values in this state (#1458).
+
 ## [1.8.0] - Unreleased
 
 ### Added

@@ -466,8 +466,11 @@ is on and **Preheat option** is off. These settings alone do not authorize a boo
 ### When does the EMHASS tab appear?
 
 The Planner and default-tab picker show **EMHASS** only for a configured
-bridge. Enabling only the export sensor leaves it hidden. Disconnecting
-while viewing EMHASS returns the Planner to **Today**.
+bridge. Enabling only the export sensor leaves it hidden. Removing the bridge
+through **Configure → EMHASS → Disconnect** returns the Planner to **Today**.
+If only the browser loses its Home Assistant connection, the tab instead hides
+current requests, upcoming slots and forecast costs. The last received comparison
+remains available as historical data. This does not indicate an EMHASS API outage.
 
 ![Broken chain on the EMHASS tab and Connection broken in the card header](images/emhass/disconnected.png)
 

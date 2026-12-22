@@ -103,7 +103,7 @@ NOW = MIDNIGHT + 18 * 3600 + 13 * 60 + 14          # 18:13:14
 
 def _day(monkeypatch, native_min):
     monkeypatch.setattr(sensor_mod, "_now", lambda: NOW)
-    monkeypatch.setattr(sensor_mod, "_local_midnight", lambda _now: MIDNIGHT)
+    monkeypatch.setattr(sensor_mod, "_local_midnight", lambda *_: MIDNIGHT)
     rows = [
         # heating run carried over from yesterday, split at the hot-water start
         {"start_ts": MIDNIGHT - 2 * 3600, "end_ts": MIDNIGHT + 11 * 3600 + 85, "mode": "heating"},

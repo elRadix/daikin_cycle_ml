@@ -12,7 +12,7 @@ import datetime as dt
 import logging
 import math
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import timedelta
 from typing import Any
 
@@ -93,7 +93,8 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
     # fixed-contract sensor can advertise a flat list, without implying
     # the quote expires after its last advertised interval.
     dynamic = (reg is not None and reg.platform in ed.PRICE_PLATFORMS) or len({v for _, _, v in ahead}) > 1
-    paid: dict[float, float | None] = {t: x for t, v in past if (x := tariff(src, v)) is not None}
+    # Unknown Recorder states end a quote until the next known reading.
+    paid = {t: tariff(src, v) for t, v in past}
     if ahead and not dynamic:
         cutoff = ahead[0][0]
         paid = {t: value for t, value in paid.items() if t < cutoff}
@@ -144,10 +145,21 @@ def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
     return _num(st.state) if st is not None else None
 
 
-async def solar(hass: HomeAssistant, coordinator: Any) -> dict[float, float]:
+def _solar_sources(coordinator: Any) -> tuple[dict[str, Any], list[str]]:
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("solar") or {})
     ids = list(dict.fromkeys(str(e) for e in line.get("forecast_entries") or []))
+    return line, ids
+
+
+async def solar(hass: HomeAssistant, coordinator: Any) -> dict[float, float]:
+    line, ids = _solar_sources(coordinator)
     return await pv_forecast_cache.async_live_hourly(hass, ids, line) if ids else {}
+
+
+async def solar_grids(hass: HomeAssistant, coordinator: Any,
+                      hours: Sequence[float]) -> tuple[dict[float, float], dict[float, float]]:
+    line, ids = _solar_sources(coordinator)
+    return await pv_forecast_cache.async_live_grids(hass, ids, line, local_hours=hours)
 
 
 async def _hourly_rows(conn: Any, start: float) -> list[tuple[float, str, float | None, float | None]]:
@@ -304,6 +316,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     tz = dt_util.get_default_time_zone()
     day = dt.datetime.fromtimestamp(now, tz).date()
     hours = dp.day_hours(day, tz)
+    _, civil_end = dp.day_bounds(day, tz)
     conn = coordinator.db._require()               # pylint: disable=protected-access
     rows = await _hourly_rows(conn, now - SUPPLY_DAYS * 86400.0)
     measured: dict[float, float] = {}
@@ -338,12 +351,13 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
 
     tomorrow = day + timedelta(days=1)
     outlook_hours = dp.day_hours(tomorrow, tz)
+    outlook_start, outlook_end = dp.day_bounds(tomorrow, tz)
     pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now, outlook_hours=outlook_hours)
     solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
     inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
            "solar_wh": pv.watt_hours, "measured_out": measured,
            "forecast_t": forecast_at,
-           "runs": await _runs(conn, hours[0], hours[-1] + 3600.0, now),
+           "runs": await _runs(conn, hours[0], civil_end, now),
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
            "dhw": dhw_inputs(coordinator, hours[0]), "house": house,
            "solar_plan": solar_plan}   # #641 PR 3
@@ -363,9 +377,12 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     # Outlook is display-only, not a plan. Never roll today's generic entity
     # quote or recommended actions into tomorrow without a published horizon.
     outlook_rates = pr if kind in ("fixed", "dynamic") else []
-    res["outlook"] = {"start": outlook_hours[0], "end": outlook_hours[-1] + dp.H,
+    res["outlook"] = {"start": outlook_start, "end": outlook_end,
                       "day": tomorrow.isoformat(), "price": dp.price_row(outlook_hours, outlook_rates, complete=True),
-                      "solar": dp.solar_row(outlook_hours, pv.outlook)}
+                      "solar": dp.solar_row(outlook_hours, pv.outlook),
+                      "t_out": dp.t_out_row(outlook_hours, now, {}, forecast_at)}
+    if outlook_pv := pv.outlook_status(res["outlook"]["solar"], now):
+        res["outlook"]["input_freshness"] = {"pv": outlook_pv}
     res["weather_entity"] = (getattr(coordinator, "options", None) or {}).get(CONF_WEATHER_ENTITY)
     if schedule is not None:
         res["heating_schedule"] = {**schedule.block(now), "expires": now + onecta_heating.MAX_AGE}
@@ -375,6 +392,10 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         res.setdefault("input_freshness", {})["pv"] = pv.status
     if weather_status := weather.get("cache_status"):
         res.setdefault("input_freshness", {})["weather"] = weather_status
+        # Only an all-cached horizon establishes provenance for individual
+        # outlook points. A mixed horizon has no per-slot receipt metadata.
+        if weather_status.get("status") == "cached" and any(row["v"] is not None for row in res["outlook"]["t_out"]):
+            res["outlook"].setdefault("input_freshness", {})["weather"] = weather_status
     if joint_heat := _joint_heat_status(coordinator, now):
         res["joint_heat_advice"] = joint_heat
     from .heat_arrival_tracker import async_plan_start
@@ -404,7 +425,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         if preview.get("status"):
             res["tariff_preview"] = preview
     res["defrost_outlook"] = [indexed[h] for h in hours if h in indexed]
-    future_water = dhw_inputs(coordinator, outlook_hours[0])
+    future_water = dhw_inputs(coordinator, outlook_start)
     rolling_input = dict(inp, forecast_t=lambda t: complete_forecast(t-dp.H/2, t+dp.H/2))
     rolling = await hass.async_add_executor_job(
         rolling_heat.build, day, tz, now, rolling_input, future_water, pv.outlook,

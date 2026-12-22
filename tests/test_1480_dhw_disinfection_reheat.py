@@ -18,11 +18,11 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
-from homeassistant.core import HomeAssistant
 
 from custom_components.daikin_cycle_ml import dhw_usage
 from custom_components.daikin_cycle_ml.engine import dhw_advice as dadv
 from custom_components.daikin_cycle_ml.engine import dhw_schedule as dsch
+from homeassistant.core import HomeAssistant
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "dhw_1480_disinfection.json").read_text())
 NOW = 1797892640.0          # 2026-12-21 23:37 Europe/Brussels, as published
@@ -97,6 +97,11 @@ async def test_replay_counts_monday_from_sunday_disinfection(hass: HomeAssistant
     assert old["worst"] == {"weekday": "monday", "time": "08:00", "needed_c": 91.3}
     assert res["needed_c"] < old["needed_c"]
     assert res["worst"] != old["worst"]
+    # The manufacturer disinfection still replenishes tank capacity; only
+    # the ordinary 11:00 reheat may appear in "move it closer" advice.
+    assert res["late_reheats"] == [{"weekday": "thursday", "time": "10:00", "reheat": "11:00", "hours": 23.0}]
+    assert "The 11:01 reheat" not in dadv.text(res, "en")
+    assert "The 11:00 reheat" in dadv.text(res, "en")
 
 
 def test_field_settings_name_the_disinfection_day_and_hour() -> None:
@@ -105,7 +110,7 @@ def test_field_settings_name_the_disinfection_day_and_hour() -> None:
         return dsch.legionella(NOW - 86400, NOW - 30 * 86400, NOW, fields)
 
     # Bridge values are floats: 2-00 = 7 (Sunday), 2-02 = 11 h.
-    sunday = leg(**{"interval": 7.0, "enabled": 1.0, "start_hour": 11.0})
+    sunday = leg(interval=7.0, enabled=1.0, start_hour=11.0)
     assert dadv.disinfection_reheats(sunday, [], _local) == [
         {"weekday": "sunday", "time_s": 39600, "source": "field_settings"}]
     daily = dadv.disinfection_reheats(leg(interval=0.0, enabled=1.0, start_hour=23.0), [], _local)
@@ -136,6 +141,25 @@ def test_a_scheduled_reheat_at_the_same_time_is_not_added_twice() -> None:
     assert dadv.with_disinfection(reheats, same) == [] and reheats == _reheats()
     sunday = [{"weekday": "sunday", "time_s": 39600, "source": "field_settings"}]
     assert dadv.with_disinfection(reheats, sunday) == sunday and reheats["sunday"] == [39600]
+
+
+@pytest.mark.parametrize("offset_s", [0, 1800])
+def test_shared_reheat_and_disinfection_never_suggest_moving(offset_s: int) -> None:
+    reheats = {"daily": [39600], "sunday": [39600]}
+    fixed = [{"weekday": "sunday", "time_s": 39600 + offset_s, "source": "field_settings"}]
+    assert dadv.with_disinfection(reheats, fixed) == []
+    prof = _confident()
+    kwargs = dict(litres=FIXTURE["litres"], setpoint_c=FIXTURE["setpoint_c"],
+                  loss=FIXTURE["loss"], reheats=reheats, last_reheat_s=None,
+                  cop=3.77, cop_per_k=0.025, price=None)
+    baseline = dadv.advise(prof, **kwargs)
+    result = dadv.advise(prof, **kwargs, disinfection=fixed)
+    assert result["needed_c"] == baseline["needed_c"] and result["days"] == baseline["days"]
+    # Sunday is reserved for disinfection; a normal Wednesday reheat at
+    # the exact same clock time still has a Thursday move hint.
+    assert "monday" in {r["weekday"] for r in baseline["late_reheats"]}
+    assert "monday" not in {r["weekday"] for r in result["late_reheats"]}
+    assert "thursday" in {r["weekday"] for r in result["late_reheats"]}
 
 
 def test_confidence_gate_needs_every_weekday_low() -> None:
@@ -173,8 +197,15 @@ LABELS = {"en": "still learning", "nl": "nog aan het leren", "fr": "encore en ap
           "it": "ancora in apprendimento", "de": "lernt noch"}
 
 
-def test_planner_tile_says_still_learning_in_every_language() -> None:
-    """The needed-temperature tile at low confidence (#1480), from the replayed advice."""
+NO_REGULAR_LABELS = {"en": "no regular reheat", "nl": "geen regelmatige opwarming",
+                     "fr": "pas de chauffe régulière", "it": "nessun riscaldamento regolare",
+                     "de": "keine regelmäßige Aufheizung"}
+
+
+@pytest.mark.parametrize(("reason", "labels"), [("low_confidence", LABELS), ("no_regular_reheat", NO_REGULAR_LABELS)])
+def test_planner_tile_explains_why_advice_is_unavailable(reason: str, labels: dict[str, str]) -> None:
+    """No needed-temperature value at low confidence or without regular reheats."""
+
     import shutil
     import subprocess
 
@@ -182,14 +213,58 @@ def test_planner_tile_says_still_learning_in_every_language() -> None:
 
     if not shutil.which("node"):
         pytest.skip("node not installed")
-    advice = _advise(copy.deepcopy(FIXTURE["profile"]), _reheats())
+    if reason == "low_confidence":
+        advice = _advise(copy.deepcopy(FIXTURE["profile"]), _reheats())
+    else:
+        advice = _advise(_confident(), {})
+    assert advice["reason"] == reason
     advice["text"] = dadv.text(advice, "en")
     check = TILE.replace("ADVICE", json.dumps(advice))
     proc = subprocess.run(["node", "-e", NODE_LOADER], input=json.dumps({"files": FILES, "check": check}),
                           capture_output=True, text=True, timeout=60, check=False)
     assert proc.returncode == 0, proc.stderr
     tiles = json.loads(proc.stdout)
-    assert set(tiles) == set(LABELS)
+    assert set(tiles) == set(labels)
     for lang, tile in tiles.items():
-        # Before #1480 this tile read "above learned maximum" and the text 91 °C.
-        assert tile["sub"] == LABELS[lang] and tile["v"] == "—", (lang, tile)
+        assert tile["sub"] == labels[lang] and tile["v"] == "—", (lang, tile)
+
+
+@pytest.mark.parametrize("provenance", ["observed", "field_settings", None])
+@pytest.mark.parametrize("has_sample", [False, True])
+async def test_without_regular_reheats_only_shows_approximate_timing(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, provenance: str | None, has_sample: bool,
+) -> None:
+    usage = await _usage(hass, monkeypatch)
+    usage.profile = _confident()
+    schedule = usage.coordinator.dhw_schedule
+    schedule["reheats"] = []
+    schedule["legionella"] = {
+        **FIXTURE["legionella"],
+        **({"scheduled": {"interval": 7, "start_hour": 11, "enabled": 1}}
+           if provenance == "field_settings" else {}),
+        **({"status": "off"} if provenance is None else {}),
+    }
+    # Monday 11:00 Brussels time, after the Sunday disinfection. This
+    # observation is a daily time reference, not a repeatable schedule.
+    sample_ts = NOW - 12 * 3600 - 37 * 60 - 20
+    samples = [(sample_ts, 48.3, dhw_usage.dt_.HEATING)] if has_sample else []
+    result = await usage.async_advise(NOW, samples)
+    assert result["reason"] == "no_regular_reheat"
+    assert result["needed_c"] is None and result["advice"] is None and result["text"] is None
+    assert "worst" not in result and result["late_reheats"] == []
+    assert [row["source"] for row in result["disinfection"]] == ([provenance] if provenance else [])
+    assert result["reheats"] == []
+    assert result["days"]
+    events = [event for day in result["days"] for event in day["events"]]
+    assert all(event["reheat_day"] is None and event["needed_c"] is None for event in events)
+    if has_sample:
+        assert {event["reheat"] for event in events} == {"11:00"}
+        assert 0 < max(event["hours"] for event in events) < 24
+    else:
+        assert {event["reheat"] for event in events} == {None}
+        assert {event["hours"] for event in events} == {0.0}
+
+
+def test_missing_schedule_and_missing_draws_retains_no_pattern_reason() -> None:
+    result = _advise({"ready": True, "weekdays": {}}, {})
+    assert result["reason"] == "no_pattern" and result["days"] == []

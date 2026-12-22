@@ -1,6 +1,20 @@
 # Changelog · Planner card (native)
 
+## [2.43.1] - Unreleased
+
+### Fixed
+
+- Planner Tomorrow identifies saved outdoor forecasts in hourly details when the live weather feed is unavailable (#1495).
+- Hide measured Planner tariff amounts when their cost sensor explicitly reports a different currency (#1494).
+- Tomorrow shows the integration's hourly outdoor forecast even when the browser cannot subscribe to the weather entity (#1495).
+- Show measured period totals and partial coverage even when yesterday or the lifetime total is unknown (#1491).
+- Refresh Planner times when Home Assistant changes its time zone without updating any entities (#1492).
+
 ## [2.43.0] - Unreleased
+
+### Fixed
+
+- Keep the Today and Tomorrow timelines anchored to local midnight on half-hour daylight-saving days and mark the remaining interval when it cannot supply a full hourly estimate.
 
 ### Changed
 
@@ -24,6 +38,9 @@
 ## [2.40.2] - Unreleased
 
 ### Fixed
+
+- Match Tomorrow’s solar status to the hours shown. Expire stale rolling plans and dynamic quotes even when the stream goes quiet.
+- When the Home Assistant browser stream disconnects, show the last EMHASS comparison without a live plan, rate or power request.
 
 - Hot water: while every learned weekday still has low confidence, the needed-temperature tile shows "still learning" instead of a capacity verdict from single days (#1480).
 

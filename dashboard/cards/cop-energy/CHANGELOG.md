@@ -1,5 +1,11 @@
 # Changelog — COP & Energy Card
 
+## [Unreleased]
+
+### Fixed
+
+- Show unavailable live electrical draw and COP as unknown. Keep reported zero and omit the power split when readings cannot support it (#1501).
+
 ## [1.1.1] - 2026-12-19
 
 ### Added

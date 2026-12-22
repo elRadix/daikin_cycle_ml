@@ -154,7 +154,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.8.0";
+  const CARD_VERSION = "1.8.1";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -230,6 +230,7 @@
       runtime_today: "Laufzeit heute", cop_today: "COP heute", quality_today: "Qualität heute",
       buh_today: "Heizstab", defrost_today: "Abtauen",
       defrost_counts: "Quelle: {native} · Von DCM erkannt: {computed}",
+      defrost_regressed: "Der Zähler ist heute gesunken. Die Tageszahl bleibt vorerst unbekannt.",
       alerts_today: "Warnungen heute", no_alerts: "Heute keine Warnungen",
       first_run: "Der erste Takt läuft noch. Qualität und Taktwerte erscheinen nach seinem Ende.",
       sv_line: "Gegenüber deiner Referenz: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh weniger)", sv_more: "{p} % ({k} kWh mehr)", sv_month: "diesen Monat {p} %", sv_nodiff: "diesen Monat kein messbarer Unterschied", sv_collect: "diesen Monat noch in der Sammelphase",
@@ -291,6 +292,7 @@
       runtime_today: "Runtime today", cop_today: "COP today", quality_today: "Quality today",
       buh_today: "Backup heater", defrost_today: "Defrosts",
       defrost_counts: "Source: {native} · DCM observed: {computed}",
+      defrost_regressed: "The counter went down today. The daily total is temporarily unknown.",
       alerts_today: "Today's alerts", no_alerts: "No alerts today",
       first_run: "The first cycle is still running. Quality and per-cycle numbers appear when it ends.",
       sv_line: "Against your baseline: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh less)", sv_more: "{p} % ({k} kWh more)", sv_month: "this month {p} %", sv_nodiff: "this month no measurable difference", sv_collect: "this month still collecting",
@@ -352,6 +354,7 @@
       runtime_today: "Bedrijfstijd vandaag", cop_today: "COP vandaag", quality_today: "Kwaliteit vandaag",
       buh_today: "Bijverwarming", defrost_today: "Ontdooiingen",
       defrost_counts: "Bron: {native} · DCM telde: {computed}",
+      defrost_regressed: "De teller is vandaag gedaald. Het dagtotaal is voorlopig onbekend.",
       alerts_today: "Meldingen vandaag", no_alerts: "Geen meldingen vandaag",
       first_run: "De eerste cyclus loopt nog. Kwaliteit en cijfers per cyclus verschijnen zodra hij stopt.",
       sv_line: "Tegen je basislijn: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh minder)", sv_more: "{p} % ({k} kWh meer)", sv_month: "deze maand {p} %", sv_nodiff: "deze maand geen meetbaar verschil", sv_collect: "deze maand nog in opbouw",
@@ -413,6 +416,7 @@
       runtime_today: "Marche du jour", cop_today: "COP du jour", quality_today: "Qualité du jour",
       buh_today: "Appoint", defrost_today: "Dégivrages",
       defrost_counts: "Source : {native} · Détectés par DCM : {computed}",
+      defrost_regressed: "Le compteur a baissé aujourd’hui. Le total du jour reste provisoirement inconnu.",
       alerts_today: "Alertes du jour", no_alerts: "Aucune alerte aujourd'hui",
       first_run: "Le premier cycle est toujours en cours. La qualité et les chiffres par cycle apparaissent à sa fin.",
       sv_line: "Par rapport à votre référence : {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh de moins)", sv_more: "{p} % ({k} kWh de plus)", sv_month: "ce mois-ci {p} %", sv_nodiff: "ce mois-ci aucun écart mesurable", sv_collect: "ce mois-ci encore en collecte",
@@ -474,6 +478,7 @@
       runtime_today: "Funzionamento oggi", cop_today: "COP di oggi", quality_today: "Qualità di oggi",
       buh_today: "Resistenza ausiliaria", defrost_today: "Sbrinamenti",
       defrost_counts: "Fonte: {native} · Rilevati da DCM: {computed}",
+      defrost_regressed: "Il contatore è diminuito oggi. Il totale del giorno è temporaneamente sconosciuto.",
       alerts_today: "Avvisi di oggi", no_alerts: "Nessun avviso oggi",
       first_run: "Il primo ciclo è ancora in corso. La qualità e i valori per ciclo compaiono quando termina.",
       sv_line: "Rispetto al riferimento: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh in meno)", sv_more: "{p} % ({k} kWh in più)", sv_month: "questo mese {p} %", sv_nodiff: "questo mese nessuna differenza misurabile", sv_collect: "questo mese ancora in raccolta",
@@ -941,6 +946,9 @@
   }
 
   function defrostCounts(entity) {
+    if (entity?.state === "unknown" && entity.attributes?.reason_unknown === "defrost_counter_regressed") {
+      return { value: null, regressed: true };
+    }
     const value = num(entity?.state);
     const { native_count: native, computed_count: computed } = entity?.attributes || {};
     // The entity's preferred state is unchanged; stale attributes on an
@@ -1151,6 +1159,7 @@
   }
 
   function renderDefrostTile(defrosts, t, f) {
+    if (defrosts.regressed) return tile(t.defrost_today, f.n0(defrosts.value), null, t.defrost_regressed);
     if (defrosts.native === undefined) {
       return tile(t.defrost_today, f.n0(defrosts.value), defrosts.value ? C.defrost : null);
     }

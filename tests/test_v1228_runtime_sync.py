@@ -282,7 +282,16 @@ async def test_defrost_counter_uses_computed_when_no_native_daily_observation(mo
     assert sensor.native_value == 4
     assert sensor.extra_state_attributes["source"] == "computed"
     c.data.attrs = {"Stats: Defrosts today": 3}
-    assert sensor.native_value == 3
+    assert sensor.native_value == 4  # The first published source owns this day.
+    attrs = sensor.extra_state_attributes
+    assert attrs["source"] == "computed"
+    assert attrs["native_count"] == 3
+    assert attrs["computed_count"] == 4
+    c.runtime_snapshot["defrost_count"] = 3.0
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes["reason_unknown"] == "defrost_counter_regressed"
+    c.runtime_snapshot["defrost_count"] = 5.0
+    assert sensor.native_value == 5
     now += 60 * 5
     c.data.attrs = {"Stats: Defrosts today": 4, "Stats: Compressor run today (min)": 200}
     c.runtime_snapshot["defrost_count"] = 0.0
@@ -298,8 +307,8 @@ async def test_defrost_counter_uses_computed_when_no_native_daily_observation(mo
 
 
 @pytest.mark.usefixtures("real_reload")
-@pytest.mark.parametrize("restore_path", ["reload", "saved_restart", "next_day"])
-async def test_defrost_counter_ha_reload_through_native_gap(hass, monkeypatch, restore_path):
+@pytest.mark.parametrize("restore_path", ["reload", "saved_restart", "next_day", "legacy_numeric"])
+async def test_defrost_counter_ha_reload_through_native_gap(hass, monkeypatch, restore_path, at_noon):
     from datetime import UTC, datetime
 
     from homeassistant.helpers import entity_registry as er, restore_state
@@ -307,6 +316,7 @@ async def test_defrost_counter_ha_reload_through_native_gap(hass, monkeypatch, r
     from tests.test_1012_card_settings_persistence import _install
 
     now = datetime(2026, 12, 20, 22, 40, tzinfo=UTC).timestamp()
+    at_noon.move_to(datetime.fromtimestamp(now, UTC))
     monkeypatch.setattr(S, "_now", lambda: now)
     hass.config.time_zone = "Europe/Brussels"
     entry = await _install(hass, "defrost_reload")
@@ -326,8 +336,9 @@ async def test_defrost_counter_ha_reload_through_native_gap(hass, monkeypatch, r
     await old._persist_runtime_acc()
     await report(3)
     assert hass.states.get(entity_id).state == "3"
-    await report("unavailable")
-    assert hass.states.get(entity_id).state == "unknown"
+    if restore_path != "legacy_numeric":
+        await report("unavailable")
+        assert hass.states.get(entity_id).state == "unknown"
 
     if restore_path == "reload":
         assert await hass.config_entries.async_reload(entry.entry_id)
@@ -338,8 +349,15 @@ async def test_defrost_counter_ha_reload_through_native_gap(hass, monkeypatch, r
         await cache.async_dump_states()
         assert await hass.config_entries.async_unload(entry.entry_id)
         await cache.async_load()
+        if restore_path == "legacy_numeric":
+            cached = cache.last_states[entity_id]
+            cached.extra_data = restore_state.RestoredExtraData({
+                "unique_id": f"daikin_cycle_ml_{entry.entry_id}_defrost_count_today",
+                "native_day": "2026-12-20",
+            })
         if restore_path == "next_day":
             now += 60 * 25
+            at_noon.move_to(datetime.fromtimestamp(now, UTC))
         assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.runtime_data is not old
@@ -353,6 +371,53 @@ async def test_defrost_counter_ha_reload_through_native_gap(hass, monkeypatch, r
         assert state.state == "unknown"
         assert state.attributes["source"] == "native_missing"
         assert state.attributes["computed_count"] == 4
+        await report(2)
+        state = hass.states.get(entity_id)
+        assert state.state == "unknown"
+        assert state.attributes["source"] == "native"
+        assert state.attributes["reason_unknown"] == "defrost_counter_regressed"
+        assert state.attributes["native_count"] == 2
         await report(3)
         assert hass.states.get(entity_id).state == "3"
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("stored_data", "last_source", "last_value", "expected"),
+    [
+        ({"unique_id": "unrelated", "source": "native", "floor": 99}, "native", "99", None),
+        ({"source": "native", "floor": True}, "native", "3", 3),
+        ({"source": "computed", "floor": None}, "computed", "0", None),
+        ({"source": "computed", "floor": -1}, "computed", "unavailable", None),
+        ({"source": "computed", "floor": -1}, None, None, None),
+    ],
+)
+async def test_defrost_restore_rejects_bad_authority_evidence(
+    monkeypatch, stored_data, last_source, last_value, expected,
+):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    now = datetime(2026, 12, 20, 22, 40, tzinfo=UTC)
+    monkeypatch.setattr(S, "_now", now.timestamp)
+    sensor = await _defrost_sensor(_mk_coord(), monkeypatch)
+    sensor.hass = sensor.coordinator.hass
+    data = {"unique_id": sensor.unique_id, "day": "2026-12-20", **stored_data}
+    monkeypatch.setattr(sensor, "async_get_last_extra_data", AsyncMock(
+        return_value=SimpleNamespace(as_dict=lambda: data),
+    ))
+    monkeypatch.setattr(sensor, "async_get_last_state", AsyncMock(
+        return_value=SimpleNamespace(
+            last_updated=now, attributes={"source": last_source}, state=last_value,
+        ) if last_source is not None else None,
+    ))
+    monkeypatch.setattr(S.DaikinCycleMLSensor, "async_added_to_hass", AsyncMock())
+    await sensor.async_added_to_hass()
+    state = sensor.extra_restore_state_data
+    if stored_data.get("unique_id") == "unrelated":
+        assert state is None
+        sensor.coordinator.data.attrs = {"Stats: Defrosts today": 2}
+        assert sensor.native_value == 2
+    else:
+        assert state.as_dict()["floor"] == expected

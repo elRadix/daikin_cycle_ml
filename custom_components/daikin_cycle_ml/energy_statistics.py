@@ -182,22 +182,191 @@ def _complete_cost(row: Mapping[str, Any]) -> bool:
     return isinstance(expected, int) and expected > 0 and row.get("priced_hours") == expected
 
 
+def _finite(x: Any) -> float | None:
+    return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else None
+
+
+def _avoidance_scope(
+    hass: HomeAssistant, src: Mapping[str, Any], day: str, tz: dt.tzinfo,
+) -> dict[str, Any] | None:
+    entity_id = src["entity"]
+    bounds = _green_day_bounds(day, tz)
+    entry = er.async_get(hass).async_get(entity_id)
+    state = hass.states.get(entity_id)
+    currency = hass.config.currency
+    unit = state.attributes.get("unit_of_measurement") if state is not None else None
+    # Without a registry identity and unchanged registry history since the start
+    # of the day, Recorder's entity-id history could refer to a different source.
+    # Require currency per kWh, not cents, other currencies or unlabeled numbers.
+    if (
+        entry is None or entry.disabled or entry.modified_at.timestamp() > bounds[0]
+        or not (unit == f"{currency}/kWh" or (currency == "EUR" and unit == "€/kWh"))
+    ):
+        return None
+    return {
+        "price": dict(src), "bounds": list(bounds), "currency": currency, "unit": unit,
+        "registry_id": entry.id, "platform": entry.platform,
+    }
+
+
+def _quote_timestamp(raw: Any) -> float | None:
+    try:
+        value = dt.datetime.fromisoformat(raw) if isinstance(raw, str) else raw
+        return value.timestamp() if isinstance(value, dt.datetime) and value.utcoffset() is not None else None
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def _bounded_quote(raw: Mapping[str, Any]) -> tuple[float, float, float] | None:
+    start, end = _quote_timestamp(raw.get("start")), _quote_timestamp(raw.get("end"))
+    value = _finite(raw.get("value"))
+    if start is None or end is None or end - start not in (900, 1800, 3600) or value is None:
+        return None
+    return (start, end, value)
+
+
+def _declared_quotes(platform: str, state: str, attributes: Mapping[str, Any]) -> list[tuple[float, float, float]]:
+    """Only explicit endpoints can prove a past tariff interval."""
+    if platform == "nordpool":
+        rows = [
+            raw for kind in ("raw_today", "raw_tomorrow")
+            if isinstance(period := attributes.get(kind), (list, tuple))
+            for raw in period if isinstance(raw, Mapping)
+        ]
+    else:
+        try:
+            rows = [{"start": attributes.get("start"), "end": attributes.get("end"), "value": float(state)}]
+        except ValueError:
+            return []
+    return [quote for row in rows if (quote := _bounded_quote(row)) is not None]
+
+
+def _mean_declared_quotes(quotes: set[tuple[float, float, float]], lo: float, hi: float) -> float | None:
+    # Duplicates are benign when the full bound/value triple agrees. An
+    # overlapping but different quote is not safe to silently prefer.
+    cursor = lo
+    amount = 0.0
+    for start, end, rate in sorted(quotes):
+        if end <= lo or start >= hi:
+            continue
+        start, end = max(start, lo), min(end, hi)
+        if start != cursor:
+            return None
+        amount += (end - start) * rate
+        cursor = end
+    return _finite(amount / (hi - lo)) if cursor == hi else None
+
+
+async def _verified_retry_prices(
+    hass: HomeAssistant, src: Mapping[str, Any], scopes: Mapping[str, Mapping[str, Any]],
+) -> dict[str, float | None]:
+    if not scopes or "recorder" not in hass.config.components:
+        return {}
+    from homeassistant.components.recorder.history import get_significant_states
+    from homeassistant.helpers.recorder import get_instance
+
+    entity_id = src["entity"]
+    start = min(s["bounds"][0] for s in scopes.values())
+    end = max(s["bounds"][1] for s in scopes.values())
+    # All scopes were matched against the current single configured tariff.
+    first_scope = next(iter(scopes.values()))
+    unit, platform = first_scope["unit"], first_scope["platform"]
+
+    def read() -> dict[str, float | None]:
+        # Keep attribute-only events: the unit can change while the number
+        # stays the same. Never use the untyped ordinary tariff lookup to retry.
+        result = get_significant_states(
+            hass, dt.datetime.fromtimestamp(start, dt.UTC) - dt.timedelta(microseconds=1),
+            dt.datetime.fromtimestamp(end, dt.UTC), entity_ids=[entity_id],
+            include_start_time_state=False, significant_changes_only=False,
+        )
+        observations: list[tuple[float, list[tuple[float, float, float]] | None]] = []
+        for state in result.get(entity_id, []):
+            if isinstance(state, dict):
+                return {}
+            # Recorder's carry-in is a synthetic midnight state which may
+            # belong to a prior registry occupant. Use only actual, same-day
+            # rows; query just before midnight because Recorder uses > start.
+            observed_at = state.last_updated.timestamp()
+            quotes = (
+                _declared_quotes(platform, state.state, state.attributes)
+                if state.attributes.get("unit_of_measurement") == unit else None
+            )
+            observations.append((observed_at, quotes))
+        out: dict[str, float | None] = {}
+        for day, scope in scopes.items():
+            lo, hi = scope["bounds"]
+            samples = [quotes for ts, quotes in observations if lo <= ts < hi]
+            if not any(quotes is None for quotes in samples):
+                declared = {quote for quotes in samples if quotes is not None for quote in quotes}
+                out[day] = control_ledger.tariff(src, _mean_declared_quotes(declared, lo, hi))
+        return out
+
+    try:
+        # Keep Recorder's lazily decoded attributes on its executor.
+        return await get_instance(hass).async_add_executor_job(read)
+    except Exception:
+        _LOGGER.warning("Unable to read audited tariff history; will retry", exc_info=True)
+        return {}
+
+def _apply_avoided_cost(
+    res: dict[str, Any], pending: dict[str, Any], prices: Mapping[str, float | None],
+) -> None:
+    for day, context in sorted(pending.items()):
+        saved, rate = _finite(context.get("saved_kwh")), _finite(prices.get(day))
+        if saved is not None and rate is not None and (cost := _finite(saved * rate)) is not None:
+            res["avoided_cost"] = round(res["avoided_cost"] + cost, 4)
+            res["days_avoided_cost"] += 1
+            del pending[day]
+    if pending:
+        res["pending_avoided_cost"] = pending
+    else:
+        res.pop("pending_avoided_cost", None)
+
+
 async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence[str],
                        by_day: Mapping[str, Mapping[str, Mapping[str, Any]]],
                        blocks: Mapping[str, Mapping[str, Any]], tz: dt.tzinfo) -> dict[str, Any]:
     """Add the finalised days after the stored ``through`` day."""
     db = coordinator.db
+    configured_zone = hass.config.time_zone
     stored = await db.async_get_model_state(TOTALS_KEY)
     acc = stored if isinstance(stored, dict) and stored.get("v") == et.TOTALS_VERSION else et.empty()
     new = [d for d in final if acc["through"] is None or d > acc["through"]]
     src = control_ledger.price_source(coordinator)
     m = meters(hass, coordinator)
+    from .price_cost_tracker import BACKFILL_DAYS, STATE_KEY  # pylint: disable=import-outside-toplevel
+    # Pending valuation expires by the HA calendar, not by the cadence of
+    # newly finalized reports. Only the previous BACKFILL_DAYS are eligible.
+    cutoff = (dt.datetime.now(tz).date() - dt.timedelta(days=BACKFILL_DAYS)).isoformat()
+    raw_avoided = acc.get("pending_avoided_cost")
+    pending_avoided = {
+        d: context for d, context in raw_avoided.items()
+        if isinstance(d, str) and isinstance(context, Mapping)
+        and acc["through"] is not None and d <= acc["through"]
+        and d >= cutoff
+    } if isinstance(raw_avoided, Mapping) else {}
+    retry_avoided: dict[str, Mapping[str, Any]] = {}
+    if src is not None and src["kind"] == "entity":
+        for d in final:
+            if d in pending_avoided and (scope := _avoidance_scope(hass, src, d, tz)) is not None:
+                if pending_avoided[d].get("scope") == scope:
+                    retry_avoided[d] = scope
     prices = await control_ledger.day_prices(hass, src, new, tz)
+    audited_prices = await _verified_retry_prices(hass, src, retry_avoided) if src is not None else {}
     green = await _green_for_totals(hass, m, new, final, tz, acc)
     items = [et.day_item(d, blocks.get(d), ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("el_kwh"),
                          prices[d], green[d]) for d in new]
     if src is not None and src["kind"] != "fixed":
-        from .price_cost_tracker import BACKFILL_DAYS, STATE_KEY  # pylint: disable=import-outside-toplevel
+        for it in items:
+            d = it["day"]
+            saved = _finite(it["savings_kwh"])
+            if (
+                d >= cutoff and it["avoided_cost"] is None and saved is not None
+                and hass.config.time_zone == configured_zone
+                and (scope := _avoidance_scope(hass, src, d, tz)) is not None
+            ):
+                pending_avoided[d] = {"scope": scope, "saved_kwh": saved}
         ledger = await db.async_get_model_state(STATE_KEY)
         priced = (ledger.get("days") or {}) if isinstance(ledger, dict) else {}
         for it in items:
@@ -221,6 +390,19 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         pending, recovered = {}, []
     res = et.fold(acc, items)
     _merge_green_retries(res, green, new, m, tz, final)
+    # The wall clock may have crossed midnight during Recorder work. Do not
+    # book (or retain) expired pending days, even if they were eligible at start.
+    cutoff = (dt.datetime.now(tz).date() - dt.timedelta(days=BACKFILL_DAYS)).isoformat()
+    pending_avoided = {d: context for d, context in pending_avoided.items() if d >= cutoff}
+    if src is not None and audited_prices:
+        # Source or HA time-zone settings may have changed during awaits.
+        current_src = control_ledger.price_source(coordinator)
+        audited_prices = {
+            d: p for d, p in audited_prices.items()
+            if d in pending_avoided and hass.config.time_zone == configured_zone
+            and current_src == src and _avoidance_scope(hass, src, d, tz) == retry_avoided[d]
+        }
+    _apply_avoided_cost(res, pending_avoided, audited_prices)
     if recovered:
         res["heat_cost"] = round(res["heat_cost"] + sum(recovered), 4)
         res["days_heat_cost"] += len(recovered)

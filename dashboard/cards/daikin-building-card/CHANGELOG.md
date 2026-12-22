@@ -1,5 +1,11 @@
 # Changelog · Building card (native)
 
+## [Unreleased]
+
+### Fixed
+
+- Keep missing electrical draw distinct from reported zero in the solar popup; show a coverage percentage only when draw is positive (#1501).
+
 ## [1.12.3] - 2026-12-20
 
 ### Fixed

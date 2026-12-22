@@ -4,7 +4,12 @@
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [NCO](#native-control-nco) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [What to check](#check-in-beta12) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+
+**Check availability first.** Look for **v2.0.0-beta.12** marked **Pre-release**
+on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
+If it is missing, stay on your installed version and use its matching guide
+([beta.11](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.11/docs/BETA.md)).
 
 > [!WARNING]
 > **Before upgrading**, make sure the heat pump's own schedule can maintain
@@ -61,7 +66,9 @@ If you still use the optional beta.4 LWT fine-tuning YAML, [update that card](..
 3. Compare saved targets, limits and schedules with your notes. Keep the
    original available for recovery. Never run two writers for the same target.
    Check custom scripts and external controllers separately.
-4. If ownership is unclear, a return is pending or readings disagree, stop
+4. If you had a quiet schedule, review [Quiet Hours](#quiet-hours). An
+   existing schedule may still belong to the previous controller.
+5. If ownership is unclear, a return is pending or readings disagree, stop
    testing changes and check the pump locally. Follow [migration and recovery](CONTROL.md#existing-installations).
    If you run a device reporter, [update its field checks](roadmap/NC_DEVICE_REPORTS.md#field-inventory).
 
@@ -72,38 +79,61 @@ COP and heat-arrival evidence. Do not remove a working original to force setup.
 
 ## Check that it works
 
-Open **Developer Tools → States** and compare your source with the cards while the pump is running. During a timing hold, individual readings expire after two minutes. An **≈** heat figure is the source estimate. The thermal sensor itself can remain unknown. COP, energy integration, learning and control still require suitable evidence. A blank gauge can also mean the backend lacks that measurement. Onecta control alone does not provide a complete hydraulic sample.
+Open **Developer Tools → States** and compare the source with the cards while
+the pump is running. During a timing hold, individual readings expire after
+two minutes. **≈** indicates a source estimate. A blank gauge can mean the
+adapter lacks that measurement. Onecta control alone cannot supply a complete
+hydraulic sample.
 
 Use **Edit dashboard → Add card → Daikin Cycle ML · Planner & Control**.
 For manual setup use `type: custom:daikin-planner-card`. Select the correct
 pump and allow up to 15 minutes for the first plan.
 
-[![Planner Today with the selected pump, next recommendation and weather](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)
+1. In **Today**, compare the room and outdoor readings with the sensors.
+   A suggested action can appear while control is Off.
+2. In **Plan**, select an hour. Compare the price, weather and solar forecast
+   with their sources. Check the Home Assistant time zone if midnight looks wrong.
+3. Open **Control**. In the example below, monitoring works and Comfort Trim
+   can give advice. Its requested mode is Act, but its effective mode is
+   Advise because independent confirmation is missing. The old automation
+   being disabled does not establish who controls the pump.
 
-The Planner examples use Dutch labels. **Vandaag** is Today and **Regeling**
-is Control. Open **Plan** and select a time slot. Compare its price, weather
-and solar forecast with your inputs. Under **Hot water**, compare a scheduled
-period with tank activity. Use **Savings** and **Logbook** to check what
-actually happened. A new installation needs history before estimates appear.
+[![English Planner and Control showing monitoring, advice and a blocked Comfort Trim connection](images/control/guide/en-1040-light.png)](images/control/guide/en-1040-light.png)
+
+[Phone view](images/control/guide/en-360-light.png) · [Phone in dark mode](images/control/guide/en-360-dark.png) · [Desktop in dark mode](images/control/guide/en-1040-dark.png)
 
 ### Check in beta.12
 
-1. Open **Planner & Control** and go through each function you use. Each one shows its setup, who may adjust it and what it has learned. Keep control **Off** or in **Advise** while you check.
-2. Under **Hot water**, the setpoint advice stays quiet until each weekday has a few learned days. Once it speaks, a run of your unit's weekly disinfection counts as a reheat.
-3. Watch **Hot water active** at the end of a heating run. It should stay off unless the 3-way valve turns to the tank.
-4. In the Efficiency card, open **Advice → This week**. Advice the planner withdrew and advice that cannot be scored (fixed tariff, no measurement) are counted separately from right and wrong.
+| Where to look | What to expect |
+|---|---|
+| **Control → View settings** | Check the selected pump, owner, effective mode and next step for [each function](#which-functions-can-i-test). Keep it Off or in Advise. |
+| **Plan → Tomorrow** | Hourly details can use a saved outdoor forecast. Missing hours stay blank. A missing tariff interval can also leave a gap. |
+| **Solar Boost** | A sunny hour can lose to a later one if battery charging leaves less power for heating. Compare usable surplus and the battery reserve. Check for missing forecast hours before assuming there is no solar production. |
+| **Today and Savings** | A measured period can appear even if yesterday or the lifetime total is unknown. Check partial coverage and the sensor currency if an amount is missing. |
+| **Building and COP & Energy** | A measured zero is a reading. A blank or unknown value means the evidence is missing. With separate meters, both readings need fresh values and power units for a total. A separately measured COP can still appear. |
+| **Reports** | Gaps show where observations are missing. Reconnecting refreshes the report. Earlier measurements are preserved. |
+| **Efficiency → Advice → This week** | Withdrawn advice and windows without a measurable outcome are counted separately from right and wrong. |
 
-### Check hot water in beta.11
+### Check hot water
 
-1. Leave control **Off** or in **Advise**. Verify the tank volume, probe reading and local schedule. Keep the unit’s own disinfection schedule enabled.
+The weekly disinfection counts when calculating the time since a reheat.
+Keep the unit's own disinfection schedule enabled. Until enough days are
+observed for each weekday, setpoint advice stays in learning. Without a
+regular reheat schedule, you may see approximate draw times, with no
+setpoint or schedule change suggested from disinfection alone.
+
+At the end of heating, some indoor units briefly report DHW. If the valve
+is explicitly on the space circuit and flow is below 1 L/min, that label
+alone should leave **Hot water active** off. Without both readings the
+earlier detection rules still apply.
+
+1. Leave control **Off** or in **Advise**. Verify the tank volume, probe reading and local schedule.
 2. Open **Planner & Control → Hot water → Weekly pattern → Next 7 days**. Compare the first expected draw with the planned reheat. A schedule fallback leaves that period to Daikin.
 3. Check **Hot water learning** after seven sufficiently observed days with draws. A shower equivalent represents 40 L of mixed water above reserve. Small draws can be missed.
 4. Under **Forecast quality**, compare matched draws with predictions and detected draws. Matches allow 30 minutes either way. Irregular use and temporary routine changes can reduce accuracy. Meter comparisons require two complete observed weeks and suitable electrical readings.
 5. For a report, include the local date, time zone, predicted and observed times, tank volume and effective mode. Remove household identifiers. [Learning and limitations](LEARNED_HOT_WATER.md#hot-water-learning-v2) explains the estimates.
 
 ## Native control (NCO)
-
-[![Control tab with the effective mode, functions and linked automations](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png)
 
 **Read the effective mode first.** For a first test, choose one function,
 such as Comfort Trim, save **Advise** and watch its recommendations.
@@ -116,6 +146,76 @@ feedback. Saving a preference alone gives no authority to write.
 | Advise | Recommendations only. Compare them with local operation. |
 | Ask | An eligible, authorized function waits for your approval. Stay present for the change and return. |
 | Act / Automatic | Allows ongoing adjustments. Leave this off for general public testing. |
+
+### Which functions can I test?
+
+Select **Control → View settings** beside one function. Check the device,
+the owner and **Effective status**. **Control owner not verified** means DCM
+cannot establish who has authority. Keep the existing fallback available.
+Expand **Technical details** or the advice counter for observations and
+the last decision. A learning counter is progress toward a check, never permission.
+
+| All nine functions | Quiet Hours settings |
+|---|---|
+| [![Nine native profiles and their effective modes](images/control/guide/en-functions.png)](images/control/guide/en-functions.png) | [![Separate Quiet Hours profile with a local schedule and limits](images/control/guide/en-quiet-hours.png)](images/control/guide/en-quiet-hours.png) |
+
+| Function | What to check in Off or Advise | If the function is blocked or stops |
+|---|---|---|
+| **Comfort Trim** | Check a fixed room target, limits and a P1/P2 or Onecta offset in K, or a supported ESPAltherma v2 temporary water target in °C. | Check independent feedback and verify the original offset or water target on return. |
+| **Smart Hot Water** | Check reserve, disinfection and the exact schedule or boost. An ESPAltherma v2 RAM target, Onecta schedule move and mode boost have different checks. | Keep the local schedule. P1/P2 and Onecta mode boosts need a verified EMHASS tank interval and signed device limit. Verify the original schedule or target. |
+| **Solar Boost** | Check measured surplus, battery priority, peak limit and a single P1/P2 or Onecta heating target. | Compare available power with the forecast. Verify the original target when the window ends. |
+| **Heating timing** | Cheap Hours Preheat uses dynamic prices. Efficient Heating Timing uses fixed-rate efficiency evidence. Both use the same P1/P2 or Onecta profile. | Review price coverage or measured COP and heat arrival. Check the target after the window. [Fixed-tariff upgrades](#existing-installation) need separate review. |
+| **Room start/stop** | Check the paired climate entity, room sensor, minimum run and rest times and frost protection on the three supported adapters. Matched switches are import-only. | Check local heating demand and the original state before changing owner. |
+| **Mild-weather guard** | Check cycling risk, outdoor threshold and exact quiet selector options on a verified P1/P2 split hybrid. | Confirm the original selector position after the hold before using Quiet Hours. |
+| **Learning-phase guard** | A native guard pauses new adjustments internally. It has no Ask mode and sends no equipment command. | Wait for two fresh readings outside learning. Check linked automations separately for an imported guard. |
+| **Heating-curve sync** | A verified P1/P2 split hybrid needs an explicit request, four independent point readings, a seven-day interval and sufficient write budget. | Check every curve point locally if confirmation fails. All-electric field settings are unsupported. Imported scripts have no Ask mode. |
+| **Quiet Hours** | Verify a P1/P2 split hybrid, local interval, room comfort, outdoor threshold and time for a full hold. | Check the original quiet option and [review the schedule after upgrading](#quiet-hours). |
+
+ESPAltherma v1 is read-only. Availability depends on the exact model and
+operation. Check the [adapter matrix](roadmap/NC_CAPABILITY_MATRIX.md) and
+[function checks](CONTROL.md#automatic-control-by-function) before any trial.
+
+### Quiet Hours
+
+**Quiet Hours** follows a Home Assistant local time window, for example
+`22:00-06:00`. **Mild-weather guard** responds to cycling risk. Both use
+the same selector. Room control, mild-weather guard and Quiet Hours cannot
+control the installation together.
+
+1. On upgrade, an enrolled schedule stays with the old owner until it has
+   stopped and the original selector value is confirmed. Never force a handoff.
+2. Open **Control** and choose **View settings** beside **Quiet Hours**. Check the transferred
+   interval, room target, switching margin, outdoor threshold and minimum hold.
+3. Off stays Off. Other requests migrate to Advise. The new profile inherits
+   no permission. Any later activation requires fresh qualification and
+   separate authorization. Leave it Off or in Advise for this trial.
+
+### Check the control route
+
+1. Open **View settings → Connections to review**. If feedback is missing
+   or ambiguous, DCM cannot identify one independent reading. Leave the field
+   empty if only a writable number appears. Use **Check connections**.
+2. An administrator can open **Settings → Devices & services → Daikin Cycle ML
+   → Configure → Alternative control routes**. Choose the operation first.
+   Submit without a target to refresh. Verify the actual pump and zone or tank.
+3. For P1/P2, check both the offset and bridge budget ages. An installer must
+   verify a trusted gateway that receives fresh bus responses independently
+   of commands. A saved mapping, a retained MQTT value or a matching number
+   cannot establish that. See the [required evidence](roadmap/NC_DEVICE_REPORTS.md).
+4. Before initial enrollment, a reviewed Onecta offset can be eligible if
+   P1/P2 lacks feedback or budget. It needs its own fresh device reading.
+   A copied value, an ESPAltherma calculation or a temporary absolute target
+   cannot verify an Onecta offset. An enrolled action or pending return
+   stays on its original route. Never switch adapters to force recovery.
+
+[![Missing Onecta feedback and the Check connections link](images/control/guide/connections.png)](images/control/guide/connections.png)
+
+For Comfort Trim, the 14-day window starts with a valid heating observation
+on a verified route. Opening the card or importing settings cannot start it.
+Check the start date and last valid observation. A change of scope or a gap
+over 24 hours starts a new window. A completed window still requires a scored
+outcome, backtest, current checks and permission. See the [connection
+walkthrough](roadmap/NC_COMMISSIONING.md#check-an-alternative-connection-before-pairing).
 
 ### Supervised Comfort Trim example
 
@@ -130,27 +230,11 @@ stay in Advise. The values in these screenshots are examples.
 
 ![Stop automatic control for Comfort Trim](images/control/stop.png)
 
-**Stop automatic control** withdraws ongoing permission. A return can still
-be pending. Check the original value locally and wait for confirmation before
+Open **Review or stop → Stop automatic control** to withdraw ongoing permission.
+A [return can still be pending](images/control/guide/en-360-return.png).
+Check the original value locally and wait for confirmation before
 switching controllers. If feedback is missing, avoid repeated commands.
 See [how to stop and recover](CONTROL.md) and the [device reporting guide](roadmap/NC_DEVICE_REPORTS.md).
-
-### Which functions can I test?
-
-| Goal | Equipment or condition |
-|---|---|
-| Comfort Trim | P1/P2 or Onecta offset, or ESPAltherma v2 temporary RAM water target |
-| Room start/stop | Climate entity on those three adapters. Matched switch control is import-only. |
-| Mild-weather guard | Verified split hybrid with a P1/P2 quiet selector |
-| Learning Guard | Native profiles pause adjustments internally. Imported guards can pause linked HA automations. No Ask mode. |
-| Smart Hot Water | ESP v2 RAM target, eligible Onecta schedule move or bounded boost. P1/P2 and Onecta mode boosts need a verified EMHASS tank interval and device limit. |
-| Solar Boost | P1/P2 or Onecta with confirmed surplus and available capacity |
-| Cheap Hours Preheat | Dynamic tariff on P1/P2 or Onecta |
-| Efficient Heating Timing | Fixed-rate alternative in the timing profile on P1/P2 or Onecta, subject to the migration rule above |
-| Curve Sync | Verified P1/P2 split hybrid with an explicit request. The imported script has no Ask mode. |
-
-The two timing goals share one profile. ESPAltherma v1 is read-only.
-Check the [full capability matrix](roadmap/NC_CAPABILITY_MATRIX.md) before any trial.
 
 ## Connect EMHASS
 
@@ -189,6 +273,10 @@ does not authorize NCO to control the pump.
 
 ## Known limitations
 
+- [Heating electricity can be undercounted](https://github.com/elRadix/daikin_cycle_ml/issues/1488)
+  if the meter reports without a usable heat measurement. Compare with the
+  dedicated meter before interpreting savings. [Backup-heater runtime](https://github.com/elRadix/daikin_cycle_ml/issues/1476)
+  can still be uncertain when water circulates without a measured temperature rise.
 - Simulations cover representative installations. Firmware behavior, physical
   returns and competing controllers still need local verification. Unattended
   operation and automatic production blueprint removal are outside this trial.

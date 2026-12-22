@@ -49,6 +49,12 @@ class Snapshot:
         return {"status": status, "cached_hours": cached, "covered_until_ts": covered,
                 "updated_ts": (self.status or {}).get("updated_ts") if cached else now}
 
+    def outlook_status(self, rows: Sequence[Mapping[str, Any]], now: float) -> dict[str, Any] | None:
+        """Assess Tomorrow's rendered PV slots without carrying over today's cache."""
+        if self.status is None:
+            return None
+        return Snapshot({}, self.status).rolling_status(rows, now)
+
 
 def _finite(v: Any) -> float | None:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
@@ -102,14 +108,28 @@ def _bucket(rows: Mapping[str, Any], hours: Sequence[float]) -> dict[float, floa
     return _bucket_between(rows, hours[0], hours[-1] + HOUR)
 
 
-async def async_live_hourly(hass: HomeAssistant, ids: Sequence[str], line: Mapping[str, Any]) -> dict[float, float]:
-    """Accept only complete hours from every unambiguous production source."""
-    if line.get("forecast_scope_ambiguous"):
-        return {}
-    raw = await async_solar_forecast_by_entry(hass, list(ids))
-    lines = [_bucket_between(raw.get(eid, {}), 0.0, math.inf) for eid in ids]
+def _live_grid(raw: Mapping[str, Mapping[str, Any]], ids: Sequence[str],
+               first: float, end: float) -> dict[float, float]:
+    lines = [_bucket_between(raw.get(eid, {}), first, end) for eid in ids]
     common = set.intersection(*(set(line) for line in lines))
     return {h: sum(r[h] for r in lines) for h in sorted(common)}
+
+
+async def async_live_grids(hass: HomeAssistant, ids: Sequence[str], line: Mapping[str, Any], *,
+                           local_hours: Sequence[float] = ()) -> tuple[dict[float, float], dict[float, float]]:
+    """Read live forecasts once; only admit complete unambiguous source coverage."""
+    if not ids or line.get("forecast_scope_ambiguous"):
+        return {}, {}
+    raw = await async_solar_forecast_by_entry(hass, list(ids))
+    utc = _live_grid(raw, ids, 0.0, math.inf)
+    local = _live_grid(raw, ids, local_hours[0], local_hours[-1] + HOUR) if local_hours else {}
+    return utc, local
+
+
+async def async_live_hourly(hass: HomeAssistant, ids: Sequence[str], line: Mapping[str, Any]) -> dict[float, float]:
+    """Accept only complete UTC hours from every unambiguous production source."""
+    utc, _ = await async_live_grids(hass, ids, line)
+    return utc
 
 
 def _stored(storage: Any, key: str, source: list[str], hours: Sequence[float], now: float) -> dict[float, tuple[float, float]]:

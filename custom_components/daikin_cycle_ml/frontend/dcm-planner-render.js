@@ -263,7 +263,7 @@
     const tabs = visibleTabs(m);
     return `<div class="tabs control-tabs" role="tablist" aria-label="${esc(m.title)}" style="--n:${tabs.length}">` + tabs.map((t) => {
       const current = t === m.tab;
-      const broken = t === "emhass" && connectionBroken(m.emhass);
+      const broken = t === "emhass" && !m.emhassStreamOffline && connectionBroken(m.emhass);
       const label = esc(T.tabs[t]);
       const accessible = broken ? label + " · " + esc(T.em.offline) : label;
       return `<button class="tab${current ? " on" : ""}" type="button" role="tab" id="planner-tab-${t}" `
@@ -315,6 +315,14 @@
       ? `<p class="note" data-em-export>EMHASS · ${(exchange[m.lang] || exchange.en)[0]}</p>` : "";
   }
 
+  const emhassStreamCopy = {
+    en: ["Home Assistant disconnected", "Live EMHASS data is hidden. Any comparison shown is from the last update."],
+    nl: ["Verbinding met Home Assistant verbroken", "Live EMHASS-gegevens zijn verborgen. Een getoonde vergelijking komt uit de laatste update."],
+    fr: ["Home Assistant déconnecté", "Les données EMHASS en direct sont masquées. La comparaison affichée provient de la dernière mise à jour."],
+    it: ["Home Assistant disconnesso", "I dati EMHASS in tempo reale sono nascosti. I confronti mostrati risalgono all’ultimo aggiornamento."],
+    de: ["Home Assistant getrennt", "EMHASS-Livedaten sind ausgeblendet. Angezeigte Vergleiche stammen aus der letzten Aktualisierung."],
+  };
+
   function emhassView(m) {
     const b = m.emhass, t = m.T.em, fmt = (v, unit = " kWh") =>
       Number.isFinite(v) ? v.toLocaleString(m.lang, {maximumFractionDigits: 3}) + unit : "—";
@@ -347,15 +355,17 @@
       const label = `${historyLabel(r.start)} · ${t.plan} ${fmt(r.plan)} · ${r.exact ? t.actual : t.estimate} ${fmt(r.meter)} · ${t.base} ${fmt(r.reference)}`;
       return `<div class="em-slot" style="left:${100*(r.start-first)/span}%;width:${100*step/span}%" title="${label}" aria-label="${label}" role="img">${bar(r.plan,"em-plan")}${bar(r.meter,r.exact ? "em-meter":"em-est")}${Number.isFinite(r.reference) ? `<b style="bottom:${100*r.reference/max}%"></b>` : ""}</div>`;
     }).join("");
-    const broken = connectionBroken(b), drift = b.shared_status === "changed";
+    const offline = m.emhassStreamOffline === true;
+    const [offlineStatus, offlineHint] = emhassStreamCopy[m.lang] || emhassStreamCopy.en;
+    const broken = !offline && connectionBroken(b), drift = b.shared_status === "changed";
     const mode = ["monitor","enrich","legacy","append"].includes(b.shared_mode) ? t[b.shared_mode]
       : b.sync_enabled ? t.sync : t.read;
     const unverified = b.validation && !["inactive","matched","monitored"].includes(b.validation);
     const plan = m.emhassPlan;
     const matched = plan.length && b.validation === "matched";
-    const status = drift ? t.drift : broken ? brokenIcon + " " + t.offline : unverified ? t.unverified
+    const status = offline ? offlineStatus : drift ? t.drift : broken ? brokenIcon + " " + t.offline : unverified ? t.unverified
       : matched ? t.matched : plan.length ? t.connected : t.noPlan;
-    const hint = drift ? t.review : broken ? t.retry : b.validation === "rollback" ? t.pause
+    const hint = offline ? offlineHint : drift ? t.review : broken ? t.retry : b.validation === "rollback" ? t.pause
       : ["pending","checking"].includes(b.validation) ? t.pending
       : unverified ? (b.shared_mode === "monitor" ? t.check : t.prepare) : plan.length ? "" : t.solve;
     const stamp = ts => m.hhmm.day(ts) + " · " + hh(ts);
@@ -390,8 +400,8 @@
     const asking = Number.isFinite(m.emhassFeedbackExpiry);
     const direction = asking && !broken && !drift ? signal.step : 0;
     const words = exchange[m.lang] || exchange.en;
-    const effect = broken || drift ? "" : `<p data-em-effect>${words[1]} ${words[direction === 1 || direction === -1 ? 2 : 3]}</p>`;
-    const feedback = signal ? `<div class="em-feedback"><div class="em-head"><b>${t.feedback}</b>
+    const effect = offline || broken || drift ? "" : `<p data-em-effect>${words[1]} ${words[direction === 1 || direction === -1 ? 2 : 3]}</p>`;
+    const feedback = !offline && signal ? `<div class="em-feedback"><div class="em-head"><b>${t.feedback}</b>
       <strong>${asking ? fmt(signal.watts," W") : "—"}</strong></div>
       <small>${direction === 1 ? t.increase : direction === -1 ? t.decrease : t.steady}</small></div>` : "";
     const cost = b.forecast_cost;

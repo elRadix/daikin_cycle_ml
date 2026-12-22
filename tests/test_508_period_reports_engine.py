@@ -233,11 +233,19 @@ def test_all_row_clock_and_duty_checks():
     assert row["duty_pct"] is None and row["coverage"] is None and row["degree_days"] is None
     assert row["quality_mean"] is None and row["run_mean_min"] is None
     assert pr.check_all_row(row, {}) == ["clock"]
+    assert pr.check_all_row({**row, "day_len_s": 87_600}, {}) == ["clock"]
     row = pr.build_all_row("2026-01-15", {"heating": {"runtime_s": 90000}}, {}, {}, 86400)
     assert pr.check_all_row(row, {}) == ["runtime_bounds"]
-    for day_len in (82800, 86400, 90000):
+    for day_len in (82_800, 86_400, 90_000):
         row = pr.build_all_row("2026-03-29", {}, {"runtime_acc": {"source_fresh_s": day_len}}, {}, day_len)
         assert pr.check_all_row(row, {}) == []
+    for day_len in (84_600, 88_200):
+        row = pr.build_all_row("2026-03-29", {}, {}, {}, day_len)
+        assert pr.check_all_row(row, {}) == ["clock"]
+        assert pr.check_all_row(row, {}, civil_day_len_s=86_400) == ["clock"]
+        assert pr.check_all_row(row, {}, civil_day_len_s=day_len) == []
+    assert pr.check_all_row({**row, "day_len_s": 86_400}, {}, civil_day_len_s=84_600) == ["clock"]
+    assert pr.check_all_row({**row, "day_len_s": 87_600}, {}, civil_day_len_s=87_600) == ["clock"]
 
 
 # ---------- periods from days ----------
@@ -289,3 +297,14 @@ def test_aggregate_empty():
     assert agg["cop"] is None and agg["run_mean_min"] is None and agg["lwt_mean"] is None
     assert agg["outdoor_mean"] is None and agg["outdoor_min"] is None
     assert agg["coverage_days"] is None and agg["checks"] == {}
+
+
+def test_cop_recheck_preserves_saved_clock_flags_without_inferring_new_ones():
+    """The COP migration has no trusted timezone for an archived report."""
+    # A clock finding can exist even when the saved day length is ordinary.
+    ordinary = {pr.ALL: {"data": {"day_len_s": 86_400}, "checks": ["clock"]}}
+    assert "clock" in pr.recheck_day(ordinary)[pr.ALL][1]
+
+    # A verified half-hour day legitimately did not carry this finding.
+    half_hour = {pr.ALL: {"data": {"day_len_s": 84_600}, "checks": []}}
+    assert "clock" not in pr.recheck_day(half_hour)[pr.ALL][1]

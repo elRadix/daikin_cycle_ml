@@ -32,6 +32,9 @@ OUTLIER_MIN_DAYS = 30
 BAND_K = 2.0                  # outdoor band for the outlier check
 MIN_EL_KWH = 0.05             # below this the COP of a day is noise
 CP_WATER = 4.186              # kJ / (kg K)
+STANDARD_DAY_SECONDS = (82_800, 86_400, 90_000)
+# Half-hour DST (e.g. Lord Howe) needs a trusted civil-day boundary.
+HALF_HOUR_DST_DAY_SECONDS = (84_600, 88_200)
 
 # Checks that make a day's energy unusable for COP and comparisons.
 ENERGY_CHECKS = frozenset({
@@ -306,7 +309,13 @@ def recheck_day(rows: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict[s
         data = dict(all_row.get("data") or {})
         el_total = sum(float(m.get("el_kwh") or 0) for m in modes.values())
         data.update(all_row_cop(modes.values(), el_total))
-        out[ALL] = (data, check_all_row(data, modes))
+        # This migration rechecks COP, not the clock. An archived day may
+        # have been built in a different HA timezone than the current one.
+        checks = set(check_all_row(data, modes))
+        checks.discard("clock")
+        if "clock" in (all_row.get("checks") or ()):
+            checks.add("clock")
+        out[ALL] = (data, sorted(checks))
     return out
 
 
@@ -387,12 +396,17 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
     return row
 
 
-def check_all_row(row: Mapping[str, Any], modes: Mapping[str, Mapping[str, Any]]) -> list[str]:
+def check_all_row(row: Mapping[str, Any], modes: Mapping[str, Mapping[str, Any]], *,
+                  civil_day_len_s: float | None = None) -> list[str]:
+    """Accept a half-hour adjustment only with same-day, explicit zone evidence."""
     out = sorted({c for m in modes.values() for c in (m.get("checks") or ())})
     cov = row.get("coverage")
     if cov is not None and cov < COVERAGE_MIN:
         out.append("low_coverage")
-    if row.get("day_len_s") not in (82800, 86400, 90000):
+    day_len_s = row.get("day_len_s")
+    if (day_len_s not in STANDARD_DAY_SECONDS and not (
+            day_len_s in HALF_HOUR_DST_DAY_SECONDS and day_len_s == civil_day_len_s
+    )) or (civil_day_len_s is not None and day_len_s != civil_day_len_s):
         out.append("clock")
     if (row.get("duty_pct") or 0) > 100.5:
         out.append("runtime_bounds")

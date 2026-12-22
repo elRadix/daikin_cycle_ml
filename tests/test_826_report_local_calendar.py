@@ -2,14 +2,16 @@
 import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun import freeze_time
 
+from custom_components.daikin_cycle_ml import coordinator as coord_mod
+from custom_components.daikin_cycle_ml.const import REPORTS_BACKFILL_MARKER
 from custom_components.daikin_cycle_ml.coordinator import _forecast_day
-from custom_components.daikin_cycle_ml.storage import report_query as query, reports as store
+from custom_components.daikin_cycle_ml.storage import report_builder, report_query as query, reports as store
 from tests.test_508_period_reports_coordinator import _coord, _mk_db
 
 
@@ -118,3 +120,121 @@ async def test_cycle_runtime_splits_at_configured_midnight(tmp_path):
 def test_invalid_report_timezone_preserves_legacy_fallback():
     hass = SimpleNamespace(config=SimpleNamespace(time_zone="Invalid/Timezone"))
     assert store.report_zone(hass) is None
+
+
+@pytest.mark.parametrize(("zone", "restart_at", "older_day", "completed_day"), [
+    ("Europe/Brussels", "2026-01-02T23:20:00+00:00", "2026-01-01", "2026-01-02"),
+    ("Europe/Brussels", "2026-03-29T22:20:00+00:00", "2026-03-28", "2026-03-29"),
+    ("Asia/Kolkata", "2026-01-02T18:50:00+00:00", "2026-01-01", "2026-01-02"),
+])
+async def test_startup_catches_up_completed_ha_day_before_host_midnight(
+    tmp_path, monkeypatch, zone, restart_at, older_day, completed_day,
+):
+    """The startup gate and builder must agree when the host still says yesterday."""
+    try:
+        with monkeypatch.context() as mp:
+            mp.setenv("TZ", "UTC")
+            time.tzset()
+            db = await _mk_db(tmp_path)
+            try:
+                c = _coord(db)
+                c.hass = SimpleNamespace(config=SimpleNamespace(time_zone=zone))
+                c.async_refresh_report_summary = AsyncMock()
+                conn = db._require()
+                archived_day = (datetime.fromisoformat(older_day) - timedelta(days=3)).date().isoformat()
+                for day, energy in ((archived_day, 7.0), (older_day, 1.0), (completed_day, 2.0)):
+                    await db.async_set_model_state(
+                        f"energy_acc.{day}",
+                        {"day": day, "heating_el_kwh": energy, "heating_th_kwh": 4.0 * energy},
+                    )
+                with freeze_time(f"{older_day}T12:00:00+00:00"):
+                    assert await c._maybe_backfill_reports() is True
+                archive = await store.fetch_days(conn, archived_day, archived_day, "all")
+                assert archive[0]["finalised"] and archive[0]["data"]["el_kwh"] == 7.0
+                marker = await db.async_get_model_state(REPORTS_BACKFILL_MARKER)
+                assert not (await query.get_report(conn, period_type="day", key=completed_day, tz=ZoneInfo(zone)))["found"]
+
+                with freeze_time(restart_at), patch.object(
+                    coord_mod._report_builder, "build_reports", wraps=coord_mod._report_builder.build_reports,
+                ) as build:
+                    assert await c._maybe_backfill_reports() is False
+                    build.assert_awaited_once()
+                    assert build.call_args.kwargs["full"] is False
+                    report = await query.get_report(conn, period_type="day", key=completed_day, tz=ZoneInfo(zone))
+                    assert report["data"]["el_kwh"] == 2.0
+                    assert await c._maybe_backfill_reports() is False
+                    build.assert_awaited_once()
+                assert await db.async_get_model_state(REPORTS_BACKFILL_MARKER) == marker
+                assert await store.fetch_days(conn, archived_day, archived_day, "all") == archive
+            finally:
+                await db.async_close()
+    finally:
+        time.tzset()
+
+
+async def test_startup_does_not_catch_up_ha_day_still_in_progress(tmp_path, monkeypatch):
+    try:
+        with monkeypatch.context() as mp:
+            mp.setenv("TZ", "UTC")
+            time.tzset()
+            db = await _mk_db(tmp_path)
+            try:
+                c = _coord(db)
+                c.hass = SimpleNamespace(config=SimpleNamespace(time_zone="America/New_York"))
+                c.async_refresh_report_summary = AsyncMock()
+                for day in ("2026-01-01", "2026-01-02"):
+                    await db.async_set_model_state(
+                        f"energy_acc.{day}", {"day": day, "heating_el_kwh": 1.0, "heating_th_kwh": 4.0},
+                    )
+                with freeze_time("2026-01-01T22:00:00+00:00"):
+                    assert await c._maybe_backfill_reports() is True
+                # Still Jan 2 in New York, although already Jan 3 on the host.
+                with freeze_time("2026-01-03T00:20:00+00:00"), patch.object(
+                    coord_mod._report_builder, "build_reports", wraps=coord_mod._report_builder.build_reports,
+                ) as build:
+                    assert await c._maybe_backfill_reports() is False
+                    build.assert_not_awaited()
+                    report = await query.get_report(
+                        db._require(), period_type="day", key="2026-01-02", tz=ZoneInfo("America/New_York"),
+                    )
+                    assert not report["found"]
+            finally:
+                await db.async_close()
+    finally:
+        time.tzset()
+
+
+@pytest.mark.parametrize(("day", "today", "seconds"), [
+    ("2026-04-05", "2026-04-08", 88_200),
+    ("2026-10-04", "2026-10-07", 84_600),
+])
+async def test_lord_howe_day_reports_are_not_clock_faults(tmp_path, day, today, seconds):
+    """Fractional DST days remain fully covered without a spurious clock flag."""
+    db = await _mk_db(tmp_path)
+    try:
+        conn = db._require()
+        tz = ZoneInfo("Australia/Lord_Howe")
+        await db.async_set_model_state("runtime_acc." + day, {
+            "outdoor_s": seconds, "outdoor_sum": 8 * seconds, "source_fresh_s": seconds,
+        })
+        await db.async_set_model_state("energy_acc." + day, {"heating_el_kwh": 2, "heating_th_kwh": 8})
+        assert store.day_length_s(day, tz) == seconds
+        await report_builder.build_reports(db, today=today, tz=tz)
+        result = await query.get_report(conn, period_type="day", key=day, include_days=True, tz=tz)
+        assert result["data"]["cop"] == 4
+        detail, = result["days"]
+        assert detail["coverage"] == 1
+        assert detail["checks"] == []
+        assert detail["day_len_s"] == seconds
+
+        # Older finalised results retain their saved flags, even on a routine refresh.
+        await store.set_day_rows(conn, [(day, "all", {
+            k: v for k, v in detail.items() if k not in {"day", "checks", "finalised"}
+        }, ["clock"])])
+        await conn.commit()
+        await report_builder.build_reports(db, today=today, tz=tz)
+        result = await query.get_report(conn, period_type="day", key=day, include_days=True, tz=tz)
+        assert result["days"][0]["finalised"] is True
+        assert result["days"][0]["checks"] == ["clock"]
+    finally:
+        await db.async_close()
