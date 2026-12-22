@@ -1,5 +1,6 @@
 """HA Recorder must never interpret sidecar day scoping as a meter reset."""
 from datetime import datetime, timedelta, UTC
+import inspect
 import json
 from types import SimpleNamespace
 
@@ -55,8 +56,11 @@ def _real_compiled_sum(monkeypatch, states):
         monkeypatch.setattr(ha_sensor_recorder.statistics, "get_latest_short_term_statistics_with_session",
                             lambda *_a, **_kw: {})
         with Session(engine) as session:
-            compiled = ha_sensor_recorder.compile_statistics(
-                hass, session, states[0].last_updated, states[-1].last_updated+timedelta(seconds=30))
+            compile_stats = ha_sensor_recorder.compile_statistics
+            units = {"custom_units_for_entities": {}} if "custom_units_for_entities" in inspect.signature(
+                compile_stats).parameters else {}
+            compiled = compile_stats(
+                hass, session, states[0].last_updated, states[-1].last_updated+timedelta(seconds=30), **units)
         return compiled.platform_stats[0]["stat"]["sum"]
     finally:
         engine.dispose()

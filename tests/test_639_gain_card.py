@@ -78,7 +78,9 @@ async def test_gain_per_blueprint_in_the_control_tab(hass: HomeAssistant) -> Non
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(html[lang])), lang
     en = _text(html["en"])
     word = "saved" if tot["kwh_delta"] >= 0 else "more used"
-    k = f"{abs(tot['kwh_delta']):.1f}".rstrip("0").rstrip(".")
+    # The ledger publishes hundredths. The card interpolates the number
+    # directly, including when a different local day changes the last digit.
+    k = f"{abs(tot['kwh_delta']):.2f}".rstrip("0").rstrip(".")
     assert f"Since 28 Nov: {k} kWh {word}" in en or f"Since Nov 28: {k} kWh {word}" in en, en
     assert f"{k} kWh {word} (€" not in en
     assert f"over {tot['days_judged']} days judged" in en

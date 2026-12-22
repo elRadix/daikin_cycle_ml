@@ -254,7 +254,7 @@ async def test_unexpected_draw_and_sensor_silence_do_not_leak_across_tanks(hass,
         return result
 
     ma, mb = monitor(a), monitor(b)
-    put = AsyncMock(side_effect=lambda _path, _row, on_commit: on_commit())
+    put = AsyncMock(side_effect=lambda _path, _row, on_commit, _pending: on_commit([]))
     monkeypatch.setattr(dhw_usage.ds, "insert_live", put)
     monkeypatch.setattr(DhwUsage, "_conn", lambda _: None)
     usage = {"kwh_drawn":0,"standing_loss_k_per_h":0.1}
