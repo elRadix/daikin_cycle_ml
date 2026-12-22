@@ -7189,7 +7189,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return None
         try:
             stats: dict[str, Any] = await self.db.async_rescore_all_cycles(
-                lambda rows, events: rescore_history(rows, self.options, events)
+                lambda rows, events: rescore_history(rows, self.options, events, day_at=self._report_day)
             )
             return stats
         except Exception:

@@ -213,7 +213,7 @@
         P.control.resetPanel(this);
         window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
         clearTimeout(this._hwExpiry);
-        clearTimeout(this._todayExpiry);
+        clearTimeout(this._displayExpiry);
         clearTimeout(this._emhassExpiry);
         if (this._ro) { this._ro.disconnect(); this._ro = null; }
       }
@@ -313,11 +313,6 @@
         if (this.isConnected && ["water", "today"].includes(this._m.tab) && Number.isFinite(waterExpiry)) {
           this._hwExpiry = setTimeout(() => this._draw(true), Math.max(50, waterExpiry * 1000 - Date.now() + 50));
         }
-        clearTimeout(this._todayExpiry);
-        const todayExpiry = this._m.tab === "today" ? this._m.today?.live?.expires : null;
-        if (this.isConnected && Number.isFinite(todayExpiry)) {
-          this._todayExpiry = setTimeout(() => this._draw(true), Math.max(50, todayExpiry * 1000 - Date.now() + 50));
-        }
         clearTimeout(this._emhassExpiry);
         const emhassExpiry = Math.min(this._m.emhassPlan?.[0]?.end_utc ?? Infinity,
           this._m.emhassFeedbackExpiry ?? Infinity);
@@ -355,8 +350,25 @@
         this._m.tour = P.tour.sync(this);
         if (this._m.status === "ok") {
           P.plan.prepare(this._m, st?.attributes || {}, this._ui);
+          if (this._ui.planDay === "rolling" && !this._m.canRoll) {
+            // A recovered rolling forecast has a different time axis.
+            this._ui = { ...this._ui, planDay: "today", hour: null };
+          }
           this._m.planWeather = P.plan.sync(this, this._m, st?.attributes || {});
         } else P.plan.release(this);
+        clearTimeout(this._displayExpiry);
+        const displayNow = Date.now() / 1000;
+        const rollingStart = M.num(st?.attributes?.rolling?.start);
+        const displayDeadlines = this._m.tab === "today"
+          ? [this._m.today?.live?.expires, this._m.today?.auto?.rate ? this._m.today?.tariff?.expires : null]
+          : this._m.tab === "plan" && this._m.canRoll && rollingStart !== null ? [rollingStart + 1800] : [];
+        // Redraw even when HA sends no new events. The rolling boundary is
+        // inclusive; wait beyond it, without scheduling a loop for expired data.
+        const upcoming = displayDeadlines.filter((at) => Number.isFinite(at) && at >= displayNow);
+        if (this.isConnected && upcoming.length) {
+          const delay = Math.min(2147483647, Math.max(50, (Math.min(...upcoming) - displayNow) * 1000 + 50));
+          this._displayExpiry = setTimeout(() => this._draw(true), delay);
+        }
         dcmPatch(root, R.render(this._m));
         P.control.mount(this);
         for (const hourPicker of root.querySelectorAll("[data-plan-hour]")) {

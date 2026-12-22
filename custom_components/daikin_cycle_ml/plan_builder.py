@@ -366,6 +366,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     res["outlook"] = {"start": outlook_hours[0], "end": outlook_hours[-1] + dp.H,
                       "day": tomorrow.isoformat(), "price": dp.price_row(outlook_hours, outlook_rates, complete=True),
                       "solar": dp.solar_row(outlook_hours, pv.outlook)}
+    if outlook_pv := pv.outlook_status(res["outlook"]["solar"], now):
+        res["outlook"]["input_freshness"] = {"pv": outlook_pv}
     res["weather_entity"] = (getattr(coordinator, "options", None) or {}).get(CONF_WEATHER_ENTITY)
     if schedule is not None:
         res["heating_schedule"] = {**schedule.block(now), "expires": now + onecta_heating.MAX_AGE}

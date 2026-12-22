@@ -233,7 +233,8 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
       const t = base.states[pid].attributes;
       const hours = (begin,n) => Array.from({length:n}, (_,i) => ({ts:begin+i*3600,v:null}));
       Object.assign(t,{start,end,now,ts:now,day:new Date((start+3600)*1000).toISOString().slice(0,10),price:hours(start,(end-start)/3600),
-        outlook:{start:end,end:end+86400,price:hours(end,24)}, actions:[]});
+        outlook:{start:end,end:end+86400,price:hours(end,24),
+          input_freshness:{pv:{status:"partial",cached_hours:0,updated_ts:now}}}, actions:[]});
       const w = base.states[wid].attributes;
       w.tank_c = 43;
       Object.assign(w,{schedule:{ts:now,current:{enabled:true,days:{
@@ -263,6 +264,10 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
     },d);
     const el = p.locator("daikin-planner-card");
     const info = el.locator(".input-freshness");
+    assert.match(await info.textContent(), /Zonneprognose: Controleer het Energiedashboard/);
+    await el.locator("[data-plan-day='tomorrow']").click();
+    assert.match(await info.textContent(), /Zonneprognose: Onvolledige dekking/);
+    await el.locator("[data-plan-day='today']").click();
     assert.match(await info.textContent(), /Zonneprognose: Controleer het Energiedashboard/);
     await el.locator("[data-plan-day='rolling']").click();
     assert.match(await info.textContent(), /Zonneprognose: Onvolledige dekking/);
@@ -302,6 +307,32 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
       await p.evaluate(lang => window.priceMode("entity",lang),lang);
       assert.ok(await el.locator(".plan-tiles").getByText(heading,{exact:true}).count());
     }
+    // Expire the displayed rolling interval when HA is silent, including
+    // the selected detail: its index refers to a different Today interval.
+    await p.evaluate(() => document.querySelector("daikin-planner-card")._set({hour:3}));
+    assert.ok(await p.evaluate(() => document.querySelector("daikin-planner-card")._m.planHour));
+    await p.clock.runFor(1740100);
+    assert.equal(await el.locator("[data-plan-day='rolling']").count(),0);
+    assert.equal(await el.locator("[data-plan-day='today']").getAttribute("aria-pressed"),"true");
+    assert.equal(await p.evaluate(() => document.querySelector("daikin-planner-card")._m.planHour),null);
+    assert.deepEqual(await p.evaluate(() => {
+      const n = document.querySelector("daikin-planner-card");
+      return [n._ui.planDay, n._ui.hour];
+    }),["today",null]);
+    // Expire a provider quote independently of the live/rolling timers.
+    const expiry = await p.evaluate((pid) => {
+      const n = document.querySelector("daikin-planner-card"), s = n.hass.states[pid];
+      const expiry = Date.now()/1000 + 120;
+      n.hass = {...n.hass, language:"en", states:{...n.hass.states,
+        [pid]:{...s,last_updated:"tariff-expiry",attributes:{...s.attributes,price_kind:"entity",
+          tariff_preview:{status:"available",provider:"Nord Pool",currency:"EUR",rate:.0123,expires:expiry}}}}};
+      n._set({tab:"today",hour:null});
+      return expiry;
+    },d.pid);
+    assert.match(await p.evaluate(() => document.querySelector("daikin-planner-card")._m.today.auto.rate),/0\.0123/);
+    await p.clock.runFor(120100);
+    assert.equal(await p.evaluate(() => document.querySelector("daikin-planner-card")._m.today.auto.rate ?? null),null);
+    assert.ok(await p.evaluate((expiry) => Date.now()/1000 > expiry,expiry));
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
     assert.deepEqual(errors,[]);
   } finally { await b.close(); }

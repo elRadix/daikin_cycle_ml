@@ -25,6 +25,9 @@
 
 ### Fixed
 
+- Match Tomorrow’s solar status to the hours shown. Expire stale rolling plans and dynamic quotes even when the stream goes quiet.
+- When the Home Assistant browser stream disconnects, show the last EMHASS comparison without a live plan, rate or power request.
+
 - Hot water: while every learned weekday still has low confidence, the needed-temperature tile shows "still learning" instead of a capacity verdict from single days (#1480).
 
 ## [2.40.1] - Unreleased

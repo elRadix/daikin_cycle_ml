@@ -1232,18 +1232,18 @@ def _today_attrs(
     """#466: attributes for the today sensors, without the native ESPAltherma
     today counters when they do not reset at midnight (no clock on the ESP)."""
     now = _now()
-    return daily_attrs(_resolve_attrs(s, c), (now - _local_midnight(now)) / 60.0)
+    return daily_attrs(_resolve_attrs(s, c), (now - _local_midnight(now, c)) / 60.0)
 
 
 def _native_daily(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:
     """#466: False when the ESP's today counters do not reset at midnight."""
     now = _now()
-    return native_today_is_daily(_resolve_attrs(s, c), (now - _local_midnight(now)) / 60.0)
+    return native_today_is_daily(_resolve_attrs(s, c), (now - _local_midnight(now, c)) / 60.0)
 
 
-def _local_midnight(now: float) -> float:
-    lt = time.localtime(float(now))
-    return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+def _local_midnight(now: float, c: DaikinCycleMLCoordinator | None = None) -> float:
+    local = datetime.fromtimestamp(now, ha_timezone(getattr(c, "hass", None)))
+    return local.replace(hour=0, minute=0, second=0, microsecond=0, fold=0).timestamp()
 
 
 def _value_runtime_compressor_today_s(
@@ -1264,7 +1264,7 @@ def _value_runtime_compressor_today_s(
     if native_min is not None:
         return int(round(native_min * 60.0))
     now = _now()
-    midnight = _local_midnight(now)
+    midnight = _local_midnight(now, c)
     total = 0.0
     try:  # v1.22.8 D5: iterate defensively (store may raise, return None, or yield garbage)
         for cy in (c.store.cycles_intersecting(midnight, now) or ()):
@@ -1310,6 +1310,19 @@ def _starts_today(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> list[tuple[fl
         cycles = sorted(c.store.cycles_today(_now()) or [], key=lambda cy: float(cy.get("start_ts") or 0.0))
     except Exception:
         cycles = []
+    out = _recorded_starts(c, cycles)
+    now = _now()
+    start = _open_compressor_start(s, c)
+    if start is not None and _local_midnight(now, c) <= start[0] <= now + 60.0:
+        zone = ha_timezone(getattr(c, "hass", None))
+        if datetime.fromtimestamp(start[0], zone).date() == datetime.fromtimestamp(now, zone).date():
+            out.append(start)
+    return out
+
+
+def _recorded_starts(
+    c: DaikinCycleMLCoordinator, cycles: list[dict[str, Any]],
+) -> list[tuple[float, str]]:
     # #605: after a restart the rows come from the database without the
     # continued flag: a split / cap segment is found by its gap to the
     # record before it (for the first one of the day: yesterday's last)
@@ -1326,13 +1339,34 @@ def _starts_today(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> list[tuple[fl
                 cy, prev, cap_s=MAX_CYCLE_DURATION_S):
             out.append((float(cy.get("start_ts") or 0.0), str(cy.get("mode") or "unknown")))
         prev = cy
+    return out
+
+
+def _open_compressor_start(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> tuple[float, str] | None:
     start = float(getattr(s, "cycle_start_ts", 0.0) or 0.0)
     det = getattr(c, "detector", None)
     if (getattr(s, "state", None) == "running" and start > 0
-            and getattr(det, "_continued", False) is not True
-            and time.strftime("%Y-%m-%d", time.localtime(start))
-            == time.strftime("%Y-%m-%d", time.localtime(_now()))):
-        out.append((start, str(getattr(s, "mode", None) or "unknown")))
+            and getattr(det, "_continued", False) is not True):
+        return start, str(getattr(s, "mode", None) or "unknown")
+    return None
+
+
+def _starts_before_midnight(
+    s: DataSnapshot, c: DaikinCycleMLCoordinator, lower: float, midnight: float,
+) -> list[tuple[float, str]]:
+    """Include the previous local day only where it intersects the rolling hour."""
+    try:
+        cycles = sorted(
+            (cy for cy in c.store.cycles() if isinstance(cy.get("start_ts"), (int, float))
+             and lower <= float(cy["start_ts"]) < midnight),
+            key=lambda cy: float(cy["start_ts"]),
+        )
+        out = _recorded_starts(c, cycles)
+    except Exception:
+        out = []
+    start = _open_compressor_start(s, c)
+    if start is not None and lower <= start[0] < midnight:
+        out.append(start)
     return out
 
 
@@ -1384,7 +1418,7 @@ def _value_duty_cycle_today_pct(
 ) -> float:
     now = _now()
     runtime = _value_runtime_compressor_today_s(s, c)
-    elapsed = max(1.0, now - _local_midnight(now))
+    elapsed = max(1.0, now - _local_midnight(now, c))
     raw = 100.0 * runtime / elapsed
     return round(max(0.0, min(100.0, raw)), 2)
 
@@ -1467,7 +1501,7 @@ def _attrs_runtime_compressor_today_s(
     attrs = _today_attrs(s, c)
     native_min = read_native_compressor_minutes(attrs)
     now = _now()
-    midnight = _local_midnight(now)
+    midnight = _local_midnight(now, c)
     by_mode: dict[str, float] = {"heating": 0.0, "dhw": 0.0, "cooling": 0.0}
     cycle_count = 0
     closed_s = 0.0   # #1469: own durations of the closed runs that started today
@@ -1580,8 +1614,12 @@ def _attrs_compressor_starts_today(
     for _ts, mode in starts:
         if mode in per_mode:
             per_mode[mode] += 1
-    hour_ago = _now() - 3600.0
-    recent = sum(1 for ts, _m in starts if ts >= hour_ago)
+    now = _now()
+    hour_ago = now - 3600.0
+    recent = sum(1 for ts, _m in starts if hour_ago <= ts <= now)
+    midnight = _local_midnight(now, c)
+    if hour_ago < midnight:
+        recent += len(_starts_before_midnight(s, c, hour_ago, midnight))
     hourly = None
     if not s.report_hold and not _attrs_source_health(s, c)["is_stale"]:
         hourly = read_native_hourly_starts(attrs)
@@ -1646,7 +1684,7 @@ def _attrs_duty_cycle_today_pct(
 ) -> dict[str, Any]:
     now = _now()
     runtime = _value_runtime_compressor_today_s(s, c)
-    elapsed = max(1.0, now - _local_midnight(now))
+    elapsed = max(1.0, now - _local_midnight(now, c))
     pct = 100.0 * runtime / elapsed
     if pct < 15.0:
         band = "low"
