@@ -320,7 +320,8 @@ def test_nine_guided_profiles(tmp_path):
                 "progress": {"last": now, "since": now-6*86400, "collecting": True, "scored": True, "backtest": False}}
     view["profiles"][HOT].update(mode="ask", effective="advise", function=dict(progress, state="readiness_required"))
     attrs["native_control"] = dict(mode="off", phase="shadow", planner_api=1, trim_advice=True,
-        requested_modes={HOT: "ask"}, function_modes={HOT: "advise"}, function_progress={HOT: progress})
+        requested_modes={HOT: "ask"}, function_modes={HOT: "advise"}, function_progress={HOT: progress},
+        function_backends={HOT: "onecta"})
     fixture["states"][PLAN]["attributes"].update(ts=now, now=now, start=now-3600, end=now+82800)
     fixture["states"][SENSOR]["attributes"]["automation"] = {"running": False, "defrost": False}
     fixture["states"][SENSOR]["last_updated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
@@ -366,6 +367,8 @@ NINE = PRELUDE + r"""
       assert.match(await list.innerText(),/6\/14/);
       if(lang==="en"){
         assert.equal(await p.evaluate(()=>el._m.lang),"en");
+        assert.match(await list.innerText(),/Onecta · no active control/);
+        assert.doesNotMatch(await list.innerText(),/Control owner not verified/);
         await list.screenshot({path:D.out+"/en-functions.png"});
         await p.setViewportSize({width:360,height:980});
       }
@@ -374,7 +377,13 @@ NINE = PRELUDE + r"""
         await show(id);
         const tips=editor.locator("[data-function-guide]");
         hints.add(await tips.innerText());
-        if(id==="smart_hot_water") assert.match(await tips.innerText(),/6\/14/);
+        if(id==="smart_hot_water") {
+          assert.match(await tips.innerText(),/6\/14/);
+          const priority=editor.locator('[data-preference="backend_order"]');
+          assert.equal(await priority.inputValue(),"p1p2,onecta,espaltherma_v2");
+          assert.equal(await priority.locator("option").count(),6);
+          assert.match(await editor.locator("[data-control-device]").innerText(),/Onecta/);
+        }
         if(id===quiet){
           const hours=editor.locator('[data-preference="quiet_hours"]');
           assert.equal(await hours.inputValue(),"22:00-06:00");

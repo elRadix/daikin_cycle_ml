@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+- Choose the adapter order for each native heating or hot-water function. DCM tries P1/P2, Onecta and then ESPAltherma v2 by default. Added tank connection reviews, independent boost feedback and device labels in Planner. Active commands keep their original restoration route (#1508).
+
 ### Changed
 
 - Planner 2.43.0 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).

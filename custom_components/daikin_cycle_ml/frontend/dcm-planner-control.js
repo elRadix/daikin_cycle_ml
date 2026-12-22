@@ -462,7 +462,7 @@
       "review": "Ready for review only. No control granted.",
       "changed": "Connection changed. Review it again.",
       "waiting": "Waiting for verified measurements.",
-      "details": "Technical details",
+      "details": "More info",
       "open": "Check connections",
       "help": "Setup guide",
       "learning": "Learning in progress. Wait for valid heating observations.",
@@ -529,7 +529,7 @@
       "review": "Klaar voor controle. Geen toestemming voor aansturing.",
       "changed": "Verbinding gewijzigd. Controleer ze opnieuw.",
       "waiting": "Wacht op bevestigde metingen.",
-      "details": "Technische details",
+      "details": "Meer info",
       "open": "Verbindingen controleren",
       "help": "Installatiegids",
       "learning": "Leerfase actief. Wacht op geldige verwarmingsmetingen.",
@@ -596,7 +596,7 @@
       "review": "Vérification possible. Aucune commande autorisée.",
       "changed": "Connexion modifiée. Vérifiez-la à nouveau.",
       "waiting": "En attente de mesures vérifiées.",
-      "details": "Détails techniques",
+      "details": "Plus d’infos",
       "open": "Vérifier les connexions",
       "help": "Guide de configuration",
       "learning": "Apprentissage en cours. Attendez des mesures de chauffage valides.",
@@ -663,7 +663,7 @@
       "review": "Verifica possibile. Nessuna autorizzazione al controllo.",
       "changed": "Collegamento cambiato. Verificalo di nuovo.",
       "waiting": "In attesa di misure verificate.",
-      "details": "Dettagli tecnici",
+      "details": "Altre informazioni",
       "open": "Verifica collegamenti",
       "help": "Guida alla configurazione",
       "learning": "Apprendimento in corso. Attendi dati di riscaldamento validi.",
@@ -730,7 +730,7 @@
       "review": "Zur Prüfung bereit. Keine Steuerfreigabe.",
       "changed": "Verbindung geändert. Prüfe sie erneut.",
       "waiting": "Warte auf geprüfte Messungen.",
-      "details": "Technische Details",
+      "details": "Mehr Infos",
       "open": "Verbindungen prüfen",
       "help": "Einrichtungshilfe",
       "learning": "Lernphase aktiv. Warte auf gültige Heizdaten.",
@@ -1164,6 +1164,7 @@
       check: check?.state && check.state !== "supervised" ? check : null,
       functions: {...(raw.function_modes || {}),
         ...(raw.trim_advice === true && raw.mode === "off" ? {[TRIM]:"advise"} : {})},
+      backends: raw.function_backends || {},
       requests: raw.requested_modes || {},
       outcomes: raw.functions || {},
       progress: raw.function_progress || {},
@@ -1308,11 +1309,11 @@
   // This preference changes presentation only. The status, return and stop
   // controls remain outside disclosures, including during a profile review.
   const advancedText = {
-    en:["Show technical details by default","Last decision","Awaiting approval","Confirmed","Returned","Applied at"],
-    nl:["Technische details standaard tonen","Laatste beslissing","Wacht op toestemming","Bevestigd","Hersteld","Toegepast om"],
-    fr:["Afficher les détails techniques par défaut","Dernière décision","En attente d’accord","Confirmé","Rétabli","Appliqué à"],
-    it:["Mostra sempre i dettagli tecnici","Ultima decisione","In attesa di consenso","Confermato","Ripristinato","Applicato alle"],
-    de:["Technische Details standardmäßig anzeigen","Letzte Entscheidung","Freigabe ausstehend","Bestätigt","Zurückgesetzt","Angewendet um"]
+    en:["Show more info by default","Last decision","Awaiting approval","Confirmed","Returned","Applied at"],
+    nl:["Meer info standaard tonen","Laatste beslissing","Wacht op toestemming","Bevestigd","Hersteld","Toegepast om"],
+    fr:["Afficher plus d’infos par défaut","Dernière décision","En attente d’accord","Confirmé","Rétabli","Appliqué à"],
+    it:["Mostra sempre altre informazioni","Ultima decisione","In attesa di consenso","Confermato","Ripristinato","Applicato alle"],
+    de:["Mehr Infos standardmäßig anzeigen","Letzte Entscheidung","Freigabe ausstehend","Bestätigt","Zurückgesetzt","Angewendet um"]
   };
 
   function healthPanel(m, state, mode) {
@@ -1379,6 +1380,18 @@
       const old = disabled ? `<small>${esc((routes[m.lang] || routes.en).disabled)}</small>` : "";
       const owner = confirmed ? (id === TRIM && check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
+      const deviceNames = {
+        en:["Controlled via ","no active control","No adapter selected"],
+        nl:["Aangestuurd via ","geen actieve aansturing","Geen adapter geselecteerd"],
+        fr:["Piloté via ","aucune commande active","Aucun adaptateur sélectionné"],
+        it:["Controllo tramite ","nessun controllo attivo","Nessun adattatore selezionato"],
+        de:["Gesteuert über ","keine aktive Steuerung","Kein Adapter ausgewählt"]
+      };
+      const [via,inactive,unassigned] = deviceNames[m.lang] || deviceNames.en;
+      const backendName = {onecta:"Onecta",p1p2:"P1/P2",espaltherma_v2:"ESPAltherma v2",ha:"Home Assistant"}[get(state?.backends,id)];
+      const active = confirmed && !state?.stopping.includes(id) && !state?.recovery && !state?.starting;
+      const device = backendName ? (active ? via+backendName : backendName+" · "+inactive)
+        : !confirmed && !enabled(id) && owner === n.sourceUnknown ? unassigned : "";
       const effective = ownMode || (confirmed ? state.mode : state?.mode === "off" ? "off" : "unknown");
       const requested = get(state?.requests, id);
       const phase = get(state?.migration,id), result = get(state?.outcomes,id) || get(state?.advice,id);
@@ -1400,7 +1413,7 @@
         + guide.learning.slice(1).map(line=>`<small>${esc(line)}</small>`).join("")
         + (result ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "")
         + `<a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(h.help)}</a></details>`;
-      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(owner)}</small>`
+      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(device || owner)}</small>`
         + old + saved + last + (featureNote ? `<small data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + extra + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}</li>`;
     };

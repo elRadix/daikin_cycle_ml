@@ -2169,8 +2169,11 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Heizkurvenverschiebung",
         "onecta-heating_offset": "Onecta · Verschiebung der Heizkurve",
+        "p1p2-hot_water_boost": "P1/P2 · Warmwasser-Boost",
+        "onecta-hot_water_schedule": "Onecta · Warmwasserzeitplan",
         "onecta-hot_water_boost": "Onecta · Warmwasser-Boost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Vorlaufziel",
+        "p1p2-hot_water_target": "P1/P2 · Warmwasserziel",
         "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Warmwasserziel"
       }
     },

@@ -95,7 +95,8 @@ class NativeAdapter(Adapter):
                 and self.permit and self.permit["binding"] == live.device
                 and self.runtime.current() and (not self.runtime.transfer or (
                     self.name == HOT and live.device == self.runtime.water_binding
-                    and live.conditions.backend == "espaltherma_v2" and live.conditions.role == "target")),
+                    and live.conditions.backend == self.permit.get("tank_backend", "espaltherma_v2")
+                    and live.conditions.role == self.permit.get("tank_role", "target"))),
                 "authority_changed")
         stopping = bool((self.permit or {})["stopping"])
         rollback = stopping or live.rollback or self.forced or (self.holding and self.owner.field.audit_failed)
@@ -156,7 +157,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
         controls = adapter.cycle.attributes["controls"]
         route = runtime.live.routes.get(name)
         if route and route.reviewed:
-            key = {"offset": "lwt_offset", "target": "dhw_target", "performance": "dhw"}[route.role]
+            key = {"offset": "lwt_offset", "target": "dhw_target", "performance": "dhw", "switch": "dhw_boost", "schedule": "dhw"}[route.role]
             controls = {**controls, route.backend: {key: route.targets[0], "write_budget": route.budget}}
         check = readiness(runtime.hass, runtime.tracker.coordinator, controls)[MILD if name == SCHEDULE else name]
         basis = c.day.get("price_kind") if name == PRICE else "dynamic"

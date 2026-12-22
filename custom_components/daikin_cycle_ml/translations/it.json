@@ -2169,8 +2169,11 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Scostamento curva di riscaldamento",
         "onecta-heating_offset": "Onecta · Correzione curva climatica",
+        "p1p2-hot_water_boost": "P1/P2 · Boost acqua calda",
+        "onecta-hot_water_schedule": "Onecta · Programma acqua calda",
         "onecta-hot_water_boost": "Onecta · Boost acqua calda",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Temperatura acqua di mandata",
+        "p1p2-hot_water_target": "P1/P2 · Temperatura acqua calda",
         "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Temperatura acqua calda"
       }
     },

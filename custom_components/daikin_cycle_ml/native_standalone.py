@@ -15,6 +15,7 @@ from .native_background import feedback
 from .native_coordination import trim_available
 from .native_execution import FEATURE
 from .native_journal import Journal, Record, digest, encode
+from .native_profiles import ORDER, priority
 from .native_provider import Blocked, require, resolve
 
 KEY = "native.main.trim.observation.1"
@@ -57,7 +58,7 @@ def observe(journal: Journal, binding: str, now: float, stamp: float, error: flo
 
 
 def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | tuple[str, str, str] | None = None,
-          minimum: int = 20) -> tuple[str, str, str]:
+          minimum: int = 20, order: str = str(ORDER.default)) -> tuple[str, str, str]:
     """Choose a reviewed alternate only when commissioning a new, idle trim route."""
     from .native_pairing import reviewed_alternate, reviewed_p1p2
     from .native_p1p2 import diagnostic
@@ -90,12 +91,14 @@ def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | tuple[str, str,
             return first  # the caller reports binding_changed
         assert failure
         raise failure
+    ranking = priority({"backend_order": order})
+    choices = []
     pair = reviewed_p1p2(runtime.hass, runtime.entry)
     if pair is not None:
         if not diagnostic(runtime.hass, pair)["blockers"]:
             budget = runtime.hass.states.get(pair.budget)
             if budget and float(budget.state) >= minimum + 2:
-                return bound_route("p1p2", pair.target)
+                choices.append(bound_route("p1p2", pair.target))
     else:
         # An already installation-scoped P1/P2 route stays preferred when it is usable.
         from .native_routes import Route as LiveRoute, fresh, observe as live_observe
@@ -110,7 +113,7 @@ def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | tuple[str, str,
                 live_observe(runtime.hass, LiveRoute("p1p2", "offset", (direct,), (sensor,), bound.budget.entity, ""), now)
                 budget_value = float(fresh(runtime.hass, bound.budget.entity, now).state)
                 require(budget_value.is_integer() and minimum + 2 <= budget_value <= 100, "write_budget")
-                return "p1p2", direct, digest(repr(bound))
+                choices.append(("p1p2", direct, digest(repr(bound))))
             except (ValueError, KeyError, TypeError, OverflowError):
                 pass
     # An absolute ESP RAM target is not a weather-dependent deviation.
@@ -122,23 +125,32 @@ def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | tuple[str, str,
     try:
         choice = reviewed_alternate(runtime.hass, runtime.entry, "onecta", "heating_offset")
         if choice:
-            return bound_route("onecta", choice["target"])
+            choices.append(bound_route("onecta", choice["target"]))
     except Blocked:
         pass
+    controls = cycle.attributes["controls"]
+    # A temporary absolute setpoint is equivalent only in fixed water mode.
+    if (controls.get("unit_control") or {}).get("setpoint_mode") == "fixed":
+        try:
+            ram = reviewed_alternate(runtime.hass, runtime.entry, "espaltherma_v2", "heating_target")
+            if ram:
+                choices.append(bound_route("espaltherma_v2", ram["target"]))
+        except Blocked:
+            pass
+    for backend in ("onecta", "espaltherma_v2"):
+        key = "lwt_target" if backend == "espaltherma_v2" else "lwt_offset"
+        target = (controls.get(backend) or {}).get(key)
+        if target:
+            try:
+                choices.append(bound_route(backend, target, native=False))
+            except Blocked:
+                continue
+    if choices:
+        return min(choices, key=lambda route: ranking.index(route[0]))
     if pair is not None:
         # Preserve its original diagnostic when there is no verified alternative.
         return bound_route("p1p2", pair.target)
-    candidates = []
-    for backend in ("p1p2", "espaltherma_v2", "onecta"):
-        key = "lwt_target" if backend == "espaltherma_v2" else "lwt_offset"
-        target = (cycle.attributes["controls"].get(backend) or {}).get(key)
-        if target:
-            try:
-                candidates.append(bound_route(backend, target, native=False))
-            except Blocked:
-                continue
-    require(len(candidates) == 1, "missing_or_ambiguous_feedback")
-    return candidates[0]
+    raise Blocked("missing_or_ambiguous_feedback")
 
 
 def exclusive(runtime: Any, cycle: Any, data: dict[str, Any], sensor: str = "") -> None:
@@ -172,13 +184,14 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     runtime.native_gate = {}
     if profile["source"] != "native" or profile["effective"] != "advise":
         return row
-    prefs = profile["values"]
+    prefs = profile["values"].copy()
+    order = prefs.pop("backend_order", ORDER.default)
     pinned: tuple[str, str, str] | None = None
     if row and row.native and (row.autonomy or row.command or runtime.provider or runtime.transfer
                                or FEATURE in runtime.live.field.pins or FEATURE in runtime.live.field.sources):
         prior = json.loads(row.original)
         pinned = prior["inputs"]["backend"], prior["target"], prior.get("route", "")
-    backend, target, fingerprint = route(runtime, cycle, pinned=pinned, minimum=int(prefs.get("min_write_budget", 20)))
+    backend, target, fingerprint = route(runtime, cycle, pinned=pinned, minimum=int(prefs.get("min_write_budget", 20)), order=order)
     absolute = backend == "espaltherma_v2"
     inputs = dict(prefs, backend=backend, run_mode=profile["mode"], dcm_sensor=cycle.entity_id,
                   esp_working_memory=absolute)

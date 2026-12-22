@@ -57,7 +57,7 @@ def comparison(frame: Frame, item: FeatureCopy, slot: Opportunity, now: float,
                                    or not prefs["min_write_budget"] < slot.bridge_budget <= 100):
         return None
     if item.feature == "smart_hot_water":
-        if (item.version != "1.1.5" or slot.backend != "espaltherma_v2" or slot.role != "target"
+        if (item.version != "1.1.5" or slot.backend not in ("p1p2", "espaltherma_v2") or slot.role != "target"
                 or slot.ram_only is not True or prefs["strategy"] != "extra" or slot.kind != "boost"
                 or slot.tank_c is None or not _finite(slot.tank_c) or not 0 <= slot.tank_c <= 70):
             return None

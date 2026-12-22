@@ -69,6 +69,24 @@ def celsius_delta(hass: HomeAssistant, target: str, feedback: str) -> bool:
 
 def resolve(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> OffsetPair:
     bridge, destination = _offset_identity(hass, target, feedback)
+    return _pair(hass, entry, target, feedback, bridge, destination, "offset")
+
+
+TANK = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_DHW_(Setpoint|Boost)_0\Z")
+
+
+def tank_pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, role: str) -> OffsetPair:
+    row = er.async_get(hass).async_get(target)
+    match = TANK.fullmatch(row.unique_id) if row else None
+    destination = installation_entity_identity(hass, target, "mqtt")
+    require(match and destination and _device_matches(hass, destination[0], match[1] + "_DHW"),
+            "bridge_mapping")
+    assert match and destination
+    return _pair(hass, entry, target, feedback, match[1], destination, role)
+
+
+def _pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, bridge: str,
+          destination: tuple[str, str], role: str) -> OffsetPair:
     origin = installation_source_identity(hass, entry)
     require(origin, "missing_source")
     assert origin
@@ -98,7 +116,7 @@ def resolve(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> Offs
     # every live source against the reviewed origin (#1464).
     source_refs = (settings.get("source_sensor"), *sorted(str(v) for v in (settings.get("p1p2_map") or {}).values() if v))
     source_ids = [identity(hass, ref) for ref in source_refs if ref]
-    fingerprint = digest(encode([entry.entry_id, "main", "p1p2", "offset", origin, destination,
+    fingerprint = digest(encode([entry.entry_id, "main", "p1p2", role, origin, destination,
                                  budget_scope, bridge, model, settings.get("source_type"), source_ids, refs]))
     return OffsetPair(target, feedback, budget, origin, devices, fingerprint)
 

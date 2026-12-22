@@ -28,7 +28,7 @@ from .native_decisions import (
 from .native_journal import digest, encode
 from .native_ownership import shared_device
 from .native_prediction import defer
-from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, curve_channels, identity
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, curve_channels, identity, priority
 from .native_provider import Blocked, require
 
 
@@ -126,13 +126,22 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
         if str(error) not in _FALLBACK_ERRORS:
             raise
         failure = error
-    if primary and (primary.binding == pinned or (not pinned and available(hass, primary, item))):
+    if primary and pinned and primary.binding == pinned:
         return primary
     if pinned and primary is not None and primary.reviewed:
         # A mandate issued before the P1/P2 review keeps its original
         # installation-scoped route; the review must not re-route it (#1464).
         if direct := _direct(hass, entry, cycle, item, scope, coordinator, local, pinned):
             return direct
+    order = priority(dict(item.inputs))
+    candidates = [primary] if primary and not pinned and available(hass, primary, item) else []
+    # Discovery can contain more than one backend. Restrict each probe to
+    # one adapter and repeat the same ownership, identity and feedback checks.
+    for direct in scoped_choices(hass, entry, cycle, item, scope, coordinator, local):
+        if pinned and direct.binding == pinned:
+            return direct
+        if not pinned and available(hass, direct, item):
+            candidates.append(direct)
     for backend, operation, role in alternate_choices(item):
         try:
             # A pinned mandate needs the same route, not a fresh readback:
@@ -141,13 +150,36 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
                                    live=not pinned)
         except Blocked:
             continue
-        if alternate and (alternate.binding == pinned or (not pinned and available(hass, alternate, item))):
+        if alternate and pinned and alternate.binding == pinned:
             return alternate
+        if alternate and not pinned and available(hass, alternate, item):
+            candidates.append(alternate)
+    if candidates:
+        return min(candidates, key=lambda route: order.index(route.backend))
     require(not pinned, "binding_changed")
     if primary:
         return primary  # expose the actual blocker; never erase the original discovery
     assert failure
     raise failure
+
+
+def scoped_choices(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
+                   coordinator: Any, local: set[str]) -> list[Route]:
+    prefs = dict(item.inputs)
+    if prefs.get("backend", "auto") != "auto" or prefs.get("strategy") == "move":
+        return []
+    controls = cycle.attributes["controls"]
+    routes = []
+    for adapter in priority(prefs):
+        if not controls.get(adapter):
+            continue
+        narrowed = replace(item, inputs=tuple({**prefs, "backend": adapter}.items()))
+        try:
+            routes.append(_bind(hass, entry, cycle, narrowed, scope, coordinator, local, reviewed=False))
+        except Blocked as error:
+            if str(error) not in _FALLBACK_ERRORS:
+                raise
+    return routes
 
 
 def _direct(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
@@ -166,8 +198,11 @@ def alternate_choices(item: FeatureCopy) -> tuple[tuple[str, str, str], ...]:
     choices: tuple[tuple[str, str, str], ...]
     if item.feature in (SUN, PRICE):
         choices = (("onecta", "heating_offset", "offset"),)
+    elif item.feature == HOT and prefs.get("strategy") == "move":
+        choices = (("onecta", "hot_water_schedule", "schedule"),)
     elif item.feature == HOT and prefs.get("strategy") == "extra":
-        choices = (("espaltherma_v2", "hot_water_target", "target"), ("onecta", "hot_water_boost", "performance"))
+        choices = (("p1p2", "hot_water_target", "target"), ("p1p2", "hot_water_boost", "switch"),
+                   ("onecta", "hot_water_boost", "performance"), ("espaltherma_v2", "hot_water_target", "target"))
     else:
         return ()
     return tuple((backend, operation, role) for backend, operation, role in choices
@@ -188,6 +223,10 @@ def route_options(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCo
         rows.append(dict(backend=str(dict(item.inputs).get("backend", "auto")), operation="primary", reason=str(error)))
         if str(error) not in _FALLBACK_ERRORS:
             return rows  # mirror selection: do not advertise a bypass of ownership/source failures
+    for direct in scoped_choices(hass, entry, cycle, item, scope, coordinator, local):
+        candidate = dict(backend=direct.backend, operation=direct.role, reason=route_reason(hass, direct, item))
+        if candidate not in rows:
+            rows.append(candidate)
     for backend, operation, role in alternate_choices(item):
         try:
             alternate = _alternate(hass, entry, cycle, item, scope, coordinator, backend, operation, role)
@@ -195,7 +234,8 @@ def route_options(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCo
         except Blocked as error:
             reason = str(error)
         rows.append(dict(backend=backend, operation=role, reason=reason))
-    return rows
+    order = priority(dict(item.inputs))
+    return sorted(rows, key=lambda row: order.index(row["backend"]) if row["backend"] in order else -1)
 
 
 def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
@@ -207,6 +247,8 @@ def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy,
         return None
     prefs = dict(item.inputs)
     target, sensor = pair["target"], pair["feedback"]
+    if role == "schedule":
+        require(channels(item, cycle, coordinator)[2] == (target,), "schedule_unavailable")
     require(prefs.get("control_entity", "") in ("", target)
             and prefs.get(role + "_entity", "") in ("", target), "ambiguous_target")
     require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"]
@@ -216,7 +258,7 @@ def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy,
     refs = [identity(hass, ref) for ref in (cycle.entity_id, *(v for _, v in item.references))]
     require(all(refs), "unverified_reference")
     binding = digest(encode([entry.entry_id, item.zone, scope, item.instance, pair["binding"], linked, refs]))
-    return Route(backend, role, (target,), (sensor,), "", binding, True)
+    return Route(backend, role, (target,), (sensor,), pair.get("budget", ""), binding, True)
 
 
 def route_reason(hass: HomeAssistant, route: Route, item: FeatureCopy) -> str:
@@ -224,7 +266,7 @@ def route_reason(hass: HomeAssistant, route: Route, item: FeatureCopy) -> str:
     try:
         now = time.time()
         observe(hass, route, now)
-        if route.role == "target":
+        if route.role == "target" and route.backend == "espaltherma_v2":
             target = hass.states.get(route.targets[0])
             require(target and target.attributes.get("ram_only") is True, "ram_target_unverified")
         if route.budget:
@@ -353,13 +395,18 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
         require(feedback and (route.role != "pause" or feedback.state in ("on", "off")), "invalid_readback")
         assert feedback
         state = hass.states.get(target)
-        if route.reviewed and route.backend == "p1p2":
+        if route.reviewed and route.backend == "p1p2" and route.role == "offset":
             from .native_p1p2 import live_offset
 
             state = live_offset(hass, target)
         require(state and state.state not in ("unknown", "unavailable"), "target_offline")
         assert state
         times.append(feedback.last_reported.timestamp())
+        if route.backend == "p1p2" and route.role == "target":
+            require(state.state == "heat" and state.attributes.get("target_temp_step") == 1
+                    and state.attributes.get("ram_only") is not False
+                    and state.attributes.get("temperature_unit", hass.config.units.temperature_unit) == "°C"
+                    and not state.attributes.get("assumed_state"), "unsupported_operation")
         if route.role == "performance":
             modes = state.attributes.get("operation_list")
             features = state.attributes.get("supported_features")
@@ -368,6 +415,11 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
                     and "performance" in modes, "unsupported_operation")
         if route.role == "schedule":
             value: Any = feedback.attributes["schedules"]
+            require(not route.reviewed or bool(value and value == state.attributes.get("schedules")), "feedback_disagrees")
+        elif sensor.startswith("binary_sensor.") and route.role in ("switch", "performance"):
+            require(feedback.state in ("on", "off"), "invalid_readback")
+            value = {"on": "performance", "off": "heat_pump"}[feedback.state] if route.role == "performance" else feedback.state
+            require(value == state.state, "feedback_disagrees")
         elif route.role in ("offset", "room", "target", "curve"):
             offset = route.role == "offset" or (route.role == "curve" and target.startswith("climate."))
             unit = feedback.attributes.get("unit_of_measurement")
@@ -388,6 +440,11 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
             require(value == state.state, "feedback_disagrees")
         values.append(value)
     return tuple(values), min(times)
+
+
+def tank_grid(target: State) -> tuple[Any, Any, Any]:
+    keys = ("min_temp", "max_temp", "target_temp_step") if target.domain == "climate" else ("min", "max", "step")
+    return target.attributes.get(keys[0]), target.attributes.get(keys[1]), target.attributes.get(keys[2])
 
 
 def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float, budget: int,
@@ -420,9 +477,7 @@ def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float,
                 or until < end or c.readings != (held,)):
             return blocked
     if c.role == "target":
-        low: Any = target.attributes.get("min")
-        high: Any = target.attributes.get("max")
-        step: Any = target.attributes.get("step")
+        low, high, step = tank_grid(target)
         current = c.readings[0]
         if (not finite(low, high, step, current) or not 0.1 <= step <= 5 or not low <= desired <= high or not low <= current <= min(high, 60)
                 or abs(round((desired - low) / step) * step + low - desired) > 1e-6
@@ -497,11 +552,10 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                 opportunity = Opportunity(c.backend, c.role, limit, 30, limit, tank_slot.start, tank_slot.end,
                                           "boost", True, peak, tank_c=temp, bridge_budget=budget)
                 return replace(c, slot=opportunity, tank_request=f"{tank_slot.key}|{float(limit)}")
-            ceiling = min(float(target.attributes["max"]), tank_slot.limit)
+            low, high, step = map(float, tank_grid(target))
+            ceiling = min(high, tank_slot.limit)
             # Round down to the actual RAM target grid, never above the
             # approved solver limit. Device minimum anchors the grid.
-            low = float(target.attributes["min"])
-            step = float(target.attributes.get("step", 1))
             if not finite(low, ceiling, step) or not 0.1 <= step <= 5:
                 return replace(c, veto="emhass_dhw_limits")
             maximum = round(low + int((ceiling-low)/step)*step, 6)

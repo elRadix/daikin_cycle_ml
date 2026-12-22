@@ -40,7 +40,10 @@ COMMAND = f"{DOMAIN}/native_pairing"
 KEY = f"{DOMAIN}.native_pairing"
 _OPERATIONS = {
     ("p1p2", "heating_offset"): ("mqtt", "climate", "offset"),
+    ("p1p2", "hot_water_target"): ("mqtt", "climate", "target"),
+    ("p1p2", "hot_water_boost"): ("mqtt", "switch", "switch"),
     ("onecta", "heating_offset"): ("daikin_onecta", "number", "offset"),
+    ("onecta", "hot_water_schedule"): ("daikin_onecta", "water_heater", "schedule"),
     ("onecta", "hot_water_boost"): ("daikin_onecta", "water_heater", "performance"),
     ("espaltherma_v2", "heating_target"): ("mqtt", "number", "target"),
     ("espaltherma_v2", "hot_water_target"): ("mqtt", "number", "target"),
@@ -70,11 +73,25 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
     scope = installation_entity_identity(hass, row.entity_id, platform)
     if not scope or row.domain != domain:
         return []
-    return [r.entity_id for r in er.async_entries_for_device(er.async_get(hass), scope[0])
+    registry = er.async_get(hass)
+    if backend == "p1p2" and role == "target":
+        expected = row.unique_id.removesuffix("_S0_DHW_Setpoint_0") + "_S1_DHW_Setpoint_1"
+        return [r.entity_id for r in er.async_entries_for_device(registry, scope[0])
+                if r.domain == "sensor" and r.unique_id == expected
+                and installation_entity_identity(hass, r.entity_id, "mqtt") == scope]
+    siblings = [r.entity_id for r in er.async_entries_for_device(registry, scope[0])
             if r.domain == "sensor" and installation_entity_identity(hass, r.entity_id, platform) == scope
-            and (native_p1p2.celsius_delta(hass, row.entity_id, r.entity_id) if backend == "p1p2" else
+            and (native_p1p2.celsius_delta(hass, row.entity_id, r.entity_id) if backend == "p1p2" and role == "offset" else
                  r.unique_id == row.unique_id + "_feedback" or
                  (role == "offset" and r.translation_key == "leaving_water_offset_feedback"))]
+
+    if siblings or role not in ("performance", "switch"):
+        return siblings
+    # A separate ESP Powerful DHW bit is evidence of boost, never tank
+    # temperature, demand or power. A review must identify the same pump.
+    return [r.entity_id for r in registry.entities.values()
+            if r.domain == "binary_sensor" and r.unique_id == "espaltherma_powerful_dhw_operation_onoff"
+            and r.device_id != scope[0] and installation_entity_identity(hass, r.entity_id, "mqtt")]
 
 
 def feedback_for(hass: HomeAssistant, backend: str, operation: str, target: str) -> str:
@@ -117,7 +134,7 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     rule = _OPERATIONS.get((backend, operation))
     require(rule and target != sensor, "unsupported_operation")
     assert rule
-    if backend == "p1p2":
+    if backend == "p1p2" and operation == "heating_offset":
         pair = native_p1p2.resolve(hass, entry, target, sensor)
         # Review identity separately from live readiness. A stale report
         # can never qualify a write, but need not prevent pairing the pump.
@@ -129,9 +146,11 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     platform, domain, role = rule
     origin = installation_source_identity(hass, entry)
     destination = installation_entity_identity(hass, target, platform)
-    require(origin and destination and origin != destination
-            and installation_entity_identity(hass, sensor, platform) == destination, "inconsistent_registry")
-    assert origin and destination
+    cross = sensor.startswith("binary_sensor.") and role in ("performance", "switch")
+    report = installation_entity_identity(hass, sensor, "mqtt" if cross else platform)
+    require(origin and destination and origin != destination and report
+            and (cross or report == destination), "inconsistent_registry")
+    assert origin and destination and report
     require(not shared_device(hass, entry.entry_id, origin[0])
             and not shared_device(hass, entry.entry_id, destination[0]), "another_installation_uses_route")
     registry = er.async_get(hass)
@@ -139,11 +158,21 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
                 if installation_entity_identity(hass, row.entity_id, platform) == destination]
     row = registry.async_get(target)
     readback = registry.async_get(sensor)
-    require(row and row.domain == domain and readback and readback.domain == "sensor", "unsupported_operation")
+    require(row and row.domain == domain and readback and readback.domain == ("binary_sensor" if cross else "sensor"),
+            "unsupported_operation")
     assert row and readback
     refs = [identity(hass, target), identity(hass, sensor)]
     now = time.time()
-    if backend == "onecta":
+    details: dict[str, Any] = {}
+    if cross:
+        require(not shared_device(hass, entry.entry_id, report[0]), "another_installation_uses_route")
+        details["devices"] = sorted({destination[0], report[0]})
+    if backend == "p1p2":
+        require(_matches(row, backend, operation), "unsupported_operation")
+        tank = native_p1p2.tank_pair(hass, entry, target, sensor, role)
+        details.update(budget=tank.budget, devices=sorted({*tank.devices, report[0]}))
+        refs.append(identity(hass, tank.budget))
+    elif backend == "onecta":
         zone_offsets = [r for r in siblings if r.domain == "number" and r.translation_key == "leaving_water_offset"]
         if role == "offset":
             modes = [r.entity_id for r in siblings if r.domain == "sensor" and r.translation_key == "setpointmode"]
@@ -165,7 +194,7 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     if live:
         observe(hass, Route(backend, role, (target,), (sensor,), "", ""), now)
     fingerprint = digest(encode([entry.entry_id, "main", origin, destination, operation, refs]))
-    return {**pick, "zone": "main", "binding": fingerprint, "device": destination[0],
+    return {**pick, **details, "zone": "main", "binding": fingerprint, "device": destination[0],
             "origin": list(origin), "status": "needs_physical_confirmation", "can_write": False}
 
 
@@ -175,9 +204,12 @@ def _matches(row: er.RegistryEntry, backend: str, operation: str) -> bool:
     if row.disabled_by or row.platform != platform or row.domain != domain:
         return False
     if backend == "p1p2":
-        return bool(native_p1p2._TARGET.fullmatch(row.unique_id))
+        if role == "offset":
+            return bool(native_p1p2._TARGET.fullmatch(row.unique_id))
+        match = native_p1p2.TANK.fullmatch(row.unique_id)
+        return bool(match and match[2] == ("Boost" if role == "switch" else "Setpoint"))
     if backend == "onecta":
-        return role == "performance" or row.translation_key == "leaving_water_offset"
+        return role in ("performance", "schedule") or row.translation_key == "leaving_water_offset"
     pattern = _ESP_LWT if operation == "heating_target" else _ESP_DHW
     return bool(pattern.search(row.entity_id))
 

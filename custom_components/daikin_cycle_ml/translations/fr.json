@@ -2169,8 +2169,11 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Décalage de la loi d’eau",
         "onecta-heating_offset": "Onecta · Décalage de la loi d’eau",
+        "p1p2-hot_water_boost": "P1/P2 · Boost eau chaude",
+        "onecta-hot_water_schedule": "Onecta · Programme d’eau chaude",
         "onecta-hot_water_boost": "Onecta · Boost eau chaude",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Consigne d’eau départ",
+        "p1p2-hot_water_target": "P1/P2 · Consigne eau chaude",
         "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Consigne eau chaude"
       }
     },

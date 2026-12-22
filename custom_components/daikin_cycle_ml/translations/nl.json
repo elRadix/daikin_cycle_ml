@@ -2169,8 +2169,11 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Stooklijncorrectie",
         "onecta-heating_offset": "Onecta · Stooklijncorrectie",
+        "p1p2-hot_water_boost": "P1/P2 · Warmwaterboost",
+        "onecta-hot_water_schedule": "Onecta · Warmwaterschema",
         "onecta-hot_water_boost": "Onecta · Warmwaterboost",
         "espaltherma_v2-heating_target": "ESPAltherma v2 · Doel aanvoerwater",
+        "p1p2-hot_water_target": "P1/P2 · Doel warm water",
         "espaltherma_v2-hot_water_target": "ESPAltherma v2 · Doel warm water"
       }
     },
