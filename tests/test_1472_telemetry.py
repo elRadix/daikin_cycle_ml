@@ -26,6 +26,7 @@ async def test_ambiguous_or_incomplete_meter_scope_withholds_pv(hass, monkeypatc
     c = SimpleNamespace(energy_setup=energy, db=AsyncMock())
     assert energy["lines"]["solar"]["entities"] == ["sensor.pv"]
     assert await pb.solar(hass, c) == {}
+    assert await pb.solar_grids(hass, c, [NOON + H / 4]) == ({}, {})
     first = await pv.async_read(hass, c, [NOON], NOON, outlook_hours=[NOON + H])
     assert first.watt_hours == first.outlook == {}
     assert first.status == {"status": "unavailable", "reason": "forecast_scope_ambiguous"}

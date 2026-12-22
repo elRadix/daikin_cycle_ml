@@ -29,11 +29,11 @@ deadline (*full by* an hour) it fills as late as possible before that
 hour instead, so the solar before it can go to a boost first, and holds
 its target after the deadline.
 
-The boost is the best block of consecutive hours with spare solar. Its
-size is what the house can store within the comfort ceiling
-(``store kWh/K x max extra K``, electric at the COP) and what the heat
-pump can still draw on top of its normal use. It starts the learned
-ramp-up earlier. Pure: no Home Assistant import.
+The boost ranks consecutive spare-solar blocks by the solar the heat
+pump can absorb above its normal use. Its size is also capped by what
+the house can store within the comfort ceiling
+(``store kWh/K x max extra K``, electric at the COP). It starts the
+learned ramp-up earlier. Pure: no Home Assistant import.
 """
 from __future__ import annotations
 
@@ -191,6 +191,10 @@ def ramp_minutes(runs: Sequence[Sequence[tuple[float, float]]]) -> float | None:
     return round(median(out), 1) if len(out) >= RAMP_MIN_RUNS else None
 
 
+def _block_headroom(rows: Sequence[Mapping[str, Any]]) -> float:
+    return sum(min(r["spare"], r["room"]) for r in rows)
+
+
 def _best_block(rows: Sequence[Mapping[str, Any]]) -> tuple[int, int] | None:
     best: tuple[float, int, int] | None = None
     i = 0
@@ -202,7 +206,7 @@ def _best_block(rows: Sequence[Mapping[str, Any]]) -> tuple[int, int] | None:
         while (j + 1 < len(rows) and rows[j + 1]["ts"] == rows[j]["ts"] + H
                and rows[j + 1]["spare"] >= MIN_SPARE_KW * rows[j + 1]["frac"]):
             j += 1
-        tot = sum(r["spare"] for r in rows[i:j + 1])
+        tot = _block_headroom(rows[i:j + 1])
         if best is None or tot > best[0]:
             best = (tot, i, j)
         i = j + 1
@@ -261,7 +265,7 @@ def plan(*, hours: Sequence[float], now: float, pv_kwh: Mapping[float, float],
         out["reason"] = "no_storage"
         return out
     sel = rows[blk[0]:blk[1] + 1]
-    can = sum(min(r["spare"], r["room"]) for r in sel)
+    can = _block_headroom(sel)
     boost = min(can, store_kwh_k * max_extra_k / cop)
     if boost < MIN_BOOST_KWH:
         out["reason"] = "too_small"

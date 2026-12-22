@@ -317,7 +317,10 @@ forecasts are linked to one meter, a forecast is shared by several
 meters, or only some meters have forecasts, DCM cannot infer which
 panels each forecast represents. It withholds the combined forecast
 from Planner and forecast-based Solar Boost. Measured solar production
-is unchanged. Distinct forecasts for independent meters are added only
+is unchanged. Solar Boost uses local forecast slots even when the time
+zone is offset by part of an hour. Its historical learning keeps the
+UTC-hour measurement basis, so those differently aligned local slots
+are not bias-corrected. Distinct forecasts for independent meters are added only
 for hours complete across every source. Missing sub-hour readings are
 not zero when the provider's timestamps reveal a shorter interval.
 Provider intervals that straddle a displayed hour contribute only their

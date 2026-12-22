@@ -12,7 +12,7 @@ import datetime as dt
 import logging
 import math
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import timedelta
 from typing import Any
 
@@ -93,7 +93,8 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
     # fixed-contract sensor can advertise a flat list, without implying
     # the quote expires after its last advertised interval.
     dynamic = (reg is not None and reg.platform in ed.PRICE_PLATFORMS) or len({v for _, _, v in ahead}) > 1
-    paid: dict[float, float | None] = {t: x for t, v in past if (x := tariff(src, v)) is not None}
+    # Unknown Recorder states end a quote until the next known reading.
+    paid = {t: tariff(src, v) for t, v in past}
     if ahead and not dynamic:
         cutoff = ahead[0][0]
         paid = {t: value for t, value in paid.items() if t < cutoff}
@@ -144,10 +145,21 @@ def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
     return _num(st.state) if st is not None else None
 
 
-async def solar(hass: HomeAssistant, coordinator: Any) -> dict[float, float]:
+def _solar_sources(coordinator: Any) -> tuple[dict[str, Any], list[str]]:
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("solar") or {})
     ids = list(dict.fromkeys(str(e) for e in line.get("forecast_entries") or []))
+    return line, ids
+
+
+async def solar(hass: HomeAssistant, coordinator: Any) -> dict[float, float]:
+    line, ids = _solar_sources(coordinator)
     return await pv_forecast_cache.async_live_hourly(hass, ids, line) if ids else {}
+
+
+async def solar_grids(hass: HomeAssistant, coordinator: Any,
+                      hours: Sequence[float]) -> tuple[dict[float, float], dict[float, float]]:
+    line, ids = _solar_sources(coordinator)
+    return await pv_forecast_cache.async_live_grids(hass, ids, line, local_hours=hours)
 
 
 async def _hourly_rows(conn: Any, start: float) -> list[tuple[float, str, float | None, float | None]]:
