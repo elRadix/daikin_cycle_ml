@@ -153,31 +153,45 @@
     return v === null ? "—" : Number(v).toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
+  // The lifetime total counts complete days only. An unknown total does not
+  // invalidate separately measured tariff periods; unavailable may be stale.
+  function measuredTariff(hass, ids) {
+    const entity = ids.heat_cost_total && hass.states[ids.heat_cost_total];
+    return entity && entity.state !== "unavailable" ? entity.attributes?.tariff || null : null;
+  }
+
+  function hasMeasuredPeriod(period) {
+    return Number.isFinite(period?.cost) && Number.isInteger(period.days) && period.days > 0;
+  }
+
   /* #643 PR 2: what the heat pump's electricity cost on the last finished day and this month, hour by hour,
      against the same kWh at its usual hours (heat_cost_total, attribute tariff) */
   function costView(hass, ids, T, cash, lang) {
-    const st = ids.heat_cost_total && hass.states[ids.heat_cost_total];
-    const t = st && st.attributes && st.attributes.tariff;
-    const y = t && t.yesterday;
-    if (!y || num(y.cost) === null) return null;
-    const f3 = money(hass, lang, 3);
-    const per = (v) => (num(v) === null ? null : f3(num(v)));
-    const d = new Date(String(y.day) + "T12:00:00");
-    const day = isNaN(d) ? String(y.day) : d.toLocaleDateString(lang, { day: "numeric", month: "long" });
-    const lines = [fill(T.cost.y, { day, cost: cash(num(y.cost)), kwh: fmt(num(y.kwh), 1, lang), paid: per(y.price_paid) || "—" })];
-    if (y.reason === "partial") lines[0] += " " + fill(T.cost.partial, { n: y.priced_hours, total: y.expected_hours });
-    if (per(y.eur_per_kwh_heat)) lines[0] += " " + fill(T.cost.heat, { v: per(y.eur_per_kwh_heat) });
-    const sv = num(y.saved);
-    if (sv !== null) lines.push(fill(sv >= 0 ? T.cost.saved : T.cost.lost, { normal: cash(num(y.normal_cost)), v: cash(Math.abs(sv)) }));
-    if (num(y.cheap_share) !== null) lines.push(fill(T.cost.cheap, { p: Math.round(num(y.cheap_share) * 100) }));
-    const mo = ((t.periods || {}).month) || {};
-    if (num(mo.cost) !== null && mo.days) {
+    const t = measuredTariff(hass, ids);
+    const y = t?.yesterday;
+    const mo = t?.periods?.month;
+    const actual = Number.isFinite(y?.cost) ? y.cost : null;
+    const normal = actual === null ? null : num(y.normal_cost);
+    const saved = normal === null ? null : num(y.saved);
+    const lines = [];
+    if (actual !== null) {
+      const f3 = money(hass, lang, 3);
+      const per = (v) => (num(v) === null ? null : f3(num(v)));
+      const d = new Date(String(y.day) + "T12:00:00");
+      const day = isNaN(d) ? String(y.day) : d.toLocaleDateString(lang, { day: "numeric", month: "long" });
+      lines.push(fill(T.cost.y, { day, cost: cash(actual), kwh: fmt(num(y.kwh), 1, lang), paid: per(y.price_paid) || "—" }));
+      if (y.reason === "partial") lines[0] += " " + fill(T.cost.partial, { n: y.priced_hours, total: y.expected_hours });
+      if (per(y.eur_per_kwh_heat)) lines[0] += " " + fill(T.cost.heat, { v: per(y.eur_per_kwh_heat) });
+      if (saved !== null) lines.push(fill(saved >= 0 ? T.cost.saved : T.cost.lost, { normal: cash(normal), v: cash(Math.abs(saved)) }));
+      if (num(y.cheap_share) !== null) lines.push(fill(T.cost.cheap, { p: Math.round(num(y.cheap_share) * 100) }));
+    }
+    if (hasMeasuredPeriod(mo)) {
       const ms = num(mo.saved);
       lines.push(fill(ms === null ? T.cost.month : ms >= 0 ? T.cost.month_saved : T.cost.month_lost,
-        { cost: cash(num(mo.cost)), n: mo.days, v: ms === null ? "" : cash(Math.abs(ms)), d: mo.days_saved || 0 }));
+        { cost: cash(mo.cost), n: mo.days, v: ms === null ? "" : cash(Math.abs(ms)), d: mo.days_saved || 0 }));
+      if (mo.days_partial) lines.push(fill(T.cost.partial_days, { n: mo.days_partial }));
     }
-    if (mo.days_partial) lines.push(fill(T.cost.partial_days, { n: mo.days_partial }));
-    return { lines, saved: sv, actual: num(y.cost), normal: num(y.normal_cost) };
+    return lines.length ? { lines, saved, actual, normal } : null;
   }
 
   /* the plan sensor's rows on the day's axis: x from 0 (start) to 1 (end) */
@@ -345,7 +359,10 @@
     m.advice = P.views ? P.views.adviceModel(hass, ids, lang) : [];
     m.adviceView = P.views ? P.views.advicePage(m.advice, ui) : null;
     m.potential = P.views ? P.views.potentialModel(hass, ids) : null;
-    if (rows.length || m.cost || m.potential) m.tabs.push("savings");
+    const costPeriods = measuredTariff(hass, ids)?.periods;
+    if (rows.length || m.cost || m.potential || P.views?.PERIODS.some((period) => hasMeasuredPeriod(costPeriods?.[period]))) {
+      m.tabs.push("savings");
+    }
     m.control = control && !["unknown", "unavailable"].includes(control.state) ? control : null;
     m.notifications = P.views?.notificationRows?.(hass, ids, m.control) || [];
     if (m.advice.length || m.notifications.length) m.tabs.push("advice");
@@ -408,6 +425,6 @@
   }
 
   P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
-    savingsRows, buildModel, clock, money, costView, inputFreshness };
+    savingsRows, buildModel, clock, money, costView, measuredTariff, hasMeasuredPeriod, inputFreshness };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

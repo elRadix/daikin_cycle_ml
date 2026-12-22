@@ -199,6 +199,11 @@ async def test_cost_on_the_planner_card(hass: HomeAssistant, monkeypatch: pytest
     t["periods"] = {}
     assert "This month" not in card._node({"y": {**base, "lang": "en"}})["cases"]["y"]["html"]["today"]
     t["yesterday"] = None
+    t["periods"] = {"month": {"cost": 1.0, "days": 3, "saved": None}}
+    monthly = card._node({"n": {**base, "lang": "en"}})["cases"]["n"]["html"]["today"]
+    assert 'data-cost="none"' in monthly and "This month: €1.00 over 3 days." in card._text(monthly)
+    assert 'class="cb"' not in monthly
+    t["periods"] = {}
     assert "data-cost" not in card._node({"n": {**base, "lang": "en"}})["cases"]["n"]["html"]["today"]
 
 

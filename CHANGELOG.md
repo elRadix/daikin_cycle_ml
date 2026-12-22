@@ -21,6 +21,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Show the configured hourly weather forecast in Planner Tomorrow even when the browser cannot subscribe to the weather entity. Missing hours remain blank (#1495).
+- Daily Reports no longer flag valid 23½- or 24½-hour daylight-saving days as clock problems (#1496).
+- Show independently measured costs in Planner Today and Savings when yesterday or the lifetime total is unknown, with partial coverage shown separately (#1491).
+- Refresh Planner times when Home Assistant changes its time zone without updating any entities (#1492).
+- Efficiency no longer treats missing or foreign timestamps as untimed evidence after the selected source has supplied timed hydraulic readings. A genuinely fresh zero still warns (#1173).
+- Recover avoided-cost savings when complete, verified in-day tariff history becomes available later, without counting saved energy or measured heating cost twice (#1489).
 - Keep compressor-only readings out of paired COP evidence when a separately metered backup heater contributes power or cannot be verified off. Hot-water electricity comparisons do not interpolate across rejected samples or a directly metered backup-heater draw between samples (#1222).
 - DCM-computed backup-heater runtime no longer accrues from a raw request on a confirmed stopped water loop in a matched ETVX12S23EJ6V composite. Heater status, control safeguards and other layouts still use the raw source (#1476).
 - Reports retry immediately when Home Assistant reconnects instead of waiting up to 15 minutes. Replies from before the disconnect are ignored.

@@ -148,7 +148,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.43.0";
+  const CARD_VERSION = "2.43.1";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];
@@ -279,7 +279,8 @@
         const emhassMapping = emhassState?.attributes?.bridge?.mapping;
         const emhassScope = ids.emhass ? JSON.stringify([ids.emhass, emhassReg?.device_id,
           emhassReg?.config_entry_id, emhassMapping?.entry_id, emhassMapping?.revision]) : null;
-        const sig = JSON.stringify([this._hass.connected, emhassScope, emhass?.status, emhass?.api_connected, emhassState?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
+        const zone = this._hass.config?.time_zone;
+        const sig = JSON.stringify([this._hass.connected, zone, emhassScope, emhass?.status, emhass?.api_connected, emhassState?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
           cycle?.last_reported, liveFlags, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (weather?.last_updated || "-") + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");

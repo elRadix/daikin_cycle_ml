@@ -11,6 +11,7 @@ the finalised days (``daily_stats``) with ``engine/savings.py``.
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import time
 from collections import defaultdict
@@ -95,6 +96,16 @@ def _green(by_day: Mapping[str, Mapping[str, Any]], fresh: Mapping[str, Any], da
 
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None,
                         reset: bool = False) -> dict[str, Any]:
+    """Serialize the periodic refresh and the admin baseline reset for an entry."""
+    lock = getattr(coordinator, "_savings_refresh_lock", None)
+    if lock is None:
+        lock = coordinator._savings_refresh_lock = asyncio.Lock()
+    async with lock:
+        return await _refresh_locked(hass, coordinator, now=now, reset=reset)
+
+
+async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float | None,
+                          reset: bool) -> dict[str, Any]:
     now = time.time() if now is None else now
     tz = rp.report_zone(hass) or dt_util.get_default_time_zone()
     today = dt.datetime.fromtimestamp(now, tz).date().isoformat()

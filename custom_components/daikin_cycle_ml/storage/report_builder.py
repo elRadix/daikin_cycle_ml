@@ -92,8 +92,9 @@ async def _recover_runtime_weather(conn: Any, first: str, sample_interval_s: flo
         src = sources.get(day) or {}
         if src.get("modes") or (temps.get(day) or {}).get("source") != "all_day":
             continue  # This is a weather-only repair, not a reconstruction of other evidence.
-        row = pr.build_all_row(day, {}, src, temps, store.day_length_s(day, tz))
-        rebuilt.append((day, row, pr.check_all_row(row, {})))
+        day_len = store.day_length_s(day, tz)
+        row = pr.build_all_row(day, {}, src, temps, day_len)
+        rebuilt.append((day, row, pr.check_all_row(row, {}, civil_day_len_s=day_len if tz is not None else None)))
     if not rebuilt:
         return set()
     added: set[str] = set()
@@ -147,8 +148,9 @@ async def _recover_runtime_events(conn: Any, first: str, today: str, final_limit
             totals = pr.runtime_event_totals(src.get("runtime_acc") or {})
             if not any(totals.values()):
                 continue
-            row = pr.build_all_row(day, {}, src, temps, store.day_length_s(day, tz))
-            checks = pr.check_all_row(row, {})
+            day_len = store.day_length_s(day, tz)
+            row = pr.build_all_row(day, {}, src, temps, day_len)
+            checks = pr.check_all_row(row, {}, civil_day_len_s=day_len if tz is not None else None)
             async with conn.execute(
                 "INSERT INTO daily_stats (day, mode, data_json, checks, finalised, updated_ts) VALUES (?,?,?,?,1,?) "
                 "ON CONFLICT(day, mode) DO NOTHING",
@@ -259,7 +261,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
             modes[mode] = row
         all_row = pr.build_all_row(day, modes, src, temps, day_len)
         bh.keep_rebuilt(all_row, stored.get(day))
-        all_checks = pr.check_all_row(all_row, modes)
+        all_checks = pr.check_all_row(all_row, modes, civil_day_len_s=day_len if tz is not None else None)
         if (not modes and all_row["outdoor_mean"] is None
                 and not (all_row["defrost_count"] or all_row["defrost_min"] or all_row["buh_min"])):
             continue
