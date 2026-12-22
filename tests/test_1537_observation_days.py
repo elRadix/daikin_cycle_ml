@@ -11,7 +11,7 @@ from freezegun.api import real_monotonic
 
 from custom_components.daikin_cycle_ml import native_observation as obs
 from custom_components.daikin_cycle_ml.native_journal import digest, encode
-from custom_components.daikin_cycle_ml.native_profiles import CURVE, GUARD, HOT, PRICE, ROOM, TRIM
+from custom_components.daikin_cycle_ml.native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, TRIM
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from tests.test_1086_live_provider import blueprint, call, pilot, real_reload  # noqa: F401
 from tests.test_1086_profiles import edit
@@ -125,6 +125,61 @@ def test_quiet_recording_spares_the_disk(journal):
 def test_fixed_rate_efficiency_has_its_own_record():
     assert obs.key_for(TRIM, {}) == obs.KEY
     assert obs.key_for(PRICE, {"price_kind": "fixed"}) == obs.key_for(PRICE, {}) + ".efficiency"
+
+
+def hour(day, n, room=20.0, out=8.0, run=1.0):
+    return {"ts": START + day * DAY + n * 3600.0, "day": f"d{day}", "room": room, "t_out": out, "run": run}
+
+
+TRIM_SET = {"target_temp": 20.0, "deadband": .5}
+ROOM_SET = {"setpoint": 20.0, "hysteresis": .3, "only_above_turnover": True, "turnover_fallback": 6}
+
+
+def test_stored_days_count_only_with_enough_measured_heating_hours():
+    hours = [hour(d, n) for d in range(5) for n in range(6)] + [hour(6, n) for n in range(5)]
+    hours += [hour(7, n, room=None) for n in range(9)] + [hour(8, n, out=None) for n in range(9)]
+    hours += [hour(9, n, run=0) for n in range(9)]
+    stored = NS(observation_history={"hours": hours, "water_days": ["d0", "d20", "d21"]})
+    assert obs.past(stored, TRIM, TRIM_SET) == (5, False)
+    assert obs.past(stored, HOT, {})[0] == 3 and obs.past(stored, SUN, {})[0] == 7
+    assert obs.past(NS(), TRIM, TRIM_SET) == (0, False)
+
+
+@pytest.mark.parametrize("name,values,setpoint,first,second,proven", [
+    (TRIM, TRIM_SET, None, dict(room=19), dict(room=19.2), True),
+    (TRIM, TRIM_SET, None, dict(room=21), dict(room=21), True),
+    (TRIM, TRIM_SET, None, dict(room=19), dict(room=21), False),
+    (TRIM, TRIM_SET, None, dict(room=19), dict(room=20), False),
+    (ROOM, ROOM_SET, None, dict(room=21), dict(room=20.5), True),
+    (ROOM, ROOM_SET, None, dict(room=21, out=5), dict(room=21, out=5), False),
+    (ROOM, {**ROOM_SET, "only_above_turnover": False}, None, dict(room=21, out=5), dict(room=21, out=5), True),
+    (ROOM, {**ROOM_SET, "follow_room_setpoint": True}, 22, dict(room=21), dict(room=21), False),
+    (ROOM, {**ROOM_SET, "follow_room_setpoint": True}, None, dict(room=25), dict(room=25), False),
+    (MILD, {**ROOM_SET, **TRIM_SET}, None, dict(room=21), dict(room=21), True),
+    (HOT, {}, None, dict(room=25), dict(room=25), False),
+])
+def test_stored_hours_are_replayed_with_the_settings_of_today(name, values, setpoint, first, second, proven):
+    stored = NS(observation_history={"hours": [hour(0, 0, **first), hour(0, 1, **second)]})
+    assert obs.past(stored, name, values, setpoint)[1] is proven
+    apart = NS(observation_history={"hours": [hour(0, 0, **first), hour(0, 3, **second)]})
+    assert obs.past(apart, name, values, setpoint)[1] is False
+
+
+@pytest.mark.parametrize("name,need", [(ROOM, 3), (MILD, 3), (SCHEDULE, 3), (HOT, 7), (SUN, 7), (PRICE, 14), (TRIM, 14)])
+def test_each_function_has_its_own_number_of_days(name, need):
+    check, info = {"complete": True, "backtest": True}, {}
+    values = {**ROOM_SET, **TRIM_SET}
+    assert not obs.gate(NS(), name, check, values, need - 1, True, info)["allowed"]
+    assert obs.gate(NS(), name, check, values, need, True, info) == {
+        "allowed": True, "reasons": [], "advise_days": need, "need_days": need}
+    assert not obs.gate(NS(), name, {**check, "complete": False}, values, need, True, info)["allowed"]
+    assert not obs.gate(NS(), name, check, values, need, True, info, eligible=False)["allowed"]
+
+
+def test_live_and_stored_days_are_not_added_up():
+    stored, info = NS(observation_history={"hours": [hour(d, n, room=19) for d in range(10) for n in range(6)]}), {}
+    result = obs.gate(stored, TRIM, {"complete": True, "backtest": True}, TRIM_SET, 6, False, info)
+    assert result["advise_days"] == 10 and result["reasons"] == ["advise_days"] and info == {"past": 10, "scored": True}
 
 
 @pytest.fixture

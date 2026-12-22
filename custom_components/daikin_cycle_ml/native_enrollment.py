@@ -11,7 +11,6 @@ from .backtest_runner import readiness
 from .blueprint_support import installation_source_identity
 from .const import DOMAIN
 from .engine.native_feature_inventory import FeatureCopy
-from .engine.readiness import act_allowed
 from .native_actions import ORDER, plan
 from .native_decisions import finite, forecast
 from .native_fleet import Evidence, Port, Services, holding
@@ -20,7 +19,7 @@ from .native_live import Adapter, Editor
 from .native_coordination import coupled
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, Source, materialize
 from .native_provider import Blocked, require
-from .native_observation import key_for, observe, settings, source
+from .native_observation import gate as verdict, key_for, observe, settings, source
 
 # Modes an administrator enrolls separately. Ask needs no unattended mandate per change,
 # but the route, reports and readiness are the same as for Act.
@@ -176,7 +175,8 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         days, scored = await runtime.hass.async_add_executor_job(
             observe, runtime.journal, source(runtime, adapter.cycle), now, c.frame.observed, direction, 0,
             live.permitted and (eligible or fixed) and not live.rollback, key_for(name, c.day), progress, settings(values))
-        gate = act_allowed(check, bool(check["backtest"]), days, scored and eligible)
+        gate = verdict(runtime.tracker.coordinator, name, check, values, days, scored, progress, eligible=eligible,
+                       setpoint=c.frame.target_c)
         info.update(gate, progress=progress)
         # Advice days and the shadow score are entry gates. Once enrolled, advice is no
         # longer recorded, so they cannot age out an administrator's mandate.

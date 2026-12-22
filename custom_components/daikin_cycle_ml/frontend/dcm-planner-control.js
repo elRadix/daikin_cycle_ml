@@ -492,13 +492,14 @@
       "history": "Finalized days",
       "heating": "Building · heating days",
       "observation": "Comfort Trim observation",
-      "waiting_period": "The 14 days begin with the first valid measurement. Settings and controllers can change without losing days.",
+      "waiting_period": "Observation days begin with the first valid measurement. Stored measurements count too, and changing settings or controllers loses none.",
       "adviceOnly": "Advice only",
       "keepAdvice": "DCM makes no adjustments. Keep using advice while you check connections.",
       "onectaOffset": "Onecta needs a separate offset sensor. Leave the field empty if only a number appears. ESPAltherma cannot verify this offset.",
       "noHistory": "No observation history available.",
       "age": "Report age",
       "compare": "The report is too old or differs from the setting. Wait for a new reading and compare both values.",
+      "past": "Days from stored measurements",
       "not_started": "Not started. Waiting for the first valid measurement.",
       "collecting": "Collecting",
       "paused": "Paused until a valid heating observation",
@@ -559,13 +560,14 @@
       "history": "Afgesloten dagen",
       "heating": "Gebouw · verwarmingsdagen",
       "observation": "Observatie Comfort Trim",
-      "waiting_period": "De 14 dagen starten bij de eerste geldige meting. Je kunt instellingen en regelaars wijzigen zonder dagen te verliezen.",
+      "waiting_period": "Observatiedagen starten bij de eerste geldige meting. Opgeslagen metingen tellen mee en je verliest niets als je instellingen of regelaars wijzigt.",
       "adviceOnly": "Alleen advies",
       "keepAdvice": "DCM voert geen aanpassingen uit. Gebruik advies terwijl je de verbindingen controleert.",
       "onectaOffset": "Onecta vereist een aparte offsetsensor. Laat het veld leeg als je alleen een getal ziet. ESPAltherma kan deze offset niet bevestigen.",
       "noHistory": "Geen observatiegeschiedenis beschikbaar.",
       "age": "Leeftijd meting",
       "compare": "De meting is te oud of wijkt af van de instelling. Wacht op een nieuwe meting en vergelijk beide waarden.",
+      "past": "Dagen uit opgeslagen metingen",
       "not_started": "Niet gestart. Wacht op de eerste geldige meting.",
       "collecting": "Bezig",
       "paused": "Gepauzeerd tot een geldige verwarmingsmeting",
@@ -626,13 +628,14 @@
       "history": "Jours finalisés",
       "heating": "Bâtiment · jours de chauffe",
       "observation": "Observation Comfort Trim",
-      "waiting_period": "Les 14 jours commencent à la première mesure valide. Modifier les réglages ou le contrôleur ne fait perdre aucun jour.",
+      "waiting_period": "Les jours d’observation commencent à la première mesure valide. Les mesures enregistrées comptent et modifier un réglage ou un contrôleur n’en fait perdre aucun.",
       "adviceOnly": "Conseils uniquement",
       "keepAdvice": "DCM ne modifie aucun réglage. Gardez les conseils et vérifiez les connexions.",
       "onectaOffset": "Onecta exige un capteur de décalage distinct. Si seul un nombre apparaît, laissez le champ vide. ESPAltherma ne peut pas confirmer ce décalage.",
       "noHistory": "Historique d’observation indisponible.",
       "age": "Âge du relevé",
       "compare": "Le relevé est trop ancien ou diffère de la consigne. Attendez une nouvelle mesure et comparez les deux valeurs.",
+      "past": "Jours issus des mesures enregistrées",
       "not_started": "Non démarrée. En attente de la première mesure valide.",
       "collecting": "En cours",
       "paused": "En pause jusqu’à une mesure de chauffage valide",
@@ -693,13 +696,14 @@
       "history": "Giorni consolidati",
       "heating": "Edificio · giorni di riscaldamento",
       "observation": "Osservazione Comfort Trim",
-      "waiting_period": "I 14 giorni iniziano con la prima misura valida. Impostazioni e controller possono cambiare senza perdere giorni.",
+      "waiting_period": "I giorni di osservazione iniziano con la prima misura valida. Contano anche le misure salvate e cambiare impostazioni o controller non ne fa perdere.",
       "adviceOnly": "Solo consigli",
       "keepAdvice": "DCM non modifica le impostazioni. Continua con i consigli e controlla i collegamenti.",
       "onectaOffset": "Onecta richiede un sensore di offset separato. Se vedi solo un numero, lascia il campo vuoto. ESPAltherma non può verificare questo offset.",
       "noHistory": "Cronologia delle osservazioni non disponibile.",
       "age": "Età della lettura",
       "compare": "La lettura è troppo vecchia o diversa dal valore impostato. Attendi una nuova lettura e confronta i valori.",
+      "past": "Giorni da misure salvate",
       "not_started": "Non avviata. In attesa della prima misura valida.",
       "collecting": "In corso",
       "paused": "In pausa fino a una misura di riscaldamento valida",
@@ -760,13 +764,14 @@
       "history": "Abgeschlossene Tage",
       "heating": "Gebäude · Heiztage",
       "observation": "Comfort Trim beobachten",
-      "waiting_period": "Die 14 Tage beginnen mit der ersten gültigen Messung. Einstellungen und Regler lassen sich ändern, ohne Tage zu verlieren.",
+      "waiting_period": "Beobachtungstage beginnen mit der ersten gültigen Messung. Gespeicherte Messungen zählen mit, und geänderte Einstellungen oder Regler kosten keine Tage.",
       "adviceOnly": "Nur Beratung",
       "keepAdvice": "DCM nimmt keine Änderungen vor. Nutze weiter die Beratung und prüfe die Verbindungen.",
       "onectaOffset": "Onecta braucht einen eigenen Offset-Sensor. Erscheint nur eine Zahl, lass das Feld leer. ESPAltherma kann diesen Offset nicht bestätigen.",
       "noHistory": "Kein Beobachtungsverlauf verfügbar.",
       "age": "Alter der Meldung",
       "compare": "Die Meldung ist zu alt oder weicht vom Sollwert ab. Warte auf eine neue Meldung und vergleiche beide Werte.",
+      "past": "Tage aus gespeicherten Messungen",
       "not_started": "Noch nicht gestartet. Warte auf die erste gültige Messung.",
       "collecting": "Läuft",
       "paused": "Pausiert bis zur nächsten gültigen Heizmessung",
@@ -1290,8 +1295,9 @@
       const date = stamp => Number.isFinite(stamp) ? new Date(stamp * 1000).toLocaleString(lang, {
         timeZone:zone, month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
       learning.push(h.advice+" · "+gate.advise_days+"/"+gate.need_days+" · "+
-        (!p.last ? h.pending : gate.advise_days >= gate.need_days ? h.complete : p.collecting ? h.collecting : h.paused));
+        (gate.advise_days >= gate.need_days ? h.complete : !p.last ? h.pending : p.collecting ? h.collecting : h.paused));
       if (p.reset === "scope") learning.push(h.scope);
+      if (p.past > 0) learning.push(h.past+" · "+p.past);
       learning.push(h.since+" · "+date(p.since), h.last+" · "+date(p.last),
         h.score+" · "+(p.scored ? h.ok : h.pending), h.backtest+" · "+(p.backtest ? h.ok : h.pending), h.permission);
     }
@@ -1354,10 +1360,10 @@
     const progress = !p ? (missing && !state.check?.enrolled
       ? `<p>${esc(h.observation)} · ${esc(h.noHistory)} ${esc(h.waiting_period)}</p>` : "") : `<details data-pc-disclosure="learning"${(m.controlOpen?.has("learning") || (advanced(m) && !m.controlClosed?.has("learning"))) ? " open" : ""}>
       <summary>${esc(h.observation)} · ${esc(count(gate.advise_days,gate.need_days))}</summary>
-      <p>${esc(!p.last ? h.not_started : gate.advise_days >= gate.need_days ? h.complete : p.collecting ? h.collecting : h.paused)}</p>
+      <p>${esc(gate.advise_days >= gate.need_days ? h.complete : !p.last ? h.not_started : p.collecting ? h.collecting : h.paused)}</p>
       ${p.reset === "scope" ? `<p>${esc(h.scope)}</p>` : ""}
       <dl>${row("history",count(p.history,p.history_need))}${row("heating",count(p.heating,p.heating_need)+" · "+yes(p.model))}
-        ${row("since",date(p.since))}${row("last",date(p.last))}${row("score",yes(p.scored))}${row("backtest",yes(p.backtest))}</dl>
+        ${p.past > 0 ? row("past",p.past) : ""}${row("since",date(p.since))}${row("last",date(p.last))}${row("score",yes(p.scored))}${row("backtest",yes(p.backtest))}</dl>
       <p>${esc(h.permission)}</p></details>`;
     return `<section class="pc-setup-box pc-health" data-pc-health>${headline}<h4>${esc(h.health)}</h4><dl>${summary}</dl>
       ${recovery ? `<p role="status"><b>${esc(h.recovery)}</b></p>` : ""}${progress}${preference}</section>`;

@@ -8,12 +8,11 @@ from typing import Any
 from .backtest_runner import readiness
 from .blueprint_support import installation_source_identity
 from .const import DOMAIN
-from .engine.readiness import act_allowed
 from .native_background import feedback
 from .native_coordination import trim_available
 from .native_execution import FEATURE
 from .native_journal import Record, digest, encode
-from .native_observation import KEY, observe, settings, source, trim_details, trim_sample
+from .native_observation import KEY, gate, observe, settings, source, trim_details, trim_sample
 from .native_profiles import ORDER, priority
 from .native_provider import Blocked, require, resolve
 
@@ -167,7 +166,8 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     controls = cycle.attributes["controls"]
     controls = {**controls, backend: {"lwt_target" if absolute else "lwt_offset": target}}
     check = readiness(runtime.hass, tracker.coordinator, controls)[FEATURE]
-    runtime.native_gate = dict(act_allowed(check, bool(check.get("backtest")), days, scored), gated=True)
+    runtime.native_gate = dict(
+        gate(tracker.coordinator, FEATURE, check, profile["values"], days, scored, progress), gated=True)
     progress.update(trim_details(tracker.coordinator, check))
     status["native_trim"] = dict(runtime.native_gate, progress=progress)
     if profile["mode"] in ("ask", "act"):

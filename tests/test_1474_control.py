@@ -73,7 +73,7 @@ def test_learning_and_recovery_visible_in_control(monkeypatch):
     attrs = case["states"][CONTROL]["attributes"]["native_control"]
     attrs.update(trim_advice=True, recovery_pending=True)
     first = card._node({"one": case})["cases"]["one"]["html"]["control"]
-    assert "14 days begin" in first and "Return pending" in first
+    assert "Observation days begin" in first and "Return pending" in first
     attrs["native_trim"] = {"advise_days": 3, "need_days": 14, "progress": {
         "since": 1700000000, "last": 1700259200, "history": 21, "heating": 10, "history_need": 14,
         "heating_need": 14, "reset": "scope", "collecting": False, "model": False}}

@@ -37,12 +37,25 @@ the card has no confirmed route to show.
    feedback from a different adapter or a copied value cannot qualify
    Onecta. [See the offline comparison](roadmap/NC_COMMISSIONING.md#can-espaltherma-verify-the-onecta-offset).
    A supported ESPAltherma v2 RAM target has its own independent checks.
-3. **Have the 14 days started?** Look for a start date and a last valid
+3. **Have the observation days started?** Look for a start date and a last valid
    observation. The first valid measurement starts the counter of every
    function, also when it is off or has no connection yet. Days stay when
    you change a target, limit, mode or controller, and after a pause. Time
    without valid measurements is not added. Only a different heat pump or
    main sensor starts again.
+   Measurements that DCM already stored count too: days in the last 30 with at
+   least six heating hours that have a room and outdoor temperature, or days
+   with hot water for the tank functions. DCM uses the longer of the two counts.
+   It replays those hours with your current settings to see whether a proposal
+   was still justified an hour later. How many days a function needs depends on
+   what it predicts:
+
+   | Function | Days |
+   |---|---|
+   | Room start/stop, Mild-weather guard, Quiet Hours | 3 |
+   | Smart hot water, Solar boost | 7 |
+   | Comfort Trim, Cheap-hours preheat | 14 |
+
    A completed window still needs a scored outcome, a backtest, current
    checks and permission. Building heating days and finalized history
    are separate.
@@ -212,7 +225,7 @@ Onecta app or at the unit if that takes long.
 Stock Home Assistant entities alone cannot authorize device writes. For room,
 mild weather, Quiet Hours, hot water, solar and prices, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
-backtest and at least 14 days of observations, including a proposed adjustment
+backtest and the observation days of that function, including a proposed adjustment
 whose direction persists 30–60 minutes later. A different route or settings
 restart that observation window. Curve sync has separate hardware checks.
 
@@ -333,7 +346,7 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
    adjustment limits and cooldown. Start with **Advise**. No blueprint or EMHASS
    installation is required.
 2. Check the room sensor, published heat-loss model and backtest. Allow at least
-   14 days of observations on the same heat pump. DCM checks whether a room
+   14 days of observations on the same heat pump. Stored measurements count. DCM checks whether a room
    deviation persists 30–60 minutes later. Changed settings and pauses keep the
    days that were already recorded.
 3. Pair one supported control route with independent feedback. Set up a

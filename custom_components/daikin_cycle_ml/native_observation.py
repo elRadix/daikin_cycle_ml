@@ -13,14 +13,19 @@ from math import isfinite
 from typing import Any
 
 from .backtest_runner import readiness
-from .engine.readiness import act_allowed
+from .engine.readiness import MIN_ADVISE_DAYS, act_allowed
 from .native_journal import Journal, digest, encode
-from .native_profiles import CURVE, GUARD, MILD, PRICE, ROOM, SCHEDULE, TRIM, installation
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, TRIM, installation
 from .native_provider import Blocked, require
+from .native_routes import room_setpoint
 
 KEY = "native.main.trim.observation.1"
 PREFIX = "native.observation."
 DAY = 86400
+# Fixed rules on measured values need less proof than a prediction of the house or the weather.
+NEED_DAYS = {ROOM: 3, MILD: 3, SCHEDULE: 3, HOT: 7, SUN: 7}
+# Heating hours with a room and outdoor temperature that make a stored day count.
+MIN_HOURS = 6
 # Scans run far more often than this. Fewer writes spare the SD card.
 EVERY = 300
 _PROPOSED = {"consider_start": 1, "consider_stop": -1, "turnover_risk": 1, "quiet_window": 1, "review_boost": 1,
@@ -100,6 +105,48 @@ def observe(journal: Journal, scope: str, now: float, stamp: float, error: float
         return days, data["scored"]
 
 
+def _direction(name: str, hour: dict[str, Any], values: dict[str, Any], setpoint: Any) -> int:
+    """What the function would have proposed in that hour with the settings of today."""
+    room, outdoor = hour["room"], hour["t_out"]
+    if name == TRIM:
+        error = values["target_temp"] - room
+        return 0 if abs(error) <= values["deadband"] else 1 if error > 0 else -1
+    if name == ROOM:
+        target = setpoint if values.get("follow_room_setpoint") else values["setpoint"]
+        mild = not values["only_above_turnover"] or outdoor > values["turnover_fallback"]
+        return -1 if target is not None and mild and room > target + values["hysteresis"] else 0
+    if name == MILD:
+        return int(outdoor > values["turnover_fallback"] and room > values["target_temp"] + values["hysteresis"])
+    return 0
+
+
+def past(coordinator: Any, name: str, values: dict[str, Any], setpoint: Any = None) -> tuple[int, bool]:
+    """Days and score from the measurements DCM already stored, at most 30 days old.
+
+    A proposal counts when the next hour still showed the same deviation."""
+    history = getattr(coordinator, "observation_history", None) or {}
+    hours = [h for h in history.get("hours", ())
+             if h["room"] is not None and h["t_out"] is not None and h["run"] > 0]
+    per_day: dict[str, int] = {}
+    for hour in hours:
+        per_day[hour["day"]] = per_day.get(hour["day"], 0) + 1
+    days = {day for day, count in per_day.items() if count >= MIN_HOURS}
+    if name in (HOT, SUN):
+        days = set(history.get("water_days", ())) | (days if name == SUN else set())
+    scored = any(second["ts"] - first["ts"] == 3600 and (way := _direction(name, first, values, setpoint))
+                 and way == _direction(name, second, values, setpoint) for first, second in zip(hours, hours[1:]))
+    return len(days), scored
+
+
+def gate(coordinator: Any, name: str, check: dict[str, Any], values: dict[str, Any], days: int, scored: bool,
+         progress: dict[str, Any], *, eligible: bool = True, setpoint: Any = None) -> dict[str, Any]:
+    """The longer of live and stored observations. They may cover the same days, so they are never added up."""
+    before, proven = past(coordinator, name, values, setpoint)
+    progress.update(past=before, scored=scored or proven)
+    return act_allowed(check, bool(check["backtest"]), max(days, before), (scored or proven) and eligible,
+                       NEED_DAYS.get(name, MIN_ADVISE_DAYS))
+
+
 def trim_sample(tracker: Any, auto: dict[str, Any], values: dict[str, Any]) -> tuple[float, bool]:
     """The room deviation, and whether heating was settled enough to judge it."""
     room: Any = auto.get("room_c")
@@ -159,11 +206,11 @@ async def record(runtime: Any, cycle: Any, rows: dict[str, Any], status: dict[st
                 settings(values), EVERY)
         except Blocked:
             continue  # A damaged record stays untouched. The function itself reports it.
-        gate = act_allowed(check, bool(check["backtest"]), days, scored)
+        result = gate(coordinator, name, check, values, days, scored, progress, setpoint=room_setpoint(auto))
         if name == TRIM:
             progress.update(trim_details(coordinator, check))
             # Display only. Without a connection nothing can be allowed.
-            status["native_trim"] = dict(gate, allowed=False, gated=True, progress=progress)
+            status["native_trim"] = dict(result, allowed=False, gated=True, progress=progress)
         else:
-            status["function_progress"][name] = dict(advise_days=gate["advise_days"], need_days=gate["need_days"],
+            status["function_progress"][name] = dict(advise_days=result["advise_days"], need_days=result["need_days"],
                                                      progress=progress)
