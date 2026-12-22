@@ -98,6 +98,7 @@ async def test_frozen_heating_flow_warning_requires_more_than_the_old_cycle_labe
             source_entity="sensor.selected",
             _async_dispatch_alerts=AsyncMock(),
             _tick_buh_and_defrost=Mock(),
+            _stopped_buh_loop=None,
         )
         source = "sensor.foreign" if opts.get("foreign") else "sensor.selected"
         snap = DataSnapshot(
