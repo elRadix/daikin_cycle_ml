@@ -65,7 +65,7 @@ async def test_real_source_selection_never_restamps_cached_roles(hass, monkeypat
         assert evidence["valid_until"] == {r: now + 85 for r in ROLES if r != "return"}
         assert "steady" not in evidence and "meter-a" not in repr(evidence)
     hass.states.async_set(SOURCE, "on", snap.attrs)
-    assert not (await c._async_update_data()).hydraulic_observation
+    assert (await c._async_update_data()).hydraulic_observation == {"valid_until": {}}
     assert c._hydraulic_window is None
 
 
@@ -225,6 +225,57 @@ async def test_selected_composite_to_card_and_back_to_frozen(hass, monkeypatch, 
     _set(case, "thermal_power_live", **_attrs_thermal_power_live(recovered, c))
     assert _run({"measured": case})["cases"]["measured"]["v"]["hydraulics"] == ["bad", "h_no_flow"]
 
+
+
+@NODE
+@pytest.mark.parametrize("source_type", [SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_AUTO])
+async def test_selected_timed_source_cannot_fall_back_to_untimed_flow(
+    hass, monkeypatch, freezer, source_type,
+):
+    """Missing/foreign metadata must not validate a partial zero after timed readings."""
+    c = _bare(source_type)
+    c.hass = hass
+    c.detector.state = "running"
+    c.detector.snapshot.return_value = {"mode": "heating", "start_ts": END - 4000}
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.async_check_repairs", AsyncMock())
+    snap, raw = _reading(END)
+    cases = {}
+    for name, attrs, second in (
+        ("legacy_before_timed", {ATTR_FLOW_SENSOR: 0}, -5),
+        ("timed", {**snap.attrs, KEY: raw}, 0),
+        ("foreign", {ATTR_FLOW_SENSOR: 0, KEY: {**raw, "source": "sensor.foreign"}}, 5),
+        ("missing", {ATTR_FLOW_SENSOR: 0}, 6),
+        ("same_stamp", {ATTR_FLOW_SENSOR: 0, KEY: raw}, 7),
+        ("fresh_zero", {ATTR_FLOW_SENSOR: 0, KEY: {**raw, "flow_ts": END + 30}}, 30),
+        ("switched_legacy", {ATTR_FLOW_SENSOR: 0}, 35),
+        ("back_after_switch", {ATTR_FLOW_SENSOR: 0}, 36),
+    ):
+        freezer.move_to(datetime.fromtimestamp(END + second, UTC))
+        if name == "switched_legacy":
+            c.source_entity = "sensor.replacement"
+        elif name == "back_after_switch":
+            c.source_entity = SOURCE
+        hass.states.async_set(c.source_entity, "on", attrs)
+        actual = await c._async_update_data()
+        assert actual.errors == 0
+        if name in {"foreign", "missing"}:
+            assert actual.hydraulic_observation == {"valid_until": {}}
+        case = _card()
+        case["now"] = datetime.fromtimestamp(END + second, UTC).isoformat()
+        _set(case, "current_cycle", started_at=END - 4000)
+        cases[name] = _set(case, "thermal_power_live", **_attrs_thermal_power_live(actual, c))
+    out = _run(cases)["cases"]
+    for name, verdict in {
+        "legacy_before_timed": ["bad", "h_no_flow"],
+        "timed": ["info", "h_observed"],
+        "foreign": ["info", "h_no_sensor"],
+        "missing": ["info", "h_no_sensor"],
+        "same_stamp": ["info", "h_no_sensor"],
+        "fresh_zero": ["bad", "h_no_flow"],
+        "switched_legacy": ["bad", "h_no_flow"],
+        "back_after_switch": ["bad", "h_no_flow"],
+    }.items():
+        assert out[name]["v"]["hydraulics"] == verdict, name
 
 
 def test_flow_watermark_with_conflict_and_recovery():

@@ -3183,6 +3183,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # A failed, missing or frozen sample breaks the acquisition interval.
         window = getattr(self, "_hydraulic_window", None)
         self._hydraulic_window: hydraulic_evidence.Window | None = None
+        timing_scope = (self.source_type, self.source_entity)
+        if getattr(self, "_hydraulic_timing_scope", None) != timing_scope:
+            self._hydraulic_timing_scope = timing_scope
+            self._hydraulic_input_watermarks: hydraulic_evidence.InputWatermarks | None = None
+            window = None
         snap = DataSnapshot(
             last_sample_ts=now,
             last_success_ts=getattr(previous, "last_success_ts", 0.0),
@@ -3347,11 +3352,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
             raw = getattr(state, "attributes", None)
             metadata = raw.get(hydraulic_evidence.KEY) if isinstance(raw, Mapping) else None
-            if metadata is not None:
-                input_watermarks = getattr(self, "_hydraulic_input_watermarks", None)
-                if input_watermarks is None:
-                    input_watermarks = self._hydraulic_input_watermarks = hydraulic_evidence.InputWatermarks()
-                metadata = input_watermarks.qualify(snap, self.source_entity, metadata)
+            input_watermarks = getattr(self, "_hydraulic_input_watermarks", None)
+            if metadata is not None and input_watermarks is None:
+                input_watermarks = self._hydraulic_input_watermarks = hydraulic_evidence.InputWatermarks()
+            if state is not None and input_watermarks is not None:
+                if input_watermarks.has_timed_inputs and (
+                    not isinstance(metadata, Mapping) or metadata.get("source") != self.source_entity
+                ):
+                    # No valid timestamps in this composite frame; not a legacy source.
+                    snap.hydraulic_observation = {"valid_until": {}}
+                    metadata = None
+                else:
+                    metadata = input_watermarks.qualify(snap, self.source_entity, metadata)
             if _should_freeze:
                 if metadata is not None:
                     snap.hydraulic_observation = hydraulic_evidence.Window().update(snap, self.source_entity, metadata)

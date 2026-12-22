@@ -223,7 +223,10 @@ otherwise it is unknown (never the hot water's COP shown as the day's).
 | `outlier` | The COP is more than 3 MAD from the median of 30 or more earlier days in the same 2 K outdoor band |
 | `runtime_bounds` | Running time longer than the day |
 | `low_coverage` | Source data for less than 80 % of the day (Home Assistant or ESPAltherma was off) |
-| `clock` | The day is not 23, 24 or 25 hours long (clock problem) |
+| `clock` | The day has an unexpected length. A 23½- or 24½-hour day is valid when the configured Home Assistant timezone confirms that day’s half-hour DST change. |
+
+The half-hour DST check applies when reports are built. Existing finalised reports
+are not rewritten automatically for this check.
 
 ## 4. Comparing periods
 

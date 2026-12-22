@@ -379,7 +379,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     outlook_rates = pr if kind in ("fixed", "dynamic") else []
     res["outlook"] = {"start": outlook_start, "end": outlook_end,
                       "day": tomorrow.isoformat(), "price": dp.price_row(outlook_hours, outlook_rates, complete=True),
-                      "solar": dp.solar_row(outlook_hours, pv.outlook)}
+                      "solar": dp.solar_row(outlook_hours, pv.outlook),
+                      "t_out": dp.t_out_row(outlook_hours, now, {}, forecast_at)}
     if outlook_pv := pv.outlook_status(res["outlook"]["solar"], now):
         res["outlook"]["input_freshness"] = {"pv": outlook_pv}
     res["weather_entity"] = (getattr(coordinator, "options", None) or {}).get(CONF_WEATHER_ENTITY)

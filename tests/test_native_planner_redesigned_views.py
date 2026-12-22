@@ -124,3 +124,82 @@ async def test_live_tab_markup_supports_hour_and_unknown_cost_selection(hass, mo
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"hour": True, "priced": True, "missing": True, "zero": True, "fits": True, "errors": []}
+
+_MEASURED_COVERAGE_BROWSER = r"""
+const assert = require("node:assert/strict"), fs = require("node:fs");
+const { chromium } = require("playwright");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch({args:["--no-sandbox"]});
+  const p = await b.newPage({viewport:{width:360,height:850}});
+  const errors = [];
+  p.on("pageerror", e => errors.push(e.message));
+  await p.clock.setFixedTime(new Date(D.clock * 1000));
+  await p.setContent("<html><body></body></html>");
+  for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+  await p.evaluate((D) => {
+    const assert = (ok, caseName) => { if (!ok) throw Error(caseName); };
+    const period = (cost, days = 1) => ({cost, days, kwh:23});
+    const partial = {...period(9.20), days_partial:1};
+    function mount(state, tariff, {keepLedger = false} = {}) {
+      const base = structuredClone(D.base);
+      const measured = base.states[D.cost];
+      measured.state = state;
+      measured.attributes.tariff = tariff;
+      for (const [id, row] of Object.entries(base.entities)) {
+        if ((!keepLedger && row.translation_key === "savings") || row.translation_key === "solar") delete base.states[id];
+      }
+      const el = document.createElement("daikin-planner-card"); el.setConfig({language:"en"});
+      document.body.replaceChildren(el);
+      el.hass = {...base, config:{...base.config, currency:"EUR"}, language:"en"};
+      const q = sel => el.shadowRoot.querySelector(sel);
+      const today = q("[data-cost]");
+      const bars = q(".cb");
+      const button = q('[data-tab="savings"]');
+      if (button) button.click();
+      return {q, today, bars, button, select:key=>q('[data-sp="' + key + '"]').click(),
+        measured:()=>q('[data-savings="measured"]')?.textContent || ""};
+    }
+    const blockedDay = {day:"2026-12-20", reason:"no_data"};
+    const a = mount("unknown", {yesterday:blockedDay, periods:{week:partial, month:partial, year:partial}});
+    assert(a.today?.textContent.includes("€9.20") && a.today.textContent.includes("partial cost coverage")
+      && !a.bars && !a.today.textContent.includes("per kWh"), "independent Today month");
+    assert(a.button && a.measured().includes("Measured · Month") && a.measured().includes("€9.20")
+      && a.q("#root").textContent.includes("partial cost coverage"), "period not lifetime");
+    a.select("year");
+    assert(a.measured().includes("Measured · Year") && a.measured().includes("€9.20"), "valid year");
+
+    const b = mount("42.00", {yesterday:null, periods:{month:partial}});
+    assert(b.today?.textContent.includes("€9.20") && !b.today.textContent.includes("€42.00") && !b.bars,
+      "numeric lifetime is not the month or day");
+    const c = mount("unknown", {periods:{week:period(0), month:period(0,0), year:period(-4.5)}});
+    assert(!c.today && c.button && c.measured().includes("Measured · Week") && c.measured().includes("€0.00"),
+      "valid week zero enables Savings even without Today month or a savings ledger");
+    c.select("year");
+    assert(c.measured().includes("Measured · Year") && c.measured().includes("-€4.50"), "negative year");
+    c.select("month");
+    assert(c.measured() === "" && c.q("#root").textContent.includes("No measured cost yet"),
+      "zero days is unavailable, not zero currency");
+
+    const d = mount("unavailable", {yesterday:{day:"2026-12-20", cost:9.2}, periods:{month:partial}},
+      {keepLedger:true});
+    assert(!d.today && !d.measured(), "unavailable entity does not present stale amounts");
+    const e = mount("unknown", {yesterday:blockedDay, periods:{}}, {keepLedger:true});
+    assert(!e.today && !e.measured(), "all costs unavailable");
+  }, D);
+  assert.deepEqual(errors, []);
+  await b.close();
+})().catch(err => { console.error(err); process.exit(1); });
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+async def test_measured_cost_uses_independent_period_coverage(hass, monkeypatch) -> None:
+    base = await _base(hass, monkeypatch)
+    result = subprocess.run(
+        ["node", "-e", _MEASURED_COVERAGE_BROWSER],
+        input=json.dumps({"files": [str(card.FRONT / f) for f in card.FILES], "base": base,
+                          "clock": card._clock(base), "cost": _entity(base, "heat_cost_total")}),
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr

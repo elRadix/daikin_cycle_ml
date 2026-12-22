@@ -533,9 +533,8 @@
 
   function savingsModel(m, a, ui) {
     const M = P.model, T = m.T.s2;
-    const st = m.ids.heat_cost_total && m.hass.states[m.ids.heat_cost_total];
-    const periods = st && !["unavailable", "unknown"].includes(st.state) ? st.attributes?.tariff?.periods || {} : {};
-    const known = (per) => per && M.num(per.cost) !== null && (M.num(per.days) ?? 0) > 0;
+    const periods = M.measuredTariff(m.hass, m.ids)?.periods || {};
+    const known = M.hasMeasuredPeriod;
     const hasSelection = ui && PERIODS.includes(ui.sp);
     const sp = hasSelection ? ui.sp : known(periods.month) ? "month" : PERIODS.find((k) => known(periods[k])) || "month";
     const per = periods[sp];

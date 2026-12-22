@@ -51,6 +51,11 @@ class InputWatermarks:
     def __init__(self) -> None:
         self.last: dict[str, tuple[tuple[str, str], float, tuple[str, float] | None]] = {}
 
+    @property
+    def has_timed_inputs(self) -> bool:
+        """Whether the current selected scope has any upstream role receipts."""
+        return bool(self.last)
+
     def qualify(self, snap: DataSnapshot, source: str, raw: Any) -> Any:
         if not isinstance(raw, Mapping) or raw.get("source") != source:
             return raw

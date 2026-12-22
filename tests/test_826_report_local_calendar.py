@@ -11,7 +11,7 @@ from freezegun import freeze_time
 from custom_components.daikin_cycle_ml import coordinator as coord_mod
 from custom_components.daikin_cycle_ml.const import REPORTS_BACKFILL_MARKER
 from custom_components.daikin_cycle_ml.coordinator import _forecast_day
-from custom_components.daikin_cycle_ml.storage import report_query as query, reports as store
+from custom_components.daikin_cycle_ml.storage import report_builder, report_query as query, reports as store
 from tests.test_508_period_reports_coordinator import _coord, _mk_db
 
 
@@ -202,3 +202,39 @@ async def test_startup_does_not_catch_up_ha_day_still_in_progress(tmp_path, monk
                 await db.async_close()
     finally:
         time.tzset()
+
+
+@pytest.mark.parametrize(("day", "today", "seconds"), [
+    ("2026-04-05", "2026-04-08", 88_200),
+    ("2026-10-04", "2026-10-07", 84_600),
+])
+async def test_lord_howe_day_reports_are_not_clock_faults(tmp_path, day, today, seconds):
+    """Fractional DST days remain fully covered without a spurious clock flag."""
+    db = await _mk_db(tmp_path)
+    try:
+        conn = db._require()
+        tz = ZoneInfo("Australia/Lord_Howe")
+        await db.async_set_model_state("runtime_acc." + day, {
+            "outdoor_s": seconds, "outdoor_sum": 8 * seconds, "source_fresh_s": seconds,
+        })
+        await db.async_set_model_state("energy_acc." + day, {"heating_el_kwh": 2, "heating_th_kwh": 8})
+        assert store.day_length_s(day, tz) == seconds
+        await report_builder.build_reports(db, today=today, tz=tz)
+        result = await query.get_report(conn, period_type="day", key=day, include_days=True, tz=tz)
+        assert result["data"]["cop"] == 4
+        detail, = result["days"]
+        assert detail["coverage"] == 1
+        assert detail["checks"] == []
+        assert detail["day_len_s"] == seconds
+
+        # Older finalised results retain their saved flags, even on a routine refresh.
+        await store.set_day_rows(conn, [(day, "all", {
+            k: v for k, v in detail.items() if k not in {"day", "checks", "finalised"}
+        }, ["clock"])])
+        await conn.commit()
+        await report_builder.build_reports(db, today=today, tz=tz)
+        result = await query.get_report(conn, period_type="day", key=day, include_days=True, tz=tz)
+        assert result["days"][0]["finalised"] is True
+        assert result["days"][0]["checks"] == ["clock"]
+    finally:
+        await db.async_close()

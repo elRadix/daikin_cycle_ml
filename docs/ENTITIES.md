@@ -414,6 +414,18 @@ energy reads the recorder's hourly statistics of the heat pump meter (the
 Energy dashboard's device line, else `electrical_energy_total_today`), the
 solar and the grid export lines.
 
+If a finalized saving initially has no complete recorded tariff, DCM can
+value that same saving once when complete history becomes available within
+60 calendar days, including the original day. DCM checks that the tariff
+sensor still has the same registry identity, formula, currency and day
+boundaries. The complete recorded day must have explicit, contiguous tariff
+intervals, with start and end times and the same currency-per-kWh unit.
+Only genuine observations recorded within the target day count. Recorder’s
+synthetic carried-forward first state, a newly published quote after the day
+closed, and a history of price changes alone do not prove coverage. DCM leaves
+the value unpriced if the evidence is missing or conflicting. This does not
+reprice past savings or change the heat pump's measured cost.
+
 `heat_cost_total` also has `tariff` (#643, not recorded): the hour-by-hour
 cost of the finished days. `reason` (`no_price`, `no_meter` or null),
 `price` (the source and its `formula`), `yesterday` (the last finished
