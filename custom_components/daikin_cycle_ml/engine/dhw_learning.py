@@ -250,7 +250,11 @@ def learn(history: History, today: Day, replay: Replay | None = None) -> dict[st
                 changed = shift
             week.append(civil_forecast(candidate if use else baseline(day, prior), day, state.zone))
     last = [v for d, v in scores.items() if (today - d).days <= 30]
-    errors = sorted(max(0.0, s[3]) for s in last)
+    # #1533: the reserve covers what the forecast in use missed. A day it had too
+    # little history to predict says nothing about its error: all of that day's
+    # use would count as missed. Nor do scores of the forecast it replaced.
+    recent = zip(reversed(scores), reversed(new), strict=False)
+    errors = sorted(max(0.0, s[3]) for d, s in recent if s[0] and (today - d).days <= 30)
     return dict(
         days=days,
         date=today.isoformat(),

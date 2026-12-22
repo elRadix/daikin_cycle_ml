@@ -161,6 +161,32 @@ async def test_a_broken_connection_names_its_own_cause(hass):
         chosen(hass, s, room(s))
 
 
+async def test_an_intact_connection_reports_why_it_cannot_be_used(hass, freezer):
+    s = home(hass, bridge=False)
+    await review(hass, s, s.onecta)
+    hass.states.async_set(s.climate, "cool")
+    with pytest.raises(Blocked, match="unsupported_operation"):
+        chosen(hass, s, room(s))
+    # An unusable neighbour does not prove that the ESP32 still reports.
+    hass.states.async_set(s.climate, "heat")
+    route = chosen(hass, s, room(s))
+    freezer.tick(600)
+    for value, attrs in (("unavailable", {}), ("14.6", {"retained": True})):
+        hass.states.async_set(s.flow, value, attrs)
+        with pytest.raises(Blocked, match="untrusted_feedback"):
+            observe(hass, route, freezer.time_to_freeze.timestamp())
+
+
+async def test_a_used_up_write_budget_is_the_reported_cause(hass):
+    s = home(hass, onecta=False)
+    await review(hass, s, s.p1p2)
+    assert chosen(hass, s, room(s)).backend == "p1p2"
+    old = hass.states.get(s.budget)
+    hass.states.async_set(s.budget, "1", old.attributes)
+    with pytest.raises(Blocked, match="not_ready"):
+        chosen(hass, s, room(s))
+
+
 FRAME = Frame("one", "main", 1, 1, 100, 22, 8, True, 90, False, False, False, True)
 
 
