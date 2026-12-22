@@ -217,3 +217,14 @@ async def test_fractional_timezone_uses_full_provider_intervals(hass, monkeypatc
     local_feed = {"wh_hours": {_iso(start): 400, _iso(start + H): 800, _iso(start + 2 * H): 0}}
     feeds["a"] = local_feed
     assert await pv.async_live_hourly(hass, ["a"], {}) == {utc_hour + H: 700, utc_hour + 2 * H: 200}
+
+
+
+async def test_live_grids_do_not_require_a_complete_utc_hour_for_local_coverage(hass, monkeypatch):
+    local_start = 1797876900.0  # Kathmandu midnight on December 22, 2026.
+    reader = AsyncMock(return_value={"a": {_iso(local_start): 1000}})
+    monkeypatch.setattr(pv, "async_solar_forecast_by_entry", reader)
+    assert await pv.async_live_grids(hass, [], {}, local_hours=[local_start]) == ({}, {})
+    reader.assert_not_awaited()
+    assert await pv.async_live_grids(hass, ["a"], {}, local_hours=[local_start]) == ({}, {local_start: 1000})
+    reader.assert_awaited_once_with(hass, ["a"])

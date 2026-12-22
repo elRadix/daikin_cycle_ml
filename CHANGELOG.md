@@ -21,6 +21,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Solar Boost uses complete live PV forecasts in time zones offset by a half or quarter hour, without applying UTC-hour bias corrections to differently aligned slots (#1472).
+- Solar Boost now ranks windows by PV surplus the heat pump can use after reserving battery charge, not by gross surplus alone.
+- Planner preserves gaps in recorded tariffs and keeps valid published prices when another provider period is malformed.
 - Show Tomorrow’s own PV availability in Planner, and expire 24-hour views and dynamic tariff previews when Home Assistant sends no new events (#1472).
 - Hide live EMHASS requests and future costs when the Home Assistant browser connection drops; retain the last comparison.
 - Use the Home Assistant day boundary for daily compressor telemetry while keeping valid starts before midnight in the rolling last hour (#1379, #1472).

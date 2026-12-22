@@ -417,3 +417,46 @@ def test_battery_allocation_cannot_use_nonfinite_capacity_or_charge_power() -> N
         assert spl._battery_need(line, {"capacity_kwh": capacity}, 20, 60) == (None, False)
     for power in (float("inf"), 0.0, -1.0):
         assert spl._battery_need(line, {"max_charge_kw": power}, 20, 60) == (4.0, False)
+
+
+@pytest.mark.parametrize("zone", ["Europe/Brussels", "Asia/Kolkata", "Asia/Kathmandu"])
+async def test_live_solar_uses_complete_local_slots(hass, monkeypatch, zone):
+    from unittest.mock import AsyncMock, Mock
+    from zoneinfo import ZoneInfo
+    from custom_components.daikin_cycle_ml import pv_forecast_cache as pvc
+
+    tz = ZoneInfo(zone)
+    c = await _with_history(hass)
+    _setup_energy(c)
+    c.energy_setup["lines"].pop("battery")
+    monkeypatch.setattr(es, "_hourly", _hourly_fake(1.0))
+    c.options = {**c.options, "floor_area_m2": 120, "heating_system": "underfloor", "screed_cm": 6}
+    day = dt.date(2026, 12, 22)
+    hours = dp.day_hours(day, tz)
+    now = hours[7]
+    utc0 = hours[0] - hours[0] % H
+    raw = {utc0 + i * H: 3000.0 for i in range(-1, 26)}
+    missing = utc0 + 13 * H
+    del raw[missing]
+    reader = AsyncMock(return_value={"x": {dt.datetime.fromtimestamp(ts, UTC).isoformat(): val
+                                          for ts, val in raw.items()}})
+    monkeypatch.setattr(pvc, "async_solar_forecast_by_entry", reader)
+    corrected = Mock(wraps=sp.corrected)
+    monkeypatch.setattr(sp, "corrected", corrected)
+    with monkeypatch.context() as scoped:
+        scoped.setattr(dt_util, "get_default_time_zone", lambda: tz)
+        out = await spl.async_refresh(hass, c, now=now)
+    expected = [h for h in hours if not (h < missing + H and h + H > missing)]
+    assert out["forecast_hours"] == len(expected)
+    assert out["forecast_kwh"] == 3.0 * len(expected)
+    assert [r["ts"] for r in out["plan"]["rows"]] == [h for h in expected if h >= now]
+    assert out["plan"]["ok"], out["reason"]
+    reader.assert_awaited_once_with(hass, ["x"])
+    state = await c.db.async_get_model_state(spl.STATE_KEY)
+    assert state["pending"]
+    assert all(int(ts) % H == 0 for ts in state["pending"])
+    if hours[0] % H:
+        assert out["bias_used"] is False
+        corrected.assert_not_called()
+    else:
+        corrected.assert_called_once()
