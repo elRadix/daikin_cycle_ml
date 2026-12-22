@@ -134,7 +134,14 @@ async def test_ledger_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
                             "actions": [{"ts": t0, "kind": "step", "new": -1.0, "source": "advice"}]},
         "automation.guard": {"blueprint": "mild_weather_turnover_guard", "role": "turnover_guard",
                              "first_write_ts": t1, "last_ts": _now(), "actions": []}}
-    c.energy_setup = {"lines": {"import_price": {"status": "found", "entity": "sensor.price"}}}
+    from tests.test_1489_avoided_cost_retry import _audited_history, _event, _registered_price
+
+    hass.config.currency = "EUR"
+    ent = _registered_price(hass)
+    c.energy_setup = {"lines": {"import_price": {"status": "found", "entity": ent.entity_id}}}
+    # Declare the rate, currency, and each actual interval separately.
+    lo = int((_now() - 90 * 86400) // H) * int(H)
+    _audited_history(hass, monkeypatch, [_event(h, .30) for h in range(lo, int(_now() + H), int(H))])
 
     async def points(hass: HomeAssistant, entity: str, start: float) -> list[tuple[float, float]]:
         return [(start, 0.30)]
@@ -151,7 +158,11 @@ async def test_ledger_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
     # a second refresh rewrites only the recent days and keeps the rest
     c.energy_setup = {"lines": {"import_price": {"status": "found", "number": 0.25}}}
     again = await st.async_refresh(hass, c, now=_now())
-    assert again["ledger"]["rows_written"] > 0 and again["ledger"]["price"] == {"kind": "fixed", "number": 0.25}
+    assert again["ledger"]["rows_written"] == 0 and again["ledger"]["price"] == {"kind": "fixed", "number": 0.25}
+    # The unconfirmed replacement tariff must not reprice the already
+    # denominated days or invent a new denomination.
+    assert await store.fetch(conn, "2026-11-01", "2026-12-31") == rows
+    assert again["controllers"]["automation.trim"]["total"]["cost_delta"] == trim["total"]["cost_delta"]
     diag = await st.diagnostics(c)
     assert diag["ledger"]["rows"] == len(rows)
 

@@ -141,11 +141,11 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     const assert = (ok, caseName) => { if (!ok) throw Error(caseName); };
     const period = (cost, days = 1) => ({cost, days, kwh:23});
     const partial = {...period(9.20), days_partial:1};
-    function mount(state, tariff, {keepLedger = false, unit, currency = "EUR"} = {}) {
+    function mount(state, tariff, {keepLedger = false, unit, currency = "EUR", sourceCurrency = "EUR"} = {}) {
       const base = structuredClone(D.base);
       const measured = base.states[D.cost];
       measured.state = state;
-      measured.attributes.tariff = tariff;
+      measured.attributes.tariff = {...tariff, currency:sourceCurrency, currency_status:"confirmed"};
       if (unit) measured.attributes.unit_of_measurement = unit;
       for (const [id, row] of Object.entries(base.entities)) {
         if ((!keepLedger && row.translation_key === "savings") || row.translation_key === "solar") delete base.states[id];
@@ -169,6 +169,14 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       && a.q("#root").textContent.includes("partial cost coverage"), "period not lifetime");
     a.select("year");
     assert(a.measured().includes("Measured · Year") && a.measured().includes("€9.20"), "valid year");
+    const mixed = mount("unknown", {periods:{month:{...partial,days_unpriced_currency:2}}});
+    assert(mixed.today?.textContent.includes("€9.20") && mixed.today.textContent.includes("2 days excluded"),
+      "mixed denomination subset is labelled on Today");
+    assert(mixed.q("#root").textContent.includes("2 days excluded"), "Savings explains excluded days");
+    const noProof = mount("unknown", {periods:{month:{cost:null,days:0,days_unpriced_currency:3}}});
+    assert(noProof.today?.textContent.includes("3 days excluded") && !noProof.today.textContent.includes("€0.00"),
+      "all unsupported days are explained, not zero");
+    assert(noProof.button && noProof.q("#root").textContent.includes("3 days excluded"), "Savings shows reason without amount");
 
     const b = mount("42.00", {yesterday:null, periods:{month:partial}});
     assert(b.today?.textContent.includes("€9.20") && !b.today.textContent.includes("€42.00") && !b.bars,
@@ -189,7 +197,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert(!e.today && !e.measured(), "all costs unavailable");
     const f = mount("unknown", {periods:{month:partial}}, {unit:"EUR", currency:"GBP", keepLedger:true});
     assert(!f.today && !f.measured(), "mismatched explicit currency must not be relabeled");
-    const g = mount("unknown", {periods:{month:partial}}, {unit:"GBP", currency:"GBP"});
+    const g = mount("unknown", {periods:{month:partial}}, {unit:"GBP", currency:"GBP", sourceCurrency:"GBP"});
     assert(g.today?.textContent.includes("£9.20") && g.measured().includes("£9.20"), "matching source returns");
     const unmatchedFallback = mount("unknown", {periods:{month:partial}}, {unit:"GBP", currency:null, keepLedger:true});
     assert(!unmatchedFallback.today && !unmatchedFallback.measured(), "display fallback must not invent EUR provenance");
@@ -200,16 +208,19 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     live.el.hass = {...old, config:{...old.config, currency:"GBP"}};
     const initialCosts = live.measured();
     assert(!initialCosts.includes("£9.20"), "config change must not relabel old costs");
-    const updatedState = (unit, lastUpdated) => {
+    const updatedState = (unit, lastUpdated, tariff) => {
       const current = live.el.hass;
       const entity = current.states[D.cost];
       live.el.hass = {...current, states:{...current.states, [D.cost]:{...entity, last_updated:lastUpdated,
-        attributes:{...entity.attributes, unit_of_measurement:unit}}}};
+        attributes:{...entity.attributes, unit_of_measurement:unit, tariff:tariff || entity.attributes.tariff}}}};
     };
     updatedState("EUR", "2026-12-22T01:00:00+00:00");
     assert(!live.measured(), "a normal state redraw hides stale EUR meter periods");
     updatedState("GBP", "2026-12-22T01:00:01+00:00");
-    assert(live.measured().includes("£9.20"), "new matching measured source restores costs");
+    assert(!live.measured(), "reload changing only entity unit cannot re-denominate older EUR costs");
+    updatedState("GBP", "2026-12-22T01:00:02+00:00", {
+      currency:"GBP", currency_status:"confirmed", periods:{month:{...partial, cost:8.10}}});
+    assert(live.measured().includes("£8.10"), "new separately denominated measured source restores costs");
 
   }, D);
   assert.deepEqual(errors, []);

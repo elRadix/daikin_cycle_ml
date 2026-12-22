@@ -170,7 +170,8 @@ async def test_advice_list_in_the_control_tab(hass: HomeAssistant) -> None:
         assert 'data-act="bp-dismiss"' in html[lang] and f'data-adv="{aid}"' in html[lang]
     en = _text(html["en"])
     assert "Advice" in en and "Raise water +1 K" in en and "Comfort trim" in en
-    assert "best time now" in en and "saves 0.42 kWh · €0.11" in en and "confidence medium" in en
+    assert "best time now" in en and "saves 0.42 kWh" in en and "confidence medium" in en
+    assert "€0.11" not in en  # the real legacy advice has no denomination
     assert "room 0.8 K below target, outdoor 2 °C" in en and "Comfort: +0.4 K in 3 h" in en and "14 steady days" in en
     assert "Room start/stop: no advice now (room on target)" in en
     assert "This week: 2 advice, 1 followed, 0 dismissed · estimated savings 0.3 kWh" in en
@@ -182,6 +183,17 @@ async def test_advice_list_in_the_control_tab(hass: HomeAssistant) -> None:
     assert "Ignorer" in _text(html["fr"]) and "Ignora" in _text(html["it"])
     assert 'data-act="bp-dismiss"' not in html["user"] and "Raise water +1 K" in _text(html["user"])
     assert "Working…" in _text(html["busy"]) and "Not changed: boom" in _text(html["busy"])
+
+    # Synthetic UI proof is distinct from the unproven real legacy data.
+    proven = json.loads(json.dumps(st))
+    row = next(r for r in proven["attributes"]["advice"] if r["id"] == aid)
+    row["expected"]["currency"] = "EUR"
+    euro = _case("en", proven)
+    sterling = {**euro, "hass_config": {"currency": "GBP"}}
+    currencies = _run({"matched": euro, "mismatched": sterling})["cases"]
+    assert "€0.11" in _text(currencies["matched"]["html"]["control"])
+    mismatch = _text(currencies["mismatched"]["html"]["control"])
+    assert "saves 0.42 kWh" in mismatch and "£0.11" not in mismatch and "€0.11" not in mismatch
 
     # ---------- Dismiss: the service, an error, no entry ----------
     clicks = _node(CLICK, {"files": [str(FRONT / f) for f in ORDER], "case": cases["en"], "id": aid})

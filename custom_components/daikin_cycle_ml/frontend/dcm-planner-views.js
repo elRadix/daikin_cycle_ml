@@ -460,7 +460,7 @@
     const M = P.model, T = m.T.al, esc = M.esc, labels = labelsFor(m), uiText = SUMMARY[m.lang] || SUMMARY.en;
     const amount = (e) => {
       if (!e) return "";
-      const kwh = M.num(e.kwh), cost = M.num(e.cost);
+      const kwh = M.num(e.kwh), cost = M.currencyMatches(e, m.hass) ? M.num(e.cost) : null;
       return [kwh === null ? "" : M.fmt(kwh, 1, m.lang) + " kWh", cost === null ? "" : m.cash(cost)].filter(Boolean).join(" · ");
     };
     const v = m.adviceView;
@@ -501,7 +501,7 @@
           ? M.fill(label, { v: M.fmt(outcome[key], 1, m.lang) + " " + unit }) : "";
         const readings = [observed("err_after_k", T.roomError, "K"), observed("gain_k", T.outdoorGain, "K"),
           observed("export_kwh", T.solarExport, "kWh")].filter(Boolean);
-        if (typeof outcome.price_window === "number" && Number.isFinite(outcome.price_window)) {
+        if (M.currencyMatches(outcome, m.hass) && Number.isFinite(outcome.price_window)) {
           readings.push(M.fill(T.windowPrice, { v: m.cash(outcome.price_window) + "/kWh" }));
         }
         const parts = [result, expected ? M.fill(T.expected, { v: expected }) : "",
@@ -551,7 +551,7 @@
     const stale = !!m.today?.stale;
     if (!stale && hs !== null && Math.abs(hs) >= 0.005) modelled.push({ kind: "house", label: T.m_house, delta: hs });
     if (!stale && Math.abs(dhw) >= 0.005) modelled.push({ kind: "dhw", label: T.m_dhw, delta: dhw });
-    return { periods: PERIODS, sp, measured, modelled, stale, total: M.num(a.saving_cost) };
+    return { periods: PERIODS, sp, measured, modelled, stale, currencyExcluded: M.num(per?.days_unpriced_currency) || 0, total: M.num(a.saving_cost) };
   }
 
   function controllerLabel(m, key) {
@@ -587,6 +587,7 @@
       }
       if (ms.partial) h += `<div class="muted">${esc(M.fill(T.cost.partial_days, { n: ms.partial }))}</div>`;
     }
+    if (sv.currencyExcluded > 0) h += `<div class="muted">${esc(M.fill(T.cost.currency_excluded, { n: sv.currencyExcluded }))}</div>`;
     h += `</section><section class="sect"><div class="sh"><h4>${esc(S.modelled_head)}</h4><span class="bs">${esc(T.basis.modelled)}</span></div>`;
     h += sv.stale ? `<div class="note">${esc(S.stale_plan)}</div>` : sv.modelled.length ? sv.modelled.map(({kind, label, delta}) =>
       `<div class="note savings-opportunity${delta < 0 ? " more" : ""}"><strong>${esc(delta < 0 && kind === "house" ? S.keep_heat : label)}</strong>`

@@ -953,9 +953,14 @@ def _total(c: Any, key: str) -> float | None:
     return et.state(getattr(c, "energy_totals", None), key)
 
 
+def _published_hybrid(c: Any) -> dict[str, Any]:
+    from .hybrid_cost_tracker import published  # pylint: disable=import-outside-toplevel
+    return published(c)
+
+
 def _right_pct(c: Any) -> float | None:
-    """#644 PR 2: the month's right-source share in %."""
-    share = (((getattr(c, "hybrid_cost", None) or {}).get("periods") or {}).get("month") or {}).get("right_share")
+    """#644 PR 2: the month's right-source share in %, with proven comparable rates."""
+    share = (_published_hybrid(c)["periods"].get("month") or {}).get("right_share")
     return round(float(share) * 100, 1) if isinstance(share, (int, float)) else None
 
 
@@ -1036,6 +1041,14 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
         except Exception:
             _LOGGER.exception("Sensor %s value_fn failed", self._key)
             return None
+        if self._key in ("avoided_cost_total", "heat_cost_total"):
+            key = self._key.removesuffix("_total")
+            scope = (getattr(self.coordinator, "energy_totals", None) or {}).get("monetary_currency") or {}
+            # Recorder must never acquire a numeric state with a denomination
+            # assigned from new HA configuration at reload.
+            if (scope.get(key) != self._attr_native_unit_of_measurement
+                    or scope.get(key) != self.hass.config.currency):
+                return None
         if isinstance(value, float):
             return round(value, 2)
         return value
@@ -2432,8 +2445,7 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "state_class": SensorStateClass.MEASUREMENT,
         "unit": "%",
         "value_fn": lambda s, c: _right_pct(c),
-        "attr_fn": lambda s, c: {"now": getattr(c, "hybrid_cost_now", None),
-                                 **{k: v for k, v in (getattr(c, "hybrid_cost", None) or {}).items()}},
+        "attr_fn": lambda s, c: _published_hybrid(c),
     },
     {
         "key": "boiler_contribution_today_pct",

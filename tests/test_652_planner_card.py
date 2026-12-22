@@ -532,6 +532,8 @@ async def test_real_hot_water_advice_reaches_the_card(hass: HomeAssistant, monke
     a["house"] = {"ok": True, "target_c": 21.0}
     p["scheduled_reheat"] = {"start_ts": NOON + 3600, "as_of": NOON, "target_c": 50}
     a["price_kind"] = "fixed"
+    a["price_evidence"] = {"status": "confirmed", "currency": "EUR",
+        "verified_price_ts": [row["ts"] for row in a["price"]], "cost_status": "confirmed"}
     a["price"] = [dict(r, v=0.25, level=None) for r in a["price"]]
     today = _node({"fresh": {**base, "lang": "en", "clock": NOON + 60},
                    "stale": {**base, "lang": "en", "clock": NOON + 7200}})["cases"]

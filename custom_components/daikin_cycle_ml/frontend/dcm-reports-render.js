@@ -390,6 +390,8 @@
       if (Array.isArray(a.support_c)) t += ` (${f(a.support_c[0], 1)}–${f(a.support_c[1], 1)} °C)`;
       h += `<div class="note${a.action === "lower" || a.action === "raise" ? " warn" : ""}" data-hs="advice">${E(t)}</div>`;
     }
+    if (hs.currencyUnverified) h += `<div class="note" data-hs="currency">${E(S.currency_unverified)}</div>`;
+    if (hs.currencyExcluded > 0) h += `<div class="muted" data-hs="currency-days">${E(fill(S.currency_excluded, {n: hs.currencyExcluded}))}</div>`;
     if (!p || !p.days) return h + `<div class="muted" data-hs="wait">${E(S.wait)}</div>`;
     const kv = (label, a, b) => `<div class="kv"><span>${E(label)}</span><b>${E(a)}</b><small class="muted">${E(b)}</small></div>`;
     h += `<div class="note${p.lost > 0.5 ? " warn" : ""}" data-hs="period">${E(fill(S.head, { per: S.per[hs.ptype],

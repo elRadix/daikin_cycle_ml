@@ -34,7 +34,7 @@
       else if (id.startsWith("automation.") && s && s.attributes && s.attributes.id) edit[id] = "/config/automation/edit/" + encodeURIComponent(String(s.attributes.id));
     }
     const gain = (sv && sv.attributes && sv.attributes.controllers) || {};   /* #639 / #652: the ledger per blueprint */
-    return { state: st.state, a, names, edit, gain, cur: (hass && hass.config && hass.config.currency) || "EUR" };
+    return { state: st.state, a, names, edit, gain, cur: hass?.config?.currency || "EUR", confirmedCurrency: hass?.config?.currency };
   }
 
   /* the tab's dot: act -> bad, watch or a change by hand on a controlled setting -> watch */
@@ -102,6 +102,11 @@
 
   /* #639 PR3: what the blueprint gained since it started controlling (the
      control ledger); nothing in its first 48 h, positive = saved */
+  function currencyMatches(c, row) {
+    return /^[A-Z]{3}$/.test(row?.currency || "") && row.currency === c.confirmedCurrency
+      && (!row.currency_status || row.currency_status === "confirmed");
+  }
+
   function gainLine(c, auto, bp, t, f) {
     const G = t.gain, g = (c.gain || {})[auto], tot = g && g.total;
     let txt = null;
@@ -111,7 +116,7 @@
       const [y, mo, dd] = String(g.first_day).split("-").map(Number);
       const day = new Intl.DateTimeFormat(c.lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, mo - 1, dd, 12)));
       txt = f.fill(tot.kwh_delta >= 0 ? G.saved : G.lost, { d: day, k: Math.abs(tot.kwh_delta), n: tot.days_judged,
-        c: typeof tot.cost_delta === "number" ? " (" + cur.format(Math.abs(tot.cost_delta)) + ")" : "", conf: G.cl[tot.confidence] || tot.confidence });
+        c: Number.isFinite(tot.cost_delta) && currencyMatches(c, tot) ? " (" + cur.format(Math.abs(tot.cost_delta)) + ")" : "", conf: G.cl[tot.confidence] || tot.confidence });
     } else if (g) txt = G.none;
     return txt ? `<div class="muted" data-gain="${P.data.esc(auto)}">${P.data.esc(txt)}</div>` : "";
   }
@@ -124,7 +129,7 @@
     if (!list.length && !(sc && (sc.advice || sc.withdrawn))) return "";
     const cur = new Intl.NumberFormat(c.lang, { style: "currency", currency: c.cur, maximumFractionDigits: 2 });
     const money = (m) => (!m ? "" : [m.kwh !== undefined && m.kwh !== null ? f.fill("{v} kWh", { v: m.kwh }) : "",
-      m.cost !== undefined && m.cost !== null ? cur.format(m.cost) : ""].filter(Boolean).join(" · "));
+      Number.isFinite(m.cost) && currencyMatches(c, m) ? cur.format(m.cost) : ""].filter(Boolean).join(" · "));
     const items = list.map((r) => {
       const name = esc(c.names[r.automation] || r.automation);
       if (!live(r)) return `<li class="adv none" data-adv="${esc(r.id)}"><span class="muted">${name}: ${esc(f.fill(T.none, { why: r.reason_none || "" }))}</span></li>`;
@@ -151,8 +156,10 @@
         if (fixed) parts.push(f.fill(T.s_fixed, { u: fixed }));
         if (sc.unscorable - fixed > 0) parts.push(f.fill(T.s_unscored, { u: sc.unscorable - fixed }));
       }
-      if (sc.saved_kwh || sc.saved_cost) parts.push(f.fill(T.s_saved, { v: money({ kwh: sc.saved_kwh || null, cost: sc.saved_cost || null }) }));
-      if (sc.missed_kwh || sc.missed_cost) parts.push(f.fill(T.s_missed, { v: money({ kwh: sc.missed_kwh || null, cost: sc.missed_cost || null }) }));
+      const saved = money({kwh: sc.saved_kwh || null, cost: sc.saved_cost ?? null, currency: sc.currency, currency_status: sc.currency_status});
+      const missed = money({kwh: sc.missed_kwh || null, cost: sc.missed_cost ?? null, currency: sc.currency, currency_status: sc.currency_status});
+      if (saved) parts.push(f.fill(T.s_saved, { v: saved }));
+      if (missed) parts.push(f.fill(T.s_missed, { v: missed }));
       line = `<div class="advs" data-adv-score="1">${esc(T.week + ": " + parts.join(" · "))}</div>`;
     }
     const msg = ui.advMsg ? `<div class="note warn" role="status">${esc(ui.advMsg)}</div>` : "";

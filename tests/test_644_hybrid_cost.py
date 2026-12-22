@@ -204,10 +204,16 @@ async def test_no_heat_pump_meter(hass: HomeAssistant, monkeypatch: pytest.Monke
 
 async def test_sensor_state(hass: HomeAssistant) -> None:
     from custom_components.daikin_cycle_ml import sensor as s
-    c = SimpleNamespace(hybrid_cost={"periods": {"month": {"right_share": 0.8125}}, "since": "x"},
-                        hybrid_cost_now={"cheaper": "boiler"})
+    period = {"right_share": .8125, "days": 1, "currency": "EUR"}
+    c = SimpleNamespace(hass=SimpleNamespace(config=SimpleNamespace(currency="EUR")),
+                        hybrid_cost={"periods": {"month": period}, "published_periods": {"month": period}},
+                        hybrid_cost_now={"cheaper": "boiler", "currency": "EUR", "advice": {"currency": "EUR"}})
     d = next(x for x in s.SENSOR_DEFS if x["key"] == "heat_source_cost")
-    assert d["value_fn"](None, c) == 81.2 and d["attr_fn"](None, c)["now"] == {"cheaper": "boiler"}
+    assert d["value_fn"](None, c) == 81.2 and d["attr_fn"](None, c)["now"]["cheaper"] == "boiler"
+    c.hass.config.currency = "GBP"
+    assert d["value_fn"](None, c) is None and d["attr_fn"](None, c)["now"] is None
+    assert d["attr_fn"](None, c)["periods"]["month"]["days_unpriced_currency"] == 1
+    assert c.hybrid_cost_now["cheaper"] == "boiler" and c.hybrid_cost["periods"]["month"] == period
     assert d["value_fn"](None, SimpleNamespace()) is None
 
 

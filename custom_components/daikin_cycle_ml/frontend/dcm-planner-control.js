@@ -1558,7 +1558,8 @@
       const rows = cells.map(([field,unit], i) => {
         const values = ["baseline","actual"].map(side => pair[side+"_"+field] ?? pair[side]?.[field]);
         if (!values.every(Number.isFinite)) return "";
-        const show = v => unit ? v.toLocaleString(m.lang,{maximumFractionDigits:3})+" "+unit : cash(v);
+        const show = v => unit ? v.toLocaleString(m.lang,{maximumFractionDigits:3})+" "+unit
+          : P.model.currencyMatches(pair, m.hass) ? cash(v) : "—";
         return '<tr><th scope="row" style="text-align:left">'+meter[i+3]+'</th>'
           + values.map(v=>"<td>"+esc(show(v))+"</td>").join("")+"</tr>";
       });
