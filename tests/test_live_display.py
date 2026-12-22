@@ -116,7 +116,8 @@ async def test_tank_limit_after_restart(hass):
     prof = {"ready": True, "weekdays": {"monday": {"slots": [
         {"slot": 42, "time": "21:00", "p": 1, "kwh_draw": 8.5},
     ]}}}
-    result = advise(prof, litres=230, setpoint_c=53, loss={}, reheats={},
+    # A regular reheat makes this a capacity check, not a missing-schedule check.
+    result = advise(prof, litres=230, setpoint_c=53, loss={}, reheats={"daily": [11 * 3600]},
                     last_reheat_s=None, cop=None, cop_per_k=.025, price=None)
     assert result["reason"] == "capacity_unknown" and result["advice"] is None
     usage = DhwUsage(hass, SimpleNamespace())
