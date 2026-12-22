@@ -446,7 +446,7 @@ handling, not these sensors.
 | `compressor_running` | running | The compressor runs |
 | `heating_active` | heat | Heating |
 | `cooling_active` | cold | Cooling |
-| `dhw_active` | | Hot water |
+| `dhw_active` | | Hot water: the I/U operation mode reads DHW while the compressor or backup heater runs. Not while the 3-way valve reports the space circuit with no water flow: the indoor unit uses "DHW" as its idle label while a heating run ramps down (#1482) |
 | `defrost_active` | running | Defrosting |
 | `buh_active` | heat | Backup heater on (attribute `step`: 0, 1, 2) |
 | `pendulum_hourly` | problem | Cycles per hour at or above the threshold |
