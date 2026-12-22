@@ -199,6 +199,10 @@ async def test_route_checklist_does_not_invent_authority_or_offer_imported_alter
     assert options[0]["reason"]
     assert route_options(hass, s.entry, s.cycle, replace(copy, instance="automation.old"),
                          "scope", s.coordinator, set(), pinned=False) == []
+    # A missing or unrecognized tank strategy must not inherit boost or schedule alternatives.
+    assert native_routes.alternate_choices(item(s, HOT)) == ()
+    assert native_routes.alternate_choices(item(s, HOT, strategy="unknown")) == ()
+    assert native_routes.alternate_choices(item(s, HOT, strategy="move", backend="p1p2")) == ()
     assert native_routes.alternate_choices(item(s, HOT, strategy="move")) == (("onecta", "hot_water_schedule", "schedule"),)
     assert native_routes.alternate_choices(item(s, HOT, strategy="extra", method="target")) == (
         ("p1p2", "hot_water_target", "target"), ("espaltherma_v2", "hot_water_target", "target"),)
