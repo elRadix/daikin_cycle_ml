@@ -311,3 +311,65 @@ def test_legacy_paired_energy_without_meter_only_ledger():
     c._tick_energy(ROLES, AT.timestamp() + 30, "heating", 1000, 4)
     assert c._ensure_energy_acc()["heating"]["el"] == pytest.approx(1/120)
     assert c.unpaired_energy_snapshot == {}
+
+@pytest.mark.parametrize("recorded_zone,valid", [
+    ("UTC",True), ("Etc/UTC",True), ("Etc/GMT",True),
+    ("Europe/Brussels",False), ("Bad/Zone",False), (None,False),
+])
+def test_exact_civil_bound_alias_keeps_original_provenance(recorded_zone,valid):
+    l=ledger()
+    l.observe(point(0),False); l.observe(point(30),True)
+    payload={**l.payload,"zone":recorded_zone}
+    result=payload_for_day(payload, DAY, "Etc/UTC")
+    assert (result is not None)==valid
+    if valid:
+        assert result==payload and result["zone"]==recorded_zone
+
+
+async def test_same_civil_scope_alias_and_real_shift_do_not_relabel(tmp_path,freezer):
+    freezer.move_to(AT)
+    db=await _mk_db(tmp_path)
+    try:
+        c=_coord(db); c.hass=SimpleNamespace(config=SimpleNamespace(time_zone="UTC"))
+        c.power_sensor=POWER
+        await c._prepare_unpaired(AT.timestamp())
+        c._unpaired_ledger.observe(point(0),False); c._unpaired_ledger.observe(point(30),True)
+        await c._persist_unpaired()
+        expected=c.unpaired_energy_snapshot
+        original=await db.async_get_model_state("unpaired_energy_acc."+DAY)
+        assert expected["heating"]["el"]==pytest.approx(1/120)
+        c.hass.config.time_zone="Etc/UTC"
+        assert c.unpaired_energy_snapshot==expected
+        l=c._unpaired_ledger
+        await c._prepare_unpaired(AT.timestamp()+31)
+        assert c._unpaired_ledger is l
+        c._unpaired_ledger.observe(point(60),True)
+        await c._persist_unpaired()
+        assert c.unpaired_energy_snapshot["heating"]["el"]==pytest.approx(1/60)
+        saved=await db.async_get_model_state("unpaired_energy_acc."+DAY)
+        assert saved["zone"]==original["zone"]=="UTC"
+        # Reload under the equivalent alias uses the original committed data.
+        fresh=_coord(db); fresh.hass=c.hass; fresh.power_sensor=POWER
+        await fresh._prepare_unpaired(AT.timestamp()+61)
+        assert fresh.unpaired_energy_snapshot==c.unpaired_energy_snapshot
+        fresh.hass.config.time_zone="Europe/Brussels"
+        assert fresh.unpaired_energy_snapshot=={}
+        await fresh._prepare_unpaired(AT.timestamp()+62)
+        assert fresh._unpaired_ledger is None
+        assert await db.async_get_model_state("unpaired_energy_acc."+DAY)==saved
+        # Switching back restores the original amount, not a new sample.
+        fresh.hass.config.time_zone="UTC"
+        await fresh._prepare_unpaired(AT.timestamp()+63)
+        assert fresh.unpaired_energy_snapshot["heating"]["el"]==pytest.approx(1/60)
+        fresh._unpaired_ledger.observe(point(90),True)
+        assert fresh._unpaired_ledger.payload==saved
+        # Actual next midnight starts a new day, while the old row survives.
+        midnight=AT.replace(hour=0)+timedelta(days=1)
+        freezer.move_to(midnight)
+        assert fresh.unpaired_energy_snapshot=={}
+        await fresh._prepare_unpaired(midnight.timestamp())
+        assert fresh._unpaired_ledger.day=="2026-12-23"
+        assert fresh.unpaired_energy_snapshot=={}
+        assert await db.async_get_model_state("unpaired_energy_acc."+DAY)==saved
+    finally:
+        await db.async_close()

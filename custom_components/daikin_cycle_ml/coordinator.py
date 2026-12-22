@@ -5241,7 +5241,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if ledger is None:
             return {}
         day = _forecast_day(getattr(self, "hass", None), time.time())
-        if (ledger.start, ledger.end, ledger.zone) != (day.today, day.tomorrow, day.zone_key):
+        if (ledger.day, ledger.start, ledger.end) != (day.local.date().isoformat(), day.today, day.tomorrow):
             return {}
         return {mode: dict(values) for mode, values in (ledger.committed or {}).get("modes", {}).items()}
 
@@ -5255,12 +5255,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         day = _forecast_day(self.hass, now)
         existing = self._unpaired_ledger
-        if existing and (existing.start, existing.end, existing.zone) == (day.today, day.tomorrow, day.zone_key):
+        key = day.local.date().isoformat()
+        if existing and (existing.day, existing.start, existing.end) == (key, day.today, day.tomorrow):
             return
         if existing is not None:
             await self._persist_unpaired()
         self._unpaired_ledger = None
-        key = day.local.date().isoformat()
         try:
             raw = await self.db.async_get_model_state("unpaired_energy_acc." + key)
         except Exception:

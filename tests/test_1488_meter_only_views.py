@@ -10,9 +10,9 @@ from custom_components.daikin_cycle_ml.engine import period_reports as pr
 def test_sensor_observed_correction_keeps_paired_attributes():
     c = SimpleNamespace(energy_snapshot={"heating": {"el": 1.0, "th": 4.0}},
                         unpaired_energy_snapshot={"heating": {"el": 0.5, "duration_s": 1800.0}})
-    assert sensor._value_energy_kwh("heating", "el")(None, c) == 1.5
+    assert sensor._value_energy_kwh("heating", "el")(None, c) == 1.0
     assert sensor._value_energy_kwh("heating", "th")(None, c) == 4.0
-    assert sensor._value_energy_total_kwh("el")(None, c) == 1.5
+    assert sensor._value_energy_total_kwh("el")(None, c) == 1.0
     assert sensor._value_energy_total_kwh("th")(None, c) == 4.0
     a = sensor._attrs_energy_snapshot(None, c)
     assert a["heating_el_kwh"] == a["total_el_kwh"] == 1
@@ -152,7 +152,7 @@ def test_meter_only_cards_mounted_chromium():
 
     if not _playwright():
         pytest.skip("playwright (node) not installed")
-    case = _set(_case(), "electrical_energy_total_today", "1.5",
+    case = _set(_case(), "electrical_energy_total_today", "1.0",
                 total_el_kwh=1.0, total_th_kwh=4.0, total_observed_el_kwh=1.5,
                 total_unpaired_el_kwh=.5, total_unpaired_duration_s=1800,
                 heating_el_kwh=1.0, heating_th_kwh=4.0,

@@ -78,8 +78,11 @@ Energy dashboard reads them directly.
 
 For a verified, unassisted space-heating interval with fresh, independently
 reported electrical meter data but rejected legacy heat/COP accounting,
-the electrical states can include additional recorded electricity once the
-new observation is committed. This initial scope is limited to the supported
+the electrical attributes and cards can show additional recorded electricity
+once the new observation is committed. The numeric total-increasing states
+used by Recorder and the Energy dashboard remain unchanged: withdrawing
+a supplemental total after a calendar change must not be interpreted by
+Recorder as a meter reset. This initial scope is limited to the supported
 composite telemetry route; separate-meter, hybrid, backup-heater, unknown-mode,
 and unverifiable intervals are not reconstructed. New attributes
 `heating_unpaired_el_kwh`, `heating_unpaired_duration_s` and

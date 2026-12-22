@@ -1491,21 +1491,15 @@ def _buh_energy_kwh_est(
 _ENERGY_MODES = ("heating", "dhw", "cooling")
 
 
-def _observed_meter_correction(c: DaikinCycleMLCoordinator, mode: str) -> float:
-    snapshot = getattr(c, "unpaired_energy_snapshot", None)
-    if not isinstance(snapshot, dict):
-        return 0.0
-    return float((snapshot.get(mode) or {}).get("el", 0.0))
-
-
 def _value_energy_kwh(
     mode: str, kind: str
 ) -> Callable[[DataSnapshot, DaikinCycleMLCoordinator], float]:
     def _fn(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> float:
         snap = c.energy_snapshot or {}
         mode_data = snap.get(mode) or {}
-        extra = _observed_meter_correction(c, mode) if kind == "el" else 0.0
-        return round(float(mode_data.get(kind, 0.0)) + extra, 3)
+        # Keep Recorder's established monotonic series separate from the
+        # additional day-scoped observations exposed in attributes.
+        return round(float(mode_data.get(kind, 0.0)), 3)
     return _fn
 
 
@@ -1517,7 +1511,6 @@ def _value_energy_total_kwh(
         return round(
             sum(
                 float((snap.get(m) or {}).get(kind, 0.0))
-                + (_observed_meter_correction(c, m) if kind == "el" else 0.0)
                 for m in _ENERGY_MODES
             ),
             3,

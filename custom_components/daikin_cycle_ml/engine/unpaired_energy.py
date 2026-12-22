@@ -17,7 +17,17 @@ def payload_for_day(value: Any, day: str, zone: str) -> dict[str, Any] | None:
         if local.date().isoformat() != day:
             return None
         start, end = local.timestamp(), (local + timedelta(days=1)).timestamp()
-        if not isinstance(value, dict) or value.get("version") != 1 or value.get("day") != day or value.get("zone") != zone or value.get("start") != start or value.get("end") != end:
+        if not isinstance(value, dict) or value.get("version") != 1 or value.get("day") != day or value.get("start") != start or value.get("end") != end:
+            return None
+        # The date and exact UTC boundaries, not the spelling of an IANA
+        # zone, identify a civil day. Verify the persisted zone independently
+        # and preserve it in the returned payload for atomic CAS. Equivalent
+        # aliases can read the original checkpoint without relabeling it.
+        recorded_zone = value.get("zone")
+        if not isinstance(recorded_zone, str):
+            return None
+        recorded = datetime.fromisoformat(day).replace(tzinfo=ZoneInfo(recorded_zone))
+        if (recorded.timestamp(), (recorded + timedelta(days=1)).timestamp()) != (start, end):
             return None
         through = value["through"]
         modes = value["modes"]
