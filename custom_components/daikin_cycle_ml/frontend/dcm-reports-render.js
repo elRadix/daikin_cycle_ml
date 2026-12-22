@@ -85,6 +85,8 @@
   function hist(m, key) { return m.history.map((x) => x[key]); }
   function histLabels(m) { return m.history.map((x) => shortLabel(m, x.key)); }
   function dayLabels(m) { return m.days.map((d) => P.charts.dayLabel(d.day, m.ptype, m.lang)); }
+  function daySlots(m) { return m.days.map((d) => d.day); }
+  function hourSlots(m) { return m.hours.map((h) => h.ts); }
   function hourLabels(m) {
     const labels = m.hours.map((h) => {
       if (!h.local_time) return String(h.hour).padStart(2, "0") + "h"; // Older report response.
@@ -149,13 +151,13 @@
     }
     if (m.ptype === "day") {
       h += `<h4>${E(T.per_hour)}</h4>` + (m.hours.length ? P.charts.chart({
-        title: T.run_chart, labels: hourLabels(m), f, decL: 0, unitL: T.min,
+        title: T.run_chart, labels: hourLabels(m), hourlyTs: hourSlots(m), f, decL: 0, unitL: T.min,
         bars: { values: m.hours.map((x) => x.run_min), name: T.run_chart, color: C().bar, dec: 0, unit: T.min },
         lines: [{ values: m.hours.map((x) => x.cop_mean), name: T.cop_chart, color: C().cop, right: true, dec: 2 }], unitR: "COP" })
         : `<div class="muted">${E(T.no_hours)}</div>`);
     } else if (m.days.length) {
       h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({
-        title: T.energy_chart, labels: dayLabels(m), f, avg: true, avgLabel: T.avg, decL: 0, unitL: T.kwh,
+        title: T.energy_chart, labels: dayLabels(m), civilDates: daySlots(m), f, avg: true, avgLabel: T.avg, decL: 0, unitL: T.kwh,
         bars: { values: m.days.map((d) => d.el_kwh), name: T.energy_chart, dec: 1, unit: T.kwh },
         lines: [{ values: m.days.map((d) => d.cop), name: T.cop_chart, color: C().cop, right: true, dec: 2 }], unitR: "COP" });
     }
@@ -174,19 +176,19 @@
     let h = `<div class="kvs">${kv("outdoor_mean", t.mean, "°C")}${kv("outdoor_min", t.min, "°C")}${kv("outdoor_max", t.max, "°C")}`
       + `${kv("lwt_mean", t.lwt, "°C")}${kv("return_mean", t.ret, "°C")}${kv("dt_mean", t.dt, "K")}${kv("flow_mean", t.flow, "l/min")}${kv("dd", t.dd, "")}</div>`;
     if (m.scheme) h += `<div class="muted">${E(P.model.fill(T.scheme, { s: m.scheme }))}</div>`;
-    const temp = (labels, rows, out, lo, hi, lwt, ret) => P.charts.chart({
-      title: T.temp_chart, labels, f, decL: 0, unitL: "°C",
+    const temp = (labels, rows, out, lo, hi, lwt, ret, slots = {}) => P.charts.chart({
+      title: T.temp_chart, labels, f, ...slots, decL: 0, unitL: "°C",
       band: { lo: rows.map(lo), hi: rows.map(hi), name: T.band },
       lines: [{ values: rows.map(out), name: T.m.outdoor_mean, color: C().out, dec: 1 },
         { values: rows.map(lwt), name: T.m.lwt_mean, color: C().lwt, dec: 1 },
         ...(ret ? [{ values: rows.map(ret), name: T.m.return_mean, color: C().ret, dec: 1, dash: true }] : [])] });
     if (m.ptype === "day") {
       h += `<h4>${E(T.per_hour)}</h4>` + (m.hours.length
-        ? temp(hourLabels(m), m.hours, (x) => x.outdoor_mean, (x) => x.outdoor_min, (x) => x.outdoor_max, (x) => x.lwt_mean, null)
+        ? temp(hourLabels(m), m.hours, (x) => x.outdoor_mean, (x) => x.outdoor_min, (x) => x.outdoor_max, (x) => x.lwt_mean, null, { hourlyTs: hourSlots(m) })
         : `<div class="muted">${E(T.no_hours)}</div>`);
     } else if (m.days.length) {
       h += `<h4>${E(T.per_day)}</h4>` + temp(dayLabels(m), m.days, (d) => (d.outdoor_mean !== undefined && d.outdoor_mean !== null ? d.outdoor_mean : d.outdoor_run_mean),
-        (d) => d.outdoor_min, (d) => d.outdoor_max, (d) => d.lwt_mean, (d) => d.return_mean);
+        (d) => d.outdoor_min, (d) => d.outdoor_max, (d) => d.lwt_mean, (d) => d.return_mean, { civilDates: daySlots(m) });
     } else if (m.history.length) {
       h += temp(histLabels(m), m.history, (x) => x.outdoor_mean, () => null, () => null, (x) => x.lwt_mean, null);
     }
@@ -201,11 +203,11 @@
       + `${kv("starts_per_h", der.starts_per_h, 2)}${kv("runtime_h", d.runtime_h, 1, T.h)}${kv("quality_mean", d.quality_mean, 0)}${kv("rps_mean", d.rps_mean, 0, "rps")}</div>`;
     if (m.ptype === "day") {
       if (m.hours.length) {
-        h += `<h4>${E(T.per_hour)}</h4>` + P.charts.chart({ title: T.run_chart, labels: hourLabels(m), f, decL: 0, unitL: T.min,
+        h += `<h4>${E(T.per_hour)}</h4>` + P.charts.chart({ title: T.run_chart, labels: hourLabels(m), hourlyTs: hourSlots(m), f, decL: 0, unitL: T.min,
           bars: { values: m.hours.map((x) => x.run_min), name: T.run_chart, color: C().run, dec: 0, unit: T.min } });
       }
     } else if (m.days.length) {
-      h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({ title: T.cycles_chart, labels: dayLabels(m), f, avg: true, avgLabel: T.avg, decL: 0,
+      h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({ title: T.cycles_chart, labels: dayLabels(m), civilDates: daySlots(m), f, avg: true, avgLabel: T.avg, decL: 0,
         bars: { values: m.days.map((x) => x.cycles), name: T.cycles_chart, dec: 0 },
         lines: [{ values: m.days.map(runMin), name: T.mean_run, color: C().run, right: true, dec: 0 }], unitR: T.min });
     }
@@ -233,9 +235,9 @@
       + `${d.buh_defrost_min ? kv("buh_defrost_min", d.buh_defrost_min, 0, T.min) : ""}${kv("buh_share_pct", der.buh_share_pct, 1, "%")}`
       + `${kv("defrost_count", d.defrost_count, 0)}${kv("defrost_min", d.defrost_min, 0, T.min)}${kv("ml_anomalies", d.ml_anomalies, 0)}${kv("alerts_total", der.alerts_total, 0)}</div>`;
     const rows = m.ptype === "day" ? [] : m.days, labels = m.ptype === "day" ? [] : dayLabels(m);
-    const src = rows.length > 1 ? { rows, labels, h: T.per_day } : m.history.length > 1 ? { rows: m.history, labels: histLabels(m), h: P.model.fill(T.history, { n: m.history.length }) } : null;
+    const src = rows.length > 1 ? { rows, labels, h: T.per_day, civilDates: daySlots(m) } : m.history.length > 1 ? { rows: m.history, labels: histLabels(m), h: P.model.fill(T.history, { n: m.history.length }) } : null;
     if (src) {
-      h += `<h4>${E(src.h)}</h4>` + P.charts.chart({ title: T.defrost_chart, labels: src.labels, f, decL: 0,
+      h += `<h4>${E(src.h)}</h4>` + P.charts.chart({ title: T.defrost_chart, labels: src.labels, civilDates: src.civilDates, f, decL: 0,
         bars: { values: src.rows.map((x) => x.defrost_count), name: T.defrost_chart, color: C().defrost, dec: 0 },
         lines: [{ values: src.rows.map((x) => x.buh_min), name: T.buh_chart, color: C().buh, right: true, dec: 0 }], unitR: T.min });
     }
@@ -300,12 +302,12 @@
     rows.forEach((x) => { if (x.reason) reasons[x.reason] = (reasons[x.reason] || 0) + 1; });
     if (m.ptype !== "day" && rows.some((x) => x.el_expected_kwh !== null && x.el_expected_kwh !== undefined)) {
       h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({
-        title: T.fc_chart, labels: dayLabels(m), f, decL: 0, unitL: T.kwh,
+        title: T.fc_chart, labels: dayLabels(m), civilDates: daySlots(m), f, decL: 0, unitL: T.kwh,
         bars: { values: rows.map((x) => (x.el_kwh === undefined ? null : x.el_kwh)), name: T.fc_el, dec: 1, unit: T.kwh },
         lines: [{ values: rows.map((x) => (x.el_expected_kwh === undefined ? null : x.el_expected_kwh)), name: T.fc_el_expected, color: C().cop, dec: 1 },
           { values: rows.map((x) => (x.forecast_el_kwh === undefined ? null : x.forecast_el_kwh)), name: T.fc_forecast, color: C().out, dec: 1, dash: true }] });
       if (rows.filter((x) => x.ua_day_w_k !== null && x.ua_day_w_k !== undefined).length > 1) {
-        h += P.charts.chart({ title: T.fc_ua_chart, labels: dayLabels(m), f, decL: 0, unitL: "W/K",
+        h += P.charts.chart({ title: T.fc_ua_chart, labels: dayLabels(m), civilDates: daySlots(m), f, decL: 0, unitL: "W/K",
           lines: [{ values: rows.map((x) => (x.ua_day_w_k === undefined ? null : x.ua_day_w_k)), name: T.m.ua_w_k, color: C().lwt, dec: 0 }] });
       }
     }
@@ -345,7 +347,7 @@
       let run = null;   /* the running total: empty before the first judged day, flat over skipped days */
       const per = sv.days.map((s) => (s && s.reason === null ? s.saved_kwh : null));
       const cum = per.map((v) => (v === null ? run : (run = Math.round(((run || 0) + v) * 10) / 10)));
-      h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({ title: S.chart, labels: dayLabels(m), f, decL: 1, unitL: T.kwh,
+      h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({ title: S.chart, labels: dayLabels(m), civilDates: daySlots(m), f, decL: 1, unitL: T.kwh,
         bars: { values: per, name: S.day_saved, dec: 1, unit: T.kwh },
         lines: [{ values: cum, name: S.cum, color: C().cop, dec: 1 }] });
       const by = judged.filter((x) => x.s.saved_pct !== null && x.s.saved_pct !== undefined).sort((x, y) => y.s.saved_pct - x.s.saved_pct);
@@ -417,7 +419,7 @@
       const days = m.days.map((x, i) => ({ day: x.day, b: so.days[i]?.coverage_complete === false ? null : so.days[i] }));
       if (m.ptype !== "day" && days.filter((x) => x.b).length > 1) {
         const val = (k) => days.map((x) => (x.b && x.b[k] !== undefined ? x.b[k] : null));
-        h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({ title: S.chart, labels: dayLabels(m), f, decL: 1, unitL: T.kwh,
+        h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({ title: S.chart, labels: dayLabels(m), civilDates: daySlots(m), f, decL: 1, unitL: T.kwh,
           bars: { values: val("green_kwh"), name: S.day_green, color: "#F9A825", dec: 1, unit: T.kwh },
           lines: [{ values: val("hp_kwh"), name: S.day_hp, color: C().hi, dec: 1 }] });
         const best = days.filter((x) => x.b && x.b.green_kwh > 0).sort((a, b) => b.b.green_kwh - a.b.green_kwh).slice(0, 3);

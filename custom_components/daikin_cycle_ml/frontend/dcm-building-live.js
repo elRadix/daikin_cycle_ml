@@ -42,6 +42,8 @@
       p_pv_none: "Der PV-Leistungssensor liefert derzeit keinen Wert.", p_pv_dark: "Die PV-Anlage liefert derzeit keinen Strom.",
       p_pv_off: "Die PV-Anlage liefert {pv} kW und die Wärmepumpe ist aus. Mit Heizung oder Warmwasserbereitung kannst du jetzt Solarenergie speichern.",
       p_pv: "Die PV-Anlage liefert {pv} kW, die Wärmepumpe benötigt {el} kW: Die Sonne kann bis zu {share} % davon decken. Andere Verbraucher im Haus bleiben unberücksichtigt.",
+      p_pv_input_none: "Die PV-Anlage liefert {pv} kW. Die Leistungsaufnahme der Wärmepumpe ist derzeit unbekannt.",
+      p_pv_input_zero: "Die PV-Anlage liefert {pv} kW. Für die Wärmepumpe werden {el} kW Leistungsaufnahme angezeigt.",
       p_pv_grid: "Geschätzter Netzbezug der Wärmepumpe: {g} kW.",
       today: "Heute",
       t_today: "Heute bisher: Verbrauch / Prognose",
@@ -79,6 +81,8 @@
       p_pv_none: "The solar power sensor has no value now.", p_pv_dark: "The panels give no power now.",
       p_pv_off: "The panels give {pv} kW and the heat pump is off: heating or making hot water now stores free solar heat.",
       p_pv: "The panels give {pv} kW, the heat pump uses {el} kW: the sun can cover up to {share} % of it. Other loads in the house are not counted.",
+      p_pv_input_none: "The panels give {pv} kW. The heat pump’s electrical draw is unavailable.",
+      p_pv_input_zero: "The panels give {pv} kW. The heat pump’s reported electrical draw is {el} kW.",
       p_pv_grid: "Estimated grid draw for the heat pump: {g} kW.",
       today: "Today",
       t_today: "Today so far: used / expected",
@@ -116,6 +120,8 @@
       p_pv_none: "De zonnesensor heeft nu geen waarde.", p_pv_dark: "De panelen leveren nu niets.",
       p_pv_off: "De panelen leveren {pv} kW en de warmtepomp staat uit: nu verwarmen of warm water maken slaat gratis zonnewarmte op.",
       p_pv: "De panelen leveren {pv} kW, de warmtepomp verbruikt {el} kW: de zon kan tot {share} % daarvan dekken. Ander verbruik in huis telt niet mee.",
+      p_pv_input_none: "De panelen leveren {pv} kW. Het stroomverbruik van de warmtepomp is nu onbekend.",
+      p_pv_input_zero: "De panelen leveren {pv} kW. Het gerapporteerde stroomverbruik van de warmtepomp is {el} kW.",
       p_pv_grid: "Geschatte netafname van de warmtepomp: {g} kW.",
       today: "Vandaag",
       t_today: "Vandaag tot nu: verbruikt / verwacht",
@@ -153,6 +159,8 @@
       p_pv_none: "Le capteur solaire n'a pas de valeur.", p_pv_dark: "Les panneaux ne produisent rien.",
       p_pv_off: "Les panneaux donnent {pv} kW et la pompe à chaleur est à l'arrêt : chauffer ou produire de l'eau chaude maintenant stocke de la chaleur solaire gratuite.",
       p_pv: "Les panneaux donnent {pv} kW, la pompe à chaleur consomme {el} kW : le soleil peut en couvrir jusqu'à {share} %. Les autres consommations ne sont pas comptées.",
+      p_pv_input_none: "Les panneaux donnent {pv} kW. La puissance électrique de la pompe à chaleur est indisponible.",
+      p_pv_input_zero: "Les panneaux donnent {pv} kW. La puissance électrique indiquée pour la pompe à chaleur est de {el} kW.",
       p_pv_grid: "Prélèvement réseau estimé pour la pompe à chaleur : {g} kW.",
       today: "Aujourd'hui",
       t_today: "Aujourd'hui : consommé / attendu",
@@ -190,6 +198,8 @@
       p_pv_none: "Il sensore solare non ha un valore ora.", p_pv_dark: "I pannelli non producono ora.",
       p_pv_off: "I pannelli danno {pv} kW e la pompa di calore è spenta: riscaldare o fare acqua calda ora accumula calore solare gratuito.",
       p_pv: "I pannelli danno {pv} kW, la pompa di calore usa {el} kW: il sole può coprirne fino al {share} %. Gli altri consumi della casa non sono contati.",
+      p_pv_input_none: "I pannelli danno {pv} kW. La potenza elettrica della pompa di calore non è disponibile.",
+      p_pv_input_zero: "I pannelli danno {pv} kW. La potenza elettrica indicata per la pompa di calore è di {el} kW.",
       p_pv_grid: "Prelievo stimato dalla rete per la pompa di calore: {g} kW.",
       today: "Oggi",
       t_today: "Oggi finora: consumata / attesa",
@@ -244,7 +254,15 @@
     let dt = num(tp.input_dt_k);
     if (!attrs.report_hold && dt === null && lwt !== null && ret !== null) dt = lwt - ret;
     let heat = b.heat;
-    if (heat === null) heat = thermalKw(livePower && livePower.state, attrs.unit_of_measurement);
+    const split = livePower?.state === "unavailable" ? null : attrs.split_power;
+    const atTime = Date.now() / 1000;
+    const total = split && Number.isFinite(split.total_until) && atTime <= split.total_until ? num(split.total_w) : null;
+    const cop = split && Number.isFinite(split.cop_until) && atTime <= split.cop_until ? num(split.cop) : null;
+    if (heat === null) {
+      heat = split && attrs.calculation_source === "power_cop"
+        ? (split.cop_scope === "paired_total" && total > 0 && cop > 0 ? total * cop / 1000 : null)
+        : thermalKw(livePower && livePower.state, attrs.unit_of_measurement);
+    }
     /* #547: today so far against expected, from the heat forecast sensor */
     const hf = st("heat_forecast"), fa = (hf && hf.attributes) || {};
     const today = hf && num(fa.expected_so_far_kwh) !== null ? {
@@ -273,7 +291,9 @@
       const raw = num(pvSt.state), u = String((pvSt.attributes || {}).unit_of_measurement || "W").toLowerCase();
       if (raw !== null) pv = Math.max(0, u === "kw" ? raw : u === "mw" ? raw * 1000 : raw / 1000);
     }
-    const el = run ? (num(tp.input_power_w) || 0) / 1000 : 0;
+    const watts = num(tp.input_power_w);
+    const el = split ? (total === null ? null : total / 1000)
+      : !run ? 0 : watts !== null && watts >= 0 ? watts / 1000 : null;
     const sunny = pv !== null && pv > 0.05;
     const sun = hass.states["sun.sun"];
     const night = cfg.night === "on" || (cfg.night !== "off" && !!sun && sun.state === "below_horizon");
@@ -465,6 +485,8 @@
         const estimatedGrid = L.grid === null ? "" : " " + F(t.p_pv_grid, { g: f(L.grid, 2) });
         if (!L.sunny) return t.p_pv_dark + estimatedGrid;
         if (!L.run) return F(t.p_pv_off, { pv: f(L.pv, 2) });
+        if (L.el === null) return F(t.p_pv_input_none, { pv: f(L.pv, 2) });
+        if (L.el === 0) return F(t.p_pv_input_zero, { pv: f(L.pv, 2), el: f(L.el, 2) });
         return F(t.p_pv, { pv: f(L.pv, 2), el: f(L.el, 2), share: f(L.share, 0) }) + estimatedGrid;
       }
       case "today": {

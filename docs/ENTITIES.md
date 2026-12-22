@@ -83,6 +83,8 @@ Energy dashboard reads them directly.
 | `thermal_power_live` | kW | Heat output now: flow × 4.18 × ΔT / 60, else power × COP. Attributes: the inputs (`input_power_w`, `input_cop`, `input_flow_lmin`, `input_dt_k`, `input_rps`, `calculation_source`) and live temperatures (`lwt_c`, `lwt_after_buh_c`, `return_c`, `outdoor_c`, `lw_setpoint_c`, `room_c`, `room_setpoint_c`, `refrigerant_liquid_c`); `lwt_tracking` (#623): the last hour of settled heating (`hold`, `gap_k`, `collected_min`, `rps`), read by the Performance card |
 | `electrical_power_estimated` | W | Electrical input now (diagnostic). `source`: `power_meter`, `espaltherma_v2_stats`, `inverter_estimated_v1` or `none`; see [Configuration](CONFIGURATION.md) for the priority |
 
+With separate main and backup power meters, the live total is unknown whenever either reading is missing, invalid, or expired. The `split_power` attributes require explicit power units and report two individually fresh readings (up to 120 seconds old), not a simultaneous measurement. The separate `buh_meter_w` diagnostic reports the backup meter on its own with its 300-second freshness window and accepts a legacy unitless watt reading. A separately configured, fresh COP can still be displayed on its own; it does not turn a missing total into heat. DCM does not divide by the main reading alone when the total is unknown. Cards check expiry when they redraw; an idle screen does not guarantee its own expiry redraw without Home Assistant updates. The raw `input_power_w` and `input_cop` attributes are unchanged for legacy consumers. The live presentation does not recalculate stored energy or COP.
+
 ### 2.4 COP
 
 | Key | Unit | Meaning |

@@ -21,6 +21,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Show a split-meter electrical total only when the main and backup readings are both fresh. Keep an independently measured COP separate from a missing total, and do not infer COP or solar coverage from the main meter alone (#1500).
+- Distinguish missing electrical input and COP from explicitly reported zero in the Building and COP & Energy cards (#1501).
+- Leave visible gaps in Reports charts when no hourly or daily observation was recorded, instead of joining the surrounding measurements (#1502).
 - Prevent optional split-meter hot-water Shadow learning from pairing samples across backup-heater draw, uncertain restart continuity, or a clock rewind (#1498).
 - Planner Tomorrow identifies saved outdoor forecasts in hourly details when the live weather feed is unavailable (#1495).
 - Show a configured backup-heater meter as unknown once its reports expire and leave meter gaps out of backup-only energy accounting (#1499).

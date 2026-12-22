@@ -128,9 +128,13 @@
   // revive retained attributes, compute COP or combine asynchronous readings.
   /* one sample of thermal_power_live (state + attributes) */
   function sampleOf(t, state, a, unit = a?.unit_of_measurement) {
+    const split = state === "unavailable" ? null : a?.split_power;
+    const power = split ? (Number.isFinite(split.total_until) && t <= split.total_until ? num(split.total_w) : null) : null;
+    const cop = split ? (Number.isFinite(split.cop_until) && t <= split.cop_until ? num(split.cop) : null) : null;
+    const heat = split && a?.calculation_source === "power_cop" ? (split.cop_scope === "paired_total" && power > 0 && cop > 0 ? power * cop / 1000 : null) : thermalKw(state, unit);
     a = a?.report_hold ? P.liveUI.displayInputs(state, a, t) : state === "unavailable" ? {} : (a || {});
     return {
-      t, kw: thermalKw(state, unit), power: num(a.input_power_w), cop: num(a.input_cop),
+      t, kw: heat, power: split ? power : num(a.input_power_w), cop: split ? cop : num(a.input_cop),
       flow: num(a.input_flow_lmin), dt: num(a.input_dt_k), dtSigned: num(a.input_dt_signed_k), rps: num(a.input_rps),
       lwt: num(a.lwt_c), ret: num(a.return_c), out: num(a.outdoor_c),
       sp: num(a.lw_setpoint_c), room: num(a.room_c), roomSp: num(a.room_setpoint_c),
@@ -471,7 +475,8 @@
         byMode: at("cop_mean_week").by_mode || {},
         p10: num(at("cop_mean_week").cop_p10), p90: num(at("cop_mean_week").cop_p90),
         spf: val("spf_season"), spfYtd: num(at("spf_season").spf_ytd), scop365: num(at("spf_season").scop_365d),
-        norm: val("cop_normalized_a7w35"), vsSheet: val("cop_vs_datasheet_pct"),
+        norm: tp?.attributes?.split_power && live.cop === null ? null : val("cop_normalized_a7w35"),
+        vsSheet: tp?.attributes?.split_power && live.cop === null ? null : val("cop_vs_datasheet_pct"),
         band: at("cop_vs_datasheet_pct").band || null,
         /* #569: the COP divides by ESPAltherma's estimate (no meter) */
         powerEst: at("cop_vs_datasheet_pct").power_estimated === true,

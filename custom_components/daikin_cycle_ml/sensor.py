@@ -381,11 +381,13 @@ def _value_thermal_power_live(
 def _attrs_thermal_power_live(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> dict[str, Any]:
+    meter = getattr(s, "split_power_display", None)
+    meter_wire = {"split_power": meter.payload()} if meter is not None else {}
     if getattr(s, "report_hold", None) in ("reports_out_of_window", "mixed_reports", "missing_reports", "missing_source"):
         return {"calculation_source": s.display_balance.get("source", "none"),
                 "report_hold": s.report_hold, "heat_arrival_sample": None,
                 "display_readings": s.display_readings,
-                "hydraulics_source_unavailable": True}
+                "hydraulics_source_unavailable": True, **meter_wire}
     power_w = s.power_w
     cop = s.cop
     flow_lmin = _flow_from_attrs(s.attrs)
@@ -411,6 +413,7 @@ def _attrs_thermal_power_live(
         "input_power_w": power_w if power_w is not None else getattr(s, "electrical_power_w", None),
         "input_power_source": "power_meter" if power_w is not None else getattr(s, "electrical_power_source", None),
         "input_cop": cop,
+        **meter_wire,
         "input_flow_lmin": flow_lmin,
         "input_dt_k": dt_k,
         "input_dt_signed_k": dt_signed_k,
@@ -1792,7 +1795,9 @@ def _attrs_daily_summary_recent(
 def _value_electrical_power_estimated(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> float | None:
-    """v1.14.0: electrical input estimate (raomin cascade)."""
+    """Electrical input estimate, or independently qualified split-meter total."""
+    if (meter := s.split_power_display) is not None:
+        return meter.total_w
     if getattr(s, "display_meter_w", None) is not None:
         return s.display_meter_w
     return getattr(s, "electrical_power_w", None)
@@ -1815,9 +1820,13 @@ def _attrs_electrical_power_estimated(
     phases = effective_supply_phases(opts, (getattr(getattr(c, "entry", None), "data", None) or {}).get("model"))
     buh1_kw = float(opts.get("buh_step1_kw", BUH_STEP1_KW_DEFAULT))
     buh2_kw = float(opts.get("buh_step2_kw", BUH_STEP2_KW_DEFAULT))
+    meter = getattr(s, "split_power_display", None)
+    source = "power_meter" if getattr(s, "display_meter_w", None) is not None else getattr(s, "electrical_power_source", "none")
+    if meter is not None:
+        source = "power_meter" if meter.total_w is not None else "none"
     return {
-        "source": "power_meter" if getattr(s, "display_meter_w", None) is not None
-        else getattr(s, "electrical_power_source", "none"),
+        "source": source,
+        **({"split_power": meter.payload()} if meter is not None else {}),
         "supply_phases": phases,
         "buh_step1_kw": buh1_kw,
         "buh_step2_kw": buh2_kw,

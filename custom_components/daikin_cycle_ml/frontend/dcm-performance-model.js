@@ -231,12 +231,17 @@
     const a = tp?.attributes?.report_hold
       ? displayInputs(tp.state, tp.attributes, now ?? Date.now() / 1000)
       : rawHeat !== null && tp.attributes ? tp.attributes : {};
+    const split = tp?.state === "unavailable" ? null : tp?.attributes?.split_power;
+    const atTime = now ?? Date.now() / 1000;
+    const power = split ? (Number.isFinite(split.total_until) && atTime <= split.total_until ? num(split.total_w) : null) : num(a.input_power_w);
+    const cop = split ? (Number.isFinite(split.cop_until) && atTime <= split.cop_until ? num(split.cop) : null) : num(a.input_cop);
+    const heat = split && a.calculation_source === "power_cop" ? (split.cop_scope === "paired_total" && power > 0 && cop > 0 ? power * cop / 1000 : null) : thermalKw(rawHeat, a.unit_of_measurement);
     const compressor = st("compressor_running");
     const compressorState = String(compressor && compressor.state).toLowerCase();
     const running = on(compressorState) ? true : ["off", "false", "0", "no"].includes(compressorState) ? false : null;
     const live = {
       reportedHeat: num(a.reported_heat_kw),
-      heat: thermalKw(rawHeat, a.unit_of_measurement), power: num(a.input_power_w), cop: num(a.input_cop), rps: num(a.input_rps),
+      heat, power, cop, rps: num(a.input_rps),
       lwt: num(a.lwt_c), outdoor: num(a.outdoor_c), target: num(a.lw_setpoint_c),
       running, defrost: isOn("defrost_active"), dhw: isOn("dhw_active"), buh: isOn("buh_active"),
     };

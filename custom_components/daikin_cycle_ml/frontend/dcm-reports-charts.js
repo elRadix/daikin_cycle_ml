@@ -51,7 +51,8 @@
 
   /* opts: { title, labels, bars: {values, name, color, dec}, lines: [{values,
      name, color, dec, right, dash}], band: {lo, hi, name}, hi: index, avg,
-     f: number formatter, unitL, unitR, hourlyTs: optional epoch seconds } */
+     f: number formatter, unitL, unitR, hourlyTs: optional epoch seconds,
+     civilDates: optional ISO dates for daily spacing independent of DST } */
   function chart(opts) {
     const E = P.model.esc, f = opts.f, labels = opts.labels || [];
     const n = labels.length;
@@ -64,10 +65,15 @@
     if (!aL && !aR) return "";
     const W = 340, H = 158, pl = 30, pr = aR ? 30 : 8, pt = 16, pb = 20;
     const decR = Math.max(0, ...lines.filter((l) => l.right).map((l) => (l.dec === undefined ? 1 : Math.min(1, l.dec))));
-    const hourly = Array.isArray(opts.hourlyTs) && opts.hourlyTs.length === n
-      && opts.hourlyTs.every((ts, i, tt) => Number.isFinite(ts) && (!i || ts > tt[i - 1])) ? opts.hourlyTs : null;
-    const slot = (i) => hourly ? (hourly[i] - hourly[0]) / 3600 : i;
-    const adjacent = (i) => !hourly || hourly[i] - hourly[i - 1] <= 3600;
+    const daily = Array.isArray(opts.civilDates);
+    const stepSecs = daily ? 86400 : 3600;
+    const times = daily ? opts.civilDates.map((date) =>
+      typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date + "T00:00:00Z") / 1000 : NaN)
+      : opts.hourlyTs;
+    const timed = Array.isArray(times) && times.length === n
+      && times.every((ts, i) => Number.isFinite(ts) && (!i || ts > times[i - 1])) ? times : null;
+    const slot = (i) => timed ? (timed[i] - timed[0]) / stepSecs : i;
+    const adjacent = (i) => !timed || timed[i] - timed[i - 1] <= stepSecs;
     const iw = W - pl - pr, ih = H - pt - pb, bw = iw / (slot(n - 1) + 1);
     const x = (i) => pl + bw * (slot(i) + 0.5);
     const yOf = (a, v) => pt + ih - ((v - a.lo) / (a.hi - a.lo)) * ih;

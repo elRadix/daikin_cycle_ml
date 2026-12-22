@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .model_metadata import effective_supply_phases
+from . import split_power_display as _split_power
 
 import asyncio
 import contextlib
@@ -337,6 +338,7 @@ class DataSnapshot:
     cop_sensor_report_ts: float = 0.0
     electrical_power_w: float | None = None
     electrical_power_source: str = "none"
+    split_power_display: _split_power.SplitPowerDisplay | None = None
     setpoint_oscillating: bool = False
     datasheet: dict[str, Any] | None = None
     datasheet_model: str | None = None
@@ -3150,7 +3152,25 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if snap.report_hold == "repeated_report":
             snap.display_balance = dict(self.thermal_battery or {})
         self._display_during_hold(snap, composite)
+        self._publish_split_power_display(snap)
         return snap
+
+    def _publish_split_power_display(self, snap: DataSnapshot, *, same_tick: bool = False) -> None:
+        backup = getattr(self, "buh_power_sensor", None)
+        if not isinstance(backup, str) or not backup:
+            return
+        primary = getattr(self, "power_sensor", None)
+        cop_entity = getattr(self, "cop_sensor_entity", None)
+        states = self.hass.states
+        snap.split_power_display = _split_power.observe(
+            now=snap.last_sample_ts,
+            primary=states.get(primary) if primary else None,
+            backup=states.get(backup),
+            external=states.get(cop_entity) if cop_entity and snap.cop_source == "cop_sensor" else None,
+            external_report=snap.cop_sensor_report_ts, cop=snap.cop, cop_source=snap.cop_source,
+            computed_watts=snap.electrical_power_w, computed_source=snap.electrical_power_source,
+            source_report=snap.last_success_ts, same_tick=same_tick,
+        )
 
     def _display_during_hold(self, snap: DataSnapshot, composite: _AutoSourceChoice | None) -> None:
         """Use independent instruments for display only, never integrate across a gap."""
@@ -3416,6 +3436,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if _cop_src == "cop_sensor" and self.cop_sensor_entity:
                 snap.cop_sensor_report_ts = latest_source_report(self.hass.states, (self.cop_sensor_entity,))
             snap.electrical_power_w, snap.electrical_power_source = self._compute_electrical_power(now, attrs)
+            self._publish_split_power_display(snap, same_tick=True)
             # Hybrid (EVLQ) fields — issue #218
             _compat_hybrid = build_compat_view(attrs)
             # #288: bivalent (HP + external boiler) opt-in via the source.

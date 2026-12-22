@@ -1,6 +1,6 @@
 # Changelog · Reports card (native)
 
-## [1.9.9] - Unreleased
+## [1.9.10] - Unreleased
 
 ### Added
 
@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- Leave visible gaps in Reports charts when no hourly or daily observation was recorded, instead of joining the surrounding measurements (#1502).
 - Show that Reports is waiting for Home Assistant during a disconnect and
   retry immediately on reconnect, without accepting earlier replies.
 
