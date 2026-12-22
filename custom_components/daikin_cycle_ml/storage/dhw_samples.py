@@ -11,8 +11,10 @@ from typing import Any
 
 import aiosqlite
 
-# Two retries only, retaining the original minute bucket and observation.
-SAMPLE_RETRY_DELAYS_S = (0.05, 0.15)
+# A rollup can hold the WAL writer for several seconds (#1457). Keep
+# individual waits short for cancellation. Eight 100 ms busy waits plus
+# 4.1 s of backoff stay within the shared connection's 5 s busy budget.
+SAMPLE_RETRY_DELAYS_S = (0.05, 0.15, 0.30, 0.60, 1.0, 1.0, 1.0)
 SAMPLE_BUSY_TIMEOUT_S = 0.1
 
 MIGRATION_MARKER = "data_migration_v36_completed"
