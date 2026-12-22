@@ -2,47 +2,47 @@
  "changes": {
   "1d": {
    "base": 41,
-   "delta": 0,
+   "delta": 1,
    "from": "2026-12-21",
-   "pct": 0.0,
+   "pct": 2.4,
    "to": "2026-12-22"
   },
   "30d": null,
   "365d": null,
   "7d": {
    "base": 40,
-   "delta": 1,
+   "delta": 2,
    "from": "2026-12-15",
-   "pct": 2.5,
+   "pct": 5.0,
    "to": "2026-12-22"
   },
   "90d": null,
   "all": {
    "base": 40,
-   "delta": 1,
+   "delta": 2,
    "from": "2026-12-15",
-   "pct": 2.5,
+   "pct": 5.0,
    "to": "2026-12-22"
   }
  },
  "ecosystem": {
   "cohort": {
    "airzoneclouddaikin": 16,
-   "daikin": 23,
+   "daikin": 24,
    "daikin_airbase_hotwater": 2,
-   "daikin_altherma": 227,
-   "daikin_br": 125,
+   "daikin_altherma": 228,
+   "daikin_br": 126,
    "daikin_control": 7,
-   "daikin_cycle_ml": 41,
+   "daikin_cycle_ml": 42,
    "daikin_d3net": 11,
    "daikin_ha_ekrhh_modbus": 104,
    "daikin_madoka": 60,
-   "daikin_onecta": 8609,
+   "daikin_onecta": 8617,
    "daikin_residential": 5,
-   "daikinone": 262,
+   "daikinone": 263,
    "godaikin": 81,
-   "ha_daikin_altherma4_modbus": 81,
-   "local_daikin": 70
+   "ha_daikin_altherma4_modbus": 82,
+   "local_daikin": 69
   },
   "date": "2026-12-22",
   "discovered": {},
@@ -57,7 +57,7 @@
  },
  "fragmentation": {
   "newest": "2.0.0-beta.4",
-  "top_share": 46.3,
+  "top_share": 57.1,
   "versions": 10
  },
  "github": {
@@ -75,12 +75,12 @@
   "forks_30d": null,
   "latest": {
    "assets": {},
-   "closed_issues": 498,
+   "closed_issues": 536,
    "contributors": 4,
    "date": "2026-12-22",
    "downloads": 0,
    "forks": 6,
-   "open_issues": 69,
+   "open_issues": 45,
    "releases": 142,
    "stars": 31
   },
@@ -90,18 +90,18 @@
  "kpi": {
   "date": "2026-12-22",
   "prerelease": 2,
-  "prerelease_pct": 4.9,
-  "stable": 39,
-  "stable_pct": 95.1,
-  "total": 41,
+  "prerelease_pct": 4.8,
+  "stable": 40,
+  "stable_pct": 95.2,
+  "total": 42,
   "unknown": 0,
   "versions": 10
  },
  "milestones": {
   "next": 50,
   "peak": {
-   "date": "2026-12-21",
-   "total": 41
+   "date": "2026-12-22",
+   "total": 42
   },
   "reached": {}
  },
@@ -109,7 +109,7 @@
   {
    "date": "2026-12-22",
    "month": "2026-12",
-   "total": 41
+   "total": 42
   }
  ],
  "release_uptake": [
@@ -1596,7 +1596,7 @@
     "25": null,
     "50": null
    },
-   "latest_count": 2,
+   "latest_count": 1,
    "prerelease": false,
    "published": "2026-12-07",
    "version": "1.40.1"
@@ -1680,7 +1680,7 @@
     "25": 2,
     "50": 2
    },
-   "latest_count": 2,
+   "latest_count": 3,
    "prerelease": false,
    "published": "2026-12-15",
    "version": "1.41.0"
@@ -1704,7 +1704,7 @@
     "25": 2,
     "50": 2
    },
-   "latest_count": 5,
+   "latest_count": 2,
    "prerelease": false,
    "published": "2026-12-17",
    "version": "1.41.1"
@@ -1764,7 +1764,7 @@
     "25": 2,
     "50": null
    },
-   "latest_count": 19,
+   "latest_count": 7,
    "prerelease": false,
    "published": "2026-12-19",
    "version": "1.42.0"
@@ -1797,10 +1797,10 @@
    "before_history": false,
    "days_to": {
     "10": 1,
-    "25": null,
-    "50": null
+    "25": 2,
+    "50": 2
    },
-   "latest_count": 8,
+   "latest_count": 24,
    "prerelease": false,
    "published": "2026-12-20",
    "version": "1.42.1"
@@ -1818,18 +1818,18 @@
    "version": "2.0.0-beta.11"
   }
  ],
- "rolling_mean_7d": 40.3,
+ "rolling_mean_7d": 40.5,
  "status": {
   "consecutive_failures": 0,
-  "ha_etag": "W/\"cc8a1853dbdb6bd64dff92456f2acb47-ssl\"",
-  "last_attempt_utc": "2026-12-22T12:51:16Z",
-  "last_success_utc": "2026-12-22T12:51:16Z",
+  "ha_etag": "W/\"8a154ff6ce4a794ddda4403355918eb3-ssl\"",
+  "last_attempt_utc": "2026-12-22T19:57:38Z",
+  "last_success_utc": "2026-12-22T19:57:38Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 2
+  "unchanged_runs": 0
  },
  "traffic": null,
  "unusual": [],
@@ -1841,9 +1841,9 @@
    "version": "2.0.0-beta.11"
   },
   "stable": {
-   "count": 8,
-   "denominator": 39,
-   "pct": 20.5,
+   "count": 24,
+   "denominator": 40,
+   "pct": 60.0,
    "version": "1.42.1"
   }
  }

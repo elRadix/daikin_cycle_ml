@@ -3,14 +3,14 @@
  "first_retrieved_utc": "2026-12-22T02:45:54Z",
  "github": {
   "assets": {},
-  "closed_issues": 498,
+  "closed_issues": 536,
   "contributors": {
    "bots": 0,
    "humans": 4
   },
   "errors": {},
   "forks": 6,
-  "open_issues": 69,
+  "open_issues": 45,
   "release_count": 142,
   "stars": 31,
   "status": "ok",
@@ -20,53 +20,53 @@
  "ha": {
   "cohort": {
    "airzoneclouddaikin": 16,
-   "daikin": 23,
+   "daikin": 24,
    "daikin_airbase_hotwater": 2,
-   "daikin_altherma": 227,
-   "daikin_br": 125,
+   "daikin_altherma": 228,
+   "daikin_br": 126,
    "daikin_control": 7,
-   "daikin_cycle_ml": 41,
+   "daikin_cycle_ml": 42,
    "daikin_d3net": 11,
    "daikin_ha_ekrhh_modbus": 104,
    "daikin_madoka": 60,
-   "daikin_onecta": 8609,
+   "daikin_onecta": 8617,
    "daikin_residential": 5,
-   "daikinone": 262,
+   "daikinone": 263,
    "godaikin": 81,
-   "ha_daikin_altherma4_modbus": 81,
-   "local_daikin": 70
+   "ha_daikin_altherma4_modbus": 82,
+   "local_daikin": 69
   },
   "cohort_missing": [
    "daikinskyport"
   ],
   "discovered": {},
   "domain": {
-   "total": 41,
+   "total": 42,
    "versions": {
     "1.38.0": 1,
-    "1.40.1": 2,
+    "1.40.1": 1,
     "1.40.2": 1,
     "1.40.4": 1,
-    "1.41.0": 2,
-    "1.41.1": 5,
-    "1.42.0": 19,
-    "1.42.1": 8,
+    "1.41.0": 3,
+    "1.41.1": 2,
+    "1.42.0": 7,
+    "1.42.1": 24,
     "2.0.0-beta.11": 1,
     "2.0.0-beta.4": 1
    }
   },
-  "domains_in_source": 7926,
+  "domains_in_source": 7933,
   "freshness": {
-   "age": "1180",
+   "age": "2230",
    "cache-control": "public,max-age=0,must-revalidate",
-   "date": "Tue, 22 Dec 2026 12:51:16 GMT",
-   "etag": "W/\"cc8a1853dbdb6bd64dff92456f2acb47-ssl\""
+   "date": "Tue, 22 Dec 2026 19:57:38 GMT",
+   "etag": "W/\"8a154ff6ce4a794ddda4403355918eb3-ssl\""
   },
   "source": "https://analytics.home-assistant.io/custom_integrations.json",
   "status": "ok"
  },
  "provenance": "automated",
- "retrieved_utc": "2026-12-22T12:51:16Z",
- "revisions": 2,
+ "retrieved_utc": "2026-12-22T19:57:38Z",
+ "revisions": 3,
  "schema": 1
 }
