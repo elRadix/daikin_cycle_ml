@@ -6862,6 +6862,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._last_mode_change_ts = now
             self._last_observed_mode = _new_mode
 
+    _dhw_meter_gap_cycle_start: float | None = None
+
     async def _maybe_collect_cop_sample(
         self, now: float, snap: DataSnapshot | None = None,
     ) -> None:
@@ -6888,6 +6890,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 )
         interval = COP_SAMPLE_INTERVAL_S
         if (now - self._last_cop_sample_ts) < interval:
+            if snap is not None:
+                await _mark_observed_dhw_meter_gap(self, now, snap)
             return
         # v1.19.9 #122/#127-Q3: settle window after mode transition.
         # Daikin compressor needs ~300s to reach steady-state after
@@ -6916,6 +6920,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "(age=%.0fs < %.0fs)",
                     _age, _settle_s,
                 )
+                if snap is not None:
+                    await _mark_observed_dhw_meter_gap(self, now, snap)
                 return
         data_obj = snap if snap is not None else getattr(self, "data", None)
         cop_attrs: dict[str, Any] = {}
@@ -9429,6 +9435,26 @@ def _cop_meter_report(coord: Any, now: float, watts: float | None) -> tuple[str,
         return None
     return (entity, stamp) if reported_watts == watts else None
 
+
+async def _mark_observed_dhw_meter_gap(coord: DaikinCycleMLCoordinator, now: float, snap: DataSnapshot) -> None:
+    """Keep a fresh confirmed BUH draw between ordinary COP samples."""
+    from .binary_sensor import SOURCE_STALE_FACTOR
+
+    start = snap.cycle_start_ts
+    backup = getattr(coord, "buh_power_sensor", None)
+    if (
+        snap.state != "running" or snap.mode != "dhw"
+        or not 0 < start <= now or start == getattr(coord, "_dhw_meter_gap_cycle_start", None)
+        or snap.last_success_ts <= 0
+        or not 0 <= now - snap.last_success_ts <= SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS
+        or not isinstance(backup, str) or not backup or not getattr(coord, "power_sensor", None)
+    ):
+        return
+    power = _cop_backup_w(coord, now, backup)
+    if power is not None and power > 0:
+        result = await coord.db.async_store_cop_sample({"ts": now, "dhw_meter_gap": True})
+        if result in ("stored", "queued"):
+            coord._dhw_meter_gap_cycle_start = start
 
 def _cop_scope_verified(coord: DaikinCycleMLCoordinator, now: float, snap: DataSnapshot | None) -> bool:
     """On split installs, require the stored COP to belong to the main input."""

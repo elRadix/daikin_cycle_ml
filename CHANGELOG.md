@@ -21,7 +21,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- Keep compressor-only readings out of paired COP evidence when a separately metered backup heater contributes power or cannot be verified off. Hot-water electricity comparisons do not interpolate across rejected meter observations (#1222).
+- Keep compressor-only readings out of paired COP evidence when a separately metered backup heater contributes power or cannot be verified off. Hot-water electricity comparisons do not interpolate across rejected samples or a directly metered backup-heater draw between samples (#1222).
 - DCM-computed backup-heater runtime no longer accrues from a raw request on a confirmed stopped water loop in a matched ETVX12S23EJ6V composite. Heater status, control safeguards and other layouts still use the raw source (#1476).
 - Reports retry immediately when Home Assistant reconnects instead of waiting up to 15 minutes. Replies from before the disconnect are ignored.
 - Recover missed daily reports at startup using the Home Assistant calendar, even before midnight on a host in another time zone.

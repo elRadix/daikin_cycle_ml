@@ -366,9 +366,16 @@ async def test_cop_split_meter_scope_in_real_sqlite(monkeypatch, case, expected)
         ("stale_backup", None), ("unknown_cop_with_input", None),
         ("unknown_cop_backup_off", 0.11), ("idle", 0.11),
         ("old_snapshot", 0.11), ("gap_write_failed", None),
+        ("between_samples", None), ("settling", None),
+        ("between_idle", 0.11), ("between_heating", 0.11), ("between_no_cycle", 0.11),
+        ("between_missing_backup", 0.11), ("between_missing_main", 0.11),
+        ("between_same_meter", 0.11), ("between_stale_backup", 0.11),
+        ("between_off", 0.11), ("between_stale_source", 0.11), ("between_future_source", 0.11),
+        ("between_source_uninitialized", 0.11), ("between_write_retry", None),
     ],
 )
 async def test_rejected_dhw_split_meter_observation_breaks_integration_after_reopen(tmp_path, case, expected) -> None:
+    from unittest.mock import patch
     from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator as C
     from custom_components.daikin_cycle_ml.const import ATTR_BUH_STEP1
     from custom_components.daikin_cycle_ml.storage import dhw_samples
@@ -402,19 +409,37 @@ async def test_rejected_dhw_split_meter_observation_breaks_integration_after_reo
         c._power_from_buh_meter = lambda: C._power_from_buh_meter(c)
         c._resolve_cop_sample_mode.return_value = "dhw"
         c._last_cop_sample_ts = T0
+        c._dhw_meter_gap_cycle_start = None
         s = c.data
         s.cop, s.cop_source = (None, "heat_unknown") if case.startswith("unknown_cop") else (2.75, "computed_power_meter")
-        backup_off = case == "unknown_cop_backup_off"
+        backup_off = case in ("unknown_cop_backup_off", "between_off")
         s.power_w, s.electrical_power_w, s.electrical_power_source = 900., (900. if backup_off else 1900.), "power_meter"
         s.attrs[ATTR_BUH_STEP1] = "OFF" if backup_off else "ON"
-        s.state = "idle" if case == "idle" else "running"
-        t = T0 + 300.
-        s.last_success_ts = t - 3600 if case == "old_snapshot" else t
+        s.state = "idle" if case in ("idle", "between_idle") else "running"
+        t = T0 + (150. if case.startswith("between_") else 300.)
+        if case.startswith("between_") or case == "settling":
+            s.cycle_start_ts = 0. if case == "between_no_cycle" else T0
+            s.mode = "heating" if case == "between_heating" else "dhw"
+            s.cop, s.cop_source = None, "heat_unknown"
+        if case == "settling":
+            c._last_mode_change_ts = T0 + 200.
+            c.options = {}
+        if case == "between_missing_main":
+            c.power_sensor = None
+        if case == "between_missing_backup":
+            c.buh_power_sensor = None
+        if case == "between_same_meter":
+            c.buh_power_sensor = c.power_sensor
+        s.last_success_ts = t - 3600 if case in ("old_snapshot", "between_stale_source") else t
+        if case == "between_future_source":
+            s.last_success_ts = t + 10.
+        if case == "between_source_uninitialized":
+            s.last_success_ts = 0.
 
         def state(entity):
             main = entity == c.power_sensor
             watts = "900" if main else "0" if backup_off else "1000"
-            when = t - 3600 if not main and case == "stale_backup" else t
+            when = t - 3600 if not main and case in ("stale_backup", "between_stale_backup") else t
             return State(entity, watts, {"unit_of_measurement": "W"},
                          last_reported=datetime.fromtimestamp(when, UTC))
 
@@ -422,7 +447,25 @@ async def test_rejected_dhw_split_meter_observation_breaks_integration_after_reo
         if case == "gap_write_failed":
             c.db = MagicMock()
             c.db.async_store_cop_sample = AsyncMock(return_value="failed")
+        if case == "between_write_retry":
+            with patch.object(db, "async_store_cop_sample", AsyncMock(return_value="failed")) as failed:
+                await C._maybe_collect_cop_sample(c, t, s)
+                failed.assert_awaited_once()
+                assert getattr(c, "_dhw_meter_gap_cycle_start", None) is None
         await C._maybe_collect_cop_sample(c, t, s)
+        if case in ("between_samples", "between_write_retry"):
+            assert c._last_cop_sample_ts == T0
+            # Repeated reports from the same cycle must not spam the ledger.
+            with patch.object(db, "async_store_cop_sample", wraps=db.async_store_cop_sample) as store:
+                await C._maybe_collect_cop_sample(c, t + 30.0, s)
+                store.assert_not_awaited()
+                # Replay another positive draw between the already persisted
+                # +330 and +630 endpoints: one gap still excludes the whole run.
+                c._last_cop_sample_ts = T0 + 330.
+                t = T0 + 480.
+                s.last_success_ts = t
+                await C._maybe_collect_cop_sample(c, t, s)
+                store.assert_not_awaited()
         if case == "gap_write_failed":
             assert c._last_cop_sample_ts == T0
             c.db.async_store_cop_sample.assert_awaited_once_with({"ts": t, "dhw_meter_gap": True})
@@ -434,6 +477,22 @@ async def test_rejected_dhw_split_meter_observation_breaks_integration_after_reo
         assert await dhw_samples.meter_change(db._require(), *boundary) == expected
     finally:
         await db.async_close()
+
+
+@pytest.mark.parametrize("settling", [False, True])
+async def test_cop_compatibility_skip_without_snapshot_does_not_store_gap(settling: bool) -> None:
+    from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator as C
+    from tests.test_218_evlq_hybrid import _cop_coord
+
+    c = _cop_coord("running", False)
+    c.options = {}
+    c._last_cop_sample_ts = T0 - 300. if settling else T0 - 30.
+    c._last_mode_change_ts = T0 - 100. if settling else 0.
+    c.db.async_store_cop_sample = AsyncMock()
+    c.db.async_insert_cop_sample = AsyncMock()
+    await C._maybe_collect_cop_sample(c, T0)
+    c.db.async_store_cop_sample.assert_not_awaited()
+    c.db.async_insert_cop_sample.assert_not_awaited()
 
 
 async def test_legacy_split_meter_sample_without_snapshot_is_not_cop_evidence() -> None:
