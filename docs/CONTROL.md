@@ -23,8 +23,8 @@ Neither mode issues native commands. Check your pump’s local schedule before u
 Keep the old automation disabled. Open **Planner & Control → Control**.
 Look at the installation status and the **Comfort trim** row. If the
 requested mode is **Act** and the effective mode is **Advise**, DCM can
-show advice but makes no Comfort Trim changes. An unknown owner means
-the card has insufficient evidence to identify the controller.
+show advice but makes no Comfort Trim changes. **No adapter selected** means
+the card has no confirmed route to show.
 
 1. **Which sensor should I choose?** Open **View settings → Connections to review**.
    The Onecta number sets the offset. It cannot verify itself. If no
@@ -69,7 +69,7 @@ does not determine permissions.
 
 ![Administrator reviewing the Onecta offset with no eligible sensor](images/control/guide/connections.png)
 
-**Show technical details by default** remembers the choice per user in
+**Show more info by default** remembers the choice per user in
 the current browser when local storage is available. You can reopen
 **Take a tour** from the footer. For support, use **Settings → Support
 summary**. Review the text and choose **Copy locally**. A null value means
@@ -143,8 +143,8 @@ flowchart TD
 
 Start in **Planner & Control → Control** as a Home Assistant administrator.
 The [function list](images/control/guide/en-functions.png) separates the
-requested mode from the effective mode. An unverified owner means the
-controller is unknown. Use **Technical details** or the advice counter
+requested mode from the effective mode. The adapter line indicates whether
+DCM has active control. Use **More info** or the advice counter
 to check the last decision and available evidence. Open **View settings**
 for the matching controls and feedback on this pump.
 Pick one function, check its limits and save **Ask** or **Automatic**. This only requests control.
@@ -190,12 +190,47 @@ authority for new adjustments. Stop, verify the return and qualify the new basis
 The reported budget is the device report snapshot at refresh. The backend
 rechecks freshness and available reserve before dispatch.
 
-**One owner per setting.** Comfort Trim normally reserves the installation. One
-combination can share it. On ESPAltherma v2, authorize native Smart Hot Water
-in Extra mode first, with separate RAM targets and independent feedback
-for tank and heating. Then enable Trim. Water requests take priority over new
-Trim changes. Wait for outstanding commands and returns to be confirmed.
-For other combinations stop Trim and verify any return before switching.
+### Choose adapters for heating and hot water
+
+Open **Planner → Control**, edit a native function and select **Adapter priority**.
+The default is **P1/P2 → Onecta → ESPAltherma v2**. With no P1/P2, DCM tries
+Onecta first. Comfort Trim, Solar Boost, price control and Smart Hot Water
+can each use a different order. Choose any permutation. A method you select
+still restricts the operation. Imported automations keep their exact bindings.
+
+The device line shows the selected adapter and whether control is active.
+For example, “Onecta · no active control” means an Onecta schedule or
+candidate is visible while the controller lacks authority to operate it.
+**More info** shows the decision and checks. Administrators can see the target
+and feedback in the function editor. Saving a preference never grants control.
+
+| Operation | Eligible routes and limits |
+|---|---|
+| Heating offset | P1/P2 or Onecta with matching independent deviation. A power limit cannot replace an offset. |
+| Comfort Trim | The offset routes above, or a separately verified temporary ESPAltherma v2 water target in fixed mode. No automatic conversion from a moving curve to an absolute setpoint. |
+| Smart Hot Water, Move or Learned timing | Only the matching Onecta schedule with independent schedule data. A boost cannot replace a schedule move. |
+| Smart Hot Water, Extra or Learned | A reviewed P1/P2 temporary tank target or boost, Onecta Performance, or a verified ESPAltherma v2 RAM target. Temperature adjustments need proof that they are temporary. |
+
+Use the integration options to review each connection on the same physical
+pump. A P1/P2 tank has its own discovery device and shares its bridge budget.
+DCM compares the climate target with the matching bus setpoint. For a mode
+boost it can compare an independent ESPAltherma Powerful DHW bit with the
+P1/P2 switch or Onecta mode. The bit cannot prove a setpoint, schedule or
+off state of the entire tank. Unavailable, ambiguous, stale or disagreeing
+feedback blocks the route. Signed independent reports are still required.
+
+Selection runs before enrollment. An enrolled or pending action retains
+its original adapter, target, report and restoration path through outages
+and restarts. Stop it and verify restoration before changing routes.
+An alternate needs its own qualification and consent.
+
+**One controller per setting.** To combine heating and hot water, qualify
+and enroll Smart Hot Water first. Then review Comfort Trim on a separate
+channel. A reviewed tank route can share the installation with a distinct
+heating target and feedback. Separate verified ESP RAM channels also work
+for Extra mode. Tank requests take priority. DCM serializes commands and
+waits for pending readbacks and returns. Older exclusive permissions remain
+exclusive until reviewed again.
 Curve Sync, Solar Boost and price control exclude each other even if they
 use different names for the same heating demand. Room control, mild-weather protection and Quiet Hours exclude each other. Two functions
 cannot own the same target. If several routes match, resolve the ambiguity

@@ -53,6 +53,9 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                 if (msg["feature"] == HOT and route and route.binding == permit["binding"]
                         and route.backend == "espaltherma_v2" and route.role == "target"):
                     permit.update(ram_target=route.targets[0], feedback=route.sensors[0])
+                if msg["feature"] == HOT and route and route.binding == permit["binding"] and route.reviewed:
+                    permit.update(tank_backend=route.backend, tank_role=route.role,
+                                  tank_target=route.targets[0], feedback=route.sensors[0])
                 msg = dict(msg, _grant=permit)
                 result = await runtime.preferences(msg)
                 if msg["feature"] != GUARD:

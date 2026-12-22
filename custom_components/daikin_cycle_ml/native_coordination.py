@@ -13,14 +13,15 @@ def coupled(left: str, right: str) -> bool:
 
 
 def water_pair(archive: dict[str, Any], controls: dict[str, Any]) -> str:
-    """Only independently bound ESP RAM channels may share a controller.
-
-    P1/P2 shares a write budget and Onecta may move a schedule. Neither is
-    an independent pair. Legacy permits without channel evidence stay exclusive.
-    """
+    """Serial turns only. Legacy permits without channel evidence stay exclusive."""
     owners = {key for key, data in archive.items() if key != GUARD and data.get("permit")}
     hot = archive.get(HOT) or {}
     permit = hot.get("permit") or {}
+    if (owners == {HOT} and not hot["original"] and permit.get("tank_target") and permit.get("feedback")
+            and (permit.get("tank_backend"), permit.get("tank_role")) in {
+                ("p1p2", "target"), ("p1p2", "switch"), ("onecta", "performance"),
+                ("onecta", "schedule"), ("espaltherma_v2", "target")}):
+        return str(permit["binding"])
     mapping = controls.get("espaltherma_v2") or {}
     heat, tank = mapping.get("lwt_target"), mapping.get("dhw_target")
     return str(permit["binding"]) if (
@@ -32,6 +33,9 @@ def water_pair(archive: dict[str, Any], controls: dict[str, Any]) -> str:
 
 def trim_available(runtime: Any, cycle: Any, data: dict[str, Any], sensor: str) -> bool:
     """Trim keeps its own target. A tank permit can coexist only on a distinct channel."""
+    if runtime.water_binding and getattr(runtime, "water_target", ""):
+        return bool(set(runtime.live.adapters) <= {HOT} and sensor
+                    and {data["target"], sensor}.isdisjoint({runtime.water_target, runtime.water_sensor}))
     mapping = cycle.attributes["controls"].get("espaltherma_v2") or {}
     return bool((not runtime.reserved and not runtime.live.adapters) or (
         runtime.water_binding and data["inputs"]["backend"] == "espaltherma_v2"

@@ -336,12 +336,12 @@
       // Native Ask: show the proposed change in plain words before it runs.
       // Nothing is sent without Approve; the exact service call stays under Details.
       const table = {
-        en: ["Proposed change", "Approve", "Decline", "Back to the original value", "Now", "New", "Answer before", "Technical details", "On", "Off"],
-        nl: ["Voorgestelde ingreep", "Goedkeuren", "Weigeren", "Terug naar de oorspronkelijke waarde", "Nu", "Nieuw", "Antwoord vóór", "Technische details", "Aan", "Uit"],
-        fr: ["Changement proposé", "Approuver", "Refuser", "Retour à la valeur d’origine", "Actuel", "Nouveau", "Répondre avant", "Détails techniques", "Marche", "Arrêt"],
-        it: ["Modifica proposta", "Approva", "Rifiuta", "Ritorno al valore originale", "Ora", "Nuovo", "Rispondi entro", "Dettagli tecnici", "Acceso", "Spento"]
+        en: ["Proposed change", "Approve", "Decline", "Back to the original value", "Now", "New", "Answer before", "More info", "On", "Off"],
+        nl: ["Voorgestelde ingreep", "Goedkeuren", "Weigeren", "Terug naar de oorspronkelijke waarde", "Nu", "Nieuw", "Antwoord vóór", "Meer info", "Aan", "Uit"],
+        fr: ["Changement proposé", "Approuver", "Refuser", "Retour à la valeur d’origine", "Actuel", "Nouveau", "Répondre avant", "Plus d’infos", "Marche", "Arrêt"],
+        it: ["Modifica proposta", "Approva", "Rifiuta", "Ritorno al valore originale", "Ora", "Nuovo", "Rispondi entro", "Altre informazioni", "Acceso", "Spento"]
       ,
-        de: ["Vorgeschlagene Änderung", "Genehmigen", "Ablehnen", "Rückkehr zum ursprünglichen Wert", "Jetzt", "Neu", "Antworten bis", "Technische Details", "Ein", "Aus"]
+        de: ["Vorgeschlagene Änderung", "Genehmigen", "Ablehnen", "Rückkehr zum ursprünglichen Wert", "Jetzt", "Neu", "Antworten bis", "Mehr Infos", "Ein", "Aus"]
       };
       const words = table[language] || table.en;
       const make = (tag, text, css, parent = box) => {
@@ -523,10 +523,17 @@
         status.className = "pf-toolbar";
         add(status, "small", text[20] + " · " + (modeName(row.effective)));
         add(status, "small", row.source === "imported" ? text[4] : row.eligibility === "verified_settings" ? text[24] : text[23]);
-        if (isTrim && this.view.ownership) {
-          const owner = this.view.ownership;
-          add(card, "span", name(trim) + " · " + (owner === "unclaimed" ? w[12] : display(owner)));
-        }
+        const devices = {en:["Device","No device selected"],nl:["Apparaat","Geen apparaat geselecteerd"],
+          fr:["Appareil","Aucun appareil sélectionné"],it:["Dispositivo","Nessun dispositivo selezionato"],
+          de:["Gerät","Kein Gerät ausgewählt"]};
+        const [deviceLabel,missingDevice] = devices[language] || devices.en;
+        const selected = row.device || row.function;
+        const scheduledTank = feature === "smart_hot_water" && ["move","learned_timing"].includes(row.values?.strategy);
+        const adapterName = {p1p2:"P1/P2",onecta:"Onecta",espaltherma_v2:"ESPAltherma v2",ha:"Home Assistant"}[selected?.backend || (scheduledTank ? "onecta" : "")];
+        const targets = (selected?.targets || []).map(id => this.friendly(id));
+        if (row.source !== "imported")
+          add(card,"strong",deviceLabel+" · "+(adapterName ?
+            adapterName+" · "+(targets.join(", ") || missingDevice) : missingDevice)).dataset.controlDevice = feature;
         if (row.eligibility && !row.reason)
           add(card, "span", row.eligibility === "verified_settings" ? w[10] : w[11]);
         if (row.reason) add(card, "span", display(row.reason));
@@ -540,7 +547,6 @@
           const note = add(card,"div");
           note.dataset.functionGuide = feature;
           if (!isTrim) {
-            add(note,"strong",row.enrolled && ["act","ask"].includes(row.effective) ? tips.owner : tips.unknown);
             if (l) add(note,"div",l[10]+" "+modeName(row.mode)+" · "+text[20]+" "+modeName(row.effective));
           }
           add(note,"div",tips.hint);
@@ -571,18 +577,21 @@
           add(links,"p",guide.caution);
           const ops = {
             "p1p2-heating_offset":["P1/P2",guide.offset], "onecta-heating_offset":["Onecta",guide.offset],
+            "p1p2-hot_water_boost":["P1/P2",guide.water+" · Boost"],
+            "p1p2-hot_water_target":["P1/P2",guide.water+" · °C"],
+            "onecta-hot_water_schedule":["Onecta",guide.schedule],
             "onecta-hot_water_boost":["Onecta",guide.water], "espaltherma_v2-heating_target":["ESPAltherma v2",guide.heat],
             "espaltherma_v2-hot_water_target":["ESPAltherma v2",guide.water]
           };
           const boost = feature === "solar_boost" || feature === "cheap_hours_preheat";
           const curve = feature === "p1p2_curve_sync";
           const hot = feature === "smart_hot_water";
-          const move = hot && row.values?.strategy === "move";
+          const move = hot && ["move","learned_timing"].includes(row.values?.strategy);
           let count = 0;
           for (const [key,[adapter,operation]] of Object.entries(ops)) {
             // A RAM target and an offset are different operations. Only
             // Comfort Trim can use a separate ESPAltherma heating target.
-            if (key.includes("hot_water") ? !hot || move
+            if (key.includes("hot_water") ? !hot || move !== key.endsWith("_schedule")
                 : key.endsWith("heating_target") ? !isTrim : !isTrim && !boost) continue;
             for (const candidate of this.view.connections[key] || []) {
               count++;
@@ -711,7 +720,9 @@
             || (["forecast_hold","house_settings"].includes(k) && !row.values[k]))) label.style.display = "none";
           const quiet = {en:"Quiet hours",nl:"Stille uren",fr:"Heures silencieuses",it:"Ore silenziose",
           de:"Ruhezeiten"};
-          const fieldName = k === "quiet_hours" ? (quiet[language] || quiet.en) + (schedule ? " · HH:MM-HH:MM" : " · 22:00-06:00 / off") : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
+          const orderLabel = {en:"Adapter priority",nl:"Adaptervolgorde",fr:"Priorité des adaptateurs",
+            it:"Priorità degli adattatori",de:"Adapterreihenfolge"};
+          const fieldName = k === "backend_order" ? orderLabel[language] || orderLabel.en : k === "quiet_hours" ? (quiet[language] || quiet.en) + (schedule ? " · HH:MM-HH:MM" : " · 22:00-06:00 / off") : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
           const title = add(label, "span", fieldName + (unit ? " (" + unit + ")" : ""));
           if (isTrim && k === "deadband") add(title, "small", text[9]).style.display = "block";
           const control = inputs[k] = field(spec.choices.length ? "select" : "input", "", label);
@@ -736,7 +747,8 @@
             de: "Gelernt · vorübergehend höher oder niedriger"
           };
           if (spec.choices.length) for (const v of spec.choices)
-            add(control, "option", v === "learned" ? learned[language] || learned.en :
+            add(control, "option", k === "backend_order" ? v.split(",").map(key =>
+              ({p1p2:"P1/P2",onecta:"Onecta",espaltherma_v2:"ESPAltherma v2"})[key]).join(" → ") : v === "learned" ? learned[language] || learned.en :
               v === "learned_timing" ? timing[language] || timing.en : display(v)).value = v;
           else if (spec.grid) {
             control.type = "number";
