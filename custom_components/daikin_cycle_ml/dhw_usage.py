@@ -748,9 +748,11 @@ class DhwUsage:
         reheats: dict[str, list[int]] = {}
         for it in sched.get("reheats") or []:
             reheats.setdefault(str(it["weekday"]), []).append(int(it["time_s"]))
-        # #1480: the weekly disinfection heats the tank too (not in the Onecta schedule).
+        # A disinfection can supplement an ordinary schedule, but it does not
+        # establish when the tank normally reheats. Keep its provenance even
+        # when there is no regular schedule to use for advice.
         fixed_reheats = dadv.disinfection_reheats(sched.get("legionella"), runs, _local_weekday_s)
-        disinfection = dadv.with_disinfection(reheats, fixed_reheats)
+        disinfection = dadv.with_disinfection(reheats, fixed_reheats) if reheats else fixed_reheats
         last = next((ts for ts, _t, f in reversed(samples) if f & dt_.HEATING), None)
         sp, src = self.setpoint()
         res = dadv.advise(self.profile or {}, litres=litres_of(self.coordinator), setpoint_c=sp,

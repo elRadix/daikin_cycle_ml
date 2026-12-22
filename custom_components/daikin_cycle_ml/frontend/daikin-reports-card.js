@@ -151,7 +151,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.8";
+  const CARD_VERSION = "1.9.9";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
   const PARTS = ["model", "i18n", "render", "charts"];
@@ -287,6 +287,13 @@
 
       _maybeFetch() {
         if (!this._config || !this._hass) return;
+        if (this._hass.connected === false) {
+          // Retire any pre-disconnect reply and retry once on reconnect, even
+          // when Home Assistant sends exactly the same states and request key.
+          this._request = null;
+          this._ui.loading = false;
+          return;
+        }
         const ids = M.resolveEntities(this._hass, this._config);
         if (!ids.last_month_report) return;
         const entryId = M.entryOf(this._hass, ids);
@@ -344,7 +351,7 @@
         }
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
         const tz = this._hass.config?.time_zone || "";
-        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + tz + "#" + (this._resp ? this._resp.key + this._resp.mode + this._resp.against : "-");
+        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + tz + "#" + (this._hass.connected === false) + "#" + (this._resp ? this._resp.key + this._resp.mode + this._resp.against : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui, this._resp);

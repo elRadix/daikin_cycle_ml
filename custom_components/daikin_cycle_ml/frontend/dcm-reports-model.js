@@ -206,7 +206,7 @@
     const m = {
       lang, T, ids, ui: s, now, timeZone, ok: !!ids.last_month_report, entryId: entryOf(hass, ids),
       model: specs.model ? String(specs.model).toUpperCase() : "",
-      loading: !!(ui && ui.loading), error: (ui && ui.error) || "", resp: resp || null,
+      offline: hass.connected === false, loading: !!(ui && ui.loading), error: (ui && ui.error) || "", resp: resp || null,
       tabs: TABS, types: TYPES, modes: MODES, againsts: AGAINST,
     };
     const r = resp || {};

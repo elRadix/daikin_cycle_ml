@@ -4847,7 +4847,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # now instead of at 03:00 (#542 day reports of earlier days,
                 # missed nightly builds), as the Reports card promises
                 state = await self.db.async_get_model_state(_report_builder.REPORTS_STATE_KEY) or {}
-                yesterday = local_day(time.time(), -1)
+                today = datetime.date.fromisoformat(self._report_day(time.time()))
+                yesterday = (today - datetime.timedelta(days=1)).isoformat()
                 if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
                         or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
                         or state.get("checks_v") != _period_reports.CHECKS_VERSION  # #570: recheck once

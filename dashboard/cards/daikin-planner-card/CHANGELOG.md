@@ -2,6 +2,10 @@
 
 ## [2.43.0] - Unreleased
 
+### Fixed
+
+- Keep the Today and Tomorrow timelines anchored to local midnight on half-hour daylight-saving days and mark the remaining interval when it cannot supply a full hourly estimate.
+
 ### Changed
 
 - Show the next check and relevant adapter requirements for all nine profiles in five languages. The overview keeps unconfirmed returns visible when another profile is open (#1474).

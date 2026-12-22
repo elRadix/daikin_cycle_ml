@@ -1,10 +1,15 @@
 # Changelog · Reports card (native)
 
-## [1.9.8] - Unreleased
+## [1.9.9] - Unreleased
 
 ### Added
 
 - German (de) texts for savings, solar, heat-pump-or-boiler and the new alert types; German entity names are recognised. (#1416)
+
+### Fixed
+
+- Show that Reports is waiting for Home Assistant during a disconnect and
+  retry immediately on reconnect, without accepting earlier replies.
 
 ## [1.9.5] - 2026-12-15
 

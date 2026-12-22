@@ -1058,56 +1058,102 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
 
 @dataclass(frozen=True, slots=True)
 class _DefrostRestoreData(ExtraStoredData):
-    """Persist authority, never the displayed count."""
+    """Persist the counter authority and last numeric floor for one local day."""
 
     unique_id: str | None
     day: date
+    source: str
+    floor: int | None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"unique_id": self.unique_id, "native_day": self.day.isoformat()}
+        return {"unique_id": self.unique_id, "day": self.day.isoformat(),
+                "source": self.source, "floor": self.floor}
 
 
 class DaikinCycleMLDefrostSensor(DaikinCycleMLSensor, RestoreEntity):
-    """Keep the daily total on one source through a native-data gap."""
+    """Do not present a source change or same-day decrease as a meter reset."""
 
-    _native_defrost_day: date | None = None
+    _defrost_day: date | None = None
+    _defrost_source: str | None = None
+    _defrost_floor: int | None = None
+    _defrost_reason: str | None = None
 
     async def async_added_to_hass(self) -> None:
         """Restore today's authority before publishing to Recorder."""
+        today = datetime.fromtimestamp(_now(), ha_timezone(self.hass)).date()
         if (stored := await self.async_get_last_extra_data()) is not None:
             data = stored.as_dict()
-            today = datetime.fromtimestamp(_now(), ha_timezone(self.hass)).date()
-            if data.get("unique_id") == self.unique_id and data.get("native_day") == today.isoformat():
-                self._native_defrost_day = today
+            if data.get("unique_id") == self.unique_id:
+                source, floor = data.get("source"), data.get("floor")
+                if data.get("day") == today.isoformat() and source in ("native", "computed"):
+                    self._defrost_day = today
+                    self._defrost_source = source
+                    if type(floor) is int and floor >= 0:
+                        self._defrost_floor = floor
+                elif data.get("native_day") == today.isoformat():
+                    self._defrost_day = today
+                    self._defrost_source = "native"
+        if self._defrost_source is not None and self._defrost_floor is None:
+            # Legacy snapshots stored only native authority, not its floor.
+            # Require confirmed identity and day from extra data before using
+            # the last numeric state: an entity ID can be reused by an entry.
+            last = await self.async_get_last_state()
+            if last is not None and last.last_updated.astimezone(ha_timezone(self.hass)).date() == today:
+                last_source = last.attributes.get("source")
+                if (last_source in ("native", "computed")
+                        and self._defrost_source == last_source
+                        and last.state.isascii() and last.state.isdecimal()):
+                    value = int(last.state)
+                    if last_source == "native" or value > 0:
+                        self._defrost_day = today
+                        self._defrost_source = last_source
+                        self._defrost_floor = value
         await super().async_added_to_hass()
 
     @property
     def extra_restore_state_data(self) -> ExtraStoredData | None:
-        if self._native_defrost_day is None:
+        if self._defrost_day is None or self._defrost_source is None:
             return None
-        return _DefrostRestoreData(self.unique_id, self._native_defrost_day)
+        return _DefrostRestoreData(self.unique_id, self._defrost_day, self._defrost_source, self._defrost_floor)
 
     @property
     def native_value(self) -> Any:
         snap = self.snapshot()
+        self._defrost_reason = None
         if snap is None:
             return None
         attrs, _daily, today = _defrost_today_attrs(snap, self.coordinator)
+        if self._defrost_day != today:
+            self._defrost_day = today
+            self._defrost_source = None
+            self._defrost_floor = None
         native = read_native_defrost_count(attrs)
-        if native is not None:
-            self._native_defrost_day = today
-            return int(native)
-        if self._native_defrost_day == today:
-            # Unknown does not publish an invented increment to HA statistics.
+        computed = _computed_defrost_count(self.coordinator)
+        if self._defrost_source is None:
+            if native is not None:
+                self._defrost_source = "native"
+            elif computed > 0:
+                self._defrost_source = "computed"
+            else:
+                return max(0, computed)
+        value = (int(native) if native is not None else None) if self._defrost_source == "native" else computed
+        if value is None:
+            self._defrost_reason = "native_defrost_counter_missing"
             return None
-        return _computed_defrost_count(self.coordinator)
+        if self._defrost_floor is not None and value < self._defrost_floor:
+            self._defrost_reason = "defrost_counter_regressed"
+            return None
+        self._defrost_floor = value
+        return value
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         attrs = super().extra_state_attributes
-        if attrs is not None and attrs["source"] == "computed" and self.native_value is None:
-            attrs["source"] = "native_missing"
-            attrs["reason_unknown"] = "native_defrost_counter_missing"
+        if attrs is not None and self._defrost_source is not None:
+            attrs["source"] = ("native_missing" if self._defrost_reason == "native_defrost_counter_missing"
+                               else self._defrost_source)
+            if self._defrost_reason is not None:
+                attrs["reason_unknown"] = self._defrost_reason
         return attrs
 
 
