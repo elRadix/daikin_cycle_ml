@@ -31,10 +31,11 @@ async def test_real_learning_path(hass, tmp_path, old):
     conn = tank._conn()
     await dhw_samples.insert(conn, samples)
     await dhw_samples.insert(conn, [(now - 2 * 86400, 60, 3)])
+    # #1530: 3.6 kWh a reheat is what this tank gains (draws 2.4 + loss 1.1); draws are sized by it.
     for i in range(25):
         t = start - (i + 1) * 86400 + H
         await conn.execute(
-            "INSERT INTO cycles (start_ts,end_ts,duration_s,mode,thermal_kw_avg,cop_avg,outdoor_temp,buh_used) VALUES (?,?,3600,'dhw',5.0,3.2,5.0,0)",
+            "INSERT INTO cycles (start_ts,end_ts,duration_s,mode,thermal_kw_avg,cop_avg,outdoor_temp,buh_used) VALUES (?,?,3600,'dhw',3.6,3.2,5.0,0)",
             (t, t + H),
         )
     await conn.commit()

@@ -21,7 +21,7 @@ import time
 from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
 import aiosqlite
 
@@ -192,9 +192,8 @@ def _attribute_points(hass: HomeAssistant, entity: str, start: float, end: float
         res = history.get_significant_states(
             hass, dt_util.utc_from_timestamp(since), dt_util.utc_from_timestamp(until), [entity],
             include_start_time_state=since == start, significant_changes_only=False)
-        for st in res.get(entity, []):
-            if isinstance(st, State):
-                out.append((st.last_updated.timestamp(), dhw_tank_temp_from_attrs(dict(st.attributes))))
+        for st in cast("list[State]", res.get(entity, [])):
+            out.append((st.last_updated.timestamp(), dhw_tank_temp_from_attrs(dict(st.attributes))))
         since = until
     return out
 
