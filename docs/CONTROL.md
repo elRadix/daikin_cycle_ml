@@ -29,8 +29,8 @@ the card has no confirmed route to show.
 1. **Which sensor should I choose?** Open **View settings → Connections to review**.
    The Onecta number sets the offset. It cannot verify itself. If no
    independent reading is listed, leave the selection empty. Use **Check
-   connections** and choose your pump, **Configure → Alternative control
-   routes**. Select the operation first. Check the device, main zone,
+   connections** and choose your pump, **Configure → Main and backup
+   controller → Connect a controller**. Check the device, main zone,
    reading and age. Submit without a target to recheck. Confirm a connection
    only if it belongs to that physical pump. Authorization is separate.
 2. **Can ESPAltherma check my Onecta offset?** A calculated difference,
@@ -197,6 +197,14 @@ The default is **P1/P2 → Onecta → ESPAltherma v2**. With no P1/P2, DCM tries
 Onecta first. Comfort Trim, Solar Boost, price control and Smart Hot Water
 can each use a different order. Choose any permutation. A method you select
 still restricts the operation. Imported automations keep their exact bindings.
+
+To set them all at once, open the integration's **Configure → Main and backup
+controller**. It shows the main, backup and last adapter for heating and for
+hot water with their connection. Choosing a main and backup saves one order
+for all native heating functions, or for Smart Hot Water. You can also connect
+and disconnect an adapter there. A connection can be made with an old report,
+because a boost bit or tank target reports only when it changes. DCM still
+needs a fresh, matching report before it selects a route or sends a command.
 
 The device line shows the selected adapter and whether control is active.
 For example, “Onecta · no active control” means an Onecta schedule or

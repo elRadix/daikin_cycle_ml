@@ -50,8 +50,8 @@ choose native control.
 
 ### Check an alternative connection before pairing
 
-In **Settings → Devices & services → Daikin Cycle ML → Configure → Alternative control routes**,
-choose the operation first. The next screen lists the checks for each matching device. Leave
+In **Settings → Devices & services → Daikin Cycle ML → Configure → Main and backup controller →
+Connect a controller**, choose the control first. The next screen lists the checks for each matching device. Leave
 the target empty and submit to refresh. Check the physical pump and zone or tank before
 confirming. A review does not grant permission to adjust the equipment.
 
@@ -269,9 +269,10 @@ P1/P2 and ESPAltherma MQTT identifiers identify the bridge; Onecta identifies
 the gateway. The same heat-pump model or a matching value is not proof that
 two adapters are wired to the same indoor unit, main zone or tank.
 
-In Home Assistant, open **Daikin Cycle ML → Configure → Alternative control
-routes**. An administrator can review an exactly selected actuator and a
-separate live feedback entity. The installer must physically confirm that
+In Home Assistant, open **Daikin Cycle ML → Configure → Main and backup
+controller → Connect a controller**. An administrator can review an exactly
+selected actuator and a separate feedback entity. An old report does not block
+the review, but control needs a fresh one. The installer must physically confirm that
 both adapters serve the selected unit and zone. DCM saves the review with the
 specific registry identities and asks for a fresh review when those identities
 or feedback no longer agree. It won't reuse a registered device from another

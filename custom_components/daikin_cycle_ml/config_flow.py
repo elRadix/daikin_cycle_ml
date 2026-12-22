@@ -8,6 +8,7 @@ from .model_metadata import effective_supply_phases
 import json
 import logging
 import math
+import sqlite3
 import time
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
@@ -1430,6 +1431,10 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
         return DaikinCycleMLOptionsFlow()
 
 
+# Blocked is a ValueError. The preferences live in SQLite.
+_CONTROL_ERRORS = (ValueError, KeyError, TypeError, OSError, OverflowError, sqlite3.Error)
+
+
 class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
     """Menu-driven options editor (batch 18)."""
 
@@ -1448,10 +1453,95 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 "home_profile",
                 "energy",
                 "emhass",
-                "native_pairing",
+                "controllers",
                 "test_notification",
                 "test_all_notifications",
             ],
+        )
+
+    async def _controller_lines(self, *groups: str) -> dict[str, str]:
+        """Main, backup and last adapter of each group with their connection (#1527)."""
+        from . import native_controllers as nc
+
+        text = await self._pairing_labels("")
+        saved = await nc.connections(self.hass, self.config_entry)
+        try:
+            orders = await nc.orders(self.config_entry)
+            note = ""
+        except _CONTROL_ERRORS:
+            orders = dict.fromkeys(nc.FUNCTIONS, (list(nc.NAMES), False))
+            note = text["controller_offline"]
+        out = {"note": note}
+        for group in groups:
+            order, mixed = orders[group]
+            lines = [f'- **{text["controller_" + place]}: {nc.NAMES[backend]}** · '
+                     + text[nc.adapter_status(self.hass, self.config_entry, saved, group, backend)]
+                     for place, backend in zip(("main", "backup", "last"), order, strict=True)]
+            out[group] = "\n".join([*lines, *(["", text["controller_mixed"]] if mixed else [])])
+            out[group + "_order"] = ",".join(order)
+        return out
+
+    async def async_step_controllers(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show who controls what, then offer the changes."""
+        from . import native_controllers as nc
+
+        lines = await self._controller_lines(*nc.FUNCTIONS)
+        saved = await nc.connections(self.hass, self.config_entry)
+        return self.async_show_menu(
+            step_id="controllers",
+            menu_options=["controllers_heating", "controllers_water", "native_pairing",
+                          *(["controllers_remove"] if saved else [])],
+            description_placeholders={key: lines[key] for key in (*nc.FUNCTIONS, "note")},
+        )
+
+    async def _choose_controllers(self, group: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
+        from . import native_controllers as nc
+
+        errors = {}
+        if user_input is not None:
+            try:
+                await nc.choose(self.config_entry, group, user_input["main"], user_input["backup"])
+                return await self.async_step_controllers()
+            except _CONTROL_ERRORS as err:
+                errors["base"] = {"same_controller": "controllers_same", "stop_unattended_first": "controllers_in_use",
+                                  "imported_functions": "controllers_imported"}.get(str(err), "controllers_failed")
+        lines = await self._controller_lines(group)
+        order = lines[group + "_order"].split(",")
+        chosen = user_input or {"main": order[0], "backup": order[1]}
+        select = selector.SelectSelector(selector.SelectSelectorConfig(
+            translation_key="controller", mode=selector.SelectSelectorMode.DROPDOWN, options=list(nc.NAMES)))
+        return self.async_show_form(
+            step_id="controllers_" + group, errors=errors, last_step=False,
+            description_placeholders={"now": lines[group], "note": lines["note"]},
+            data_schema=vol.Schema({vol.Required("main", default=chosen["main"]): select,
+                                    vol.Required("backup", default=chosen["backup"]): select}),
+        )
+
+    async def async_step_controllers_heating(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._choose_controllers("heating", user_input)
+
+    async def async_step_controllers_water(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._choose_controllers("water", user_input)
+
+    async def async_step_controllers_remove(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Disconnect one saved controller. Refused while native control uses it."""
+        from . import native_controllers as nc
+        from . import native_pairing
+
+        errors = {}
+        if user_input is not None:
+            backend, operation = user_input["route"].split("-", 1)
+            try:
+                await native_pairing.administer(self.hass, self.config_entry, self.flow_id,
+                                                {"action": "remove", "backend": backend, "operation": operation})
+                return await self.async_step_controllers()
+            except _CONTROL_ERRORS as err:
+                errors["base"] = "controllers_in_use" if str(err) == "route_in_use" else "controllers_failed"
+        saved = await nc.connections(self.hass, self.config_entry)
+        return self.async_show_form(
+            step_id="controllers_remove", errors=errors, last_step=False,
+            data_schema=vol.Schema({vol.Required("route"): selector.SelectSelector(selector.SelectSelectorConfig(
+                translation_key="native_pairing_route", mode=selector.SelectSelectorMode.LIST, options=list(saved)))}),
         )
 
     _pairing_request: dict[str, Any] | None = None
@@ -1469,21 +1559,23 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             return await self.async_step_native_pairing_target(user_input)
         return self.async_show_form(
             step_id="native_pairing", last_step=False,
-            description_placeholders={"offsets": native_pairing.offset_preview(self.hass)},
             data_schema=vol.Schema({
                 vol.Required("route"): selector.SelectSelector(selector.SelectSelectorConfig(
                     translation_key="native_pairing_route", mode=selector.SelectSelectorMode.DROPDOWN,
-                    options=list(native_pairing.CHOICES),
+                    # Only what this home has. Without any adapter, show them all.
+                    options=[route for route in native_pairing.CHOICES
+                             if native_pairing.review_candidates(self.hass, self.config_entry, route)]
+                    or list(native_pairing.CHOICES),
                 )),
             }),
         )
 
-    async def _pairing_labels(self) -> dict[str, str]:
+    async def _pairing_labels(self, kind: str = "route_") -> dict[str, str]:
         from homeassistant.helpers.translation import async_get_translations
 
         lang = str(self.context.get("language") or self.hass.config.language)
         messages = await async_get_translations(self.hass, lang, "common", [DOMAIN])
-        prefix = f"component.{DOMAIN}.common.route_"
+        prefix = f"component.{DOMAIN}.common.{kind}"
         return {key.removeprefix(prefix): text for key, text in messages.items() if key.startswith(prefix)}
 
     async def async_step_native_pairing_target(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

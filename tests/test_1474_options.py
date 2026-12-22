@@ -49,7 +49,9 @@ async def test_offset_review(hass, freezer, language):
     await blocked("zone")
     freezer.tick(121)
     hass.states.async_set(mode, "weather_dependent", force_update=True)
-    assert "121.0 s" in await blocked("stale")
+    aged = await show({})                      # #1527: an old report does not block connecting
+    assert "121.0 s" in aged["description_placeholders"]["preview"]
+    assert (await show({"target": target}))["step_id"] == "native_pairing_confirm"
     hass.states.async_set(sensor, "2", {"unit_of_measurement": "K"})
     await blocked("mismatch")
     hass.states.async_set(sensor, "1", {"unit_of_measurement": "°C"})
@@ -108,11 +110,13 @@ async def test_options_manager_rechecks_then_confirms_without_services(hass, fre
     with patch.object(type(hass.services), "async_call", wraps=hass.services.async_call) as services:
         start = await flows.async_init(entry.entry_id)
         fid = start["flow_id"]
-        assert "native_pairing" in start["menu_options"]
+        assert "controllers" in start["menu_options"]
 
         async def submit(**fields):
             return await flows.async_configure(fid, user_input=fields)
 
+        overview = await submit(next_step_id="controllers")
+        assert overview["menu_options"] == ["controllers_heating", "controllers_water", "native_pairing"]
         op = await submit(next_step_id="native_pairing")
         assert op["step_id"] == "native_pairing"
         hass.states.async_set(sensor, "unavailable")
@@ -123,7 +127,7 @@ async def test_options_manager_rechecks_then_confirms_without_services(hass, fre
         freezer.tick(121)
         hass.states.async_set(mode, "weather_dependent", force_update=True)
         stale = await submit()
-        assert "121.0 s" in stale["description_placeholders"]["preview"] and not stale["data_schema"].schema
+        assert "121.0 s" in stale["description_placeholders"]["preview"] and stale["data_schema"].schema   # #1527
         hass.states.async_set(sensor, "2", {"unit_of_measurement": "K"})
         hass.states.async_set(target, "1", force_update=True)
         mismatch = await submit()

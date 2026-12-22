@@ -86,7 +86,7 @@ and a distinct [pump ID](NC_DEVICE_REPORTS.md#multiple-installations)
 when reporting for several entries. Check the physical labels locally.
 A missing or different serial does not prove that two pumps are distinct.
 
-Under **Configure → Alternative control routes**, an administrator can
+Under **Configure → Main and backup controller**, an administrator can
 review Onecta or ESPAltherma v2 candidates with separate feedback, or the
 P1/P2 main-zone heating deviation. For P1/P2, select the climate and its
 separate deviation sensor. The bridge write budget must belong to the same
