@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.12] - 2026-12-22
+
 ### Changed
 
 - Planner 2.43.0 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
@@ -69,6 +71,10 @@ All notable changes to this project are documented here. The format is based on
 - The startup repair no longer re-rolls a closed day whose Home Assistant and
   host-clock boundaries differ, so it cannot duplicate time already recorded
   in a legacy host-clock summary (#1379, from main #1450).
+
+### Tests
+
+- Added replays of a live beta.11 install for advice scoring and the runtime split (#1468, #1469), the hot-water disinfection reheat and low-confidence advice (#1480) and the I/U "DHW" idle label (#1482). Added P1/P2 gateway, raw receipt, preflight, review, route fallback and installation isolation tests (#1461 to #1464), Planner setup, control and Quiet Hours tests with a browser check (#1474), forecast and telemetry replays (#1472), hot-water sample contention (#1457) and the Home Assistant daily calendar (#1379). All nine native control simulations remain enabled. Real equipment verification continues under #1355, #1453 and #1462.
 
 ## [2.0.0-beta.11] - 2026-12-20
 
