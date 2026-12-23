@@ -118,7 +118,8 @@ async def get_range_report(conn: Any, *, start: str, end: str, mode: str = pr.AL
 async def get_report(conn: Any, *, period_type: str, key: str | None = None, mode: str = pr.ALL,
                      against: str = "previous", history: int = HISTORY_DEFAULT,
                      include_days: bool = False, scheme: str = "nl18",
-                     season_start_month: int = 10, tz: dt.tzinfo | None = None) -> dict[str, Any]:
+                     season_start_month: int = 10, tz: dt.tzinfo | None = None,
+                     today: str | None = None) -> dict[str, Any]:
     """Everything the Reports card shows for one period."""
     keys = await available_keys(conn, period_type, mode)
     key = key or (keys[0] if keys else None)
@@ -137,7 +138,8 @@ async def get_report(conn: Any, *, period_type: str, key: str | None = None, mod
     out["reference"] = {"key": ref_key, "found": ref is not None,
                         "first_day": ref["first_day"] if ref else None,
                         "last_day": ref["last_day"] if ref else None}
-    out["compare"] = rc.compare(cur["data"], ref["data"] if ref else None, scheme)
+    out["compare"] = rc.compare(cur["data"], ref["data"] if ref else None, scheme,
+                                running=period_type == "day" and cur["period_key"] == today)
 
     rows = [r for r in await store.fetch_periods(conn, period_type, mode=mode)
             if r["first_day"] <= cur["first_day"]][-max(1, history):]

@@ -154,7 +154,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.8.1";
+  const CARD_VERSION = "1.8.2";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -1027,8 +1027,69 @@
     energy_daily_anomaly: "Ungewöhnlicher Tagesverbrauch", blueprint_manual_change: "Manueller Eingriff",
     blueprint_hunting: "Blueprint-Regelung schwingt", cop_low: "Niedriger Tages-COP", stooklijn_advies: "Heizkurvenempfehlung",
   };
+  /* #1557: an alert message is written in the notification language; the card shows its own */
+  const ALERT_TITLES = {
+    en: {
+        blueprint_hunting: "Blueprint keeps reversing itself", blueprint_manual_change: "Changed by hand while a blueprint controls it",
+        buh_excessive: "Backup heater used often", cop_degradation: "COP lower than last week",
+        cop_low: "Low day COP", cop_physically_impossible: "Impossible COP value",
+        cop_vs_datasheet_low: "COP below datasheet", db_retention_warning: "Database cleanup not running",
+        defrost_excessive: "Many defrosts", dhw_pendulum: "Hot water reheats often",
+        energy_daily_anomaly: "High electricity use today", high_cycle_rate: "Very many starts this hour",
+        kmeans_retrain_stale: "Learning paused", missing_attributes: "Values missing from the heat pump source",
+        ml_anomaly: "Unusual behaviour", pendulum_daily: "Many runs today",
+        pendulum_hourly: "Many starts this hour", setpoint_osc: "Water target keeps changing",
+        short_cycling: "Short cycling", short_cycling_pattern: "Repeated short runs",
+        short_off: "Short pause between runs", short_run: "Short run",
+        source_stale: "Heat pump data unavailable", stooklijn_advies: "Heating curve advice",
+    },
+    nl: {
+        blueprint_hunting: "Blueprint draait zichzelf steeds terug", blueprint_manual_change: "Handmatig gewijzigd terwijl een blueprint regelt",
+        buh_excessive: "Elektrische bijverwarming vaak gebruikt", cop_degradation: "COP lager dan vorige week",
+        cop_low: "Lage dag-COP", cop_physically_impossible: "Onmogelijke COP-waarde",
+        cop_vs_datasheet_low: "COP onder de datasheet", db_retention_warning: "Database wordt niet opgeruimd",
+        defrost_excessive: "Veel ontdooiingen", dhw_pendulum: "Boiler warmt vaak op",
+        energy_daily_anomaly: "Hoog stroomverbruik vandaag", high_cycle_rate: "Zeer veel starts dit uur",
+        kmeans_retrain_stale: "Leren gepauzeerd", missing_attributes: "Waarden ontbreken bij de bron",
+        ml_anomaly: "Ongewoon gedrag", pendulum_daily: "Veel runs vandaag",
+        pendulum_hourly: "Veel starts dit uur", setpoint_osc: "Gewenste aanvoertemperatuur wisselt steeds",
+        short_cycling: "Pendelen", short_cycling_pattern: "Herhaalde korte runs",
+        short_off: "Korte pauze tussen runs", short_run: "Korte run",
+        source_stale: "Warmtepompgegevens niet beschikbaar", stooklijn_advies: "Stooklijn-advies",
+    },
+    fr: {
+        blueprint_hunting: "Le blueprint annule sans cesse ses changements", blueprint_manual_change: "Modifié à la main pendant qu'un blueprint pilote",
+        buh_excessive: "Appoint électrique souvent utilisé", cop_degradation: "COP plus bas que la semaine dernière",
+        cop_low: "COP du jour bas", cop_physically_impossible: "Valeur de COP impossible",
+        cop_vs_datasheet_low: "COP inférieur à la fiche technique", db_retention_warning: "Nettoyage de la base inactif",
+        defrost_excessive: "Beaucoup de dégivrages", dhw_pendulum: "Le ballon d'ECS se réchauffe souvent",
+        energy_daily_anomaly: "Consommation élevée aujourd'hui", high_cycle_rate: "Très nombreux démarrages cette heure",
+        kmeans_retrain_stale: "Apprentissage en pause", missing_attributes: "Valeurs manquantes de la source",
+        ml_anomaly: "Comportement inhabituel", pendulum_daily: "Beaucoup de cycles aujourd'hui",
+        pendulum_hourly: "Beaucoup de démarrages cette heure", setpoint_osc: "La consigne de départ change sans cesse",
+        short_cycling: "Fonctionnement en cycles courts", short_cycling_pattern: "Cycles courts répétés",
+        short_off: "Pause courte entre deux cycles", short_run: "Cycle court",
+        source_stale: "Données de la pompe à chaleur indisponibles", stooklijn_advies: "Conseil de loi d'eau",
+    },
+    it: {
+        blueprint_hunting: "Il blueprint annulla di continuo le sue modifiche", blueprint_manual_change: "Modificato a mano mentre un blueprint controlla",
+        buh_excessive: "Resistenza ausiliaria usata spesso", cop_degradation: "COP più basso della settimana scorsa",
+        cop_low: "COP di oggi basso", cop_physically_impossible: "Valore di COP impossibile",
+        cop_vs_datasheet_low: "COP inferiore alla scheda tecnica", db_retention_warning: "Pulizia del database non attiva",
+        defrost_excessive: "Molti sbrinamenti", dhw_pendulum: "Il serbatoio dell'acqua calda si riscalda spesso",
+        energy_daily_anomaly: "Consumo elevato oggi", high_cycle_rate: "Moltissimi avvii in quest'ora",
+        kmeans_retrain_stale: "Apprendimento in pausa", missing_attributes: "Valori mancanti dalla sorgente",
+        ml_anomaly: "Comportamento insolito", pendulum_daily: "Molti cicli oggi",
+        pendulum_hourly: "Molti avvii in quest'ora", setpoint_osc: "Il setpoint di mandata cambia continuamente",
+        short_cycling: "Cicli brevi", short_cycling_pattern: "Cicli brevi ripetuti",
+        short_off: "Pausa breve tra due cicli", short_run: "Ciclo breve",
+        source_stale: "Dati della pompa di calore non disponibili", stooklijn_advies: "Consiglio curva climatica",
+    },
+    de: ALERT_TITLES_DE,
+  };
   function alertTitle(a, lang) {
-    if (lang === "de" && ALERT_TITLES_DE[a?.type]) return ALERT_TITLES_DE[a.type];
+    const own = (ALERT_TITLES[lang] || {})[a?.type];
+    if (own) return own;
     const first = String((a && a.message) || "").split("\n")[0];
     const i = first.indexOf("—");
     const t = (i >= 0 ? first.slice(i + 1) : first).trim();

@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.28.4] - Unreleased
+
+### Fixed
+
+- The Control tab says the same about DCM's own functions. It said "You (by hand)" (#1557).
+- The badge shows whether DCM's own control is on, holds a confirmed change or
+  waits for confirmation. It said "Manual control" (#1557).
+
 ## [1.28.3] - Unreleased
 
 ### Fixed

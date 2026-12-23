@@ -125,7 +125,7 @@ def _declared_unit_hours(rows: Sequence[tuple[float, float | None]], src: Mappin
     return bool(hours)
 
 
-def _state_price(state: Any) -> float | None:
+def state_price(state: Any) -> float | None:
     try:
         value = float(state.state)
     except ValueError:
@@ -171,7 +171,7 @@ async def _verified_day_currencies(
                 continue
             quotes = {quote for observation in observations if observation is not None for quote in observation}
             if not quotes:
-                rows = sorted((state.last_updated.timestamp(), _state_price(state)) for state in samples)
+                rows = sorted((state.last_updated.timestamp(), state_price(state)) for state in samples)
                 if _declared_unit_hours(rows, src, priced, lo, hi):
                     out[day] = scope["currency"]
                 continue

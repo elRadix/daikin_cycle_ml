@@ -1,5 +1,16 @@
 # Changelog · Reports card (native)
 
+## [1.9.11] - Unreleased
+
+### Fixed
+
+- Compare shows the difference in °C or points for temperatures and shares,
+  not a percentage of a percentage (#1557).
+- Today's report says that the day is still running and is not judged
+  against a full day (#1557).
+- The badge shows whether DCM's own control is on, holds a confirmed change or
+  waits for confirmation. It said "Manual control" (#1557).
+
 ## [1.9.10] - Unreleased
 
 ### Added

@@ -497,7 +497,7 @@
     if (!m.found) return h + `<div class="note">${E(m.available.length ? T.not_found : T.none)}</div></div>`;
     h += why(m, f) + tabs(m);
     if (m.loading) h += `<div class="muted" role="status">${E(T.loading)}</div>`;
-    if (!m.finalised) h += `<div class="note">${E(T.open)}</div>`;
+    if (!m.finalised && !(m.running && m.overall === "incomplete")) h += `<div class="note">${E(T.open)}</div>`;
     if (m.partial && m.overall !== "incomplete") h += `<div class="note">${E(m.comparisonNote)}</div>`;
     h += `<div class="panel" role="tabpanel">${PANELS[m.ui.tab](m, f)}</div>`;
     return h + `</div>`;

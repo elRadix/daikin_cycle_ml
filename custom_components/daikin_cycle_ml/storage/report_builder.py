@@ -35,18 +35,17 @@ def _shift(day: str, days: int) -> str:
     return (dt.date.fromisoformat(day) + dt.timedelta(days=days)).isoformat()
 
 
-async def _write_period(conn: Any, ptype: str, key: str, today: str, final_limit: str,
-                        season_start_month: int, *, force: bool = False) -> set[str]:
+async def _period_rows(conn: Any, ptype: str, key: str, today: str, final_limit: str,
+                       season_start_month: int) -> list[store.PeriodRow]:
+    """One period's rows per mode, read and worked out without writing."""
     p_first, p_last = pr.period_bounds(ptype, key, season_start_month)
     n_days = len(pr.day_range(p_first, min(p_last, today)))
     by_mode: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in await store.fetch_days(conn, p_first, p_last):
         by_mode[row["mode"]].append(row)
     final = p_last <= final_limit and all(r["finalised"] for r in by_mode.get(pr.ALL, []))
-    for mode, mrows in by_mode.items():
-        data = pr.aggregate(mrows, n_days_in_period=n_days)
-        await store.upsert_period(conn, ptype, key, mode, p_first, p_last, data, final, force=force)
-    return set(by_mode)
+    return [(ptype, key, mode, p_first, p_last, pr.aggregate(mrows, n_days_in_period=n_days), final)
+            for mode, mrows in by_mode.items()]
 
 
 def season_refresh_needed(state: Mapping[str, Any], month: int) -> bool:
@@ -61,13 +60,11 @@ async def _refresh_seasons(conn: Any, today: str, final_limit: str, season_start
     if not keys:
         # Without saved days there is no evidence for replacing existing reports.
         return set()
+    rows = [row for key in keys for row in await _period_rows(conn, "season", key, today, final_limit, season_start_month)]
     await conn.execute("SAVEPOINT season_mode_refresh")
     try:
-        pairs: list[tuple[str, str]] = []
-        for key in keys:
-            modes = await _write_period(conn, "season", key, today, final_limit, season_start_month, force=True)
-            pairs.extend((key, mode) for mode in sorted(modes))
-        await store.prune_seasons(conn, pairs)
+        await store.upsert_periods(conn, rows, force=True)
+        await store.prune_seasons(conn, [(row[1], row[2]) for row in rows])
     except BaseException:
         await conn.execute("ROLLBACK TO season_mode_refresh")
         raise
@@ -169,7 +166,7 @@ async def _recover_runtime_events(conn: Any, first: str, today: str, final_limit
         for (ptype, key), delta in deltas.items():
             existing_rows = await store.fetch_periods(conn, ptype, [key], mode=pr.ALL)
             if not existing_rows:
-                await _write_period(conn, ptype, key, today, final_limit, season_start_month)
+                await store.upsert_periods(conn, await _period_rows(conn, ptype, key, today, final_limit, season_start_month))
                 continue
             (original,) = existing_rows
             data = dict(original["data"])
@@ -292,8 +289,11 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
             periods.add(("day", row["day"]))
     if refresh_seasons:
         periods = {p for p in periods if p[0] != "season"}
+    period_rows: list[store.PeriodRow] = []
     for ptype, key in sorted(periods):
-        await _write_period(conn, ptype, key, today, final_limit, season_start_month, force=expect_backfill)
+        period_rows += await _period_rows(conn, ptype, key, today, final_limit, season_start_month)
+    await store.upsert_periods(conn, period_rows, force=expect_backfill)
+    await conn.commit()
     if refresh_seasons:
         periods.update(await _refresh_seasons(conn, today, final_limit, season_start_month))
     if repair_needed and not full:
