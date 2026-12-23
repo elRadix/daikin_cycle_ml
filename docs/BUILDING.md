@@ -44,8 +44,10 @@ COP is never used for the heat loss: in the simulation it was 15 to 43 % off.
 Without a flow measurement the heat loss stays unknown and a repair notice
 says so ([§ 12](#12-repair-notice)).
 
-Hot water, cooling and boiler time are left out. A defrost counts negative:
-it takes heat back from the water.
+Hot water and cooling are left out. A defrost counts negative: it takes heat
+back from the water. A hybrid's own gas boiler heats the same water before the
+R2T sensor, so its heat counts: the house needs it, whoever makes it. Time with
+an external boiler is left out, because its heat is not in the measurement.
 
 ## 3. Setup
 
@@ -125,7 +127,8 @@ The fit uses the last 120 days.
 | Heat measured for at least 90 % of the day (hot-water time and a stopped pump count as measured: the house gets no heat then; a day rebuilt from history counts when 90 % of its heating runtime was measured) | A partly measured day under-counts the heat |
 | Room drifted at most 0.5 K; with underfloor heating and a floor area in the home profile, at most 2 K, and the heat the screed stored or gave back (screed capacity × drift) is taken off the day's heat | A changing room temperature means heat went into or came out of the floor. Once the whole house's heat storage is learned from night cooling (below), that capacity replaces the screed's |
 | Defrost at most 10 % of the day | Long defrosts disturb the measurement |
-| Room − outdoor at least 3 K, and heat > 0 | On mild days the gains dominate |
+| Room − outdoor at least 3 K | On mild days the gains dominate |
+| The unit gave heat that day (otherwise: *Heating was off*) | Without heat only the cooling down of the room is left |
 
 Days left out are counted per reason (card: Heat loss tab, sensor attribute
 `rejected`).
@@ -435,8 +438,10 @@ errors; the heat loss would be 15 to 43 % off. Flow × ΔT is the heat itself.
 leaving and return water, outdoor, defrost and mode; its room-thermostat
 temperature is used when no room sensor is set.
 
-**Does a hybrid with a gas boiler work?** Boiler time is left out of the
-heat. Days with much boiler heat count as less measured.
+**Does a hybrid with a gas boiler work?** Yes. On a hybrid the leaving
+water is measured after the boiler (R2T), so the heat of both counts towards
+the heat loss of the house. Without an R2T value, or with an external boiler,
+boiler time counts as not measured.
 
 **How accurate is it?** In the simulation (two houses, five seasons), the
 daily fit was within 1 to 5 % of the true value after 60 days. On a real
