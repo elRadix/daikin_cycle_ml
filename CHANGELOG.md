@@ -30,6 +30,7 @@ All notable changes to this project are documented here. The format is based on
   out is no longer averaged with the heat pump's own reading, and the card
   says "Hot water" instead of "Compressor off" during a hot-water run
   (Building card 1.12.4, #1566).
+- Efficiency card: a hot-water run, defrost or backup-heater run that is still going is coloured on every Live graph, and the comments name the hot-water run. The lines are thicker and smoother (#1564).
 - Hot water: when the heat pump works out the tank temperature from the outdoor temperature, it ignores a fixed target from the P1/P2 bridge. DCM now recognises this, uses the next controller and explains it (#1561).
 - Hot water, Solar boost and Cheap hours no longer say that the device changed when a controller was only never connected. They now say where to connect it (#1561).
 

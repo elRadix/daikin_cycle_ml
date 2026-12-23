@@ -151,3 +151,18 @@ def test_the_card_says_hot_water():
         assert f'class="on">{words["modes"]["hot_water"]}' in text
         assert words["say"]["hot_water"] in card._text(text)
         assert words["modes"]["off"] not in card._text(text)
+
+
+def test_the_mean_of_both_readings_may_fall_back_to_the_sensor():
+    """"Mean of both" uses the sensor alone when the two differ: the same room."""
+    acc = bd.new_acc()
+    _tick(acc, 21.0, "combined", 3)
+    _tick(acc, 23.0, "sensor", 1)
+    day = bd.day_fields({"building": acc})
+    assert (day["indoor_s"], day["indoor_mean"], day["indoor_drift"]) == (4 * 3600, 21.5, 0.0)
+    assert (day["night_indoor_mean"], day["night_indoor_drift"]) == (21.5, 0.0)
+
+
+def test_a_rebuilt_day_without_heat_stays_incomplete():
+    row = next(r for r in ROWS if r.get("building_reconstructed"))
+    assert hl.day_point({**row, "heat_sh_signed_kwh": None, "heat_sh_s": 0}) == (None, "low_coverage")

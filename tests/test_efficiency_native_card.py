@@ -302,7 +302,7 @@ def test_real_integration_renders_every_tab(out, lang):
         text = _text(html)
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", text), (lang, tab, text)
         assert html.count('class="vd ') >= {"advice": 1, "control": 0}.get(tab, 2), tab
-    assert r["html"]["live"].count("<polyline") >= 6
+    assert r["html"]["live"].count('class="ln"') >= 6
 
 
 def test_italian_verdicts_and_advice_are_written_out(out):
@@ -478,7 +478,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     const R = () => el.shadowRoot, q = (s) => R().querySelector(s);
     const tab = () => q('.tab.on').dataset.tab;
     out.first = tab(); out.range = q('.win.on').dataset.range;
-    out.lines = R().querySelectorAll('polyline').length;
+    out.lines = R().querySelectorAll('path.ln').length;
     q('[data-range="30m"]').click(); out.range2 = q('.win.on').dataset.range;
     q('[data-act="adv"]')?.click(); out.adv = R().querySelectorAll('.vd[data-vd="liquid"]').length;
     out.helpStartsClosed = !q('.hb');                                     // #617: Help starts closed
@@ -623,6 +623,6 @@ def test_recorded_live_average_requires_a_positive_observed_interval() -> None:
         )
         if name in {"singleton", "long_gap"}:
             assert plot.count('<circle ') == len(measurements[name]), name
-            assert "<polyline " not in plot, name
+            assert 'class="ln"' not in plot, name
         else:
-            assert plot.count("<polyline ") == 1, name
+            assert plot.count('class="ln"') == 1, name
