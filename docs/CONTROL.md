@@ -382,8 +382,11 @@ schedule, at most three hours before the run:
 3. It fetches the schedule again. Only that counts as confirmed.
 4. After the block has ended it puts your own schedule back and confirms that.
 
-One move takes about three Onecta calls. DCM leaves calls for the integration
-itself. A move stays away from a disinfection. If your schedule cannot be put
+Daikin allows a limited number of calls per day for the whole account. DCM only
+moves a time when enough are left to put your own time back as well, next to
+what the integration needs itself. For that it needs the Onecta sensor **Rate
+limit remaining day**: enable it when the card asks for it. Both the old and
+the new block stay away from a disinfection, up to their real end. If your schedule cannot be put
 back in time, for example because Daikin is offline, DCM keeps trying and
 tells you in a notification.
 

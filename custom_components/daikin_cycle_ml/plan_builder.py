@@ -268,7 +268,7 @@ def _reheat_top(coordinator: Any, use: Mapping[str, Any]) -> float | None:
 def _best_time(sch: Mapping[str, Any]) -> dict[float, dict[str, Any]]:
     """#1581: the start the best-time comparison chose for a reheat, so every tab gives the same advice."""
     found = (sch.get("move_plan") or {}).get("compare")
-    if not found:
+    if not isinstance(found, Mapping):
         return {}
     at = {r["ts"]: r for r in found["starts"]}
     usual, best = at[found["usual_ts"]], at[found["best_ts"]]

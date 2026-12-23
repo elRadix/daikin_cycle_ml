@@ -73,7 +73,7 @@ def proof(adapter: Adapter, route: Route, observed: float) -> Qualification:
     if route.role == "schedule":
         return Qualification(route.binding, observed + 120, independent=True, continuity=True, exclusive=True,
                              rollout=True, permitted=True, readiness=True,
-                             reserve=native_schedule.reserve(adapter.hass, route.targets[0]),
+                             reserve=native_schedule.reserve(adapter.hass, route.targets[0], observed),
                              disinfection_clear=native_schedule.hygiene(
                                  adapter.hass, route.targets[0], adapter.runtime.tracker.coordinator, observed))
 

@@ -319,6 +319,9 @@ class Adapter:
         if dhw_revision is not None and not (dhw_revision == options.get("emhass_link") == options.get("emhass_trim_revision")):
             dhw_revision = ""
         c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator, dhw_revision)
+        if slow and c.role == "schedule" and c.move and (
+                why := native_schedule.refusal(self.hass, route.targets[0], coordinator, c.move, now)):
+            c = replace(c, veto=why)
         if held and (why := native_tank_curve.reason(target)):
             c = replace(c, veto=why)        # no new target, and a held one can still go back
         if name != GUARD and getattr(runtime, "guard_pause", False) is True:

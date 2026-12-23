@@ -369,7 +369,7 @@ class NativeRuntime:
         status["commissioning"] = {"state": "blocked", "reason": "unverified_source"}
         if cycle is None:
             return status
-        await native_schedule.prepare(self, (cycle.attributes.get("controls") or {}).get("onecta_ratelimit") or "")
+        await native_schedule.prepare(self)
         await native_autoconnect.connect(self)
         items, instances = await self.inventory(cycle)
         status["features"] = sorted(i.feature for i in items)

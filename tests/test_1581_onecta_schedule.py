@@ -31,7 +31,8 @@ ORIGINAL = next(iter(RAW.values()))["schedules"]
 class Onecta:
     """The integration with its local copy, and the Daikin cloud behind it."""
 
-    def __init__(self, hass, tank, select, button):
+    def __init__(self, hass, tank, select, button, quota):
+        self.quota, self.calls = quota, 139
         self.hass, self.entities = hass, (tank, select)
         self.local, self.cloud = copy.deepcopy(ORIGINAL), copy.deepcopy(ORIGINAL)
         self.written, self.presses, self.refused = 0.0, 0, 0
@@ -48,13 +49,15 @@ class Onecta:
                                    "operation_list": ["off", "heat_pump", "performance"]}, force_update=True)
         self.hass.states.async_set(self.entities[1], "User defined", force_update=True)
 
+        self.hass.states.async_set(self.quota, str(self.calls), force_update=True)
+
     async def get(self, _):
         return {self.entities[0]: {"schedules": copy.deepcopy(self.local)}}
 
     async def set(self, msg):
         self.writes.append(msg.data["schedules"])
         self.local.update(copy.deepcopy(msg.data["schedules"]))
-        self.written = time.time()
+        self.written, self.calls = time.time(), self.calls - 1
         if self.accepts:
             self.cloud.update(copy.deepcopy(msg.data["schedules"]))
         self.report()
@@ -64,7 +67,7 @@ class Onecta:
         if time.time() - self.written < 30 or not self.online:
             self.refused += 1
             raise HomeAssistantError("manual_refresh_deferred")
-        self.presses += 1
+        self.presses, self.calls = self.presses + 1, self.calls - 1
         self.local = copy.deepcopy(self.cloud)
         self.report()
 
@@ -82,7 +85,8 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
     tank = _role(hass, account, "water_heater", "gw_tank", None, state="heat_pump")
     select = _role(hass, account, "select", "gw_tank_schedule", None, state="User defined")
     button = _role(hass, account, "button", "account_refresh", None, state="unknown")
-    onecta = Onecta(hass, tank, select, button)
+    quota = _role(hass, account, "sensor", "account_limit_day", "ratelimitremainingday", state="139")
+    onecta = Onecta(hass, tank, select, button, quota)
     hass.config_entries.async_update_entry(entry, data={k: v for k, v in entry.data.items() if k != 'p1p2_map'})
     sources = coordinator.data.source_entity_ids
     today = dt_util.start_of_local_day().timestamp()
@@ -328,28 +332,157 @@ async def test_reading_needs_a_live_onecta(hass, unit, freezer):
         ns.observe(hass, s.tank, s.select, now)
 
 
-@pytest.mark.parametrize("left,calls", [("143", 100), ("60", 40), ("5", 0), ("unavailable", 100), (None, 100)])
-async def test_the_daily_limit_keeps_calls_for_onecta(hass, left, calls):
-    hass.data[ns.KEY] = {"water_heater.x": ns.Cloud(None, quota="sensor.quota")}
-    if left:
-        hass.states.async_set("sensor.quota", left)
-    assert ns.reserve(hass, "water_heater.x") == calls
+@pytest.mark.parametrize("left,spend,held", [
+    ("143", 100, 100), ("60", 34, 60), ("29", 3, 29), ("28", 2, 28), ("27", 1, 27), ("5", 0, 5), ("0", 0, 0),
+    ("unavailable", 0, 100), ("many", 0, 100), ("inf", 0, 100)])
+async def test_a_move_reserves_the_whole_way_back(hass, unit, left, spend, held):
+    s, now, cloud = unit, time.time(), ns._cloud(hass, unit.tank)
+    hass.states.async_set(s.onecta.quota, left)
+    assert ns.reserve(hass, s.tank, now) == spend
+    cloud.held = True                                         # putting it back comes before Onecta's own calls
+    assert ns.reserve(hass, s.tank, now) == held
+
+
+async def test_calls_the_sensor_has_not_seen_yet_and_other_tanks_count(hass, unit, freezer):
+    s, cloud = unit, ns._cloud(hass, unit.tank)
+    hass.states.async_set(s.onecta.quota, "60")
+    freezer.tick(5)
+    await ns._fetch(hass, cloud, s.tank)
+    s.onecta.online = False
+    await ns._fetch(hass, cloud, s.tank)
+    hass.states.async_set(s.onecta.quota, "60")               # the same number, reported now: Daikin counted them
+    assert ns.reserve(hass, s.tank, time.time()) == 34
+    freezer.tick(5)
+    await ns._fetch(hass, cloud, s.tank)
+    assert ns.reserve(hass, s.tank, time.time()) == 33
+    row = er.async_get(hass).async_get(s.tank)
+    second = er.async_get(hass).async_get_or_create("water_heater", "daikin_onecta", "gw2_tank",
+        config_entry=hass.config_entries.async_get_entry(row.config_entry_id)).entity_id
+    hass.data[ns.KEY][second] = ns.Cloud(NS(), held=True)
+    assert ns.reserve(hass, s.tank, time.time()) == 33 - ns.WAY_BACK
+    freezer.tick(9000)
+    assert ns.left(hass, s.tank, time.time()) is None         # too old to count on
+    assert ns.left(hass, "water_heater.nowhere", time.time()) is None
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+@pytest.mark.parametrize("calls,why", [("22", "write_reserve"), ("unavailable", "quota_unknown")])
+async def test_no_move_without_calls_for_the_return(hass, unit, monkeypatch, calls, why):
+    s, o = unit, unit.onecta
+    o.calls = calls
+    assert await s.scan() == why                              # said before you give permission
+    o.calls, s.plan = 139, False
+    await s.coordinator.dhw_tank.async_judge_schedule()
+    assert await s.scan() == "awaiting_consent"
+    await s.allow()
+    o.calls, s.plan = calls, True                             # and again when it runs out later
+    await s.coordinator.dhw_tank.async_judge_schedule()
+    monkeypatch.setattr(ns, "_spent", lambda *_: [])
+    assert why in [await s.scan(tick=60) for _ in range(4)]
+    assert not o.presses and not o.writes
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_the_return_uses_the_calls_onecta_keeps(hass, unit, freezer):
+    s, o = unit, unit.onecta
+    await s.allow()
+    await until(s, ("holding",))
+    o.calls, s.plan = 1, False                                # one call cannot fetch and write
+    jump(freezer, s, 17.01)
+    await s.scan()
+    presses = o.presses
+    for _ in range(3):
+        await s.scan(tick=60)
+    assert o.presses == presses and len(o.writes) == 1
+    o.calls = 6                                               # below what Onecta normally keeps
+    await until(s, ("returning",))
+    await until(s, ("confirmed", "idle"))
+    assert o.cloud == ORIGINAL
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_an_edit_that_daikin_has_not_seen_is_no_proof(hass, unit, monkeypatch):
+    """Someone writes the schedule in Home Assistant between the answer of Daikin and the scan."""
+    s, o = unit, unit.onecta
+    cloud, judge = ns._cloud(hass, s.tank), s.coordinator.dhw_tank.async_judge_schedule
+    other = copy.deepcopy(ORIGINAL)
+    acts = other["heating"][SID]["actions"]["monday"]
+    acts["18:00:00"] = acts.pop(sorted(acts)[-1])
+
+    async def edit_then_read():
+        await hass.services.async_call("daikin_onecta", "set_schedule_data",
+                                       {"entity_id": [s.tank], "schedules": other}, blocking=True)
+        await judge()
+    monkeypatch.setattr(s.coordinator.dhw_tank, "async_judge_schedule", edit_then_read)
+    await ns._fetch(hass, cloud, s.tank)
+    assert o.presses == 1 and not cloud.proven and not ns.proven(hass, s.tank, time.time())
+    monkeypatch.setattr(s.coordinator.dhw_tank, "async_judge_schedule", judge)
+    cloud.tries = 0
+    o.cloud = copy.deepcopy(ORIGINAL)
+    o.written = 0
+    await ns._fetch(hass, cloud, s.tank)
+    assert ns.proven(hass, s.tank, time.time())
+    o.local = other                                           # shown at once, never confirmed
+    await judge()
+    assert not ns.proven(hass, s.tank, time.time())
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_local_edit_while_moved_is_checked_with_daikin_first(hass, unit):
+    s, o = unit, unit.onecta
+    await s.allow()
+    await until(s, ("holding",))
+    presses = o.presses
+    o.local["heating"][SID]["actions"]["monday"]["18:00:00"] = o.local["heating"][SID]["actions"]["monday"].pop("17:00:00")
+    await s.coordinator.dhw_tank.async_judge_schedule()       # Daikin never took this edit
+    await until(s, ("holding",), tick=61)
+    assert o.presses == presses + 1 and len(o.writes) == 1
+    for _ in range(3):
+        assert await s.scan(tick=61) == "holding"
+    assert o.presses == presses + 1                           # one look is enough
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_long_block_that_runs_into_the_disinfection_does_not_move(hass, unit):
+    """11:00-15:00 moves to 13:00-17:00. A run of one hour would clear a disinfection at 18:30, the real block does not."""
+    s, move = unit, None
+    await s.allow()
+    tank, sched = s.coordinator.dhw_tank, s.coordinator.dhw_schedule
+    cur = sched["current"]
+    move = dict(raw=tank.schedule_raw, read_ts=tank.schedule_ts, mode=cur["mode"], sched_id=cur["id"],
+                boost=s.boost, day_start=s.today, held=None)
+
+    def why(hour):
+        timer = {"enabled": 1, "start_hour": hour, "duration_min": 60} if hour is not None else None
+        return ns.refusal(hass, s.tank, NS(dhw_schedule={"legionella": {"status": "ok", "scheduled": timer}}), move, time.time())
+    assert why(17.5) == why(12) == "disinfection_unverified" and why(18.5) == why(1) == why(None) == ""
+    assert ns.refusal(hass, s.tank, NS(dhw_schedule={}), move, time.time()) == "disinfection_unverified"
+    assert ns.refusal(hass, s.tank, s.coordinator, {**move, "boost": None}, time.time()) == ""
+    s.coordinator.dhw_schedule["legionella"]["scheduled"] = {"enabled": 1, "start_hour": 17.5, "duration_min": 60}
+    seen = [await s.scan() for _ in range(3)]
+    assert "disinfection_unverified" in seen and not s.onecta.writes
 
 
 async def test_no_tank_or_a_damaged_journal_changes_nothing(hass, monkeypatch):
     runtime = NS(hass=hass, journal=None, tracker=NS(coordinator=NS(dhw_tank=None)))
-    await ns.prepare(runtime, "")
+    await ns.prepare(runtime)
     assert ns.KEY not in hass.data
     runtime.tracker.coordinator.dhw_tank = NS(schedule_raw=RAW)
 
     def damaged(*_):
         raise Blocked("journal_changed")
     monkeypatch.setattr(ns, "_journal", damaged)
-    await ns.prepare(runtime, "")
+    await ns.prepare(runtime)
     cloud = hass.data[ns.KEY]["water_heater.water_heater"]
     assert not cloud.held and not cloud.sent
     hass.data[ns.KEY]["water_heater.other"] = other = ns.Cloud(NS())
     runtime.dirty = False
+    monkeypatch.setattr(ns, "left", lambda *_: 100)
     ns.after(runtime, "cloud_check")
     assert cloud.wanted and not other.wanted and runtime.dirty
     ns.after(runtime, "idle")
