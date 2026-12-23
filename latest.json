@@ -1,11 +1,11 @@
 {
  "changes": {
   "1d": {
-   "base": 41,
-   "delta": 1,
-   "from": "2026-12-21",
-   "pct": 2.4,
-   "to": "2026-12-22"
+   "base": 42,
+   "delta": 0,
+   "from": "2026-12-22",
+   "pct": 0.0,
+   "to": "2026-12-23"
   },
   "30d": null,
   "365d": null,
@@ -14,7 +14,7 @@
    "delta": 2,
    "from": "2026-12-15",
    "pct": 5.0,
-   "to": "2026-12-22"
+   "to": "2026-12-23"
   },
   "90d": null,
   "all": {
@@ -22,7 +22,7 @@
    "delta": 2,
    "from": "2026-12-15",
    "pct": 5.0,
-   "to": "2026-12-22"
+   "to": "2026-12-23"
   }
  },
  "ecosystem": {
@@ -44,7 +44,7 @@
    "ha_daikin_altherma4_modbus": 82,
    "local_daikin": 69
   },
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "discovered": {},
   "missing": [
    "daikinskyport"
@@ -62,25 +62,25 @@
  },
  "github": {
   "downloads": {
-   "date": "2026-12-22",
+   "date": "2026-12-23",
    "total": 0
   },
   "downloads_delta": {
    "deleted": [],
    "delta": 0,
-   "from": "2026-12-21",
+   "from": "2026-12-22",
    "resets": [],
-   "to": "2026-12-22"
+   "to": "2026-12-23"
   },
   "forks_30d": null,
   "latest": {
    "assets": {},
    "closed_issues": 536,
    "contributors": 4,
-   "date": "2026-12-22",
+   "date": "2026-12-23",
    "downloads": 0,
    "forks": 6,
-   "open_issues": 45,
+   "open_issues": 61,
    "releases": 142,
    "stars": 31
   },
@@ -88,7 +88,7 @@
   "stars_7d": null
  },
  "kpi": {
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "prerelease": 2,
   "prerelease_pct": 4.8,
   "stable": 40,
@@ -107,7 +107,7 @@
  },
  "monthly": [
   {
-   "date": "2026-12-22",
+   "date": "2026-12-23",
    "month": "2026-12",
    "total": 42
   }
@@ -1818,18 +1818,18 @@
    "version": "2.0.0-beta.11"
   }
  ],
- "rolling_mean_7d": 40.5,
+ "rolling_mean_7d": 40.7,
  "status": {
   "consecutive_failures": 0,
   "ha_etag": "W/\"8a154ff6ce4a794ddda4403355918eb3-ssl\"",
-  "last_attempt_utc": "2026-12-22T19:57:38Z",
-  "last_success_utc": "2026-12-22T19:57:38Z",
+  "last_attempt_utc": "2026-12-23T01:29:41Z",
+  "last_success_utc": "2026-12-23T01:29:41Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 0
+  "unchanged_runs": 1
  },
  "traffic": null,
  "unusual": [],
