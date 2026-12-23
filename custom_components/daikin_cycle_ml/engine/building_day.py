@@ -109,6 +109,11 @@ def space_heat_kw(view: Mapping[str, Any]) -> float | None:
     return _flow_dt_kw(flow, dt)  # the integration's own flow x dT formula, signed
 
 
+def to_tank(view: Mapping[str, Any]) -> bool:
+    """The 3-way valve sends the water to the hot-water tank."""
+    return tolerant_on(view.get(ATTR_3WAY_VALVE))
+
+
 def heat_known_off(view: Mapping[str, Any]) -> bool:
     """True when the house surely gets no heat from the unit: the water goes
     to the tank, or the pump is stopped (flow 0) outside a defrost."""
@@ -138,6 +143,16 @@ def tick(acc: dict[str, Any], view: Mapping[str, Any], *, dt_s: float,
     if p is None and not boiler and heat_known_off(view):
         p = 0.0
         acc["heat_off_s"] += dt_s
+    if t_in is not None and _other_place(acc, indoor_src):
+        # #1566: the unit's own reading (often a fixed 20.0) is not the room the
+        # sensor measures. A day has one of the two, never their average
+        if indoor_src == "controller":
+            t_in = None
+        else:
+            for k in ("indoor_sum", "indoor_s", "night_in_sum", "night_in_s"):
+                acc[k] = 0.0
+            for k in ("indoor_first", "indoor_last", "night_in_first", "night_in_last"):
+                acc[k] = None
     ends = _ends(acc, indoor_src) if t_in is not None else "keep"
     if hour is not None and 0 <= hour < NIGHT_END_H:
         _tick_night(acc, view, dt_s, t_in, t_out, p, ends)
@@ -161,6 +176,12 @@ def tick(acc: dict[str, Any], view: Mapping[str, Any], *, dt_s: float,
         if elev > 0:
             acc["sun_h"] += math.sin(math.radians(min(elev, 90.0))) * dt_s / 3600.0
             acc["sun_s"] += dt_s
+
+
+def _other_place(acc: Mapping[str, Any], indoor_src: str | None) -> bool:
+    """The day has a room sensor's values and this is the unit's, or the reverse."""
+    day = acc.get("indoor_src")
+    return day in SOURCES and indoor_src in SOURCES and (day == "controller") != (indoor_src == "controller")
 
 
 def _rank(src: str | None) -> int:

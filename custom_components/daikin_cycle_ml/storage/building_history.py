@@ -28,13 +28,19 @@ from collections import defaultdict
 from collections.abc import Iterator
 from typing import Any
 
-from ..const import BUILDING_MIDNIGHT_REPAIR_MARKER
+from ..const import BUILDING_HEAT_GAPS_MARKER, BUILDING_MIDNIGHT_REPAIR_MARKER, COP_SAMPLE_INTERVAL_S
 from ..engine.building_day import INDOOR_RANGE, MAX_FLOW_LMIN, MAX_WATER_DT_K
 from ..engine.thermal import _flow_dt_kw
 from ..ml.features import FEATURE_NAMES
 from .reports import _local_day, day_length_s, day_start_ts
 
 SAMPLE_CAP_S = 900.0
+# #1566: samples come every interval plus at most one 30 s tick. A longer gap
+# between two heating samples of a run is where a defrost was; a gap above
+# GAP_MAX_S is a stop
+SAMPLE_STEP_S = COP_SAMPLE_INTERVAL_S + 30.0
+GAP_MAX_S = 2400.0
+MAX_EDGE_KW = 25.0
 ROOM_STATS_MIN_H = 18          # hours of statistics a day needs for a room mean
 _I_INDOOR = FEATURE_NAMES.index("indoor_temp_avg")
 
@@ -83,8 +89,71 @@ def _heat_totals(rows: list[Any], *, split: bool) -> dict[str, dict[str, float]]
     return out
 
 
-async def _space_heat(conn: Any) -> dict[str, dict[str, float]]:
-    return _heat_totals(await _heat_samples(conn), split=True)
+def _heat_gaps(rows: list[Any]) -> dict[str, dict[str, float]]:
+    """#1566: per day the seconds and heat credited inside a gap between two
+    heating samples (after the normal step, up to the cap): the only heat a
+    defrost can have been counted as."""
+    mode_at = {float(r["ts"]): r["mode"] for r in rows}
+    times = sorted(mode_at)
+    after = dict(zip(times, times[1:], strict=False))
+    out: dict[str, dict[str, float]] = defaultdict(lambda: {"kwh": 0.0, "s": 0.0})
+    for start, duration, power, _ in _sample_heat(rows):
+        following = after.get(start)
+        if following is None or mode_at[following] != "heating":
+            continue
+        if not SAMPLE_STEP_S < following - start <= GAP_MAX_S:
+            continue
+        t0, end = start + SAMPLE_STEP_S, start + duration
+        while t0 < end:
+            day = _local_day(t0)
+            boundary = min(end, day_start_ts(day) + day_length_s(day))
+            if boundary <= t0:  # pragma: no cover - guard against a clock edge
+                break
+            out[day]["kwh"] += power * (boundary - t0) / 3600.0
+            out[day]["s"] += boundary - t0
+            t0 = boundary
+    return out
+
+
+def _gap_fields(gap: dict[str, float] | None) -> dict[str, float]:
+    return {"heat_gap_s": int(gap["s"]) if gap else 0, "heat_gap_kwh": round(gap["kwh"], 3) if gap else 0.0}
+
+
+def _same_samples(row: dict[str, Any], heat: dict[str, float] | None) -> bool:
+    """The stored heat comes from these samples: equal, or apart by no more
+    than the interval over midnight, that #698 moved to the next day or not."""
+    kwh, seconds = _stored_heat(heat)
+    apart = abs(row["heat_sh_s"] - seconds)
+    return (kwh is not None and apart <= SAMPLE_CAP_S
+            and abs(row["heat_sh_signed_kwh"] - kwh) <= apart / 3600.0 * MAX_EDGE_KW + 0.002)
+
+
+async def add_heat_gaps(conn: Any, reports_state_key: str) -> dict[str, int]:
+    """#1566: once, note the gaps on days rebuilt before they were kept. Only
+    where the samples kept still give the stored heat; other days stay as
+    written (the heat loss leaves them out when they had much defrost). The
+    measured heat itself is never changed."""
+    async with conn.execute("SELECT 1 FROM model_state WHERE key = ?", (BUILDING_HEAT_GAPS_MARKER,)) as cur:
+        if await cur.fetchone():
+            return {"days": 0, "unproven": 0}
+    async with conn.execute("SELECT day, data_json FROM daily_stats WHERE mode = 'all'") as cur:
+        days = {r["day"]: json.loads(r["data_json"]) for r in await cur.fetchall()}
+    todo = {d: v for d, v in days.items()
+            if v.get("building_reconstructed") and v.get("heat_sh_s") and "heat_gap_s" not in v}
+    raw = await _heat_samples(conn) if todo else []
+    totals, gaps = _heat_totals(raw, split=True), _heat_gaps(raw)
+    updates = [(json.dumps({**v, **_gap_fields(gaps.get(d))}, separators=(",", ":")), time.time(), d)
+               for d, v in todo.items() if _same_samples(v, totals.get(d))]
+    stats = {"days": len(updates), "unproven": len(todo) - len(updates)}
+    await conn.executemany(
+        "UPDATE daily_stats SET data_json = ?, updated_ts = ? WHERE day = ? AND mode = 'all'", updates)
+    if updates:  # judge the days again
+        await conn.execute("UPDATE model_state SET value_json = json_set(value_json, '$.expect_v', NULL) WHERE key = ?",
+                           (reports_state_key,))
+    await conn.execute("INSERT INTO model_state (key, value_json, updated_ts) VALUES (?, ?, ?)",
+                       (BUILDING_HEAT_GAPS_MARKER, json.dumps({"completed": True, **stats}), time.time()))
+    await conn.commit()
+    return stats
 
 
 def _stored_heat(heat: dict[str, float] | None) -> tuple[float | None, int]:
@@ -202,7 +271,8 @@ async def _room(conn: Any) -> dict[str, dict[str, float]]:
 
 async def rebuild(conn: Any) -> dict[str, int]:
     """Merge rebuilt fields into the "all" day rows that have none yet."""
-    heat, room = await _space_heat(conn), await _room(conn)
+    raw = await _heat_samples(conn)
+    heat, gaps, room = _heat_totals(raw, split=True), _heat_gaps(raw), await _room(conn)
     async with conn.execute("SELECT day, data_json FROM daily_stats WHERE mode = 'all'") as cur:
         rows = await cur.fetchall()
     updates: list[tuple[str, float, str]] = []
@@ -221,6 +291,7 @@ async def rebuild(conn: Any) -> dict[str, int]:
             "indoor_drift": None,
             "heat_sh_signed_kwh": round(h["kwh"], 3) if h else None,
             "heat_sh_s": int(h["s"]) if h else 0,
+            **(_gap_fields(gaps.get(day)) if h else {}),
             "building_reconstructed": True,
         })
         updates.append((json.dumps(data, separators=(",", ":")), time.time(), day))
@@ -254,7 +325,7 @@ def room_from_statistics(rows: Any) -> dict[str, dict[str, float]]:
 # fill (a room sensor changed since); live values of the accumulator stay
 REPLACEABLE_ROOM = (None, "cycles", "statistics")
 ROOM_FIELDS = ("indoor_mean", "indoor_source", "indoor_s", "indoor_drift")
-HEAT_FIELDS = ("heat_sh_signed_kwh", "heat_sh_s")
+HEAT_FIELDS = ("heat_sh_signed_kwh", "heat_sh_s", "heat_gap_s", "heat_gap_kwh")
 
 
 def keep_rebuilt(new: dict[str, Any], old: Any) -> None:
@@ -266,7 +337,7 @@ def keep_rebuilt(new: dict[str, Any], old: Any) -> None:
         return
     kept = False
     if not new.get("heat_sh_s") and old.get("building_reconstructed") and old.get("heat_sh_s"):
-        new.update({k: old.get(k) for k in HEAT_FIELDS})
+        new.update({k: old[k] for k in HEAT_FIELDS if k in old})
         kept = True
     if not new.get("indoor_s") and old.get("indoor_s") and old.get("indoor_source") in REPLACEABLE_ROOM[1:]:
         new.update({k: old.get(k) for k in ROOM_FIELDS})

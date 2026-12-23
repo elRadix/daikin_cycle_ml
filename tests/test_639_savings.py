@@ -1,21 +1,26 @@
 """#639: savings against the user's own frozen baseline (prod-1 replay)."""
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import sqlite3
+import tempfile
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import aiosqlite
 import pytest
 
 from custom_components.daikin_cycle_ml import savings_tracker as st
 from custom_components.daikin_cycle_ml.engine import period_reports as pr
 from custom_components.daikin_cycle_ml.engine import savings as sv
+from custom_components.daikin_cycle_ml.storage import building_history
 from custom_components.daikin_cycle_ml.storage import report_builder as rb
 from homeassistant.core import HomeAssistant
 from tests.test_574_blueprint_support import _setup
@@ -25,8 +30,32 @@ DB = Path(__file__).parent / "fixtures" / "db" / "epra12eav3_20261206.sql.gz"
 UTC = dt.UTC
 
 
+async def _add_gaps(path: Path) -> None:
+    async with aiosqlite.connect(path) as live:
+        live.row_factory = aiosqlite.Row
+        assert await building_history.add_heat_gaps(live, rb.REPORTS_STATE_KEY) == {"days": 30, "unproven": 0}
+
+
+def upgraded(conn: sqlite3.Connection) -> None:
+    """#1566: the step an installation takes at its first start after the
+    update, in the time zone the days were stored in. In a thread of its own:
+    other tests import this module while a loop is running."""
+    with tempfile.TemporaryDirectory() as tmp, pytest.MonkeyPatch.context() as patch:
+        path = Path(tmp) / "db"
+        with closing(sqlite3.connect(path)) as copy:
+            conn.backup(copy)
+        patch.setenv("TZ", "Europe/Brussels")
+        time.tzset()
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(lambda: asyncio.run(_add_gaps(path))).result()
+        with closing(sqlite3.connect(path)) as copy:
+            copy.backup(conn)
+    time.tzset()
+
+
 def _fixture() -> tuple[dict[str, dict[str, dict[str, Any]]], dict[str, list[Any]]]:
     with closing(load(DB)) as conn:
+        upgraded(conn)
         by_day: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
         for d, m, j, ch, f in conn.execute("SELECT day, mode, data_json, checks, finalised FROM daily_stats"):
             by_day[d][m] = {"data": json.loads(j), "checks": [c for c in ch.split(",") if c], "finalised": bool(f)}
@@ -56,18 +85,20 @@ def test_prod1_replay_no_measurable_difference() -> None:
     30 qualifying days, once the fit was published) against the 13 judged
     days after it reads a few per cent at an unchanged COP: no figure.
     #698 merge: October's part-time days (outdoor mean of the running hours
-    only) leave the fit, so it publishes later: frozen 22 Nov on 37 days."""
+    only) leave the fit, so it publishes later: frozen 22 Nov on 37 days.
+    #1566: without defrost time as heat the days scatter less, so the fit
+    publishes on 19 Nov on 34 days, and 16 days are judged."""
     base = sv.choose(None, VALUES, models_at, first_write_day=None, scheme="nl18", now=0)
     assert base is not None and base["source"] == "own_history" and base["ready"]
-    assert base["freeze_day"] == "2026-11-22" and base["days"] == 37
+    assert base["freeze_day"] == "2026-11-19" and base["days"] == 34
     assert 0.8 < base["heat_scale"] < 1.0                       # #698 merge: the fit is ~11 % high in-sample (0.888)
     blocks = _judge_all(base)
     assert [b["reason"] for b in blocks].count("out_of_range") == 0   # #698 merge: 27 Nov (-2.2 °C) is in the range now
     agg = sv.aggregate(blocks)
-    assert agg["days"] == 13 and agg["skipped"] == 0
-    assert agg["status"] == "measured" and agg["confidence"] == "low" and not agg["shown"]   # 13 days: low, no figure
-    assert abs(agg["cop_gain"]) < 0.1 and -6 < agg["saved_pct"] < 0
-    assert agg["control_days"] == {"blueprint": 0, "mixed": 0, "manual": 13}
+    assert agg["days"] == 16 and agg["skipped"] == 0
+    assert agg["status"] == "no_difference" and agg["confidence"] == "low" and not agg["shown"]
+    assert abs(agg["cop_gain"]) <= 0.1 and -6 < agg["saved_pct"] < 0
+    assert agg["control_days"] == {"blueprint": 0, "mixed": 0, "manual": 16}
     assert agg["room_kwh"] < 0                                  # the room ran cooler than in October
 
 
@@ -75,7 +106,10 @@ def test_house_model_error_is_not_a_saving() -> None:
     """The heat demand figure stays apart: it moves with the season."""
     base = sv.choose(None, VALUES, models_at, first_write_day=None, scheme="nl18", now=0)
     agg = sv.aggregate(_judge_all(base))
-    assert agg["heat_delta_pct"] is not None and abs(agg["heat_delta_pct"]) < 25   # #698 merge: 20.8 % (fit on Nov only)
+    assert agg["heat_delta_pct"] is not None and abs(agg["heat_delta_pct"]) < 27   # #1566: 25.9 % (fit on mild days only)
+    # a fit that has seen frost does better: 8 % when frozen six days later
+    later = sv.reset([v for v in VALUES if v["day"] < "2026-11-25"], models_at("2026-11-25"), today="2026-11-25", scheme="nl18", now=1)
+    assert abs(sv.aggregate(_judge_all(later))["heat_delta_pct"]) < 10
 
 
 def test_blueprint_baseline_replaces_own_history() -> None:
@@ -252,17 +286,17 @@ async def test_replay_in_home_assistant(hass: HomeAssistant) -> None:
     conn = c.db._require()
     res = await st.async_refresh(hass, c, now=_now())
     base = res["baseline"]
-    assert base["source"] == "own_history" and base["freeze_day"] == "2026-11-22"   # #698 merge (was 13 Nov)
-    assert res["state"] is None and res["periods"]["since_freeze"]["status"] == "measured"   # low confidence: no figure
+    assert base["source"] == "own_history" and base["freeze_day"] == "2026-11-19"   # #1566 (was 22 Nov)
+    assert res["state"] is None and res["periods"]["since_freeze"]["status"] == "no_difference"   # low confidence: no figure
     assert res["days"][-1]["day"] == "2026-12-04" and set(res["by_control"]) == set(sv.CONTROL_TAGS)
     stored = await c.db.async_get_model_state(st.BASELINE_KEY)
     assert stored["cop"] and stored["fit"]["published"]
     rows = {r["day"]: r["data"] for r in await rb.store.fetch_days(conn, "2026-11-01", "2026-12-06", pr.ALL)}
-    assert "savings" not in rows["2026-11-21"] and rows["2026-11-22"]["savings"]["reason"] is None
+    assert "savings" not in rows["2026-11-18"] and rows["2026-11-19"]["savings"]["reason"] is None
     assert rows["2026-11-27"]["savings"]["reason"] is None       # #698 merge: -2.2 °C is in the fit's range now
     assert "savings" not in rows["2026-12-05"]                   # not finalised yet
     month = (await rb.store.fetch_periods(conn, "month", ["2026-11"], pr.ALL))[0]
-    assert month["data"]["savings"]["days"] == 9                  # 22..30 Nov (#698 merge; was 15..30 without 27 Nov)
+    assert month["data"]["savings"]["days"] == 12                 # 19..30 Nov (#1566; was 22..30)
     again = await st.async_refresh(hass, c, now=_now())          # nothing changes the second time
     assert again["baseline"] == base
 
@@ -294,7 +328,7 @@ async def test_sensor_and_diagnostics_section(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     ent = next(x for x in hass.states.async_all("sensor") if x.entity_id.endswith("_savings"))
     assert ent.state == "unknown" and ent.attributes["status"] in ("collecting", "no_difference", "measured")
-    assert ent.attributes["baseline"]["source"] == "own_history" and ent.attributes["periods"]["since_freeze"]["days"] == 13
+    assert ent.attributes["baseline"]["source"] == "own_history" and ent.attributes["periods"]["since_freeze"]["days"] == 16
     assert "savings" in sensor_mod.LARGE_ATTR_SENSORS
     assert {"days", "periods", "by_control"} <= sensor_mod.DaikinCycleMLLargeSensor._unrecorded_attributes
     c.savings = {**c.savings, "state": 42.0}

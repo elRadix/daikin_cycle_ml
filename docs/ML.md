@@ -338,7 +338,7 @@ hours.
 `C = litres × 4.186 / 3600`; draws laid on the plan by local clock time
 (a DST day keeps the 07:00 shower at 07:00); the heat-arrival delay
 `Q[t+1] = Q[t] + dt/tau × (heat[t] − Q[t])`; the house zone with loss
-`UA × (T − T_out)`, sun `area × g × GHI` and heat capacity `UA × tau`.
+`UA × (T − T_out)`, sun `area × g × GHI` and heat capacity `tau × (UA − gains / (T − T_out))`.
 `house_params` builds the house from our measured heat loss (#495) and the
 whole-house storage learned from night cooling (#655); `tank_params` the
 tank from its volume, standing loss and the heat pump's learned maximum
