@@ -29,12 +29,13 @@ from .blueprint_support import (
     installation_source_identity,
 )
 from .const import DOMAIN
+from .native_liveness import is_current, reported
 from .native_journal import digest, encode
 from . import native_p1p2
 from .native_ownership import shared_device
 from .native_profiles import identity
 from .native_provider import Blocked, require
-from .native_routes import SPACE_BIT, Route, fresh, observe, switched
+from .native_routes import SPACE_BIT, Route, fresh, observe
 
 COMMAND = f"{DOMAIN}/native_pairing"
 KEY = f"{DOMAIN}.native_pairing"
@@ -213,6 +214,12 @@ def _matches(row: er.RegistryEntry, backend: str, operation: str) -> bool:
     return bool(pattern.search(row.entity_id))
 
 
+def _age(hass: HomeAssistant, state: Any) -> float | None:
+    """Seconds since the value was last known to be true, not since it was last sent."""
+    now = time.time()
+    return now - reported(hass, state, now) if state else None
+
+
 def _preview_reason(reason: str, state: Any, age: float | None) -> str:
     """Only refine evidence failures. A different failure keeps its own cause."""
     if reason in ("untrusted_feedback", "feedback_stale_or_untrusted"):
@@ -254,13 +261,7 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
         siblings = _candidates(hass, row, backend, operation)
         sensor = siblings[0] if len(siblings) == 1 else ""
         state = hass.states.get(sensor) if sensor else None
-        age = time.time() - state.last_reported.timestamp() if state else None
-        if state and operation == "space_heating":
-            # This bit is only sent when it changes: its device tells whether it is current (#1538).
-            try:
-                age = time.time() - switched(hass, sensor, time.time())[1]
-            except ValueError:
-                pass
+        age = _age(hass, state)
         reason = "ambiguous" if siblings else "missing"
         selectable = False
         if sensor:
@@ -271,7 +272,7 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
                 # Identity may be reviewed while waiting for fresh independent reports.
                 diag = pair.get("diagnostic", {})
                 age = diag.get("feedback_age_s", age)
-                reason = next(iter(diag.get("blockers", ())), "" if "diagnostic" in pair or age is None or age <= 120
+                reason = next(iter(diag.get("blockers", ())), "" if "diagnostic" in pair or not state or is_current(hass, state, time.time())
                               else "feedback_stale_or_untrusted")
                 selectable = True
             except (ValueError, KeyError, TypeError, OverflowError) as err:
@@ -284,7 +285,7 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
 def connection_reason(hass: HomeAssistant, entry: Any, choice: dict[str, Any]) -> str:
     """"" for an intact saved connection, else why it needs another review."""
     state = hass.states.get(choice["feedback"])
-    age = time.time() - state.last_reported.timestamp() if state else None
+    age = _age(hass, state)
     try:
         return "" if _snapshot(hass, entry, choice, aged=True)["binding"] == choice["binding"] else "changed"
     except (ValueError, KeyError, TypeError, OverflowError) as err:

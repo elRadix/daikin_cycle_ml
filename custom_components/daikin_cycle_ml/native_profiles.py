@@ -458,6 +458,7 @@ def curve_channels(cycle: State) -> tuple[str, ...]:
 def curve_values(hass: HomeAssistant, cycle: State, cycles: dict[str, State], now: float) -> tuple[float, ...]:
     """Accept only four fresh measurements from a single mapped main-zone bridge."""
     from .blueprint_support import _num
+    from .native_liveness import is_current
 
     ids = curve_channels(cycle)
     if (not all(ids) or len(set(ids)) != 4 or any(
@@ -472,7 +473,7 @@ def curve_values(hass: HomeAssistant, cycle: State, cycles: dict[str, State], no
         state, bound = hass.states.get(entity), identity(hass, entity)
         if (not bound or bound[3:] != owner[3:] or not state or state.attributes.get("unit_of_measurement") != "°C"
                 or state.attributes.get("assumed_state") or state.attributes.get("restored")
-                or not 0 <= now - state.last_reported.timestamp() <= 120 or (v := _num(state.state)) is None):
+                or not is_current(hass, state, now) or (v := _num(state.state)) is None):
             return ()
         readings.append(v)
     return tuple(readings)

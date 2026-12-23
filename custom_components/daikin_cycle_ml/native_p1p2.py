@@ -144,6 +144,7 @@ def live_offset(hass: HomeAssistant, target: str) -> State:
 
 def diagnostic(hass: HomeAssistant, pair: OffsetPair, now: float | None = None) -> dict[str, Any]:
     """Report the actual blockers; a review never makes stale data fresh."""
+    from .native_liveness import reported
     from .native_routes import Route, fresh, observe
 
     now = time.time() if now is None else now
@@ -163,7 +164,7 @@ def diagnostic(hass: HomeAssistant, pair: OffsetPair, now: float | None = None) 
     blockers = []
     for role, entity in (("feedback", pair.feedback), ("budget", pair.budget)):
         state = hass.states.get(entity)
-        ages[role] = None if state is None else round(now - state.last_reported.timestamp(), 1)
+        ages[role] = None if state is None else round(now - reported(hass, state, now), 1)
         try:
             fresh(hass, entity, now)
         except Blocked:
