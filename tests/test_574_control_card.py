@@ -279,8 +279,8 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert r["none"] == [None, None, None, ""]
     assert "No automation uses" in r["noCtl"]
     assert "Older automation + changes by hand" in r["badge"]["en"] and 'class="ctl watch"' in r["badge"]["en"]
-    assert "Oude automatisering + wijzigingen met de hand" in r["badge"]["nl"] and "Blueprint + changements manuels" in r["badge"]["fr"]
-    assert "Blueprint + modifiche manuali" in r["badge"]["it"] and 'data-ds="ctl"' not in r["badgeOpen"]
+    assert "Oude automatisering + wijzigingen met de hand" in r["badge"]["nl"] and "Ancienne automatisation + changements manuels" in r["badge"]["fr"]
+    assert "Vecchia automazione + modifiche manuali" in r["badge"]["it"] and 'data-ds="ctl"' not in r["badgeOpen"]
     assert r["ctlEntity"] == r["ctlNoIds"] == "sensor.daikin_cycle_ml_control"
     assert r["ctl"] == {"id": "sensor.daikin_cycle_ml_control", "state": "mixed", "n": 1, "lvl": "watch"}
     assert r["noHass"] == [None, None]
