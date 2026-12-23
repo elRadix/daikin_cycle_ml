@@ -222,6 +222,10 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     def arm(live):
         """What a restart of Home Assistant builds again."""
         coordinator = s.coordinator = entry.runtime_data
+        # scan() feeds the readings: the 30 s poll, due in the middle of a slow
+        # run, would put the bridge's own sources in their place
+        coordinator.update_interval = None
+        coordinator._async_unsub_refresh()
         s.runtime = live
         coordinator.source_type = "p1p2"
         coordinator._heat_loss = {"published": True}
