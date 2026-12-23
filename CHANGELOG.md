@@ -26,6 +26,7 @@ All notable changes to this project are documented here. The format is based on
 - The plan reads the hourly prices of the Belgian Electricity Prices integration, network costs and taxes included. A contract with one flat price also shows its published hours, up to the last one (#1555).
 - A planned hot-water reheat no longer disappears from the 24-hour view when the coming prices are unknown. Its saving is then unknown (#1555).
 - The tank curve reheats to your tank setpoint, not to the hottest reading of the week, and the plan uses the measured heat of your reheats instead of 2 kWh (#1555).
+- The estimates on the Plan tab show electricity for heating and hot water, with the heat next to it. They showed heat only (#1555).
 - The plan shows the run that is going on now, not only finished runs (#1555).
 - The plan uses the solar correction learned from your own panels, as long as it beats the raw forecast (#1555).
 - Extra hot water and Smart Hot Water no longer say "still learning" once DCM has a week of hot-water use. A weekday with one or two observed days also uses similar days (Monday to Friday, or the weekend) and counts the larger draw. When one reheat cannot cover all expected use, the card gives the best time up to the tank setting and says so (#1548).

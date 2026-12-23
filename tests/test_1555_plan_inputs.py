@@ -96,6 +96,7 @@ def test_reheat_stays_in_the_24_hours_without_a_future_price() -> None:
     water = [a for a in plan["actions"] if a["kind"] == "dhw_reheat"]
     assert [(a["start"], a["moved"], a["saving_cost"]) for a in water] == [(MIDNIGHT + 11 * H, False, None)]
     assert plan["next"] == water[0] and plan["estimates"]["dhw_kwh"] == 11.1
+    assert plan["estimates"]["dhw_el_kwh"] == 3.08                    # 11.1 kWh of heat at a COP of 3.6
     assert max(p["v"] for p in plan["tank_plan"]) == 54.0
 
     listed = [(MIDNIGHT, RATE), (MIDNIGHT + 48 * H, None)]
@@ -132,6 +133,17 @@ async def test_the_open_run_and_the_learned_solar_in_home_assistant(
     assert res["solar"][13]["kw"] == 0.9                              # 3.0 at the lowest factor, 0.3
     c._solar_learning = {**sp.new_state(), "slots": {"13": {**slot, "e_cor": 19.0}}}
     assert (await pb.async_refresh(hass, c, now=NOON))["solar"][13]["kw"] == 3.0   # no better: not used
+
+
+def test_electricity_is_what_the_cost_is_made_of() -> None:
+    house = {**_inp()["house"], "cop_at": lambda t: 6.08}
+    plan = dp.build(day=dt.date(2026, 12, 23), tz=TZ, now=NOW, inp=_inp(
+        prices=[(MIDNIGHT, RATE)], price_kind="fixed", solar_wh={}, export_price=None, house=house,
+        dhw={"reheats": [MIDNIGHT + 11 * H], "cop_at": lambda t: 3.6, "heat_kwh": 11.1}))
+    e = plan["estimates"]
+    assert e["heating_el_kwh"] == pytest.approx(e["heat_kwh"] / 6.08, abs=0.02)
+    assert e["heating_cost"] == pytest.approx(e["heating_el_kwh"] * RATE, abs=0.01)
+    assert e["dhw_el_kwh"] == 3.08 and e["dhw_kwh"] == 11.1
 
 
 async def test_open_run_is_not_doubled(hass: HomeAssistant) -> None:

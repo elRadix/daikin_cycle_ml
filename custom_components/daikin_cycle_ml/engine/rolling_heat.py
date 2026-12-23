@@ -30,7 +30,7 @@ def coordinate(plan: dict[str, Any], native: list[float]) -> None:
             deferred.extend({"kind": k, "reason": reason} for k in heating)
             # Removing either half invalidates the whole predicted trajectory.
             plan.update(hp_plan=[], room_plan=[], defrost_shift=None, house={"ok": False, "reason": reason})
-            plan["estimates"].update(heat_kwh=None, cop=None, heating_cost=None)
+            plan["estimates"].update(heat_kwh=None, heating_el_kwh=None, cop=None, heating_cost=None)
             break
     excluded = {item["kind"] for item in deferred}
     plan["deferred"] = deferred

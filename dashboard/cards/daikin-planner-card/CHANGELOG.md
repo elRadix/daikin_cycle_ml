@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.43.2] - Unreleased
+
+### Fixed
+
+- The estimates on the Plan tab show electricity first, with the heat next to it. They showed heat only, without saying so (#1555).
+
 ## [2.43.1] - Unreleased
 
 ### Fixed

@@ -388,14 +388,17 @@
     const weatherHour = temps.find((q) => q.src === "forecast" && q.provider && q.ts >= (tomorrow ? tl.start : tl.now));
     const label = (i) => E(value(m, i));
     const names = ({
-      en:["Estimates for remaining slots","Heating cost","Heat pump output","Hot water","Comfort band"],
-      nl:["Raming resterende uren","Verwarmingskosten","Geleverde warmte","Warm water","Comfortbereik"],
-      fr:["Estimations des heures restantes","Coût du chauffage","Chaleur PAC","Eau chaude","Plage de confort"],
-      it:["Stime per le ore rimanenti","Costo riscaldamento","Calore pompa","Acqua calda","Intervallo comfort"]
+      en:["Estimates for remaining slots","Heating cost","Electricity for heating","Electricity for hot water","Comfort band","heat"],
+      nl:["Raming resterende uren","Verwarmingskosten","Stroom voor verwarming","Stroom voor warm water","Comfortbereik","warmte"],
+      fr:["Estimations des heures restantes","Coût du chauffage","Électricité pour le chauffage","Électricité pour l’eau chaude","Plage de confort","de chaleur"],
+      it:["Stime per le ore rimanenti","Costo riscaldamento","Elettricità per il riscaldamento","Elettricità per l’acqua calda","Intervallo comfort","di calore"]
     ,
-      de:["Schätzungen für die restlichen Stunden","Heizkosten","Wärme der Wärmepumpe","Warmwasser","Komfortbereich"]
-    })[m.lang] || ["Estimates","Heating cost","Heat pump output","Hot water","Comfort band"];
+      de:["Schätzungen für die restlichen Stunden","Heizkosten","Strom für Heizung","Strom für Warmwasser","Komfortbereich","Wärme"]
+    })[m.lang] || ["Estimates","Heating cost","Electricity for heating","Electricity for hot water","Comfort band","heat"];
     const estimate = (v, unit, decimals) => Number.isFinite(v) ? (fmt(v, decimals, m) + " " + unit).trim() : "—";
+    // Electricity first: it is what the meter counts and what is paid for.
+    const energy = (el, heat) => [estimate(el, "kWh", 1),
+      ...(Number.isFinite(heat) ? [estimate(heat, "kWh", 1) + " " + names[5]] : [])];
     const a = m.estimates || {}, comfort = m.planComfort;
     const range = Number.isFinite(comfort?.target_c) && Array.isArray(comfort.band_k)
       && comfort.band_k.length === 2 && comfort.band_k.every(Number.isFinite)
@@ -407,7 +410,7 @@
     const totals = tomorrow ? "" : `<section class="plan-estimates"><h4>${E(names[0]+range)}</h4>`
       + (estimateLine ? `<p class="muted plan-coverage">${E(estimateLine)}</p>` : "") + `<div class="plan-daily">`
       + detail("COP",[estimate(a.cop,"",2)]) + detail(names[1],[estimate(a.heating_cost,m.hass.config?.currency || "",2)])
-      + detail(names[2],[estimate(a.heat_kwh,"kWh",1)]) + detail(names[3],[estimate(a.dhw_kwh,"kWh",1)]) + "</div></section>";
+      + detail(names[2],energy(a.heating_el_kwh,a.heat_kwh)) + detail(names[3],energy(a.dhw_el_kwh,a.dhw_kwh)) + "</div></section>";
     const completeThrough = m.planHours.at(-1).ts + 3600;
     const tail = !rolling && tl.end > completeThrough && tl.end - completeThrough < 3600
       ? '<p class="muted plan-partial">' + E((PARTIAL_COPY[m.lang] || PARTIAL_COPY.en)

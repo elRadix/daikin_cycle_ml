@@ -74,7 +74,7 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
     for (const f of d.files) await p.addScriptTag({path:f});
     await p.evaluate(({base, pid, now}) => {
       const t = base.states[pid].attributes;
-      t.estimates = {heat_kwh:21.3, cop:3.75, heating_cost:0, dhw_kwh:null};
+      t.estimates = {heat_kwh:65.6, heating_el_kwh:10.8, cop:3.75, heating_cost:0, dhw_kwh:11.1, dhw_el_kwh:null};
       // The deliberately injected estimate is confirmed synthetic EUR money.
       // Keep genuine Today slot evidence instead of attesting historical rows.
       t.price_evidence = {...t.price_evidence,status:"confirmed",currency:"EUR",cost_status:"confirmed"};
@@ -140,7 +140,7 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
     await p.clock.runFor(1500);
     const subscribed = await p.evaluate(() => window.calls.filter(c => c.type === "weather/subscribe_forecast").map(c => c.forecast_type));
     assert.deepEqual(subscribed, ["daily", "hourly", "hourly"]);
-    assert.match(await el.locator(".plan-estimates").innerText(),/3,75[\s\S]*0,00[\s\S]*21,3 kWh[\s\S]*—/);
+    assert.match(await el.locator(".plan-estimates").innerText(),/3,75[\s\S]*0,00[\s\S]*Stroom voor verwarming[\s\S]*10,8 kWh · 65,6 kWh warmte[\s\S]*Stroom voor warm water[\s\S]*— · 11,1 kWh warmte/);
     assert.ok(await el.locator(".plan-table button").count() > 0);
     assert.match(await el.locator(".plan-table tr").filter({hasText:"Comfortbijsturing"}).textContent(), /14:30.*Toestemming nodig/);
     assert.equal(await el.locator(".plan-table tr").filter({hasText:"Oud verzoek"}).count(), 0);
