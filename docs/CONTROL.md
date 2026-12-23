@@ -217,6 +217,8 @@ ESP32 still sends other measurements, and refuses it when the ESP32 is silent.
 
 For P1/P2, check on your unit that hot water keeps working while `Altherma_On`
 is off. If it does not, use Onecta.
+On an EPRA12EAV3 it did: the tank kept warming, and Onecta showed the same change
+within seconds.
 
 DCM only ends a stop that it started itself. It never turns on heating that you
 or another system turned off. A stop ends when one of these is true:
