@@ -227,9 +227,12 @@ emission of those coldest days.
 | `basis` | `heat_model` (the heat-loss fit), `measured` (the day's space heat) or `days` (the measured water leads) |
 | `fit` | `k_kw`, `n`, `residual`, the ΔT against the load; `error_k` and `days_error_k`: how far the emitter law and the line through the days are from the measured water |
 | `limited` | Point (`low`, `high`) held at the unit's lowest (`min`) or highest (`max`) water temperature |
-| `delivered_gap_k` | How far the measured water stays below the unit's curve (last 14 days, only while the days agree); added to the advice |
+| `delivered_gap_k` | How far the measured water stays below the unit's curve (last 14 days since `current_since`, only while the days agree); added to the advice |
 | `reason_unknown` | `few_days` (fewer than 14 days, 3 bands or 6 K), `no_heat` |
-| `current_curve` | The unit's curve, when a P1/P2 bridge reads [1-00]..[1-03], also next to another data source (one bridge and one heat pump); or typed in (`set_unit_curve`); its outdoor points then replace -10 / +15 |
+| `current_curve` | The unit's curve, when a P1/P2 bridge reads [1-00]..[1-03], also next to another data source once the user confirmed that bridge for this heat pump; or typed in (`set_unit_curve`); its outdoor points then replace -10 / +15 |
+| `current_state` | `active` (read, weather-dependent), `fixed` (read, but the unit runs a fixed water temperature), `last_read` (cannot be read now) or `manual`. Only `active` and `manual` count in the advice |
+| `current_since` | First day of this curve and state; earlier days are not compared with it |
+| `bridge_unconfirmed` | `true` when a P1/P2 bridge is there but not confirmed for this heat pump |
 | `current_source` | `p1p2` (read from the unit) or `manual` (typed in; a curve that is read replaces it) |
 | `delta_at` | Advised minus current, per point (`low`, `high`) |
 | `target_c` | The room target the advice holds |

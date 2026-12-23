@@ -85,7 +85,7 @@ async def test_one_notification_per_confident_change(hass: HomeAssistant, monkey
     assert c.db.state[ca.NOTIFIED_KEY]["points"][1] == 38               # retried at the next refresh
 
 
-async def _refresh(hass: HomeAssistant, fields: dict[str, Any] | None) -> dict[str, Any]:
+async def _refresh(hass: HomeAssistant, curve: dict[str, float] | None = None) -> dict[str, Any]:
     entry = await _setup(hass, {"compressor_rps_threshold": 3, "heating_system": "fan_coils", "comfort_min_c": 21.5})
     c = entry.runtime_data
     conn = c.db._require()
@@ -94,13 +94,13 @@ async def _refresh(hass: HomeAssistant, fields: dict[str, Any] | None) -> dict[s
                            "VALUES (?, ?, ?, '', ?, 0)", (r["day"], r["mode"], json.dumps(r["data"]), int(r["finalised"])))
     await conn.commit()
     c._heat_loss = HOUSE
-    if fields is not None:
-        c._p1p2_fields = fields
+    if curve is not None:
+        await uc.async_handle_set(hass, c, curve)
     return await ca.async_refresh(hass, c, now=load_now())
 
 
 async def test_refresh_uses_the_units_anchors_and_colours_the_days(hass: HomeAssistant) -> None:
-    res = await _refresh(hass, FIELDS)
+    res = await _refresh(hass, uc.read_curve(FIELDS))
     assert (res["low_ambient_c"], res["high_ambient_c"]) == (-7.0, 18.0)          # [1-00] / [1-01]
     assert res["current_curve"]["low_lwt_c"] == 35.0 and set(res["delta_at"]) == {"low", "high"}
     assert res["target_c"] == 21.5
@@ -111,7 +111,8 @@ async def test_refresh_uses_the_units_anchors_and_colours_the_days(hass: HomeAss
 
 
 async def test_refresh_keeps_the_default_anchors_without_a_usable_curve(hass: HomeAssistant) -> None:
-    res = await _refresh(hass, {**FIELDS, "1-01": {"value": -7}})                    # high ambient not above low
+    assert uc.read_curve({**FIELDS, "1-01": {"value": -7}}) is None                 # high ambient not above low
+    res = await _refresh(hass)
     assert (res["low_ambient_c"], res["high_ambient_c"]) == (-10.0, 15.0)
 
 

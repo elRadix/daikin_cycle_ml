@@ -451,8 +451,10 @@ weather. Too cold indoors when it freezes: raise the cold point. Too cold
 in mild weather: raise the mild point. Change 1 °C at a time and wait two
 days.
 
-The curve in the unit is read when a P1/P2 bridge publishes it, also next
-to ESPAltherma. ESPAltherma itself does not read it: fill in the four
+The curve in the unit is read when a P1/P2 bridge publishes it. Next to
+another source, such as ESPAltherma, that works once you chose a P1/P2
+connection for this heat pump in the Planner card. ESPAltherma itself does
+not read the curve: without such a bridge, fill in the four
 numbers from the controller below the graph. Take the space heating curve,
 not the one with the tank (hot water). They are kept for the graph and the
 advice only; nothing is sent to the heat pump.

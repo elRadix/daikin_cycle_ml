@@ -15,15 +15,20 @@ import aiosqlite
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.daikin_cycle_ml import native_pairing
 from custom_components.daikin_cycle_ml import unit_curve as uc
 from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.engine import curve_2pt as c2
 from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
+from custom_components.daikin_cycle_ml.ha_clock import ha_timezone
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
+from custom_components.daikin_cycle_ml.storage.reports import local_day
 from custom_components.daikin_cycle_ml.storage.safe_connection import SafeConnection
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from tests.test_660_curve_card_notify import CURVE_BROWSER, FIELDS, _Db, _refresh, _setup
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from tests.test_660_curve_card_notify import CURVE_BROWSER, _Db, _refresh, _setup
 from tests.test_efficiency_native_card import _case, _run, _set, _text
 
 FX = json.loads((Path(__file__).parent / "fixtures" / "curve_days_1572.json").read_text())
@@ -89,46 +94,112 @@ def test_delivered_gap() -> None:
     assert c2.curve_at(unit, 8.2) == pytest.approx(30.904) and c2.curve_at(unit, -20) == 36 and c2.curve_at(unit, 30) == 29
 
 
-def _bridge(hass: HomeAssistant, prefix: str = "bridge0_", **values: Any) -> None:
-    names = {"1_00": "a3113_lwt_heating_main_wd_curve_low_amb", "1_01": "a3113_lwt_heating_main_wd_curve_high_amb",
-             "1_02": "a3113_lwt_heating_main_wd_curve_low_amb_lwt", "1_03": "a3113_lwt_heating_main_wd_curve_high_amb_lwt",
-             "9_00": "a31122_temp_heating_main_max", "9_01": "a31121_temp_heating_main_min"}
-    for (code, name), v in zip(names.items(), ("-10", "15", "36", "29", "42", "27"), strict=True):
-        hass.states.async_set(f"sensor.{prefix}fieldsettings_{code}_{name}", values.get("c" + code, v))
+NAMES = {"1_00": "a3113_lwt_heating_main_wd_curve_low_amb", "1_01": "a3113_lwt_heating_main_wd_curve_high_amb",
+         "1_02": "a3113_lwt_heating_main_wd_curve_low_amb_lwt", "1_03": "a3113_lwt_heating_main_wd_curve_high_amb_lwt",
+         "9_00": "a31122_temp_heating_main_max", "9_01": "a31121_temp_heating_main_min"}
 
 
-async def test_unit_curve_from_a_bridge_beside_another_source(hass: HomeAssistant) -> None:
-    c = SimpleNamespace(db=_Db())
-    assert await uc.async_unit_curve(hass, c, "2026-12-22") == (None, uc.LIMITS, "", None)      # no bridge
+def _bridge(hass: HomeAssistant, name: str = "bridge0", mode: str | None = "WD", **values: Any) -> str:
+    """One P1/P2 bridge, spread over two devices like the real one; returns the device of its controls."""
+    entry = next(iter(hass.config_entries.async_entries("mqtt")), None) or MockConfigEntry(domain="mqtt", entry_id="mqtt")
+    if hass.config_entries.async_get_entry("mqtt") is None:
+        entry.add_to_hass(hass)
+    dev, reg = dr.async_get(hass), er.async_get(hass)
+    fields, controls = (dev.async_get_or_create(config_entry_id="mqtt", model="P1P2MQTT_bridge", identifiers={("mqtt", f"{name}_{part}")})
+                        for part in ("FieldSettings", "LWT"))
+    for (code, tail), v in zip(NAMES.items(), ("-10", "15", "36", "29", "42", "27"), strict=True):
+        row = reg.async_get_or_create("sensor", "mqtt", f"{name}{code}", device_id=fields.id, suggested_object_id=f"{name}_fieldsettings_{code}_{tail}")
+        hass.states.async_set(row.entity_id, values.get("c" + code, v))
+    if mode is not None:
+        hass.states.async_set(f"select.{name}_mode_program_wd_abs", mode)
+    return str(controls.id)
+
+
+def _pump(hass: HomeAssistant, device: str | None = None, entry_id: str = "pump", **link: Any) -> SimpleNamespace:
+    """A heat pump read by ESPAltherma; ``device`` = the P1/P2 connection its user confirmed."""
+    review = native_pairing._review(hass)
+    review.saved = {**(review.saved or {}), entry_id: {"p1p2:heating_offset": {"device": device, **link}} if device else {}}
+    return SimpleNamespace(db=_Db(), entry=SimpleNamespace(entry_id=entry_id), source_type="mono")
+
+
+async def test_unit_curve_from_the_confirmed_bridge(hass: HomeAssistant) -> None:
+    device = _bridge(hass)
+    c = _pump(hass, device)
+    got = await uc.async_unit_curve(hass, c, "2026-12-20")
+    assert got == (FX["unit"], (27.0, 42.0), "2026-12-20", "p1p2", "active", False)       # earlier days prove nothing
+    assert await uc.async_unit_curve(hass, c, "2026-12-22") == got
+    _bridge(hass, "bridge0", None, c1_02="unknown", c1_03="unavailable", c9_00="unknown")   # the bridge restarts
+    assert await uc.async_unit_curve(hass, c, "2026-12-23") == (FX["unit"], uc.LIMITS, "2026-12-20", "p1p2", "last_read", False)
     _bridge(hass)
-    assert await uc.async_unit_curve(hass, c, "2026-12-22") == (FX["unit"], (27.0, 42.0), "", "p1p2")
-    _bridge(hass, c1_02="unknown", c1_03="unavailable")                                   # the bridge restarts
-    assert await uc.async_unit_curve(hass, c, "2026-12-23") == (FX["unit"], (27.0, 42.0), "", "p1p2")
-    _bridge(hass, c1_02="34", c9_00="unknown")                                            # a new curve
-    got = await uc.async_unit_curve(hass, c, "2026-12-24")
-    assert got.curve == {**FX["unit"], "low_lwt_c": 34.0} and got.since == "2026-12-24" and got.limits == (27.0, 42.0)
-    assert (await uc.async_unit_curve(hass, c, "2026-12-30")).since == "2026-12-24"       # unchanged since
+    assert await uc.async_unit_curve(hass, c, "2026-12-23") == got                        # same settings: same days
+    _bridge(hass, c1_02="34")
+    new = await uc.async_unit_curve(hass, c, "2026-12-24")
+    assert new.curve == {**FX["unit"], "low_lwt_c": 34.0} and new.since == "2026-12-24"
+    assert (await uc.async_unit_curve(hass, c, "2026-12-30")).since == "2026-12-24"
 
 
-async def test_unit_curve_is_never_guessed(hass: HomeAssistant) -> None:
+async def test_a_curve_that_is_not_in_use(hass: HomeAssistant) -> None:
+    """Fixed water temperature: the points stay in the unit, but the unit does not follow them."""
+    c = _pump(hass, _bridge(hass))
+    assert (await uc.async_unit_curve(hass, c, "2026-12-20")).state == "active"
+    _bridge(hass, mode="Abs")
+    got = await uc.async_unit_curve(hass, c, "2026-12-21")
+    assert got.curve == FX["unit"] and got.state == "fixed"
+    _bridge(hass, mode="unavailable")
+    assert (await uc.async_unit_curve(hass, c, "2026-12-22")).state == "last_read"
+    _bridge(hass)                                                                         # back to weather-dependent
+    got = await uc.async_unit_curve(hass, c, "2026-12-23")
+    assert got.state == "active" and got.since == "2026-12-23"                            # the same points, a new period
+
+
+async def test_a_bridge_nearby_is_no_proof(hass: HomeAssistant) -> None:
+    device = _bridge(hass)
+    nothing = (None, uc.LIMITS, "", None, None, True)
+    assert await uc.async_unit_curve(hass, _pump(hass), "2026-12-22") == nothing          # the only bridge, not confirmed
+    assert await uc.async_unit_curve(hass, _pump(hass, device, auto=True), "2026-12-22") == nothing
+    other = _bridge(hass, "other", c1_02="50")
+    assert (await uc.async_unit_curve(hass, _pump(hass, other), "2026-12-22")).curve["low_lwt_c"] == 50.0
+    c = _pump(hass, device, "second")                                                     # two heat pumps, each its own bridge
+    assert (await uc.async_unit_curve(hass, c, "2026-12-22")).curve == FX["unit"]
+    for link in (None, other):                                                            # connection removed / replaced
+        native_pairing._review(hass).saved["second"] = {"p1p2:heating_offset": {"device": link}} if link else {}
+        _bridge(hass, "other", c1_02="unavailable")
+        assert (await uc.async_unit_curve(hass, c, "2026-12-23")).curve is None           # never the cache of the first
+
+
+async def test_no_bridge_at_all(hass: HomeAssistant) -> None:
+    assert await uc.async_unit_curve(hass, SimpleNamespace(db=_Db()), "2026-12-22") == (None, uc.LIMITS, "", None, None, False)
+
+
+async def test_the_bridge_that_is_the_source(hass: HomeAssistant) -> None:
     _bridge(hass)
-    _bridge(hass, prefix="other_")
-    assert (await uc.async_unit_curve(hass, SimpleNamespace(db=_Db()), "2026-12-22")).curve is None   # two bridges
-    own = SimpleNamespace(db=_Db(), _p1p2_fields=FIELDS)                                  # the source's own fields win
-    assert (await uc.async_unit_curve(hass, own, "2026-12-22")).curve["low_lwt_c"] == 35.0
+    _bridge(hass, "other", c1_02="50")
+    c = SimpleNamespace(db=_Db(), source_type="p1p2", _p1p2_field_prefix="sensor.bridge0_")
+    assert (await uc.async_unit_curve(hass, c, "2026-12-20"))[0] == FX["unit"]
+    c._p1p2_field_prefix = None                                                           # just started, no poll yet
+    got = await uc.async_unit_curve(hass, c, "2026-12-21")
+    assert got.curve == FX["unit"] and got.state == "last_read" and got.since == "2026-12-20"
+    c._p1p2_field_prefix = "gone_"
+    assert (await uc.async_unit_curve(hass, c, "2026-12-21")).curve is None
 
 
-async def test_two_heat_pumps_share_no_bridge(hass: HomeAssistant) -> None:
-    _bridge(hass)
-    for n in ("a", "b"):
-        MockConfigEntry(domain=DOMAIN, entry_id=n, unique_id=n).add_to_hass(hass)
-    assert (await uc.async_unit_curve(hass, SimpleNamespace(db=_Db()), "2026-12-22")).curve is None
-
-
-async def test_refresh_with_the_bridge(hass: HomeAssistant) -> None:
-    _bridge(hass)
-    res = await _refresh(hass, None)
-    assert res["current_curve"] == FX["unit"] and res["current_source"] == "p1p2" and res["basis"] == "days" and "delivered_gap_k" in res
+async def test_refresh_with_the_bridge(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    from custom_components.daikin_cycle_ml import curve_advice as ca
+    from tests.test_660_curve_2pt import load_now
+    device = _bridge(hass)
+    monkeypatch.setattr(uc, "_confirmed", AsyncMock(return_value={"bridge0_"}))
+    res = await _refresh(hass)
+    assert device and res["current_curve"] == FX["unit"] and res["current_source"] == "p1p2" and res["current_state"] == "active"
+    assert res["basis"] == "days" and res["delta_at"] and not res["bridge_unconfirmed"]
+    # The counterexample: older days ran on another curve. The first reading today says nothing about them.
+    assert res["delivered_gap_k"] is None
+    c = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    await c.db.async_set_model_state(uc.KEY, {**await c.db.async_get_model_state(uc.KEY), "since": "2026-01-01"})
+    assert (await ca.async_refresh(hass, c, now=load_now()))["delivered_gap_k"] is not None
+    _bridge(hass, mode="Abs")
+    res = await ca.async_refresh(hass, c, now=load_now())
+    assert res["current_curve"] == FX["unit"] and res["current_state"] == "fixed"
+    assert "delta_at" not in res and res["delivered_gap_k"] is None and ", now" not in ca.message(res, "en")[1]
 
 
 async def _coord(hass: HomeAssistant) -> Any:
@@ -140,7 +211,7 @@ async def _coord(hass: HomeAssistant) -> Any:
 CURVE = {"low_ambient_c": -10.0, "low_lwt_c": 38.0, "high_ambient_c": 15.0, "high_lwt_c": 28.0}
 
 
-async def test_curve_typed_in_without_a_bridge(hass: HomeAssistant) -> None:
+async def test_curve_typed_in_without_a_bridge(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     """ESPAltherma does not read [1-00]..[1-03]: the user fills them in, a bridge that reads them wins."""
     c = await _coord(hass)
     got = await uc.async_handle_set(hass, c, CURVE)
@@ -151,8 +222,11 @@ async def test_curve_typed_in_without_a_bridge(hass: HomeAssistant) -> None:
             await uc.async_handle_set(hass, c, bad)
         assert err.value.translation_key == "unit_curve_invalid"
     unit = await uc.async_unit_curve(hass, c, "2026-12-22")
-    assert unit == (CURVE, uc.LIMITS, "", "manual")                                       # the bad ones changed nothing
+    since = local_day(time.time(), ha_timezone(hass))                                     # filled in today: earlier days prove nothing
+    assert unit == (CURVE, uc.LIMITS, since, "manual", "manual", False)                                       # the bad ones changed nothing
     _bridge(hass)
+    assert (await uc.async_unit_curve(hass, c, "2026-12-23")).unconfirmed                 # not confirmed: the typed one stays
+    monkeypatch.setattr(uc, "_confirmed", AsyncMock(return_value={"bridge0_"}))
     assert (await uc.async_unit_curve(hass, c, "2026-12-23"))[::3] == (FX["unit"], "p1p2")
     assert await uc.async_handle_set(hass, c, {"remove": True}) == {"curve": FX["unit"], "source": "p1p2"}
 
@@ -193,6 +267,9 @@ async def test_refused_prune_does_not_block_later_saves(tmp_path: Path) -> None:
         await conn.rollback()
         await other.commit()
         assert await ds.prune(conn, 50) == 1 and await ds.prune(conn, 50) == 0
+        await conn.execute("CREATE TEMP TRIGGER t BEFORE DELETE ON dhw_tank_samples BEGIN SELECT * FROM missing; END")
+        with pytest.raises(sqlite3.OperationalError, match="no such table"):                # any other refusal is reported
+            await ds.prune(conn, 150)
         await conn.execute("DROP TABLE dhw_tank_samples")
         with pytest.raises(sqlite3.OperationalError, match="no such table"):
             await ds.prune(conn, 50)
@@ -240,9 +317,11 @@ def _cases(two: dict[str, Any]) -> dict[str, Any]:
     same = {**two, "low_lwt_c": 36, "high_lwt_c": 29.5, "limited": {"high": "min", "low": "max"}, "basis": "heat_model"}
     few = {**two, "points": [], "confidence": {}}
     typed = {**two, "current_source": "manual"}
+    fixed, stale = ({**two, "current_state": k} for k in ("fixed", "last_read"))
+    pair = {**no_unit, "bridge_unconfirmed": True}
     return {**{lang: _set(_case(lang), "heating_curve_advice", curve_2pt=two) for lang in LANGS},
             **{k: _set(_case(), "heating_curve_advice", curve_2pt=v)
-               for k, v in (("no_unit", no_unit), ("waiting", waiting), ("same", same), ("few", few), ("typed", typed), ("nothing", {"days": 3, "reason_unknown": "few_days"}))}}
+               for k, v in (("no_unit", no_unit), ("waiting", waiting), ("same", same), ("few", few), ("typed", typed), ("fixed", fixed), ("stale", stale), ("pair", pair), ("nothing", {"days": 3, "reason_unknown": "few_days"}))}}
 
 
 def test_controller_graph(two: dict[str, Any]) -> None:
@@ -266,6 +345,9 @@ def test_controller_graph(two: dict[str, Any]) -> None:
     same = _text(out["same"])
     assert "keep" in same and "0.5° warmer" in same and "lowest water temperature" in same and "highest water temperature" in same
     assert "Worked out from the heat your home used" in _text(out["few"])
+    assert "runs a fixed water temperature now" in _text(out["fixed"]) and 'data-mmi="now"' not in out["fixed"]
+    assert "last points read" in _text(out["stale"]) and 'data-mmi="now"' in out["stale"]
+    assert "not confirmed for this heat pump" in _text(out["pair"]) and "fixed water" not in _text(out["en"])
 
 
 def test_fill_in_form(two: dict[str, Any]) -> None:

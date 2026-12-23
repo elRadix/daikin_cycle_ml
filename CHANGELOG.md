@@ -29,7 +29,8 @@ All notable changes to this project are documented here. The format is based on
 - Efficiency card, comfort graph: how much the room cools during a hot-water run, how long it should take to recover and how long it really took to get back to the last room temperature before the run. Earlier runs are listed below. The expected time is learned from your own runs (#1570).
 - Efficiency card, Curve tab: a second graph laid out like the Daikin controller, with the curve in the unit, the advice and today's point. A table below it shows what to set for each point, how sure it is and which point to change when a room is too cold or too warm (#1572).
 - Without a P1/P2 bridge you can fill in the curve from your controller below that graph (service `set_unit_curve`). A curve that is read from the unit always wins (#1572).
-- The curve in the unit is shown when a P1/P2 bridge stands next to another data source, such as ESPAltherma. The advice also stays within the lowest and highest water temperature set in the unit (#1572).
+- The curve in the unit is also shown when a P1/P2 bridge stands next to another data source, such as ESPAltherma, once you confirmed that bridge for this heat pump (a P1/P2 connection in Planner). The advice also stays within the lowest and highest water temperature set in the unit (#1572).
+- The Curve tab says when the heat pump runs a fixed water temperature and so does not follow its curve, and when the points are the last ones read. The advice then does not count with them (#1572).
 
 ### Fixed
 

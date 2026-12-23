@@ -247,7 +247,7 @@ written when missing. Created by data migration `v37`. **Kept forever.**
 | `reports_state` | Last period-reports build (days, periods, last final day) |
 | `data_migration_*` | One marker per data migration ([§5](#5-migrations)) |
 | `data_migration_dhw_partial_cop_v1_completed` | Hot-water runs that lost most COP samples to a backup-heater meter below zero: `cycles.cop_avg` set to the heat / electricity of the day when the run was the only one and all of its heat, with the backup heater known off; other runs unchanged. Keeps the values from before (#1570) |
-| `unit_curve_v1` | The last heating curve and water limits read from the unit's field settings, and the day the curve last changed (#1572) |
+| `unit_curve_v1` | The last heating curve read from the unit's field settings or typed in, where it came from (bridge), whether the unit followed it, and the first day of that situation (#1572) |
 
 Daily runtime and energy keys, observed defrost starts and live cycle
 rollups use the configured Home Assistant calendar, including 23- and

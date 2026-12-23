@@ -16,6 +16,8 @@
       why: { days: "On your days {a} to {b} water kept the room close to {t}. The advice follows those days.", heat_model: "Worked out from your home's heat loss and measured days, for a room of {t}.", measured: "Worked out from the heat your home used, for a room of {t}." },
       gap: "The water usually ends up {g} below the curve in the unit; the advice allows for that.",
       min: "{v} is the lowest water temperature set in the unit.", max: "{v} is the highest water temperature set in the unit.",
+      fixed: "The heat pump runs a fixed water temperature now, so it does not follow this curve.", last_read: "The curve in the unit cannot be checked now. These are the last points read.",
+      pair: "A P1/P2 bridge was found, but it is not confirmed for this heat pump. Choose a P1/P2 connection in the Planner card to read the curve from the unit.",
       unread: "The curve in the unit is not read. Compare the advice with the curve on your controller.", off: "Outside the graph", acc: "Checked against your {n} days: usually within {e}.",
       f_open: "Fill in the curve from your controller", f_edit: "Change the curve you filled in", f_note: "Take the space heating curve, not the one with the tank (hot water). Only kept for this graph and the advice; nothing is sent to the heat pump.", f_save: "Save", f_del: "Remove", f_ok: "Saved. The advice is updated.", f_gone: "Removed.", f_busy: "Saving…", f_bad: "Fill in all four numbers. The cold point has the lower outdoor temperature and the warmer water.", f_err: "Not saved: {msg}" },
     nl: { title: "Je stooklijn op de Daikin", note: "Ingedeeld zoals op de bediening: buitentemperatuur onderaan, watertemperatuur links.",
@@ -26,6 +28,8 @@
       why: { days: "Op jouw dagen hield water van {a} tot {b} de kamer rond {t}. Het advies volgt die dagen.", heat_model: "Berekend uit het warmteverlies van je huis en je gemeten dagen, voor een kamer van {t}.", measured: "Berekend uit de warmte die je huis gebruikte, voor een kamer van {t}." },
       gap: "Het water blijft meestal {g} onder de lijn in de unit; daar houdt het advies rekening mee.",
       min: "{v} is de laagste watertemperatuur die in de unit staat.", max: "{v} is de hoogste watertemperatuur die in de unit staat.",
+      fixed: "De warmtepomp draait nu op een vaste watertemperatuur en volgt deze lijn dus niet.", last_read: "De lijn in de unit is nu niet te controleren. Dit zijn de laatst gelezen punten.",
+      pair: "Er is een P1/P2-bridge gevonden, maar die is niet bevestigd voor deze warmtepomp. Kies een P1/P2-verbinding in de Planner-kaart om de lijn uit de unit te lezen.",
       unread: "De stooklijn in de unit is niet uitgelezen. Vergelijk het advies met de lijn op je bediening.", off: "Buiten de grafiek", acc: "Nagerekend op jouw {n} dagen: meestal binnen {e}.",
       f_open: "Vul de lijn van je bediening in", f_edit: "Ingevulde lijn wijzigen", f_note: "Neem de lijn van de verwarming, niet die met de tank (warm water). Alleen bewaard voor deze grafiek en het advies; er gaat niets naar de warmtepomp.", f_save: "Opslaan", f_del: "Verwijderen", f_ok: "Opgeslagen. Het advies is bijgewerkt.", f_gone: "Verwijderd.", f_busy: "Opslaan…", f_bad: "Vul alle vier de getallen in. Het koude punt heeft de laagste buitentemperatuur en het warmste water.", f_err: "Niet opgeslagen: {msg}" },
     fr: { title: "Votre loi d'eau sur le Daikin", note: "Disposée comme sur la commande : température extérieure en bas, température de l'eau à gauche.",
@@ -36,6 +40,8 @@
       why: { days: "Vos jours montrent qu'une eau de {a} à {b} garde la pièce autour de {t}. Le conseil suit ces jours.", heat_model: "Calculé d'après les pertes de votre maison et vos jours mesurés, pour une pièce à {t}.", measured: "Calculé d'après la chaleur utilisée par votre maison, pour une pièce à {t}." },
       gap: "L'eau reste en général {g} sous la courbe de l'unité ; le conseil en tient compte.",
       min: "{v} est la température d'eau minimale réglée dans l'unité.", max: "{v} est la température d'eau maximale réglée dans l'unité.",
+      fixed: "La pompe à chaleur utilise une température d'eau fixe et ne suit donc pas cette courbe.", last_read: "La courbe de l'unité ne peut pas être vérifiée pour l'instant. Voici les derniers points lus.",
+      pair: "Une passerelle P1/P2 a été trouvée, mais elle n'est pas confirmée pour cette pompe à chaleur. Choisissez une connexion P1/P2 dans la carte Planner pour lire la courbe.",
       unread: "La loi d'eau de l'unité n'est pas lue. Comparez le conseil avec la courbe de votre commande.", off: "Hors du graphique", acc: "Vérifié sur vos {n} jours : généralement à {e} près.",
       f_open: "Saisir la courbe de votre commande", f_edit: "Modifier la courbe saisie", f_note: "Prenez la courbe du chauffage, pas celle avec le ballon (eau chaude). Conservée seulement pour ce graphique et le conseil ; rien n'est envoyé à la pompe à chaleur.", f_save: "Enregistrer", f_del: "Supprimer", f_ok: "Enregistré. Le conseil est à jour.", f_gone: "Supprimé.", f_busy: "Enregistrement…", f_bad: "Remplissez les quatre valeurs. Le point froid a la température extérieure la plus basse et l'eau la plus chaude.", f_err: "Non enregistré : {msg}" },
     it: { title: "La tua curva sul Daikin", note: "Disposta come sul comando: temperatura esterna in basso, temperatura dell'acqua a sinistra.",
@@ -46,6 +52,8 @@
       why: { days: "Nei tuoi giorni un'acqua da {a} a {b} ha tenuto la stanza intorno a {t}. Il consiglio segue quei giorni.", heat_model: "Calcolato dalla dispersione della casa e dai giorni misurati, per una stanza a {t}.", measured: "Calcolato dal calore usato dalla casa, per una stanza a {t}." },
       gap: "L'acqua resta di solito {g} sotto la curva dell'unità; il consiglio ne tiene conto.",
       min: "{v} è la temperatura minima dell'acqua impostata nell'unità.", max: "{v} è la temperatura massima dell'acqua impostata nell'unità.",
+      fixed: "La pompa di calore usa ora una temperatura dell'acqua fissa, quindi non segue questa curva.", last_read: "La curva nell'unità ora non si può controllare. Questi sono gli ultimi punti letti.",
+      pair: "È stato trovato un bridge P1/P2, ma non è confermato per questa pompa di calore. Scegli una connessione P1/P2 nella scheda Planner per leggere la curva.",
       unread: "La curva dell'unità non viene letta. Confronta il consiglio con la curva sul tuo comando.", off: "Fuori dal grafico", acc: "Verificato sui tuoi {n} giorni: di solito entro {e}.",
       f_open: "Inserisci la curva del tuo comando", f_edit: "Modifica la curva inserita", f_note: "Prendi la curva del riscaldamento, non quella con il serbatoio (acqua calda). Conservata solo per questo grafico e il consiglio; nulla viene inviato alla pompa di calore.", f_save: "Salva", f_del: "Rimuovi", f_ok: "Salvato. Il consiglio è aggiornato.", f_gone: "Rimosso.", f_busy: "Salvataggio…", f_bad: "Compila tutti e quattro i valori. Il punto freddo ha la temperatura esterna più bassa e l'acqua più calda.", f_err: "Non salvato: {msg}" },
     de: { title: "Deine Heizkurve am Daikin", note: "Aufgebaut wie am Bediengerät: Außentemperatur unten, Wassertemperatur links.",
@@ -56,6 +64,8 @@
       why: { days: "An deinen Tagen hielt Wasser von {a} bis {b} den Raum bei etwa {t}. Die Empfehlung folgt diesen Tagen.", heat_model: "Berechnet aus dem Wärmeverlust deines Hauses und deinen Messtagen, für {t} im Raum.", measured: "Berechnet aus der Wärme, die dein Haus verbrauchte, für {t} im Raum." },
       gap: "Das Wasser bleibt meist {g} unter der Kurve im Gerät; die Empfehlung berücksichtigt das.",
       min: "{v} ist die niedrigste im Gerät eingestellte Wassertemperatur.", max: "{v} ist die höchste im Gerät eingestellte Wassertemperatur.",
+      fixed: "Die Wärmepumpe läuft jetzt mit fester Wassertemperatur und folgt dieser Kurve nicht.", last_read: "Die Kurve im Gerät lässt sich gerade nicht prüfen. Das sind die zuletzt gelesenen Punkte.",
+      pair: "Eine P1/P2-Bridge wurde gefunden, ist aber für diese Wärmepumpe nicht bestätigt. Wähle in der Planner-Karte eine P1/P2-Verbindung, um die Kurve auszulesen.",
       unread: "Die Kurve im Gerät wird nicht gelesen. Vergleiche die Empfehlung mit der Kurve am Bediengerät.", off: "Außerhalb der Grafik", acc: "An deinen {n} Tagen geprüft: meist auf {e} genau.",
       f_open: "Kurve vom Bediengerät eintragen", f_edit: "Eingetragene Kurve ändern", f_note: "Nimm die Kurve der Raumheizung, nicht die mit dem Speicher (Warmwasser). Nur für diese Grafik und die Empfehlung gespeichert; an die Wärmepumpe wird nichts gesendet.", f_save: "Speichern", f_del: "Entfernen", f_ok: "Gespeichert. Die Empfehlung ist aktualisiert.", f_gone: "Entfernt.", f_busy: "Wird gespeichert…", f_bad: "Trage alle vier Werte ein. Der kalte Punkt hat die niedrigere Außentemperatur und das wärmere Wasser.", f_err: "Nicht gespeichert: {msg}" },
   };
@@ -117,7 +127,7 @@
     }
     const o = live.out;
     let now = "";
-    if (o !== null && Number.isFinite(o)) {
+    if (o !== null && Number.isFinite(o) && !(cur && two.current_state === "fixed")) {
       const w = at(main, o);
       s += `<line x1="${n(x(o))}" x2="${n(x(o))}" y1="${n(y(w))}" y2="${bottom}" stroke="${P.charts.C.out}" stroke-width="1.5"/>`
         + `<circle cx="${n(x(o))}" cy="${n(y(w))}" r="5.5" fill="${P.charts.C.out}" stroke="var(--card-background-color, #fff)" stroke-width="2" data-mmi="now"/>`;
@@ -148,7 +158,8 @@
   }
 
   function why(two, f, lang) {
-    const L = tx(lang), out = [], g = two.delivered_gap_k;
+    const L = tx(lang), out = [], g = two.delivered_gap_k, state = two.current_state;
+    if (usable(two.current_curve) && (state === "fixed" || state === "last_read")) out.push(L[state]);
     if (usable(two)) {
       const ok = (two.points || []).filter((p) => p && p.room === "ok" && Number.isFinite(p.lwt)).map((p) => p.lwt).sort((a, b) => a - b);
       const basis = two.basis === "days" && ok.length < 3 ? "measured" : two.basis;
@@ -160,6 +171,7 @@
       for (const [k, s] of Object.entries(two.limited || {})) if (L[s]) out.push(fill(L[s], { v: deg(f)(two[k + "_lwt_c"]) }));
       if (!usable(two.current_curve)) out.push(L.unread);
     }
+    if (two.bridge_unconfirmed) out.push(L.pair);
     return out;
   }
 
