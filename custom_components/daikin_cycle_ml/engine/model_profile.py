@@ -260,6 +260,27 @@ def speed_defaults(
     return bounds
 
 
+def _raise_estimates(points: dict[tuple[float, float], dict[str, Any]], anchor: float | None) -> None:
+    """#1568: a learned maximum above the estimate means that the anchor is
+    too low for this unit, not only in that one band. The other points follow
+    the same weather and water factors, never above what was measured."""
+    if anchor is None:
+        return
+    top: tuple[float, float, str] | None = None     # (anchor, measured, label)
+    for (t, w), row in points.items():
+        if row["src"].get("hmax") == SRC_LEARNED:
+            own = row["hmax"] * anchor / estimate_hmax(anchor, t, w)
+            if top is None or own > top[0]:
+                top = (own, row["hmax"], row["label"])
+    if top is None:
+        return
+    for (t, w), row in points.items():
+        value = min(top[1], estimate_hmax(top[0], t, w))
+        if row["src"].get("hmax") != SRC_LEARNED and value > row["hmax"]:
+            row["hmax"], row["hmax_ref"] = value, top[2]
+            row["src"]["hmax"] = SRC_ESTIMATE
+
+
 def apply_profile(entry: Mapping[str, Any] | None, profile: Mapping[str, Any] | None,
                   model: str, learned: Mapping[str, Any] | None = None,
                   hmax_learned: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
@@ -336,6 +357,7 @@ def apply_profile(entry: Mapping[str, Any] | None, profile: Mapping[str, Any] | 
         row["hmax"] = round(v, 2)
         row["hmax_n"] = int(_num(b.get("n")) or 0)
         row["src"]["hmax"] = SRC_LEARNED
+    _raise_estimates(points, anchor)
     for p in manual["points"]:
         key = point_key(p["t_out"], p["t_lwc"])
         row = points.get(key) or {"label": _label(*key), "t_out": key[0], "t_lwc": key[1], "src": {}}
@@ -345,6 +367,7 @@ def apply_profile(entry: Mapping[str, Any] | None, profile: Mapping[str, Any] | 
                 row["src"][k] = SRC_MANUAL
                 if k == "hmax":
                     row.pop("hmax_n", None)
+                    row.pop("hmax_ref", None)
         points[key] = row
     base["points"] = [points[k] for k in sorted(points)]
     base["value_sources"] = sources
@@ -362,6 +385,8 @@ def apply_profile(entry: Mapping[str, Any] | None, profile: Mapping[str, Any] | 
 
 LEARN_MIN_RUNS = 20
 LEARN_DAYS = 60
+PEAK_DAYS = 365        # the highest speed shows in frost only
+PEAK_RUNS = 3          # runs that reached it: one odd reading sets nothing
 
 
 def _pct(values: list[float], q: float) -> float:
@@ -371,16 +396,17 @@ def _pct(values: list[float], q: float) -> float:
     return v[lo] + (v[hi] - v[lo]) * (pos - lo)
 
 
-def learn_rps(rows: list[tuple[Any, Any]]) -> dict[str, Any]:
+def learn_rps(rows: list[tuple[Any, Any]], year: list[tuple[Any, Any]] | None = None) -> dict[str, Any]:
     """Compressor speed range from steady runs of this installation:
     minimum = 5th percentile of the run averages (the speed it settles at
-    under low load), maximum = 95th percentile of the run peaks. Empty
+    under low load), maximum = the highest speed that PEAK_RUNS runs
+    reached (#1568), over ``year`` when given. Empty
     until LEARN_MIN_RUNS runs are known, so a few odd runs never set it."""
     avgs = [v for a, _ in rows if (v := _num(a)) is not None and v > 0]
-    maxs = [v for _, m in rows if (v := _num(m)) is not None and v > 0]
+    maxs = [v for _, m in year or rows if (v := _num(m)) is not None and v > 0]
     if len(maxs) < LEARN_MIN_RUNS or len(avgs) < LEARN_MIN_RUNS:
         return {"runs": len(maxs)}
-    lo, hi = round(_pct(avgs, 0.05), 1), round(_pct(maxs, 0.95), 1)
+    lo, hi = round(_pct(avgs, 0.05), 1), round(sorted(maxs)[-PEAK_RUNS], 1)
     if hi <= lo:
         return {"runs": len(maxs)}
     return {"rps_min": lo, "rps_max": hi, "runs": len(maxs)}

@@ -197,7 +197,7 @@ Empty = use the datasheet or the learned value.
 | Field | Meaning |
 |---|---|
 | `kw` | Nominal heat output, when your unit differs from the datasheet |
-| `rps_min`, `rps_max` | Compressor speed range. Learned from steady runs of 20 min or more over 60 days (5th percentile of run means, 95th of run peaks) after 20 runs |
+| `rps_min`, `rps_max` | Compressor speed range. Learned from steady runs of 20 min or more over 60 days (minimum: 5th percentile of the run means) and one year (maximum: the highest speed at least 3 runs reached) after 20 runs. Heating-curve evidence ignores a manual minimum below half the learned one |
 | `points` | Datasheet points: `t_out`, `t_lwc`, `hmax` (maximum heat), `cop` |
 
 **Maximum heat per point:** your value wins; else an estimate from the

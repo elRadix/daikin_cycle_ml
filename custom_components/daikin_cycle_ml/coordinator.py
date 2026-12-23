@@ -2560,10 +2560,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw = float(st.state)
         except (TypeError, ValueError, OverflowError):
             return None
-        if not math.isfinite(raw) or raw < 0:
-            return None
-        watts = PowerConverter.convert(raw, unit, UnitOfPower.WATT)
-        return watts if math.isfinite(watts) else None
+        watts = _split_power.idle_zero(PowerConverter.convert(raw, unit, UnitOfPower.WATT))
+        return watts if math.isfinite(watts) and watts >= 0 else None
 
     def _buh_power_w(self, attrs: Mapping[str, Any] | None) -> float | None:
         """#605: the backup heater's power now: its own meter when one is
@@ -6341,7 +6339,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ds, getattr(self, "_model_profile", None), model, getattr(self, "_rps_learned", None))
         zone = ha_timezone(getattr(self, "hass", None))
         # Learned days are Home Assistant days, not the host clock's.
-        res = {**_hmax_learning.learn_hmax(rows, top, localtime=lambda ts: datetime.datetime.fromtimestamp(ts, zone).timetuple()),
+        share = _hmax_learning.NEAR_TOP if source == _model_profile.SRC_LEARNED else _hmax_learning.FULL_SPEED
+        res = {**_hmax_learning.learn_hmax(rows, top, share=share, localtime=lambda ts: datetime.datetime.fromtimestamp(ts, zone).timetuple()),
                "rps_max_source": source}
         setter = getattr(db, "async_set_model_state", None)
         if setter is not None:
@@ -7926,8 +7925,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # #467: compressor speed range of this installation
             _rps_since = getattr(_db, "async_rps_since", None)
             if _rps_since is not None:
-                self._rps_learned = _model_profile.learn_rps(await _rps_since(
-                    time.time() - _model_profile.LEARN_DAYS * 86400.0))
+                _now = time.time()
+                self._rps_learned = _model_profile.learn_rps(
+                    await _rps_since(_now - _model_profile.LEARN_DAYS * 86400.0),
+                    await _rps_since(_now - _model_profile.PEAK_DAYS * 86400.0))
             await self._refresh_hmax_learned(_db)
         except Exception:
             _LOGGER.exception("7d rollup refresh failed")

@@ -1,5 +1,23 @@
 # Changelog · Performance card (native)
 
+## [1.11.0] - Unreleased
+
+### Added
+
+- Compare what the house needs on a cold day with what the heat pump can give.
+- Say it when a manual compressor speed contradicts your own runs.
+
+### Changed
+
+- Show the backup heater instead of the static load.
+- Name the source of the heat and the COP separately in the model profile, and show a calculated COP where the profile has none.
+
+### Fixed
+
+- Work out the maximum electrical power for the current weather and water temperature.
+- Raise the other maximum-heat points when your own measurements show a higher maximum.
+- Say that a hot-water run heats the tank, instead of comparing it with the house (#1568).
+
 ## [1.10.0] - Unreleased
 
 ### Added

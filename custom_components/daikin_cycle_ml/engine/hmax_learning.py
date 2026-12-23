@@ -10,7 +10,7 @@ Rules (never guess):
 - bands of 5 K: outdoor centred on ..., -7, -2, 3, 8, ...; water on
   30, 35, 40, ...;
 - heating samples only, at rps >= 90 % of the compressor's maximum speed
-  (manual, datasheet or learned rps_max);
+  (manual or datasheet; >= 85 % of a learned rps_max);
 - a band gets a value only with >= 30 such samples over >= 3 days.
 
 Learned values rank below the datasheet and the user's values
@@ -32,6 +32,7 @@ BAND_K = 5.0
 OUT_ANCHOR = -7.0      # outdoor band centres: -7 + 5 k
 WATER_ANCHOR = 30.0    # water band centres: 30 + 5 k
 FULL_SPEED = 0.90      # share of rps_max that counts as full speed
+NEAR_TOP = 0.85        # the same for a learned rps_max: a peak few runs reach (#1568)
 MIN_SAMPLES = 30
 MIN_DAYS = 3
 PCT = 0.95
@@ -67,6 +68,7 @@ def learn_hmax(
     rps_max: float | None,
     *,
     include_reconstructed: bool = True,
+    share: float = FULL_SPEED,
     localtime: Callable[[float], time.struct_time] = time.localtime,
 ) -> dict[str, Any]:
     """Learned maximum heat per band.
@@ -82,8 +84,8 @@ def learn_hmax(
         return out
     # Keep the display rounded, but compare decimal readings against the
     # exact threshold (including equality, without binary float artifacts).
-    threshold = Decimal(str(top)) * Decimal(str(FULL_SPEED))
-    out["rps_threshold"] = round(top * FULL_SPEED, 1)
+    threshold = Decimal(str(top)) * Decimal(str(share))
+    out["rps_threshold"] = round(top * share, 1)
     groups: dict[tuple[float, float], dict[str, Any]] = {}
     for row in rows:
         ts, o, w, kw, rps, rec = (list(row) + [None] * 6)[:6]

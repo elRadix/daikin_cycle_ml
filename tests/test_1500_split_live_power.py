@@ -33,7 +33,8 @@ def _meter(entity, value, age=0, attrs=POWER):
     ("2400", 121, (None,900,None,"primary_only")),
     ("unavailable",0,(None,900,None,"primary_only")),
     ("2400", -1, (None,900,None,"primary_only")),
-    ("-1", 0, (None,900,None,"primary_only")),
+    ("-1.93", 0, (900,900,0,"split_complete")),   # #1568: a meter without load reads just below zero
+    ("-11", 0, (None,900,None,"primary_only")),
     ("nan", 0, (None,900,None,"primary_only")),
 ])
 def test_exact_state_receipts(value, age, expected):
