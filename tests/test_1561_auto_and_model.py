@@ -164,3 +164,63 @@ def test_the_card_says_why_a_function_is_off(monkeypatch):
         assert "data-pc-unsuitable" not in rows[MILD]
         texts.add(rows[CURVE])
     assert len(texts) == len(card.LANGS)
+
+
+def test_which_heating_connection_the_guard_uses(monkeypatch):
+    """Onecta first, then P1/P2. The reason of the last one tried is reported."""
+    from custom_components.daikin_cycle_ml import native_pairing as pairing
+    from custom_components.daikin_cycle_ml.native_provider import Blocked
+
+    item = SimpleNamespace(feature=MILD, instance="native.x", inputs=())
+    answers, reasons, offered = {}, {}, []
+
+    def alternate(*args, **_):
+        answer = answers.get(args[6])
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(native_routes, "_alternate", alternate)
+    monkeypatch.setattr(native_routes, "route_reason", lambda _, route, item: reasons.get(route.binding, ""))
+    monkeypatch.setattr(pairing, "review_candidates", lambda *_: [dict(selectable=True)] if offered else [])
+
+    def pick(pinned=""):
+        return native_routes._heating_stop(None, None, None, item, "", None, pinned)
+
+    with pytest.raises(Blocked, match="missing_target"):            # nothing saved, nothing to connect
+        pick()
+    offered.append(1)
+    with pytest.raises(Blocked, match="review_required"):           # it only has to be connected
+        pick()
+    cloud, bus = SimpleNamespace(binding="cloud"), SimpleNamespace(binding="bus")
+    answers.update(onecta=Blocked("untrusted_feedback"), p1p2=bus)
+    assert pick() is bus
+    reasons["bus"] = "device_unavailable"
+    with pytest.raises(Blocked, match="device_unavailable"):
+        pick()
+    answers["onecta"] = cloud
+    assert pick() is cloud and pick("bus") is bus                   # a running change keeps its own route
+    with pytest.raises(Blocked, match="binding_changed"):
+        pick("gone")
+
+
+def test_an_offset_function_can_be_connected_to_the_bridge(monkeypatch):
+    from custom_components.daikin_cycle_ml import native_pairing as pairing
+    from custom_components.daikin_cycle_ml.native_profiles import SUN
+
+    monkeypatch.setattr(pairing, "review_candidates",
+                        lambda _, __, route: [dict(selectable=route == "p1p2-heating_offset")])
+    assert native_routes._connectable(None, None, SimpleNamespace(feature=SUN, inputs=()))
+    assert not native_routes._connectable(None, None, SimpleNamespace(feature=SUN, inputs=(("backend", "onecta"),)))
+
+
+def test_a_command_that_ended_without_an_answer_is_not_called_confirmed(monkeypatch):
+    from custom_components.daikin_cycle_ml import native_self_check as check
+
+    row = SimpleNamespace(unique_id="P1P2MQTT_x_S1_Valve_Zone_Main_1", platform="mqtt")
+    monkeypatch.setattr(check.er, "async_get", lambda _: SimpleNamespace(async_get=lambda _: row))
+    change = dict(sent=100, waiting=False, returning=False, confirmed_at=50)
+    routes = {MILD: SimpleNamespace(sensors=("binary_sensor.valve",))}
+    assert check.feedback(None, routes, {MILD: change}) == {}
+    assert check.feedback(None, routes, {MILD: dict(change, confirmed_at=102)})[MILD] == dict(
+        state="confirmed", by="p1p2", seconds=2)
