@@ -7,6 +7,7 @@ change, with its 11 hot-water runs.
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import time
 from pathlib import Path
@@ -42,7 +43,7 @@ def test_real_runs_loss_and_recovery():
     assert {(22.3, 20.6, 116, "recovered"), (21.6, 20.6, 9, "recovered"), (21.5, 20.6, 7, "recovered")} <= got
     last = rows[-1]                                                  # 23 December, still on its way back
     assert (last["status"], last["loss_k"], last["recovery_min"], last["recovered_ts"]) == ("recovering", 1.4, None, None)
-    assert last["expected_from_min"] <= last["expected_min"] <= last["expected_to_min"] == 12
+    assert last["expected_from_min"] <= last["expected_min"] <= last["expected_to_min"]
     # total: from the start of the hot water, 65 min of run and 7 min of recovery
     assert next(r for r in rows if r["before_c"] == 21.5)["total_min"] == 72
 
@@ -51,17 +52,69 @@ def test_the_expectation_only_uses_earlier_runs_and_fits_the_real_time():
     rows = room.analyse(POINTS, RUNS, NOW)
     assert all(r["expected_min"] is None for r in rows if r["expected_runs"] < room.MIN_RUNS)
     judged = [r for r in rows if r["status"] == "recovered" and r["expected_runs"] >= 5]
-    assert len(judged) == 3
-    for r in judged:                                                 # 116 / 99, 9 / 9 and 7 / 9 minutes
+    assert len(judged) == 4
+    for r in judged:                                                 # 131 / 120, 116 / 108, 9 / 9 and 7 / 9 minutes
         assert abs(r["recovery_min"] - r["expected_min"]) <= 0.2 * r["recovery_min"] + 2
     until = [p for p in POINTS if p[0] <= RUNS[-2][1] + 3600]
     assert room.analyse(until, RUNS[:-1], until[-1][0])[-1]["expected_min"] == rows[-2]["expected_min"]
 
 
+def test_a_deep_dip_takes_longer_than_a_shallow_one():
+    """#1588: 1.4 K down on 23 December. 7 minutes were expected, 78 were needed: the first
+    1.2 K came back in 14 minutes, as after every run, and the rest took an hour."""
+    points = [*POINTS, *((float(t), v) for t, v in DATA["later"])]
+    last = room.analyse(points, RUNS, points[-1][0])[-1]
+    assert (last["status"], last["recovery_min"], last["expected_min"]) == ("recovered", 78, 95)
+    assert last["expected_from_min"] <= 85 and last["expected_to_min"] == 123
+
+
+def test_a_run_without_that_rise_is_slower_and_not_missing():
+    h, day = 3600.0, 24 * 3600.0
+    # every run ends at 20.0; only on some days does the room come back to 21.0 after an hour
+    def home(back):
+        pts, runs = [], []
+        for i, ok in enumerate([*back, True]):
+            t = i * day
+            pts += [(t - h, 21.0), (t + h, 20.0), (t + 3 * h, 21.0 if ok else 20.4)]
+            runs.append((t, t + 2 * h))
+        return room.analyse(pts, runs, runs[-1][1] + 60)[-1]
+    row = home([True, True, True, False])
+    assert (row["expected_runs"], row["expected_min"], row["expected_to_min"]) == (4, 60, 60)
+    row = home([True, False, False, False])                          # it mostly never got there: no promise
+    assert (row["expected_runs"], row["expected_min"]) == (4, None)
+    # the next run came three hours later: too short to say that it would not have come back
+    pts = [(-h, 21.0), (h, 20.0), (3 * h, 20.4), (5.5 * h, 19.4)]
+    assert room.analyse(pts, [(0.0, 2 * h), (5 * h, 6 * h)], 6.1 * h)[-1]["expected_runs"] == 0
+
+
+@pytest.mark.parametrize(("climbs", "expected"), [
+    ([5, 8, 9, math.inf, math.inf], (9, 8, None)),      # 2 of 5 never got there: the slow side is not known
+    ([5, 8, math.inf], (8, 5, None)),
+    ([5, 8, 9, 10, 11], (9, 8, 10)),
+    ([5, 8, math.inf, math.inf, math.inf], None),
+    ([5, 8], None),
+])
+def test_the_slow_side_is_only_given_when_it_was_seen(climbs, expected):
+    assert room._expect(climbs) == expected
+
+
+def test_runs_that_never_came_back_are_counted_apart():
+    h, day = 3600.0, 24 * 3600.0
+    pts, runs = [], []
+    for i, back in enumerate([True, True, True, False, False, True]):
+        t = i * day
+        pts += [(t - h, 21.0), (t + h, 20.0), (t + 3 * h, 21.0 if back else 20.4)]
+        runs.append((t, t + 2 * h))
+    row = room.analyse(pts, runs, runs[-1][1] + 60)[-1]
+    assert (row["expected_runs"], row["expected_runs_back"]) == (5, 3)
+    assert (row["expected_min"], row["expected_from_min"], row["expected_to_min"]) == (60, 60, None)
+    assert "Infinity" not in json.dumps(row) and "NaN" not in json.dumps(row)
+
+
 def test_a_run_in_progress_and_the_edges():
     start, end = RUNS[-1]
     live = room.analyse(POINTS, [*RUNS[:-1], (start, None)], end - 1800)[-1]
-    assert (live["status"], live["end_ts"], live["low_c"], live["expected_min"]) == ("running", None, 20.2, 7)
+    assert (live["status"], live["end_ts"], live["low_c"], live["expected_min"]) == ("running", None, 20.2, 11)
     h = 3600.0
     flat = [(0.0, 21.0), (h, 21.1)]
     assert room.analyse(flat, [(100.0, 2 * h)], 3 * h)[0]["status"] == "no_drop"
@@ -268,10 +321,15 @@ SAYS = {"en": ("Real recovery", "Expected back"), "nl": ("Echt herstel", "Verwac
         "it": ("Recupero reale", "Rientro previsto"), "de": ("Tatsächliche Erholung", "Erwartet zurück")}
 
 
+OPEN = {"en": "5 min or longer; back after 3 of 5 runs", "nl": "5 min of langer; na 3 van 5 runs terug",
+        "fr": "5 min ou plus ; revenue après 3 cycles sur 5", "it": "5 min o più; tornata dopo 3 cicli su 5",
+        "de": "5 min oder länger; nach 3 von 5 Läufen zurück"}
+
+
 def _run(**kw):
     return {"start_ts": 0, "end_ts": 0, "status": "recovered", "before_c": 21.5, "low_c": 20.6, "low_ts": 0, "loss_k": 0.9,
             "recovered_ts": None, "recovery_min": None, "total_min": None, "expected_min": 9, "expected_from_min": 8,
-            "expected_to_min": 40, "expected_runs": 8, **kw}
+            "expected_to_min": 40, "expected_runs": 8, "expected_runs_back": 8, **kw}
 
 
 JS = BROWSER.replace('for (const mode of ["dhw","stale","heating"])', "for (const mode of Object.keys(D.rooms))").replace(
@@ -296,6 +354,7 @@ def _render(lang, shot=""):
         "back": {**ended, "runs": [older, _run(**now, recovered_ts=-1160, recovery_min=14, total_min=101)]},
         "late": {**ended, "runs": [_run(**now, status="recovering")]},
         "running": {"start": -3787, "end": 0, "runs": [older, _run(**{**now, "start_ts": -3787, "end_ts": None, "low_ts": -60, "expected_min": None, "expected_runs": 1}, status="running")]},
+        "open": {**ended, "runs": [_run(**{**now, "expected_to_min": None, "expected_runs": 5, "expected_runs_back": 3}, status="recovering")]},
         "never": {**ended, "runs": [_run(**now, status="not_recovered")]},
         "warm": {**ended, "runs": [_run(**now, status="no_drop")]},
         "gone": {**ended, "runs": [_run(**now, status="unknown"), _run(**{**now, "expected_min": None}, status="unknown")]},
@@ -321,6 +380,8 @@ def test_the_comfort_graph_shows_loss_and_recovery(lang):
     assert real in back["room"] and "14 min" in back["room"] and "7 min" in back["room"]
     assert "1.4 K" in back["room"].replace(",", ".") and "<" not in back["room"]
     assert out["late"]["marks"] == ["lost", "before", "expected"] and "33 min" in out["late"]["room"]
+    assert OPEN[lang] in out["open"]["room"] and "33 min" in out["open"]["room"]
+    assert "null" not in out["open"]["room"] and out["open"]["marks"] == ["lost", "before", "expected"]
     assert out["running"]["marks"] == ["lost", "before"] and out["running"]["status"] == "running"
     assert "back" not in out["never"]["marks"] and out["never"]["status"] == "not_recovered"
     assert out["warm"]["marks"] == [] and out["warm"]["status"] == "no_drop" and due not in out["warm"]["legend"]
