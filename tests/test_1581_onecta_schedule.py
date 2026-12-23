@@ -133,6 +133,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
                       ticket=row["function"]["ticket"])
 
     s.scan, s.command, s.allow = scan, command, allow
+    s.sent = lambda: len(onecta.writes)
     await coordinator.dhw_tank.async_judge_schedule()
     wanted = edit(await command("read_profiles"), HOT)
     wanted["values"].update(strategy="move")
@@ -150,10 +151,11 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
 
 
 async def until(s, wanted, *, tick=20, limit=40):
-    seen = []
+    seen, before = [], s.sent()
     for _ in range(limit):
         seen.append(await s.scan(tick=tick))
-        if seen[-1] in wanted:
+        # A second scan may follow a command at once, so count the commands instead of trusting the last status.
+        if seen[-1] in wanted or (s.sent() > before and {"sending", "returning"} & set(wanted)):
             return seen
     raise AssertionError(sorted(set(seen), key=seen.index), seen)
 
