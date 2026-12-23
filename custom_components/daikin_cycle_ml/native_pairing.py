@@ -34,7 +34,7 @@ from . import native_p1p2
 from .native_ownership import shared_device
 from .native_profiles import identity
 from .native_provider import Blocked, require
-from .native_routes import SPACE_BIT, Route, fresh, observe
+from .native_routes import SPACE_BIT, Route, fresh, observe, switched
 
 COMMAND = f"{DOMAIN}/native_pairing"
 KEY = f"{DOMAIN}.native_pairing"
@@ -255,6 +255,12 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
         sensor = siblings[0] if len(siblings) == 1 else ""
         state = hass.states.get(sensor) if sensor else None
         age = time.time() - state.last_reported.timestamp() if state else None
+        if state and operation == "space_heating":
+            # This bit is only sent when it changes: its device tells whether it is current (#1538).
+            try:
+                age = time.time() - switched(hass, sensor, time.time())[1]
+            except ValueError:
+                pass
         reason = "ambiguous" if siblings else "missing"
         selectable = False
         if sensor:
