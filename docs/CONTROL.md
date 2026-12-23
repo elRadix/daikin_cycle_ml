@@ -232,6 +232,13 @@ your authorization stay required.
 - While Home Assistant itself is off, DCM cannot end a stop. Turn heating back
   on in the Onecta app or at the unit if that takes long.
 
+**Values that are only sent when they change:** ESPAltherma and P1/P2 do this for most
+settings. DCM treats such a value as current while the same controller sent any heat
+pump reading in the last 2 minutes. Signals about the module itself, such as Wi-Fi and
+uptime, do not count. An Onecta connection holds for 45 minutes between polls. DCM
+writes through Onecta right after a poll, so it does not replace a newer change you
+made in the app.
+
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
 Stock Home Assistant entities alone cannot authorize device writes. The one
 exception is heating on/off by Room start/stop, confirmed by ESPAltherma. For

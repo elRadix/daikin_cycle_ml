@@ -236,3 +236,13 @@ def test_nothing_stored(tmp_path):
         check._returning(NS(path=path), "x", State("b"), 1)
 
 
+
+
+async def test_the_preview_shows_the_age_of_the_unit_not_of_the_bit(hass, freezer):
+    s = home(hass)
+    freezer.tick(400)
+    row, = np.review_candidates(hass, s.entry, "onecta-space_heating")
+    assert row["selectable"] and row["reason"] == "stale" and row["age"] > 300     # nothing reports
+    hass.states.async_set(s.flow, "14.3", force_update=True)
+    row, = np.review_candidates(hass, s.entry, "onecta-space_heating")
+    assert row["selectable"] and row["reason"] == "review" and row["age"] < 5      # only sent on change

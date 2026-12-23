@@ -289,8 +289,15 @@ class Provider:
         raw = self.raw_reading()
         left = number(state.state)
         require(left.is_integer() and self.minimum + reserve <= left <= 100
-                and (raw is not None or 0 <= time.time() - state.last_reported.timestamp() <= 120), "write_budget")
+                and (raw is not None or self.reporting(state)), "write_budget")
         return int(left)
+
+    def reporting(self, state: State) -> bool:
+        """A write waits for the next cloud poll: it may not replace a newer change in the app."""
+        from .native_liveness import ALIVE_S, reported
+
+        now = time.time()
+        return 0 <= now - reported(self.hass, state, now) <= ALIVE_S
 
     def raw_reading(self) -> Any:
         if isinstance(self.route, ReviewedRoute):
@@ -315,7 +322,7 @@ class Provider:
             require(sensor.attributes.get("unit_of_measurement") in ("K", "°C"), "feedback_unit")
         v = number(sensor.state)
         target = actuator.attributes.get("temperature") if actuator.domain == "climate" else actuator.state
-        require(number(target) == v and (raw is not None or 0 <= time.time() - sensor.last_reported.timestamp() <= 120),
+        require(number(target) == v and (raw is not None or self.reporting(sensor)),
                 "feedback_disagrees_or_stale")
         return nc.Quantity(v, self.route.limits.unit)
 
