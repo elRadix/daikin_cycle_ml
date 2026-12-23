@@ -23,7 +23,8 @@ from .native_fleet import PREFIX, SLOW, State
 from .native_journal import Journal, digest, encode
 from .native_profiles import ROOM
 from .native_provider import Blocked, require
-from .native_routes import SPACE_BIT, Route
+from .native_routes import Route
+from .native_space import is_reading
 
 if TYPE_CHECKING:
     from .native_live import Adapter, Qualification
@@ -39,8 +40,7 @@ def confirms(adapter: Adapter, route: Route | None) -> bool:
             or route.role not in ("climate", "switch") or len(route.sensors) != 1
             or ROOM in adapter.owner.field.sources or ROOM in adapter.owner.field.pins):
         return False
-    row = er.async_get(adapter.hass).async_get(route.sensors[0])
-    return bool(row and row.domain == "binary_sensor" and row.unique_id == SPACE_BIT)
+    return is_reading(er.async_get(adapter.hass).async_get(route.sensors[0]))
 
 
 def proof(route: Route, observed: float) -> Qualification:
