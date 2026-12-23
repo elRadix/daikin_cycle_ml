@@ -40,6 +40,15 @@ def register(hass, mqtt, device, entity_id):
     )
 
 
+@pytest.fixture(autouse=True)
+def no_wall_clock(monkeypatch):
+    """The blueprint also runs every ten minutes by the clock. A test that
+    crossed such a moment saw that run as an unexpected action."""
+    from homeassistant.components.homeassistant.triggers import time_pattern
+
+    monkeypatch.setattr(time_pattern, "async_track_time_change", lambda *_, **__: lambda: None)
+
+
 async def prepare(hass, tmp_path, *, standalone=False, source_setup=None, disable_polling=False, **overrides):
     hass.config.config_dir = str(tmp_path)
     mqtt = MockConfigEntry(domain="mqtt")
