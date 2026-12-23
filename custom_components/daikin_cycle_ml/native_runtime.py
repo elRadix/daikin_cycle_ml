@@ -23,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background
+from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check
 from .native_live import Live, Qualification
 from .native_notification_center import NotificationCenter
 from .native_coordination import water_pair, water_turn, water_priority
@@ -119,6 +119,7 @@ class NativeRuntime:
         # No HA setting, blueprint input or dashboard request can populate this map.
         self.function_reviews: dict[str, dict[str, Any]] = {}
         self.guard_pause = False
+        self.supervised = time.time()
         self.reserved = False
         self.water_binding = self.water_sensor = self.water_target = ""
         self.water_first = False
@@ -255,7 +256,10 @@ class NativeRuntime:
                 # A completed scan from that old generation owns no publication.
                 if not self.current():
                     return
-                if "functions" not in status or status.get("settings_status") == "recovery":
+                lost = "functions" not in status
+                if await native_self_check.rescue(self, "lost" if lost else str(status["functions"].get(profiles.ROOM))):
+                    self.dirty = True
+                if lost or status.get("settings_status") == "recovery":
                     # An interrupted scan cannot carry approval into another pass.
                     # Preserve declines and durable obligations for reconciliation.
                     self.live.finish({})
@@ -504,6 +508,7 @@ class NativeRuntime:
                         cycle.attributes["automation"].get("room_c"), result.get("forecast"),
                         result["decisions"][profiles.PRICE] in ("review_price_window", "no_opportunity")
                         and result["priority"] in ("keep_native", profiles.PRICE))
+            await native_observation.record(self, cycle, rows, status)
         except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error):
             state = "recovery"
         profiles.notice(self.hass, self.entry.entry_id, self.migration, state)

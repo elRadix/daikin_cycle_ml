@@ -20,7 +20,7 @@ from custom_components.daikin_cycle_ml import native_enrollment
 from custom_components.daikin_cycle_ml.native_fleet import PREFIX, State, clear_restored, finish_stop
 from custom_components.daikin_cycle_ml.native_journal import digest, encode
 from custom_components.daikin_cycle_ml.native_profiles import PRICE, SUN
-from custom_components.daikin_cycle_ml.native_standalone import observe
+from custom_components.daikin_cycle_ml.native_observation import observe, source
 from tests.test_1086_live_provider import blueprint, call, pilot, real_reload  # noqa:F401
 from tests.test_1086_device_reports import disable, reporter, tick, wire
 from tests.test_1086_profiles import edit
@@ -101,7 +101,7 @@ async def enroll(hass, tmp_path, monkeypatch, freezer, user, mode="act"):
     for n in range(31):
         ts = now - 15*86400 + n*43200
         for stamp in (ts-1801, ts):
-            await hass.async_add_executor_job(observe, runtime.journal, s.scope["binding"],
+            await hass.async_add_executor_job(observe, runtime.journal, source(runtime, cycle),
                                               stamp, stamp, 1, 0, True, "native.observation."+SUN)
     assert await scan() == "awaiting_consent"
     t.view = await command("read_profiles")

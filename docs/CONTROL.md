@@ -37,11 +37,25 @@ the card has no confirmed route to show.
    feedback from a different adapter or a copied value cannot qualify
    Onecta. [See the offline comparison](roadmap/NC_COMMISSIONING.md#can-espaltherma-verify-the-onecta-offset).
    A supported ESPAltherma v2 RAM target has its own independent checks.
-3. **Have the 14 days started?** Look for a start date and a last valid
-   observation. The first valid heating observation on a verified route
-   starts the counter. Importing 1.5.3 settings or opening this page
-   starts no timer. A missing progress report does not establish a start
-   date. A scope change or gap over 24 hours starts a new window.
+3. **Have the observation days started?** Look for a start date and a last valid
+   observation. The first valid measurement starts the counter of every
+   function, also when it is off or has no connection yet. Days stay when
+   you change a target, limit, mode or controller, and after a pause. Time
+   without valid measurements is not added. Only a different heat pump or
+   main sensor starts again.
+   Measurements that DCM already stored count too: days in the last 30 with at
+   least six heating hours that have a room and outdoor temperature, or days
+   with hot water for the tank functions. DCM uses the longer of the two counts.
+   It replays those hours with your current settings to see whether a proposal
+   was still justified an hour later. How many days a function needs depends on
+   what it predicts:
+
+   | Function | Days |
+   |---|---|
+   | Room start/stop, Mild-weather guard, Quiet Hours | 3 |
+   | Smart hot water, Solar boost | 7 |
+   | Comfort Trim, Cheap-hours preheat | 14 |
+
    A completed window still needs a scored outcome, a backtest, current
    checks and permission. Building heating days and finalized history
    are separate.
@@ -203,15 +217,27 @@ or another system turned off. A stop ends when one of these is true:
   not ask first in Ask mode.
 - The room or outdoor value is missing after the minimum rest time.
 
-Hot water running in the meantime does not delay this. While Home Assistant or
-ESPAltherma is offline, DCM cannot end a stop. Turn heating back on in the
-Onecta app or at the unit if that takes long.
+Hot water running in the meantime does not delay this.
+
+ESPAltherma's own signal confirms each stop and start, so this function needs no
+[signed device reports](roadmap/NC_DEVICE_REPORTS.md). This applies to heating
+on/off only. All other functions still need them. If you do have a gateway that
+signs reports, DCM uses that. The connection review, the observation days and
+your authorization stay required.
+
+- A confirmation may take up to 5 minutes. DCM sends a restart of heating again
+  when the heat pump does not follow.
+- When DCM cannot check the heat pump for 30 minutes during a stop, for example
+  because the ESP32 is offline, it turns heating back on and tells you.
+- While Home Assistant itself is off, DCM cannot end a stop. Turn heating back
+  on in the Onecta app or at the unit if that takes long.
 
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
-Stock Home Assistant entities alone cannot authorize device writes. For room,
+Stock Home Assistant entities alone cannot authorize device writes. The one
+exception is heating on/off by Room start/stop, confirmed by ESPAltherma. For
 mild weather, Quiet Hours, hot water, solar and prices, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
-backtest and at least 14 days of observations, including a proposed adjustment
+backtest and the observation days of that function, including a proposed adjustment
 whose direction persists 30–60 minutes later. A different route or settings
 restart that observation window. Curve sync has separate hardware checks.
 
@@ -332,9 +358,9 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
    adjustment limits and cooldown. Start with **Advise**. No blueprint or EMHASS
    installation is required.
 2. Check the room sensor, published heat-loss model and backtest. Allow at least
-   14 days of observations on the same settings and main zone. DCM checks whether
-   a room deviation persists 30–60 minutes later. A gap over one day restarts
-   the observation period.
+   14 days of observations on the same heat pump. Stored measurements count. DCM checks whether a room
+   deviation persists 30–60 minutes later. Changed settings and pauses keep the
+   days that were already recorded.
 3. Pair one supported control route with independent feedback. Set up a
    [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) for signed device reports.
    Stock HA entities alone cannot meet this requirement. Leave other controllers

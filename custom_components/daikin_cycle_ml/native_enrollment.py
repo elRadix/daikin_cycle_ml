@@ -11,7 +11,6 @@ from .backtest_runner import readiness
 from .blueprint_support import installation_source_identity
 from .const import DOMAIN
 from .engine.native_feature_inventory import FeatureCopy
-from .engine.readiness import act_allowed
 from .native_actions import ORDER, plan
 from .native_decisions import finite, forecast
 from .native_fleet import Evidence, Port, Services, holding
@@ -20,7 +19,8 @@ from .native_live import Adapter, Editor
 from .native_coordination import coupled
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, Source, materialize
 from .native_provider import Blocked, require
-from .native_standalone import observe
+from .native_self_check import confirms
+from .native_observation import gate as verdict, key_for, observe, settings, source
 
 # Modes an administrator enrolls separately. Ask needs no unattended mandate per change,
 # but the route, reports and readiness are the same as for Act.
@@ -81,7 +81,8 @@ class NativeAdapter(Adapter):
                 (installation_source_identity(self.hass, other) or (None,))[0] == device[0]
                 for other in self.hass.config_entries.async_entries(DOMAIN)), "shared_installation")
         # A failed audit blocks new changes, never the return of one already made.
-        require(self.name in self.owner.field.pins and (not self.owner.field.audit_failed or self.holding),
+        require((self.name in self.owner.field.pins or confirms(self, route))
+                and (not self.owner.field.audit_failed or self.holding),
                 "waiting_for_independent_report")
         require(not editor and not any(info["enabled"] and (entry.entry_id in
                 (info["entry_id"], info["source_entry_id"]) or set(route.targets).intersection(info["targets"]))
@@ -149,7 +150,7 @@ def review_guard(runtime: Any, cycle: Any, saved: dict[str, Any]) -> str:
     return "learning_paused" if runtime.guard_pause else "monitoring"
 
 
-async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) -> None:
+async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], values: dict[str, Any]) -> None:
     runtime, name = adapter.runtime, adapter.name
     c = live.conditions
     now = time.time()
@@ -166,7 +167,6 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
         info["basis"] = basis
         fixed = basis == "fixed"
         eligible = basis == "dynamic" or (fixed and efficient_window(live, adapter.item, now))
-        key = "native.observation."+name + (".efficiency" if fixed else "")
         steps = plan(adapter.item, c, now)
         direction = 0
         if steps and eligible:
@@ -175,9 +175,10 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any]) 
                 isinstance(first.after, (int, float)) and first.after < first.before) else 1
         progress: dict[str, Any] = {"backtest": bool(check["backtest"]), "ready": bool(check["complete"])}
         days, scored = await runtime.hass.async_add_executor_job(
-            observe, runtime.journal, live.device, now, c.frame.observed, direction, 0,
-            live.permitted and (eligible or fixed) and not live.rollback, key, progress)
-        gate = act_allowed(check, bool(check["backtest"]), days, scored and eligible)
+            observe, runtime.journal, source(runtime, adapter.cycle), now, c.frame.observed, direction, 0,
+            live.permitted and (eligible or fixed) and not live.rollback, key_for(name, c.day), progress, settings(values))
+        gate = verdict(runtime.tracker.coordinator, name, check, values, days, scored, progress, eligible=eligible,
+                       setpoint=c.frame.target_c)
         info.update(gate, progress=progress)
         # Advice days and the shadow score are entry gates. Once enrolled, advice is no
         # longer recorded, so they cannot age out an administrator's mandate.
@@ -236,7 +237,7 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                             (archive.get(other) or {}).get("permit")) and (set(route.targets).intersection(peer.targets)
                             or coupled(name, other)) for other, peer in runtime.live.routes.items()),
                             "resource_in_use")
-                    await qualify(adapter, live, info)
+                    await qualify(adapter, live, info, rows[name]["values"])
                     if permit:
                         admin = await runtime.hass.auth.async_get_user(permit["user"])
                         require(admin and admin.is_admin and admin.is_active, "owner_lost")

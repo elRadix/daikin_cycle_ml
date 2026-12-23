@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.daikin_cycle_ml import native_controllers as nc
 from custom_components.daikin_cycle_ml import native_pairing as np
 from custom_components.daikin_cycle_ml import native_profiles as profiles
-from custom_components.daikin_cycle_ml import native_standalone
+from custom_components.daikin_cycle_ml import native_observation
 from custom_components.daikin_cycle_ml.engine.native_heat_plan import Frame, room_advice, room_release
 from custom_components.daikin_cycle_ml.native_actions import Conditions, plan, supported
 from custom_components.daikin_cycle_ml.native_provider import Blocked
@@ -375,7 +375,7 @@ async def test_reviewed_stop_and_frost_release_through_the_integration(hass, tmp
         for n in range(31):
             ts = now - 15 * 86400 + n * 43200
             for stamp in (ts - 1801, ts):
-                await hass.async_add_executor_job(native_standalone.observe, runtime.journal, s.scope["binding"], stamp,
+                await hass.async_add_executor_job(native_observation.observe, runtime.journal, native_observation.source(runtime, cycle), stamp,
                                                   stamp, 1, 0, True, "native.observation." + ROOM)
         assert await scan() == "awaiting_consent", runtime.function_reviews
         view = await command("read_profiles")

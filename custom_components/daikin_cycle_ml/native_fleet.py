@@ -28,6 +28,9 @@ from .native_provider import Blocked, require
 from .native_quiet import quiet_hold
 
 PREFIX = "native.runtime.functions.1."
+# State.last of a stop that ESPAltherma confirms, and how long that may take (#1538).
+SLOW = "espaltherma"
+SLOW_S = 300
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,7 @@ class Evidence:
     meter_at: float = 0
     editor_revision: str = ""
     approved_intent: str = ""
+    slow: bool = False
 
 
 class Port(Protocol):
@@ -342,15 +346,26 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     prefs = dict(item.inputs)
     stopped = name == ROOM and bool(state.changes) and state.changes[0]["after"] == "off"
     if state.pending:
+        limit = SLOW_S if live.slow else 120
         if live.generation <= state.generation or c.frame.observed <= state.sent:
-            if now - state.sent > 120:
+            if now - state.sent > limit:
                 state.phase = "recovery"
                 await persist()
                 return "readback_timeout"
             return "waiting_readback"
+        done = matches(values, replace(state, count=state.count + state.pending))
+        if live.slow and not done:
+            # The controller and the unit both still show the old value. The command may be under way.
+            if now - state.sent <= limit:
+                return "waiting_readback"
+            if stopped and state.pending < 0:
+                state.pending = 0       # heating must come back, so send it again
+                await persist()
+                return "waiting_readback"
         state.count += state.pending
         state.pending = 0
-        if now - state.sent > 120 or not matches(values, state):
+        # A late confirmation by the unit itself is still a confirmation.
+        if (now - state.sent > limit and not live.slow) or not done:
             state.phase = "recovery"
         elif not state.count:
             state.changes = []
@@ -454,6 +469,8 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     if name == CURVE and not state.count:
         require(c.curve_request != state.last, "already_applied")
         state.last = c.curve_request
+    if name == ROOM:
+        state.last = SLOW if live.slow else ""
     state.pending = -1 if state.returning else 1
     state.sent, state.generation = now, live.generation
     await persist()

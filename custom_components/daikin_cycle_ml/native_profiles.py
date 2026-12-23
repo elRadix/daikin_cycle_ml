@@ -142,6 +142,20 @@ def paired(hass: HomeAssistant, entry: ConfigEntry, target: str) -> bool:
     return bool(endpoint and origin and endpoint[4] and endpoint[5] and origin[3:] == endpoint[3:])
 
 
+def installation(hass: HomeAssistant, entry: Any, cycle: State) -> list[Any]:
+    """The heat pump and its main measurements, without any control choice."""
+    facts = [entry.entry_id, entry.unique_id, entry.data.get("source_type"), entry.data.get("model"),
+             entry.data.get("p1p2_prefix"), dict(entry.data.get("p1p2_map") or {}), identity(hass, cycle.entity_id),
+             "main"]
+    # A stable DCM cycle entity can outlive a replaced MQTT source or room sensor.
+    mapping = entry.data.get("p1p2_map") or {}
+    for ref in (entry.data.get("source_sensor"), mapping.get("lw_setpoint"), mapping.get("room_temp"),
+                getattr(entry.runtime_data, "indoor_temp_entity", None)):
+        if ref:
+            facts.append((ref, identity(hass, ref)))
+    return facts
+
+
 def sources(hass: HomeAssistant, journal: Journal, cycle: State, items: tuple[FeatureCopy, ...],
             instances: dict[str, dict[str, Any]]) -> dict[str, Source]:
     """Pin the source and all relevant registry identities, including implicit targets."""
@@ -150,14 +164,7 @@ def sources(hass: HomeAssistant, journal: Journal, cycle: State, items: tuple[Fe
     require(entry and sensor and sensor[4] == journal.entry, "cycle_unverified")
     assert entry is not None
     controls = cycle.attributes.get("controls") or {}
-    facts = [entry.entry_id, entry.unique_id, entry.data.get("source_type"), entry.data.get("model"),
-             entry.data.get("p1p2_prefix"), dict(entry.data.get("p1p2_map") or {}), sensor, "main"]
-    # A stable DCM cycle entity can outlive a replaced MQTT source or room sensor.
-    mapping = entry.data.get("p1p2_map") or {}
-    for ref in (entry.data.get("source_sensor"), mapping.get("lw_setpoint"), mapping.get("room_temp"),
-                getattr(entry.runtime_data, "indoor_temp_entity", None)):
-        if ref:
-            facts.append((ref, identity(hass, ref)))
+    facts = installation(hass, entry, cycle)
     out = {}
     for name in CATALOG:
         names = [key for key, info in instances.items() if info["blueprint"] == name]
