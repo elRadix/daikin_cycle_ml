@@ -154,7 +154,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.0";
+  const CARD_VERSION = "1.9.1";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -1088,12 +1088,12 @@
     high_cycle_rate: "Hohe Taktfrequenz", cop_vs_datasheet_low: "COP unter Datenblattwert",
     db_retention_warning: "Datenaufbewahrung prüfen", kmeans_retrain_stale: "K-Means-Training überfällig",
     energy_daily_anomaly: "Ungewöhnlicher Tagesverbrauch", blueprint_manual_change: "Manueller Eingriff",
-    blueprint_hunting: "Blueprint-Regelung schwingt", cop_low: "Niedriger Tages-COP", stooklijn_advies: "Heizkurvenempfehlung",
+    blueprint_hunting: "Die Regelung schwingt", cop_low: "Niedriger Tages-COP", stooklijn_advies: "Heizkurvenempfehlung",
   };
   /* #1557: an alert message is written in the notification language; the card shows its own */
   const ALERT_TITLES = {
     en: {
-        blueprint_hunting: "Blueprint keeps reversing itself", blueprint_manual_change: "Changed by hand while a blueprint controls it",
+        blueprint_hunting: "A function keeps reversing itself", blueprint_manual_change: "Changed by hand while a function controls it",
         buh_excessive: "Backup heater used often", cop_degradation: "COP lower than last week",
         cop_low: "Low day COP", cop_physically_impossible: "Impossible COP value",
         cop_vs_datasheet_low: "COP below datasheet", db_retention_warning: "Database cleanup not running",
@@ -1107,7 +1107,7 @@
         source_stale: "Heat pump data unavailable", stooklijn_advies: "Heating curve advice",
     },
     nl: {
-        blueprint_hunting: "Blueprint draait zichzelf steeds terug", blueprint_manual_change: "Handmatig gewijzigd terwijl een blueprint regelt",
+        blueprint_hunting: "Een regeling draait zichzelf steeds terug", blueprint_manual_change: "Handmatig gewijzigd terwijl een regeling stuurt",
         buh_excessive: "Elektrische bijverwarming vaak gebruikt", cop_degradation: "COP lager dan vorige week",
         cop_low: "Lage dag-COP", cop_physically_impossible: "Onmogelijke COP-waarde",
         cop_vs_datasheet_low: "COP onder de datasheet", db_retention_warning: "Database wordt niet opgeruimd",
@@ -1121,7 +1121,7 @@
         source_stale: "Warmtepompgegevens niet beschikbaar", stooklijn_advies: "Stooklijn-advies",
     },
     fr: {
-        blueprint_hunting: "Le blueprint annule sans cesse ses changements", blueprint_manual_change: "Modifié à la main pendant qu'un blueprint pilote",
+        blueprint_hunting: "Une fonction annule sans cesse ses changements", blueprint_manual_change: "Modifié à la main pendant qu'une fonction pilote",
         buh_excessive: "Appoint électrique souvent utilisé", cop_degradation: "COP plus bas que la semaine dernière",
         cop_low: "COP du jour bas", cop_physically_impossible: "Valeur de COP impossible",
         cop_vs_datasheet_low: "COP inférieur à la fiche technique", db_retention_warning: "Nettoyage de la base inactif",
@@ -1135,7 +1135,7 @@
         source_stale: "Données de la pompe à chaleur indisponibles", stooklijn_advies: "Conseil de loi d'eau",
     },
     it: {
-        blueprint_hunting: "Il blueprint annulla di continuo le sue modifiche", blueprint_manual_change: "Modificato a mano mentre un blueprint controlla",
+        blueprint_hunting: "Una funzione annulla di continuo le sue modifiche", blueprint_manual_change: "Modificato a mano mentre una funzione controlla",
         buh_excessive: "Resistenza ausiliaria usata spesso", cop_degradation: "COP più basso della settimana scorsa",
         cop_low: "COP di oggi basso", cop_physically_impossible: "Valore di COP impossibile",
         cop_vs_datasheet_low: "COP inferiore alla scheda tecnica", db_retention_warning: "Pulizia del database non attiva",

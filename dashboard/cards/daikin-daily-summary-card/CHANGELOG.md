@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.1] - Unreleased
+
+### Changed
+
+- Texts speak of functions instead of blueprints where DCM itself is meant (#1578).
+
 ## [1.9.0] - Unreleased
 
 ### Added

@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.47.0] - Unreleased
+
+### Changed
+
+- Texts speak of functions instead of blueprints where DCM itself is meant (#1578).
+
 ## [2.46.0] - Unreleased
 
 ### Added

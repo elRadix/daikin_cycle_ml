@@ -75,7 +75,7 @@ def test_curve_legend_shows_every_point_colour_as_a_dot(eff):
     legend = next(g for g in re.findall(r'<div class="legend">(.*?)</div>', html) if "COP ≥ 5" in g)
     for colour in ("#2E7D32", "#9CCC65", "#FFB300", "var(--secondary-text-color, #8a8a8a)"):
         assert re.search(rf'<i class="dot[^"]*" style="background:{re.escape(colour)}', legend), colour
-    assert all(x in unescape(_text(legend)) for x in ("COP ≥ 5", "COP 3,5–5", "COP < 3,5", "Geen COP", "Berekende lijn", "Nu"))
+    assert all(x in unescape(_text(legend)) for x in ("COP ≥ 5", "COP 3,5–5", "COP < 3,5", "Geen COP", "Trendlijn", "Nu"))
 
 
 @node
