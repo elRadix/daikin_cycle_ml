@@ -4,7 +4,7 @@ ESPAltherma and P1P2MQTT send a value only when it changes, so an old report
 says nothing by itself. The last value holds while the same controller keeps
 sending readings of the heat pump. Its own health (Wi-Fi, uptime, statistics) proves
 only that the module is alive, not that it still hears the heat pump.
-Daikin Onecta is polled every 10 to 30 minutes to stay within its daily limit.
+Daikin Onecta is polled every 10 to 60 minutes to stay within its daily limit.
 That is enough to recognise a connection. A write waits for the next poll.
 """
 from __future__ import annotations
@@ -20,8 +20,8 @@ from .native_provider import require
 
 # In three days of a live install the longest silence was 112 s (ESPAltherma) and 106 s (P1/P2).
 ALIVE_S = 120
-# One missed night poll of 30 minutes.
-POLLED_S = 2700
+# The integration can poll every 15 minutes by day and every 59 at night (live install).
+POLLED_S = 4500
 _HEALTH = re.compile(r"wifi|rssi|free_?mem|heap|uptime|m5vin|m5batv|_stats_|(?:^|_)ip$|firmware|version|reset", re.I)
 # P1P2MQTT spreads one bridge over several MQTT devices. These carry readings of the heat pump.
 _BUS = ("LWT", "DHW", "Mode", "Sensors")

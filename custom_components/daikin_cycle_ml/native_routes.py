@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import emhass_loop
+from . import emhass_loop, native_space
 from .engine import dhw_advice, dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
@@ -45,7 +45,6 @@ class Route:
     receipt_binding: str = ""
 
 
-SPACE_BIT = "espaltherma_space_heating_operation_onoff"
 _HEAT_WRITES = frozenset({("onecta", "offset", "number"), ("onecta", "room", "climate"),
                           ("p1p2", "offset", "climate")})
 # Functions that may use an operator-reviewed connection of another controller.
@@ -397,7 +396,7 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
     times = []
     for target, sensor in zip(route.targets, route.sensors, strict=True):
         row = er.async_get(hass).async_get(sensor) if route.reviewed else None
-        space = bool(row and row.domain == "binary_sensor" and row.unique_id == SPACE_BIT)
+        space = native_space.is_reading(row) and route.role in ("climate", "switch")
         feedback: State | None
         if route.role == "pause":
             feedback = hass.states.get(sensor)
@@ -431,7 +430,8 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
         elif space:
             wanted = {"climate": {"heat": "on", "off": "off"}, "switch": {"on": "on", "off": "off"}}[route.role]
             require(state.state in wanted and not state.attributes.get("assumed_state"), "unsupported_operation")
-            require(wanted[state.state] == feedback.state, "feedback_disagrees")
+            assert row
+            require(wanted[state.state] == native_space.heating(hass, row, feedback, now), "feedback_disagrees")
             value = state.state
         elif sensor.startswith("binary_sensor.") and route.role in ("switch", "performance"):
             require(feedback.state in ("on", "off"), "invalid_readback")
@@ -446,10 +446,11 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
             # exact verified delta channel is equivalent to K; never accept an
             # arbitrary absolute-temperature sensor or alternate unit.
             delta_alias = False
-            if offset and route.backend == "p1p2" and unit == "°C":
-                from .native_p1p2 import celsius_delta
+            if offset and route.backend in ("p1p2", "onecta") and unit == "°C":
+                from .native_p1p2 import celsius_delta, is_deviation
 
-                delta_alias = celsius_delta(hass, target, sensor)
+                delta_alias = (celsius_delta(hass, target, sensor) if route.backend == "p1p2" else
+                               route.reviewed and is_deviation(hass, er.async_get(hass).async_get(sensor)))
             require((unit == ("K" if offset else "°C") or delta_alias)
                     and finite(value) and value == float(actual), "feedback_disagrees")
         else:

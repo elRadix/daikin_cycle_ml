@@ -95,7 +95,7 @@ async def test_one_bridge_is_one_controller(hass, house):
 async def test_onecta_holds_until_a_poll_was_missed(hass, house):
     mode = house.add("setpoint_mode", "weatherDependent", "cloud", platform="daikin_onecta")
     house.add("other", "1", "cloud", platform="daikin_onecta")
-    house.tick(1800)
+    house.tick(3541)                 # the night interval of a live install: 23:31, 00:30, 01:29
     assert house.ok(mode)
     # A write waits for the next poll: the app may hold a newer change.
     site = object.__new__(Provider)

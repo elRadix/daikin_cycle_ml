@@ -23,7 +23,7 @@ from .native_actions import Change, Conditions, ORDER, plan, supported
 from .native_archive import recover
 from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
-from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, PRICE, ROOM, SCHEDULE
+from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, PRICE, ROOM, SCHEDULE, SUN
 from .native_provider import Blocked, require
 from .native_quiet import quiet_hold
 
@@ -469,7 +469,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     if name == CURVE and not state.count:
         require(c.curve_request != state.last, "already_applied")
         state.last = c.curve_request
-    if name == ROOM:
+    if name in (ROOM, SUN, PRICE):
         state.last = SLOW if live.slow else ""
     state.pending = -1 if state.returning else 1
     state.sent, state.generation = now, live.generation

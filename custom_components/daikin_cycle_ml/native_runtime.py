@@ -119,7 +119,7 @@ class NativeRuntime:
         # No HA setting, blueprint input or dashboard request can populate this map.
         self.function_reviews: dict[str, dict[str, Any]] = {}
         self.guard_pause = False
-        self.supervised = time.time()
+        self.supervised = dict.fromkeys(native_self_check.FUNCTIONS, time.time())
         self.reserved = False
         self.water_binding = self.water_sensor = self.water_target = ""
         self.water_first = False
@@ -257,8 +257,9 @@ class NativeRuntime:
                 if not self.current():
                     return
                 lost = "functions" not in status
-                if await native_self_check.rescue(self, "lost" if lost else str(status["functions"].get(profiles.ROOM))):
-                    self.dirty = True
+                for name in native_self_check.FUNCTIONS:
+                    if await native_self_check.rescue(self, "lost" if lost else str(status["functions"].get(name)), name):
+                        self.dirty = True
                 if lost or status.get("settings_status") == "recovery":
                     # An interrupted scan cannot carry approval into another pass.
                     # Preserve declines and durable obligations for reconciliation.

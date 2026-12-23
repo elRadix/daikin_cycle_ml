@@ -67,6 +67,16 @@ def celsius_delta(hass: HomeAssistant, target: str, feedback: str) -> bool:
     return True
 
 
+_DEVIATION = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Deviation_Heating_0\Z")
+
+
+def is_deviation(hass: HomeAssistant, row: er.RegistryEntry | None) -> bool:
+    """The main-zone offset as the bridge reads it from the bus. It also follows Onecta (#1553)."""
+    match = _DEVIATION.fullmatch(row.unique_id) if row and row.domain == "sensor" and not row.disabled_by else None
+    scope = installation_entity_identity(hass, row.entity_id, "mqtt") if row and match else None
+    return bool(match and scope and _device_matches(hass, scope[0], match[1] + "_LWT"))
+
+
 def resolve(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> OffsetPair:
     bridge, destination = _offset_identity(hass, target, feedback)
     return _pair(hass, entry, target, feedback, bridge, destination, "offset")
