@@ -262,3 +262,42 @@ def test_dst_gap_is_not_counted_as_a_false_prediction():
     fold = date(2026, 10, 25)
     h = {fold - i * v.ONE: [(150, 1.0)] for i in range(1, 50)}
     assert len(learner.update(h, fold, zone, 230)["week"][0]) == 1
+
+
+def _observed_days(days):
+    """Complete days with these draws, oldest first, up to yesterday."""
+    today = date(2026, 12, 23)
+    history = {today - timedelta(days=len(days) - i): [(h * 60, k) for h, k in rows]
+               for i, rows in enumerate(days)}
+    return history, today
+
+
+def test_one_exceptional_day_does_not_set_the_reserve():
+    """#1533: 15 observed days of a live install (hour, kWh). One 8 kWh evening made the reserve 11.2 kWh."""
+    history, today = _observed_days([
+        [(6, .8), (9, .5), (13, 1.2), (18, .8), (21, 1.9)], [(6, .8), (8, .8), (9, .9)], [(6, .3), (17, 1.1), (20, .8)],
+        [(6, 1.3), (8, 1.1), (9, 1.7), (20, .4), (21, 1.2), (22, 5.5), (23, 1.2)],
+        [(8, .4), (9, .6), (10, .8), (19, .9), (20, 4.8), (21, 9.9)], [(14, 2.2), (16, 5.7), (17, .3), (19, .8), (20, .3)],
+        [(0, .9), (6, .5), (8, .3), (17, 6.8), (19, 2.4), (21, 1.4)], [(17, .6), (18, .3), (19, .3), (21, 8.4)],
+        [(9, .5), (19, .9)], [(9, 1.5), (10, 4.4), (21, .5), (22, 8.2)], [(8, .9), (9, .5), (20, .7), (21, 5.0), (22, .5), (23, .9)],
+        [(8, 1.4), (9, 1.6), (17, 1.2), (20, 6.7), (22, .7), (23, 1.2)], [(9, .9), (10, .8), (22, .5)],
+        [(8, .5), (10, .3), (21, .3)], [(9, .6), (21, 8.5)]])
+    replay = v.Replay()
+    report = v.learn(history, today, replay)
+    misses = sorted(max(0.0, s[3]) for s in replay.new if s[0])
+    assert report["adaptive"] and 7 <= len(misses) < 20
+    assert misses[-1] > 10 and report["reserve_kwh"] == misses[-2] < 8
+
+
+@pytest.mark.parametrize("count, left_out", [(7, 1), (10, 1), (19, 1), (20, 2), (30, 3)])
+def test_the_reserve_covers_nine_days_in_ten(monkeypatch, count, left_out):
+    today = date(2026, 12, 23)
+    replay = v.Replay()
+    days = [today - timedelta(days=count - i) for i in range(count)]
+    replay.prior = {day: [(600, 2.0)] for day in days}
+    replay.new = [(1, 1, 1, float(i + 2)) for i in range(count)]
+    replay.old = list(replay.new)
+    replay.scores = dict(zip(days, replay.new))
+    monkeypatch.setattr(v, "better", lambda *_: True)
+    report = v.learn(dict(replay.prior), today, replay)
+    assert report["reserve_kwh"] == count + 1 - left_out
