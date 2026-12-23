@@ -60,6 +60,7 @@ All notable changes to this project are documented here. The format is based on
   off* and no longer gives a heat-loss value of its own (#1513).
 - Diagnostics show per day why time could not be measured: boiler, operation
   mode or a missing reading (#1513).
+- Daily summary card: the details of today's alerts follow the language of the card, like the titles. Details of alerts from before this update stay as they were written (#1579).
 - Efficiency card, comfort graph: the expected recovery of the room after a hot-water run was far too short after a large drop (7 minutes expected, 78 real). DCM now compares with how long the room needed after earlier runs to gain as many degrees (#1588).
 - A command that was noted but never sent, because a sensor changed at that moment, no longer keeps a function waiting for an answer (#1581).
 - A device lookup that Home Assistant 2027.8 no longer accepts is replaced, so P1/P2 bridges keep working and the warning in the log is gone (#1578).

@@ -39,6 +39,7 @@ from ..const import (
 )
 from .alert_texts import resolve_language
 from .status_report import (
+    ALERT_TITLES,
     build_cop_low_report,
     build_rich_alert,
     build_status_report,
@@ -70,6 +71,7 @@ class AlertSpec:
     dedupe_key: str
     persistent: bool = True
     context: dict[str, Any] | None = None
+    texts: dict[str, str] | None = None  # #1579: the message in every language, for the cards
 
 
 # trigger binary key -> (alert_type, severity, message template)
@@ -405,18 +407,22 @@ def evaluate_alerts(
             continue
         notif_id = NOTIF_ID_BY_TYPE.get(alert_type, f"daikin_cycle_ml_{alert_type}")
         ctx = context.get(alert_type) if context else None
-        msg = build_rich_alert(
-            bkey, severity, ctx or {},
-            language=_lang, emoji_enabled=emoji_enabled,
-            full_model=full_model, zone=zone,
-        )
+        texts = {
+            lang: build_rich_alert(
+                bkey, severity, ctx or {},
+                language=lang, emoji_enabled=emoji_enabled,
+                full_model=full_model, zone=zone,
+            )
+            for lang in ALERT_TITLES
+        }
         emitted[alert_type] = AlertSpec(
             alert_type=alert_type,
             severity=severity,
-            message=msg,
+            message=texts[_lang],
             notif_id=notif_id,
             dedupe_key=alert_type,
             persistent=persistent_enabled,
+            texts=texts,
         )
 
     return list(emitted.values())

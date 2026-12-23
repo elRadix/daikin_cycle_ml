@@ -101,7 +101,8 @@ the day), `total_duration_s` (runtime within the day, split at midnight),
 ### 2.6 `alerts`
 
 `ts`, `alert_type`, `severity`, `message`, `aggregated_count`: every alert
-sent, pruned after `alert_retention_days`.
+sent, pruned after `alert_retention_days`. `texts` holds the message in every
+language (JSON) for the cards; it is empty for alerts from before #1579.
 
 ### 2.7 `model_state`
 
