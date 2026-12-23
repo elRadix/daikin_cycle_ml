@@ -8,6 +8,7 @@ import sqlite3
 import tempfile
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,25 +30,26 @@ DB = Path(__file__).parent / "fixtures" / "db" / "epra12eav3_20261206.sql.gz"
 UTC = dt.UTC
 
 
-async def _upgrade(conn: sqlite3.Connection) -> None:
-    """#1566: the step an installation takes at its first start after the update."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "db"
-        with closing(sqlite3.connect(path)) as copy:
-            conn.backup(copy)
-        async with aiosqlite.connect(path) as live:
-            live.row_factory = aiosqlite.Row
-            assert await building_history.add_heat_gaps(live, rb.REPORTS_STATE_KEY) == {"days": 30, "unproven": 0}
-        with closing(sqlite3.connect(path)) as copy:
-            copy.backup(conn)
+async def _add_gaps(path: Path) -> None:
+    async with aiosqlite.connect(path) as live:
+        live.row_factory = aiosqlite.Row
+        assert await building_history.add_heat_gaps(live, rb.REPORTS_STATE_KEY) == {"days": 30, "unproven": 0}
 
 
 def upgraded(conn: sqlite3.Connection) -> None:
-    """In the time zone the days were stored in."""
-    with pytest.MonkeyPatch.context() as patch:
+    """#1566: the step an installation takes at its first start after the
+    update, in the time zone the days were stored in. In a thread of its own:
+    other tests import this module while a loop is running."""
+    with tempfile.TemporaryDirectory() as tmp, pytest.MonkeyPatch.context() as patch:
+        path = Path(tmp) / "db"
+        with closing(sqlite3.connect(path)) as copy:
+            conn.backup(copy)
         patch.setenv("TZ", "Europe/Brussels")
         time.tzset()
-        asyncio.run(_upgrade(conn))
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(lambda: asyncio.run(_add_gaps(path))).result()
+        with closing(sqlite3.connect(path)) as copy:
+            copy.backup(conn)
     time.tzset()
 
 
