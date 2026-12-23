@@ -164,6 +164,13 @@
     .pc-native ul { margin-block:4px; padding-inline-start:1.2em; }
     .pc-versions { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
     .pc-versions li { border:1px solid var(--divider-color); border-radius:9px; }
+    /* the mode at a glance: green controls, amber asks first, blue only advises, grey is off (the chip says it in words) */
+    .pc-versions li[data-row-mode] { --row:#7d8790; background:color-mix(in srgb, var(--row) 9%, var(--card-background-color, #fff));
+      border-color:color-mix(in srgb, var(--row) 30%, var(--card-background-color, #fff)); }
+    .pc-versions li[data-row-mode="act"] { --row:#20975f; }
+    .pc-versions li[data-row-mode="ask"] { --row:#df9116; }
+    .pc-versions li[data-row-mode="advise"] { --row:#2f8fc4; }
+    .pc-versions li[data-row-mode] > .pc-chip { background:color-mix(in srgb, var(--row) 24%, var(--card-background-color, #fff)); }
     .pc-more > summary { display:flex; justify-content:space-between; align-items:center; gap:7px; font-size:.91em; }
     .pc-more[open] > summary small { visibility:hidden; }
     .pc-footer { display:flex; align-items:center; flex-wrap:wrap; gap:0 8px; border-top:1px solid var(--divider-color); }

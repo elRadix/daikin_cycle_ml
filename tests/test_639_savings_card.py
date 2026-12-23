@@ -105,7 +105,7 @@ async def test_savings_tab_on_prod1_no_difference(hass: HomeAssistant) -> None:
     assert "No measurable difference with your baseline over 12 days." in en
     assert "Baseline: your own history" in en and "frozen on Nov 19" in en   # #1566 (was Nov 22, 9 days)
     assert "Saved" not in en.replace("Saved per day", "")                  # no kWh figure when not measured
-    assert "Expected electricity" in en and "Electricity used" in en and "Days judged: 0 under a blueprint" in en
+    assert "Expected electricity" in en and "Electricity used" in en and "Days judged: 0 with a function in control" in en
     assert "Days not judged" not in en                   # #698 merge: 27 Nov (-2.2 °C) is in range now
     assert "Saved per day and in total (kWh)" in out["cases"]["en"]["savings"]
     assert 'data-sv="no_difference"' in out["cases"]["en"]["savings"]

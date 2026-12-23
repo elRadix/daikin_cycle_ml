@@ -1,5 +1,23 @@
 # Changelog · Planner card (native)
 
+## [2.47.0] - Unreleased
+
+### Added
+
+- Control tab: a soft background shows the mode of each function: green for
+  Automatic, amber for Ask, blue for Advice, grey for off (#1578).
+- Control tab: a small settings icon per function instead of a wide button. The
+  setup guide is in the Settings tab only (#1578).
+
+### Fixed
+
+- Control tab: Comfort trim shows its connection and More info like the other
+  functions, and a function held on advice says why (#1578).
+
+### Changed
+
+- Texts speak of functions instead of blueprints where DCM itself is meant (#1578).
+
 ## [2.46.0] - Unreleased
 
 ### Added

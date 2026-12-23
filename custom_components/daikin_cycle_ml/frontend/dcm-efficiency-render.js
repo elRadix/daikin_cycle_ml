@@ -267,11 +267,14 @@
     const S = m.specs, Cv = m.curve, C = P.charts.C, PT = P.charts.PT, esc = P.data.esc, L = m.live;
     const U = P.ui, W = U.design(m.lang), K = P.curve2;
     const days = Cv.two?.fit_days ?? Cv.two?.days;
+    const line = P.charts.fitLine(Cv), d1 = (v) => f.n1(v) + "°";
+    const said = !line ? "" : `<p class="note" data-fit-note>${esc(f.fill(t.fit_note, { lo: f.n0(line.lo) + "°", a: d1(line.atLo), hi: f.n0(line.hi) + "°", b: d1(line.atHi) })
+      + (line.near === null ? "" : " " + f.fill(t.fit_near, { r: d1(line.near) })))}</p>`;
     let s = U.lead(t.tab_curve, W.curve, W.curveNote, K.usable(Cv.two) && Number.isFinite(days) && days > 0 ? f.fill(W.days, {n:days}) : "")
-      + U.frame(t.curve_title, t.pt_key + " " + t.pt_tap, P.charts.curveChart(m, ui.bucket, t, f, pointDetail(m, ui.bucket, t, f))
+      + U.frame(t.curve_title, t.pt_key + " " + t.pt_tap, P.charts.curveChart(m, ui.bucket, t, f, pointDetail(m, ui.bucket, t, f)) + said
         + legend([{ c: PT.hi, l: t.pt_cop_hi, s: "dot" }, { c: PT.mid, l: t.pt_cop_mid, s: "dot" }, { c: PT.lo, l: t.pt_cop_lo, s: "dot" },
-          { c: PT.none, l: t.pt_cop_none, s: "dot" }, { c: C.cop, l: t.measured, s: "line" }, { c: C.buh, l: t.fitted, s: "dash" },
-          ...(Cv.fit ? [{ c: C.buh, l: t.fit_extrap, s: "dotted" }] : []),
+          { c: PT.none, l: t.pt_cop_none, s: "dot" }, ...(line ? [{ c: P.charts.INK, l: t.fitted, s: "line" }] : []),
+          ...(line ? [{ c: P.charts.INK, l: t.fit_extrap, s: "dotted" }] : []),
           { c: C.out, l: t.now, s: "dot" }, { c: P.charts.RING, l: t.recent_pts, s: "ring" }, { c: C.defrost, l: t.defrost_zone }]
           .concat(K.legend(Cv.two, t))));
     s += K.block(Cv.two, L, f, m.lang, ui) + measures(tile(t.tile_now, unit(L.lwt, f.n1, "°C")) + tile(t.tile_save, unit(m.advice.saving, f.n1, "%")));

@@ -9,6 +9,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Efficiency card, Curve tab: one clear best-fit line through all measured points, with a band that holds 4 out of 5 of your days and the values in words (#1578).
+- Planner, Control tab: each function has a soft background for its mode: green for Automatic, amber for Ask, blue for Advice and grey for off. A small settings icon replaces the wide button, and the setup guide is only in the Settings tab (#1578).
+- Planner, Control tab: Comfort trim shows its connection and More info like the other functions. A function that stays on advice although you chose Ask or Automatic says why (#1578).
+- Cards speak of functions instead of blueprints where DCM itself is meant (#1578).
 - Planner: a Settings button in the header, like the other cards. Every setting, choice and result of the DCM functions has a plain name in five languages, and a function has the same name everywhere (#1576).
 - Daily summary card 1.9.0 shows today's green share on the Today tab (#1574).
 - Planner 2.43.0 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
@@ -36,6 +40,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- A device lookup that Home Assistant 2027.8 no longer accepts is replaced, so P1/P2 bridges keep working and the warning in the log is gone (#1578).
 - **Find the best time** for extra hot water gives a plan when the tank is full: the first reheat that helps, after the expected use. If a reheat adds nothing, the card says so (#1576).
 - The tank advice no longer asks to reheat a tank that is already at its setting. It shows from when hot water may run short and suggests the reheat after that use. A full tank no longer holds back a heating start (#1576).
 - Smart hot water says that no sensor reports the Onecta tank schedule back, instead of "Connection changed". Comfort Trim says when another DCM function is in control, instead of naming an unknown writer. In Advice mode it is no longer shown as blocked (#1576).

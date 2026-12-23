@@ -469,6 +469,6 @@
     return h + `<div class="muted ro planner-footer"><span>${esc(T.read_only)}</span>${P.tour?.footer(m) || ""}</div></div>`;
   }
 
-  P.render = { render, header, tabBar, visibleTabs, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
+  P.render = { render, topIcon, header, tabBar, visibleTabs, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

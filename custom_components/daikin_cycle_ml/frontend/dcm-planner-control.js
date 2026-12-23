@@ -333,11 +333,13 @@
     .pc-setup-grid .pc-versions summary{color:var(--primary-color,#057bac);cursor:pointer;padding:4px 0}
     .pc-setup-grid .pc-versions details a{color:var(--primary-color,#057bac)}
     .pc-setup-grid .pc-versions li{align-items:flex-start;padding:11px}
-    .pc-setup-grid .pc-versions li .pc-grow{min-width:135px}
+    .pc-setup-grid .pc-versions li .pc-grow{min-width:110px}
     .pc-setup-grid .pc-versions li .pc-grow b{font-size:1em}
-    .pc-setup-grid .pc-versions li .pc-action{margin:0;flex:0 0 auto}
+    .pc-setup-grid .pc-versions li .pc-gear{flex:0 0 44px;width:44px;height:44px;margin:-8px -8px -8px 0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--secondary-text-color);cursor:pointer}
+    .pc-setup-grid .pc-versions li .pc-gear svg{width:20px;height:20px}
+    .pc-setup-grid .pc-versions li .pc-gear:hover,.pc-setup-grid .pc-versions li .pc-gear:focus-visible{color:var(--primary-color,#057bac);background:color-mix(in srgb,currentColor 12%,transparent)}
     .pc-setup-grid .pc-versions .pc-todo{color:var(--primary-text-color);border-inline-start:3px solid #df9116;padding-inline-start:7px;margin-top:6px}
-    .pc-foot{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+    .pc-foot{flex:1 0 100%;margin-top:-6px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
     .pc-foot details{flex:1 1 130px;min-width:0}
     .pc-foot details[open]{flex-basis:100%}
     .pc-foot details small{display:block;margin-top:5px}
@@ -466,6 +468,8 @@
 
   const routes = {
     "en": {
+      "judging": "Stays on advice until DCM could judge one of its own suggestions. That takes a suitable moment first. You don't have to do anything.",
+      "requirements": "Stays on advice: a sensor, measurement or connection it needs is still missing. Check its settings.",
       "advice_only": "This function only gives advice. Choose Ask or Automatic in its settings to let it control.",
       "schedule_unconfirmed": "The hot-water plan would move the Onecta schedule, but no sensor reports that schedule back. Choose “Extra reheat besides the schedule” or the learned plan; both use the hot-water boost.",
       "function_running": "Another DCM function already controls the heating. This one waits until you turn that off.",
@@ -539,6 +543,8 @@
       "legacy": "Imported settings from 1.5.3 can be reviewed. Linked automatic control requires verified 1.9.3 settings. Keep the old automation disabled."
     },
     "nl": {
+      "judging": "Blijft op advies tot DCM één eigen advies achteraf kon beoordelen. Daarvoor is eerst een geschikt moment nodig. Je hoeft niets te doen.",
+      "requirements": "Blijft op advies: er ontbreekt nog een sensor, meting of verbinding. Bekijk de instellingen.",
       "advice_only": "Deze regeling geeft alleen advies. Kies Vragen of Automatisch in de instellingen om haar te laten sturen.",
       "schedule_unconfirmed": "Het warmwaterplan wil het Onecta-schema verschuiven, maar geen sensor meldt dat schema terug. Kies ‘Extra opwarming naast het schema’ of het aangeleerde plan; die gebruiken de warmwaterboost.",
       "function_running": "Een andere DCM-regeling stuurt de verwarming al. Deze wacht tot je die uitzet.",
@@ -612,6 +618,8 @@
       "legacy": "Instellingen uit 1.5.3 zijn in te zien. Gekoppelde automatische regeling vereist bevestigde instellingen van 1.9.3. Laat de oude automatisering uit."
     },
     "fr": {
+      "judging": "Reste en conseil tant que DCM n’a pas pu évaluer un de ses propres conseils. Il faut d’abord un moment favorable. Vous n’avez rien à faire.",
+      "requirements": "Reste en conseil : il manque encore un capteur, une mesure ou une connexion. Vérifiez les réglages.",
       "advice_only": "Cette fonction donne seulement des conseils. Choisissez Demander ou Automatique dans ses réglages pour la laisser agir.",
       "schedule_unconfirmed": "Le plan voudrait déplacer le programme Onecta, mais aucun capteur ne renvoie ce programme. Choisissez « Chauffe en plus du programme » ou le plan appris ; ils utilisent le boost eau chaude.",
       "function_running": "Une autre fonction DCM régule déjà le chauffage. Celle-ci attend que vous la désactiviez.",
@@ -685,6 +693,8 @@
       "legacy": "Les réglages 1.5.3 restent consultables. Le pilotage lié exige les réglages 1.9.3 vérifiés. Gardez l’ancienne automatisation désactivée."
     },
     "it": {
+      "judging": "Resta su consiglio finché DCM non ha potuto valutare un proprio consiglio. Serve prima un momento adatto. Non devi fare nulla.",
+      "requirements": "Resta su consiglio: manca ancora un sensore, una misura o un collegamento. Controlla le impostazioni.",
       "advice_only": "Questa funzione dà solo consigli. Scegli Chiedi o Automatico nelle impostazioni per lasciarla agire.",
       "schedule_unconfirmed": "Il piano sposterebbe il programma Onecta, ma nessun sensore riporta quel programma. Scegli “Riscaldamento extra oltre al programma” o il piano appreso: usano il boost acqua calda.",
       "function_running": "Un’altra funzione DCM regola già il riscaldamento. Questa attende che tu la disattivi.",
@@ -758,6 +768,8 @@
       "legacy": "Puoi verificare le impostazioni 1.5.3. Il controllo collegato richiede quelle verificate della 1.9.3. Lascia disattivata la vecchia automazione."
     },
     "de": {
+      "judging": "Bleibt bei Empfehlung, bis DCM eine eigene Empfehlung auswerten konnte. Dafür braucht es erst einen passenden Moment. Du musst nichts tun.",
+      "requirements": "Bleibt bei Empfehlung: Ein Sensor, eine Messung oder eine Verbindung fehlt noch. Prüfe die Einstellungen.",
       "advice_only": "Diese Funktion gibt nur Empfehlungen. Wähle in den Einstellungen Fragen oder Automatisch, damit sie steuert.",
       "schedule_unconfirmed": "Der Plan würde den Onecta-Zeitplan verschieben, aber kein Sensor meldet diesen Zeitplan zurück. Wähle „Zusätzliches Aufheizen neben dem Zeitplan“ oder den gelernten Plan; beide nutzen den Warmwasser-Boost.",
       "function_running": "Eine andere DCM-Funktion regelt die Heizung bereits. Diese wartet, bis du sie ausschaltest.",
@@ -1090,7 +1102,7 @@
       feedback_disagrees:"mismatch", binding_changed:"changed", unverified_main_zone:"zone",
       write_budget:"budget", learning_paused:"learning", recovery_required:"recovery",
       target_offline:"unavailable", missing_target:"no_control", review_required:"connect", tank_weather_dependent:"weather", unsupported_operation:"unsupported",
-    competing_owner:"owner", schedule_unconfirmed:"schedule_unconfirmed", function_running:"function_running", unverified_reference:"untrusted", missing_budget:"budget",
+    competing_owner:"owner", schedule_unconfirmed:"schedule_unconfirmed", schedule_unavailable:"schedule", function_running:"function_running", unverified_reference:"untrusted", missing_budget:"budget",
     invalid_readback:"untrusted", device_mismatch:"changed", feedback_disagrees_or_stale:"compare",
     unavailable_or_optimistic:"unavailable", feedback_stale_or_untrusted:"untrusted", p1p2_receipt_unavailable:"untrusted", unit_not_following:"waiting",
   };
@@ -1332,7 +1344,9 @@
       waiting_for_learning_state:"waiting", qualification_required:"unverified", ambiguous_target:"ambiguous",
       return_reserve:"budget", authority_changed:"changed", binding_changed:"changed", missing_identity:"unverified",
       waiting_readback:"waiting", sending:"waiting", returning:"recovery"},result) || get(problems,result);
-    const next = stopping ? h.recovery : why ? actions[why] : reason ? h[reason] : "";
+    const g = gate?.progress, met = g && g.ready !== false && g.backtest === true && gate.advise_days >= gate.need_days;
+    const held = result === "readiness_required" && g ? h[met && g.scored === false ? "judging" : "requirements"] : "";
+    const next = stopping ? h.recovery : why ? actions[why] : reason ? h[reason] : held;
     const hint = (guidance[lang] || guidance.en)[FUNCTIONS.indexOf(id)] || h.unverified;
     const p = gate?.progress, learning = [];
     if (p && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)) {
@@ -1490,9 +1504,11 @@
       const why = nextCheck(phase,result);
       const no = unsuitableText[m.lang] || unsuitableText.en, code = get(state?.unsuitable,id), unfit = get(no,code);
       if (unfit && !confirmed && !state.stopping.includes(id))
-        return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>`
+        return `<li data-pc-feature="${id}" data-row-mode="off">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>`
           + `<small data-pc-unsuitable>${esc(unfit)}</small></div><span class="pc-chip" data-native-mode="off">${esc(no.chip)}</span></li>`;
-      const guide = functionHelp(m.lang,id,result,phase,state?.stopping.includes(id),get(state?.progress,id),m.hass?.config?.time_zone);
+      // Comfort trim keeps its observation in its own gate; every function explains itself the same way.
+      const seen = get(state?.progress,id) || (id === TRIM ? state?.trimGate : null);
+      const guide = functionHelp(m.lang,id,result,phase,state?.stopping.includes(id),seen,m.hass?.config?.time_zone);
       const decisions = advancedText[m.lang] || advancedText.en;
       const decision = get({ask_pending:2,confirmed:3,restored:4},get(state?.outcomes,id));
       const last = decision ? `<small>${esc(decisions[1])} · ${esc(decisions[decision])}</small>` : "";
@@ -1505,20 +1521,19 @@
       const settled = !!sent && (told === "waiting" || (!state.stopping.includes(id) && ["holding","confirmed"].includes(result)));
       const featureNote = (effective === "off" && !requested && !why) || settled ? "" : guide.next;
       const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
-      const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(title + " · " + t.names[id])}">${esc(title)}</button>` : "";
+      const action = canEdit ? `<button class="pc-gear" type="button" data-pc-profile="${id}" title="${esc(title)}" aria-label="${esc(title + " · " + t.names[id])}">${P.render.topIcon("settings")}</button>` : "";
       const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
-      const days = get(state?.progress,id);   // show the count only while it still counts
+      const days = seen;   // show the count only while it still counts
       const learning = guide.learning.length > 0 && days.advise_days < days.need_days;
-      const extra = id === TRIM || !state ? "" : `<details data-pc-disclosure="${key}"${expanded ? " open" : ""}>`
+      const extra = !state ? "" : `<details data-pc-disclosure="${key}"${expanded ? " open" : ""}>`
         + `<summary>${esc(learning ? guide.learning[0] : h.details)}</summary>`
         + `<small>${esc(guide.hint)}</small>`
         + guide.learning.slice(learning ? 1 : 0).map(line=>`<small>${esc(line)}</small>`).join("")
         /* the internal code is for support: the line above already explains it */
-        + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "")
-        + `<a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(h.help)}</a></details>`;
-      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
+        + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "") + "</details>";
+      return `<li data-pc-feature="${id}" data-row-mode="${effective}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
         + saved + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last) + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
-        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span><div class="pc-foot">${action}${extra}</div></li>`;
+        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}${extra ? `<div class="pc-foot">${extra}</div>` : ""}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
     const installedFeatures = FUNCTIONS.filter(id => legacy(id).length > 0);
@@ -1570,7 +1585,7 @@
     return setup + `<section class="pc-hero" data-pc-native-status>${progress}<small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
-      + (check ? "</section>" : `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`)
+      + "</section>"
       + (check || perFunction ? "" : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`);
   }
 

@@ -32,21 +32,23 @@ def _trusted(state: State | None) -> bool:
                 and not any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored")))
 
 
-def _devices(hass: HomeAssistant, device_id: str) -> set[str]:
+def _devices(hass: HomeAssistant, device_id: str, entry_id: str) -> set[str]:
     """The devices of one controller: itself, or the heat pump groups of the same P1/P2 bridge."""
     registry = dr.async_get(hass)
     device = registry.async_get(device_id)
     for domain, name in device.identifiers if device and getattr(device, "model", None) == "P1P2MQTT_bridge" else ():
         bridge, _, group = name.rpartition("_")
         if domain == "mqtt" and bridge and group in _BUS:
-            peers = (registry.async_get_device(identifiers={("mqtt", f"{bridge}_{part}")}) for part in _BUS)
-            return {device_id, *(p.id for p in peers if p and getattr(p, "model", None) == "P1P2MQTT_bridge")}
+            names = {("mqtt", f"{bridge}_{part}") for part in _BUS}
+            # An identifier is only unique within one config entry (HA 2026.12), so search this broker's devices.
+            return {device_id, *(peer.id for peer in dr.async_entries_for_config_entry(registry, entry_id)
+                                 if peer.identifiers & names and getattr(peer, "model", None) == "P1P2MQTT_bridge")}
     return {device_id}
 
 
 def _peers(hass: HomeAssistant, row: er.RegistryEntry) -> Iterator[float]:
     registry = er.async_get(hass)
-    for device in _devices(hass, row.device_id or ""):
+    for device in _devices(hass, row.device_id or "", row.config_entry_id or ""):
         for peer in er.async_entries_for_device(registry, device):
             state = hass.states.get(peer.entity_id)
             if (peer.config_entry_id == row.config_entry_id and peer.domain in ("sensor", "binary_sensor")

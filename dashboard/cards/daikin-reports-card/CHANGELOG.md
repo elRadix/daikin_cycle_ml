@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.12] - Unreleased
+
+### Changed
+
+- Texts speak of functions instead of blueprints where DCM itself is meant (#1578).
+
 ## [1.9.11] - Unreleased
 
 ### Fixed

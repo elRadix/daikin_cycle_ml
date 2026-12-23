@@ -187,6 +187,15 @@
   }
 
   /* heating curve: outdoor (x) vs LWT (y) */
+  const INK = "var(--primary-text-color, #212121)";
+  /* the best-fit line in words, and how far 4 of 5 measured days lie from it (null under 5 days) */
+  function fitLine(Cv) {
+    const F = Cv.fit;
+    if (!F || !fin(F.a) || !fin(F.b)) return null;
+    const off = (((Cv.two || {}).points) || []).filter((d) => fin(d.t_out) && fin(d.lwt)).map((d) => Math.abs(d.lwt - F.a - F.b * d.t_out)).sort((p, q) => p - q);
+    return { lo: F.lo, hi: F.hi, atLo: F.a + F.b * F.lo, atHi: F.a + F.b * F.hi, near: off.length < 5 ? null : off[Math.ceil(off.length * 0.8) - 1] };
+  }
+
   function curveChart(m, sel, t, f, pop) {
     const dotKey = (key, label) => `tabindex="0" role="button" aria-pressed="${sel === key}" aria-label="${esc(label)}"`;
     const at = {};      /* centre of every tappable dot, for the pop-up */
@@ -195,7 +204,7 @@
     const xLo = -15, xHi = 20, two = Cv.two || {}, K = P.curve2;
     /* #1572: the water axis fits what is drawn; limits far above it are named, not drawn */
     const seen = Cv.pts.map((p) => p.y).concat(Cv.recent.map((p) => P.data.num(p.lwt_mean)), (two.points || []).map((d) => d.lwt), [L.lwt]).filter((v) => fin(v) && v > 5 && v < 90);
-    const yLo = Math.floor(((seen.length ? Math.min(...seen) : 25) - 3) / 5) * 5, yHi = Math.max(yLo + 15, Math.ceil(((seen.length ? Math.max(...seen) : 40) + 2) / 5) * 5);
+    const yLo = Math.floor(((seen.length ? Math.min(...seen) : 25) - 2) / 5) * 5, yHi = Math.max(yLo + 10, Math.ceil(((seen.length ? Math.max(...seen) : 40) + 1) / 5) * 5);
     const x = (o) => left + ((o - xLo) / (xHi - xLo)) * (right - left);
     const y = (v) => bottom - ((v - yLo) / (yHi - yLo)) * (bottom - top);
     const clampX = (o) => Math.max(xLo, Math.min(xHi, o));
@@ -236,21 +245,28 @@
     });
     /* #660: daily points (squares). The curves are in the controller's graph below (curve2, #1572) */
     for (const d of two.points || []) if (fin(d.t_out) && fin(d.lwt)) s += `<rect x="${(x(clampX(d.t_out)) - 2.5).toFixed(1)}" y="${(y(d.lwt) - 2.5).toFixed(1)}" width="5" height="5" fill="${C2[d.room] || C2.ok}" opacity="0.7" data-room="${esc(d.room || "")}"><title>${esc(d.day)}: ${esc(Number(d.t_out).toFixed(1))}° → ${esc(Number(d.lwt).toFixed(1))}°</title></rect>`;
-    if (Cv.fit) {
-      const { a, b, lo, hi } = Cv.fit;
-      const segment = (from, to, extrapolated) => from >= to ? "" : `<line data-curve-fit="${extrapolated ? "extrapolated" : "supported"}"`
-        + ` x1="${x(from)}" y1="${y(a + b * from).toFixed(1)}" x2="${x(to)}" y2="${y(a + b * to).toFixed(1)}"`
-        + ` stroke="${C.buh}" stroke-width="2" stroke-dasharray="${extrapolated ? "1 4" : "6 4"}"`
-        + (extrapolated ? ` opacity="0.6"><title>${esc(t.fit_extrap)}</title></line>` : "/>");
-      s += segment(xLo, clampX(lo), true) + segment(clampX(lo), clampX(hi), false) + segment(clampX(hi), xHi, true);
+    /* the line through all points: shaded band behind the dots, the line itself on top of them */
+    const line = fitLine(Cv), clip = (v) => Math.max(yLo, Math.min(yHi, v));
+    let trend = "";
+    if (line) {
+      const { a, b, lo, hi } = Cv.fit, X = (o) => x(clampX(o)).toFixed(1), Y = (o, d) => y(clip(a + b * clampX(o) + d)).toFixed(1);
+      if (line.near !== null) s += `<polygon data-curve-band points="${X(lo)},${Y(lo, line.near)} ${X(hi)},${Y(hi, line.near)} ${X(hi)},${Y(hi, -line.near)} ${X(lo)},${Y(lo, -line.near)}" fill="${INK}" opacity="0.1"/>`;
+      const part = (from, to, extrapolated) => {
+        if (from >= to) return "";
+        const at4 = `x1="${X(from)}" y1="${Y(from, 0)}" x2="${X(to)}" y2="${Y(to, 0)}" stroke-linecap="round"`;
+        return `<line ${at4} stroke="var(--card-background-color, #fff)" stroke-width="${extrapolated ? 4 : 6}" opacity="0.85"/>`
+          + `<line data-curve-fit="${extrapolated ? "extrapolated" : "supported"}" ${at4} stroke="${INK}"`
+          + (extrapolated ? ` stroke-width="2" stroke-dasharray="1 6"><title>${esc(t.fit_extrap)}</title></line>` : ` stroke-width="3"/>`);
+      };
+      trend = `<g pointer-events="none">${part(xLo, clampX(lo), true)}${part(clampX(hi), xHi, true)}${part(clampX(lo), clampX(hi), false)}</g>`;
     }
-    if (Cv.pts.length > 1) s += `<polyline points="${Cv.pts.map((p) => `${x(clampX(p.x)).toFixed(1)},${y(p.y).toFixed(1)}`).join(" ")}" fill="none" stroke="${C.cop}" stroke-width="1.5" opacity="0.6"/>`;
     Cv.pts.forEach((p) => {
       const on = sel === p.key;
       const col = ptColor(p.cop);
       at[p.key] = [x(clampX(p.x)), y(p.y)];
       s += `<circle cx="${x(clampX(p.x)).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="${on ? 8 : 6}" fill="${col}" stroke="${on ? "#AD1457" : "var(--card-background-color, #fff)"}" stroke-width="2" data-act="bucket" data-key="${esc(p.key)}" class="pt" ${dotKey(p.key, t.bucket_detail + " " + p.key + "°")}><title>${esc(p.key)}°: ${esc(f.n1(p.y))}° · COP ${esc(f.n2(p.cop))} · n ${esc(p.n)}</title></circle>`;
     });
+    s += trend;
     if (fin(L.out) && fin(L.lwt)) {
       const lx = x(clampX(L.out)), ly = y(L.lwt);
       const flip = lx > right - 110;
@@ -363,6 +379,6 @@
     return `<div class="gauge"><span style="width:${pct.toFixed(1)}%;background:${color}"></span>${mk}</div>`;
   }
 
-  Object.assign(P, { charts: { get W() { return W; }, setWidth, C, C2, PT, RING, ptColor, lineChart, curveChart, strip24, copBars, copClock, gauge, niceRange, timeTicks } });
+  Object.assign(P, { charts: { get W() { return W; }, setWidth, C, C2, PT, RING, ptColor, lineChart, curveChart, fitLine, INK, strip24, copBars, copClock, gauge, niceRange, timeTicks } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

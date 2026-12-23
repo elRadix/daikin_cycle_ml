@@ -1,5 +1,15 @@
 # Changelog · Efficiency card (native)
 
+## [1.32.0] - Unreleased
+
+### Changed
+
+- Curve tab, measured water: one clear best-fit line through all measurements,
+  with a band that holds 4 out of 5 of your days and the values in words. The
+  old line was thin and hid behind the dots. The line from dot to dot is gone and
+  the graph zooms in further (#1578).
+- Texts speak of functions instead of blueprints where DCM itself is meant (#1578).
+
 ## [1.31.0] - Unreleased
 
 ### Added
