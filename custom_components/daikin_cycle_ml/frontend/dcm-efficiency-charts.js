@@ -49,7 +49,25 @@
   const RING = "#5C6BC0";      /* last 48 h: hourly heating points (rings) */
   const ptColor = (cop) => (!fin(cop) ? PT.none : cop >= 5 ? PT.hi : cop >= 3.5 ? PT.mid : PT.lo);
 
-  function lineChart(win0, opts, fmtTime) {
+  /* #1590: the highest and lowest measured value of the main line */
+  function peaks(samples, se, fmt, x, y, [left, right, top, bottom]) {
+    const pts = samples.filter((p) => fin(se.get(p)));
+    if (pts.length < 3) return "";
+    const best = (sign) => pts.reduce((a, p) => (sign * se.get(p) > sign * se.get(a) ? p : a));
+    const hi = best(1), lo = best(-1);
+    if (fmt(se.get(hi)) === fmt(se.get(lo))) return "";
+    return [[hi, "max", -6], [lo, "min", 12]].map(([p, name, dy]) => {
+      const cx = x(p.t), cy = y(se.get(p), se.axis), ty = Math.max(top + 8, Math.min(bottom - 3, cy + dy));
+      const anc = cx > right - 34 ? "end" : cx < left + 34 ? "start" : "middle";
+      return `<g data-peak="${name}" pointer-events="none"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3" fill="var(--card-background-color, #fff)" stroke="${se.color}" stroke-width="2"/>`
+        + `<text x="${cx.toFixed(1)}" y="${ty.toFixed(1)}" class="peak" text-anchor="${anc}">${name} ${esc(fmt(se.get(p)))}</text></g>`;
+    }).join("");
+  }
+
+  function lineChart(win0, opts0, fmtTime) {
+    /* #1590: a line switched off in the legend takes its own bands along */
+    const on = (o) => !o.key || !(opts0.off || {})[opts0.live + ":" + o.key];
+    const opts = { ...opts0, series: opts0.series.filter(on), refs: (opts0.refs || []).filter(on), refBands: (opts0.refBands || []).filter(on) };
     /* #466: a little taller on wide cards; units above the axes; when the
        history starts inside the window, the time axis starts there too */
     const units = !!((opts.yL && opts.yL.unit) || (opts.yR && opts.yR.unit));
@@ -67,6 +85,7 @@
       for (const se of opts.series) if ((se.axis || "l") === ax) for (const s of win.samples) vals.push(se.get(s));
       for (const r of opts.refs || []) if ((r.axis || "l") === ax) vals.push(r.y);
       const st = cfg.step || 1, nr = niceRange(vals, cfg.pad || 2, st);
+      if (opts.live && !cfg.fixed && !nr && ax === "r") continue;      /* its line is off: no scale */
       let r = cfg.fixed || (nr ? { lo: nr.lo - st, hi: nr.hi + st } : { lo: 0, hi: 1 });
       if (!cfg.fixed && nr) {
         /* one step of margin so lines and the ±1 K band never touch the frame,
@@ -103,13 +122,17 @@
       const xx = x(tk.t), anc = xx > right - 18 ? "end" : xx < left + 18 ? "start" : "middle";
       s += `<text x="${xx.toFixed(1)}" y="${h - 5}" class="tick" text-anchor="${anc}">${esc(tk.label)}</text>`;
     }
+    const live = opts.live && P.liveWindow, shown = live ? P.liveWindow.drawn(win.samples) : win.samples;
+    /* the last reading still holds: draw it up to now, like the recorder does */
+    const last = live && win.holds && win.samples.at(-1) === shown.at(-1) ? shown.at(-1) : null;
+    const held = last && win.to > last.t && win.to - last.t <= P.liveWindow.maxBridge ? last : null;
     /* reference band (±k around a line) and reference lines */
     for (const r of opts.refBands || []) {
-      win.samples.forEach((p, i) => {
+      shown.forEach((p, i) => {
         const v = r.get(p);
         if (!fin(v)) return;
-        const next = win.samples[i + 1];
-        if (opts.live && (!next || next.t - p.t > 300 || !fin(r.get(next)))) return;
+        const next = shown[i + 1];
+        if (live && p !== held && (!next || next.t - p.t > P.liveWindow.maxBridge || !fin(r.get(next)))) return;
         const x0 = x(p.t), x1 = x(next ? next.t : win.to);
         if (x1 <= x0) return;
         s += `<rect x="${x0.toFixed(1)}" y="${y(v + r.k, r.axis).toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y(v - r.k, r.axis) - y(v + r.k, r.axis)).toFixed(1)}" fill="${r.color}" opacity="0.12"/>`;
@@ -126,22 +149,24 @@
     /* series: a value holds until the next sample (step line); the
        line breaks where the value is unknown */
     for (const se of opts.series) {
-      if (opts.live && P.liveWindow) {
+      if (live) {
         const main = se === opts.series.at(-1), fade = `fade-${esc(opts.live)}`;
         if (main) s += `<defs><linearGradient id="${fade}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${se.color}" stop-opacity=".2"/><stop offset="1" stop-color="${se.color}" stop-opacity="0"/></linearGradient></defs>`;
-        for (const run of P.liveWindow.segments(win.samples, se.get)) {
+        for (const run of P.liveWindow.segments(shown, se.get, P.liveWindow.maxBridge)) {
           const xy = ([t, v]) => [x(t), y(v, se.axis)];
-          if (run.length === 1) {
+          if (run.length === 1 && run[0] !== held) {
             const [cx, cy] = xy([run[0].t, se.get(run[0])]);
             s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.5" fill="${se.color}"/>`;
             continue;
           }
           /* a target is a setting: drawn as it was, not averaged */
-          const pts = (se.dash ? run.map(p => [p.t, se.get(p)]) : P.liveWindow.smooth(run, se.get, win.to - win.from)).map(xy);
+          const pts = (se.dash ? run.map(p => [p.t, se.get(p)]) : P.liveWindow.smooth(run, se.get, win.to - win.from))
+            .concat(run.at(-1) === held ? [[win.to, se.get(held)]] : []).map(xy);
           const d = se.dash ? "M" + pts.map(p => p.map(n => n.toFixed(1)).join(",")).join("L") : P.liveWindow.curve(pts);
           if (main) s += `<path d="${d}L${pts.at(-1)[0].toFixed(1)},${bottom}L${pts[0][0].toFixed(1)},${bottom}Z" fill="url(#${fade})"/>`;
           s += `<path class="ln" d="${d}" fill="none" stroke="${se.color}" stroke-width="${main ? 3 : se.dash ? 2 : 2.5}"${se.dash ? ` stroke-dasharray="${se.dash}"` : ""} stroke-linejoin="round" stroke-linecap="${se.dash ? "butt" : "round"}"/>`;
         }
+        if (main && opts.peak) s += peaks(shown, se, opts.peak, x, y, [left, right, top, bottom]);
         continue;
       }
       let seg = [];

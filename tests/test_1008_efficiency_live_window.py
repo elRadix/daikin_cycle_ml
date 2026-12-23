@@ -63,7 +63,7 @@ const data = {samples: [
 const events = W.events(data,B);
 assert.deepEqual(events, [
   {id:'dhw_active:'+open,role:'dhw_active',from:open,to:null},
-  {id:'defrost_active:'+second,role:'defrost_active',from:second,to:null},
+  {id:'defrost_active:'+second,role:'defrost_active',from:second,to:second+240},
   {id:'defrost_active:'+first,role:'defrost_active',from:first,to:first+180},
 ]);
 assert.notEqual(events[1].id,events[2].id);
@@ -85,8 +85,8 @@ assert.deepEqual(W.segments(win.samples,p=>p.v).map(run=>run.map(x=>x.t)), [
 ]);
 const secondWin = W.slice(data,W.window(W.jump(state,events[1],B),B));
 assert.deepEqual(secondWin.spans.defrost_active, [
-  {from:second,to:second+120,startKnown:true,endKnown:false},
-  {from:second+200,to:second+240,startKnown:false,endKnown:true},
+  // #1590: 80 seconds without a reading, on before and after: one run.
+  {from:second,to:second+240,startKnown:true,endKnown:true},
 ]);
 assert.equal(W.slice(data,W.window(state,B)).spans.dhw_active.length,0); // don't extrapolate an open event
 const expired = W.slice(data,W.window(W.jump(state,events[1],B),W.bounds(now+90000)));

@@ -1,5 +1,19 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.0] - Unreleased
+
+### Added
+
+- Live graphs: tap a line in the legend to hide or show it; the scale follows.
+  The highest and lowest measured value of the main line are marked (#1590).
+- Live graphs: the last reading is drawn up to now while the sensor works (#1590).
+
+### Fixed
+
+- Live graphs: a restart of Home Assistant no longer leaves a hole. Lines, fill,
+  target band and background go on to the next reading, up to 30 minutes. One
+  missing value between other measured values stays visible (#1590).
+
 ## [1.32.0] - Unreleased
 
 ### Changed

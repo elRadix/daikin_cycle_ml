@@ -117,14 +117,19 @@
     .live-events ul { margin:4px 0 0; padding:0; list-style:none; max-height:15rem; overflow:auto; }
     .live-event { display:flex; width:100%; text-align:start; align-items:center; justify-content:space-between; gap:8px; }
     .live-event time { white-space:nowrap; }
+    .legend button { font:inherit; color:inherit; background:none; border:0; padding:6px 2px; min-height:32px; cursor:pointer; }
+    .legend button[aria-pressed="false"] { opacity:.5; text-decoration:line-through; }
+    .legend button:focus-visible { outline:2px solid var(--primary-color,#0097e0); border-radius:6px; }
+    .legend:has(button) { align-items:center; }
+    .chart .peak { font-size:8.5px; font-weight:700; fill:var(--primary-text-color); paint-order:stroke; stroke:var(--card-background-color,#fff); stroke-width:3px; }
     .live-reading { color:var(--secondary-text-color); }
   `;
   const LT = {
-    en: ["Live timeline","Following now","Inspecting a past window","Earlier","Later","Back to now","Jump to event","No recorded events in the last 24 hours.","This window is outside the retained history.","Select a recorded sample","Recorded sample","Event end not recorded"],
-    nl: ["Live tijdlijn","Volgt nu","Historisch venster","Eerder","Later","Terug naar nu","Naar gebeurtenis","Geen vastgelegde gebeurtenissen in de afgelopen 24 uur.","Dit venster valt buiten de bewaarde geschiedenis.","Kies een gemeten punt","Gemeten punt","Einde niet vastgelegd"],
-    fr: ["Chronologie en direct","Suit le direct","Période passée","Plus tôt","Plus tard","Retour au direct","Aller à un événement","Aucun événement enregistré dans les dernières 24 heures.","Cette période est hors de l’historique conservé.","Choisir un point mesuré","Point mesuré","Fin non enregistrée"],
-    it: ["Cronologia in diretta","Segue il presente","Intervallo passato","Prima","Dopo","Torna al presente","Vai a un evento","Nessun evento registrato nelle ultime 24 ore.","Intervallo fuori dallo storico conservato.","Seleziona un campione registrato","Campione registrato","Fine non registrata"],
-    de: ["Live-Verlauf","Folgt der Gegenwart","Vergangener Zeitraum","Früher","Später","Zurück zur Gegenwart","Zu einem Ereignis springen","Keine Ereignisse in den letzten 24 Stunden.","Zeitraum außerhalb des gespeicherten Verlaufs.","Einen gespeicherten Messwert wählen","Gespeicherter Messwert","Ende nicht aufgezeichnet"],
+    en: ["Live timeline","Following now","Inspecting a past window","Earlier","Later","Back to now","Jump to event","No recorded events in the last 24 hours.","This window is outside the retained history.","Select a recorded sample","Recorded sample","Event end not recorded","Tap a line in a legend to hide or show it."],
+    nl: ["Live tijdlijn","Volgt nu","Historisch venster","Eerder","Later","Terug naar nu","Naar gebeurtenis","Geen vastgelegde gebeurtenissen in de afgelopen 24 uur.","Dit venster valt buiten de bewaarde geschiedenis.","Kies een gemeten punt","Gemeten punt","Einde niet vastgelegd","Tik in een legenda op een lijn om die te verbergen of te tonen."],
+    fr: ["Chronologie en direct","Suit le direct","Période passée","Plus tôt","Plus tard","Retour au direct","Aller à un événement","Aucun événement enregistré dans les dernières 24 heures.","Cette période est hors de l’historique conservé.","Choisir un point mesuré","Point mesuré","Fin non enregistrée","Touchez une ligne dans une légende pour la masquer ou l’afficher."],
+    it: ["Cronologia in diretta","Segue il presente","Intervallo passato","Prima","Dopo","Torna al presente","Vai a un evento","Nessun evento registrato nelle ultime 24 ore.","Intervallo fuori dallo storico conservato.","Seleziona un campione registrato","Campione registrato","Fine non registrata","Tocca una linea in una legenda per nasconderla o mostrarla."],
+    de: ["Live-Verlauf","Folgt der Gegenwart","Vergangener Zeitraum","Früher","Später","Zurück zur Gegenwart","Zu einem Ereignis springen","Keine Ereignisse in den letzten 24 Stunden.","Zeitraum außerhalb des gespeicherten Verlaufs.","Einen gespeicherten Messwert wählen","Gespeicherter Messwert","Ende nicht aufgezeichnet","Tippen Sie in einer Legende auf eine Linie, um sie aus- oder einzublenden."],
   };
   function renderTimeline(m, t, f, ui) {
     const w = m.win, esc = P.data.esc, L = LT[m.lang] || LT.en;
@@ -160,7 +165,7 @@
       [picked.rps,t.rps," rps"],[picked.power,t.power," W"],[picked.flow,t.flow," l/min"],[picked.dt,t.dt," K"],
       [picked.room,t.room,"°C"],[picked.roomSp,t.room_sp,"°C"],[picked.out,t.outdoor,"°C"],[liquidDelta,t.ch_liquid," K"]]
       .filter(([v]) => Number.isFinite(v)).map(([v,label,unit]) => esc(label + " " + f.n1(v) + unit)) : [];
-    return s + `<p class="live-reading" aria-live="polite">${picked ? esc(L[10]) + " · " + time(picked.t) + " · " + values.join(" · ") : esc(L[9])}</p></section>`;
+    return s + `<p class="live-reading" aria-live="polite">${picked ? esc(L[10]) + " · " + time(picked.t) + " · " + values.join(" · ") : esc(L[9])}</p><p class="live-reading">${esc(L[12])}</p></section>`;
   }
 
   const methods = {
@@ -307,6 +312,9 @@
               // A full-day narrow plot can put minutes into one CSS pixel.
               // Keep the visible dot hittable, but don't search farther into a blank span.
               this._selectLiveSample(el, at, 0, Math.max(L.maxSampleGap / 2, 2 * secondsPerPixel));
+            } else if (act === "live-line") {
+              const key = el.getAttribute("data-key"), hidden = this._ui.hidden || (this._ui.hidden = {});
+              if (hidden[key]) delete hidden[key]; else hidden[key] = true;
             } else return false;
         return true;
       },
