@@ -28,10 +28,10 @@
     "route_changed": "Connection changed. Review it again.",
     "route_waiting": "Waiting for verified measurements.",
     "route_bridge": "Feedback age {age} s · Budget age {budget} s · Limit {limit} s. {status} Verify the independent gateway separately.",
-    "route_onecta_heating_offset": "Onecta · Main zone in weather-dependent mode. DCM needs a separate offset reading in K from this device. ESPAltherma estimates and copies do not qualify. Without a verified route the 14 days cannot start. Advice remains available.",
+    "route_onecta_heating_offset": "Onecta · Main zone in weather-dependent mode. DCM needs a separate offset reading in K from this device, or a P1/P2 bridge on the same heat pump. ESPAltherma estimates and copies do not qualify. Without a verified route the 14 days cannot start. Advice remains available.",
     "route_p1p2_heating_offset": "P1/P2 · Check the main heating offset and bridge budget. Pairing is possible while waiting for fresh data.",
-    "route_onecta_space_heating": "Onecta · Stops and starts space heating with the main-zone thermostat. ESPAltherma must confirm this with its own space-heating signal. Hot water keeps running.",
-    "route_p1p2_space_heating": "P1/P2 · Stops and starts space heating with the bridge switch Altherma_On. Check on your unit that hot water keeps running while it is off. ESPAltherma must confirm the change.",
+    "route_onecta_space_heating": "Onecta · Stops and starts space heating with the main-zone thermostat. The heat pump must confirm this through ESPAltherma or P1/P2. Hot water keeps running.",
+    "route_p1p2_space_heating": "P1/P2 · Stops and starts space heating with the bridge switch Altherma_On. Check on your unit that hot water keeps running while it is off. The heat pump confirms the change through ESPAltherma or the same bridge.",
     "route_p1p2_hot_water_target": "P1/P2 · Check the hot-water target, its separate readback and the bridge write budget.",
     "route_p1p2_hot_water_boost": "P1/P2 · Check the tank, independent boost indication and bridge write budget.",
     "route_onecta_hot_water_schedule": "Onecta · Check the tank and a separate readback of its schedule. A boost indication cannot verify a schedule.",
@@ -1430,7 +1430,7 @@
       },
       "controllers": {
         "title": "Main and backup controller",
-        "description": "**Heating**\n{heating}\n\n**Heating on/off**\n{room}\n\n**Hot water**\n{water}\n\nDCM uses the first controller that is connected and gives a good reading. Your choice here does not start control. {note}",
+        "description": "**Heating**\n{heating}\n\n**Heating on/off**\n{room}\n\n**Hot water**\n{water}\n\nDCM connects controllers by itself when there is only one possible match, and uses the first one that is connected and gives a good reading. Your choice here does not start control. {note}",
         "menu_options": {
           "controllers_heating": "Heating: choose main and backup",
           "controllers_room": "Heating on/off: choose main and backup",

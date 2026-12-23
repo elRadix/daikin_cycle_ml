@@ -509,7 +509,7 @@ async def test_foreign_transport_never_borrows_a_physical_device_link(hass, tmp_
 
 
 @pytest.mark.parametrize("name", [MILD, CURVE])
-@pytest.mark.parametrize("model", ["", "evlq_fake", "epra12eav3", "ejha04av3"])
+@pytest.mark.parametrize("model", ["", "evlq_fake", "epra12eav3", "ejha_fake"])
 async def test_p1p2_model_gate_never_trusts_global_capability(hass, tmp_path, freezer, name, model):
     s = await site(hass, tmp_path, freezer, name)
     s.runtime.entry.data["model"] = model

@@ -1,6 +1,8 @@
 """Read-only Options review using HA registries and each supported adapter."""
 from __future__ import annotations
 
+import re
+
 import pytest
 from homeassistant.helpers import entity_registry as er
 
@@ -35,7 +37,8 @@ async def test_offset_review(hass, freezer, language):
     assert ready["data_schema"].schema["target"].config["include_entities"] == [target]
     assert "ESPAltherma" in ready["description_placeholders"]["operation"]
     confirm = await show({"target": target})
-    assert "P1/P2" not in confirm["description_placeholders"]["note"]
+    # A P1/P2 bridge may confirm the offset (#1561). Its write budget says nothing about Onecta.
+    assert not re.search(r"budget|quota", confirm["description_placeholders"]["note"], re.I)
     assert "Onecta" in confirm["description_placeholders"]["note"]
     assert (await show({"target": "number.unrelated"}))["errors"]["base"] == "pair_changed"
 
@@ -147,7 +150,7 @@ async def test_options_manager_rechecks_then_confirms_without_services(hass, fre
         ready = await submit()
         assert ready["data_schema"].schema["target"].config["include_entities"] == [target]
         review = await submit(target=target)
-        assert review["step_id"] == "native_pairing_confirm" and "P1/P2" not in review["description_placeholders"]["note"]
+        assert review["step_id"] == "native_pairing_confirm" and "budget" not in review["description_placeholders"]["note"]
         refusal = await submit(same_physical_pump=False)
         assert "same_physical_pump" in refusal["errors"]
         saved = await submit(same_physical_pump=True)
