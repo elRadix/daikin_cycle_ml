@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.daikin_cycle_ml.const import (
+    CONF_ROOM_SOURCE,
     ATTR_3WAY_VALVE, ATTR_INDOOR_AMBIENT_R1T, ATTR_OUTDOOR_AIR_R1T, BUILDING_HEAT_GAPS_MARKER, BUILDING_REBUILD_MARKER,
 )
 from custom_components.daikin_cycle_ml.engine import building_day as bd
@@ -126,6 +127,18 @@ def test_todays_forecast_starts_again_with_the_sensor(freezer):
     c._tick_building(view, 600, forecast_now=now)
     assert (c._forecast_totals["indoor_sum"], c._forecast_totals["indoor_s"]) == (0, 0)      # was 12000
     state.state = "22.0"
+    c._tick_building(view, 60, forecast_now=now + 60)
+    assert (c._forecast_totals["indoor_sum"], c._forecast_totals["indoor_s"]) == (1320, 60)
+
+    # the room source moves from the unit to the sensor during the day: the
+    # unit's 20.0 does not stay in the forecast's room of today
+    c = _coord()
+    c.options, c.indoor_temp_entity = {CONF_ROOM_SOURCE: "unit"}, "sensor.room"
+    c.hass = SimpleNamespace(config=SimpleNamespace(time_zone="UTC"),
+                             states=SimpleNamespace(get=lambda e: state if e == "sensor.room" else None))
+    c._tick_building(view, 600, forecast_now=now)
+    assert (c._forecast_totals["indoor_sum"], c._forecast_totals["indoor_s"]) == (12000, 600)
+    c.options = {}
     c._tick_building(view, 60, forecast_now=now + 60)
     assert (c._forecast_totals["indoor_sum"], c._forecast_totals["indoor_s"]) == (1320, 60)
 
