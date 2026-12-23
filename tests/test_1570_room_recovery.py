@@ -102,6 +102,7 @@ def test_unchanged_is_measured_and_no_value_at_the_end_is_not():
     h = 3600.0
     assert room.analyse([(-5 * h, 21.0)], [(0.0, 2 * h)], 3 * h)[0]["status"] == "no_drop"
     assert room.analyse([(-h, 21.0), (h, None)], [(0.0, 2 * h)], 3 * h)[0]["status"] == "unknown"
+    assert room.analyse([(-h, 21.0), (h, None)], [(0.0, None)], 1.5 * h)[0]["status"] == "unknown"      # still going
     # such a run is no example for the next ones either
     pts, runs = [], []
     for day in range(5):
