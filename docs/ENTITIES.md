@@ -276,7 +276,7 @@ from the room (#1570): `before_c`, `low_c`, `loss_k`, `recovery_min` (from
 the end of the run until the room is back at `before_c`), `total_min` (from
 its start), `expected_min` with `expected_from_min` / `expected_to_min`, and
 `status`: `running`, `no_drop`, `recovering`, `recovered`, `not_recovered`
-(12 h). The expectation is the median time your earlier runs took to climb to
+(12 h) or `unknown` (the room sensor was unavailable for over 10 minutes). The expectation is the median time your earlier runs took to climb to
 the same temperature and needs three of them. It uses the room sensor from the
 options and is not stored in the history database.
 

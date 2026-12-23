@@ -30,13 +30,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- A backup-heater meter that reads below zero counts as off, whatever the value, unless the heat pump reports that the heater runs. The COP of a hot-water run now covers the whole run. Runs that were only partly measured are corrected once from their heat and electricity, or lose their COP when that is not possible (#1570).
-- Hot water: one reheat is listed as one reheat. Planner showed several of a minute each, because the tank had warmed up a little between two readings (#1570).
 - Performance card: power and COP no longer stay empty when an idle backup-heater meter reads just below zero. The maximum power follows the weather and water temperature, the highest compressor speed is one your runs really reached, and the maximum heat of every profile point follows your own measurements. A hot-water run is no longer compared with the heat the house needs (#1568).
 - Heating curve: a manual minimum compressor speed far below what the heat pump runs at no longer blocks collecting low-speed evidence (#1568).
 - Efficiency card: a hot-water run, defrost or backup-heater run that is still going is coloured on every Live graph, and the comments name the hot-water run. The lines are thicker and smoother (#1564).
 - Hot water: when the heat pump works out the tank temperature from the outdoor temperature, it ignores a fixed target from the P1/P2 bridge. DCM now recognises this, uses the next controller and explains it (#1561).
 - Hot water, Solar boost and Cheap hours no longer say that the device changed when a controller was only never connected. They now say where to connect it (#1561).
+- A backup-heater meter that reads below zero counts as off, whatever the value, while the heat pump reports the heater off. Without that report only a small offset does (up to 10 W). The COP of a hot-water run now covers the whole run. A run that was only partly measured is corrected once when its heat and electricity are known for certain; every other run keeps its value (#1570).
+- Hot water: one reheat is listed as one reheat. Planner showed several of a minute each, because the tank had warmed up a little between two readings (#1570).
 - Hybrids: the EJHA monobloc hybrid can use Heating curve sync and Quiet hours like the EVLQ. Heating on/off through P1/P2 also works on units without a main-zone valve, and the mild-weather guard stops space heating when a hybrid has no quiet mode control (#1561, #309).
 
 - Fewer "database is locked" messages on a slow disk. Counters and tank samples no longer wait for a full disk flush while they hold the database, and reports are worked out first and written in one step (#1557).

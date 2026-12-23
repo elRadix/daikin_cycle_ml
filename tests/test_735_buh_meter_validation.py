@@ -31,6 +31,7 @@ def _meter(entity, value, unit, device_class):
     ("unavailable", "W", "power"),
     ("nan", "W", "power"),
     ("inf", "W", "power"),
+    ("-800", "W", "power"),
     ("1e308", "kW", "power"),  # finite source, but conversion overflows
 ])
 def test_invalid_backup_meter_never_replaces_power_or_heater_step_estimate(value, unit, device_class):
@@ -41,15 +42,6 @@ def test_invalid_backup_meter_never_replaces_power_or_heater_step_estimate(value
     assert c._last_buh_meter_w is None
     assert c._buh_power_w({ATTR_BUH_STEP1: True}) == 2400.0
     assert c._buh_power_w({}) is None
-
-
-def test_a_backup_meter_below_zero_is_off_unless_the_heater_runs():
-    """#1570: an idle meter reads any value below zero; with the heater on it is mounted the wrong way round."""
-    c = _coord({MAIN: _meter(MAIN, "1.2", "kW", "power"), BUH: _meter(BUH, "-800", "W", "power")})
-    c.options = {"buh_step1_kw": 2.4}
-    assert c._compute_electrical_power(1700000000, {}) == (1200.0, "power_meter")
-    assert c._last_buh_meter_w == 0.0 and c._buh_power_w({}) == 0.0
-    assert c._buh_power_w({ATTR_BUH_STEP1: True}) == 2400.0
 
 
 @pytest.mark.parametrize(("value", "unit", "device_class", "watts"), [

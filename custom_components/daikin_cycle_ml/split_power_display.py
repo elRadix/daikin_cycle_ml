@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 import math
 from typing import Any
 
@@ -22,9 +23,11 @@ def idle_zero(watts: float) -> float:
     return 0.0 if -IDLE_OFFSET_W <= watts < 0 else watts
 
 
-def backup_zero(watts: float) -> float:
-    """#1570: a backup heater never gives power back: below zero is off."""
-    return 0.0 if math.isfinite(watts) and watts < 0 else watts
+def backup_zero(watts: float, *, off: bool = False) -> float:
+    """#1570: any value below zero is no load while the heat pump reports the
+    backup heater off. Otherwise only the idle offset is: a larger one can be
+    a clamp mounted the wrong way round."""
+    return 0.0 if off and math.isfinite(watts) and watts < 0 else idle_zero(watts)
 
 
 @dataclass(frozen=True)
@@ -88,12 +91,12 @@ def observe(
     external: State | None = None, external_report: float = 0,
     cop: float | None = None, cop_source: str = "none",
     computed_watts: float | None = None, computed_source: str = "none",
-    source_report: float = 0, same_tick: bool = False,
+    source_report: float = 0, same_tick: bool = False, backup_off: bool = False,
 ) -> SplitPowerDisplay:
     """Qualify two exact distinct State receipts and any synchronous live COP."""
     p = _meter(primary, now)
     b = None if primary is not None and backup is not None and primary.entity_id == backup.entity_id else _meter(
-        backup, now, backup_zero)
+        backup, now, partial(backup_zero, off=backup_off))
     total: float | None = None
     total_until: float | None = None
     if p is not None and b is not None and math.isfinite(p[0] + b[0]):

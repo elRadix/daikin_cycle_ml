@@ -18,8 +18,9 @@ from sqlalchemy.exc import OperationalError
 
 from custom_components.daikin_cycle_ml import dhw_room_tracker as tracker
 from custom_components.daikin_cycle_ml import dhw_usage as du
-from custom_components.daikin_cycle_ml.const import ATTR_BUH_STEP1
+from custom_components.daikin_cycle_ml.const import ATTR_BUH_STEP1, ATTR_BUH_STEP2, DETECTION_CRITICAL_ATTRIBUTES
 from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator as Coord
+from custom_components.daikin_cycle_ml.coordinator import DataSnapshot, _buh_known_off
 from custom_components.daikin_cycle_ml.engine import dhw_room as room
 from custom_components.daikin_cycle_ml.engine import dhw_tank as dt
 from custom_components.daikin_cycle_ml.storage import dhw_cop_repair as repair
@@ -66,7 +67,7 @@ def test_a_run_in_progress_and_the_edges():
     assert room.analyse(flat, [(100.0, 2 * h)], 3 * h)[0]["status"] == "no_drop"
     warm = [(0.0, 21.0), (h, 20.5), (1.5 * h, 21.0)]                 # back before the run was over
     assert room.analyse(warm, [(100.0, 2 * h)], 3 * h)[0]["recovery_min"] == 0
-    cold = [(0.0, 21.0), (h, 20.5), (5 * h, None), (6 * h, 20.6)]
+    cold = [(0.0, 21.0), (h, 20.5), (6 * h, 20.6)]
     assert room.analyse(cold, [(100.0, 2 * h)], 15 * h)[0]["status"] == "not_recovered"
     assert room.analyse(cold, [(100.0, 2 * h)], 4 * h)[0]["status"] == "recovering"
     assert room.analyse(cold, [(8 * h, 9 * h)], 9 * h)[0]["before_c"] == 20.6
@@ -76,6 +77,39 @@ def test_a_run_in_progress_and_the_edges():
     # a pause of ten minutes is the same run, five minutes of hot water is none
     assert room.merge([(0, 1000), (1600, 3000), (9000, 9300)]) == [(0, 3000)]
     assert room.merge([(0, 1000), (1100, None), (1200, 1300)]) == [(0, None)]
+
+
+@pytest.mark.parametrize(("gone", "status"), [
+    ((-0.5, 0.5), "unknown"),                  # around the start
+    ((0.1, 1.9), "unknown"),                   # during the run: 21 before and after proves nothing
+    ((2.1, 2.5), "unknown"),                   # while the room warms up again
+    ((4.0, 5.0), "recovered"),                 # after the recovery
+    ((1.0, 1.1), "recovered"),                 # six minutes: a restart
+])
+def test_an_outage_of_the_sensor_is_no_measurement(gone, status):
+    h = 3600.0
+    true = [(-h, 21.0), (0.5 * h, 20.7), (1.8 * h, 20.4), (2.2 * h, 20.7), (2.6 * h, 21.0), (5.5 * h, 21.1)]
+    a, b = gone[0] * h, gone[1] * h
+    now_c = [v for t, v in true if t <= b][-1]
+    pts = sorted([p for p in true if not a <= p[0] <= b] + [(a, None), (b, now_c)], key=lambda p: p[0])
+    row = room.analyse(pts, [(0.0, 2 * h)], 6 * h)[0]
+    assert row["status"] == status and (row["recovery_min"] is None) is (status == "unknown")
+    if status == "unknown":
+        assert row["total_min"] is row["expected_min"] is None
+
+
+def test_unchanged_is_measured_and_no_value_at_the_end_is_not():
+    h = 3600.0
+    assert room.analyse([(-5 * h, 21.0)], [(0.0, 2 * h)], 3 * h)[0]["status"] == "no_drop"
+    assert room.analyse([(-h, 21.0), (h, None)], [(0.0, 2 * h)], 3 * h)[0]["status"] == "unknown"
+    # such a run is no example for the next ones either
+    pts, runs = [], []
+    for day in range(5):
+        t = day * 24 * h
+        pts += [(t - h, 21.0), (t + h, 20.5), (t + 2.5 * h, 21.0), *([(t + 1.2 * h, None), (t + 1.8 * h, 20.5)] if day == 1 else [])]
+        runs.append((t, t + 2 * h))
+    assert [r["expected_runs"] for r in room.analyse(sorted(pts, key=lambda p: p[0]), runs, 5 * 24 * h)] == [0, 1, 1, 2, 3]
+    assert room.analyse([(-h, 21.0), (h, None), (1.05 * h, None), (1.1 * h, 21.0)], [(0.0, 2 * h)], 3 * h)[0]["status"] == "no_drop"
 
 
 async def test_tracker_reads_history_once_then_follows_the_sensor(hass, monkeypatch):
@@ -136,16 +170,54 @@ async def test_a_tank_that_heats_up_is_still_a_current_report(hass, live, proven
 
 
 # ---------- the backup-heater meter ----------
-@pytest.mark.parametrize(("watts", "step", "expected"), [
-    ("-3.18", False, 0.0), ("-250", False, 0.0), ("2900", True, 2900.0), ("-2900", True, None), ("unavailable", False, None)])
-def test_below_zero_is_off_unless_the_heater_runs(hass, watts, step, expected):
+@pytest.mark.parametrize(("watts", "attrs", "expected"), [
+    ("-3.18", {ATTR_BUH_STEP1: "OFF"}, 0.0), ("-3.18", {}, 0.0), ("-3.18", {ATTR_BUH_STEP1: "ON"}, 0.0),
+    ("-250", {ATTR_BUH_STEP1: "OFF"}, 0.0), ("-250", {ATTR_BUH_STEP1: False}, 0.0),
+    ("-250", {}, None), ("-250", {ATTR_BUH_STEP1: "unavailable"}, None),
+    ("-2900", {ATTR_BUH_STEP1: "ON"}, None), ("-2900", {ATTR_BUH_STEP1: "OFF", ATTR_BUH_STEP2: "ON"}, None),
+    ("2900", {ATTR_BUH_STEP1: "ON"}, 2900.0), ("unavailable", {ATTR_BUH_STEP1: "OFF"}, None),
+])
+def test_below_zero_is_off_when_the_heat_pump_says_so(hass, watts, attrs, expected):
+    """COP, energy and the display use the same rule."""
     hass.states.async_set("sensor.buh", watts, W)
-    c = SimpleNamespace(hass=hass, buh_power_sensor="sensor.buh", power_sensor="sensor.hp",
-                        data=SimpleNamespace(attrs={ATTR_BUH_STEP1: "ON" if step else "OFF"}))
-    c._buh_meter_w_from_state = Coord._buh_meter_w_from_state
+    hass.states.async_set("sensor.hp", "1000", W)
+    now = time.time()
+    c = SimpleNamespace(hass=hass, buh_power_sensor="sensor.buh", power_sensor="sensor.hp", cop_sensor_entity=None,
+                        _backup_off=_buh_known_off(attrs), _buh_meter_w_from_state=Coord._buh_meter_w_from_state)
     assert Coord._power_from_buh_meter(c) == expected
-    fresh = Coord._fresh_buh_meter_report(c, time.time())
+    fresh = Coord._fresh_buh_meter_report(c, now)
     assert (fresh[0] if fresh else None) == expected
+    snap = DataSnapshot(last_sample_ts=time.time())
+    Coord._publish_split_power_display(c, snap)
+    shown = snap.split_power_display
+    assert shown.backup_w == expected and shown.total_w == (None if expected is None else 1000 + expected)
+
+
+@pytest.mark.parametrize("complete", [True, False])        # False: a tick held back for a missing value
+async def test_the_heater_state_is_the_one_of_this_tick(hass, complete):
+    """Off to on and back: the reading of -2900 W follows the heater at once."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    entry = MockConfigEntry(domain="daikin_cycle_ml", data={"source_sensor": "sensor.esp"}, options={
+        "power_sensor_entity": "sensor.hp", "buh_power_sensor_entity": "sensor.buh"})
+    entry.add_to_hass(hass)
+    c = Coord(hass, entry)
+    base = {"Operation Mode": "Heating", "INV frequency (rps)": 40, "Flow sensor (l/min)": 12.0,
+            "Leaving water temp. before BUH (R1T)": 35.0, "Inlet water temp.(R4T)": 30.0}
+    if complete:
+        base = {**dict.fromkeys(DETECTION_CRITICAL_ATTRIBUTES, 0), **base}
+    seen = []
+    for step in ("OFF", "ON", "OFF"):
+        hass.states.async_set("sensor.hp", "1000", W, force_update=True)
+        hass.states.async_set("sensor.buh", "-2900", W, force_update=True)
+        hass.states.async_set("sensor.esp", "1", {**base, ATTR_BUH_STEP1: step}, force_update=True)
+        snap = await c._async_update_data()
+        assert bool(snap.electrical_power_w) is complete
+        seen.append((snap.display_buh_meter_w, snap.split_power_display.total_w))
+    assert seen == [(0.0, 1000.0), (None, None), (0.0, 1000.0)]
+    # the source is gone: its last word on the heater proves nothing
+    hass.states.async_set("sensor.esp", "unavailable")
+    snap = await c._async_update_data()
+    assert snap.display_buh_meter_w is None
 
 
 def test_a_reading_that_is_no_number_stays_unknown():
@@ -154,33 +226,40 @@ def test_a_reading_that_is_no_number_stays_unknown():
 
 
 # ---------- the COP of a partly measured run ----------
-async def test_partly_measured_runs_get_the_cop_of_their_energy(monkeypatch):
-    start = RUNS[-1][0]
-    day = 86400.0
+async def test_only_a_run_with_its_own_energy_is_corrected(hass):
+    await hass.config.async_set_time_zone("Europe/Brussels")
+    day, start = 86400.0, RUNS[-1][0]
+    cycles = [                     # id, start, seconds, kW, COP, backup heater, samples
+        (1, start, 6816, 6.78, 4.83, 0, 11),                        # the real run: 12.84 of 12.855 kWh that day
+        (2, start - 3 * day, 6816, 4.75, 3.0, 0, 11),               # 9 kWh at COP 3 ...
+        (3, start - 3 * day + 9000, 3600, 1.0, 1.0, 0, 9),          # ... and 1 kWh at COP 1 on the same day
+        (4, start - 6 * day, 6816, 6.78, 3.3, 0, 20),               # measured well enough
+        (5, start - 8 * day, 6816, 6.78, 3.1, 1, 11),               # backup heater on
+        (6, start - 10 * day, 6816, 6.78, 4.2, None, 11),           # not known whether it was on
+        (7, start - 12 * day, 6816, 6.78, 4.4, 0, 11),              # no energy stored for that day
+        (8, start - 14 * day, 6816, 6.78, 4.5, 0, 11),              # more heat that day than the run gave
+        (9, start - 16 * day + 12.5 * 3600, 6816, 6.78, 4.6, 0, 11),  # over midnight
+        (10, start - 18 * day, 6816, 6.78, 4.7, 0, 11),             # energy without a heat value
+        (11, start - 1 * day, 1200, 6.0, 3.9, 0, 4),                # the day before is no neighbour
+    ]
+    energy = {1: (12.855, 3.212), 2: (10.0, 4.0), 5: (12.84, 4.1), 6: (12.84, 3.2), 8: (14.0, 3.5), 9: (12.84, 3.2), 10: (None, 3.0)}
     async with aiosqlite.connect(":memory:") as conn:
-        assert await repair.repair(conn) == {"corrected": 0, "cleared": 0}          # a new database
+        assert await repair.repair(conn) == {"corrected": []}                       # a new database
         await conn.executescript(
             "CREATE TABLE cycles (id INTEGER PRIMARY KEY, start_ts, end_ts, duration_s, mode, thermal_kw_avg, cop_avg, buh_used);"
             "CREATE TABLE cop_samples (ts, mode); CREATE TABLE dhw_cop_meter_gaps (ts);"
             "CREATE TABLE daily_stats (day, mode, data_json);")
-        # the real run: 6.78 kW over 6816 s = 12.8 kWh, 11 samples, then 10 gaps; day 12.855 / 3.212 kWh
-        runs = [(1, start, 6816, 4.83, 0), (2, start - day, 6816, 4.5, 0), (3, start - 2 * day, 6816, 4.4, 0),
-                (4, start - 3 * day, 6816, 3.3, 0), (5, start - 4 * day, 6816, 3.1, 1), (6, start - 5 * day, 6816, 4.2, 0)]
-        await conn.executemany("INSERT INTO cycles VALUES (?,?,?,?,'dhw',6.78,?,?)",
-                               [(i, s, s + n, n, cop, buh) for i, s, n, cop, buh in runs])
-        for i, s, *_ in runs:
-            await conn.executemany("INSERT INTO cop_samples VALUES (?, 'dhw')", [(s + 300 * k,) for k in range(20 if i == 4 else 11)])
-            await conn.execute("INSERT INTO dhw_cop_meter_gaps VALUES (?)", (s + 5000,))
-        local = repair.dt_util.as_local
-        days = {i: local(repair.dt_util.utc_from_timestamp(s)).date().isoformat() for i, s, *_ in runs}
-        await conn.executemany("INSERT INTO daily_stats VALUES (?, 'dhw', ?)", [
-            (days[1], json.dumps({"th_kwh": 12.855, "el_kwh": 3.212})),
-            (days[2], json.dumps({"th_kwh": 20.0, "el_kwh": 5.0})),                  # two runs that day
-            (days[3], json.dumps({"th_kwh": None, "el_kwh": 5.0}))])
-        assert await repair.repair(conn) == {"corrected": 1, "cleared": 3}
+        for i, s, n, kw, cop, buh, samples in cycles:
+            await conn.execute("INSERT INTO cycles VALUES (?,?,?,?,'dhw',?,?,?)", (i, s, s + n, n, kw, cop, buh))
+            await conn.executemany("INSERT INTO cop_samples VALUES (?, 'dhw')", [(s + 300 * k,) for k in range(samples)])
+            await conn.execute("INSERT INTO dhw_cop_meter_gaps VALUES (?)", (s + 1000,))
+            if i in energy:
+                heat, power = energy[i]
+                await conn.execute("INSERT INTO daily_stats VALUES (?, 'dhw', ?)",
+                                   (repair._day(s), json.dumps({"th_kwh": heat, "el_kwh": power})))
+        assert await repair.repair(conn) == {"corrected": [{"id": 1, "before": 4.83, "after": 4.0}]}
         async with conn.execute("SELECT cop_avg FROM cycles ORDER BY id") as cur:
-            # run 4 was measured well enough, run 5 had the backup heater on
-            assert [r[0] for r in await cur.fetchall()] == [4.0, None, None, 3.3, 3.1, None]
+            assert [r[0] for r in await cur.fetchall()] == [4.0, *(row[4] for row in cycles[1:])]
 
 
 # ---------- the card ----------
@@ -218,6 +297,7 @@ def _render(lang, shot=""):
         "running": {"start": -3787, "end": 0, "runs": [older, _run(**{**now, "start_ts": -3787, "end_ts": None, "low_ts": -60, "expected_min": None, "expected_runs": 1}, status="running")]},
         "never": {**ended, "runs": [_run(**now, status="not_recovered")]},
         "warm": {**ended, "runs": [_run(**now, status="no_drop")]},
+        "gone": {**ended, "runs": [_run(**now, status="unknown"), _run(**{**now, "expected_min": None}, status="unknown")]},
         "empty": {**ended, "runs": []},
     }
     case, eid = _case(), "sensor.daikin_cycle_ml_dhw_usage"
@@ -243,5 +323,6 @@ def test_the_comfort_graph_shows_loss_and_recovery(lang):
     assert out["running"]["marks"] == ["lost", "before"] and out["running"]["status"] == "running"
     assert "back" not in out["never"]["marks"] and out["never"]["status"] == "not_recovered"
     assert out["warm"]["marks"] == [] and out["warm"]["status"] == "no_drop" and due not in out["warm"]["legend"]
+    assert out["gone"]["marks"] == [] and out["gone"]["status"] == "unknown" and "1.4" not in out["gone"]["room"].replace(",", ".")
     assert out["empty"]["room"] == "" and out["empty"]["marks"] == []
     assert not any("{" in v["room"] or "undefined" in v["room"] or "NaN" in v["room"] for v in out.values())

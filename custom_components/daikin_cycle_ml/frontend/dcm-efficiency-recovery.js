@@ -10,23 +10,23 @@
   const T = {
     en: { title: "Room during and after hot water", before: "Before the run", low: "Lowest", lost: "Temperature loss", expect: "Expected recovery", real: "Real recovery",
       at: "at {t}", range: "usually {a} to {b}", learn: "after {n} comparable runs, now {have}", after: "after the run, at {t}", total: "{d} after hot water started",
-      busy: "{d} so far", late: "{d} so far, longer than expected", wait: "starts after the run", none: "The room did not cool down.", never: "not back at {v} °C",
+      busy: "{d} so far", late: "{d} so far, longer than expected", wait: "starts after the run", none: "The room did not cool down.", gone: "The room sensor was unavailable during this run, so the loss and the recovery are not known.", never: "not back at {v} °C",
       earlier: "Earlier runs", col: ["Run", "Room", "Expected", "Real"], l_before: "Room before hot water", l_expect: "Expected back", min: "min", h: "h" },
     nl: { title: "Kamer tijdens en na warm water", before: "Voor de run", low: "Laagste", lost: "Temperatuurverlies", expect: "Verwacht herstel", real: "Echt herstel",
       at: "om {t}", range: "meestal {a} tot {b}", learn: "na {n} vergelijkbare runs, nu {have}", after: "na de run, om {t}", total: "{d} na de start van warm water",
-      busy: "{d} tot nu toe", late: "{d} tot nu toe, langer dan verwacht", wait: "begint na de run", none: "De kamer koelde niet af.", never: "niet terug op {v} °C",
+      busy: "{d} tot nu toe", late: "{d} tot nu toe, langer dan verwacht", wait: "begint na de run", none: "De kamer koelde niet af.", gone: "De kamersensor was weg tijdens deze run. Verlies en herstel zijn daardoor niet bekend.", never: "niet terug op {v} °C",
       earlier: "Eerdere runs", col: ["Run", "Kamer", "Verwacht", "Echt"], l_before: "Kamer voor warm water", l_expect: "Verwacht terug", min: "min", h: "u" },
     fr: { title: "Pièce pendant et après l’eau chaude", before: "Avant le cycle", low: "Minimum", lost: "Baisse", expect: "Retour prévu", real: "Retour réel",
       at: "à {t}", range: "en général {a} à {b}", learn: "après {n} cycles comparables, {have} pour l’instant", after: "après le cycle, à {t}", total: "{d} après le début de l’eau chaude",
-      busy: "{d} jusqu’ici", late: "{d} jusqu’ici, plus long que prévu", wait: "commence après le cycle", none: "La pièce n’a pas refroidi.", never: "pas revenue à {v} °C",
+      busy: "{d} jusqu’ici", late: "{d} jusqu’ici, plus long que prévu", wait: "commence après le cycle", none: "La pièce n’a pas refroidi.", gone: "Le capteur de la pièce était indisponible pendant ce cycle : la baisse et le retour ne sont pas connus.", never: "pas revenue à {v} °C",
       earlier: "Cycles précédents", col: ["Cycle", "Pièce", "Prévu", "Réel"], l_before: "Pièce avant l’eau chaude", l_expect: "Retour prévu", min: "min", h: "h" },
     it: { title: "Stanza durante e dopo l’acqua calda", before: "Prima del ciclo", low: "Minimo", lost: "Calo", expect: "Recupero previsto", real: "Recupero reale",
       at: "alle {t}", range: "di solito da {a} a {b}", learn: "dopo {n} cicli comparabili, ora {have}", after: "dopo il ciclo, alle {t}", total: "{d} dall’inizio dell’acqua calda",
-      busy: "{d} finora", late: "{d} finora, più del previsto", wait: "inizia dopo il ciclo", none: "La stanza non si è raffreddata.", never: "non tornata a {v} °C",
+      busy: "{d} finora", late: "{d} finora, più del previsto", wait: "inizia dopo il ciclo", none: "La stanza non si è raffreddata.", gone: "Il sensore della stanza non era disponibile durante questo ciclo: calo e recupero non sono noti.", never: "non tornata a {v} °C",
       earlier: "Cicli precedenti", col: ["Ciclo", "Stanza", "Previsto", "Reale"], l_before: "Stanza prima dell’acqua calda", l_expect: "Rientro previsto", min: "min", h: "h" },
     de: { title: "Raum während und nach Warmwasser", before: "Vor dem Lauf", low: "Tiefstwert", lost: "Temperaturverlust", expect: "Erwartete Erholung", real: "Tatsächliche Erholung",
       at: "um {t}", range: "meist {a} bis {b}", learn: "nach {n} vergleichbaren Läufen, jetzt {have}", after: "nach dem Lauf, um {t}", total: "{d} nach Beginn der Warmwasserbereitung",
-      busy: "bisher {d}", late: "bisher {d}, länger als erwartet", wait: "beginnt nach dem Lauf", none: "Der Raum kühlte nicht ab.", never: "nicht zurück auf {v} °C",
+      busy: "bisher {d}", late: "bisher {d}, länger als erwartet", wait: "beginnt nach dem Lauf", none: "Der Raum kühlte nicht ab.", gone: "Der Raumsensor war während dieses Laufs nicht verfügbar. Verlust und Erholung sind daher nicht bekannt.", never: "nicht zurück auf {v} °C",
       earlier: "Frühere Läufe", col: ["Lauf", "Raum", "Erwartet", "Tatsächlich"], l_before: "Raum vor Warmwasser", l_expect: "Erwartet zurück", min: "min", h: "Std." },
   };
   const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k]));
@@ -47,7 +47,7 @@
     return ({ x, y, top, bottom, win }) => {
       let s = "";
       for (const r of rows(m.room)) {
-        if (r.status === "no_drop") continue;
+        if (r.status === "no_drop" || r.status === "unknown") continue;
         const due = expectedAt(r);
         const from = Math.max(r.start_ts, win.from), stop = fin(r.recovered_ts) ? r.recovered_ts : Math.min(win.latest || win.to, (r.end_ts || win.to) + 43200);
         const to = Math.min(stop, win.to);
@@ -64,7 +64,7 @@
     };
   }
 
-  const legend = (m) => rows(m.room).some((r) => r.status !== "no_drop")
+  const legend = (m) => rows(m.room).some((r) => r.status !== "no_drop" && r.status !== "unknown")
     ? [{ c: C.before, l: tx(m).l_before, s: "dash" }, { c: C.lost, l: tx(m).lost }, { c: C.expected, l: tx(m).l_expect, s: "dash" }] : [];
 
   function real(r, L, tm, now, f) {
@@ -83,7 +83,7 @@
     const day = new Intl.DateTimeFormat(m.lang, { weekday: "short", ...(m.liveTimeZone ? { timeZone: m.liveTimeZone } : {}) });
     const when = (q) => `${day.format(q.start_ts * 1000)} ${tm(q.start_ts * 1000)}${fin(q.end_ts) ? "–" + tm(q.end_ts * 1000) : ""}`;
     let s = `<section class="room-recovery" data-room-status="${esc(r.status)}"><div class="sect">${esc(L.title)} <span class="muted">${esc(when(r))}</span></div>`;
-    if (r.status === "no_drop") s += `<div class="note">${esc(L.none)}</div>`;
+    if (r.status === "no_drop" || r.status === "unknown") s += `<div class="note">${esc(r.status === "unknown" ? L.gone : L.none)}</div>`;
     else {
       const [value, sub] = real(r, L, tm, now, f);
       s += `<div class="cells">` + tile(L.before, f.n1(r.before_c) + " °C")
@@ -94,7 +94,7 @@
     }
     const old = all.slice(0, -1).reverse();
     if (old.length) s += `<details data-sec="room-runs"${ui && ui.open && ui.open["room-runs"] ? " open" : ""}><summary>${esc(L.earlier)}</summary><table class="room-runs"><tr>${L.col.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`
-      + old.map((q) => `<tr><td>${esc(when(q))}</td><td>${esc(f.n1(q.before_c))} → ${esc(f.n1(q.low_c))} °C</td><td>${esc(fin(q.expected_min) ? span(q.expected_min, L) : "—")}</td>`
+      + old.map((q) => `<tr><td>${esc(when(q))}</td><td>${q.status === "unknown" ? "—" : `${esc(f.n1(q.before_c))} → ${esc(f.n1(q.low_c))} °C`}</td><td>${esc(fin(q.expected_min) ? span(q.expected_min, L) : "—")}</td>`
         + `<td>${esc(q.status === "recovered" ? span(q.recovery_min, L) : "—")}</td></tr>`).join("") + `</table></details>`;
     return s + "</section>";
   }

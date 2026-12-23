@@ -23,6 +23,7 @@ MERGE_GAP_S = 900.0       # a short pause does not start a new run
 MIN_RUN_S = 600.0         # shorter runs say nothing about the room
 MAX_AGE_S = 6 * 3600.0    # an older report is not "before the run"
 LIMIT_S = 12 * 3600.0     # no recovery after this: something else changed the room
+MAX_OUTAGE_S = 600.0      # longer without a sensor: that part is not known
 MIN_LOSS_K = 0.15         # below a sensor step: the room did not cool
 SAME_K = 0.049            # rounding of a tenth
 MIN_RUNS = 3              # earlier runs needed for an expectation
@@ -53,15 +54,31 @@ def _last_before(points: Sequence[Point], times: Sequence[float], ts: float) -> 
     return None
 
 
+def _outage(points: Sequence[Point], times: Sequence[float], start: float, end: float) -> bool:
+    """The sensor was unavailable for over ten minutes between ``start`` and
+    ``end``. A reading that did not change is no outage: the sensor reports
+    on change, and an unavailable one is a point without a value."""
+    i = max(0, bisect_right(times, start) - 1)
+    since: float | None = None
+    for when, value in points[i:bisect_right(times, end)]:
+        if value is None:
+            since = max(when, start) if since is None else since
+        elif since is not None:
+            if when - since > MAX_OUTAGE_S:
+                return True
+            since = None
+    return since is not None and end - since > MAX_OUTAGE_S
+
+
 def _climb(points: Sequence[Point], times: Sequence[float], end: float, until: float, target: float) -> float | None:
     """Minutes after ``end`` until the room reads ``target``; None if it never
-    did, or was that warm already."""
+    did, was that warm already, or was not measured all the way."""
     at_end = _last_before(points, times, end)
     if at_end is None or at_end >= target - SAME_K:
         return None
     for when, value in points[bisect_right(times, end):bisect_right(times, until)]:
         if value is not None and value >= target - SAME_K:
-            return (when - end) / 60.0
+            return None if _outage(points, times, end - MAX_OUTAGE_S, when) else (when - end) / 60.0
     return None
 
 
@@ -96,7 +113,12 @@ def analyse(points: Sequence[Point], runs: Sequence[Run], now: float) -> list[di
         loss = before - low
         if end is not None and (now_value := _last_before(pts, times, end)) is not None and now_value >= before - SAME_K:
             back = end                          # warm again before the run was over
-        if end is None:
+        gone = _outage(pts, times, start - MAX_OUTAGE_S, back if back is not None else until)
+        if gone:
+            status, back = "unknown", None
+            if end is not None:
+                spans.pop()                     # not measured: no example for later runs
+        elif end is None:
             status = "running"
         elif loss < MIN_LOSS_K:
             status, back = "no_drop", end
@@ -112,7 +134,7 @@ def analyse(points: Sequence[Point], runs: Sequence[Run], now: float) -> list[di
             "total_min": round((back - start) / 60) if back is not None and status == "recovered" else None,
             "expected_min": None, "expected_from_min": None, "expected_to_min": None, "expected_runs": len(climbs),
         }
-        if len(climbs) >= MIN_RUNS and status != "no_drop":
+        if len(climbs) >= MIN_RUNS and status not in ("no_drop", "unknown"):
             low_q, middle, high_q = statistics.quantiles(climbs, n=4, method="inclusive")
             row.update(expected_min=max(1, round(middle)), expected_from_min=max(1, round(low_q)),
                        expected_to_min=max(1, round(high_q)))
