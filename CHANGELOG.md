@@ -27,6 +27,9 @@ All notable changes to this project are documented here. The format is based on
 - Heating curve sync and Quiet hours stay off on a model that is not known to take over these settings from P1/P2, and Smart hot water stays off without a tank. The Control tab says why (#1561).
 - The Control tab shows that a command was sent, that DCM waits for the heat pump, and who confirmed it after how many seconds (#1561).
 - Efficiency card, comfort graph: how much the room cools during a hot-water run, how long it should take to recover and how long it really took to get back to the last room temperature before the run. Earlier runs are listed below. The expected time is learned from your own runs (#1570).
+- Efficiency card, Curve tab: a second graph laid out like the Daikin controller, with the curve in the unit, the advice and today's point. A table below it shows what to set for each point, how sure it is and which point to change when a room is too cold or too warm (#1572).
+- Without a P1/P2 bridge you can fill in the curve from your controller below that graph (service `set_unit_curve`). A curve that is read from the unit always wins (#1572).
+- The curve in the unit is shown when a P1/P2 bridge stands next to another data source, such as ESPAltherma. The advice also stays within the lowest and highest water temperature set in the unit (#1572).
 
 ### Fixed
 
@@ -44,6 +47,10 @@ All notable changes to this project are documented here. The format is based on
 - Hot water: when the heat pump works out the tank temperature from the outdoor temperature, it ignores a fixed target from the P1/P2 bridge. DCM now recognises this, uses the next controller and explains it (#1561).
 - Hot water, Solar boost and Cheap hours no longer say that the device changed when a controller was only never connected. They now say where to connect it (#1561).
 - A backup-heater meter that reads below zero counts as off, whatever the value, while the heat pump reports the heater off. Without that report only a small offset does (up to 10 W). The COP of a hot-water run now covers the whole run. A run that was only partly measured is corrected once when its heat and electricity are known for certain; every other run keeps its value (#1570).
+- Heating curve advice: it no longer contradicts your own days. The calculation expected more heat only from
+  warmer water, but fan coils and rooms with valves deliver twice the heat at almost the same water. It then
+  asked for water that was too warm in frost and too cool in mild weather. When your measured days show that,
+  the advice now follows them, and allows for water that stays below the curve in the unit (#1572).
 - Hot water: one reheat is listed as one reheat. Planner showed several of a minute each, because the tank had warmed up a little between two readings (#1570).
 - Hybrids: the EJHA monobloc hybrid can use Heating curve sync and Quiet hours like the EVLQ. Heating on/off through P1/P2 also works on units without a main-zone valve, and the mild-weather guard stops space heating when a hybrid has no quiet mode control (#1561, #309).
 

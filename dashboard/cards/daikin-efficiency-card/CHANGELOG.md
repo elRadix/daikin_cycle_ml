@@ -1,5 +1,22 @@
 # Changelog · Efficiency card (native)
 
+## [1.31.0] - Unreleased
+
+### Added
+
+- Curve tab: a graph laid out like the Daikin controller with the curve in the
+  unit, the advice and today's point, and a table with what to set (#1572).
+- Fill in the curve from your controller when no P1/P2 bridge reads it (#1572).
+
+### Changed
+
+- The top graph shows your measurements only and zooms in on the water
+  temperatures in use. The curves are in the new graph: the one in the unit is a
+  solid purple line, the advice a dashed green one. Limits far away are named
+  instead of drawn (#1572).
+- The pop-up of the live dot opens when you tap it; it covered the curves (#1572).
+- "Best measured water" is now "Average measured water", which it is (#1572).
+
 ## [1.30.0] - Unreleased
 
 ### Added

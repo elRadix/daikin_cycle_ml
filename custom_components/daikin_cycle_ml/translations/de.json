@@ -1776,6 +1776,36 @@
         }
       }
     },
+    "set_unit_curve": {
+      "name": "Heizkurve des Geräts eintragen",
+      "description": "Trage die Heizkurve ein, die dein Bediengerät zeigt, für die Empfehlung und die Effizienz-Karte. Für Anlagen ohne P1/P2-Bridge; eine aus dem Gerät gelesene Kurve hat immer Vorrang. An die Wärmepumpe wird nichts geschrieben.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags (optional bei nur einem Daikin-Cycle-ML-Eintrag)."
+        },
+        "low_ambient_c": {
+          "name": "Kalter Punkt: außen",
+          "description": "Außentemperatur des kalten Punkts ([1-00])."
+        },
+        "low_lwt_c": {
+          "name": "Kalter Punkt: Wasser",
+          "description": "Wassertemperatur am kalten Punkt ([1-02])."
+        },
+        "high_ambient_c": {
+          "name": "Milder Punkt: außen",
+          "description": "Außentemperatur des milden Punkts ([1-01])."
+        },
+        "high_lwt_c": {
+          "name": "Milder Punkt: Wasser",
+          "description": "Wassertemperatur am milden Punkt ([1-03])."
+        },
+        "remove": {
+          "name": "Entfernen",
+          "description": "Die eingetragene Kurve entfernen."
+        }
+      }
+    },
     "set_model_profile": {
       "name": "Modellprofil festlegen",
       "description": "Werte für das bei der Einrichtung gewählte Wärmepumpenmodell ergänzen oder ändern. Deine Werte haben in der gesamten Integration Vorrang vor dem Datenblatt. Ein leerer Wert (null) stellt den Datenblattwert wieder her.",
@@ -2396,6 +2426,9 @@
     },
     "database_unavailable": {
       "message": "Die Datenbank von Daikin Cycle ML ist nicht verfügbar. Prüfe die Reparaturliste und das Protokoll."
+    },
+    "unit_curve_invalid": {
+      "message": "Heizkurve nicht gespeichert. Trage alle vier Werte ein. Der kalte Punkt hat die niedrigere Außentemperatur (-40 bis 35 °C) und das wärmere Wasser (15 bis 80 °C)."
     },
     "profile_not_saved": {
       "message": "Modellprofil nicht gespeichert: {errors}"

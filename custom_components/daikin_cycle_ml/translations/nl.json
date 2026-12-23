@@ -1776,6 +1776,36 @@
         }
       }
     },
+    "set_unit_curve": {
+      "name": "Stooklijn van de unit instellen",
+      "description": "Vul de stooklijn in die op je bediening staat, voor het advies en de Rendement-kaart. Voor installaties zonder P1/P2-bridge; een lijn die uit de unit wordt gelezen gaat altijd voor. Er wordt niets naar de warmtepomp geschreven.",
+      "fields": {
+        "entry_id": {
+          "name": "Configuratie",
+          "description": "ID van de configuratie (optioneel bij één Daikin Cycle ML-configuratie)."
+        },
+        "low_ambient_c": {
+          "name": "Koude punt: buiten",
+          "description": "Buitentemperatuur van het koude punt ([1-00])."
+        },
+        "low_lwt_c": {
+          "name": "Koude punt: water",
+          "description": "Watertemperatuur bij het koude punt ([1-02])."
+        },
+        "high_ambient_c": {
+          "name": "Zachte punt: buiten",
+          "description": "Buitentemperatuur van het zachte punt ([1-01])."
+        },
+        "high_lwt_c": {
+          "name": "Zachte punt: water",
+          "description": "Watertemperatuur bij het zachte punt ([1-03])."
+        },
+        "remove": {
+          "name": "Verwijderen",
+          "description": "De ingevulde stooklijn verwijderen."
+        }
+      }
+    },
     "set_model_profile": {
       "name": "Modelprofiel instellen",
       "description": "Vul waarden van het modelprofiel van je warmtepomp in of pas ze aan (het model uit de installatie). Jouw waarden gaan voor de datasheet en worden door de hele integratie gebruikt. Laat een waarde leeg (null) om terug te gaan naar de datasheet.",
@@ -2396,6 +2426,9 @@
     },
     "database_unavailable": {
       "message": "De Daikin Cycle ML-database is niet beschikbaar. Kijk bij de reparaties en in het logboek."
+    },
+    "unit_curve_invalid": {
+      "message": "Stooklijn niet opgeslagen. Vul alle vier de getallen in. Het koude punt heeft de laagste buitentemperatuur (-40 tot 35 °C) en het warmste water (15 tot 80 °C)."
     },
     "profile_not_saved": {
       "message": "Modelprofiel niet opgeslagen: {errors}"

@@ -47,6 +47,7 @@ CARD_FILES = (
     "dcm-efficiency-bpsync.js",    # #625: blueprint settings sync + updates
     "dcm-efficiency-safety.js",    # #646: held values + Release all, budget, readiness
     "dcm-efficiency-recovery.js",  # #1570: the room around a hot-water run
+    "dcm-efficiency-curve.js",     # #1572: the curve as on the Daikin controller
     "dcm-efficiency-ui.js",        # #617: rows that open, graph stats
     "dcm-efficiency-dyntext.js",   # #623: warm-up / held-back tracker texts
     "daikin-efficiency-card.js",

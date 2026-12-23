@@ -299,6 +299,9 @@
     "export_legacy_db": {
       "service": "mdi:database-export-outline"
     },
+    "set_unit_curve": {
+      "service": "mdi:chart-line"
+    },
     "set_model_profile": {
       "service": "mdi:tune-variant"
     },
