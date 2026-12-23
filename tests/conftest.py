@@ -72,12 +72,14 @@ def _tank_retry_waits_on_a_frozen_clock(request, monkeypatch):
     import asyncio
     import time
 
-    from custom_components.daikin_cycle_ml.storage import dhw_samples
+    try:
+        from custom_components.daikin_cycle_ml.storage import dhw_samples
+    except ImportError:  # the upgrade test starts from a release without it
+        return
 
     async def pause(delay: float) -> None:
         await asyncio.to_thread(time.sleep, delay)
 
-    # the upgrade test runs this against older code without the retry
     monkeypatch.setattr(dhw_samples, "sleep", pause, raising=False)
 
 
