@@ -792,6 +792,17 @@ def _buh_running(attrs: Mapping[str, Any] | None) -> bool:
     return tolerant_on(view.get(ATTR_BUH_STEP1)) or tolerant_on(view.get(ATTR_BUH_STEP2))
 
 
+def _buh_meter_reversed(coord: Any, state: Any, attrs: Mapping[str, Any] | None = None) -> bool:
+    """#1570: below zero counts as off, but not while the heat pump says that
+    the heater is on: then the clamp is mounted the wrong way round."""
+    try:
+        raw = float(getattr(state, "state", None) or 0)
+    except (TypeError, ValueError):
+        return False
+    known = attrs or getattr(getattr(coord, "data", None), "attrs", None)
+    return raw < 0 and isinstance(known, Mapping) and _buh_running(known)
+
+
 def _detection_blocked(
     missing: list[str], attrs: Mapping[str, Any] | None = None,
 ) -> bool:
@@ -2517,12 +2528,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         return dict(getattr(self, "_meter_status", None)
                     or {"used": False, "unit": None, "reason": "not_read_yet"})
 
-    def _power_from_buh_meter(self) -> float | None:
+    def _power_from_buh_meter(self, attrs: Mapping[str, Any] | None = None) -> float | None:
         """Instantaneous backup-heater power in W, None if unset/invalid."""
         bs = getattr(self, "buh_power_sensor", None)
         if not bs:
             return None
-        return DaikinCycleMLCoordinator._buh_meter_w_from_state(self.hass.states.get(bs))
+        state = self.hass.states.get(bs)
+        return None if _buh_meter_reversed(self, state, attrs) else DaikinCycleMLCoordinator._buh_meter_w_from_state(state)
 
     def _fresh_buh_meter_report(self, now: float) -> tuple[float, float] | None:
         """Use a new-enough independent HA report for BUH display and accounting."""
@@ -2536,7 +2548,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         stamp = reported.timestamp()
         if not 0 <= now - stamp <= ENERGY_DT_CAP_S:
             return None
-        watts = self._buh_meter_w_from_state(state)
+        watts = None if _buh_meter_reversed(self, state) else self._buh_meter_w_from_state(state)
         return (watts, stamp) if watts is not None else None
 
     @staticmethod
@@ -2556,7 +2568,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw = float(st.state)
         except (TypeError, ValueError, OverflowError):
             return None
-        watts = _split_power.idle_zero(PowerConverter.convert(raw, unit, UnitOfPower.WATT))
+        watts = _split_power.backup_zero(PowerConverter.convert(raw, unit, UnitOfPower.WATT))
         return watts if math.isfinite(watts) and watts >= 0 else None
 
     def _buh_power_w(self, attrs: Mapping[str, Any] | None) -> float | None:
@@ -2564,7 +2576,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         set (the real value), else step 1 / step 2 x the kW set in Configure
         (an estimate). None when no step is on and there is no meter."""
         if getattr(self, "buh_power_sensor", None):
-            meter = self._power_from_buh_meter()
+            meter = self._power_from_buh_meter(attrs)
             if meter is not None:
                 return meter
         from .const import buh_step_kw_for_model, configured_buh_kw

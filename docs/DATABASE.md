@@ -239,6 +239,7 @@ written when missing. Created by data migration `v37`. **Kept forever.**
 | `retention.finalized_day.<day>` | Daily totals preserved after their raw cycles were pruned |
 | `reports_state` | Last period-reports build (days, periods, last final day) |
 | `data_migration_*` | One marker per data migration ([§5](#5-migrations)) |
+| `data_migration_dhw_partial_cop_v1_completed` | Hot-water runs that lost most COP samples to a backup-heater meter below zero: `cycles.cop_avg` set to the heat / electricity of the day when the run was all of it, else empty (#1570) |
 
 Daily runtime and energy keys, observed defrost starts and live cycle
 rollups use the configured Home Assistant calendar, including 23- and

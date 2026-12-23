@@ -26,9 +26,12 @@ All notable changes to this project are documented here. The format is based on
 - The mild-weather guard also works on models without a usable quiet mode, such as all-electric units. It then turns space heating off and on through Onecta or P1/P2, with the frost limit and safeguards of Room start/stop (#1561).
 - Heating curve sync and Quiet hours stay off on a model that is not known to take over these settings from P1/P2, and Smart hot water stays off without a tank. The Control tab says why (#1561).
 - The Control tab shows that a command was sent, that DCM waits for the heat pump, and who confirmed it after how many seconds (#1561).
+- Efficiency card, comfort graph: how much the room cools during a hot-water run, how long it should take to recover and how long it really took to get back to the last room temperature before the run. Earlier runs are listed below. The expected time is learned from your own runs (#1570).
 
 ### Fixed
 
+- A backup-heater meter that reads below zero counts as off, whatever the value, unless the heat pump reports that the heater runs. The COP of a hot-water run now covers the whole run. Runs that were only partly measured are corrected once from their heat and electricity, or lose their COP when that is not possible (#1570).
+- Hot water: one reheat is listed as one reheat. Planner showed several of a minute each, because the tank had warmed up a little between two readings (#1570).
 - Performance card: power and COP no longer stay empty when an idle backup-heater meter reads just below zero. The maximum power follows the weather and water temperature, the highest compressor speed is one your runs really reached, and the maximum heat of every profile point follows your own measurements. A hot-water run is no longer compared with the heat the house needs (#1568).
 - Heating curve: a manual minimum compressor speed far below what the heat pump runs at no longer blocks collecting low-speed evidence (#1568).
 - Efficiency card: a hot-water run, defrost or backup-heater run that is still going is coloured on every Live graph, and the comments name the hot-water run. The lines are thicker and smoother (#1564).

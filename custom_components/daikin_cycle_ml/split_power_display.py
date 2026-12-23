@@ -1,6 +1,7 @@
 """Instantaneous split-meter evidence for display, not energy or control."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 import math
@@ -19,6 +20,11 @@ IDLE_OFFSET_W = 10.0
 def idle_zero(watts: float) -> float:
     """#1568: a power meter without load often reads a little below zero."""
     return 0.0 if -IDLE_OFFSET_W <= watts < 0 else watts
+
+
+def backup_zero(watts: float) -> float:
+    """#1570: a backup heater never gives power back: below zero is off."""
+    return 0.0 if math.isfinite(watts) and watts < 0 else watts
 
 
 @dataclass(frozen=True)
@@ -54,7 +60,7 @@ def _reported_at(state: State | None, now: float) -> float | None:
     return ts if ts > 0 and 0 <= now - ts <= _TTL else None
 
 
-def _meter(state: State | None, now: float) -> tuple[float, float] | None:
+def _meter(state: State | None, now: float, zero: Callable[[float], float] = idle_zero) -> tuple[float, float] | None:
     ts = _reported_at(state, now)
     if state is None or ts is None:
         return None
@@ -64,7 +70,7 @@ def _meter(state: State | None, now: float) -> tuple[float, float] | None:
     ):
         return None
     try:
-        watts = idle_zero(PowerConverter.convert(float(state.state), unit, UnitOfPower.WATT))
+        watts = zero(PowerConverter.convert(float(state.state), unit, UnitOfPower.WATT))
     except (ValueError, TypeError, OverflowError):
         return None
     return (watts, ts) if math.isfinite(watts) and watts >= 0 else None
@@ -86,7 +92,8 @@ def observe(
 ) -> SplitPowerDisplay:
     """Qualify two exact distinct State receipts and any synchronous live COP."""
     p = _meter(primary, now)
-    b = None if primary is not None and backup is not None and primary.entity_id == backup.entity_id else _meter(backup, now)
+    b = None if primary is not None and backup is not None and primary.entity_id == backup.entity_id else _meter(
+        backup, now, backup_zero)
     total: float | None = None
     total_until: float | None = None
     if p is not None and b is not None and math.isfinite(p[0] + b[0]):

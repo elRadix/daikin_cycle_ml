@@ -122,6 +122,7 @@
       s += `<line x1="${left}" x2="${right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="${r.color}" stroke-width="1.2" stroke-dasharray="5 3"/>`
         + (r.label ? `<text x="${right - 2}" y="${(yy - 3).toFixed(1)}" class="rl" text-anchor="end" fill="${r.color}">${esc(r.label)}</text>` : "");
     }
+    if (opts.overlay) s += opts.overlay({ x, y, top, bottom, win });   /* #1570 */
     /* series: a value holds until the next sample (step line); the
        line breaks where the value is unknown */
     for (const se of opts.series) {

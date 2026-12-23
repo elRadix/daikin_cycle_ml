@@ -66,9 +66,9 @@ def test_a_manual_value_and_a_low_measurement_change_nothing_else():
 
 
 @pytest.mark.parametrize(("state", "unit", "watts"), [
-    (DATA["buh_meter_idle_w"], "W", 0.0), (-0.002, "kW", 0.0), (-40, "W", None), (0, "W", 0.0), (2900, "W", 2900.0),
+    (DATA["buh_meter_idle_w"], "W", 0.0), (-0.002, "kW", 0.0), (-40, "W", 0.0), (0, "W", 0.0), (2900, "W", 2900.0),
 ])
-def test_an_idle_meter_just_below_zero_is_no_load(state, unit, watts):
+def test_a_backup_meter_below_zero_is_no_load(state, unit, watts):
     assert Coord._buh_meter_w_from_state(State("sensor.buh", str(state), {**W, "unit_of_measurement": unit})) == watts
 
 

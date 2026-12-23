@@ -155,12 +155,12 @@
       + st(w, [{ k: "flow", l: t.flow, c: C.flow, get: (p) => p.flow, d: 1, u: "l/min" }, { k: "dt", l: t.dt, c: C.dt, get: (p) => p.dt, d: 1, u: "K" }])
       + liveVerdict("hydraulics");
     s += sect(t.ch_comfort) + P.charts.lineChart(w, {
-      title: t.ch_comfort, live:"comfort", pick, bands, empty: t.no_history, yL: { pad: 4, step: 2, unit: "°C" }, yR: { pad: 6, step: 2, unit: "°C" },
+      title: t.ch_comfort, live:"comfort", pick, bands, overlay: P.recovery.overlay(m), empty: t.no_history, yL: { pad: 2, step: 1, unit: "°C" }, yR: { pad: 6, step: 2, unit: "°C" },
       series: [{ get: (p) => p.out, color: C.out, axis: "r", width: 1.5 }, { get: (p) => p.roomSp, color: C.roomSp, dash: "5 3", width: 1.5 }, { get: (p) => p.room, color: C.room }],
-    }, tm) + legend([{ c: C.room, l: t.room }, { c: C.roomSp, l: t.room_sp }, { c: C.out, l: t.outdoor + " (→)" }, ...runs])
+    }, tm) + legend([{ c: C.room, l: t.room }, { c: C.roomSp, l: t.room_sp }, { c: C.out, l: t.outdoor + " (→)" }, ...P.recovery.legend(m), ...runs])
       + st(w, [{ k: "room", l: t.room, c: C.room, get: (p) => p.room, d: 1, u: "°C" }, { k: "roomSp", l: t.room_sp, c: C.roomSp, get: (p) => p.roomSp, d: 1, u: "°C", dash: 1 },
         { k: "out", l: t.outdoor, c: C.out, get: (p) => p.out, d: 1, u: "°C" }])
-      + liveVerdict("comfort") + liveVerdict("cop");
+      + P.recovery.block(m, m.win.latest || m.win.to, tm, f, tile, ui) + liveVerdict("comfort") + liveVerdict("cop");
     if (!m.liveHasLiquid) s += `<button class="more" data-act="adv">${esc(ui.adv ? t.adv_hide : t.adv_show)}</button>`;
     if (m.liveHasLiquid || ui.adv) {
       const liq = (p) => (p.liquid !== null && p.lwt !== null && p.kw > 0 ? p.liquid - p.lwt : null);
