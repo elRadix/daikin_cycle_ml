@@ -63,7 +63,7 @@ class Cloud:
     proof: str = ""          # exactly what Daikin showed then
     edits: int = 0           # schedule writes through Home Assistant, by DCM or anyone else
     edited: float = 0
-    warned: bool = False
+    claimed: float = 0       # the last fetch: a move may follow it, so its calls are taken
     refused: float = 0
     back: bool = False       # the change under way gives the schedule back
 
@@ -191,8 +191,9 @@ def reserve(hass: HomeAssistant, target: str, now: float) -> int:
     if free is None:
         return 0
     account = _account(hass, target)
-    owed = sum(WAY_BACK for other, row in hass.data[KEY].items() if other != target and _account(hass, other) == account
-               and (row.held or row.sent or now - row.edited < PROVEN_S))
+    owed = sum(WAY_BACK if row.held or row.sent or now - row.edited < PROVEN_S
+               else ROUND_TRIP if now - row.claimed < PROVEN_S + 30 else 0
+               for other, row in hass.data[KEY].items() if other != target and _account(hass, other) == account)
     # The common check asks for the two writes. Hold back the fetches here.
     return max(0, min(100, free - ACCOUNT_KEEP - owed - (ROUND_TRIP - 2)))
 
@@ -252,17 +253,20 @@ async def prepare(runtime: Any) -> None:
 
     hass, now = runtime.hass, time.time()
     coordinator = runtime.tracker.coordinator
-    tank = getattr(coordinator, "dhw_tank", None)
-    found = dhw_move.entity_schedules(getattr(tank, "schedule_raw", None))
-    if tank is None or not found:
-        return
-    cloud = hass.data.setdefault(KEY, {}).setdefault(found[0], Cloud(tank))
-    cloud.tank = tank
-    _watch(hass)
     try:
         state = await hass.async_add_executor_job(_journal, runtime.journal, PREFIX + HOT)
     except (Blocked, sqlite3.Error, OSError, ValueError, KeyError, TypeError, IndexError):
         return      # the scan itself reports a damaged journal
+    _remind(runtime, state, now)        # also when Onecta, or the tank, is gone
+    tank = getattr(coordinator, "dhw_tank", None)
+    found = dhw_move.entity_schedules(getattr(tank, "schedule_raw", None))
+    if tank is None or not found:
+        return
+    if state and state["changes"][0]["entity"] != found[0]:
+        state = {}      # moved on another tank: it says nothing about this one
+    cloud = hass.data.setdefault(KEY, {}).setdefault(found[0], Cloud(tank))
+    cloud.tank = tank
+    _watch(hass)
     sent = float(state["sent"]) if state.get("pending") and state["phase"] != "recovery" else 0
     if cloud.sent and not cloud.back and not state:
         cloud.refused = now + REFUSED_S         # the move was dropped: Daikin still had the old schedule
@@ -270,7 +274,6 @@ async def prepare(runtime: Any) -> None:
     if sent != cloud.sent:
         cloud.sent, cloud.tries, cloud.next_try = sent, 0, 0
     cloud.held = bool(state)
-    _remind(runtime, cloud, state, now)
     if _due(cloud, HOT in runtime.live.answers, now, left(hass, found[0], now), reserve(hass, found[0], now)):
         await _fetch(hass, cloud, found[0])
 
@@ -281,7 +284,7 @@ async def _fetch(hass: HomeAssistant, cloud: Cloud, target: str) -> None:
     row = er.async_get(hass).async_get(target)
     button = _button(hass, row) if row else ""
     cloud.tries += 1
-    edits = cloud.edits
+    edits, cloud.claimed = cloud.edits, time.time()
     try:
         require(button, "schedule_unconfirmed")
         _spent(hass, _account(hass, target)).append(time.time())
@@ -318,15 +321,17 @@ def after(runtime: Any, outcome: str) -> None:
             cloud.wanted = False
 
 
-def _remind(runtime: Any, cloud: Cloud, state: dict[str, Any], now: float) -> None:
+def _remind(runtime: Any, state: dict[str, Any], now: float) -> None:
     """The moved schedule repeats every week, so the user must know when it could not be put back."""
     note = f"dcm_native_{runtime.entry.entry_id}_schedule_moved"
+    warned: set[str] = runtime.hass.data.setdefault(KEY + "_warned", set())
     late = bool(state) and 0 < float(state["until"]) + OVERDUE_S < now
-    if late and not cloud.warned:
+    if late and note not in warned:
         persistent_notification.async_create(
             runtime.hass, "DCM moved a hot-water time in your Onecta schedule and could not put your own time back "
             "yet. It keeps trying. Check the hot-water schedule in the Onecta app.",
             title="Daikin Cycle ML · Smart hot water", notification_id=note)
-    elif cloud.warned and not late:
+        warned.add(note)
+    elif note in warned and not late:
         persistent_notification.async_dismiss(runtime.hass, note)
-    cloud.warned = late
+        warned.discard(note)

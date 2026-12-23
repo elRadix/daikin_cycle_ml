@@ -474,15 +474,101 @@ async def test_a_long_block_that_runs_into_the_disinfection_does_not_move(hass, 
     assert "disinfection_unverified" in seen and not s.onecta.writes
 
 
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+@pytest.mark.parametrize("gone", ["service", "tank", "schedule"])
+async def test_a_moved_schedule_is_reported_when_onecta_is_gone(hass, unit, freezer, gone):
+    """#1581: the warning comes from the journal, so no Onecta and no schedule is needed for it."""
+    from homeassistant.components.persistent_notification import _async_get_or_create_notifications as notes, async_dismiss
+
+    s, o, tank = unit, unit.onecta, unit.coordinator.dhw_tank
+    await s.allow()
+    await until(s, ("holding",))
+    note, report = f"dcm_native_{s.entry.entry_id}_schedule_moved", o.report
+    if gone == "service":
+        hass.services.async_remove("daikin_onecta", "get_schedule_data")
+    elif gone == "tank":
+        o.report = lambda: hass.states.async_set(s.tank, "unavailable")
+        o.report()
+    else:
+        tank.schedule_raw = None
+        o.report = lambda: setattr(tank, "schedule_raw", None)
+    presses = o.presses
+    if gone != "schedule":
+        await tank.async_judge_schedule()
+        assert not tank.schedule_raw
+    for key in (ns.KEY, ns.KEY + "_warned"):                  # DCM restarts without any schedule
+        hass.data.pop(key, None)
+    s.plan = False
+    jump(freezer, s, 18)
+    await s.scan()
+    assert note not in notes(hass)
+    jump(freezer, s, 19.1)
+    await s.scan()
+    assert note in notes(hass) and "Onecta" in notes(hass)[note]["message"]
+    async_dismiss(hass, note)
+    for _ in range(3):
+        await s.scan(tick=60)
+    assert note not in notes(hass)                            # said once
+    hass.data.pop(ns.KEY + "_warned")
+    await s.scan()
+    assert note in notes(hass)                                # and once more after a restart
+    assert o.presses == presses and len(o.writes) == 1        # nothing is sent blindly
+    o.report = report
+    hass.services.async_register("daikin_onecta", "get_schedule_data", o.get, supports_response=SupportsResponse.ONLY)
+    o.report()
+    await tank.async_judge_schedule()
+    await until(s, ("returning",), tick=61)
+    assert note in notes(hass)                                # until Daikin confirms it
+    await until(s, ("confirmed", "idle"))
+    await s.scan()
+    assert o.cloud == ORIGINAL and note not in notes(hass)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_another_tank_does_not_inherit_the_move(hass, unit, freezer):
+    from homeassistant.components.persistent_notification import _async_get_or_create_notifications as notes
+
+    s, o = unit, unit.onecta
+    await s.allow()
+    await until(s, ("holding",))
+    s.coordinator.dhw_tank.schedule_raw = {"water_heater.other": {"schedules": copy.deepcopy(ORIGINAL)}}
+    jump(freezer, s, 19.1)
+    await ns.prepare(s.runtime)
+    other = hass.data[ns.KEY]["water_heater.other"]
+    assert not other.held and not other.sent and len(o.writes) == 1
+    assert f"dcm_native_{s.entry.entry_id}_schedule_moved" in notes(hass)
+
+
+async def test_two_tanks_cannot_both_take_the_last_calls(hass, unit):
+    s, cloud = unit, ns._cloud(hass, unit.tank)
+    row = er.async_get(hass).async_get(s.tank)
+    second = er.async_get(hass).async_get_or_create("water_heater", "daikin_onecta", "gw2_tank",
+        config_entry=hass.config_entries.async_get_entry(row.config_entry_id)).entity_id
+    hass.data[ns.KEY][second] = ns.Cloud(NS())
+    s.onecta.calls = 30
+    s.onecta.report()
+    now = time.time()
+    assert ns.reserve(hass, s.tank, now) == ns.reserve(hass, second, now) == 4
+    await ns._fetch(hass, cloud, s.tank)                      # the first one starts: nothing is written yet
+    assert ns.reserve(hass, second, time.time()) == 0 and ns.reserve(hass, s.tank, time.time()) >= 2
+
+
 async def test_no_tank_or_a_damaged_journal_changes_nothing(hass, monkeypatch):
-    runtime = NS(hass=hass, journal=None, tracker=NS(coordinator=NS(dhw_tank=None)))
+    runtime = NS(hass=hass, journal=None, entry=NS(entry_id="x"), tracker=NS(coordinator=NS(dhw_tank=None)))
+    monkeypatch.setattr(ns, "_journal", lambda *_: {})
     await ns.prepare(runtime)
     assert ns.KEY not in hass.data
     runtime.tracker.coordinator.dhw_tank = NS(schedule_raw=RAW)
 
     def damaged(*_):
         raise Blocked("journal_changed")
-    monkeypatch.setattr(ns, "_journal", damaged)
+    with monkeypatch.context() as patch:
+        patch.setattr(ns, "_journal", damaged)
+        await ns.prepare(runtime)
+    assert ns.KEY not in hass.data
+    runtime.live = NS(answers={})
     await ns.prepare(runtime)
     cloud = hass.data[ns.KEY]["water_heater.water_heater"]
     assert not cloud.held and not cloud.sent
