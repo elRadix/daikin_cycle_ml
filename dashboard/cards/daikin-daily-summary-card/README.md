@@ -35,7 +35,7 @@ sources without adding them. Low quality alone cannot establish the cause.
 | **Overview** | Period quality, cycles (and per day), runtime, average cycle, backup-heater minutes, defrosts; runtime per mode; best and worst day; trends |
 | **Quality** | Quality per day with good / mid / low bands, the period average and an axis that fits the data; good / mid / low days |
 | **Cycles** | Cycles per day stacked per mode, with the average; total, per day, busiest day, average cycle |
-| **Duration** | Runtime per day stacked per mode, with the average; the full length of every cycle, on the day it started (1.9.0); total, per day, average and longest cycle |
+| **Duration** | Runtime per day, one block per run with its duration inside (1.9.0), and the average; tap a day for the whole length of its cycles; total, per day, average and longest cycle |
 | **Events** | Defrosts and backup-heater minutes per day; totals, defrosts per cycle, days with backup heater |
 
 *vs. the [Daily summary (tabbed)](../daily-summary-tabbed/README.md) YAML

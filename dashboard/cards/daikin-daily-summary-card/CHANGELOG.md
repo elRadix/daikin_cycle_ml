@@ -13,8 +13,8 @@
   light part of the bar, and as the number after the plus. A day with one
   long heating run no longer looks like a day without heating. The legend
   names it per mode and a note under the chart explains it (#1574).
-- Duration tab: one dot per whole cycle on the day it started, a ring for the one
-  still running. Average and longest cycle are for whole cycles, no longer cut at
+- Duration tab: one block per run with its duration inside, light for the one still
+  running, the total on top; tap a day for whole cycles. Average and longest cycle are for whole cycles, no longer cut at
   midnight. Runtime per day has a 24-hour scale (#1574).
 - Today tab: starts say when they come from the heat pump's own counter (#1574).
 

@@ -32,7 +32,7 @@ All notable changes to this project are documented here. The format is based on
 ### Fixed
 
 - Daily summary card: the quality line and average are back after the change of the scoring rule, a heating run that carries on from the day before or is still going is visible on the Cycles tab, and a one-minute pulse no longer counts as a cycle or as a perfect score of today (#1574).
-- Daily summary card, Duration tab: a graph with the full length of every cycle, on the day it started. The average and longest cycle are for whole cycles; they used to be cut at midnight (#1574).
+- Daily summary card, Duration tab: every run is its own block in the bar, with its duration inside, and the total on top. Tap a day for the whole length of runs that pass midnight. The average and longest cycle are for whole cycles; they used to be cut at midnight (#1574).
 - Daily summary card: the scale of the graphs no longer rounds a half step ("13h" stood at 12.5 hours); runtime per day has a 24-hour scale (#1574).
 - Runtime per day: the day the clocks go back has 25 hours. Days counted by an older version with 24 are corrected once from the stored runs (#1574).
 - Building: the heat loss no longer comes out too high after frosty days

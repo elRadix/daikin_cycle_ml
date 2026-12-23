@@ -93,6 +93,10 @@ async def test_whole_runs_on_the_day_they_started(tmp_path: Path) -> None:
     got = [m for d in reversed(recent["days"]) if d["mode"] == "heating" for m in d["run_mins"]]
     assert got == [round((r["end_ts"] - r["start_ts"]) / 60, 1) for r in FIX["runs"] if r["mode"] == "heating" and not r["is_transient"]]
     assert _row(recent, "2026-12-22")["run_mins"] == [1356.8] and _row(recent, "2026-12-22")["dur_max"] == 694.4
+    today = _row(recent, "2026-12-23")
+    assert today["part_mins"][0] == 662.4 and today["part_open"] and round(sum(today["part_mins"]), 1) == today["dur_min"]
+    for d in recent["days"]:        # the blocks add up to the day (pulses of a minute are not drawn)
+        assert abs(sum(d["part_mins"]) - d["dur_min"]) <= 1.2 and len(d["part_mins"]) == d["runs"], d
     assert _row(recent, "2026-12-23")["run_mins"] == []                                    # that day's run is still going
     assert all(len(d["run_mins"]) == d["cycles"] for d in recent["days"])
 
@@ -151,6 +155,7 @@ async def test_card_shows_the_line_todays_heating_and_the_green_share(tmp_path: 
         cur = next(s for e, s in case["states"].items() if e.endswith("current_cycle") or e.endswith("huidige_cyclus"))
         cur["state"], cur["attributes"]["started_at"] = "heating", FIX["open_start"]
         cases[name] = {**case, "now": "2026-12-23T14:40:00+01:00", "ui": {"day": "2026-12-23"}}
+    cases["en_day"] = {**cases["en"], "ui": {"day": "2026-12-22"}}
     if os.environ.get("DCML_CARD_CASES"):  # pragma: no cover - for a look at the real card
         Path(os.environ["DCML_CARD_CASES"]).write_text(json.dumps(cases))
     r = _run(cases)["cases"]
@@ -166,8 +171,12 @@ async def test_card_shows_the_line_todays_heating_and_the_green_share(tmp_path: 
     duration, text = r["nl"]["html"]["duration"], _text(r["nl"]["html"]["duration"])
     # Prod 1's card said 13h at 12.5 and a longest "segment" of 11 h 47: that run took 22 h 50
     assert "24h" in text and "12h" in text and "13h" not in text and "25h" not in text
-    assert "Duur per cyclus" in text and "Langste cyclus 22 h 50" in text and "Gem. cyclus 8 h 47" in text and "Loopt nog" in text
-    assert duration.count('data-cycle="heating"') == 10 and duration.count('data-cycle="dhw"') == 7 and duration.count('data-cycle="live"') == 1
+    assert "Langste cyclus 22 h 50" in text and "Gem. cyclus 8 h 47" in text and "Loopt nog" in text and "Elk blok is één run" in text
+    # one chart: every run part is a block, its duration inside, the day's total above
+    assert duration.count('class="chart"') == 1 and duration.count('data-run="live"') == 1 and duration.count('data-run="dhw"') == 7
+    inside = [v for v in re.findall(r'class="inbar[^"]*"[^>]*>([^<]+)<', duration)]
+    assert inside[-3:] == ["11h02", "1h36", "1h54"] and "23h43" in text
+    assert "Whole cycles started this day" in _text(r["en_day"]["html"]["duration"]) and "22 h 37" in _text(r["en_day"]["html"]["duration"])
     today = _text(r["nl"]["html"]["today"])
     assert "Cycli vandaag 1" in today and "Starts vandaag 5 teller van de warmtepomp" in today
     assert "Groen aandeel vandaag 12 % 1,3 van 10,3 kWh" in today
