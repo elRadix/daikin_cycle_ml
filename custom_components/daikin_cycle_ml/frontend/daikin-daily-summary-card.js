@@ -239,6 +239,8 @@
       not_found: "Keine Entitäten für Daikin Cycle ML gefunden. Ist die Integration eingerichtet?",
       quality_now: "Ältere Tage sind auf die heutige Bewertungsregel umgerechnet, damit alle Tage vergleichbar sind.",
       carry_help: "Hell = läuft weiter: An diesem Tag lief die Wärmepumpe in einem Takt, der am Vortag begann oder jetzt noch nicht fertig ist. Beispiel 1+2: 1 fertiger Takt, der an diesem Tag startete, 2 laufen weiter. Ein solcher Takt zählt nur einmal: am Starttag, sobald er fertig ist.",
+      avg_cycle: "Ø Takt", longest_cycle: "Längster Takt", cycle_chart: "Dauer pro Takt", still: "Läuft noch",
+      cycle_help: "Jeder Punkt ist ein ganzer Takt, vom Start bis zum Stopp, am Tag, an dem er startete. Auch die Durchschnitte gelten für ganze Takte.",
       carry: "Läuft weiter", started: "gestartet", green: "Solaranteil heute", green_of: "{g} von {h} kWh", starts_unit: "Zähler der Wärmepumpe",
       quality_mixed: "Die Bewertungsregeln haben sich geändert. Werte nach unterschiedlichen Regeln werden nicht verglichen.",
       quality: "Qualität", avg_quality: "Ø Qualität", cycles: "Takte", runtime: "Laufzeit",
@@ -304,6 +306,8 @@
       not_found: "Daikin Cycle ML entities not found. Is the integration set up?",
       quality_now: "Older days are converted to today's scoring rule, so every day can be compared.",
       carry_help: "Light = runs on: that day the heat pump ran in a cycle that began the day before, or that is not finished yet. Example 1+2: 1 finished cycle that started that day, 2 that run on. A cycle that runs on counts only once, on the day it started, when it is finished.",
+      avg_cycle: "Avg cycle", longest_cycle: "Longest cycle", cycle_chart: "Duration per cycle", still: "Still running",
+      cycle_help: "Each dot is one whole cycle, from start to stop, on the day it started. The averages are for whole cycles too.",
       carry: "Runs on", started: "started", green: "Green share today", green_of: "{g} of {h} kWh", starts_unit: "heat pump's own counter",
       quality_mixed: "Scoring rules changed. Scores using different rules are not compared.",
       quality: "Quality", avg_quality: "Avg quality", cycles: "Cycles", runtime: "Runtime",
@@ -369,6 +373,8 @@
       not_found: "Daikin Cycle ML-entiteiten niet gevonden. Is de integratie ingesteld?",
       quality_now: "Oudere dagen zijn omgerekend naar de huidige scoreregel, zodat alle dagen te vergelijken zijn.",
       carry_help: "Licht = loopt door: de warmtepomp draaide die dag in een run die de dag ervoor begon, of die nu nog bezig is. Voorbeeld 1+2: 1 afgeronde run die op die dag startte, 2 die doorlopen. Een doorlopende run telt maar één keer mee: op de dag dat hij startte, zodra hij klaar is.",
+      avg_cycle: "Gem. cyclus", longest_cycle: "Langste cyclus", cycle_chart: "Duur per cyclus", still: "Loopt nog",
+      cycle_help: "Elke stip is één hele cyclus, van start tot stop, op de dag dat hij startte. Ook de gemiddelden gaan over hele cycli.",
       carry: "Loopt door", started: "gestart", green: "Groen aandeel vandaag", green_of: "{g} van {h} kWh", starts_unit: "teller van de warmtepomp",
       quality_mixed: "De scoreregels zijn gewijzigd. Scores volgens verschillende regels worden niet vergeleken.",
       quality: "Kwaliteit", avg_quality: "Gem. kwaliteit", cycles: "Cycli", runtime: "Bedrijfstijd",
@@ -434,6 +440,8 @@
       not_found: "Entités Daikin Cycle ML introuvables. L'intégration est-elle configurée ?",
       quality_now: "Les jours plus anciens sont convertis selon la règle de notation actuelle pour rester comparables.",
       carry_help: "En clair = se poursuit : ce jour-là, la pompe à chaleur tournait dans un cycle commencé la veille ou pas encore terminé. Exemple 1+2 : 1 cycle terminé qui a démarré ce jour-là, 2 qui se poursuivent. Un tel cycle ne compte qu'une fois, le jour où il a démarré, quand il est terminé.",
+      avg_cycle: "Cycle moyen", longest_cycle: "Cycle le plus long", cycle_chart: "Durée par cycle", still: "En cours",
+      cycle_help: "Chaque point est un cycle entier, du démarrage à l'arrêt, le jour où il a démarré. Les moyennes portent aussi sur des cycles entiers.",
       carry: "Se poursuit", started: "démarrés", green: "Part verte du jour", green_of: "{g} sur {h} kWh", starts_unit: "compteur de la pompe à chaleur",
       quality_mixed: "Les règles de notation ont changé. Les scores calculés selon des règles différentes ne sont pas comparés.",
       quality: "Qualité", avg_quality: "Qualité moy.", cycles: "Cycles", runtime: "Marche",
@@ -499,6 +507,8 @@
       not_found: "Entità di Daikin Cycle ML non trovate. L'integrazione è configurata?",
       quality_now: "I giorni più vecchi sono convertiti alla regola di valutazione attuale, così tutti i giorni sono confrontabili.",
       carry_help: "Chiaro = prosegue: quel giorno la pompa di calore lavorava in un ciclo iniziato il giorno prima o non ancora finito. Esempio 1+2: 1 ciclo finito partito quel giorno, 2 che proseguono. Un ciclo che prosegue conta una volta sola, nel giorno in cui è partito, quando è finito.",
+      avg_cycle: "Ciclo medio", longest_cycle: "Ciclo più lungo", cycle_chart: "Durata per ciclo", still: "Ancora in corso",
+      cycle_help: "Ogni punto è un ciclo intero, dall'avvio all'arresto, nel giorno in cui è partito. Anche le medie riguardano cicli interi.",
       carry: "Prosegue", started: "avviati", green: "Quota verde oggi", green_of: "{g} di {h} kWh", starts_unit: "contatore della pompa di calore",
       quality_mixed: "Le regole di valutazione sono cambiate. I punteggi calcolati con regole diverse non vengono confrontati.",
       quality: "Qualità", avg_quality: "Qualità media", cycles: "Cicli", runtime: "Funzionamento",
@@ -631,7 +641,8 @@
         d.converted ||= qrNow !== null;
       }
       const m = MODES.includes(r.mode) ? r.mode : null;
-      if (m) d.modes[m] = { cycles: cyc, runs, dur_min: dur, quality: q, dur_max: num(r.dur_max) || 0 };
+      if (m) d.modes[m] = { cycles: cyc, runs, dur_min: dur, quality: q, dur_max: num(r.dur_max) || 0,
+        full: Array.isArray(r.run_mins) ? r.run_mins.map(nonnegative).filter((v) => v !== null) : null };
     }
     // Recorder can have real events on a day without any cycle data.
     for (const [day, e] of Object.entries(ev)) {
@@ -662,8 +673,14 @@
       buh_min: 0, buh_days: 0, defrosts: 0, longest: 0, buh_known: false, defrost_known: false, defrost_complete: days.length > 0,
       mode_min: { heating: 0, dhw: 0, cooling: 0 }, mode_cycles: { heating: 0, dhw: 0, cooling: 0 },
       good: 0, mid: 0, low: 0, best: null, worst: null, quality_mixed: false,
-      converted: days.some((d) => d.converted),
+      converted: days.some((d) => d.converted), full: null,
     };
+    /* #1574: whole cycles, when every day row brings them */
+    const parts = days.flatMap((d) => MODES.map((k) => d.modes[k]).filter(Boolean));
+    if (parts.length && parts.every((p) => p.full)) {
+      const all = parts.flatMap((p) => p.full);
+      s.full = { avg: all.length ? all.reduce((a, v) => a + v, 0) / all.length : null, longest: all.length ? Math.max(...all) : null };
+    }
     for (const d of days) {
       s.cycles += d.cycles; s.runs += d.runs; s.minutes += d.dur_min;
       s.q_sum += d.q_sum; s.q_w += d.q_w;
@@ -816,8 +833,9 @@
   function barChart(days, series, opts, f, sel) {
     const h = chartH(170);
     const totals = days.map((d) => series.reduce((a, se) => a + (se.get(d) || 0), 0));
-    const yMax = niceMax(Math.max(1, ...totals));
-    const fr = chartFrame(h, yMax, [0, yMax / 2, yMax], opts.tick);
+    const top = Math.max(1, ...totals), yMax = (opts.steps || []).find((v) => v >= top) || niceMax(top);
+    /* #1574: no half steps under a whole number ("13h" stood at 12.5) */
+    const fr = chartFrame(h, yMax, Number.isInteger(yMax / 2) ? [0, yMax / 2, yMax] : [0, yMax], opts.tick);
     const ax = xAxis(days, f, fr, sel);
     const bw = Math.max(4, Math.min(26, ax.slot * 0.62));
     let bars = "";
@@ -1353,7 +1371,7 @@
       + tile(t.avg_quality, ps.quality === null ? "—" : f.n0(ps.quality), qColor(ps.quality))
       + tile(t.cycles, ps.days ? f.n0(ps.cycles) : "—", null, ps.days ? f.n1(ps.cycles_per_day) + " " + t.per_day : "")
       + tile(t.runtime, f.hours(ps.days ? ps.minutes : null))
-      + tile(t.avg_run, f.dur(ps.avg_run))
+      + avgTile(ps, t, f)
       + tile(t.buh_min, f.n0(ps.buh_known ? ps.buh_min : null), ps.buh_min ? C.buh : null)
       + tile(t.defrost_events, f.n0(ps.defrost_known ? ps.defrosts : null), ps.defrosts ? C.defrost : null)
       + `</div>`;
@@ -1391,6 +1409,8 @@
       + `</div>`;
   }
 
+  const avgTile = (ps, t, f) => (ps.full ? tile(t.avg_cycle, f.dur(ps.full.avg)) : tile(t.avg_run, f.dur(ps.avg_run)));
+
   /* runs on the day that did not start and end counting there: from the day before, or still going */
   const carriedRuns = (md) => (md ? Math.max(0, md.runs - md.cycles) : 0);
 
@@ -1407,17 +1427,39 @@
         ? [{ c: C[k] + "59", l: `${t[k]} (${t.carry.toLowerCase()})` }] : [])).concat([{ c: C.avg, l: t.avg }]))
       + (days.some(carried) ? `<div class="note" data-carry>${esc(t.carry_help)}</div>` : "")
       + `<div class="tiles">` + tile(t.total, f.n0(ps.cycles), null, t.started) + tile(t.avg_day, f.n1(ps.cycles_per_day))
-      + tile(t.max_day, f.n0(maxDay)) + tile(t.avg_run, f.dur(ps.avg_run)) + `</div>`;
+      + tile(t.max_day, f.n0(maxDay)) + avgTile(ps, t, f) + `</div>`;
   }
 
-  function renderDuration(days, ps, t, f, ui) {
+  /* one dot per whole cycle, on the day it started; a ring for the one still running */
+  function cycleDots(days, live, f, sel) {
+    const h = chartH(170), rows = days.map((d) => MODES.flatMap((k) => ((d.modes[k] || {}).full || []).map((min) => ({ k, h: min / 60 })))
+      .concat(live && live.day === d.day ? [{ k: live.mode, h: live.min / 60, live: true }] : []));
+    const top = Math.max(0, ...rows.flat().map((p) => p.h)), yMax = [2, 4, 6, 12, 24, 48].find((v) => v >= top) || niceMax(top);
+    const fr = chartFrame(h, yMax, [0, yMax / 2, yMax], (v) => f.n0(v) + "h"), ax = xAxis(days, f, fr, sel);
+    let s = "";
+    days.forEach((d, i) => {
+      const x = fr.left + ax.slot * (i + 0.5), long = rows[i].reduce((a, p) => (a && a.h >= p.h ? a : p), null);
+      for (const p of rows[i]) {
+        s += `<circle cx="${x}" cy="${fr.y(p.h)}" r="4.5" fill="${p.live ? "var(--card-background-color, #fff)" : C[p.k]}" stroke="${p.live ? C[p.k] : "var(--card-background-color, #fff)"}" stroke-width="${p.live ? 2.5 : 1.5}" data-cycle="${p.live ? "live" : p.k}"/>`;
+      }
+      if (long && days.length <= 15) s += `<text x="${x}" y="${fr.y(long.h) - 7}" class="val" text-anchor="middle">${esc(f.n1(long.h))}</text>`;
+      s += `<rect x="${fr.left + ax.slot * i}" y="${fr.top}" width="${ax.slot}" height="${fr.bottom - fr.top}" class="hit${sel === d.day ? " on" : ""}" data-day="${esc(d.day)}"/>`;
+    });
+    return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="img">${fr.s}${s}${ax.s}</svg>`;
+  }
+
+  function renderDuration(days, ps, t, f, ui, live) {
     const present = MODES.filter((k) => ps.mode_min[k] > 0);
+    const ring = live && days.some((d) => d.day === live.day) ? live : null;
     return `<div class="sect">${esc(t.duration_chart)}</div>`
       + barChart(days, MODES.map((k) => ({ key: k, color: C[k], get: (d) => (d.modes[k] ? d.modes[k].dur_min / 60 : 0) })),
-        { tick: (v) => f.n0(v) + "h", label: (v) => f.n1(v), avg: ps.days ? ps.minutes / 60 / ps.days : null }, f, ui.day)
+        { tick: (v) => f.n0(v) + "h", label: (v) => f.n1(v), avg: ps.days ? ps.minutes / 60 / ps.days : null, steps: [2, 4, 6, 12, 24] }, f, ui.day)
       + legend(present.map((k) => ({ c: C[k], l: t[k] })).concat([{ c: C.avg, l: t.avg }]))
+      + (ps.full ? `<div class="sect">${esc(t.cycle_chart)}</div>` + cycleDots(days, ring, f, ui.day)
+        + legend(present.map((k) => ({ c: C[k], l: t[k] })).concat(ring ? [{ c: "transparent", l: "◌ " + t.still }] : []))
+        + `<div class="note">${esc(t.cycle_help)}</div>` : "")
       + `<div class="tiles">` + tile(t.total, f.hours(ps.minutes)) + tile(t.avg_day, f.hours(ps.days ? ps.minutes / ps.days : null))
-      + tile(t.avg_run, f.dur(ps.avg_run)) + tile(t.longest, f.dur(ps.longest)) + `</div>`;
+      + avgTile(ps, t, f) + (ps.full ? tile(t.longest_cycle, f.dur(ps.full.longest)) : tile(t.longest, f.dur(ps.longest))) + `</div>`;
   }
 
   function renderEvents(days, ps, t, f, ui) {
@@ -1472,7 +1514,10 @@
     else if (tab === "overview") s += renderOverview(cycleDays, ps, m, t, f, ui);
     else if (tab === "quality") s += renderQuality(cycleDays, ps, t, f, ui);
     else if (tab === "cycles") s += renderCycles(cycleDays, ps, t, f, ui);
-    else if (tab === "duration") s += renderDuration(cycleDays, ps, t, f, ui);
+    else if (tab === "duration") {
+      const td = m.today, on = td && td.running && td.started_at && MODES.includes(td.mode);
+      s += renderDuration(cycleDays, ps, t, f, ui, on ? { mode: td.mode, day: localDay(td.started_at * 1000, m.timeZone), min: Math.max(0, (m.now / 1000 - td.started_at) / 60) } : null);
+    }
     else if (tab === "events") s += renderEvents(days, ps, t, f, ui);
     const selectedDay = showWin && shownDays.find((d) => d.day === ui.day);
     if (showWin && shownDays.length) {
@@ -1481,7 +1526,7 @@
     }
     if (config.show_help !== false) {
       const help = [t["h_" + tab]];
-      if (cycleDays.length && ((selectedDay && !selectedDay.eventsOnly) || ["overview", "cycles", "duration"].includes(tab))) help.push(t.run_segment_help);
+      if (cycleDays.length && ((selectedDay && !selectedDay.eventsOnly) || (!ps.full && ["overview", "cycles", "duration"].includes(tab)))) help.push(t.run_segment_help);
       if (help.some(Boolean)) s += `<div class="help">💡 ${esc(help.filter(Boolean).join(" "))}</div>`;
     }
     return s + `</div>`;

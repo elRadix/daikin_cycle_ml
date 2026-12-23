@@ -905,6 +905,8 @@ def _compute_daily_summary_recent(
             "quality_run_version": r.get("quality_run_version"),
             # #1574: the same day under the current scoring rule
             **{k: r[k] for k in ("quality_now", "quality_run_now") if r.get(k) is not None},
+            # #1574: whole runs that started that day, not cut at midnight
+            **({"run_mins": r["run_mins"]} if "run_mins" in r else {}),
             "buh": int(r.get("buh_count") or 0),
             "defrost": int(r.get("defrost_count") or 0),
         })

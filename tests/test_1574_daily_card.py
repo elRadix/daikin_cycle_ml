@@ -15,7 +15,7 @@ import pytest
 
 from custom_components.daikin_cycle_ml import sensor as sens
 from custom_components.daikin_cycle_ml.coordinator import _compute_daily_summary_recent
-from custom_components.daikin_cycle_ml.storage import quality_now
+from custom_components.daikin_cycle_ml.storage import quality_now, run_lengths
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
 from tests.test_daily_summary_native_card import _fixture, _run, _text
 
@@ -87,6 +87,16 @@ async def test_old_days_get_a_score_under_the_current_rule(tmp_path: Path) -> No
             for d in ("2026-12-18", "2026-12-21", "2026-12-22")] == [(2, 3, 1283.6), (1, 2, 1369.5), (1, 2, 1357.4)]
 
 
+async def test_whole_runs_on_the_day_they_started(tmp_path: Path) -> None:
+    await run_lengths.annotate(None, [])  # no days: no query
+    recent, _ = await _recent(tmp_path)
+    got = [m for d in reversed(recent["days"]) if d["mode"] == "heating" for m in d["run_mins"]]
+    assert got == [round((r["end_ts"] - r["start_ts"]) / 60, 1) for r in FIX["runs"] if r["mode"] == "heating" and not r["is_transient"]]
+    assert _row(recent, "2026-12-22")["run_mins"] == [1356.8] and _row(recent, "2026-12-22")["dur_max"] == 694.4
+    assert _row(recent, "2026-12-23")["run_mins"] == []                                    # that day's run is still going
+    assert all(len(d["run_mins"]) == d["cycles"] for d in recent["days"])
+
+
 async def test_a_carried_day_is_converted_too(tmp_path: Path) -> None:
     runs = [{**FIX["runs"][0], "start_ts": 1797300000.0, "end_ts": 1797500000.0, "duration_s": 200000,
              "dT_max": 4.0, "quality_score": 92, "defrost_used": 0, "defrost_s": 0}]
@@ -138,6 +148,8 @@ async def test_card_shows_the_line_todays_heating_and_the_green_share(tmp_path: 
         ref = case["entities"][eid]
         case["states"]["sensor.sun_share"] = {"state": "16.2", "attributes": solar}
         case["entities"]["sensor.sun_share"] = {**ref, "entity_id": "sensor.sun_share", "translation_key": "solar"}
+        cur = next(s for e, s in case["states"].items() if e.endswith("current_cycle") or e.endswith("huidige_cyclus"))
+        cur["state"], cur["attributes"]["started_at"] = "heating", FIX["open_start"]
         cases[name] = {**case, "now": "2026-12-23T14:40:00+01:00", "ui": {"day": "2026-12-23"}}
     if os.environ.get("DCML_CARD_CASES"):  # pragma: no cover - for a look at the real card
         Path(os.environ["DCML_CARD_CASES"]).write_text(json.dumps(cases))
@@ -151,6 +163,11 @@ async def test_card_shows_the_line_todays_heating_and_the_green_share(tmp_path: 
     cycles = _text(r["nl"]["html"]["cycles"])
     assert "1+2" in cycles and "2+1" in cycles and "Verwarming (loopt door)" in cycles and "Licht = loopt door" in cycles
     assert "0+2 × · 12 h 39" in cycles                # day details: today's heating
+    duration, text = r["nl"]["html"]["duration"], _text(r["nl"]["html"]["duration"])
+    # Prod 1's card said 13h at 12.5 and a longest "segment" of 11 h 47: that run took 22 h 50
+    assert "24h" in text and "12h" in text and "13h" not in text and "25h" not in text
+    assert "Duur per cyclus" in text and "Langste cyclus 22 h 50" in text and "Gem. cyclus 8 h 47" in text and "Loopt nog" in text
+    assert duration.count('data-cycle="heating"') == 10 and duration.count('data-cycle="dhw"') == 7 and duration.count('data-cycle="live"') == 1
     today = _text(r["nl"]["html"]["today"])
     assert "Cycli vandaag 1" in today and "Starts vandaag 5 teller van de warmtepomp" in today
     assert "Groen aandeel vandaag 12 % 1,3 van 10,3 kWh" in today

@@ -32,10 +32,10 @@ sources without adding them. Low quality alone cannot establish the cause.
 | Tab | Content |
 |---|---|
 | **Today** | Live run (mode, how long, since when, live score); today's cycles, starts, runtime, COP, green share, quality, backup-heater time and defrosts; one line against your savings baseline (#639: the last judged day, *yesterday −10.2 % (1.5 kWh less)*, "yesterday" by Home Assistant's calendar, and the month's figure or its status); **today's alerts** (tap one for its details; 3 shown, *Show all* for the rest) |
-| **Overview** | Period quality, cycles (and per day), runtime, average run segment, backup-heater minutes, defrosts; runtime per mode; best and worst day; trends |
+| **Overview** | Period quality, cycles (and per day), runtime, average cycle, backup-heater minutes, defrosts; runtime per mode; best and worst day; trends |
 | **Quality** | Quality per day with good / mid / low bands, the period average and an axis that fits the data; good / mid / low days |
-| **Cycles** | Cycles per day stacked per mode, with the average; total, per day, busiest day, average run segment |
-| **Duration** | Runtime per day stacked per mode, with the average; total, per day, average and longest run segments |
+| **Cycles** | Cycles per day stacked per mode, with the average; total, per day, busiest day, average cycle |
+| **Duration** | Runtime per day stacked per mode, with the average; the full length of every cycle, on the day it started (1.9.0); total, per day, average and longest cycle |
 | **Events** | Defrosts and backup-heater minutes per day; totals, defrosts per cycle, days with backup heater |
 
 *vs. the [Daily summary (tabbed)](../daily-summary-tabbed/README.md) YAML
@@ -209,7 +209,7 @@ Tap a bar, a point or the best / worst day to open that day:
 | Backup heater, defrosts | Minutes and events of the day |
 | Per mode | Cycles, runtime and quality of heating, hot water and cooling |
 
-A run that crosses midnight contributes one segment to each day it runs. The period tiles summarize those daily segments, not complete compressor runs.
+A run that crosses midnight contributes one segment to each day it runs. The period tiles are for whole cycles since 1.9.0; with an older integration they summarize the daily segments.
 
 Tap the day again or ✕ to close. Keyboard: Tab to a tab, the best / worst
 day or an alert, Enter to open.

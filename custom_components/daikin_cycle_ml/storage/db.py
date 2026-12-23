@@ -22,7 +22,7 @@ from ..engine.cycle_events import is_run_segment
 from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..engine.physics import COP_FLOOR
 from ..ml.features import VECTOR_LEN, extract_feature_vector
-from . import clock_days, quality_now
+from . import clock_days, quality_now, run_lengths
 from . import reports as report_dates
 from .cop_provenance import INDEPENDENT_HEAT
 
@@ -3806,7 +3806,8 @@ class CycleDB:
         return out
 
     async def async_quality_now(self, rows: list[dict[str, Any]], options: Mapping[str, Any]) -> None:
-        """#1574: add each older day's score under the current rule."""
+        """#1574: add each older day's score under the current rule, and full run lengths."""
+        await run_lengths.annotate(self, rows)
         await quality_now.annotate(self, rows, options)
 
     async def _carry_run_quality(self, conn: Any, rows: list[dict[str, Any]]) -> None:
