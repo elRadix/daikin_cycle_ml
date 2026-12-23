@@ -15,7 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.daikin_cycle_ml import native_pairing as np
 from custom_components.daikin_cycle_ml import native_self_check as check
 from custom_components.daikin_cycle_ml.native_fleet import SLOW, State
-from custom_components.daikin_cycle_ml.native_profiles import MILD, ROOM
+from custom_components.daikin_cycle_ml.native_profiles import GUARD, MILD, ROOM
 from custom_components.daikin_cycle_ml.native_routes import Route
 from tests.test_1086_fleet import make
 from tests.test_1086_live_provider import blueprint, call, pilot, real_reload  # noqa: F401
@@ -34,7 +34,9 @@ def test_only_reviewed_room_heating_without_a_gateway(hass):
                   replace(route, sensors=(s.flow,)), replace(route, sensors=("sensor.none",)),
                   replace(route, sensors=(s.bit, s.bit))):
         assert not check.confirms(adapter, wrong)
-    assert not check.confirms(NS(**{**vars(adapter), "name": MILD}), route)
+    assert check.confirms(NS(**{**vars(adapter), "name": MILD}), route)            # also stops heating since #1561
+    assert not check.confirms(NS(**{**vars(adapter), "name": MILD}), replace(route, role="quiet_mode"))
+    assert not check.confirms(NS(**{**vars(adapter), "name": GUARD}), route)
     assert not check.confirms(NS(**{**vars(adapter), "standalone": False}), route)
     for field in ({"sources": {ROOM: 1}, "pins": {}}, {"sources": {}, "pins": {ROOM: 1}}):
         assert not check.confirms(NS(**{**vars(adapter), "owner": NS(field=NS(**field))}), route)
@@ -86,10 +88,11 @@ async def test_heating_that_does_not_return_is_sent_again(hass, tmp_path):
     assert s.calls[1] == s.calls[2]
 
 
-@pytest.fixture
-async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
+@pytest.fixture(params=[ROOM, MILD])       # the mild-weather guard stops heating the same way (#1561)
+async def unit(hass, request, tmp_path, monkeypatch, freezer, hass_admin_user):
     """The registered integration with a reviewed Onecta connection and no gateway."""
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
+    name = request.param
     entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
     coordinator, user = entry.runtime_data, hass_admin_user.id
     mqtt = MockConfigEntry(domain="mqtt")
@@ -101,7 +104,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
                     "gw_climateControlMainZone_leavingWaterTemperature", "leaving_water_temperature", state="heat")
     coordinator._heat_loss = {"published": True}
     coordinator.indoor_temp_entity = "sensor.indoor"
-    coordinator.backtest = {"history_days": 15, "blueprints": {ROOM: {"days": 15}}}
+    coordinator.backtest = {"history_days": 15, "blueprints": {name: {"days": 15}}}
     # Fourteen stored days with a room that stayed too warm: no waiting time for an existing user.
     start = time.time() - 15 * 86400
     coordinator.observation_history = {"water_days": [], "hours": [
@@ -111,7 +114,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
                                                                    f"daikin_cycle_ml_{entry.entry_id}_cycle_state"))
     auto = dict(cycle.attributes["automation"], room_c=22, outdoor_c=12, running=True, run_min=90, defrost=False,
                 curve_learning=False, safe_to_adjust=True)
-    s = NS(entry=entry, runtime=runtime, auto=auto, climate=climate, bit=bit, coordinator=coordinator)
+    s = NS(name=name, entry=entry, runtime=runtime, auto=auto, climate=climate, bit=bit, coordinator=coordinator)
 
     async def scan(cloud=None, pump=None, tick=2):
         freezer.tick(tick)
@@ -125,7 +128,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
                                   dict(cycle.attributes, controls={}, automation=dict(auto)))
             runtime.schedule()
             await hass.async_block_till_done(wait_background_tasks=True)
-            outcome = runtime.status["functions"][ROOM]
+            outcome = runtime.status["functions"][name]
             if outcome not in ("cycle_changed", "installation_changed", "binding_changed"):  # a sensor update in between
                 break
         return outcome
@@ -139,16 +142,16 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     offered = await np.administer(hass, entry, user, {"action": "review", **pick})
     await np.administer(hass, entry, user, {"action": "confirm", **pick, "same_physical_pump": True,
                                             "review_token": offered["review_token"]})
-    await command("save_profile", **dict(edit(await command("read_profiles"), ROOM), mode="act"))
+    await command("save_profile", **dict(edit(await command("read_profiles"), name), mode="act"))
     # Without the administrator nothing is sent, however good the evidence.
     s.calls = async_mock_service(hass, "climate", "set_hvac_mode")
     assert await scan("heat", "on") == "awaiting_consent", runtime.function_reviews
-    review = runtime.function_reviews[ROOM]
+    review = runtime.function_reviews[name]
     assert (review["advise_days"], review["need_days"], review["progress"]["past"]) == (14, 3, 14)
     assert not s.calls
     view = await command("read_profiles")
-    row = view["profiles"][ROOM]
-    await command("authorize_function", feature=ROOM, scope=row["scope"], revision=view["revision"],
+    row = view["profiles"][name]
+    await command("authorize_function", feature=name, scope=row["scope"], revision=view["revision"],
                   ticket=row["function"]["ticket"])
     await scan()
     assert [c.data["hvac_mode"] for c in s.calls] == ["off"]
@@ -169,7 +172,7 @@ async def test_stop_confirm_and_return_without_a_gateway(hass, unit):
     await s.scan("heat", "on", tick=30)
     s.auto.update(outdoor_c=12, room_c=19)
     await s.scan("heat", "on")
-    assert len(s.calls) == 2 and not (await hass.async_add_executor_job(check._held, s.runtime.journal))
+    assert len(s.calls) == 2 and not (await hass.async_add_executor_job(check._held, s.runtime.journal, s.name))
 
 
 @blueprint.HASS
@@ -180,7 +183,7 @@ async def test_heating_returns_when_the_unit_is_silent(hass, unit):
     assert await s.scan("off", "off") == "holding"
     hass.states.async_set(s.bit, "unavailable")
     assert await s.scan(tick=600) != "holding" and len(s.calls) == 1
-    s.runtime.supervised[ROOM] = time.time() - check.LOST_S - 1
+    s.runtime.supervised[s.name] = time.time() - check.LOST_S - 1
     await s.scan()
     assert [c.data["hvac_mode"] for c in s.calls] == ["off", "heat"]
     note = f"dcm_native_{s.entry.entry_id}_heating_restored"
@@ -188,12 +191,12 @@ async def test_heating_returns_when_the_unit_is_silent(hass, unit):
     assert note in notes(hass)
     s.auto.update(room_c=19)
     # Already on: no second command. The first report of the unit closes the change.
-    s.runtime.supervised[ROOM] = 0
+    s.runtime.supervised[s.name] = 0
     await s.scan("heat")
     assert len(s.calls) == 2
     outcome = [await s.scan("heat", "on") for _ in range(2)]
     assert "confirmed" in outcome, outcome
-    assert not await hass.async_add_executor_job(check._held, s.runtime.journal)
+    assert not await hass.async_add_executor_job(check._held, s.runtime.journal, s.name)
 
 
 async def test_the_failsafe_leaves_everything_else_alone(hass, tmp_path):

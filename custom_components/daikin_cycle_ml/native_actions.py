@@ -61,6 +61,16 @@ class Change:
         return self.operation + ".turn_" + value, payload
 
 
+def stop_prefs(item: FeatureCopy) -> dict[str, Any]:
+    """The mild-weather guard stops heating under the same limits as Room start/stop (#1561)."""
+    p = dict(item.inputs)
+    if item.feature != MILD:
+        return p
+    return dict(setpoint=p["target_temp"], hysteresis=p["hysteresis"], only_above_turnover=True,
+                turnover_fallback=p["turnover_fallback"], min_on_minutes=p["min_hold_minutes"],
+                min_off_minutes=p["min_hold_minutes"], frost_guard=min(2, p["turnover_fallback"]))
+
+
 def _room_method(item: FeatureCopy, state: Conditions) -> str:
     """Only a connection the operator reviewed may use the bridge switch (#1535)."""
     return state.role if state.stop_only and item.instance.startswith("native.") else str(dict(item.inputs)["control_mode"])
@@ -113,6 +123,10 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
         return ()
     if name in (MILD, SCHEDULE):
         enabled = quiet_start(p, f, now) if "quiet_hours" in p else room_advice(f, (item,), now) == "turnover_risk"
+        if enabled and state.stop_only and domain == state.role:
+            if domain == "climate" and old == "heat":
+                return (Change(target, old, "off", "climate.set_hvac_mode", "hvac_mode"),)
+            return (Change(target, old, "off", domain),) if domain == "switch" and old == "on" else ()
         if (enabled and domain == "select"
                 and p["method"] in ("quiet_mode", "auto") and old == p["quiet_off_option"]
                 and p["quiet_on_option"] != old):
@@ -194,6 +208,10 @@ def supported(item: FeatureCopy, c: Conditions) -> bool:
     if item.feature in (MILD, SCHEDULE):
         if item.feature == SCHEDULE and (c.backend != "p1p2" or not c.split_hybrid):
             return False
+        if item.feature == MILD and c.stop_only and "quiet_hours" not in p:
+            return (not p["house_settings"] and not p["forecast_hold"] and c.role in ("climate", "switch")
+                    and p["method"] in ("auto", c.role) and target.startswith(c.role+".")
+                    and p["control_entity"] in ("", target))
         return (not p["house_settings"] and not p["forecast_hold"] and c.role == "quiet_mode"
                 and p["method"] in ("auto", "quiet_mode") and target.startswith("select.")
                 and p["control_entity"] in ("", target) and p["quiet_on_option"] != p["quiet_off_option"])

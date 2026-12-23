@@ -513,6 +513,11 @@ def saved_config(config: dict[str, Any], item: FeatureCopy, uid: str) -> str:
 async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...], instances: dict[str, Any],
                  request: dict[str, Any], *, archive: dict[str, Any] | None = None
                  ) -> tuple[dict[str, Any], tuple[FeatureCopy, ...]]:
+    from . import native_suitability
+
+    entry = journal.hass.config_entries.async_get_entry(journal.entry)
+    blocked = native_suitability.unsuitable(entry, cycle.attributes.get("controls")) if entry else {}
+    require(request.get("action") != "authorize_function" or request.get("feature") not in blocked, "unsupported_operation")
     found = sources(journal.hass, journal, cycle, items, instances)
     before = found.copy()
     if items:
@@ -528,7 +533,7 @@ async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...],
     require(sources(journal.hass, journal, cycle, items, instances) == before, "binding_changed")
     if archive is not None:
         archive.update(stored["profiles"])
-    return present(found, stored)
+    return native_suitability.apply(blocked, *present(found, stored))
 
 
 def score(journal: Journal, scope: str, now: float, observed: float, room: float,

@@ -34,9 +34,12 @@ from .native_journal import digest, encode
 from . import native_p1p2
 from .native_ownership import shared_device
 from .native_profiles import identity
+from .native_autoconnect import OFF
 from .native_provider import Blocked, require
 from .native_routes import Route, fresh, observe
-from .native_space import SPACE_BIT, is_reading, preferred
+from .native_space import SPACE_BIT, preferred
+from .native_space import is_reading
+from .native_unit import BOOST, answers, is_heating, space_answers
 
 COMMAND = f"{DOMAIN}/native_pairing"
 KEY = f"{DOMAIN}.native_pairing"
@@ -102,11 +105,16 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
         return siblings
     # A separate ESP Powerful DHW bit is evidence of boost, never tank
     # temperature, demand or power. A review must identify the same pump.
-    return [r.entity_id for r in preferred([
-        r for r in registry.entities.values()
-            if (is_reading(r) if operation == "space_heating"
-                else r.domain == "binary_sensor" and r.unique_id == _ESP_BITS[operation])
-            and r.device_id != scope[0] and installation_entity_identity(hass, r.entity_id, "mqtt")])]
+    # Without ESPAltherma the heat pump's own answer on the P1/P2 bus counts (#1561).
+    own = space_answers(hass, row) if operation == "space_heating" else answers(hass, BOOST, "Mode", row)
+    ids = {r.entity_id for r in own}
+    readings = [r for r in registry.entities.values()
+                if (is_reading(r) if operation == "space_heating"
+                    else r.domain == "binary_sensor" and r.unique_id == _ESP_BITS[operation])
+                and r.entity_id not in ids and not is_heating(r)
+                and r.device_id != scope[0]]
+    return [r.entity_id for r in preferred(readings) or own
+            if installation_entity_identity(hass, r.entity_id, "mqtt")]
 
 
 def feedback_for(hass: HomeAssistant, backend: str, operation: str, target: str) -> str:
@@ -408,8 +416,11 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
         require((request["backend"], request["operation"]) in _OPERATIONS, "unsupported_operation")
         if action in ("remove", "confirm") and key in saved:
             require(not await _in_use(entry), "route_in_use")
+        # DCM may connect by itself, but never what the user removed (#1561).
+        refused = set(data.get(OFF, {}).get(entry.entry_id, ()))
         if action == "remove":
             saved.pop(key, None)
+            refused.add(key)
         else:
             pick = {field: request[field] for field in ("backend", "operation", "target", "feedback")}
             route = _snapshot(hass, entry, pick, aged=True)
@@ -424,7 +435,9 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
                     "review_required")
             saved[key] = {**route, "status": "needs_commissioning"}
             saved[key].pop("diagnostic", None)
-        updated = {**data, entry.entry_id: saved}
+            refused.discard(key)
+        updated = {**data, entry.entry_id: saved,
+                   OFF: {**data.get(OFF, {}), entry.entry_id: sorted(refused)}}
         await review.store.async_save(updated)
         review.saved = updated
         # Another administrator may have removed or replaced the reviewed

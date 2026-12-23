@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.45.0] - Unreleased
+
+### Changed
+
+- Control tab: each function shows whether its last command was only sent or confirmed by the
+  heat pump, by whom and after how many seconds (#1561).
+- A function your model cannot use shows "Not available" and why (#1561).
+
 ## [2.44.0] - Unreleased
 
 ### Changed

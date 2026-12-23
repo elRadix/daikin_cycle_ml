@@ -28,10 +28,10 @@
     "route_changed": "Verbindung geändert. Prüfe sie erneut.",
     "route_waiting": "Warte auf geprüfte Messungen.",
     "route_bridge": "Messalter {age} s · Budgetalter {budget} s · Grenze {limit} s. {status} Prüfe das unabhängige Gateway separat.",
-    "route_onecta_heating_offset": "Onecta · Witterungsgeführte Hauptzone. DCM braucht eine separate Rückmeldung der Verschiebung in K von diesem Gerät. ESPAltherma-Schätzungen und Kopien zählen nicht. Ohne geprüfte Verbindung starten die 14 Tage nicht. Beratung bleibt verfügbar.",
+    "route_onecta_heating_offset": "Onecta · Witterungsgeführte Hauptzone. DCM braucht eine separate Rückmeldung der Verschiebung in K von diesem Gerät oder eine P1/P2-Brücke an derselben Wärmepumpe. ESPAltherma-Schätzungen und Kopien zählen nicht. Ohne geprüfte Verbindung starten die 14 Tage nicht. Beratung bleibt verfügbar.",
     "route_p1p2_heating_offset": "P1/P2 · Prüfe Heizversatz der Hauptzone und Brückenbudget. Kopplung auch vor neuen Messwerten möglich.",
-    "route_onecta_space_heating": "Onecta · Stoppt und startet die Heizung mit dem Thermostat der Hauptzone. ESPAltherma muss dies mit seiner eigenen Messung bestätigen. Warmwasser läuft weiter.",
-    "route_p1p2_space_heating": "P1/P2 · Stoppt und startet die Heizung mit dem Brückenschalter Altherma_On. Prüfe am Gerät, dass Warmwasser weiterläuft, wenn er aus ist. ESPAltherma muss die Änderung bestätigen.",
+    "route_onecta_space_heating": "Onecta · Stoppt und startet die Heizung mit dem Thermostat der Hauptzone. Die Wärmepumpe muss dies über ESPAltherma oder P1/P2 bestätigen. Warmwasser läuft weiter.",
+    "route_p1p2_space_heating": "P1/P2 · Stoppt und startet die Heizung mit dem Brückenschalter Altherma_On. Prüfe am Gerät, dass Warmwasser weiterläuft, wenn er aus ist. Die Wärmepumpe bestätigt die Änderung über ESPAltherma oder dieselbe Brücke.",
     "route_p1p2_hot_water_target": "P1/P2 · Prüfe den Warmwassersollwert, die unabhängige Rückmeldung und das Schreibbudget der Brücke.",
     "route_p1p2_hot_water_boost": "P1/P2 · Prüfe den Speicher, die unabhängige Boost-Anzeige und das Schreibbudget der Brücke.",
     "route_onecta_hot_water_schedule": "Onecta · Prüfe den Speicher und die unabhängige Rückmeldung zum Zeitplan. Eine Boost-Anzeige bestätigt den Zeitplan nicht.",
@@ -1082,7 +1082,7 @@
       },
       "controllers": {
         "title": "Haupt- und Ersatzregler",
-        "description": "**Heizung**\n{heating}\n\n**Heizung ein/aus**\n{room}\n\n**Warmwasser**\n{water}\n\nDCM nutzt den ersten Regler, der verbunden ist und einen guten Messwert liefert. Deine Auswahl hier startet keine Steuerung. {note}",
+        "description": "**Heizung**\n{heating}\n\n**Heizung ein/aus**\n{room}\n\n**Warmwasser**\n{water}\n\nDCM verbindet Regler selbst, wenn es nur eine Möglichkeit gibt, und nutzt den ersten, der verbunden ist und einen guten Messwert liefert. Deine Auswahl hier startet keine Steuerung. {note}",
         "menu_options": {
           "controllers_heating": "Heizung: Haupt- und Ersatzregler wählen",
           "controllers_room": "Heizung ein/aus: Haupt- und Ersatzregler wählen",

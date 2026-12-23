@@ -20,11 +20,12 @@ from .native_field import FieldProvider
 from .native_managed import Managed
 from .native_fleet import Evidence, Port, Services
 from .native_journal import encode
-from .native_profiles import GUARD, HOT, PRICE, ROOM, SUN
+from .native_profiles import GUARD, HOT, MILD, PRICE, ROOM, SUN
 from .native_coordination import coupled
 from .native_provider import Blocked, require
 from . import emhass_loop
 from .native_self_check import confirms, proof as self_proof
+from .native_unit import Follow
 from .native_routes import Route, bind, frame_for, observe, route_budget, window
 
 
@@ -80,6 +81,7 @@ class Live:
         self.answers: dict[str, tuple[str, float]] = {}
         self.routes: dict[str, Route] = {}
         self.notice_asks = NoticeIntents()
+        self.follow = Follow()
 
     def configure_notification_ask(self, enabled: bool) -> None:
         self.notice_asks.configure(enabled is True)
@@ -246,6 +248,9 @@ class Adapter:
         self.owner.routes[name] = route
         values, observed = observe(self.hass, route, now)
         slow = confirms(self, route)
+        witness = None
+        if slow and route.backend == "p1p2" and route.role == "offset":
+            witness = self.owner.follow.check(self.hass, name, route.sensors[0], float(values[0]), now)
         if slow:
             # Any report of the ESP32 renews the time. One scan keeps its first reading.
             seen = getattr(self, "seen", None)
@@ -299,7 +304,7 @@ class Adapter:
         c = Conditions(frame, route.backend, route.role, route.targets, values,
                        boost_limit_c=proof.boost_limit_c, day=getattr(coordinator, "day_plan", None) or {}, settled=proof.settled,
                        disinfection_clear=proof.disinfection_clear, split_hybrid=proof.split_hybrid,
-                       stop_only=name == ROOM and route.reviewed,
+                       stop_only=name in (ROOM, MILD) and route.reviewed,
                        curve_request=proof.curve_request, days_since_sync=int((now-proof.last_sync)/86400))
         require(supported(item, c) and (route.role != "target" or proof.ram_only), "unsupported_mapping")
         target = self.hass.states.get(route.targets[0])
@@ -332,7 +337,7 @@ class Adapter:
                         return_due=proof.release or cancelled, rollback=proof.rollback,
                         editor_revision=revision, cleanup_reason=reason,
                         meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
-                        meter_at=observed_device, slow=slow,
+                        meter_at=observed_device, slow=slow, witness=witness,
                         cleanup=proof.retire and self.editor is not None and not reason)
 
     def offer(self, key: str, change: Change, returning: bool) -> None:
