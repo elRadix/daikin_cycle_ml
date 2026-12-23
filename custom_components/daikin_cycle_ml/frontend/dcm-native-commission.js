@@ -178,6 +178,9 @@
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
       "These settings affect advice only. Equipment control and automations are unchanged.",
       "Settings saved", "Administrator access and a cycle sensor are required.", "Priority", "Settings verified", "Available for advice", "No native owner"],
+    pl: ["Zalecenia wbudowane", "Wyłączone", "Zalecenia", "Zapisz", "Cofnij ostatnią zmianę", "Odśwież",
+      "Te ustawienia wpływają tylko na zalecenia. Sterowanie urządzeniem i automatyzacje pozostają bez zmian.",
+      "Ustawienia zapisane", "Wymagany jest dostęp administratora i czujnik cyklu.", "Priorytet", "Ustawienia sprawdzone", "Dostępne dla zaleceń", "Brak kontroli DCM"],
     nl: ["Eigen advies", "Uit", "Advies", "Opslaan", "Laatste wijziging herstellen", "Vernieuwen",
       "Alleen het advies verandert. De bediening en automatiseringen blijven hetzelfde.",
       "Instellingen opgeslagen", "Beheerderstoegang en een cyclussensor zijn vereist.", "Prioriteit", "Instellingen gecontroleerd", "Beschikbaar voor advies", "Geen eigen bediening"],
@@ -206,6 +209,14 @@
       "Example based on the displayed target and saved margin; safeguards may narrow the effective limits.",
       "Room target unavailable", "Save settings", "Effective status", "Nothing to import.",
       "Configured margin preview", "Default", "Saved preference", "Fixed room target"],
+    pl: ["Korekta komfortu", "Zmienia temperaturę zasilania, a nie termostat pokojowy.", "Tryb zaleceń", "Komfort w pomieszczeniu",
+      "Ustawienia skopiowane ze starszej automatyzacji", "Zgodnie z termostatem pokojowym", "Stała temperatura", "Obecna temperatura zadana",
+      "Margines komfortu (strefa nieczułości)", "W tym zakresie korekta nie jest potrzebna.", "Zaawansowane",
+      "Korekta wody, granice temperatury i czas oczekiwania", "Minimalna korekta wody", "Maksymalna korekta wody",
+      "Minimalna temperatura zasilania", "Maksymalna temperatura zasilania", "Odstęp między zmianami",
+      "Przykład na podstawie wyświetlanej temperatury zadanej i zapisanego marginesu; zabezpieczenia mogą zawęzić rzeczywiste granice.",
+      "Temperatura zadana niedostępna", "Zapisz ustawienia", "Rzeczywisty stan", "Nie ma nic do zaimportowania.",
+      "Podgląd ustawionego marginesu", "Domyślnie", "Zapisane ustawienie", "Stała temperatura pokojowa"],
     nl: ["Comfortcorrectie", "Past het aanvoerwater bij, niet je kamerthermostaat.", "Adviesmodus", "Kamercomfort",
       "Instellingen overgenomen uit je oude automatisering", "Volg kamerthermostaat", "Vast setpunt", "Huidig kamerdoel",
       "Comfortmarge (deadband)", "Binnen deze marge is bijsturen niet nodig.", "Geavanceerd",
@@ -242,6 +253,7 @@
   // The same names as the Control tab (tests/test_1576_planner_check.py).
   const names = {
     en: ["Room start / stop", "Mild-weather guard", "Smart hot water", "Solar boost", "Efficient Heating Timing", "Learning-phase guard", "Heating-curve sync", "Quiet Hours"],
+    pl: ["Start / stop według pomieszczenia", "Ochrona przy łagodnej pogodzie", "Inteligentna CWU", "Doładowanie słoneczne", "Ogrzewanie w najlepszym czasie", "Ochrona etapu uczenia", "Synchronizacja krzywej grzewczej", "Godziny ciszy"],
     nl: ["Kamerregeling", "Bewaking bij zacht weer", "Slim warm water", "Zonneboost", "Slim verwarmen op het juiste uur", "Bewaking leerfase", "Stooklijn synchroniseren", "Stille uren"],
     fr: ["Démarrage / arrêt sur la température ambiante", "Protection par temps doux", "Eau chaude intelligente", "Boost solaire", "Chauffer au bon moment", "Protection de l’apprentissage", "Synchronisation de la courbe de chauffe", "Heures silencieuses"],
     it: ["Avvio / arresto su temperatura ambiente", "Protezione per clima mite", "Acqua calda intelligente", "Boost solare", "Riscaldamento al momento giusto", "Protezione fase di apprendimento", "Sincronizzazione curva climatica", "Ore silenziose"],
@@ -256,6 +268,9 @@
     en: ["Room target", "Switching margin", "Outdoor threshold", "Minimum hold", "Hot-water strategy", "Extra boost",
       "Maximum room temperature", "Water correction for solar", "Minimum battery charge", "Peak demand limit", "Grid import tolerance",
       "Room temperature boost", "Cold outdoor point", "Mild outdoor point", "Water target at cold point", "Water target at mild point"],
+    pl: ["Temperatura zadana", "Margines przełączania", "Próg temperatury zewnętrznej", "Minimalny czas utrzymania", "Strategia CWU", "Dodatkowe dogrzewanie",
+      "Maksymalna temperatura w pomieszczeniu", "Korekta wody przy nadwyżce słonecznej", "Minimalny poziom naładowania baterii", "Limit szczytowego poboru", "Dopuszczalny pobór z sieci",
+      "Podniesienie temperatury pokojowej", "Zimny punkt zewnętrzny", "Łagodny punkt zewnętrzny", "Temperatura wody w punkcie zimnym", "Temperatura wody w punkcie łagodnym"],
     nl: ["Kamerdoel", "Schakelmarge", "Buitentemperatuurgrens", "Minimale wachttijd", "Warmwaterstrategie", "Extra opwarming",
       "Maximale kamertemperatuur", "Watercorrectie bij zon", "Minimale batterijlading", "Pieklimiet", "Toegelaten netafname",
       "Extra kamertemperatuur", "Koud buitenpunt", "Zacht buitenpunt", "Waterdoel bij koud buitenpunt", "Waterdoel bij zacht buitenpunt"],
@@ -271,6 +286,7 @@
   };
   const permissions = {
     en: ["Ask", "Automatic", "Equipment permissions are managed separately in Control."],
+    pl: ["Pytaj", "Automatycznie", "Uprawnienia do sterowania urządzeniem ustawisz osobno na karcie Sterowanie."],
     nl: ["Vragen", "Automatisch", "Toestemming voor bediening stel je apart in onder Regeling."],
     fr: ["Demander", "Automatique", "L’autorisation de commande se règle séparément dans Pilotage."],
     it: ["Chiedi", "Automatico", "I permessi di controllo si gestiscono separatamente in Controllo."],
@@ -301,6 +317,10 @@
       fresh:"Refreshed at {t}", kept:"Refreshed at {t}. Your changes are not saved yet.", failed:"Not saved. Your changes are still here.",
       unread:"Could not refresh. Try again.", refused:"Not changed.", conflict:"These settings changed elsewhere. Tap Refresh; your changes stay.",
       offline:"Connection lost. Your changes stay here.", online:"Connected again", device:"Device and connection", more:"More info", now:"Now", chosen:"Chosen"},
+    pl: {back:"Wróć do sterowania", leave:"Wyjść bez zapisywania zmian?", dirty:"Jeszcze nie zapisano", saving:"Zapisywanie…", busy:"Sprawdzanie…",
+      fresh:"Odświeżono o {t}", kept:"Odświeżono o {t}. Twoje zmiany nie są jeszcze zapisane.", failed:"Nie zapisano. Twoje zmiany są nadal tutaj.",
+      unread:"Nie udało się odświeżyć. Spróbuj ponownie.", refused:"Bez zmian.", conflict:"Te ustawienia zmieniono w innym miejscu. Wybierz Odśwież; Twoje zmiany pozostaną.",
+      offline:"Utracono połączenie. Twoje zmiany pozostają tutaj.", online:"Ponownie połączono", device:"Urządzenie i połączenie", more:"Więcej informacji", now:"Teraz", chosen:"Wybrane"},
     nl: {back:"Terug naar Regeling", leave:"Teruggaan zonder je wijzigingen op te slaan?", dirty:"Nog niet opgeslagen", saving:"Opslaan…", busy:"Controleren…",
       fresh:"Vernieuwd om {t}", kept:"Vernieuwd om {t}. Je wijzigingen zijn nog niet opgeslagen.", failed:"Niet opgeslagen. Je wijzigingen staan er nog.",
       unread:"Vernieuwen is niet gelukt. Probeer opnieuw.", refused:"Niet gewijzigd.", conflict:"Deze instellingen zijn elders gewijzigd. Tik op Vernieuwen; je wijzigingen blijven staan.",
@@ -384,6 +404,7 @@
       // Nothing is sent without Approve; the exact service call stays under Details.
       const table = {
         en: ["Proposed change", "Approve", "Decline", "Back to the original value", "Now", "New", "Answer before", "More info", "On", "Off"],
+        pl: ["Proponowana zmiana", "Zatwierdź", "Odrzuć", "Powrót do pierwotnej wartości", "Teraz", "Nowe", "Odpowiedz przed", "Więcej informacji", "Włączone", "Wyłączone"],
         nl: ["Voorgestelde ingreep", "Goedkeuren", "Weigeren", "Terug naar de oorspronkelijke waarde", "Nu", "Nieuw", "Antwoord vóór", "Meer info", "Aan", "Uit"],
         fr: ["Changement proposé", "Approuver", "Refuser", "Retour à la valeur d’origine", "Actuel", "Nouveau", "Répondre avant", "Plus d’infos", "Marche", "Arrêt"],
         it: ["Modifica proposta", "Approva", "Rifiuta", "Ritorno al valore originale", "Ora", "Nuovo", "Rispondi entro", "Altre informazioni", "Acceso", "Spento"]
@@ -414,6 +435,7 @@
       if (!this.contains(box)) return;
       const notices = ({
         en: ["Request expired. Review the current proposal.", "Answer not confirmed. Check the current status.", "Refresh"],
+        pl: ["Prośba wygasła. Sprawdź aktualną propozycję.", "Nie potwierdzono odpowiedzi. Sprawdź aktualny stan.", "Odśwież"],
         nl: ["Aanvraag verlopen. Bekijk het huidige voorstel.", "Antwoord niet bevestigd. Controleer de huidige status.", "Vernieuwen"],
         fr: ["Demande expirée. Vérifiez la proposition actuelle.", "Réponse non confirmée. Vérifiez l’état actuel.", "Actualiser"],
         it: ["Richiesta scaduta. Verifica la proposta attuale.", "Risposta non confermata. Verifica lo stato attuale.", "Aggiorna"]
@@ -634,7 +656,8 @@
         add(status, "strong", (row.mode === row.effective ? "" : this.say.chosen + ": " + modeName(row.mode) + " · ")
           + this.say.now + ": " + modeName(row.effective));
         const origin = add(card, "small", row.source === "imported" ? text[4] : row.eligibility === "verified_settings" ? text[24] : text[23]);
-        const devices = {en:["Device","No device selected"],nl:["Apparaat","Geen apparaat geselecteerd"],
+        const devices = {en:["Device","No device selected"],
+        pl:["Urządzenie","Nie wybrano urządzenia"],nl:["Apparaat","Geen apparaat geselecteerd"],
           fr:["Appareil","Aucun appareil sélectionné"],it:["Dispositivo","Nessun dispositivo selezionato"],
           de:["Gerät","Kein Gerät ausgewählt"]};
         const [deviceLabel,missingDevice] = devices[language] || devices.en;
@@ -796,6 +819,7 @@
         if (canRequest) {
           const note = {
             en: "Use a fixed room target. Choose Ask to approve the adjustment and return separately, or Automatic. Confirm separately in Control after 14 days of advice and verified device feedback.",
+            pl: "Ustaw stałą temperaturę pokojową. Wybierz Pytaj, aby osobno zatwierdzać korektę i powrót, albo Automatycznie. Po 14 dniach zaleceń i sprawdzeniu odpowiedzi urządzenia potwierdź to osobno na karcie Sterowanie.",
             nl: "Kies een vast kamerdoel. Kies Vragen om de wijziging en het herstel apart goed te keuren, of kies Automatisch. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
             fr: "Choisissez une consigne fixe. Choisissez Demander pour approuver séparément le réglage et le retour, ou Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
             it: "Scegli una temperatura fissa. Scegli Chiedi per approvare separatamente la modifica e il ripristino, oppure Automatico. Conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
@@ -804,6 +828,7 @@
           };
           const guide = {
             en: ["Save Ask or Automatic, then refresh to review the paired device and authorize this function. Ask shows each change for your approval.", "Pause new adjustments during learning. Two fresh clear readings allow them to resume."],
+            pl: ["Zapisz tryb Pytaj lub Automatycznie, a potem odśwież, aby sprawdzić połączone urządzenie i zezwolić na tę funkcję. W trybie Pytaj zatwierdzasz każdą zmianę.", "Wstrzymuje nowe zmiany podczas uczenia. Wznowienie następuje po dwóch nowych, jednoznacznych odczytach."],
             nl: ["Sla Vragen of Automatisch op en vernieuw. Controleer het gekoppelde toestel en geef deze functie toestemming. Bij Vragen keurt u elke ingreep zelf goed.", "Pauzeer nieuwe ingrepen tijdens het leren. Na twee actuele metingen zonder leerfase mag de regeling hervatten."],
             fr: ["Enregistrez Demander ou Automatique et actualisez. Vérifiez l’appareil et autorisez cette fonction. Avec Demander, vous approuvez chaque changement.", "Suspendre les réglages pendant l’apprentissage. Deux relevés hors apprentissage autorisent la reprise."],
             it: ["Salva Chiedi o Automatico e aggiorna. Verifica il dispositivo e autorizza la funzione. Con Chiedi approvi ogni modifica.", "Pausa durante l’apprendimento. Due letture recenti fuori dalla fase di apprendimento consentono la ripresa."]
@@ -833,9 +858,11 @@
           wrappers[k] = label;
           if (schedule && (["method","power_normal","power_cutoff"].includes(k)
             || (["forecast_hold","house_settings"].includes(k) && !row.values[k]))) label.style.display = "none";
-          const quiet = {en:"Quiet hours",nl:"Stille uren",fr:"Heures silencieuses",it:"Ore silenziose",
+          const quiet = {en:"Quiet hours",
+          pl:"Godziny ciszy",nl:"Stille uren",fr:"Heures silencieuses",it:"Ore silenziose",
           de:"Ruhezeiten"};
-          const orderLabel = {en:"Adapter priority",nl:"Adaptervolgorde",fr:"Priorité des adaptateurs",
+          const orderLabel = {en:"Adapter priority",
+          pl:"Kolejność połączeń",nl:"Adaptervolgorde",fr:"Priorité des adaptateurs",
             it:"Priorità degli adattatori",de:"Adapterreihenfolge"};
           const fieldName = k === "backend_order" ? orderLabel[language] || orderLabel.en : k === "quiet_hours" ? (quiet[language] || quiet.en) + (schedule ? " · HH:MM-HH:MM" : " · 22:00-06:00 / off") : !isTrim && k === "follow_room_setpoint" ? text[5] : trimLabels[k] || window.DcmNativeWords?.field(language, k) || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k, language);
           const title = add(label, "span", fieldName + (unit ? " (" + unit + ")" : ""));
@@ -849,6 +876,7 @@
           }
           const timing = {
             en: "Learned timing · move Onecta block later",
+            pl: "Wyuczona pora · przesunięcie bloku Onecta na później",
             nl: "Aangeleerd tijdstip · Onecta later starten",
             fr: "Horaire appris · décaler la plage Onecta",
             it: "Orario appreso · posticipa il ciclo Onecta",
@@ -856,6 +884,7 @@
           };
           const learned = {
             en: "Learned · temporary target up or down",
+            pl: "Wyuczone · tymczasowe podniesienie lub obniżenie temperatury",
             nl: "Aangeleerd · tijdelijk hoger of lager",
             fr: "Apprentissage · hausse ou baisse temporaire",
             it: "Appreso · aumento o riduzione temporanea",
@@ -956,6 +985,7 @@
         if (!isTrim && (row.mode === "act" || row.mode === "ask") && row.source === "native") {
           const actions = {
             en: ["Authorize automatic control", "Stop automatic control", "Stopping · waiting for verified return", "Advice days", "Refresh to check readiness", "Target", "Feedback"],
+            pl: ["Zezwól na sterowanie automatyczne", "Zatrzymaj sterowanie automatyczne", "Zatrzymywanie · oczekiwanie na potwierdzony powrót", "Dni zaleceń", "Odśwież, aby sprawdzić gotowość", "Wartość docelowa", "Potwierdzenie"],
             nl: ["Automatische regeling toestaan", "Automatische regeling stoppen", "Stop aangevraagd · wacht op bevestigd herstel", "Adviesdagen", "Vernieuw om de controles te bekijken", "Doel", "Terugmelding"],
             fr: ["Autoriser le contrôle automatique", "Arrêter le contrôle automatique", "Arrêt demandé · retour à confirmer", "Jours de conseil", "Actualisez pour vérifier", "Cible", "Retour"],
             it: ["Autorizza il controllo automatico", "Ferma il controllo automatico", "Arresto richiesto · attesa del ripristino", "Giorni di consiglio", "Aggiorna per verificare", "Destinazione", "Riscontro"]
@@ -972,6 +1002,7 @@
           }
           const help = {
             en: ["Device report age at refresh", "Reported write budget", "Check the device and the sensor that confirms it, then wait for two new readings.", "Check feedback, return budget and the original value before restoring locally.", "Fixed price · efficiency only", "Use a fresh forecast, measured COP and a plan within your comfort limits."],
+            pl: ["Wiek odczytu z urządzenia przy odświeżeniu", "Zgłoszony limit zapisów", "Sprawdź urządzenie i czujnik, który je potwierdza, a następnie poczekaj na dwa nowe odczyty.", "Przed ręcznym przywróceniem sprawdź odczyt, limit zapisów na powrót i pierwotną wartość.", "Stała cena · liczy się tylko sprawność", "Potrzebne są aktualna prognoza, zmierzony COP i plan mieszczący się w granicach komfortu."],
             nl: ["Leeftijd toestelmeting bij vernieuwen", "Gemeld schrijfbudget", "Controleer het toestel en de onafhankelijke sensor. Wacht daarna op twee nieuwe metingen.", "Controleer de terugmelding, het herstelbudget en de oorspronkelijke waarde vóór lokaal herstel.", "Vast tarief · alleen efficiëntie", "Gebruik een actuele voorspelling, gemeten COP en een plan binnen je comfortgrenzen."],
             fr: ["Âge du relevé à l’actualisation", "Budget d’écriture signalé", "Vérifiez l’appareil et le capteur indépendant. Attendez ensuite deux nouveaux relevés.", "Vérifiez le retour, le budget et la valeur initiale avant la remise en état locale.", "Tarif fixe · efficacité uniquement", "Vérifiez les prévisions, le COP mesuré et les limites de confort."],
             it: ["Età della misura all’aggiornamento", "Scritture disponibili segnalate", "Verifica dispositivo e sensore indipendente. Poi attendi due nuove letture.", "Prima del ripristino locale verifica il riscontro, il budget e il valore iniziale.", "Tariffa fissa · solo efficienza", "Verifica previsioni aggiornate, COP misurato e limiti di comfort."]
@@ -982,6 +1013,7 @@
           const adapters = {p1p2:"P1/P2 MQTT", espaltherma_v2:"ESPAltherma v2", onecta:"Onecta", ha:"Home Assistant"};
           const routeWords = {
             en:["Preferred adapter", "Selected adapter", "Automatic", "Operation", "Route candidates (not authorization)", "Ready for review"],
+            pl:["Preferowane połączenie", "Wybrane połączenie", "Automatycznie", "Działanie", "Możliwe połączenia (bez zezwolenia)", "Gotowe do sprawdzenia"],
             nl:["Voorkeursadapter", "Geselecteerde adapter", "Automatisch", "Bewerking", "Mogelijke routes (geen toestemming)", "Klaar voor controle"],
             fr:["Adaptateur préféré", "Adaptateur sélectionné", "Automatique", "Opération", "Routes possibles (sans autorisation)", "Prêt pour vérification"],
             it:["Adattatore preferito", "Adattatore selezionato", "Automatico", "Operazione", "Percorsi possibili (senza autorizzazione)", "Pronto per verifica"],
@@ -1011,6 +1043,7 @@
           if (Number.isInteger(info.advise_days)) add(review,"small",a[3]+" · "+info.advise_days+"/"+info.need_days);
           const states = {
             en: ["Review and confirm this function", "Waiting for independent device reports", "Check readiness and advice history", "Another controller owns this target", "Monitoring", "Learning in progress", "Verify the target and feedback sensor", "A change waits for your answer", "Change declined"],
+            pl: ["Sprawdź i potwierdź tę funkcję", "Oczekiwanie na niezależne odczyty z urządzenia", "Sprawdź gotowość i historię zaleceń", "Tą wartością steruje inny kontroler", "Monitorowanie", "Trwa uczenie", "Sprawdź sterowaną wartość i czujnik potwierdzający", "Zmiana czeka na Twoją odpowiedź", "Zmiana odrzucona"],
             nl: ["Controleer en bevestig deze functie", "Wacht op onafhankelijke toestelmetingen", "Controleer de voorwaarden en adviesdagen", "Een andere regeling gebruikt dit doel", "Actief toezicht", "Leerfase bezig", "Controleer het doel en de terugmeldsensor", "Een ingreep wacht op je antwoord", "Ingreep geweigerd"],
             fr: ["Vérifiez et confirmez cette fonction", "Relevés indépendants attendus", "Vérifiez les conditions et les jours de conseil", "Une autre commande utilise cette cible", "Surveillance", "Apprentissage en cours", "Vérifiez la cible et le capteur", "Un changement attend votre réponse", "Changement refusé"],
             it: ["Verifica e conferma la funzione", "In attesa di misure indipendenti", "Controlla i requisiti e i giorni di consiglio", "Un altro controllo usa questa destinazione", "Monitoraggio", "Apprendimento in corso", "Controlla la destinazione e il sensore", "Una modifica attende la tua risposta", "Modifica rifiutata"]

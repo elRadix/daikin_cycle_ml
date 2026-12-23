@@ -105,7 +105,7 @@ def _shown(lang: str, **live) -> dict:
 @pytest.fixture(scope="module")
 def cards() -> dict:
     cases = {}
-    for lang in ("en", "nl", "fr", "it", "de"):
+    for lang in ("en", "nl", "fr", "it", "de", "pl"):
         cases[lang] = _set(_shown(lang), "current_cycle", "dhw")
         cases[f"{lang}_heat"] = _set(_shown(lang), "current_cycle", "heating")
     cases["short"] = _set(_shown("en"), "building_peak_load", "16.0", design_temp_c=-7.0)
@@ -113,7 +113,7 @@ def cards() -> dict:
     return _run(cases)
 
 
-@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "de"])
+@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "de", "pl"])
 def test_a_hot_water_run_is_not_compared_with_the_house(cards, lang):
     card, words = cards["cases"][lang], cards["i18n"][lang]
     text = _text(card["html"])

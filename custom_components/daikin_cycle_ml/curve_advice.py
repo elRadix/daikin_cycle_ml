@@ -39,6 +39,9 @@ TEXT = {
     "en": ("Heating curve advice", "Set the heating curve to {lo} °C at {la} °C outside and {hi} °C at {ha} °C outside "
            "(field settings [1-00]..[1-03]){now}. Worked out from {d} days of your house. Advice only: nothing was changed.",
            ", now {clo} / {chi} °C"),
+    "pl": ("Zalecenie dla krzywej grzewczej", "Ustaw krzywą grzewczą na {lo} °C przy {la} °C na zewnątrz i {hi} °C przy {ha} °C na zewnątrz "
+           "(ustawienia instalatora [1-00]..[1-03]){now}. Obliczono z {d} dni pracy w Twoim domu. Tylko zalecenie: niczego nie zmieniono.",
+           ", teraz {clo} / {chi} °C"),
     "nl": ("Advies stooklijn", "Zet de stooklijn op {lo} °C bij {la} °C buiten en {hi} °C bij {ha} °C buiten "
            "(veldinstellingen [1-00]..[1-03]){now}. Berekend uit {d} dagen van je huis. Alleen advies: er is niets veranderd.",
            ", nu {clo} / {chi} °C"),

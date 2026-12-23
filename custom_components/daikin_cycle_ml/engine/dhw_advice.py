@@ -40,6 +40,11 @@ TEXT = {
            " about €{eur} a month",
            " Your {sp} °C setpoint may run short: raise it to {need} °C.",
            " The {reheat} reheat comes {h} h before the {time} draw on {day}: move it closer."),
+    "pl": ("Zasobnik o temperaturze {need} °C pokryje zużycie ciepłej wody (najtrudniejszy dzień: {day} {time}).",
+           " Ustawienie {sp} °C kosztuje około {kwh} kWh tygodniowo przez straty postojowe i niższy COP{eur}.",
+           " około €{eur} miesięcznie",
+           " Przy ustawieniu {sp} °C może zabraknąć ciepłej wody: podnieś je do {need} °C.",
+           " Dogrzewanie o {reheat} odbywa się {h} godz. przed poborem o {time} ({day}): zbliż te pory."),
     "nl": ("Een boiler van {need} °C dekt je warm water (de zwaarste dag: {day} {time}).",
            " Je setpoint van {sp} °C kost ongeveer {kwh} kWh per week aan stilstandsverlies en lagere COP{eur}.",
            " ongeveer €{eur} per maand",
@@ -63,6 +68,7 @@ TEXT = {
 }
 DAYS = {
     "en": WEEKDAYS,
+    "pl": ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"),
     "nl": ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
     "fr": ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
     "it": ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"),
@@ -297,6 +303,7 @@ def text(res: Mapping[str, Any], lang: str) -> str | None:
     if res.get("reason") == "insufficient_capacity":
         messages = {
             "en": "Expected demand needs {need:g} °C, above the learned heat-pump maximum of {cap:g} °C.",
+            "pl": "Spodziewane zapotrzebowanie wymaga {need:g} °C, powyżej wyuczonego maksimum pompy ciepła {cap:g} °C.",
             "nl": "Verwacht verbruik vraagt {need:g} °C, boven het geleerde warmtepompmaximum van {cap:g} °C.",
             "fr": "La demande prévue nécessite {need:g} °C, au-dessus du maximum appris de {cap:g} °C.",
             "it": "La domanda prevista richiede {need:g} °C, oltre il massimo appreso di {cap:g} °C.",

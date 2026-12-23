@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.13] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
 ## [1.9.12] - Unreleased
 
 ### Changed

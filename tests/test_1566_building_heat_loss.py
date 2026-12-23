@@ -29,7 +29,7 @@ from tests.test_495_heat_loss import _house
 from tests.test_508_period_reports_coordinator import _coord, _mk_db
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "heat_loss_days_1566.json").read_text())
-LANGS = ("en", "nl", "fr", "it", "de")
+LANGS = ("en", "nl", "fr", "it", "de", "pl")
 
 
 def _fit(rows):
@@ -292,7 +292,7 @@ def test_a_hot_water_run_is_not_compressor_off():
 def test_the_card_says_hot_water():
     cases = {}
     for lang in LANGS:
-        cases[lang] = card._card_case(lang if lang in card.OBJ else "en")
+        cases[lang] = card._card_case(lang)
         cases[lang]["lang"] = lang
         balance = next(e for e, v in cases[lang]["entities"].items() if v["translation_key"] == "building_heat_balance")
         cases[lang]["states"][balance]["attributes"]["mode"] = "hot_water"

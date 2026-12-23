@@ -889,10 +889,11 @@ def _state_label(state: str, step_c: int, lang: str) -> str:
         STOOKLIJN_STATE_LABEL_FR,
         STOOKLIJN_STATE_LABEL_IT,
         STOOKLIJN_STATE_LABEL_NL,
+        STOOKLIJN_STATE_LABEL_PL,
     )
     tbl = {
         'nl': STOOKLIJN_STATE_LABEL_NL, 'fr': STOOKLIJN_STATE_LABEL_FR, 'it': STOOKLIJN_STATE_LABEL_IT,
-        'de': STOOKLIJN_STATE_LABEL_DE,
+        'de': STOOKLIJN_STATE_LABEL_DE, 'pl': STOOKLIJN_STATE_LABEL_PL,
     }.get(lang, STOOKLIJN_STATE_LABEL_EN)
     tmpl = tbl.get(state) or state
     try:

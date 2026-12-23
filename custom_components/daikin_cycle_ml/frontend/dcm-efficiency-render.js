@@ -8,7 +8,8 @@
 
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const TABS = ["live", "today", "eff", "curve", "advice", "control"];
-  const SETTINGS = { en: "Settings and diagnostics", nl: "Instellingen en diagnose",
+  const SETTINGS = { en: "Settings and diagnostics",
+  pl: "Ustawienia i diagnostyka", nl: "Instellingen en diagnose",
     fr: "Réglages et diagnostic", it: "Impostazioni e diagnostica" ,
     de: "Einstellungen und Diagnose" };
   const GEAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 4v7m0 4v5m7-16v2m0 4v10m7-16v11m0 4v1M3 11h4m3-5h4m3 9h4"/></svg>';

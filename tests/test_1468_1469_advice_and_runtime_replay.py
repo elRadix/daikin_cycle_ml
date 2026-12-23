@@ -164,7 +164,7 @@ def test_card_says_why_advice_is_not_scored():
     state, _log, end = _replay()
     score = adv.score(state, end, 7)           # the install: every window withdrawn
     score.update(advice=1, unscorable=1, unscorable_reasons={"fixed_tariff": 1})   # plus one that ran its course
-    payload = {"files": [str(FRONT / f) for f in ORDER], "langs": ["en", "nl", "fr", "it", "de"], "score": score}
+    payload = {"files": [str(FRONT / f) for f in ORDER], "langs": ["en", "nl", "fr", "it", "de", "pl"], "score": score}
     proc = subprocess.run(["node", "-e", SCORE_NODE], input=json.dumps(payload), capture_output=True, text=True,
                           timeout=60, check=False)
     assert proc.returncode == 0, proc.stderr

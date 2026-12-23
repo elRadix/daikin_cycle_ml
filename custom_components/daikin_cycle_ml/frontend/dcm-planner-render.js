@@ -223,6 +223,8 @@
   const nativeCopy = {
     en: ["DCM off", "DCM asks first", "DCM automatic", "Control status unavailable", "Recommendations are not commands.",
       "View who is in control", "Native status", "Commissioning guide"],
+    pl: ["DCM wyłączone", "DCM najpierw pyta", "DCM automatycznie", "Stan sterowania niedostępny", "Zalecenia nie są poleceniami.",
+      "Zobacz, kto steruje", "Stan sterowania wbudowanego", "Instrukcja uruchamiania"],
     nl: ["DCM uit", "DCM vraagt eerst", "DCM automatisch", "Regelstatus niet beschikbaar", "Adviezen zijn geen opdrachten.",
       "Bekijk wie regelt", "Native status", "Gids voor inbedrijfstelling"],
     fr: ["DCM désactivé", "DCM demande", "DCM automatique", "État du pilotage indisponible", "Les conseils ne sont pas des commandes.",
@@ -236,7 +238,8 @@
   function nativePresentation(m) {
     const words = nativeCopy[m.lang] || nativeCopy.en, state = P.control?.nativeStatus(m);
     const mode = P.control?.overallMode?.(state) || state?.mode || "unknown";
-    const advice = ({en:"Native Advise", nl:"Native advies", fr:"Conseil natif", it:"Consiglio integrato",
+    const advice = ({en:"Native Advise",
+    pl:"Zalecenia wbudowane", nl:"Native advies", fr:"Conseil natif", it:"Consiglio integrato",
     de:"Integrierte Empfehlung"})[m.lang] || "Native Advise";
     return { mode, label: mode === "advise" ? advice : words[["off", "ask", "act", "unknown"].indexOf(mode)], advice: words[4],
       owner: words[5], heading: words[6], guide: words[7] };
@@ -291,6 +294,10 @@
         "The bridge compares planned pump power with available meter readings. A plan alone cannot confirm a change.",
         "Fresh power request. Check Control for permission and device confirmation.",
         "No current power request to Comfort Trim."],
+    pl:["Tylko eksport. Czujnik diagnostyczny udostępnia dane lokalnie. Nie połączono planu EMHASS.",
+        "Mostek porównuje planowaną moc pompy z dostępnymi odczytami licznika. Sam plan nie potwierdza zmiany.",
+        "Nowe żądanie mocy. Zgodę i potwierdzenie z urządzenia sprawdzisz na karcie Sterowanie.",
+        "Brak aktualnego żądania mocy dla korekty komfortu."],
     nl:["Alleen export. De diagnosesensor levert lokale gegevens. Er is geen EMHASS-plan gekoppeld.",
         "De verbinding vergelijkt het geplande vermogen met beschikbare metingen. Een plan alleen bevestigt geen wijziging.",
         "Actueel vermogensverzoek. Controleer bij Regeling de toestemming en bevestiging door het toestel.",
@@ -318,6 +325,7 @@
 
   const emhassStreamCopy = {
     en: ["Home Assistant disconnected", "Live EMHASS data is hidden. Any comparison shown is from the last update."],
+    pl: ["Home Assistant rozłączony", "Bieżące dane EMHASS są ukryte. Widoczne porównanie pochodzi z ostatniej aktualizacji."],
     nl: ["Verbinding met Home Assistant verbroken", "Live EMHASS-gegevens zijn verborgen. Een getoonde vergelijking komt uit de laatste update."],
     fr: ["Home Assistant déconnecté", "Les données EMHASS en direct sont masquées. La comparaison affichée provient de la dernière mise à jour."],
     it: ["Home Assistant disconnesso", "I dati EMHASS in tempo reale sono nascosti. I confronti mostrati risalgono all’ultimo aggiornamento."],
@@ -459,7 +467,8 @@
       const info = inputFreshness(m) + (m.heatingSchedule
         ? `<div class="note" data-heating-schedule>${esc(m.heatingSchedule)}</div>` : "");
       if (info) {
-        const labels = { en: "Sources and schedule", nl: "Bronnen en schema",
+        const labels = { en: "Sources and schedule",
+        pl: "Źródła i harmonogram", nl: "Bronnen en schema",
           fr: "Sources et programme", it: "Fonti e programma" ,
           de: "Quellen und Zeitplan" };
         h += `<details class="tlx planner-context" data-planner-context${m.plannerContextOpen ? " open" : ""}>`

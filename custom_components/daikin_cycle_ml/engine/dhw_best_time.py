@@ -28,12 +28,14 @@ MIN_GAIN_SOLAR = 0.3        # kWh more own solar at no extra cost
 SAME_COST = 0.02            # starts this close in price are chosen on solar power
 TEXTS = {
     "en": "Move the {reheat} hot-water reheat to {start}: {solar} of {kwh} kWh from your own solar panels (at {reheat}: {solar_r}), COP {cop}{money}.",
+    "pl": "Przesuń dogrzewanie CWU z {reheat} na {start}: {solar} z {kwh} kWh z własnych paneli słonecznych (o {reheat}: {solar_r}), COP {cop}{money}.",
     "nl": "De warmwateropwarming van {reheat} verplaatsen naar {start}: {solar} van {kwh} kWh uit je eigen zonnepanelen (om {reheat}: {solar_r}), COP {cop}{money}.",
     "fr": "Déplacer la chauffe de l'eau chaude de {reheat} à {start} : {solar} des {kwh} kWh viennent de vos panneaux solaires (à {reheat} : {solar_r}), COP {cop}{money}.",
     "it": "Spostare il riscaldamento dell'acqua calda delle {reheat} alle {start}: {solar} dei {kwh} kWh dai tuoi pannelli solari (alle {reheat}: {solar_r}), COP {cop}{money}.",
     "de": "Das Warmwasser-Aufheizen von {reheat} auf {start} verschieben: {solar} von {kwh} kWh aus der eigenen Solaranlage (um {reheat}: {solar_r}), COP {cop}{money}.",
 }
-MONEY = {"en": ", {cost} cheaper", "nl": ", {cost} goedkoper", "fr": ", {cost} de moins", "it": ", {cost} in meno",
+MONEY = {"en": ", {cost} cheaper",
+"pl": ", o {cost} taniej", "nl": ", {cost} goedkoper", "fr": ", {cost} de moins", "it": ", {cost} in meno",
          "de": ", {cost} günstiger"}
 
 

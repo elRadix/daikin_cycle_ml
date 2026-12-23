@@ -58,6 +58,25 @@ _CATALOG = {
         "The command has not yet been confirmed by the heat pump.|Approval does not confirm execution.|"
         "Open Planner & Control in Home Assistant.|Not available",
     ),
+    "pl": (
+        "Zalecenie|Prośba o zgodę|Sterowanie automatyczne|Sterowanie zatrzymane|Planner|Przywracanie",
+        "Nowe zalecenie|Zaktualizowano|Odrzucono|Wygasło|Zaproponowano|Zaplanowano|Zmieniono termin|Odłożono|Anulowano|Niezaplanowane|"
+        "Czeka na Twoją odpowiedź|Zatwierdzono|Odmówiono|Zastąpiono nowszą propozycją|Już obsłużono|Brak zgody|"
+        "Nie wykonano|W kolejce|Wysłano polecenie|Oczekuje na potwierdzenie|Potwierdzono|Wynik niepewny|Przejęcie ręczne|"
+        "Zatrzymano|Zaplanowano powrót|Oczekuje na potwierdzenie powrotu|Potwierdzono pierwotną wartość|Powrót niepotwierdzony|"
+        "Nie dostarczono|Kanał niedostępny|Stan niedostępny",
+        "Korekta komfortu|Inteligentna CWU|Doładowanie słoneczne|Ogrzewanie w najlepszym czasie|Sterowanie pokojowe|Ochrona przy łagodnej pogodzie|"
+        "Ochrona etapu uczenia|Synchronizacja krzywej grzewczej|Dogrzewanie CWU|Grzanie na zapas|Korzystanie z zapasu ciepła|Harmonogram Daikin|Godziny ciszy",
+        "Pierwszeństwo ma CWU|Pierwszeństwo ma nadwyżka słoneczna|Ktoś inny przejął sterowanie|Brakuje przyszłych cen|"
+        "Pomiary nie są już aktualne|Przekroczono by granice komfortu|Tę samą wartość zmienia inny kontroler|"
+        "Brakuje prognozy pogody|Zmieniły się warunki planowania|To urządzenie lub połączenie nie obsługuje tej zmiany|"
+        "Pierwszeństwo ma istniejący harmonogram ogrzewania|Brak niezależnego potwierdzenia z pompy ciepła",
+        "Zalecenie DCM|Istniejący harmonogram Daikin|Zatwierdzone działanie DCM",
+        "Pompa ciepła|Tryb|Stan|Funkcja|Powód|Obecna wartość|Proponowana wartość|Potwierdzona wartość|Przedział czasu|"
+        "Poprzedni start|Odpowiedz do|Źródło|Włączone|Wyłączone|Nie wysłano polecenia.|Sprawdź pompę ciepła, zanim spróbujesz ponownie.|"
+        "Pompa ciepła jeszcze nie potwierdziła polecenia.|Zgoda nie potwierdza wykonania.|"
+        "Otwórz Planner i sterowanie w Home Assistant.|Niedostępne",
+    ),
     "nl": (
         "Advies|Goedkeuringsvraag|Automatische regeling|Regeling gestopt|Planning|Herstel",
         "Nieuw advies|Bijgewerkt|Genegeerd|Verlopen|Voorgesteld|Ingepland|Verplaatst|Uitgesteld|Geannuleerd|"
@@ -172,6 +191,7 @@ _EXTRA_REASON_CODES = ("proposal_changed", "route_changed", "protected", "write_
                        "room_cold", "room_warm", "review_boost", "review_price_window", "review_solar_window", "learning")
 _EXTRA_REASONS = {
     "en": "The proposed change is no longer the same|The authorized device or route changed|A safety check withheld the action|Not enough capacity for both the change and its return|Required planner data is missing|The room is below its comfort range|The room is above its comfort range|A hot-water opportunity is available|Check the expected price window|Check the expected solar window|DCM first checks this advice against your measurements",
+    "pl": "Proponowana zmiana nie jest już taka sama|Zmieniło się dozwolone urządzenie lub połączenie|Działanie wstrzymała kontrola bezpieczeństwa|Za mało dostępnych zapisów na zmianę i jej cofnięcie|Brakuje wymaganych danych planera|W pomieszczeniu jest chłodniej niż zakres komfortu|W pomieszczeniu jest cieplej niż zakres komfortu|Jest dobra okazja do podgrzania CWU|Sprawdź oczekiwane okno cenowe|Sprawdź oczekiwane okno słoneczne|DCM najpierw sprawdza to zalecenie na podstawie Twoich pomiarów",
     "nl": "Het voorstel is gewijzigd|Het bevoegde apparaat of de regelroute is gewijzigd|Een veiligheidscontrole heeft de actie geblokkeerd|Onvoldoende schrijfreserve voor de wijziging én het terugzetten|Vereiste planningsgegevens ontbreken|De kamer zit onder het comfortbereik|De kamer zit boven het comfortbereik|Er is een geschikt moment voor warm water|Bekijk het verwachte tariefvenster|Bekijk het verwachte zonnevenster|DCM toetst dit advies eerst aan je metingen",
     "fr": "La proposition a changé|L’appareil ou la route autorisée a changé|Un contrôle de sécurité a bloqué l’action|Réserve insuffisante pour la modification et le retour|Données de planification nécessaires manquantes|La pièce est sous la plage de confort|La pièce est au-dessus de la plage de confort|Un créneau est disponible pour l’eau chaude|Vérifiez la période tarifaire prévue|Vérifiez le créneau solaire prévu|DCM vérifie d’abord ce conseil avec vos mesures",
     "it": "La proposta è cambiata|Il dispositivo o il percorso autorizzato è cambiato|Un controllo di sicurezza ha bloccato l’azione|Riserva insufficiente per modifica e ripristino|Mancano dati necessari alla pianificazione|La stanza è sotto la fascia di comfort|La stanza è sopra la fascia di comfort|Fascia disponibile per l’acqua calda|Controlla la fascia tariffaria prevista|Controlla la fascia solare prevista|DCM verifica prima questo consiglio con le tue misure",

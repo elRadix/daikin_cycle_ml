@@ -30,7 +30,7 @@ from tests.test_native_cards_responsive import _playwright
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 SETUP = str(FRONT / "dcm-setup.js")
-LANGS = ["en", "nl", "fr", "it", "de"]
+LANGS = ["en", "nl", "fr", "it", "de", "pl"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-setup-shots"
 CARD_JS = {"daily_summary": "daikin-daily-summary-card.js", "efficiency": "daikin-efficiency-card.js",
            "performance": "daikin-performance-card.js", "reports": "daikin-reports-card.js", "building": "daikin-building-card.js",
@@ -181,7 +181,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
 const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const b = await chromium.launch(); const out = {};
-  for (const [name, w, dark, lang, setupFirst] of [['phone', 390, false, 'en', true], ['desktop', 900, true, 'nl', false]]) {
+  for (const [name, w, dark, lang, setupFirst] of [['phone', 390, false, 'en', true], ['desktop', 900, true, 'nl', false], ['polish', 390, false, 'pl', true]]) {
     const p = await b.newPage({ viewport: { width: w, height: 1400 }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light' });
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     const css = dark ? ':root{--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--secondary-background-color:#282828;--divider-color:#3a3a3a}body{background:#111}'
@@ -240,12 +240,12 @@ async def test_setup_tab_in_chromium(hass):
     SHOTS.mkdir(exist_ok=True)
     entry = await _setup(hass)
     resp = {}
-    for lang in ("en", "nl"):
+    for lang in ("en", "nl", "pl"):
         resp[lang] = await hass.services.async_call(DOMAIN, "get_card_setup", {"card": "building", "language": lang},
                                                     blocking=True, return_response=True)
     assert await hass.config_entries.async_unload(entry.entry_id)
     data = {"files": [str(FRONT / f) for f in bc.FILES], "setup": SETUP, "resp": resp, "shots": str(SHOTS),
-            "cases": {"en": bc._card_case("en"), "nl": bc._card_case("nl")}}
+            "cases": {lang: bc._card_case(lang) for lang in resp}}
     proc = subprocess.run(["node", "-e", BROWSER], capture_output=True, text=True, timeout=180, check=False,
                           input=json.dumps(data))
     assert proc.returncode == 0, proc.stderr
@@ -262,6 +262,7 @@ async def test_setup_tab_in_chromium(hass):
         assert put["service"] == "set_card_settings" and put["service_data"] == {
             "card": "building", "settings": {"indoor_temp_sensor": "sensor.living_room"}, "entry_id": entry.entry_id}
         assert r["status"]
+    assert "Konfiguracja" in out["polish"]["panel"]
     assert (SHOTS / "phone-setup.png").exists() and (SHOTS / "desktop-setup.png").exists()
 
 

@@ -301,8 +301,8 @@ def test_card_texts():
         "idle": "native_ready", "learning_paused": "native_ready", "recovery": "native_ready",
         "sending": "native_wait", "waiting_readback": "native_wait", "returning": "native_wait",
         "holding": "native", "confirmed": "native"}
-    assert len(set(out["texts"])) == 5
-    assert len(set(out["alerts"])) == 5 and out["other"] == "Something new"
+    assert len(set(out["texts"])) == 6
+    assert len(set(out["alerts"])) == 6 and out["other"] == "Something new"
     assert out["pct"]["outdoor_mean"] == [2.5, None] and out["pct"]["buh_share_pct"] == [-2.7, None]
     assert out["pct"]["el_kwh"] == [-10, -10]
     assert out["note"] == out["open"]

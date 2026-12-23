@@ -101,7 +101,8 @@ async def test_messages_logbook_and_provisional_draws(hass: HomeAssistant, monke
             "nl": ("Verwarming uitgeschakeld", "Bevestigd door ESPAltherma na 60 s", "Voorlopig", "Toon alles (8)", "Automatische acties"),
             "fr": ("Chauffage arrêté", "Confirmé par ESPAltherma après 60 s", "Provisoire", "Tout afficher (8)", "Actions automatiques"),
             "it": ("Riscaldamento spento", "Confermato da ESPAltherma dopo 60 s", "Provvisorio", "Mostra tutto (8)", "Azioni automatiche"),
-            "de": ("Heizung ausgeschaltet", "Bestätigt von ESPAltherma nach 60 s", "Vorläufig", "Alle anzeigen (8)", "Automatische Aktionen")}
+            "de": ("Heizung ausgeschaltet", "Bestätigt von ESPAltherma nach 60 s", "Vorläufig", "Alle anzeigen (8)", "Automatische Aktionen"),
+            "pl": ("Wyłączono ogrzewanie pomieszczeń", "Potwierdzone przez ESPAltherma po 60 s", "Wstępnie", "Pokaż wszystkie (8)", "Działania automatyczne")}
     for lang, got in out.items():
         off, by, provisional, every, kind = said[lang]
         assert got["errors"] == [] and got["fits"], (lang, got)

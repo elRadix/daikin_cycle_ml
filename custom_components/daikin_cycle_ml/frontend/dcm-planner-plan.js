@@ -4,6 +4,7 @@
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const TEXT = {
     en: ["Plan today", "Plan tomorrow", "Today", "Tomorrow", "Hourly weather unavailable", "Outdoor temperature", "PV forecast", "Electricity price", "Heating", "Hot water", "Actions and schedule", "Time", "Action", "Why", "Status", "Next proposal", "Lowest rate", "Expected PV peak", "Forecast", "Measured", "Rain chance", "No action or schedule available", "Earlier proposal", "Daikin schedule", "Proposal", "Forecast source", "Now", "Weather outlook unavailable", "More planning details", "Awaiting approval"],
+    pl: ["Plan na dziś", "Plan na jutro", "Dzisiaj", "Jutro", "Godzinowa prognoza pogody niedostępna", "Temperatura zewnętrzna", "Prognoza PV", "Cena prądu", "Ogrzewanie", "Ciepła woda", "Działania i harmonogram", "Godzina", "Działanie", "Dlaczego", "Stan", "Następna propozycja", "Najniższa cena", "Spodziewany szczyt PV", "Prognoza", "Zmierzone", "Szansa na deszcz", "Brak działań lub harmonogramu", "Wcześniejsza propozycja", "Harmonogram Daikin", "Propozycja", "Źródło prognozy", "Teraz", "Prognoza pogody niedostępna", "Więcej szczegółów planowania", "Oczekuje na zgodę"],
     nl: ["Planning vandaag", "Planning morgen", "Vandaag", "Morgen", "Geen uurdata", "Buitentemperatuur", "PV verwacht", "Stroomprijs", "Verwarming", "Warm water", "Acties en schema", "Tijd", "Actie", "Waarom", "Status", "Volgend voorstel", "Laagste tarief", "Zonnepiek verwacht", "Verwacht", "Gemeten", "Regenkans", "Geen acties of schema beschikbaar", "Eerder voorstel", "Daikin-schema", "Voorstel", "Weerbron", "Nu", "Geen dagverwachting beschikbaar", "Meer planningsdetails", "Toestemming nodig"],
     fr: ["Plan du jour", "Plan de demain", "Aujourd’hui", "Demain", "Prévisions horaires indisponibles", "Température extérieure", "PV prévu", "Prix de l’électricité", "Chauffage", "Eau chaude", "Actions et programme", "Heure", "Action", "Pourquoi", "Statut", "Prochaine proposition", "Tarif le plus bas", "Pic PV prévu", "Prévision", "Mesuré", "Risque de pluie", "Aucune action ni programmation disponible", "Proposition antérieure", "Programme Daikin", "Proposition", "Source météo", "Maintenant", "Prévision quotidienne indisponible", "Autres détails de planification", "En attente d’autorisation"],
     it: ["Piano di oggi", "Piano di domani", "Oggi", "Domani", "Previsioni orarie non disponibili", "Temperatura esterna", "FV previsto", "Prezzo dell’elettricità", "Riscaldamento", "Acqua calda", "Azioni e programma", "Ora", "Azione", "Motivo", "Stato", "Prossima proposta", "Tariffa più bassa", "Picco FV previsto", "Previsione", "Misurato", "Probabilità di pioggia", "Nessuna azione o programmazione disponibile", "Proposta precedente", "Programma Daikin", "Proposta", "Fonte meteo", "Ora", "Previsione giornaliera non disponibile", "Altri dettagli del piano", "In attesa di autorizzazione"],
@@ -12,6 +13,7 @@
   const MM = ["sunny", "clear-night", "partlycloudy", "cloudy", "rainy", "pouring", "snowy", "fog", "windy", "lightning", "hail", "exceptional", "lightning-rainy", "snowy-rainy", "windy-variant"];
   const CONDITION = {
     en: ["Sunny", "Clear", "Partly cloudy", "Cloudy", "Rain", "Heavy rain", "Snow", "Fog", "Windy", "Thunder", "Hail", "Severe weather", "Thunder and rain", "Snow and rain", "Windy and cloudy"],
+    pl: ["Słonecznie", "Bezchmurnie", "Częściowe zachmurzenie", "Pochmurno", "Deszcz", "Ulewny deszcz", "Śnieg", "Mgła", "Wietrznie", "Burza", "Grad", "Groźna pogoda", "Burza z deszczem", "Śnieg z deszczem", "Wietrznie i pochmurno"],
     nl: ["Zonnig", "Helder", "Halfbewolkt", "Bewolkt", "Regen", "Zware regen", "Sneeuw", "Mist", "Wind", "Onweer", "Hagel", "Extreem weer", "Onweer en regen", "Sneeuw en regen", "Wind en bewolking"],
     fr: ["Ensoleillé", "Dégagé", "Partiellement nuageux", "Nuageux", "Pluie", "Forte pluie", "Neige", "Brouillard", "Vent", "Orage", "Grêle", "Temps violent", "Orage et pluie", "Neige et pluie", "Vent et nuages"],
     it: ["Soleggiato", "Sereno", "Parzialmente nuvoloso", "Nuvoloso", "Pioggia", "Pioggia intensa", "Neve", "Nebbia", "Ventoso", "Temporale", "Grandine", "Meteo estremo", "Temporale e pioggia", "Neve e pioggia", "Vento e nuvole"],
@@ -28,6 +30,7 @@
   const value = (m, key) => (COPY[m.lang] || COPY.en)[key];
   const ROLLING_COPY = {
     en: ["Fixed rate", "Published prices", "Current rate", "Future prices unavailable", "Some hours are missing", "Prices through", "Heating estimate through", "Heating estimate unavailable: no price for the first hour.", "Heating estimate unavailable: not enough verified data for the coming hours."],
+    pl: ["Stała cena", "Opublikowane ceny", "Obecna cena", "Przyszłe ceny niedostępne", "Brakuje niektórych godzin", "Ceny do", "Szacunek ogrzewania do", "Szacunek ogrzewania niedostępny: brak ceny dla pierwszej godziny.", "Szacunek ogrzewania niedostępny: za mało zweryfikowanych danych na najbliższe godziny."],
     nl: ["Vast tarief", "Gepubliceerde prijzen", "Huidig tarief", "Toekomstige prijzen niet beschikbaar", "Niet alle uren zijn beschikbaar", "Prijzen tot", "Verwarmingsraming tot", "Geen verwarmingsraming: er is geen prijs voor het eerste uur.", "Geen verwarmingsraming: onvoldoende betrouwbare gegevens voor de komende uren."],
     fr: ["Tarif fixe", "Prix publiés", "Tarif actuel", "Prix futurs indisponibles", "Il manque des heures", "Prix jusqu’à", "Estimation du chauffage jusqu’à", "Estimation du chauffage indisponible : pas de prix pour la première heure.", "Estimation du chauffage indisponible : données fiables insuffisantes pour les prochaines heures."],
     it: ["Tariffa fissa", "Prezzi pubblicati", "Tariffa attuale", "Prezzi futuri non disponibili", "Mancano alcune ore", "Prezzi fino alle", "Stima del riscaldamento fino alle", "Stima del riscaldamento non disponibile: manca il prezzo della prima ora.", "Stima del riscaldamento non disponibile: mancano dati affidabili per le prossime ore."],
@@ -35,6 +38,7 @@
   };
   const PARTIAL_COPY = {
     en: "No hourly estimate for the partial interval",
+    pl: "Brak szacunku dla niepełnej godziny",
     nl: "Geen uurraming voor het onvolledige uur",
     fr: "Pas d’estimation horaire pour l’intervalle partiel",
     it: "Nessuna stima oraria per l’intervallo parziale",
@@ -391,6 +395,7 @@
     const label = (i) => E(value(m, i));
     const names = ({
       en:["Estimates for remaining slots","Heating cost","Electricity for heating","Electricity for hot water","Comfort band","heat"],
+      pl:["Szacunki dla pozostałych przedziałów","Koszt ogrzewania","Prąd na ogrzewanie","Prąd na ciepłą wodę","Zakres komfortu","ciepło"],
       nl:["Raming resterende uren","Verwarmingskosten","Stroom voor verwarming","Stroom voor warm water","Comfortbereik","warmte"],
       fr:["Estimations des heures restantes","Coût du chauffage","Électricité pour le chauffage","Électricité pour l’eau chaude","Plage de confort","de chaleur"],
       it:["Stime per le ore rimanenti","Costo riscaldamento","Elettricità per il riscaldamento","Elettricità per l’acqua calda","Intervallo comfort","di calore"]
@@ -442,7 +447,8 @@
       for (const r of active) details.push(r.kind === "scheduled" ? value(m, "schedule") : r.kind === "ask" ? value(m, "ask") + ": " + r.action : m.T.td.kind[r.kind]);
       const risk = m.defrostOutlook.find(row => row?.ts === selected.ts)?.cycle_fraction;
       if (Number.isFinite(risk) && risk >= 0 && risk <= 1) {
-        const labelRisk = {en:"Comparable cycles with defrost",nl:"Vergelijkbare cycli met ontdooiing",
+        const labelRisk = {en:"Comparable cycles with defrost",
+        pl:"Porównywalne cykle z odszranianiem",nl:"Vergelijkbare cycli met ontdooiing",
           fr:"Cycles comparables avec dégivrage",it:"Cicli simili con sbrinamento",
           de:"Ähnliche Takte mit Abtauung"};
         details.push((labelRisk[m.lang] || labelRisk.en) + " · " + fmt(risk*100,0,m) + "%");

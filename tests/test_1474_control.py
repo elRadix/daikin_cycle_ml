@@ -22,7 +22,7 @@ def test_blocked_messages_are_localized_and_distinct(monkeypatch):
     monkeypatch.setattr(card, "TABS", ("control",))
     reasons = ("unverified_source", "unsupported_preferences", "explicit_mode_and_target", "unknown_code")
     starts = {"en": "Check the source", "nl": "Controleer de bron", "fr": "Vérifiez la source",
-              "it": "Verifica la fonte", "de": "Prüfe die Quelle"}
+              "it": "Verifica la fonte", "de": "Prüfe die Quelle", "pl": "Sprawdź źródło"}
     cases = {lang + r: blocked_case(r, lang) for lang in card.LANGS for r in reasons}
     screens = card._node(cases)["cases"]
     for lang in card.LANGS:

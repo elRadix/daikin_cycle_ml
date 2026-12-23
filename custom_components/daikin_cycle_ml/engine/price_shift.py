@@ -32,6 +32,8 @@ AROUND_S = 12 * H            # the day around an advised window, for its score
 TEXTS = {
     "en": {"preheat": "Pre-heat {start}–{end}: heat costs less now (price ÷ COP), {save} saved today.",
            "coast": "Coast {start}–{end}: dear hours, the house lives on the stored heat."},
+    "pl": {"preheat": "Grzanie na zapas {start}–{end}: ciepło kosztuje teraz mniej (cena ÷ COP), oszczędność dzisiaj {save}.",
+           "coast": "Korzystanie z zapasu ciepła {start}–{end}: drogie godziny, dom używa zmagazynowanego ciepła."},
     "nl": {"preheat": "Voorstoken {start}–{end}: warmte is nu goedkoper (prijs ÷ COP), {save} bespaard vandaag.",
            "coast": "Uitrollen {start}–{end}: dure uren, het huis teert op de opgeslagen warmte."},
     "fr": {"preheat": "Préchauffe {start}–{end} : la chaleur coûte moins maintenant (prix ÷ COP), {save} économisés aujourd'hui.",
@@ -45,6 +47,8 @@ TEXTS = {
 EFFICIENCY_TEXTS = {
     "en": {"preheat": "Pre-heat {start}–{end}: the model sees a better time to heat based on efficiency or available solar.",
            "coast": "Coast {start}–{end}: the model expects stored heat to cover this window."},
+    "pl": {"preheat": "Grzanie na zapas {start}–{end}: model widzi lepszą porę ogrzewania dzięki sprawności lub energii słonecznej.",
+           "coast": "Korzystanie z zapasu ciepła {start}–{end}: według modelu zmagazynowane ciepło wystarczy na ten okres."},
     "nl": {"preheat": "Voorstoken {start}–{end}: volgens het model is dit een beter moment door rendement of beschikbare zonnestroom.",
            "coast": "Uitrollen {start}–{end}: volgens het model volstaat de opgeslagen warmte."},
     "fr": {"preheat": "Préchauffe {start}–{end} : le modèle prévoit un meilleur créneau grâce au rendement ou au solaire disponible.",

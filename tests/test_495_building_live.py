@@ -21,7 +21,7 @@ from tests.test_495_building_card import FILES, FRONT, _card_case
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
-LANGS = ("en", "nl", "fr", "it", "de")
+LANGS = ("en", "nl", "fr", "it", "de", "pl")
 KEYS = ["hp", "sup", "ret", "floor", "rad", "fc", "room", "walls", "out", "pv"]
 
 

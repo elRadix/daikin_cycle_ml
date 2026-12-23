@@ -42,7 +42,7 @@ FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js",
          "dcm-planner-today.js", "dcm-planner-views.js", "dcm-planner-settings.js", "dcm-planner-control.js",
          "dcm-planner-tour.js", "dcm-planner-plan.js", "dcm-planner-besttime.js", "daikin-planner-card.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-planner-shots"
-LANGS = ("en", "nl", "fr", "it", "de")
+LANGS = ("en", "nl", "fr", "it", "de", "pl")
 TABS = ["today", "plan", "water", "savings", "advice", "control"]   # #672: "actions" is now "plan" (legacy YAML still maps)
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")

@@ -23,7 +23,7 @@ from tests.test_1461_p1p2_review import site
 from tests.test_1463_route_fallback import review
 from tests.test_1474_options import options
 
-LANGUAGES = ["en", "nl", "fr", "it", "de"]
+LANGUAGES = ["en", "nl", "fr", "it", "de", "pl"]
 
 
 async def orders(hass, entry):

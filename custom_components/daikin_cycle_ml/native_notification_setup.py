@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er, selector
 
 OFF_LABELS = {
     "en": ["Advice", "Ask", "Automatic", "Off / Stop", "Planner"],
+    "pl": ["Zalecenie", "Pytaj", "Automatycznie", "Wyłącz / Zatrzymaj", "Planner"],
     "nl": ["Advies", "Vragen", "Automatisch", "Uit / Stop", "Planner"],
     "fr": ["Conseil", "Demander", "Automatique", "Arrêt", "Planification"],
     "it": ["Consiglio", "Chiedi", "Automatico", "Spento / Stop", "Pianificazione"],

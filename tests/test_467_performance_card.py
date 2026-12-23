@@ -100,7 +100,7 @@ FIXTURE_NOW = 1795093200          # the fixture's now (2026-11-19 14:00 +01:00)
 
 
 def _cases() -> dict:
-    c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr", "it", "de")}
+    c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr", "it", "de", "pl")}
     for lang in ("en", "nl", "fr", "it"):
         live_case = lambda: _with_profile(_case(lang))  # noqa: E731
         c[f"thermal_unavailable_{lang}"] = _set(
@@ -212,7 +212,7 @@ def test_suffixes_match_the_other_native_card(out):
 
 def test_texts_complete_in_every_language(out):
     en = out["i18n"]["en"]
-    for lang in ("nl", "fr", "it", "de"):
+    for lang in ("nl", "fr", "it", "de", "pl"):
         assert set(out["i18n"][lang]) == set(en), lang
         assert set(out["i18n"][lang]["src"]) == set(en["src"])
         for k, v in en.items():
@@ -703,5 +703,5 @@ def test_live_verdict_precedence_with_overlapping_signals():
 
 def test_conditions_explain_reference_in_all_locales(out):
     headings = {out["cases"][lang]["html"].split("data-perf-why><summary>")[1].split("</summary>")[0]
-                for lang in ("en", "nl", "fr", "it", "de")}
-    assert len(headings) == 5 and all(headings)
+                for lang in ("en", "nl", "fr", "it", "de", "pl")}
+    assert len(headings) == 6 and all(headings)

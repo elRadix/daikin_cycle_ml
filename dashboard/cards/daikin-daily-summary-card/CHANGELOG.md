@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.3] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
 ## [1.9.2] - Unreleased
 
 ### Fixed

@@ -1,5 +1,11 @@
 # Changelog · Performance card (native)
 
+## [1.11.1] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
 ## [1.11.0] - Unreleased
 
 ### Added

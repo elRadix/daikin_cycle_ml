@@ -38,6 +38,8 @@ HOT_WORDS = ("comfort", "on", "heating", "powerful", "boost")
 TEXTS = {
     "en": "Your {time} hot-water reheat runs at a COP of about {cop}; {best} would give {best_cop} "
           "(-{kwh} kWh per day, about {year} kWh a year).",
+    "pl": "Dogrzewanie CWU o {time} pracuje z COP około {cop}; o {best} byłoby to {best_cop} "
+          "(-{kwh} kWh dziennie, około {year} kWh rocznie).",
     "nl": "Je warmwateropwarming om {time} draait met een COP van ongeveer {cop}; om {best} wordt dat "
           "{best_cop} (-{kwh} kWh per dag, ongeveer {year} kWh per jaar).",
     "fr": "Votre chauffe de l'eau chaude à {time} tourne avec un COP d'environ {cop} ; à {best} ce serait "

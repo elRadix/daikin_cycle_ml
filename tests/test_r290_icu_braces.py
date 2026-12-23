@@ -12,9 +12,12 @@ import json
 import pathlib
 import re
 
+import pytest
+
 FILES = [
     "custom_components/daikin_cycle_ml/strings.json",
     "custom_components/daikin_cycle_ml/translations/de.json",
+    "custom_components/daikin_cycle_ml/translations/pl.json",
     "custom_components/daikin_cycle_ml/translations/en.json",
     "custom_components/daikin_cycle_ml/translations/nl.json",
     "custom_components/daikin_cycle_ml/translations/it.json",
@@ -25,7 +28,8 @@ _RB = chr(125)
 _PLACEHOLDER = re.compile(r"\{[a-zA-Z_][a-zA-Z0-9_]*\}")
 
 
-def test_german_catalog_matches_english_keys_and_placeholders():
+@pytest.mark.parametrize("language", ["de", "pl"])
+def test_catalog_matches_english_keys_and_placeholders(language):
     translations = pathlib.Path(__file__).resolve().parents[1] / "custom_components/daikin_cycle_ml/translations"
 
     def check(source, translated, path):
@@ -38,8 +42,8 @@ def test_german_catalog_matches_english_keys_and_placeholders():
             assert sorted(_PLACEHOLDER.findall(source)) == sorted(_PLACEHOLDER.findall(translated)), path
 
     english = json.loads((translations / "en.json").read_text(encoding="utf-8"))
-    german = json.loads((translations / "de.json").read_text(encoding="utf-8"))
-    check(english, german, "de")
+    translated = json.loads((translations / f"{language}.json").read_text(encoding="utf-8"))
+    check(english, translated, language)
 
 
 def _has_raw_brace(val):

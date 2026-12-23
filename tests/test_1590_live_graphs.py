@@ -86,7 +86,7 @@ def _browser(langs, broken=False, shot=""):
 
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
 def test_a_restart_leaves_no_hole_and_a_line_can_be_hidden():
-    out = _browser(["en", "nl", "fr", "it", "de"])
+    out = _browser(["en", "nl", "fr", "it", "de", "pl"])
     for lang, words in {"en": "Tap a line", "nl": "Tik in een legenda", "fr": "Touchez une ligne", "it": "Tocca una linea",
                         "de": "Tippen Sie"}.items():
         got = out[lang]["start"]

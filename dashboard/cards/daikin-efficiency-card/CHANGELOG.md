@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.1] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
 ## [1.33.0] - Unreleased
 
 ### Added
