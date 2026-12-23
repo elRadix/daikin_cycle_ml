@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format is based on
 ### Changed
 
 - Efficiency card, Curve tab: one clear best-fit line through all measured points, with a band that holds 4 out of 5 of your days and the values in words (#1578).
+- Planner, Control tab: each function has a soft background for its mode: green for Automatic, amber for Ask, blue for Advice and grey for off. A small settings icon replaces the wide button, and the setup guide is only in the Settings tab (#1578).
 - Planner, Control tab: Comfort trim shows its connection and More info like the other functions. A function that stays on advice although you chose Ask or Automatic says why (#1578).
 - Cards speak of functions instead of blueprints where DCM itself is meant (#1578).
 - Planner: a Settings button in the header, like the other cards. Every setting, choice and result of the DCM functions has a plain name in five languages, and a function has the same name everywhere (#1576).

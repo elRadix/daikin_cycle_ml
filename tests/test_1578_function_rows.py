@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from custom_components.daikin_cycle_ml import native_standalone
-from custom_components.daikin_cycle_ml.native_profiles import TRIM
+from custom_components.daikin_cycle_ml.native_profiles import ROOM, TRIM
 from tests import test_652_planner_card as card
 from tests.test_1474_control import blocked_case
 from tests.test_1006_planner_control import CONTROL
@@ -24,8 +24,8 @@ def _case(lang="en", **progress):
     case = blocked_case("unverified_source", lang)
     seen = {**DONE, "progress": {**DONE["progress"], **progress}}
     case["states"][CONTROL]["attributes"]["native_control"].update(
-        functions={SOLAR: "readiness_required"}, requested_modes={TRIM: "advise", SOLAR: "ask"},
-        function_modes={SOLAR: "advise"}, function_backends={TRIM: "onecta", SOLAR: "onecta"},
+        functions={SOLAR: "readiness_required", ROOM: "idle"}, requested_modes={TRIM: "advise", SOLAR: "ask"},
+        function_modes={SOLAR: "advise", ROOM: "act", "quiet_hours": "off"}, function_backends={TRIM: "onecta", SOLAR: "onecta"},
         function_progress={SOLAR: seen}, trim_advice=True, native_trim={**DONE, "reasons": []})
     return case
 
@@ -53,6 +53,19 @@ def test_a_function_held_on_advice_says_why(screens):
     assert "judge one of its own suggestions" in reasons["en"] and "geschikt moment" in reasons["nl"]
     assert len(set(reasons.values())) == len(card.LANGS)
     assert "is still missing" in _row(screens["missing"], SOLAR)
+
+
+def test_the_setup_guide_is_only_in_settings(screens):
+    for lang in card.LANGS:
+        assert "NC_COMMISSIONING" not in _row(screens[lang], TRIM) + _row(screens[lang], SOLAR)
+        assert "NC_COMMISSIONING" not in screens[lang].split("data-pc-native-status")[1]
+
+
+def test_the_row_shows_its_mode(screens):
+    html = screens["en"]
+    assert 'data-row-mode="advise"' in html.split(f'data-pc-feature="{SOLAR}"')[1][:40]
+    assert 'data-row-mode="act"' in html.split('data-pc-feature="room_temp_climate_start_stop"')[1][:40]
+    assert 'data-row-mode="off"' in html.split('data-pc-feature="quiet_hours"')[1][:40]
 
 
 async def test_trim_reports_the_route_it_would_use(monkeypatch):
