@@ -60,8 +60,8 @@ def build(day: dt.date, tz: dt.tzinfo, now: float, inp: dict[str, Any],
     spl = dict(inp.get("solar_plan") or {})
     if spl.get("ok") and not now <= spl["start"] < spl["end"] <= end:
         spl["ok"] = False
-    data = dict(inp, planning_hours=hours, dhw=dhw, solar_wh=blended, solar_plan=spl,
-                prices=inp["prices"] if inp["price_kind"] in ("fixed", "dynamic") else [],
+    data = dict(inp, planning_hours=hours, listed_only=True, dhw=dhw, solar_wh=blended, solar_plan=spl,
+                prices=inp["prices"] if inp["price_kind"] in ("fixed", "dynamic") else inp.get("published") or [],
                 defrost_risk={x["ts"]: x["cycle_fraction"] for x in risk})
     plan = dp.build(day=day, tz=tz, now=now, inp=data)
     plan["defrost_outlook"] = risk

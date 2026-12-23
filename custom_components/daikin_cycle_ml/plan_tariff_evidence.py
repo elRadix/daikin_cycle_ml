@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from homeassistant.core import HomeAssistant, State
@@ -85,6 +85,20 @@ def _row(source: QuoteSource, row: Mapping[str, Any], starts: Sequence[str],
     return lo, hi, quote
 
 
+def _bounded(platform: str, rows: Sequence[Any], start_key: str) -> list[Any]:
+    """Rows of a back-to-back list with the end their neighbour states. One
+    even spacing over the whole list, or no end at all: never across a gap."""
+    if platform not in ed.BACK_TO_BACK:
+        return list(rows)
+    starts = [_timestamp(row.get(start_key)) if isinstance(row, Mapping) else None for row in rows]
+    known = [t for t in starts if t is not None]
+    steps = {b - a for a, b in zip(known, known[1:])}
+    if len(known) != len(rows) or len(steps) != 1:
+        return list(rows)
+    step = steps.pop()
+    return [{"end": datetime.fromtimestamp(t + step, timezone.utc), **row} for t, row in zip(known, rows)]
+
+
 def declared(source: QuoteSource, rate: Mapping[str, Any]) -> set[tuple[float, float, float]]:
     """Only explicit bounds in the same declared unit; no inferred cadence."""
     attrs = source.state.attributes
@@ -100,7 +114,7 @@ def declared(source: QuoteSource, rate: Mapping[str, Any]) -> set[tuple[float, f
         for key in keys:
             period = attrs.get(key)
             if isinstance(period, (list, tuple)):
-                for row in period:
+                for row in _bounded(source.platform, period, starts[0]):
                     if not isinstance(row, Mapping) or (quote := _row(source, row, starts, values, rate)) is None:
                         return set()
                     quotes.add(quote)

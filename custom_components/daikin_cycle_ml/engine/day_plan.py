@@ -161,6 +161,10 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
             return float((heat_kwh + loss_kw * lead_h) / cop_at(t) * p)
         base = cost(hk, 0.0)
         if base is None:
+            # Without a price or outdoor temperature there is nothing to
+            # compare, but the reheat still runs at its own time.
+            out.append({"kind": "dhw_reheat", "start": at, "end": at + H, "moved": False, "planned": at,
+                        "saving_cost": None, "saving_kwh": None, "basis": "modelled"})
             continue
         best = (hk, base)
         for k in range(max(0, hk - DHW_LEAD_H), hk):
@@ -369,7 +373,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
     planning_hours = inp.get("planning_hours")
     hours = planning_hours or day_hours(day, tz)
     end = hours[-1] + H if planning_hours else day_bounds(day, tz)[1]
-    price = price_row(hours, inp.get("prices") or [], complete=inp.get("price_kind") == "dynamic")
+    price = price_row(hours, inp.get("prices") or [], complete=inp.get("price_kind") == "dynamic" or bool(inp.get("listed_only")))
     solar = solar_row(hours, inp.get("solar_wh") or {}) if inp.get("solar_wh") else []
     fc: Callable[[float], float | None] = inp.get("forecast_t") or (lambda ts: None)
     t_out = t_out_row(hours, now, inp.get("measured_out") or {}, fc)
@@ -424,7 +428,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
             actions.append({"kind": "solar_boost", "start": spl["start"], "end": spl["end"],
                             "green_kwh": spl["boost_kwh"], "heat_kwh": spl["heat_kwh"], "extra_k": spl["extra_k"],
                             "basis": "modelled"})
-    # Only count future, fully priced reheats. A missing slot is not zero demand.
+    # Only count future reheats, priced or not. A missing slot is not zero demand.
     remaining = [at for at in dhw.get("reheats") or [] if now <= at < end]
     water_heat = None
     if moves and len(moves) == len(remaining) and (dhw.get("heat_kwh") or 0) > 0:
