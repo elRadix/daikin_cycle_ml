@@ -58,8 +58,8 @@ card and alert uses the same values (see [Model profile](#model-profile)).
 | Dial | Formula | Limit comes from |
 |---|---|---|
 | **Capacity used** | heat output ÷ maximum heat at (outdoor, water) | [maximum heat](#where-the-maximum-heat-comes-from), interpolated between the points |
-| **Compressor** | speed ÷ maximum (the dial starts at 0 rps, so a compressor below its minimum still shows; #491) | your values, or learned from your runs ("highest speed seen so far") |
-| **Electrical power** | electrical input ÷ maximum input | Daikin's maximum power input (EPRA08/10/12: 1.69 / 2.04 / 2.28 kW), else an estimate (maximum heat ÷ COP) |
+| **Compressor** | speed ÷ maximum (the dial starts at 0 rps, so a compressor below its minimum still shows; #491) | your values, or learned from your runs (the highest speed at least 3 runs reached in the last year) |
+| **Electrical power** | electrical input ÷ maximum input | maximum heat ÷ COP at (outdoor, water), at least Daikin's maximum input at A7/W35 (EPRA08/10/12: 1.69 / 2.04 / 2.28 kW). Frost and warmer water need more power |
 | **COP vs rating point** | live COP ÷ COP of the Daikin rating point at (outdoor, water) | datasheet COP points, Carnot-scaled outside them. A heat pump at part load is normally above its rating point |
 
 **Reserve** is the heat the heat pump can still add at this outdoor and
@@ -82,6 +82,11 @@ Daikin controller switches it on by its settings (equilibrium
 temperature, delay after a start, defrost, emergency mode). When it runs
 while the heat pump still has reserve, the card says so.
 
+**Cold day** compares the building's peak load at your design temperature
+with the heat the heat pump can give there with water of 35 °C. It shows
+once the heat loss of your home is known. During a hot-water run the card
+says that the heat goes to the tank.
+
 Verdicts: running with room to spare, working hard, at its limit (with or
 without the backup heater), backup heater on with reserve, defrost,
 compressor off. While the water warms up, recovers from a defrost or
@@ -94,7 +99,7 @@ Open **▸ Model profile** on the card (or **Configure → Model profile** in
 Home Assistant). It starts from the datasheet of the model chosen in setup:
 
 - **Compressor minimum / maximum**: learned from your own runs after 20
-  steady runs. A learned maximum is the highest speed seen so far (mild
+  steady runs. A learned maximum is the highest speed at least 3 runs reached (mild
   weather rarely needs full speed); type your unit's top speed to confirm it.
 - **Points**: per outdoor and water temperature the **maximum heat**
   (`hmax`) and the **spec COP** at the Daikin rating point.
@@ -174,6 +179,10 @@ A third badge shows the green share once there is solar (#641): for example
 *☀ 42 % green this month*, the heat pump's electricity from your own
 panels, directly or through the battery. Tap it for the `solar` sensor;
 the Reports card's **Solar** tab has the details.
+
+When a learned value is above the estimate, the other points rise with it
+(same weather and water factors, never above what was measured). They stay
+marked **Estimate**. Your own values are never changed.
 
 ## Troubleshooting
 

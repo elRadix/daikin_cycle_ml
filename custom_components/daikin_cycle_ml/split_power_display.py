@@ -13,6 +13,12 @@ from homeassistant.util.unit_conversion import PowerConverter
 from .const import UPDATE_INTERVAL_SECONDS
 
 _TTL = 4 * UPDATE_INTERVAL_SECONDS
+IDLE_OFFSET_W = 10.0
+
+
+def idle_zero(watts: float) -> float:
+    """#1568: a power meter without load often reads a little below zero."""
+    return 0.0 if -IDLE_OFFSET_W <= watts < 0 else watts
 
 
 @dataclass(frozen=True)
@@ -58,7 +64,7 @@ def _meter(state: State | None, now: float) -> tuple[float, float] | None:
     ):
         return None
     try:
-        watts = PowerConverter.convert(float(state.state), unit, UnitOfPower.WATT)
+        watts = idle_zero(PowerConverter.convert(float(state.state), unit, UnitOfPower.WATT))
     except (ValueError, TypeError, OverflowError):
         return None
     return (watts, ts) if math.isfinite(watts) and watts >= 0 else None

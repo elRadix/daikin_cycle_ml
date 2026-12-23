@@ -26,7 +26,9 @@ async def async_evidence(hass: HomeAssistant, coordinator: Any, now: float) -> d
     profile = getattr(coordinator, "_model_profile", None) or {}
     manual = (profile.get("fields") or {}).get("rps_min") if model and profile.get("model") == model else None
     learned = (getattr(coordinator, "_rps_learned", None) or {}).get("rps_min")
-    floor = ce.number(manual) or ce.number(learned)
+    floor, seen = ce.number(manual) or ce.number(learned), ce.number(learned)
+    if floor and seen and floor < seen / 2:     # #1568: far below any speed this unit runs at
+        floor = seen
     source = getattr(coordinator, "source_entity", None)
     empty = {"days": 0, "gap_k": None}
     snap = getattr(coordinator, "data", None)

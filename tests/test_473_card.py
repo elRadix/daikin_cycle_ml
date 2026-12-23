@@ -33,8 +33,9 @@ def out() -> dict:
 def test_learned_point_is_used_where_the_datasheet_has_none(out):
     r = out["cases"]["en"]
     # 5.2 °C / 33 °C: water between the learned W30 row (A3 9.8 kW, 2.2 K away)
-    # and the W35 row (A2 estimate 9.47 / A7 Daikin maximum 9.97)
-    w35 = 9.47 + (9.97 - 9.47) * (5.2 - 2) / 5
+    # and the W35 row. #1568: 9.8 kW at A3/W30 is an anchor of 10.21 (9.8 / 0.96),
+    # so A2 becomes 10.21 x 0.95 = 9.7 (was 9.47); A7 keeps Daikin's maximum 9.97
+    w35 = 9.7 + (9.97 - 9.7) * (5.2 - 2) / 5
     th = 9.8 + (w35 - 9.8) * (33 - 30) / 5
     assert r["limits"]["thMax"] == pytest.approx(th, abs=1e-6)
     assert r["limits"]["thLearned"] is True

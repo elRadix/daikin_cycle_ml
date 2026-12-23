@@ -29,6 +29,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Performance card: power and COP no longer stay empty when an idle backup-heater meter reads just below zero. The maximum power follows the weather and water temperature, the highest compressor speed is one your runs really reached, and the maximum heat of every profile point follows your own measurements. A hot-water run is no longer compared with the heat the house needs (#1568).
+- Heating curve: a manual minimum compressor speed far below what the heat pump runs at no longer blocks collecting low-speed evidence (#1568).
 - Efficiency card: a hot-water run, defrost or backup-heater run that is still going is coloured on every Live graph, and the comments name the hot-water run. The lines are thicker and smoother (#1564).
 - Hot water: when the heat pump works out the tank temperature from the outdoor temperature, it ignores a fixed target from the P1/P2 bridge. DCM now recognises this, uses the next controller and explains it (#1561).
 - Hot water, Solar boost and Cheap hours no longer say that the device changed when a controller was only never connected. They now say where to connect it (#1561).
