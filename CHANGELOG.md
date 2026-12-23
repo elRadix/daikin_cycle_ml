@@ -26,7 +26,7 @@ All notable changes to this project are documented here. The format is based on
 - Fewer "database is locked" messages on a slow disk. Counters and tank samples no longer wait for a full disk flush while they hold the database, and reports are worked out first and written in one step (#1557).
 - Measured costs appear within minutes when the price sensor starts later than DCM after a restart. They stayed empty for six hours (#1557).
 - The report of today is refreshed when you open it, at most every 15 minutes, and is not judged against a full day (#1557).
-- The cards say that DCM controls the heat pump when one of its own functions is in Act. They said "Manual control" (#1557).
+- The cards show whether DCM's own control is on, holds a confirmed change or waits for confirmation. They said "Manual control". Changes from outside stay visible (#1557).
 - The Daily summary card shows alert titles in the language of the card (#1557).
 - Reports > Compare shows temperature and share differences in °C and points instead of percentages (#1557).
 - The plan reads the hourly prices of the Belgian Electricity Prices integration, network costs and taxes included. A contract with one flat price also shows its published hours, up to the last one (#1555).

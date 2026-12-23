@@ -2,6 +2,7 @@
 today's report judged against a full day, and card texts."""
 from __future__ import annotations
 
+import asyncio
 import json
 import shutil
 import sqlite3
@@ -24,6 +25,7 @@ from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
 from custom_components.daikin_cycle_ml.storage import report_builder as rb
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
 from homeassistant.util import dt as dt_util
+from tests.test_native_cards_responsive import _playwright
 from tests.test_508_report_services import _call, _coord, _day, _db_with_history, _hass
 
 FRONT = Path(__file__).parents[1] / "custom_components/daikin_cycle_ml/frontend"
@@ -136,6 +138,57 @@ async def test_costs_follow_a_price_sensor_that_starts_later(hass, monkeypatch, 
         stop()
 
 
+async def test_a_failed_refresh_is_tried_again_without_steady_polling(hass, monkeypatch, caplog):
+    locked = sqlite3.OperationalError("database is locked")
+    refresh = AsyncMock(side_effect=[None, locked, None, None, None])
+    monkeypatch.setattr(st, "async_refresh", refresh)
+    async with aiosqlite.connect(":memory:") as conn:
+        coord = SimpleNamespace(db=SimpleNamespace(_conn=conn),
+                                energy_setup={"lines": {"import_price": {"entity": PRICE}}}, options={})
+        stop = await st.async_setup_savings(hass, coord)
+        hass.states.async_set(PRICE, "0.2547")
+        counts = []
+        for minutes in (3, 6, 9, 12):
+            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minutes))
+            await hass.async_block_till_done()
+            counts.append(refresh.await_count)
+        assert counts == [2, 3, 3, 3]        # price there but locked, then done, then quiet
+        assert "next try in 2 minutes" in caplog.text
+        stop()
+
+
+async def test_a_locked_database_at_startup_keeps_the_retry_and_refreshes_never_overlap(hass, monkeypatch):
+    gate, calls = asyncio.Event(), []
+
+    async def refresh(*_args):
+        calls.append(1)
+        if len(calls) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        await gate.wait()
+
+    monkeypatch.setattr(st, "async_refresh", refresh)
+    async with aiosqlite.connect(":memory:") as conn:
+        coord = SimpleNamespace(db=SimpleNamespace(_conn=conn), energy_setup=None, options={})
+        stop = await st.async_setup_savings(hass, coord)
+        assert stop is not None
+        for minutes in (3, 6):
+            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minutes))
+            await asyncio.sleep(0.01)
+        assert len(calls) == 2
+        gate.set()
+        await hass.async_block_till_done()
+        stop()
+
+
+@pytest.mark.parametrize(("value", "ready"), [
+    ("0", True), ("-0.05", True), ("0.25", True), ("nan", False), ("inf", False), ("unknown", False),
+    ("unavailable", False), ("", False), ("soon", False)])
+def test_only_a_finite_number_is_a_price(hass, value, ready):
+    hass.states.async_set(PRICE, value)
+    coord = SimpleNamespace(energy_setup={"lines": {"import_price": {"entity": PRICE}}}, options={})
+    assert st._price_ready(hass, coord) is ready
+
+
 def test_a_fixed_tariff_needs_no_price_sensor(hass):
     assert st._price_ready(hass, SimpleNamespace(energy_setup={"lines": {"import_price": {"number": 0.25}}}, options={}))
 
@@ -180,8 +233,10 @@ console.log(JSON.stringify({
   other: S.alertTitle({ type: 'new_type', message: 'x — Something new' }, 'nl'),
   pct: Object.fromEntries(rep.rows.map((r) => [r.k, [r.delta, r.pct]])), note: rep.comparisonNote, open: rep.T.open,
   act: of('manual', nc), advise: of('manual', { native_control: { function_modes: { room: 'advise' } }, blueprints: { a: {} } }),
-  blueprint: of('blueprint', { ...nc, controlled_entities: { x: 'automation.a' } }),
-  texts: langs.map((l) => (w.DcmSetup.I18N[l].ctl || {}).native) }));
+  kept: ['blueprint', 'external', 'mixed'].map((s) => of(s, { ...nc, functions: {} }).state),
+  status: Object.fromEntries(['idle', 'learning_paused', 'recovery', 'sending', 'waiting_readback', 'returning', 'holding', 'confirmed'].map((s) =>
+    [s, of('manual', { native_control: { functions: { room: s }, function_modes: { room: 'act' } } }).state])),
+  texts: langs.map((l) => ['native', 'native_ready', 'native_wait'].map((k) => w.DcmSetup.I18N[l].ctl[k]).join('|')) }));
 """
 
 
@@ -190,10 +245,42 @@ def test_card_texts():
     proc = subprocess.run(["node", "-e", NODE, str(FRONT)], capture_output=True, text=True, timeout=60, check=False)
     assert proc.returncode == 0, proc.stderr[-1500:]
     out = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert out["act"]["state"] == "native" and out["advise"]["state"] == "manual"
-    assert out["blueprint"]["state"] == "blueprint"
-    assert len(set(out["texts"])) == 5 and all(out["texts"])
+    assert out["act"]["state"] == "native_ready" and out["advise"]["state"] == "manual"
+    assert out["kept"] == ["blueprint", "external", "mixed"]
+    assert out["status"] == {
+        "idle": "native_ready", "learning_paused": "native_ready", "recovery": "native_ready",
+        "sending": "native_wait", "waiting_readback": "native_wait", "returning": "native_wait",
+        "holding": "native", "confirmed": "native"}
+    assert len(set(out["texts"])) == 5
     assert len(set(out["alerts"])) == 5 and out["other"] == "Something new"
     assert out["pct"]["outdoor_mean"] == [2.5, None] and out["pct"]["buh_share_pct"] == [-2.7, None]
     assert out["pct"]["el_kwh"] == [-10, -10]
     assert out["note"] == out["open"]
+
+
+@pytest.mark.timeout(300)
+@pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
+def test_mounted_cards_tell_enabled_held_waiting_and_external_apart(tmp_path):
+    from tests.test_574_control_card import BROWSER, ORDER, _node
+    from tests.test_efficiency_native_card import _case
+
+    def case(state: str, status: str) -> dict:
+        c = _case("en", tab="control")
+        eid = next(k for k, v in c["entities"].items() if v["translation_key"] == "control")
+        attrs = {**c["states"][eid]["attributes"], "controlled_entities": {},
+                 "blueprints": {}, "native_control": {"mode": "off", "functions": {"room_temp_climate_start_stop": status},
+                                                      "function_modes": {"room_temp_climate_start_stop": "act"}}}
+        c["states"][eid] = {**c["states"][eid], "state": state, "attributes": attrs}
+        return {**c, "tab": "control"}
+
+    want = {"en_control": ("manual", "idle", "DCM automatic mode on", "DCM, automatic mode on"),
+            "held": ("manual", "holding", "Controlled by DCM", "DCM itself"),
+            "waiting": ("manual", "waiting_readback", "DCM waits for confirmation", "DCM, waiting for confirmation"),
+            "external": ("external", "holding", "Changed from outside", "Another app or automation")}
+    script = BROWSER.replace("r.rows =", "r.text = el.shadowRoot.textContent; r.rows =")
+    out = _node(script, {"files": [str(FRONT / f) for f in ["dcm-setup.js", *ORDER]], "setup": str(FRONT / "dcm-setup.js"),
+                         "cases": {k: case(v[0], v[1]) for k, v in want.items()}, "shots": str(tmp_path)})
+    for name, (_state, _status, badge, who) in want.items():
+        assert out[name]["errors"] == [] and badge in out[name]["badge"], (name, out[name]["badge"])
+        assert "Who controls the heat pump: " + who in out[name]["text"], name
+    assert "DCM automatic" in out["other"]["text"] or "DCM automatisch aan" in out["other"]["text"]

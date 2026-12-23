@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import logging
 import time
 from collections import defaultdict
 from collections.abc import Callable, Mapping
@@ -27,12 +28,14 @@ from homeassistant.util import dt as dt_util
 from . import (backtest_runner, control_ledger, cooldown_learner, energy_statistics, heat_arrival_tracker, hybrid_cost_tracker,
                price_cost_tracker,
                solar_tracker)
+from .dhw_usage import DB_ERRORS
 from .engine import period_reports as pr
 from .engine import savings as sv
 from .engine import solar_share as ss
 from .storage import report_builder as rb
 from .storage import reports as rp
 
+_LOGGER = logging.getLogger(__name__)
 BASELINE_KEY = "savings_baseline"
 EVERY = timedelta(hours=6)
 PRICE_CHECK = timedelta(minutes=2)
@@ -199,29 +202,38 @@ async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float |
 
 
 def _price_ready(hass: HomeAssistant, coordinator: Any) -> bool:
-    """A fixed tariff, or a price sensor that reports a value."""
+    """A fixed tariff, or a price sensor with a number (zero and negative too)."""
     src = control_ledger.price_source(coordinator)
     if src is None or src["kind"] == "fixed":
         return src is not None
     state = hass.states.get(src["entity"])
-    return state is not None and state.state not in ("unknown", "unavailable")
+    return state is not None and price_cost_tracker.state_price(state) is not None
 
 
 async def async_setup_savings(hass: HomeAssistant, coordinator: Any) -> Callable[[], None] | None:
     db = getattr(coordinator, "db", None)
     if db is None or not isinstance(getattr(db, "_conn", None), aiosqlite.Connection):
         return None
-    priced = False      # the price sensor had a value at the last refresh
+    done = priced = busy = False   # last refresh succeeded / had a price; one is running
 
     async def _tick(_now: Any = None) -> None:
-        nonlocal priced
-        priced = _price_ready(hass, coordinator)
-        await async_refresh(hass, coordinator)
+        nonlocal done, priced, busy
+        if busy:
+            return
+        busy = True
+        ready, done = _price_ready(hass, coordinator), False
+        try:
+            await async_refresh(hass, coordinator)
+            done, priced = True, ready
+        except DB_ERRORS as err:
+            _LOGGER.warning("savings and costs not worked out, next try in 2 minutes: %s", err)
+        finally:
+            busy = False
 
     async def _retry(_now: Any = None) -> None:
-        # #1557: after a restart the price sensor can start later than DCM.
-        # Work the costs out when it is there, not at the next refresh in 6 h.
-        if not priced and _price_ready(hass, coordinator):
+        # #1557: after a restart the price sensor can start later than DCM, or
+        # the database was busy. Do not wait for the next refresh in 6 h.
+        if not done or (not priced and _price_ready(hass, coordinator)):
             await _tick()
 
     await _tick()

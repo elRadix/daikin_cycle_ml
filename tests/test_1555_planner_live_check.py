@@ -105,7 +105,7 @@ async def test_priced_days_get_their_currency_later_and_nothing_else(hass, monke
 
 
 def test_a_state_without_a_number_is_no_price() -> None:
-    assert [pct._state_price(State("sensor.p", v)) for v in ("0.25", "unknown", "inf")] == [0.25, None, None]
+    assert [pct.state_price(State("sensor.p", v)) for v in ("0.25", "unknown", "inf")] == [0.25, None, None]
 
 
 SCRIPT = r"""

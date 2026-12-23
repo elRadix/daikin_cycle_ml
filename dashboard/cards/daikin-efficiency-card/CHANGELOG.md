@@ -4,10 +4,9 @@
 
 ### Fixed
 
-- The Control tab names DCM itself as the controller when one of its own
-  functions is in Act. It said "You (by hand)" (#1557).
-- The badge says "Controlled by DCM" when a function of DCM itself is in Act.
-  It said "Manual control" (#1557).
+- The Control tab says the same about DCM's own functions. It said "You (by hand)" (#1557).
+- The badge shows whether DCM's own control is on, holds a confirmed change or
+  waits for confirmation. It said "Manual control" (#1557).
 
 ## [1.28.3] - Unreleased
 
