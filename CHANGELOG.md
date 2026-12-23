@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Room start/stop can switch heating off while the hot-water reserve is low. That blocked it for hours, although stopping leaves the heat pump free for the tank. Its forecast check now also uses the followed thermostat setpoint (#1551).
+
 - Observation days are no longer lost. The 14 days and the shadow score stay when you change a target, limit, mode or controller, or when measurements pause for more than a day. DCM now records them for every control function, also when it is off or has no connection yet. Existing counts are kept. Only a different heat pump or main sensor starts again (#1537).
 - Existing installations no longer wait for observations DCM already has. Stored heating and hot-water days of the last 30 days count, and DCM replays them with your current settings. The number of days now fits the function: 3 for Room start/stop, the mild-weather guard and Quiet Hours, 7 for hot water and solar boost, 14 for Comfort Trim and cheap-hours preheat. Connection, readiness and permission checks are unchanged (#1537).
 - **Room start/stop** no longer needs a gateway with signed device reports. For heating on/off only, ESPAltherma's own *Space heating Operation ON/OFF* signal confirms each stop and start. The connection review, observation days and administrator authorization stay required (#1538).
