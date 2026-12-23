@@ -48,7 +48,7 @@ Entity ids are shown for an English install
 | `quality_today` | score | Mean quality of today's cycles |
 | `compressor_starts_today` | | The daily and hourly counts each prefer the unit's own counter. `starts_last_hour_source` identifies the source. Firmware can count restarts during defrost within one heating run. `computed_count`, `computed_starts_last_hour` and `per_mode` use detected runs, including the open run and excluding mode splits and pump pulses. |
 | `learned_thresholds` | min | The short-run threshold in use (learned, never below half the configured value); attributes `short_run_learned_min`, `good_off_min`, `target_cycles_per_day` |
-| `alerts_today` | | Alerts sent today; attributes per alert type with times |
+| `alerts_today` | | Alerts sent today; attributes per alert type with times, and per alert the text in every language (`texts`, #1579) |
 | `daily_summary_recent` | | Days with data; attributes `days` (per day and mode), `totals_by_mode`, `events_by_day` (backup heater minutes, defrosts) |
 | `source_health` | s | Seconds since the source last updated |
 

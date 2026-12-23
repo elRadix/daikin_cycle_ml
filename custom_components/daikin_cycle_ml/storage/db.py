@@ -330,6 +330,12 @@ class CycleDB:
             if col not in existing_cols:
                 await conn.execute(f"ALTER TABLE cycles ADD COLUMN {col} REAL")
 
+        # #1579: the alert in every language (JSON); older alerts stay NULL.
+        async with conn.execute("PRAGMA table_info(alerts)") as cur_al:
+            alert_cols = {row[1] for row in await cur_al.fetchall()}
+        if "texts" not in alert_cols:
+            await conn.execute("ALTER TABLE alerts ADD COLUMN texts TEXT DEFAULT NULL")
+
         # Older records did not carry continuation metadata. Preserve
         # their historical treatment rather than guessing from duration.
         if "is_run_segment" not in existing_cols:
@@ -3240,14 +3246,16 @@ class CycleDB:
         message: str,
         *,
         ts: float | None = None,
+        texts: dict[str, str] | None = None,
     ) -> int | None:
         conn = self._require()
         ts_val = float(ts) if ts is not None else time.time()
         cur = await conn.execute(
             """INSERT OR IGNORE INTO alerts
-               (ts, alert_type, severity, message, aggregated_count)
-               VALUES (?,?,?,?,1)""",
-            (ts_val, alert_type, severity, message),
+               (ts, alert_type, severity, message, aggregated_count, texts)
+               VALUES (?,?,?,?,1,?)""",
+            (ts_val, alert_type, severity, message,
+             json.dumps(texts, ensure_ascii=False) if texts else None),
         )
         try:
             await conn.commit()
@@ -4646,7 +4654,7 @@ class CycleDB:
         """Fetch alerts with ts >= since_ts, newest first."""
         conn = self._require()
         async with conn.execute(
-            "SELECT ts, alert_type, severity, message, aggregated_count "
+            "SELECT ts, alert_type, severity, message, aggregated_count, texts "
             "FROM alerts WHERE ts >= ? ORDER BY ts DESC LIMIT ?",
             (float(since_ts), int(limit)),
         ) as cur:
