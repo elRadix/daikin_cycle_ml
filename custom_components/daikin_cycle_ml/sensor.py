@@ -86,6 +86,7 @@ from .temperature_sensor import read_configured_temperature_c
 
 _ALERTS_ATTR_MAX_ITEMS = 10
 _ALERTS_ATTR_BYTE_LIMIT = 14 * 1024  # 14 KB safety margin under HA's 16384
+_ALERT_TEXTS_BYTE_LIMIT = 48 * 1024  # #1579: texts per language, live state only (not recorded)
 
 PARALLEL_UPDATES = 0  # read-only platform, HA serializes updates
 
@@ -538,8 +539,20 @@ def _attrs_alerts_today(
     Full history remains in SQLite and via services.get_alerts.
     """
     data = s.alerts_today or {}
-    alerts = data.get("alerts") or []
+    alerts = [{k: v for k, v in a.items() if k != "texts"} for a in data.get("alerts") or []]
+    texts = [a.get("texts") for a in data.get("alerts") or []]
     total_alerts = len(alerts)
+
+    def _with_texts(first: int, out: dict[str, Any]) -> dict[str, Any]:
+        """Add the text per language, newest alert first, while it fits."""
+        room = _ALERT_TEXTS_BYTE_LIMIT
+        for alert, own in zip(out["alerts"], texts[first:], strict=False):
+            room -= len(json.dumps(own)) if own else 0
+            if room < 0:
+                break
+            if own:
+                alert["texts"] = own
+        return out
 
     def _build(alerts_list: list[dict[str, Any]]) -> dict[str, Any]:
         shown = len(alerts_list)
@@ -562,13 +575,13 @@ def _attrs_alerts_today(
     # Branch 1: full list fits
     out = _build(alerts)
     if _size(out) <= _ALERTS_ATTR_BYTE_LIMIT:
-        return out
+        return _with_texts(0, out)
 
     # Branch 2: cap to last N items
     capped = _build(alerts[-_ALERTS_ATTR_MAX_ITEMS:])
     if _size(capped) <= _ALERTS_ATTR_BYTE_LIMIT:
         capped["truncated_reason"] = "attr_size_limit"
-        return capped
+        return _with_texts(max(0, total_alerts - _ALERTS_ATTR_MAX_ITEMS), capped)
 
     # Branch 3: even N items too big -> drop list (aggregates preserved)
     out = _build([])

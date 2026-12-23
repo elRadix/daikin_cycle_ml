@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS alerts (
     severity TEXT NOT NULL,
     message TEXT NOT NULL,
     aggregated_count INTEGER DEFAULT 1,
+    texts TEXT DEFAULT NULL,
     UNIQUE(ts, alert_type)
 );
 

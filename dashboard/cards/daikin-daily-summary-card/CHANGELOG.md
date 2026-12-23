@@ -1,5 +1,13 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.5.9] - Unreleased
+
+### Fixed
+
+- Today's alerts follow the language of the card, both the title and the
+  details. Details of alerts from before this update stay in the language they
+  were written in, and the card says so (#1579).
+
 ## [1.5.8] - 2026-12-20
 
 ### Fixed

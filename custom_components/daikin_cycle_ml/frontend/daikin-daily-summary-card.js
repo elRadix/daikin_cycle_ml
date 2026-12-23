@@ -141,7 +141,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.5.8";
+  const CARD_VERSION = "1.5.9";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -216,6 +216,7 @@
       runtime_today: "Laufzeit heute", cop_today: "COP heute", quality_today: "Qualität heute",
       buh_today: "Heizstab", defrost_today: "Abtauen",
       alerts_today: "Warnungen heute", no_alerts: "Heute keine Warnungen",
+      alert_original: "Ursprünglicher Text, damals nicht in deiner Sprache gespeichert.",
       first_run: "Der erste Takt läuft noch. Qualität und Taktwerte erscheinen nach seinem Ende.",
       no_data: "Tageswerte erscheinen nach dem ersten vollständigen Tag.",
       not_found: "Keine Entitäten für Daikin Cycle ML gefunden. Ist die Integration eingerichtet?",
@@ -275,6 +276,7 @@
       runtime_today: "Runtime today", cop_today: "COP today", quality_today: "Quality today",
       buh_today: "Backup heater", defrost_today: "Defrosts",
       alerts_today: "Today's alerts", no_alerts: "No alerts today",
+      alert_original: "Original text, not stored in your language at the time.",
       first_run: "The first cycle is still running. Quality and per-cycle numbers appear when it ends.",
       no_data: "No daily data yet. Numbers appear after the first full day.",
       not_found: "Daikin Cycle ML entities not found. Is the integration set up?",
@@ -334,6 +336,7 @@
       runtime_today: "Bedrijfstijd vandaag", cop_today: "COP vandaag", quality_today: "Kwaliteit vandaag",
       buh_today: "Backup heater", defrost_today: "Ontdooiingen",
       alerts_today: "Meldingen vandaag", no_alerts: "Geen meldingen vandaag",
+      alert_original: "Oorspronkelijke tekst, destijds niet in jouw taal bewaard.",
       first_run: "De eerste cyclus loopt nog. Kwaliteit en cijfers per cyclus verschijnen zodra hij stopt.",
       no_data: "Nog geen dagdata. De cijfers verschijnen na de eerste volledige dag.",
       not_found: "Daikin Cycle ML-entiteiten niet gevonden. Is de integratie ingesteld?",
@@ -393,6 +396,7 @@
       runtime_today: "Marche du jour", cop_today: "COP du jour", quality_today: "Qualité du jour",
       buh_today: "Appoint", defrost_today: "Dégivrages",
       alerts_today: "Alertes du jour", no_alerts: "Aucune alerte aujourd'hui",
+      alert_original: "Texte d'origine, pas enregistré dans votre langue à l'époque.",
       first_run: "Le premier cycle est toujours en cours. La qualité et les chiffres par cycle apparaissent à sa fin.",
       no_data: "Pas encore de données journalières. Elles apparaissent après la première journée complète.",
       not_found: "Entités Daikin Cycle ML introuvables. L'intégration est-elle configurée ?",
@@ -452,6 +456,7 @@
       runtime_today: "Funzionamento oggi", cop_today: "COP di oggi", quality_today: "Qualità di oggi",
       buh_today: "Resistenza ausiliaria", defrost_today: "Sbrinamenti",
       alerts_today: "Avvisi di oggi", no_alerts: "Nessun avviso oggi",
+      alert_original: "Testo originale, allora non salvato nella tua lingua.",
       first_run: "Il primo ciclo è ancora in corso. La qualità e i valori per ciclo compaiono quando termina.",
       no_data: "Ancora nessun dato giornaliero. I valori compaiono dopo la prima giornata completa.",
       not_found: "Entità di Daikin Cycle ML non trovate. L'integrazione è configurata?",
@@ -922,29 +927,156 @@
   }
 
   /* title line of an alert message ("🧠 Daikin Cycle ML — ML anomaly detected") */
-  const ALERT_TITLES_DE = {
-    pendulum_hourly: "Häufiges Takten pro Stunde", pendulum_daily: "Häufiges Takten pro Tag",
-    short_run: "Kurze Laufzeit erkannt", short_off: "Kurze Stillstandszeit", short_cycling_pattern: "Wiederholte Kurztakte",
-    ml_anomaly: "ML-Anomalie erkannt", setpoint_osc: "Sollwert schwankt", cop_degradation: "COP sinkt",
-    defrost_excessive: "Häufiges Abtauen", buh_excessive: "Häufiger Heizstabeinsatz",
-    source_stale: "Quelldaten veraltet", cop_physically_impossible: "Physikalisch unmöglicher COP",
-    missing_attributes: "Fehlende Attribute", dhw_pendulum: "Häufige Warmwassertakte",
-    high_cycle_rate: "Hohe Taktfrequenz", cop_vs_datasheet_low: "COP unter Datenblattwert",
-    db_retention_warning: "Datenaufbewahrung prüfen", kmeans_retrain_stale: "K-Means-Training überfällig",
-    energy_daily_anomaly: "Ungewöhnlicher Tagesverbrauch", blueprint_manual_change: "Manueller Eingriff",
-    blueprint_hunting: "Blueprint-Regelung schwingt", cop_low: "Niedriger Tages-COP", stooklijn_advies: "Heizkurvenempfehlung",
+  /* #1579: a stored message is in the notification language, the card shows its
+     own. The same titles as the messages (engine/alert_texts_*). */
+  const ALERT_TITLES = {
+    en: {
+      blueprint_hunting: "Blueprint keeps reversing itself",
+      blueprint_manual_change: "Changed by hand while a blueprint controls it",
+      buh_excessive: "Backup heater used often",
+      cop_degradation: "COP lower than last week",
+      cop_low: "Low day COP",
+      cop_physically_impossible: "Impossible COP value",
+      cop_vs_datasheet_low: "COP below datasheet",
+      db_retention_warning: "Database cleanup not running",
+      defrost_excessive: "Many defrosts",
+      dhw_pendulum: "Hot water reheats often",
+      energy_daily_anomaly: "High electricity use today",
+      high_cycle_rate: "Very many starts this hour",
+      kmeans_retrain_stale: "Learning paused",
+      missing_attributes: "Values missing from the heat pump source",
+      ml_anomaly: "Unusual behaviour",
+      pendulum_daily: "Many runs today",
+      pendulum_hourly: "Many starts this hour",
+      setpoint_osc: "Water target keeps changing",
+      short_cycling_pattern: "Repeated short runs",
+      short_off: "Short pause between runs",
+      short_run: "Short run",
+      source_stale: "No data from ESPAltherma",
+      stooklijn_advies: "Heating curve advice",
+    },
+    nl: {
+      blueprint_hunting: "Blueprint draait zichzelf steeds terug",
+      blueprint_manual_change: "Handmatig gewijzigd terwijl een blueprint regelt",
+      buh_excessive: "Elektrische bijverwarming vaak gebruikt",
+      cop_degradation: "COP lager dan vorige week",
+      cop_low: "Lage dag-COP",
+      cop_physically_impossible: "Onmogelijke COP-waarde",
+      cop_vs_datasheet_low: "COP onder de datasheet",
+      db_retention_warning: "Database wordt niet opgeruimd",
+      defrost_excessive: "Veel ontdooiingen",
+      dhw_pendulum: "Boiler warmt vaak op",
+      energy_daily_anomaly: "Hoog stroomverbruik vandaag",
+      high_cycle_rate: "Zeer veel starts dit uur",
+      kmeans_retrain_stale: "Leren gepauzeerd",
+      missing_attributes: "Waarden ontbreken bij de bron",
+      ml_anomaly: "Ongewoon gedrag",
+      pendulum_daily: "Veel runs vandaag",
+      pendulum_hourly: "Veel starts dit uur",
+      setpoint_osc: "Gewenste aanvoertemperatuur wisselt steeds",
+      short_cycling_pattern: "Herhaalde korte runs",
+      short_off: "Korte pauze tussen runs",
+      short_run: "Korte run",
+      source_stale: "Geen data van ESPAltherma",
+      stooklijn_advies: "Stooklijn-advies",
+    },
+    fr: {
+      blueprint_hunting: "Le blueprint annule sans cesse ses changements",
+      blueprint_manual_change: "Modifié à la main pendant qu'un blueprint pilote",
+      buh_excessive: "Appoint électrique souvent utilisé",
+      cop_degradation: "COP plus bas que la semaine dernière",
+      cop_low: "COP du jour bas",
+      cop_physically_impossible: "Valeur de COP impossible",
+      cop_vs_datasheet_low: "COP inférieur à la fiche technique",
+      db_retention_warning: "Nettoyage de la base inactif",
+      defrost_excessive: "Beaucoup de dégivrages",
+      dhw_pendulum: "Le ballon d'ECS se réchauffe souvent",
+      energy_daily_anomaly: "Consommation élevée aujourd'hui",
+      high_cycle_rate: "Très nombreux démarrages cette heure",
+      kmeans_retrain_stale: "Apprentissage en pause",
+      missing_attributes: "Valeurs manquantes de la source",
+      ml_anomaly: "Comportement inhabituel",
+      pendulum_daily: "Beaucoup de cycles aujourd'hui",
+      pendulum_hourly: "Beaucoup de démarrages cette heure",
+      setpoint_osc: "La consigne de départ change sans cesse",
+      short_cycling_pattern: "Cycles courts répétés",
+      short_off: "Pause courte entre deux cycles",
+      short_run: "Cycle court",
+      source_stale: "Plus de données d'ESPAltherma",
+      stooklijn_advies: "Conseil de loi d'eau",
+    },
+    it: {
+      blueprint_hunting: "Il blueprint annulla di continuo le sue modifiche",
+      blueprint_manual_change: "Modificato a mano mentre un blueprint controlla",
+      buh_excessive: "Resistenza ausiliaria usata spesso",
+      cop_degradation: "COP più basso della settimana scorsa",
+      cop_low: "COP di oggi basso",
+      cop_physically_impossible: "Valore di COP impossibile",
+      cop_vs_datasheet_low: "COP inferiore alla scheda tecnica",
+      db_retention_warning: "Pulizia del database non attiva",
+      defrost_excessive: "Molti sbrinamenti",
+      dhw_pendulum: "Il serbatoio dell'acqua calda si riscalda spesso",
+      energy_daily_anomaly: "Consumo elevato oggi",
+      high_cycle_rate: "Moltissimi avvii in quest'ora",
+      kmeans_retrain_stale: "Apprendimento in pausa",
+      missing_attributes: "Valori mancanti dalla sorgente",
+      ml_anomaly: "Comportamento insolito",
+      pendulum_daily: "Molti cicli oggi",
+      pendulum_hourly: "Molti avvii in quest'ora",
+      setpoint_osc: "Il setpoint di mandata cambia continuamente",
+      short_cycling_pattern: "Cicli brevi ripetuti",
+      short_off: "Pausa breve tra due cicli",
+      short_run: "Ciclo breve",
+      source_stale: "Nessun dato da ESPAltherma",
+      stooklijn_advies: "Consiglio curva climatica",
+    },
+    de: {
+      blueprint_hunting: "Blueprint macht sich ständig rückgängig",
+      blueprint_manual_change: "Von Hand geändert, während ein Blueprint steuert",
+      buh_excessive: "Heizstab oft in Betrieb",
+      cop_degradation: "COP niedriger als letzte Woche",
+      cop_low: "Niedriger Tages-COP",
+      cop_physically_impossible: "Unmöglicher COP-Wert",
+      cop_vs_datasheet_low: "COP unter Datenblatt",
+      db_retention_warning: "Datenbankbereinigung läuft nicht",
+      defrost_excessive: "Viele Abtauungen",
+      dhw_pendulum: "Warmwasser wird oft nachgeheizt",
+      energy_daily_anomaly: "Hoher Stromverbrauch heute",
+      high_cycle_rate: "Sehr viele Starts in dieser Stunde",
+      kmeans_retrain_stale: "Lernen pausiert",
+      missing_attributes: "Werte fehlen in der Wärmepumpenquelle",
+      ml_anomaly: "Ungewöhnliches Verhalten",
+      pendulum_daily: "Viele Takte heute",
+      pendulum_hourly: "Viele Starts in dieser Stunde",
+      setpoint_osc: "Vorlaufsollwert ändert sich ständig",
+      short_cycling_pattern: "Wiederholte kurze Läufe",
+      short_off: "Kurze Pause zwischen Läufen",
+      short_run: "Kurzer Lauf",
+      source_stale: "Keine Daten von ESPAltherma",
+      stooklijn_advies: "Heizkurvenempfehlung",
+    },
   };
+  const firstTitle = (message) => {
+    const first = String(message || "").split("\n")[0], i = first.indexOf("—");
+    return (i >= 0 ? first.slice(i + 1) : first).trim();
+  };
+  const ownText = (a, lang) => (a && a.texts && typeof a.texts[lang] === "string" ? a.texts[lang] : null);
+  /* true when the text can only be shown as it was written, in another language */
+  function alertOriginal(a, lang) {
+    if (ownText(a, lang) !== null || !alertBody(a)) return false;
+    const title = firstTitle(a.message);
+    return !Object.entries(ALERT_TITLES).some(([l, all]) => l === lang && all[a.type] === title);
+  }
   function alertTitle(a, lang) {
-    if (lang === "de" && ALERT_TITLES_DE[a?.type]) return ALERT_TITLES_DE[a.type];
-    const first = String((a && a.message) || "").split("\n")[0];
-    const i = first.indexOf("—");
-    const t = (i >= 0 ? first.slice(i + 1) : first).trim();
+    const own = (ALERT_TITLES[lang] || {})[a?.type];
+    if (own) return own;
+    const t = firstTitle(ownText(a, lang) ?? (a && a.message));
     return t || String((a && a.type) || "").replace(/_/g, " ");
   }
 
   /* body of an alert message: without the title and separator lines */
-  function alertBody(a) {
-    return String((a && a.message) || "").split("\n").slice(1)
+  function alertBody(a, lang) {
+    return String(ownText(a, lang) ?? ((a && a.message) || "")).split("\n").slice(1)
       .filter((l) => !/^[\s━─=\-_]+$/.test(l)).join("\n").trim();
   }
 
@@ -1092,7 +1224,7 @@
         s += `<div class="alert" style="border-left-color:${col}" data-act="alert" data-i="${i}" tabindex="0" role="button" aria-expanded="${open}">`
           + `<div class="ah"><span>${esc(alertTitle(a, m.lang))}</span><span class="muted">${esc(String(a.time || "").slice(11, 16))}`
           + `${(num(a.count) || 0) > 1 ? " · " + esc(a.count) + "×" : ""} · <b style="color:${col}">${esc(t["sev_" + sev] || sev)}</b></span></div>`
-          + (open ? `<pre class="msg">${esc(alertBody(a))}</pre>` : "")
+          + (open ? `<pre class="msg">${esc(alertBody(a, m.lang))}</pre>` + (alertOriginal(a, m.lang) ? `<div class="ts">${esc(t.alert_original)}</div>` : "") : "")
           + `</div>`;
       });
       if (td.alerts.length > ALERTS_SHOWN) {
@@ -1530,7 +1662,7 @@
   /* pure helpers for tests and other cards */
   window.DaikinDailySummaryCard = {
     version: CARD_VERSION, SUFFIX, TABS, I18N,
-    resolveEntities, buildDays, periodStats, buildModel, render, pickLang, alertTitle, alertBody, esc, setChartWidth,
+    resolveEntities, buildDays, periodStats, buildModel, render, pickLang, alertTitle, alertBody, alertOriginal, esc, setChartWidth,
   };
 
   if (!window.__dcmSummaryCardLogged) {
