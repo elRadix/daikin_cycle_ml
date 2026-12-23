@@ -14,6 +14,7 @@ RUN_S = HOUR  # Planning allowance, not a promise of completion.
 MAX_WAIT_S = 6 * HOUR
 EXTRA_RESERVE_KWH = 1.0
 SOLAR_MARGIN = 1.2
+MIN_GAIN_K = 5.0
 
 
 def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c: float,
@@ -44,7 +45,10 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
         return {"state": "unavailable", "reason": "native_reheat", "ready_by_ts": ready}
     if ready - now < RUN_S:
         return {"state": "unavailable", "reason": "need_soon", "ready_by_ts": ready}
-    if required + loss_kph * (through - ready) / HOUR > max_c:
+    # #1548: one reheat cannot always cover the whole need. Offer the best time
+    # up to the tank setting and mark it, unless that adds hardly any heat.
+    partial = required + loss_kph * (through - ready) / HOUR > max_c
+    if partial and max_c - tank_c < MIN_GAIN_K:
         return {"state": "unavailable", "reason": "target_limit", "ready_by_ts": ready}
     starts = [now, *range(math.floor(now / STEP) * STEP + STEP, math.floor(ready - RUN_S) + 1, STEP)]
     for start in starts:
@@ -52,7 +56,9 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
         # Account for the entire standing-loss period from the start. Round
         # up rather than advertising less than the estimate needs.
         target = math.ceil((required + loss_kph * (through - start) / HOUR) * 10) / 10
-        if target > max_c:
+        if partial:
+            target = max_c
+        elif target > max_c:
             continue
         if fallback is None:
             fallback = start, target
@@ -73,11 +79,11 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
         energy, start, target, cop = min(solar_options or cop_options)
         return {"state": "preview", "reason": "solar" if solar_options else "cop",
                 "start_ts": start, "ready_by_ts": ready, "target_c": target,
-                "estimated_kwh": round(energy, 2), "cop": round(cop, 2)}
+                "estimated_kwh": round(energy, 2), "cop": round(cop, 2), "partial": partial}
     if fallback is not None:
         start, target = fallback
         return {"state": "preview", "reason": "first_safe", "start_ts": start,
-                "ready_by_ts": ready, "target_c": target}
+                "ready_by_ts": ready, "target_c": target, "partial": partial}
     return {"state": "unavailable", "reason": "target_limit", "ready_by_ts": ready}
 
 

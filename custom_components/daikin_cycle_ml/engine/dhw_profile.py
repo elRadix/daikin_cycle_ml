@@ -62,6 +62,25 @@ def _day_bounds(day: dt.date, zone: dt.tzinfo) -> tuple[float, float]:
     return first, end
 
 
+def _pattern(days: Sequence[tuple[str, float]], by_day: Mapping[str, Sequence[tuple[int, float]]]) -> dict[str, Any]:
+    """Weighted draws per half hour over these days."""
+    wsum = sum(w for _, w in days)
+    slots: dict[int, list[float]] = {}               # slot -> [weighted kWh, weighted hits]
+    for day, w in days:
+        seen: dict[int, float] = {}
+        for s, k in by_day[day]:
+            seen[s] = seen.get(s, 0.0) + k
+        for s, k in seen.items():
+            acc = slots.setdefault(s, [0.0, 0.0])
+            acc[0] += w * k
+            acc[1] += w
+    rows: list[dict[str, Any]] = [{"slot": s, "time": f"{s // 2:02d}:{(s % 2) * 30:02d}", "kwh": round(k / wsum, 2),
+             "p": round(h / wsum, 2), "kwh_draw": round(k / h, 2)}
+            for s, (k, h) in sorted(slots.items())]
+    return {"days": len(days), "confidence": _conf(len(days)),
+            "kwh_day": round(sum(float(r["kwh"]) for r in rows), 2), "slots": rows}
+
+
 def profile(draws: Sequence[Mapping[str, Any]], covered: Mapping[str, tuple[int, float]],
             day_of: Callable[[float], Day], slot_of: Callable[[float], int], *, today: str,
             week_of: Callable[[str], int]) -> dict[str, Any]:
@@ -89,23 +108,12 @@ def profile(draws: Sequence[Mapping[str, Any]], covered: Mapping[str, tuple[int,
                            "weekdays": {}}
     for wd in range(7):
         days = [(day, w) for day, d_wd, w in learned if d_wd == wd]
-        if not days:
-            continue
-        wsum = sum(w for _, w in days)
-        slots: dict[int, list[float]] = {}               # slot -> [weighted kWh, weighted hits]
-        for day, w in days:
-            seen: dict[int, float] = {}
-            for s, k in by_day[day]:
-                seen[s] = seen.get(s, 0.0) + k
-            for s, k in seen.items():
-                acc = slots.setdefault(s, [0.0, 0.0])
-                acc[0] += w * k
-                acc[1] += w
-        rows: list[dict[str, Any]] = [{"slot": s, "time": f"{s // 2:02d}:{(s % 2) * 30:02d}", "kwh": round(k / wsum, 2),
-                 "p": round(h / wsum, 2), "kwh_draw": round(k / h, 2)}
-                for s, (k, h) in sorted(slots.items())]
-        out["weekdays"][WEEKDAYS[wd]] = {"days": len(days), "confidence": _conf(len(days)),
-                                         "kwh_day": round(sum(float(r["kwh"]) for r in rows), 2), "slots": rows}
+        if days:
+            out["weekdays"][WEEKDAYS[wd]] = _pattern(days, by_day)
+    # #1548: a weekday needs three weeks before it stands on its own. Until then
+    # the planner also uses the other days of the same kind.
+    out["similar"] = {kind: _pattern(days, by_day) for kind, weekend in (("workday", False), ("weekend", True))
+                      if (days := [(day, w) for day, wd, w in learned if (wd >= 5) is weekend])}
     return out
 
 
