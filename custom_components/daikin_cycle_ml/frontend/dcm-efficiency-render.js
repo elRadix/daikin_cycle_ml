@@ -263,36 +263,18 @@
       + `</dl>${note ? `<div class="muted">${esc(note)}</div>` : ""}`;
   }
 
-  /* #660: the advised two-point curve next to the unit's own */
-  const c2Legend = (two, t) => !two ? [] : [{ c: P.charts.C2.adv, l: t.c2_adv, s: "line" }]
-    .concat(two.current_curve ? [{ c: P.charts.C2.cur, l: t.c2_cur, s: "dash" }] : [], (two.points || []).length ? ["cool", "ok", "warm"].map((k) => ({ c: P.charts.C2[k], l: t["c2_" + k] })) : []);
-  const c2Fill = (tpl, v) => String(tpl).replace(/\{(\w+)\}/g, (k, n) => (v[n] === undefined || v[n] === null ? "" : String(v[n])));
-  function c2Line(two, t, f, W) {
-    if (!two) return null;
-    const cur = two.current_curve;
-    const valid = [two.low_lwt_c, two.high_lwt_c, two.low_ambient_c, two.high_ambient_c].every(Number.isFinite);
-    const txt = valid ? c2Fill(t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c,
-      d: two.fit_days ?? two.days, now: cur ? c2Fill(t.c2_now, { clo: cur.low_lwt_c, chi: cur.high_lwt_c }) : "" })
-      : c2Fill(t.c2_wait, { d: two.days || 0 });
-    const big = !valid ? "" : `<div data-c2-big="1" class="eff-metrics">`
-      + [["1-00", "1-02", two.low_ambient_c, two.low_lwt_c, "low"], ["1-01", "1-03", two.high_ambient_c, two.high_lwt_c, "high"]].map(([a, b, o, l, k]) =>
-        tile(f.fill(W.atOutside, {v: unit(o, f.n1, "°C")}), unit(l, f.n1, "°C"),
-          `[${a}] ${o}° · [${b}] ${l}° · ${(t.c2_conf || {})[(two.confidence || {})[k]] || ""}`)).join("") + "</div>";
-    return { big, note: `<div class="note" data-c2-line="1">📈 ${P.data.esc(txt)}</div>` };
-  }
-
   function renderCurve(m, a, V, t, f, ui) {
     const S = m.specs, Cv = m.curve, C = P.charts.C, PT = P.charts.PT, esc = P.data.esc, L = m.live;
-    const U = P.ui, W = U.design(m.lang), c2 = c2Line(Cv.two, t, f, W);
+    const U = P.ui, W = U.design(m.lang), K = P.curve2;
     const days = Cv.two?.fit_days ?? Cv.two?.days;
-    let s = U.lead(t.tab_curve, W.curve, W.curveNote, c2?.big && Number.isFinite(days) && days > 0 ? f.fill(W.days, {n:days}) : "")
+    let s = U.lead(t.tab_curve, W.curve, W.curveNote, K.usable(Cv.two) && Number.isFinite(days) && days > 0 ? f.fill(W.days, {n:days}) : "")
       + U.frame(t.curve_title, t.pt_key + " " + t.pt_tap, P.charts.curveChart(m, ui.bucket, t, f, pointDetail(m, ui.bucket, t, f))
         + legend([{ c: PT.hi, l: t.pt_cop_hi, s: "dot" }, { c: PT.mid, l: t.pt_cop_mid, s: "dot" }, { c: PT.lo, l: t.pt_cop_lo, s: "dot" },
           { c: PT.none, l: t.pt_cop_none, s: "dot" }, { c: C.cop, l: t.measured, s: "line" }, { c: C.buh, l: t.fitted, s: "dash" },
           ...(Cv.fit ? [{ c: C.buh, l: t.fit_extrap, s: "dotted" }] : []),
           { c: C.out, l: t.now, s: "dot" }, { c: P.charts.RING, l: t.recent_pts, s: "ring" }, { c: C.defrost, l: t.defrost_zone }]
-          .concat(c2Legend(Cv.two, t))));
-    s += (c2?.big || "") + measures(tile(t.tile_now, unit(L.lwt, f.n1, "°C")) + tile(t.tile_save, unit(m.advice.saving, f.n1, "%")));
+          .concat(K.legend(Cv.two, t))));
+    s += K.block(Cv.two, L, f, m.lang, ui) + measures(tile(t.tile_now, unit(L.lwt, f.n1, "°C")) + tile(t.tile_save, unit(m.advice.saving, f.n1, "%")));
     s += P.ui.sec(ui, "curve-24h", t.strip24, "", "", P.charts.strip24(m.day, t, (ms) => f.time(ms)));
     const cop = L.cop10 !== null ? L.cop10 : L.cop, car = P.data.carnot(L.lwt, L.out);
     const hpRunning = L.running && !L.compressorOffWithoutAux;
@@ -319,7 +301,7 @@
       + `<span>${esc(t.samples)}</span><b>${esc(f.n0(n))} · ${esc(Cv.pts.length)} ${esc(t.bands)}</b></div></div>`);
     s += U.sec(ui, "curve-setting", W.settings, "", a.lwt.some((x) => x.lvl === "bad") ? "bad"
       : a.lwt.some((x) => x.lvl === "watch") ? "watch" : lv(a, "curveFit", "curveLive"),
-      (c2?.note || "") + measures(tile(t.tile_best, unit(m.advice.optimal, f.n1, "°C")) + tile(t.tile_trend, unit(m.eff.trend, f.n1, "%")))
+      K.note(Cv.two, t) + measures(tile(t.tile_best, unit(m.advice.optimal, f.n1, "°C")) + tile(t.tile_trend, unit(m.eff.trend, f.n1, "%")))
       + verdict(a, "curveFit", V, t, f) + verdict(a, "curveLive", V, t, f) + renderLwt(a, t, f, m.lang in P.i18n ? m.lang : "en"));
     return s;
   }

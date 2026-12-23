@@ -204,7 +204,16 @@ fit give the water temperature that holds the room target (the room
 setpoint, else `comfort_min_c`) at every outdoor temperature. A straight
 line through that table is read at -10 and +15 °C and rounded to whole
 °C, never below the emitter floor (fan coils 25, underfloor 22,
-radiators 28 °C).
+radiators 28 °C) or outside the unit's water limits ([9-01], [9-00]).
+
+Fan coils and rooms with valves do not follow the emitter law: they
+deliver twice the heat at almost the same water temperature. When the law
+misses the measured water by more than 1 K and a line through the days is
+closer, the days lead (`basis: days`,
+[#1572](https://github.com/elRadix/daikin_cycle_ml/issues/1572)): each
+day's water, corrected for how far the room was from the target. Colder
+than the coldest measured day, the extra heat demand is added at the
+emission of those coldest days.
 
 | Key | Meaning |
 |---|---|
@@ -215,10 +224,16 @@ radiators 28 °C).
 | `delta_per_5k` | The curve's slope per 5 K |
 | `days`, `days_by_band` | Days observed, per 2 K band |
 | `fit_days` | Days that enter the fit (with usable heat output); confidence and the span gates count only these (#696) |
-| `basis` | `heat_model` (the heat-loss fit) or `measured` (the day's space heat) |
-| `fit` | `k_kw`, `n`, `residual`, the ΔT against the load |
+| `basis` | `heat_model` (the heat-loss fit), `measured` (the day's space heat) or `days` (the measured water leads) |
+| `fit` | `k_kw`, `n`, `residual`, the ΔT against the load; `error_k` and `days_error_k`: how far the emitter law and the line through the days are from the measured water |
+| `limited` | Point (`low`, `high`) held at the unit's lowest (`min`) or highest (`max`) water temperature |
+| `delivered_gap_k` | How far the measured water stays below the unit's curve (last 14 days since `current_since`, only while the days agree); added to the advice |
 | `reason_unknown` | `few_days` (fewer than 14 days, 3 bands or 6 K), `no_heat` |
-| `current_curve` | The unit's curve, when the P1/P2 bridge reads [1-00]..[1-03]; its outdoor points then replace -10 / +15 |
+| `current_curve` | The unit's curve, when a P1/P2 bridge reads [1-00]..[1-03], also next to another data source once the user confirmed that bridge for this heat pump; or typed in (`set_unit_curve`); its outdoor points then replace -10 / +15 |
+| `current_state` | `active` (read, weather-dependent), `fixed` (read, but the unit runs a fixed water temperature), `last_read` (cannot be read now) or `manual`. Only `active` and `manual` count in the advice |
+| `current_since` | First day of this curve and state; earlier days are not compared with it |
+| `bridge_unconfirmed` | `true` when a P1/P2 bridge is there but not confirmed for this heat pump |
+| `current_source` | `p1p2` (read from the unit) or `manual` (typed in; a curve that is read replaces it) |
 | `delta_at` | Advised minus current, per point (`low`, `high`) |
 | `target_c` | The room target the advice holds |
 | `points` | Daily points: `day`, `t_out`, `t_in`, `lwt` and `room` (`cool` below the target - 0.5 K, `warm` above + 0.5 K, else `ok`) |
@@ -543,6 +558,7 @@ the UI).
 | `release_control` | `automation`, `entity` | Puts back the values official blueprints hold away from their normal setting (all, or one automation or entity) ([fail-safe release](BLUEPRINTS.md#fail-safe-release)) |
 | `set_blueprint_active` | `automation`, `active`, `turn_off_conflicting` (on) | Turns an automation that uses an official blueprint on or off; on also turns off the blueprints it may not run with |
 | `set_model_profile` | `fields`, `points`, `reset` | Sets your own datasheet values or points for the model; empty = back to the datasheet (the Performance card uses it) |
+| `set_unit_curve` | `low_ambient_c`, `low_lwt_c`, `high_ambient_c`, `high_lwt_c`, `remove` | Keeps the heating curve your controller shows, for the advice and the Efficiency card, when no P1/P2 bridge reads it. Writes nothing to the heat pump |
 | `import_datasheet` | `payload`, `source_url` | Imports a datasheet for a model (required: `family`, `kw`, `lwt_min`, `lwt_max`, `nom_cop`; optional `points` and more) |
 | `remove_user_datasheet` | `model_key` | Removes an imported datasheet |
 | `assign_legacy_db` | `target_entry_id` | Moves a database to another heat pump (several heat pumps from before v1.10) |

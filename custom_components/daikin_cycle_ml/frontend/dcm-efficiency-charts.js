@@ -191,8 +191,11 @@
     const dotKey = (key, label) => `tabindex="0" role="button" aria-pressed="${sel === key}" aria-label="${esc(label)}"`;
     const at = {};      /* centre of every tappable dot, for the pop-up */
     const S = m.specs, Cv = m.curve, L = m.live;
-    const h = 260, top = 10, bottom = h - 22, left = 30, right = W - 6;
-    const xLo = -15, xHi = 20, yLo = 15, yHi = Math.max(60, (S.lwtMax || 55) + 5);
+    const h = W < 520 ? 284 : 324, top = 22, bottom = h - 26, left = 30, right = W - 6;
+    const xLo = -15, xHi = 20, two = Cv.two || {}, K = P.curve2;
+    /* #1572: the water axis fits what is drawn; limits far above it are named, not drawn */
+    const seen = Cv.pts.map((p) => p.y).concat(Cv.recent.map((p) => P.data.num(p.lwt_mean)), (two.points || []).map((d) => d.lwt), [L.lwt]).filter((v) => fin(v) && v > 5 && v < 90);
+    const yLo = Math.floor(((seen.length ? Math.min(...seen) : 25) - 3) / 5) * 5, yHi = Math.max(yLo + 15, Math.ceil(((seen.length ? Math.max(...seen) : 40) + 2) / 5) * 5);
     const x = (o) => left + ((o - xLo) / (xHi - xLo)) * (right - left);
     const y = (v) => bottom - ((v - yLo) / (yHi - yLo)) * (bottom - top);
     const clampX = (o) => Math.max(xLo, Math.min(xHi, o));
@@ -204,17 +207,19 @@
     if (S.offAbove !== null && S.offAbove < xHi) {
       s += `<rect x="${x(S.offAbove).toFixed(1)}" y="${top}" width="${(right - x(S.offAbove)).toFixed(1)}" height="${bottom - top}" fill="var(--secondary-text-color)" opacity="0.08"/>`;
     }
-    for (let v = 20; v <= yHi; v += 10) {
+    for (let v = yLo; v <= yHi; v += yHi - yLo > 30 ? 10 : 5) {
       s += `<line x1="${left}" x2="${right}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid"/><text x="${left - 3}" y="${(y(v) + 3).toFixed(1)}" class="tick" text-anchor="end">${v}°</text>`;
     }
     for (let o = -15; o <= 20; o += 5) s += `<text x="${x(o).toFixed(1)}" y="${bottom + 11}" class="tick" text-anchor="middle">${o}</text>`;
-    s += `<text x="${(left + right) / 2}" y="${h - 1}" class="tick" text-anchor="middle">${esc(t.outdoor_axis)}</text>`;
+    s += `<text x="${(left + right) / 2}" y="${h - 3}" class="tick" text-anchor="middle">${esc(t.outdoor_axis)}</text>`;
     const lim = [[S.lwtMax, C.bad, t.lim_max], [S.buhAbove, C.buh, t.lim_buh], [S.lwtMin, C.out, t.lim_min]];
     for (const [v, col, lab] of lim) {
       if (!fin(v) || v < yLo || v > yHi) continue;
       s += `<line x1="${left}" x2="${right}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${col}" stroke-width="1.2" stroke-dasharray="5 3"/>`
         + `<text x="${right - 2}" y="${(y(v) - 3).toFixed(1)}" class="rl" text-anchor="end" fill="${col}">${esc(lab)} ${esc(v)}°</text>`;
     }
+    const far = lim.filter(([v]) => fin(v) && (v < yLo || v > yHi)).map(([v, , lab]) => `${lab} ${v}°`);
+    if (far.length) s += `<text x="${right - 2}" y="${top - 10}" class="tick" text-anchor="end">${esc(K.T[m.lang in K.T ? m.lang : "en"].off + ": " + far.join(" · "))}</text>`;
     /* recent hourly points (48 h, heating) */
     /* every dot has a pop-up: a wider invisible ring makes the small grey
        ones easy to tap; the explanation is drawn under the chart */
@@ -229,13 +234,8 @@
       s += `<circle cx="${cx}" cy="${cy}" r="${on ? 5 : 3.5}" fill="none" stroke="${on ? "#AD1457" : RING}" stroke-width="${on ? 2.5 : 1.5}" opacity="${on ? 1 : (0.3 + 0.7 * age).toFixed(2)}"/>`
         + `<circle cx="${cx}" cy="${cy}" r="7" fill="transparent" data-act="bucket" data-key="r${i}" class="pt" ${dotKey("r" + i, t.pt_hour_title + " · " + f.n1(o) + "° → " + f.n1(l) + "°")}><title>${esc(f.n1(o))}° → ${esc(f.n1(l))}°</title></circle>`;
     });
-    /* #660: daily points (squares), the unit's curve and the advised curve (flat outside the two points) */
-    const two = Cv.two || {}, flat = (c) => (o) => o <= c.low_ambient_c ? c.low_lwt_c : o >= c.high_ambient_c ? c.high_lwt_c
-      : c.low_lwt_c + (c.high_lwt_c - c.low_lwt_c) * (o - c.low_ambient_c) / (c.high_ambient_c - c.low_ambient_c);
-    const path = (c) => [xLo, c.low_ambient_c, c.high_ambient_c, xHi].filter((o) => o >= xLo && o <= xHi).map((o) => `${x(o).toFixed(1)},${y(flat(c)(o)).toFixed(1)}`).join(" ");
+    /* #660: daily points (squares). The curves are in the controller's graph below (curve2, #1572) */
     for (const d of two.points || []) if (fin(d.t_out) && fin(d.lwt)) s += `<rect x="${(x(clampX(d.t_out)) - 2.5).toFixed(1)}" y="${(y(d.lwt) - 2.5).toFixed(1)}" width="5" height="5" fill="${C2[d.room] || C2.ok}" opacity="0.7" data-room="${esc(d.room || "")}"><title>${esc(d.day)}: ${esc(Number(d.t_out).toFixed(1))}° → ${esc(Number(d.lwt).toFixed(1))}°</title></rect>`;
-    if (two.current_curve) s += `<polyline points="${path(two.current_curve)}" fill="none" stroke="${C2.cur}" stroke-width="2" stroke-dasharray="2 3" data-c2="cur"/>`;
-    if (fin(two.low_lwt_c) && fin(two.high_lwt_c)) s += `<polyline points="${path(two)}" fill="none" stroke="${C2.adv}" stroke-width="2.5" data-c2="adv"/>`;
     if (Cv.fit) {
       const { a, b, lo, hi } = Cv.fit;
       const segment = (from, to, extrapolated) => from >= to ? "" : `<line data-curve-fit="${extrapolated ? "extrapolated" : "supported"}"`
@@ -256,9 +256,10 @@
       const flip = lx > right - 110;
       at.now = [lx, ly];
       s += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="${sel === "now" ? 8 : 6}" fill="${C.out}" stroke="${sel === "now" ? "#AD1457" : "#fff"}" stroke-width="2" data-act="bucket" data-key="now" class="pt" ${dotKey("now", t.now + " · " + f.n1(m.live.lwt) + "°")}/>`
-        + (sel === "now" && pop ? "" : `<rect x="${(flip ? lx - 104 : lx + 8).toFixed(1)}" y="${(ly - 34).toFixed(1)}" width="96" height="26" rx="5" class="callout"/>`
-        + `<text x="${(flip ? lx - 98 : lx + 14).toFixed(1)}" y="${(ly - 23).toFixed(1)}" class="ct">${esc(t.now)} · ${esc(f.n1(L.out))}° ${esc(t.out_short)}</text>`
-        + `<text x="${(flip ? lx - 98 : lx + 14).toFixed(1)}" y="${(ly - 12).toFixed(1)}" class="ct b">${esc(f.n1(L.lwt))}° · ${esc(f.n2(L.kw))} kW</text>`);
+        + (sel === "now" && pop ? "" : `<line x1="${lx.toFixed(1)}" x2="${lx.toFixed(1)}" y1="${(ly + 7).toFixed(1)}" y2="${bottom}" stroke="${C.out}" stroke-width="1" stroke-dasharray="2 3"/>`
+        + `<rect x="${(flip ? lx - 104 : lx + 8).toFixed(1)}" y="${bottom - 32}" width="96" height="26" rx="5" class="callout"/>`
+        + `<text x="${(flip ? lx - 98 : lx + 14).toFixed(1)}" y="${bottom - 21}" class="ct">${esc(t.now)} · ${esc(f.n1(L.out))}° ${esc(t.out_short)}</text>`
+        + `<text x="${(flip ? lx - 98 : lx + 14).toFixed(1)}" y="${bottom - 10}" class="ct b">${esc(f.n1(L.lwt))}° · ${esc(f.n2(L.kw))} kW</text>`);
     }
     const svg = `<svg viewBox="0 0 ${W} ${h}" class="chart" role="img" aria-label="${esc(t.curve_title)}">${s}</svg>`;
     const p = pop && at[sel];
@@ -271,7 +272,7 @@
       + `${pop}<button type="button" class="px go" data-act="bucket" data-key="${esc(sel)}" aria-label="${esc(t.pt_close_button)}">✕</button></div></div>`;
   }
 
-  const C2 = { adv: "#00897B", cur: "#757575", cool: "#1E88E5", ok: "#7CB342", warm: "#E53935" };   /* #660: curves + room colour of a day */
+  const C2 = { adv: "#00897B", cur: "#AB47BC", cool: "#1E88E5", ok: "#7CB342", warm: "#E53935" };   /* #660: curves + room colour of a day */
 
   /* 24 h strip with backup-heater and defrost spans */
   function strip24(win, t, fmtTime) {

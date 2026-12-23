@@ -1258,6 +1258,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _p1p2_detected_ts: float = 0.0
     _p1p2_fields: dict[str, dict[str, Any]] = {}
     _p1p2_fields_ts: float = 0.0
+    _p1p2_field_prefix: str | None = None   # #1572: the bridge of this source
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.entry = entry
@@ -4390,6 +4391,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if prefix is None and self.p1p2_map:
             # Infer only from this user's mapped entities, never other bridges.
             prefix = _p1p2.detect(mapping.values()).prefix
+        self._p1p2_field_prefix = prefix
         if not self._p1p2_fields_ts or now - self._p1p2_fields_ts >= P1P2_REDETECT_S:
             # the installer's field settings change rarely: read every 10 min
             self._p1p2_fields = _p1p2.field_settings(

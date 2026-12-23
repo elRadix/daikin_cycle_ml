@@ -23,7 +23,7 @@ async def test_two_point_curve_reads_latest_home_assistant_date(hass, monkeypatc
         strftime=time.strftime, localtime=time.gmtime,
     ))
     read = AsyncMock(return_value=[])
-    db = SimpleNamespace(_require=lambda: None)
+    db = SimpleNamespace(_require=lambda: None, async_get_model_state=AsyncMock(return_value=None))
     coord = SimpleNamespace(db=db)
     monkeypatch.setattr(curve_advice.rp, "fetch_days", read)
     monkeypatch.setattr(curve_advice, "async_evidence", AsyncMock(return_value={"tracking": {"gap_k": None}}))

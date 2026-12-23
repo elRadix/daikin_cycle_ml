@@ -1776,6 +1776,36 @@
                 }
             }
         },
+        "set_unit_curve": {
+            "name": "Régler la loi d'eau de l'unité",
+            "description": "Saisissez la loi d'eau affichée sur votre commande, pour le conseil et la carte Rendement. Pour les installations sans passerelle P1/P2 ; une courbe lue dans l'unité est toujours prioritaire. Rien n'est écrit dans la pompe à chaleur.",
+            "fields": {
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée de configuration (facultatif s'il n'y a qu'une entrée Daikin Cycle ML)."
+                },
+                "low_ambient_c": {
+                    "name": "Point froid : extérieur",
+                    "description": "Température extérieure du point froid ([1-00])."
+                },
+                "low_lwt_c": {
+                    "name": "Point froid : eau",
+                    "description": "Température de l'eau au point froid ([1-02])."
+                },
+                "high_ambient_c": {
+                    "name": "Point doux : extérieur",
+                    "description": "Température extérieure du point doux ([1-01])."
+                },
+                "high_lwt_c": {
+                    "name": "Point doux : eau",
+                    "description": "Température de l'eau au point doux ([1-03])."
+                },
+                "remove": {
+                    "name": "Supprimer",
+                    "description": "Supprimer la courbe saisie."
+                }
+            }
+        },
         "set_model_profile": {
             "name": "Définir le profil du modèle",
             "description": "Complétez ou modifiez les valeurs du profil de votre pompe à chaleur (le modèle choisi à l'installation). Vos valeurs priment sur la fiche technique et sont utilisées par toute l'intégration. Laissez une valeur vide (null) pour revenir à la fiche.",
@@ -2396,6 +2426,9 @@
         },
         "database_unavailable": {
             "message": "La base de données Daikin Cycle ML n'est pas disponible. Consultez les réparations et le journal."
+        },
+        "unit_curve_invalid": {
+            "message": "Loi d'eau non enregistrée. Remplissez les quatre valeurs. Le point froid a la température extérieure la plus basse (-40 à 35 °C) et l'eau la plus chaude (15 à 80 °C)."
         },
         "profile_not_saved": {
             "message": "Profil du modèle non enregistré : {errors}"

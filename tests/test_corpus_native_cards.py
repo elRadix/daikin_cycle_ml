@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 COMP = ROOT / "custom_components/daikin_cycle_ml"
 FRONT = COMP / "frontend"
 EFF = ["dcm-efficiency-data.js", "dcm-efficiency-live-window.js", "dcm-efficiency-live-ui.js", "dcm-efficiency-assess.js", "dcm-efficiency-charts.js",
-       "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js", "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js", "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js", "dcm-efficiency-dyntext.js", "dcm-efficiency-bpsync.js", "dcm-efficiency-safety.js", "dcm-efficiency-recovery.js",
+       "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js", "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js", "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js", "dcm-efficiency-dyntext.js", "dcm-efficiency-bpsync.js", "dcm-efficiency-safety.js", "dcm-efficiency-recovery.js", "dcm-efficiency-curve.js",
        "daikin-efficiency-card.js"]
 DAILY = "daikin-daily-summary-card.js"
 
