@@ -14,7 +14,7 @@ from . import emhass_loop, native_space
 from .engine import dhw_advice, dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
-from .engine.native_heat_plan import Frame
+from .engine.native_heat_plan import Frame, room_target
 from .engine.p1p2_writes import supports_native
 from .native_actions import Conditions
 from .native_decisions import (
@@ -524,7 +524,11 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     peak = not (c.day.get("house") or {}).get("cap")
     if name == ROOM:
         prefs = dict(item.inputs)
-        veto = defer(c.day, water, now, prefs["setpoint"], prefs["hysteresis"],
+        target_c = room_target(c.frame, prefs)
+        if c.frame.running:
+            # Stopping space heating takes nothing from a cold tank: the heat pump is free sooner.
+            water = {k: v for k, v in water.items() if k != "status"}
+        veto = defer(c.day, water, now, prefs["setpoint"] if target_c is None else target_c, prefs["hysteresis"],
                      60 * prefs["min_on_minutes"], -1 if c.frame.running else 1)
         return replace(c, veto=veto or "")
     if name not in (HOT, SUN, PRICE):
