@@ -279,9 +279,16 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
         try:
             current()
         except Blocked:
-            if state.pending and state.sent == now and port.read().permitted:   # a withdrawn permission is never replayed
+            if state.pending and state.sent == now and still_allowed():
                 await unsent()
             raise
+
+    def still_allowed() -> bool:
+        """A withdrawn permission is never replayed. A new cycle reading withdraws nothing."""
+        try:
+            return port.read().permitted
+        except Blocked as error:
+            return str(error) == "cycle_changed"
 
     async def unsent() -> None:
         """Something changed right after the note was made, so nothing goes out: take the note back.

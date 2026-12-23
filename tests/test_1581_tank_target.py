@@ -120,6 +120,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
                       ticket=row["function"]["ticket"])
 
     s.scan, s.command, s.allow = scan, command, allow
+    s.sent = lambda: len(esp.writes) + esp.restores
     await scan()
     wanted = edit(await command("read_profiles"), HOT)
     wanted["values"].update(strategy="extra", boost_k=5)

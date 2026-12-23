@@ -13,6 +13,7 @@ from custom_components.daikin_cycle_ml.native_actions import Conditions, Change,
 from custom_components.daikin_cycle_ml.native_archive import offline_config
 from custom_components.daikin_cycle_ml.native_fleet import Evidence, Services, sweep
 from custom_components.daikin_cycle_ml.native_journal import Journal, encode
+from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_profiles import (
     ROOM, MILD, GUARD, PRICE, HOT, CURVE, SUN, Source, transact,
 )
@@ -356,6 +357,30 @@ async def test_a_command_that_never_left_is_not_waited_for(hass, tmp_path):
     s.now += 1
     c = s.live.conditions
     assert await s.run(conditions=replace(c, frame=replace(c.frame, observed=s.now))) == "sending" and len(s.calls) == 1
+
+
+@pytest.mark.parametrize("why, outcome", (("cycle_changed", "sending"), ("protected", "waiting_readback")))
+async def test_a_new_cycle_reading_does_not_leave_a_phantom_command(hass, tmp_path, monkeypatch, why, outcome):
+    """#1581: the cycle sensor reports while the note is written, so the port refuses to be read."""
+    s = await make(hass, tmp_path)
+    await s.start()
+    count, real = [], s.read
+
+    def active():
+        count.append(1)
+        if len(count) == 3:
+            def refuse():
+                raise Blocked(why)
+            monkeypatch.setattr(s, "read", refuse)
+        return len(count) != 3
+    assert (await sweep(s.journal, s.profiles, {ROOM: s}, s.now, active))[ROOM] == "installation_changed"
+    monkeypatch.setattr(s, "read", real)
+    assert not s.calls
+    s.now += 1
+    c = s.live.conditions
+    generation = s.live.generation if outcome == "waiting_readback" else s.live.generation + 1
+    frame = c.frame if outcome == "waiting_readback" else replace(c.frame, observed=s.now)
+    assert await s.run(conditions=replace(c, frame=frame), generation=generation) == outcome
 
 
 async def test_late_independent_readback(hass, tmp_path):
