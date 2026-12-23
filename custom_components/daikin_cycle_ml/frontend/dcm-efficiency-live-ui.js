@@ -75,6 +75,8 @@
     const t = stateTime(st?.last_updated || st?.last_changed);
     const last = buf.samples.at(-1), keep = now - RANGES["24h"] - 600;
     let changed = false;
+    const stale = ids.source_stale && hass.states[ids.source_stale]?.state === "on";
+    buf.on = {};      /* event -> still on at this moment (#1564) */
     if (Number.isFinite(t) && t <= now && (!last || last.t < t)) {
       buf.samples.push(sampleOf(t, st.state, num(st.state) === null && !st.attributes?.report_hold && !st.attributes?.split_power ? {} : st.attributes));
       changed = true;
@@ -89,6 +91,7 @@
         appendPhaseObservation(list, { t: changedAt, on: v, state: b.state });
         changed = true;
       }
+      if (v === true && !stale) buf.on[role] = now;
       while (list.length > 1 && list[1].t < keep) list.shift();
     }
     while (buf.samples.length && buf.samples[0].t < keep) buf.samples.shift();
