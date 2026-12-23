@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.12.5] - 2026-12-23
+
+### Added
+
+- Days left out now show *Heating was off* when the unit gave no heat all day.
+  Before, they read *Heat measured less than 90 % of the day* (#1513).
+
 ## [1.12.4] - 2026-12-23
 
 ### Fixed

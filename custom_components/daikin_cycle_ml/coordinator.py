@@ -4792,7 +4792,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         sample_ts = time.time() if forecast_now is None else forecast_now
         local_hour = datetime.datetime.fromtimestamp(sample_ts, self._report_zone()).hour
         _building_day.tick(acc, view, dt_s=dt_s, indoor=indoor, indoor_src=src,
-                           sun_elevation=elev, boiler=boiler, outdoor=outdoor,
+                           sun_elevation=elev, boiler=boiler,
+                           boiler_in_loop=getattr(snap, "is_hybrid", False) is True, outdoor=outdoor,
                            hour=local_hour)
         if forecast_now is not None:
             day = _forecast_day(hass, forecast_now)

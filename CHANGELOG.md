@@ -52,6 +52,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Heat loss of the building on a hybrid with a gas boiler: days no longer fall
+  below the 90 % measured time because the boiler ran, or because the pump kept
+  running between two heating runs. The water is measured after the boiler, so
+  its heat counts towards the heat loss of the house (#1513).
+- Heat loss of the building: a day with the heating off is shown as *Heating was
+  off* and no longer gives a heat-loss value of its own (#1513).
+- Diagnostics show per day why time could not be measured: boiler, operation
+  mode or a missing reading (#1513).
 - Efficiency card, comfort graph: the expected recovery of the room after a hot-water run was far too short after a large drop (7 minutes expected, 78 real). DCM now compares with how long the room needed after earlier runs to gain as many degrees (#1588).
 - A command that was noted but never sent, because a sensor changed at that moment, no longer keeps a function waiting for an answer (#1581).
 - A device lookup that Home Assistant 2027.8 no longer accepts is replaced, so P1/P2 bridges keep working and the warning in the log is gone (#1578).

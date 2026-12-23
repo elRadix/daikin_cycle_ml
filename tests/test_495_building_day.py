@@ -140,6 +140,7 @@ async def test_diagnostics_last7(tmp_path):
         out = await _building_last7(db._require(), zone)
         assert out == [{"day": today, "outdoor_mean": 3.3, "indoor_mean": 21.2, "indoor_source": None,
                         "indoor_drift": None, "heat_sh_signed_kwh": 80.5, "heat_sh_s": None,
+                        "heat_off_s": None, "heat_lost_s": None,
                         "sun_h": None, "coverage": None, "degree_days": None}]
     finally:
         await db.async_close()
