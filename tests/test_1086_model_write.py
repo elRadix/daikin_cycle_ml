@@ -18,6 +18,9 @@ async def test_ordered_retry_after_writer_contention(tmp_path, monkeypatch, free
         await db.async_initialize()
         conn = db._require()
         await conn.execute("PRAGMA busy_timeout=0")
+        # #1557: other saves use a writer of their own. The shared connection and
+        # its retry are for a caller that already has a transaction open.
+        await conn.execute("BEGIN")
         with closing(sqlite3.connect(db.path)) as journal:
             journal.execute("BEGIN IMMEDIATE")
             is_locked = storage._is_locked

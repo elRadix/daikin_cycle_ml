@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format is based on
 ### Fixed
 
 - Fewer "database is locked" messages on a slow disk. Counters and tank samples no longer wait for a full disk flush while they hold the database, and reports are worked out first and written in one step (#1557).
+- The daily scores of the control functions and the hourly energy checkpoint also save without that full flush. Steps that lead to a command to the heat pump keep it (#1557).
+- Learned data and settings are saved even while another part of DCM is still reading. SQLite refused such a save at once when native control had just written (#1557).
 - Measured costs appear within minutes when the price sensor starts later than DCM after a restart. They stayed empty for six hours (#1557).
 - The report of today is refreshed when you open it, at most every 15 minutes, and is not judged against a full day (#1557).
 - The cards show whether DCM's own control is on, holds a confirmed change or waits for confirmation. They said "Manual control". Changes from outside stay visible (#1557).

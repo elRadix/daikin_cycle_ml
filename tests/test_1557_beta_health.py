@@ -18,6 +18,9 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.daikin_cycle_ml import coordinator as co
+from custom_components.daikin_cycle_ml import native_journal as nj
+from custom_components.daikin_cycle_ml import native_observation as no
+from custom_components.daikin_cycle_ml import native_profiles as np
 from custom_components.daikin_cycle_ml import savings_tracker as st
 from custom_components.daikin_cycle_ml import services_reports as sr
 from custom_components.daikin_cycle_ml.engine import report_compare as rc
@@ -93,6 +96,53 @@ async def test_separate_savers_use_the_light_sync_of_the_main_connection(tmp_pat
         assert levels == [1, 1]        # NORMAL: no disk flush per save
     finally:
         await db.async_close()
+
+
+async def test_learned_scores_do_not_flush_the_disk_under_the_lock(tmp_path, monkeypatch):
+    """Prod 1: seven scores saved in a row held the database for 24 seconds."""
+    db = CycleDB(str(tmp_path / "scores.db"), journal_mode="wal")
+    await db.async_open()
+    await db.async_initialize()
+    levels: list[int] = []
+
+    class Watched(sqlite3.Connection):
+        def __exit__(self, *args):
+            if self.in_transaction:
+                levels.append(self.execute("PRAGMA synchronous").fetchone()[0])
+            return super().__exit__(*args)
+
+    connect = sqlite3.connect
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: connect(*a, **{"factory": Watched, **k}))
+    journal = SimpleNamespace(path=Path(db.path), entry="e")
+    now = 1_800_000_000.0
+    try:
+        no.observe(journal, "scope", now, now - 5, 0.4, 0.2, True)
+        np.score(journal, "scope", now, now - 5, 21.0, {"through": now + 3600, "low_c": 20, "high_c": 22}, True)
+        assert levels == [1, 1]                # NORMAL
+        levels.clear()
+        nj._commit(journal.path, nj.Record("e", ""), nj.Record("e", "o", revision=1), ())
+        assert levels == [2]                   # FULL: a step towards a command survives a power cut
+    finally:
+        await db.async_close()
+
+
+async def test_a_state_save_does_not_fail_on_an_older_open_read(history):
+    """An open read keeps its snapshot. A save on that connection is refused at
+    once when another writer was faster, however often it is tried."""
+    conn = history._require()
+    history._journal_mode = "wal"
+    cur = await conn.execute("SELECT name FROM sqlite_master")
+    assert await cur.fetchone()
+    with sqlite3.connect(history.path) as other:
+        other.execute("INSERT INTO model_state(key,value_json,updated_ts) VALUES('native','1',1)")
+    other.close()
+    await history.async_set_model_state("kmeans_state", {"ok": 1})
+    await cur.close()
+    assert await history.async_get_model_state("kmeans_state") == {"ok": 1}
+
+    await conn.execute("INSERT INTO model_state(key,value_json,updated_ts) VALUES('open','1',1)")
+    await history.async_set_model_state("own", 2)      # the caller's transaction: no wait for itself
+    assert not conn.in_transaction and await history.async_get_model_state("open") == 1
 
 
 async def test_live_rollup_is_tried_again_after_a_lock(monkeypatch, caplog):
