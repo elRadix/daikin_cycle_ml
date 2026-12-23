@@ -14,6 +14,14 @@
   "use strict";
 
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  /* #1585: a draw no reheat has measured yet */
+  const PROVISIONAL = {
+    en: ["provisional", "Provisional: the sensor in the tank sees that you use hot water, not how much. The next reheat measures the real amount."],
+    nl: ["voorlopig", "Voorlopig: de sensor in de boiler ziet dát je warm water gebruikt, niet hoeveel. Bij de volgende opwarming meet DCM de echte hoeveelheid."],
+    fr: ["provisoire", "Provisoire : la sonde du ballon voit que vous utilisez de l’eau chaude, pas combien. Le prochain réchauffage mesure la quantité réelle."],
+    it: ["provvisorio", "Provvisorio: la sonda del serbatoio vede che usi acqua calda, non quanta. Il prossimo riscaldamento misura la quantità reale."],
+    de: ["vorläufig", "Vorläufig: Der Fühler im Speicher sieht, dass du Warmwasser nutzt, nicht wie viel. Die nächste Aufheizung misst die echte Menge."],
+  };
   const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
   const SLOTS = 48;
   const PURPLE = "#8E24AA";
@@ -256,11 +264,12 @@
     const sa = a.setpoint_advice || null, sched = a.schedule || {}, prof = a.profile || null;
     const days = weekdayNames(lang);
     const sp = sa ? num(sa.setpoint_c) : null;
+    const prov = PROVISIONAL[lang] || PROVISIONAL.en;
     const tiles = [
       { k: T.tank_now, v: num(a.tank_c) === null ? T0.none : fmt(a.tank_c, 1) + " °C",
         sub: sp === null ? null : f(T.setpoint, { sp: fmt(sp, 0), src: T.src[sa.setpoint_source] || "" }) },
-      { k: T.drawn, v: num(st.state) === null ? T0.none : fmt(st.state, 2) + " kWh",
-        sub: f(num(a.draws_today) === 1 ? T.draws_1 : T.draws_n, { n: num(a.draws_today) || 0, l: num(a.litres_40_today) || 0 }) },
+      { k: T.drawn, v: num(a.kwh_drawn ?? st.state) === null ? T0.none : fmt(a.kwh_drawn ?? st.state, 2) + " kWh",
+        sub: f(num(a.draws_today) === 1 ? T.draws_1 : T.draws_n, { n: num(a.draws_today) || 0, l: num(a.litres_40_today) || 0 }) + (num(a.draws_provisional) > 0 ? ` (${prov[0]})` : "") },
       { k: T.loss, v: num(a.standing_loss_k_per_h) === null ? T0.none : fmt(a.standing_loss_k_per_h, 2) + " K/h",
         sub: num(a.standing_loss_kwh_day) === null ? null : f(T.per_day, { kwh: fmt(a.standing_loss_kwh_day, 2) }) },
       { k: T.needed, v: sa && sa.reason !== "insufficient_capacity" && num(sa.needed_c) !== null ? fmt(sa.needed_c, 0) + " °C" : T0.none,
@@ -287,9 +296,9 @@
     else if (leg && leg.status === "off") notes.push({ cls: "warn", text: T.leg.off });
     const learning = !prof || !prof.ready ? f(T.learning, { n: prof ? prof.days || 0 : 0, need: 7 }) : null;   /* #672: under Weekly pattern */
     const draws = (Array.isArray(a.draws) ? a.draws : []).map((d) => ({ ts: num(d.onset_ts) || num(d.ts), k: num(d.k),
-      kwh: num(d.kwh), l: num(d.litres_40) })).filter((d) => d.ts !== null);
+      kwh: num(d.kwh), l: num(d.litres_40), open: num(a.draws_provisional) > 0 && d.measured !== true })).filter((d) => d.ts !== null);
     return {
-      T, tiles, next, notes, learning, days, data: a, drawEnergy: num(st.state), hm: heatmap(prof), ready: !!(prof && prof.ready),
+      T, tiles, provisional: prov[1], next, notes, learning, days, data: a, drawEnergy: num(a.kwh_drawn ?? st.state), hm: heatmap(prof), ready: !!(prof && prof.ready),
       advice: adviceText(sa, T, lang, days),
       draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
       tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
@@ -476,8 +485,8 @@
     const curve = tankSvg(w, labels);
     const draws = w.draws.length
       ? `<div class="tw"><table><tr><th>${esc(T.col.time)}</th><th class="r">${esc(T.col.l)}</th><th class="r">kWh</th><th class="r">K</th></tr>`
-        + w.draws.map((d) => `<tr><td>${esc(d.time)}</td><td class="r">${d.l === null ? "—" : esc(d.l)}</td>`
-          + `<td class="r">${esc(w.fmt(d.kwh, 2))}</td><td class="r">${esc(w.fmt(d.k, 1))}</td></tr>`).join("") + `</table></div>`
+        + w.draws.map((d) => `<tr><td>${esc(d.time)}</td><td class="r">${d.l === null ? "—" : (d.open ? "± " : "") + esc(d.l)}</td>`
+          + `<td class="r">${esc(w.fmt(d.kwh, 2))}</td><td class="r">${esc(w.fmt(d.k, 1))}</td></tr>`).join("") + `</table></div>` + (w.draws.some((d) => d.open) ? `<div class="muted">± ${esc(w.provisional)}</div>` : "")
       : `<div class="muted">${esc(T.no_draws)}</div>`;
     return (compact ? "" : tiles)
       + (compact && next ? `<h4>${esc(m.T.waterComfort.blueprintPlan)}</h4>` : "") + next
@@ -754,7 +763,7 @@
     const now = m.waterClock ?? Date.now() / 1000;
     const todayDraws = w ? w.draws.filter((d) => d.ts > 0 && d.ts <= now && (!m.tl || (d.ts >= m.tl.start && d.ts < m.tl.end))) : [];
     const events = todayDraws.map((d) => `<li><details ${disclosure("draw-" + d.ts)}><summary><time datetime="${E(new Date(d.ts * 1000).toISOString())}">${E(d.time)}</time>`
-      + `<span>${E(L.drawEvent)}</span><span class="hw-basis">${E(L.observed)}</span></summary><p>${E(L.estimated)}: ${E(w.fmt(d.kwh, 2))} kWh</p></details></li>`);
+      + `<span>${E(L.drawEvent)}</span><span class="hw-basis">${E(L.observed)}</span></summary><p>${E(L.estimated)}: ${E(w.fmt(d.kwh, 2))} kWh${d.l === null ? "" : ` · ${E(d.l)} L (40 °C)`}</p>${d.open ? `<p>${E(w.provisional)}</p>` : ""}</details></li>`);
     if (c.next) events.push(`<li><details ${disclosure("next")}><summary><time datetime="${E(new Date(c.next.start * 1000).toISOString())}">${E(c.next.time)}</time>`
       + `<span>${E(L.next)}</span><span class="hw-basis">${E(c.next.fallback ? L.schedule : L.estimated)}</span></summary>`
       + `<p>${E(c.next.reason)}${c.next.targetText ? " · " + E(c.next.targetText) : ""}</p></details></li>`);

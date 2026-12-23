@@ -72,9 +72,16 @@ def forecast(day: dict[str, Any], now: float, prefs: dict[str, Any]) -> dict[str
     return active
 
 
+def water_frame(frame: Frame, auto: dict[str, Any], held: bool) -> Frame:
+    """Hot water needs fresh readings, no defrost and no manual change. It does not need a heating run (#1586)."""
+    busy = held or auto.get("defrost") is not False or frame.running is None
+    return frame if frame.protections_clear or busy else replace(
+        frame, protections_clear=True, elapsed_minutes=frame.elapsed_minutes or 0)
+
+
 def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: frozenset[str],
            advice: dict[str, Any], auto: dict[str, Any], day: dict[str, Any], water: dict[str, Any],
-           hybrid: dict[str, Any], curve: tuple[float, ...], joint_reason: str) -> dict[str, Any]:
+           hybrid: dict[str, Any], curve: tuple[float, ...], joint_reason: str, held: bool = False) -> dict[str, Any]:
     """Explain suppression and resolve overlapping proposals before publishing any preference."""
     choices = {i.feature: i for i in items}
     decisions = dict.fromkeys(choices, "no_opportunity")
@@ -84,6 +91,11 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
         out["decisions"] = dict.fromkeys(choices, cause)
         if GUARD in choices and frame.learning and _fresh(replace(frame, learning=False), now):
             out["decisions"][GUARD] = "pause_dependents"
+        tank = water_frame(frame, auto, held)
+        if HOT in choices and tank is not frame and _fresh(tank, now):
+            only = review(tank, now, (choices[HOT],), blocked, advice, auto, day, water, hybrid, curve, joint_reason)
+            out["decisions"][HOT] = only["decisions"][HOT]
+            out["priority"] = only["priority"]
         return out
     if blocked.intersection(i.instance for i in items):
         out["decisions"] = dict.fromkeys(choices, "existing_owner")

@@ -370,6 +370,10 @@
     .sf input, .sf select { font: inherit; min-height: 40px; box-sizing: border-box; width: 100%; min-width: 0; padding: 4px 8px; border-radius: 8px;
       border: 1px solid var(--divider-color); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
     .sf input:disabled, .sf select:disabled { opacity: .8; }
+    .sf.sw { grid-template-columns: 1fr auto; align-items: center; } .sf.sw small { grid-column: 1 / -1; }
+    .sf input[type=checkbox] { width: 22px; min-height: 22px; height: 22px; margin: 0; accent-color: var(--dcm-accent, #0097E0); }
+    .sf.many { grid-column: 1 / -1; } .sf.many > div { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .sf.many label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
     .sf .rg input[type=range] { min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--dcm-accent, #0097E0); flex: 1; }
     .sf .rg output { min-width: 3.5em; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
     .sf.bad input, .sf.bad select { border-color: #C62828; } .sf .fe { color: #C62828; font-weight: 700; }

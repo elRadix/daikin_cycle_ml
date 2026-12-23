@@ -9,6 +9,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Smart hot water works while space heating is off, for example at night, in summer or after Room start/stop. The hot-water runs that DCM already measured count as proof, so an existing installation does not wait for a first advice (#1586).
+- Every change that a function makes on the heat pump is in the Planner logbook and in Home Assistant's own logbook: what changed, through which controller, and who confirmed it after how many seconds. Notifications do not have to be on. A restart no longer repeats the same messages (#1584).
+- Messages and the logbook show the measurements that matter for each function: room, outdoor temperature and how long heating was off for room control; tank temperature, old and new time, COP and energy for hot water; spare solar power, home battery and offset for solar (#1584).
+- Planner, Settings tab: a Messages section with on/off, destination, kinds, language, quiet hours and a test message. The destination of the existing alerts is used until you choose one (#1584).
+- Hot water: today's draws show the size that the next reheat measured. A draw that is not measured yet is marked as provisional (#1585).
 - Smart hot water moves the hot-water block in the Onecta schedule for real. Daikin confirms the change through a refresh, and your own schedule comes back after the run (#1581).
 - The hour of the hot-water run is chosen by own solar power, price and COP together, and worked out again every day. The length of the run follows how cold the tank will be (#1581).
 - DCM connects the Onecta hot-water schedule by itself. It wrongly rejected it because Onecta reports the tank a moment after the schedule (#1581).

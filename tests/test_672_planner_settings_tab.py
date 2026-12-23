@@ -203,9 +203,9 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       res.gets0 = calls.filter((c) => c[0] === 'get').length;     /* the tab and the Setup bar share one request */
       res.bar = R.querySelector('[data-planner-settings]').getAttribute('aria-label');
       res.footerSetup = !!R.querySelector('.dsb [data-ds="toggle"]');
-      res.inputs = R.querySelectorAll('[data-sf]').length;
+      res.inputs = new Set(Array.from(R.querySelectorAll('[data-sf]')).map((x) => x.getAttribute('data-sf'))).size;
       res.ranges = R.querySelectorAll('input[type=range][data-sf]').length;
-      res.disabled = R.querySelectorAll('[data-sf]:disabled').length;
+      res.disabled = new Set(Array.from(R.querySelectorAll('[data-sf]:disabled')).map((x) => x.getAttribute('data-sf'))).size;
       res.minH = Math.min(...Array.from(R.querySelectorAll('.pc2, .btn')).map((x) => x.getBoundingClientRect().height));
       if (!admin) { res.save = !!q('[data-st="save"]'); return res; }
       /* a value out of range: marked at the field, Save sends nothing and moves the focus there */
@@ -226,7 +226,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       res.kept = q('[data-stp="savings"]').getAttribute('aria-checked');
       q('[data-st="save"]').click(); await wait(90);                /* sent; now waiting for the reload */
       res.held = { text: q('.smsg.ok') && q('.smsg.ok').textContent, save: q('[data-st="save"]').disabled,
-        fields: R.querySelectorAll('[data-sf]:disabled').length, prof: q('[data-stp="comfort"]').disabled };
+        fields: new Set(Array.from(R.querySelectorAll('[data-sf]:disabled')).map((x) => x.getAttribute('data-sf'))).size, prof: q('[data-stp="comfort"]').disabled };
       q('[data-st="save"]').click(); q('[data-stp="comfort"]').click(); await wait(400);
       res.ok = q('.smsg.ok') ? q('.smsg.ok').textContent : null;
       res.clean = !q('.dirty');

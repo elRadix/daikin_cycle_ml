@@ -51,6 +51,10 @@ class Settings:
                  if isinstance(configured, list) else frozenset(MODES))
         path = str(options.get("native_notify_path") or "/lovelace/0")
         path = path if _PATH.fullmatch(path) else "/lovelace/0"
+        own = str(options.get("native_notify_target") or "")
+        if not own and not options.get("native_notify_mobile") and not options.get("native_notify_telegram_event"):
+            # Nothing chosen here: use the destination that DCM's alerts already have (#1584).
+            own = str(options.get("notify_service") or "")
         return cls(
             options.get(_ENABLE) is True, modes, path,
             str(options.get("native_notify_admin") or ""),
@@ -59,7 +63,7 @@ class Settings:
             str(options.get("native_notify_telegram_event") or ""),
             str(options.get("native_notify_telegram_entry") or ""),
             _positive_id(options.get("native_notify_telegram_chat")),
-            str(options.get("native_notify_target") or ""),
+            own if _NOTIFY.fullmatch(own) else "",
         )
 
 

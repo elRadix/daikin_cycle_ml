@@ -16,6 +16,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .blueprint_support import _quiet_now
+from . import native_action_log as action_log
+from .engine import native_action_facts as action_facts
 from .engine.alert_texts import resolve_language
 from .engine.native_notification_format import render_notification
 from .native_notification_channels import (
@@ -39,7 +41,7 @@ FEATURES = {
 _ADVICE = frozenset({
     "consider_start", "consider_stop", "room_cold", "room_warm", "review_boost",
     "review_schedule_move", "turnover_risk", "quiet_window", "review_price_window",
-    "review_solar_window", "different", "pause_dependents",
+    "review_solar", "different", "pause_dependents",
 })
 _RESULTS = {
     "sending": ("sent", "sent"),
@@ -134,6 +136,11 @@ class Entry:
     proposed: float | bool | None = None
     confirmed: float | bool | None = None
     unit: str | None = None
+    action: str | None = None
+    via: str | None = None
+    by: str | None = None
+    seconds: float | None = None
+    facts: dict[str, Any] = field(default_factory=dict)      # measurements of this function
     channels: dict[str, str] = field(default_factory=dict)
     audit: str = field(default_factory=lambda: uuid4().hex)
 
@@ -142,7 +149,8 @@ class Entry:
             "mode": self.mode, "status": self.status, "ts": self.ts, "feature": self.feature,
             "reason": self.reason, "command": self.command, "source": self.source,
             "stage": self.stage, "start": self.start, "end": self.end, "prior_start": self.prior_start,
-            "deadline": self.deadline, "channels": dict(self.channels),
+            "deadline": self.deadline, "action": self.action, "via": self.via, "by": self.by,
+            "seconds": self.seconds, "facts": self.facts or None, "channels": dict(self.channels),
         }.items() if value is not None}
 
 
@@ -176,11 +184,16 @@ class NotificationCenter:
         self.plan: dict[str, tuple[float, float]] = {}
         self.advice: dict[str, str] = {}
         self.init_done = self.closed = False
+        self.saved: dict[str, Any] = {}
         self.used: dict[str, str] = {}
         self.stale_plan = False
         self.phase: str | None = None
         self.trim_state: tuple[str, str] | None = None
         self.hot_water_schedule: tuple[float, ...] = ()
+        self.actions: dict[str, Any] = {}           # what each function sent, from the last scan
+        self.auto: dict[str, Any] = {}              # room, weather and plans of the last scan
+        self.running: dict[str, Entry] = {}         # one line per change, from sent to confirmed
+        self.withheld: dict[str, str] = {}
 
     async def load(self) -> None:
         if self.init_done:
@@ -189,6 +202,19 @@ class NotificationCenter:
         raw = await self.store.async_load() or {}
         self.log = [row for row in (raw.get("history") or ()) if isinstance(row, dict)
                     and (ts := _ts(row.get("ts"))) is not None and time.time() - _AGE <= ts <= time.time() + 60][-_MAX_LOG:]
+        # A restart or a changed setting must not announce the same things again.
+        seen = raw.get("seen") or {}
+        self.outcomes, self.withheld, self.advice = (dict(seen.get(key) or {}) for key in ("outcomes", "withheld", "advice"))
+        self.plan = {kind: (float(slot[0]), float(slot[1])) for kind, slot in (seen.get("plan") or {}).items()}
+        self.hot_water_schedule = tuple(seen.get("schedule") or ())
+        self.saved = self._seen()
+
+    def _seen(self) -> dict[str, Any]:
+        return {"outcomes": self.outcomes, "withheld": dict(self.withheld), "advice": self.advice,
+                "plan": {kind: list(slot) for kind, slot in self.plan.items()}, "schedule": list(self.hot_water_schedule)}
+
+    def _save(self) -> None:
+        self.store.async_delay_save(lambda: {"history": self.log, "seen": self._seen()}, 1)
 
     def view(self) -> list[dict[str, Any]]:
         return [{k: v for k, v in row.items() if k != "_audit"} for row in reversed(self.log[-_MAX_VIEW:])]
@@ -207,10 +233,15 @@ class NotificationCenter:
         else:
             self.log = [row for row in self.log if row["ts"] >= notice.ts - _AGE][1-_MAX_LOG:]
             self.log.append(saved)
-        self.store.async_delay_save(lambda: {"history": self.log}, 1)
+        self._save()
 
     def emit(self, notice: Entry, key: str = "", *, replace_card: bool = False) -> None:
         self.record(notice)
+        if notice.action and notice.status in {"confirmed", "return_confirmed"}:
+            action_log.to_logbook(self.hass, self.entry.entry_id,
+                                  resolve_language(self.entry.options, self.hass.config.language), notice)
+        if not self.settings.enabled:
+            return
         if notice.mode not in self.settings.modes and notice.status not in {"return_failed", "uncertain"}:
             return
         self.entry.async_create_background_task(self.hass, self.send(notice, key, replace_card), "DCM native notification")
@@ -232,6 +263,7 @@ class NotificationCenter:
             source={"proposal": "recommendation", "daikin": "equipment_schedule", "approved": "approved_action"}.get(notice.source or ""),
             emoji=opts.get("notify_emoji_enabled", True) is not False,
             command_sent=False if notice.command == "not_sent" else None,
+            action=notice.action, via=notice.via, by=notice.by, seconds=notice.seconds, facts=notice.facts,
         )
 
     async def send(self, notice: Entry, key: str, replace_card: bool) -> None:
@@ -330,6 +362,10 @@ class NotificationCenter:
                             if line.startswith(("Reason:", "Reden:", "Raison:", "Motivo:", "Grund:"))), "")
         return f"{title}\n{reason_line}" if reason_line else title
 
+    def _trim_facts(self, trim: dict[str, Any]) -> dict[str, Any]:
+        return action_facts.collect(action_facts.TRIM, "setting_changed", self.auto,
+                                    before=trim.get("baseline"), after=trim.get("requested"))
+
     def observe(self, status: dict[str, Any], day: dict[str, Any], now: float) -> None:
         intents = {intent.ticket: intent for intent in self.runtime.live.notification_intents()}
         outcomes = {intent.ticket: intent for intent in self.runtime.live.notification_outcomes()}
@@ -377,7 +413,8 @@ class NotificationCenter:
                                     command="not_sent", proposed=_reading(trim.get("requested")),
                                     current=_reading(trim.get("baseline")), unit=trim.get("unit")))
                 elif trim_state == "verified":
-                    self.emit(Entry(trim_mode, "confirmed", now, feature="damped_lwt_comfort_trim", command="confirmed"))
+                    self.emit(Entry(trim_mode, "confirmed", now, feature="damped_lwt_comfort_trim", command="confirmed",
+                                    facts=self._trim_facts(trim)))
                 elif phase == "recovery_required":
                     self.emit(Entry(trim_mode, "return_failed", now, feature="damped_lwt_comfort_trim",
                                     reason="recovery_required", command="uncertain"))
@@ -394,24 +431,44 @@ class NotificationCenter:
                 self.returning.add(feature)
             elif raw == "sending":
                 self.returning.discard(feature)
+            action = self.actions.get(feature)
+            if (at := action_log.missed(raw, action, feature, self.log)) is not None:
+                self.record(Entry("act", "confirmed", at, feature=feature, command="confirmed", **action_log.details(action)))
             if raw == self.outcomes.get(feature):
                 continue
             effective = (status.get("function_modes") or {}).get(feature)
             mode = effective if effective in {"ask", "act"} else (status.get("requested_modes") or {}).get(feature)
             if raw in _WITHHELD and mode in {"ask", "act"}:
+                if self.withheld.get(feature) == raw:
+                    continue                    # said before, and nothing happened since
+                self.withheld[feature] = raw
                 self.emit(Entry(mode, "blocked", now, feature=feature, reason=raw))
                 continue
             if raw not in _RESULTS:
                 continue
+            self.withheld.pop(feature, None)
             if mode not in {"ask", "act"} and raw not in {"stopped", "readback_timeout", "recovery", "recovery_required"}:
                 continue
             result, command = _RESULTS[raw]
             if raw == "confirmed" and feature in self.returning:
                 result = "return_confirmed"
                 self.returning.discard(feature)
-            self.emit(Entry("off" if raw == "stopped" else (mode if mode in {"ask", "act"} else "act"), result,
-                            now, feature=feature, command=command,
-                            reason=raw if command == "uncertain" else None))
+            sent = self.running.get(feature)
+            entry = replace(
+                self.running.pop(feature) if feature in self.running else Entry("", "", now, feature=feature),
+                mode="off" if raw == "stopped" else (mode if mode in {"ask", "act"} else "act"), status=result,
+                ts=now, command=command, **{**action_log.details(action), **({"facts": sent.facts} if sent and sent.facts else {})})
+            if result in {"return_pending", "return_confirmed"}:
+                entry = replace(entry, facts=action_log.with_duration(entry, self.log, now))
+            entry = replace(entry, reason=raw if command == "uncertain" else action_facts.reason(feature, entry.action, entry.facts))
+            if command == "confirmed" and entry.action and entry.seconds is None and sent is not None:
+                entry = replace(entry, seconds=now - sent.ts)       # the answer to a return leaves no record behind
+            if command == "sent":
+                # One change is one line and one message: the message follows with the heat pump's answer.
+                self.running[feature] = entry
+                self.record(entry)
+            else:
+                self.emit(entry)
         self.outcomes = dict(results)
         choices = (status.get("native_advice") or {}).get("decisions") or {}
         modes = status.get("requested_modes") or {}
@@ -468,7 +525,7 @@ class NotificationCenter:
             self.hot_water_schedule = real
 
     async def refresh(self, status: dict[str, Any], day: dict[str, Any]) -> None:
-        if self.closed or not self.settings.enabled:
+        if self.closed:
             return
         try:
             await self.load()
@@ -476,5 +533,8 @@ class NotificationCenter:
                 now = time.time()
                 self.observe(status, day, now)
                 self.observe_schedule(day, now)
+                if self.saved != self._seen():
+                    self.saved = self._seen()
+                    self._save()
         except (ValueError, KeyError, TypeError, OSError, HomeAssistantError) as error:
             _LOGGER.warning("Native notification review skipped (%s)", type(error).__name__)

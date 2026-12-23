@@ -5,6 +5,7 @@
     "automation",
     "blueprint",
     "energy",
+    "logbook",
     "mqtt",
     "recorder"
   ],

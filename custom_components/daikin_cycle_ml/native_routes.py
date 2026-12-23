@@ -24,6 +24,7 @@ from .native_decisions import (
     forecast,
     idle_room,
     rolling_priority,
+    water_frame,
 )
 from .native_journal import digest, encode
 from .native_liveness import current
@@ -763,6 +764,8 @@ def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Fram
                   auto.get("defrost"), auto.get("curve_learning"),
                   any(now-change["ts"] <= 1800 for change in tracker.state["changes"]),
                   auto.get("safe_to_adjust") is True and not held, room_setpoint(auto))
+    if item.feature == HOT:
+        return water_frame(frame, auto, held)
     if item.feature == ROOM and idle_room(frame, now, (item,), auto, snap, held) is not None:
         return replace(frame, protections_clear=True, elapsed_minutes=(snap.last_sample_ts-snap.last_record["end_ts"])/60)
     return frame

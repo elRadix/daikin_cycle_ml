@@ -134,6 +134,9 @@ def past(coordinator: Any, name: str, values: dict[str, Any], setpoint: Any = No
     days = {day for day, count in per_day.items() if count >= MIN_HOURS}
     if name in (HOT, SUN):
         days = set(history.get("water_days", ())) | (days if name == SUN else set())
+    if name == HOT:     # the runs themselves: predicted and measured COP
+        check = (getattr(coordinator, "dhw_schedule", None) or {}).get("cop_check") or {}
+        return len(days), check.get("ok") is True
     scored = any(second["ts"] - first["ts"] == 3600 and (way := _direction(name, first, values, setpoint))
                  and way == _direction(name, second, values, setpoint) for first, second in zip(hours, hours[1:]))
     return len(days), scored
