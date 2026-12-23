@@ -64,7 +64,9 @@ def test_independent_zero_and_below_minimum_warnings_remain():
     assert out["zero"]["v"]["hydraulics"] == ["bad", "h_no_flow"]
     assert out["below_min"]["v"]["hydraulics"] == ["bad", "h_below_min"]
     assert out["negative"]["v"]["hydraulics"] == ["info", "h_no_sensor"]
-    for name in ("dhw", "defrost", "cooling"):
+    # A hot-water run says so (#1564). It is still not judged against the heating minimum.
+    assert out["dhw"]["v"]["hydraulics"] == ["info", "h_dhw"]
+    for name in ("defrost", "cooling"):
         assert out[name]["v"]["hydraulics"] == ["info", "h_observed"]
     for name in ("zero", "below_min"):
         assert any('data-dx="no_flow"' in tab for tab in out[name]["html"].values())

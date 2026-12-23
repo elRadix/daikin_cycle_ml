@@ -82,7 +82,7 @@
     for (const b of opts.bands || []) {
       for (const sp of (win.spans[b.role] || [])) {
         const x0 = x(sp.from), x1 = Math.max(x0 + 1.5, x(sp.to));
-        s += `<rect x="${x0.toFixed(1)}" y="${top}" width="${(x1 - x0).toFixed(1)}" height="${bottom - top}" fill="${b.color}" opacity="0.16"/>`;
+        s += `<rect x="${x0.toFixed(1)}" y="${top}" width="${(x1 - x0).toFixed(1)}" height="${bottom - top}" fill="${b.color}" opacity="0.2" data-band="${b.role}"/>`;
       }
     }
     /* grid + ticks */
@@ -126,11 +126,20 @@
        line breaks where the value is unknown */
     for (const se of opts.series) {
       if (opts.live && P.liveWindow) {
+        const main = se === opts.series.at(-1), fade = `fade-${esc(opts.live)}`;
+        if (main) s += `<defs><linearGradient id="${fade}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${se.color}" stop-opacity=".2"/><stop offset="1" stop-color="${se.color}" stop-opacity="0"/></linearGradient></defs>`;
         for (const run of P.liveWindow.segments(win.samples, se.get)) {
-          const points = run.map(p => `${x(p.t).toFixed(1)},${y(se.get(p), se.axis).toFixed(1)}`);
-          s += points.length === 1
-            ? `<circle cx="${points[0].split(",")[0]}" cy="${points[0].split(",")[1]}" r="2" fill="${se.color}"/>`
-            : `<polyline points="${points.join(" ")}" fill="none" stroke="${se.color}" stroke-width="${se.width || 2}"${se.dash ? ` stroke-dasharray="${se.dash}"` : ""} stroke-linejoin="round"/>`;
+          const xy = ([t, v]) => [x(t), y(v, se.axis)];
+          if (run.length === 1) {
+            const [cx, cy] = xy([run[0].t, se.get(run[0])]);
+            s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.5" fill="${se.color}"/>`;
+            continue;
+          }
+          /* a target is a setting: drawn as it was, not averaged */
+          const pts = (se.dash ? run.map(p => [p.t, se.get(p)]) : P.liveWindow.smooth(run, se.get, win.to - win.from)).map(xy);
+          const d = se.dash ? "M" + pts.map(p => p.map(n => n.toFixed(1)).join(",")).join("L") : P.liveWindow.curve(pts);
+          if (main) s += `<path d="${d}L${pts.at(-1)[0].toFixed(1)},${bottom}L${pts[0][0].toFixed(1)},${bottom}Z" fill="url(#${fade})"/>`;
+          s += `<path class="ln" d="${d}" fill="none" stroke="${se.color}" stroke-width="${main ? 3 : se.dash ? 2 : 2.5}"${se.dash ? ` stroke-dasharray="${se.dash}"` : ""} stroke-linejoin="round" stroke-linecap="${se.dash ? "butt" : "round"}"/>`;
         }
         continue;
       }

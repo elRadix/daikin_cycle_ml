@@ -26,7 +26,7 @@
       w_over_max: "Vorlauf ({lwt} °) über dem Gerätemaximum ({max} °).",
       w_idle: "Verdichter aus. Vorlauf {lwt} °, Rücklauf {ret} °.",
       w_defrost: "Beim Abtauen sinkt der Vorlauf für einige Minuten. Das ist normal.",
-      w_dhw: "Bei der Warmwasserbereitung sind hohe Wassertemperaturen normal.",
+      w_dhw: "Bei der Warmwasserbereitung sind hohe Wassertemperaturen normal.", c_dhw: "Warmwasserbereitung: Der Verdichter läuft mit {rps} rps ({power} W), um den Speicher zu erwärmen.", h_dhw: "Warmwasserbereitung: {flow} l/min fließen jetzt durch die Speicherspirale, nicht durch das Haus.", r_dhw: "Der Raum liegt {abs} K unter dem Sollwert ({room} ° / {sp} °). Das Heizen wartet auf die Warmwasserbereitung, danach erneut prüfen.", cop_dhw: "Warmwasserbereitung: Der COP ist bei diesen hohen Temperaturen niedriger und wird nicht mit dem Datenblatt für Heizen verglichen.", liq_dhw: "Warmwasserbereitung: Dieser Unterschied wird beim Heizen bewertet.",
       w_buh_zone: "Der Vorlauf liegt mit {lwt} ° über {buh} °. Hier muss der Heizstab helfen und die Effizienz der Wärmepumpe sinkt.",
       w_no_dt: "Die Temperaturdifferenz fehlt oder ist für eine zuverlässige Bewertung zu klein.",
       w_dt_low: "ΔT beträgt {dt} K und liegt unter {low} K. Bei geringer Heizleistung kann das normal sein. ΔT allein belegt keinen überhöhten Durchfluss und rechtfertigt keine Änderung der Pumpendrehzahl.",
