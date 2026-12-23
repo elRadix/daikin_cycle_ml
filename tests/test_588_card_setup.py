@@ -84,7 +84,7 @@ async def test_get_card_setup_for_every_card(hass):
         assert all(c["status"] in ("ok", "optional", "warn", "missing") for c in out["checks"])
         for f in out["fields"]:
             assert f["label"] == _label("en", f["key"])
-            assert f["kind"] in ("number", "select", "entity")
+            assert f["kind"] in ("number", "select", "entity", "switch", "many")
     daily = {f["key"]: f for f in (await _get(hass, "daily_summary", "nl"))["fields"]}
     short = daily["short_run_threshold_min"]
     assert short["label"] == _label("nl", "short_run_threshold_min") and short["help"]
@@ -288,3 +288,34 @@ def test_planner_rules_show_the_energy_inputs():
     r = cs.rules(c, "planner")
     assert r["export_price"] == "sensor.feed_in" and r["tank_litres"] == 180 and r["solar_hours"] == 0
     assert cs.rules(_coord(), "planner")["export_price"] is None
+
+
+async def test_messages_of_the_functions_are_set_from_the_card(hass, real_reload, hass_admin_user):
+    """#1584: on/off, destination, kinds, language and quiet hours, with what the alerts already use."""
+    hass.services.async_register("notify", "phone_bot", lambda _call: None)
+    entry = await _setup(hass, {"notify_service": "notify.phone_bot"})
+    ctx = Context(user_id=hass_admin_user.id)
+
+    async def fields():
+        return {f["key"]: f for f in (await _get(hass, "planner"))["fields"]}
+
+    async def save(**settings):
+        out = await hass.services.async_call(DOMAIN, "set_card_settings", {"card": "planner", "settings": settings},
+                                             blocking=True, return_response=True, context=ctx)
+        await hass.async_block_till_done()
+        return out["changed"]
+
+    now = await fields()
+    assert (now["native_notifications_enabled"]["kind"], now["native_notifications_enabled"]["value"]) == ("switch", "off")
+    assert now["native_notify_target"]["value"] == "notify.phone_bot"
+    assert now["native_notify_modes"]["kind"] == "many" and now["native_notify_modes"]["value"] == "advise,ask,act,off,plan"
+    await save(native_notifications_enabled="on", native_notify_target="notify.phone_bot",
+               native_notify_modes="act,ask", quiet_hours_enabled="off", notification_language="nl")
+    assert entry.options["native_notifications_enabled"] is True and entry.options["quiet_hours_enabled"] is False
+    assert entry.options["native_notify_modes"] == ["ask", "act"] and entry.options["notification_language"] == "nl"
+    await save(native_notify_modes="none")
+    assert entry.options["native_notify_modes"] == [] and (await fields())["native_notify_modes"]["value"] == ""
+    for bad in ({"native_notify_modes": "act,shout"}, {"native_notify_target": "notify.unknown"},
+                {"native_notify_target": "sensor.price"}, {"native_notifications_enabled": "maybe"}):
+        with pytest.raises(ServiceValidationError):
+            await save(**bad)

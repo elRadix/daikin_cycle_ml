@@ -280,10 +280,12 @@ energy uses the tank volume (Configure → Energy, else the model code, else
 180 L). Unknown without a tank (R5T about -40 °C, `reason` `no_tank`). R5T
 sits mid-height: a draw shows late and smaller than it was, so treat
 today's values as estimates. A fall that levels off for 10 minutes and
-then goes on counts as two draws. For the weekly pattern, each draw is
+then goes on counts as two draws. Each draw is
 sized again by the measured heat of the next full reheat, minus the
 standing loss, when the tank volume is known and the period is complete
-(#1530). The first start fills a week from the recorder
+(#1530, #1585). Until then it is provisional: `draws_provisional` counts
+those, and a measured draw has `measured: true`. `kwh_drawn` follows the
+corrected sizes; the state is a meter for today and never goes down. The first start fills a week from the recorder
 history of the tank temperature.
 
 `room_recovery` on the same sensor holds the last four hot-water runs seen

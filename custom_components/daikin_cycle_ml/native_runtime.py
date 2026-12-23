@@ -23,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_schedule, native_witness
+from . import native_action_log, native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_schedule, native_witness
 from .native_live import Live, Qualification
 from .native_notification_center import NotificationCenter
 from .native_coordination import water_pair, water_turn, water_priority
@@ -276,9 +276,9 @@ class NativeRuntime:
                     _LOGGER.warning("Native control paused for recovery (%s)", error_name)
                 self.status = status
                 self.ownership = native_notice.report(self.hass, self.entry.entry_id, self.ownership, status)
-                if self.notifications.settings.enabled:
-                    day = getattr(self.tracker.coordinator, "day_plan", None) or {}
-                    await self.notifications.refresh(status, day)
+                # The logbook keeps every action. The settings only decide what is delivered.
+                day = getattr(self.tracker.coordinator, "day_plan", None) or {}
+                await self.notifications.refresh(status, day)
 
     async def inventory(self, cycle: Any) -> tuple[tuple[FeatureCopy, ...], dict[str, Any]]:
         from .control import discover_instances
@@ -491,6 +491,8 @@ class NativeRuntime:
             status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
             status["function_backends"] = profiles.display_backends(
                 rows, self.function_reviews, self.live.routes, self.anchor)
+            self.notifications.actions = native_action_log.actions(
+                changes, status["function_feedback"], status["function_backends"])
             if self.trim_backend and rows[FEATURE]["effective"] == "advise":     # the route Comfort Trim would use
                 status["function_backends"].setdefault(FEATURE, self.trim_backend)
             status["unsuitable_functions"] = {k: v["unsuitable"] for k, v in rows.items() if v.get("unsuitable")}

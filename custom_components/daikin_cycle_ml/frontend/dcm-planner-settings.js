@@ -128,6 +128,32 @@
     },
   };
 
+  /* #1584: messages about what the functions do */
+  const NOTIFY = ["native_notifications_enabled", "native_notify_target", "native_notify_modes", "notification_language", "quiet_hours_enabled"];
+  const NOTIFY_WORDS = {
+    en: { h: "Messages", note: "You get one message when a function changes something and the heat pump confirms it, and one when that fails. The Logbook tab keeps every action, also with messages off. To approve from Telegram or your phone, link your account in Configure → Notifications.",
+      test: "Send a test message", sent: "Test message sent to {t}.", fail: "Test message not delivered to {t}. Check the destination.", body: "Daikin Cycle ML: this is a test message. Messages about your heat pump arrive here.", unsaved: "Save first, then send a test message.",
+      f: [["Messages about the functions", "For example: heating switched off, hot-water schedule moved."], ["Send to", "A Telegram bot or phone, for example notify.telegram_bot."], ["Which messages", ""], ["Language of the messages", ""], ["No messages at night", "Advice and planning wait. Actions always come through."]],
+      m: ["Advice", "Ask", "Automatic actions", "Off and stopped", "Planning"] },
+    nl: { h: "Meldingen", note: "Je krijgt één melding als een regeling iets wijzigt en de warmtepomp dat bevestigt, en één als dat mislukt. Het tabblad Logboek bewaart elke actie, ook als meldingen uitstaan. Wil je vanuit Telegram of je telefoon goedkeuren? Koppel dan je account via Configureren → Meldingen.",
+      test: "Stuur een testmelding", sent: "Testmelding verstuurd naar {t}.", fail: "Testmelding niet bezorgd bij {t}. Controleer de bestemming.", body: "Daikin Cycle ML: dit is een testmelding. Meldingen over je warmtepomp komen hier binnen.", unsaved: "Sla eerst op en stuur dan een testmelding.",
+      f: [["Meldingen over de regelingen", "Bijvoorbeeld: verwarming uitgeschakeld, warmwaterschema verplaatst."], ["Versturen naar", "Een Telegram-bot of telefoon, bijvoorbeeld notify.telegram_bot."], ["Welke meldingen", ""], ["Taal van de meldingen", ""], ["’s Nachts geen meldingen", "Advies en planning wachten. Acties komen altijd door."]],
+      m: ["Advies", "Vragen", "Automatische acties", "Uit en gestopt", "Planning"] },
+    fr: { h: "Notifications", note: "Vous recevez un message quand une fonction change un réglage et que la pompe à chaleur le confirme, et un autre en cas d’échec. L’onglet Journal garde chaque action, même sans notifications. Pour approuver depuis Telegram ou votre téléphone, liez votre compte dans Configurer → Notifications.",
+      test: "Envoyer un message de test", sent: "Message de test envoyé à {t}.", fail: "Message de test non remis à {t}. Vérifiez la destination.", body: "Daikin Cycle ML : ceci est un message de test. Les messages sur votre pompe à chaleur arrivent ici.", unsaved: "Enregistrez d’abord, puis envoyez un message de test.",
+      f: [["Messages sur les fonctions", "Par exemple : chauffage arrêté, programme d’eau chaude déplacé."], ["Envoyer à", "Un bot Telegram ou un téléphone, par exemple notify.telegram_bot."], ["Quels messages", ""], ["Langue des messages", ""], ["Pas de messages la nuit", "Conseils et planning attendent. Les actions passent toujours."]],
+      m: ["Conseil", "Demander", "Actions automatiques", "Arrêt", "Planification"] },
+    it: { h: "Notifiche", note: "Ricevi un messaggio quando una funzione cambia qualcosa e la pompa di calore lo conferma, e uno se non riesce. La scheda Registro conserva ogni azione, anche con le notifiche spente. Per approvare da Telegram o dal telefono, collega il tuo account in Configura → Notifiche.",
+      test: "Invia un messaggio di prova", sent: "Messaggio di prova inviato a {t}.", fail: "Messaggio di prova non consegnato a {t}. Controlla la destinazione.", body: "Daikin Cycle ML: questo è un messaggio di prova. I messaggi sulla pompa di calore arrivano qui.", unsaved: "Prima salva, poi invia un messaggio di prova.",
+      f: [["Messaggi sulle funzioni", "Per esempio: riscaldamento spento, programma acqua calda spostato."], ["Invia a", "Un bot Telegram o un telefono, per esempio notify.telegram_bot."], ["Quali messaggi", ""], ["Lingua dei messaggi", ""], ["Nessun messaggio di notte", "Consigli e piano aspettano. Le azioni arrivano sempre."]],
+      m: ["Consiglio", "Chiedi", "Azioni automatiche", "Spento e fermato", "Pianificazione"] },
+    de: { h: "Benachrichtigungen", note: "Du bekommst eine Nachricht, wenn eine Funktion etwas ändert und die Wärmepumpe das bestätigt, und eine, wenn es nicht klappt. Der Tab Logbuch behält jede Aktion, auch ohne Benachrichtigungen. Für Freigaben per Telegram oder Handy verknüpfst du dein Konto unter Konfigurieren → Benachrichtigungen.",
+      test: "Testnachricht senden", sent: "Testnachricht an {t} gesendet.", fail: "Testnachricht an {t} nicht zugestellt. Prüfe das Ziel.", body: "Daikin Cycle ML: Das ist eine Testnachricht. Meldungen zu deiner Wärmepumpe kommen hier an.", unsaved: "Erst speichern, dann eine Testnachricht senden.",
+      f: [["Nachrichten zu den Funktionen", "Zum Beispiel: Heizung ausgeschaltet, Warmwasser-Zeitplan verschoben."], ["Senden an", "Ein Telegram-Bot oder Handy, zum Beispiel notify.telegram_bot."], ["Welche Nachrichten", ""], ["Sprache der Nachrichten", ""], ["Nachts keine Nachrichten", "Empfehlungen und Planung warten. Aktionen kommen immer durch."]],
+      m: ["Beraten", "Fragen", "Automatische Aktionen", "Aus und gestoppt", "Planung"] },
+  };
+  const LANGUAGE_NAMES = { en: "English", nl: "Nederlands", fr: "Français", it: "Italiano", de: "Deutsch" };
+
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined || v[k] === null ? "" : v[k]));
   const tr = (lang) => I18N[lang] || I18N.en;
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
@@ -159,7 +185,7 @@
       } else if (f.kind === "entity") {
         if (raw === "") { if (f.value) out[f.key] = null; continue; }
         if (raw !== f.value) out[f.key] = raw;
-      } else if (raw !== String(f.value)) out[f.key] = raw;
+      } else if (raw !== String(f.value)) out[f.key] = f.kind === "many" && raw === "" ? "none" : raw;
     }
     return out;
   }
@@ -167,7 +193,7 @@
   const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
   function invalid(f, raw, hass, T, lang) {
     const r = String(raw == null ? "" : raw).trim();
-    if (r === "") return null;
+    if (r === "" || f.kind === "switch" || f.kind === "many") return null;
     if (f.kind === "number") {
       const x = Number(r), loc = (n) => Number(n).toLocaleString(lang);
       if (!Number.isFinite(x)) return T.e.num;
@@ -178,7 +204,7 @@
     }
     if (f.kind === "entity") {
       if (!ENTITY_RE.test(r) || r.split(".")[0] !== f.domain) return fill(T.e.entity, { d: f.domain });
-      return hass && hass.states && !hass.states[r] ? fill(T.e.unknown, { v: r }) : null;
+      return hass && hass.states && !hass.states[r] && !(f.domain === "notify" && hass.services?.notify?.[r.slice(7)]) ? fill(T.e.unknown, { v: r }) : null;
     }
     return (f.options || []).map(String).includes(r) ? null : T.e.choice;
   }
@@ -197,6 +223,7 @@
     return Object.keys(settings).every((k) => {
       const f = fields.find((x) => x.key === k), want = settings[k];
       if (!f) return false;
+      if (f.kind === "many") return String(f.value) === (want === "none" ? "" : want);
       if (want === null) return !f.set || String(f.value) === String(f.default);
       return f.kind === "number" ? Number(f.value) === Number(want) : String(f.value) === String(want);
     });
@@ -215,7 +242,7 @@
   /* reset: every field back to its default, in the draft only */
   function defaultsDraft(fields) {
     const out = {};
-    for (const f of fields) out[f.key] = f.kind === "select" ? String(f.default) : "";
+    for (const f of fields) if (!NOTIFY.includes(f.key)) out[f.key] = f.kind === "select" ? String(f.default) : "";
     return out;
   }
 
@@ -244,6 +271,18 @@
   function fieldHtml(f, v, lang) {
     const esc = P.model.esc, T = v.T, val = shown(f, v.draft), err = (v.errs || {})[f.key];
     const id = "stf-" + f.key, dis = (v.admin && !v.st.busy ? "" : " disabled") + (err ? ` aria-invalid="true" aria-describedby="${id}-e"` : "");
+    const nw = NOTIFY_WORDS[lang] || NOTIFY_WORDS.en, own = nw.f[NOTIFY.indexOf(f.key)];
+    if (own) f = Object.assign({}, f, { label: own[0], help: own[1], choices: f.key === "notification_language" ? LANGUAGE_NAMES : f.choices });
+    if (f.kind === "switch") {
+      return `<label class="sf sw${v.draft && f.key in v.draft ? " ch" : ""}" for="${id}"><span>${esc(f.label)}</span>`
+        + `<input id="${id}" type="checkbox" role="switch" data-sf="${esc(f.key)}"${val === "on" ? " checked" : ""}${dis}>${f.help ? `<small>${esc(f.help)}</small>` : ""}</label>`;
+    }
+    if (f.kind === "many") {
+      const on = val.split(",");
+      return `<div class="sf many${v.draft && f.key in v.draft ? " ch" : ""}" role="group" aria-labelledby="${id}-l"><span id="${id}-l">${esc(f.label)}</span><div>`
+        + (f.options || []).map((o, i) => `<label><input id="${id}-${esc(o)}" type="checkbox" data-sf="${esc(f.key)}" data-choice="${esc(o)}"${on.includes(o) ? " checked" : ""}${dis}>${esc(nw.m[i] || o)}</label>`).join("")
+        + `</div></div>`;
+    }
     let input;
     if (BAND.includes(f.key) && f.kind === "number") {          /* #672: the band as a slider with its value */
       const x = effective(f, v.draft), txt = (x === null ? "—" : x.toLocaleString(lang)) + " " + (f.unit || "");
@@ -336,6 +375,13 @@
     if (overview) h += `<section class="sg"><h4>${esc(T.sources)}</h4>${overview}`
       + fold("sources", T.sources_edit, sourceKeys, sectionFields("prices") + sectionFields("sensors", ["weather_entity"])) + `</section>`;
     h += sect("band", bandHtml(v, m.lang) + profiles + `<div class="sfs">${bandFields}</div>`);
+    const nw = NOTIFY_WORDS[m.lang] || NOTIFY_WORDS.en;
+    if (v.by.native_notifications_enabled) {
+      h += `<section class="sg" data-settings-notify><h4>${esc(nw.h)}</h4><div class="sfs">`
+        + NOTIFY.filter((k) => v.by[k]).map((k) => fieldHtml(v.by[k], v, m.lang)).join("") + `</div>${muted(nw.note)}`
+        + (v.admin && v.by.native_notify_target.value ? `<div class="sbar"><button type="button" class="btn" data-st="notify"${dis}>${esc(nw.test)}</button>`
+          + (st.note ? `<div class="smsg ${st.noteErr ? "err" : "ok"}" role="status">${esc(st.note)}</div>` : "") + `</div>` : "") + `</section>`;
+    }
     h += sectionFields("grid", groups.grid, muted(T.grid_note));
     h += fold("storage", T.water_storage, [...groups.solar, ...groups.water],
       sectionFields("solar") + sectionFields("water", groups.water, muted(T.water_ro)));
@@ -450,6 +496,22 @@
     card._draw(true);
   }
 
+  /* a test message to the saved destination; the answer says whether it was delivered */
+  async function testMessage(card) {
+    const st = card._stg, w = NOTIFY_WORDS[st.lang] || NOTIFY_WORDS.en;
+    const say = (text, bad) => { st.note = text; st.noteErr = bad; card._draw(true); };
+    const target = st.data?.fields?.find((f) => f.key === "native_notify_target")?.value;
+    if (!isAdmin(card._hass) || !target) return;
+    if (NOTIFY.some((k) => k in st.draft)) { say(w.unsaved, true); return; }
+    let ok = false;
+    try {
+      const res = await card._hass.callWS({ type: "call_service", domain: DOMAIN, service: "send_test_notification",
+        service_data: { entry_id: st.entry, target, message: w.body }, return_response: true });
+      ok = res?.response?.ok === true;
+    } catch (err) { ok = false; }
+    if (card._stg === st) say(fill(ok ? w.sent : w.fail, { t: target }), !ok);
+  }
+
   /* a click inside the tab; true when handled */
   function click(card, el) {
     const st = card._stg, act = el.getAttribute("data-st"), prof = el.getAttribute("data-stp");
@@ -463,6 +525,7 @@
     }
     if (!act) return false;
     if (act === "save") save(card);
+    else if (act === "notify") testMessage(card);
     else if (act === "cancel") { st.draft = {}; st.msg = null; card._draw(true); }
     else if (act === "reset") { st.draft = defaultsDraft((st.data && st.data.fields) || []); st.msg = null; card._draw(true); }
     else if (act === "retry") { st.error = null; load(card, st.entry); }
@@ -473,7 +536,15 @@
   function input(card, el, redraw) {
     const key = el.getAttribute("data-sf");
     if (!key || card._stg.busy || !isAdmin(card._hass)) return;
-    card._stg.draft[key] = el.value;
+    if (el.type === "checkbox") {
+      const f = card._stg.data?.fields?.find((x) => x.key === key), choice = el.getAttribute("data-choice");
+      if (!f || !redraw) return;
+      if (choice) {
+        const on = shown(f, card._stg.draft).split(",");
+        card._stg.draft[key] = f.options.filter((o) => (o === choice ? el.checked : on.includes(o))).join(",");
+      } else card._stg.draft[key] = el.checked ? "on" : "off";
+    } else card._stg.draft[key] = el.value;
+    card._stg.note = null;
     if (redraw || el.type === "range") card._draw(true);       /* a slider moves the band preview live */
   }
 

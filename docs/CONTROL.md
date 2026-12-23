@@ -637,7 +637,9 @@ restoring the automation.
 ## Native and Planner notifications
 
 Open **Settings → Devices & services → Daikin Cycle ML → Configure →
-Notifications → Planner & Native Control**. Enable messages only for the
+Notifications → Planner & Native Control**. The **Settings** tab of the Planner
+card has the main choices as well, with a test message. Until you choose a
+destination, the one of your existing alerts is used. Enable messages only for the
 installation and modes you want. They use the existing notification language
 and emoji preferences. Advice and planning respect quiet hours; a pending
 approval or uncertain return should not be hidden. The original DCM Alerts
@@ -654,8 +656,8 @@ settings are independent.
   can receive information without action buttons.
 - **Dashboard:** set the local path of the dashboard containing the Planner &
   Control card. For an approval, open **Regeling / Control**, select the feature
-  and review its current proposal. **Logbook** shows advice, plan changes and
-  approval/readback history. A successful send means accepted for delivery,
+  and review its current proposal. **Logbook** shows every change that a function
+  made, with messages on or off, and the advice, plan changes and approvals. A successful send means accepted for delivery,
   not that someone read or approved it.
 
 Every title starts with **Daikin Cycle ML —**. For example, an Ask notice gives

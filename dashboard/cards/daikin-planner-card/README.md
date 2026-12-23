@@ -131,11 +131,19 @@ cheap and dear hours, what the heat pump did, and what the plan would move.
 | `device_id` | first heat pump | The heat pump device, when you have several |
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
 
-## Notification history
+## Actions and messages
 
-**Logbook** shows recent Native Control and Planner notifications for the
-selected installation. It separates planning, approval, dispatch, device
-confirmation and return, and shows which channels accepted a message.
+**Logbook** shows every change that a function made on the selected
+installation: what changed, through which controller, who confirmed it and
+after how many seconds. The same line is in Home Assistant's own logbook.
+Messages do not have to be on for this. Planning, approvals and refusals are
+listed too, with the channels that accepted a message.
+
+**Settings → Messages** switches the messages on, and sets the destination,
+the kinds of messages, the language and quiet hours. **Send a test message**
+says whether it was delivered. Until you choose a destination, DCM uses the one
+of your existing alerts.
+
 For setup, permissions and examples, see the
 [notification guide](../../../docs/CONTROL.md#native-and-planner-notifications).
 

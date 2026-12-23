@@ -71,6 +71,7 @@ BACKFILL_DAYS = 10
 BACKFILL_RETRY_S = 6 * 3600
 RECORDER_HOLD_S = 1800
 PRUNE_EVERY_S = 86400
+RUNS_EVERY_S = 900
 SCHEDULE_EVERY_S = 6 * 3600
 MAX_TANK_C = 60.0            # beta.2: the plan never heats the tank above this
 PROFILE_EVERY_S = 6 * 3600   # #651 ph2: relearn the weekly pattern
@@ -240,6 +241,9 @@ class DhwUsage:
         self._sample_lock = asyncio.Lock()
         self._pending_samples: dict[float, ds.Sample] = {}
         self.last_prune = 0.0
+        self._runs: list[dict[str, Any]] = []           # #1585: the reheats of the last week
+        self._runs_ts = 0.0
+        self._counter = (0.0, 0.0)
         self.backfill: dict[str, Any] | None = None
         self.backfill_retry_at = 0.0
         self.migrated = False
@@ -278,8 +282,20 @@ class DhwUsage:
         now = time.time()
         await self._maybe_backfill(now)
         self.cache = await ds.fetch(conn, now - WEEK_S)
+        await self._load_runs(now)
         await self.async_learn(now)
         self.refresh(now)
+
+    def _count(self, day_start: float, res: dict[str, Any]) -> float:
+        """The sensor is a meter for today: a better size may raise it, never lower it."""
+        before = self._counter[1] if self._counter[0] == day_start else 0.0
+        self._counter = (day_start, max(res.pop("kwh_counter", res["kwh_drawn"]), before))
+        return self._counter[1]
+
+    async def _load_runs(self, now: float) -> None:
+        """#1585: a full reheat tells how much hot water the draws before it took."""
+        self._runs = await ds.dhw_cycles(self._conn(), now - WEEK_S, all_runs=True)
+        self._runs_ts = now
 
     async def _maybe_backfill(self, now: float) -> bool:
         if now < self.backfill_retry_at:
@@ -568,10 +584,17 @@ class DhwUsage:
                 "extra_boost": self.one_off.public(now),
             }
             return
-        res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
+        volume = known_tank_litres(self.coordinator) or 0.0
+
+        def measured(found: list[dict[str, Any]], loss: float) -> list[dict[str, Any]]:
+            return balance.reconcile(found, self.cache, self._runs, volume, loss)
+
+        res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S,
+                        size=measured if volume and self._runs else None)
+        counter = self._count(day_start, res)
         res["pause_reason"] = ("holiday" if self.cache[-1][2] & dt_.HOLIDAY else
                                "away" if dprof.absent(self.cache, res.get("last_draw_ts"), now) else None)
-        self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
+        self.coordinator.dhw_usage = {"state": counter, **res, "profile": self.profile,
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
                                       "room_recovery": self.room.result,                            # #1570
@@ -865,6 +888,9 @@ class DhwUsage:
             await self.one_off.async_tick(now, allow_start=not sample_failed)
             if sample_failed:
                 return
+            if now - self._runs_ts >= RUNS_EVERY_S:
+                await self._load_runs(now)
+                self.refresh(now)
             if await self.repair.async_run(now) or await self._maybe_backfill(now):
                 self.cache = await ds.fetch(self._conn(), now - WEEK_S)
                 await self.async_learn(now)

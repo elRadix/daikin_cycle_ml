@@ -24,7 +24,7 @@ No Home Assistant import (engine rule).
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 STEP_S = 60
@@ -226,17 +226,27 @@ def observed_reheats(samples: Sequence[Sample], day_start: float, now: float) ->
     return events[-6:]
 
 
-def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_start: float) -> dict[str, Any]:
-    """Today (from ``day_start``) and the standing loss over the week."""
+def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_start: float,
+          size: Callable[[list[dict[str, Any]], float], list[dict[str, Any]]] | None = None) -> dict[str, Any]:
+    """Today (from ``day_start``) and the standing loss over the week.
+
+    ``size`` gives the draws the heat a later reheat measured (#1585). A draw
+    without that is provisional: the sensor sees that water was drawn, not how much."""
     week = [s for s in samples if s[0] >= week_start]
     found = draws(week, litres)
-    today = [d for d in found if d["onset_ts"] >= day_start]
-    today_s = [s for s in week if s[0] >= day_start]
     loss = standing_loss(week, found)
     loss_kw = kwh(loss["k_per_h"], litres) if loss else None
+    seen = round(sum(d["kwh"] for d in found if d["onset_ts"] >= day_start), 2)
+    if size is not None and loss_kw is not None:
+        found = size(found, loss_kw * 24.0)
+    today = [d for d in found if d["onset_ts"] >= day_start]
+    today_s = [s for s in week if s[0] >= day_start]
     drawn = round(sum(d["kwh"] for d in today), 2)
     return {
         "kwh_drawn": drawn,
+        # An energy meter may not run backwards when a draw turns out smaller.
+        "kwh_counter": max(drawn, seen),
+        "draws_provisional": sum(not d.get("measured") for d in today) if size is not None else 0,
         "draws_today": len(today),
         "litres_40_today": sum(d["litres_40"] for d in today),
         "draws": today,

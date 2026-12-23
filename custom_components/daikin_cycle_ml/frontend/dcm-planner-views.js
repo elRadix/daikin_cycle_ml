@@ -305,14 +305,14 @@
       "blocked", "queued", "sent", "waiting_readback", "confirmed", "not_executed", "uncertain", "manual_takeover",
       "stopped", "return_due", "return_pending", "return_confirmed", "return_failed", "delivery_failed", "unavailable"],
     reason: ["missing_inputs", "price_unavailable", "hot_water_priority", "comfort_limit", "owner_conflict",
-      "stale", "superseded", "unsupported", "timeout"],
+      "stale", "superseded", "unsupported", "timeout", "learning", "heating_schedule", "write_reserve", "protected", "solar_priority"],
     command: ["not_sent", "sent", "uncertain", "confirmed"],
     delivery: ["sent", "failed", "unavailable", "pending"],
     source: ["daikin", "proposal", "approved"],
   };
   const NOTICE_WORDS = {
     en: {
-      heading: ["Notification history", "Status unavailable", "Time window", "Previously", "Restore", "Reply before"],
+      heading: ["Actions and messages", "Status unavailable", "Time window", "Previously", "Restore", "Reply before"],
       mode: ["Off", "Advice", "Ask", "Automatic", "Planning"],
       feature: ["Comfort correction", "Smart hot water", "Solar boost", "Efficient heating timing", "Room control",
         "Mild-weather guard", "Learning guard", "Heating-curve sync", "Quiet Hours"],
@@ -322,14 +322,14 @@
         "Manual takeover", "Stopped", "Restore scheduled", "Restore pending", "Restore confirmed", "Restore not confirmed", "Delivery failed", "Channel unavailable"],
       reason: ["Required data is missing.", "Price data is unavailable.", "Hot water takes priority.", "A comfort limit applies.",
         "Another controller has priority.", "The readings are no longer current.", "The proposal has changed.",
-        "This action is not supported on this installation.", "The device did not confirm in time."],
+        "This action is not supported on this installation.", "The device did not confirm in time.", "DCM first checks this advice against your measurements.", "Your heating schedule takes priority.", "Too few commands left today for the change and its return.", "A safety check withheld the action.", "Your own solar power takes priority."],
       command: ["No command was sent.", "Command sent, not yet confirmed.", "Command sent; outcome uncertain. Do not retry.",
         "The device confirmed the change."],
       delivery: ["Sent", "Failed", "Unavailable", "Pending"],
       source: ["Existing Daikin schedule", "DCM proposal", "Approved DCM action"],
     },
     nl: {
-      heading: ["Meldingsgeschiedenis", "Status niet beschikbaar", "Tijdvak", "Eerder", "Terugzetten", "Antwoord vóór"],
+      heading: ["Acties en meldingen", "Status niet beschikbaar", "Tijdvak", "Eerder", "Terugzetten", "Antwoord vóór"],
       mode: ["Uit", "Advies", "Vragen", "Automatisch", "Planning"],
       feature: ["Comfortcorrectie", "Slim warm water", "Zonneboost", "Slim verwarmen op het juiste uur", "Kamerregeling",
         "Bewaking bij zacht weer", "Bewaking leerfase", "Stooklijn synchroniseren", "Stille uren"],
@@ -340,14 +340,14 @@
         "Terugzetten niet bevestigd", "Bezorgen mislukt", "Kanaal niet beschikbaar"],
       reason: ["Er ontbreken gegevens.", "Prijsgegevens zijn niet beschikbaar.", "Warm water heeft voorrang.", "De comfortgrens is bereikt.",
         "Een andere regeling heeft voorrang.", "De metingen zijn niet meer actueel.", "Het voorstel is gewijzigd.",
-        "Deze actie wordt op deze installatie niet ondersteund.", "Het toestel bevestigde niet op tijd."],
+        "Deze actie wordt op deze installatie niet ondersteund.", "Het toestel bevestigde niet op tijd.", "DCM toetst dit advies eerst aan je metingen.", "Je verwarmingsschema heeft voorrang.", "Vandaag zijn er te weinig opdrachten over voor de wijziging en het terugzetten.", "Een veiligheidscontrole hield de actie tegen.", "Je eigen zonnestroom heeft voorrang."],
       command: ["Er is geen opdracht verstuurd.", "Opdracht verstuurd, nog niet bevestigd.", "Opdracht verstuurd; uitkomst onzeker. Niet opnieuw versturen.",
         "Het toestel heeft de wijziging bevestigd."],
       delivery: ["Verzonden", "Mislukt", "Niet beschikbaar", "In afwachting"],
       source: ["Bestaand Daikin-schema", "DCM-voorstel", "Goedgekeurde DCM-actie"],
     },
     fr: {
-      heading: ["Historique des notifications", "État indisponible", "Créneau", "Avant", "Rétablissement", "Répondre avant"],
+      heading: ["Actions et notifications", "État indisponible", "Créneau", "Avant", "Rétablissement", "Répondre avant"],
       mode: ["Arrêt", "Conseil", "Demander", "Automatique", "Planification"],
       feature: ["Ajustement confort", "Eau chaude intelligente", "Boost solaire", "Chauffer au bon moment", "Régulation ambiante",
         "Protection par temps doux", "Protection de l’apprentissage", "Synchronisation de la courbe de chauffe", "Heures silencieuses"],
@@ -357,14 +357,14 @@
         "Arrêté", "Rétablissement programmé", "Rétablissement en attente", "Rétablissement confirmé", "Rétablissement non confirmé", "Envoi échoué", "Canal indisponible"],
       reason: ["Des données sont manquantes.", "Les tarifs sont indisponibles.", "L’eau chaude est prioritaire.", "Une limite de confort s’applique.",
         "Un autre contrôle est prioritaire.", "Les mesures ne sont plus à jour.", "La proposition a changé.", "Cette installation ne prend pas en charge cette action.",
-        "L’appareil n’a pas confirmé à temps."],
+        "L’appareil n’a pas confirmé à temps.", "DCM vérifie d’abord ce conseil avec vos mesures.", "Votre programme de chauffage est prioritaire.", "Trop peu de commandes restantes aujourd’hui pour la modification et le retour.", "Un contrôle de sécurité a retenu l’action.", "Votre propre énergie solaire est prioritaire."],
       command: ["Aucune commande envoyée.", "Commande envoyée, pas encore confirmée.", "Commande envoyée ; résultat incertain. Ne pas renvoyer.",
         "L’appareil a confirmé la modification."],
       delivery: ["Envoyé", "Échec", "Indisponible", "En attente"],
       source: ["Programme Daikin existant", "Proposition DCM", "Action DCM approuvée"],
     },
     it: {
-      heading: ["Cronologia notifiche", "Stato non disponibile", "Fascia oraria", "Prima", "Ripristino", "Rispondi entro"],
+      heading: ["Azioni e notifiche", "Stato non disponibile", "Fascia oraria", "Prima", "Ripristino", "Rispondi entro"],
       mode: ["Disattivato", "Consiglio", "Chiedi", "Automatico", "Pianificazione"],
       feature: ["Correzione comfort", "Acqua calda intelligente", "Boost solare", "Riscaldare al momento giusto", "Controllo ambiente",
         "Protezione con clima mite", "Protezione fase di apprendimento", "Sincronizzazione curva climatica", "Ore silenziose"],
@@ -374,14 +374,14 @@
         "Fermato", "Ripristino programmato", "Ripristino in attesa", "Ripristino confermato", "Ripristino non confermato", "Invio non riuscito", "Canale non disponibile"],
       reason: ["Mancano dei dati.", "Le tariffe non sono disponibili.", "L’acqua calda ha la priorità.", "Si applica un limite di comfort.",
         "Un altro controllo ha la priorità.", "Le misurazioni non sono più aggiornate.", "La proposta è cambiata.",
-        "Questa installazione non supporta l’azione.", "Il dispositivo non ha confermato in tempo."],
+        "Questa installazione non supporta l’azione.", "Il dispositivo non ha confermato in tempo.", "DCM verifica prima questo consiglio con le tue misure.", "Il tuo programma di riscaldamento ha la priorità.", "Oggi restano troppo pochi comandi per la modifica e il ripristino.", "Un controllo di sicurezza ha trattenuto l’azione.", "La tua energia solare ha la priorità."],
       command: ["Nessun comando inviato.", "Comando inviato, non ancora confermato.", "Comando inviato; esito incerto. Non riprovare.",
         "Il dispositivo ha confermato la modifica."],
       delivery: ["Inviato", "Non riuscito", "Non disponibile", "In attesa"],
       source: ["Programma Daikin esistente", "Proposta DCM", "Azione DCM approvata"],
     },
     de: {
-      heading: ["Benachrichtigungsverlauf", "Status nicht verfügbar", "Zeitfenster", "Zuvor", "Wiederherstellung", "Antwort bis"],
+      heading: ["Aktionen und Benachrichtigungen", "Status nicht verfügbar", "Zeitfenster", "Zuvor", "Wiederherstellung", "Antwort bis"],
       mode: ["Aus", "Beraten", "Fragen", "Automatisch", "Planung"],
       feature: ["Komfortkorrektur", "Intelligentes Warmwasser", "Solar-Boost", "Zum richtigen Zeitpunkt heizen", "Raumregelung",
         "Schutz bei mildem Wetter", "Schutz der Lernphase", "Abgleich der Heizkurve", "Ruhezeiten"],
@@ -392,7 +392,7 @@
         "Wiederherstellung nicht bestätigt", "Zustellung fehlgeschlagen", "Kanal nicht verfügbar"],
       reason: ["Erforderliche Daten fehlen.", "Preisdaten sind nicht verfügbar.", "Warmwasser hat Vorrang.", "Eine Komfortgrenze ist erreicht.",
         "Eine andere Steuerung hat Vorrang.", "Die Messwerte sind nicht mehr aktuell.", "Der Vorschlag hat sich geändert.",
-        "Diese Anlage unterstützt die Aktion nicht.", "Das Gerät hat nicht rechtzeitig bestätigt."],
+        "Diese Anlage unterstützt die Aktion nicht.", "Das Gerät hat nicht rechtzeitig bestätigt.", "DCM prüft diese Empfehlung zuerst an deinen Messwerten.", "Dein Heizprogramm hat Vorrang.", "Heute sind zu wenige Befehle für Änderung und Rückstellung übrig.", "Eine Sicherheitsprüfung hat die Aktion zurückgehalten.", "Dein eigener Solarstrom hat Vorrang."],
       command: ["Kein Befehl gesendet.", "Befehl gesendet, noch nicht bestätigt.", "Befehl gesendet; Ausgang unklar. Nicht erneut senden.",
         "Das Gerät hat die Änderung bestätigt."],
       delivery: ["Gesendet", "Fehlgeschlagen", "Nicht verfügbar", "Ausstehend"],
@@ -402,9 +402,23 @@
   const NOTICE_ALIASES = new Map([
     ["changed", "updated"], ["ignored", "dismissed"], ["planned", "scheduled"], ["moved", "rescheduled"],
     ["not_planned", "not_scheduled"], ["awaiting_confirmation", "waiting_readback"],
-    ["channel_unavailable", "unavailable"],
+    ["channel_unavailable", "unavailable"], ["readiness_required", "learning"], ["incomplete_evidence", "learning"],
+    ["unverified_prediction", "learning"], ["schedule", "heating_schedule"], ["curve_budget", "write_reserve"], ["return_reserve", "write_reserve"],
+    ["competing_owner", "owner_conflict"], ["conflicting_owner", "owner_conflict"], ["existing_owner", "owner_conflict"], ["legacy_busy", "owner_conflict"],
+    ["telemetry_stale", "stale"], ["plan_changed", "superseded"], ["profile_changed", "superseded"], ["forecast_conflict", "superseded"],
+    ["unsupported_operation", "unsupported"], ["readback_timeout", "timeout"], ["handoff_unconfirmed", "timeout"],
   ]);
-  const NOTICE_CHANNELS = { mobile: "Home Assistant App", telegram: "Telegram", home_assistant: "Home Assistant" };
+  const ACTION_KEYS = ["heating_off", "heating_on", "schedule_moved", "schedule_restored", "curve_restored", "setting_changed", "setting_restored", "switched_on", "switched_off"];
+  const ACTION_WORDS = {
+    en: ["Space heating switched off", "Space heating switched back on", "Hot-water schedule moved", "Your own hot-water schedule restored", "The unit's own hot-water curve restored", "Setting changed", "Original setting restored", "Switched on", "Switched off", "Through", "Confirmed by", "after {s} s", "Show all ({n})"],
+    nl: ["Verwarming uitgeschakeld", "Verwarming weer ingeschakeld", "Warmwaterschema verplaatst", "Je eigen warmwaterschema teruggezet", "De eigen warmwatercurve van het toestel teruggezet", "Instelling gewijzigd", "Oorspronkelijke instelling teruggezet", "Ingeschakeld", "Uitgeschakeld", "Via", "Bevestigd door", "na {s} s", "Toon alles ({n})"],
+    fr: ["Chauffage arrêté", "Chauffage remis en marche", "Programme d’eau chaude déplacé", "Votre programme d’eau chaude rétabli", "Courbe d’eau chaude de l’appareil rétablie", "Réglage modifié", "Réglage d’origine rétabli", "Mis en marche", "Arrêté", "Via", "Confirmé par", "après {s} s", "Tout afficher ({n})"],
+    it: ["Riscaldamento spento", "Riscaldamento riacceso", "Programma acqua calda spostato", "Il tuo programma acqua calda ripristinato", "Curva acqua calda dell’unità ripristinata", "Impostazione modificata", "Impostazione originale ripristinata", "Acceso", "Spento", "Tramite", "Confermato da", "dopo {s} s", "Mostra tutto ({n})"],
+    de: ["Heizung ausgeschaltet", "Heizung wieder eingeschaltet", "Warmwasser-Zeitplan verschoben", "Eigener Warmwasser-Zeitplan wiederhergestellt", "Eigene Warmwasserkurve des Geräts wiederhergestellt", "Einstellung geändert", "Ursprüngliche Einstellung wiederhergestellt", "Eingeschaltet", "Ausgeschaltet", "Über", "Bestätigt von", "nach {s} s", "Alle anzeigen ({n})"],
+  };
+  const CONTROLLERS = { onecta: "Onecta", p1p2: "P1/P2", espaltherma: "ESPAltherma", espaltherma_v2: "ESPAltherma" };
+  const NOTICE_FIRST = 6;
+  const NOTICE_CHANNELS = { mobile: "Home Assistant App", telegram: "Telegram", notify: "Telegram / App", home_assistant: "Home Assistant" };
   const noticeTime = (ts) => Number.isFinite(ts) && ts > 0 && ts < 8.64e12;
 
   function notificationRows(hass, ids, state) {
@@ -425,6 +439,7 @@
     const rows = m.notifications;
     if (!rows?.length) return "";
     const copy = NOTICE_WORDS[m.lang] || NOTICE_WORDS.en, esc = P.model.esc;
+    const words = ACTION_WORDS[m.lang] || ACTION_WORDS.en;
     const label = (family, key) => copy[family][NOTICE_KEYS[family].indexOf(NOTICE_ALIASES.get(key) || key)] || "";
     const opts = {dateStyle: "medium", timeStyle: "short", timeZone: m.hass.config?.time_zone};
     let date;
@@ -433,7 +448,9 @@
     const when = ts => date.format(ts * 1000);
     const timeTag = ts => `<time datetime="${new Date(ts * 1000).toISOString()}">${esc(when(ts))}</time>`;
     return `<section class="summary-panel summary-log" data-notification-log aria-label="${esc(copy.heading[0])}">`
-      + `<h4 class="summary-title">${esc(copy.heading[0])}</h4>` + rows.map(row => {
+      + `<h4 class="summary-title">${esc(copy.heading[0])}</h4>` + ((items) => items.slice(0, NOTICE_FIRST).join("")
+        + (items.length > NOTICE_FIRST ? `<details data-advice-details="notices"${m.adviceDetailsOpen?.has("notices") ? " open" : ""}><summary>`
+          + `${esc(P.model.fill(words[12], { n: items.length }))}</summary>${items.slice(NOTICE_FIRST).join("")}</details>` : ""))(rows.map(row => {
         const status = label("status", row.status) || copy.heading[1];
         const from = label("source", row.source);
         const title = [label("mode", row.mode), label("feature", row.feature), row.stage === "return" ? copy.heading[4] : ""]
@@ -445,15 +462,18 @@
           ? `<p>${esc(copy.heading[5])}: ${timeTag(row.deadline)}</p>` : "";
         const why = label("reason", row.reason);
         const outcome = label("command", row.command);
+        const did = words[ACTION_KEYS.indexOf(row.action)] || "", by = CONTROLLERS[row.by], via = CONTROLLERS[row.via];
+        const route = did ? [via ? `${words[9]} ${via}` : "", by && row.command === "confirmed" ? `${words[10]} ${by}`
+          + (Number.isFinite(row.seconds) ? " " + P.model.fill(words[11], { s: Math.round(row.seconds) }) : "") : ""].filter(Boolean).join(" · ") : "";
         const channels = Object.entries(NOTICE_CHANNELS).map(([name, text]) => {
           const state = label("delivery", row.channels?.[name]);
           return state ? `<li>${esc(text)}: ${esc(state)}</li>` : "";
         }).filter(Boolean).join("");
         return `<article class="summary-log-row notice-row"><div class="summary-row"><b>${esc(title)}</b>`
           + `<span class="summary-badge">${esc(status)}</span></div><p>${timeTag(row.ts)}${from ? " · " + esc(from) : ""}</p>`
-          + prior + window + deadline + (why ? `<p>${esc(why)}</p>` : "") + (outcome ? `<p><b>${esc(outcome)}</b></p>` : "")
+          + (did ? `<p><b>${esc(did)}</b>${route ? "<br>" + esc(route) : ""}</p>` : "") + prior + window + deadline + (why ? `<p>${esc(why)}</p>` : "") + (outcome && !(did && row.command === "confirmed") ? `<p><b>${esc(outcome)}</b></p>` : "")
           + (channels ? `<ul class="notice-channels">${channels}</ul>` : "") + "</article>";
-      }).join("") + "</section>";
+      })) + "</section>";
   }
 
   function renderAdvice(m) {
@@ -483,7 +503,7 @@
       + `<button type="button" class="btn" data-advice-page="${v.page - 1}"${v.page === 0 ? " disabled" : ""}>${esc(T.previous)}</button>`
       + `<span aria-live="polite">${esc(M.fill(T.page, { n: v.page + 1, total: v.pages }))}</span>`
       + `<button type="button" class="btn" data-advice-page="${v.page + 1}"${v.page === v.pages - 1 ? " disabled" : ""}>${esc(T.next)}</button></div>` : "";
-    return `<section class="sect summary-panel summary-log"><div class="summary-head"><div>`
+    return notificationHistory(m) + `<section class="sect summary-panel summary-log"><div class="summary-head"><div>`
       + `<h3>${esc(m.T.tabs.advice)}</h3><small>${esc(labels.log)}</small></div></div>${filters}<div class="acts">`
       + (v.rows.length ? v.rows.map((r) => {
         const fn = typeof r.automation === "string" && Object.hasOwn(m.hass.states, r.automation)
@@ -518,7 +538,7 @@
           + (readings.length ? `<div class="muted">${readings.map(esc).join(" · ")}</div>` : "")
           + (hour ? `<button class="btn" type="button" data-log-hour="${hour.i}">${esc(uiText[5])}</button>` : "")
           + `</details></article>`;
-      }).join("") : `<div class="note">${esc(T.noneShown)}</div>`) + `</div>${pages}<p class="summary-caption">${esc(T.help)} ${esc(labels.cannotConfirm)}</p></section>` + notificationHistory(m);
+      }).join("") : `<div class="note">${esc(T.noneShown)}</div>`) + `</div>${pages}<p class="summary-caption">${esc(T.help)} ${esc(labels.cannotConfirm)}</p></section>`;
   }
 
   function renderPotential(m) {
@@ -629,6 +649,7 @@
     .summary-log .summary-log-row .summary-badge{max-width:45%;overflow-wrap:anywhere}
     .summary-log-reason,.summary-caption{font-size:.79rem;color:var(--secondary-text-color,#52677a);margin-block:.35rem}
     .notice-row .summary-row b{min-width:0;overflow-wrap:anywhere}
+    .summary-log .notice-row .summary-badge{flex:none;overflow-wrap:normal}
     .notice-row p{font-size:.8rem;margin:.25rem 0;overflow-wrap:anywhere}
     .notice-channels{display:flex;flex-wrap:wrap;gap:.2rem .55rem;list-style:none;padding:0;margin:.35rem 0;font-size:.76rem}
     .summary-log .advice-controls{display:flex;flex-wrap:wrap;gap:.55rem;margin-block:.4rem}

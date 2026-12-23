@@ -1,5 +1,17 @@
 # Changelog · Planner card (native)
 
+## [2.49.0] - Unreleased
+
+### Added
+
+- Logbook tab: every change by a function is one line: what changed, through
+  which controller, who confirmed it and after how many seconds. This works
+  with messages off too (#1584).
+- Settings tab: a Messages section with on/off, destination, which messages,
+  language, quiet hours and a test message (#1584).
+- Hot water tab: draws show the size that the next reheat measured. A draw that
+  is not measured yet has a ± and an explanation (#1585).
+
 ## [2.48.1] - Unreleased
 
 ### Added

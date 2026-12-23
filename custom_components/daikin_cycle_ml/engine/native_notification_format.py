@@ -5,6 +5,8 @@ import math
 import re
 from datetime import datetime, tzinfo
 
+from .native_action_words import lines as action_lines
+
 TITLE_PREFIX = "Daikin Cycle ML — "
 _DIVIDER = "━━━━━━━━━━━━━━━━━━━━━━"
 _CATEGORIES = ("advice", "ask", "act", "off", "plan", "recovery")
@@ -157,15 +159,20 @@ _REASON_ALIASES = {
     "no_weather": "missing_weather", "no_forecast": "missing_weather", "unsupported_operation": "unsupported",
     "unsupported_mapping": "unsupported", "p1p2_capability_unverified": "unsupported",
     "comfort_veto": "comfort", "feedback_unverified": "missing_feedback",
+    "readiness_required": "learning", "incomplete_evidence": "learning", "unverified_prediction": "learning",
+    "competing_owner": "conflict", "existing_owner": "conflict", "legacy_busy": "conflict",
+    "plan_changed": "proposal_changed", "profile_changed": "proposal_changed",
+    "curve_budget": "write_reserve", "return_reserve": "write_reserve",
+    "schedule": "heating_schedule", "handoff_unconfirmed": "missing_feedback",
 }
 _EXTRA_REASON_CODES = ("proposal_changed", "route_changed", "protected", "write_reserve", "missing_inputs",
-                       "room_cold", "room_warm", "review_boost", "review_price_window", "review_solar_window")
+                       "room_cold", "room_warm", "review_boost", "review_price_window", "review_solar_window", "learning")
 _EXTRA_REASONS = {
-    "en": "The proposed change is no longer the same|The authorized device or route changed|A safety check withheld the action|Not enough capacity for both the change and its return|Required planner data is missing|The room is below its comfort range|The room is above its comfort range|A hot-water opportunity is available|Check the expected price window|Check the expected solar window",
-    "nl": "Het voorstel is gewijzigd|Het bevoegde apparaat of de regelroute is gewijzigd|Een veiligheidscontrole heeft de actie geblokkeerd|Onvoldoende schrijfreserve voor de wijziging én het terugzetten|Vereiste planningsgegevens ontbreken|De kamer zit onder het comfortbereik|De kamer zit boven het comfortbereik|Er is een geschikt moment voor warm water|Bekijk het verwachte tariefvenster|Bekijk het verwachte zonnevenster",
-    "fr": "La proposition a changé|L’appareil ou la route autorisée a changé|Un contrôle de sécurité a bloqué l’action|Réserve insuffisante pour la modification et le retour|Données de planification nécessaires manquantes|La pièce est sous la plage de confort|La pièce est au-dessus de la plage de confort|Un créneau est disponible pour l’eau chaude|Vérifiez la période tarifaire prévue|Vérifiez le créneau solaire prévu",
-    "it": "La proposta è cambiata|Il dispositivo o il percorso autorizzato è cambiato|Un controllo di sicurezza ha bloccato l’azione|Riserva insufficiente per modifica e ripristino|Mancano dati necessari alla pianificazione|La stanza è sotto la fascia di comfort|La stanza è sopra la fascia di comfort|Fascia disponibile per l’acqua calda|Controlla la fascia tariffaria prevista|Controlla la fascia solare prevista",
-    "de": "Der Vorschlag hat sich geändert|Das freigegebene Gerät oder der Steuerweg hat sich geändert|Eine Sicherheitsprüfung hat die Aktion blockiert|Die Reserve für Änderung und Rückstellung reicht nicht|Benötigte Planungsdaten fehlen|Die Raumtemperatur liegt unter dem Komfortbereich|Die Raumtemperatur liegt über dem Komfortbereich|Ein passendes Zeitfenster für Warmwasser ist verfügbar|Prüfe das erwartete Tarifzeitfenster|Prüfe das erwartete Solarzeitfenster",
+    "en": "The proposed change is no longer the same|The authorized device or route changed|A safety check withheld the action|Not enough capacity for both the change and its return|Required planner data is missing|The room is below its comfort range|The room is above its comfort range|A hot-water opportunity is available|Check the expected price window|Check the expected solar window|DCM first checks this advice against your measurements",
+    "nl": "Het voorstel is gewijzigd|Het bevoegde apparaat of de regelroute is gewijzigd|Een veiligheidscontrole heeft de actie geblokkeerd|Onvoldoende schrijfreserve voor de wijziging én het terugzetten|Vereiste planningsgegevens ontbreken|De kamer zit onder het comfortbereik|De kamer zit boven het comfortbereik|Er is een geschikt moment voor warm water|Bekijk het verwachte tariefvenster|Bekijk het verwachte zonnevenster|DCM toetst dit advies eerst aan je metingen",
+    "fr": "La proposition a changé|L’appareil ou la route autorisée a changé|Un contrôle de sécurité a bloqué l’action|Réserve insuffisante pour la modification et le retour|Données de planification nécessaires manquantes|La pièce est sous la plage de confort|La pièce est au-dessus de la plage de confort|Un créneau est disponible pour l’eau chaude|Vérifiez la période tarifaire prévue|Vérifiez le créneau solaire prévu|DCM vérifie d’abord ce conseil avec vos mesures",
+    "it": "La proposta è cambiata|Il dispositivo o il percorso autorizzato è cambiato|Un controllo di sicurezza ha bloccato l’azione|Riserva insufficiente per modifica e ripristino|Mancano dati necessari alla pianificazione|La stanza è sotto la fascia di comfort|La stanza è sopra la fascia di comfort|Fascia disponibile per l’acqua calda|Controlla la fascia tariffaria prevista|Controlla la fascia solare prevista|DCM verifica prima questo consiglio con le tue misure",
+    "de": "Der Vorschlag hat sich geändert|Das freigegebene Gerät oder der Steuerweg hat sich geändert|Eine Sicherheitsprüfung hat die Aktion blockiert|Die Reserve für Änderung und Rückstellung reicht nicht|Benötigte Planungsdaten fehlen|Die Raumtemperatur liegt unter dem Komfortbereich|Die Raumtemperatur liegt über dem Komfortbereich|Ein passendes Zeitfenster für Warmwasser ist verfügbar|Prüfe das erwartete Tarifzeitfenster|Prüfe das erwartete Solarzeitfenster|DCM prüft diese Empfehlung zuerst an deinen Messwerten",
 }
 _EXTRA = {lang: dict(zip(_EXTRA_REASON_CODES, copy.split("|"), strict=True)) for lang, copy in _EXTRA_REASONS.items()}
 _ICONS = {"advice": "💡", "ask": "❓", "act": "⚙️", "off": "⏸️", "plan": "📅", "recovery": "⚠️"}
@@ -195,6 +202,11 @@ def _reading(value: float | bool | None, unit: str | None, language: str, labels
     return f"{number} {unit}" if unit in _UNITS else number
 
 
+def feature_name(language: str, feature: str | None) -> str:
+    """The name of a function as every notification writes it."""
+    return str(_COPY.get(language, _COPY["en"])[2].get(feature or "") or "DCM")
+
+
 def render_notification(
     *,
     language: str,
@@ -216,6 +228,10 @@ def render_notification(
     source: str | None = None,
     emoji: bool = True,
     command_sent: bool | None = None,
+    action: str | None = None,
+    via: str | None = None,
+    by: str | None = None,
+    seconds: float | None = None,
 ) -> tuple[str, str]:
     """Return a literal title and body; transports must escape their own parse modes.
 
@@ -243,6 +259,7 @@ def render_notification(
             line.append(f"{labels[key]}: {text}")
 
     add("function", feature_label)
+    line += action_lines(language, action, via, by, seconds)
     add("source", sources.get(source or ""))
     add("reason", (reasons | _EXTRA[language]).get(_REASON_ALIASES.get(reason or "", reason or "")))
     details = len(line)
