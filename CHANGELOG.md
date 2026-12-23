@@ -38,7 +38,7 @@ All notable changes to this project are documented here. The format is based on
 
 - **Find the best time** for extra hot water gives a plan when the tank is full: the first reheat that helps, after the expected use. If a reheat adds nothing, the card says so (#1576).
 - The tank advice no longer asks to reheat a tank that is already at its setting. It shows from when hot water may run short and suggests the reheat after that use. A full tank no longer holds back a heating start (#1576).
-- Smart hot water says that no sensor reports the Onecta tank schedule back, instead of "Connection changed". Comfort Trim says when another DCM function is in control, instead of naming an unknown writer (#1576).
+- Smart hot water says that no sensor reports the Onecta tank schedule back, instead of "Connection changed". Comfort Trim says when another DCM function is in control, instead of naming an unknown writer. In Advice mode it is no longer shown as blocked (#1576).
 - Planner: a measured hot-water run is one block instead of several moments, and the Savings tab only counts pre-heating that is in today's plan (#1576).
 - Daily summary card: the quality line and average are back after the change of the scoring rule, a heating run that carries on from the day before or is still going is visible on the Cycles tab, and a one-minute pulse no longer counts as a cycle or as a perfect score of today (#1574).
 - Daily summary card, Duration tab: every run is its own block in the bar, with its duration inside, and the total on top. Tap a day for the whole length of runs that pass midnight. The average and longest cycle are for whole cycles; they used to be cut at midnight (#1574).

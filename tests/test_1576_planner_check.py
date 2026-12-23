@@ -11,10 +11,10 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from custom_components.daikin_cycle_ml import native_decisions, native_routes, native_standalone
+from custom_components.daikin_cycle_ml import native_background, native_decisions, native_routes, native_standalone
 from custom_components.daikin_cycle_ml.engine import dhw_comfort, dhw_extra
 from custom_components.daikin_cycle_ml.native_prediction import defer
-from custom_components.daikin_cycle_ml.native_profiles import CATALOG, HOT, fields
+from custom_components.daikin_cycle_ml.native_profiles import CATALOG, HOT, ROOM, fields
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from tests.test_1086_profiles import decide, native
 from tests.test_1461_p1p2_review import site
@@ -121,13 +121,26 @@ def test_smart_hot_water_waits_for_the_use():
 
 # --- the true reason ---
 
-def test_another_dcm_function_is_not_an_unknown_writer(monkeypatch):
+@pytest.mark.parametrize("holder", ["function_ports", "adapters"])
+def test_another_dcm_function_is_not_an_unknown_writer(monkeypatch, holder):
     monkeypatch.setattr(native_standalone, "installation_source_identity", lambda *_: ("pump",))
     entry = NS(entry_id="one")
-    runtime = NS(entry=entry, function_ports={"room": object()}, current=lambda: True, anchor="",
+    room = {ROOM: object()}      # live: Room start/stop has an adapter, not a manual port
+    runtime = NS(entry=entry, function_ports=room if holder == "function_ports" else {},
+                 live=NS(adapters=room if holder == "adapters" else {}), water_binding="", reserved=True, current=lambda: True, anchor="",
                  hass=NS(config_entries=NS(async_entries=lambda _: [entry])))
     with pytest.raises(Blocked, match="^function_running$"):
-        native_standalone.exclusive(runtime, None, {})
+        native_standalone.exclusive(runtime, NS(attributes={"controls": {}}), {"inputs": {}, "target": ""})
+
+
+@pytest.mark.parametrize("mode,state", [("advise", "waiting"), ("off", "waiting"), ("act", "blocked")])
+def test_advice_is_not_reported_as_blocked_control(monkeypatch, mode, state):
+    def fails(*_):
+        raise Blocked("competing_or_unknown_owner")
+    monkeypatch.setattr(native_background, "check", fails)
+    runtime = NS(provider=None, status={"requested_modes": {native_background.FEATURE: mode}})
+    row = NS(autonomy="", phase="shadow", native=True)
+    assert native_background.report(runtime, row, {})["state"] == state
 
 
 async def test_moving_the_onecta_schedule_names_the_missing_reading(hass, monkeypatch):
@@ -146,6 +159,7 @@ async def test_moving_the_onecta_schedule_names_the_missing_reading(hass, monkey
 
 def test_the_control_tab_explains_both_reasons():
     card = (FRONT / "dcm-planner-control.js").read_text(encoding="utf-8")
+    assert card.count('"advice_only": "') == 5
     for reason in ("schedule_unconfirmed", "function_running"):
         assert card.count(f'"{reason}": "') == 5 and f'{reason}:"{reason}"' in card
 

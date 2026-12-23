@@ -10,6 +10,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .native_autonomy import Autonomous, Mandate, scope
 from .native_device import discover_trim, enroll_trim
+from .native_execution import FEATURE
 from .native_journal import Record, digest, encode
 from . import emhass_loop
 from .native_provider import Blocked, Provider, require
@@ -140,6 +141,8 @@ def report(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> dict[
         return result
     if row.phase not in ("shadow", "restored") or runtime.provider:
         return {"state": "supervised"}
+    if row.native and (runtime.status.get("requested_modes") or {}).get(FEATURE) in ("off", "advise"):
+        return {"state": "waiting", "reason": "advice_only"}    # nothing to connect or check yet
     try:
         return check(runtime, row)[1]
     except (ValueError, KeyError, TypeError, AttributeError) as error:
