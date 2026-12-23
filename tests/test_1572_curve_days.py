@@ -2,8 +2,10 @@
 beside any data source, and the graph laid out like the controller."""
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -17,6 +19,8 @@ from custom_components.daikin_cycle_ml import unit_curve as uc
 from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.engine import curve_2pt as c2
 from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
+from custom_components.daikin_cycle_ml.storage.db import CycleDB
+from custom_components.daikin_cycle_ml.storage.safe_connection import SafeConnection
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from tests.test_660_curve_card_notify import CURVE_BROWSER, FIELDS, _Db, _refresh, _setup
@@ -168,15 +172,21 @@ async def test_service_reaches_the_heat_pump(hass: HomeAssistant, monkeypatch: p
 
 
 async def test_refused_prune_does_not_block_later_saves(tmp_path: Path) -> None:
-    """CI: another writer made the hourly DELETE fail; its transaction stayed open and every save after it failed."""
+    """CI: another writer made a DELETE on the shared connection fail (hourly prune, nightly
+    maintenance); its transaction stayed open and every save after it failed."""
     path = tmp_path / "x.db"
-    async with aiosqlite.connect(path, timeout=0.05) as conn, aiosqlite.connect(path, timeout=0.05) as other:
+    async with aiosqlite.connect(path, timeout=0.05, factory=SafeConnection) as conn, aiosqlite.connect(path, timeout=0.05) as other:
         await conn.execute("PRAGMA journal_mode = WAL")
         await conn.execute(ds.DDL)
         await conn.execute("INSERT INTO dhw_tank_samples VALUES (1, 50, 0), (100, 50, 0)")
         await conn.commit()
         await other.execute("INSERT INTO dhw_tank_samples VALUES (200, 50, 0)")           # holds the writer
         assert await ds.prune(conn, 50) == 0 and not conn.in_transaction
+        for write in (conn.execute("DELETE FROM dhw_tank_samples"),
+                      conn.executemany("INSERT INTO dhw_tank_samples VALUES (?, 50, 0)", [(300,), (301,)])):
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                await write
+            assert not conn.in_transaction
         await conn.execute("CREATE TEMP TABLE own (x)")
         await conn.execute("INSERT INTO own VALUES (1)")                                    # a caller's own transaction
         assert await ds.prune(conn, 50) == 0 and conn.in_transaction
@@ -186,6 +196,32 @@ async def test_refused_prune_does_not_block_later_saves(tmp_path: Path) -> None:
         await conn.execute("DROP TABLE dhw_tank_samples")
         with pytest.raises(sqlite3.OperationalError, match="no such table"):
             await ds.prune(conn, 50)
+
+
+async def test_sample_retry_ends_on_a_frozen_clock(tmp_path: Path, freezer: Any) -> None:
+    """CI: a frozen test hung for 120 s when a tank sample met a busy database."""
+    freezer.move_to("2026-12-10 09:01:15+00:00")
+    path, done = str(tmp_path / "x.db"), []
+    async with aiosqlite.connect(path) as conn:
+        await conn.execute("PRAGMA journal_mode = WAL")
+        await conn.execute(ds.DDL)
+        await conn.commit()
+        await conn.execute("INSERT INTO dhw_tank_samples VALUES (1, 50, 0)")
+        task = asyncio.ensure_future(ds.insert_live(path, (5, 50.0, 0), done.append, []))
+        await asyncio.to_thread(time.sleep, 0.3)
+        assert not task.done()
+        await conn.commit()
+        await task
+    assert done == [[]]
+
+
+async def test_the_database_uses_that_connection(tmp_path: Path) -> None:
+    db = CycleDB(str(tmp_path / "d.db"))
+    await db.async_open()
+    try:
+        assert isinstance(db._require()._conn, SafeConnection)
+    finally:
+        await db.async_close()
 
 
 @pytest.fixture(scope="module")

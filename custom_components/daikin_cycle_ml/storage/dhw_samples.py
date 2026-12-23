@@ -11,6 +11,8 @@ from typing import Any
 
 import aiosqlite
 
+from .safe_connection import is_busy as _busy
+
 # A rollup can hold the WAL writer for several seconds (#1457). Keep
 # individual waits short for cancellation. Eight 100 ms busy waits plus
 # 4.1 s of backoff stay within the shared connection's 5 s busy budget.
@@ -100,10 +102,6 @@ async def insert_live(
             raise failure
 
 
-def _busy(err: sqlite3.OperationalError) -> bool:
-    return (getattr(err, "sqlite_errorcode", 0) & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
-
-
 async def _execute_live_insert(conn: aiosqlite.Connection, row: tuple[float, float, int]) -> None:
     """Retry a rejected single-row write, not a bulk operation or commit."""
     ts, temp, flags = row
@@ -181,17 +179,12 @@ async def prune(conn: Any, before: float) -> int:
     async with conn.execute("SELECT 1 FROM dhw_tank_samples WHERE ts < ? LIMIT 1", (int(before),)) as cur:
         if await cur.fetchone() is None:
             return 0
-    outer = conn.in_transaction
     try:
         cur = await conn.execute("DELETE FROM dhw_tank_samples WHERE ts < ?", (int(before),))
     except sqlite3.OperationalError as err:
         if not _busy(err):
             raise
-        # #1572: the refused DELETE leaves its transaction open on an old
-        # snapshot, and every later save on this connection would fail.
-        if not outer:
-            await conn.rollback()
-        return 0            # the next round prunes
+        return 0            # another writer was busy: the next round prunes
     n = cur.rowcount or 0
     await cur.close()
     await conn.commit()

@@ -64,6 +64,23 @@ def patched_compat(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _tank_retry_waits_on_a_frozen_clock(request, monkeypatch):
+    """#1572: ``freezer`` also stops the event loop's clock, so the pause before
+    a retried tank sample never ended and the test hung. Wait for real there."""
+    if "freezer" not in request.fixturenames:
+        return
+    import asyncio
+    import time
+
+    from custom_components.daikin_cycle_ml.storage import dhw_samples
+
+    async def pause(delay: float) -> None:
+        await asyncio.to_thread(time.sleep, delay)
+
+    monkeypatch.setattr(dhw_samples, "sleep", pause)
+
+
+@pytest.fixture(autouse=True)
 def mock_frontend_dependency(request):
     """Mark the frontend loaded for tests that set the integration up.
 
