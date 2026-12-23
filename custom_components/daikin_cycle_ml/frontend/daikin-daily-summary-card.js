@@ -238,6 +238,7 @@
       no_data: "Tageswerte erscheinen nach dem ersten vollständigen Tag.",
       not_found: "Keine Entitäten für Daikin Cycle ML gefunden. Ist die Integration eingerichtet?",
       quality_now: "Ältere Tage sind auf die heutige Bewertungsregel umgerechnet, damit alle Tage vergleichbar sind.",
+      carry_help: "Hell = läuft weiter: An diesem Tag lief die Wärmepumpe in einem Takt, der am Vortag begann oder jetzt noch nicht fertig ist. Beispiel 1+2: 1 fertiger Takt, der an diesem Tag startete, 2 laufen weiter. Ein solcher Takt zählt nur einmal: am Starttag, sobald er fertig ist.",
       carry: "Läuft weiter", started: "gestartet", green: "Solaranteil heute", green_of: "{g} von {h} kWh", starts_unit: "Zähler der Wärmepumpe",
       quality_mixed: "Die Bewertungsregeln haben sich geändert. Werte nach unterschiedlichen Regeln werden nicht verglichen.",
       quality: "Qualität", avg_quality: "Ø Qualität", cycles: "Takte", runtime: "Laufzeit",
@@ -253,7 +254,7 @@
       tap_day: "Tippe für Details auf einen Tag", close: "Schließen",
       day_open: "einschließlich weiterlaufender Takte", carried: "Takt vom Vortag",
       h_quality: "Die Qualität ist die mittlere Bewertung aller an diesem Tag begonnenen Takte (0–100). Jeder Takt zählt einmal. Lief den ganzen Tag nur ein früher begonnener Takt, erscheint dessen Wert als offener Punkt außerhalb des Durchschnitts.",
-      h_cycles: "Ein Takt ist ein ununterbrochener Verdichterlauf. Viele kurze Takte senken die Effizienz und erhöhen den Verschleiß. Ein Takt zählt am Tag, an dem er startet. Hell: ein Takt, der am Vortag begann oder jetzt noch läuft (Zahl nach dem Plus).",
+      h_cycles: "Ein Takt ist ein ununterbrochener Verdichterlauf. Viele kurze Takte senken die Effizienz und erhöhen den Verschleiß.",
       h_duration: "Tägliche Laufzeit nach Betriebsart. Läufe über Mitternacht zählen anteilig an beiden Tagen.",
       h_events: "Heizstablaufzeit und Abtauvorgänge pro Tag. Niedrige Werte sind günstig.",
       h_today: "Aktuelle Tageswerte. Die Zählung beginnt um Mitternacht neu.",
@@ -302,6 +303,7 @@
       no_data: "No daily data yet. Numbers appear after the first full day.",
       not_found: "Daikin Cycle ML entities not found. Is the integration set up?",
       quality_now: "Older days are converted to today's scoring rule, so every day can be compared.",
+      carry_help: "Light = runs on: that day the heat pump ran in a cycle that began the day before, or that is not finished yet. Example 1+2: 1 finished cycle that started that day, 2 that run on. A cycle that runs on counts only once, on the day it started, when it is finished.",
       carry: "Runs on", started: "started", green: "Green share today", green_of: "{g} of {h} kWh", starts_unit: "heat pump's own counter",
       quality_mixed: "Scoring rules changed. Scores using different rules are not compared.",
       quality: "Quality", avg_quality: "Avg quality", cycles: "Cycles", runtime: "Runtime",
@@ -317,7 +319,7 @@
       tap_day: "Tap a day for details", close: "Close",
       day_open: "includes runs that carry on", carried: "run from an earlier day",
       h_quality: "Quality = average score of the cycles that started that day (0–100). The average counts every cycle once. A day covered only by a run that started earlier shows that run's score as an open point, outside the average.",
-      h_cycles: "A cycle is one continuous compressor run. Many short cycles cost efficiency and wear. A cycle counts on the day it starts. Light: a run that began the day before or is still going (the number after the plus).",
+      h_cycles: "A cycle is one continuous compressor run. Many short cycles cost efficiency and wear.",
       h_duration: "Runtime per day split per mode. Runs crossing midnight count on both days.",
       h_events: "Backup-heater minutes and defrosts per day. Few is good.",
       h_today: "Live values of today. The day resets at midnight.",
@@ -366,6 +368,7 @@
       no_data: "Nog geen dagdata. De cijfers verschijnen na de eerste volledige dag.",
       not_found: "Daikin Cycle ML-entiteiten niet gevonden. Is de integratie ingesteld?",
       quality_now: "Oudere dagen zijn omgerekend naar de huidige scoreregel, zodat alle dagen te vergelijken zijn.",
+      carry_help: "Licht = loopt door: de warmtepomp draaide die dag in een run die de dag ervoor begon, of die nu nog bezig is. Voorbeeld 1+2: 1 afgeronde run die op die dag startte, 2 die doorlopen. Een doorlopende run telt maar één keer mee: op de dag dat hij startte, zodra hij klaar is.",
       carry: "Loopt door", started: "gestart", green: "Groen aandeel vandaag", green_of: "{g} van {h} kWh", starts_unit: "teller van de warmtepomp",
       quality_mixed: "De scoreregels zijn gewijzigd. Scores volgens verschillende regels worden niet vergeleken.",
       quality: "Kwaliteit", avg_quality: "Gem. kwaliteit", cycles: "Cycli", runtime: "Bedrijfstijd",
@@ -381,7 +384,7 @@
       tap_day: "Tik op een dag voor details", close: "Sluiten",
       day_open: "inclusief doorlopende runs", carried: "run van een eerdere dag",
       h_quality: "Kwaliteit = gemiddelde score van de cycli die die dag startten (0–100). Het gemiddelde telt elke cyclus één keer. Een dag met alleen een run die eerder startte toont de score van die run als open punt, buiten het gemiddelde.",
-      h_cycles: "Een cyclus is één ononderbroken compressorrun. Veel korte cycli kosten rendement en slijtage. Een cyclus telt op de dag dat hij start. Licht: een run die de dag ervoor begon of nu nog loopt (het getal na de plus).",
+      h_cycles: "Een cyclus is één ononderbroken compressorrun. Veel korte cycli kosten rendement en slijtage.",
       h_duration: "Bedrijfstijd per dag per modus. Runs over middernacht tellen op beide dagen.",
       h_events: "Minuten backup heater en ontdooiingen per dag. Weinig is goed.",
       h_today: "Live waarden van vandaag. De dag begint opnieuw om middernacht.",
@@ -430,6 +433,7 @@
       no_data: "Pas encore de données journalières. Elles apparaissent après la première journée complète.",
       not_found: "Entités Daikin Cycle ML introuvables. L'intégration est-elle configurée ?",
       quality_now: "Les jours plus anciens sont convertis selon la règle de notation actuelle pour rester comparables.",
+      carry_help: "En clair = se poursuit : ce jour-là, la pompe à chaleur tournait dans un cycle commencé la veille ou pas encore terminé. Exemple 1+2 : 1 cycle terminé qui a démarré ce jour-là, 2 qui se poursuivent. Un tel cycle ne compte qu'une fois, le jour où il a démarré, quand il est terminé.",
       carry: "Se poursuit", started: "démarrés", green: "Part verte du jour", green_of: "{g} sur {h} kWh", starts_unit: "compteur de la pompe à chaleur",
       quality_mixed: "Les règles de notation ont changé. Les scores calculés selon des règles différentes ne sont pas comparés.",
       quality: "Qualité", avg_quality: "Qualité moy.", cycles: "Cycles", runtime: "Marche",
@@ -445,7 +449,7 @@
       tap_day: "Toucher un jour pour le détail", close: "Fermer",
       day_open: "cycles qui se poursuivent compris", carried: "cycle d'un jour précédent",
       h_quality: "Qualité = score moyen des cycles démarrés ce jour-là (0–100). La moyenne compte chaque cycle une fois. Un jour couvert seulement par un cycle démarré plus tôt montre le score de ce cycle en point ouvert, hors moyenne.",
-      h_cycles: "Un cycle est une marche continue du compresseur. Beaucoup de cycles courts coûtent rendement et usure. Un cycle compte le jour où il démarre. En clair : un cycle commencé la veille ou encore en cours (le nombre après le plus).",
+      h_cycles: "Un cycle est une marche continue du compresseur. Beaucoup de cycles courts coûtent rendement et usure.",
       h_duration: "Marche par jour et par mode. Un cycle à cheval sur minuit compte sur les deux jours.",
       h_events: "Minutes d'appoint et dégivrages par jour. Peu, c'est bien.",
       h_today: "Valeurs du jour en direct. La journée repart à minuit.",
@@ -494,6 +498,7 @@
       no_data: "Ancora nessun dato giornaliero. I valori compaiono dopo la prima giornata completa.",
       not_found: "Entità di Daikin Cycle ML non trovate. L'integrazione è configurata?",
       quality_now: "I giorni più vecchi sono convertiti alla regola di valutazione attuale, così tutti i giorni sono confrontabili.",
+      carry_help: "Chiaro = prosegue: quel giorno la pompa di calore lavorava in un ciclo iniziato il giorno prima o non ancora finito. Esempio 1+2: 1 ciclo finito partito quel giorno, 2 che proseguono. Un ciclo che prosegue conta una volta sola, nel giorno in cui è partito, quando è finito.",
       carry: "Prosegue", started: "avviati", green: "Quota verde oggi", green_of: "{g} di {h} kWh", starts_unit: "contatore della pompa di calore",
       quality_mixed: "Le regole di valutazione sono cambiate. I punteggi calcolati con regole diverse non vengono confrontati.",
       quality: "Qualità", avg_quality: "Qualità media", cycles: "Cicli", runtime: "Funzionamento",
@@ -509,7 +514,7 @@
       tap_day: "Tocca un giorno per i dettagli", close: "Chiudi",
       day_open: "compresi i cicli che proseguono", carried: "ciclo di un giorno precedente",
       h_quality: "Qualità = punteggio medio dei cicli avviati quel giorno (0–100). La media conta ogni ciclo una volta. Un giorno coperto solo da un ciclo iniziato prima mostra il punteggio di quel ciclo come punto vuoto, fuori dalla media.",
-      h_cycles: "Un ciclo è un funzionamento continuo del compressore. Molti cicli brevi costano efficienza e usura. Un ciclo conta nel giorno in cui parte. Chiaro: un ciclo iniziato il giorno prima o ancora in corso (il numero dopo il più).",
+      h_cycles: "Un ciclo è un funzionamento continuo del compressore. Molti cicli brevi costano efficienza e usura.",
       h_duration: "Funzionamento per giorno e per modalità. I cicli a cavallo della mezzanotte contano su entrambi i giorni.",
       h_events: "Minuti di resistenza ausiliaria e sbrinamenti per giorno. Pochi è bene.",
       h_today: "Valori di oggi in tempo reale. La giornata riparte a mezzanotte.",
@@ -1398,8 +1403,9 @@
         { key: k, color: C[k], get: (d) => (d.modes[k] ? d.modes[k].cycles : 0) },
         { key: k + "_on", color: C[k], light: true, get: (d) => carriedRuns(d.modes[k]) }]),
         { tick: (v) => f.n0(v), label: (v, d) => f.n0(d.cycles) + (carried(d) ? "+" + f.n0(carried(d)) : ""), avg: ps.cycles_per_day }, f, ui.day)
-      + legend(present.map((k) => ({ c: C[k], l: t[k] })).concat(
-        days.some(carried) ? [{ c: C.heating + "59", l: t.carry }] : [], [{ c: C.avg, l: t.avg }]))
+      + legend(present.flatMap((k) => [{ c: C[k], l: t[k] }].concat(days.some((d) => carriedRuns(d.modes[k]))
+        ? [{ c: C[k] + "59", l: `${t[k]} (${t.carry.toLowerCase()})` }] : [])).concat([{ c: C.avg, l: t.avg }]))
+      + (days.some(carried) ? `<div class="note" data-carry>${esc(t.carry_help)}</div>` : "")
       + `<div class="tiles">` + tile(t.total, f.n0(ps.cycles), null, t.started) + tile(t.avg_day, f.n1(ps.cycles_per_day))
       + tile(t.max_day, f.n0(maxDay)) + tile(t.avg_run, f.dur(ps.avg_run)) + `</div>`;
   }

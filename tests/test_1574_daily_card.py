@@ -149,7 +149,7 @@ async def test_card_shows_the_line_todays_heating_and_the_green_share(tmp_path: 
     # without the conversion: a line per stretch of days under one rule, no shared average
     assert r["old"]["html"]["quality"].count('class="qline"') == 2 and r["old"]["stats"]["quality"] is None
     cycles = _text(r["nl"]["html"]["cycles"])
-    assert "1+2" in cycles and "2+1" in cycles and "Loopt door" in cycles
+    assert "1+2" in cycles and "2+1" in cycles and "Verwarming (loopt door)" in cycles and "Licht = loopt door" in cycles
     assert "0+2 × · 12 h 39" in cycles                # day details: today's heating
     today = _text(r["nl"]["html"]["today"])
     assert "Cycli vandaag 1" in today and "Starts vandaag 5 teller van de warmtepomp" in today
@@ -178,3 +178,24 @@ async def test_a_busy_database_keeps_the_plain_rows(caplog: pytest.LogCaptureFix
     await Coord._refresh_daily_summary_recent(fake)
     assert fake._daily_summary_recent["days"][0]["quality_avg"] == 90.0
     assert "current rule unavailable" in caplog.text
+
+
+async def test_the_25_hour_day_gets_its_hour_back(tmp_path: Path) -> None:
+    from custom_components.daikin_cycle_ml.storage import clock_days
+    db = CycleDB(str(tmp_path / "t.db"), report_tz=TZ)
+    await db.async_open()
+    await db.async_initialize()
+    try:
+        conn = db._require()
+        start = 1792879200.0  # 25 October 00:00 local; 25 hours to midnight
+        await conn.execute("INSERT INTO cycles (start_ts, end_ts, duration_s, mode, quality_score) "
+                           "VALUES (?, ?, 100800, 'heating', 90)", (start, start + 100800))
+        await conn.execute("INSERT INTO daily_summary (day, mode, cycles, total_duration_s, updated_ts) "
+                           "VALUES ('2026-10-25', 'heating', 1, 86400, 0), ('2026-10-26', 'heating', 0, 1, 0)")
+        await conn.commit()
+        await db.async_backfill_daily_summary_recent(days=7)
+        rows = {r["day"]: r["total_duration_s"] for r in await db.async_daily_summary(days=36500)}
+        assert rows == {"2026-10-25": 90000, "2026-10-26": 1}  # only the clock-change day
+        assert await clock_days.repair(db) == 0                # once
+    finally:
+        await db.async_close()

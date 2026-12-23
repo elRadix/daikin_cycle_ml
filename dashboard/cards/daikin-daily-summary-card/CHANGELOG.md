@@ -11,7 +11,8 @@
 
 - Cycles tab: a run that began the day before or is still going is shown as a
   light part of the bar, and as the number after the plus. A day with one
-  long heating run no longer looks like a day without heating (#1574).
+  long heating run no longer looks like a day without heating. The legend
+  names it per mode and a note under the chart explains it (#1574).
 - Today tab: starts say when they come from the heat pump's own counter (#1574).
 
 ### Fixed

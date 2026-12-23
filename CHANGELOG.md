@@ -32,6 +32,7 @@ All notable changes to this project are documented here. The format is based on
 ### Fixed
 
 - Daily summary card: the quality line and average are back after the change of the scoring rule, a heating run that carries on from the day before or is still going is visible on the Cycles tab, and a one-minute pulse no longer counts as a cycle or as a perfect score of today (#1574).
+- Runtime per day: the day the clocks go back has 25 hours. Days counted by an older version with 24 are corrected once from the stored runs (#1574).
 - Building: the heat loss no longer comes out too high after frosty days
   rebuilt from history, because the defrost time counted as heating. "Keeps
   warm" and the house's heat capacity take internal gains into account. The

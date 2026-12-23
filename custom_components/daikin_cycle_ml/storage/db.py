@@ -22,7 +22,7 @@ from ..engine.cycle_events import is_run_segment
 from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..engine.physics import COP_FLOOR
 from ..ml.features import VECTOR_LEN, extract_feature_vector
-from . import quality_now
+from . import clock_days, quality_now
 from . import reports as report_dates
 from .cop_provenance import INDEPENDENT_HEAT
 
@@ -3531,6 +3531,7 @@ class CycleDB:
                 _LOGGER.exception(
                     "recent backfill failed for day=%s", day
                 )
+        await clock_days.repair(self)  # #1574, once
         return rebuilt
 
     async def async_prune_model_state(
