@@ -294,7 +294,8 @@ its start), `expected_min` with `expected_from_min` / `expected_to_min`, and
 (12 h) or `unknown` (the room sensor was unavailable for over 10 minutes). The expectation is the median time the room needed after your earlier runs to
 gain as many degrees (#1588) and needs three of them. A run after which the room
 never gained that much counts as the slowest; when that is true for most of
-them there is no expectation. It uses the room sensor from the
+them there is no expectation. `expected_to_min` is empty when too many runs never
+got there to know the slow side; `expected_runs_back` counts the ones that did. It uses the room sensor from the
 options and is not stored in the history database.
 
 | Attribute | Meaning |

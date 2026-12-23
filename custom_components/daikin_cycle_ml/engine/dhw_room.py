@@ -89,15 +89,15 @@ def _climb(points: Sequence[Point], times: Sequence[float], end: float, until: f
     return math.inf
 
 
-def _expect(climbs: Sequence[float]) -> tuple[float, float, float] | None:
-    """Middle, fast and slow time; None when most earlier runs never got there."""
+def _expect(climbs: Sequence[float]) -> tuple[float, float, float | None] | None:
+    """Middle, fast and slow time; None when most earlier runs never got there.
+    The slow time is None when too many runs never got there to know it."""
     ranked = sorted(climbs)
-    known = [c for c in ranked if c < math.inf]
     last = len(ranked) - 1
     if len(ranked) < MIN_RUNS or ranked[(last + 1) // 2] == math.inf:
         return None
     low, high = ranked[round(last * 0.25)], ranked[round(last * 0.75)]
-    return statistics.median(ranked), low, high if high < math.inf else known[-1]
+    return statistics.median(ranked), low, high if high < math.inf else None
 
 
 def analyse(points: Sequence[Point], runs: Sequence[Run], now: float) -> list[dict[str, Any]]:
@@ -153,11 +153,12 @@ def analyse(points: Sequence[Point], runs: Sequence[Run], now: float) -> list[di
             "recovery_min": round((back - end) / 60) if back is not None and end is not None else None,
             "total_min": round((back - start) / 60) if back is not None and status == "recovered" else None,
             "expected_min": None, "expected_from_min": None, "expected_to_min": None, "expected_runs": len(climbs),
+            "expected_runs_back": sum(c < math.inf for c in climbs),
         }
         if status not in ("no_drop", "unknown") and (found := _expect(climbs)) is not None:
             middle, low_q, high_q = found
             row.update(expected_min=max(1, round(middle)), expected_from_min=max(1, round(low_q)),
-                       expected_to_min=max(1, round(high_q)))
+                       expected_to_min=None if high_q is None else max(1, round(high_q)))
         rows.append(row)
     return rows
 
