@@ -12,7 +12,10 @@ def defer(day: dict[str, Any], water: dict[str, Any], now: float, target: float,
     until = now + duration
     sample: Any = water.get("tank_sample_ts")
     if finite(sample) and 0 <= now - sample <= 120:
-        if water.get("status") == "low":
+        step = water.get("next") or {}
+        # A full tank cannot be heated further. Only the reheat after the next use needs the heat pump.
+        full = step.get("reason") == "after_use" and finite(step.get("start_ts")) and step["start_ts"] >= until
+        if water.get("status") == "low" and not full:
             return "protect_tank_reserve"
         recharge = water.get("scheduled_reheat") or {}
         start: Any = recharge.get("start_ts")

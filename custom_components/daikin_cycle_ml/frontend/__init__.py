@@ -80,6 +80,7 @@ CARD_FILES = (
     "dcm-planner-tour.js",
     "dcm-planner-plan.js",
     "daikin-planner-card.js",
+    "dcm-native-words.js",
     "dcm-native-commission.js",
 )
 _REGISTERED = f"{DOMAIN}_frontend_registered"

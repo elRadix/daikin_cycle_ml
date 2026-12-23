@@ -761,7 +761,7 @@ async def _handle_request_dhw_boost(hass: HomeAssistant, call: ServiceCall) -> d
     if call.data["mode"] == "queue":
         scheduled: dict[str, Any] = await tracker.one_off.async_request(time.time())
         return scheduled
-    result: dict[str, Any] = tracker.extra_boost_preview(time.time())
+    result: dict[str, Any] = tracker.extra_boost_preview(time.time(), look_ahead=True)
     return result
 
 

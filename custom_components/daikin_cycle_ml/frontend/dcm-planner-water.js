@@ -157,6 +157,10 @@
     const why = suggestion && words(labels.planReason, suggestion.reason);
     const fallback = !learned && suggestion && (suggestion.reason === "schedule" || suggestion.reason === "fallback");
     const actionableStatus = status === "enough" || status === "low";
+    // Low is a forecast here: the tank is at its setting now, so say when it may run short.
+    const full = status === "low" && until !== null && until > now
+      && ["after_use", "schedule"].includes(plan.next?.reason);
+    const reasonText = full ? P.model.fill(labels.shortLater, {time: when(until)}) : words(labels.reason, reason);
     // A weak model can explain a known schedule, never a new reheat time.
     const immediate = status === "low" && suggestion && suggestion.reason === "reserve" && start === asOf;
     const showNext = !stale && start !== null && (start >= now || immediate) && why && (actionableStatus || fallback);
@@ -223,13 +227,13 @@
     const expires = Number.isFinite(expiry) ? expiry : null;
     return {
       nextDraw: !stale && drawAt > now ? when(drawAt) : null,
-      decision: words(labels.reason, reason) && reason !== "reserve_sufficient" ? words(labels.reason, reason)
+      decision: reasonText && reason !== "reserve_sufficient" ? reasonText
         : words(labels.planReason, choice?.reason) || why || labels.noNext,
-      week, status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
+      week, status, mode: "advice", estimated: true, reason: reasonText,
       heating: tankC !== null && plan.heating === true,
       activity: tankC !== null && typeof plan.heating === "boolean" ? plan.heating : null,
       tankC, tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, normalWindow, expires,
-      title: history ? labels.lastReadingTitle : labels.status[status], badge: labels.advice, explanation: labels.explanation,
+      title: history ? labels.lastReadingTitle : full ? labels.fullTitle : labels.status[status], badge: labels.advice, explanation: labels.explanation,
       until: status === "enough" && until !== null && until >= now
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,
       next: showNext ? {
@@ -659,6 +663,16 @@
     return lastDay = {day, zone, start, end, wall, x, ticks};
   }
 
+  // Tank samples arrive in pieces. A run measured by the heat pump is one block from start to end.
+  function wholeRuns(rows, runs, now) {
+    const heated = (Array.isArray(runs) ? runs : []).filter((r) => r && r.mode === "dhw"
+      && Number.isFinite(r.start) && Number.isFinite(r.end) && r.start < r.end && r.end <= now);
+    const seen = rows.filter(Boolean), within = (x, r) => x.first_ts < r.end + 600 && x.last_ts > r.start - 600;
+    return [...heated.map((r) => ({first_ts: r.start, last_ts: r.end,
+      auxiliary: seen.some((x) => x.auxiliary === true && within(x, r))})),
+    ...seen.filter((x) => !heated.some((r) => within(x, r)))];
+  }
+
   function activityTracks(axis, entries, historyRows, L, text, label, timeLabel) {
     const E = P.model.esc;
     const ticks = axis.ticks.filter((t) => t.at !== undefined);
@@ -777,7 +791,7 @@
       && (Number.isFinite(entry.action) || (typeof entry.action === "string" && entry.action.trim()))
       && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.time)).slice(0, 24) : [];
     const raw = w?.data?.observed_reheats;
-    const historyRows = (Array.isArray(raw) ? raw : []).filter((x) => x && Number.isFinite(x.first_ts)
+    const historyRows = wholeRuns(Array.isArray(raw) ? raw : [], m.tl?.runs, now).filter((x) => x && Number.isFinite(x.first_ts)
       && Number.isFinite(x.last_ts) && x.first_ts > 0 && x.first_ts <= x.last_ts && x.last_ts <= now
       && x.first_ts < axis.end && x.last_ts >= axis.start).sort((a,b) => a.last_ts - b.last_ts).slice(-6);
     const activity = c.activity === true ? L.heating : c.activity === false ? L.inactive : L.activityUnknown;

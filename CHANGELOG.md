@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner: a Settings button in the header, like the other cards. Every setting, choice and result of the DCM functions has a plain name in five languages, and a function has the same name everywhere (#1576).
 - Planner 2.43.0 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
 
 - Planner shows who can adjust Comfort Trim, distinguishes missing and duplicate feedback, and shows administrators the age of the device report (#1474).
@@ -34,6 +35,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **Find the best time** for extra hot water gives a plan when the tank is full: the first reheat that helps, after the expected use. If a reheat adds nothing, the card says so (#1576).
+- The tank advice no longer asks to reheat a tank that is already at its setting. It shows from when hot water may run short and suggests the reheat after that use. A full tank no longer holds back a heating start (#1576).
+- Smart hot water says that no sensor reports the Onecta tank schedule back, instead of "Connection changed". Comfort Trim says when another DCM function is in control, instead of naming an unknown writer (#1576).
+- Planner: a measured hot-water run is one block instead of several moments, and the Savings tab only counts pre-heating that is in today's plan (#1576).
 - Building: the heat loss no longer comes out too high after frosty days
   rebuilt from history, because the defrost time counted as heating. "Keeps
   warm" and the house's heat capacity take internal gains into account. The

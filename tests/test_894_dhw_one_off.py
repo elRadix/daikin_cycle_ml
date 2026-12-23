@@ -63,7 +63,7 @@ class _Rig:
         self.coord.dhw_tank = tracker
         return tracker
 
-    def _preview(self, now, *, deadline=None):
+    def _preview(self, now, *, deadline=None, look_ahead=False):
         return {"state": "preview", "start_ts": max(now, self.start), "ready_by_ts": deadline or self.due,
                 "target_c": self.goal, "reason": "cop"}
 
