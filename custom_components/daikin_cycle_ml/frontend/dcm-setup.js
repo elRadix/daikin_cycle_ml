@@ -27,6 +27,34 @@
     rps_threshold: "rps", rps_learned: "rps", buh_kw: "kW" };
 
   const I18N = {
+    pl: {
+      setup: "Konfiguracja", back: "Wróć do karty", card: "Karta", integration: "Integracja", model: "Model", missing_n: "Do sprawdzenia: {n}",
+      ctl: { manual: "Sterowanie ręczne", blueprint: "Sterowanie przez automatyzacje ({n})", external: "Zmiany z zewnętrznego źródła", mixed: "Automatyzacja z szablonu i ręczne zmiany" }, ctl_title: "Kto steruje pompą ciepła?",
+      names: { daily_summary: "Podsumowanie dnia", efficiency: "Sprawność", performance: "Wydajność", reports: "Raporty", building: "Budynek" },
+      sec: { data: "Dane wykorzystywane przez kartę", rules: "Zasady i wartości", settings: "Ustawienia", docs: "Dokumentacja", help: "Pomoc i zgłaszanie błędów" },
+      st: { ok: "OK", optional: "Opcjonalne", warn: "Sprawdź", missing: "Brak" },
+      ck: { source: "Źródło danych ESPAltherma", water: "Temperatury wody", flow: "Przepływ wody", outdoor: "Temperatura zewnętrzna", power: "Licznik mocy",
+        buh_power: "Licznik mocy grzałki", room: "Temperatura w pomieszczeniu", weather: "Prognoza pogody", model: "Model pompy ciepła", floor_area: "Powierzchnia podłogi",
+        heat_loss_days: "Dni do oceny strat ciepła", history: "Historia raportów" },
+      hint: { source: "Brak źródła lub dane są nieaktualne: {v}", water: "W źródle brakuje temperatury zasilania lub powrotu.",
+        flow: "Brak odczytu przepływu. Moc cieplna i COP są szacowane.", outdoor: "Ustaw czujnik zewnętrzny lub sprawdź odczyt R1T jednostki.",
+        power: "Licznik nie jest używany: {v}. COP jest obliczany z oszacowania jednostki.", power_opt: "Opcjonalny. Bez licznika COP jest obliczany z oszacowania jednostki.", buh_power: "Oddzielny licznik mocy grzałki (opcjonalny).",
+        room: "Wybierz czujnik temperatury w pomieszczeniu do oceny komfortu i strat ciepła.", weather: "Brak prognozy. Dane na najbliższe godziny opierają się na dzisiejszej pogodzie.",
+        model: "Używany jest profil ogólny. Wybierz model, aby używać limitów z karty katalogowej.", floor_area: "Podaj powierzchnię ogrzewaną w karcie Budynek → Profil, aby otrzymać W/m² i klasę izolacji.",
+        heat_loss_days: "Dni ze stabilną pracą: {a} z {b}. Trwa wyznaczanie strat ciepła.", history: "Brak danych z całej zakończonej doby." },
+      noread: "Brak odczytu z {v}.",
+      rl: { short_run_min: "Próg krótkiego cyklu", short_off_min: "Próg krótkiego postoju", good_run_min: "Minimalny czas pełnej oceny pracy", good_off_min: "Minimalny czas pełnej oceny postoju",
+        good_dt_k: "Referencyjna ΔT", target_cycles: "Docelowa liczba cykli na dobę", pendulum_day: "Próg taktowania (cykle na dobę)", cycles_stored: "Zapisane cykle",
+        comfort: "Zakres komfortu", cop_source: "Źródło COP", datasheet: "Karta katalogowa", rps_threshold: "Próg pracy sprężarki", rps_learned: "Wyuczony zakres prędkości sprężarki",
+        phases: "Fazy zasilania", buh_kw: "Stopnie mocy grzałki", scheme: "Metoda obliczania stopniodni", days: "Liczba zapisanych dni", first_day: "Pierwszy dzień",
+        last_final_day: "Ostatni zakończony dzień", heat_loss_days: "Dni ze stabilną pracą", published: "Wyznaczone straty ciepła", method: "Metoda", room_source: "Źródło temperatury w pomieszczeniu" },
+      yes: "tak", no: "nie", dflt: "domyślnie {v}", none: "brak", save: "Zapisz", saving: "Zapisywanie…", saved: "Zapisano. Integracja wczytuje nowe ustawienia.",
+      nochange: "Brak zmian.", failed: "Nie zapisano: {msg}", admin: "Tylko administrator może zmienić te ustawienia.", where: "Te opcje są też w Ustawienia → Urządzenia i usługi → Daikin Cycle ML → Konfiguruj.",
+      loading: "Wczytywanie…", noentry: "Brak wpisu integracji Daikin Cycle ML dla tej karty.", err: "Niedostępne: {msg}",
+      doc: { guide: "Instrukcja karty", ml: "Cykle i jakość", entities: "Czujniki i usługi", config: "Konfiguracja", models: "Obsługiwane modele",
+        faq: "FAQ", reports: "Raporty", building: "Budynek", trouble: "Rozwiązywanie problemów" },
+      issue: "Zgłoś problem", issue_hint: "Otwiera formularz zgłoszenia z nazwą karty, wersjami i modelem. Dołącz dane diagnostyczne dostępne poniżej.",
+    },
     de: {
       setup: "Einrichtung", back: "Zurück zur Karte", card: "Karte", integration: "Integration", model: "Modell", missing_n: "{n} zu prüfen",
       ctl: { manual: "Manuelle Steuerung", blueprint: "Steuerung durch {n} Blueprints", external: "Extern geändert", mixed: "Blueprint und manuelle Eingriffe" }, ctl_title: "Wer steuert die Wärmepumpe?",
@@ -483,12 +511,49 @@
     "None (one storey)": "Keine (eingeschossig)", "Auto (after sunset)": "Automatisch (nach Sonnenuntergang)",
     Always: "Immer", Never: "Nie", "Auto (hybrid unit)": "Automatisch (Hybridgerät)", Yes: "Ja", No: "Nein",
   };
+  const editorOptionsPL = {
+    "Auto (Home Assistant)": "Auto (Home Assistant)",
+    "Compressor": "Sprężarka",
+    "Thermal load": "Obciążenie cieplne",
+    "Electrical load": "Obciążenie elektryczne",
+    "Auto (home profile)": "Auto (profil budynku)",
+    "Underfloor": "Ogrzewanie podłogowe",
+    "Radiators": "Grzejniki",
+    "Underfloor + radiators": "Ogrzewanie podłogowe + grzejniki",
+    "Fan coils": "Klimakonwektory",
+    "Underfloor + fan coils": "Ogrzewanie podłogowe + klimakonwektory",
+    "Radiators + fan coils": "Grzejniki + klimakonwektory",
+    "Underfloor + radiators + fan coils": "Ogrzewanie podłogowe + grzejniki + klimakonwektory",
+    "None (one storey)": "Brak (budynek parterowy)",
+    "Auto (after sunset)": "Auto (po zachodzie słońca)",
+    "Always": "Zawsze",
+    "Never": "Nigdy",
+    "Auto (hybrid unit)": "Auto (jednostka hybrydowa)",
+    "Yes": "Tak",
+    "No": "Nie",
+  };
+
+  const editorPL = {
+    device_id: "Pompa ciepła (jeśli masz kilka)", title: "Tytuł", language: "Język",
+    default_tab: "Karta początkowa", tabs: "Karty", window: "Liczba wyświetlanych dni",
+    show_help: "Pokaż objaśnienia", range: "Zakres wykresów na żywo",
+    min_flow: "Minimalny przepływ z instrukcji montażu (l/min)",
+    target_dt: "Referencyjna ΔT na wykresie (K). Puste pole używa wartości odniesienia integracji. Nie zmienia ustawień urządzenia.",
+    climate_entity: "Encja Daikin do regulacji temperatury zasilania lub przesunięcia krzywej (climate lub number)",
+    room_entity: "Czujnik temperatury w pomieszczeniu lub termostat (sensor lub climate)",
+    primary_load: "Główny wskaźnik", period_type: "Okres", mode: "Tryb pracy", compare: "Porównaj z",
+    pv_entity: "Czujnik mocy PV (opcjonalny)", emitters: "Odbiorniki ciepła na parterze",
+    upstairs: "Odbiorniki ciepła na piętrze", night: "Nocne niebo", boiler: "Kocioł gazowy (komin)",
+  };
   function editorLanguage(editor) {
     const h = editor._hass;
     return String(editor._config?.language || h?.locale?.language || h?.language || "en").toLowerCase().slice(0, 2);
   }
 
-  window.DcmSetup = { editorLanguage, editorDE, editorOptionsDE, I18N, CARDS, DOCS, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf };
+  const editorLabel = (language, key) => (language === "pl" ? editorPL : language === "de" ? editorDE : {})[key];
+  const editorOption = (language, key) => (language === "pl" ? editorOptionsPL : language === "de" ? editorOptionsDE : {})[key] || key;
+
+  window.DcmSetup = { editorLanguage, editorLabel, editorOption, I18N, CARDS, DOCS, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf };
   /* cards loaded before this file mount it on their next redraw */
   window.dispatchEvent && window.dispatchEvent(new Event("dcm-setup-ready"));
 })();

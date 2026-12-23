@@ -71,6 +71,8 @@
    * app names a blob: download after its random id, so there the file goes
    * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
+    pl: { label: "Dane diagnostyczne do zgłoszenia błędu", save: "Pobierz", copy: "Kopiuj", busy: "Zbieranie danych…", saved: "Zapisano: {name}", copied: "Skopiowano: wklej dane do zgłoszenia",
+      no_entry: "Nie znaleziono pasującego wpisu integracji Daikin Cycle ML.", failed: "Niedostępne: {msg}" },
     de: { label: "Diagnosedaten für einen Fehlerbericht", save: "Herunterladen", copy: "Kopieren", busy: "Daten werden gesammelt…", saved: "Gespeichert: {name}", copied: "Kopiert – füge die Daten in deinen Fehlerbericht ein",
       no_entry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", failed: "Nicht verfügbar: {msg}" },
     en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
@@ -149,8 +151,7 @@
     return draw;
   }
   /* DCM-DIAG:END */
-
-  const CARD_VERSION = "1.17.10";
+  const CARD_VERSION = "1.17.11";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync"];
@@ -435,7 +436,7 @@
       set hass(hass) { this._hass = hass; this._render(); }
       _schema() {
         const lang = window.DcmSetup?.editorLanguage?.(this) || "en";
-        const opt = (v, l) => ({ value: v, label: (lang === "de" && window.DcmSetup.editorOptionsDE[l]) || l });
+        const opt = (v, l) => ({ value: v, label: window.DcmSetup?.editorOption?.(lang, l) || l });
         const tabs = P.render.TABS.map((k) => opt(k, (P.i18n[lang] || P.i18n.en)["tab_" + k]));
         return [
           { name: "device_id", selector: { device: { integration: D.DOMAIN } } },
@@ -443,7 +444,7 @@
           { name: "default_tab", selector: { select: { mode: "dropdown", options: tabs } } },
           { name: "range", selector: { select: { mode: "dropdown", options: Object.keys(D.RANGES).map((r) => opt(r, r)) } } },
           { name: "tabs", selector: { select: { multiple: true, options: tabs } } },
-          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch")] } } },
+          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch"), opt("pl", "Polski")] } } },
           { name: "show_help", selector: { boolean: {} } },
           { name: "min_flow", selector: { number: { min: 0, max: 100, step: 0.5, mode: "box", unit_of_measurement: "l/min" } } },
           { name: "target_dt", selector: { number: { min: 2, max: 15, step: 0.5, mode: "box", unit_of_measurement: "K" } } },
@@ -455,7 +456,7 @@
         if (!this._config || !this._hass) return;
         if (!this._form) {
           this._form = document.createElement("ha-form");
-          this._form.computeLabel = (s) => (window.DcmSetup?.editorLanguage?.(this) === "de" && window.DcmSetup.editorDE[s.name]) || LABELS[s.name] || s.name;
+          this._form.computeLabel = (s) => window.DcmSetup?.editorLabel?.(window.DcmSetup.editorLanguage(this), s.name) || LABELS[s.name] || s.name;
           this._form.addEventListener("value-changed", (ev) => {
             const cfg = Object.assign({}, ev.detail.value);
             for (const k of Object.keys(cfg)) {

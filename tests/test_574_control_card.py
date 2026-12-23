@@ -222,8 +222,8 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert a["suggestions"]["cooldown_h"] == 4.5                    # underfloor 3.5 + thick screed 1
     assert second["attributes"]["verdict"] == "act"
 
-    # ---------- Node: every tab in EN / NL / FR / IT ----------
-    cases = {lang: _with_control(lang, first) for lang in LANGS}
+    # ---------- Node: localized tabs ----------
+    cases = {lang: _with_control(lang, first) for lang in (*LANGS, "pl")}
     cases["hunting"] = _with_control("en", second)
     cases["historical_owner"] = _with_control("en", {**first, "attributes": {
         **first["attributes"], "controlled_entities": {}}})
@@ -266,6 +266,13 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     for lang, w in words.items():
         t = _text(html[lang]["control"])
         assert w in t and "Who controls" not in t and "Turn on" not in t, lang
+
+    pl = _text(html["pl"]["control"])
+    assert "Kto steruje pompą ciepła?" in pl
+    assert "Strefa nieczułości" in pl
+    assert "Wyłączenie ogrzewania powyżej" in pl
+    assert "4,5 h" in pl
+    assert not re.search(r"undefined|NaN|\{\w+\}|\[object", pl)
 
     # ---------- Node: switches and the shared badge ----------
     files = [str(FRONT / f) for f in ["dcm-setup.js", *ORDER]]

@@ -50,10 +50,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus', 'stan_cyklu']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe', 'dane_techniczne_pompy_ciepla']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr', 'de'];
+            var LS = ['en', 'nl', 'fr', 'de', 'pl'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -106,8 +106,8 @@ cards:
           })();
           /* DCM-COMMON-END */
           return DCM.header("📅",
-            {de: "Zusammenfassung", en: "Summary", nl: "Samenvatting", fr: "Résumé"},
-            {de: "Takte · Dauer · Qualität · Ereignisse", en: "Cycles · duration · quality · events", nl: "Cycli · duur · kwaliteit · events", fr: "Cycles · durée · qualité · événements"});
+            {pl: "Podsumowanie", de: "Zusammenfassung", en: "Summary", nl: "Samenvatting", fr: "Résumé"},
+            {pl: "Cykle · czas trwania · jakość · zdarzenia", de: "Takte · Dauer · Qualität · Ereignisse", en: "Cycles · duration · quality · events", nl: "Cycli · duur · kwaliteit · events", fr: "Cycles · durée · qualité · événements"});
         ]]]
   - type: custom:button-card
     variables: *dcm
@@ -147,10 +147,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus', 'stan_cyklu']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe', 'dane_techniczne_pompy_ciepla']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr', 'de'];
+            var LS = ['en', 'nl', 'fr', 'de', 'pl'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -205,7 +205,7 @@ cards:
           return DCM.paint((function () {
           var _DEC = (function(){ try { var _lc = (typeof hass !== 'undefined' && hass && hass.locale) ? hass.locale : {}; var _nf = _lc.number_format; if (_nf === 'comma_decimal' || _nf === 'none') return '.'; if (_nf === 'decimal_comma' || _nf === 'space_comma') return ','; var _l = String(_lc.language || (typeof hass !== 'undefined' && hass && hass.language) || 'en'); return (1.5).toLocaleString(_l).indexOf(',') >= 0 ? ',' : '.'; } catch (e) { return '.'; } })(); /* #427: decimal separator from the HA number format */
           /* #347 entity resolver (EN id -> [translation_key, nl, fr]) */
-          var _dcmA = {"sensor.daikin_cycle_ml_daily_summary_recent":["daily_summary_recent","daikin_cycle_ml_recent_dagoverzicht","daikin_cycle_ml_resume_des_derniers_jours","daikin_cycle_ml_letzte_tageszusammenfassungen"],"sensor.daikin_cycle_ml_hp_specs":["hp_specs","daikin_cycle_ml_wp_specs","daikin_cycle_ml_caracteristiques_de_la_pac","daikin_cycle_ml_technische_daten_der_warmepumpe"]};
+          var _dcmA = {"sensor.daikin_cycle_ml_daily_summary_recent":["daily_summary_recent","daikin_cycle_ml_recent_dagoverzicht","daikin_cycle_ml_resume_des_derniers_jours","daikin_cycle_ml_letzte_tageszusammenfassungen","daikin_cycle_ml_podsumowania_ostatnich_dni"],"sensor.daikin_cycle_ml_hp_specs":["hp_specs","daikin_cycle_ml_wp_specs","daikin_cycle_ml_caracteristiques_de_la_pac","daikin_cycle_ml_technische_daten_der_warmepumpe","daikin_cycle_ml_dane_techniczne_pompy_ciepla"]};
           var _dcmC = {};
           var _dcmR = function(id){ if (_dcmC[id]) return _dcmC[id]; var r = id, a = _dcmA[id], st = (typeof states !== 'undefined' && states) ? states : {}; if (!st[id] && a) { var dom = id.split('.')[0], i, k, ents = (typeof hass !== 'undefined' && hass && hass.entities) ? hass.entities : null; if (ents) { for (k in ents) { var e = ents[k]; if (e && e.platform === 'daikin_cycle_ml' && e.translation_key === a[0] && k.indexOf(dom + '.') === 0 && st[k]) { r = k; break; } } } if (r === id) { for (i = 1; i < a.length; i++) { if (st[dom + '.' + a[i]]) { r = dom + '.' + a[i]; break; } } } } _dcmC[id] = r; return r; };
           try {
@@ -239,6 +239,28 @@ cards:
                 spark_cycles: 'Cycli/dag', spark_duration: 'Duur/dag',
                 q_good: 'Goed ≥70', q_mid: 'Midden 40-70', q_low: 'Laag <40',
                 heat_short: 'Verw.', cool_short: 'Koel', per_day_short: '/d'
+              },
+              pl: {
+                summary:"PODSUMOWANIE", days:"dni", cycles:"cykle",
+                quality:"JAKOŚĆ", heating:"Ogrzewanie", dhw:"CWU", cooling:"Chłodzenie",
+                best_day:"Najlepszy dzień", worst_day:"Najgorszy dzień",
+                sparklines:"Trendy", quality_chart:"Dzienna jakość cykli",
+                cycles_chart:"Cykle na dobę", duration_chart:"Dzienny czas pracy",
+                events_chart:"Zdarzenia na dobę", events:"Zdarzenia",
+                clipped:"ograniczone", total:"łącznie", cap:"maks.",
+                today:"dzisiaj", yesterday:"wczoraj", days_ago:"dni temu",
+                future:"przyszły dzień", no_data:"Brak danych",
+                legend_heat:"Ogrzewanie", legend_dhw:"CWU",
+                legend_cool:"Chłodzenie", legend_gem_line:"śr.",
+                legend_buh:"Grzałka", legend_defrost:"Odszranianie",
+                outlier_warn:"doba >24 godz. – sprawdź dane",
+                tooltip_heating:"Ogrzewanie", tooltip_dhw:"CWU",
+                tooltip_cooling:"Chłodzenie", tooltip_buh:"Grzałka",
+                tooltip_defrost:"Odszranianie",
+                avg:"śr.", spark_quality:"Jakość",
+                spark_cycles:"Cykle na dobę", spark_duration:"Czas pracy na dobę",
+                q_good:"Wysoka ≥70", q_mid:"Średnia 40–70", q_low:"Niska <40",
+                heat_short:"Ogrz.", cool_short:"Chł.", per_day_short:"/dobę"
               },
               de: {
                 summary: "ZUSAMMENFASSUNG", days: "Tage", cycles: "Takte",
@@ -308,7 +330,7 @@ cards:
               }
             };
             var t = function(k){ return (STR[LANG] && STR[LANG][k]) || (STR.en && STR.en[k]) || k; };
-            var locale = LANG === 'nl' ? 'nl-NL' : (LANG === 'fr' ? 'fr-FR' : (LANG==='de'?"de-DE":'en-GB'));
+            var locale = LANG === 'nl' ? 'nl-NL' : (LANG === 'fr' ? 'fr-FR' : (LANG==='pl' ? "pl-PL" : LANG==='de'?"de-DE":'en-GB'));
 
             /* ============================================================
                COLORS

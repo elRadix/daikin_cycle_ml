@@ -1,5 +1,7 @@
 # Building — native card
 
+Polish follows the Home Assistant language automatically. Set `language: pl` to select it explicitly.
+
 A native card of **Daikin Cycle ML**: `type: custom:daikin-building-card`.
 Your house as the heat pump measures it, **live**: the water flowing to your
 underfloor heating, radiators or fan coils, heat leaving through roof and
@@ -58,7 +60,7 @@ mildest of them.
 | `boiler` | auto | `on` draws the chimney of a gas boiler (bivalent install); automatic on a hybrid unit; `off` hides it |
 | `night` | auto | `auto` shows a night sky after sunset (`sun.sun`); `on` / `off` force it |
 | `title` | Building | Card title |
-| `language` | Home Assistant | `en`, `nl`, `fr`, `it` or `de` |
+| `language` | Home Assistant | `en`, `nl`, `fr`, `it`, `de` or `pl` |
 | `device_id` | first heat pump | When you have several |
 
 The floor area, the type of home, the design temperature and the

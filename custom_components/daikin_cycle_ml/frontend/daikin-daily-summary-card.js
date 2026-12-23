@@ -62,6 +62,8 @@
    * app names a blob: download after its random id, so there the file goes
    * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
+    pl: { label: "Dane diagnostyczne do zgłoszenia błędu", save: "Pobierz", copy: "Kopiuj", busy: "Zbieranie danych…", saved: "Zapisano: {name}", copied: "Skopiowano: wklej dane do zgłoszenia",
+      no_entry: "Nie znaleziono pasującego wpisu integracji Daikin Cycle ML.", failed: "Niedostępne: {msg}" },
     de: { label: "Diagnosedaten für einen Fehlerbericht", save: "Herunterladen", copy: "Kopieren", busy: "Daten werden gesammelt…", saved: "Gespeichert: {name}", copied: "Kopiert – füge die Daten in deinen Fehlerbericht ein",
       no_entry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", failed: "Nicht verfügbar: {msg}" },
     en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
@@ -148,26 +150,26 @@
   const TABS = ["today", "overview", "quality", "cycles", "duration", "events"];
   const WINDOWS = [7, 15, 30];
   const MODES = ["heating", "dhw", "cooling"];
-  const LANGS = ["en", "nl", "fr", "it", "de"];
+  const LANGS = ["en", "nl", "fr", "it", "de", "pl"];
   const HYBRID_PHASES = ["heat_pump_only_s", "combined_s", "boiler_only_s", "defrost_s", "unknown_s"];
 
   /* role -> object-id suffixes in en / nl / fr (fallback when the entity
      registry is not available). Generated from translations/*.json and
      checked by tests/test_daily_summary_native_card.py. */
   const SUFFIX = {
-    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours", "riepilogo_giornaliero_recente", "letzte_tageszusammenfassungen"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
-    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt"],
-    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle", "ultimo_ciclo", "letzter_takt"],
-    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour", "qualita_oggi", "taktqualitat_heute"],
-    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi", "takte_heute"],
-    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi", "verdichterstarts_heute"],
-    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi", "verdichterlaufzeit_heute"],
-    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi", "gesamt_cop_heute"],
-    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi", "warnungen_heute"],
-    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi", "heizstablaufzeit_heute"],
-    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute"],
+    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours", "riepilogo_giornaliero_recente", "letzte_tageszusammenfassungen", "podsumowania_ostatnich_dni"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe", "dane_techniczne_pompy_ciepla"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus", "stan_cyklu"],
+    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt", "biezacy_cykl"],
+    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle", "ultimo_ciclo", "letzter_takt", "ostatni_cykl"],
+    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour", "qualita_oggi", "taktqualitat_heute", "dzisiejsza_jakosc_cykli"],
+    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi", "takte_heute", "dzisiejsze_cykle"],
+    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi", "verdichterstarts_heute", "dzisiejsze_uruchomienia_sprezarki"],
+    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi", "verdichterlaufzeit_heute", "dzisiejszy_czas_pracy_sprezarki"],
+    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi", "gesamt_cop_heute", "laczny_cop_dzisiaj"],
+    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi", "warnungen_heute", "dzisiejsze_alerty"],
+    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi", "heizstablaufzeit_heute", "dzisiejszy_czas_pracy_grzalki"],
+    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute", "dzisiejsza_liczba_odszranian"],
   };
   const REQUIRED_ROLES = ["daily_summary_recent"];
 
@@ -181,6 +183,66 @@
   const ALERTS_SHOWN = 3;
 
   const I18N = {
+    pl: {
+      sessions: {
+        title: "Ostatnie okresy pracy hybrydowej dzisiaj",
+        elapsed: "Czas od rozpoczęcia",
+        active: "Ostatnia zaobserwowana aktywność",
+        empty: "Brak zarejestrowanych okresów pracy",
+        unconfirmed: "Dostępne odczyty nie potwierdzają ogrzewania. Pompa może nadal pracować, ponieważ niezmienione odczyty MQTT mogą nie otrzymać nowego znacznika czasu w Home Assistant.",
+        noPhases: "Brak danych o fazach pracy",
+        unknownStart: "Nie zaobserwowano początku", unknownEnd: "Nie zaobserwowano końca",
+        basis: "Paski pokazują czas całej sesji. Zmierzony czas pracy sprężarki jest podany osobno.",
+        bridge: "Fazy pracy kotła są ustalane na podstawie stanu kotła z mostka.",
+        proxy: "Do określenia faz pracy kotła użyto sygnału zapotrzebowania zamiast pomiaru pracy palnika.",
+      },
+      hybrid: {
+        title: "Dzisiejsza praca układu hybrydowego",
+        compressorTime: "Zmierzony czas pracy sprężarki",
+        compressorStarts: "Potwierdzone uruchomienia sprężarki",
+        episode: "Bieżący okres ogrzewania",
+        idle: "Brak zarejestrowanego bieżącego ogrzewania",
+        lastEpisode: "Ostatni zarejestrowany okres ogrzewania",
+        coverage: "Czas z ustaloną fazą pracy: {time}",
+        noCoverage: "Nie ustalono jeszcze czasu pracy poszczególnych faz",
+        minimum: "Czas pracy sprężarki to potwierdzone minimum. Pełny okres ogrzewania może być dłuższy.",
+        evidence: "Zliczane są tylko potwierdzone pomiary. Czas trwania faz może różnić się od czasu pracy sprężarki.",
+        phases: ["Tylko pompa ciepła", "Pompa ciepła + kocioł", "Tylko kocioł", "Odszranianie", "Nieznana faza lub luka w pomiarach"],
+      },
+      title: "Podsumowanie dnia", subtitle: "Cykle · czas trwania · jakość · zdarzenia",
+      tab_today: "Dzisiaj", tab_overview: "Przegląd", tab_quality: "Jakość",
+      tab_cycles: "Cykle", tab_duration: "Czas pracy", tab_events: "Zdarzenia",
+      days: "dni", d: "d", heating: "Ogrzewanie", dhw: "Ciepła woda", cooling: "Chłodzenie",
+      running: "W trakcie pracy", idle: "Sprężarka wyłączona", since: "od", run_for: "czas pracy:",
+      live_score: "Bieżąca ocena", cycles_today: "Dzisiejsze cykle", starts_today: "Dzisiejsze uruchomienia",
+      runtime_today: "Czas pracy dzisiaj", cop_today: "COP dzisiaj", quality_today: "Dzisiejsza jakość cykli",
+      buh_today: "Grzałka", defrost_today: "Odszraniania",
+      alerts_today: "Dzisiejsze alerty", no_alerts: "Brak dzisiejszych alertów",
+      first_run: "Pierwszy cykl wciąż trwa. Ocena jakości i dane cyklu pojawią się po jego zakończeniu.",
+      no_data: "Brak danych dziennych. Pierwsze wartości pojawią się po pełnej dobie.",
+      not_found: "Nie znaleziono encji Daikin Cycle ML. Sprawdź konfigurację integracji.",
+      quality_mixed: "Zmieniono zasady oceny. Wyniki obliczone według różnych zasad są wyświetlane osobno.",
+      quality: "Jakość", avg_quality: "Śr. jakość", cycles: "Cykle", runtime: "Czas pracy",
+      avg_run: "Średni czas odcinka pracy", longest: "Najdłuższy odcinek pracy", best_day: "Najlepszy dzień", worst_day: "Najgorszy dzień",
+      run_segment_help: "Cykl trwający przez północ ma osobny odcinek w każdej dobie. Liczby pokazują czas takich odcinków.",
+      mode_split: "Czas pracy według trybu", trends: "Trendy", per_day: "dziennie",
+      good_days: "Dni z wysoką oceną", mid_days: "Dni ze średnią oceną", low_days: "Dni z niską oceną",
+      total: "Razem", avg_day: "Śr. dziennie", max_day: "Maksymalnie w ciągu doby",
+      buh_min: "Grzałka wspomagająca (min)", defrost_events: "Zaobserwowane odszraniania", per_cycle: "na cykl",
+      quality_chart: "Dzienna jakość cykli", cycles_chart: "Cykle dziennie",
+      duration_chart: "Dzienny czas pracy", events_chart: "Zdarzenia na dobę",
+      good: "Wysoka ≥70", mid: "Średnia 40–70", low: "Niska <40", avg: "średnia",
+      tap_day: "Dotknij dnia, aby zobaczyć szczegóły", close: "Zamknij",
+      day_open: "obejmuje trwający cykl", carried: "kontynuacja cyklu z wcześniejszej doby",
+      h_quality: "Jakość to średnia ocen (0–100) cykli rozpoczętych danego dnia. Każdy cykl liczy się raz. Jeśli jedyna praca danego dnia to kontynuacja wcześniejszego cyklu, jego ocenę pokazuje osobny punkt poza średnią.",
+      h_cycles: "Cykl to jeden okres ciągłej pracy sprężarki. Częste krótkie cykle obniżają sprawność i przyspieszają zużycie.",
+      h_duration: "Dzienny czas pracy według trybu. Pracę obejmującą północ rozdzielono między obie doby.",
+      h_events: "Dzienny czas pracy grzałki i liczba odszraniań. Niższe wartości są korzystniejsze.",
+      h_today: "Dane za bieżący dzień. Liczniki zerują się o północy.",
+      sev_info: "info", sev_warning: "ostrzeżenie", sev_critical: "krytyczne",
+      ago: "temu", today: "dzisiaj", yesterday: "wczoraj", show_all: "Pokaż wszystkie", show_less: "Pokaż mniej",
+      alert_original: "Oryginalny tekst, wtedy nie zapisano go w Twoim języku.",
+    },
     de: {
       sessions: {
         title: "Letzte Hybridläufe heute",
@@ -1055,6 +1117,31 @@
       source_stale: "Keine Daten von ESPAltherma",
       stooklijn_advies: "Heizkurvenempfehlung",
     },
+    pl: {
+      blueprint_hunting: "Automatyzacja wielokrotnie cofa własne zmiany",
+      blueprint_manual_change: "Ręczna zmiana nastawy sterowanej przez automatyzację",
+      buh_excessive: "Częsta praca grzałki wspomagającej",
+      cop_degradation: "COP niższy niż w zeszłym tygodniu",
+      cop_low: "Niski dzienny COP",
+      cop_physically_impossible: "Niemożliwa wartość COP",
+      cop_vs_datasheet_low: "COP poniżej wartości z karty katalogowej",
+      db_retention_warning: "Czyszczenie bazy danych nie działa",
+      defrost_excessive: "Częste odszranianie",
+      dhw_pendulum: "Częste podgrzewanie CWU",
+      energy_daily_anomaly: "Wysokie zużycie prądu dzisiaj",
+      high_cycle_rate: "Bardzo dużo uruchomień w tej godzinie",
+      kmeans_retrain_stale: "Uczenie wstrzymane",
+      missing_attributes: "Brak wartości w źródle danych pompy ciepła",
+      ml_anomaly: "Nietypowe zachowanie",
+      pendulum_daily: "Dużo cykli dzisiaj",
+      pendulum_hourly: "Dużo uruchomień w tej godzinie",
+      setpoint_osc: "Częste zmiany zadanej temperatury zasilania",
+      short_cycling_pattern: "Powtarzające się krótkie cykle",
+      short_off: "Krótki postój między cyklami",
+      short_run: "Krótki cykl",
+      source_stale: "Brak danych z ESPAltherma",
+      stooklijn_advies: "Zalecenie dla krzywej grzewczej",
+    },
   };
   const firstTitle = (message) => {
     const first = String(message || "").split("\n")[0], i = first.indexOf("—");
@@ -1610,14 +1697,14 @@
 
     _schema() {
       const lang = window.DcmSetup?.editorLanguage?.(this) || "en";
-      const opt = (v, l) => ({ value: v, label: (lang === "de" && window.DcmSetup.editorOptionsDE[l]) || l });
+      const opt = (v, l) => ({ value: v, label: window.DcmSetup?.editorOption?.(lang, l) || l });
       return [
         { name: "device_id", selector: { device: { integration: DOMAIN } } },
         { name: "title", selector: { text: {} } },
         { name: "default_tab", selector: { select: { mode: "dropdown", options: TABS.map((k) => opt(k, (I18N[lang] || I18N.en)["tab_" + k])) } } },
-        { name: "window", selector: { select: { mode: "dropdown", options: WINDOWS.map((w) => opt(String(w), w + (lang === "de" ? " Tage" : " days"))) } } },
+        { name: "window", selector: { select: { mode: "dropdown", options: WINDOWS.map((w) => opt(String(w), w + (lang === "pl" ? " dni" : lang === "de" ? " Tage" : " days"))) } } },
         { name: "tabs", selector: { select: { multiple: true, options: TABS.map((k) => opt(k, (I18N[lang] || I18N.en)["tab_" + k])) } } },
-        { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch")] } } },
+        { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch"), opt("pl", "Polski")] } } },
         { name: "show_help", selector: { boolean: {} } },
       ];
     }
@@ -1626,7 +1713,7 @@
       if (!this._config || !this._hass) return;
       if (!this._form) {
         this._form = document.createElement("ha-form");
-        this._form.computeLabel = (s) => (window.DcmSetup?.editorLanguage?.(this) === "de" && window.DcmSetup.editorDE[s.name]) || EDITOR_LABELS[s.name] || s.name;
+        this._form.computeLabel = (s) => window.DcmSetup?.editorLabel?.(window.DcmSetup.editorLanguage(this), s.name) || EDITOR_LABELS[s.name] || s.name;
         this._form.addEventListener("value-changed", (ev) => {
           const cfg = Object.assign({}, ev.detail.value);
           if (cfg.window !== undefined && cfg.window !== "") cfg.window = Number(cfg.window);

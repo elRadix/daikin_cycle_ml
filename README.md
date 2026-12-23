@@ -59,7 +59,7 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 
 Five cards served by the integration itself: nothing to install, nothing
 to paste, updated with every release. **Add card → search *Daikin***.
-English, Dutch, French, Italian and German, light and dark theme, one heat pump per card
+English, Dutch, French, Italian, German and Polish, light and dark theme, one heat pump per card
 when you have several.
 
 | Daily summary | Efficiency | Performance | Reports | Building |
@@ -117,7 +117,7 @@ These change how your heat pump runs: read the
   your room temperature.
 - **21 alerts.** Pendulum, short runs, backup heater and defrost use,
   COP drops, ML anomalies, data problems. Per-alert switches, quiet hours,
-  any notify entity, English / Dutch / French / Italian / German.
+  any notify entity, English / Dutch / French / Italian / German / Polish.
   [Alerts](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ALERTS.md)
 - **Learns your installation.** A behaviour baseline per mode and outdoor
   band, adaptive thresholds and weekly clustering, all local.
@@ -252,7 +252,7 @@ Start at the [documentation index](https://github.com/elRadix/daikin_cycle_ml/bl
 
 100 % test coverage, mypy strict, Pylint 10/10 and ruff on every pull
 request; the tests replay real diagnostics files from users' installations
-and render every native card in English, Dutch, French, Italian and German. Integration
+and render every native card in English, Dutch, French, Italian, German and Polish. Integration
 Quality Scale: **Platinum** (self-declared, checked by tests). Details in
 [Development](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/DEVELOPMENT.md).
 

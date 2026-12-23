@@ -1512,7 +1512,7 @@
         },
         "language": {
           "name": "Language",
-          "description": "Language of the labels (en, nl, fr, it, de)."
+          "description": "Language of the labels (en, nl, fr, it, de, pl)."
         }
       }
     },

@@ -27,6 +27,7 @@ try:
         STOOKLIJN_STATE_LABEL_FR,
         STOOKLIJN_STATE_LABEL_IT,
         STOOKLIJN_STATE_LABEL_NL,
+        STOOKLIJN_STATE_LABEL_PL,
     )
 except Exception:  # pragma: no cover
     ALERT_TYPE_EMOJI = {}
@@ -37,9 +38,10 @@ except Exception:  # pragma: no cover
     STOOKLIJN_STATE_LABEL_FR = {}
     STOOKLIJN_STATE_LABEL_IT = {}
     STOOKLIJN_STATE_LABEL_DE = {}
+    STOOKLIJN_STATE_LABEL_PL = {}
 
 DIV = "\u2501" * 22
-_SAMPLES_WORD = {"en": "samples", "nl": "samples", "fr": "\u00e9chantillons", "it": "campioni", "de": "Messwerte"}
+_SAMPLES_WORD = {"en": "samples", "nl": "samples", "fr": "\u00e9chantillons", "it": "campioni", "de": "Messwerte", "pl": "pomiary"}
 _TPL_FIELD_RE = re.compile(r"\{(\w+)\}")
 
 
@@ -247,15 +249,18 @@ def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: b
     is_fr = language == "fr"
     is_it = language == "it"
     is_de = language == "de"
+    is_pl = language == "pl"
     title = ("Stooklijn advies" if is_nl
              else "Conseil de loi d'eau" if is_fr
              else "Consiglio curva climatica" if is_it
-             else "Heizkurvenempfehlung" if is_de else "Stooklijn advice")
+             else "Heizkurvenempfehlung" if is_de
+             else "Zalecenie dla krzywej grzewczej" if is_pl else "Stooklijn advice")
     state_raw = str(cache.get("state") or "unknown")
     _labels = (STOOKLIJN_STATE_LABEL_NL if is_nl
                else STOOKLIJN_STATE_LABEL_FR if is_fr
                else STOOKLIJN_STATE_LABEL_IT if is_it
                else STOOKLIJN_STATE_LABEL_DE if is_de
+               else STOOKLIJN_STATE_LABEL_PL if is_pl
                else STOOKLIJN_STATE_LABEL_EN)
     state = _labels.get(state_raw, state_raw)
     try:
@@ -290,11 +295,11 @@ def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: b
     else:
         lines = ["Daikin Cycle ML \u2014 " + title, _subtitle_line(ts, full_model, emoji_enabled), DIV]
     lbl_state = "\u00c9tat" if is_fr else "Stato" if is_it else "Status"
-    lbl_besp = "COP-winst" if is_nl else "Gain de COP" if is_fr else "Guadagno COP" if is_it else "COP-Gewinn" if is_de else "COP gain"
-    lbl_cmf = "Confort" if is_fr else "Komfort" if is_de else "Comfort"
-    lbl_conf = "Vertrouwen" if is_nl else "Fiabilit\u00e9" if is_fr else "Affidabilit\u00e0" if is_it else "Zuverl\u00e4ssigkeit" if is_de else "Confidence"
+    lbl_besp = "COP-winst" if is_nl else "Gain de COP" if is_fr else "Guadagno COP" if is_it else "COP-Gewinn" if is_de else "Wzrost COP" if is_pl else "COP gain"
+    lbl_cmf = "Confort" if is_fr else "Komfort" if is_de or is_pl else "Comfort"
+    lbl_conf = "Vertrouwen" if is_nl else "Fiabilit\u00e9" if is_fr else "Affidabilit\u00e0" if is_it else "Zuverl\u00e4ssigkeit" if is_de else "Wiarygodność" if is_pl else "Confidence"
     lbl_smp = ("\u00c9chantillons" if is_fr else "Campioni" if is_it
-               else "Messwerte" if is_de else "Samples")
+               else "Messwerte" if is_de else "Pomiary" if is_pl else "Samples")
     lines.append(_row("\U0001F3AF", lbl_state, state, emojis=emoji_enabled))
     lines.append(_row("\U0001F4C8", lbl_besp, (f"+{besparing:.0f}%"), emojis=emoji_enabled))
     lines.append(_row("\U0001F321\uFE0F", lbl_cmf, (f"{comfort:+.1f} \u00b0C"), emojis=emoji_enabled))
@@ -310,13 +315,15 @@ def build_cop_low_report(cop: Any, samples: Any, *, language: str = "en", emoji_
     is_fr = language == "fr"
     is_it = language == "it"
     is_de = language == "de"
+    is_pl = language == "pl"
     title = ("Dag-COP laag" if is_nl else "COP du jour bas" if is_fr
              else "COP di oggi basso" if is_it
-             else "Niedriger Tages-COP" if is_de else "Day COP low")
+             else "Niedriger Tages-COP" if is_de
+             else "Niski dzienny COP" if is_pl else "Day COP low")
     lbl_cop = "COP"
-    lbl_th = "Drempel" if is_nl else "Seuil" if is_fr else "Soglia" if is_it else "Schwelle" if is_de else "Threshold"
+    lbl_th = "Drempel" if is_nl else "Seuil" if is_fr else "Soglia" if is_it else "Schwelle" if is_de else "Próg" if is_pl else "Threshold"
     lbl_smp = ("\u00c9chantillons" if is_fr else "Campioni" if is_it
-               else "Messwerte" if is_de else "Samples")
+               else "Messwerte" if is_de else "Pomiary" if is_pl else "Samples")
     now = _dt.datetime.now()
     ts = now.strftime("%Y-%m-%d %H:%M")
     if emoji_enabled:
@@ -839,9 +846,76 @@ SEVERITY_LABELS["de"] = {
     "watch": "beobachten", "normal": "normal", "info": "Info",
 }
 
+GREETINGS["pl"] = {
+    "morning": ("🌅", "RAPORT PORANNY", "☕ Dzień dobry!"),
+    "afternoon": ("☀️", "RAPORT POPOŁUDNIOWY", "☕ Miłego popołudnia!"),
+    "evening": ("🌇", "RAPORT WIECZORNY", "🌙 Dobry wieczór!"),
+    "night": ("🌙", "RAPORT NOCNY", "😴 Spokojnej nocy!"),
+}
+
+LABELS["pl"] = {
+    "status": "Stan", "mode": "Tryb", "last": "Ostatni cykl",
+    "quality": "Jakość", "lwt": "Zasilanie", "indoor": "Wewnątrz",
+    "outdoor": "Na zewnątrz", "flow": "Przepływ", "thermal": "Moc cieplna",
+    "cycles_today": "Dzisiejsze cykle", "short": "Krótkie cykle",
+    "good": "Prawidłowe cykle", "per_hour": "Na godzinę",
+    "baseline": "Wartość odniesienia", "anomaly": "Anomalia", "cop_today": "COP dzisiaj",
+    "stats": "Statystyki", "total": "Łącznie", "today": "Dzisiaj",
+    "d7": "7 dni", "d30": "30 dni", "avg_dur": "Śr. czas trwania",
+}
+
+MODE_LABELS["pl"] = {
+    "heating": "ogrzewanie", "cooling": "chłodzenie",
+    "dhw": "CWU", "unknown": "nieznany",
+}
+
+ALERT_LABELS["pl"] = {
+    "cycles_hour": "Cykle na godzinę", "target_hour": "Cel",
+    "cycles_today": "Dzisiejsze cykle", "target_day": "Cel",
+    "duration": "Czas trwania", "threshold": "Próg",
+    "off_time": "Czas postoju", "mode": "Tryb",
+    "zscore": "Odchylenie (z)", "top_dim": "Główny czynnik",
+    "changes": "Zmiany", "window": "Okno czasowe",
+    "lwt_setpoint": "Zadana temperatura zasilania", "lwt_target": "Temperatura zasilania z krzywej",
+    "lwt_actual": "Bieżąca temperatura zasilania", "outdoor": "Na zewnątrz",
+    "last_duration": "Ostatni cykl", "avg_duration_7d": "Śr. czas cyklu (7 dni)",
+    "samples": "Pomiary", "delta_max": "Wahania nastawy",
+    "cop": "COP", "severity": "Ważność",
+    "indoor": "Wewnątrz", "flow": "Przepływ",
+    "week_pct": "Tydzień", "threshold_pct": "Próg",
+    "trend_30d": "Trend COP (30 dni)",
+    "count_7d": "Liczba (7 dni)", "duration_7d_min": "Czas odszraniania (7 dni)",
+    "buh_ratio_7d": "Udział grzałki", "threshold_ratio": "Próg",
+    "stale_alerts": "Alerty do usunięcia", "stale_cycles": "Cykle do usunięcia",
+    "alert_retention_days": "Okres przechowywania alertów",
+    "cycle_retention_days": "Okres przechowywania cykli",
+    "hours_since_ok": "Godziny od ostatniego sukcesu",
+    "last_ok_ts": "Ostatni sukces",
+    "consecutive_failures": "Kolejne niepowodzenia",
+    "last_failure_reason": "Ostatni błąd",
+    "buh_count_7d": "Praca grzałki (7 dni)",
+    "age_s": "Wiek", "threshold_s": "Próg",
+    "source_sensor": "Źródło",
+    "missing_count": "Liczba braków", "missing_list": "Brakujące atrybuty",
+    "dhw_cph": "Cykle CWU na godzinę", "target_cph": "Cel",
+    "multiplier": "Mnożnik", "pct_diff": "Odchylenie",
+    "cop_expected": "Oczekiwany",
+    "today_el_kwh": "Dzisiejsze zużycie (kWh)",
+    "baseline_el_mean": "Średnie zużycie odniesienia",
+    "baseline_el_sigma": "Odchylenie standardowe",
+    "z_score": "Odchylenie (z)", "count": "Liczba",
+    "min_cycles": "Min. liczba cykli", "window_min": "Okno czasowe",
+    "threshold_min": "Próg",
+}
+
+SEVERITY_LABELS["pl"] = {
+    "critical": "krytyczny", "warning": "ostrzeżenie",
+    "watch": "obserwuj", "normal": "normalny", "info": "informacja",
+}
+
 # ---------------------------------------------------------------------
 # #463: titles, advice and learning-status texts come from
-# engine/alert_texts_<lang>.py (same keys in en / nl / fr / it / de). The names are
+# engine/alert_texts_<lang>.py (same keys in en / nl / fr / it / de / pl). The names are
 # kept for the callers and tests that read them.
 # ---------------------------------------------------------------------
 ALERT_TITLES: dict[str, dict[str, str]] = {

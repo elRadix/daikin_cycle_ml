@@ -2,6 +2,10 @@
 
 ## [1.5.9] - Unreleased
 
+### Added
+
+- Polish follows the Home Assistant language automatically. Set `language: pl` to select it explicitly.
+
 ### Fixed
 
 - Today's alerts follow the language of the card, both the title and the

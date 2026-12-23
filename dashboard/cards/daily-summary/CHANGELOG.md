@@ -1,5 +1,11 @@
 # Changelog — Summary Card
 
+## [Unreleased]
+
+### Added
+
+- Polish follows the Home Assistant language automatically. Set `lang_override: pl` to select it explicitly.
+
 ## [1.1.3] - 2026-12-19
 
 ### Added

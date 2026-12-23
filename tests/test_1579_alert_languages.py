@@ -22,7 +22,7 @@ from custom_components.daikin_cycle_ml.storage.db import CycleDB
 from tests.test_daily_summary_native_card import CARD, _fixture, _run, _text
 from tests.test_v1198_alerts_today_sensor import _mid_day_now
 
-LANGS = ("en", "nl", "fr", "it", "de")
+LANGS = ("en", "nl", "fr", "it", "de", "pl")
 CONTEXT = {"short_run": {"duration_min": 6.4, "threshold_min": 20.0, "mode": "heating"}}
 NODE = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
@@ -46,7 +46,7 @@ def test_the_message_keeps_its_language_and_brings_the_others():
     assert set(alert.texts) == set(LANGS) and alert.message == alert.texts["en"]
     for lang in LANGS:
         assert ALERT_TITLES[lang]["short_run"] in alert.texts[lang].split("\n")[0]
-    assert len({text.split("\n", 2)[2] for text in alert.texts.values()}) == 5
+    assert len({text.split("\n", 2)[2] for text in alert.texts.values()}) == len(LANGS)
     assert _alert("nl").message == _alert("nl").texts["nl"]
 
 
@@ -108,7 +108,7 @@ def test_the_texts_never_push_an_alert_out_of_the_list():
     out = _attrs(rows)
     assert out["alerts_shown"] == 30 and out["truncated"] is False
     kept = ["texts" in a for a in out["alerts"]]
-    assert kept[0] is False and kept[1:9] == [True] * 8 and not any(kept[9:])        # the newest ones first
+    assert kept[0] is False and kept[1:7] == [True] * 6 and not any(kept[7:])        # the newest ones first (six languages)
     assert len(json.dumps(out)) < 64 * 1024
     assert all("texts" in a for a in rows)                                            # the cache itself stays whole
     capped = _attrs([row(i, 1100, f"own {i}") for i in range(20)])
