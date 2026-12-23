@@ -289,6 +289,7 @@ _KMEANS_BACKFILL_DELAY_S = 300
 _PERSISTENT_ALERT_CHANNEL = "persistent_notification"
 _ALERT_RETRY_DELAYS_S = (60.0, 120.0)
 _ALERT_RETRY_LIFETIME_S = 300.0
+REPORTS_TODAY_S = 900.0  # #1557: today's report is at most this old when looked at
 _ALERT_RETRY_COOLDOWN_S = 900.0
 
 
@@ -4833,10 +4834,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._building_acc = _building_day.restore(payload)  # #495
         self._battery_state = _thermal_battery.restore(payload.get("battery"))  # #495 PR 7
 
+    async def async_refresh_reports_today(self) -> None:
+        """#1557: the nightly build knows only the first hours of today. Build
+        again when somebody looks at the reports, at most every 15 minutes."""
+        if time.monotonic() - getattr(self, "_reports_built_at", -math.inf) >= REPORTS_TODAY_S:
+            await self.async_build_reports()
+
     async def async_build_reports(self, full: bool = False) -> dict[str, Any] | None:
         """#508: build the day / week / month / year / season reports. Never raises."""
         if self.db is None:
             return None
+        self._reports_built_at = time.monotonic()
         try:
             stats = await _report_builder.build_reports(
                 self.db,
@@ -6032,6 +6040,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             tz = _report_sources.report_zone(getattr(self, "hass", None))
             for day in _days_covered(open_cycle, now, tz):
                 await db.async_rollup_day(day, open_cycle=open_cycle)
+        except sqlite3.OperationalError as err:
+            # #1557: another save held the database. Try again next minute.
+            self._last_rollup_today_ts = now - 840.0
+            _LOGGER.warning("live daily rollup postponed: %s", err)
+            return
         except Exception:
             _LOGGER.exception("live daily rollup failed")
             return

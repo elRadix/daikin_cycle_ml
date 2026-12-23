@@ -35,6 +35,7 @@ from .storage import reports as rp
 
 BASELINE_KEY = "savings_baseline"
 EVERY = timedelta(hours=6)
+PRICE_CHECK = timedelta(minutes=2)
 DAYS_BACK = 400            # days judged (a season and a half)
 RECENT_DAYS = 62           # days listed on the sensor
 PERIODS = ("week", "month", "season")
@@ -62,6 +63,7 @@ async def _periods(conn: Any, days: set[str], today: str, ssm: int) -> None:
     """Aggregate the ``all`` rows of the periods of ``days`` again (their
     savings blocks changed; a frozen period too)."""
     final_limit = _shift(today, -rb.FINALISE_AFTER_DAYS)
+    out: list[rp.PeriodRow] = []
     for ptype, key in sorted({p for d in days for p in pr.periods_of_day(d, ssm)}):
         first, last = pr.period_bounds(ptype, key, ssm)
         rows = await rp.fetch_days(conn, first, last, pr.ALL)   # holds the changed day
@@ -80,7 +82,8 @@ async def _periods(conn: Any, days: set[str], today: str, ssm: int) -> None:
             if len(rows) != recorded or not final:
                 continue
             data = {**archived, "savings": data["savings"], "solar": data["solar"]}
-        await rp.upsert_period(conn, ptype, key, pr.ALL, first, last, data, final, force=True)
+        out.append((ptype, key, pr.ALL, first, last, data, final))
+    await rp.upsert_periods(conn, out, force=True)   # #1557: written together, after all reads
     await conn.commit()
 
 
@@ -195,16 +198,41 @@ async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float |
     return res
 
 
+def _price_ready(hass: HomeAssistant, coordinator: Any) -> bool:
+    """A fixed tariff, or a price sensor that reports a value."""
+    src = control_ledger.price_source(coordinator)
+    if src is None or src["kind"] == "fixed":
+        return src is not None
+    state = hass.states.get(src["entity"])
+    return state is not None and state.state not in ("unknown", "unavailable")
+
+
 async def async_setup_savings(hass: HomeAssistant, coordinator: Any) -> Callable[[], None] | None:
     db = getattr(coordinator, "db", None)
     if db is None or not isinstance(getattr(db, "_conn", None), aiosqlite.Connection):
         return None
-    await async_refresh(hass, coordinator)
+    priced = False      # the price sensor had a value at the last refresh
 
     async def _tick(_now: Any = None) -> None:
+        nonlocal priced
+        priced = _price_ready(hass, coordinator)
         await async_refresh(hass, coordinator)
 
-    return async_track_time_interval(hass, _tick, EVERY, cancel_on_shutdown=True)
+    async def _retry(_now: Any = None) -> None:
+        # #1557: after a restart the price sensor can start later than DCM.
+        # Work the costs out when it is there, not at the next refresh in 6 h.
+        if not priced and _price_ready(hass, coordinator):
+            await _tick()
+
+    await _tick()
+    stops = [async_track_time_interval(hass, _tick, EVERY, cancel_on_shutdown=True),
+             async_track_time_interval(hass, _retry, PRICE_CHECK, cancel_on_shutdown=True)]
+
+    def _stop() -> None:
+        for stop in stops:
+            stop()
+
+    return _stop
 
 
 async def diagnostics(coordinator: Any) -> dict[str, Any] | None:

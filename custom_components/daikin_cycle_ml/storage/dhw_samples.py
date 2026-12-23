@@ -64,6 +64,8 @@ async def insert_live(
 ) -> None:
     """Store one live observation without borrowing the shared DB transaction."""
     async with aiosqlite.connect(path, timeout=SAMPLE_BUSY_TIMEOUT_S) as conn:
+        # #1557: no full disk flush while this sample holds the write lock
+        await conn.execute("PRAGMA synchronous = NORMAL")
         try:
             await _execute_live_insert(conn, row)
         except sqlite3.OperationalError as err:

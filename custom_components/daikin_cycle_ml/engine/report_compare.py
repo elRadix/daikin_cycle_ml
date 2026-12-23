@@ -145,8 +145,11 @@ def verdicts(metrics: Mapping[str, Mapping[str, Any]], partial: bool) -> dict[st
     return {**graded, "overall": worst or INCOMPLETE}
 
 
-def compare(cur: Mapping[str, Any] | None, ref: Mapping[str, Any] | None, scheme: str) -> dict[str, Any]:
-    """Every metric with its change, the weather-matched COP and the verdicts."""
+def compare(cur: Mapping[str, Any] | None, ref: Mapping[str, Any] | None, scheme: str, *,
+            running: bool = False) -> dict[str, Any]:
+    """Every metric with its change, the weather-matched COP and the verdicts.
+
+    ``running``: today's report. A few hours are not judged against a full day (#1557)."""
     if not cur or not ref:
         return {"metrics": {}, "verdicts": {}, "partial": True, "available": False}
     a, b = derived(cur, scheme), derived(ref, scheme)
@@ -156,9 +159,9 @@ def compare(cur: Mapping[str, Any] | None, ref: Mapping[str, Any] | None, scheme
     mc = matched_cop(cur.get("cop_bands") or {}, ref.get("cop_bands") or {})
     if mc:
         metrics["cop_matched"] = {**_delta(mc["cur"], mc["ref"]), "bands": mc["bands"]}
-    partial = is_partial(cur) or is_partial(ref)
+    partial = running or is_partial(cur) or is_partial(ref)
     return {"metrics": metrics, "verdicts": verdicts(metrics, partial),
-            "partial": partial, "available": True}
+            "partial": partial, "running": running, "available": True}
 
 
 def trend(values: Sequence[float | None]) -> dict[str, Any] | None:

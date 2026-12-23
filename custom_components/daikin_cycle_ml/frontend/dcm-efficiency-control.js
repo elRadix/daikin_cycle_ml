@@ -304,7 +304,7 @@
     if (!c) return lead + U.status("info", t.who_title + ": " + t.who.manual, t.none_bp) + forecast(m, t, f, ui)
       + (compact ? "" : addRow({}, t, ui, true, null, m, f));
     c.lang = lang;
-    const A = c.a, bps = A.blueprints || {}, who = c.state in t.who ? c.state : "manual";
+    const A = c.a, bps = A.blueprints || {}, who = window.DcmSetup && window.DcmSetup.nativeActs(A) ? "native" : c.state in t.who ? c.state : "manual";
     const n = (A.active || []).length;
     const top = A.verdict && A.verdict !== "none" ? (LVL[A.verdict] || "info") : who === "mixed" ? "watch" : "good";
     let s = lead + `<div class="dx ${top}"><div class="dh">${esc(t.who_title)}: ${esc(t.who[who])}</div>`

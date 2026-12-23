@@ -1,5 +1,14 @@
 # Changelog · Efficiency card (native)
 
+## [1.28.4] - Unreleased
+
+### Fixed
+
+- The Control tab names DCM itself as the controller when one of its own
+  functions is in Act. It said "You (by hand)" (#1557).
+- The badge says "Controlled by DCM" when a function of DCM itself is in Act.
+  It said "Manual control" (#1557).
+
 ## [1.28.3] - Unreleased
 
 ### Fixed

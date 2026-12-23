@@ -32,7 +32,7 @@
   const I18N = {
     de: {
       setup: "Einrichtung", back: "Zurück zur Karte", card: "Karte", integration: "Integration", model: "Modell", missing_n: "{n} zu prüfen",
-      ctl: { manual: "Manuelle Steuerung", blueprint: "Steuerung durch {n} Blueprints", external: "Extern geändert", mixed: "Blueprint und manuelle Eingriffe" }, ctl_title: "Wer steuert die Wärmepumpe?",
+      ctl: { native: "Steuerung durch DCM", manual: "Manuelle Steuerung", blueprint: "Steuerung durch {n} Blueprints", external: "Extern geändert", mixed: "Blueprint und manuelle Eingriffe" }, ctl_title: "Wer steuert die Wärmepumpe?",
       names: { daily_summary: "Tageszusammenfassung", efficiency: "Effizienz", performance: "Leistung", reports: "Berichte", building: "Gebäude", planner: "Planer" },
       sec: { data: "Daten der Karte", rules: "Regeln und Kennzahlen", settings: "Einstellungen", docs: "Dokumentation", help: "Hilfe und Fehlerberichte" },
       st: { ok: "OK", optional: "Optional", warn: "Prüfen", missing: "Fehlt" },
@@ -60,7 +60,7 @@
     },
     en: {
       setup: "Setup", back: "Back to the card", card: "Card", integration: "Integration", model: "Model", missing_n: "{n} to check",
-      ctl: { manual: "Manual control", blueprint: "Controlled by {n} blueprint(s)", external: "Changed from outside", mixed: "Blueprint + changes by hand" }, ctl_title: "Who controls the heat pump", sv: "{p} % energy {per}", sv_per: {"month": "this month", "season": "this season"}, sv_title: "Against your own baseline at the same weather (Reports card, Savings tab)", so: "{p} % green {per}", so_title: "The heat pump's electricity from your own solar, directly or through the battery (Reports card, Solar tab)",
+      ctl: { native: "Controlled by DCM", manual: "Manual control", blueprint: "Controlled by {n} blueprint(s)", external: "Changed from outside", mixed: "Blueprint + changes by hand" }, ctl_title: "Who controls the heat pump", sv: "{p} % energy {per}", sv_per: {"month": "this month", "season": "this season"}, sv_title: "Against your own baseline at the same weather (Reports card, Savings tab)", so: "{p} % green {per}", so_title: "The heat pump's electricity from your own solar, directly or through the battery (Reports card, Solar tab)",
       names: { daily_summary: "Daily summary", efficiency: "Efficiency", performance: "Performance", reports: "Reports", building: "Building", planner: "Planner" },
       sec: { data: "Data the card uses", rules: "Rules and numbers", settings: "Settings", docs: "Documentation", help: "Help and bug reports" },
       st: { ok: "OK", optional: "Optional", warn: "Check", missing: "Missing" },
@@ -89,7 +89,7 @@
     },
     nl: {
       setup: "Instellingen", back: "Terug naar de kaart", card: "Kaart", integration: "Integratie", model: "Model", missing_n: "{n} te controleren",
-      ctl: { manual: "Handmatige regeling", blueprint: "Geregeld door {n} blueprint(s)", external: "Van buitenaf gewijzigd", mixed: "Blueprint + wijzigingen met de hand" }, ctl_title: "Wie regelt de warmtepomp", sv: "{p} % energie {per}", sv_per: {"month": "deze maand", "season": "dit seizoen"}, sv_title: "Tegen je eigen basislijn bij hetzelfde weer (Rapportenkaart, tabblad Besparing)", so: "{p} % groen {per}", so_title: "Stroom van de warmtepomp uit je eigen zonnepanelen, direct of via de batterij (Rapportenkaart, tabblad Zon)",
+      ctl: { native: "Geregeld door DCM", manual: "Handmatige regeling", blueprint: "Geregeld door {n} blueprint(s)", external: "Van buitenaf gewijzigd", mixed: "Blueprint + wijzigingen met de hand" }, ctl_title: "Wie regelt de warmtepomp", sv: "{p} % energie {per}", sv_per: {"month": "deze maand", "season": "dit seizoen"}, sv_title: "Tegen je eigen basislijn bij hetzelfde weer (Rapportenkaart, tabblad Besparing)", so: "{p} % groen {per}", so_title: "Stroom van de warmtepomp uit je eigen zonnepanelen, direct of via de batterij (Rapportenkaart, tabblad Zon)",
       names: { daily_summary: "Dagoverzicht", efficiency: "Efficiëntie", performance: "Prestaties", reports: "Rapporten", building: "Gebouw", planner: "Planner" },
       sec: { data: "Gegevens die de kaart gebruikt", rules: "Regels en cijfers", settings: "Instellingen", docs: "Documentatie", help: "Hulp en foutmeldingen" },
       st: { ok: "OK", optional: "Optioneel", warn: "Controleren", missing: "Ontbreekt" },
@@ -118,7 +118,7 @@
     },
     fr: {
       setup: "Réglages", back: "Retour à la carte", card: "Carte", integration: "Intégration", model: "Modèle", missing_n: "{n} à vérifier",
-      ctl: { manual: "Pilotage manuel", blueprint: "Piloté par {n} blueprint(s)", external: "Modifié de l'extérieur", mixed: "Blueprint + changements manuels" }, ctl_title: "Qui pilote la pompe à chaleur", sv: "{p} % d'énergie {per}", sv_per: {"month": "ce mois-ci", "season": "cette saison"}, sv_title: "Par rapport à votre propre référence à météo égale (carte Rapports, onglet Économies)", so: "{p} % vert {per}", so_title: "Électricité de la pompe à chaleur issue de vos panneaux, en direct ou via la batterie (carte Rapports, onglet Solaire)",
+      ctl: { native: "Piloté par DCM", manual: "Pilotage manuel", blueprint: "Piloté par {n} blueprint(s)", external: "Modifié de l'extérieur", mixed: "Blueprint + changements manuels" }, ctl_title: "Qui pilote la pompe à chaleur", sv: "{p} % d'énergie {per}", sv_per: {"month": "ce mois-ci", "season": "cette saison"}, sv_title: "Par rapport à votre propre référence à météo égale (carte Rapports, onglet Économies)", so: "{p} % vert {per}", so_title: "Électricité de la pompe à chaleur issue de vos panneaux, en direct ou via la batterie (carte Rapports, onglet Solaire)",
       names: { daily_summary: "Résumé du jour", efficiency: "Efficacité", performance: "Performances", reports: "Rapports", building: "Bâtiment", planner: "Planificateur" },
       sec: { data: "Données utilisées par la carte", rules: "Règles et chiffres", settings: "Réglages", docs: "Documentation", help: "Aide et rapports de bug" },
       st: { ok: "OK", optional: "Optionnel", warn: "À vérifier", missing: "Manquant" },
@@ -147,7 +147,7 @@
     },
     it: {
       setup: "Impostazioni", back: "Torna alla scheda", card: "Scheda", integration: "Integrazione", model: "Modello", missing_n: "{n} da controllare",
-      ctl: { manual: "Controllo manuale", blueprint: "Controllata da {n} blueprint", external: "Modificata dall'esterno", mixed: "Blueprint + modifiche manuali" }, ctl_title: "Chi controlla la pompa di calore", sv: "{p} % di energia {per}", sv_per: {"month": "questo mese", "season": "questa stagione"}, sv_title: "Rispetto al tuo riferimento con lo stesso meteo (scheda Report, scheda Risparmio)", so: "{p} % verde {per}", so_title: "Elettricità della pompa di calore dai tuoi pannelli, diretta o tramite la batteria (scheda Report, scheda Solare)",
+      ctl: { native: "Controllata da DCM", manual: "Controllo manuale", blueprint: "Controllata da {n} blueprint", external: "Modificata dall'esterno", mixed: "Blueprint + modifiche manuali" }, ctl_title: "Chi controlla la pompa di calore", sv: "{p} % di energia {per}", sv_per: {"month": "questo mese", "season": "questa stagione"}, sv_title: "Rispetto al tuo riferimento con lo stesso meteo (scheda Report, scheda Risparmio)", so: "{p} % verde {per}", so_title: "Elettricità della pompa di calore dai tuoi pannelli, diretta o tramite la batteria (scheda Report, scheda Solare)",
       names: { daily_summary: "Riepilogo giornaliero", efficiency: "Efficienza", performance: "Prestazioni", reports: "Report", building: "Edificio", planner: "Pianificatore" },
       sec: { data: "Dati usati dalla scheda", rules: "Regole e numeri", settings: "Impostazioni", docs: "Documentazione", help: "Aiuto e segnalazioni" },
       st: { ok: "OK", optional: "Facoltativo", warn: "Da controllare", missing: "Mancante" },
@@ -384,10 +384,17 @@
   }
   const ctlEntity = (hass, ids) => entityOf(hass, ids, "control");
   /* who controls the heat pump: state, number of active blueprints, the worst verdict */
+  /* #1557: a function of DCM itself in Act, while no blueprint controls it */
+  function nativeActs(a) {
+    const nc = a.native_control || {};
+    return !Object.keys(a.controlled_entities || {}).length
+      && (nc.mode === "act" || Object.values(nc.function_modes || {}).includes("act"));
+  }
   function ctlOf(hass, ids) {
     const id = ctlEntity(hass, ids), st = id && hass.states[id];
     if (!st || !["manual", "blueprint", "external", "mixed"].includes(st.state)) return null;
     const a = st.attributes || {};
+    if (nativeActs(a)) return { id, state: "native", n: 0, lvl: "" };
     if (st.state === "manual" && !Object.keys(a.blueprints || {}).length) return null;   /* no blueprint at all: nothing to tell */
     const lvl = a.verdict === "act" ? "bad" : a.verdict === "watch" || st.state === "mixed" ? "watch" : "";
     return { id, state: st.state, n: new Set(Object.values(a.controlled_entities || {})).size, lvl };
@@ -639,7 +646,7 @@
     return String(editor._config?.language || h?.locale?.language || h?.language || "en").toLowerCase().slice(0, 2);
   }
 
-  window.DcmSetup = { editorLanguage, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf, svOf, svText, soOf };
+  window.DcmSetup = { editorLanguage, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf, nativeActs, svOf, svText, soOf };
   /* cards loaded before this file mount it on their next redraw */
   window.dispatchEvent && window.dispatchEvent(new Event("dcm-setup-ready"));
 })();

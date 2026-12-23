@@ -3141,6 +3141,9 @@ class CycleDB:
             if (self._journal_mode == "wal" and self._path != ":memory:"
                     and key.startswith(("runtime_acc.", "energy_acc."))):
                 async with aiosqlite.connect(self._path, timeout=10.0) as writer:
+                    # #1557: as the main WAL connection. Without it every
+                    # save holds the write lock during a full disk flush.
+                    await writer.execute("PRAGMA synchronous = NORMAL")
                     await writer.execute(sql, args)
                     await writer.commit()
                 return
