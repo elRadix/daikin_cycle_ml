@@ -445,6 +445,20 @@ red too warm). It needs 14 heating days in 3 outdoor bands. Set the
 curve by hand at the unit or in the Onecta app: this advice writes
 nothing. See `curve_2pt` in [ENTITIES.md](ENTITIES.md).
 
+The second graph is laid out like the Daikin controller. The cold point
+sets the water temperature in frost, the mild point the one in mild
+weather. Too cold indoors when it freezes: raise the cold point. Too cold
+in mild weather: raise the mild point. Change 1 °C at a time and wait two
+days.
+
+The curve in the unit is read when a P1/P2 bridge publishes it. Next to
+another source, such as ESPAltherma, that works once you chose a P1/P2
+connection for this heat pump in the Planner card. ESPAltherma itself does
+not read the curve: without such a bridge, fill in the four
+numbers from the controller below the graph. Take the space heating curve,
+not the one with the tank (hot water). They are kept for the graph and the
+advice only; nothing is sent to the heat pump.
+
 On a same-source, non-hybrid feed, the advice can correct for consistently
 different measured and requested leaving water temperatures at low compressor
 speed. It needs at least two half-hour-or-longer windows each on three

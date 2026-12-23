@@ -1776,6 +1776,36 @@
         }
       }
     },
+    "set_unit_curve": {
+      "name": "Imposta la curva climatica dell'unità",
+      "description": "Inserisci la curva climatica mostrata sul tuo comando, per il consiglio e la scheda Efficienza. Per impianti senza bridge P1/P2; una curva letta dall'unità ha sempre la precedenza. Non viene scritto nulla sulla pompa di calore.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione (facoltativo con una sola voce Daikin Cycle ML)."
+        },
+        "low_ambient_c": {
+          "name": "Punto freddo: esterno",
+          "description": "Temperatura esterna del punto freddo ([1-00])."
+        },
+        "low_lwt_c": {
+          "name": "Punto freddo: acqua",
+          "description": "Temperatura dell'acqua al punto freddo ([1-02])."
+        },
+        "high_ambient_c": {
+          "name": "Punto mite: esterno",
+          "description": "Temperatura esterna del punto mite ([1-01])."
+        },
+        "high_lwt_c": {
+          "name": "Punto mite: acqua",
+          "description": "Temperatura dell'acqua al punto mite ([1-03])."
+        },
+        "remove": {
+          "name": "Rimuovi",
+          "description": "Rimuovi la curva inserita."
+        }
+      }
+    },
     "set_model_profile": {
       "name": "Imposta profilo modello",
       "description": "Compila o modifica i valori del profilo modello della tua pompa di calore (il modello scelto in configurazione). I tuoi valori prevalgono sulla scheda tecnica e sono usati da tutta l'integrazione. Lascia un valore vuoto (null) per tornare alla scheda tecnica.",
@@ -2396,6 +2426,9 @@
     },
     "database_unavailable": {
       "message": "Il database Daikin Cycle ML non è disponibile. Controlla l'elenco riparazioni e il registro."
+    },
+    "unit_curve_invalid": {
+      "message": "Curva climatica non salvata. Compila tutti e quattro i valori. Il punto freddo ha la temperatura esterna più bassa (da -40 a 35 °C) e l'acqua più calda (da 15 a 80 °C)."
     },
     "profile_not_saved": {
       "message": "Profilo modello non salvato: {errors}"

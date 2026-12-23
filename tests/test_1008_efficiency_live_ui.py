@@ -165,6 +165,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await p.locator('[data-tab="curve"]').click();
       const pane = p.locator(".cwrap").first();
       const popup = pane.locator(".pop");
+      assert.equal(await popup.count(),0);          // #1572: closed until a dot is chosen
+      await p.locator('.pt[data-key="now"]').press("Enter");
       assert.equal(await popup.count(),1);
       await popup.getByRole("button",{name:"Close point details"}).press("Enter");
       const measured = p.locator('.pt[data-key^="r"]').first();

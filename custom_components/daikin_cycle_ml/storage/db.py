@@ -25,6 +25,7 @@ from ..ml.features import VECTOR_LEN, extract_feature_vector
 from . import clock_days, quality_now, run_lengths
 from . import reports as report_dates
 from .cop_provenance import INDEPENDENT_HEAT
+from .safe_connection import SafeConnection
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -252,7 +253,7 @@ class CycleDB:
     async def async_open(self) -> None:
         if self._conn is not None:
             return
-        self._conn = await aiosqlite.connect(self._path)
+        self._conn = await aiosqlite.connect(self._path, factory=SafeConnection)
         self._conn.row_factory = aiosqlite.Row
         await self._conn.execute("PRAGMA foreign_keys=ON")
         if self._journal_mode == "wal":

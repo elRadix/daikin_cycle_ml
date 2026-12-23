@@ -1912,6 +1912,36 @@
       },
       "name": "Send test notification"
     },
+    "set_unit_curve": {
+      "name": "Set the unit's heating curve",
+      "description": "Fill in the heating curve shown on your controller, for the advice and the Efficiency card. For installations without a P1/P2 bridge; a curve that is read from the unit always wins. Nothing is written to the heat pump.",
+      "fields": {
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID (optional when there is one Daikin Cycle ML entry)."
+        },
+        "low_ambient_c": {
+          "name": "Cold point: outdoor",
+          "description": "Outdoor temperature of the cold point ([1-00])."
+        },
+        "low_lwt_c": {
+          "name": "Cold point: water",
+          "description": "Water temperature at the cold point ([1-02])."
+        },
+        "high_ambient_c": {
+          "name": "Mild point: outdoor",
+          "description": "Outdoor temperature of the mild point ([1-01])."
+        },
+        "high_lwt_c": {
+          "name": "Mild point: water",
+          "description": "Water temperature at the mild point ([1-03])."
+        },
+        "remove": {
+          "name": "Remove",
+          "description": "Remove the curve you filled in."
+        }
+      }
+    },
     "set_model_profile": {
       "name": "Set model profile",
       "description": "Fill in or change values of your heat pump's model profile (the model chosen in setup). Your values win over the datasheet and are used by the whole integration. Leave a value empty (null) to go back to the datasheet.",
@@ -2396,6 +2426,9 @@
     },
     "database_unavailable": {
       "message": "The Daikin Cycle ML database is not available. Check the repairs list and the log."
+    },
+    "unit_curve_invalid": {
+      "message": "Heating curve not saved. Fill in all four numbers. The cold point has the lower outdoor temperature (-40 to 35 °C) and the warmer water (15 to 80 °C)."
     },
     "profile_not_saved": {
       "message": "Model profile not saved: {errors}"

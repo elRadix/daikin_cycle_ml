@@ -11,6 +11,7 @@ import pytest
 
 from custom_components.daikin_cycle_ml import blueprint_support as bs
 from custom_components.daikin_cycle_ml import curve_advice as ca
+from custom_components.daikin_cycle_ml import unit_curve as uc
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from tests.test_574_blueprint_support import _setup
@@ -21,12 +22,12 @@ FIELDS = {"1-00": {"value": -7}, "1-02": {"value": 35}, "1-01": {"value": 18}, "
 
 
 def test_current_curve_needs_all_four_numbers() -> None:
-    assert ca.current_curve(SimpleNamespace(_p1p2_fields=FIELDS)) == {
+    assert uc.read_curve(FIELDS) == {
         "low_ambient_c": -7.0, "low_lwt_c": 35.0, "high_ambient_c": 18.0, "high_lwt_c": 25.0}
-    assert ca.current_curve(SimpleNamespace()) is None
-    assert ca.current_curve(SimpleNamespace(_p1p2_fields={**FIELDS, "1-03": {"value": True}})) is None
-    assert ca.current_curve(SimpleNamespace(_p1p2_fields={**FIELDS, "1-01": {"value": "18"}})) is None
-    assert ca.current_curve(SimpleNamespace(_p1p2_fields={**FIELDS, "1-02": None})) is None
+    assert uc.read_curve({}) is None
+    assert uc.read_curve({**FIELDS, "1-03": {"value": True}}) is None
+    assert uc.read_curve({**FIELDS, "1-01": {"value": "18"}}) is None
+    assert uc.read_curve({**FIELDS, "1-02": None}) is None
 
 
 RES = {"low_ambient_c": -10.0, "low_lwt_c": 38, "high_ambient_c": 15.0, "high_lwt_c": 26, "days": 40,
@@ -84,7 +85,7 @@ async def test_one_notification_per_confident_change(hass: HomeAssistant, monkey
     assert c.db.state[ca.NOTIFIED_KEY]["points"][1] == 38               # retried at the next refresh
 
 
-async def _refresh(hass: HomeAssistant, fields: dict[str, Any] | None) -> dict[str, Any]:
+async def _refresh(hass: HomeAssistant, curve: dict[str, float] | None = None) -> dict[str, Any]:
     entry = await _setup(hass, {"compressor_rps_threshold": 3, "heating_system": "fan_coils", "comfort_min_c": 21.5})
     c = entry.runtime_data
     conn = c.db._require()
@@ -93,13 +94,13 @@ async def _refresh(hass: HomeAssistant, fields: dict[str, Any] | None) -> dict[s
                            "VALUES (?, ?, ?, '', ?, 0)", (r["day"], r["mode"], json.dumps(r["data"]), int(r["finalised"])))
     await conn.commit()
     c._heat_loss = HOUSE
-    if fields is not None:
-        c._p1p2_fields = fields
+    if curve is not None:
+        await uc.async_handle_set(hass, c, curve)
     return await ca.async_refresh(hass, c, now=load_now())
 
 
 async def test_refresh_uses_the_units_anchors_and_colours_the_days(hass: HomeAssistant) -> None:
-    res = await _refresh(hass, FIELDS)
+    res = await _refresh(hass, uc.read_curve(FIELDS))
     assert (res["low_ambient_c"], res["high_ambient_c"]) == (-7.0, 18.0)          # [1-00] / [1-01]
     assert res["current_curve"]["low_lwt_c"] == 35.0 and set(res["delta_at"]) == {"low", "high"}
     assert res["target_c"] == 21.5
@@ -110,7 +111,8 @@ async def test_refresh_uses_the_units_anchors_and_colours_the_days(hass: HomeAss
 
 
 async def test_refresh_keeps_the_default_anchors_without_a_usable_curve(hass: HomeAssistant) -> None:
-    res = await _refresh(hass, {**FIELDS, "1-01": {"value": -7}})                    # high ambient not above low
+    assert uc.read_curve({**FIELDS, "1-01": {"value": -7}}) is None                 # high ambient not above low
+    res = await _refresh(hass)
     assert (res["low_ambient_c"], res["high_ambient_c"]) == (-10.0, 15.0)
 
 
@@ -119,7 +121,7 @@ def two() -> dict[str, Any]:
     """Engine output on prod-1's days, with and without the unit's curve."""
     from custom_components.daikin_cycle_ml.engine import curve_2pt as c2
     pts = ca.points(_rows())
-    cur = ca.current_curve(SimpleNamespace(_p1p2_fields=FIELDS))
+    cur = uc.read_curve(FIELDS)
     res = c2.advise(pts, house=HOUSE, target_c=21.5, heating_system="fan_coils", current=cur)
     res["points"] = [{"day": p["day"], "t_out": round(p["t_out"], 1), "lwt": round(p["lwt"], 1),
                       "room": "cool" if p["t_in"] < 21.0 else "warm" if p["t_in"] > 22.0 else "ok"} for p in pts]
@@ -136,17 +138,17 @@ def cards(two: dict[str, Any]) -> dict[str, Any]:
 
 def test_curve_tab_shows_advised_and_current(cards: dict[str, Any], two: dict[str, Any]) -> None:
     html = cards["adv_en"]["html"]["curve"]
-    assert 'data-c2="adv"' in html and 'data-c2="cur"' in html and 'data-c2-big="1"' in html
+    assert 'data-mmi="adv"' in html and 'data-mmi="unit"' in html and 'data-c2-big="1"' in html
     assert html.count("<rect") >= len(two["points"]) and 'data-room="cool"' in html and 'data-room="warm"' in html
     t = _text(html).replace("&#39;", "'")
     assert f"Advised curve: {two['low_lwt_c']}° at -10° outside, {two['high_lwt_c']}° at 15° outside" in t
-    assert "the unit has 35° / 25°" in t and "[1-00] -10° · [1-02]" in t and "extrapolated" in t
-    assert "Day: room too cool" in t and "Unit's curve now" in t
+    assert "the unit has 35° / 25°" in t and "[1-00]" in t and "outside your measured weather" in t
+    assert "Day: room too cool" in t and "In the unit now" in t
 
 
-@pytest.mark.parametrize(("lang", "words"), [("nl", ["Geadviseerde stooklijn:", "de unit staat op 35° / 25°", "geëxtrapoleerd"]),
-                                             ("fr", ["Loi d'eau conseillée", "35° / 25°", "extrapolé"]),
-                                             ("it", ["Curva consigliata:", "l'unità è a 35° / 25°", "estrapolato"])])
+@pytest.mark.parametrize(("lang", "words"), [("nl", ["Geadviseerde stooklijn:", "de unit staat op 35° / 25°", "buiten je gemeten weer"]),
+                                             ("fr", ["Loi d'eau conseillée", "35° / 25°", "hors de la météo mesurée"]),
+                                             ("it", ["Curva consigliata:", "l'unità è a 35° / 25°", "fuori dal clima misurato"])])
 def test_curve_tab_in_every_language(cards: dict[str, Any], lang: str, words: list[str]) -> None:
     t = _text(cards[f"adv_{lang}"]["html"]["curve"]).replace("&#39;", "'")
     for w in words:
@@ -156,7 +158,7 @@ def test_curve_tab_in_every_language(cards: dict[str, Any], lang: str, words: li
 def test_curve_tab_waits_and_hides(cards: dict[str, Any]) -> None:
     wait = cards["wait"]["html"]["curve"]
     assert "after 14 heating days in 3 outdoor bands (6 so far)" in _text(wait)
-    assert 'data-c2="adv"' not in wait and 'data-c2-big' not in wait
+    assert 'data-mmi="adv"' not in wait and 'data-c2-big' not in wait
     assert "data-c2" not in cards["none"]["html"]["curve"]
 
 
@@ -182,7 +184,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       el.hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang }, callWS: async () => ({}), callService: async () => {} };
       await new Promise((res) => setTimeout(res, 80));
       const q = (s) => el.shadowRoot.querySelector(s);
-      return { tab: q('.tab.on').dataset.tab, adv: !!q('[data-c2="adv"]'), cur: !!q('[data-c2="cur"]'), big: !!q('[data-c2-big]'),
+      return { tab: q('.tab.on').dataset.tab, adv: !!q('[data-mmi="adv"]'), cur: !!q('[data-mmi="unit"]'), big: !!q('[data-c2-big]'),
                width: el.shadowRoot.querySelector('ha-card').scrollWidth <= el.getBoundingClientRect().width + 1 };
     }, c);
     await p.screenshot({ path: D.shots + '/' + name + '.png', fullPage: true });

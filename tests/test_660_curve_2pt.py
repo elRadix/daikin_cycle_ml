@@ -27,30 +27,47 @@ def _rows() -> list[dict[str, Any]]:
 
 
 def test_prod1_replay_fan_coils() -> None:
-    """prod-1 ran an almost flat LWT (~30 °C): cool on cold days, warm on
-    mild days. The house and emitter fit gives -10 -> 38, +15 -> 26 (±1)."""
+    """prod-1 ran an almost flat LWT (~30 °C) that held the room from -2 to 12 °C.
+    #1572: the emitter law misses that water by 1.8 K (RMS) and asked 38 / 26;
+    the days lead instead: 28 at +15, and at -10 the coldest days' emission
+    (0.87 kW/K) with 11 K more to heat: 30.4 + 4.2 / 0.87 + 0.7 = 36."""
     pts = ca.points(_rows())
     assert len(pts) >= 30
     r = c2.advise(pts, house=HOUSE, target_c=21.9, heating_system="fan_coils")
-    assert r["reason_unknown"] is None and r["basis"] == "heat_model"
-    assert abs(r["low_lwt_c"] - 38) <= 1 and abs(r["high_lwt_c"] - 26) <= 1
+    assert r["reason_unknown"] is None and r["basis"] == "days"
+    assert r["fit"]["error_k"] == 1.8 and r["fit"]["days_error_k"] == 0.7
+    assert (r["low_lwt_c"], r["high_lwt_c"]) == (36, 28)
     assert r["confidence"]["low"] == "extrapolated"
     assert r["table"]["-10"] > r["table"]["0"] > r["table"]["10"] and r["delta_per_5k"] < 0
     assert sum(r["days_by_band"].values()) == len(pts)
 
 
+def _passive(n: float, k: float) -> list[dict[str, float]]:
+    """Days of a house whose emitters follow Q = k x (water - room)^n."""
+    out = []
+    for i in range(40):
+        t_out = -4.0 + i * 0.4
+        q = (HOUSE["ua_w_k"] * (21.5 - t_out) - HOUSE["gains_w"]) / 1000.0
+        out.append({"t_out": t_out, "t_in": 21.5, "dt": 4.0, "q_meas": q, "lwt": 21.5 + (q / k) ** (1 / n) + 2.0})
+    return out
+
+
 def test_radiators_flatter_than_fan_coils_on_the_same_data() -> None:
-    pts = ca.points(_rows())
-    fc = c2.advise(pts, house=HOUSE, target_c=21.9, heating_system="fan_coils")
-    rad = c2.advise(pts, house=HOUSE, target_c=21.9, heating_system="radiators")
-    assert rad["high_lwt_c"] > fc["high_lwt_c"] and rad["fit"]["n"] > fc["fit"]["n"]
+    """Emitters that do follow the law keep the law (#1572: it fits these days)."""
+    fc = c2.advise(_passive(1.0, 0.6), house=HOUSE, target_c=21.5, heating_system="fan_coils")
+    rad = c2.advise(_passive(1.3, 0.25), house=HOUSE, target_c=21.5, heating_system="radiators")
+    assert fc["basis"] == rad["basis"] == "heat_model"
+    assert fc["fit"]["n"] == 1.0 and rad["fit"]["n"] == 1.3
+    assert fc["fit"]["error_k"] == rad["fit"]["error_k"] == 0.0
 
 
 def test_measured_basis_gaps_and_current_curve() -> None:
     pts = ca.points(_rows())
     r = c2.advise(pts, house=None, target_c=21.9, heating_system="underfloor", tracking_gap_k=1.0,
                   trim_offset_k=0.5, current={"low_lwt_c": 39, "high_lwt_c": 28})
-    assert r["basis"] == "measured" and r["reason_unknown"] is None
+    assert r["basis"] == "days" and r["reason_unknown"] is None          # #1572: the law does not fit these days
+    no_house = c2.advise(_passive(1.1, 0.5), house=None, target_c=21.5, heating_system="underfloor")
+    assert no_house["basis"] == "measured"
     assert r["delta_at"] == {"low": r["low_lwt_c"] - 39, "high": r["high_lwt_c"] - 28}
     hot = c2.advise(pts, house=HOUSE, target_c=21.9, heating_system="fan_coils", lwt_range=(20.0, 30.0))
     assert hot["low_lwt_c"] == 30                              # the unit's maximum
@@ -97,7 +114,7 @@ async def test_sensor_and_diagnostics(hass: HomeAssistant) -> None:
     await conn.commit()
     c._heat_loss = HOUSE
     res = await ca.async_refresh(hass, c, now=load_now())
-    assert res["reason_unknown"] is None and res["basis"] == "heat_model"
+    assert res["reason_unknown"] is None and res["basis"] == "days"
     await c.async_refresh()
     await hass.async_block_till_done()
     st = next(s for s in hass.states.async_all("sensor") if s.entity_id.endswith("heating_curve_advice"))

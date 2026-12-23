@@ -3,8 +3,8 @@ finalised days (``daily_stats``) with ``engine/curve_2pt.py``. Advice only:
 nothing is written to the unit. Read by the ``heating_curve_advice``
 sensor (attribute ``curve_2pt``) and the diagnostics section ``curve_2pt``.
 
-With P1/P2 the unit's own curve (field settings [1-00]..[1-03]) is the
-``current`` curve. One notification per change of the advised points, at
+The unit's own curve (field settings [1-00]..[1-03], read by a P1/P2 bridge
+next to any data source, ``unit_curve.py``) is the ``current`` curve. One notification per change of the advised points, at
 most one a day (the last one sent is kept in ``model_state``).
 """
 from __future__ import annotations
@@ -25,6 +25,7 @@ from .curve_tracking import async_evidence
 from .engine import curve_2pt as c2
 from .ha_clock import ha_timezone
 from .storage import reports as rp
+from .unit_curve import IN_USE, async_unit_curve
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -53,21 +54,9 @@ TEXT = {
 }
 
 
-def current_curve(coordinator: Any) -> dict[str, float] | None:
-    """The unit's curve from the P1/P2 field settings, when all four are read."""
-    f = getattr(coordinator, "_p1p2_fields", None) or {}
-    vals: list[float] = []
-    for code in ("1-00", "1-02", "1-01", "1-03"):
-        v = (f.get(code) or {}).get("value")
-        if not isinstance(v, (int, float)) or isinstance(v, bool):
-            return None
-        vals.append(float(v))
-    return {"low_ambient_c": vals[0], "low_lwt_c": vals[1], "high_ambient_c": vals[2], "high_lwt_c": vals[3]}
-
-
 def message(res: Mapping[str, Any], lang: str) -> tuple[str, str]:
     title, body, now = TEXT.get(lang, TEXT["en"])
-    cur = res.get("current_curve") or {}
+    cur = (res.get("current_curve") or {}) if res.get("current_state", "active") in IN_USE else {}
     tail = now.format(clo=f"{cur['low_lwt_c']:g}", chi=f"{cur['high_lwt_c']:g}") if cur else ""
     return title, body.format(lo=res["low_lwt_c"], la=f"{res['low_ambient_c']:g}", hi=res["high_lwt_c"],
                               ha=f"{res['high_ambient_c']:g}", now=tail, d=res["days"])
@@ -130,15 +119,26 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, now: float | None
     house = hl if hl.get("published") and hl.get("ua_w_k") else None
     opts = getattr(coordinator, "options", None) or {}
     limit = hl.get("turnover_c")
-    cur = current_curve(coordinator)
+    unit = await async_unit_curve(hass, coordinator, last)
+    cur = unit.curve
+    # points that are not in use now (fixed water, or not read) are shown, not reckoned with;
+    # they only say at which outdoor temperatures the unit wants its two settings
+    used = cur if unit.state in IN_USE else None
     tgt = target_c(hass, coordinator)
     anchors = (cur["low_ambient_c"], cur["high_ambient_c"]) if cur and cur["low_ambient_c"] < cur["high_ambient_c"] else c2.ANCHORS
     evidence = await async_evidence(hass, coordinator, now)
-    res = c2.advise(pts, house=house, target_c=tgt, anchors=anchors,
-                    tracking_gap_k=evidence["tracking"]["gap_k"] or 0.0,
+    # #1572: the days hold water that was delivered; the advice is a setting
+    gap = c2.delivered_gap([p for p in pts if p["day"] > unit.since], used)
+    res = c2.advise(pts, house=house, target_c=tgt, anchors=anchors, lwt_range=unit.limits,
+                    tracking_gap_k=gap if gap is not None else evidence["tracking"]["gap_k"] or 0.0,
                     heating_system=str(opts.get(CONF_HEATING_SYSTEM) or "unknown"),
-                    limit_c=float(limit) if isinstance(limit, (int, float)) else None, current=cur)
+                    limit_c=float(limit) if isinstance(limit, (int, float)) else None, current=used)
     res["curve_evidence"] = evidence
+    if cur:
+        res.setdefault("current_curve", dict(cur))      # also shown while the advice still learns
+        res["current_source"], res["current_state"], res["current_since"] = unit.source, unit.state, unit.since
+    res["bridge_unconfirmed"] = unit.unconfirmed
+    res["delivered_gap_k"] = gap
     res["target_c"] = round(tgt, 1)
     res["points"] = [{"day": p["day"], "t_out": round(p["t_out"], 1), "t_in": round(p["t_in"], 1), "lwt": round(p["lwt"], 1),
                       "room": "cool" if p["t_in"] < tgt - ROOM_BAND_K else "warm" if p["t_in"] > tgt + ROOM_BAND_K else "ok"}

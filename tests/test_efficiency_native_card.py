@@ -28,7 +28,7 @@ PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-live-window.js", "dcm-efficie
          "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
          "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js",
          "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js", "dcm-efficiency-dyntext.js",
-         "dcm-efficiency-bpsync.js", "dcm-efficiency-safety.js", "dcm-efficiency-recovery.js"]
+         "dcm-efficiency-bpsync.js", "dcm-efficiency-safety.js", "dcm-efficiency-recovery.js", "dcm-efficiency-curve.js"]
 MAIN = "daikin-efficiency-card.js"
 # main file first, parts in reverse: the element waits for every part
 ORDER = [MAIN] + PARTS[::-1]
@@ -485,8 +485,10 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     q('[data-act="help"]').click(); out.helpOpen = !!q('.hb');
     q('[data-act="help"]').click(); out.helpClosed = !q('.hb');
     q('[data-tab="curve"]').click(); out.curve = tab();
-    /* #491: the live dot's pop-up is open; tapping another dot opens its own */
-    const livePop = !!q('.pop[data-key="now"]');
+    /* #491, #1572: no pop-up until a dot is tapped; tapping another dot opens its own */
+    const tap = (n) => n.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    const shut = !q('.pop'); tap(q('.pt[data-key="now"]'));
+    const livePop = shut && !!q('.pop[data-key="now"]');
     q('.pt').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     out.detail = livePop && !!q('.pop') && !q('.pop[data-key="now"]');
     for (const t of ['today', 'eff', 'advice']) { q(`[data-tab="${t}"]`).click(); out[t] = R().querySelectorAll('.vd').length; }
