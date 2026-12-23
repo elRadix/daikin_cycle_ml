@@ -226,16 +226,23 @@ def test_a_command_that_ended_without_an_answer_is_not_called_confirmed(monkeypa
         state="confirmed", by="p1p2", seconds=2)
 
 
-async def test_a_control_that_cannot_be_described_is_left_out(hass, monkeypatch):
+async def test_a_control_refused_at_the_last_check_is_left_out(hass, monkeypatch):
+    """What looked usable in the preview can still be refused right before saving."""
     s = bridge_only(hass)
-    real = native_pairing._snapshot
+    choose, check, picked = native_autoconnect._only, native_pairing._check_owner, []
 
-    def snapshot(hass, entry, pick, **kw):
-        if pick["operation"] == "space_heating":
-            raise ValueError("feedback_unavailable")
-        return real(hass, entry, pick, **kw)
+    def only(hass, entry, route, known):
+        pick = choose(hass, entry, route, known)
+        picked.append(route)
+        return pick
 
-    monkeypatch.setattr(native_pairing, "_snapshot", snapshot)
+    def owner(*args):
+        if picked[-1:] == ["p1p2-space_heating"] and args[2]["operation"] == "space_heating":
+            raise native_pairing.Blocked("another_installation_uses_route")
+        return check(*args)
+
+    monkeypatch.setattr(native_autoconnect, "_only", only)
+    monkeypatch.setattr(native_pairing, "_check_owner", owner)
     assert await native_autoconnect.connect(runtime(hass, s))
     links = await saved(hass, s.entry)
     assert "p1p2-space_heating" not in links and "p1p2-hot_water_boost" in links
