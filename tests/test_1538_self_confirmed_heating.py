@@ -180,7 +180,7 @@ async def test_heating_returns_when_the_unit_is_silent(hass, unit):
     assert await s.scan("off", "off") == "holding"
     hass.states.async_set(s.bit, "unavailable")
     assert await s.scan(tick=600) != "holding" and len(s.calls) == 1
-    s.runtime.supervised = time.time() - check.LOST_S - 1
+    s.runtime.supervised[ROOM] = time.time() - check.LOST_S - 1
     await s.scan()
     assert [c.data["hvac_mode"] for c in s.calls] == ["off", "heat"]
     note = f"dcm_native_{s.entry.entry_id}_heating_restored"
@@ -188,7 +188,7 @@ async def test_heating_returns_when_the_unit_is_silent(hass, unit):
     assert note in notes(hass)
     s.auto.update(room_c=19)
     # Already on: no second command. The first report of the unit closes the change.
-    s.runtime.supervised = 0
+    s.runtime.supervised[ROOM] = 0
     await s.scan("heat")
     assert len(s.calls) == 2
     outcome = [await s.scan("heat", "on") for _ in range(2)]
@@ -198,21 +198,21 @@ async def test_heating_returns_when_the_unit_is_silent(hass, unit):
 
 async def test_the_failsafe_leaves_everything_else_alone(hass, tmp_path):
     s = await held(hass, tmp_path)
-    runtime = NS(hass=hass, journal=s.journal, entry=NS(entry_id="one"), supervised=time.time())
+    runtime = NS(hass=hass, journal=s.journal, entry=NS(entry_id="one"), supervised={ROOM: time.time()})
     calls = async_mock_service(hass, "climate", "set_hvac_mode")
     assert not await check.rescue(runtime, "holding")
-    runtime.supervised = time.time() - 60
+    runtime.supervised[ROOM] = time.time() - 60
     assert not await check.rescue(runtime, "lost")
-    runtime.supervised = 0
+    runtime.supervised[ROOM] = 0
     assert not await check.rescue(runtime, "lost")          # the function is not in native ownership here
-    assert runtime.supervised > 0 and not calls
+    assert runtime.supervised[ROOM] > 0 and not calls
 
 
 async def test_the_failsafe_tries_again_after_a_failure(hass, monkeypatch):
     change = dict(entity="climate.x", before="heat", after="off", operation="climate.set_hvac_mode", attribute="hvac_mode")
     state = State("b", phase="standalone", changes=[change], count=1, last=SLOW)
-    runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised=0)
-    monkeypatch.setattr(check, "_held", lambda _: ("raw", state))
+    runtime = NS(hass=hass, journal=None, entry=NS(entry_id="one"), supervised={ROOM: 0})
+    monkeypatch.setattr(check, "_held", lambda *_: ("raw", state))
     monkeypatch.setattr(check, "_returning", lambda *_: None)
     assert not await check.rescue(runtime, "lost")          # the controller is not there
     hass.states.async_set("climate.x", "off")
@@ -220,9 +220,9 @@ async def test_the_failsafe_tries_again_after_a_failure(hass, monkeypatch):
     async def refuse(_):
         raise HomeAssistantError("offline")
     hass.services.async_register("climate", "set_hvac_mode", refuse)
-    assert not await check.rescue(runtime, "lost") and runtime.supervised == 0
+    assert not await check.rescue(runtime, "lost") and runtime.supervised[ROOM] == 0
     calls = async_mock_service(hass, "climate", "set_hvac_mode")
-    assert await check.rescue(runtime, "lost") and len(calls) == 1 and runtime.supervised > 0
+    assert await check.rescue(runtime, "lost") and len(calls) == 1 and runtime.supervised[ROOM] > 0
 
 
 def test_nothing_stored(tmp_path):

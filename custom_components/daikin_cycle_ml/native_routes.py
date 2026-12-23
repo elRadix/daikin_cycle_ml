@@ -446,10 +446,11 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
             # exact verified delta channel is equivalent to K; never accept an
             # arbitrary absolute-temperature sensor or alternate unit.
             delta_alias = False
-            if offset and route.backend == "p1p2" and unit == "°C":
-                from .native_p1p2 import celsius_delta
+            if offset and route.backend in ("p1p2", "onecta") and unit == "°C":
+                from .native_p1p2 import celsius_delta, is_deviation
 
-                delta_alias = celsius_delta(hass, target, sensor)
+                delta_alias = (celsius_delta(hass, target, sensor) if route.backend == "p1p2" else
+                               route.reviewed and is_deviation(hass, er.async_get(hass).async_get(sensor)))
             require((unit == ("K" if offset else "°C") or delta_alias)
                     and finite(value) and value == float(actual), "feedback_disagrees")
         else:
