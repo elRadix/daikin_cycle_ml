@@ -7,6 +7,10 @@
   const P = scope.DaikinEfficiencyCardParts = scope.DaikinEfficiencyCardParts || {};
   const presets = Object.freeze({ "30m": 1800, "1h": 3600, "3h": 10800, "6h": 21600, "12h": 43200, "24h": 86400 });
   const maxSampleGap = 300;
+  /* #1590: a restart of Home Assistant leaves minutes without a reading. The
+     drawing goes on to the next one; a longer silence stays open. */
+  const maxBridge = 1800;
+  const measured = ["kw", "lwt", "ret", "sp", "rps", "power", "flow", "dt", "out", "liquid"];
   const roles = Object.freeze(["compressor_running", "defrost_active", "dhw_active", "buh_active"]);
   const eventRoles = Object.freeze(["defrost_active", "dhw_active", "buh_active"]);
   const valid = value => typeof value === "number" && Number.isFinite(value);
@@ -91,21 +95,25 @@
      has no later record (#1564). */
   function intervals(changes, latest, now) {
     const out = [];
-    let prior = null, start = null, startKnown = false, observed = null;
+    let prior = null, start = null, startKnown = false, observed = null, lost = null;
+    const close = (to, endKnown) => { out.push({ from: start, to, startKnown, endKnown }); start = lost = null; };
     for (const { t, on } of orderedChanges(changes, latest)) {
+      if (start !== null && lost !== null && t - lost > maxBridge) close(lost, false);
       if (on === true) {
+        lost = null;
         if (start === null) {
           start = t;
           startKnown = prior === false;
         }
         observed = t;
       } else if (start !== null) {
-        out.push({ from: start, to: t, startKnown, endKnown: on === false });
-        start = null;
+        if (on === null) lost ??= t;                       // the same run when it is on again soon
+        else close(lost ?? t, lost === null);
       }
       prior = on;
     }
     // Without a live reading nothing is known after the last ON observation.
+    if (start !== null && lost !== null) close(lost, false);
     if (start !== null) out.push({ from: start, to: valid(now) ? Math.max(observed, Math.min(now, latest)) : observed, startKnown, endKnown: false });
     return out;
   }
@@ -151,9 +159,14 @@
     return result;
   }
 
+  /* The samples to draw: without those in which nothing at all was measured
+     (unavailable, or unknown right after a restart). A single value that is
+     missing next to others stays a gap. */
+  const drawn = samples => (samples || []).filter(s => measured.some(k => valid(s?.[k])));
+
   /* The drawn line only: short averages (up to 5 minutes) without the steps
      of the sensor. Numbers, minimum, maximum and the picked point stay as
-     measured. Runs keep their first and last sample; gaps stay open. */
+     measured. Runs keep their first and last sample. */
   function smooth(run, get, span) {
     const bin = Math.min(300, span / 90);
     if (run.length < 3) return run.map(p => [p.t, get(p)]);
@@ -185,5 +198,5 @@
     return d;
   }
 
-  P.liveWindow = Object.freeze({ presets, maxSampleGap, isSelectable, bounds, window: makeWindow, selectRange, goLive, shift, jump, events, slice, segments, smooth, curve });
+  P.liveWindow = Object.freeze({ presets, maxSampleGap, maxBridge, drawn, isSelectable, bounds, window: makeWindow, selectRange, goLive, shift, jump, events, slice, segments, smooth, curve });
 })();
