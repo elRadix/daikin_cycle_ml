@@ -255,13 +255,16 @@ def learn(history: History, today: Day, replay: Replay | None = None) -> dict[st
     # use would count as missed. Nor do scores of the forecast it replaced.
     recent = zip(reversed(scores), reversed(new), strict=False)
     errors = sorted(max(0.0, s[3]) for d, s in recent if s[0] and (today - d).days <= 30)
+    # Below 10 days the 90th percentile is the worst day. One exceptional
+    # day may not set the reserve alone: leave it out until there are enough (#1533).
+    rank = min(math.ceil(0.9 * len(errors)) - 1, len(errors) - 2)
     return dict(
         days=days,
         date=today.isoformat(),
         adaptive=use,
         changed=changed,
         week=week,
-        reserve_kwh=max(comfort.BUFFER_KWH, errors[math.ceil(0.9 * len(errors)) - 1])
+        reserve_kwh=max(comfort.BUFFER_KWH, errors[rank])
         if use and len(errors) >= 7
         else comfort.BUFFER_KWH,
         seven=metrics([v for d, v in scores.items() if (today - d).days <= 7]),

@@ -97,6 +97,32 @@ def _schedule(now: float, tz: dt.tzinfo, schedule: Mapping[str, Any]) -> float |
     return min(found, default=None)
 
 
+def _routine(model: Mapping[str, Any], similar: Mapping[str, Any] | None) -> dict[int, float] | None:
+    """Recurring draws of this weekday: half-hour slot and full event energy.
+
+    #1548: with one or two observed days, add the routine of similar days and
+    keep the larger draw. Every draw seen on half of those few days counts, so
+    this asks for more hot water rather than less."""
+    parts = [model]
+    if (_num(model.get("days")) or 0) < MIN_PATTERN_DAYS:
+        if not model.get("days") or not similar or (_num(similar.get("days")) or 0) < MIN_PATTERN_DAYS:
+            return None
+        parts.append(similar)
+    out: dict[int, float] = {}
+    for part in parts:
+        if not part.get("slots"):
+            return None
+        for row in part["slots"]:
+            slot, amount, probability = _num(row.get("slot")), _num(row.get("kwh_draw")), _num(row.get("p"))
+            if slot is None or amount is None or amount <= 0 or probability is None:
+                return None
+            # Use full event energy for recurring draws, not probability-
+            # weighted showers. Rare draws are covered by the separate margin.
+            if probability >= ROUTINE_PROBABILITY:
+                out[int(slot)] = max(amount, out.get(int(slot), 0.0))
+    return out
+
+
 def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any]) -> tuple[list[tuple[float, float]], int] | None:
     out = []
     quiet_days = 0
@@ -109,17 +135,10 @@ def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any]) ->
         if quiet and not model:
             quiet_days += 1
             continue
-        if not learned.get("ready") or (_num(model.get("days")) or 0) < MIN_PATTERN_DAYS or not model.get("slots"):
+        routine = _routine(model, (learned.get("similar") or {}).get("weekend" if day.weekday() >= 5 else "workday"))
+        if not learned.get("ready") or routine is None:
             return None
-        for row in model["slots"]:
-            slot, amount = _num(row.get("slot")), _num(row.get("kwh_draw"))
-            probability = _num(row.get("p"))
-            if slot is None or amount is None or amount <= 0 or probability is None:
-                return None
-            # Use full event energy for recurring draws, not probability-
-            # weighted showers. Rare draws are covered by the separate margin.
-            if probability < ROUTINE_PROBABILITY:
-                continue
+        for slot, amount in routine.items():
             ts = _civil(day, int(slot) * profile.SLOT_S, tz)
             # Ignore fully elapsed slots; an ongoing slot may still draw.
             if ts is not None and ts + profile.SLOT_S > now and ts < end:
