@@ -6,10 +6,12 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
+from .engine import native_action_facts as action_facts
 from .engine.native_action_words import CONTROLLERS, WORDS
 from .engine.native_notification_format import feature_name
-from .native_profiles import HOT, MILD, ROOM, SCHEDULE
+from .native_profiles import HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
 
 if TYPE_CHECKING:
     from .native_notification_center import Entry
@@ -18,20 +20,48 @@ STOPS = (ROOM, MILD, SCHEDULE)
 _SWITCH = {"on": True, "off": False, "heat": True, "auto": True}
 
 
-def actions(changes: Mapping[str, Any], feedback: Mapping[str, Any], backends: Mapping[str, str]) -> dict[str, Any]:
+def actions(changes: Mapping[str, Any], feedback: Mapping[str, Any], backends: Mapping[str, str],
+            auto: Mapping[str, Any] | None = None, coordinator: Any = None) -> dict[str, Any]:
     """What each function sent to the heat pump. The entity itself stays private."""
     result = {}
     for name, change in changes.items():
         step = change["steps"][0]
         said = feedback.get(name) or {}
         done = said.get("state") == "confirmed"
+        code = _code(name, step["wanted"], step["before"], change["returning"])
+        old, new = (step["wanted"], step["before"]) if change["returning"] else (step["before"], step["wanted"])
         result[name] = {
-            "action": _code(name, step["wanted"], step["before"], change["returning"]),
+            "action": code, "facts": _facts(name, code, auto or {}, coordinator, old, new),
             "sent": change["sent"], "returning": change["returning"],
             "confirmed_at": change["confirmed_at"] if done else None,
             "via": backends.get(name), "by": said.get("by") or None, "seconds": said.get("seconds") if done else None,
         }
     return result
+
+
+def _facts(name: str, code: str, auto: Mapping[str, Any], coordinator: Any, old: Any, new: Any) -> dict[str, Any]:
+    plan = ((getattr(coordinator, "dhw_schedule", None) or {}).get("move_plan") or {}).get("boost")
+    comfort = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
+    slot = ((auto.get("solar_boost") or {}).get("boost") if name == SUN else (auto.get("price_shift") or {}).get("window")) or {}
+    window = " – ".join(dt_util.as_local(dt_util.utc_from_timestamp(slot[key])).strftime("%H:%M")
+                        for key in ("start", "end")) if name in (SUN, PRICE) and slot else None
+    return action_facts.collect(name, code, auto, before=old, after=new, tank_c=comfort.get("tank_c"), move=plan, window=window)
+
+
+def held_minutes(log: list[dict[str, Any]], feature: str, now: float) -> float | None:
+    """How long the change was in force: from its confirmation in the logbook until now."""
+    row = next((row for row in reversed(log) if row.get("feature") == feature and row.get("command") == "confirmed"), None)
+    if row is None or row.get("status") != "confirmed" or not 0 <= now - row["ts"] <= 14 * 86400:
+        return None
+    return float((now - row["ts"]) / 60)
+
+
+def with_duration(entry: Entry, log: list[dict[str, Any]], now: float) -> dict[str, Any]:
+    """The facts of a return also say how long the change lasted. Heating off is named as such."""
+    minutes = held_minutes(log, entry.feature or "", now)
+    if minutes is None or not entry.facts or "off_min" in entry.facts or "held_min" in entry.facts:
+        return entry.facts
+    return {**entry.facts, "off_min" if entry.action == "heating_on" else "held_min": round(minutes, 1)}
 
 
 def _code(name: str, wanted: Any, before: Any, returning: bool) -> str:
@@ -49,7 +79,7 @@ def _code(name: str, wanted: Any, before: Any, returning: bool) -> str:
 
 def details(action: Mapping[str, Any] | None) -> dict[str, Any]:
     """The part of an action that a logbook line shows."""
-    return {key: action[key] for key in ("action", "via", "by", "seconds") if action[key] is not None} if action else {}
+    return {key: action[key] for key in ("action", "via", "by", "seconds", "facts") if action[key] not in (None, {})} if action else {}
 
 
 def missed(raw: str, action: Mapping[str, Any] | None, feature: str, log: list[dict[str, Any]]) -> float | None:

@@ -492,7 +492,8 @@ class NativeRuntime:
             status["function_backends"] = profiles.display_backends(
                 rows, self.function_reviews, self.live.routes, self.anchor)
             self.notifications.actions = native_action_log.actions(
-                changes, status["function_feedback"], status["function_backends"])
+                changes, status["function_feedback"], status["function_backends"], cycle.attributes["automation"], self.tracker.coordinator)
+            self.notifications.auto = cycle.attributes["automation"]
             if self.trim_backend and rows[FEATURE]["effective"] == "advise":     # the route Comfort Trim would use
                 status["function_backends"].setdefault(FEATURE, self.trim_backend)
             status["unsuitable_functions"] = {k: v["unsuitable"] for k, v in rows.items() if v.get("unsuitable")}

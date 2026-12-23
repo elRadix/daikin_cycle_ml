@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from datetime import datetime, tzinfo
+from typing import Any
 
+from .native_action_facts import lines as fact_lines
 from .native_action_words import lines as action_lines
 
 TITLE_PREFIX = "Daikin Cycle ML — "
@@ -232,6 +235,7 @@ def render_notification(
     via: str | None = None,
     by: str | None = None,
     seconds: float | None = None,
+    facts: Mapping[str, Any] | None = None,
 ) -> tuple[str, str]:
     """Return a literal title and body; transports must escape their own parse modes.
 
@@ -263,6 +267,7 @@ def render_notification(
     add("source", sources.get(source or ""))
     add("reason", (reasons | _EXTRA[language]).get(_REASON_ALIASES.get(reason or "", reason or "")))
     details = len(line)
+    line += fact_lines(language, facts or {})
     add("before", _reading(current, unit, language, labels))
     add("proposal", _reading(proposed, unit, language, labels))
     if status in {"confirmed", "return_confirmed"}:

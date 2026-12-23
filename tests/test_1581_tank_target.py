@@ -14,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from custom_components.daikin_cycle_ml import native_pairing as np
+from custom_components.daikin_cycle_ml import sensor
 from custom_components.daikin_cycle_ml import native_self_check as check
 from custom_components.daikin_cycle_ml import native_tank_curve as tc
 from custom_components.daikin_cycle_ml.native_profiles import HOT
@@ -88,6 +89,12 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     auto = dict(cycle.attributes["automation"], room_c=20, outdoor_c=8, running=True, run_min=90, defrost=False,
                 curve_learning=False, safe_to_adjust=True)
     s = NS(entry=entry, runtime=runtime, esp=esp, coordinator=coordinator, boost=boost, want=True, tank=48., hygiene="ok")
+
+    # The integration also publishes this sensor by itself: let it say the same as the test.
+    real = sensor.automation_attrs
+    monkeypatch.setattr(sensor, "automation_attrs", lambda snap, coord: {
+        **real(snap, coord), "controls": {V2: {"dhw_target": esp.number}},
+        "automation": dict(auto, dhw_boost={"want": s.want, "boost": boost if s.want else None})})
 
     async def scan(tick=2, poll=True):
         freezer.tick(tick)

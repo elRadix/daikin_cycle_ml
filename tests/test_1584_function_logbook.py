@@ -129,6 +129,7 @@ def test_the_message_says_what_happened(language):
                                   action="heating_off", via="onecta", by="espaltherma", seconds=60.4)
     assert text["heating_off"] in body and "Onecta" in body and "ESPAltherma" in body and "60 s" in body
     assert words.lines(language, "schedule_moved", None, "onecta", None)[-1] == f"{text['by']}: Onecta"
+    assert words.lines(language, "schedule_moved", None, None, None) == [f"{text['action']}: {text['schedule_moved']}"]
     assert words.lines(language, "arbitrary", "onecta", None, None) == []
 
 

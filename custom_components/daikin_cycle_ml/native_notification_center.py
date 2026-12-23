@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from .blueprint_support import _quiet_now
 from . import native_action_log as action_log
+from .engine import native_action_facts as action_facts
 from .engine.alert_texts import resolve_language
 from .engine.native_notification_format import render_notification
 from .native_notification_channels import (
@@ -139,6 +140,7 @@ class Entry:
     via: str | None = None
     by: str | None = None
     seconds: float | None = None
+    facts: dict[str, Any] = field(default_factory=dict)      # measurements of this function
     channels: dict[str, str] = field(default_factory=dict)
     audit: str = field(default_factory=lambda: uuid4().hex)
 
@@ -148,7 +150,7 @@ class Entry:
             "reason": self.reason, "command": self.command, "source": self.source,
             "stage": self.stage, "start": self.start, "end": self.end, "prior_start": self.prior_start,
             "deadline": self.deadline, "action": self.action, "via": self.via, "by": self.by,
-            "seconds": self.seconds, "channels": dict(self.channels),
+            "seconds": self.seconds, "facts": self.facts or None, "channels": dict(self.channels),
         }.items() if value is not None}
 
 
@@ -189,6 +191,7 @@ class NotificationCenter:
         self.trim_state: tuple[str, str] | None = None
         self.hot_water_schedule: tuple[float, ...] = ()
         self.actions: dict[str, Any] = {}           # what each function sent, from the last scan
+        self.auto: dict[str, Any] = {}              # room, weather and plans of the last scan
         self.running: dict[str, Entry] = {}         # one line per change, from sent to confirmed
         self.withheld: dict[str, str] = {}
 
@@ -260,7 +263,7 @@ class NotificationCenter:
             source={"proposal": "recommendation", "daikin": "equipment_schedule", "approved": "approved_action"}.get(notice.source or ""),
             emoji=opts.get("notify_emoji_enabled", True) is not False,
             command_sent=False if notice.command == "not_sent" else None,
-            action=notice.action, via=notice.via, by=notice.by, seconds=notice.seconds,
+            action=notice.action, via=notice.via, by=notice.by, seconds=notice.seconds, facts=notice.facts,
         )
 
     async def send(self, notice: Entry, key: str, replace_card: bool) -> None:
@@ -359,6 +362,10 @@ class NotificationCenter:
                             if line.startswith(("Reason:", "Reden:", "Raison:", "Motivo:", "Grund:"))), "")
         return f"{title}\n{reason_line}" if reason_line else title
 
+    def _trim_facts(self, trim: dict[str, Any]) -> dict[str, Any]:
+        return action_facts.collect(action_facts.TRIM, "setting_changed", self.auto,
+                                    before=trim.get("baseline"), after=trim.get("requested"))
+
     def observe(self, status: dict[str, Any], day: dict[str, Any], now: float) -> None:
         intents = {intent.ticket: intent for intent in self.runtime.live.notification_intents()}
         outcomes = {intent.ticket: intent for intent in self.runtime.live.notification_outcomes()}
@@ -406,7 +413,8 @@ class NotificationCenter:
                                     command="not_sent", proposed=_reading(trim.get("requested")),
                                     current=_reading(trim.get("baseline")), unit=trim.get("unit")))
                 elif trim_state == "verified":
-                    self.emit(Entry(trim_mode, "confirmed", now, feature="damped_lwt_comfort_trim", command="confirmed"))
+                    self.emit(Entry(trim_mode, "confirmed", now, feature="damped_lwt_comfort_trim", command="confirmed",
+                                    facts=self._trim_facts(trim)))
                 elif phase == "recovery_required":
                     self.emit(Entry(trim_mode, "return_failed", now, feature="damped_lwt_comfort_trim",
                                     reason="recovery_required", command="uncertain"))
@@ -449,7 +457,10 @@ class NotificationCenter:
             entry = replace(
                 self.running.pop(feature) if feature in self.running else Entry("", "", now, feature=feature),
                 mode="off" if raw == "stopped" else (mode if mode in {"ask", "act"} else "act"), status=result,
-                ts=now, command=command, reason=raw if command == "uncertain" else None, **action_log.details(action))
+                ts=now, command=command, **{**action_log.details(action), **({"facts": sent.facts} if sent and sent.facts else {})})
+            if result in {"return_pending", "return_confirmed"}:
+                entry = replace(entry, facts=action_log.with_duration(entry, self.log, now))
+            entry = replace(entry, reason=raw if command == "uncertain" else action_facts.reason(feature, entry.action, entry.facts))
             if command == "confirmed" and entry.action and entry.seconds is None and sent is not None:
                 entry = replace(entry, seconds=now - sent.ts)       # the answer to a return leaves no record behind
             if command == "sent":

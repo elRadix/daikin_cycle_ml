@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from homeassistant.core import HomeAssistant
+from custom_components.daikin_cycle_ml.engine.native_action_facts import FACTS, _WORDS, LABELS as FACT_LABELS
 from tests import test_652_planner_card as card
 from tests.test_672_planner_settings_tab import _base
 from tests.test_native_cards_responsive import _playwright
@@ -78,8 +79,10 @@ async def test_messages_logbook_and_provisional_draws(hass: HomeAssistant, monke
     ids = {row["translation_key"]: eid for eid, row in base["entities"].items()}
     row = {"mode": "act", "feature": "room_temp_climate_start_stop", "command": "confirmed", "via": "onecta", "by": "espaltherma"}
     base["states"][ids["control"]]["attributes"]["notification_log"] = [
-        {**row, "ts": T, "status": "confirmed", "action": "heating_off", "seconds": 60, "channels": {"notify": "sent"}},
-        {**row, "ts": T - 60, "status": "return_confirmed", "action": "heating_on", "seconds": 45},
+        {**row, "ts": T, "status": "confirmed", "action": "heating_off", "seconds": 60, "reason": "room_warm",
+         "facts": {"room_c": 21.9, "room_target_c": 21.5, "outdoor_c": 9.4, "ran_min": 128}, "channels": {"notify": "sent"}},
+        {**row, "ts": T - 60, "status": "return_confirmed", "action": "heating_on", "seconds": 45, "reason": "room_cold",
+         "facts": {"room_c": 20.7, "room_target_c": 21.5, "outdoor_c": 9.9, "off_min": 46.1, "private": 1, "usual": 3}},
         {"ts": T - 90, "mode": "act", "feature": "smart_hot_water", "status": "blocked", "reason": "readiness_required", "command": "not_sent"},
         *({**row, "ts": T - 100 - i, "status": "sent", "command": "sent", "action": "future-private-action"} for i in range(5))]
     clock = card._clock(base)
@@ -108,4 +111,16 @@ async def test_messages_logbook_and_provisional_draws(hass: HomeAssistant, monke
         assert "notify.phone_bot" in got["sent"] and got["sent"] != got["failed"] != got["unsaved"]
         assert off in got["log"] and by in got["log"] and "Onecta" in got["log"] and every in got["log"]
         assert (got["rows"], got["hidden"]) == (8, 2) and "future-private" not in got["log"]
+        words = FACT_LABELS[lang]
+        decimal = "." if lang == "en" else ","
+        assert f"{words['room_c']}\n21{decimal}9 °C" in got["log"] and f"{words['ran_min']}\n2 h 08 min" in got["log"], got["log"]
+        assert f"{words['off_min']}\n46 min" in got["log"] and words["usual"] not in got["log"]
         assert provisional in got["water"], (lang, got["water"])
+
+
+def test_the_card_and_the_message_use_the_same_facts() -> None:
+    source = (card.FRONT / "dcm-planner-views.js").read_text(encoding="utf-8")
+    table = source.split("const FACTS = ", 1)[1].split(";\n", 1)[0]
+    assert json.loads(table) == {key: list(row) for key, row in FACTS.items()}
+    for lang, words in _WORDS.items():
+        assert f'{lang}: {json.dumps(words, ensure_ascii=False)}.split("|")' in source
