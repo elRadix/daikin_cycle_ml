@@ -51,6 +51,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Daily summary card: the details of today's alerts follow the language of the card, like the titles. Details of alerts from before this update stay as they were written (#1579).
 - A command that was noted but never sent, because a sensor changed at that moment, no longer keeps a function waiting for an answer (#1581).
 - A device lookup that Home Assistant 2027.8 no longer accepts is replaced, so P1/P2 bridges keep working and the warning in the log is gone (#1578).
 - **Find the best time** for extra hot water gives a plan when the tank is full: the first reheat that helps, after the expected use. If a reheat adds nothing, the card says so (#1576).
