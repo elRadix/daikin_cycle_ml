@@ -1,5 +1,7 @@
 # Performance — native card
 
+Polish follows the Home Assistant language automatically. Set `language: pl` to select it explicitly.
+
 A native card of **Daikin Cycle ML**:
 `type: custom:daikin-performance-card`. A car-style cluster that shows how
 hard your heat pump works **against what its own model can deliver** at
@@ -42,7 +44,7 @@ Or in YAML:
 |---|---|---|
 | `primary_load` | `compressor` | The big dial: `compressor`, `thermal` or `electrical` |
 | `title` | Performance | Card title |
-| `language` | Home Assistant | `en`, `nl`, `fr`, `it` or `de` |
+| `language` | Home Assistant | `en`, `nl`, `fr`, `it`, `de` or `pl` |
 | `device_id` | first heat pump | When you have several |
 
 The limits are not card options: they belong to the integration, so every

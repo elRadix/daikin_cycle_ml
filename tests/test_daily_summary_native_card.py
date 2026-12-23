@@ -13,13 +13,13 @@ import re
 import shutil
 import subprocess
 import time
-import unicodedata
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.util import slugify
 
 from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
 from custom_components.daikin_cycle_ml.engine.defrost_limit import compute
@@ -102,9 +102,10 @@ def _states_436() -> dict:
 
 @pytest.fixture(scope="module")
 def out() -> dict:
-    cases = {lang: _fixture(lang) for lang in ("en", "nl", "fr", "it", "de")}
+    cases = {lang: _fixture(lang) for lang in ("en", "nl", "fr", "it", "de", "pl")}
     cases["nl_no_registry"] = _without_registry(_fixture("nl"))
     cases["fr_no_registry"] = _without_registry(_fixture("fr"))
+    cases["pl_no_registry"] = _without_registry(_fixture("pl"))
     cases["de_no_registry"] = _without_registry(_fixture("de"))
     cases["it_no_registry"] = _without_registry(_fixture("it"))
     cases["i436"] = _states_436()
@@ -147,21 +148,18 @@ def out() -> dict:
 
 
 def test_suffix_table_matches_translations(out):
-    def slug(s: str) -> str:
-        s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
-        return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
     tr = {
         lang: json.loads((COMP / f"translations/{lang}.json").read_text(encoding="utf-8"))
-        for lang in ("en", "nl", "fr", "it", "de")
+        for lang in ("en", "nl", "fr", "it", "de", "pl")
     }
     for role, names in out["suffix"].items():
-        expected = [slug(tr[lang]["entity"]["sensor"][role]["name"]) for lang in ("en", "nl", "fr", "it", "de")]
+        expected = [slugify(tr[lang]["entity"]["sensor"][role]["name"]) for lang in ("en", "nl", "fr", "it", "de", "pl")]
         assert names == expected, role
 
 
 def test_texts_complete_in_every_language(out):
     en = out["i18n"]["en"]
-    for lang in ("nl", "fr", "it", "de"):
+    for lang in ("nl", "fr", "it", "de", "pl"):
         assert set(out["i18n"][lang]) == set(en), lang
         assert all(out["i18n"][lang].values()), lang
 
@@ -172,7 +170,7 @@ def test_registered_element_editor_and_picker(out):
     assert out["picker"][0]["preview"] is True
 
 
-@pytest.mark.parametrize("case", ["en", "nl", "fr", "it", "de", "nl_no_registry", "fr_no_registry", "it_no_registry", "de_no_registry"])
+@pytest.mark.parametrize("case", ["en", "nl", "fr", "it", "de", "pl", "nl_no_registry", "fr_no_registry", "it_no_registry", "de_no_registry", "pl_no_registry"])
 def test_entities_found_in_every_language(out, case):
     r = out["cases"][case]
     assert r["ok"] is True
@@ -181,7 +179,7 @@ def test_entities_found_in_every_language(out, case):
 
 
 def test_language_follows_ha_and_override(out):
-    assert [out["cases"][x]["lang"] for x in ("en", "nl", "fr", "it", "de")] == ["en", "nl", "fr", "it", "de"]
+    assert [out["cases"][x]["lang"] for x in ("en", "nl", "fr", "it", "de", "pl")] == ["en", "nl", "fr", "it", "de", "pl"]
     assert out["cases"]["lang_override"]["lang"] == "fr"
     assert "Aujourd'hui" in _text(out["cases"]["lang_override"]["html"]["today"]).replace("&#39;", "'")
 
@@ -200,6 +198,7 @@ def test_device_filter_and_not_found(out):
         ("nl", ["Vandaag", "Overzicht", "In bedrijf", "Verwarming", "Meldingen vandaag", "Alles tonen (8)"]),
         ("fr", ["Aujourd'hui", "Synthèse", "En marche", "Chauffage", "Alertes du jour", "Tout afficher (8)"]),
         ("de", ["Heute", "Übersicht", "In Betrieb", "Heizen", "Warnungen heute", "Alle anzeigen (8)", "Ungewöhnliches Verhalten"]),
+        ("pl", ["Dzisiaj", "Przegląd", "Ogrzewanie", "Dzisiejsze alerty"]),
         ("it", ["Oggi", "Panoramica", "In funzione", "Riscaldamento", "Avvisi di oggi", "Mostra tutto (8)"]),
     ],
 )
@@ -211,7 +210,7 @@ def test_today_tab_localized(out, lang, words):
     assert out["cases"][lang]["html"]["today"].count('class="alert"') == 3
 
 
-@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "de"])
+@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "de", "pl"])
 def test_every_tab_renders_without_gaps(out, lang):
     for tab, html in out["cases"][lang]["html"].items():
         assert "undefined" not in html and "NaN" not in html, (lang, tab)

@@ -2,7 +2,7 @@
 
 Every alert answers two questions for the user: do I need to do
 something, and if not, where can I see what is going on. The texts live
-per language in alert_texts_en / _nl / _fr / _it / _de (same keys, same
+per language in alert_texts_en / _nl / _fr / _it / _de / _pl (same keys, same
 placeholders: tests/test_463_alert_messages.py); this module holds what
 is shared: the level of each alert type, the native card it points to,
 and the rendering helpers.
@@ -15,10 +15,10 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from . import alert_texts_de, alert_texts_en, alert_texts_fr, alert_texts_it, alert_texts_nl
+from . import alert_texts_de, alert_texts_en, alert_texts_fr, alert_texts_it, alert_texts_nl, alert_texts_pl
 
-LANGS = ("en", "nl", "fr", "it", "de")
-TEXTS: dict[str, Any] = {"en": alert_texts_en, "nl": alert_texts_nl, "fr": alert_texts_fr, "it": alert_texts_it, "de": alert_texts_de}
+LANGS = ("en", "nl", "fr", "it", "de", "pl")
+TEXTS: dict[str, Any] = {"en": alert_texts_en, "nl": alert_texts_nl, "fr": alert_texts_fr, "it": alert_texts_it, "de": alert_texts_de, "pl": alert_texts_pl}
 
 LEVEL_INFO = "info"     # no action needed
 LEVEL_WATCH = "watch"   # keep an eye on it
@@ -116,8 +116,8 @@ def fields(template: str) -> set[str]:
 
 
 def localize_number(text: str, language: str) -> str:
-    """Decimal comma for Dutch, French, Italian and German (8.2 -> 8,2)."""
-    return _DECIMAL.sub(",", text) if language in ("nl", "fr", "it", "de") else text
+    """Decimal comma for Dutch, French, Italian, German and Polish (8.2 -> 8,2)."""
+    return _DECIMAL.sub(",", text) if language in ("nl", "fr", "it", "de", "pl") else text
 
 
 def fill(template: str, ctx: Mapping[str, Any], language: str) -> str | None:

@@ -20,7 +20,7 @@ from tests import test_495_building_card as bc
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
-LANGS = ["en", "nl", "fr", "it"]
+LANGS = ["en", "nl", "fr", "it", "pl"]
 SAVED = {"floor_area_m2": 142, "home_type": "semi_detached", "build_period": "2015_later",
          "heating_system": "underfloor", "room_source": "auto", "weather_entity": "weather.home"}
 
@@ -46,7 +46,7 @@ process.stdout.write(JSON.stringify(out));
 
 def _case(lang: str, options: dict) -> dict:
     """The sensor states for ``lang``; Italian on the English entity names."""
-    c = bc._card_case(lang if lang in bc.OBJ else "en", options)
+    c = bc._card_case("en" if lang == "it" else lang, options)
     return {**c, "lang": lang}
 
 
@@ -91,6 +91,8 @@ def test_profile_tab_is_the_configure_form():
         assert re.search(r'data-pf="ref_indoor_c"[^>]*placeholder="[^"]*20', h), lang
         assert T["form"]["none_weather"] in h.replace("&#39;", "'") and T["profile_empty"] not in h
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", h), lang
+    assert '<option value="terraced">Dom szeregowy</option>' in out["cases"]["pl"]
+    assert '<option value="fan_coils">Klimakonwektory</option>' in out["cases"]["pl"]
     empty = out["cases"]["empty"].replace("&#39;", "'")
     assert out["i18n"]["en"]["profile_empty"] in empty and _value(empty, "weather_entity") == ""
     # the request trims an entity and clears an empty one

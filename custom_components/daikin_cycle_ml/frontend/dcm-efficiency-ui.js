@@ -15,6 +15,7 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const KEY = "dcm-efficiency-open";
   const W = {
+    pl: { now: "Teraz", min: "Min", avg: "Śr.", max: "Max" },
     de: { now: "Jetzt", min: "Min.", avg: "Ø", max: "Max." }, en: { now: "Now", min: "Min", avg: "Avg", max: "Max" },
     nl: { now: "Nu", min: "Min", avg: "Gem", max: "Max" },
     fr: { now: "Actuel", min: "Min", avg: "Moy", max: "Max" },

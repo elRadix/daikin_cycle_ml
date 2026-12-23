@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.11]
+
+### Added
+
+- Polish follows the Home Assistant language automatically. Set `language: pl` to select it explicitly.
+
 ## [1.17.10] - 2026-12-19
 
 ### Added

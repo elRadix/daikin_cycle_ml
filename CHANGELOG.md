@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Add Polish translations for Home Assistant setup, options, entities, repairs,
+  alerts, status reports and all five native and seven YAML dashboard cards.
+
 ### Changed
 
 - Model definitions and the ESPAltherma v2 entity catalogue are checked

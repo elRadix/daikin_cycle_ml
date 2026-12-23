@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.6.6]
+
+### Added
+
+- Polish follows the Home Assistant language automatically. Set `language: pl` to select it explicitly.
+
 ## [1.6.5] - 2026-12-19
 
 ### Added

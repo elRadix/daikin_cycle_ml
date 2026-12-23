@@ -16,20 +16,20 @@
 
   const P = (window.DaikinPerformanceCardParts = window.DaikinPerformanceCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr", "it", "de"];
+  const LANGS = ["en", "nl", "fr", "it", "de", "pl"];
   const SUFFIX = {
-    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea", "aktuelle_warmeleistung"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
-    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo", "verdichter_lauft"],
-    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo", "abtauung_aktiv"],
-    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo", "warmwasserbereitung_aktiv"],
-    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo", "heizstab_aktiv"],
-    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute"],
+    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea", "aktuelle_warmeleistung", "biezaca_moc_cieplna"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe", "dane_techniczne_pompy_ciepla"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus", "stan_cyklu"],
+    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo", "verdichter_lauft", "sprezarka_pracuje"],
+    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo", "abtauung_aktiv", "trwa_odszranianie"],
+    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo", "warmwasserbereitung_aktiv", "podgrzewanie_cwu"],
+    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo", "heizstab_aktiv", "grzalka_pracuje"],
+    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute", "dzisiejsza_liczba_odszranian"],
     /* #623: the run's start (warm-up is no limit) */
-    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt"],
+    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt", "biezacy_cykl"],
     /* #495: the house line (optional) */
-    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio", "warmeverlust_des_gebaudes"],
+    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio", "warmeverlust_des_gebaudes", "straty_ciepla_budynku"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];

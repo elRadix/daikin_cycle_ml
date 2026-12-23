@@ -14,10 +14,10 @@ import json
 import re
 import shutil
 import subprocess
-import unicodedata
 from pathlib import Path
 
 import pytest
+from homeassistant.util import slugify
 
 from tests.test_427_cards_live_states import FIXTURE, HISTORY_FIXTURE, _localized
 
@@ -170,7 +170,7 @@ def _settled(case: dict, minutes: int = 60, run_h: float = 2.0, **live) -> dict:
 
 
 def _scenarios() -> dict:
-    c = {lang: _case(lang) for lang in ("en", "nl", "fr", "it", "de")}
+    c = {lang: _case(lang) for lang in ("en", "nl", "fr", "it", "de", "pl")}
     c["no_registry"] = {**_case("nl"), "entities": {}}
     c["de_no_registry"] = {**_case("de"), "entities": {}}
     c["it_no_registry"] = {**_case("it"), "entities": {}}
@@ -246,16 +246,13 @@ def test_card_files_stay_small():
 
 
 def test_suffix_table_matches_translations(out):
-    def slug(s: str) -> str:
-        s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
-        return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
     tr = {lang: json.loads((COMP / f"translations/{lang}.json").read_text(encoding="utf-8"))["entity"]
-          for lang in ("en", "nl", "fr", "it", "de")}
+          for lang in ("en", "nl", "fr", "it", "de", "pl")}
     for role, names in out["suffix"].items():
         plat = "binary_sensor" if role in out["binary"] else "sensor"
         expected = []
-        for lang in ("en", "nl", "fr", "it", "de"):
-            s = slug(tr[lang][plat][role]["name"])
+        for lang in ("en", "nl", "fr", "it", "de", "pl"):
+            s = slugify(tr[lang][plat][role]["name"])
             if s not in expected:
                 expected.append(s)
         assert names == expected, role
@@ -264,7 +261,7 @@ def test_suffix_table_matches_translations(out):
 def test_texts_complete_in_every_language(out):
     for table in ("i18n", "verdicts"):
         en = out[table]["en"]
-        for lang in ("nl", "fr", "it", "de"):
+        for lang in ("nl", "fr", "it", "de", "pl"):
             assert set(out[table][lang]) == set(en), (table, lang)
             for k, v in en.items():
                 ph = lambda s: sorted(re.findall(r"\{(\w+)\}", json.dumps(s)))  # noqa: E731
@@ -279,7 +276,7 @@ def test_every_verdict_of_the_assessment_has_a_text(out):
     assert keys <= set(out["verdicts"]["en"])
 
 
-@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "de", "no_registry", "it_no_registry", "de_no_registry"])
+@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "de", "pl", "no_registry", "it_no_registry", "de_no_registry"])
 def test_real_integration_renders_every_tab(out, lang):
     r = out["cases"][lang]
     assert r["ok"] is True and all(r["ids"].values()), r["ids"]
