@@ -10,9 +10,9 @@ ignores their commands, so the unit type decides before writing.
 From the P1/P2 bridge developer:
 
 - field settings (also the heating curve 1-00..1-03) and quiet mode
-  (level and on / off) work on split hybrids, possibly on the EJHA04*
-  monobloc hybrids, and not on most or all full-electric units (the
-  EBLA08 ignores them);
+  (level and on / off) work on the hybrids, and not on most or all
+  full-electric units (the EBLA08 ignores them). His README names all
+  hybrid systems; about the EJHA04* monobloc he was less certain in #603;
 - the leaving-water offset and the other dashboard controls work on
   every unit.
 
@@ -95,7 +95,7 @@ def support(model: Any = None, unit_model: Any = None, family: Any = None) -> di
 
 
 def supports_native(model: str | None, capability: str, *, unit_model: str | None = None) -> bool:
-    """Allow restricted writes only for a catalogued split-hybrid installation.
+    """Allow restricted writes only for a catalogued hybrid installation (split or monobloc).
 
     The caller may supply a reported model only from the same verified bridge.
     A report can veto a conflict, but cannot promote an unsupported configured
@@ -106,6 +106,6 @@ def supports_native(model: str | None, capability: str, *, unit_model: str | Non
     if capability not in ("field_settings", "quiet_mode"):
         return False
     key = resolve_model_key((model or "").strip().lower())
-    if key not in MODEL_CHOICES or family_for_model(key) != "evlq":
+    if key not in MODEL_CHOICES or family_for_model(key) not in ("evlq", "ejha"):
         return False
-    return unit_model is None or classify(unit_model=unit_model)[0] == KIND_SPLIT_HYBRID
+    return unit_model is None or classify(unit_model=unit_model)[0] in (KIND_SPLIT_HYBRID, KIND_MONOBLOC_HYBRID)

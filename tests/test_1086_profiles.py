@@ -272,8 +272,11 @@ async def test_no_blueprints_isolated_entries(hass, tmp_path):
         current = await call(hass, v2, "read_profiles")
         for name in p.CATALOG:
             current = await call(hass, v2, "save_profile", **edit(current, name))
-            assert current["profiles"][name]["effective"] == "advise"
-        assert set(current["review"]["coordination"]["decisions"]) == set(p.CATALOG)
+            # This model cannot use the curve or quiet settings of the bridge (#1561).
+            off = name in (p.CURVE, p.SCHEDULE)
+            assert current["profiles"][name]["effective"] == ("off" if off else "advise")
+            assert current["profiles"][name].get("unsuitable") == ("model_unconfirmed" if off else None)
+        assert set(current["review"]["coordination"]["decisions"]) == set(p.CATALOG) - {p.CURVE, p.SCHEDULE}
         for key in (V1, P12):
             assert (await call(hass, entries[key], "read_profiles"))["revision"] == 0
         assert await hass.config_entries.async_reload(v2.entry_id)

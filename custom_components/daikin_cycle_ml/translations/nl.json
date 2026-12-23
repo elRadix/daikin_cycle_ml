@@ -28,10 +28,10 @@
     "route_changed": "Verbinding gewijzigd. Controleer ze opnieuw.",
     "route_waiting": "Wacht op bevestigde metingen.",
     "route_bridge": "Meting {age} s oud · Budget {budget} s oud · Grens {limit} s. {status} Controleer de onafhankelijke gateway apart.",
-    "route_onecta_heating_offset": "Onecta · Weersafhankelijke hoofdzone. DCM vereist een aparte offsetmeting in K van dit toestel. Schattingen via ESPAltherma en kopieën tellen niet mee. Zonder bevestigde verbinding starten de 14 dagen niet. Advies blijft beschikbaar.",
+    "route_onecta_heating_offset": "Onecta · Weersafhankelijke hoofdzone. DCM vereist een aparte offsetmeting in K van dit toestel, of een P1/P2-brug op dezelfde warmtepomp. Schattingen via ESPAltherma en kopieën tellen niet mee. Zonder bevestigde verbinding starten de 14 dagen niet. Advies blijft beschikbaar.",
     "route_p1p2_heating_offset": "P1/P2 · Controleer de verwarmingscorrectie van de hoofdzone en het brugbudget. Koppelen kan in afwachting van verse gegevens.",
-    "route_onecta_space_heating": "Onecta · Stopt en start de verwarming met de thermostaat van de hoofdzone. ESPAltherma moet dit bevestigen met zijn eigen meting. Warm water blijft werken.",
-    "route_p1p2_space_heating": "P1/P2 · Stopt en start de verwarming met de brugschakelaar Altherma_On. Controleer op je toestel dat warm water blijft werken als die uit staat. ESPAltherma moet de wijziging bevestigen.",
+    "route_onecta_space_heating": "Onecta · Stopt en start de verwarming met de thermostaat van de hoofdzone. De warmtepomp moet dit bevestigen via ESPAltherma of P1/P2. Warm water blijft werken.",
+    "route_p1p2_space_heating": "P1/P2 · Stopt en start de verwarming met de brugschakelaar Altherma_On. Controleer op je toestel dat warm water blijft werken als die uit staat. De warmtepomp bevestigt de wijziging via ESPAltherma of dezelfde brug.",
     "route_p1p2_hot_water_target": "P1/P2 · Controleer de gewenste warmwatertemperatuur, de onafhankelijke terugmelding en het schrijfbudget van de brug.",
     "route_p1p2_hot_water_boost": "P1/P2 · Controleer de boiler, de onafhankelijke boostmelding en het schrijfbudget van de brug.",
     "route_onecta_hot_water_schedule": "Onecta · Controleer de boiler en de onafhankelijke terugmelding van het warmwaterschema. Een boostmelding bevestigt het schema niet.",
@@ -1082,7 +1082,7 @@
       },
       "controllers": {
         "title": "Hoofd- en reserveregelaar",
-        "description": "**Verwarming**\n{heating}\n\n**Verwarming aan/uit**\n{room}\n\n**Warm water**\n{water}\n\nDCM gebruikt de eerste regelaar die gekoppeld is en een goede meting geeft. Je keuze hier start geen aansturing. {note}",
+        "description": "**Verwarming**\n{heating}\n\n**Verwarming aan/uit**\n{room}\n\n**Warm water**\n{water}\n\nDCM koppelt regelaars zelf als er maar één mogelijkheid is, en gebruikt de eerste die gekoppeld is en een goede meting geeft. Je keuze hier start geen aansturing. {note}",
         "menu_options": {
           "controllers_heating": "Verwarming: kies hoofd en reserve",
           "controllers_room": "Verwarming aan/uit: kies hoofd en reserve",
