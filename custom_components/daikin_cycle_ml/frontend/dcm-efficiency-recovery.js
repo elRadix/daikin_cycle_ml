@@ -9,23 +9,23 @@
   const C = { lost: "#BF360C", before: "#43A047", expected: "#5C6BC0" };
   const T = {
     en: { title: "Room during and after hot water", before: "Before the run", low: "Lowest", lost: "Temperature loss", expect: "Expected recovery", real: "Real recovery",
-      at: "at {t}", range: "usually {a} to {b}", learn: "after {n} comparable runs, now {have}", after: "after the run, at {t}", total: "{d} after hot water started",
+      at: "at {t}", range: "usually {a} to {b}", open: "{a} or longer; back after {k} of {n} runs", learn: "after {n} comparable runs, now {have}", after: "after the run, at {t}", total: "{d} after hot water started",
       busy: "{d} so far", late: "{d} so far, longer than expected", wait: "starts after the run", none: "The room did not cool down.", gone: "The room sensor was unavailable during this run, so the loss and the recovery are not known.", never: "not back at {v} °C",
       earlier: "Earlier runs", col: ["Run", "Room", "Expected", "Real"], l_before: "Room before hot water", l_expect: "Expected back", min: "min", h: "h" },
     nl: { title: "Kamer tijdens en na warm water", before: "Voor de run", low: "Laagste", lost: "Temperatuurverlies", expect: "Verwacht herstel", real: "Echt herstel",
-      at: "om {t}", range: "meestal {a} tot {b}", learn: "na {n} vergelijkbare runs, nu {have}", after: "na de run, om {t}", total: "{d} na de start van warm water",
+      at: "om {t}", range: "meestal {a} tot {b}", open: "{a} of langer; na {k} van {n} runs terug", learn: "na {n} vergelijkbare runs, nu {have}", after: "na de run, om {t}", total: "{d} na de start van warm water",
       busy: "{d} tot nu toe", late: "{d} tot nu toe, langer dan verwacht", wait: "begint na de run", none: "De kamer koelde niet af.", gone: "De kamersensor was weg tijdens deze run. Verlies en herstel zijn daardoor niet bekend.", never: "niet terug op {v} °C",
       earlier: "Eerdere runs", col: ["Run", "Kamer", "Verwacht", "Echt"], l_before: "Kamer voor warm water", l_expect: "Verwacht terug", min: "min", h: "u" },
     fr: { title: "Pièce pendant et après l’eau chaude", before: "Avant le cycle", low: "Minimum", lost: "Baisse", expect: "Retour prévu", real: "Retour réel",
-      at: "à {t}", range: "en général {a} à {b}", learn: "après {n} cycles comparables, {have} pour l’instant", after: "après le cycle, à {t}", total: "{d} après le début de l’eau chaude",
+      at: "à {t}", range: "en général {a} à {b}", open: "{a} ou plus ; revenue après {k} cycles sur {n}", learn: "après {n} cycles comparables, {have} pour l’instant", after: "après le cycle, à {t}", total: "{d} après le début de l’eau chaude",
       busy: "{d} jusqu’ici", late: "{d} jusqu’ici, plus long que prévu", wait: "commence après le cycle", none: "La pièce n’a pas refroidi.", gone: "Le capteur de la pièce était indisponible pendant ce cycle : la baisse et le retour ne sont pas connus.", never: "pas revenue à {v} °C",
       earlier: "Cycles précédents", col: ["Cycle", "Pièce", "Prévu", "Réel"], l_before: "Pièce avant l’eau chaude", l_expect: "Retour prévu", min: "min", h: "h" },
     it: { title: "Stanza durante e dopo l’acqua calda", before: "Prima del ciclo", low: "Minimo", lost: "Calo", expect: "Recupero previsto", real: "Recupero reale",
-      at: "alle {t}", range: "di solito da {a} a {b}", learn: "dopo {n} cicli comparabili, ora {have}", after: "dopo il ciclo, alle {t}", total: "{d} dall’inizio dell’acqua calda",
+      at: "alle {t}", range: "di solito da {a} a {b}", open: "{a} o più; tornata dopo {k} cicli su {n}", learn: "dopo {n} cicli comparabili, ora {have}", after: "dopo il ciclo, alle {t}", total: "{d} dall’inizio dell’acqua calda",
       busy: "{d} finora", late: "{d} finora, più del previsto", wait: "inizia dopo il ciclo", none: "La stanza non si è raffreddata.", gone: "Il sensore della stanza non era disponibile durante questo ciclo: calo e recupero non sono noti.", never: "non tornata a {v} °C",
       earlier: "Cicli precedenti", col: ["Ciclo", "Stanza", "Previsto", "Reale"], l_before: "Stanza prima dell’acqua calda", l_expect: "Rientro previsto", min: "min", h: "h" },
     de: { title: "Raum während und nach Warmwasser", before: "Vor dem Lauf", low: "Tiefstwert", lost: "Temperaturverlust", expect: "Erwartete Erholung", real: "Tatsächliche Erholung",
-      at: "um {t}", range: "meist {a} bis {b}", learn: "nach {n} vergleichbaren Läufen, jetzt {have}", after: "nach dem Lauf, um {t}", total: "{d} nach Beginn der Warmwasserbereitung",
+      at: "um {t}", range: "meist {a} bis {b}", open: "{a} oder länger; nach {k} von {n} Läufen zurück", learn: "nach {n} vergleichbaren Läufen, jetzt {have}", after: "nach dem Lauf, um {t}", total: "{d} nach Beginn der Warmwasserbereitung",
       busy: "bisher {d}", late: "bisher {d}, länger als erwartet", wait: "beginnt nach dem Lauf", none: "Der Raum kühlte nicht ab.", gone: "Der Raumsensor war während dieses Laufs nicht verfügbar. Verlust und Erholung sind daher nicht bekannt.", never: "nicht zurück auf {v} °C",
       earlier: "Frühere Läufe", col: ["Lauf", "Raum", "Erwartet", "Tatsächlich"], l_before: "Raum vor Warmwasser", l_expect: "Erwartet zurück", min: "min", h: "Std." },
   };
@@ -89,7 +89,7 @@
       s += `<div class="cells">` + tile(L.before, f.n1(r.before_c) + " °C")
         + tile(L.lost, "−" + f.n1(r.loss_k) + " K", `${L.low} ${f.n1(r.low_c)} °C ${fill(L.at, { t: tm(r.low_ts * 1000) })}`, C.lost)
         + tile(L.expect, fin(r.expected_min) ? span(r.expected_min, L) : "—", fin(r.expected_min)
-          ? fill(L.range, { a: span(r.expected_from_min, L), b: span(r.expected_to_min, L) }) : fill(L.learn, { n: needed, have: r.expected_runs || 0 }), C.expected)
+          ? fill(fin(r.expected_to_min) ? L.range : L.open, { a: span(r.expected_from_min, L), b: span(r.expected_to_min, L), k: r.expected_runs_back, n: r.expected_runs }) : fill(L.learn, { n: needed, have: r.expected_runs || 0 }), C.expected)
         + tile(L.real, value, sub + (fin(r.total_min) ? " · " + fill(L.total, { d: span(r.total_min, L) }) : ""), r.status === "recovered" ? C.before : null) + `</div>`;
     }
     const old = all.slice(0, -1).reverse();
