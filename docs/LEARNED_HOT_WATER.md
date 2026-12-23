@@ -4,6 +4,8 @@
 
 Open **Planner & Control → Hot water → Weekly pattern**. The map shows how often a draw occurred in each half hour over eight weeks. Recent weeks count more. Expand **Expected draws** to compare the frequency with the number of observed weekdays (×). A 100% slot seen once is weak evidence. Advice starts after seven sufficiently covered days with draws.
 
+The Extra hot water preview and Smart Hot Water need seven observed days. A weekday with one or two of them also uses similar days (Monday to Friday, or the weekend); the larger draw counts.
+
 When a learned plan is available, the draws it covers show the same temperature as the next reheat. Other rows show the weekly estimate. Check the tank volume and R5T reading first. A single probe can lag or miss small draws because of stratification. The kWh estimate comes from the temperature drop. The temperature column estimates the reheat needed to cover cumulative draws, 20% reserve and modeled losses. A dash means the heat pump capacity is unknown or insufficient. Savings are estimates.
 
 Onecta holiday dates on the bound tank or its gateway exclude observed holiday days from learning, even after restart. A full day without draws pauses native smart boosts only with sustained live readings. A small undetected draw can cause a false pause. Normal Daikin heating and disinfection remain in charge.
