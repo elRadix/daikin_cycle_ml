@@ -200,6 +200,7 @@
     if (L.defrost) return v("info", "c_defrost", p);
     if (L.compressorOffWithoutAux && !(L.rps > 0)) return v("info", "c_off", p);
     if (L.compressorOff || L.rps === null || L.rps <= 0) return v("info", "c_unconfirmed", p);
+    if (L.mode === "dhw") return v("info", "c_dhw", p);
     return v("good", "c_ok", p);
   }
 
@@ -212,6 +213,7 @@
        reports off. Keep measured flow visible without claiming a fault. */
     if (!L.running || L.compressorOffWithoutAux) return v("info", "h_observed", p);
     if (L.flow === 0) return v("bad", "h_no_flow", p);
+    if (L.mode === "dhw" && !L.defrost) return v("info", "h_dhw", p);
     if (spaceHeating(L) && !L.pauseWater && S.minFlow !== null && L.flow < S.minFlow) {
       return v("bad", "h_below_min", { ...p, flow: L.flow });
     }
@@ -229,6 +231,7 @@
     const room = L.room1h !== null && L.room1h !== undefined ? L.room1h : L.room;
     const d = room - L.roomSp;
     const p = { room: r1(room), sp: r1(L.roomSp), d: r1(d), abs: r1(Math.abs(d)), out: r1(L.out) };
+    if (L.mode === "dhw" && L.running && d < -LIMITS.room_ok_k) return v("info", "r_dhw", p);
     if (d <= -LIMITS.room_bad_k) return v("bad", "r_cold", p);
     if (d < -LIMITS.room_ok_k) return v("watch", "r_cool", p);
     if (d > LIMITS.room_bad_k) return v("watch", "r_warm", p);
@@ -237,7 +240,7 @@
 
   function copLive(m) {
     const L = m.live, S = m.specs;
-    if (!L.running || L.compressorOffWithoutAux || L.mode !== "heating") return v("info", "cop_idle");
+    if (!L.running || L.compressorOffWithoutAux || L.mode !== "heating") return v("info", L.running && L.mode === "dhw" && !L.defrost ? "cop_dhw" : "cop_idle");
     if (L.defrost) return v("info", "cop_defrost");
     const cop = L.cop10 !== null ? L.cop10 : L.cop;
     if (cop === null) return v("info", "cop_none");
@@ -270,7 +273,7 @@
 
   function liquid(m) {
     const L = m.live;
-    if (!heatingSteady(L, m.now) || L.liquid === null || L.lwt === null) return v("info", "liq_none");
+    if (!heatingSteady(L, m.now) || L.liquid === null || L.lwt === null) return v("info", L.running && L.mode === "dhw" ? "liq_dhw" : "liq_none");
     const d = L.liquid - L.lwt;
     const p = { d: r1(d), abs: r1(Math.abs(d)), liq: r1(L.liquid), lwt: r1(L.lwt) };
     /* Tweakers: "−3 K above" read wrong; below the leaving water is normal */

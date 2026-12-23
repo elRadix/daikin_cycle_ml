@@ -1,5 +1,23 @@
 # Changelog · Efficiency card (native)
 
+## [1.29.0] - Unreleased
+
+### Changed
+
+- The Live graphs have thicker, smoother lines and a soft fill under the main
+  one. A line is averaged over at most 5 minutes. Numbers, minimum, maximum
+  and the point you pick stay as measured (#1564).
+- Every Live graph colours defrosts, hot water and the backup heater. The room
+  graph did not (#1564).
+- During a hot-water run the comments on the compressor, flow, room, COP and
+  liquid graphs say so. A room that cools during the run is not judged until
+  heating is back (#1564).
+
+### Fixed
+
+- A run that is still going is coloured up to now. Its band appeared only
+  after the run had ended (#1564).
+
 ## [1.28.4] - Unreleased
 
 ### Fixed
