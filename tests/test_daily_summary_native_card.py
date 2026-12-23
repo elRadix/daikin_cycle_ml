@@ -164,8 +164,9 @@ def test_registered_element_editor_and_picker(out):
 def test_entities_found_in_every_language(out, case):
     r = out["cases"][case]
     assert r["ok"] is True
-    # the fixture predates the savings sensor (#639); test_639_savings_card renders it from the prod-1 replay
-    assert all(v for k, v in r["ids"].items() if k != "savings"), r["ids"]
+    # the fixture predates the savings (#639) and solar (#641) sensors; test_639_savings_card
+    # and test_1574_daily_card render those from real values
+    assert all(v for k, v in r["ids"].items() if k not in ("savings", "solar")), r["ids"]
     assert r["days"] == 3
 
 
