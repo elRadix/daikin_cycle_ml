@@ -76,6 +76,7 @@
         secondReportOlder: "Older second-probe reading: {time}",
         secondUnavailable: "Second probe unavailable",
         extraBoost: {
+          partial: "This does not cover all expected use until the next regular reheat.",
           preview: "Find the best time", previewHelp: "Checks solar and heat-pump efficiency. It won’t start or schedule a reheat.",
           request: "Request extra hot water", cancel: "Cancel request", queueHelp: "Asks Smart Hot Water to schedule one extra reheat if needed. The regular schedule and disinfection are unchanged.", requestHelp: "One-time extra reheat requests do not change the regular schedule.",
           title: "Extra hot water",
@@ -252,6 +253,7 @@
         secondReportOlder: "Oudere meting van tweede sensor: {time}",
         secondUnavailable: "Tweede tanksensor niet beschikbaar",
         extraBoost: {
+          partial: "Dit dekt niet al het verwachte verbruik tot de volgende gewone opwarming.",
           preview: "Vind het beste moment", previewHelp: "Controleert de zon en het rendement. Er wordt geen opwarming gestart of ingepland.",
           request: "Extra warm water aanvragen", cancel: "Aanvraag annuleren", queueHelp: "Vraagt Slim warm water zo nodig één extra opwarmbeurt te plannen. Het normale schema en de desinfectie blijven ongewijzigd.", requestHelp: "Eenmalige extra opwarmbeurten veranderen het normale schema niet.",
           title: "Extra warm water",
@@ -428,6 +430,7 @@
         secondReportOlder: "Relevé ancien de la seconde sonde : {time}",
         secondUnavailable: "Seconde sonde indisponible",
         extraBoost: {
+          partial: "Cela ne couvre pas toute la consommation prévue jusqu’à la prochaine chauffe habituelle.",
           preview: "Trouver le meilleur créneau", previewHelp: "Compare le solaire et le rendement. Aucune chauffe n’est lancée ni programmée.",
           request: "Demander de l’eau chaude en plus", cancel: "Annuler la demande", queueHelp: "Demande à Eau chaude intelligente de prévoir une chauffe supplémentaire si nécessaire. Le programme habituel et la désinfection ne changent pas.", requestHelp: "Une demande ponctuelle ne change pas le programme habituel.",
           title: "Eau chaude supplémentaire",
@@ -604,6 +607,7 @@
         secondReportOlder: "Lettura precedente della seconda sonda: {time}",
         secondUnavailable: "Seconda sonda non disponibile",
         extraBoost: {
+          partial: "Non copre tutto il consumo previsto fino al prossimo riscaldamento abituale.",
           preview: "Trova l’orario migliore", previewHelp: "Confronta il solare e il rendimento. Non avvia né programma un riscaldamento.",
           request: "Richiedi acqua calda extra", cancel: "Annulla la richiesta", queueHelp: "Chiede ad Acqua calda intelligente di pianificare un riscaldamento extra, se necessario. Il programma abituale e la disinfezione non cambiano.", requestHelp: "Una richiesta una tantum non cambia il programma abituale.",
           title: "Acqua calda extra",
@@ -780,6 +784,7 @@
         secondReportOlder: "Vorheriger Messwert des zweiten Fühlers: {time}",
         secondUnavailable: "Zweiter Fühler nicht verfügbar",
         extraBoost: {
+          partial: "Das deckt nicht den gesamten erwarteten Verbrauch bis zum nächsten regulären Aufheizen.",
           preview: "Beste Zeit finden", previewHelp: "Vergleicht Solarstrom und Effizienz. Startet oder plant kein Aufheizen.",
           request: "Zusätzliches Warmwasser anfordern", cancel: "Anfrage abbrechen", queueHelp: "Bittet Intelligentes Warmwasser, bei Bedarf ein zusätzliches Aufheizen zu planen. Der übliche Zeitplan und die Desinfektion ändern sich nicht.", requestHelp: "Eine einmalige Anfrage ändert den üblichen Zeitplan nicht.",
           title: "Zusätzliches Warmwasser",
