@@ -14,6 +14,8 @@
 
 ### Fixed
 
+- A function names the step to take when its controller is not connected yet, and says when the
+  heat pump sets the tank temperature from the weather (#1561).
 - Save, Refresh, Undo and Stop always say what happened, next to the button (#1559).
 - A failed save, a refresh or a lost connection no longer removes what you typed (#1559).
 - The page no longer jumps or folds sections shut after saving (#1559).

@@ -22,6 +22,7 @@
     "route_budget": "Check the bridge write budget and reserve for return.",
     "route_mismatch": "Setting and report disagree. Check the device locally.",
     "route_unsupported": "Unsupported operation. Choose a different function.",
+    "route_weather": "The heat pump sets the tank temperature from the outdoor temperature and ignores a fixed target. Use hot-water boost.",
     "route_unverified": "Connection unverified. Check the adapter and device.",
     "route_review": "Ready to connect. This does not start control.",
     "route_changed": "Connection changed. Review it again.",

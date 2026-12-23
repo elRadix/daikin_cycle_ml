@@ -22,6 +22,7 @@
     "route_budget": "Prüfe Schreibbudget und Reserve für die Rückkehr.",
     "route_mismatch": "Einstellung und Messung weichen ab. Prüfe das Gerät vor Ort.",
     "route_unsupported": "Funktion nicht unterstützt. Wähle eine andere.",
+    "route_weather": "Die Wärmepumpe bestimmt die Speichertemperatur selbst nach der Außentemperatur und ignoriert einen festen Wert. Nutze den Warmwasser-Boost.",
     "route_unverified": "Verbindung ungeprüft. Prüfe Adapter und Gerät.",
     "route_review": "Bereit zum Verbinden. Startet keine Steuerung.",
     "route_changed": "Verbindung geändert. Prüfe sie erneut.",

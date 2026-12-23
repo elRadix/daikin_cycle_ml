@@ -244,7 +244,7 @@ def _preview_reason(reason: str, state: Any, age: float | None) -> str:
     if "budget" in reason:
         return "budget"
     return {"feedback_disagrees": "mismatch", "target_offline": "unavailable",
-            "unsupported_operation": "unsupported", "missing": "missing", "ambiguous": "ambiguous",
+            "unsupported_operation": "unsupported", "tank_weather_dependent": "weather", "missing": "missing", "ambiguous": "ambiguous",
             "": "review"}.get(reason, "unverified")
 
 
@@ -284,6 +284,8 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
                 reason = next(iter(diag.get("blockers", ())), "" if "diagnostic" in pair or not state or is_current(hass, state, time.time())
                               else "feedback_stale_or_untrusted")
                 selectable = True
+                if operation == "hot_water_target" and backend == "p1p2" and native_p1p2.tank_on_curve(hass, entry, target):
+                    reason, selectable = "tank_weather_dependent", False
             except (ValueError, KeyError, TypeError, OverflowError) as err:
                 reason = str(err)
         rows.append(dict(target=target, feedback=sensor, age=age, selectable=selectable,

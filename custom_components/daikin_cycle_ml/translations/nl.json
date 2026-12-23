@@ -22,6 +22,7 @@
     "route_budget": "Controleer het schrijfbudget en de reserve voor herstel.",
     "route_mismatch": "Instelling en meting verschillen. Controleer het toestel ter plaatse.",
     "route_unsupported": "Functie niet ondersteund. Kies een andere functie.",
+    "route_weather": "De warmtepomp bepaalt de tanktemperatuur zelf uit de buitentemperatuur en negeert een vaste waarde. Gebruik de warmwaterboost.",
     "route_unverified": "Verbinding niet bevestigd. Controleer adapter en toestel.",
     "route_review": "Klaar om te koppelen. Dit start geen aansturing.",
     "route_changed": "Verbinding gewijzigd. Controleer ze opnieuw.",
