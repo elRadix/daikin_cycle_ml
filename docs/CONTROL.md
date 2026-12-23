@@ -236,7 +236,7 @@ your authorization stay required.
 **Values that are only sent when they change:** ESPAltherma and P1/P2 do this for most
 settings. DCM treats such a value as current while the same controller sent any heat
 pump reading in the last 2 minutes. Signals about the module itself, such as Wi-Fi and
-uptime, do not count. An Onecta connection holds for 45 minutes between polls. DCM
+uptime, do not count. An Onecta connection holds for 75 minutes between polls. DCM
 writes through Onecta right after a poll, so it does not replace a newer change you
 made in the app.
 
