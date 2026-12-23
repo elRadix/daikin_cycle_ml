@@ -290,7 +290,7 @@ def test_one_exceptional_day_does_not_set_the_reserve():
 
 
 @pytest.mark.parametrize("count, left_out", [(7, 1), (10, 1), (19, 1), (20, 2), (30, 3)])
-def test_the_reserve_covers_nine_days_in_ten_from_twenty_days(monkeypatch, count, left_out):
+def test_the_reserve_covers_nine_days_in_ten(monkeypatch, count, left_out):
     today = date(2026, 12, 23)
     replay = v.Replay()
     days = [today - timedelta(days=count - i) for i in range(count)]
