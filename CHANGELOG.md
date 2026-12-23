@@ -17,6 +17,15 @@ All notable changes to this project are documented here. The format is based on
   title and the details now follow the language of the card. Details of alerts
   from before this update stay as they were written (#1579).
 
+- Heat loss of the building on a hybrid with a gas boiler: days no longer fall
+  below the 90 % measured time because the boiler ran, or because the pump kept
+  running between two heating runs. The water is measured after the boiler, so
+  its heat counts towards the heat loss of the house (#1513).
+- Heat loss of the building: a day with the heating off is shown as *Heating was
+  off* and no longer gives a heat-loss value of its own (#1513).
+- Diagnostics show per day why time could not be measured: boiler, operation
+  mode or a missing reading (#1513).
+
 ## [1.42.1] - 2026-12-20
 
 ### Changed

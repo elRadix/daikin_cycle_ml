@@ -102,7 +102,7 @@ async def _db_extra(db: Any) -> dict[str, Any]:
 
 
 _BUILDING_KEYS = ("outdoor_mean", "indoor_mean", "indoor_source", "indoor_drift",
-                  "heat_sh_signed_kwh", "heat_sh_s", "sun_h", "coverage", "degree_days")
+                  "heat_sh_signed_kwh", "heat_sh_s", "heat_off_s", "heat_lost_s", "sun_h", "coverage", "degree_days")
 
 
 async def _building_last7(conn: Any) -> list[dict[str, Any]]:
