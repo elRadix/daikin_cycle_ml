@@ -17,7 +17,7 @@ from tests.test_473_hmax_learning import _coord, _db, _rows
 @pytest.mark.parametrize(("manual", "sheet", "learned", "source", "expected", "accepted"), [
     (55, 64, 100, "manual", 49.5, True),
     (None, 64, 100, "datasheet", 57.6, True),
-    (None, None, 100, "learned", 90.0, False),
+    (None, None, 100, "learned", 85.0, False),       # #1568: 85 % of a speed three runs reached
 ])
 async def test_hmax_uses_effective_profile_speed(manual, sheet, learned, source, expected, accepted):
     profile = mp.edit({}, "epra12eav3", fields={"rps_max": manual}) if manual is not None else None
