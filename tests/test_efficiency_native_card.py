@@ -589,7 +589,7 @@ def test_recorded_live_average_requires_a_positive_observed_interval() -> None:
     )
     measurements = {
         "singleton": [(-600, 450)],
-        "long_gap": [(-1200, 0), (-500, 800)],
+        "long_gap": [(-2400, 0), (-500, 800)],
         "zero_average": [(-600, 0), (-540, 800)],
         "weighted": [(-600, 0), (-540, 800), (-360, 2000)],
     }

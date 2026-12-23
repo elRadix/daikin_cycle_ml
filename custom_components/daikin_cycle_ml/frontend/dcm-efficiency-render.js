@@ -70,7 +70,8 @@
   const legend = (items) => `<div class="legend">${items.map((i) => {
     const st = i.s === "dash" || i.s === "dotted" ? `border-top:2px ${i.s === "dash" ? "dashed" : "dotted"} ${i.c};background:none;height:0`
       : `background:${i.c}${i.dash || i.s === "line" ? ";height:2px" : ""}`;
-    return `<span><i class="${i.s || "box"}" style="${st}"></i>${P.data.esc(i.l)}</span>`;
+    const mark = `<i class="${i.s || "box"}" style="${st}"></i>${P.data.esc(i.l)}`;
+    return i.key ? `<button type="button" data-act="live-line" data-key="${i.key}" aria-pressed="${!i.off}">${mark}</button>` : `<span>${mark}</span>`;
   }).join("")}</div>`;
 
   const measures = (body, extra = "") => `<div class="eff-metrics ${extra}">${body}</div>`;
@@ -123,41 +124,41 @@
       + tile(t.speed, f.n0(L.rps) + " rps") + `</div>` + verdict(a, "tracker", V, t, f) + `</div>`;
     s += P.liveUI.renderTimeline(m, t, f, ui);
     if (ui.historyFailed) s += `<div class="note">ℹ️ ${esc(t.history_off)}</div>`;
-    const w = { ...m.win, selected:m.liveSample, recorded:true }, pick = P.liveUI.pick(m.lang), bands = [{ role: "defrost_active", color: C.defrost }, { role: "dhw_active", color: C.dhw }, { role: "buh_active", color: C.buh }];
+    const w = { ...m.win, selected:m.liveSample, recorded:true, holds:!m.win.historical && !m.live.hydraulicsUnavailable }, pick = P.liveUI.pick(m.lang), bands = [{ role: "defrost_active", color: C.defrost }, { role: "dhw_active", color: C.dhw }, { role: "buh_active", color: C.buh }];
     const runs = [{ c: C.defrost, l: t.defrost }, { c: C.dhw, l: t.dhw }, { c: C.buh, l: t.buh }];
-    const lang = m.lang;
+    const lang = m.lang, off = ui.hidden || {}, line = (plot, key, c, l) => ({ c, l, key: plot + ":" + key, off: off[plot + ":" + key] });   /* #1590: tap to hide */
     const clock = new Intl.DateTimeFormat(lang, { hour:"2-digit", minute:"2-digit",
       ...(m.liveTimeZone ? { timeZone:m.liveTimeZone } : {}) });
     const tm = ms => clock.format(ms), liveVerdict = key => w.historical ? "" : verdict(a, key, V, t, f);
     /* #617: now / min / avg / max of every line over the chosen range */
     const st = (win, lines) => P.ui.stats(win, lines, lang, f);
     s += sect(t.ch_water) + P.charts.lineChart(w, {
-      title: t.ch_water, live:"water", pick, bands, empty: t.no_history, yL: { pad: 6, step: 2, unit: "°C" },
-      refBands: [{ get: (p) => p.sp, k: LIM.track_ok_k, color: C.target }],
-      series: [{ get: (p) => p.sp, color: C.target, dash: "5 3", width: 1.5 }, { get: (p) => p.ret, color: C.ret }, { get: (p) => p.lwt, color: C.lwt }],
-    }, tm) + legend([{ c: C.lwt, l: t.lwt }, { c: C.ret, l: t.ret }, { c: C.target, l: t.setpoint + " ±1 K" }, ...runs])
+      title: t.ch_water, live:"water", off, peak: f.n1, pick, bands, empty: t.no_history, yL: { pad: 6, step: 2, unit: "°C" },
+      refBands: [{ key: "sp", get: (p) => p.sp, k: LIM.track_ok_k, color: C.target }],
+      series: [{ key: "sp", get: (p) => p.sp, color: C.target, dash: "5 3", width: 1.5 }, { key: "ret", get: (p) => p.ret, color: C.ret }, { key: "lwt", get: (p) => p.lwt, color: C.lwt }],
+    }, tm) + legend([line("water", "lwt", C.lwt, t.lwt), line("water", "ret", C.ret, t.ret), line("water", "sp", C.target, t.setpoint + " ±1 K"), ...runs])
       + st(w, [{ k: "lwt", l: t.lwt, c: C.lwt, get: (p) => p.lwt, d: 1, u: "°C" }, { k: "ret", l: t.ret, c: C.ret, get: (p) => p.ret, d: 1, u: "°C" },
         { k: "sp", l: t.setpoint, c: C.target, get: (p) => p.sp, d: 1, u: "°C", dash: 1 }])
       + liveVerdict("water");
     s += sect(t.ch_compressor) + P.charts.lineChart(w, {
-      title: t.ch_compressor, live:"compressor", pick, bands, markers: "compressor_running", empty: t.no_history,
+      title: t.ch_compressor, live:"compressor", off, peak: f.n0, pick, bands, markers: "compressor_running", empty: t.no_history,
       yL: { fixed: { lo: 0, hi: Math.max(60, ...w.samples.map((p) => p.rps || 0)) }, unit: t.rps }, yR: { pad: 500, step: 500, unit: "W" },
-      series: [{ get: (p) => p.power, color: C.power, axis: "r", width: 1.5 }, { get: (p) => p.rps, color: C.rps }],
-    }, tm) + legend([{ c: C.rps, l: t.rps }, { c: C.power, l: t.power }, { c: C.good, l: "▲ " + t.start }, { c: C.bad, l: "▲ " + t.stop }, ...runs])
+      series: [{ key: "power", get: (p) => p.power, color: C.power, axis: "r", width: 1.5 }, { key: "rps", get: (p) => p.rps, color: C.rps }],
+    }, tm) + legend([line("compressor", "rps", C.rps, t.rps), line("compressor", "power", C.power, t.power), { c: C.good, l: "▲ " + t.start }, { c: C.bad, l: "▲ " + t.stop }, ...runs])
       + st(w, [{ k: "rps", l: t.rps, c: C.rps, get: (p) => p.rps, d: 0 }, { k: "power", l: t.power, c: C.power, get: (p) => p.power, d: 0, u: "W" }])
       + liveVerdict("compressor");
     const DT = P.assess.dtLimits(m.specs);
     s += sect(t.ch_hydraulics) + P.charts.lineChart(w, {
-      title: t.ch_hydraulics, live:"hydraulics", pick, bands, empty: t.no_history, yL: { fixed: { lo: 0, hi: Math.max(25, ...w.samples.map((p) => p.flow || 0)) }, unit: "l/min" }, yR: { fixed: { lo: 0, hi: Math.max(12, Math.ceil((DT.high + 2) / 4) * 4) }, unit: "ΔT K" },
-      refs: [{ y: m.specs.minFlow, color: C.bad, label: t.min_flow }, { y: DT.design, axis: "r", color: C.dt, label: t.design_dt.replace("{dt}", (DT.design % 1 === 0 ? f.n0(DT.design) : f.n1(DT.design))) }],
-      series: [{ get: (p) => p.dt, color: C.dt, axis: "r", width: 1.5 }, { get: (p) => p.flow, color: C.flow }],
-    }, tm) + legend([{ c: C.flow, l: t.flow + " (←)" }, { c: C.dt, l: t.dt + " (→)" }, { c: C.dt, l: "- - " + t.design_dt.replace("{dt}", (DT.design % 1 === 0 ? f.n0(DT.design) : f.n1(DT.design))) }].concat(m.specs.minFlow !== null ? [{ c: C.bad, l: "- - " + t.min_flow }] : []).concat(runs))
+      title: t.ch_hydraulics, live:"hydraulics", off, peak: f.n1, pick, bands, empty: t.no_history, yL: { fixed: { lo: 0, hi: Math.max(25, ...w.samples.map((p) => p.flow || 0)) }, unit: "l/min" }, yR: { fixed: { lo: 0, hi: Math.max(12, Math.ceil((DT.high + 2) / 4) * 4) }, unit: "ΔT K" },
+      refs: [{ key: "flow", y: m.specs.minFlow, color: C.bad, label: t.min_flow }, { key: "dt", y: DT.design, axis: "r", color: C.dt, label: t.design_dt.replace("{dt}", (DT.design % 1 === 0 ? f.n0(DT.design) : f.n1(DT.design))) }],
+      series: [{ key: "dt", get: (p) => p.dt, color: C.dt, axis: "r", width: 1.5 }, { key: "flow", get: (p) => p.flow, color: C.flow }],
+    }, tm) + legend([line("hydraulics", "flow", C.flow, t.flow + " (←)"), line("hydraulics", "dt", C.dt, t.dt + " (→)"), { c: C.dt, l: "- - " + t.design_dt.replace("{dt}", (DT.design % 1 === 0 ? f.n0(DT.design) : f.n1(DT.design))) }].concat(m.specs.minFlow !== null ? [{ c: C.bad, l: "- - " + t.min_flow }] : []).concat(runs))
       + st(w, [{ k: "flow", l: t.flow, c: C.flow, get: (p) => p.flow, d: 1, u: "l/min" }, { k: "dt", l: t.dt, c: C.dt, get: (p) => p.dt, d: 1, u: "K" }])
       + liveVerdict("hydraulics");
     s += sect(t.ch_comfort) + P.charts.lineChart(w, {
-      title: t.ch_comfort, live:"comfort", pick, bands, overlay: P.recovery.overlay(m), empty: t.no_history, yL: { pad: 2, step: 1, unit: "°C" }, yR: { pad: 6, step: 2, unit: "°C" },
-      series: [{ get: (p) => p.out, color: C.out, axis: "r", width: 1.5 }, { get: (p) => p.roomSp, color: C.roomSp, dash: "5 3", width: 1.5 }, { get: (p) => p.room, color: C.room }],
-    }, tm) + legend([{ c: C.room, l: t.room }, { c: C.roomSp, l: t.room_sp }, { c: C.out, l: t.outdoor + " (→)" }, ...P.recovery.legend(m), ...runs])
+      title: t.ch_comfort, live:"comfort", off, peak: f.n1, pick, bands, overlay: off["comfort:room"] ? null : P.recovery.overlay(m), empty: t.no_history, yL: { pad: 2, step: 1, unit: "°C" }, yR: { pad: 6, step: 2, unit: "°C" },
+      series: [{ key: "out", get: (p) => p.out, color: C.out, axis: "r", width: 1.5 }, { key: "roomSp", get: (p) => p.roomSp, color: C.roomSp, dash: "5 3", width: 1.5 }, { key: "room", get: (p) => p.room, color: C.room }],
+    }, tm) + legend([line("comfort", "room", C.room, t.room), line("comfort", "roomSp", C.roomSp, t.room_sp), line("comfort", "out", C.out, t.outdoor + " (→)"), ...P.recovery.legend(m), ...runs])
       + st(w, [{ k: "room", l: t.room, c: C.room, get: (p) => p.room, d: 1, u: "°C" }, { k: "roomSp", l: t.room_sp, c: C.roomSp, get: (p) => p.roomSp, d: 1, u: "°C", dash: 1 },
         { k: "out", l: t.outdoor, c: C.out, get: (p) => p.out, d: 1, u: "°C" }])
       + P.recovery.block(m, m.win.latest || m.win.to, tm, f, tile, ui) + liveVerdict("comfort") + liveVerdict("cop");
@@ -165,7 +166,7 @@
     if (m.liveHasLiquid || ui.adv) {
       const liq = (p) => (p.liquid !== null && p.lwt !== null && p.kw > 0 ? p.liquid - p.lwt : null);
       s += sect(t.ch_liquid) + P.charts.lineChart(w, {
-        title: t.ch_liquid, live:"liquid", pick, bands, empty: t.no_history, yL: { fixed: liquidRange(w.samples.map(liq)), unit: "K" },
+        title: t.ch_liquid, live:"liquid", peak: f.n1, pick, bands, empty: t.no_history, yL: { fixed: liquidRange(w.samples.map(liq)), unit: "K" },
         refs: [{ y: LIM.liquid_watch_k, color: C.watch, label: LIM.liquid_watch_k + " K" }],
         series: [{ get: liq, color: C.liquid }],
       }, tm) + legend([{ c: C.liquid, l: t.ch_liquid }, ...runs]) + st(w, [{ k: "liquid", l: t.ch_liquid, c: C.liquid, get: liq, d: 1, u: "K" }]) + liveVerdict("liquid");
