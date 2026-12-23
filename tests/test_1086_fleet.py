@@ -383,6 +383,39 @@ async def test_a_new_cycle_reading_does_not_leave_a_phantom_command(hass, tmp_pa
     assert await s.run(conditions=replace(c, frame=frame), generation=generation) == outcome
 
 
+@pytest.mark.parametrize("tank, pending, reads, outcomes, sent", (
+    (None, 1, "before", ["readback_timeout"], []),                              # Daikin never took the move
+    (53.0, 1, 0.0, ["returning"], ["native.restore_curve"]),                    # the unit does not follow the target
+    (53.0, -1, 0.0, ["waiting_readback"], []),                                  # the restore got lost: next pass sends it
+))
+async def test_a_command_the_unit_never_took(hass, tmp_path, tank, pending, reads, outcomes, sent):
+    """#1581: the same three endings, without a real scan whose timing decides which line runs."""
+    from dataclasses import asdict
+    from custom_components.daikin_cycle_ml.native_actions import tank_change
+    from custom_components.daikin_cycle_ml.native_fleet import State, execute
+    from custom_components.daikin_cycle_ml.native_profiles import HOT
+
+    s = await make(hass, tmp_path, HOT)
+    c, calls = s.live.conditions, []
+    change = Change(c.targets[0], "before", "after", "daikin_onecta.set_schedule_data", "schedules") if tank is None else (
+        tank_change(c.targets[0], 58))
+    state = State("b", phase="standalone", changes=[asdict(change)], count=int(pending < 0), pending=pending, sent=s.now,
+                  generation=1, returning=pending < 0)
+    now = s.now + 1000
+    live = replace(s.live, slow=True, generation=2, conditions=replace(
+        c, role="schedule" if tank is None else "target", readings=(reads,), tank_own_c=tank,
+        frame=replace(c.frame, observed=now)))
+
+    class Port:
+        async def send(self, service, payload):
+            calls.append(service)
+
+    async def persist():
+        return None
+    assert [await execute(live, s.item, state, Port(), now, persist)] == outcomes and calls == sent
+    assert state.pending == (-1 if sent else 0) and bool(state.changes) == (tank is not None)
+
+
 async def test_late_independent_readback(hass, tmp_path):
     s = await make(hass, tmp_path)
     await s.start()
