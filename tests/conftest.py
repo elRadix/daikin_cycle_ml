@@ -77,7 +77,8 @@ def _tank_retry_waits_on_a_frozen_clock(request, monkeypatch):
     async def pause(delay: float) -> None:
         await asyncio.to_thread(time.sleep, delay)
 
-    monkeypatch.setattr(dhw_samples, "sleep", pause)
+    # the upgrade test runs this against older code without the retry
+    monkeypatch.setattr(dhw_samples, "sleep", pause, raising=False)
 
 
 @pytest.fixture(autouse=True)
