@@ -23,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check
+from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect
 from .native_live import Live, Qualification
 from .native_notification_center import NotificationCenter
 from .native_coordination import water_pair, water_turn, water_priority
@@ -368,6 +368,7 @@ class NativeRuntime:
         status["commissioning"] = {"state": "blocked", "reason": "unverified_source"}
         if cycle is None:
             return status
+        await native_autoconnect.connect(self, (cycle.attributes.get("automation") or {}).get("lw_setpoint_c"))
         items, instances = await self.inventory(cycle)
         status["features"] = sorted(i.feature for i in items)
         status["unverified"] = len(instances) - len(items)
@@ -479,11 +480,14 @@ class NativeRuntime:
             self.live.finish(outcomes)
             self.live.notify(self.hass, self.entry.entry_id, outcomes)
             status["cleanup_pending"] = self.live.cleanup.copy()
-            status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal)
+            changes: dict[str, Any] = {}
+            status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal, changes)
+            status["function_feedback"] = native_self_check.feedback(self.hass, self.live.routes, changes)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
             status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
             status["function_backends"] = profiles.display_backends(
                 rows, self.function_reviews, self.live.routes, self.anchor)
+            status["unsuitable_functions"] = {k: v["unsuitable"] for k, v in rows.items() if v.get("unsuitable")}
             status["requested_modes"] = {k: v["mode"] for k, v in rows.items() if v["source"] == "native"}
             status["function_modes"] = {k: native_enrollment.mode(row_info, outcomes.get(k))
                                         for k, row_info in rows.items() if k != FEATURE and

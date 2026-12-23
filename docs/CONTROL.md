@@ -179,7 +179,7 @@ does not authorize Act. A verified return ends that one adjustment.
 |---|---|---|
 | [Comfort Trim](#automatic-comfort-trim-on-a-new-installation) | Adjusts the heating offset or RAM water target | Fixed room target, limits and return budget |
 | [Room start/stop](#room-startstop-with-your-own-room-sensor) | Stops space heating when the room is warm and starts it again, through the main or backup controller | Main room sensor, fixed or followed setpoint, heating on/off connection and frost limit |
-| Mild-weather guard | Enables quiet mode during turnover risk and restores it after the hold | P1/P2 quiet-mode support and exact on/off options |
+| Mild-weather guard | Holds the heat pump back when it is mild and the room is warm enough. A split hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on again, with the same limits as Room start/stop | Quiet-mode support, or a *Space heating on/off* connection through Onecta or P1/P2. Use this or Room start/stop, not both |
 | [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 split hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
 | Smart hot water | Moves a supported Onecta schedule or runs a bounded boost | Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
@@ -196,6 +196,48 @@ with decimals that lies on the curve in the field settings. It then uses the
 next controller. Choose hot-water boost, or set a fixed tank temperature at the
 unit if you want DCM to change the target through P1/P2.
 
+### Which controllers DCM connects by itself
+
+You do not have to connect a controller when there is only one possible match.
+DCM saves the connection itself when all of this is true:
+
+- Home Assistant has one Daikin Cycle ML heat pump.
+- There is one control for the operation, and one reading that confirms it.
+- For P1/P2: the bridge belongs to your DCM source, or it shows the same leaving
+  water setpoint (at most 1.5 °C apart).
+
+DCM uses P1/P2, Onecta and ESPAltherma v2 in the order you can change under
+**Configure → Main and backup controller**. A connection you make yourself is never
+replaced. One you disconnect stays away until you connect it again. A
+connection is not permission: you still allow each function in **Control**.
+
+### Which functions work without ESPAltherma
+
+A P1/P2 bridge is enough, with or without Onecta. DCM reads the heat pump's own
+answer on the bus, not the setting the bridge sent. On an EPRA12EAV3 that answer came
+within 2 seconds.
+
+| Operation | What confirms it |
+| --- | --- |
+| Heating on/off | The main-zone valve and the bridge switch agree |
+| Heating offset | The leaving water setpoint moves along by at least half the step |
+| Hot-water boost | The tank mode the heat pump reports |
+
+The Control tab shows the last command as *Sent*, then *Confirmed by the heat pump
+after N s*, with the source.
+
+### Functions your heat pump cannot use
+
+DCM keeps a function off and says why when the model cannot run it:
+
+- **Heating curve sync** and **Quiet Hours** write settings that only split hybrids
+  are known to take over from P1/P2. Most or all all-electric models ignore them, while the
+  bridge shows them as done.
+- **Smart hot water** needs a tank.
+
+Your saved settings stay. The function becomes available again when you change the
+model or the hot-water setting in DCM.
+
 ### Room start/stop with your own room sensor
 
 You do not need a Daikin room thermostat. The room temperature can come from
@@ -209,7 +251,7 @@ temperature of the home profile: without a real setpoint it changes nothing.
    both, one after the other. Only the main zone is offered.
 3. Choose the order under **Heating on/off: choose main and backup**.
 
-ESPAltherma v2 has to report *Space heating Operation ON/OFF* or *I/U operation mode*
+With ESPAltherma v2, it has to report *Space heating Operation ON/OFF* or *I/U operation mode*
 (Heating, DHW). With both, heating counts as stopped only when neither says it is on. DCM uses it to
 check that heating really stopped, because it reads the heat pump itself. This
 value is only sent when it changes. DCM accepts an older value while the same
@@ -231,7 +273,7 @@ or another system turned off. A stop ends when one of these is true:
 
 Hot water running in the meantime does not delay this.
 
-ESPAltherma's own signal confirms each stop and start, so this function needs no
+ESPAltherma's or the heat pump's own signal on P1/P2 confirms each stop and start, so this function needs no
 [signed device reports](roadmap/NC_DEVICE_REPORTS.md). If you do have a gateway
 that signs reports, DCM uses that. The connection review, the observation days
 and your authorization stay required.
@@ -249,8 +291,8 @@ from the heat pump. Connect *Heating offset* through Onecta under **Configure �
 and backup controller** and select the P1/P2 deviation sensor as feedback. Onecta has
 to be on a weather-dependent setpoint.
 
-- P1/P2 cannot confirm a change it made itself, so put Onecta before P1/P2 for
-  these functions.
+- P1/P2 can also change the offset itself. The leaving water setpoint of the heat
+  pump then has to follow.
 - When P1/P2 cannot confirm the offset for 30 minutes, DCM puts your own setting
   back and tells you. It leaves an offset alone that someone else changed.
 
@@ -263,8 +305,9 @@ made in the app.
 
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
 Stock Home Assistant entities alone cannot authorize device writes. There are two
-exceptions: heating on/off by Room start/stop, confirmed by ESPAltherma, and the
-Onecta heating offset of Solar boost and Cheap-hours preheat, confirmed by P1/P2.
+exceptions: heating on/off by Room start/stop and the Mild-weather guard, confirmed by
+ESPAltherma or P1/P2, and the heating offset of Solar boost and Cheap-hours preheat,
+confirmed by P1/P2.
 For the other functions and connections, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
 backtest and the observation days of that function, including a proposed adjustment

@@ -159,7 +159,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         route = runtime.live.routes.get(name)
         if route and route.reviewed:
             key = {"offset": "lwt_offset", "target": "dhw_target", "performance": "dhw", "switch": "dhw_boost", "schedule": "dhw", "climate": "room_climate"}[route.role]
-            if name == ROOM:
+            if name in (ROOM, MILD):
                 key = "room_climate"
             controls = {**controls, route.backend: {key: route.targets[0], "write_budget": route.budget}}
         check = readiness(runtime.hass, runtime.tracker.coordinator, controls)[MILD if name == SCHEDULE else name]
@@ -171,7 +171,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         direction = 0
         if steps and eligible:
             first = steps[0]
-            direction = -1 if str(first.after) == "off" or (
+            direction = -1 if (str(first.after) == "off" and name != MILD) or (
                 isinstance(first.after, (int, float)) and first.after < first.before) else 1
         progress: dict[str, Any] = {"backtest": bool(check["backtest"]), "ready": bool(check["complete"])}
         days, scored = await runtime.hass.async_add_executor_job(

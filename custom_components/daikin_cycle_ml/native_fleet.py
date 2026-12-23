@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import _fresh, room_advice, room_release
-from .native_actions import Change, Conditions, ORDER, plan, supported
+from .native_actions import Change, Conditions, ORDER, plan, supported, stop_prefs
 from .native_archive import recover
 from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
@@ -219,6 +219,7 @@ def obligations(journal: Journal, details: dict[str, Any] | None = None) -> dict
                 # Private admin view only. Keep full program payloads and pending
                 # commands out of history. A dispatch is not confirmation.
                 details[name] = dict(sent=state.sent, until=state.until, returning=state.returning,
+                    waiting=bool(state.pending) and state.phase != "recovery", confirmed_at=state.held_since,
                     steps=[dict(entity=step["entity"],
                                 before=step["before"] if isinstance(step["before"], (str, float, int)) else None,
                                 wanted=step["after"] if isinstance(step["after"], (str, float, int)) else None,
@@ -344,7 +345,8 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     c, name = live.conditions, item.feature
     values = dict(zip(c.targets, c.readings, strict=True))
     prefs = dict(item.inputs)
-    stopped = name == ROOM and bool(state.changes) and state.changes[0]["after"] == "off"
+    stopped = (name in (ROOM, MILD) and bool(state.changes) and state.changes[0]["after"] == "off"
+               and state.changes[0]["entity"].partition(".")[0] in ("climate", "switch"))
     if state.pending:
         limit = SLOW_S if live.slow else 120
         if live.generation <= state.generation or c.frame.observed <= state.sent:
@@ -417,7 +419,9 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
                 release = (now - state.held_since >= prefs["min_on_minutes"] * 60
                            and room_advice(c.frame, (item,), now) == "consider_stop")
         if name in (MILD, SCHEDULE):
-            if "quiet_hours" in prefs:
+            if stopped:
+                release = bool(room_release(c.frame, stop_prefs(item), now - state.held_since))
+            elif "quiet_hours" in prefs:
                 release = release or not quiet_hold(prefs, c.frame, now)
             else:
                 release = (now - state.held_since >= prefs["min_hold_minutes"] * 60 and
@@ -431,7 +435,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     # forward permit or a fresh planning frame.
     # Turning heating back on is always the safe direction (#1535).
     resume = stopped and state.returning
-    urgent = resume and room_release(c.frame, prefs, now - state.held_since) in ("frost", "sensor")
+    urgent = resume and room_release(c.frame, stop_prefs(item), now - state.held_since) in ("frost", "sensor")
     require((live.rollback and state.returning) or resume
             or (live.permitted and _fresh(replace(c.frame, learning=False) if name == GUARD else c.frame, now)),
             "protected")
@@ -469,7 +473,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     if name == CURVE and not state.count:
         require(c.curve_request != state.last, "already_applied")
         state.last = c.curve_request
-    if name in (ROOM, SUN, PRICE):
+    if name in (ROOM, MILD, SUN, PRICE):
         state.last = SLOW if live.slow else ""
     state.pending = -1 if state.returning else 1
     state.sent, state.generation = now, live.generation

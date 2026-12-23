@@ -1,9 +1,10 @@
-"""A second controller confirms what the first one changed (#1538, #1553).
+"""The heat pump confirms what a controller changed (#1538, #1553, #1561).
 
 ESPAltherma reads heating on/off on the service port. It never comes from Onecta
 or P1/P2, so it can prove what those controllers did. P1/P2 reads the leaving
-water offset from the bus, so it can prove what Onecta did. This replaces the
-signed report. Review, readiness and enrollment stay.
+water offset from the bus, so it can prove what Onecta did. What P1/P2 changed
+itself is proven by the heat pump's own answer on that bus, see native_unit. This
+replaces the signed report. Review, readiness and enrollment stay.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components import persistent_notification
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
@@ -23,10 +25,11 @@ from .native_actions import Change
 from .native_fleet import PREFIX, SLOW, State
 from .native_journal import Journal, digest, encode
 from .native_p1p2 import is_deviation
-from .native_profiles import PRICE, ROOM, SUN
+from .native_profiles import HOT, MILD, PRICE, ROOM, SUN
 from .native_provider import Blocked, require
 from .native_routes import Route
 from .native_space import is_reading
+from .native_unit import setpoint
 
 if TYPE_CHECKING:
     from .native_live import Adapter, Qualification
@@ -34,7 +37,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 # Without usable evidence for this long, a change of DCM may not stay.
 LOST_S = 1800
-FUNCTIONS = (ROOM, SUN, PRICE)
+STOPS = (ROOM, MILD)     # they turn space heating off
+FUNCTIONS = (*STOPS, SUN, PRICE)
 
 
 def confirms(adapter: Adapter, route: Route | None) -> bool:
@@ -44,10 +48,13 @@ def confirms(adapter: Adapter, route: Route | None) -> bool:
             or len(route.sensors) != 1 or name in adapter.owner.field.sources or name in adapter.owner.field.pins):
         return False
     row = er.async_get(adapter.hass).async_get(route.sensors[0])
-    if name == ROOM:
+    if name in STOPS:
         return route.role in ("climate", "switch") and is_reading(row)
-    # The bridge cannot vouch for its own write.
-    return route.backend == "onecta" and route.role == "offset" and is_deviation(adapter.hass, row)
+    if route.role != "offset" or not is_deviation(adapter.hass, row):
+        return False
+    # The bridge cannot vouch for its own write, so the heat pump has to answer it.
+    return route.backend == "onecta" or (route.backend == "p1p2" and not route.receipt_binding
+                                         and bool(setpoint(adapter.hass, route.sensors[0])))
 
 
 def proof(route: Route, observed: float) -> Qualification:
@@ -56,6 +63,24 @@ def proof(route: Route, observed: float) -> Qualification:
     # Onecta has no write budget. For P1/P2 the measured budget replaces this value.
     return Qualification(route.binding, observed + 120, independent=True, continuity=True, exclusive=True,
                          rollout=True, permitted=True, reserve=100, readiness=True)
+
+
+def feedback(hass: HomeAssistant, routes: dict[str, Route], changes: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Who confirms the change DCM sent, and how long that took. No entities, no values."""
+    result = {}
+    for name, change in changes.items():
+        route = routes.get(name)
+        row = er.async_get(hass).async_get(route.sensors[0]) if route and route.sensors else None
+        if row is None or change["sent"] <= 0 or name not in (*FUNCTIONS, HOT):
+            continue
+        by = ("p1p2" if row.unique_id.startswith("P1P2MQTT_") else "onecta" if row.platform == "daikin_onecta"
+              else "espaltherma" if row.unique_id.startswith("espaltherma") else "")
+        if change["waiting"]:
+            result[name] = dict(state="waiting", by=by, since=int(change["sent"]), returning=change["returning"],
+                                rescue=name in FUNCTIONS)
+        elif change["confirmed_at"] >= change["sent"]:
+            result[name] = dict(state="confirmed", by=by, seconds=round(change["confirmed_at"] - change["sent"]))
+    return result
 
 
 def _held(journal: Journal, name: str = ROOM) -> tuple[str, State] | None:
@@ -69,7 +94,7 @@ def _held(journal: Journal, name: str = ROOM) -> tuple[str, State] | None:
     state = State(**json.loads(raw))
     mine = state.phase == "standalone" and state.last == SLOW and len(state.changes) == 1
     return (raw, state) if mine and (
-        name != ROOM or state.changes[0]["after"] == "off") else None
+        name not in STOPS or state.changes[0]["after"] == "off") else None
 
 
 def _returning(journal: Journal, previous: str, state: State, now: float, name: str = ROOM) -> None:
@@ -82,13 +107,15 @@ def _returning(journal: Journal, previous: str, state: State, now: float, name: 
         require(done.rowcount == 1, "stale_transition")
 
 
-def _ours(name: str, value: str, change: Change) -> bool:
+def _ours(name: str, target: Any, change: Change) -> bool:
     """An offset that someone changed since then is not DCM's to put back."""
-    if name == ROOM:
-        return bool(value != change.before)
+    if name in STOPS:
+        return bool(target.state != change.before)
+    # The bridge shows its offset as the temperature of a thermostat.
+    value = target.attributes.get("temperature") if change.attribute == "temperature" else target.state
     try:
         return float(value) == float(change.after) != float(change.before)
-    except ValueError:
+    except (TypeError, ValueError):
         return False
 
 
@@ -112,7 +139,7 @@ async def rescue(runtime: Any, outcome: str, name: str = ROOM) -> bool:
         previous, state = found
         change = Change(**state.changes[0])
         target = runtime.hass.states.get(change.entity)
-        if target is None or target.state in ("unavailable", "unknown") or not _ours(name, target.state, change):
+        if target is None or target.state in ("unavailable", "unknown") or not _ours(name, target, change):
             return False  # Nothing to send to, or already back. Try again at the next check.
         await runtime.hass.async_add_executor_job(_returning, runtime.journal, previous, state, now, name)
         service, payload = change.service(True)
@@ -122,16 +149,18 @@ async def rescue(runtime: Any, outcome: str, name: str = ROOM) -> bool:
         _LOGGER.warning("Could not restore the setting after lost measurements (%s)", type(error).__name__)
         return False
     runtime.supervised[name] = now
-    if name != ROOM:
-        _LOGGER.warning("Heating offset restored: no confirmation from P1/P2 for %d minutes", LOST_S // 60)
+    if name not in STOPS:
+        _LOGGER.warning("Heating offset return sent: no confirmation from P1/P2 for %d minutes", LOST_S // 60)
         persistent_notification.async_create(
-            runtime.hass, "DCM could not check the heating offset through P1/P2 for 30 minutes, so it put your own "
-            f"setting back ({change.before}). Check P1/P2 and Onecta.", title="Daikin Cycle ML · Heating offset",
+            runtime.hass, "DCM could not check the heating offset through P1/P2 for 30 minutes, so it sent your own "
+            f"setting back ({change.before:g}). It cannot see whether the heat pump took it over. Check P1/P2 and "
+            "your controller.", title="Daikin Cycle ML · Heating offset",
             notification_id=f"dcm_native_{runtime.entry.entry_id}_offset_restored")
         return True
-    _LOGGER.warning("Heating turned back on: no confirmation from the heat pump for %d minutes", LOST_S // 60)
+    title = "Room start/stop" if name == ROOM else "Mild-weather guard"
+    _LOGGER.warning("Heating-on command sent: no confirmation from the heat pump for %d minutes", LOST_S // 60)
     persistent_notification.async_create(
-        runtime.hass, "Room start/stop could not check the heat pump for 30 minutes, so DCM turned heating back on. "
-        "Check ESPAltherma and your controller.", title="Daikin Cycle ML · Room start/stop",
+        runtime.hass, f"{title} could not check the heat pump for 30 minutes, so DCM sent the command to turn heating "
+        "back on. It cannot see whether the heat pump took it over. Check your heat pump and your controller.", title=f"Daikin Cycle ML · {title}",
         notification_id=f"dcm_native_{runtime.entry.entry_id}_heating_restored")
     return True

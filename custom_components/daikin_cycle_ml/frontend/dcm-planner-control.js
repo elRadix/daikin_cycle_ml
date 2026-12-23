@@ -504,7 +504,7 @@
       "waiting_period": "Observation days begin with the first valid measurement. Stored measurements count too, and changing settings or controllers loses none.",
       "adviceOnly": "Advice only",
       "keepAdvice": "DCM makes no adjustments. Keep using advice while you check connections.",
-      "onectaOffset": "Onecta needs a separate offset sensor. Leave the field empty if only a number appears. ESPAltherma cannot verify this offset.",
+      "onectaOffset": "Onecta needs a separate offset sensor. A P1/P2 bridge on the same heat pump counts. Leave the field empty if only a number appears. ESPAltherma cannot verify this offset.",
       "noHistory": "No observation history available.",
       "age": "Report age",
       "compare": "The report is too old or differs from the setting. Wait for a new reading and compare both values.",
@@ -574,7 +574,7 @@
       "waiting_period": "Observatiedagen starten bij de eerste geldige meting. Opgeslagen metingen tellen mee en je verliest niets als je instellingen of regelaars wijzigt.",
       "adviceOnly": "Alleen advies",
       "keepAdvice": "DCM voert geen aanpassingen uit. Gebruik advies terwijl je de verbindingen controleert.",
-      "onectaOffset": "Onecta vereist een aparte offsetsensor. Laat het veld leeg als je alleen een getal ziet. ESPAltherma kan deze offset niet bevestigen.",
+      "onectaOffset": "Onecta vereist een aparte offsetsensor. Een P1/P2-brug op dezelfde warmtepomp telt mee. Laat het veld leeg als je alleen een getal ziet. ESPAltherma kan deze offset niet bevestigen.",
       "noHistory": "Geen observatiegeschiedenis beschikbaar.",
       "age": "Leeftijd meting",
       "compare": "De meting is te oud of wijkt af van de instelling. Wacht op een nieuwe meting en vergelijk beide waarden.",
@@ -644,7 +644,7 @@
       "waiting_period": "Les jours d’observation commencent à la première mesure valide. Les mesures enregistrées comptent et modifier un réglage ou un contrôleur n’en fait perdre aucun.",
       "adviceOnly": "Conseils uniquement",
       "keepAdvice": "DCM ne modifie aucun réglage. Gardez les conseils et vérifiez les connexions.",
-      "onectaOffset": "Onecta exige un capteur de décalage distinct. Si seul un nombre apparaît, laissez le champ vide. ESPAltherma ne peut pas confirmer ce décalage.",
+      "onectaOffset": "Onecta exige un capteur de décalage distinct. Une passerelle P1/P2 sur la même pompe à chaleur convient. Si seul un nombre apparaît, laissez le champ vide. ESPAltherma ne peut pas confirmer ce décalage.",
       "noHistory": "Historique d’observation indisponible.",
       "age": "Âge du relevé",
       "compare": "Le relevé est trop ancien ou diffère de la consigne. Attendez une nouvelle mesure et comparez les deux valeurs.",
@@ -714,7 +714,7 @@
       "waiting_period": "I giorni di osservazione iniziano con la prima misura valida. Contano anche le misure salvate e cambiare impostazioni o controller non ne fa perdere.",
       "adviceOnly": "Solo consigli",
       "keepAdvice": "DCM non modifica le impostazioni. Continua con i consigli e controlla i collegamenti.",
-      "onectaOffset": "Onecta richiede un sensore di offset separato. Se vedi solo un numero, lascia il campo vuoto. ESPAltherma non può verificare questo offset.",
+      "onectaOffset": "Onecta richiede un sensore di offset separato. Va bene un ponte P1/P2 sulla stessa pompa di calore. Se vedi solo un numero, lascia il campo vuoto. ESPAltherma non può verificare questo offset.",
       "noHistory": "Cronologia delle osservazioni non disponibile.",
       "age": "Età della lettura",
       "compare": "La lettura è troppo vecchia o diversa dal valore impostato. Attendi una nuova lettura e confronta i valori.",
@@ -784,7 +784,7 @@
       "waiting_period": "Beobachtungstage beginnen mit der ersten gültigen Messung. Gespeicherte Messungen zählen mit, und geänderte Einstellungen oder Regler kosten keine Tage.",
       "adviceOnly": "Nur Beratung",
       "keepAdvice": "DCM nimmt keine Änderungen vor. Nutze weiter die Beratung und prüfe die Verbindungen.",
-      "onectaOffset": "Onecta braucht einen eigenen Offset-Sensor. Erscheint nur eine Zahl, lass das Feld leer. ESPAltherma kann diesen Offset nicht bestätigen.",
+      "onectaOffset": "Onecta braucht einen eigenen Offset-Sensor. Eine P1/P2-Brücke an derselben Wärmepumpe zählt. Erscheint nur eine Zahl, lass das Feld leer. ESPAltherma kann diesen Offset nicht bestätigen.",
       "noHistory": "Kein Beobachtungsverlauf verfügbar.",
       "age": "Alter der Meldung",
       "compare": "Die Meldung ist zu alt oder weicht vom Sollwert ab. Warte auf eine neue Meldung und vergleiche beide Werte.",
@@ -1077,7 +1077,7 @@
       target_offline:"unavailable", missing_target:"no_control", review_required:"connect", tank_weather_dependent:"weather", unsupported_operation:"unsupported",
     competing_owner:"owner", unverified_reference:"untrusted", missing_budget:"budget",
     invalid_readback:"untrusted", device_mismatch:"changed", feedback_disagrees_or_stale:"compare",
-    unavailable_or_optimistic:"unavailable", feedback_stale_or_untrusted:"untrusted", p1p2_receipt_unavailable:"untrusted",
+    unavailable_or_optimistic:"unavailable", feedback_stale_or_untrusted:"untrusted", p1p2_receipt_unavailable:"untrusted", unit_not_following:"waiting",
   };
 
   function explain(m, reason) {
@@ -1211,6 +1211,8 @@
       requests: raw.requested_modes || {},
       outcomes: raw.functions || {},
       progress: raw.function_progress || {},
+      feedback: raw.function_feedback || {},
+      unsuitable: raw.unsuitable_functions || {},
       stopping: Array.isArray(raw.stopping_functions) ? raw.stopping_functions : [],
       advice: raw.native_advice?.decisions || {},
       trimGate: raw.native_trim,
@@ -1256,7 +1258,7 @@
       "Check measured surplus, battery priority and peak demand. Verify the offset or Onecta room target independently.",
       "Check the forecast and tariff window. A fixed price needs an efficiency gain. Verify the offset or Onecta room target.",
       "Connect heating on/off under Configure → Main and backup controller. Any room sensor works. Check room demand and minimum run and rest times.",
-      "Limit cycling above the outdoor threshold. Verify quiet mode on a P1/P2 split hybrid. Stop Quiet Hours before switching.",
+      "Limit cycling when it is mild and the room is warm enough. A split hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on through Onecta or P1/P2. Hot water keeps running.",
       "Pause new actions during learning. Two fresh readings outside learning allow starts again. No device command.",
       "Check all four ordered points on a P1/P2 split hybrid, the weekly interval and write budget. All-electric field settings are unsupported.",
       "Use local Home Assistant time. Check room comfort and minimum hold. Only a verified P1/P2 split hybrid can use this selector. Stop mild-weather control first."
@@ -1267,7 +1269,7 @@
       "Controleer het gemeten overschot, de batterijprioriteit en de piek. Verifieer de correctie of het Onecta-kamerdoel onafhankelijk.",
       "Controleer de voorspelling en het tariefvenster. Een vast tarief vereist efficiëntiewinst. Verifieer de correctie of het Onecta-kamerdoel.",
       "Koppel verwarming aan/uit via Configureren → Hoofd- en reserveregelaar. Elke kamersensor werkt. Controleer de warmtevraag en de minimale draai- en rusttijd.",
-      "Beperk pendelen boven de buitengrens. Verifieer de stille modus op een P1/P2-splithybride. Stop eerst Stille uren.",
+      "Beperk pendelen als het zacht is en de kamer warm genoeg is. Een split-hybride op P1/P2 gebruikt de stille modus. Bij andere modellen zet DCM de verwarming uit en aan via Onecta of P1/P2. Warm water blijft werken.",
       "Pauzeer nieuwe acties tijdens het leren. Twee verse metingen buiten de leerfase laten starten weer toe. Geen toestelcommando.",
       "Controleer de vier geordende punten op een P1/P2-splithybride, de weektermijn en het schrijfbudget. Geen veldinstellingen voor volledig elektrische toestellen.",
       "Gebruik de lokale tijd van Home Assistant. Controleer het kamercomfort en de minimumduur. Alleen voor een geverifieerde P1/P2-splithybride. Stop eerst de pendelbeperking."
@@ -1278,7 +1280,7 @@
       "Vérifiez le surplus mesuré, la priorité batterie et la pointe. Confirmez la correction ou la consigne ambiante Onecta par une mesure indépendante.",
       "Vérifiez les prévisions et le tarif. Un prix fixe exige un gain de rendement. Vérifiez la correction ou la consigne ambiante Onecta.",
       "Associez le chauffage marche/arrêt via Configurer → Régulateur principal et de secours. Tout capteur de pièce convient. Vérifiez la demande et les durées minimales de marche et de repos.",
-      "Limitez les cycles au-dessus du seuil extérieur. Vérifiez le mode silencieux sur un hybride split P1/P2. Arrêtez les heures silencieuses avant le changement.",
+      "Limitez les cycles quand il fait doux et que la pièce est assez chaude. Un hybride split sur P1/P2 utilise le mode silencieux. Sur les autres modèles, DCM coupe et relance le chauffage par Onecta ou P1/P2. L’eau chaude continue.",
       "Suspendez les démarrages pendant l’apprentissage. Deux relevés récents hors apprentissage autorisent la reprise. Aucune commande à la pompe.",
       "Vérifiez les quatre points ordonnés sur un hybride split P1/P2, le délai hebdomadaire et le budget. Réglages terrain indisponibles en tout électrique.",
       "Utilisez l’heure locale de Home Assistant. Vérifiez le confort et la durée minimale. Hybride split P1/P2 vérifié uniquement. Arrêtez d’abord la protection mi-saison."
@@ -1289,7 +1291,7 @@
       "Verifica surplus misurato, priorità della batteria e picco. Conferma la correzione o la temperatura ambiente Onecta con una lettura indipendente.",
       "Verifica previsioni e tariffa. A prezzo fisso serve un guadagno di efficienza. Conferma la correzione o la temperatura ambiente Onecta.",
       "Collega riscaldamento acceso/spento in Configura → Controllore principale e di riserva. Va bene qualsiasi sensore ambiente. Verifica la richiesta e i tempi minimi di funzionamento e riposo.",
-      "Limita i cicli oltre la soglia esterna. Verifica la modalità silenziosa su un ibrido split P1/P2. Disattiva prima le ore silenziose.",
+      "Limita i cicli quando è mite e la stanza è abbastanza calda. Un ibrido split su P1/P2 usa la modalità silenziosa. Sugli altri modelli DCM spegne e riaccende il riscaldamento tramite Onecta o P1/P2. L’acqua calda continua.",
       "Sospendi gli avvii durante l’apprendimento. Due letture recenti fuori dalla fase di apprendimento consentono la ripresa. Nessun comando alla pompa.",
       "Controlla i quattro punti in ordine su un ibrido split P1/P2, l’intervallo settimanale e il budget. Impostazioni di campo non disponibili sui modelli elettrici puri.",
       "Usa l’ora locale di Home Assistant. Controlla comfort e durata minima. Solo per ibridi split P1/P2 verificati. Ferma prima la protezione clima mite."
@@ -1300,7 +1302,7 @@
       "Prüfe Überschuss, Batterievorrang und Spitzenlast. Bestätige Korrektur oder Onecta-Raumsollwert unabhängig.",
       "Prüfe Prognose und Tarifzeit. Ein Festpreis erfordert einen Effizienzgewinn. Prüfe Korrektur oder Onecta-Raumsollwert.",
       "Verbinde Heizung ein/aus unter Konfigurieren → Haupt- und Ersatzregler. Jeder Raumsensor funktioniert. Prüfe Wärmebedarf sowie Mindestlauf- und Ruhezeit.",
-      "Begrenze Takten über der Außengrenze. Prüfe den leisen Modus an einem P1/P2-Split-Hybridgerät. Beende zuerst die Ruhezeiten.",
+      "Begrenze Takten, wenn es mild und der Raum warm genug ist. Ein Split-Hybrid an P1/P2 nutzt den leisen Modus. Bei anderen Modellen schaltet DCM die Heizung über Onecta oder P1/P2 aus und ein. Warmwasser läuft weiter.",
       "Pausiere Starts während des Lernens. Zwei frische Messungen außerhalb der Lernphase erlauben neue Starts. Kein Gerätebefehl.",
       "Prüfe vier geordnete Punkte am P1/P2-Split-Hybridgerät, Wochenfrist und Schreibbudget. Keine Feldeinstellungen bei rein elektrischen Geräten.",
       "Nutze die Ortszeit von Home Assistant. Prüfe Raumkomfort und Mindestdauer. Nur für geprüfte P1/P2-Split-Hybridgeräte. Beende zuerst den Schutz bei mildem Wetter."
@@ -1359,6 +1361,48 @@
     it:["Mostra sempre altre informazioni","Ultima decisione","In attesa di consenso","Confermato","Ripristinato","Applicato alle"],
     de:["Mehr Infos standardmäßig anzeigen","Letzte Entscheidung","Freigabe ausstehend","Bestätigt","Zurückgesetzt","Angewendet um"]
   };
+
+  const feedbackText = {
+    en:["Sent. Waiting for the heat pump to confirm","Original setting sent back. Waiting for the heat pump to confirm",
+      "The heat pump has not confirmed this yet. After 30 minutes without confirmation, DCM sends your own setting back","Confirmed by the heat pump after {n} s"],
+    nl:["Verstuurd. Wacht op bevestiging van de warmtepomp","Oude instelling teruggestuurd. Wacht op bevestiging van de warmtepomp",
+      "De warmtepomp heeft dit nog niet bevestigd. Na 30 minuten zonder bevestiging stuurt DCM je eigen instelling terug","Bevestigd door de warmtepomp na {n} s"],
+    fr:["Envoyé. En attente de la confirmation de la pompe à chaleur","Réglage d’origine renvoyé. En attente de la confirmation de la pompe à chaleur",
+      "La pompe à chaleur n’a pas encore confirmé. Après 30 minutes sans confirmation, DCM renvoie votre propre réglage","Confirmé par la pompe à chaleur après {n} s"],
+    it:["Inviato. In attesa della conferma della pompa di calore","Impostazione originale rinviata. In attesa della conferma della pompa di calore",
+      "La pompa di calore non ha ancora confermato. Dopo 30 minuti senza conferma, DCM rinvia la tua impostazione","Confermato dalla pompa di calore dopo {n} s"],
+    de:["Gesendet. Warte auf die Bestätigung der Wärmepumpe","Ursprüngliche Einstellung zurückgesendet. Warte auf die Bestätigung der Wärmepumpe",
+      "Die Wärmepumpe hat das noch nicht bestätigt. Nach 30 Minuten ohne Bestätigung sendet DCM deine eigene Einstellung zurück","Von der Wärmepumpe bestätigt nach {n} s"]
+  };
+
+  const unsuitableText = {
+    en:{chip:"Not available",all_electric:"Your model is all-electric. Most or all of those ignore this setting from P1/P2, while the bridge shows it as done. That is why DCM keeps this function off.",
+      model_unconfirmed:"Off: DCM only knows for certain that split hybrids take over this setting from P1/P2, and your chosen model is not one of them. Check the model in the DCM settings.",
+      no_tank:"Off: DCM found no hot-water tank. If you do have one, set hot water to present in the DCM settings."},
+    nl:{chip:"Niet beschikbaar",all_electric:"Je model is volledig elektrisch. De meeste of alle daarvan negeren deze instelling via P1/P2, terwijl de brug ze als uitgevoerd toont. Daarom houdt DCM deze functie uit.",
+      model_unconfirmed:"Uit: DCM weet alleen zeker dat split-hybrides deze instelling via P1/P2 overnemen, en je gekozen model hoort daar niet bij. Controleer het model in de DCM-instellingen.",
+      no_tank:"Uit: DCM vond geen boiler. Heb je er wel een, zet warm water dan op aanwezig in de DCM-instellingen."},
+    fr:{chip:"Non disponible",all_electric:"Votre modèle est tout électrique. La plupart ou la totalité d’entre eux ignorent ce réglage par P1/P2, alors que la passerelle l’affiche comme effectué. DCM laisse donc cette fonction désactivée.",
+      model_unconfirmed:"Désactivé : DCM est seulement certain que les hybrides split reprennent ce réglage par P1/P2, et votre modèle n’en fait pas partie. Vérifiez le modèle dans les réglages DCM.",
+      no_tank:"Désactivé : DCM n’a trouvé aucun ballon. Si vous en avez un, indiquez eau chaude présente dans les réglages DCM."},
+    it:{chip:"Non disponibile",all_electric:"Il tuo modello è solo elettrico. La maggior parte o tutti ignorano questa impostazione via P1/P2, mentre il ponte la mostra come eseguita. Per questo DCM tiene spenta la funzione.",
+      model_unconfirmed:"Spenta: DCM sa con certezza solo che gli ibridi split applicano questa impostazione via P1/P2, e il modello scelto non è tra questi. Controlla il modello nelle impostazioni DCM.",
+      no_tank:"Spenta: DCM non ha trovato un serbatoio. Se lo hai, imposta acqua calda come presente nelle impostazioni DCM."},
+    de:{chip:"Nicht verfügbar",all_electric:"Dein Modell ist rein elektrisch. Die meisten oder alle davon ignorieren diese Einstellung über P1/P2, während die Brücke sie als ausgeführt zeigt. Deshalb lässt DCM diese Funktion aus.",
+      model_unconfirmed:"Aus: DCM weiß nur bei Split-Hybriden sicher, dass sie diese Einstellung über P1/P2 übernehmen, und dein gewähltes Modell gehört nicht dazu. Prüfe das Modell in den DCM-Einstellungen.",
+      no_tank:"Aus: DCM hat keinen Warmwasserspeicher gefunden. Falls du einen hast, stelle Warmwasser in den DCM-Einstellungen auf vorhanden."}
+  };
+
+  // What happened to the last command, in place of the general "wait" line.
+  function feedbackLine(m, state, id) {
+    const info = get(state?.feedback,id), words = feedbackText[m.lang] || feedbackText.en;
+    if (!info) return "";
+    const by = get({p1p2:"P1/P2",espaltherma:"ESPAltherma",onecta:"Onecta"},info.by);
+    const late = info.rescue && Number.isFinite(info.since) && Date.now()/1000 - info.since > 300;
+    const line = info.state === "waiting" ? words[late && !info.returning ? 2 : info.returning ? 1 : 0]
+      : info.state === "confirmed" && Number.isFinite(info.seconds) ? P.model.fill(words[3],{n:info.seconds}) : "";
+    return line && line + (by ? " · " + by : "");
+  }
 
   function healthPanel(m, state, mode) {
     if (!state) return "";
@@ -1428,6 +1472,10 @@
       const requested = get(state?.requests, id);
       const phase = get(state?.migration,id), result = get(state?.outcomes,id) || get(state?.advice,id);
       const why = nextCheck(phase,result);
+      const no = unsuitableText[m.lang] || unsuitableText.en, code = get(state?.unsuitable,id), unfit = get(no,code);
+      if (unfit && !confirmed && !state.stopping.includes(id))
+        return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>`
+          + `<small data-pc-unsuitable>${esc(unfit)}</small></div><span class="pc-chip" data-native-mode="off">${esc(no.chip)}</span></li>`;
       const guide = functionHelp(m.lang,id,result,phase,state?.stopping.includes(id),get(state?.progress,id),m.hass?.config?.time_zone);
       const decisions = advancedText[m.lang] || advancedText.en;
       const decision = get({ask_pending:2,confirmed:3,restored:4},get(state?.outcomes,id));
@@ -1436,7 +1484,10 @@
         ? `<small data-pc-requested>${esc(help[0])}: ${esc(t.mode[requested])} · ${esc(help[1])}: ${esc(t.mode[effective] || n.unknown)}</small>` : "";
       const h = routes[m.lang] || routes.en, key = "why-"+id;
       // Off needs no to-do line; the setup text stays under More info.
-      const featureNote = effective === "off" && !requested && !why ? "" : guide.next;
+      const sent = feedbackLine(m,state,id), told = get(state?.feedback,id)?.state;
+      // Waiting has its own line. A confirmed change that DCM still holds needs no action.
+      const settled = !!sent && (told === "waiting" || (!state.stopping.includes(id) && ["holding","confirmed"].includes(result)));
+      const featureNote = (effective === "off" && !requested && !why) || settled ? "" : guide.next;
       const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
       const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(title + " · " + t.names[id])}">${esc(title)}</button>` : "";
       const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
@@ -1450,7 +1501,7 @@
         + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "")
         + `<a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(h.help)}</a></details>`;
       return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
-        + saved + last + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + saved + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last) + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span><div class="pc-foot">${action}${extra}</div></li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);

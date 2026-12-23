@@ -21,6 +21,12 @@ All notable changes to this project are documented here. The format is based on
   history snapshot per UTC day. Show the latest attempt and successful
   collection times on the dashboard (#1105, from main #1430).
 
+- DCM connects its controllers by itself when there is only one possible match. You can still change, replace or disconnect them, and you still allow each function yourself (#1561).
+- The built-in control functions no longer need ESPAltherma. With only a P1/P2 bridge, or a bridge and Onecta, the heat pump's own answer on the bus confirms heating on/off, the heating offset and the hot-water boost (#1561, #1553).
+- The mild-weather guard also works on models without a usable quiet mode, such as all-electric units. It then turns space heating off and on through Onecta or P1/P2, with the frost limit and safeguards of Room start/stop (#1561).
+- Heating curve sync and Quiet hours stay off on a model that is not known to take over these settings from P1/P2, and Smart hot water stays off without a tank. The Control tab says why (#1561).
+- The Control tab shows that a command was sent, that DCM waits for the heat pump, and who confirmed it after how many seconds (#1561).
+
 ### Fixed
 
 - Hot water: when the heat pump works out the tank temperature from the outdoor temperature, it ignores a fixed target from the P1/P2 bridge. DCM now recognises this, uses the next controller and explains it (#1561).

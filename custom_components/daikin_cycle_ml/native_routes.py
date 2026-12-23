@@ -16,7 +16,7 @@ from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame, room_target
 from .engine.p1p2_writes import supports_native
-from .native_actions import Conditions
+from .native_actions import Conditions, stop_prefs
 from .native_decisions import (
     defrost_delay,
     degraded_signal,
@@ -31,6 +31,8 @@ from .native_ownership import shared_device
 from .native_prediction import defer
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, curve_channels, identity, priority
 from .native_provider import Blocked, require
+from .native_suitability import quiet
+from .native_unit import same_source, setpoint
 
 
 @dataclass(frozen=True)
@@ -115,6 +117,8 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
 def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
          coordinator: Any, local: set[str], *, pinned: str = "", allow_alternate: bool = True) -> Route:
     """Choose a route before enrollment; an issued mandate must keep its exact binding."""
+    if _stops_heating(entry, item):
+        return _heating_stop(hass, entry, cycle, item, scope, coordinator, pinned)
     if not item.instance.startswith("native.") or item.feature not in _ALTERNATES or not allow_alternate:
         only = _bind(hass, entry, cycle, item, scope, coordinator, local)
         require(not pinned or only.binding == pinned, "binding_changed")
@@ -122,7 +126,7 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     primary: Route | None = None
     failure: Blocked | None = None
     try:
-        primary = _bind(hass, entry, cycle, item, scope, coordinator, local)
+        primary = by_state(hass, _bind(hass, entry, cycle, item, scope, coordinator, local))
     except Blocked as error:
         if pinned and (direct := _direct(hass, entry, cycle, item, scope, coordinator, local, pinned)):
             return direct  # a broken P1/P2 review never moves an existing mandate (#1464)
@@ -173,12 +177,53 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     raise failure
 
 
+def _stops_heating(entry: Any, item: FeatureCopy) -> bool:
+    """The mild-weather guard of a unit without a usable quiet mode turns space heating off and on (#1561)."""
+    return (item.feature == MILD and item.instance.startswith("native.")
+            and "quiet_hours" not in dict(item.inputs) and not quiet(entry))
+
+
+def _heating_stop(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
+                  coordinator: Any, pinned: str) -> Route:
+    """The best saved heating on/off connection. Quiet mode is never tried on this unit."""
+    failure, found = Blocked("missing_target"), []
+    for backend, operation, role in alternate_choices(item):
+        try:
+            route = _alternate(hass, entry, cycle, item, scope, coordinator, backend, operation, role, live=not pinned)
+        except Blocked as error:
+            failure = error
+            continue
+        if route and pinned and route.binding == pinned:
+            return route
+        if route and not pinned:
+            if reason := route_reason(hass, route, item):
+                failure = Blocked(reason)
+            else:
+                found.append(route)
+    if found:
+        return found[0]
+    require(not pinned, "binding_changed")
+    if str(failure) == "missing_target" and _connectable(hass, entry, item):
+        raise Blocked("review_required")
+    raise failure
+
+
 def _connectable(hass: HomeAssistant, entry: Any, item: FeatureCopy) -> bool:
     """Does this heat pump have a control for the function that only needs connecting?"""
     from .native_pairing import review_candidates
 
-    return any(row["selectable"] for backend, operation, _ in alternate_choices(item)
+    choices = [(backend, operation) for backend, operation, _ in alternate_choices(item)]
+    if item.feature in (SUN, PRICE) and dict(item.inputs).get("backend", "auto") in ("auto", "p1p2"):
+        choices.append(("p1p2", "heating_offset"))
+    return any(row["selectable"] for backend, operation in choices
                for row in review_candidates(hass, entry, f"{backend}-{operation}"))
+
+
+def by_state(hass: HomeAssistant, route: Route) -> Route:
+    """The raw bus messages serve a signing gateway. Without one, the heat pump's own answer counts (#1561)."""
+    if route.receipt_binding and route.sensors and setpoint(hass, route.sensors[0]):
+        return replace(route, receipt_binding="")
+    return route
 
 
 def scoped_choices(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
@@ -216,7 +261,7 @@ def alternate_choices(item: FeatureCopy) -> tuple[tuple[str, str, str], ...]:
     choices: tuple[tuple[str, str, str], ...]
     if item.feature in (SUN, PRICE):
         choices = (("onecta", "heating_offset", "offset"),)
-    elif item.feature == ROOM:
+    elif item.feature in (ROOM, MILD):
         choices = (("onecta", "space_heating", "climate"), ("p1p2", "space_heating", "switch"))
     elif item.feature == HOT and prefs.get("strategy") == "move":
         choices = (("onecta", "hot_water_schedule", "schedule"),)
@@ -233,17 +278,19 @@ def alternate_choices(item: FeatureCopy) -> tuple[tuple[str, str, str], ...]:
 def route_options(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
                   coordinator: Any, local: set[str], *, pinned: bool) -> list[dict[str, str]]:
     """Read-only commissioning diagnostics: candidate readiness is not write authority."""
-    if not item.instance.startswith("native.") or item.feature not in _ALTERNATES:
+    stops = _stops_heating(entry, item)
+    if not item.instance.startswith("native.") or (item.feature not in _ALTERNATES and not stops):
         return []
     rows = []
     try:
-        primary = _bind(hass, entry, cycle, item, scope, coordinator, local)
+        require(not stops, "missing_target")
+        primary = by_state(hass, _bind(hass, entry, cycle, item, scope, coordinator, local))
         rows.append(dict(backend=primary.backend, operation=primary.role, reason=route_reason(hass, primary, item)))
     except Blocked as error:
         rows.append(dict(backend=str(dict(item.inputs).get("backend", "auto")), operation="primary", reason=str(error)))
         if str(error) not in _FALLBACK_ERRORS:
             return rows  # mirror selection: do not advertise a bypass of ownership/source failures
-    for direct in scoped_choices(hass, entry, cycle, item, scope, coordinator, local):
+    for direct in () if stops else scoped_choices(hass, entry, cycle, item, scope, coordinator, local):
         candidate = dict(backend=direct.backend, operation=direct.role, reason=route_reason(hass, direct, item))
         if candidate not in rows:
             rows.append(candidate)
@@ -274,7 +321,7 @@ def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy,
     require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"]
             and item.zone == "main" and prefs["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
     linked = [identity(hass, ref) for ref in sorted(getattr(coordinator.data, "source_entity_ids", ()) or ())]
-    require(all(row and (row[5], row[4]) == tuple(pair["origin"]) for row in linked), "ambiguous_source")
+    require(all(same_source(hass, row, tuple(pair["origin"])) for row in linked), "ambiguous_source")
     refs = [identity(hass, ref) for ref in (cycle.entity_id, *(v for _, v in item.references))]
     require(all(refs), "unverified_reference")
     binding = digest(encode([entry.entry_id, item.zone, scope, item.instance, pair["binding"], linked, refs]))
@@ -327,7 +374,7 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
                     and item.zone == "main" and prefs["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
             sources = getattr(coordinator.data, "source_entity_ids", ()) or ()
             linked = [identity(hass, ref) for ref in sorted(sources)]
-            require(all(row and (row[5], row[4]) == pair.origin for row in linked), "ambiguous_source")
+            require(all(same_source(hass, row, pair.origin) for row in linked), "ambiguous_source")
             refs = [identity(hass, ref) for ref in (cycle.entity_id, *(v for _, v in item.references))]
             require(all(refs), "unverified_reference")
             binding = digest(encode([entry.entry_id, item.zone, scope, item.instance, pair.binding, linked, refs]))
@@ -350,7 +397,7 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
     assert origin
     require(not shared_device(hass, entry.entry_id, origin[5]), "competing_owner")
     linked = [identity(hass, ref) for ref in sorted(sources)]
-    require(all(row and row[3:] == origin[3:] for row in linked), "ambiguous_source")
+    require(all(same_source(hass, row, (origin[5], origin[4])) for row in linked), "ambiguous_source")
     registry = er.async_get(hass)
     sensors: list[str] = []
     if backend == "ha":
@@ -374,6 +421,9 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
             sensors.append(matches[0])
     if budget:
         owner = identity(hass, budget)
+        # The groups of one bridge: this control can be connected, but not without a review.
+        require(not owner or owner[3:] == origin[3:] or not same_source(hass, owner, (origin[5], origin[4])),
+                "device_mismatch")
         require(owner and owner[3:] == origin[3:], "foreign_budget")
     refs = [identity(hass, t) for t in (cycle.entity_id, *targets, *sensors, *(v for _, v in item.references))]
     require(all(refs) and len(set(sensors)) == len(targets), "unverified_reference")
@@ -538,8 +588,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     name = item.feature
     water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
     peak = not (c.day.get("house") or {}).get("cap")
-    if name == ROOM:
-        prefs = dict(item.inputs)
+    if name == ROOM or (name == MILD and c.stop_only):
+        prefs = stop_prefs(item)
         target_c = room_target(c.frame, prefs)
         if c.frame.running:
             # Stopping space heating takes nothing from a cold tank: the heat pump is free sooner.
