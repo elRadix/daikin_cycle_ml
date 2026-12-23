@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import emhass_loop
+from . import emhass_loop, native_space
 from .engine import dhw_advice, dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
@@ -26,6 +26,7 @@ from .native_decisions import (
     rolling_priority,
 )
 from .native_journal import digest, encode
+from .native_liveness import current
 from .native_ownership import shared_device
 from .native_prediction import defer
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, curve_channels, identity, priority
@@ -44,7 +45,6 @@ class Route:
     receipt_binding: str = ""
 
 
-SPACE_BIT = "espaltherma_space_heating_operation_onoff"
 _HEAT_WRITES = frozenset({("onecta", "offset", "number"), ("onecta", "room", "climate"),
                           ("p1p2", "offset", "climate")})
 # Functions that may use an operator-reviewed connection of another controller.
@@ -368,37 +368,7 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
 
 
 def fresh(hass: HomeAssistant, entity: str, now: float) -> State:
-    state = hass.states.get(entity)
-    require(state and state.state not in ("unknown", "unavailable") and
-            not any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored"))
-            and not state.context.user_id and not state.context.parent_id
-            and 0 <= now - state.last_reported.timestamp() <= 120, "untrusted_feedback")
-    assert state
-    return state
-
-
-def switched(hass: HomeAssistant, sensor: str, now: float) -> tuple[State, float]:
-    """An on/off bit that ESPAltherma only sends when it changes (#1535).
-
-    Its last value is current while the same device keeps reporting. The time
-    is that of the device's newest report."""
-    state = hass.states.get(sensor)
-    row = er.async_get(hass).async_get(sensor)
-    require(state and state.state in ("on", "off") and row and row.device_id
-            and not any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored"))
-            and not state.context.user_id and not state.context.parent_id, "untrusted_feedback")
-    assert state and row and row.device_id
-    reports = [state.last_reported.timestamp()]
-    if now - reports[0] > 120:
-        for peer in er.async_entries_for_device(er.async_get(hass), row.device_id):
-            other = hass.states.get(peer.entity_id)
-            if (other and peer.config_entry_id == row.config_entry_id and other.state not in ("unknown", "unavailable")
-                    and not any(other.attributes.get(k) for k in ("retained", "assumed_state", "restored"))
-                    and peer.domain in ("sensor", "binary_sensor")):
-                reports.append(other.last_reported.timestamp())
-    newest = max((stamp for stamp in reports if stamp <= now), default=0.0)
-    require(now - newest <= 120, "untrusted_feedback")
-    return state, newest
+    return current(hass, entity, now)[0]
 
 
 def raw_observation(hass: HomeAssistant, route: Route, now: float) -> Any:
@@ -426,13 +396,13 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
     times = []
     for target, sensor in zip(route.targets, route.sensors, strict=True):
         row = er.async_get(hass).async_get(sensor) if route.reviewed else None
-        space = bool(row and row.domain == "binary_sensor" and row.unique_id == SPACE_BIT)
-        seen = 0.0
+        space = native_space.is_reading(row) and route.role in ("climate", "switch")
         feedback: State | None
-        if space:
-            feedback, seen = switched(hass, sensor, now)
+        if route.role == "pause":
+            feedback = hass.states.get(sensor)
+            seen = feedback.last_reported.timestamp() if feedback else 0.0
         else:
-            feedback = hass.states.get(sensor) if route.role == "pause" else fresh(hass, sensor, now)
+            feedback, seen = current(hass, sensor, now)
         require(feedback and (route.role != "pause" or feedback.state in ("on", "off")), "invalid_readback")
         assert feedback
         state = hass.states.get(target)
@@ -442,7 +412,7 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
             state = live_offset(hass, target)
         require(state and state.state not in ("unknown", "unavailable"), "target_offline")
         assert state
-        times.append(seen or feedback.last_reported.timestamp())
+        times.append(seen)
         if route.backend == "p1p2" and route.role == "target":
             require(state.state == "heat" and state.attributes.get("target_temp_step") == 1
                     and state.attributes.get("ram_only") is not False
@@ -460,7 +430,8 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
         elif space:
             wanted = {"climate": {"heat": "on", "off": "off"}, "switch": {"on": "on", "off": "off"}}[route.role]
             require(state.state in wanted and not state.attributes.get("assumed_state"), "unsupported_operation")
-            require(wanted[state.state] == feedback.state, "feedback_disagrees")
+            assert row
+            require(wanted[state.state] == native_space.heating(hass, row, feedback, now), "feedback_disagrees")
             value = state.state
         elif sensor.startswith("binary_sensor.") and route.role in ("switch", "performance"):
             require(feedback.state in ("on", "off"), "invalid_readback")
@@ -475,10 +446,11 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
             # exact verified delta channel is equivalent to K; never accept an
             # arbitrary absolute-temperature sensor or alternate unit.
             delta_alias = False
-            if offset and route.backend == "p1p2" and unit == "°C":
-                from .native_p1p2 import celsius_delta
+            if offset and route.backend in ("p1p2", "onecta") and unit == "°C":
+                from .native_p1p2 import celsius_delta, is_deviation
 
-                delta_alias = celsius_delta(hass, target, sensor)
+                delta_alias = (celsius_delta(hass, target, sensor) if route.backend == "p1p2" else
+                               route.reviewed and is_deviation(hass, er.async_get(hass).async_get(sensor)))
             require((unit == ("K" if offset else "°C") or delta_alias)
                     and finite(value) and value == float(actual), "feedback_disagrees")
         else:

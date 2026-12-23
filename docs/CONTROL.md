@@ -200,7 +200,8 @@ temperature of the home profile: without a real setpoint it changes nothing.
    both, one after the other. Only the main zone is offered.
 3. Choose the order under **Heating on/off: choose main and backup**.
 
-ESPAltherma v2 has to report *Space heating Operation ON/OFF*. DCM uses it to
+ESPAltherma v2 has to report *Space heating Operation ON/OFF* or *I/U operation mode*
+(Heating, DHW). With both, heating counts as stopped only when neither says it is on. DCM uses it to
 check that heating really stopped, because it reads the heat pump itself. This
 value is only sent when it changes. DCM accepts an older value while the same
 ESP32 still sends other measurements, and refuses it when the ESP32 is silent.
@@ -220,10 +221,9 @@ or another system turned off. A stop ends when one of these is true:
 Hot water running in the meantime does not delay this.
 
 ESPAltherma's own signal confirms each stop and start, so this function needs no
-[signed device reports](roadmap/NC_DEVICE_REPORTS.md). This applies to heating
-on/off only. All other functions still need them. If you do have a gateway that
-signs reports, DCM uses that. The connection review, the observation days and
-your authorization stay required.
+[signed device reports](roadmap/NC_DEVICE_REPORTS.md). If you do have a gateway
+that signs reports, DCM uses that. The connection review, the observation days
+and your authorization stay required.
 
 - A confirmation may take up to 5 minutes. DCM sends a restart of heating again
   when the heat pump does not follow.
@@ -232,10 +232,29 @@ your authorization stay required.
 - While Home Assistant itself is off, DCM cannot end a stop. Turn heating back
   on in the Onecta app or at the unit if that takes long.
 
+**Solar boost and Cheap-hours preheat with Onecta and P1/P2:** these work without
+signed reports too. Onecta changes the leaving water offset and P1/P2 reads it back
+from the heat pump. Connect *Heating offset* through Onecta under **Configure → Main
+and backup controller** and select the P1/P2 deviation sensor as feedback. Onecta has
+to be on a weather-dependent setpoint.
+
+- P1/P2 cannot confirm a change it made itself, so put Onecta before P1/P2 for
+  these functions.
+- When P1/P2 cannot confirm the offset for 30 minutes, DCM puts your own setting
+  back and tells you. It leaves an offset alone that someone else changed.
+
+**Values that are only sent when they change:** ESPAltherma and P1/P2 do this for most
+settings. DCM treats such a value as current while the same controller sent any heat
+pump reading in the last 2 minutes. Signals about the module itself, such as Wi-Fi and
+uptime, do not count. An Onecta connection holds for 75 minutes between polls. DCM
+writes through Onecta right after a poll, so it does not replace a newer change you
+made in the app.
+
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
-Stock Home Assistant entities alone cannot authorize device writes. The one
-exception is heating on/off by Room start/stop, confirmed by ESPAltherma. For
-mild weather, Quiet Hours, hot water, solar and prices, leave Automatic requested while DCM
+Stock Home Assistant entities alone cannot authorize device writes. There are two
+exceptions: heating on/off by Room start/stop, confirmed by ESPAltherma, and the
+Onecta heating offset of Solar boost and Cheap-hours preheat, confirmed by P1/P2.
+For the other functions and connections, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
 backtest and the observation days of that function, including a proposed adjustment
 whose direction persists 30–60 minutes later. A different route or settings

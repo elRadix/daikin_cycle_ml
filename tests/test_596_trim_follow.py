@@ -39,8 +39,11 @@ OFFSET = "number.hp_leaving_water_offset"
 
 
 @pytest.fixture(autouse=True)
-def _clear_cache() -> None:
+def _clear_cache(request: pytest.FixtureRequest) -> None:
     bs._cache.clear()
+    if "freezer" in request.fixturenames:
+        # Off the blueprint's 10-minute trigger: on the real clock it can fire during setup.
+        request.getfixturevalue("freezer").move_to("2026-01-15T12:01:15+00:00")
 
 
 # ---------- the integration ----------
