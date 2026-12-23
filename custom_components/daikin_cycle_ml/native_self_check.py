@@ -21,7 +21,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from . import native_schedule
+from . import native_schedule, native_tank_curve
 from .native_actions import Change
 from .native_fleet import PREFIX, SLOW, State
 from .native_journal import Journal, digest, encode
@@ -46,8 +46,12 @@ FUNCTIONS = (*STOPS, SUN, PRICE)
 def confirms(adapter: Adapter, route: Route | None) -> bool:
     """Only a reviewed route of the native function, and only without a signing gateway."""
     name = adapter.name
-    if (route is None or name not in (*FUNCTIONS, HOT) or not adapter.standalone or not route.reviewed
+    if (route is None or name not in (*FUNCTIONS, HOT) or not adapter.standalone
             or len(route.sensors) != 1 or name in adapter.owner.field.sources or name in adapter.owner.field.pins):
+        return False
+    if name == HOT and native_tank_curve.holds(adapter.hass, route):
+        return True         # the unit's own setpoint, also when ESPAltherma is DCM's data source
+    if not route.reviewed:
         return False
     row = er.async_get(adapter.hass).async_get(route.sensors[0])
     if name == HOT:
@@ -72,6 +76,12 @@ def proof(adapter: Adapter, route: Route, observed: float) -> Qualification:
                              reserve=native_schedule.reserve(adapter.hass, route.targets[0]),
                              disinfection_clear=native_schedule.hygiene(
                                  adapter.hass, route.targets[0], adapter.runtime.tracker.coordinator, observed))
+
+    if route.role == "target":
+        return Qualification(route.binding, observed + 120, independent=True, continuity=True, exclusive=True,
+                             rollout=True, permitted=True, readiness=True, reserve=100, ram_only=True,
+                             disinfection_clear=native_tank_curve.hygiene(
+                                 adapter.runtime.tracker.coordinator, adapter.hass.states.get(route.targets[0]), observed))
 
     # Onecta has no write budget. For P1/P2 the measured budget replaces this value.
     return Qualification(route.binding, observed + 120, independent=True, continuity=True, exclusive=True,
@@ -105,7 +115,8 @@ def _held(journal: Journal, name: str = ROOM) -> tuple[str, State] | None:
     checksum, raw = json.loads(row[0])
     require(checksum == digest(raw), "journal_changed")
     state = State(**json.loads(raw))
-    mine = state.phase == "standalone" and state.last == SLOW and len(state.changes) == 1
+    mine = state.phase == "standalone" and len(state.changes) == 1 and (
+        bool(state.changes[0].get("undo")) if name == HOT else state.last == SLOW)
     return (raw, state) if mine and (
         name not in STOPS or state.changes[0]["after"] == "off") else None
 
@@ -132,6 +143,8 @@ def _ours(name: str, target: Any, change: Change) -> bool:
     """An offset that someone changed since then is not DCM's to put back."""
     if name in STOPS:
         return bool(target.state != change.before)
+    if change.undo:
+        return bool(target.attributes.get("held") == change.after)
     # The bridge shows its offset as the temperature of a thermostat.
     value = target.attributes.get("temperature") if change.attribute == "temperature" else target.state
     try:
@@ -165,12 +178,21 @@ async def rescue(runtime: Any, outcome: str, name: str = ROOM) -> bool:
         await runtime.hass.async_add_executor_job(_returning, runtime.journal, previous, state, now, name,
                                                   getattr(getattr(getattr(runtime, "live", None), "follow", None), "base", None))
         service, payload = change.service(True)
+        if change.undo:
+            service, payload = "button.press", native_tank_curve.restore_call(runtime.hass, change.entity)
         domain, action = service.split(".")
         await runtime.hass.services.async_call(domain, action, payload, blocking=True)
     except (Blocked, HomeAssistantError, sqlite3.Error, OSError, ValueError, KeyError, TypeError) as error:
         _LOGGER.warning("Could not restore the setting after lost measurements (%s)", type(error).__name__)
         return False
     runtime.supervised[name] = now
+    if name == HOT:
+        _LOGGER.warning("Hot-water curve return sent: no supervision for %d minutes", LOST_S // 60)
+        persistent_notification.async_create(
+            runtime.hass, "DCM could not check the tank target for 30 minutes, so it asked ESPAltherma to give your heat pump "
+            "its own hot-water curve back. Check the hot-water target in ESPAltherma.", title="Daikin Cycle ML · Hot water",
+            notification_id=f"dcm_native_{runtime.entry.entry_id}_tank_restored")
+        return True
     if name not in STOPS:
         _LOGGER.warning("Heating offset return sent: no confirmation from P1/P2 for %d minutes", LOST_S // 60)
         persistent_notification.async_create(
