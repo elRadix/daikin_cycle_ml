@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .native_liveness import current
 from .native_provider import require
-from .native_unit import VALVE, is_answer
+from .native_unit import is_heating
 from .native_unit import heating as valve_heating
 
 SPACE_BIT = "espaltherma_space_heating_operation_onoff"
@@ -23,7 +23,7 @@ _MODES = {"heating": "on", "heating + dhw": "on", "dhw": "off", "stop": "off"}
 
 
 def is_reading(row: er.RegistryEntry | None) -> bool:
-    return bool(row and not row.disabled_by and (row.domain, row.unique_id) in _READINGS) or is_answer(row, VALVE)
+    return bool(row and not row.disabled_by and (row.domain, row.unique_id) in _READINGS) or is_heating(row)
 
 
 def preferred(rows: list[er.RegistryEntry]) -> list[er.RegistryEntry]:
@@ -33,7 +33,7 @@ def preferred(rows: list[er.RegistryEntry]) -> list[er.RegistryEntry]:
 
 def heating(hass: HomeAssistant, row: er.RegistryEntry, state: State, now: float) -> str:
     """"on" or "off". Heating has stopped only when neither value still says it is on."""
-    if is_answer(row, VALVE):
+    if is_heating(row):
         return valve_heating(hass, row, state.state)
     if row.unique_id == SPACE_MODE:
         require(state.state.strip().lower() in _MODES, "invalid_readback")

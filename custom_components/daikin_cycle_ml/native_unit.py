@@ -25,6 +25,9 @@ from .native_liveness import current
 from .native_provider import Blocked, require
 
 VALVE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_Valve_Zone_Main_1\Z")
+# Units without a zone valve, such as the EVLQ hybrid, do not report Valve_Zone_Main. On the
+# EPRA12EAV3 this bit followed the same two stops and starts as the valve, within two seconds.
+ACTIVE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_Climate_Active_Q4_1\Z")
 BOOST = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_SHC_Tank_1\Z")
 _DEVIATION = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Deviation_Heating_0\Z")
 
@@ -51,6 +54,18 @@ def answers(hass: HomeAssistant, pattern: re.Pattern[str], group: str, target: e
     return found
 
 
+def is_heating(row: er.RegistryEntry | None) -> bool:
+    return is_answer(row, VALVE) or is_answer(row, ACTIVE)
+
+
+def space_answers(hass: HomeAssistant, target: er.RegistryEntry) -> list[er.RegistryEntry]:
+    """The zone valve, or without one the active bit of the same heat pump."""
+    valves = answers(hass, VALVE, "Mode", target)
+    taken = {match[1] for row in valves if (match := VALVE.fullmatch(row.unique_id))}
+    return valves + [row for row in answers(hass, ACTIVE, "Unknown", target)
+                     if (match := ACTIVE.fullmatch(row.unique_id)) and match[1] not in taken]
+
+
 def setpoint(hass: HomeAssistant, deviation: str) -> str:
     """The water temperature the heat pump says it works towards, on the same bridge as this offset."""
     registry = er.async_get(hass)
@@ -62,11 +77,11 @@ def setpoint(hass: HomeAssistant, deviation: str) -> str:
 
 
 def heating(hass: HomeAssistant, row: er.RegistryEntry, value: str) -> str:
-    """The valve can also close while heating stays on. Off needs the controller's word too."""
+    """The valve or the bit can also go off while heating stays on. Off needs the controller's word too."""
     require(value in ("on", "off"), "invalid_readback")
     if value == "off":
         switch = er.async_get(hass).async_get_entity_id(
-            "switch", "mqtt", row.unique_id.replace("_S1_Valve_Zone_Main_1", "_S0_Altherma_On_0"))
+            "switch", "mqtt", re.sub(r"_S1_(?:Valve_Zone_Main|Climate_Active_Q4)_1\Z", "_S0_Altherma_On_0", row.unique_id))
         state = hass.states.get(switch) if switch else None
         require(state is not None and state.state == "off", "feedback_disagrees")
     return value
@@ -76,14 +91,15 @@ class Follow:
     """Did the heat pump's water setpoint move with the offset?
 
     The setpoint also moves with the weather, so only the step around a change
-    counts. After a restart there is no earlier value to compare with. The
-    offset then counts as before: the main controller reports it on the bus.
+    counts. While a command waits for its answer, the starting point is the one
+    stored with that command, also after a restart.
     """
 
     def __init__(self) -> None:
         self.base: dict[str, tuple[float, float]] = {}
+        self.waiting: dict[str, dict[str, Any]] = {}
 
-    def check(self, hass: HomeAssistant, deviation: str, offset: float, now: float) -> None:
+    def check(self, hass: HomeAssistant, name: str, deviation: str, offset: float, now: float) -> tuple[str, float, float]:
         entity = setpoint(hass, deviation)
         require(entity, "independent_feedback_required")
         try:
@@ -91,10 +107,29 @@ class Follow:
         except ValueError as error:
             raise Blocked("invalid_readback") from error
         require(math.isfinite(water), "invalid_readback")
-        old_offset, old_water = self.base.get(deviation, (offset, water))
+        open_command = self.waiting.get(name)
+        if open_command:
+            start = open_command["from"]
+            require(start and start[0] == deviation, "unit_not_following")
+            old_offset, old_water = start[1:]
+            before, after = (float(value) for value in open_command["step"])
+            if offset == old_offset == before:
+                # Sent back before the heat pump ever answered: it may not show the changed value now.
+                require((water - old_water) / (after - before) < 0.5, "unit_not_following")
+        else:
+            old_offset, old_water = self.base.get(deviation, (offset, water))
         # The bridge shows whole degrees and the curve drifts, so half a step is enough.
         require(offset == old_offset or (water - old_water) / (offset - old_offset) >= 0.5, "unit_not_following")
         self.base[deviation] = offset, water
+        return deviation, offset, water
+
+
+def bridge(hass: HomeAssistant, device_id: str) -> str:
+    """The name of the P1/P2 bridge a device belongs to, or ""."""
+    device = dr.async_get(hass).async_get(device_id)
+    if device is None or getattr(device, "model", None) != "P1P2MQTT_bridge":
+        return ""
+    return next((name.rpartition("_")[0] for domain, name in device.identifiers if domain == "mqtt"), "")
 
 
 def same_source(hass: HomeAssistant, row: tuple[Any, ...] | None, origin: tuple[str, str]) -> bool:

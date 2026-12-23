@@ -39,7 +39,7 @@ from .native_provider import Blocked, require
 from .native_routes import Route, fresh, observe
 from .native_space import SPACE_BIT, preferred
 from .native_space import is_reading
-from .native_unit import BOOST, VALVE, answers
+from .native_unit import BOOST, answers, is_heating, space_answers
 
 COMMAND = f"{DOMAIN}/native_pairing"
 KEY = f"{DOMAIN}.native_pairing"
@@ -106,12 +106,12 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
     # A separate ESP Powerful DHW bit is evidence of boost, never tank
     # temperature, demand or power. A review must identify the same pump.
     # Without ESPAltherma the heat pump's own answer on the P1/P2 bus counts (#1561).
-    own = answers(hass, VALVE, "Mode", row) if operation == "space_heating" else answers(hass, BOOST, "Mode", row)
+    own = space_answers(hass, row) if operation == "space_heating" else answers(hass, BOOST, "Mode", row)
     ids = {r.entity_id for r in own}
     readings = [r for r in registry.entities.values()
                 if (is_reading(r) if operation == "space_heating"
                     else r.domain == "binary_sensor" and r.unique_id == _ESP_BITS[operation])
-                and r.entity_id not in ids and not VALVE.fullmatch(r.unique_id)
+                and r.entity_id not in ids and not is_heating(r)
                 and r.device_id != scope[0]]
     return [r.entity_id for r in preferred(readings) or own
             if installation_entity_identity(hass, r.entity_id, "mqtt")]

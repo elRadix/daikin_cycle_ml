@@ -1258,10 +1258,10 @@
       "Check measured surplus, battery priority and peak demand. Verify the offset or Onecta room target independently.",
       "Check the forecast and tariff window. A fixed price needs an efficiency gain. Verify the offset or Onecta room target.",
       "Connect heating on/off under Configure → Main and backup controller. Any room sensor works. Check room demand and minimum run and rest times.",
-      "Limit cycling when it is mild and the room is warm enough. A split hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on through Onecta or P1/P2. Hot water keeps running.",
+      "Limit cycling when it is mild and the room is warm enough. A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on through Onecta or P1/P2. Hot water keeps running.",
       "Pause new actions during learning. Two fresh readings outside learning allow starts again. No device command.",
-      "Check all four ordered points on a P1/P2 split hybrid, the weekly interval and write budget. All-electric field settings are unsupported.",
-      "Use local Home Assistant time. Check room comfort and minimum hold. Only a verified P1/P2 split hybrid can use this selector. Stop mild-weather control first."
+      "Check all four ordered points on a P1/P2 hybrid, the weekly interval and write budget. All-electric field settings are unsupported.",
+      "Use local Home Assistant time. Check room comfort and minimum hold. Only a verified P1/P2 hybrid can use this selector. Stop mild-weather control first."
     ],
     nl: [
       "Controleer de verwarmingscorrectie met een onafhankelijke meting of kies een ondersteund tijdelijk waterdoel.",
@@ -1269,10 +1269,10 @@
       "Controleer het gemeten overschot, de batterijprioriteit en de piek. Verifieer de correctie of het Onecta-kamerdoel onafhankelijk.",
       "Controleer de voorspelling en het tariefvenster. Een vast tarief vereist efficiëntiewinst. Verifieer de correctie of het Onecta-kamerdoel.",
       "Koppel verwarming aan/uit via Configureren → Hoofd- en reserveregelaar. Elke kamersensor werkt. Controleer de warmtevraag en de minimale draai- en rusttijd.",
-      "Beperk pendelen als het zacht is en de kamer warm genoeg is. Een split-hybride op P1/P2 gebruikt de stille modus. Bij andere modellen zet DCM de verwarming uit en aan via Onecta of P1/P2. Warm water blijft werken.",
+      "Beperk pendelen als het zacht is en de kamer warm genoeg is. Een hybride op P1/P2 gebruikt de stille modus. Bij andere modellen zet DCM de verwarming uit en aan via Onecta of P1/P2. Warm water blijft werken.",
       "Pauzeer nieuwe acties tijdens het leren. Twee verse metingen buiten de leerfase laten starten weer toe. Geen toestelcommando.",
-      "Controleer de vier geordende punten op een P1/P2-splithybride, de weektermijn en het schrijfbudget. Geen veldinstellingen voor volledig elektrische toestellen.",
-      "Gebruik de lokale tijd van Home Assistant. Controleer het kamercomfort en de minimumduur. Alleen voor een geverifieerde P1/P2-splithybride. Stop eerst de pendelbeperking."
+      "Controleer de vier geordende punten op een P1/P2-hybride, de weektermijn en het schrijfbudget. Geen veldinstellingen voor volledig elektrische toestellen.",
+      "Gebruik de lokale tijd van Home Assistant. Controleer het kamercomfort en de minimumduur. Alleen voor een geverifieerde P1/P2-hybride. Stop eerst de pendelbeperking."
     ],
     fr: [
       "Vérifiez la correction de chauffage avec une mesure indépendante ou une consigne d’eau temporaire compatible.",
@@ -1280,10 +1280,10 @@
       "Vérifiez le surplus mesuré, la priorité batterie et la pointe. Confirmez la correction ou la consigne ambiante Onecta par une mesure indépendante.",
       "Vérifiez les prévisions et le tarif. Un prix fixe exige un gain de rendement. Vérifiez la correction ou la consigne ambiante Onecta.",
       "Associez le chauffage marche/arrêt via Configurer → Régulateur principal et de secours. Tout capteur de pièce convient. Vérifiez la demande et les durées minimales de marche et de repos.",
-      "Limitez les cycles quand il fait doux et que la pièce est assez chaude. Un hybride split sur P1/P2 utilise le mode silencieux. Sur les autres modèles, DCM coupe et relance le chauffage par Onecta ou P1/P2. L’eau chaude continue.",
+      "Limitez les cycles quand il fait doux et que la pièce est assez chaude. Un hybride sur P1/P2 utilise le mode silencieux. Sur les autres modèles, DCM coupe et relance le chauffage par Onecta ou P1/P2. L’eau chaude continue.",
       "Suspendez les démarrages pendant l’apprentissage. Deux relevés récents hors apprentissage autorisent la reprise. Aucune commande à la pompe.",
-      "Vérifiez les quatre points ordonnés sur un hybride split P1/P2, le délai hebdomadaire et le budget. Réglages terrain indisponibles en tout électrique.",
-      "Utilisez l’heure locale de Home Assistant. Vérifiez le confort et la durée minimale. Hybride split P1/P2 vérifié uniquement. Arrêtez d’abord la protection mi-saison."
+      "Vérifiez les quatre points ordonnés sur un hybride P1/P2, le délai hebdomadaire et le budget. Réglages terrain indisponibles en tout électrique.",
+      "Utilisez l’heure locale de Home Assistant. Vérifiez le confort et la durée minimale. Hybride P1/P2 vérifié uniquement. Arrêtez d’abord la protection mi-saison."
     ],
     it: [
       "Controlla la correzione con una lettura indipendente o usa una temperatura dell’acqua temporanea compatibile.",
@@ -1291,10 +1291,10 @@
       "Verifica surplus misurato, priorità della batteria e picco. Conferma la correzione o la temperatura ambiente Onecta con una lettura indipendente.",
       "Verifica previsioni e tariffa. A prezzo fisso serve un guadagno di efficienza. Conferma la correzione o la temperatura ambiente Onecta.",
       "Collega riscaldamento acceso/spento in Configura → Controllore principale e di riserva. Va bene qualsiasi sensore ambiente. Verifica la richiesta e i tempi minimi di funzionamento e riposo.",
-      "Limita i cicli quando è mite e la stanza è abbastanza calda. Un ibrido split su P1/P2 usa la modalità silenziosa. Sugli altri modelli DCM spegne e riaccende il riscaldamento tramite Onecta o P1/P2. L’acqua calda continua.",
+      "Limita i cicli quando è mite e la stanza è abbastanza calda. Un ibrido su P1/P2 usa la modalità silenziosa. Sugli altri modelli DCM spegne e riaccende il riscaldamento tramite Onecta o P1/P2. L’acqua calda continua.",
       "Sospendi gli avvii durante l’apprendimento. Due letture recenti fuori dalla fase di apprendimento consentono la ripresa. Nessun comando alla pompa.",
-      "Controlla i quattro punti in ordine su un ibrido split P1/P2, l’intervallo settimanale e il budget. Impostazioni di campo non disponibili sui modelli elettrici puri.",
-      "Usa l’ora locale di Home Assistant. Controlla comfort e durata minima. Solo per ibridi split P1/P2 verificati. Ferma prima la protezione clima mite."
+      "Controlla i quattro punti in ordine su un ibrido P1/P2, l’intervallo settimanale e il budget. Impostazioni di campo non disponibili sui modelli elettrici puri.",
+      "Usa l’ora locale di Home Assistant. Controlla comfort e durata minima. Solo per ibridi P1/P2 verificati. Ferma prima la protezione clima mite."
     ],
     de: [
       "Prüfe die Heizkorrektur mit einer unabhängigen Messung oder nutze einen unterstützten temporären Wassersollwert.",
@@ -1302,10 +1302,10 @@
       "Prüfe Überschuss, Batterievorrang und Spitzenlast. Bestätige Korrektur oder Onecta-Raumsollwert unabhängig.",
       "Prüfe Prognose und Tarifzeit. Ein Festpreis erfordert einen Effizienzgewinn. Prüfe Korrektur oder Onecta-Raumsollwert.",
       "Verbinde Heizung ein/aus unter Konfigurieren → Haupt- und Ersatzregler. Jeder Raumsensor funktioniert. Prüfe Wärmebedarf sowie Mindestlauf- und Ruhezeit.",
-      "Begrenze Takten, wenn es mild und der Raum warm genug ist. Ein Split-Hybrid an P1/P2 nutzt den leisen Modus. Bei anderen Modellen schaltet DCM die Heizung über Onecta oder P1/P2 aus und ein. Warmwasser läuft weiter.",
+      "Begrenze Takten, wenn es mild und der Raum warm genug ist. Ein Hybrid an P1/P2 nutzt den leisen Modus. Bei anderen Modellen schaltet DCM die Heizung über Onecta oder P1/P2 aus und ein. Warmwasser läuft weiter.",
       "Pausiere Starts während des Lernens. Zwei frische Messungen außerhalb der Lernphase erlauben neue Starts. Kein Gerätebefehl.",
-      "Prüfe vier geordnete Punkte am P1/P2-Split-Hybridgerät, Wochenfrist und Schreibbudget. Keine Feldeinstellungen bei rein elektrischen Geräten.",
-      "Nutze die Ortszeit von Home Assistant. Prüfe Raumkomfort und Mindestdauer. Nur für geprüfte P1/P2-Split-Hybridgeräte. Beende zuerst den Schutz bei mildem Wetter."
+      "Prüfe vier geordnete Punkte am P1/P2-Hybridgerät, Wochenfrist und Schreibbudget. Keine Feldeinstellungen bei rein elektrischen Geräten.",
+      "Nutze die Ortszeit von Home Assistant. Prüfe Raumkomfort und Mindestdauer. Nur für geprüfte P1/P2-Hybridgeräte. Beende zuerst den Schutz bei mildem Wetter."
     ]
   };
   const reviewStop = {en:"Review or stop",nl:"Nakijken of stoppen",fr:"Vérifier ou arrêter",it:"Verifica o arresta",de:"Prüfen oder stoppen"};
@@ -1377,19 +1377,19 @@
 
   const unsuitableText = {
     en:{chip:"Not available",all_electric:"Your model is all-electric. Most or all of those ignore this setting from P1/P2, while the bridge shows it as done. That is why DCM keeps this function off.",
-      model_unconfirmed:"Off: DCM only knows for certain that split hybrids take over this setting from P1/P2, and your chosen model is not one of them. Check the model in the DCM settings.",
+      model_unconfirmed:"Off: DCM only knows for certain that hybrids take over this setting from P1/P2, and your chosen model is not one of them. Check the model in the DCM settings.",
       no_tank:"Off: DCM found no hot-water tank. If you do have one, set hot water to present in the DCM settings."},
     nl:{chip:"Niet beschikbaar",all_electric:"Je model is volledig elektrisch. De meeste of alle daarvan negeren deze instelling via P1/P2, terwijl de brug ze als uitgevoerd toont. Daarom houdt DCM deze functie uit.",
-      model_unconfirmed:"Uit: DCM weet alleen zeker dat split-hybrides deze instelling via P1/P2 overnemen, en je gekozen model hoort daar niet bij. Controleer het model in de DCM-instellingen.",
+      model_unconfirmed:"Uit: DCM weet alleen zeker dat hybrides deze instelling via P1/P2 overnemen, en je gekozen model hoort daar niet bij. Controleer het model in de DCM-instellingen.",
       no_tank:"Uit: DCM vond geen boiler. Heb je er wel een, zet warm water dan op aanwezig in de DCM-instellingen."},
     fr:{chip:"Non disponible",all_electric:"Votre modèle est tout électrique. La plupart ou la totalité d’entre eux ignorent ce réglage par P1/P2, alors que la passerelle l’affiche comme effectué. DCM laisse donc cette fonction désactivée.",
-      model_unconfirmed:"Désactivé : DCM est seulement certain que les hybrides split reprennent ce réglage par P1/P2, et votre modèle n’en fait pas partie. Vérifiez le modèle dans les réglages DCM.",
+      model_unconfirmed:"Désactivé : DCM est seulement certain que les hybrides reprennent ce réglage par P1/P2, et votre modèle n’en fait pas partie. Vérifiez le modèle dans les réglages DCM.",
       no_tank:"Désactivé : DCM n’a trouvé aucun ballon. Si vous en avez un, indiquez eau chaude présente dans les réglages DCM."},
     it:{chip:"Non disponibile",all_electric:"Il tuo modello è solo elettrico. La maggior parte o tutti ignorano questa impostazione via P1/P2, mentre il ponte la mostra come eseguita. Per questo DCM tiene spenta la funzione.",
-      model_unconfirmed:"Spenta: DCM sa con certezza solo che gli ibridi split applicano questa impostazione via P1/P2, e il modello scelto non è tra questi. Controlla il modello nelle impostazioni DCM.",
+      model_unconfirmed:"Spenta: DCM sa con certezza solo che gli ibridi applicano questa impostazione via P1/P2, e il modello scelto non è tra questi. Controlla il modello nelle impostazioni DCM.",
       no_tank:"Spenta: DCM non ha trovato un serbatoio. Se lo hai, imposta acqua calda come presente nelle impostazioni DCM."},
     de:{chip:"Nicht verfügbar",all_electric:"Dein Modell ist rein elektrisch. Die meisten oder alle davon ignorieren diese Einstellung über P1/P2, während die Brücke sie als ausgeführt zeigt. Deshalb lässt DCM diese Funktion aus.",
-      model_unconfirmed:"Aus: DCM weiß nur bei Split-Hybriden sicher, dass sie diese Einstellung über P1/P2 übernehmen, und dein gewähltes Modell gehört nicht dazu. Prüfe das Modell in den DCM-Einstellungen.",
+      model_unconfirmed:"Aus: DCM weiß nur bei Hybriden sicher, dass sie diese Einstellung über P1/P2 übernehmen, und dein gewähltes Modell gehört nicht dazu. Prüfe das Modell in den DCM-Einstellungen.",
       no_tank:"Aus: DCM hat keinen Warmwasserspeicher gefunden. Falls du einen hast, stelle Warmwasser in den DCM-Einstellungen auf vorhanden."}
   };
 

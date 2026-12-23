@@ -117,7 +117,7 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
 def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
          coordinator: Any, local: set[str], *, pinned: str = "", allow_alternate: bool = True) -> Route:
     """Choose a route before enrollment; an issued mandate must keep its exact binding."""
-    if _stops_heating(entry, item):
+    if _stops_heating(entry, item, cycle):
         return _heating_stop(hass, entry, cycle, item, scope, coordinator, pinned)
     if not item.instance.startswith("native.") or item.feature not in _ALTERNATES or not allow_alternate:
         only = _bind(hass, entry, cycle, item, scope, coordinator, local)
@@ -177,10 +177,12 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     raise failure
 
 
-def _stops_heating(entry: Any, item: FeatureCopy) -> bool:
+def _stops_heating(entry: Any, item: FeatureCopy, cycle: State) -> bool:
     """The mild-weather guard of a unit without a usable quiet mode turns space heating off and on (#1561)."""
     return (item.feature == MILD and item.instance.startswith("native.")
-            and "quiet_hours" not in dict(item.inputs) and not quiet(entry))
+            and "quiet_hours" not in dict(item.inputs)
+            # A hybrid that is only connected through Onecta has no quiet mode control either.
+            and not (quiet(entry) and (cycle.attributes["controls"].get("p1p2") or {}).get("quiet_mode")))
 
 
 def _heating_stop(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
@@ -278,7 +280,7 @@ def alternate_choices(item: FeatureCopy) -> tuple[tuple[str, str, str], ...]:
 def route_options(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
                   coordinator: Any, local: set[str], *, pinned: bool) -> list[dict[str, str]]:
     """Read-only commissioning diagnostics: candidate readiness is not write authority."""
-    stops = _stops_heating(entry, item)
+    stops = _stops_heating(entry, item, cycle)
     if not item.instance.startswith("native.") or (item.feature not in _ALTERNATES and not stops):
         return []
     rows = []

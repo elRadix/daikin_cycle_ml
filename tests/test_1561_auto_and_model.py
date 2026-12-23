@@ -4,10 +4,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.daikin_cycle_ml import native_autoconnect, native_pairing, native_suitability
+from custom_components.daikin_cycle_ml import native_autoconnect, native_routes, native_pairing, native_suitability
 from custom_components.daikin_cycle_ml.native_profiles import CURVE, HOT, MILD, SCHEDULE
 from tests import test_652_planner_card as card
 from tests.test_1006_planner_control import CONTROL
@@ -26,9 +26,21 @@ def entry(model, tank=True):
     ("custom", True, dict.fromkeys((CURVE, SCHEDULE), "model_unconfirmed")),
     (None, None, dict.fromkeys((CURVE, SCHEDULE), "model_unconfirmed")),
     ("evlq08cv3", True, {}),
+    ("ejha04aav3", True, {}),
 ])
 def test_reason_per_model(model, tank, expected):
     assert native_suitability.unsuitable(entry(model, tank)) == expected
+
+
+@pytest.mark.parametrize(("model", "select", "stops"), [
+    ("evlq08cv3", "select.quiet", False), ("ejha04aav3", "select.quiet", False),
+    ("evlq08cv3", "", True),                                    # a hybrid with only Onecta
+    ("epra12eav3", "select.quiet", True),
+])
+def test_how_the_mild_weather_guard_works_per_model(model, select, stops):
+    item = SimpleNamespace(feature=MILD, instance="native.x", inputs=())
+    cycle = SimpleNamespace(attributes={"controls": {"p1p2": {"quiet_mode": select}} if select else {}})
+    assert native_routes._stops_heating(entry(model, True), item, cycle) is stops
 
 
 def test_a_tank_control_counts_as_a_tank():
@@ -60,14 +72,14 @@ def runtime(hass, s):
 async def test_dcm_connects_what_is_certain_and_respects_the_user(hass):
     s = bridge_only(hass)
     run = runtime(hass, s)
-    assert await native_autoconnect.connect(run, 31.0)
+    assert await native_autoconnect.connect(run)
     links = await saved(hass, s.entry)
     assert links["p1p2-space_heating"]["target"] == s.switch and links["p1p2-hot_water_boost"]["target"] == s.boost
-    assert await native_autoconnect.connect(run, 31.0) is False              # at most once per five minutes
+    assert await native_autoconnect.connect(run) is False              # at most once per five minutes
     # A removed connection stays away, a connection made by the user is never replaced.
     await native_pairing.administer(hass, s.entry, "u", {"action": "remove", "backend": "p1p2",
                                                          "operation": "space_heating"})
-    assert not await native_autoconnect.connect(runtime(hass, s), 31.0)
+    assert not await native_autoconnect.connect(runtime(hass, s))
     assert "p1p2-space_heating" not in await saved(hass, s.entry)
     await review(hass, s, s.space)
     assert "p1p2-space_heating" in await saved(hass, s.entry)
@@ -77,7 +89,7 @@ async def test_dcm_never_guesses(hass):
     s = bridge_only(hass)
     # A second bridge with the same control: only the user knows which one it is.
     s.role(s.device("other_Mode"), "switch", "P1P2MQTT_other_S0_Altherma_On_0", "other_on", "on")
-    await native_autoconnect.connect(runtime(hass, s), 31.0)
+    await native_autoconnect.connect(runtime(hass, s))
     links = await saved(hass, s.entry)
     assert "p1p2-space_heating" not in links and "p1p2-hot_water_boost" in links
 
@@ -85,19 +97,53 @@ async def test_dcm_never_guesses(hass):
 async def test_a_second_heat_pump_leaves_the_choice_to_the_user(hass):
     s = bridge_only(hass)
     MockConfigEntry(domain="daikin_cycle_ml", entry_id="second").add_to_hass(hass)
-    assert not await native_autoconnect.connect(runtime(hass, s), 31.0)
+    assert not await native_autoconnect.connect(runtime(hass, s))
     assert not await saved(hass, s.entry)
 
 
-async def test_a_bridge_must_read_the_same_water_as_the_other_source(hass, monkeypatch):
+async def other_source(hass, monkeypatch, water):
+    """DCM reads pump A. The only P1/P2 bridge is on pump B, with the same water setpoint."""
     s = bridge_only(hass)
-    monkeypatch.setattr("custom_components.daikin_cycle_ml.blueprint_support.installation_source_identity",
-                        lambda *a: ("esp", "espaltherma"))
-    row = er.async_get(hass).async_get(s.switch)
-    same = native_autoconnect._same_pump
-    assert same(hass, s.entry, row, 31.9) and not same(hass, s.entry, row, 36.0) and not same(hass, s.entry, row, None)
-    hass.states.async_set(s.water, "unavailable")
-    assert not same(hass, s.entry, row, 31.0)
+    esp = s.device("ESPAltherma", "ESP32")
+    s.bit = s.role(esp, "binary_sensor", "espaltherma_space_heating_operation_onoff", "space_bit", "on")
+    s.own = s.role(esp, "sensor", "espaltherma_lw_setpoint", "own_setpoint", water, unit_of_measurement="°C")
+    hass.config_entries.async_update_entry(s.entry, data=dict(source_sensor=s.own, model="epra12eav3"))
+    s.coordinator.data.source_entity_ids = (s.own,)
+    return s
+
+
+@pytest.mark.parametrize("age", [0, 7200])
+async def test_an_equal_setpoint_never_connects_another_heat_pump(hass, monkeypatch, freezer, age):
+    s = await other_source(hass, monkeypatch, "31.0")
+    freezer.tick(age)
+    assert not await native_autoconnect.connect(runtime(hass, s))
+    assert not await saved(hass, s.entry)
+
+
+async def test_one_confirmation_connects_the_rest_of_that_bridge(hass, monkeypatch):
+    s = await other_source(hass, monkeypatch, "45.0")                       # the value does not matter
+    await review(hass, s, dict(s.space, feedback=s.bit))
+    mine = (await saved(hass, s.entry))["p1p2-space_heating"]
+    assert await native_autoconnect.connect(runtime(hass, s))
+    links = await saved(hass, s.entry)
+    assert links["p1p2-hot_water_boost"]["target"] == s.boost and links["p1p2-space_heating"] == mine
+    # What DCM added itself is no evidence for anything else.
+    data = {key: dict(link, auto=True) for key, link in links.items()}
+    assert len(native_autoconnect.known_devices(hass, s.entry, data)) == 1
+
+
+async def test_the_tank_of_a_confirmed_onecta_unit(hass):
+    s = bridge_only(hass)
+    devices, entry_id = dr.async_get(hass), s.mqtt.entry_id if hasattr(s, "mqtt") else s.entry.entry_id
+    def add(name, via=None):
+        return devices.async_get_or_create(config_entry_id=entry_id, identifiers={("daikin_onecta", name)}, via_device=via)
+    add("account")
+    unit = add("unit", ("daikin_onecta", "account"))
+    tank = add("tank", ("daikin_onecta", "unit"))
+    other = add("other", ("daikin_onecta", "account"))
+    related = native_autoconnect._related
+    assert related(hass, tank.id, {unit.id}) and related(hass, unit.id, {tank.id})
+    assert not related(hass, other.id, {unit.id}) and not related(hass, None, {unit.id})
 
 
 def test_the_card_says_why_a_function_is_off(monkeypatch):

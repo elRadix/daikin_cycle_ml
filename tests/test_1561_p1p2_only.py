@@ -5,6 +5,7 @@ answered every change on the bus within two seconds, without ESPAltherma.
 """
 from __future__ import annotations
 
+import sqlite3
 import time
 from dataclasses import replace
 from types import SimpleNamespace as NS
@@ -14,6 +15,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.daikin_cycle_ml import native_pairing as np
+from custom_components.daikin_cycle_ml import native_space
 from custom_components.daikin_cycle_ml import native_self_check as check
 from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.native_fleet import SLOW, State
@@ -23,6 +25,7 @@ from custom_components.daikin_cycle_ml.native_profiles import PRICE, ROOM, SUN, 
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_routes import observe, route_reason
 from custom_components.daikin_cycle_ml.native_unit import Follow, same_source, setpoint
+from custom_components.daikin_cycle_ml.native_witness import WITNESS
 from tests import loop_clock
 from tests import test_652_planner_card as card
 from tests.test_1006_planner_control import CONTROL
@@ -135,18 +138,47 @@ async def test_the_offset_through_the_bridge_is_a_route(hass):
     assert not setpoint(hass, s.readback) and not check.confirms(adapter, route)
 
 
+async def test_a_hybrid_without_a_zone_valve(hass):
+    """#309: EVLQ08CV3 + EHYHBX08AV3. Its bridge has the switch and Climate_Active_Q4, not Valve_Zone_Main."""
+    s = bridge_only(hass)
+    registry = er.async_get(hass)
+    active = s.role(s.device("fixture_Unknown"), "binary_sensor", "P1P2MQTT_fixture_S1_Climate_Active_Q4_1", "active_q4", "on")
+
+    def feedback():
+        return np.feedback_for(hass, "p1p2", "space_heating", s.switch)
+
+    def read():
+        return native_space.heating(hass, registry.async_get(active), hass.states.get(active), time.time())
+
+    assert feedback() == s.valve                                    # a unit with a valve keeps it
+    registry.async_remove(s.valve)
+    hass.states.async_remove(s.valve)
+    hass.config_entries.async_update_entry(s.entry, data=dict(s.entry.data, model="evlq08cv3"))
+    assert feedback() == active
+    assert native_space.is_reading(registry.async_get(active)) and read() == "on"
+    hass.states.async_set(active, "off")
+    with pytest.raises(Blocked, match="feedback_disagrees"):        # off is not "stopped" while the switch is on
+        read()
+    hass.states.async_set(s.switch, "off")
+    assert read() == "off"
+    # Another heat pump's bit never answers this switch.
+    registry.async_update_entity(active, new_unique_id="P1P2MQTT_other_S1_Climate_Active_Q4_1")
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        feedback()
+
+
 async def test_the_water_setpoint_follows_the_offset(hass):
     s = bridge_only(hass)
     follow = Follow()
 
     def seen(offset, water):
         hass.states.async_set(s.water, str(water), WHOLE)
-        follow.check(hass, s.readback, offset, time.time())
+        follow.check(hass, SUN, s.readback, offset, time.time())
 
     for offset, water in ((0, 31), (1, 32), (0, 31), (-1, 30), (0, 31)):      # 10:39 - 10:47
         if follow.base:
             with pytest.raises(Blocked, match="unit_not_following"):          # the bridge two seconds earlier
-                follow.check(hass, s.readback, offset, time.time())
+                follow.check(hass, SUN, s.readback, offset, time.time())
         seen(offset, water)
     seen(0, 34)                                                              # colder outside, same offset
     with pytest.raises(Blocked, match="unit_not_following"):
@@ -158,7 +190,7 @@ async def test_the_water_setpoint_follows_the_offset(hass):
         with pytest.raises(Blocked, match="invalid_readback"):
             seen(0, value)
     with pytest.raises(Blocked, match="independent_feedback_required"):
-        follow.check(hass, s.flow, 0, time.time())
+        follow.check(hass, SUN, s.flow, 0, time.time())
 
 
 @pytest.mark.parametrize("shown,sent", [(1.0, True), (0.0, False), (3.0, False), (None, False)])
@@ -180,18 +212,25 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     """The registered integration, with a P1/P2 bridge as its only connection."""
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
-    coordinator, user, registry = entry.runtime_data, hass_admin_user.id, er.async_get(hass)
+    user, registry = hass_admin_user.id, er.async_get(hass)
     s = bridge_only(hass)
     await hass.config_entries.async_remove(s.entry.entry_id)
     s.entry, s.runtime = entry, runtime
     hass.config_entries.async_update_entry(entry, data={
         **entry.data, "source_type": "p1p2", "p1p2_map": {"lw_setpoint": s.water, "flow": s.flow}, "model": "epra12eav3"})
-    coordinator.source_type = "p1p2"
-    coordinator._heat_loss = {"published": True}
-    coordinator.indoor_temp_entity = "sensor.indoor"
-    coordinator.backtest = {"history_days": 15, "blueprints": {SUN: {"days": 15}}}
-    coordinator.solar_plan = {"learning": {"skill": .8}}
-    coordinator.energy_setup = {"lines": {"solar": {"forecast_entries": ["pv"]}}}
+
+    def arm(live):
+        """What a restart of Home Assistant builds again."""
+        coordinator = s.coordinator = entry.runtime_data
+        s.runtime = live
+        coordinator.source_type = "p1p2"
+        coordinator._heat_loss = {"published": True}
+        coordinator.indoor_temp_entity = "sensor.indoor"
+        coordinator.backtest = {"history_days": 15, "blueprints": {SUN: {"days": 15}}}
+        coordinator.solar_plan = {"learning": {"skill": .8}}
+        coordinator.energy_setup = {"lines": {"solar": {"forecast_entries": ["pv"]}}}
+    s.arm = arm
+    arm(runtime)
     cycle = hass.states.get(registry.async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{entry.entry_id}_cycle_state"))
     now = time.time()
     s.auto = dict(cycle.attributes["automation"], room_c=20, outdoor_c=8, running=True, run_min=90, defrost=False,
@@ -199,6 +238,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
                       start=now - 20, end=now + 7200, extra_k=.6, heat_kwh=6, boost_kwh=1.5, window_spare_kwh=4.2)})
 
     async def scan(offset=None, water=None, tick=2):
+        coordinator, runtime = s.coordinator, s.runtime
         freezer.tick(tick)
         coordinator.day_plan = {"now": time.time()}
         coordinator.dhw_usage = {"comfort_plan": dict(status="enough", tank_c=45, tank_sample_ts=time.time())}
@@ -286,6 +326,75 @@ async def test_a_heat_pump_that_does_not_follow_gets_the_old_offset_back(hass, u
     from homeassistant.components.persistent_notification import _async_get_or_create_notifications as notes
     message = notes(hass)[f"dcm_native_{s.entry.entry_id}_offset_restored"]["message"]
     assert "sent your own setting back (0)" in message
+
+
+async def reload(hass, s):
+    """Home Assistant restarts: everything in memory is gone."""
+    before = s.runtime
+    assert await hass.config_entries.async_reload(s.entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    s.arm(s.entry.runtime_data.control.native)
+    assert s.runtime is not before and not s.runtime.live.follow.base
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_restart_between_command_and_answer_confirms_nothing(hass, unit):
+    s = unit
+    await reload(hass, s)
+    # The bridge shows the new offset and other sensors are fresh. The heat pump did not move.
+    for _ in range(3):
+        assert await s.scan(s.up, 31) == "unit_not_following"
+    assert s.runtime.status["function_feedback"][SUN]["state"] == "waiting"
+    assert await s.scan(s.up, 31 + s.up) == "confirmed" and len(s.calls) == 1        # now it did
+    assert await s.scan(s.up, 31 + s.up) == "holding"
+    # The same on the way back.
+    s.auto["solar_boost"] = {"want": False}
+    await s.scan(s.up, 31 + s.up)
+    assert [c.data["temperature"] for c in s.calls] == [s.up, 0]
+    await reload(hass, s)
+    for _ in range(3):
+        assert await s.scan(0, 31 + s.up) == "unit_not_following"
+    assert await hass.async_add_executor_job(check._held, s.runtime.journal, SUN)    # still owned
+    assert await s.scan(0, 31) == "confirmed" and len(s.calls) == 2
+    assert not await hass.async_add_executor_job(check._held, s.runtime.journal, SUN)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_command_without_a_stored_start_is_never_confirmed(hass, unit):
+    s = unit
+    with sqlite3.connect(s.runtime.journal.path) as db:
+        assert db.execute("DELETE FROM model_state WHERE key=?", (WITNESS + SUN,)).rowcount == 1
+    await reload(hass, s)
+    assert await s.scan(s.up, 31) == "unit_not_following"
+    assert await s.scan(s.up, 31 + s.up) == "unit_not_following" and len(s.calls) == 1
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_the_failsafe_return_needs_an_answer_too(hass, unit):
+    s = unit
+    assert await s.scan(s.up, 31 + s.up) == "confirmed"
+    assert await s.scan(s.up, 32 + s.up) == "holding"                  # colder outside
+    hass.states.async_set(s.water, "unavailable")
+    s.runtime.supervised[SUN] = time.time() - check.LOST_S - 1
+    await s.scan(s.up)
+    assert [c.data["temperature"] for c in s.calls] == [s.up, 0]
+    await reload(hass, s)
+    assert await s.scan(0, 32 + s.up) == "unit_not_following"
+    assert await s.scan(0, 32) == "confirmed"
+
+
+async def test_an_offset_sent_back_before_the_answer(hass):
+    s = bridge_only(hass)
+    follow = Follow()
+    follow.waiting = {SUN: {"from": [s.readback, 0.0, 31.0], "step": (0.0, 1.0)}}
+    hass.states.async_set(s.water, "32", WHOLE)
+    with pytest.raises(Blocked, match="unit_not_following"):            # it took the change over after all
+        follow.check(hass, SUN, s.readback, 0, time.time())
+    hass.states.async_set(s.water, "31", WHOLE)
+    follow.check(hass, SUN, s.readback, 0, time.time())
 
 
 def test_the_card_says_who_confirmed_and_how_long_it_took(monkeypatch):

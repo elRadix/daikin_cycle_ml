@@ -179,13 +179,13 @@ does not authorize Act. A verified return ends that one adjustment.
 |---|---|---|
 | [Comfort Trim](#automatic-comfort-trim-on-a-new-installation) | Adjusts the heating offset or RAM water target | Fixed room target, limits and return budget |
 | [Room start/stop](#room-startstop-with-your-own-room-sensor) | Stops space heating when the room is warm and starts it again, through the main or backup controller | Main room sensor, fixed or followed setpoint, heating on/off connection and frost limit |
-| Mild-weather guard | Holds the heat pump back when it is mild and the room is warm enough. A split hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on again, with the same limits as Room start/stop | Quiet-mode support, or a *Space heating on/off* connection through Onecta or P1/P2. Use this or Room start/stop, not both |
-| [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 split hybrid, room comfort, outdoor threshold and time for a complete hold |
+| Mild-weather guard | Holds the heat pump back when it is mild and the room is warm enough. A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on again, with the same limits as Room start/stop | Quiet-mode support, or a *Space heating on/off* connection through Onecta or P1/P2. Use this or Room start/stop, not both |
+| [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
 | Smart hot water | Moves a supported Onecta schedule or runs a bounded boost | Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
 | Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
 | Cheap-hours preheat | Shifts heating within an eligible window and returns at its end | Dynamic prices or a separately qualified fixed-rate efficiency window, measured house plan and comfort checks |
-| Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 split hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
+| Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
 
 ### Tank temperature that follows the weather
 
@@ -203,8 +203,10 @@ DCM saves the connection itself when all of this is true:
 
 - Home Assistant has one Daikin Cycle ML heat pump.
 - There is one control for the operation, and one reading that confirms it.
-- For P1/P2: the bridge belongs to your DCM source, or it shows the same leaving
-  water setpoint (at most 1.5 °C apart).
+- The controller belongs to the heat pump DCM reads. DCM knows that for its own data
+  source, and for a controller you confirmed yourself: once you connect one operation
+  of a P1/P2 bridge or an Onecta unit, DCM adds the others. Equal temperatures are no
+  proof, because two heat pumps can have the same setpoint.
 
 DCM uses P1/P2, Onecta and ESPAltherma v2 in the order you can change under
 **Configure → Main and backup controller**. A connection you make yourself is never
@@ -219,9 +221,12 @@ within 2 seconds.
 
 | Operation | What confirms it |
 | --- | --- |
-| Heating on/off | The main-zone valve and the bridge switch agree |
+| Heating on/off | The main-zone valve and the bridge switch agree. A unit without that valve, such as the EVLQ hybrid, uses its heating-active value (`Climate_Active_Q4`) instead. This was measured on an EPRA12EAV3, not yet on a hybrid |
 | Heating offset | The leaving water setpoint moves along by at least half the step |
 | Hot-water boost | The tank mode the heat pump reports |
+
+The starting value is stored with each offset command. After a restart, DCM still waits
+until the water setpoint has moved from there.
 
 The Control tab shows the last command as *Sent*, then *Confirmed by the heat pump
 after N s*, with the source.
@@ -230,8 +235,8 @@ after N s*, with the source.
 
 DCM keeps a function off and says why when the model cannot run it:
 
-- **Heating curve sync** and **Quiet Hours** write settings that only split hybrids
-  are known to take over from P1/P2. Most or all all-electric models ignore them, while the
+- **Heating curve sync** and **Quiet Hours** write settings that only hybrids
+  (EVLQ and EJHA) take over from P1/P2. Most or all all-electric models ignore them, while the
   bridge shows them as done.
 - **Smart hot water** needs a tank.
 

@@ -65,6 +65,7 @@ class Evidence:
     editor_revision: str = ""
     approved_intent: str = ""
     slow: bool = False
+    witness: tuple[str, float, float] | None = None
 
 
 class Port(Protocol):
@@ -249,6 +250,8 @@ def save(journal: Journal, name: str, previous: str, state: State, live: Evidenc
                        (key+".audit."+str(state.revision), encode([digest(audit), audit]), time.time()))
         db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                    (key, encode([digest(payload), payload]), time.time()))
+        from .native_witness import note
+        note(db, name, json.loads(previous), state, live.witness, time.time())
         from .native_savings import confirmation
         confirmation(db, name, live, json.loads(previous), state)
 

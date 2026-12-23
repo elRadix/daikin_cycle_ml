@@ -248,8 +248,9 @@ class Adapter:
         self.owner.routes[name] = route
         values, observed = observe(self.hass, route, now)
         slow = confirms(self, route)
+        witness = None
         if slow and route.backend == "p1p2" and route.role == "offset":
-            self.owner.follow.check(self.hass, route.sensors[0], float(values[0]), now)
+            witness = self.owner.follow.check(self.hass, name, route.sensors[0], float(values[0]), now)
         if slow:
             # Any report of the ESP32 renews the time. One scan keeps its first reading.
             seen = getattr(self, "seen", None)
@@ -336,7 +337,7 @@ class Adapter:
                         return_due=proof.release or cancelled, rollback=proof.rollback,
                         editor_revision=revision, cleanup_reason=reason,
                         meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
-                        meter_at=observed_device, slow=slow,
+                        meter_at=observed_device, slow=slow, witness=witness,
                         cleanup=proof.retire and self.editor is not None and not reason)
 
     def offer(self, key: str, change: Change, returning: bool) -> None:

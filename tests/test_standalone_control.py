@@ -22,6 +22,8 @@ async def test_fresh_native_profiles(hass, tmp_path):
 
     unsub = hass.bus.async_listen(EVENT_CALL_SERVICE, track)
     entry, _, _ = await prepare(hass, tmp_path, standalone=True)
+    # A hybrid can use all nine. Other models leave out what they ignore (#1561).
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "model": "evlq08cv3"})
     try:
         assert not hass.states.async_entity_ids("automation")
         view = await call(hass, entry, "read_profiles")

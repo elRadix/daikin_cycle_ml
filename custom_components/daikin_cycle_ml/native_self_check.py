@@ -30,6 +30,7 @@ from .native_provider import Blocked, require
 from .native_routes import Route
 from .native_space import is_reading
 from .native_unit import setpoint
+from .native_witness import WITNESS
 
 if TYPE_CHECKING:
     from .native_live import Adapter, Qualification
@@ -97,7 +98,9 @@ def _held(journal: Journal, name: str = ROOM) -> tuple[str, State] | None:
         name not in STOPS or state.changes[0]["after"] == "off") else None
 
 
-def _returning(journal: Journal, previous: str, state: State, now: float, name: str = ROOM) -> None:
+def _returning(journal: Journal, previous: str, state: State, now: float, name: str = ROOM,
+               base: dict[str, tuple[float, float]] | None = None) -> None:
+    confirmed = state.count == 1 and not state.pending
     state.count, state.pending, state.returning, state.sent = 1, -1, True, now
     state.revision += 1
     raw = encode(asdict(state))
@@ -105,6 +108,12 @@ def _returning(journal: Journal, previous: str, state: State, now: float, name: 
         done = db.execute("UPDATE model_state SET value_json=?,updated_ts=? WHERE key=? AND value_json=?",
                           (encode([digest(raw), raw]), now, PREFIX+name, encode([digest(previous), previous])))
         require(done.rowcount == 1, "stale_transition")
+        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (WITNESS+name,)).fetchone()
+        sensor = json.loads(row[0])[0] if row else ""
+        if confirmed and sensor in (base or {}) and base and base[sensor][0] == state.changes[0]["after"]:
+            # It was confirmed, and the weather moved the setpoint since.
+            db.execute("UPDATE model_state SET value_json=?,updated_ts=? WHERE key=?",
+                       (json.dumps([sensor, *base[sensor]]), now, WITNESS+name))
 
 
 def _ours(name: str, target: Any, change: Change) -> bool:
@@ -141,7 +150,8 @@ async def rescue(runtime: Any, outcome: str, name: str = ROOM) -> bool:
         target = runtime.hass.states.get(change.entity)
         if target is None or target.state in ("unavailable", "unknown") or not _ours(name, target, change):
             return False  # Nothing to send to, or already back. Try again at the next check.
-        await runtime.hass.async_add_executor_job(_returning, runtime.journal, previous, state, now, name)
+        await runtime.hass.async_add_executor_job(_returning, runtime.journal, previous, state, now, name,
+                                                  getattr(getattr(getattr(runtime, "live", None), "follow", None), "base", None))
         service, payload = change.service(True)
         domain, action = service.split(".")
         await runtime.hass.services.async_call(domain, action, payload, blocking=True)
