@@ -116,8 +116,8 @@ async def heat_loss(conn: Any, today: str, days: int = HEAT_LOSS_DAYS,
             modes.setdefault(r["day"], {})[mode] = r
     res = hl.fit([((t - dt.date.fromisoformat(r["day"])).days, de.fit_row(r["day"], r["data"], modes.get(r["day"], {})))
                   for r in rows], await capacity_k(conn))
-    # the steady-night median as a cross-check, with the fit's internal gains
-    res.update(hl.night_ua((r["data"] for r in rows), res.get("gains_w")))
+    # the steady-night median as a cross-check, independent of the fit (#1566)
+    res.update(hl.night_ua(r["data"] for r in rows))
     res["overheating"] = hl.overheating(({"day": r["day"], **r["data"]} for r in rows), comfort_max_c, today)
     return res
 

@@ -98,7 +98,12 @@ def day_point(day: Mapping[str, Any], cap_kwh_k: float | None = None) -> tuple[d
         # compressor heats, so the time it stood still is zero heat. The day
         # is complete when every heating run was measured (heat_sh_s holds
         # the sampled seconds, compared with the day's heating runtime)
-        heat_s = max(heat_s, min(1.0, (_num(day.get("heat_sh_s")) or 0.0) / run_s) * day_s)
+        sampled = _num(day.get("heat_sh_s")) or 0.0
+        heat_s = max(heat_s, min(1.0, sampled / run_s) * day_s)
+        if heat is not None and sampled > 0:
+            # #1566: no sample is taken during a defrost, so the heating power
+            # before it was carried over it. The house got no heat then
+            heat *= max(0.0, 1.0 - (_num(day.get("defrost_min")) or 0.0) * 60.0 / sampled)
     if t_in is None or t_out is None:
         return None, "no_temperature"
     if heat is None or heat_s < MIN_HEAT_COVERAGE * day_s:
@@ -351,8 +356,11 @@ NIGHT_MIN_DT_K = 10.0
 NIGHT_MIN_COUNT = 5
 
 
-def night_point(day: Mapping[str, Any], gains_w: float | None = None) -> float | None:
-    """UA (W/K) of one steady night, or None when the night is not steady."""
+def night_point(day: Mapping[str, Any]) -> float | None:
+    """The least UA (W/K) one steady night shows, or None when it is not steady.
+
+    #1566: the gains of the whole-day fit (sun, cooking, people awake) are not
+    added. With them the result always followed the fit it has to check."""
     ns = _num(day.get("night_s")) or 0.0
     heat, hs = _num(day.get("night_heat_kwh")), _num(day.get("night_heat_s")) or 0.0
     t_in, t_out = _num(day.get("night_indoor_mean")), _num(day.get("night_outdoor_mean"))
@@ -363,12 +371,12 @@ def night_point(day: Mapping[str, Any], gains_w: float | None = None) -> float |
         return None
     if (_num(day.get("night_defrost_s")) or 0.0) > NIGHT_MAX_DEFROST * ns or t_in - t_out < NIGHT_MIN_DT_K:
         return None
-    return (heat * 1000.0 * 3600.0 / ns + (gains_w or 0.0)) / (t_in - t_out)
+    return heat * 1000.0 * 3600.0 / ns / (t_in - t_out)
 
 
-def night_ua(days: Iterable[Mapping[str, Any]], gains_w: float | None = None) -> dict[str, Any]:
-    """Median UA over the steady nights: the cross-check of the daily fit."""
-    vals = sorted(v for v in (night_point(d, gains_w) for d in days) if v is not None)
+def night_ua(days: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Median over the steady nights: the heat loss is at least this."""
+    vals = sorted(v for v in (night_point(d) for d in days) if v is not None)
     n = len(vals)
     if n < NIGHT_MIN_COUNT:
         return {"ua_night_w_k": None, "nights": n}

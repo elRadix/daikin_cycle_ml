@@ -3,8 +3,10 @@
 When the compressor is off for hours at night (no sun), the room falls
 towards the outdoor temperature as ``T(t) = T_out + (T_0 - T_out) e^(-t/tau)``.
 ``tau`` (hours) is the house's time constant; with the heat-loss
-coefficient ``UA`` of the fit, the whole-house heat capacity is
-``C = UA x tau`` (kWh/K): walls, floors and furniture, not only the screed.
+coefficient ``UA`` and the internal gains ``G`` of the fit, the whole-house
+heat capacity is ``C = tau x (UA - G / (T - T_out))`` (kWh/K): walls, floors
+and furniture, not only the screed. Gains slow the cooling too, so
+``UA x tau`` alone counts them as stored heat (#1566).
 
 Windows: a compressor-off span of at least ``MIN_OFF_H`` that overlaps the
 night (``NIGHT_FROM`` to ``NIGHT_TO``); the first ``SETTLE_H`` after the
@@ -115,7 +117,19 @@ def _pct(xs: Sequence[float], q: float) -> float:
     return s[lo] + (s[min(lo + 1, len(s) - 1)] - s[lo]) * (k - lo)
 
 
-def learn(windows: Sequence[Mapping[str, Any]], ua_w_k: float | None, tz: dt.tzinfo = dt.UTC) -> dict[str, Any]:
+def _capacity(windows: Sequence[Mapping[str, Any]], tau: float, ua_w_k: float | None,
+              gains_w: float | None) -> float | None:
+    """kWh/K: the heat the house still lost net of its gains, at the nights' own temperatures."""
+    if not ua_w_k:
+        return None
+    gaps = [sum(r for _, r in w["points"]) / len(w["points"]) - float(w["t_out"]) for w in windows
+            if fit_tau(w["points"], float(w["t_out"])) is not None]
+    net = float(ua_w_k) - float(gains_w or 0.0) / _pct(gaps, 0.5)
+    return round(net * tau / 1000.0, 1) if net > 0 else None
+
+
+def learn(windows: Sequence[Mapping[str, Any]], ua_w_k: float | None, tz: dt.tzinfo = dt.UTC,
+          gains_w: float | None = None) -> dict[str, Any]:
     """The published house time constant and heat capacity."""
     by_night: dict[dt.date, list[float]] = {}
     for w in windows:
@@ -131,7 +145,7 @@ def learn(windows: Sequence[Mapping[str, Any]], ua_w_k: float | None, tz: dt.tzi
     tau = _pct(taus, 0.5)
     return {**out, "tau_h": round(tau, 1), "tau_p25_h": round(_pct(taus, 0.25), 1),
             "tau_p75_h": round(_pct(taus, 0.75), 1),
-            "capacity_kwh_k": round(float(ua_w_k) * tau / 1000.0, 1) if ua_w_k else None,
+            "capacity_kwh_k": _capacity(windows, tau, ua_w_k, gains_w),
             "cools_1k_h": cools_h(tau, 1.0, 15.0)}
 
 

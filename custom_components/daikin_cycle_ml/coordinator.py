@@ -4770,6 +4770,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             day = _forecast_day(hass, forecast_now)
             totals = self._forecast_acc(day)
             share = min(dt_s, forecast_now - day.today) / dt_s
+            if acc["indoor_s"] < before["indoor_s"]:
+                # #1566: the room sensor came back and the day's room started again
+                for key in ("indoor_sum", "indoor_s"):
+                    totals[key] = before[key] = 0.0
             for key in forecast_fields:
                 totals[key] += (acc[key] - before[key]) * share
         self._tick_battery(view, dt_s, indoor, outdoor)
@@ -4807,7 +4811,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._battery_view = _thermal_battery.view(st, heat_kw=heat, loss_kw=loss, running=running, cap=cap,
                                                    fit=fit, indoor=indoor, outdoor=outdoor,
                                                    house=getattr(self, "house_cooldown", None),
-                                                   heating_system=opts.get(CONF_HEATING_SYSTEM))
+                                                   heating_system=opts.get(CONF_HEATING_SYSTEM),
+                                                   tank=_building_day.to_tank(view))
 
     @property
     def thermal_battery(self) -> dict[str, Any] | None:
