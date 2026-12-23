@@ -10,6 +10,12 @@
   the graph zooms in further (#1578).
 - Texts speak of functions instead of blueprints where DCM itself is meant (#1578).
 
+### Fixed
+
+- Live tab, comfort graph: the expected recovery after hot water looks at how many
+  degrees the room has to gain, so it is no longer far too short after a large
+  drop (#1588).
+
 ## [1.31.0] - Unreleased
 
 ### Added

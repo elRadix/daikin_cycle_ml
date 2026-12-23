@@ -46,6 +46,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Efficiency card, comfort graph: the expected recovery of the room after a hot-water run was far too short after a large drop (7 minutes expected, 78 real). DCM now compares with how long the room needed after earlier runs to gain as many degrees (#1588).
 - A command that was noted but never sent, because a sensor changed at that moment, no longer keeps a function waiting for an answer (#1581).
 - A device lookup that Home Assistant 2027.8 no longer accepts is replaced, so P1/P2 bridges keep working and the warning in the log is gone (#1578).
 - **Find the best time** for extra hot water gives a plan when the tank is full: the first reheat that helps, after the expected use. If a reheat adds nothing, the card says so (#1576).
