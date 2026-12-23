@@ -9,7 +9,7 @@ from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
@@ -103,7 +103,7 @@ async def test_only_dcms_own_change_is_put_back(hass, monkeypatch, shown, sent):
 @pytest.fixture
 async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     """The registered integration with Onecta, a P1/P2 bridge and no gateway."""
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
     coordinator, user, registry = entry.runtime_data, hass_admin_user.id, er.async_get(hass)
     cloud = _device(hass, "daikin_onecta", "cloud")

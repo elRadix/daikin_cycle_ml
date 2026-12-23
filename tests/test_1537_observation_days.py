@@ -7,7 +7,7 @@ import time
 from types import SimpleNamespace as NS
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 
 from custom_components.daikin_cycle_ml import native_observation as obs
 from custom_components.daikin_cycle_ml.native_journal import digest, encode
@@ -184,7 +184,7 @@ def test_live_and_stored_days_are_not_added_up():
 
 @pytest.fixture
 async def installed(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
     yield NS(entry=entry, runtime=runtime, user=hass_admin_user.id, freezer=freezer)
     await hass.config_entries.async_unload(entry.entry_id)

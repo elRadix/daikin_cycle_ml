@@ -3,7 +3,7 @@ import time
 from types import SimpleNamespace as NS
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from custom_components.daikin_cycle_ml.native_observation import observe, source
@@ -95,7 +95,7 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
     drills = mode == "drills"
     if drills:
         mode = "act"
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, sensor, publish, writes, gate = await pilot(
         hass, tmp_path, monkeypatch, freezer, backend, mode, standalone=True)
 

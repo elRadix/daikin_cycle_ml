@@ -9,7 +9,7 @@ import time
 from types import SimpleNamespace as NS
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
@@ -311,7 +311,7 @@ async def test_a_cold_room_after_hot_water_still_asks_in_ask_mode(hass, tmp_path
 @pytest.mark.usefixtures("real_reload")
 async def test_reviewed_stop_and_frost_release_through_the_integration(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     """Signed reports, administrator, stop through Onecta, confirmation by the unit, release on frost."""
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, _, _, trim, _ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
     coordinator, user, now = entry.runtime_data, hass_admin_user.id, time.time()
     mqtt = MockConfigEntry(domain="mqtt")

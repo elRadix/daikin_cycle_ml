@@ -180,6 +180,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- Tests with a frozen time use an event loop clock that keeps moving (`tests/loop_clock.py`). The frozen one made the loop spin and could run native control tests into the 120 s limit in CI (#1559).
 - Added rolling hot-water forecast comparisons, local clock changes, corrected history, mixed meter evidence and mobile and desktop Planner checks (#1455). All nine native control simulations remain enabled. Real equipment verification continues under #651 and #1355.
 
 ## [2.0.0-beta.10] - 2026-12-20
