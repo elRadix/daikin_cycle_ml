@@ -187,6 +187,15 @@ does not authorize Act. A verified return ends that one adjustment.
 | Cheap-hours preheat | Shifts heating within an eligible window and returns at its end | Dynamic prices or a separately qualified fixed-rate efficiency window, measured house plan and comfort checks |
 | Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 split hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
 
+### Tank temperature that follows the weather
+
+Some installations let the heat pump work out the tank temperature from the
+outdoor temperature. It then ignores a fixed target from the P1/P2 bridge, and
+the bridge reports no error. DCM recognises this when ESPAltherma shows a target
+with decimals that lies on the curve in the field settings. It then uses the
+next controller. Choose hot-water boost, or set a fixed tank temperature at the
+unit if you want DCM to change the target through P1/P2.
+
 ### Room start/stop with your own room sensor
 
 You do not need a Daikin room thermostat. The room temperature can come from

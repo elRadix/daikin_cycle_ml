@@ -7,6 +7,7 @@ identifiers, then bind those registry records to an explicit pump review.
 """
 from __future__ import annotations
 
+import math
 import re
 import time
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .blueprint_support import installation_entity_identity, installation_source_identity
-from .const import MODEL_CHOICES, MODEL_BASISPROFIEL, MODEL_CUSTOM, resolve_model_key
+from .const import DOMAIN, MODEL_CHOICES, MODEL_BASISPROFIEL, MODEL_CUSTOM, resolve_model_key
 from .native_journal import digest, encode
 from .native_ownership import shared_device
 from .native_profiles import identity
@@ -84,7 +85,57 @@ def resolve(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> Offs
 
 TANK = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_DHW_(Setpoint|Boost)_0\Z")
 # Heating/cooling on or off on the user interface. Hot water has its own setting.
+# High and low tank target, then the warm and cold outdoor temperature they belong to.
+_TANK_CURVE = ("B_A47_DHW_WD_Curve_High_Amb_Setpoint", "C_A47_DHW_WD_Curve_Low_Amb_Setpoint",
+               "D_A47_DHW_WD_Curve_High_Amb", "E_A47_DHW_WD_Curve_Low_Amb")
 SPACE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Altherma_On_0\Z")
+
+
+def _number(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def tank_on_curve(hass: HomeAssistant, entry: Any, target: str) -> bool:
+    """Does the unit work out its own tank target from the outdoor temperature?
+
+    It then ignores a fixed target from the bridge without refusing it (seen on
+    an EPRA12EAV3, #1561). The bridge shows whole degrees, so the evidence is
+    ESPAltherma: a target with decimals that lies on the curve in the field
+    settings. A whole degree on the curve proves nothing and keeps the last answer.
+    """
+    registry = er.async_get(hass)
+    row = registry.async_get(target)
+    match = TANK.fullmatch(row.unique_id) if row else None
+    if not match or match[2] != "Setpoint":
+        return False
+
+    def read(unique_id: str) -> float | None:
+        entity = registry.async_get_entity_id("sensor", "mqtt", unique_id)
+        state = hass.states.get(entity) if entity else None
+        return _number(state.state) if state else None
+
+    bridge = f"P1P2MQTT_{match[1]}_"
+    warm_c, cold_c, warm, cold = (read(f"{bridge}FF_0_0{key}_F") for key in _TANK_CURVE)
+    outdoor = read(bridge + "T1_Temperature_Outside_1")
+    source = hass.states.get({**entry.data, **entry.options}.get("source_sensor") or "")
+    actual = _number(source.attributes.get("DHW setpoint")) if source else None
+    if actual is None:
+        actual = read("espaltherma_dhw_setpoint")
+    known: set[str] = hass.data.setdefault(f"{DOMAIN}.tank_on_curve", set())
+    if (warm_c is None or cold_c is None or warm is None or cold is None
+            or outdoor is None or actual is None or warm <= cold):
+        return target in known
+    share = (warm - min(max(outdoor, cold), warm)) / (warm - cold)
+    away = abs(actual - (warm_c + share * (cold_c - warm_c)))
+    if away <= 0.6 and abs(actual * 2 - round(actual * 2)) > 0.05:
+        known.add(target)
+    elif away > 2:
+        known.discard(target)
+    return target in known
 
 
 def tank_pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, role: str) -> OffsetPair:

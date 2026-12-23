@@ -168,7 +168,17 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     if primary:
         return primary  # expose the actual blocker; never erase the original discovery
     assert failure
+    if str(failure) == "device_mismatch" and _connectable(hass, entry, item):
+        raise Blocked("review_required")    # nothing changed: it was never connected
     raise failure
+
+
+def _connectable(hass: HomeAssistant, entry: Any, item: FeatureCopy) -> bool:
+    """Does this heat pump have a control for the function that only needs connecting?"""
+    from .native_pairing import review_candidates
+
+    return any(row["selectable"] for backend, operation, _ in alternate_choices(item)
+               for row in review_candidates(hass, entry, f"{backend}-{operation}"))
 
 
 def scoped_choices(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
@@ -279,6 +289,11 @@ def route_reason(hass: HomeAssistant, route: Route, item: FeatureCopy) -> str:
         if route.role == "target" and route.backend == "espaltherma_v2":
             target = hass.states.get(route.targets[0])
             require(target and target.attributes.get("ram_only") is True, "ram_target_unverified")
+        if route.role == "target" and route.backend == "p1p2":
+            from .native_p1p2 import tank_on_curve
+
+            entry = hass.config_entries.async_get_entry(item.entry)
+            require(not (entry and tank_on_curve(hass, entry, route.targets[0])), "tank_weather_dependent")
         if route.budget:
             budget = float(route_budget(hass, route, now))
             require(budget.is_integer() and 0 <= budget <= 100 and

@@ -22,6 +22,7 @@
     "route_budget": "Verifica il limite di scrittura e la riserva per il ripristino.",
     "route_mismatch": "Impostazione e misura diverse. Verifica il dispositivo sul posto.",
     "route_unsupported": "Operazione non supportata. Scegli un’altra funzione.",
+    "route_weather": "La pompa di calore regola il serbatoio in base alla temperatura esterna e ignora un valore fisso. Usa il boost dell’acqua calda.",
     "route_unverified": "Collegamento non verificato. Controlla adattatore e dispositivo.",
     "route_review": "Pronto per il collegamento. Non avvia il controllo.",
     "route_changed": "Collegamento cambiato. Verificalo di nuovo.",

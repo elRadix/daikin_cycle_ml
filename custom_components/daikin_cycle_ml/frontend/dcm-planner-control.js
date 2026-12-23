@@ -466,6 +466,8 @@
 
   const routes = {
     "en": {
+      "weather": "The heat pump sets the tank temperature from the outdoor temperature and ignores a fixed target. Use hot-water boost.",
+      "connect": "Not connected yet. Open Configure → Main and backup controller → Connect a controller.",
       "no_control": "No compatible control found. Check the adapter and operation.",
       "missing": "No independent sensor. Continue with advice or check another adapter.",
       "ambiguous": "Several sensors match. Check for duplicate devices.",
@@ -534,6 +536,8 @@
       "legacy": "Imported settings from 1.5.3 can be reviewed. Linked automatic control requires verified 1.9.3 settings. Keep the old automation disabled."
     },
     "nl": {
+      "weather": "De warmtepomp bepaalt de tanktemperatuur zelf uit de buitentemperatuur en negeert een vaste waarde. Gebruik de warmwaterboost.",
+      "connect": "Nog niet gekoppeld. Open Configureren → Hoofd- en reserveregelaar → Regelaar koppelen.",
       "no_control": "Geen passende regeling gevonden. Controleer adapter en functie.",
       "missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
       "ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
@@ -602,6 +606,8 @@
       "legacy": "Instellingen uit 1.5.3 zijn in te zien. Gekoppelde automatische regeling vereist bevestigde instellingen van 1.9.3. Laat de oude automatisering uit."
     },
     "fr": {
+      "weather": "La pompe à chaleur règle la température du ballon selon la température extérieure et ignore une consigne fixe. Utilisez le boost d’eau chaude.",
+      "connect": "Pas encore connecté. Ouvrez Configurer → Régulateur principal et de secours → Associer un régulateur.",
       "no_control": "Aucune commande compatible. Vérifiez l’adaptateur et la fonction.",
       "missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
       "ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
@@ -670,6 +676,8 @@
       "legacy": "Les réglages 1.5.3 restent consultables. Le pilotage lié exige les réglages 1.9.3 vérifiés. Gardez l’ancienne automatisation désactivée."
     },
     "it": {
+      "weather": "La pompa di calore regola il serbatoio in base alla temperatura esterna e ignora un valore fisso. Usa il boost dell’acqua calda.",
+      "connect": "Non ancora collegato. Apri Configura → Controllore principale e di riserva → Collega un controllore.",
       "no_control": "Nessun comando compatibile. Verifica adattatore e funzione.",
       "missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
       "ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
@@ -738,6 +746,8 @@
       "legacy": "Puoi verificare le impostazioni 1.5.3. Il controllo collegato richiede quelle verificate della 1.9.3. Lascia disattivata la vecchia automazione."
     },
     "de": {
+      "weather": "Die Wärmepumpe bestimmt die Speichertemperatur selbst nach der Außentemperatur und ignoriert einen festen Wert. Nutze den Warmwasser-Boost.",
+      "connect": "Noch nicht verbunden. Öffne Konfigurieren → Haupt- und Ersatzregler → Regler verbinden.",
       "no_control": "Keine passende Steuerung. Prüfe Adapter und Funktion.",
       "missing": "Kein unabhängiger Sensor. Nutze die Beratung oder prüfe einen anderen Adapter.",
       "ambiguous": "Mehrere passende Sensoren. Prüfe doppelte Geräte.",
@@ -1064,7 +1074,7 @@
       missing_or_ambiguous_feedback:"pair", independent_feedback_required:"pair", untrusted_feedback:"untrusted",
       feedback_disagrees:"mismatch", binding_changed:"changed", unverified_main_zone:"zone",
       write_budget:"budget", learning_paused:"learning", recovery_required:"recovery",
-      target_offline:"unavailable", missing_target:"no_control", unsupported_operation:"unsupported",
+      target_offline:"unavailable", missing_target:"no_control", review_required:"connect", tank_weather_dependent:"weather", unsupported_operation:"unsupported",
     competing_owner:"owner", unverified_reference:"untrusted", missing_budget:"budget",
     invalid_readback:"untrusted", device_mismatch:"changed", feedback_disagrees_or_stale:"compare",
     unavailable_or_optimistic:"unavailable", feedback_stale_or_untrusted:"untrusted", p1p2_receipt_unavailable:"untrusted",

@@ -22,6 +22,7 @@
     "route_budget": "Vérifiez le quota d’écriture et la réserve pour le retour.",
     "route_mismatch": "La consigne et la mesure diffèrent. Vérifiez l’appareil sur place.",
     "route_unsupported": "Opération indisponible. Choisissez une autre fonction.",
+    "route_weather": "La pompe à chaleur règle la température du ballon selon la température extérieure et ignore une consigne fixe. Utilisez le boost d’eau chaude.",
     "route_unverified": "Connexion non vérifiée. Vérifiez l’adaptateur et l’appareil.",
     "route_review": "Prêt à associer. Cela ne lance aucun pilotage.",
     "route_changed": "Connexion modifiée. Vérifiez-la à nouveau.",
