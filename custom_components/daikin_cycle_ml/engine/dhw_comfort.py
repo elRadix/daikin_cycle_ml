@@ -18,6 +18,7 @@ MIN_USE_C = 40.0
 HOUR_S = 3600.0
 MAX_LOOK_S = 24 * HOUR_S
 BUFFER_KWH = 1.0   # leave some margin for a draw outside the learnt routine
+MIN_GAIN_K = 5.0   # a reheat that adds less is not worth a start
 MIN_LEVEL_SPAN_K = 5.0  # smaller ranges near shower temperature are not meaningful
 MAX_LEVEL_CAP_C = 60.0  # do not treat disinfection temperatures as a reserve ceiling
 USABLE_SHARE = 0.8  # single tank sensor cannot measure stratification
@@ -207,6 +208,24 @@ def _reserve_level(temp: float, hp_max_c: float | None) -> str | None:
     return "low" if share < 1 / 3 else "medium" if share < 2 / 3 else "high"
 
 
+def runs_short(now: float, reserve_kwh: float, loss_per_s: float, draws: Sequence[tuple[float, float]],
+               native: float) -> tuple[float, float] | None:
+    """When the reserve runs out before the regular reheat, and the moment that use is over."""
+    if reserve_kwh < 0:
+        return now, now     # already short, also when the tank loses no measurable heat
+    remaining, at = reserve_kwh, now
+    for ts, used in [*draws, (native, 0.0)]:
+        cost = (ts - at) * loss_per_s
+        if cost > remaining:
+            until = at + remaining / loss_per_s
+            return until, until
+        if used > remaining - cost:
+            return ts, ts + profile.SLOT_S
+        remaining -= cost + used
+        at = ts
+    return None
+
+
 def plan(*, now: float, tz: dt.tzinfo, has_tank: bool, tank_c: float | None, tank_ts: float | None,
          litres: float | None, loss_kph: float | None, setpoint_c: float | None, hp_max_c: float | None,
          learned: Mapping[str, Any], schedule: Mapping[str, Any],
@@ -256,16 +275,16 @@ def plan(*, now: float, tz: dt.tzinfo, has_tank: bool, tank_c: float | None, tan
                        "observed_quiet_days": quiet_days,
                        "draw_kwh": round(sum(kwh for _, kwh in draws), 1),
                        "schedule_source": schedule.get("source"), "buffer_kwh": BUFFER_KWH}
-    remaining, at = reserve - BUFFER_KWH, now
-    loss_per_s = loss_kph * cap / HOUR_S
-    for ts, used in [*draws, (native, 0.0)]:
-        cost = (ts - at) * loss_per_s
-        if cost > remaining or used > remaining - cost:
-            until = at + remaining / loss_per_s if cost > remaining else ts
-            return {**out, "status": "low", "reason": "reserve_low", "until_ts": until,
-                    "next": {"start_ts": now, "target_c": safe_target, "reason": "reserve"}}
-        remaining -= cost + used
-        at = ts
+    short = runs_short(now, reserve - BUFFER_KWH, loss_kph * cap / HOUR_S, draws, native)
+    if short:
+        until, over = short
+        step = {"start_ts": now, "target_c": safe_target, "reason": "reserve"}
+        if safe_target is not None and tank_c > safe_target - MIN_GAIN_K:
+            # The tank is (almost) at its setting: heating now adds nothing.
+            # It helps after the use that empties it, else at the regular time.
+            step = (dict(step, start_ts=over, reason="after_use") if over + HOUR_S <= native
+                    else dict(step, start_ts=native, reason="schedule"))
+        return {**out, "status": "low", "reason": "reserve_low", "until_ts": until, "next": step}
     out.update(status="enough", until_ts=native, reason="reserve_sufficient",
                next={"start_ts": native, "target_c": safe_target, "reason": "schedule"})
     if not hygiene_clear(schedule, now, native + HOUR_S, tz):

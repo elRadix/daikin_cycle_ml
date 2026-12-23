@@ -374,6 +374,9 @@ ready-by time, a suggested tank target and the reason it chose the slot.
 If the tank already has enough reserve, the usual reheat is sufficient,
 or the data cannot support a suggestion, it explains why instead.
 
+When the tank is already full, the preview shows the first reheat that helps: after the
+hot-water use DCM expects. If a reheat adds nothing, the card says so.
+
 [<img src="screenshot-extra-hot-water-preview.png" width="370" alt="Extra Hot Water panel after tapping Find the best time: suggested start 13:00, ready by 14:00, target 49.5 °C, and no reheat queued">](screenshot-extra-hot-water-preview.png)
 
 *Example from the beta preview using synthetic data. Spare solar after

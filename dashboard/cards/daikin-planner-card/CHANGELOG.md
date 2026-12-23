@@ -1,5 +1,26 @@
 # Changelog · Planner card (native)
 
+## [2.46.0] - Unreleased
+
+### Added
+
+- A Settings button in the header, like the other cards. Press it again to go back (#1576).
+
+### Changed
+
+- Function settings: every field, choice and result has a plain name in all five languages.
+  Functions have the same names as in the Control tab (#1576).
+- The Control tab names the true reason: no sensor reports the Onecta schedule back, or
+  another DCM function is in control (#1576).
+
+### Fixed
+
+- Hot water: a full tank shows "Enough for now" and from when it may run short. The reheat
+  is suggested after that use, and "Find the best time" gives the same plan (#1576).
+- A measured hot-water run is one block, not several moments (#1576).
+- Savings: pre-heating only counts when it is in the plan (#1576).
+- Connection details in the function settings are on separate lines (#1576).
+
 ## [2.45.0] - Unreleased
 
 ### Changed

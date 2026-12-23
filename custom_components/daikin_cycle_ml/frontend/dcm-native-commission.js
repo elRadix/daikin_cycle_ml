@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.7.0";
+  const CARD_VERSION = "1.8.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -193,10 +193,12 @@
       "Ces réglages concernent uniquement les conseils. La commande et les automatisations restent inchangées.",
       "Réglages enregistrés", "Un accès administrateur et un capteur de cycle sont requis.", "Priorité", "Réglages vérifiés", "Conseil disponible", "Commande native inactive"]
   };
-  const display = text => String(text).replaceAll("_", " ");
+  const lang = () => (document.documentElement.lang || "en").slice(0, 2);
+  const display = (text, language = lang()) => window.DcmNativeWords?.code(language, String(text)) || String(text).replaceAll("_", " ");
+  const option = (value, language) => window.DcmNativeWords?.option(language, value) || display(value, language);
   const trim = "damped_lwt_comfort_trim";
   const friendly = {
-    en: ["Comfort adjustment", "Adjusts leaving water, not your room thermostat.", "Advice mode", "Room comfort",
+    en: ["Comfort trim", "Adjusts leaving water, not your room thermostat.", "Advice mode", "Room comfort",
       "Settings copied from your older automation", "Follow room thermostat", "Fixed target", "Current room target",
       "Comfort margin (deadband)", "Within this margin, no adjustment is needed.", "Advanced",
       "Water correction, temperature limits and wait time", "Minimum water correction", "Maximum water correction",
@@ -204,7 +206,7 @@
       "Example based on the displayed target and saved margin; safeguards may narrow the effective limits.",
       "Room target unavailable", "Save settings", "Effective status", "Nothing to import.",
       "Configured margin preview", "Default", "Saved preference", "Fixed room target"],
-    nl: ["Comfortbijsturing", "Past het aanvoerwater bij, niet je kamerthermostaat.", "Adviesmodus", "Kamercomfort",
+    nl: ["Comfortcorrectie", "Past het aanvoerwater bij, niet je kamerthermostaat.", "Adviesmodus", "Kamercomfort",
       "Instellingen overgenomen uit je oude automatisering", "Volg kamerthermostaat", "Vast setpunt", "Huidig kamerdoel",
       "Comfortmarge (deadband)", "Binnen deze marge is bijsturen niet nodig.", "Geavanceerd",
       "Correctiegrenzen, aanvoerwater en wachttijd", "Minimale aanvoerwatercorrectie", "Maximale aanvoerwatercorrectie",
@@ -212,7 +214,7 @@
       "Voorbeeld bij het getoonde doel en de ingestelde marge; veiligheidsgrenzen blijven leidend.",
       "Kamerdoel niet beschikbaar", "Instellingen opslaan", "Effectieve status", "Je hoeft niets te importeren.",
       "Voorbeeld van ingestelde marge", "Standaard", "Opgeslagen voorkeur", "Vast kamerdoel"],
-    fr: ["Correction du confort", "Ajuste l’eau de départ, pas le thermostat d’ambiance.", "Mode de conseil", "Confort ambiant",
+    fr: ["Ajustement confort", "Ajuste l’eau de départ, pas le thermostat d’ambiance.", "Mode de conseil", "Confort ambiant",
       "Réglages repris de votre ancienne automatisation", "Suivre le thermostat", "Consigne fixe", "Consigne d’ambiance actuelle",
       "Marge de confort (zone neutre)", "Aucun ajustement nécessaire dans cette marge.", "Avancé",
       "Correction, limites de température et délai", "Correction d’eau minimale", "Correction d’eau maximale",
@@ -237,12 +239,13 @@
       "Ziel nicht verfügbar", "Einstellungen speichern", "Tatsächlicher Status", "Nichts zu importieren.",
       "Vorschau der eingestellten Spanne", "Standard", "Einstellung gespeichert", "Festes Raumziel"],
   };
+  // The same names as the Control tab (tests/test_1576_planner_check.py).
   const names = {
-    en: ["Room start/stop", "Mild weather protection", "Hot water", "Solar surplus", "Preheat on tariff", "Learning guard", "Heating curve", "Quiet Hours"],
-    nl: ["Kamerregeling start/stop", "Pendelbeperking", "Slim warm water", "Zonneoverschot", "Voorverwarmen op tarief", "Bewaking leerfase", "Stooklijn synchroniseren", "Stille uren"],
-    fr: ["Marche/arrêt par température", "Protection mi-saison", "Eau chaude", "Surplus solaire", "Préchauffage selon le tarif", "Protection pendant l’apprentissage", "Courbe de chauffe", "Heures silencieuses"],
-    it: ["Avvio/arresto per temperatura", "Protezione clima mite", "Acqua calda", "Surplus solare", "Preriscaldamento per tariffa", "Protezione apprendimento", "Curva climatica", "Ore silenziose"],
-    de: ["Start/Stopp nach Temperatur", "Schutz bei mildem Wetter", "Warmwasser", "Solarüberschuss", "Vorheizen nach Tarif", "Lernschutz", "Heizkurve", "Ruhezeiten"],
+    en: ["Room start / stop", "Mild-weather guard", "Smart hot water", "Solar boost", "Efficient Heating Timing", "Learning-phase guard", "Heating-curve sync", "Quiet Hours"],
+    nl: ["Kamerregeling", "Bewaking bij zacht weer", "Slim warm water", "Zonneboost", "Slim verwarmen op het juiste uur", "Bewaking leerfase", "Stooklijn synchroniseren", "Stille uren"],
+    fr: ["Démarrage / arrêt sur la température ambiante", "Protection par temps doux", "Eau chaude intelligente", "Boost solaire", "Chauffer au bon moment", "Protection de l’apprentissage", "Synchronisation de la courbe de chauffe", "Heures silencieuses"],
+    it: ["Avvio / arresto su temperatura ambiente", "Protezione per clima mite", "Acqua calda intelligente", "Boost solare", "Riscaldamento al momento giusto", "Protezione fase di apprendimento", "Sincronizzazione curva climatica", "Ore silenziose"],
+    de: ["Start / Stopp nach Raumtemperatur", "Schutz bei mildem Wetter", "Intelligentes Warmwasser", "Solar-Boost", "Zum richtigen Zeitpunkt heizen", "Schutz der Lernphase", "Abgleich der Heizkurve", "Ruhezeiten"],
   };
   const list = ["room_temp_climate_start_stop", "mild_weather_turnover_guard", "smart_hot_water", "solar_boost",
     "cheap_hours_preheat", "learning_phase_guard", "p1p2_curve_sync", "quiet_hours"];
@@ -274,6 +277,7 @@
     de: ["Fragen", "Automatisch", "Steuerungsberechtigungen werden separat unter Steuerung verwaltet."],
   };
   const detail = `[data-profile-form] input,[data-profile-form] button,[data-profile-form] select{max-width:100%}
+    [data-profile-form] button{min-height:44px}
     [data-profile-form] .pf-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:12px;border:1px solid var(--divider-color,#dce7ef);border-radius:11px}
     [data-profile-form] .pf-tint{background:var(--secondary-background-color,#eef5fb)}
     [data-profile-form] .pf-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,32%);gap:8px;align-items:center;padding-top:5px}
@@ -287,6 +291,7 @@
     [data-profile-form] .pf-range{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:5px;background:var(--secondary-background-color,#eef5fb);border-radius:6px}
     [data-profile-form] small{color:var(--secondary-text-color,#50677a)}
     [data-profile-form] h3,[data-profile-form] p{margin:0}
+    [data-profile-form] details>:is(small,strong,span){display:block;margin-top:6px}
     [data-profile-form] summary{font-weight:700;cursor:pointer}
     .pf-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
   `;
@@ -403,7 +408,7 @@
         offer = await this.ha.callWS({type:"daikin_cycle_ml/native_commission", entry_id:this.entry,
           action:"function_status", feature});
       } catch (e) {
-        box.textContent = display(e.message || "no_current_proposal");
+        box.textContent = display(e.message || "no_current_proposal", language);
         return;
       }
       if (!this.contains(box)) return;
@@ -440,13 +445,13 @@
         if (value === "off" || value === false) return words[9];
         if (typeof value === "number" || /^-?\d+(\.\d+)?$/.test(String(value)))
           return new Intl.NumberFormat(language, {maximumFractionDigits: 1}).format(Number(value)) + (unit ? " " + unit : "");
-        return display(String(value));
+        return display(String(value), language);
       };
       const after = payload.value ?? payload.option ?? payload.hvac_mode ?? payload.temperature
         ?? payload.operation_mode ?? (operation === "turn_on" ? "on" : operation === "turn_off" ? "off" : undefined);
       const span = "grid-column:1/-1;min-width:0;overflow-wrap:anywhere";
       make("strong", words[0] + (offer.returning ? " · " + words[3] : ""), span);
-      const device = make("div", entity ? this.friendly(entity) : display(operation), span + ";font-size:15px");
+      const device = make("div", entity ? this.friendly(entity) : option(operation, language), span + ";font-size:15px");
       if (entity) device.title = entity;
       const change = make("div", undefined, span + ";display:flex;align-items:center;gap:12px;flex-wrap:wrap");
       const value = (label, text, strong) => {
@@ -597,7 +602,7 @@
       if (this.view) {
         const {profiles, revision, review} = this.view;
         const language = this.ha.language, text = friendly[language] || friendly.en;
-        const name = key => this.heading && key === this.initialFeature ? this.heading : key === trim ? text[0] : (names[language] || names.en)[list.indexOf(key)] || display(key);
+        const name = key => this.heading && key === this.initialFeature ? this.heading : key === trim ? text[0] : (names[language] || names.en)[list.indexOf(key)] || display(key, language);
         const feature = this.selected = Object.hasOwn(profiles, this.selected) ? this.selected : Object.keys(profiles).sort()[0];
         const focused = this.querySelector("[data-profile-heading]");
         if (focused && feature) focused.textContent = this.fixedFeature ? name(feature) : w[0];
@@ -642,7 +647,7 @@
             adapterName+" · "+(targets.join(", ") || missingDevice) : missingDevice)).dataset.controlDevice = feature;
         const checked = row.eligibility && !row.reason
           ? add(card, "small", row.eligibility === "verified_settings" ? w[10] : w[11]) : null;
-        if (row.reason) add(card, "span", display(row.reason));
+        if (row.reason) add(card, "span", display(row.reason, language));
         // The inventory is returned only by the authenticated administrative profile read.
         const labels = window.DaikinPlannerCardParts?.control?.routes;
         const guide = labels?.[language] || labels?.en;
@@ -832,7 +837,7 @@
           de:"Ruhezeiten"};
           const orderLabel = {en:"Adapter priority",nl:"Adaptervolgorde",fr:"Priorité des adaptateurs",
             it:"Priorità degli adattatori",de:"Adapterreihenfolge"};
-          const fieldName = k === "backend_order" ? orderLabel[language] || orderLabel.en : k === "quiet_hours" ? (quiet[language] || quiet.en) + (schedule ? " · HH:MM-HH:MM" : " · 22:00-06:00 / off") : !isTrim && k === "follow_room_setpoint" ? text[5] : trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
+          const fieldName = k === "backend_order" ? orderLabel[language] || orderLabel.en : k === "quiet_hours" ? (quiet[language] || quiet.en) + (schedule ? " · HH:MM-HH:MM" : " · 22:00-06:00 / off") : !isTrim && k === "follow_room_setpoint" ? text[5] : trimLabels[k] || window.DcmNativeWords?.field(language, k) || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k, language);
           const title = add(label, "span", fieldName + (unit ? " (" + unit + ")" : ""));
           if (isTrim && k === "deadband") add(title, "small", text[9]).style.display = "block";
           const control = inputs[k] = field(spec.choices.length ? "select" : "input", "", label);
@@ -859,7 +864,7 @@
           if (spec.choices.length) for (const v of spec.choices)
             add(control, "option", k === "backend_order" ? v.split(",").map(key =>
               ({p1p2:"P1/P2",onecta:"Onecta",espaltherma_v2:"ESPAltherma v2"})[key]).join(" → ") : v === "learned" ? learned[language] || learned.en :
-              v === "learned_timing" ? timing[language] || timing.en : display(v)).value = v;
+              v === "learned_timing" ? timing[language] || timing.en : option(v, language)).value = v;
           else if (spec.grid) {
             control.type = "number";
             [control.min, control.max, control.step] = spec.grid;
@@ -939,8 +944,8 @@
           if (l) add(read,"span",l[10] + " " + (modeName(row.mode))
             + " · " + l[11] + " " + (modeName(row.effective)));
           const decision = summary.decisions?.[feature];
-          if (decision) add(this.fixedFeature ? read : card, "span", display(decision));
-          if (summary.priority) add(read, "span", w[9] + " · " + display(summary.priority));
+          if (decision) add(read, "span", display(decision, language));
+          if (summary.priority === trim || list.includes(summary.priority)) add(read, "span", w[9] + " · " + name(summary.priority));
           if (summary.forecast) {
             const f = summary.forecast;
             add(read, "span", f.low_c.toFixed(1) + "–" + f.high_c.toFixed(1) + " °C · " +
@@ -966,12 +971,12 @@
             line.title = list.join(", ");
           }
           const help = {
-            en: ["Device report age at refresh", "Reported write budget", "Verify the device and independent sensor. Connect the signed gateway and wait for two fresh reports.", "Check feedback, return budget and the original value before restoring locally.", "Fixed price · efficiency only", "Use a fresh forecast, measured COP and a plan within your comfort limits."],
-            nl: ["Leeftijd toestelmeting bij vernieuwen", "Gemeld schrijfbudget", "Controleer het toestel en de onafhankelijke sensor. Koppel de gateway voor ondertekende metingen en wacht op twee nieuwe metingen.", "Controleer de terugmelding, het herstelbudget en de oorspronkelijke waarde vóór lokaal herstel.", "Vast tarief · alleen efficiëntie", "Gebruik een actuele voorspelling, gemeten COP en een plan binnen je comfortgrenzen."],
-            fr: ["Âge du relevé à l’actualisation", "Budget d’écriture signalé", "Vérifiez l’appareil et le capteur indépendant. Reliez la passerelle signée et attendez deux nouveaux relevés.", "Vérifiez le retour, le budget et la valeur initiale avant la remise en état locale.", "Tarif fixe · efficacité uniquement", "Vérifiez les prévisions, le COP mesuré et les limites de confort."],
-            it: ["Età della misura all’aggiornamento", "Scritture disponibili segnalate", "Verifica dispositivo e sensore indipendente. Collega il gateway per le misure firmate e attendi due nuove letture.", "Prima del ripristino locale verifica il riscontro, il budget e il valore iniziale.", "Tariffa fissa · solo efficienza", "Verifica previsioni aggiornate, COP misurato e limiti di comfort."]
+            en: ["Device report age at refresh", "Reported write budget", "Check the device and the sensor that confirms it, then wait for two new readings.", "Check feedback, return budget and the original value before restoring locally.", "Fixed price · efficiency only", "Use a fresh forecast, measured COP and a plan within your comfort limits."],
+            nl: ["Leeftijd toestelmeting bij vernieuwen", "Gemeld schrijfbudget", "Controleer het toestel en de onafhankelijke sensor. Wacht daarna op twee nieuwe metingen.", "Controleer de terugmelding, het herstelbudget en de oorspronkelijke waarde vóór lokaal herstel.", "Vast tarief · alleen efficiëntie", "Gebruik een actuele voorspelling, gemeten COP en een plan binnen je comfortgrenzen."],
+            fr: ["Âge du relevé à l’actualisation", "Budget d’écriture signalé", "Vérifiez l’appareil et le capteur indépendant. Attendez ensuite deux nouveaux relevés.", "Vérifiez le retour, le budget et la valeur initiale avant la remise en état locale.", "Tarif fixe · efficacité uniquement", "Vérifiez les prévisions, le COP mesuré et les limites de confort."],
+            it: ["Età della misura all’aggiornamento", "Scritture disponibili segnalate", "Verifica dispositivo e sensore indipendente. Poi attendi due nuove letture.", "Prima del ripristino locale verifica il riscontro, il budget e il valore iniziale.", "Tariffa fissa · solo efficienza", "Verifica previsioni aggiornate, COP misurato e limiti di comfort."]
           ,
-            de: ["Alter der Messung bei der Aktualisierung", "Gemeldete verfügbare Schreibvorgänge", "Prüfe Gerät und unabhängigen Sensor. Verbinde das Gateway für signierte Messungen und warte auf zwei neue Messwerte.", "Prüfe vor der lokalen Rücksetzung Rückmeldung, Budget und Ausgangswert.", "Fester Tarif · nur Effizienz", "Prüfe aktuelle Vorhersagen, gemessenen COP und Komfortgrenzen."]
+            de: ["Alter der Messung bei der Aktualisierung", "Gemeldete verfügbare Schreibvorgänge", "Prüfe Gerät und unabhängigen Sensor. Warte danach auf zwei neue Messwerte.", "Prüfe vor der lokalen Rücksetzung Rückmeldung, Budget und Ausgangswert.", "Fester Tarif · nur Effizienz", "Prüfe aktuelle Vorhersagen, gemessenen COP und Komfortgrenzen."]
           };
           const h = help[language] || help.en;
           const adapters = {p1p2:"P1/P2 MQTT", espaltherma_v2:"ESPAltherma v2", onecta:"Onecta", ha:"Home Assistant"};
@@ -984,14 +989,14 @@
           };
           const rw = routeWords[language] || routeWords.en;
           const backend = adapters[info.backend];
-          if (info.preferred_backend) add(review,"small",rw[0]+" · "+(adapters[info.preferred_backend] || (info.preferred_backend === "auto" ? rw[2] : display(info.preferred_backend))));
+          if (info.preferred_backend) add(review,"small",rw[0]+" · "+(adapters[info.preferred_backend] || (info.preferred_backend === "auto" ? rw[2] : display(info.preferred_backend, language))));
           if (backend) add(review,"small",rw[1]+" · "+backend);
-          if (info.operation) add(review,"small",rw[3]+" · "+display(info.operation));
+          if (info.operation) add(review,"small",rw[3]+" · "+option(info.operation, language));
           if (Array.isArray(info.route_options) && info.route_options.length) {
             add(review,"strong",rw[4]);
-            for (const option of info.route_options) {
-              const adapter = adapters[option.backend] || (option.backend === "auto" ? rw[2] : display(option.backend));
-              add(review,"small",adapter+" · "+display(option.operation)+" · "+(option.reason ? display(option.reason) : rw[5]));
+            for (const route of info.route_options) {
+              const adapter = adapters[route.backend] || (route.backend === "auto" ? rw[2] : display(route.backend, language));
+              add(review,"small",adapter+" · "+option(route.operation, language)+" · "+(route.reason ? display(route.reason, language) : rw[5]));
             }
           }
           if (Number.isInteger(info.sample_age) && info.sample_age >= 0)
@@ -1006,7 +1011,7 @@
           if (Number.isInteger(info.advise_days)) add(review,"small",a[3]+" · "+info.advise_days+"/"+info.need_days);
           const states = {
             en: ["Review and confirm this function", "Waiting for independent device reports", "Check readiness and advice history", "Another controller owns this target", "Monitoring", "Learning in progress", "Verify the target and feedback sensor", "A change waits for your answer", "Change declined"],
-            nl: ["Controleer en bevestig deze functie", "Wacht op onafhankelijke toestelmetingen", "Controleer de voorwaarden en adviesdagen", "Een andere regeling gebruikt dit doel", "Actief toezicht", "Leerfase bezig", "Controleer het doel en de terugmeldsensor", "Een ingreep wacht op uw antwoord", "Ingreep geweigerd"],
+            nl: ["Controleer en bevestig deze functie", "Wacht op onafhankelijke toestelmetingen", "Controleer de voorwaarden en adviesdagen", "Een andere regeling gebruikt dit doel", "Actief toezicht", "Leerfase bezig", "Controleer het doel en de terugmeldsensor", "Een ingreep wacht op je antwoord", "Ingreep geweigerd"],
             fr: ["Vérifiez et confirmez cette fonction", "Relevés indépendants attendus", "Vérifiez les conditions et les jours de conseil", "Une autre commande utilise cette cible", "Surveillance", "Apprentissage en cours", "Vérifiez la cible et le capteur", "Un changement attend votre réponse", "Changement refusé"],
             it: ["Verifica e conferma la funzione", "In attesa di misure indipendenti", "Controlla i requisiti e i giorni di consiglio", "Un altro controllo usa questa destinazione", "Monitoraggio", "Apprendimento in corso", "Controlla la destinazione e il sensore", "Una modifica attende la tua risposta", "Modifica rifiutata"]
           ,
@@ -1021,7 +1026,7 @@
           const facts = add(review, "details");
           add(facts, "summary", this.say.more);
           facts.append(...[...review.children].filter(el => el !== facts && el.localName !== "h3"));
-          add(review,"span",row.stopping ? a[2] : (states[language] || states.en)[pos] || (info.state ? display(info.state) : a[4]));
+          add(review,"span",row.stopping ? a[2] : (states[language] || states.en)[pos] || (info.state ? display(info.state, language) : a[4]));
           // The proposal comes first; it is placed synchronously and filled once read.
           if (row.enrolled && info.state === "ask_pending") this.proposal(review, feature, language);
           if (row.enrolled || info.ticket) {

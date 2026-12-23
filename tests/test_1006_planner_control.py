@@ -72,7 +72,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     el.hass = hass;
     const q = s => el.shadowRoot.querySelector(s), wait = () => new Promise(r=>setTimeout(r,60));
     await wait();
-    uiStates.push(q("[data-planner-settings]").getAttribute("aria-selected"));
+    uiStates.push(q('[data-tab="settings"]').getAttribute("aria-selected"));
     q("[data-planner-settings]").focus(); q('[data-tab="today"]').click();
     uiStates.push(q(".tab.on").dataset.tab);
     const go = entry => window.dispatchEvent(new CustomEvent("dcm-open-planner-control", {cancelable:true,detail:{entry}}));

@@ -488,7 +488,7 @@ class DhwUsage:
                 advice["tank_layout_r8t_upper"] = True
         return advice
 
-    def extra_boost_preview(self, now: float, *, deadline: float | None = None) -> dict[str, Any]:
+    def extra_boost_preview(self, now: float, *, deadline: float | None = None, look_ahead: bool = False) -> dict[str, Any]:
         """Estimate one extra reheat without arming or changing the native schedule."""
         common = {"can_preview": True, "can_request": False, "can_cancel": False,
                   "act_blocked": "ownership_unavailable"}
@@ -538,7 +538,7 @@ class DhwUsage:
         battery = energy.get("battery") or {}
         return {**common, **extra.preview(
             now=now, tank_c=tank, litres=litres, loss_kph=loss, max_c=min(cap, setpoint),
-            draws=pattern[0], native_ts=native, cop_at=measured_cop, deadline=deadline,
+            draws=pattern[0], native_ts=native, cop_at=measured_cop, deadline=deadline, look_ahead=look_ahead,
             spare_kw=extra.surplus(getattr(c, "solar_plan", None) or {}, now,
                                   battery_configured=bool(battery)),
         )}

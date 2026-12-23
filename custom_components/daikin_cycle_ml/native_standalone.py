@@ -119,7 +119,10 @@ def exclusive(runtime: Any, cycle: Any, data: dict[str, Any], sensor: str = "") 
     require(device and not any(other.entry_id != entry and
             (installation_source_identity(runtime.hass, other) or (None,))[0] == device[0]
             for other in runtime.hass.config_entries.async_entries(DOMAIN)), "shared_installation")
-    require(runtime.current() and runtime.anchor == encode(data) and not runtime.function_ports
+    # Another function of DCM itself, not an unknown writer.
+    require(not runtime.function_ports and (not runtime.live.adapters or trim_available(runtime, cycle, data, sensor)),
+            "function_running")
+    require(runtime.current() and runtime.anchor == encode(data)
             and trim_available(runtime, cycle, data, sensor) and not runtime.tracker.state.get("held")
             and not any(i["enabled"] and (entry in (i["source_entry_id"], i["entry_id"])
                         or data["target"] in i["targets"]) for i in discover_instances(runtime.hass).values()),

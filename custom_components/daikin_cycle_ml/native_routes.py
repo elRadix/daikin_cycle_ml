@@ -174,6 +174,8 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     assert failure
     if str(failure) == "device_mismatch" and _connectable(hass, entry, item):
         raise Blocked("review_required")    # nothing changed: it was never connected
+    if str(failure) == "device_mismatch" and item.feature == HOT and dict(item.inputs).get("strategy") == "move":
+        raise Blocked("schedule_unconfirmed")   # no sensor here reports the Onecta schedule back
     raise failure
 
 

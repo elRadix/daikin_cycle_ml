@@ -262,7 +262,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await editor.getByRole("button",{name:"Vragen",exact:true}).click();
       await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
       await editor.getByRole("button",{name:"Automatische regeling toestaan"}).click();
-      await editor.getByText("Een ingreep wacht op uw antwoord",{exact:true}).waitFor();
+      await editor.getByText("Een ingreep wacht op je antwoord",{exact:true}).waitFor();
       await editor.getByText("Voorgestelde ingreep",{exact:true}).waitFor();
       // Plain words first: device name and current -> new value. The service call stays under details.
       const proposal = editor.locator("[data-function-proposal]");

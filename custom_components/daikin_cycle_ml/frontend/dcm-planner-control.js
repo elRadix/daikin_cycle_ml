@@ -466,6 +466,9 @@
 
   const routes = {
     "en": {
+      "advice_only": "This function only gives advice. Choose Ask or Automatic in its settings to let it control.",
+      "schedule_unconfirmed": "The hot-water plan would move the Onecta schedule, but no sensor reports that schedule back. Choose “Extra reheat besides the schedule” or the learned plan; both use the hot-water boost.",
+      "function_running": "Another DCM function already controls the heating. This one waits until you turn that off.",
       "weather": "The heat pump sets the tank temperature from the outdoor temperature and ignores a fixed target. Use hot-water boost.",
       "connect": "Not connected yet. Open Configure → Main and backup controller → Connect a controller.",
       "no_control": "No compatible control found. Check the adapter and operation.",
@@ -536,6 +539,9 @@
       "legacy": "Imported settings from 1.5.3 can be reviewed. Linked automatic control requires verified 1.9.3 settings. Keep the old automation disabled."
     },
     "nl": {
+      "advice_only": "Deze regeling geeft alleen advies. Kies Vragen of Automatisch in de instellingen om haar te laten sturen.",
+      "schedule_unconfirmed": "Het warmwaterplan wil het Onecta-schema verschuiven, maar geen sensor meldt dat schema terug. Kies ‘Extra opwarming naast het schema’ of het aangeleerde plan; die gebruiken de warmwaterboost.",
+      "function_running": "Een andere DCM-regeling stuurt de verwarming al. Deze wacht tot je die uitzet.",
       "weather": "De warmtepomp bepaalt de tanktemperatuur zelf uit de buitentemperatuur en negeert een vaste waarde. Gebruik de warmwaterboost.",
       "connect": "Nog niet gekoppeld. Open Configureren → Hoofd- en reserveregelaar → Regelaar koppelen.",
       "no_control": "Geen passende regeling gevonden. Controleer adapter en functie.",
@@ -606,6 +612,9 @@
       "legacy": "Instellingen uit 1.5.3 zijn in te zien. Gekoppelde automatische regeling vereist bevestigde instellingen van 1.9.3. Laat de oude automatisering uit."
     },
     "fr": {
+      "advice_only": "Cette fonction donne seulement des conseils. Choisissez Demander ou Automatique dans ses réglages pour la laisser agir.",
+      "schedule_unconfirmed": "Le plan voudrait déplacer le programme Onecta, mais aucun capteur ne renvoie ce programme. Choisissez « Chauffe en plus du programme » ou le plan appris ; ils utilisent le boost eau chaude.",
+      "function_running": "Une autre fonction DCM régule déjà le chauffage. Celle-ci attend que vous la désactiviez.",
       "weather": "La pompe à chaleur règle la température du ballon selon la température extérieure et ignore une consigne fixe. Utilisez le boost d’eau chaude.",
       "connect": "Pas encore connecté. Ouvrez Configurer → Régulateur principal et de secours → Associer un régulateur.",
       "no_control": "Aucune commande compatible. Vérifiez l’adaptateur et la fonction.",
@@ -676,6 +685,9 @@
       "legacy": "Les réglages 1.5.3 restent consultables. Le pilotage lié exige les réglages 1.9.3 vérifiés. Gardez l’ancienne automatisation désactivée."
     },
     "it": {
+      "advice_only": "Questa funzione dà solo consigli. Scegli Chiedi o Automatico nelle impostazioni per lasciarla agire.",
+      "schedule_unconfirmed": "Il piano sposterebbe il programma Onecta, ma nessun sensore riporta quel programma. Scegli “Riscaldamento extra oltre al programma” o il piano appreso: usano il boost acqua calda.",
+      "function_running": "Un’altra funzione DCM regola già il riscaldamento. Questa attende che tu la disattivi.",
       "weather": "La pompa di calore regola il serbatoio in base alla temperatura esterna e ignora un valore fisso. Usa il boost dell’acqua calda.",
       "connect": "Non ancora collegato. Apri Configura → Controllore principale e di riserva → Collega un controllore.",
       "no_control": "Nessun comando compatibile. Verifica adattatore e funzione.",
@@ -746,6 +758,9 @@
       "legacy": "Puoi verificare le impostazioni 1.5.3. Il controllo collegato richiede quelle verificate della 1.9.3. Lascia disattivata la vecchia automazione."
     },
     "de": {
+      "advice_only": "Diese Funktion gibt nur Empfehlungen. Wähle in den Einstellungen Fragen oder Automatisch, damit sie steuert.",
+      "schedule_unconfirmed": "Der Plan würde den Onecta-Zeitplan verschieben, aber kein Sensor meldet diesen Zeitplan zurück. Wähle „Zusätzliches Aufheizen neben dem Zeitplan“ oder den gelernten Plan; beide nutzen den Warmwasser-Boost.",
+      "function_running": "Eine andere DCM-Funktion regelt die Heizung bereits. Diese wartet, bis du sie ausschaltest.",
       "weather": "Die Wärmepumpe bestimmt die Speichertemperatur selbst nach der Außentemperatur und ignoriert einen festen Wert. Nutze den Warmwasser-Boost.",
       "connect": "Noch nicht verbunden. Öffne Konfigurieren → Haupt- und Ersatzregler → Regler verbinden.",
       "no_control": "Keine passende Steuerung. Prüfe Adapter und Funktion.",
@@ -1075,7 +1090,7 @@
       feedback_disagrees:"mismatch", binding_changed:"changed", unverified_main_zone:"zone",
       write_budget:"budget", learning_paused:"learning", recovery_required:"recovery",
       target_offline:"unavailable", missing_target:"no_control", review_required:"connect", tank_weather_dependent:"weather", unsupported_operation:"unsupported",
-    competing_owner:"owner", unverified_reference:"untrusted", missing_budget:"budget",
+    competing_owner:"owner", schedule_unconfirmed:"schedule_unconfirmed", function_running:"function_running", unverified_reference:"untrusted", missing_budget:"budget",
     invalid_readback:"untrusted", device_mismatch:"changed", feedback_disagrees_or_stale:"compare",
     unavailable_or_optimistic:"unavailable", feedback_stale_or_untrusted:"untrusted", p1p2_receipt_unavailable:"untrusted", unit_not_following:"waiting",
   };
@@ -1112,6 +1127,7 @@
     const reason = check.reason;
     const hint = routes[m.lang] || routes.en;
     let text = t[phase];
+    if (phase === "waiting" && reason === "advice_only") text = hint.advice_only || text;
     if (phase === "blocked") {
       const match = feedbackProblem(check) && ["missing","ambiguous"].includes(check.feedback_status);
       text += ". " + (match ? hint[check.feedback_status] : explain(m,reason));
