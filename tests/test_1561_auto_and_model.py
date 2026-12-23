@@ -224,3 +224,18 @@ def test_a_command_that_ended_without_an_answer_is_not_called_confirmed(monkeypa
     assert check.feedback(None, routes, {MILD: change}) == {}
     assert check.feedback(None, routes, {MILD: dict(change, confirmed_at=102)})[MILD] == dict(
         state="confirmed", by="p1p2", seconds=2)
+
+
+async def test_a_control_that_cannot_be_described_is_left_out(hass, monkeypatch):
+    s = bridge_only(hass)
+    real = native_pairing._snapshot
+
+    def snapshot(hass, entry, pick, **kw):
+        if pick["operation"] == "space_heating":
+            raise ValueError("feedback_unavailable")
+        return real(hass, entry, pick, **kw)
+
+    monkeypatch.setattr(native_pairing, "_snapshot", snapshot)
+    assert await native_autoconnect.connect(runtime(hass, s))
+    links = await saved(hass, s.entry)
+    assert "p1p2-space_heating" not in links and "p1p2-hot_water_boost" in links
