@@ -163,7 +163,7 @@ _REASON_ALIASES = {
     "competing_owner": "conflict", "existing_owner": "conflict", "legacy_busy": "conflict",
     "plan_changed": "proposal_changed", "profile_changed": "proposal_changed",
     "curve_budget": "write_reserve", "return_reserve": "write_reserve",
-    "schedule": "heating_schedule", "handoff_unconfirmed": "missing_feedback",
+    "schedule": "heating_schedule", "review_solar": "review_solar_window", "handoff_unconfirmed": "missing_feedback",
 }
 _EXTRA_REASON_CODES = ("proposal_changed", "route_changed", "protected", "write_reserve", "missing_inputs",
                        "room_cold", "room_warm", "review_boost", "review_price_window", "review_solar_window", "learning")

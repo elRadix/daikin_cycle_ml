@@ -40,7 +40,7 @@ FEATURES = {
 _ADVICE = frozenset({
     "consider_start", "consider_stop", "room_cold", "room_warm", "review_boost",
     "review_schedule_move", "turnover_risk", "quiet_window", "review_price_window",
-    "review_solar_window", "different", "pause_dependents",
+    "review_solar", "different", "pause_dependents",
 })
 _RESULTS = {
     "sending": ("sent", "sent"),

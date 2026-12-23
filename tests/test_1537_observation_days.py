@@ -162,6 +162,9 @@ def test_stored_hours_are_replayed_with_the_settings_of_today(name, values, setp
     stored = NS(observation_history={"hours": [hour(0, 0, **first), hour(0, 1, **second)]})
     assert obs.past(stored, name, values, setpoint)[1] is proven
     apart = NS(observation_history={"hours": [hour(0, 0, **first), hour(0, 3, **second)]})
+    apart.dhw_schedule = stored.dhw_schedule = {"cop_check": {"ok": True}}      # the hot-water runs prove hot water only
+    assert obs.past(stored, name, values, setpoint)[1] is (proven or name == HOT)
+    apart.dhw_schedule = None
     assert obs.past(apart, name, values, setpoint)[1] is False
 
 

@@ -1068,7 +1068,7 @@ class DhwUsage:
         actual = dsch.parse_onecta(raw)
         self._active_schedule(actual)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
-               "reheats": items, "next_day": judged, "cop_model": model, "learned_kw": learned_kw,
+               "reheats": items, "next_day": judged, "cop_model": model, "cop_check": dsch.cop_check(runs), "learned_kw": learned_kw,
                "heat_kwh": round(kwh_heat, 2) if heat else None,
                "learned_cop": dsch.cop_model([r for r in runs if r.get("compressor_only")]),
                "current": dsch.current(actual),   # beta.2: as Onecta has it now

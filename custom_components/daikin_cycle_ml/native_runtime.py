@@ -558,7 +558,8 @@ class NativeRuntime:
             hybrid = getattr(coordinator, "hybrid_cost_now", None) or {}
             curve = profiles.curve_values(self.hass, cycle, cycles, now)
             result["coordination"] = native_decisions.review(
-                frame, now, items, blocked, result, auto, day, water, hybrid, curve, reason)
+                frame, now, items, blocked, result, auto, day, water, hybrid, curve, reason,
+                bool(self.tracker.state.get("held")))
             coordinated = result["coordination"]
             if profiles.ROOM in coordinated["decisions"] and not blocked:
                 demand = native_decisions.idle_room(frame, now, items, auto, snap, bool(self.tracker.state.get("held")))

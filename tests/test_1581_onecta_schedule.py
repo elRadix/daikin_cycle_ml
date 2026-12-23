@@ -136,7 +136,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
         await command("authorize_function", feature=HOT, scope=row["scope"], revision=view["revision"],
                       ticket=row["function"]["ticket"])
 
-    s.scan, s.command, s.allow = scan, command, allow
+    s.scan, s.command, s.allow, s.auto = scan, command, allow, auto
     s.sent = lambda: len(onecta.writes)
     await coordinator.dhw_tank.async_judge_schedule()
     wanted = edit(await command("read_profiles"), HOT)
