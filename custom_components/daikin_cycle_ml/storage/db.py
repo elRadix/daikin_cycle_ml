@@ -11,7 +11,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from pathlib import Path
 from typing import Any, Literal
 
@@ -22,6 +22,7 @@ from ..engine.cycle_events import is_run_segment
 from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..engine.physics import COP_FLOOR
 from ..ml.features import VECTOR_LEN, extract_feature_vector
+from . import clock_days, quality_now, run_lengths
 from . import reports as report_dates
 from .cop_provenance import INDEPENDENT_HEAT
 from .safe_connection import SafeConnection
@@ -3531,6 +3532,7 @@ class CycleDB:
                 _LOGGER.exception(
                     "recent backfill failed for day=%s", day
                 )
+        await clock_days.repair(self)  # #1574, once
         return rebuilt
 
     async def async_prune_model_state(
@@ -3804,6 +3806,11 @@ class CycleDB:
         await self._carry_run_quality(conn, out)
         return out
 
+    async def async_quality_now(self, rows: list[dict[str, Any]], options: Mapping[str, Any]) -> None:
+        """#1574: add each older day's score under the current rule, and full run lengths."""
+        await run_lengths.annotate(self, rows)
+        await quality_now.annotate(self, rows, options)
+
     async def _carry_run_quality(self, conn: Any, rows: list[dict[str, Any]]) -> None:
         """#648: ``quality_run`` on a day no cycle started but a run covered.
 
@@ -3824,7 +3831,7 @@ class CycleDB:
         lo = min(b[0] for b in bounds.values())
         hi = max(b[1] for b in bounds.values())
         async with conn.execute(
-            "SELECT start_ts, end_ts, mode, quality_score, quality_version FROM cycles "
+            "SELECT start_ts, end_ts, mode, quality_score, quality_version, id FROM cycles "
             "WHERE end_ts IS NOT NULL AND start_ts < ? AND end_ts > ? "
             "AND COALESCE(is_transient, 0) = 0 AND quality_score IS NOT NULL",
             (hi, lo),
@@ -3832,16 +3839,17 @@ class CycleDB:
             runs = [tuple(r) for r in await cur.fetchall()]
         for d in todo:
             d_start, d_end = bounds[id(d)]
-            best: tuple[float, Any, int] | None = None
-            for r_start, r_end, r_mode, score, version in runs:
+            best: tuple[float, Any, int, Any] | None = None
+            for r_start, r_end, r_mode, score, version, run_id in runs:
                 if (r_mode or "unknown") != (d.get("mode") or "unknown"):
                     continue
                 ov = min(float(r_end), d_end) - max(float(r_start), d_start)
                 if ov > 0 and (best is None or ov > best[0]):
-                    best = (ov, score, version)
+                    best = (ov, score, version, run_id)
             if best is not None:
                 d["quality_run"] = int(best[1])
                 d["quality_run_version"] = best[2]
+                d["quality_run_id"] = best[3]
 
     async def async_update_cycle_cluster(  # pragma: no cover
         self, cycle_id: int, cluster_id: int

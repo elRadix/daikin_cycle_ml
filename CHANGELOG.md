@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Daily summary card 1.9.0 shows today's green share on the Today tab (#1574).
 - Planner 2.43.0 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
 
 - Planner shows who can adjust Comfort Trim, distinguishes missing and duplicate feedback, and shows administrators the age of the device report (#1474).
@@ -34,6 +35,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Daily summary card: the quality line and average are back after the change of the scoring rule, a heating run that carries on from the day before or is still going is visible on the Cycles tab, and a one-minute pulse no longer counts as a cycle or as a perfect score of today (#1574).
+- Daily summary card, Duration tab: every run is its own block in the bar, with its duration inside, and the total on top. Tap a day for the whole length of runs that pass midnight. The average and longest cycle are for whole cycles; they used to be cut at midnight (#1574).
+- Daily summary card: the scale of the graphs no longer rounds a half step ("13h" stood at 12.5 hours); runtime per day has a 24-hour scale (#1574).
+- Runtime per day: the day the clocks go back has 25 hours. Days counted by an older version with 24 are corrected once from the stored runs (#1574).
 - Building: the heat loss no longer comes out too high after frosty days
   rebuilt from history, because the defrost time counted as heating. "Keeps
   warm" and the house's heat capacity take internal gains into account. The

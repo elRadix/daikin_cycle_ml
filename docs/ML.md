@@ -56,7 +56,10 @@ is from good, up to its maximum; the score is 100 minus the sum, rounded,
   steady load or a hydraulic fault. Other modes keep the existing rule.
   The reference is a scoring setting, separate from equipment limits.
 - Existing cycles and untagged reports keep the previous rules (version 2).
-  An upgrade does not rewrite their scores. Daily and period means retain
+  An upgrade does not rewrite their scores. For the daily card only, DCM also
+  gives each older day under the current rule (`quality_now`,
+  `quality_run_now`), by scoring its runs again without that deduction (#1574).
+  Stored daily and period means retain
   their values. Mixed periods carry version 0. Reports omit quality deltas,
   verdicts and trends across different or mixed rules. Other metrics keep
   their own comparisons.
