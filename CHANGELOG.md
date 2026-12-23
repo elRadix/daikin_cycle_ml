@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format is based on
 
 - Smart hot water moves the hot-water block in the Onecta schedule for real. Daikin confirms the change through a refresh, and your own schedule comes back after the run (#1581).
 - The hour of the hot-water run is chosen by own solar power, price and COP together, and worked out again every day. The length of the run follows how cold the tank will be (#1581).
+- DCM connects the Onecta hot-water schedule by itself. It wrongly rejected it because Onecta reports the tank a moment after the schedule (#1581).
+- Smart hot water says so when Daikin locks the schedule, for example while the indoor unit is in installer mode (#1581).
 - Smart hot water can set the tank temperature through ESPAltherma v2. The heat pump confirms it and gets its own hot-water curve back after the run. This also works when P1/P2 and Onecta cannot set a temperature (#1581).
 - Planner, Hot water tab: a comparison of every start time shows own solar, grid power, cost and COP for the usual and the best time (#1581).
 - Efficiency card, Curve tab: one clear best-fit line through all measured points, with a band that holds 4 out of 5 of your days and the values in words (#1578).

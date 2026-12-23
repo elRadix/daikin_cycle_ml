@@ -588,3 +588,32 @@ def test_a_later_block_of_the_learned_plan_also_counts(hass):
                      dhw_usage={"comfort_plan": {"learned_window": {"later_block": {"reheat_ts": now + 900}}}})
     assert ns.hygiene(hass, "water_heater.x", coordinator, now)
     assert not ns.hygiene(hass, "water_heater.x", NS(), now)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_onecta_reports_the_tank_just_after_the_schedule(hass, unit, freezer):
+    """Prod 1: the schedule choice at .294 s and the tank at .330 s of the same poll."""
+    from custom_components.daikin_cycle_ml import native_pairing as np
+
+    tank = hass.states.get(unit.tank)
+    freezer.tick(900)
+    hass.states.async_set(unit.select, "User defined", force_update=True)
+    freezer.tick(.036)
+    hass.states.async_set(unit.tank, tank.state, tank.attributes, force_update=True)
+    freezer.tick(540)
+    rows = np.review_candidates(hass, unit.entry, "onecta-hot_water_schedule")
+    assert [(r["target"], r["feedback"], r["selectable"]) for r in rows] == [(unit.tank, unit.select, True)], rows
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_schedule_locked_by_daikin_is_named(hass, unit):
+    """Prod 1 with the indoor unit in installer mode: "settable" turns false for a while."""
+    s, o = unit, unit.onecta
+    await s.allow()
+    for settable, wanted in ((False, "schedule_locked"), (True, "sending")):
+        o.local["heating"][SID]["settable"] = o.cloud["heating"][SID]["settable"] = settable
+        await s.coordinator.dhw_tank.async_judge_schedule()
+        seen = await until(s, (wanted,))
+        assert bool(o.writes) is settable, seen

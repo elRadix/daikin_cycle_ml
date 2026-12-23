@@ -632,7 +632,9 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         current_schedule = (getattr(coordinator, "dhw_schedule", None) or {}).get("current") or {}
         learned_extra = (usage.get("profile") or {}).get("ready") and dhw_revision is None and not mode_boost
         if c.role == "schedule" or dict(item.inputs).get("learned_water") or learned_extra:
-            if (c.role == "schedule" and (current_schedule.get("enabled") is not True or current_schedule.get("read_only"))
+            if c.role == "schedule" and current_schedule.get("read_only"):
+                return replace(c, veto="schedule_locked", reserve_clear=False)
+            if (c.role == "schedule" and current_schedule.get("enabled") is not True
                     or tank is not None and not tank.schedule_current()):
                 return replace(c, veto="dhw_schedule_unverified", reserve_clear=False)
         if dict(item.inputs).get("learned_water"):

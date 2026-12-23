@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.48.1] - Unreleased
+
+### Added
+
+- Smart hot water says that Daikin locks the hot-water schedule, for example
+  while the indoor unit is in installer mode (#1581).
+
 ## [2.48.0] - Unreleased
 
 ### Added
