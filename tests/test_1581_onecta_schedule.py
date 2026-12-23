@@ -425,6 +425,12 @@ async def test_an_edit_that_daikin_has_not_seen_is_no_proof(hass, unit, monkeypa
     o.written = 0
     await ns._fetch(hass, cloud, s.tank)
     assert ns.proven(hass, s.tank, time.time())
+    edits = cloud.edits
+    for target, more in (("water_heater.another", 0), (s.tank, 1)):       # another tank says nothing about this one
+        hass.bus.async_fire("call_service", {"domain": "daikin_onecta", "service": "set_schedule_data",
+                                             "service_data": {"entity_id": target}})
+        await hass.async_block_till_done()
+        assert cloud.edits == edits + more
     o.local = other                                           # shown at once, never confirmed
     await judge()
     assert not ns.proven(hass, s.tank, time.time())
