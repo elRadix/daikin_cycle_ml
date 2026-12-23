@@ -102,16 +102,16 @@ async def test_savings_tab_on_prod1_no_difference(hass: HomeAssistant) -> None:
                                   | {"before": _case("en", r, r["before"]), "bare": _case("en", r, r["before"], sensor=False),
                                      "day": _case("en", r, r["day"])})
     en = _text(out["cases"]["en"]["savings"])
-    assert "No measurable difference with your baseline over 9 days." in en
-    assert "Baseline: your own history" in en and "frozen on Nov 22" in en   # #698 merge (was Nov 13, 15 days)
+    assert "No measurable difference with your baseline over 12 days." in en
+    assert "Baseline: your own history" in en and "frozen on Nov 19" in en   # #1566 (was Nov 22, 9 days)
     assert "Saved" not in en.replace("Saved per day", "")                  # no kWh figure when not measured
     assert "Expected electricity" in en and "Electricity used" in en and "Days judged: 0 under a blueprint" in en
     assert "Days not judged" not in en                   # #698 merge: 27 Nov (-2.2 °C) is in range now
     assert "Saved per day and in total (kWh)" in out["cases"]["en"]["savings"]
     assert 'data-sv="no_difference"' in out["cases"]["en"]["savings"]
-    assert "Geen meetbaar verschil met je basislijn over 9 dagen." in _text(out["cases"]["nl"]["savings"])
-    assert "Aucun écart mesurable avec votre référence sur 9 jours." in _text(out["cases"]["fr"]["savings"])
-    assert "Nessuna differenza misurabile con il riferimento in 9 giorni." in _text(out["cases"]["it"]["savings"])
+    assert "Geen meetbaar verschil met je basislijn over 12 dagen." in _text(out["cases"]["nl"]["savings"])
+    assert "Aucun écart mesurable avec votre référence sur 12 jours." in _text(out["cases"]["fr"]["savings"])
+    assert "Nessuna differenza misurabile con il riferimento in 12 giorni." in _text(out["cases"]["it"]["savings"])
     for lang, word in (("en", "Savings"), ("nl", "Besparing"), ("fr", "Économies"), ("it", "Risparmio")):
         assert 'data-tab="savings"' in out["cases"][lang]["savings"] and word in _text(out["cases"][lang]["savings"])
     # days before the freeze day there is no savings block; the baseline still shows
