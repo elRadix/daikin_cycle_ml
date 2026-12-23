@@ -80,7 +80,7 @@
    "date": "2026-12-23",
    "downloads": 0,
    "forks": 6,
-   "open_issues": 61,
+   "open_issues": 68,
    "releases": 142,
    "stars": 31
   },
@@ -1822,14 +1822,14 @@
  "status": {
   "consecutive_failures": 0,
   "ha_etag": "W/\"8a154ff6ce4a794ddda4403355918eb3-ssl\"",
-  "last_attempt_utc": "2026-12-23T01:29:41Z",
-  "last_success_utc": "2026-12-23T01:29:41Z",
+  "last_attempt_utc": "2026-12-23T12:30:39Z",
+  "last_success_utc": "2026-12-23T12:30:39Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 1
+  "unchanged_runs": 2
  },
  "traffic": null,
  "unusual": [],
