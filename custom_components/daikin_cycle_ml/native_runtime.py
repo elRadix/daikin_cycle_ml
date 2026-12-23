@@ -127,6 +127,7 @@ class NativeRuntime:
         self.clear_since: float | None = None
         self.anchor = ""
         self.native_gate: dict[str, Any] = {}
+        self.trim_backend = ""
         self.live = Live()
         self.function_ports: dict[str, Port] = {}
         self.generation = uuid4().hex
@@ -488,6 +489,8 @@ class NativeRuntime:
             status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
             status["function_backends"] = profiles.display_backends(
                 rows, self.function_reviews, self.live.routes, self.anchor)
+            if self.trim_backend and rows[FEATURE]["effective"] == "advise":     # the route Comfort Trim would use
+                status["function_backends"].setdefault(FEATURE, self.trim_backend)
             status["unsuitable_functions"] = {k: v["unsuitable"] for k, v in rows.items() if v.get("unsuitable")}
             status["requested_modes"] = {k: v["mode"] for k, v in rows.items() if v["source"] == "native"}
             status["function_modes"] = {k: native_enrollment.mode(row_info, outcomes.get(k))

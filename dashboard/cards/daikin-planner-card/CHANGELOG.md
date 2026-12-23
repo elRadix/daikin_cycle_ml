@@ -2,6 +2,11 @@
 
 ## [2.47.0] - Unreleased
 
+### Fixed
+
+- Control tab: Comfort trim shows its connection and More info like the other
+  functions, and a function held on advice says why (#1578).
+
 ### Changed
 
 - Texts speak of functions instead of blueprints where DCM itself is meant (#1578).

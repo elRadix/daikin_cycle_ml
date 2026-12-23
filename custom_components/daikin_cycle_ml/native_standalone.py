@@ -144,6 +144,7 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     """Ask and Act stage a review. Each requires explicit, mode-specific consent."""
     runtime.anchor = ""
     runtime.native_gate = {}
+    runtime.trim_backend = ""
     if profile["source"] != "native" or profile["effective"] != "advise":
         return row
     prefs = profile["values"].copy()
@@ -154,6 +155,7 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
         prior = json.loads(row.original)
         pinned = prior["inputs"]["backend"], prior["target"], prior.get("route", "")
     backend, target, fingerprint = route(runtime, cycle, pinned=pinned, minimum=int(prefs.get("min_write_budget", 20)), order=order)
+    runtime.trim_backend = backend
     absolute = backend == "espaltherma_v2"
     inputs = dict(prefs, backend=backend, run_mode=profile["mode"], dcm_sensor=cycle.entity_id,
                   esp_working_memory=absolute)
