@@ -237,9 +237,9 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
 
 async def _signed_pilot(hass, tmp_path, monkeypatch, freezer, backend, mode):
     """Advance signed device timestamps without jumping asyncio deadlines."""
-    from freezegun.api import real_monotonic
+    from tests import loop_clock
 
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     return await pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
 
 

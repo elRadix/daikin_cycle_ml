@@ -537,6 +537,7 @@ def score(journal: Journal, scope: str, now: float, observed: float, room: float
 
     key = KEY + ".forecast"
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+        db.execute("PRAGMA synchronous = NORMAL")  # #1557: learned data; no disk flush under the write lock
         def prediction() -> tuple[dict[str, Any], bool]:
             row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
             prior = json.loads(row[0]) if row else {}

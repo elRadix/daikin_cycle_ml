@@ -96,8 +96,8 @@ async def test_schedule_and_blueprint_changes_on_the_card(hass: HomeAssistant, m
     w = _text(html)
     assert 'class="tl ws"' in html and html.count('class="sa comfort"') == 6          # Mon-Sat 11:00-15:00, Sunday off
     assert html.count('class="bpm"') == 1 and "Hot-water schedule" in w and "Read from Daikin Onecta: “User defined”" in w
-    assert "Changes by blueprints (7 days)" in w and "Smart hot water · boost on · Off → On" in w
-    assert "9 °C at 13:00, COP 3.1" in w and "Comfort" in w and "Change by a blueprint" in w
+    assert "Changes by automations (7 days)" in w and "Smart hot water · boost on · Off → On" in w
+    assert "9 °C at 13:00, COP 3.1" in w and "Comfort" in w and "Change by an automation" in w
     # The comfort preview leads with the timeline. The existing Onecta
     # schedule and blueprint history remain together in a disclosure.
     detail = html.index('data-hw-disclosure="schedule"')
@@ -108,7 +108,7 @@ async def test_schedule_and_blueprint_changes_on_the_card(hass: HomeAssistant, m
     for lang, word in (("fr", "Programme d'eau chaude"), ("it", "Programma acqua calda")):
         assert word in _text(out["cases"][lang]["html"]["water"]), lang
     n = _text(out["cases"]["none"]["html"]["water"])
-    assert "No Onecta schedule read: the reheat times are learned" in n and "No blueprint changed the hot water" in n
+    assert "No Onecta schedule read: the reheat times are learned" in n and "No automation changed the hot water" in n
 
 
 def test_label_skips_flags_and_empty_values():

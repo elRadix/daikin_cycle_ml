@@ -12,7 +12,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_mock_service
 
@@ -30,7 +30,7 @@ INITIAL, DESIRED = [0], [2]
 
 async def enroll(hass, tmp_path, monkeypatch, freezer, user, mode="act"):
     """Save a native Sun Boost in mode, sign reports and reach awaiting_consent."""
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, sensor, _, trim, _ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act",
                                                      standalone=True)
     coordinator = entry.runtime_data

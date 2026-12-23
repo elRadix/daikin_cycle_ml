@@ -197,11 +197,11 @@ async def test_feedback_roundtrip(
     hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode, coast, preheat
 ):
     from tests import test_1086_nc1_trim_shadow as fixture
-    from freezegun.api import real_monotonic
+    from tests import loop_clock
 
     # As in the native HA matrix, advancing device time must not fire real
     # asyncio timeouts. Keep device history inside the writable test root.
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     (tmp_path / ".storage").mkdir(exist_ok=True)
 
     monkeypatch.setattr(

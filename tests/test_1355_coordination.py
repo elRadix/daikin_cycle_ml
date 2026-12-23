@@ -4,7 +4,7 @@ import time
 from types import SimpleNamespace as NS
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.daikin_cycle_ml.native_autonomy import Autonomous
@@ -52,7 +52,7 @@ def test_semantic_aliases():
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 async def test_serial_esp_heat_and_water(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, sensor, publish, writes, _ = await pilot(
         hass, tmp_path, monkeypatch, freezer, V2, "act", standalone=True)
     coordinator = entry.runtime_data

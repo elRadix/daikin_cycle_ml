@@ -132,9 +132,9 @@ def audit(hass, entry, held=True):
 
 @pytest.mark.parametrize("backend", ["onecta", "espaltherma_v2", "p1p2"])
 async def test_upgrade(hass, freezer, backend, tmp_path, monkeypatch):
-    from freezegun.api import real_monotonic
+    from tests import loop_clock
 
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     await hass.config.async_set_time_zone("Europe/Brussels")
     freezer.move_to("2026-12-18 09:01:26+00:00")
     assert time.time() == START - 448

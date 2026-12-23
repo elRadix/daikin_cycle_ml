@@ -10,7 +10,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 import yaml
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
@@ -28,7 +28,7 @@ INITIAL, DESIRED = [0], [2]
 
 
 async def upgrade(hass, tmp_path, monkeypatch, freezer, user):
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, sensor, _, _, _ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act",
                                                   standalone=True)
     coordinator = entry.runtime_data

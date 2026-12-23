@@ -4,7 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_mock_service
 
@@ -25,7 +25,7 @@ from tests.test_1086_fleet import CASES
       for choice in ("act", "approve", "decline")),
 ])
 async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name, decision):
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     fixed = name == "fixed"
     reviewed = decision == "reviewed"
     if reviewed:

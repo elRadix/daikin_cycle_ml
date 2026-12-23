@@ -6,7 +6,7 @@ from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -89,7 +89,7 @@ async def test_heating_that_does_not_return_is_sent_again(hass, tmp_path):
 @pytest.fixture
 async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     """The registered integration with a reviewed Onecta connection and no gateway."""
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
     coordinator, user = entry.runtime_data, hass_admin_user.id
     mqtt = MockConfigEntry(domain="mqtt")

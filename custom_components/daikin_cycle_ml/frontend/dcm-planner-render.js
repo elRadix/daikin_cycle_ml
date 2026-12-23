@@ -221,15 +221,15 @@
   const topIcon = (name) => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${controlIcons[name]}"/></svg>`;
   const nativeCopy = {
-    en: ["Native Off", "Native Ask", "Native Act", "Control status unavailable", "Recommendations are not commands.",
+    en: ["DCM off", "DCM asks first", "DCM automatic", "Control status unavailable", "Recommendations are not commands.",
       "View who is in control", "Native status", "Commissioning guide"],
-    nl: ["Native uit", "Native Ask", "Native Act", "Regelstatus niet beschikbaar", "Adviezen zijn geen opdrachten.",
+    nl: ["DCM uit", "DCM vraagt eerst", "DCM automatisch", "Regelstatus niet beschikbaar", "Adviezen zijn geen opdrachten.",
       "Bekijk wie regelt", "Native status", "Gids voor inbedrijfstelling"],
-    fr: ["Pilotage natif désactivé", "Natif Ask", "Natif Act", "État du pilotage indisponible", "Les conseils ne sont pas des commandes.",
+    fr: ["DCM désactivé", "DCM demande", "DCM automatique", "État du pilotage indisponible", "Les conseils ne sont pas des commandes.",
       "Voir qui pilote", "État du pilotage natif", "Guide de mise en service"],
-    it: ["Controllo integrato spento", "Nativo Ask", "Nativo Act", "Stato del controllo non disponibile", "I consigli non sono comandi.",
+    it: ["DCM spento", "DCM chiede", "DCM automatico", "Stato del controllo non disponibile", "I consigli non sono comandi.",
       "Vedi chi controlla", "Stato del controllo integrato", "Guida alla messa in servizio"],
-    de: ["Integrierte Steuerung aus", "Nativ Fragen", "Nativ Handeln", "Steuerungsstatus nicht verfügbar", "Empfehlungen sind keine Befehle.",
+    de: ["DCM aus", "DCM fragt", "DCM automatisch", "Steuerungsstatus nicht verfügbar", "Empfehlungen sind keine Befehle.",
       "Sehen, wer steuert", "Status der integrierten Steuerung", "Anleitung zur Inbetriebnahme"],
   };
 

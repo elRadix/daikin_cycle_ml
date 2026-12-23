@@ -3102,6 +3102,7 @@ class CycleDB:
         if self._path == ":memory:":
             return False
         async with aiosqlite.connect(self._path, timeout=0.1) as conn:
+            await conn.execute("PRAGMA synchronous = NORMAL")  # #1557: as the main connection
             try:
                 await conn.execute("BEGIN IMMEDIATE")
                 async with conn.execute(
@@ -3135,11 +3136,12 @@ class CycleDB:
             conn = self._require()
             args = (key, json.dumps(value), time.time())
             # A shared WAL reader can hold an obsolete snapshot. Its upgrade
-            # to a writer can fail immediately even with a busy timeout.
-            # Isolate only the two periodic counters. The lock above keeps
-            # snapshots ordered, and no unrelated transaction is committed.
-            if (self._journal_mode == "wal" and self._path != ":memory:"
-                    and key.startswith(("runtime_acc.", "energy_acc."))):
+            # to a writer then fails at once, and again on every retry, even
+            # with a busy timeout. A writer of its own has no old snapshot
+            # (#1557). A caller with an open transaction keeps the shared one:
+            # it would wait for itself.
+            if self._journal_mode == "wal" and self._path != ":memory:" and (
+                    not conn.in_transaction or key.startswith(("runtime_acc.", "energy_acc."))):
                 async with aiosqlite.connect(self._path, timeout=10.0) as writer:
                     # #1557: as the main WAL connection. Without it every
                     # save holds the write lock during a full disk flush.

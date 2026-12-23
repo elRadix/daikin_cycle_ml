@@ -49,6 +49,7 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
   try {
     const p=await browser.newPage();
     p.setDefaultTimeout(7500);
+    p.on("dialog",d=>d.accept());
     const errors=[];
     const capture=async name=>{
       assert.equal(await p.evaluate(()=>el._m.lang),"en");
@@ -104,7 +105,8 @@ BROWSER = PRELUDE + r"""
       assert.equal(await p.locator("[data-pc-profile]").count()>0,admin);
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name);
       if (lang==="en") {
-        assert.match(await p.locator('[data-pc-feature="'+trim+'"]').innerText(),/Legacy automation disabled/);
+        // #1559: a switched-off older automation is no longer mentioned
+        assert.doesNotMatch(await p.locator('[data-pc-feature="'+trim+'"]').innerText(),/[Bb]lueprint|automation/);
         assert.doesNotMatch(await p.locator("ha-card").innerText(),/Nothing to import/);
       }
       assert(await health.locator("[data-trim-advice]").isVisible());
@@ -112,7 +114,8 @@ BROWSER = PRELUDE + r"""
       if(lang==="en"){
         assert.match(await health.innerText(),/Comfort Trim · Advice only/);
         assert.match(await panel.innerText(),/No independent sensor/);
-        assert(await panel.evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight));
+        await health.evaluate(n=>n.scrollIntoView());   // the functions come first now
+        assert(await panel.evaluate(n=>n.getBoundingClientRect().top<innerHeight));
         await capture(name);
       }
       if(admin && width===360){
@@ -171,9 +174,10 @@ BROWSER = PRELUDE + r"""
         const pref=p.locator("[data-pc-advanced]");
         const reason=p.locator('[data-pc-disclosure="reason"]');
         assert.equal(await pref.isChecked(),false);
+        assert.equal(await reason.count(),0);
         await pref.press("Space");
-        assert(await reason.evaluate(el=>el.open));
         await p.evaluate(()=>el._draw(true));
+        assert(await reason.evaluate(el=>el.open));
         assert(await pref.evaluate(el=>el.getRootNode().activeElement===el));
         await p.locator('[role="tab"][data-tab="today"]').click();
         await p.locator('[role="tab"][data-tab="control"]').click();
@@ -181,7 +185,8 @@ BROWSER = PRELUDE + r"""
         await p.evaluate(()=>{delete el._pc.advanced;el._draw(true)});
         assert(await pref.isChecked());
         await pref.press("Space");
-        assert(!await reason.evaluate(el=>el.open));
+        await p.evaluate(()=>el._draw(true));
+        assert.equal(await reason.count(),0);
       }
       if(admin){
         await p.locator('[data-pc-profile="'+trim+'"]').click();
