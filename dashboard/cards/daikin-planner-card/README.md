@@ -398,7 +398,11 @@ normal tank setting, and disinfection are not changed.
 
 ## Where the numbers come from
 
-- **Hot water**: each usual reheat (from your Onecta schedule or learned
+- **Hot water, next run**: with an Onecta schedule, DCM compares every start
+  time of the day on own solar power, price and COP over the whole run. The
+  length of the run follows how cold the tank will be. The Hot water tab shows
+  the comparison and Plan uses the same time (#1581).
+- **Hot water, other runs**: each usual reheat (from your Onecta schedule or learned
   from your hot-water runs) may move to the cheapest of the 6 hours before
   it, never later. Cost = heat / COP at the outdoor temperature x price;
   heating earlier adds the tank's measured standing loss; an hour where the

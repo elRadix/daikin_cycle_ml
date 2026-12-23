@@ -459,4 +459,4 @@ async def test_live_solar_uses_complete_local_slots(hass, monkeypatch, zone):
         assert out["bias_used"] is False
         corrected.assert_not_called()
     else:
-        corrected.assert_called_once()
+        assert list(corrected.call_args_list[0].args[0]) == expected and corrected.call_count == 2   # today, tomorrow

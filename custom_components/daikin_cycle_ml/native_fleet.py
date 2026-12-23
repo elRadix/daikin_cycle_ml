@@ -19,18 +19,22 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import _fresh, room_advice, room_release
-from .native_actions import Change, Conditions, ORDER, plan, supported, stop_prefs
+from .native_actions import Change, Conditions, ORDER, RESTORE, plan, supported, stop_prefs
 from .native_archive import recover
 from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
 from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, PRICE, ROOM, SCHEDULE, SUN
 from .native_provider import Blocked, require
 from .native_quiet import quiet_hold
+from .native_tank_curve import OWN, UNSURE, restore_call
 
 PREFIX = "native.runtime.functions.1."
 # State.last of a stop that ESPAltherma confirms, and how long that may take (#1538).
 SLOW = "espaltherma"
 SLOW_S = 300
+TANK_PAUSE_S = 6 * 3600        # after a tank target the unit did not follow, or that someone else ended
+# Onecta reads a changed schedule back only after its own waiting time, and sometimes later.
+CLOUD_S = 900
 
 
 @dataclass(frozen=True)
@@ -66,6 +70,8 @@ class Evidence:
     approved_intent: str = ""
     slow: bool = False
     witness: tuple[str, float, float] | None = None
+    # False when a cloud schedule must be read again before DCM may change it.
+    proven: bool = True
 
 
 class Port(Protocol):
@@ -94,6 +100,8 @@ class Services:
             await self.edit(operation, original)
 
     async def send(self, service: str, payload: dict[str, Any]) -> None:
+        if service == RESTORE:
+            service, payload = "button.press", restore_call(self.hass, payload["entity_id"])
         domain, operation = service.split(".")
         async with asyncio.timeout(10):
             await self.hass.services.async_call(domain, operation, payload, blocking=True)
@@ -268,7 +276,27 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
     async def persist() -> None:
         current()
         await journal.hass.async_add_executor_job(save, journal, name, previous, state, live)
-        current()
+        try:
+            current()
+        except Blocked:
+            if state.pending and state.sent == now and still_allowed():
+                await unsent()
+            raise
+
+    def still_allowed() -> bool:
+        """A withdrawn permission is never replayed. A new cycle reading withdraws nothing."""
+        try:
+            return port.read().permitted
+        except Blocked as error:
+            return str(error) == "cycle_changed"
+
+    async def unsent() -> None:
+        """Something changed right after the note was made, so nothing goes out: take the note back.
+
+        Without this the function waits for an answer to a command that was never sent."""
+        written, before = encode(asdict(state)), State(**json.loads(previous))
+        before.revision = state.revision
+        await journal.hass.async_add_executor_job(save, journal, name, written, before, live)
 
     async def lifecycle(action: str, phase: str) -> str:
         state.phase = phase
@@ -351,7 +379,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     stopped = (name in (ROOM, MILD) and bool(state.changes) and state.changes[0]["after"] == "off"
                and state.changes[0]["entity"].partition(".")[0] in ("climate", "switch"))
     if state.pending:
-        limit = SLOW_S if live.slow else 120
+        limit = CLOUD_S if c.role == "schedule" and live.slow else SLOW_S if live.slow else 120
         if live.generation <= state.generation or c.frame.observed <= state.sent:
             if now - state.sent > limit:
                 state.phase = "recovery"
@@ -363,10 +391,22 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             # The controller and the unit both still show the old value. The command may be under way.
             if now - state.sent <= limit:
                 return "waiting_readback"
-            if stopped and state.pending < 0:
-                state.pending = 0       # heating must come back, so send it again
+            if c.tank_own_c is not None and state.pending > 0:
+                # The unit did not follow the target: give its own curve back at once.
+                state.count, state.pending, state.returning, state.sent = 1, -1, True, now
+                state.generation, state.last = live.generation, f"refused:{now}"
+                await persist()
+                await port.send(*Change(**state.changes[0]).service(True))
+                return "returning"
+            if state.pending < 0 and (stopped or c.tank_own_c is not None or (c.role == "schedule" and matches(values, state))):
+                state.pending = 0       # heating, or the user's own schedule, must come back: send it again
                 await persist()
                 return "waiting_readback"
+            if c.role == "schedule" and matches(values, state):
+                # Daikin still has the original after all this time: nothing was changed.
+                state.changes, state.pending, state.until = [], 0, 0
+                await persist()
+                return "readback_timeout"
         state.count += state.pending
         state.pending = 0
         # A late confirmation by the unit itself is still a confirmation.
@@ -379,6 +419,15 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             state.held_since = now
         await persist()
         return state.phase if state.phase == "recovery" else "confirmed"
+    if c.tank_own_c is not None and state.count and c.readings == (OWN,):
+        # ESPAltherma, or the user, already gave the curve back. Nothing of DCM is left.
+        state.changes, state.count, state.until, state.returning = [], 0, 0, False
+        state.last = f"released:{now}"
+        await persist()
+        return "idle"
+    if c.tank_own_c is not None and state.count and c.readings == (UNSURE,):
+        # A restart of the heat pump loses the target for a moment. ESPAltherma still holds it.
+        values[c.targets[0]] = state.changes[0]["after"]
     if not matches(values, state):
         state.phase = "recovery"
         await persist()
@@ -392,6 +441,9 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         if live.return_due:
             return "release_pending"
         if name == HOT:
+            ended, _, at = state.last.partition(":")
+            if ended in ("refused", "released") and now - float(at) < TANK_PAUSE_S:
+                return "readback_timeout" if ended == "refused" else "already_applied"
             if c.tank_request and state.last.startswith(c.tank_request.rsplit(":", 3)[0] + ":"):
                 return "already_applied"
             state.last = c.tank_request
@@ -471,6 +523,8 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         if isinstance(port, Services) and port.notice_offer is not None:
             port.notice_offer(intent, command, state.returning)
         return "ask:" + ticket
+    # The user may have changed the schedule in the Onecta app since the last read.
+    require(live.proven, "cloud_check")
     if name == CURVE and not state.returning:
         require(live.reserve > 50, "curve_budget")
     if name == CURVE and not state.count:

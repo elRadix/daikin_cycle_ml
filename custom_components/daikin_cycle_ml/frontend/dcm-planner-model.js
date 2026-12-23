@@ -262,7 +262,8 @@
     const inside = rates.filter((r) => r.ts !== null && r.ts < ac.end && r.ts + 3600 > ac.start);
     const tariff = priceKind !== "fixed" && inside.length > 0 && inside.every((r) => r.level === level);
     const whyKey = !tariff && (key === "preheat" || key === "coast")
-      ? (key === "preheat" && priceKind !== "fixed" ? "preheat_neutral" : key + "_fixed") : key;
+      ? (key === "preheat" && priceKind !== "fixed" ? "preheat_neutral" : key + "_fixed")
+      : ac.by === "best_time" ? (ac.moved ? "dhw_best" : "dhw_best_same") : key;   /* #1581 */
     return { kind: ac.kind, title: fill(T.act[key] || ac.kind, vars), why: fill(T.why[whyKey] || "", vars), saving,
       basis: ac.basis ? (T.basis[ac.basis] || ac.basis) : null, start: num(ac.start), end: num(ac.end), cost,
       past: num(ac.end) !== null && now !== null && num(ac.end) <= now, planned: PLANNED.includes(ac.kind) };

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from custom_components.daikin_cycle_ml import advice_ask, control, curve_advice
 from custom_components.daikin_cycle_ml import blueprint_notice_text as notice
-from custom_components.daikin_cycle_ml.engine import dhw_advice, dhw_boost, dhw_schedule, price_shift, solar_boost
+from custom_components.daikin_cycle_ml.engine import dhw_advice, dhw_best_time, dhw_boost, dhw_schedule, price_shift, solar_boost
 
 FIELD = re.compile(r"\{(\w+)(?::[^}]*)?\}")
 TRANSLATIONS = Path(__file__).resolve().parents[1] / "custom_components/daikin_cycle_ml/translations"
@@ -40,6 +40,8 @@ TABLES = {
     "curve_advice.TEXT": curve_advice.TEXT,
     "dhw_advice.TEXT": dhw_advice.TEXT,
     "dhw_advice.DAYS": dhw_advice.DAYS,
+    "dhw_best_time.TEXTS": dhw_best_time.TEXTS,
+    "dhw_best_time.MONEY": dhw_best_time.MONEY,
     "dhw_boost.TEXTS": dhw_boost.TEXTS,
     "dhw_boost.MOVE_TEXTS": dhw_boost.MOVE_TEXTS,
     "dhw_schedule.TEXTS": dhw_schedule.TEXTS,

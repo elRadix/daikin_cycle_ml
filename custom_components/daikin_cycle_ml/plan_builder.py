@@ -265,6 +265,17 @@ def _reheat_top(coordinator: Any, use: Mapping[str, Any]) -> float | None:
     return setpoint if setpoint is not None else _num(use.get("hp_max_tank_c"))
 
 
+def _best_time(sch: Mapping[str, Any]) -> dict[float, dict[str, Any]]:
+    """#1581: the start the best-time comparison chose for a reheat, so every tab gives the same advice."""
+    found = (sch.get("move_plan") or {}).get("compare")
+    if not isinstance(found, Mapping):
+        return {}
+    at = {r["ts"]: r for r in found["starts"]}
+    usual, best = at[found["usual_ts"]], at[found["best_ts"]]
+    cost = None if usual["cost"] is None or best["cost"] is None else round(usual["cost"] - best["cost"], 3)
+    return {usual["ts"]: {"start": best["ts"], "saving_cost": cost, "saving_kwh": round(usual["kwh"] - best["kwh"], 2)}}
+
+
 def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
     sch = getattr(coordinator, "dhw_schedule", None) or {}
     use = getattr(coordinator, "dhw_usage", None) or {}
@@ -288,7 +299,7 @@ def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
         ts = wall.replace(tzinfo=tz, fold=0).timestamp()
         if dt.datetime.fromtimestamp(ts, tz).replace(tzinfo=None) == wall:
             reheats.append(ts)
-    return {"reheats": reheats,
+    return {"reheats": reheats, "best_time": _best_time(sch),
             "native_reheats": (reheats if sch.get("source") == "schedule"
                                and (sch.get("current") or {}).get("enabled") is not False else []),
             "cop_at": (lambda t: dsch.cop_at(model, t)) if model else None,

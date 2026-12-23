@@ -11,6 +11,7 @@ from .backtest_runner import readiness
 from .blueprint_support import installation_source_identity
 from .const import DOMAIN
 from .engine.native_feature_inventory import FeatureCopy
+from . import native_schedule
 from .native_actions import ORDER, plan
 from .native_decisions import finite, forecast
 from .native_fleet import Evidence, Port, Services, holding
@@ -187,7 +188,8 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         require((same and eligible and (gate["allowed"] or latched)) or live.rollback or (adapter.permit and adapter.permit["stopping"]),
                 "readiness_required")
     require(live.permitted and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0))
-            or adapter.permit, "not_ready")
+            or adapter.permit, "not_ready" if not live.slow or c.role != "schedule"
+            else "quota_unknown" if native_schedule.left(adapter.hass, c.targets[0], c.frame.observed) is None else "write_reserve")
 
 
 async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[str, Any],

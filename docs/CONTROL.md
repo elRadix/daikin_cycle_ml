@@ -182,7 +182,7 @@ does not authorize Act. A verified return ends that one adjustment.
 | Mild-weather guard | Holds the heat pump back when it is mild and the room is warm enough. A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on again, with the same limits as Room start/stop | Quiet-mode support, or a *Space heating on/off* connection through Onecta or P1/P2. Use this or Room start/stop, not both |
 | [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
-| Smart hot water | Moves a supported Onecta schedule or runs a bounded boost | Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
+| Smart hot water | Moves the Onecta hot-water block to the best hour of the day, or runs a bounded boost | **Move** needs Daikin Onecta 6.2 or newer with its refresh button enabled ([how it works](#hot-water-at-the-best-hour)). Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
 | Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
 | Cheap-hours preheat | Shifts heating within an eligible window and returns at its end | Dynamic prices or a separately qualified fixed-rate efficiency window, measured house plan and comfort checks |
 | Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
@@ -328,6 +328,68 @@ authority for new adjustments. Stop, verify the return and qualify the new basis
 The reported budget is the device report snapshot at refresh. The backend
 rechecks freshness and available reserve before dispatch.
 
+### Tank temperature through ESPAltherma v2
+
+Many heat pumps work out the tank temperature from the outdoor temperature.
+They ignore a fixed value from P1/P2, and Onecta offers no temperature then.
+ESPAltherma v2 can hold a tank target on those units. DCM uses it for
+**Smart hot water** with the **Extra** or learned plan.
+
+1. In ESPAltherma open **Settings → Experimental** and turn on the hot water
+   target.
+2. Turn on **Keep the targets in the unit's working memory only**. DCM refuses
+   to write without it.
+3. Set **Release a held target after** to 240 minutes. The heat pump then gets
+   its own curve back when Home Assistant stops for a long time.
+
+DCM sends the target and waits until the heat pump itself aims for it. After
+the run it presses the restore button of ESPAltherma, so your own hot-water
+curve comes back. It does not write the old number back: that number is one
+point of your curve, not a fixed temperature. When the heat pump does not
+follow within five minutes, DCM gives the curve back and waits six hours.
+
+DCM never asks for more than the heat pump reaches by itself at the current
+outdoor temperature, and never raises the target near a disinfection.
+
+When the card says that ESPAltherma would put an older curve back, press
+**Restore the unit's curve** in ESPAltherma once and set your own curve on the
+heat pump again.
+
+### Hot water at the best hour
+
+DCM compares every start time of the day for the next hot-water run. The
+**Hot water** tab shows the result: one bar per start time, with your own
+solar power in green, and the usual time next to the best time.
+
+| What counts | How |
+|---|---|
+| Length of the run | How cold the tank will be: its temperature now, the hot water you normally use until then and the heat it loses |
+| Own solar power | The corrected solar forecast minus the use of your house, hour by hour over the whole run |
+| Price | Your fixed or hourly import price. Solar gives a discount only when a feed-in price is set and the power would be sold |
+| COP | What your heat pump reached before at that outdoor temperature |
+| Comfort | A later run is refused when hot water is needed before it is ready |
+
+The cheapest hour wins. When hours cost about the same, the one with the most
+own solar power wins. Every day is worked out again, so the hour can differ
+from day to day.
+
+When you allow **Smart hot water**, DCM moves that day's block in the Onecta
+schedule, at most three hours before the run:
+
+1. It fetches the latest schedule from Daikin, so a change you made in the
+   app is not overwritten.
+2. It moves the block. Its length and temperature stay the same.
+3. It fetches the schedule again. Only that counts as confirmed.
+4. After the block has ended it puts your own schedule back and confirms that.
+
+Daikin allows a limited number of calls per day for the whole account. DCM only
+moves a time when enough are left to put your own time back as well, next to
+what the integration needs itself. For that it needs the Onecta sensor **Rate
+limit remaining day**: enable it when the card asks for it. Both the old and
+the new block stay away from a disinfection, up to their real end. If your schedule cannot be put
+back in time, for example because Daikin is offline, DCM keeps trying and
+tells you in a notification.
+
 ### Choose adapters for heating and hot water
 
 Open **Planner → Control**, edit a native function and select **Adapter priority**.
@@ -354,8 +416,8 @@ and feedback in the function editor. Saving a preference never grants control.
 |---|---|
 | Heating offset | P1/P2 or Onecta with matching independent deviation. A power limit cannot replace an offset. |
 | Comfort Trim | The offset routes above, or a separately verified temporary ESPAltherma v2 water target in fixed mode. No automatic conversion from a moving curve to an absolute setpoint. |
-| Smart Hot Water, Move or Learned timing | Only the matching Onecta schedule with independent schedule data. A boost cannot replace a schedule move. |
-| Smart Hot Water, Extra or Learned | A reviewed P1/P2 temporary tank target or boost, Onecta Performance, or a verified ESPAltherma v2 RAM target. Temperature adjustments need proof that they are temporary. |
+| Smart Hot Water, Move or Learned timing | Only the Onecta schedule of the same tank. DCM confirms it by fetching the schedule from Daikin again. A boost cannot replace a schedule move. |
+| Smart Hot Water, Extra or Learned | A reviewed P1/P2 temporary tank target or boost, Onecta Performance, or a [tank temperature through ESPAltherma v2](#tank-temperature-through-espaltherma-v2). Temperature adjustments need proof that they are temporary. |
 
 Use the integration options to review each connection on the same physical
 pump. A P1/P2 tank has its own discovery device and shares its bridge budget.

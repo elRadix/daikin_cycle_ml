@@ -1,5 +1,18 @@
 # Changelog · Planner card (native)
 
+## [2.48.0] - Unreleased
+
+### Added
+
+- Hot water tab: the best time for the next hot-water run. One bar per start
+  time shows own solar and grid power, and a table puts the usual time next to
+  the best time. When the usual time is best, the card says why (#1581).
+
+### Changed
+
+- Clearer messages about a tank temperature through ESPAltherma, and when Onecta cannot confirm a changed schedule and while the
+  latest schedule is fetched (#1581).
+
 ## [2.47.0] - Unreleased
 
 ### Added

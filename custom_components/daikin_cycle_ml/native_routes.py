@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import emhass_loop, native_space
+from . import emhass_loop, native_schedule, native_space, native_tank_curve
 from .engine import dhw_advice, dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
@@ -33,6 +33,8 @@ from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
 from .native_provider import Blocked, require
 from .native_suitability import quiet
 from .native_unit import same_source, setpoint
+
+MOVE_AHEAD_S = 3 * 3600      # a hot-water reheat is moved at most this long before it runs
 
 
 @dataclass(frozen=True)
@@ -339,6 +341,8 @@ def route_reason(hass: HomeAssistant, route: Route, item: FeatureCopy) -> str:
         observe(hass, route, now)
         if route.role == "target" and route.backend == "espaltherma_v2":
             target = hass.states.get(route.targets[0])
+            if native_tank_curve.holds(hass, route):
+                require(not (why := native_tank_curve.reason(target)), why)
             require(target and target.attributes.get("ram_only") is True, "ram_target_unverified")
         if route.role == "target" and route.backend == "p1p2":
             from .native_p1p2 import tank_on_curve
@@ -421,6 +425,8 @@ def _bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scop
                              and r.entity_id == "sensor." + target.split(".")[1]) or
                             (backend == "onecta" and role == "offset" and
                              r.translation_key in ("leaving_water_offset", "leaving_water_offset_feedback")))]
+            if not matches and item.feature == HOT and (backend, role) == ("espaltherma_v2", "target"):
+                matches = native_tank_curve.reading(hass, target)
             require(len(matches) == 1 and matches[0] != source, "missing_or_ambiguous_feedback")
             sensors.append(matches[0])
     if budget:
@@ -461,6 +467,10 @@ def route_budget(hass: HomeAssistant, route: Route, now: float) -> str | int:
 def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, ...], float]:
     if (raw := raw_observation(hass, route, now)) is not None:
         return (float(raw.offset.value),), raw.offset.measured
+    if native_tank_curve.holds(hass, route):
+        return native_tank_curve.observe(hass, route.targets[0], route.sensors[0], now)
+    if route.role == "schedule" and route.sensors[0].startswith("select."):
+        return native_schedule.observe(hass, route.targets[0], route.sensors[0], now)
     values: list[Any] = []
     times = []
     for target, sensor in zip(route.targets, route.sensors, strict=True):
@@ -569,6 +579,8 @@ def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float,
     if c.role == "target":
         low, high, step = tank_grid(target)
         current = c.readings[0]
+        if c.tank_own_c is not None:
+            current, high = c.tank_own_c, min(high, native_tank_curve.ceiling_c(target))
         if (not finite(low, high, step, current) or not 0.1 <= step <= 5 or not low <= desired <= high or not low <= current <= min(high, 60)
                 or abs(round((desired - low) / step) * step + low - desired) > 1e-6
                 or abs(desired - current) > dict(item.inputs)["boost_k"]
@@ -653,9 +665,13 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
             if not finite(low, ceiling, step) or not 0.1 <= step <= 5:
                 return replace(c, veto="emhass_dhw_limits")
             maximum = round(low + int((ceiling-low)/step)*step, 6)
-            if water["tank_c"] >= maximum or c.readings[0] > maximum:
+            if c.tank_own_c is not None:
+                ceiling = min(ceiling, native_tank_curve.ceiling_c(target))
+                maximum = round(low + int((ceiling-low)/step)*step, 6)
+            aims = c.readings[0] if c.tank_own_c is None else c.tank_own_c
+            if water["tank_c"] >= maximum or aims > maximum:
                 return replace(c, veto="emhass_dhw_satisfied")
-            chance = Opportunity(c.backend, c.role, c.readings[0], low, maximum, tank_slot.start, tank_slot.end,
+            chance = Opportunity(c.backend, c.role, aims, low, maximum, tank_slot.start, tank_slot.end,
                                  "boost", True, peak, tank_c=water["tank_c"], ram_only=True)
             return replace(c, slot=chance, tank_request=tank_slot.key)
         if c.role == "schedule":
@@ -668,6 +684,10 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                         or not dhw_move.WRITE_BEFORE_S <= boost["reheat_ts"] - now <= 1800
                         or (auto.get("dhw_move") or {}).get("active")):
                     return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
+            elif boost and min(boost["start_ts"], boost["reheat_ts"]) - now > MOVE_AHEAD_S:
+                boost = None        # the forecast still changes: decide shortly before the run
+            elif boost and boost["start_ts"] < boost["reheat_ts"] and peak and finite(sample) and 0 <= now - sample <= 120:
+                c = replace(c, reserve_clear=True)      # heating earlier cannot leave the tank short
             day = None
             if boost:
                 local = dt_util.as_local(dt_util.utc_from_timestamp(float(boost["reheat_ts"])))
@@ -685,15 +705,18 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     temp = target.domain == "climate"
     limits = ("min_temp", "max_temp") if temp else ("min", "max")
     low, high = (float(target.attributes[key]) for key in limits)
+    aims = c.readings[0] if c.tank_own_c is None else c.tank_own_c
+    if c.tank_own_c is not None:
+        high = min(high, native_tank_curve.ceiling_c(target))
     if name == HOT and (usage.get("profile") or {}).get("ready"):
         learned_limit = dhw_advice.boost_ceiling(usage, getattr(coordinator, "dhw_schedule", None) or {}, slot, now)
-        if learned_limit is None or learned_limit <= c.readings[0]:
+        if learned_limit is None or learned_limit <= aims:
             return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
         high = min(high, learned_limit)
     start, end = ("start_ts", "end_ts") if name == HOT else ("start", "end")
     battery = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery")
     soc: Any = solar.get("soc") if battery else 100
-    chance = Opportunity(c.backend, c.role, c.readings[0], low, high, slot[start], slot[end], kind, True, peak,
+    chance = Opportunity(c.backend, c.role, aims, low, high, slot[start], slot[end], kind, True, peak,
                          finite(soc) and 0 <= soc <= 100, slot.get("window_spare_kwh", 0), slot.get("boost_kwh", 0),
                          slot.get("heat_kwh", 0), slot.get("extra_k", 0), water.get("tank_c"), name == HOT,
                          budget, solar.get("want") is True)

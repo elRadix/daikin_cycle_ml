@@ -158,3 +158,13 @@ async def test_open_run_is_not_doubled(hass: HomeAssistant) -> None:
 async def test_solar_on_a_half_hour_grid_is_left_alone() -> None:
     snap = pfc.Snapshot({1800.0: 1000.0}, None)
     assert await pb._learned_solar(NS(), snap, [1800.0], dt_util.UTC) is snap
+
+
+def test_the_plan_uses_the_best_hot_water_time() -> None:
+    """#1581"""
+    rows = [{"ts": 1.0, "cost": 0.5, "kwh": 2.0}, {"ts": 2.0, "cost": 0.3, "kwh": 1.9}]
+    found = {"usual_ts": 1.0, "best_ts": 2.0, "starts": rows}
+    assert pb._best_time({"move_plan": {"compare": found}}) == {1.0: {"start": 2.0, "saving_cost": 0.2, "saving_kwh": 0.1}}
+    rows[0]["cost"] = None
+    assert pb._best_time({"move_plan": {"compare": found}})[1.0]["saving_cost"] is None
+    assert pb._best_time({"move_plan": {"compare": None}}) == pb._best_time({}) == {}

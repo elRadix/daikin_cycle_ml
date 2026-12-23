@@ -1,0 +1,294 @@
+"""A tank temperature through ESPAltherma leaves the unit's own curve intact (#1581).
+
+The entities and the curve are those of Prod 1: the number shows 51 while the unit
+aims for 53, because the curve runs from 51 to 60 °C. The fake follows the ESPAltherma
+v2 firmware: a target is held in the working memory, "Restore" gives the curve back.
+"""
+from __future__ import annotations
+
+import time
+from types import SimpleNamespace as NS
+
+import pytest
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from custom_components.daikin_cycle_ml import native_pairing as np
+from custom_components.daikin_cycle_ml import native_self_check as check
+from custom_components.daikin_cycle_ml import native_tank_curve as tc
+from custom_components.daikin_cycle_ml.native_profiles import HOT
+from custom_components.daikin_cycle_ml.native_provider import Blocked
+from tests import loop_clock
+from tests.test_1086_live_provider import V2, blueprint, call, pilot, real_reload  # noqa: F401
+from tests.test_1086_profiles import edit
+from tests.test_1581_onecta_schedule import until
+
+CURVE = (51, 60)
+
+
+class Esp:
+    """The hot-water target of ESPAltherma v2, and the thermostat of the unit behind it."""
+
+    def __init__(self, hass, device, bridge):
+        registry = er.async_get(hass)
+
+        def add(domain, name):
+            return registry.async_get_or_create(domain, "mqtt", name, suggested_object_id=name, device_id=device,
+                                                config_entry=bridge).entity_id
+        self.hass, self.registry_add = hass, add
+        self.number, self.sensor = add("number", "espaltherma_hot_water_target"), add("sensor", "espaltherma_dhw_setpoint")
+        self.button, self.held, self.kept, self.curve = "", -1, (-1, -1), CURVE
+        self.ram, self.follows, self.ceiling, self.writes, self.restores = True, True, 61, [], 0
+        hass.services.async_register("number", "set_value", self.set)
+        hass.services.async_register("button", "press", self.press)
+        self.report()
+
+    def report(self):
+        aims = min(self.held, self.ceiling) if self.held >= 0 and self.follows else 53
+        self.hass.states.async_set(self.number, str(self.held if self.held >= 0 else self.curve[0]), dict(
+            min=45.0, max=60.0, step=1.0, effective=aims, ceiling=self.ceiling, unit_of_measurement="°C",
+            curve_low=self.held if self.held >= 0 else self.curve[1], saved=self.curve[0], restoring=False,
+            curve_orig_hi=self.kept[0], curve_orig_lo=self.kept[1], ram_only=self.ram, held=self.held), force_update=True)
+        self.hass.states.async_set(self.sensor, str(aims + .1), {"unit_of_measurement": "°C"}, force_update=True)
+        if self.kept[0] >= 0 and not self.button:
+            self.button = self.registry_add("button", "espaltherma_hot_water_target_restore")
+        if self.button:
+            self.hass.states.async_set(self.button, "unknown")
+
+    async def set(self, msg):
+        self.writes.append(msg.data["value"])
+        if self.kept[0] < 0:
+            self.kept = self.curve
+        self.held = int(msg.data["value"])
+        self.report()
+
+    async def press(self, msg):
+        assert msg.data["entity_id"] in (self.button, [self.button])
+        self.restores += 1
+        self.held, self.kept = -1, (-1, -1)
+        self.report()
+
+
+@pytest.fixture
+async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
+    entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, V2, "act", standalone=True)
+    coordinator, user, registry = entry.runtime_data, hass_admin_user.id, er.async_get(hass)
+    source = registry.async_get(coordinator.source_entity)
+    esp = Esp(hass, source.device_id, hass.config_entries.async_get_entry(source.config_entry_id))
+    hass.config_entries.async_update_entry(entry, data={k: v for k, v in entry.data.items() if k != "p1p2_map"})
+    sources = coordinator.data.source_entity_ids
+    coordinator.observation_history = {"water_days": [str(d) for d in range(14)], "hours": []}
+    coordinator.backtest = {"history_days": 30, "blueprints": {HOT: {"days": 30}}}
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_enrollment.verdict", lambda *_, **k: dict(
+        allowed=True, reasons=[], advise_days=14, need_days=7, gated=True))
+    cycle = hass.states.get(registry.async_get_entity_id("sensor", "daikin_cycle_ml",
+                                                         f"daikin_cycle_ml_{entry.entry_id}_cycle_state"))
+    boost = dict(start_ts=time.time() + 60, end_ts=time.time() + 7200)
+    auto = dict(cycle.attributes["automation"], room_c=20, outdoor_c=8, running=True, run_min=90, defrost=False,
+                curve_learning=False, safe_to_adjust=True)
+    s = NS(entry=entry, runtime=runtime, esp=esp, coordinator=coordinator, boost=boost, want=True, tank=48., hygiene="ok")
+
+    async def scan(tick=2, poll=True):
+        freezer.tick(tick)
+        coordinator.day_plan = {"now": time.time()}
+        coordinator.dhw_schedule = {"legionella": {"status": s.hygiene}}
+        coordinator.dhw_usage = {"comfort_plan": dict(status="enough", tank_c=s.tank, tank_sample_ts=time.time())}
+        coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
+        if poll:
+            esp.report()
+        for _ in range(5):
+            coordinator.data.source_entity_ids = sources
+            hass.states.async_set(cycle.entity_id, cycle.state, dict(
+                cycle.attributes, controls={V2: {"dhw_target": esp.number}},
+                automation=dict(auto, dhw_boost={"want": s.want, "boost": boost if s.want else None})))
+            runtime.schedule()
+            await hass.async_block_till_done(wait_background_tasks=True)
+            outcome = runtime.status["functions"][HOT]
+            if outcome not in ("cycle_changed", "installation_changed", "binding_changed"):
+                break
+        return outcome
+
+    async def command(action, **kw):
+        return await call(hass, entry, action, user=user, **kw)
+
+    async def allow():
+        assert await scan() == "awaiting_consent"
+        view = await command("read_profiles")
+        row = view["profiles"][HOT]
+        await command("authorize_function", feature=HOT, scope=row["scope"], revision=view["revision"],
+                      ticket=row["function"]["ticket"])
+
+    s.scan, s.command, s.allow = scan, command, allow
+    s.sent = lambda: len(esp.writes) + esp.restores
+    await scan()
+    wanted = edit(await command("read_profiles"), HOT)
+    wanted["values"].update(strategy="extra", boost_k=5)
+    await command("save_profile", **dict(wanted, mode="act"))
+    yield s
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_holds_a_target_and_gives_the_curve_back(hass, unit):
+    s, e = unit, unit.esp
+    await s.allow()
+    assert not e.writes
+    await until(s, ("sending",))
+    assert e.writes == [58]                                   # 5 K above the 53 the unit aimed for, not above "51"
+    await until(s, ("confirmed",))
+    assert s.runtime.status["function_feedback"][HOT]["by"] == "espaltherma"
+    assert await s.scan(tick=300) == "holding"
+    e.follows = False                                         # the heat pump restarts: ESPAltherma writes it again
+    assert await s.scan() == "holding"
+    e.follows = True
+    s.want = False
+    await until(s, ("returning",))
+    await until(s, ("confirmed", "idle"))
+    assert (e.restores, e.held, e.curve, e.writes) == (1, -1, CURVE, [58])     # never "51" written back
+    for _ in range(3):
+        assert await s.scan(tick=60) != "sending"
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_unit_that_does_not_follow_gets_its_curve_back(hass, unit):
+    s, e = unit, unit.esp
+    e.follows = False
+    await s.allow()
+    await until(s, ("sending",))
+    seen = await until(s, ("returning", "confirmed", "idle"), tick=60)
+    assert set(seen[:-1]) == {"waiting_readback"} and e.restores == 1 and e.held == -1
+    await until(s, ("readback_timeout",))
+    for _ in range(5):
+        assert await s.scan(tick=600) in ("readback_timeout", "idle")
+    assert e.writes == [58] and e.restores == 1               # no hammering
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_restore_that_gets_lost_is_sent_again(hass, unit):
+    s, e = unit, unit.esp
+    await s.allow()
+    await until(s, ("holding",))
+    lost = []
+
+    async def nothing(msg):
+        lost.append(msg)
+    hass.services.async_register("button", "press", nothing)
+    s.want = False
+    await until(s, ("returning",))
+    assert lost and e.held == 58
+    hass.services.async_register("button", "press", e.press)
+    await until(s, ("returning",), tick=60)
+    await until(s, ("confirmed", "idle"))
+    assert e.restores == 1 and e.held == -1
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_target_released_by_someone_else_leaves_nothing_to_do(hass, unit):
+    s, e = unit, unit.esp
+    await s.allow()
+    await until(s, ("holding",))
+    await e.press(NS(data={"entity_id": e.button}))           # "Release a held target after", or the user
+    assert await s.scan() == "idle"
+    assert "already_applied" in [await s.scan(tick=1) for _ in range(3)]
+    print([await s.scan(tick=60) for _ in range(3)])
+    assert e.writes == [58] and e.restores == 1
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_no_supervision_for_half_an_hour_gives_the_curve_back(hass, unit, freezer):
+    s, e = unit, unit.esp
+    await s.allow()
+    await until(s, ("holding",))
+    assert not await check.rescue(s.runtime, "missing_source", HOT)
+    freezer.tick(check.LOST_S + 5)
+    assert await check.rescue(s.runtime, "missing_source", HOT)
+    assert e.restores == 1 and e.held == -1
+    freezer.tick(check.LOST_S + 5)
+    assert not await check.rescue(s.runtime, "missing_source", HOT)            # nothing of DCM is left
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_what_keeps_a_new_target_back(hass, unit):
+    s, e = unit, unit.esp
+    await s.allow()
+    e.held, e.kept = 55, CURVE                                # the user holds a target already
+    assert await s.scan() in ("idle", "protected") and not e.writes
+    e.held, e.kept = -1, (58, 60)                             # Prod 1: the curve was changed after the first write
+    assert await s.scan() == "tank_curve_changed"
+    e.ram, e.kept = False, (-1, -1)
+    assert await s.scan() == "ram_target_unverified"
+    e.ram, s.hygiene = True, "due"
+    assert await s.scan() not in ("sending", "holding")
+    assert not e.writes and not e.restores
+
+
+async def test_the_reading_and_its_limits(hass, unit):
+    s, e = unit, unit.esp
+
+    def seen(**attrs):
+        state = hass.states.get(e.number)
+        hass.states.async_set(e.number, state.state, {**state.attributes, **attrs})
+        return tc.observe(hass, e.number, e.sensor, time.time())[0][0]
+    e.report()
+    assert tc.reading(hass, e.number) == [e.sensor] and tc.reading(hass, e.sensor) == tc.reading(hass, "number.none") == []
+    assert seen() == tc.OWN and seen(restoring=True) == tc.UNSURE and tc.reason(hass.states.get(e.number)) == "waiting_readback"
+    # Leaving the working-memory mode saves the held target in the unit: that is not the user's curve.
+    assert seen(restoring=False, ram_only=False, curve_orig_hi=51) == tc.UNSURE
+    assert seen(curve_orig_hi=-1) == tc.OWN
+    assert seen(held=60, ceiling=53) == 60 and tc.reason(hass.states.get(e.number)) == ""
+    assert tc.ceiling_c(hass.states.get(e.number)) == 53 and tc.hygiene(NS(), hass.states.get(e.number), 0)
+    assert tc.reason(None) == "ram_target_unverified"
+    hass.states.async_set(e.number, "x", {**hass.states.get(e.number).attributes, "held": -1, "ram_only": True, "curve_orig_hi": 51})
+    assert tc.reason(hass.states.get(e.number)) == "ram_target_unverified"
+    hass.states.async_set(e.number, "unavailable")
+    with pytest.raises(Blocked, match="target_offline"):
+        tc.observe(hass, e.number, e.sensor, time.time())
+    with pytest.raises(Blocked, match="restore_unavailable"):
+        tc.restore_call(hass, e.number)
+
+
+async def test_a_connection_can_be_reviewed_with_the_units_own_setpoint(hass, unit):
+    row = er.async_get(hass).async_get(unit.esp.number)
+    assert np._candidates(hass, row, V2, "hot_water_target") == [unit.esp.sensor]
+
+
+async def test_learned_and_solver_windows_start_from_what_the_unit_aims_for(hass, monkeypatch):
+    from custom_components.daikin_cycle_ml import native_routes as nr
+    from custom_components.daikin_cycle_ml.engine.native_heat_plan import Frame
+    from custom_components.daikin_cycle_ml.native_actions import Conditions, plan
+    from tests.test_1508_routing import item, site
+
+    s, now = site(hass), time.time()
+    number = NS(domain="number", attributes=dict(min=45, max=60, step=1, held=-1, effective=53, ceiling=56, curve_low=60,
+                                                 curve_orig_hi=-1, curve_orig_lo=-1, restoring=False))
+    frame = Frame(s.entry.entry_id, "main", 1, 1, now, 21, 4, True, 45, False, False, False, True)
+    state = Conditions(frame, V2, "target", ("number.esp",), (tc.OWN,), reserve_clear=True, disinfection_clear=True, tank_own_c=53.)
+    copy = item(s, HOT, strategy="extra", learned_water=True, peak_limit_kw=0, min_write_budget=10, boost_k=5)
+
+    def learned(target_c):
+        water = dict(tank_c=35, learned_window=dict(start_ts=now, end_ts=now + 500, as_of=now, reheat_ts=now, target_c=target_c))
+        return nr._learned_window(copy, state, number, now, 90, dict(comfort_plan=water, hp_max_tank_c=59), True)
+    found = learned(56)
+    assert (found.slot.current, found.slot.maximum) == (53, 56) and learned(57).slot is None      # above what the heat pump reaches
+    change, = plan(copy, found, now)
+    assert change.service(False) == ("number.set_value", {"entity_id": "number.esp", "value": 56})
+    assert change.service(True) == ("native.restore_curve", {"entity_id": "number.esp"})
+
+    monkeypatch.setattr(nr.emhass_loop, "tank_window", lambda *_: NS(start=now, end=now + 900, limit=58, key="tank:solver"))
+    solver = item(s, HOT, strategy="extra", peak_limit_kw=0, min_write_budget=10, boost_k=5)
+    water = dict(tank_c=40, status="enough", tank_sample_ts=now)
+    coordinator = NS(dhw_usage={"comfort_plan": water}, dhw_schedule={}, dhw_tank=None)
+    slot = nr.window(solver, state, {}, number, now, 100, coordinator, "revision").slot
+    assert (slot.current, slot.maximum) == (53, 56)
+    usage = dict(comfort_plan=water, profile={"ready": True})
+    monkeypatch.setattr(nr.dhw_advice, "boost_ceiling", lambda *_: 55)
+    auto = {"dhw_boost": {"want": True, "boost": dict(start_ts=now, end_ts=now + 900)}}
+    slot = nr.window(solver, state, auto, number, now, 100, NS(dhw_usage=usage, dhw_schedule={}, dhw_tank=None), None).slot
+    assert (slot.current, slot.maximum) == (53, 55)

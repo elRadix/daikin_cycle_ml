@@ -31,7 +31,7 @@ from .blueprint_support import (
 from .const import DOMAIN
 from .native_liveness import is_current, reported
 from .native_journal import digest, encode
-from . import native_p1p2
+from . import native_p1p2, native_schedule, native_tank_curve
 from .native_ownership import shared_device
 from .native_profiles import identity
 from .native_autoconnect import OFF
@@ -101,6 +101,10 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
     if not siblings and (backend, operation) == ("onecta", "heating_offset"):
         # Onecta has no readback of its own. The bridge reads the same offset from the bus (#1553).
         return [r.entity_id for r in registry.entities.values() if native_p1p2.is_deviation(hass, r)]
+    if not siblings and operation == "hot_water_schedule":
+        return native_schedule.readback(hass, row)
+    if not siblings and (backend, operation) == ("espaltherma_v2", "hot_water_target"):
+        return native_tank_curve.reading(hass, row.entity_id)
     if siblings or operation not in _ESP_BITS:
         return siblings
     # A separate ESP Powerful DHW bit is evidence of boost, never tank
@@ -166,7 +170,8 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     row = registry.async_get(target)
     readback = registry.async_get(sensor)
     require(row and row.domain == domain and readback and (is_reading(readback) if operation == "space_heating"
-                      else readback.domain == ("binary_sensor" if cross and not bus else "sensor")),
+                      else readback.domain == ("binary_sensor" if cross and not bus else "select"
+                                               if operation == "hot_water_schedule" and sensor.startswith("select.") else "sensor")),
             "unsupported_operation")
     assert row and readback
     refs = [identity(hass, target), identity(hass, sensor)]

@@ -294,6 +294,7 @@
       draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
       tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
       sch: scheduleModel(hass, a, T, lang, hhmm),
+      bestTime: P.besttime ? (narrow) => P.besttime.render(sched.move_plan, lang, hass, narrow) : () => "",   /* #1581 */
     };
   }
 
@@ -467,7 +468,7 @@
 
     const tiles = `<div class="tiles t4">` + w.tiles.map((t) => `<div class="tile"><div class="tk">${esc(t.k)}</div>`
       + `<div class="tv">${esc(t.v)}</div>${t.sub ? `<div class="ts">${esc(t.sub)}</div>` : ""}</div>`).join("") + `</div>`;
-    const next = `<div class="act k-dhw_reheat"><div class="ah"><b>${esc(w.next.title)}</b>`
+    const next = w.bestTime() ? "" : `<div class="act k-dhw_reheat"><div class="ah"><b>${esc(w.next.title)}</b>`
       + `<span class="bs">${esc(T.basis)}</span></div><div class="aw">${esc(w.next.why)}</div>`
       + (w.reheat ? `<div class="aw"><b>${esc(w.reheat)}</b></div>` : "")
       + `</div>`;
@@ -479,7 +480,7 @@
           + `<td class="r">${esc(w.fmt(d.kwh, 2))}</td><td class="r">${esc(w.fmt(d.k, 1))}</td></tr>`).join("") + `</table></div>`
       : `<div class="muted">${esc(T.no_draws)}</div>`;
     return (compact ? "" : tiles)
-      + (compact ? `<h4>${esc(m.T.waterComfort.blueprintPlan)}</h4>` : "") + next
+      + (compact && next ? `<h4>${esc(m.T.waterComfort.blueprintPlan)}</h4>` : "") + next
       + schedHtml(w)
       + (!compact && curve ? `<h4>${esc(T.curve)}</h4><div class="chart">${curve}</div>` : "")
       + (compact ? "" : `<h4>${esc(T.today_draws)}</h4>` + draws)
@@ -829,8 +830,8 @@
     const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
-    if (!m.waterComfort && w) return overview + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
-    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
+    if (!m.waterComfort && w) return overview + w.bestTime(m.narrow) + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
+    return overview + (w ? w.bestTime(m.narrow) : "") + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }

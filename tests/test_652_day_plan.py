@@ -221,3 +221,16 @@ def test_idle_slots_have_no_planned_cop(monkeypatch: pytest.MonkeyPatch) -> None
     result = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp=_inp())
     assert result["estimates"]["cop"] is None
     assert result["estimates"]["heat_kwh"] == result["estimates"]["heating_cost"] == 0
+
+
+def test_a_reheat_follows_the_best_time_comparison() -> None:
+    """#1581: the Plan tab names the same hour as the Hot water tab, also when it is later."""
+    at = HOURS[11]
+    pick = {at: {"start": HOURS[13], "saving_cost": 0.12, "saving_kwh": 0.1}}
+    moved = _moves([at], now=HOURS[9], best_time=pick)[0]
+    assert (moved["start"], moved["planned"], moved["moved"], moved["saving_cost"], moved["by"]) == (
+        HOURS[13], at, True, 0.12, "best_time")
+    stays = _moves([at], now=HOURS[9], best_time={at: {"start": at, "saving_cost": 0.0, "saving_kwh": 0.0}})[0]
+    assert (stays["start"], stays["moved"], stays["by"]) == (at, False, "best_time")
+    late = _moves([at], now=at - 60, best_time={at: {"start": HOURS[8], "saving_cost": 1.0, "saving_kwh": 0.0}})[0]
+    assert (late["start"], late["moved"], late["saving_cost"]) == (at, False, 0.0)          # its moment has passed

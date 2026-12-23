@@ -13,6 +13,7 @@ from custom_components.daikin_cycle_ml.native_actions import Conditions, Change,
 from custom_components.daikin_cycle_ml.native_archive import offline_config
 from custom_components.daikin_cycle_ml.native_fleet import Evidence, Services, sweep
 from custom_components.daikin_cycle_ml.native_journal import Journal, encode
+from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_profiles import (
     ROOM, MILD, GUARD, PRICE, HOT, CURVE, SUN, Source, transact,
 )
@@ -339,6 +340,80 @@ async def test_ownership_and_manual_takeover(hass, tmp_path):
     assert await s.run() == "manual_takeover"
     assert await s.run(rollback=True) == "recovery_required"
     assert len(s.calls) == 1
+
+
+async def test_a_command_that_never_left_is_not_waited_for(hass, tmp_path):
+    """#1581: a sensor changes between the note in the journal and the command."""
+    s = await make(hass, tmp_path)
+    await s.start()
+    count = iter(range(99))
+    stops = []
+
+    def active():                       # the installation changes right after the note was written
+        stops.append(next(count))
+        return len(stops) != 3
+    assert (await sweep(s.journal, s.profiles, {ROOM: s}, s.now, active))[ROOM] == "installation_changed"
+    assert len(stops) == 3 and not s.calls
+    s.now += 1
+    c = s.live.conditions
+    assert await s.run(conditions=replace(c, frame=replace(c.frame, observed=s.now))) == "sending" and len(s.calls) == 1
+
+
+@pytest.mark.parametrize("why, outcome", (("cycle_changed", "sending"), ("protected", "waiting_readback")))
+async def test_a_new_cycle_reading_does_not_leave_a_phantom_command(hass, tmp_path, monkeypatch, why, outcome):
+    """#1581: the cycle sensor reports while the note is written, so the port refuses to be read."""
+    s = await make(hass, tmp_path)
+    await s.start()
+    count, real = [], s.read
+
+    def active():
+        count.append(1)
+        if len(count) == 3:
+            def refuse():
+                raise Blocked(why)
+            monkeypatch.setattr(s, "read", refuse)
+        return len(count) != 3
+    assert (await sweep(s.journal, s.profiles, {ROOM: s}, s.now, active))[ROOM] == "installation_changed"
+    monkeypatch.setattr(s, "read", real)
+    assert not s.calls
+    s.now += 1
+    c = s.live.conditions
+    generation = s.live.generation if outcome == "waiting_readback" else s.live.generation + 1
+    frame = c.frame if outcome == "waiting_readback" else replace(c.frame, observed=s.now)
+    assert await s.run(conditions=replace(c, frame=frame), generation=generation) == outcome
+
+
+@pytest.mark.parametrize("tank, pending, reads, outcomes, sent", (
+    (None, 1, "before", ["readback_timeout"], []),                              # Daikin never took the move
+    (53.0, 1, 0.0, ["returning"], ["native.restore_curve"]),                    # the unit does not follow the target
+    (53.0, -1, 0.0, ["waiting_readback"], []),                                  # the restore got lost: next pass sends it
+))
+async def test_a_command_the_unit_never_took(hass, tmp_path, tank, pending, reads, outcomes, sent):
+    """#1581: the same three endings, without a real scan whose timing decides which line runs."""
+    from dataclasses import asdict
+    from custom_components.daikin_cycle_ml.native_actions import tank_change
+    from custom_components.daikin_cycle_ml.native_fleet import State, execute
+    from custom_components.daikin_cycle_ml.native_profiles import HOT
+
+    s = await make(hass, tmp_path, HOT)
+    c, calls = s.live.conditions, []
+    change = Change(c.targets[0], "before", "after", "daikin_onecta.set_schedule_data", "schedules") if tank is None else (
+        tank_change(c.targets[0], 58))
+    state = State("b", phase="standalone", changes=[asdict(change)], count=int(pending < 0), pending=pending, sent=s.now,
+                  generation=1, returning=pending < 0)
+    now = s.now + 1000
+    live = replace(s.live, slow=True, generation=2, conditions=replace(
+        c, role="schedule" if tank is None else "target", readings=(reads,), tank_own_c=tank,
+        frame=replace(c.frame, observed=now)))
+
+    class Port:
+        async def send(self, service, payload):
+            calls.append(service)
+
+    async def persist():
+        return None
+    assert [await execute(live, s.item, state, Port(), now, persist)] == outcomes and calls == sent
+    assert state.pending == (-1 if sent else 0) and bool(state.changes) == (tank is not None)
 
 
 async def test_late_independent_readback(hass, tmp_path):
