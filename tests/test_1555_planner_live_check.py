@@ -129,7 +129,7 @@ def test_card_texts_and_numbers() -> None:
     out = json.loads(run.stdout)
     assert out["zero"] == ["0,0", "-0,1", "—", "0,0"]
     assert out["key"] == ["no_hours", "no_price", "no_price"]
-    before = {"en": " before ", "nl": " vóór ", "fr": " avant ", "it": " prima ", "de": " vor "}
+    before = {"en": " before ", "nl": " vóór ", "fr": " avant ", "it": " prima ", "de": " vor ", "pl": " przed "}
     for lang, (late, no_hours, no_price) in out["text"].items():
         assert before[lang] in late and "{h}" in late, lang
         assert no_hours and no_hours != no_price, lang

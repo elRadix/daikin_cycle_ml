@@ -36,7 +36,7 @@ FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 FILES = ["daikin-reports-card.js", "dcm-reports-render.js", "dcm-reports-i18n.js", "dcm-reports-model.js",
          "dcm-reports-charts.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-reports-shots"
-SENSOR_ID = {"en": "last_month_report", "nl": "rapport_vorige_maand", "fr": "rapport_du_mois_dernier", "de": "bericht_fur_den_vormonat"}
+SENSOR_ID = {"en": "last_month_report", "nl": "rapport_vorige_maand", "fr": "rapport_du_mois_dernier", "de": "bericht_fur_den_vormonat", "pl": "raport_za_poprzedni_miesiac"}
 TABS = ["overview", "energy", "temps", "cycling", "events", "compare"]
 
 pytestmark = [pytest.mark.skipif(not shutil.which("node"), reason="node not installed"),
@@ -172,7 +172,7 @@ def _run(cases: dict, files=None) -> dict:
 
 def test_reports_card_under_node(reports):
     cases = {}
-    for lang in ("en", "nl", "fr", "de"):
+    for lang in ("en", "nl", "fr", "de", "pl"):
         cases[lang] = {**_card_case(lang, reports["summary"]), "resp": reports["month"]}
     cases["week"] = {**_card_case("en", reports["summary"]), "resp": reports["week"], "ui": {"type": "week"}}
     cases["heating_ly"] = {**_card_case("nl", reports["summary"]), "resp": reports["heating_ly"],
@@ -188,15 +188,15 @@ def test_reports_card_under_node(reports):
     assert out["tags"] == ["daikin-reports-card", "daikin-reports-card-editor"]
     assert out["defined"][-1] == 2 and out["defined"][0] == 0          # defined once every part is loaded
     assert out["picker"][0]["type"] == "daikin-reports-card"
-    assert set(out["i18n"]) == {"en", "nl", "fr", "it", "de"}
+    assert set(out["i18n"]) == {"en", "nl", "fr", "it", "de", "pl"}
 
     def keys(d, pre=""):
         return {pre + k for k, v in d.items() for _ in [0]} | {x for k, v in d.items() if isinstance(v, dict)
                                                                  for x in keys(v, pre + k + ".")}
-    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"]) == keys(out["i18n"]["it"]) == keys(out["i18n"]["de"])
+    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"]) == keys(out["i18n"]["it"]) == keys(out["i18n"]["de"]) == keys(out["i18n"]["pl"])
 
     month = reports["month"]
-    for lang in ("en", "nl", "fr", "de"):
+    for lang in ("en", "nl", "fr", "de", "pl"):
         c = out["cases"][lang]
         mdl = c["model"]
         assert mdl["ok"] and mdl["lang"] == lang and mdl["entry"] == "entry_9"

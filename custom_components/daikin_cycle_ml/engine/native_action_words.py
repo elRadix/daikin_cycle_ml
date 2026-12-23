@@ -11,6 +11,9 @@ _WORDS = {
     "en": "Space heating switched off|Space heating switched back on|Hot-water schedule moved|"
           "Your own hot-water schedule restored|The unit's own hot-water curve restored|Setting changed|"
           "Original setting restored|Switched on|Switched off|Action|Through|Confirmed by|after {s} s",
+    "pl": "Wyłączono ogrzewanie pomieszczeń|Ponownie włączono ogrzewanie pomieszczeń|Przesunięto harmonogram CWU|"
+          "Przywrócono Twój harmonogram CWU|Przywrócono krzywą CWU urządzenia|Zmieniono ustawienie|"
+          "Przywrócono pierwotne ustawienie|Włączono|Wyłączono|Działanie|Przez|Potwierdzone przez|po {s} s",
     "nl": "Verwarming uitgeschakeld|Verwarming weer ingeschakeld|Warmwaterschema verplaatst|"
           "Je eigen warmwaterschema teruggezet|De eigen warmwatercurve van het toestel teruggezet|Instelling gewijzigd|"
           "Oorspronkelijke instelling teruggezet|Ingeschakeld|Uitgeschakeld|Actie|Via|Bevestigd door|na {s} s",

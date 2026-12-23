@@ -24,6 +24,20 @@
         "Find your data sources, settings and diagnostics. The tour does not change any settings.",
       ],
     },
+    pl: {
+      badge: "Rozpocznij prezentację", title: "Poznaj Planner i sterowanie", start: "Rozpocznij", skip: "Pomiń",
+      prev: "Wstecz", next: "Dalej", stop: "Zakończ prezentację", finish: "Gotowe", progress: "Krok {n} z {total}",
+      intro: "Przejdź przez dostępne karty i zobacz, co Planner wie i co sugeruje. Prezentacja niczego nie zmienia w pompie ciepła.",
+      steps: [
+        "Zobacz, co teraz robi pompa ciepła i co Planner sugeruje dalej. Sugestia nie jest poleceniem.",
+        "Wybierz przedział czasu, aby zobaczyć ceny, dostępną pogodę i powód propozycji.",
+        "Sprawdź zmierzone temperatury zasobnika. Harmonogram Daikin i zaobserwowane podgrzewanie są pokazane osobno, jeśli są dostępne.",
+        "Porównaj zmierzone koszty z szacunkami. Proponowane lub potwierdzone działanie samo w sobie nie dowodzi oszczędności.",
+        "Sprawdź, co zaproponowano, zablokowano lub potwierdzono i kto wykonał działanie.",
+        "Sprawdź, kto steruje każdą funkcją. W jej ustawieniach zobaczysz połączenia, zaimportowane preferencje i postęp uczenia. Samo połączenie nigdy nie włącza sterowania.",
+        "Znajdziesz tu źródła danych, ustawienia i diagnostykę. Prezentacja nie zmienia żadnych ustawień.",
+      ],
+    },
     nl: {
       badge: "Rondleiding", title: "Leer Planner & regeling kennen", start: "Start rondleiding", skip: "Overslaan",
       prev: "Vorige", next: "Volgende", stop: "Stoppen", finish: "Afronden", progress: "Stap {n} van {total}",

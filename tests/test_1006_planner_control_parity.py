@@ -255,7 +255,7 @@ process.stdout.write(JSON.stringify(results));
     process = subprocess.run(["node", "-e", script], input=json.dumps(data), timeout=15,
                              text=True, capture_output=True, check=False)
     assert process.returncode == 0, process.stderr
-    assert json.loads(process.stdout) == {"en": "Off", "nl": "Uit", "fr": "Désactivé", "it": "Disattivato", "de": "Aus"}
+    assert json.loads(process.stdout) == {"en": "Off", "nl": "Uit", "fr": "Désactivé", "it": "Disattivato", "de": "Aus", "pl": "Wyłączone"}
 
 
 @pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
@@ -273,7 +273,7 @@ const {chromium} = require("playwright"), fs = require("fs"), assert = require("
 const D = JSON.parse(fs.readFileSync(0, "utf8"));
 (async () => {
   const b = await chromium.launch();
-  for (const language of ["en", "nl", "fr", "it", "de"]) {
+  for (const language of ["en", "nl", "fr", "it", "de", "pl"]) {
     const p = await b.newPage({viewport:{width:360,height:900}});
     await p.setContent('<body style="font:15px Arial"><daikin-planner-card></daikin-planner-card></body>');
     for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});

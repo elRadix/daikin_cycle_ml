@@ -3,6 +3,20 @@
   "use strict";
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const T = {
+    pl: {
+      house: "Korzysta z ustawień profilu budynku", house_lvl: "Korzysta z ustawień profilu budynku. Liczba kroków korekty po wykryciu wahań sterowania: {n}.",
+      own: "Ustawienia własne. Liczba różnic względem profilu budynku: {n}", own_ok: "Ustawienia własne są zgodne z profilem budynku",
+      sync: "Zastosuj ustawienia profilu budynku", sync_ask: "Zapisać te wartości w automatyzacji {name}?", sync_do: "Zapisz", cancel: "Anuluj",
+      synced: "Zapisano ustawienia w automatyzacji {name}.", busy: "Zapisywanie…", failed: "Nie zapisano zmian: {msg}", admin: "Tylko administrator może to zrobić.",
+      sec_upd: "Aktualizacje szablonów automatyzacji", upd_sum: "{n} do aktualizacji", upd_none: "wszystkie aktualne", upd_load: "sprawdzanie…",
+      upd_to: "Zaktualizuj do wersji {v}", upd_ok: "{v} (aktualna wersja)", upd_old: "Zainstalowano {have}, dostępna wersja {v}", upd_unknown: "Nieznana wersja zainstalowana, dostępna wersja {v}",
+      upd_done: "Zaktualizowano szablon {name} do wersji {v}. Home Assistant ponownie wczytał korzystające z niego automatyzacje.", upd_admin: "Tylko administrator może wyświetlać i aktualizować szablony automatyzacji.",
+      upd_unverified: "Nie udało się zweryfikować zainstalowanego szablonu. Zaimportuj ponownie właściwy plik na stronie Szablony w Home Assistant.",
+      upd_tip: "Aktualizacja zachowuje ustawienia automatyzacji. Nowe pola otrzymują wartości domyślne.",
+      k: { cooldown_h: "Minimalny odstęp między zmianami", deadband_k: "Strefa nieczułości", min_offset_k: "Minimalne przesunięcie nastawy", max_offset_k: "Maksymalne przesunięcie nastawy", min_lwt_c: "Minimalna temperatura zasilania",
+        max_lwt_c: "Maksymalna temperatura zasilania", hysteresis_k: "Histereza", min_on_min: "Minimalny czas pracy", min_off_min: "Minimalny czas postoju",
+        frost_guard_c: "Próg ochrony przeciwzamrożeniowej", turnover_c: "Temperatura wyłączenia ogrzewania", guard_hysteresis_k: "Histereza", guard_min_hold_min: "Minimalny czas utrzymania stanu" },
+    },
     de: {
       house: "Verwendet die Gebäudeeinstellungen", house_lvl: "Verwendet die Gebäudeeinstellungen, nach Regelschwingungen um {n} Schritte erweitert",
       own: "Eigene Einstellungen: {n} Abweichungen von den Gebäudeeinstellungen", own_ok: "Eigene Einstellungen stimmen mit den Gebäudeeinstellungen überein",
@@ -50,6 +64,7 @@
 
   const PLANNER = {
     en: ["Open Planner & Control", "NCO", "Planner is not on this view. The previous controls are shown below."],
+    pl: ["Otwórz Planner i sterowanie", "NCO", "Karty Planner nie ma w tym widoku. Poniżej są dotychczasowe elementy sterujące."],
     nl: ["Open Planner & regeling", "NCO", "Planner staat niet in deze weergave. De vorige bediening staat hieronder."],
     fr: ["Ouvrir Planificateur et pilotage", "NCO", "Le Planificateur n’est pas dans cette vue. Les anciennes commandes sont ci-dessous."],
     it: ["Apri Pianificazione e controllo", "NCO", "La Pianificazione non è in questa vista. I comandi precedenti sono qui sotto."],

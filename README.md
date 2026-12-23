@@ -128,7 +128,7 @@ and NCO work without EMHASS. Connecting it grants no control permissions.
 ## Native cards
 
 The integration includes six cards and updates them with each release. **Add card → search *Daikin***.
-English, Dutch, French, Italian and German, light and dark theme, one heat pump per card
+English, Dutch, French, Italian, German and Polish, light and dark theme, one heat pump per card
 when you have several.
 
 **[Planner & Control](dashboard/cards/daikin-planner-card/README.md)** shows what comes next. Open **Today** for the next recommendation and **Plan** to see how prices and weather affect timing. You can [review a control request](docs/CONTROL.md) or [connect an existing EMHASS installation](docs/EMHASS_BRIDGE.md) separately.
@@ -170,7 +170,7 @@ re-paste them after an update.
   your room temperature.
 - **21 alerts.** Pendulum, short runs, backup heater and defrost use,
   COP drops, ML anomalies, data problems. Per-alert switches, quiet hours,
-  any notify entity, English / Dutch / French / Italian / German.
+  any notify entity, English / Dutch / French / Italian / German / Polish.
   [Alerts](docs/ALERTS.md)
 - **Learns your installation.** A behaviour baseline per mode and outdoor
   band, adaptive thresholds and weekly clustering, all local.
@@ -309,7 +309,7 @@ Start at the [documentation index](docs/README.md).
 
 100 % test coverage, mypy strict, Pylint 10/10 and ruff on every pull
 request; the tests replay real diagnostics files from users' installations
-and render every native card in English, Dutch, French, Italian and German. Integration
+and render every native card in English, Dutch, French, Italian, German and Polish. Integration
 Quality Scale: **Platinum** (self-declared, checked by tests). Details in
 [Development](docs/DEVELOPMENT.md).
 

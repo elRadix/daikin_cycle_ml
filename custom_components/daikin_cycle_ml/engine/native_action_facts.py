@@ -30,6 +30,10 @@ _WORDS = {
           "Change lasted|Hot water in the tank|Hot-water target|Your own time|New time|Offset before|Offset now|"
           "Value before|Value now|Expected COP|Expected electricity use|Of which own solar power|Electricity saved|"
           "Spare solar power expected|Home battery|Planned for",
+    "pl": "Pokój|Zadana temperatura pokojowa|Na zewnątrz|Zadana temperatura zasilania|Ogrzewanie było wyłączone przez|Ogrzewanie działało przez|"
+          "Czas trwania zmiany|Ciepła woda w zasobniku|Zadana temperatura CWU|Twoja pora|Nowa pora|Poprzednie przesunięcie|Obecne przesunięcie|"
+          "Poprzednia wartość|Obecna wartość|Oczekiwany COP|Oczekiwane zużycie prądu|W tym własna energia słoneczna|Zaoszczędzony prąd|"
+          "Oczekiwana nadwyżka słoneczna|Bateria domowa|Zaplanowano na",
     "nl": "Kamer|Gewenste kamertemperatuur|Buiten|Doel aanvoertemperatuur|Verwarming stond uit|Verwarming draaide al|"
           "Wijziging duurde|Water in de boiler|Doel warm water|Je eigen tijd|Nieuwe tijd|Correctie ervoor|Correctie nu|"
           "Waarde ervoor|Waarde nu|Verwachte COP|Verwacht stroomverbruik|Waarvan eigen zonnestroom|Bespaarde stroom|"

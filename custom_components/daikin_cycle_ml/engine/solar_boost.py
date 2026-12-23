@@ -35,6 +35,7 @@ ADVICE_RIGHT_SHARE = 0.5     # exported solar in the window vs the advised kWh
 EXPORT_KEEP_S = 7 * 86400.0
 TEXTS = {
     "en": "Solar boost: +{k} K, {kwh} kWh spare solar until {end}.",
+    "pl": "Doładowanie słoneczne: +{k} K, {kwh} kWh nadwyżki słonecznej do {end}.",
     "nl": "Zonneboost: +{k} K, {kwh} kWh zon over tot {end}.",
     "fr": "Boost solaire : +{k} K, {kwh} kWh de soleil en trop jusqu'à {end}.",
     "it": "Boost solare: +{k} K, {kwh} kWh di sole in più fino alle {end}.",

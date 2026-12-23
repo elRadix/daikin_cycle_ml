@@ -1,6 +1,8 @@
 # LWT fine-tuning — YAML card
 
-The heating-curve advice in four tabs: advice, outdoor bands, slope / offset analysis and the live water temperature. English, Dutch, French and German, dark mode.
+Polish follows the Home Assistant language automatically. Set `lang_override: pl` to select it explicitly.
+
+The heating-curve advice in four tabs: advice, outdoor bands, slope / offset analysis and the live water temperature. English, Dutch, French, German and Polish, dark mode.
 
 > **Native alternative:** the [Efficiency card](../daikin-efficiency-card/README.md) shows the curve advice (*Advice* and *Curve* tabs) without YAML. This card still adds the slope / offset analysis.
 
@@ -156,12 +158,12 @@ The variables are in the header of the card (the first button-card,
 
 | Variable | Default | Values | Effect |
 |---|---|---|---|
-| `lang_override` | `''` | `''`, `en`, `nl`, `fr`, `de` | Force the language; empty = HA UI language, then the integration language, then English |
+| `lang_override` | `''` | `''`, `en`, `nl`, `fr`, `de`, `pl` | Force the language; empty = HA UI language, then the integration language, then English |
 | `theme_override` | `auto` | `auto`, `light`, `dark` | `auto` follows the Home Assistant dark mode |
 | `show_help` | `true` | `true`, `false` | Show the hint / explanation notes |
 | `default_tab` | `advice` | `advice`, `buckets`, `analysis`, `live` | Tab shown first; after a click the card keeps the tab you picked |
 
-Language: English, Dutch, French or German; without `lang_override` the HA UI
+Language: English, Dutch, French, German or Polish; without `lang_override` the HA UI
 language, then the integration language (`configured_language`), then
 English. Numbers use the decimal separator of your HA number format.
 Theme: one palette for all cards, dark backgrounds and light text in dark

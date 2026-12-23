@@ -17,6 +17,7 @@
   /* #1585: a draw no reheat has measured yet */
   const PROVISIONAL = {
     en: ["provisional", "Provisional: the sensor in the tank sees that you use hot water, not how much. The next reheat measures the real amount."],
+    pl: ["wstępnie", "Wstępnie: czujnik w zasobniku widzi, że używasz ciepłej wody, ale nie ile. Rzeczywistą ilość zmierzy następne dogrzewanie."],
     nl: ["voorlopig", "Voorlopig: de sensor in de boiler ziet dát je warm water gebruikt, niet hoeveel. Bij de volgende opwarming meet DCM de echte hoeveelheid."],
     fr: ["provisoire", "Provisoire : la sonde du ballon voit que vous utilisez de l’eau chaude, pas combien. Le prochain réchauffage mesure la quantité réelle."],
     it: ["provvisorio", "Provvisorio: la sonda del serbatoio vede che usi acqua calda, non quanta. Il prossimo riscaldamento misura la quantità reale."],
@@ -565,6 +566,7 @@
 
   const HOT_WATER_DESIGN_COPY = {
     en: ["Hot water tank", "Boiler activity today", "Measured heating", "Last measured", "Next Daikin time", "Planner suggestion", "Points indicate scheduled settings, not heating duration.", "The higher reading is shown at the top.", "Hot water", "Tank, Daikin schedule and measured activity"],
+    pl: ["Zasobnik CWU", "Praca kotła dzisiaj", "Zmierzone podgrzewanie", "Ostatni pomiar", "Następna pora Daikin", "Sugestia Planner", "Punkty oznaczają zaplanowane ustawienia, a nie czas podgrzewania.", "Wyższy odczyt jest pokazany u góry.", "Ciepła woda", "Zasobnik, harmonogram Daikin i zmierzona praca"],
     nl: ["Warmwatertank", "Boileractiviteit vandaag", "Gemeten opwarming", "Laatst gemeten", "Volgend Daikin-tijdvak", "Voorstel van Planner", "Punten tonen schematijden, geen opwarmduur.", "De hoogste meting staat bovenaan.", "Warm water", "Tank, Daikin-schema en gemeten activiteit"],
     fr: ["Ballon d’eau chaude", "Activité du ballon aujourd’hui", "Chauffe mesurée", "Dernière mesure", "Prochain horaire Daikin", "Suggestion du planificateur", "Les repères indiquent les heures du programme, pas la durée de chauffe.", "La valeur la plus élevée apparaît en haut.", "Eau chaude", "Ballon, programme Daikin et chauffe mesurée"],
     it: ["Serbatoio dell’acqua calda", "Attività del bollitore oggi", "Riscaldamento misurato", "Ultima misura", "Prossimo orario Daikin", "Suggerimento del Planner", "I marcatori indicano gli orari programmati, non la durata del riscaldamento.", "Il valore più alto appare in alto.", "Acqua calda", "Serbatoio, programma Daikin e attività misurata"],

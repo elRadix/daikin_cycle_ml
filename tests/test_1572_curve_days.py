@@ -32,7 +32,7 @@ from tests.test_660_curve_card_notify import CURVE_BROWSER, _Db, _refresh, _setu
 from tests.test_efficiency_native_card import _case, _run, _set, _text
 
 FX = json.loads((Path(__file__).parent / "fixtures" / "curve_days_1572.json").read_text())
-LANGS = ("en", "nl", "fr", "it", "de")
+LANGS = ("en", "nl", "fr", "it", "de", "pl")
 
 
 def _advise(**kw: Any) -> dict[str, Any]:

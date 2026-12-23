@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.49.1] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
 ## [2.49.0] - Unreleased
 
 ### Added

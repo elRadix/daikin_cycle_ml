@@ -12,7 +12,7 @@
 
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr", "it", "de"];
+  const LANGS = ["en", "nl", "fr", "it", "de", "pl"];
   const TABS = ["today", "plan", "water", "savings", "advice", "control", "emhass", "settings"];     // #672 v2.0
   const LEGACY = { actions: "plan" };                                  // YAML from 1.x keeps working
   const tabOf = (t) => LEGACY[t] || t;
@@ -21,12 +21,12 @@
   const SUFFIX = {
     plan: ["plan", "planning", "planification", "pianificazione"],
     emhass: ["emhass"],
-    savings: ["savings", "besparing", "economies", "risparmio", "einsparung"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
-    dhw_usage: ["dhw_usage", "warmwaterverbruik", "consommation_d_eau_chaude", "consumo_di_acqua_calda", "warmwasserverbrauch"],   // #652 ph3
-    control: ["control", "regeling", "pilotage", "controllo", "steuerung"],
-    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],
-    heat_cost_total: ["heat_cost_total", "warmtekosten_totaal", "cout_de_la_chaleur_total", "costo_del_calore_totale", "warmekosten_gesamt"],   // #643
+    savings: ["savings", "besparing", "economies", "risparmio", "einsparung", "oszczednosci"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus", "stan_cyklu"],
+    dhw_usage: ["dhw_usage", "warmwaterverbruik", "consommation_d_eau_chaude", "consumo_di_acqua_calda", "warmwasserverbrauch", "zuzycie_cwu"],   // #652 ph3
+    control: ["control", "regeling", "pilotage", "controllo", "steuerung", "sterowanie"],
+    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare", "energia_sloneczna"],
+    heat_cost_total: ["heat_cost_total", "warmtekosten_totaal", "cout_de_la_chaleur_total", "costo_del_calore_totale", "warmekosten_gesamt", "koszt_ciepla_lacznie"],   // #643
   };
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)

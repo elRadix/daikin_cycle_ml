@@ -52,7 +52,7 @@ def test_the_line_and_its_band_match_the_measurements():
 
 
 def test_every_language_names_the_line():
-    out = _run({lang: _case(lang) for lang in ("en", "nl", "fr", "it", "de")})["cases"]
+    out = _run({lang: _case(lang) for lang in ("en", "nl", "fr", "it", "de", "pl")})["cases"]
     for lang, name in dict(en="Best-fit line", nl="Trendlijn", fr="Droite de tendance", it="Retta di tendenza", de="Ausgleichsgerade").items():
         note = re.search(r"data-fit-note>(.*?)</p>", out[lang]["html"]["curve"]).group(1)
         assert name in note and "{" not in note and re.search(r"0[.,]\d°", note), note

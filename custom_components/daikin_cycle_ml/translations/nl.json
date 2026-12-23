@@ -2036,7 +2036,7 @@
         },
         "language": {
           "name": "Taal",
-          "description": "Taal van de labels (en, nl, fr, it, de)."
+          "description": "Taal van de labels (en, nl, fr, it, de, pl)."
         },
         "rescan": {
           "name": "Energie-invoer opnieuw zoeken",

@@ -10,6 +10,37 @@
   const C = { good: "#3ccf7a", watch: "#ffb020", bad: "#ff4d4d", info: "#4fc3f7" };
 
   const I18N = {
+    pl: {
+      house: "Przy {out} °C na zewnątrz budynek potrzebuje około {need} kW (straty ciepła {ua} W/K). Pompa dostarcza teraz {heat} kW.",
+      title: "Wydajność", sub: "Moc · sprężarka · COP względem punktu znamionowego", thermal: "Wykorzystanie mocy", electrical: "Moc elektryczna",
+      compressor: "Sprężarka", cop_spec: "COP względem punktu znamionowego", spec: "znamionowy", outdoor: "Na zewnątrz", water: "Zasilanie", heat: "Moc cieplna",
+      headroom: "REZERWA", little: "MAŁA REZERWA", none: "NA GRANICY MOCY",
+      room: "Szacowana rezerwa mocy cieplnej to {kw} kW przy {out} °C na zewnątrz i zasilaniu {lwt} °C.",
+      room_none: "Podaj w profilu modelu maksymalną moc dla tych warunków, aby zobaczyć rezerwę w kW.",
+      miss_hc: "Brak maksymalnej mocy cieplnej. Uzupełnij ją w profilu modelu.", miss_el: "Wymagana maksymalna moc cieplna i katalogowy COP", miss_f: "Zakres prędkości nie jest jeszcze znany",
+      nearest: "Najbliższy punkt: {from}. Dodaj punkt bliższy warunkom {out} °C / {lwt} °C.",
+      v_idle: "Sprężarka jest wyłączona. Wskaźniki zaktualizują się przy kolejnym cyklu.", v_defrost: "Trwa odszranianie: ocena ogrzewania jest wstrzymana. Bieżące odczyty są nadal widoczne.",
+      v_no_limits: "Brakuje limitów dla tego modelu. Dodaj punkty maksymalnej mocy cieplnej lub zakres prędkości sprężarki w profilu modelu.",
+      v_at_limit: "Sprężarka pracuje z pełną prędkością, a zasilanie utrzymuje się ponad 2 K poniżej nastawy. Niższa nastawa zasilania na krzywej grzewczej pozwala odzyskać część mocy cieplnej i poprawić COP.",
+      v_at_limit_buh: "Pompa pracuje na granicy mocy i korzysta z grzałki. Niższa nastawa zasilania na krzywej grzewczej pozwala odzyskać część mocy cieplnej i poprawić COP.",
+      v_near_limit: "Pompa pracuje blisko szacowanego maksimum dla tej temperatury wody i powietrza.",
+      v_ok_efficient: "Pompa ma rezerwę mocy, a COP osiąga lub przekracza wartość znamionową.",
+      v_ok: "Pompa pracuje z rezerwą mocy.",
+      profile: "Profil modelu", profile_hint: "Dane dotyczą modelu wybranego w konfiguracji. Możesz uzupełnić braki lub nadpisać wartości. Zmiany obowiązują w całej integracji.",
+      p_out: "Temp. zewnętrzna (°C)", p_water: "Temp. wody (°C)", p_hmax: "Maks. moc cieplna (kW)", p_cop: "COP katalogowy", p_src: "Źródło", add: "Dodaj punkt", new_hint: "W ostatnim wierszu możesz dodać punkt z tabeli mocy. Wpisz temperaturę zewnętrzną i temperaturę wody oraz maksymalną moc cieplną lub COP dla tych warunków. Wybierz „Dodaj punkt”.",
+      rps_min: "Min. prędkość sprężarki", rps_max: "Maks. prędkość sprężarki", learned_from: "wyznaczono z {n} cykli",
+      learned_hmax: "Wyznaczono z cykli przy pełnej prędkości", from_samples: "z {n} pomiarów",
+      src: { datasheet: "Karta katalogowa", learned: "Wyuczona", manual: "Wprowadzona ręcznie", estimate: "Szacowana" }, missing: "Brak", reset: "Usuń własną wartość",
+      saved: "Zapisano. Wartość obowiązuje w całej integracji.", error: "Nie zapisano: {msg}", not_found: "Brak encji Daikin Cycle ML.",
+      room_seen: "Pompa dostarcza więcej ciepła, niż przewidywano. Maksymalna moc wynosi co najmniej {kw} kW.",
+      est_max: "Szacunek z maksymalnej mocy Daikin ({kw} kW przy A7/W35), niższy przy mrozie",
+      est_nominal: "Szacunek z nominalnej mocy {kw} kW, niższy przy mrozie. Możesz go skorygować w profilu modelu.",
+      seen: "Odczyt przekroczył szacunek. Maksimum podniesiono do bieżącej mocy.",
+      f_seen: "Maksimum to najwyższa prędkość osiągnięta w co najmniej 3 cyklach",
+      el_est: "Szacunek (maksymalna moc cieplna ÷ COP)",
+      v_buh_on: "Grzałka pracuje, mimo że pompa ma rezerwę mocy. Decyduje o tym sterownik Daikin. Sprawdź temperaturę równowagi, opóźnienie po starcie, odszranianie i tryb awaryjny.",
+      states: { heating: "Ogrzewanie", dhw: "Ciepła woda", off: "Wył." }, house_dhw: "Dom: potrzebuje około {need} kW przy {out} °C (straty ciepła {ua} W/K). Pompa ciepła podgrzewa teraz zasobnik.", cold: "Zimny dzień ({out} °C): dom potrzebuje około {need} kW, a pompa ciepła może dać około {can} kW przy wodzie 35 °C (szacunek).", cold_short: "Brakuje około {kw} kW: musi pomóc grzałka.", v_dhw: "Przygotowanie CWU: ciepło trafia do zasobnika. Wskaźniki pokazują obciążenie pompy ciepła.", est_own: "Szacunek z Twoich pomiarów ({kw} kW przy {at})", seen_rps: "Twoje cykle wskazują około {v} rps. Usuń swoją wartość, aby jej użyć.", calc: "obliczone", settings: "Ustawienia", backup: "Grzałka", on: "Włączone", off: "Wyłączone", v_data_missing: "Bieżące dane są niepełne. Nie można jeszcze ocenić wydajności.", buh_reported: "Grzałka jest włączona.", v_speed_unconfirmed: "Oczekiwanie na prędkość sprężarki z tego samego okresu przed oceną limitu ogrzewania.", v_heating_only: "Zalecenia dla krzywej grzewczej są dostępne tylko podczas potwierdzonego ogrzewania pomieszczeń."
+    },
     de: {
       house_dhw: "Gebäude: Bei {out} °C werden etwa {need} kW benötigt (Wärmeverlust {ua} W/K). Die Wärmepumpe erwärmt gerade den Speicher.",
       cold: "Kalter Tag ({out} °C): Das Gebäude braucht etwa {need} kW, die Wärmepumpe schafft rund {can} kW bei 35 °C Wasser (Schätzung).",
@@ -209,7 +240,7 @@
   };
 
   function makeFmt(lang) {
-    const loc = lang === "nl" ? "nl-NL" : lang === "fr" ? "fr-FR" : lang === "it" ? "it-IT" : lang === "de" ? "de-DE" : "en-GB";
+    const loc = lang === "nl" ? "nl-NL" : lang === "fr" ? "fr-FR" : lang === "it" ? "it-IT" : lang === "pl" ? "pl-PL" : lang === "de" ? "de-DE" : "en-GB";
     const nf = (d) => (v) => (v === null || v === undefined || !isFinite(v) ? "—"
       : Number(v).toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }));
     return { n0: nf(0), n1: nf(1), n2: nf(2), fill: (tpl, p) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => (p[k] === undefined || p[k] === null ? "—" : p[k])) };
@@ -285,7 +316,8 @@
     nl: ["Waarom deze omstandigheden vergelijken?", "Vergelijk stabiele verwarming bij gelijkaardige buiten- en aanvoertemperaturen. Ontdooien en warm water veranderen de belasting. Een profielwaarde is een referentie, geen meting."],
     fr: ["Pourquoi ces conditions ?", "Comparez un chauffage stable à températures extérieures et de départ similaires. Dégivrage et eau chaude modifient la charge. Le profil fournit une référence théorique."],
     it: ["Perché queste condizioni?", "Confronta il riscaldamento stabile con temperature esterne e di mandata simili. Sbrinamento e acqua calda cambiano il carico. Il profilo è un riferimento teorico."],
-    de: ["Warum diese Bedingungen?", "Vergleiche gleichmäßiges Heizen bei ähnlichen Außen- und Vorlauftemperaturen. Abtauen und Warmwasser ändern die Last. Profilwerte dienen als Referenz."]
+    de: ["Warum diese Bedingungen?", "Vergleiche gleichmäßiges Heizen bei ähnlichen Außen- und Vorlauftemperaturen. Abtauen und Warmwasser ändern die Last. Profilwerte dienen als Referenz."],
+    pl: ["Dlaczego porównywać te warunki?", "Porównuj stabilne ogrzewanie przy podobnej temperaturze zewnętrznej i zasilania. Odszranianie i CWU zmieniają obciążenie. Wartość z profilu to odniesienie, a nie wynik pomiaru."],
   };
 
   function render(m, cfg, ui) {

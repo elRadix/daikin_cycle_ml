@@ -68,6 +68,7 @@ _FORMAT_STATUS = {
 }
 _BUTTONS = {
     "en": ("Approve", "Decline", "Open Home Assistant"),
+    "pl": ("Zatwierdź", "Odrzuć", "Otwórz Home Assistant"),
     "nl": ("Goedkeuren", "Weigeren", "Open Home Assistant"),
     "fr": ("Approuver", "Refuser", "Ouvrir Home Assistant"),
     "it": ("Approva", "Rifiuta", "Apri Home Assistant"),
@@ -76,6 +77,8 @@ _BUTTONS = {
 _REPLY_COPY = {
     "en": ("Request expired. No command was sent.", "Already handled. No new command was sent.",
            "Proposal superseded. No command was sent.", "Answer not confirmed. Check Home Assistant before trying again."),
+    "pl": ("Prośba wygasła. Nie wysłano polecenia.", "Już obsłużono. Nie wysłano nowego polecenia.",
+           "Propozycję zastąpiono nową. Nie wysłano polecenia.", "Nie potwierdzono odpowiedzi. Sprawdź Home Assistant, zanim spróbujesz ponownie."),
     "nl": ("Aanvraag verlopen. Geen opdracht verstuurd.", "Al afgehandeld. Geen nieuwe opdracht verstuurd.",
            "Voorstel vervangen. Geen opdracht verstuurd.", "Antwoord niet bevestigd. Controleer Home Assistant vóór je opnieuw probeert."),
     "fr": ("Demande expirée. Aucune commande envoyée.", "Déjà traité. Aucune nouvelle commande envoyée.",

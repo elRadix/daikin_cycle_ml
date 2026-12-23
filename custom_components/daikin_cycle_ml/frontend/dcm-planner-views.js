@@ -26,6 +26,9 @@
     en: { timing: "Efficient Heating Timing", solar: "Solar Boost", hotWater: "Smart Hot Water",
       start: "Open Control to review this function.", fixed: "With a fixed tariff, timing can help if the heat pump runs more efficiently.",
       dynamic: "Timing uses the price per unit of heat (electricity price ÷ COP)." },
+    pl: { timing: "Ogrzewanie w najlepszym czasie", solar: "Doładowanie słoneczne", hotWater: "Inteligentna CWU",
+      start: "Otwórz Sterowanie, aby sprawdzić tę funkcję.", fixed: "Przy stałej taryfie zmiana pory pomaga, gdy pompa ciepła pracuje sprawniej.",
+      dynamic: "Wybór pory opiera się na cenie jednostki ciepła (cena prądu ÷ COP)." },
     nl: { timing: "Efficiënt verwarmen op het juiste moment", solar: "Zonneboost", hotWater: "Slim warm water",
       start: "Bekijk deze functie in Regeling.", fixed: "Met een vast tarief kan de timing helpen als de warmtepomp efficiënter draait.",
       dynamic: "De timing gebruikt de prijs per eenheid warmte (stroomprijs ÷ COP)." },
@@ -44,6 +47,9 @@
     en: { quiet: "No changes recommended", keep: "Leave your settings as they are for the rest of today.",
       context: "Forecast context", mild: "Mild outdoors: the heat pump may cycle. This is not a recommendation.",
       timeline: "Timeline", upcoming: "Upcoming windows", scheduled: "Scheduled hot water", scheduleKept: "The heat pump’s usual hot-water schedule is unchanged." },
+    pl: { quiet: "Nie zaleca się zmian", keep: "Do końca dnia pozostaw swoje ustawienia bez zmian.",
+      context: "Kontekst prognozy", mild: "Łagodna pogoda: pompa ciepła może taktować. To nie jest zalecenie.",
+      timeline: "Oś czasu", upcoming: "Nadchodzące okna", scheduled: "Zaplanowana ciepła woda", scheduleKept: "Zwykły harmonogram CWU pompy ciepła pozostaje bez zmian." },
     nl: { quiet: "Geen aanpassing aanbevolen", keep: "Laat je verwarming voor de rest van vandaag zoals ze staat.",
       context: "Verwachting bekijken", mild: "Zacht buiten. Je warmtepomp draait mogelijk in kortere cycli.",
       timeline: "Tijdlijn", upcoming: "Geplande momenten", scheduled: "Gepland warm water", scheduleKept: "Het normale warmwaterschema blijft ongewijzigd." },
@@ -63,6 +69,10 @@
       hourly: "Inspect an hour", scheduled: "Existing schedule", prior: "Earlier proposal", cannotConfirm: "An automation report is not equipment confirmation.",
       log: "Advice, actions and outcomes", missingActor: "Source not identified", reported: "Reported by automation", priced: "Priced days",
       energyMissing: "Not available", blocked: "Blocked", approved: "Approved · not confirmed", outcome: "Outcome" },
+    pl: { recorded: "Zapisana praca", forecast: "Prognoza lub szacunek", proposed: "Proponowane · niezaplanowane",
+      hourly: "Sprawdź godzinę", scheduled: "Istniejący harmonogram", prior: "Wcześniejsza propozycja", cannotConfirm: "Zgłoszenie automatyzacji nie jest potwierdzeniem z urządzenia.",
+      log: "Zalecenia, działania i wyniki", missingActor: "Nie rozpoznano źródła", reported: "Zgłoszone przez automatyzację", priced: "Dni z ceną",
+      energyMissing: "Niedostępne", blocked: "Zablokowane", approved: "Zatwierdzone · niepotwierdzone", outcome: "Wynik" },
     nl: { recorded: "Waargenomen activiteit", forecast: "Verwachting of schatting", proposed: "Voorstel · niet ingepland",
       hourly: "Bekijk een uur", scheduled: "Bestaand schema", prior: "Eerder voorstel", cannotConfirm: "Een melding van een automatisering bevestigt niet wat het toestel heeft gedaan.",
       log: "Adviezen, acties en uitkomsten", missingActor: "Bron niet bekend", reported: "Automation meldt opvolging", priced: "Dagen met tarief",
@@ -94,6 +104,7 @@
   ];
   const JOINT_TEXT = {
     en: ["Solar for rooms and hot water", "Waiting for recent heat-pump data.", "Heat-pump protection takes priority.", "The tank is already reheating.", "The hot-water reserve isn’t known reliably.", "The disinfection cycle takes priority.", "The normal reheat time isn’t known.", "There isn’t enough hot-water usage history yet.", "Not enough evidence to compare the two uses of solar fairly. The normal schedule stays in place."],
+    pl: ["Słońce dla pomieszczeń i ciepłej wody", "Oczekiwanie na nowe dane pompy ciepła.", "Pierwszeństwo ma ochrona pompy ciepła.", "Zasobnik jest już dogrzewany.", "Zapas CWU nie jest dokładnie znany.", "Pierwszeństwo ma cykl dezynfekcji.", "Zwykła pora dogrzewania nie jest znana.", "Historia zużycia ciepłej wody jest jeszcze za krótka.", "Za mało danych, aby uczciwie porównać oba sposoby wykorzystania słońca. Obowiązuje zwykły harmonogram."],
     nl: ["Zonnestroom voor verwarming en warm water", "Wacht op recente warmtepompgegevens.", "De beveiliging van de warmtepomp krijgt voorrang.", "Het vat wordt al opgewarmd.", "De warmwatervoorraad is niet betrouwbaar bekend.", "De desinfectiecyclus krijgt voorrang.", "De normale opwarmtijd is niet bekend.", "Er zijn nog te weinig gegevens over het warmwatergebruik.", "Te weinig gegevens om beide toepassingen eerlijk te vergelijken. Het normale schema blijft gelden."],
     fr: ["Solaire pour le chauffage et l’eau chaude", "En attente de données récentes de la pompe à chaleur.", "La protection de la pompe à chaleur est prioritaire.", "Le ballon est déjà en chauffe.", "La réserve d’eau chaude n’est pas connue de façon fiable.", "Le cycle de désinfection est prioritaire.", "L’heure habituelle de chauffe n’est pas connue.", "L’historique d’eau chaude est encore trop court.", "Données insuffisantes pour comparer les deux usages du solaire. La programmation habituelle reste en place."],
     it: ["Solare per riscaldamento e acqua calda", "In attesa di dati recenti della pompa di calore.", "La protezione della pompa di calore ha la priorità.", "Il serbatoio si sta già riscaldando.", "La riserva di acqua calda non è nota con certezza.", "Il ciclo di disinfezione ha la priorità.", "L’orario abituale di riscaldamento non è noto.", "Lo storico di utilizzo dell’acqua calda è ancora insufficiente.", "Dati insufficienti per confrontare i due usi del solare. Il programma abituale rimane invariato."],
@@ -258,6 +269,7 @@
 
   const SUMMARY = {
     en: ["Status", "All statuses", "Review proposal", "Awaiting approval", "Details", "See time in Plan", "Savings need independent comparable data."],
+    pl: ["Stan", "Wszystkie stany", "Sprawdź propozycję", "Oczekuje na zgodę", "Szczegóły", "Zobacz porę w Planie", "Ustalenie oszczędności wymaga niezależnych, porównywalnych danych."],
     nl: ["Status", "Alle statussen", "Voorstel", "Toestemming nodig", "Details", "Bekijk tijdvak in Plan", "Besparing vraagt onafhankelijk vergelijkbare gegevens."],
     fr: ["État", "Tous les états", "Proposition", "En attente d’approbation", "Détails", "Voir le créneau dans le Plan", "Une économie exige des données comparables indépendantes."],
     it: ["Stato", "Tutti gli stati", "Proposta", "In attesa di approvazione", "Dettagli", "Vedi fascia nel Piano", "Il risparmio richiede dati comparabili indipendenti."],
@@ -327,6 +339,23 @@
         "The device confirmed the change."],
       delivery: ["Sent", "Failed", "Unavailable", "Pending"],
       source: ["Existing Daikin schedule", "DCM proposal", "Approved DCM action"],
+    },
+    pl: {
+      heading: ["Działania i komunikaty", "Stan niedostępny", "Przedział czasu", "Poprzednio", "Przywróć", "Odpowiedz przed"],
+      mode: ["Wyłączone", "Zalecenie", "Pytaj", "Automatycznie", "Planowanie"],
+      feature: ["Korekta komfortu", "Inteligentna CWU", "Doładowanie słoneczne", "Ogrzewanie w najlepszym czasie", "Sterowanie pokojowe",
+        "Ochrona przy łagodnej pogodzie", "Ochrona etapu uczenia", "Synchronizacja krzywej grzewczej", "Godziny ciszy"],
+      status: ["Nowe zalecenie", "Zaktualizowano", "Odrzucone", "Zaproponowano", "Zaplanowano", "Zmieniono termin", "Odłożono", "Anulowano",
+        "Niezaplanowane", "Oczekuje na odpowiedź", "Zatwierdzone", "Odrzucono", "Wygasłe", "Zastąpione", "Już obsłużono", "Brak zgody",
+        "Zablokowane", "W kolejce", "Wysłano polecenie", "Oczekuje na potwierdzenie z urządzenia", "Potwierdzono", "Nie wykonano", "Wynik niepewny",
+        "Przejęcie ręczne", "Zatrzymano", "Zaplanowano przywrócenie", "Oczekuje na przywrócenie", "Przywrócenie potwierdzone", "Przywrócenie niepotwierdzone", "Nie dostarczono", "Kanał niedostępny"],
+      reason: ["Brakuje wymaganych danych.", "Dane o cenach są niedostępne.", "Pierwszeństwo ma CWU.", "Obowiązuje granica komfortu.",
+        "Pierwszeństwo ma inny kontroler.", "Odczyty nie są już aktualne.", "Propozycja się zmieniła.",
+        "Ta instalacja nie obsługuje tego działania.", "Urządzenie nie potwierdziło na czas.", "DCM najpierw sprawdza to zalecenie na podstawie Twoich pomiarów.", "Pierwszeństwo ma Twój harmonogram ogrzewania.", "Na dziś zostało za mało poleceń na zmianę i jej cofnięcie.", "Działanie wstrzymała kontrola bezpieczeństwa.", "Pierwszeństwo ma Twoja energia słoneczna.", "W pomieszczeniu było wystarczająco ciepło.", "W pomieszczeniu było chłodniej, niż chcesz."],
+      command: ["Nie wysłano polecenia.", "Polecenie wysłane, jeszcze niepotwierdzone.", "Polecenie wysłane; wynik niepewny. Nie ponawiaj.",
+        "Urządzenie potwierdziło zmianę."],
+      delivery: ["Wysłano", "Niepowodzenie", "Niedostępna", "Oczekuje"],
+      source: ["Istniejący harmonogram Daikin", "Propozycja DCM", "Zatwierdzone działanie DCM"],
     },
     nl: {
       heading: ["Acties en meldingen", "Status niet beschikbaar", "Tijdvak", "Eerder", "Terugzetten", "Antwoord vóór"],
@@ -411,6 +440,7 @@
   const ACTION_KEYS = ["heating_off", "heating_on", "schedule_moved", "schedule_restored", "curve_restored", "setting_changed", "setting_restored", "switched_on", "switched_off"];
   const ACTION_WORDS = {
     en: ["Space heating switched off", "Space heating switched back on", "Hot-water schedule moved", "Your own hot-water schedule restored", "The unit's own hot-water curve restored", "Setting changed", "Original setting restored", "Switched on", "Switched off", "Through", "Confirmed by", "after {s} s", "Show all ({n})"],
+    pl: ["Wyłączono ogrzewanie pomieszczeń", "Ponownie włączono ogrzewanie pomieszczeń", "Przesunięto harmonogram CWU", "Przywrócono Twój harmonogram CWU", "Przywrócono krzywą CWU urządzenia", "Zmieniono ustawienie", "Przywrócono pierwotne ustawienie", "Włączono", "Wyłączono", "Przez", "Potwierdzone przez", "po {s} s", "Pokaż wszystkie ({n})"],
     nl: ["Verwarming uitgeschakeld", "Verwarming weer ingeschakeld", "Warmwaterschema verplaatst", "Je eigen warmwaterschema teruggezet", "De eigen warmwatercurve van het toestel teruggezet", "Instelling gewijzigd", "Oorspronkelijke instelling teruggezet", "Ingeschakeld", "Uitgeschakeld", "Via", "Bevestigd door", "na {s} s", "Toon alles ({n})"],
     fr: ["Chauffage arrêté", "Chauffage remis en marche", "Programme d’eau chaude déplacé", "Votre programme d’eau chaude rétabli", "Courbe d’eau chaude de l’appareil rétablie", "Réglage modifié", "Réglage d’origine rétabli", "Mis en marche", "Arrêté", "Via", "Confirmé par", "après {s} s", "Tout afficher ({n})"],
     it: ["Riscaldamento spento", "Riscaldamento riacceso", "Programma acqua calda spostato", "Il tuo programma acqua calda ripristinato", "Curva acqua calda dell’unità ripristinata", "Impostazione modificata", "Impostazione originale ripristinata", "Acceso", "Spento", "Tramite", "Confermato da", "dopo {s} s", "Mostra tutto ({n})"],
@@ -422,6 +452,7 @@
   const FACTS = {"room_c": ["°C", 1], "room_target_c": ["°C", 1], "outdoor_c": ["°C", 1], "flow_target_c": ["°C", 1], "off_min": ["min", 0], "ran_min": ["min", 0], "held_min": ["min", 0], "tank_c": ["°C", 1], "tank_target_c": ["°C", 0], "usual": ["", 0], "moved": ["", 0], "before_k": ["K", 1], "after_k": ["K", 1], "before_c": ["°C", 1], "after_c": ["°C", 1], "cop": ["", 1], "use_kwh": ["kWh", 1], "solar_kwh": ["kWh", 1], "saving_kwh": ["kWh", 1], "spare_kwh": ["kWh", 1], "battery_pct": ["%", 0], "window": ["", 0]};
   const FACT_WORDS = {
     en: "Room|Wanted room temperature|Outdoors|Flow temperature target|Heating was off for|Heating had run for|Change lasted|Hot water in the tank|Hot-water target|Your own time|New time|Offset before|Offset now|Value before|Value now|Expected COP|Expected electricity use|Of which own solar power|Electricity saved|Spare solar power expected|Home battery|Planned for".split("|"),
+    pl: "Pokój|Zadana temperatura pokojowa|Na zewnątrz|Zadana temperatura zasilania|Ogrzewanie było wyłączone przez|Ogrzewanie działało przez|Czas trwania zmiany|Ciepła woda w zasobniku|Zadana temperatura CWU|Twoja pora|Nowa pora|Poprzednie przesunięcie|Obecne przesunięcie|Poprzednia wartość|Obecna wartość|Oczekiwany COP|Oczekiwane zużycie prądu|W tym własna energia słoneczna|Zaoszczędzony prąd|Oczekiwana nadwyżka słoneczna|Bateria domowa|Zaplanowano na".split("|"),
     nl: "Kamer|Gewenste kamertemperatuur|Buiten|Doel aanvoertemperatuur|Verwarming stond uit|Verwarming draaide al|Wijziging duurde|Water in de boiler|Doel warm water|Je eigen tijd|Nieuwe tijd|Correctie ervoor|Correctie nu|Waarde ervoor|Waarde nu|Verwachte COP|Verwacht stroomverbruik|Waarvan eigen zonnestroom|Bespaarde stroom|Verwacht zonne-overschot|Thuisbatterij|Gepland voor".split("|"),
     fr: "Pièce|Température ambiante souhaitée|Extérieur|Consigne de départ|Chauffage arrêté pendant|Chauffage en marche depuis|Durée du changement|Eau dans le ballon|Consigne d’eau chaude|Votre horaire|Nouvel horaire|Correction avant|Correction actuelle|Valeur avant|Valeur actuelle|COP attendu|Consommation électrique attendue|Dont solaire propre|Électricité économisée|Surplus solaire attendu|Batterie domestique|Prévu pour".split("|"),
     it: "Stanza|Temperatura ambiente desiderata|Esterno|Obiettivo di mandata|Riscaldamento spento per|Riscaldamento attivo da|Durata della modifica|Acqua nel serbatoio|Obiettivo acqua calda|Il tuo orario|Nuovo orario|Correzione prima|Correzione ora|Valore prima|Valore ora|COP previsto|Consumo elettrico previsto|Di cui solare proprio|Elettricità risparmiata|Surplus solare previsto|Batteria domestica|Previsto per".split("|"),

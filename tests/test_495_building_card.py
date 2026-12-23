@@ -19,9 +19,11 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from homeassistant.util import slugify
 
 from custom_components.daikin_cycle_ml import sensor as s_mod
 from custom_components.daikin_cycle_ml.engine import heat_loss as hl
+from tests.test_427_cards_live_states import TR
 from tests.test_495_heat_loss import _house
 from tests.test_508_period_reports_coordinator import _coord
 from tests.test_efficiency_native_card import _case
@@ -35,16 +37,6 @@ SHOTS = Path(tempfile.gettempdir()) / "dcm-building-shots"
 TABS = ["live", "overview", "battery", "heat_loss", "degree_days", "profile"]
 KEYS = ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day",
         "building_heat_balance"]
-OBJ = {
-    "de": ["warmeverlust_des_gebaudes", "spitzenlast_des_gebaudes", "spezifische_heizlast_des_gebaudes",
-           "gradtage_heute", "warmemenge_pro_gradtag", "warmebilanz_des_gebaudes"],
-    "en": ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day",
-           "building_heat_balance"],
-    "nl": ["warmteverlies_woning", "piekvermogen_woning", "specifiek_vermogen_woning", "graaddagen_vandaag", "warmte_per_graaddag",
-           "warmtebalans_woning"],
-    "fr": ["deperditions_du_logement", "puissance_de_pointe_du_logement", "puissance_specifique_du_logement",
-           "degres_jours_aujourd_hui", "chaleur_par_degre_jour", "bilan_thermique_du_logement"],
-}
 PROFILE = {"floor_area_m2": 210, "home_type": "detached", "build_period": "renovated", "heating_system": "underfloor",
            "screed_thickness_cm": 7, "design_temp_c": -8, "ref_indoor_c": 20, "calc_heat_loss_w": 8500}
 
@@ -101,11 +93,11 @@ def _building_states(options: dict, days: int = 40, running: bool = False, house
 def _card_case(lang: str, options: dict | None = None, days: int = 40, running: bool = False, house: dict | None = HOUSE) -> dict:
     c = _case(lang)
     hp = next(k for k, v in c["entities"].items() if v["translation_key"] == "hp_specs")
-    prefix = re.sub(r"_(hp_specs|wp_specs|caracteristiques_de_la_pac|technische_daten_der_warmepumpe)$", "", hp)
+    names = {key: slugify(TR[lang]["sensor"][key]["name"]) for key in ["hp_specs", *KEYS]}
+    prefix = hp.removesuffix(f"_{names['hp_specs']}")
     c["entities"] = {k: dict(v, device_id="dev1") for k, v in c["entities"].items()}
-    for key, obj, (state, attrs) in zip(KEYS, OBJ[lang], _building_states(PROFILE if options is None else options, days, running, house).values(),
-                                        strict=True):
-        eid = prefix + "_" + obj
+    for key, (state, attrs) in zip(KEYS, _building_states(PROFILE if options is None else options, days, running, house).values(), strict=True):
+        eid = f"{prefix}_{names[key]}"
         c["entities"][eid] = {"platform": "daikin_cycle_ml", "translation_key": key, "device_id": "dev1"}
         c["states"][eid] = {"entity_id": eid, "state": state, "attributes": attrs,
                             "last_updated": "2026-11-28T10:00:00+00:00"}

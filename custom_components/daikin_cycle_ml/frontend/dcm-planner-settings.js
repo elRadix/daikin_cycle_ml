@@ -50,6 +50,25 @@
       fix: "Not saved: correct the marked fields first.", reloading: "Saved; waiting for the integration to reload…", unconfirmed: "Saved, but the reloaded values could not be read yet. Open this tab again in a minute to check.",
       more: "Review checks, documentation and download diagnostics at the end of this tab.",
     },
+    pl: {
+      eyebrow: "Instalacja i diagnostyka", title: "Ustawienia", sources: "Źródła energii", sources_edit: "Ustawienia źródeł", water_storage: "Ciepła woda i magazynowanie", advanced: "Ustawienia zaawansowane i diagnostyka", weather: "Źródło pogody", source_auto: "Wybór automatyczny", forecast_available: "Prognoza dostępna",
+      intro: "Co planer może przyjąć, planując Twój dzień. Zapisywane w integracji (Konfiguruj → Energia); nic tutaj nie przełącza pompy ciepła.",
+      g: { band: "Komfort lub oszczędność", prices: "Cena prądu", solar: "Słońce i bateria", grid: "Szczyt poboru z sieci", water: "Ciepła woda", sensors: "Czujniki" },
+      prof: { comfort: ["Maksymalny komfort", "Temperatura pozostaje blisko zadanej: niewielkie grzanie na zapas, bez obniżania."],
+        balanced: ["Zrównoważone", "Domyślnie: grzanie na zapas do 1 K, spadek do 0,5 K."],
+        savings: ["Maksymalna oszczędność", "Przenosi najwięcej ciepła na tanie godziny; temperatura bardziej się zmienia."],
+        custom: ["Własne", "Twoje granice w dwóch polach poniżej."] },
+      band: "Zakres w pomieszczeniu: {lo} – {hi}", band_k: "−{lo} K … +{hi} K wokół temperatury zadanej", now: "Teraz", after: "Po zapisaniu", target: "cel {t}",
+      grid_note: "Tylko informacja: planer wskazuje godziny, które podniosłyby miesięczny szczyt poboru. Nigdy nie ogranicza pompy ciepła.",
+      water_ro: "Tutaj tylko do odczytu: temperatura zadana CWU, zalecenia dogrzewania i cykl antylegionellowy pozostają po stronie pompy ciepła i funkcji Inteligentna CWU.",
+      auto: "znaleziono automatycznie", dflt: "domyślnie {v}", dirty: "Niezapisane zmiany", save: "Zapisz", saving: "Zapisywanie…", cancel: "Anuluj", reset: "Przywróć domyślne",
+      reset_note: "Pola zostaną wypełnione wartościami domyślnymi; nic nie zapisze się, dopóki nie naciśniesz Zapisz.",
+      saved: "Zapisano: integracja wczytuje się ponownie, a plan jest tworzony od nowa.", nochange: "Nic nie zmieniono.", failed: "Nie zapisano: {msg}. Twoje zmiany zostały zachowane.",
+      admin: "Te ustawienia może zmienić tylko administrator; widzisz używane wartości.", loading: "Wczytywanie…",
+      noentry: "Nie znaleziono wpisu Daikin Cycle ML dla tej karty.", err: "Niedostępne: {msg}", retry: "Spróbuj ponownie", e: { num: "Wpisz liczbę.", range: "Od {min} do {max}.", step: "Co {step}.", entity: "Identyfikator encji {d}.…", unknown: "{v} nie istnieje w Home Assistant.", choice: "Wybierz jedną z opcji." },
+      fix: "Nie zapisano: najpierw popraw zaznaczone pola.", reloading: "Zapisano; oczekiwanie na ponowne wczytanie integracji…", unconfirmed: "Zapisano, ale nie udało się jeszcze odczytać nowych wartości. Otwórz tę kartę ponownie za minutę, aby je sprawdzić.",
+      more: "Sprawdzenia, dokumentację i pobieranie diagnostyki znajdziesz na końcu tej karty.",
+    },
     nl: {
       eyebrow: "Installatie en diagnose", title: "Instellingen", sources: "Energiebronnen", sources_edit: "Broninstellingen", water_storage: "Warm water en opslag", advanced: "Geavanceerde instellingen en diagnose", weather: "Weerbron", source_auto: "Automatische selectie", forecast_available: "Voorspelling beschikbaar",
       intro: "Wat de planner mag aannemen bij het plannen van je dag. Opgeslagen in de integratie (Configureren → Energie); hier wordt niets aan de warmtepomp geschakeld.",
@@ -135,6 +154,10 @@
       test: "Send a test message", sent: "Test message sent to {t}.", fail: "Test message not delivered to {t}. Check the destination.", body: "Daikin Cycle ML: this is a test message. Messages about your heat pump arrive here.", unsaved: "Save first, then send a test message.",
       f: [["Messages about the functions", "For example: heating switched off, hot-water schedule moved."], ["Send to", "A Telegram bot or phone, for example notify.telegram_bot."], ["Which messages", ""], ["Language of the messages", ""], ["No messages at night", "Advice and planning wait. Actions always come through."]],
       m: ["Advice", "Ask", "Automatic actions", "Off and stopped", "Planning"] },
+    pl: { h: "Powiadomienia", note: "Otrzymasz jedno powiadomienie, gdy funkcja coś zmieni i pompa ciepła to potwierdzi, oraz jedno, gdy się to nie uda. Karta Dziennik zapisuje każde działanie, także przy wyłączonych powiadomieniach. Aby zatwierdzać z Telegrama lub telefonu, połącz konto w Konfiguruj → Powiadomienia.",
+      test: "Wyślij powiadomienie testowe", sent: "Wysłano powiadomienie testowe do {t}.", fail: "Nie dostarczono powiadomienia testowego do {t}. Sprawdź odbiorcę.", body: "Daikin Cycle ML: to jest powiadomienie testowe. Tutaj będą przychodzić informacje o Twojej pompie ciepła.", unsaved: "Najpierw zapisz, a potem wyślij powiadomienie testowe.",
+      f: [["Powiadomienia o funkcjach", "Na przykład: wyłączono ogrzewanie, przesunięto harmonogram CWU."], ["Wyślij do", "Bot Telegram lub telefon, na przykład notify.telegram_bot."], ["Które powiadomienia", ""], ["Język powiadomień", ""], ["Bez powiadomień w nocy", "Zalecenia i planowanie czekają. Działania są zawsze zgłaszane."]],
+      m: ["Zalecenie", "Pytaj", "Działania automatyczne", "Wyłączone i zatrzymane", "Planowanie"] },
     nl: { h: "Meldingen", note: "Je krijgt één melding als een regeling iets wijzigt en de warmtepomp dat bevestigt, en één als dat mislukt. Het tabblad Logboek bewaart elke actie, ook als meldingen uitstaan. Wil je vanuit Telegram of je telefoon goedkeuren? Koppel dan je account via Configureren → Meldingen.",
       test: "Stuur een testmelding", sent: "Testmelding verstuurd naar {t}.", fail: "Testmelding niet bezorgd bij {t}. Controleer de bestemming.", body: "Daikin Cycle ML: dit is een testmelding. Meldingen over je warmtepomp komen hier binnen.", unsaved: "Sla eerst op en stuur dan een testmelding.",
       f: [["Meldingen over de regelingen", "Bijvoorbeeld: verwarming uitgeschakeld, warmwaterschema verplaatst."], ["Versturen naar", "Een Telegram-bot of telefoon, bijvoorbeeld notify.telegram_bot."], ["Welke meldingen", ""], ["Taal van de meldingen", ""], ["’s Nachts geen meldingen", "Advies en planning wachten. Acties komen altijd door."]],
@@ -152,7 +175,8 @@
       f: [["Nachrichten zu den Funktionen", "Zum Beispiel: Heizung ausgeschaltet, Warmwasser-Zeitplan verschoben."], ["Senden an", "Ein Telegram-Bot oder Handy, zum Beispiel notify.telegram_bot."], ["Welche Nachrichten", ""], ["Sprache der Nachrichten", ""], ["Nachts keine Nachrichten", "Empfehlungen und Planung warten. Aktionen kommen immer durch."]],
       m: ["Beraten", "Fragen", "Automatische Aktionen", "Aus und gestoppt", "Planung"] },
   };
-  const LANGUAGE_NAMES = { en: "English", nl: "Nederlands", fr: "Français", it: "Italiano", de: "Deutsch" };
+  const LANGUAGE_NAMES = { en: "English",
+  pl: "English", nl: "Nederlands", fr: "Français", it: "Italiano", de: "Deutsch" };
 
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined || v[k] === null ? "" : v[k]));
   const tr = (lang) => I18N[lang] || I18N.en;

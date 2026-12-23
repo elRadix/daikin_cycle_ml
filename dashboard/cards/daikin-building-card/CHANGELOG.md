@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.12.6] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
 ## [1.12.5] - 2026-12-23
 
 ### Added

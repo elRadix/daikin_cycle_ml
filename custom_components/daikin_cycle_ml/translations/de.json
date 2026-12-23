@@ -2036,7 +2036,7 @@
         },
         "language": {
           "name": "Sprache",
-          "description": "Sprache der Bezeichnungen (en, nl, fr, it, de)."
+          "description": "Sprache der Bezeichnungen (en, nl, fr, it, de, pl)."
         },
         "rescan": {
           "name": "Energie-Eingaben erneut suchen",

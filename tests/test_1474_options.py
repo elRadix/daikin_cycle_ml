@@ -19,7 +19,7 @@ def options(hass, entry):
     return flow
 
 
-@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de"])
+@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de", "pl"])
 async def test_offset_review(hass, freezer, language):
     entry, _, _ = _setup(hass)
     flow = options(hass, entry)
@@ -185,7 +185,7 @@ async def test_planner_reports_absence_and_duplicates_without_identifiers(hass):
     assert blocked_check(KeyError("private")) == {"state": "blocked", "reason": "incomplete_evidence"}
 
 
-@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de"])
+@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de", "pl"])
 async def test_all_operation_descriptions(hass, language):
     """The selector, preview and confirmation must agree even without a match."""
     from custom_components.daikin_cycle_ml.native_pairing import CHOICES

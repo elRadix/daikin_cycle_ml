@@ -23,7 +23,7 @@ from tests.test_652_planner_card import NOON, _clock, _node, _states, _text
 from tests.test_dhw_comfort_advice import H, NOW, _inputs
 
 FRONT = Path(__file__).parents[1] / "custom_components/daikin_cycle_ml/frontend"
-LANGUAGES = {"en", "nl", "fr", "it", "de"}
+LANGUAGES = {"en", "nl", "fr", "it", "de", "pl"}
 
 
 def _words():
@@ -159,9 +159,9 @@ async def test_moving_the_onecta_schedule_names_the_missing_reading(hass, monkey
 
 def test_the_control_tab_explains_both_reasons():
     card = (FRONT / "dcm-planner-control.js").read_text(encoding="utf-8")
-    assert card.count('"advice_only": "') == 5
+    assert card.count('"advice_only": "') == 6
     for reason in ("schedule_unconfirmed", "function_running"):
-        assert card.count(f'"{reason}": "') == 5 and f'{reason}:"{reason}"' in card
+        assert card.count(f'"{reason}": "') == 6 and f'{reason}:"{reason}"' in card
 
 
 # --- plain words in the function settings ---
@@ -197,7 +197,7 @@ def test_a_function_has_one_name_everywhere():
     names = [json.loads(row) for row in re.findall(r'names: (\{"room_temp.*?\})', control)]
     order = re.findall(r'"([a-z0-9_]+)"', form.split("const list = [")[1].split("];")[0])
     block = form.split("  const names = {\n")[1].split("  };\n")[0]
-    for row, language in zip(names, ("en", "nl", "fr", "it", "de"), strict=True):
+    for row, language in zip(names, ("en", "pl", "nl", "fr", "it", "de"), strict=True):
         listed = json.loads(re.search(rf"^    {language}: (\[.*\]),$", block, re.M)[1])
         assert listed == [row[key] for key in order]
         assert f'    {language}: ["{row["damped_lwt_comfort_trim"]}", ' in form

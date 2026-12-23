@@ -1,6 +1,8 @@
 # Pattern analysis — YAML card
 
-Three tabs: how long your runs last (distribution), cycles against run length per day (scatter), and COP with its trends. English, Dutch, French and German, dark mode.
+Polish follows the Home Assistant language automatically. Set `lang_override: pl` to select it explicitly.
+
+Three tabs: how long your runs last (distribution), cycles against run length per day (scatter), and COP with its trends. English, Dutch, French, German and Polish, dark mode.
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md) · [YAML card guide](../README.md)
 
@@ -73,14 +75,14 @@ The variables are in the header of the card (the first button-card,
 
 | Variable | Default | Values | Effect |
 |---|---|---|---|
-| `lang_override` | `''` | `''`, `en`, `nl`, `fr`, `de` | Force the language; empty = HA UI language, then the integration language, then English |
+| `lang_override` | `''` | `''`, `en`, `nl`, `fr`, `de`, `pl` | Force the language; empty = HA UI language, then the integration language, then English |
 | `theme_override` | `auto` | `auto`, `light`, `dark` | `auto` follows the Home Assistant dark mode |
 | `show_help` | `true` | `true`, `false` | Show the hint / explanation notes |
 | `default_tab` | `dist` | `dist`, `scatter`, `cop` | Tab shown first; after a click the card keeps the tab you picked |
 | `default_window` | `7` | `7`, `15`, `30` | Days shown first |
 | `chart_height` | `280` | pixels | Chart height hint (the SVG scales to the card width) |
 
-Language: English, Dutch, French or German; without `lang_override` the HA UI
+Language: English, Dutch, French, German or Polish; without `lang_override` the HA UI
 language, then the integration language (`configured_language`), then
 English. Numbers use the decimal separator of your HA number format.
 Theme: one palette for all cards, dark backgrounds and light text in dark

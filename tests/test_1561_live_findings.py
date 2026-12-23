@@ -107,7 +107,7 @@ async def test_never_connected_is_not_called_a_changed_device(hass, monkeypatch,
 def test_every_language_explains_both_reasons():
     card = (ROOT / "frontend/dcm-planner-control.js").read_text(encoding="utf-8")
     assert 'review_required:"connect"' in card and 'tank_weather_dependent:"weather"' in card
-    assert card.count('"connect": "') == card.count('"weather": "') == 5
+    assert card.count('"connect": "') == card.count('"weather": "') == 6
     for path in (ROOT / "translations").glob("*.json"):
         text = path.read_text(encoding="utf-8")
         assert '"route_weather"' in text, path.name
