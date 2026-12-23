@@ -209,7 +209,9 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     # that the adapter is wired to the same pump or that a subsequent write is safe.
     if live:
         latest = hass.states.get(sensor)
-        as_of = min(now, latest.last_reported.timestamp()) if aged and latest else now
+        # Onecta reports the schedule choice just before the tank. Judge both from the later one (#1581).
+        polled = [latest, hass.states.get(target)] if role == "schedule" else [latest]
+        as_of = min(now, max((s.last_reported.timestamp() for s in polled if s), default=now)) if aged else now
         observe(hass, Route(backend, role, (target,), (sensor,), "", "", bus or operation == "space_heating"), as_of)
     fingerprint = digest(encode([entry.entry_id, "main", origin, destination, operation, refs]))
     return {**pick, **details, "zone": "main", "binding": fingerprint, "device": destination[0],
