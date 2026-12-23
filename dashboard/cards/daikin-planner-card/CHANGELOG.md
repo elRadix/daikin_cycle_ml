@@ -10,7 +10,7 @@
 
 ### Changed
 
-- Clearer messages when Onecta cannot confirm a changed schedule and while the
+- Clearer messages about a tank temperature through ESPAltherma, and when Onecta cannot confirm a changed schedule and while the
   latest schedule is fetched (#1581).
 
 ## [2.47.0] - Unreleased

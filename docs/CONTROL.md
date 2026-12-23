@@ -328,6 +328,33 @@ authority for new adjustments. Stop, verify the return and qualify the new basis
 The reported budget is the device report snapshot at refresh. The backend
 rechecks freshness and available reserve before dispatch.
 
+### Tank temperature through ESPAltherma v2
+
+Many heat pumps work out the tank temperature from the outdoor temperature.
+They ignore a fixed value from P1/P2, and Onecta offers no temperature then.
+ESPAltherma v2 can hold a tank target on those units. DCM uses it for
+**Smart hot water** with the **Extra** or learned plan.
+
+1. In ESPAltherma open **Settings → Experimental** and turn on the hot water
+   target.
+2. Turn on **Keep the targets in the unit's working memory only**. DCM refuses
+   to write without it.
+3. Set **Release a held target after** to 240 minutes. The heat pump then gets
+   its own curve back when Home Assistant stops for a long time.
+
+DCM sends the target and waits until the heat pump itself aims for it. After
+the run it presses the restore button of ESPAltherma, so your own hot-water
+curve comes back. It does not write the old number back: that number is one
+point of your curve, not a fixed temperature. When the heat pump does not
+follow within five minutes, DCM gives the curve back and waits six hours.
+
+DCM never asks for more than the heat pump reaches by itself at the current
+outdoor temperature, and never raises the target near a disinfection.
+
+When the card says that ESPAltherma would put an older curve back, press
+**Restore the unit's curve** in ESPAltherma once and set your own curve on the
+heat pump again.
+
 ### Hot water at the best hour
 
 DCM compares every start time of the day for the next hot-water run. The
@@ -387,7 +414,7 @@ and feedback in the function editor. Saving a preference never grants control.
 | Heating offset | P1/P2 or Onecta with matching independent deviation. A power limit cannot replace an offset. |
 | Comfort Trim | The offset routes above, or a separately verified temporary ESPAltherma v2 water target in fixed mode. No automatic conversion from a moving curve to an absolute setpoint. |
 | Smart Hot Water, Move or Learned timing | Only the Onecta schedule of the same tank. DCM confirms it by fetching the schedule from Daikin again. A boost cannot replace a schedule move. |
-| Smart Hot Water, Extra or Learned | A reviewed P1/P2 temporary tank target or boost, Onecta Performance, or a verified ESPAltherma v2 RAM target. Temperature adjustments need proof that they are temporary. |
+| Smart Hot Water, Extra or Learned | A reviewed P1/P2 temporary tank target or boost, Onecta Performance, or a [tank temperature through ESPAltherma v2](#tank-temperature-through-espaltherma-v2). Temperature adjustments need proof that they are temporary. |
 
 Use the integration options to review each connection on the same physical
 pump. A P1/P2 tank has its own discovery device and shares its bridge budget.

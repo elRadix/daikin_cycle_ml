@@ -31,7 +31,7 @@ from .blueprint_support import (
 from .const import DOMAIN
 from .native_liveness import is_current, reported
 from .native_journal import digest, encode
-from . import native_p1p2, native_schedule
+from . import native_p1p2, native_schedule, native_tank_curve
 from .native_ownership import shared_device
 from .native_profiles import identity
 from .native_autoconnect import OFF
@@ -103,6 +103,8 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
         return [r.entity_id for r in registry.entities.values() if native_p1p2.is_deviation(hass, r)]
     if not siblings and operation == "hot_water_schedule":
         return native_schedule.readback(hass, row)
+    if not siblings and (backend, operation) == ("espaltherma_v2", "hot_water_target"):
+        return native_tank_curve.reading(hass, row.entity_id)
     if siblings or operation not in _ESP_BITS:
         return siblings
     # A separate ESP Powerful DHW bit is evidence of boost, never tank

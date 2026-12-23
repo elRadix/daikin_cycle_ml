@@ -258,7 +258,7 @@ class NativeRuntime:
                 if not self.current():
                     return
                 lost = "functions" not in status
-                for name in native_self_check.FUNCTIONS:
+                for name in (*native_self_check.FUNCTIONS, profiles.HOT):
                     if await native_self_check.rescue(self, "lost" if lost else str(status["functions"].get(name)), name):
                         self.dirty = True
                 if lost or status.get("settings_status") == "recovery":

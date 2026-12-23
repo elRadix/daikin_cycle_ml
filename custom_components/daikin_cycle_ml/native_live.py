@@ -23,7 +23,7 @@ from .native_journal import encode
 from .native_profiles import GUARD, HOT, MILD, PRICE, ROOM, SUN
 from .native_coordination import coupled
 from .native_provider import Blocked, require
-from . import emhass_loop, native_schedule
+from . import emhass_loop, native_schedule, native_tank_curve
 from .native_self_check import confirms, proof as self_proof
 from .native_unit import Follow
 from .native_routes import Route, bind, frame_for, observe, route_budget, window
@@ -309,12 +309,18 @@ class Adapter:
         require(supported(item, c) and (route.role != "target" or proof.ram_only), "unsupported_mapping")
         target = self.hass.states.get(route.targets[0])
         assert target
-        require(route.role != "target" or target.attributes.get("ram_only") is not False, "ram_target_unverified")
+        held = native_tank_curve.holds(self.hass, route)
+        if held:
+            c = replace(c, tank_own_c=native_tank_curve.own_c(target))
+        else:
+            require(route.role != "target" or target.attributes.get("ram_only") is not False, "ram_target_unverified")
         options = getattr(runtime.entry, "options", {})
         dhw_revision = options.get(emhass_loop.DHW)
         if dhw_revision is not None and not (dhw_revision == options.get("emhass_link") == options.get("emhass_trim_revision")):
             dhw_revision = ""
         c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator, dhw_revision)
+        if held and (why := native_tank_curve.reason(target)):
+            c = replace(c, veto=why)        # no new target, and a held one can still go back
         if name != GUARD and getattr(runtime, "guard_pause", False) is True:
             # An enrolled learning guard pauses every writer, imported or native. Returns still run.
             c = replace(c, veto="learning_paused")
