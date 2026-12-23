@@ -196,7 +196,7 @@
   /* the day's prices as bars from the zero line (negative prices go below it) */
   function priceChart(m) {
     const M = P.model, tl = m.tl, td = m.today, n = tl.price.length || 24;
-    if (tl.priceMin === null) return `<div class="note warn">${M.esc(m.T.no_price)}</div>`;
+    if (tl.priceMin === null) return `<div class="note warn">${M.esc(m.T[M.noPriceKey(m.planAttributes)])}</div>`;
     const W = m.narrow ? 320 : 480, L = 14, R = 14, top = 14, H = 92, base = H - 16, PW = W - L - R, bw = PW / n;
     const lo = Math.min(0, tl.priceMin), hi = Math.max(0, tl.priceMax), span = hi - lo || 1;
     const Y = (v) => top + (hi - v) / span * (base - top);

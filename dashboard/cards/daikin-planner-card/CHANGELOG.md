@@ -5,6 +5,10 @@
 ### Fixed
 
 - The estimates on the Plan tab show electricity first, with the heat next to it. They showed heat only, without saying so (#1555).
+- The times a hot-water program switches off are no longer listed as hot water (#1555).
+- The advice about an early reheat says "before" the draw instead of "after" (#1555).
+- A known current price without hourly prices has its own message instead of "no import price" (#1555).
+- Small negative energy no longer shows as "-0.0 kWh", and long entity names wrap on the Settings tab (#1555).
 
 ## [2.43.1] - Unreleased
 

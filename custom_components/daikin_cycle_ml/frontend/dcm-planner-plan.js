@@ -180,6 +180,8 @@
             || !(Number.isFinite(entry.action) || (typeof entry.action === "string" && entry.action.trim()))) continue;
         const target = 60 * Number(entry.time.slice(0, 2)) + Number(entry.time.slice(3));
         if (target < minute || target >= minute + 15) continue;
+        // The end of a hot-water period is not hot water.
+        if (typeof entry.action === "string" && /^(?:turn_)?off$/i.test(entry.action.trim())) continue;
         const ts = t + (target - minute) * 60;
         if (ts < start || ts >= end) continue;
         const check = local(ts);

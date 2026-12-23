@@ -150,8 +150,13 @@
   }
 
   function fmt(v, d, lang) {
-    return v === null ? "—" : Number(v).toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+    if (v === null) return "—";
+    const n = Number(Number(v).toFixed(d)) === 0 ? 0 : Number(v);              /* never "-0,0" */
+    return n.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
   }
+
+  // A known current price without hourly prices is not a missing tariff.
+  function noPriceKey(a) { return num(a?.rolling?.price_now) === null ? "no_price" : "no_hours"; }
 
   // The lifetime total counts complete days only. An unknown total does not
   // invalidate separately measured tariff periods; unavailable may be stale.
@@ -453,7 +458,7 @@
       { k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) : T.none, sub: cur && cur.level ? T.levels[cur.level] : null, level: cur && cur.level },
       { k: T.cheapest, v: cheap.length ? cheap.slice(0, 2).join(", ") : T.none, sub: null },
     ];
-    if (tl.priceMin === null) m.notes.push({ cls: "warn", text: T.no_price });
+    if (tl.priceMin === null) m.notes.push({ cls: "warn", text: T[noPriceKey(a)] });
     if (a.solar_plan_reason === "battery_unverified") m.notes.push({ cls: "warn", text: T.solar_battery_unknown });
     if (a.solar_plan_reason === "native_dhw_overlap") m.notes.push({ cls: "warn", text: T.solar_dhw_overlap });
     const house = a.house || null;
@@ -477,7 +482,7 @@
     return m;
   }
 
-  P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
+  P.model = { noPriceKey, DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
     savingsRows, currencyMatches, buildModel, clock, money, costView, measuredTariff, hasMeasuredPeriod, inputFreshness };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

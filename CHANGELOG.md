@@ -29,6 +29,10 @@ All notable changes to this project are documented here. The format is based on
 - The estimates on the Plan tab show electricity for heating and hot water, with the heat next to it. They showed heat only (#1555).
 - The plan shows the run that is going on now, not only finished runs (#1555).
 - The plan uses the solar correction learned from your own panels, as long as it beats the raw forecast (#1555).
+- Measured electricity cost counts days of a price sensor that records its price in your currency per kWh but gives no start and end with it. Such days stayed "not included: unknown currency". Days the recorder still holds are added afterwards, up to 14 days back (#1555).
+- The Plan tab no longer lists the times your hot-water program switches off as hot water (#1555).
+- The hot-water advice says that a reheat comes before the draw. It said after (#1555).
+- The Planner no longer asks for a tariff when your current price is known and only the hourly prices are missing (#1555).
 - Extra hot water and Smart Hot Water no longer say "still learning" once DCM has a week of hot-water use. A weekday with one or two observed days also uses similar days (Monday to Friday, or the weekend) and counts the larger draw. When one reheat cannot cover all expected use, the card gives the best time up to the tank setting and says so (#1548).
 
 - Observation days are no longer lost. The 14 days and the shadow score stay when you change a target, limit, mode or controller, or when measurements pause for more than a day. DCM now records them for every control function, also when it is off or has no connection yet. Existing counts are kept. Only a different heat pump or main sensor starts again (#1537).
