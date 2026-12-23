@@ -31,7 +31,7 @@ sources without adding them. Low quality alone cannot establish the cause.
 
 | Tab | Content |
 |---|---|
-| **Today** | Live run (mode, how long, since when, live score); today's cycles, starts, runtime, COP, quality, backup-heater time and defrosts; one line against your savings baseline (#639: the last judged day, *yesterday −10.2 % (1.5 kWh less)*, "yesterday" by Home Assistant's calendar, and the month's figure or its status); **today's alerts** (tap one for its details; 3 shown, *Show all* for the rest) |
+| **Today** | Live run (mode, how long, since when, live score); today's cycles, starts, runtime, COP, green share, quality, backup-heater time and defrosts; one line against your savings baseline (#639: the last judged day, *yesterday −10.2 % (1.5 kWh less)*, "yesterday" by Home Assistant's calendar, and the month's figure or its status); **today's alerts** (tap one for its details; 3 shown, *Show all* for the rest) |
 | **Overview** | Period quality, cycles (and per day), runtime, average run segment, backup-heater minutes, defrosts; runtime per mode; best and worst day; trends |
 | **Quality** | Quality per day with good / mid / low bands, the period average and an axis that fits the data; good / mid / low days |
 | **Cycles** | Cycles per day stacked per mode, with the average; total, per day, busiest day, average run segment |
@@ -170,9 +170,16 @@ A day covered only by a run that started earlier (one run of several days)
 shows that run's score as an open, dashed point. It is not counted again in
 the average or the day counts.
 
+When the scoring rule changes, DCM converts older days to the current rule
+while reading, so the line and the average cover the whole period. The stored
+scores do not change. Days that cannot be converted (their runs were already
+cleaned up) get their own piece of line and no shared average.
+
 ### Cycles
 
-Cycles per day per mode (heating, hot water, cooling). Many short cycles
+Cycles per day per mode (heating, hot water, cooling). A cycle counts on the
+day it starts. The light part of a bar, and the number after the plus, is a
+run that began the day before or is still going. Many short cycles
 cost efficiency and wear; the average run is in the tiles.
 
 ### Duration
@@ -218,6 +225,7 @@ day or an alert, Enter to open.
 | `sensor.daikin_cycle_ml_current_cycle` | Live run: mode, duration, start |
 | `sensor.daikin_cycle_ml_quality_today` | Quality today, live score |
 | `sensor.daikin_cycle_ml_cycles_today`, `…_compressor_starts_today`, `…_runtime_compressor_today`, `…_cop_combined_today`, `…_runtime_buh_today`, `…_defrost_count_today` | Today's tiles |
+| `sensor.daikin_cycle_ml_solar` | Today's green share (shown when DCM knows your solar meter) |
 | `sensor.daikin_cycle_ml_alerts_today` | Today's alerts |
 | `sensor.daikin_cycle_ml_cycle_state`, `…_last_cycle` | Integration language; first-cycle note |
 

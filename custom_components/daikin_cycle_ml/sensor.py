@@ -661,7 +661,9 @@ def _compute_quality_today(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> float | None:
     """Average of closed cycle scores + live score for open cycle (#316)."""
-    closed = [cy for cy in c.store.cycles_today(_now()) if cy.get("quality_score") is not None]
+    # #1574: a pulse around a mode change is no run (the day table skips it too)
+    closed = [cy for cy in c.store.cycles_today(_now())
+              if cy.get("quality_score") is not None and not _is_transient_int(cy.get("is_transient"))]
     versions = (cy.get("quality_version", LEGACY_QUALITY_VERSION) for cy in closed)
     if quality_version(versions) == MIXED_QUALITY_VERSION:
         return None

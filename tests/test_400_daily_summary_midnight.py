@@ -201,6 +201,7 @@ async def test_refresh_ignores_non_dict_events(bad):
     c = object.__new__(DaikinCycleMLCoordinator)
     c.db = MagicMock()
     c.db.async_daily_summary = AsyncMock(return_value=[])
+    c.db.async_quality_now = AsyncMock()
     c.db.async_runtime_events_by_day = AsyncMock(return_value=bad)
     await c._refresh_daily_summary_recent()
     assert c._daily_summary_recent["events_by_day"] == {}
@@ -215,6 +216,7 @@ async def test_refresh_survives_events_error():
     c = object.__new__(DaikinCycleMLCoordinator)
     c.db = MagicMock()
     c.db.async_daily_summary = AsyncMock(return_value=[])
+    c.db.async_quality_now = AsyncMock()
     c.db.async_runtime_events_by_day = AsyncMock(side_effect=RuntimeError)
     await c._refresh_daily_summary_recent()
     assert c._daily_summary_recent["events_by_day"] == {}

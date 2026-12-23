@@ -154,7 +154,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.8.2";
+  const CARD_VERSION = "1.9.0";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -182,6 +182,7 @@
     runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi", "heizstablaufzeit_heute"],
     defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute"],
     savings: ["savings", "besparing", "economies", "risparmio", "einsparung"],
+    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare", "solar"],
   };
   const REQUIRED_ROLES = ["daily_summary_recent"];
 
@@ -236,6 +237,8 @@
       sv_line: "Gegenüber deiner Referenz: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh weniger)", sv_more: "{p} % ({k} kWh mehr)", sv_month: "diesen Monat {p} %", sv_nodiff: "diesen Monat kein messbarer Unterschied", sv_collect: "diesen Monat noch in der Sammelphase",
       no_data: "Tageswerte erscheinen nach dem ersten vollständigen Tag.",
       not_found: "Keine Entitäten für Daikin Cycle ML gefunden. Ist die Integration eingerichtet?",
+      quality_now: "Ältere Tage sind auf die heutige Bewertungsregel umgerechnet, damit alle Tage vergleichbar sind.",
+      carry: "Läuft weiter", started: "gestartet", green: "Solaranteil heute", green_of: "{g} von {h} kWh", starts_unit: "Zähler der Wärmepumpe",
       quality_mixed: "Die Bewertungsregeln haben sich geändert. Werte nach unterschiedlichen Regeln werden nicht verglichen.",
       quality: "Qualität", avg_quality: "Ø Qualität", cycles: "Takte", runtime: "Laufzeit",
       avg_run: "Ø Laufabschnitt", longest: "Längster Laufabschnitt", best_day: "Bester Tag", worst_day: "Schlechtester Tag",
@@ -248,9 +251,9 @@
       duration_chart: "Laufzeit pro Tag", events_chart: "Ereignisse pro Tag",
       good: "Gut ≥ 70", mid: "Mittel 40–70", low: "Niedrig < 40", avg: "Durchschnitt",
       tap_day: "Tippe für Details auf einen Tag", close: "Schließen",
-      day_open: "Einschließlich des laufenden Takts", carried: "Takt vom Vortag",
+      day_open: "einschließlich weiterlaufender Takte", carried: "Takt vom Vortag",
       h_quality: "Die Qualität ist die mittlere Bewertung aller an diesem Tag begonnenen Takte (0–100). Jeder Takt zählt einmal. Lief den ganzen Tag nur ein früher begonnener Takt, erscheint dessen Wert als offener Punkt außerhalb des Durchschnitts.",
-      h_cycles: "Ein Takt ist ein ununterbrochener Verdichterlauf. Viele kurze Takte senken die Effizienz und erhöhen den Verschleiß.",
+      h_cycles: "Ein Takt ist ein ununterbrochener Verdichterlauf. Viele kurze Takte senken die Effizienz und erhöhen den Verschleiß. Ein Takt zählt am Tag, an dem er startet. Hell: ein Takt, der am Vortag begann oder jetzt noch läuft (Zahl nach dem Plus).",
       h_duration: "Tägliche Laufzeit nach Betriebsart. Läufe über Mitternacht zählen anteilig an beiden Tagen.",
       h_events: "Heizstablaufzeit und Abtauvorgänge pro Tag. Niedrige Werte sind günstig.",
       h_today: "Aktuelle Tageswerte. Die Zählung beginnt um Mitternacht neu.",
@@ -298,6 +301,8 @@
       sv_line: "Against your baseline: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh less)", sv_more: "{p} % ({k} kWh more)", sv_month: "this month {p} %", sv_nodiff: "this month no measurable difference", sv_collect: "this month still collecting",
       no_data: "No daily data yet. Numbers appear after the first full day.",
       not_found: "Daikin Cycle ML entities not found. Is the integration set up?",
+      quality_now: "Older days are converted to today's scoring rule, so every day can be compared.",
+      carry: "Runs on", started: "started", green: "Green share today", green_of: "{g} of {h} kWh", starts_unit: "heat pump's own counter",
       quality_mixed: "Scoring rules changed. Scores using different rules are not compared.",
       quality: "Quality", avg_quality: "Avg quality", cycles: "Cycles", runtime: "Runtime",
       avg_run: "Avg run segment", longest: "Longest run segment", best_day: "Best day", worst_day: "Worst day",
@@ -310,9 +315,9 @@
       duration_chart: "Runtime per day", events_chart: "Events per day",
       good: "Good ≥70", mid: "Mid 40–70", low: "Low <40", avg: "average",
       tap_day: "Tap a day for details", close: "Close",
-      day_open: "includes the run still going", carried: "run from an earlier day",
+      day_open: "includes runs that carry on", carried: "run from an earlier day",
       h_quality: "Quality = average score of the cycles that started that day (0–100). The average counts every cycle once. A day covered only by a run that started earlier shows that run's score as an open point, outside the average.",
-      h_cycles: "A cycle is one continuous compressor run. Many short cycles cost efficiency and wear.",
+      h_cycles: "A cycle is one continuous compressor run. Many short cycles cost efficiency and wear. A cycle counts on the day it starts. Light: a run that began the day before or is still going (the number after the plus).",
       h_duration: "Runtime per day split per mode. Runs crossing midnight count on both days.",
       h_events: "Backup-heater minutes and defrosts per day. Few is good.",
       h_today: "Live values of today. The day resets at midnight.",
@@ -360,6 +365,8 @@
       sv_line: "Tegen je basislijn: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh minder)", sv_more: "{p} % ({k} kWh meer)", sv_month: "deze maand {p} %", sv_nodiff: "deze maand geen meetbaar verschil", sv_collect: "deze maand nog in opbouw",
       no_data: "Nog geen dagdata. De cijfers verschijnen na de eerste volledige dag.",
       not_found: "Daikin Cycle ML-entiteiten niet gevonden. Is de integratie ingesteld?",
+      quality_now: "Oudere dagen zijn omgerekend naar de huidige scoreregel, zodat alle dagen te vergelijken zijn.",
+      carry: "Loopt door", started: "gestart", green: "Groen aandeel vandaag", green_of: "{g} van {h} kWh", starts_unit: "teller van de warmtepomp",
       quality_mixed: "De scoreregels zijn gewijzigd. Scores volgens verschillende regels worden niet vergeleken.",
       quality: "Kwaliteit", avg_quality: "Gem. kwaliteit", cycles: "Cycli", runtime: "Bedrijfstijd",
       avg_run: "Gem. runsegment", longest: "Langste runsegment", best_day: "Beste dag", worst_day: "Slechtste dag",
@@ -372,9 +379,9 @@
       duration_chart: "Bedrijfstijd per dag", events_chart: "Events per dag",
       good: "Goed ≥70", mid: "Matig 40–70", low: "Laag <40", avg: "gemiddelde",
       tap_day: "Tik op een dag voor details", close: "Sluiten",
-      day_open: "inclusief de lopende run", carried: "run van een eerdere dag",
+      day_open: "inclusief doorlopende runs", carried: "run van een eerdere dag",
       h_quality: "Kwaliteit = gemiddelde score van de cycli die die dag startten (0–100). Het gemiddelde telt elke cyclus één keer. Een dag met alleen een run die eerder startte toont de score van die run als open punt, buiten het gemiddelde.",
-      h_cycles: "Een cyclus is één ononderbroken compressorrun. Veel korte cycli kosten rendement en slijtage.",
+      h_cycles: "Een cyclus is één ononderbroken compressorrun. Veel korte cycli kosten rendement en slijtage. Een cyclus telt op de dag dat hij start. Licht: een run die de dag ervoor begon of nu nog loopt (het getal na de plus).",
       h_duration: "Bedrijfstijd per dag per modus. Runs over middernacht tellen op beide dagen.",
       h_events: "Minuten backup heater en ontdooiingen per dag. Weinig is goed.",
       h_today: "Live waarden van vandaag. De dag begint opnieuw om middernacht.",
@@ -422,6 +429,8 @@
       sv_line: "Par rapport à votre référence : {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh de moins)", sv_more: "{p} % ({k} kWh de plus)", sv_month: "ce mois-ci {p} %", sv_nodiff: "ce mois-ci aucun écart mesurable", sv_collect: "ce mois-ci encore en collecte",
       no_data: "Pas encore de données journalières. Elles apparaissent après la première journée complète.",
       not_found: "Entités Daikin Cycle ML introuvables. L'intégration est-elle configurée ?",
+      quality_now: "Les jours plus anciens sont convertis selon la règle de notation actuelle pour rester comparables.",
+      carry: "Se poursuit", started: "démarrés", green: "Part verte du jour", green_of: "{g} sur {h} kWh", starts_unit: "compteur de la pompe à chaleur",
       quality_mixed: "Les règles de notation ont changé. Les scores calculés selon des règles différentes ne sont pas comparés.",
       quality: "Qualité", avg_quality: "Qualité moy.", cycles: "Cycles", runtime: "Marche",
       avg_run: "Segment moyen", longest: "Plus long segment", best_day: "Meilleur jour", worst_day: "Pire jour",
@@ -434,9 +443,9 @@
       duration_chart: "Marche par jour", events_chart: "Événements par jour",
       good: "Bon ≥70", mid: "Moyen 40–70", low: "Faible <40", avg: "moyenne",
       tap_day: "Toucher un jour pour le détail", close: "Fermer",
-      day_open: "cycle en cours compris", carried: "cycle d'un jour précédent",
+      day_open: "cycles qui se poursuivent compris", carried: "cycle d'un jour précédent",
       h_quality: "Qualité = score moyen des cycles démarrés ce jour-là (0–100). La moyenne compte chaque cycle une fois. Un jour couvert seulement par un cycle démarré plus tôt montre le score de ce cycle en point ouvert, hors moyenne.",
-      h_cycles: "Un cycle est une marche continue du compresseur. Beaucoup de cycles courts coûtent rendement et usure.",
+      h_cycles: "Un cycle est une marche continue du compresseur. Beaucoup de cycles courts coûtent rendement et usure. Un cycle compte le jour où il démarre. En clair : un cycle commencé la veille ou encore en cours (le nombre après le plus).",
       h_duration: "Marche par jour et par mode. Un cycle à cheval sur minuit compte sur les deux jours.",
       h_events: "Minutes d'appoint et dégivrages par jour. Peu, c'est bien.",
       h_today: "Valeurs du jour en direct. La journée repart à minuit.",
@@ -484,6 +493,8 @@
       sv_line: "Rispetto al riferimento: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh in meno)", sv_more: "{p} % ({k} kWh in più)", sv_month: "questo mese {p} %", sv_nodiff: "questo mese nessuna differenza misurabile", sv_collect: "questo mese ancora in raccolta",
       no_data: "Ancora nessun dato giornaliero. I valori compaiono dopo la prima giornata completa.",
       not_found: "Entità di Daikin Cycle ML non trovate. L'integrazione è configurata?",
+      quality_now: "I giorni più vecchi sono convertiti alla regola di valutazione attuale, così tutti i giorni sono confrontabili.",
+      carry: "Prosegue", started: "avviati", green: "Quota verde oggi", green_of: "{g} di {h} kWh", starts_unit: "contatore della pompa di calore",
       quality_mixed: "Le regole di valutazione sono cambiate. I punteggi calcolati con regole diverse non vengono confrontati.",
       quality: "Qualità", avg_quality: "Qualità media", cycles: "Cicli", runtime: "Funzionamento",
       avg_run: "Segmento medio", longest: "Segmento più lungo", best_day: "Giorno migliore", worst_day: "Giorno peggiore",
@@ -496,9 +507,9 @@
       duration_chart: "Funzionamento per giorno", events_chart: "Eventi per giorno",
       good: "Buono ≥70", mid: "Medio 40–70", low: "Scarso <40", avg: "media",
       tap_day: "Tocca un giorno per i dettagli", close: "Chiudi",
-      day_open: "compreso il ciclo in corso", carried: "ciclo di un giorno precedente",
+      day_open: "compresi i cicli che proseguono", carried: "ciclo di un giorno precedente",
       h_quality: "Qualità = punteggio medio dei cicli avviati quel giorno (0–100). La media conta ogni ciclo una volta. Un giorno coperto solo da un ciclo iniziato prima mostra il punteggio di quel ciclo come punto vuoto, fuori dalla media.",
-      h_cycles: "Un ciclo è un funzionamento continuo del compressore. Molti cicli brevi costano efficienza e usura.",
+      h_cycles: "Un ciclo è un funzionamento continuo del compressore. Molti cicli brevi costano efficienza e usura. Un ciclo conta nel giorno in cui parte. Chiaro: un ciclo iniziato il giorno prima o ancora in corso (il numero dopo il più).",
       h_duration: "Funzionamento per giorno e per modalità. I cicli a cavallo della mezzanotte contano su entrambi i giorni.",
       h_events: "Minuti di resistenza ausiliaria e sbrinamenti per giorno. Pochi è bene.",
       h_today: "Valori di oggi in tempo reale. La giornata riparte a mezzanotte.",
@@ -585,7 +596,7 @@
     const by = new Map();
     const dayRow = (day, eventsOnly) => ({
       day, eventsOnly, cycles: 0, runs: 0, dur_min: 0, dur_max: 0,
-      q_sum: 0, q_w: 0, quality: null, q_run: null, q_versions: new Set(), run_versions: new Set(), buh: 0,
+      q_sum: 0, q_w: 0, quality: null, q_run: null, q_versions: new Set(), run_versions: new Set(), converted: false, buh: 0,
       buh_min: null, defrost_events: null,
       modes: { heating: null, dhw: null, cooling: null },
     });
@@ -599,17 +610,20 @@
       d.cycles += cyc; d.runs += runs; d.dur_min += dur;
       d.dur_max = Math.max(d.dur_max, num(r.dur_max) || 0);
       d.buh += num(r.buh) || 0;
-      const q = num(r.quality_avg);
+      /* #1574: the day under the current scoring rule, when DCM could convert it */
+      const qNow = num(r.quality_now), q = qNow ?? num(r.quality_avg);
       if (q !== null) {
         const w = Math.max(1, cyc);
         d.q_sum += q * w; d.q_w += w;
-        d.q_versions.add(num(r.quality_version) ?? 2);
+        d.q_versions.add(qNow !== null ? 3 : num(r.quality_version) ?? 2);
+        d.converted ||= qNow !== null;
       }
       /* #648: a day only a run from an earlier day covered: that run's score */
-      const qr = num(r.quality_run);
+      const qrNow = num(r.quality_run_now), qr = qrNow ?? num(r.quality_run);
       if (qr !== null) {
         if (d.q_run === null || qr < d.q_run) d.q_run = qr;
-        d.run_versions.add(num(r.quality_run_version) ?? 2);
+        d.run_versions.add(qrNow !== null ? 3 : num(r.quality_run_version) ?? 2);
+        d.converted ||= qrNow !== null;
       }
       const m = MODES.includes(r.mode) ? r.mode : null;
       if (m) d.modes[m] = { cycles: cyc, runs, dur_min: dur, quality: q, dur_max: num(r.dur_max) || 0 };
@@ -643,6 +657,7 @@
       buh_min: 0, buh_days: 0, defrosts: 0, longest: 0, buh_known: false, defrost_known: false, defrost_complete: days.length > 0,
       mode_min: { heating: 0, dhw: 0, cooling: 0 }, mode_cycles: { heating: 0, dhw: 0, cooling: 0 },
       good: 0, mid: 0, low: 0, best: null, worst: null, quality_mixed: false,
+      converted: days.some((d) => d.converted),
     };
     for (const d of days) {
       s.cycles += d.cycles; s.runs += d.runs; s.minutes += d.dur_min;
@@ -808,11 +823,11 @@
         const v = se.get(d) || 0;
         if (v <= 0) continue;
         const y0 = fr.y(acc), y1 = fr.y(acc + v);
-        bars += `<rect x="${x}" y="${y1}" width="${bw}" height="${Math.max(0.5, y0 - y1)}" rx="2" fill="${se.color}"/>`;
+        bars += `<rect x="${x}" y="${y1}" width="${bw}" height="${Math.max(0.5, y0 - y1)}" rx="2" fill="${se.color}"${se.light ? ' opacity="0.35"' : ""}/>`;
         acc += v;
       }
       if (opts.label && totals[i] > 0 && days.length <= 15) {
-        bars += `<text x="${x + bw / 2}" y="${fr.y(totals[i]) - 3}" class="val" text-anchor="middle">${esc(opts.label(totals[i]))}</text>`;
+        bars += `<text x="${x + bw / 2}" y="${fr.y(totals[i]) - 3}" class="val" text-anchor="middle">${esc(opts.label(totals[i], d))}</text>`;
       }
       bars += `<rect x="${fr.left + ax.slot * i}" y="${fr.top}" width="${ax.slot}" height="${fr.bottom - fr.top}" class="hit${sel === d.day ? " on" : ""}" data-day="${esc(d.day)}"/>`;
     });
@@ -840,7 +855,15 @@
       if (q !== null) pts.push({ d, q, run: d.quality === null, x: fr.left + ax.slot * (i + 0.5), y: fr.y(q) });
     });
     if (avg !== null) s += `<line x1="${fr.left}" x2="${fr.right}" y1="${fr.y(avg)}" y2="${fr.y(avg)}" class="avgline"/>`;
-    if (!mixed && pts.length > 1) s += `<polyline points="${pts.map((p) => p.x + "," + p.y).join(" ")}" class="qline"/>`;
+    /* #1574: a line for every stretch scored under one rule */
+    const parts = [];
+    for (const p of pts) {
+      const part = parts[parts.length - 1], v = p.d.quality_version;
+      if (part && (!mixed || (v !== 0 && v === part[part.length - 1].d.quality_version))) part.push(p); else parts.push([p]);
+    }
+    for (const part of parts) {
+      if (part.length > 1) s += `<polyline points="${part.map((p) => p.x + "," + p.y).join(" ")}" class="qline"/>`;
+    }
     pts.forEach((p, i) => {
       const last = i === pts.length - 1;
       s += p.run
@@ -989,8 +1012,11 @@
         duration_min: num(curA.duration_min), started_at: num(curA.started_at),
         live_score: num(at("quality_today").live_score),
         quality: num(st("quality_today") && st("quality_today").state),
-        cycles: num(st("cycles_today") && st("cycles_today").state),
+        /* #1574: without the pulses of a mode change, like the day table */
+        cycles: cyclesToday(st("cycles_today")),
         starts: num(st("compressor_starts_today") && st("compressor_starts_today").state),
+        starts_unit: at("compressor_starts_today").source === "native",
+        green: greenToday(at("solar"), stamp, timeZone),
         runtime_s: durationSeconds(st("runtime_compressor_today")),
         cop: num(st("cop_combined_today") && st("cop_combined_today").state),
         buh_s: durationSeconds(st("runtime_buh_today")),
@@ -1012,6 +1038,19 @@
     if (!last && !(month && month.days)) return null;
     return { day: last ? last.day : null, pct: last ? num(last.saved_pct) : null, kwh: last ? num(last.saved_kwh) : null,
       month: month && month.shown ? num(month.saved_pct) : null, status: month ? month.status : null };
+  }
+
+  function cyclesToday(entity) {
+    const all = num(entity?.state), real = num(entity?.attributes?.non_transient_cycles_today);
+    return all === null || real === null ? all : Math.min(all, real);
+  }
+
+  /* #1574: how much of today's heat pump electricity was solar, straight or from the home battery */
+  function greenToday(a, now, timeZone) {
+    const ts = num(a.ts), d = a.today;
+    if (ts === null || !d || localDay(ts * 1000, timeZone) !== localDay(now, timeZone)) return null;
+    const kwh = nonnegative(d.green_kwh), hp = nonnegative(d.hp_kwh);
+    return kwh === null || hp === null ? null : { pct: nonnegative(d.green_pct), kwh, hp };
   }
 
   /* title line of an alert message ("🧠 Daikin Cycle ML — ML anomaly detected") */
@@ -1119,7 +1158,7 @@
       const md = d.modes[m];
       if (!md || (md.cycles === 0 && md.dur_min === 0)) continue;
       modes += `<div class="mrow"><span>${MODE_ICON[m]} ${esc(t[m])}</span>`
-        + `<span>${esc(f.n0(md.cycles))} × · ${esc(f.dur(md.dur_min))}</span>`
+        + `<span>${esc(f.n0(md.cycles))}${carriedRuns(md) ? "+" + esc(f.n0(carriedRuns(md))) : ""} × · ${esc(f.dur(md.dur_min))}</span>`
         + `<span style="color:${qColor(md.quality)}">${esc(md.quality === null ? "—" : f.n0(md.quality))}</span></div>`;
     }
     const open = d.runs > d.cycles;
@@ -1271,9 +1310,11 @@
     }
     s += `<div class="tiles">`
       + tile(t.cycles_today, f.n0(td.cycles))
-      + (td.hybrid ? "" : tile(t.starts_today, f.n0(td.starts))
+      + (td.hybrid ? "" : tile(t.starts_today, f.n0(td.starts), null, td.starts_unit && td.starts !== td.cycles ? t.starts_unit : "")
         + tile(t.runtime_today, td.runtime_s === null ? "—" : f.dur(td.runtime_s / 60)))
       + tile(t.cop_today, td.cop === null ? "—" : f.n1(td.cop))
+      + (td.green ? tile(t.green, td.green.pct === null ? "—" : f.n0(td.green.pct) + " %", null,
+        t.green_of.replace("{g}", f.n1(td.green.kwh)).replace("{h}", f.n1(td.green.hp))) : "")
       + tile(t.quality_today, td.quality === null ? "—" : f.n0(td.quality), qColor(td.quality))
       + tile(t.buh_today, td.buh_s === null ? "—" : f.dur(td.buh_s / 60), td.buh_s ? C.buh : null)
       + renderDefrostTile(td.defrosts, t, f)
@@ -1335,7 +1376,7 @@
 
   function renderQuality(days, ps, t, f, ui) {
     return `<div class="sect">${esc(t.quality_chart)} <span class="muted">· ${esc(t.avg)} ${esc(ps.quality === null ? "—" : f.n0(ps.quality))}</span></div>`
-      + (ps.quality_mixed ? `<div class="muted">${esc(t.quality_mixed)}</div>` : "")
+      + (ps.quality_mixed ? `<div class="muted">${esc(t.quality_mixed)}</div>` : ps.converted ? `<div class="muted">${esc(t.quality_now)}</div>` : "")
       + qualityChart(days, ps.quality, f, ui.day, ps.quality_mixed)
       + legend([{ c: C.good, l: t.good }, { c: C.mid, l: t.mid }, { c: C.low, l: t.low }, { c: C.avg, l: t.avg }]
         .concat(days.some((d) => d.q_run !== null) ? [{ c: "transparent", l: "◌ " + t.carried }] : []))
@@ -1345,14 +1386,21 @@
       + `</div>`;
   }
 
+  /* runs on the day that did not start and end counting there: from the day before, or still going */
+  const carriedRuns = (md) => (md ? Math.max(0, md.runs - md.cycles) : 0);
+
   function renderCycles(days, ps, t, f, ui) {
+    const carried = (d) => MODES.reduce((a, k) => a + carriedRuns(d.modes[k]), 0);
     const maxDay = days.reduce((a, d) => Math.max(a, d.cycles), 0);
-    const present = MODES.filter((k) => ps.mode_cycles[k] > 0);
+    const present = MODES.filter((k) => days.some((d) => d.modes[k] && d.modes[k].runs > 0));
     return `<div class="sect">${esc(t.cycles_chart)}</div>`
-      + barChart(days, MODES.map((k) => ({ key: k, color: C[k], get: (d) => (d.modes[k] ? d.modes[k].cycles : 0) })),
-        { tick: (v) => f.n0(v), label: (v) => f.n0(v), avg: ps.cycles_per_day }, f, ui.day)
-      + legend(present.map((k) => ({ c: C[k], l: t[k] })).concat([{ c: C.avg, l: t.avg }]))
-      + `<div class="tiles">` + tile(t.total, f.n0(ps.cycles)) + tile(t.avg_day, f.n1(ps.cycles_per_day))
+      + barChart(days, MODES.flatMap((k) => [
+        { key: k, color: C[k], get: (d) => (d.modes[k] ? d.modes[k].cycles : 0) },
+        { key: k + "_on", color: C[k], light: true, get: (d) => carriedRuns(d.modes[k]) }]),
+        { tick: (v) => f.n0(v), label: (v, d) => f.n0(d.cycles) + (carried(d) ? "+" + f.n0(carried(d)) : ""), avg: ps.cycles_per_day }, f, ui.day)
+      + legend(present.map((k) => ({ c: C[k], l: t[k] })).concat(
+        days.some(carried) ? [{ c: C.heating + "59", l: t.carry }] : [], [{ c: C.avg, l: t.avg }]))
+      + `<div class="tiles">` + tile(t.total, f.n0(ps.cycles), null, t.started) + tile(t.avg_day, f.n1(ps.cycles_per_day))
       + tile(t.max_day, f.n0(maxDay)) + tile(t.avg_run, f.dur(ps.avg_run)) + `</div>`;
   }
 
@@ -1482,7 +1530,8 @@
     .chart .tick, .chart .xs { font-size: 8px; fill: var(--secondary-text-color); }
     .chart .xl { font-size: 9px; font-weight: 700; fill: var(--primary-text-color); }
     .chart .xl.sel { fill: var(--dcm-accent, #0097E0); }
-    .chart .val { font-size: 8.5px; font-weight: 800; fill: var(--primary-text-color); }
+    .chart .val { font-size: 8.5px; font-weight: 800; fill: var(--primary-text-color);
+      paint-order: stroke; stroke: var(--card-background-color, #fff); stroke-width: 3px; stroke-linejoin: round; }
     .chart .avgline { stroke: ${C.avg}; stroke-width: 1.5; stroke-dasharray: 4 3; }
     .chart .qline { fill: none; stroke: var(--dcm-accent, #0097E0); stroke-width: 2.5; stroke-linejoin: round; }
     .chart .hit { fill: transparent; cursor: pointer; }

@@ -903,6 +903,8 @@ def _compute_daily_summary_recent(
             # #648: the score of the run that covered a day no cycle started
             "quality_run": r.get("quality_run") if not cycles else None,
             "quality_run_version": r.get("quality_run_version"),
+            # #1574: the same day under the current scoring rule
+            **{k: r[k] for k in ("quality_now", "quality_run_now") if r.get(k) is not None},
             "buh": int(r.get("buh_count") or 0),
             "defrost": int(r.get("defrost_count") or 0),
         })
@@ -3746,6 +3748,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         except Exception:
             _LOGGER.exception("daily_summary recent refresh failed")
             return
+        try:
+            await self.db.async_quality_now(rows, getattr(self, "options", None) or {})  # #1574
+        except (sqlite3.Error, RuntimeError):
+            _LOGGER.warning("day scores under the current rule unavailable", exc_info=True)
         events: dict[str, dict[str, Any]] = {}
         try:
             ev = await self.db.async_runtime_events_by_day(preserve_unknown_defrost=True)
