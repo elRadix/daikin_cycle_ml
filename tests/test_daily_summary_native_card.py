@@ -199,7 +199,7 @@ def test_device_filter_and_not_found(out):
         ("en", ["Today", "Overview", "Running", "Heating", "Today's alerts", "Show all (8)"]),
         ("nl", ["Vandaag", "Overzicht", "In bedrijf", "Verwarming", "Meldingen vandaag", "Alles tonen (8)"]),
         ("fr", ["Aujourd'hui", "Synthèse", "En marche", "Chauffage", "Alertes du jour", "Tout afficher (8)"]),
-        ("de", ["Heute", "Übersicht", "In Betrieb", "Heizen", "Warnungen heute", "Alle anzeigen (8)", "ML-Anomalie erkannt"]),
+        ("de", ["Heute", "Übersicht", "In Betrieb", "Heizen", "Warnungen heute", "Alle anzeigen (8)", "Ungewöhnliches Verhalten"]),
         ("it", ["Oggi", "Panoramica", "In funzione", "Riscaldamento", "Avvisi di oggi", "Mostra tutto (8)"]),
     ],
 )

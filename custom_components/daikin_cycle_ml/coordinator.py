@@ -6,6 +6,7 @@ from .model_metadata import effective_supply_phases
 import asyncio
 import contextlib
 import functools
+import json
 import logging
 import math
 import sqlite3
@@ -274,6 +275,19 @@ def _clip_message(msg: str, limit: int = _ALERT_MESSAGE_MAX) -> str:
     cut = msg[:limit]
     end = max(cut.rfind("\n"), cut.rfind(" "))
     return (cut[:end] if end > limit // 2 else cut).rstrip() + "\u2026"
+
+
+def _alert_texts(raw: Any) -> dict[str, str]:
+    """The stored texts of an alert per language; empty for older alerts (#1579)."""
+    try:
+        data = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): _clip_message(v) for k, v in data.items() if isinstance(v, str)}
+
+
 _KMEANS_BACKFILL_DELAY_S = 300
 
 
@@ -1828,6 +1842,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "severity": sev,
                     "message": _clip_message(r.get("message") or ""),
                     "count": int(r.get("aggregated_count") or 1),
+                    "texts": _alert_texts(r.get("texts")),
                 })
             self._alerts_today_cache = {
                 "since": time.strftime(
@@ -8339,7 +8354,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             try:
                 await db.async_insert_alert(
                     alert_type=alert.alert_type, severity=alert.severity,
-                    message=alert.message, ts=now,
+                    message=alert.message, ts=now, texts=alert.texts,
                 )
             except Exception:
                 _LOGGER.debug("alert DB persist failed: %s", alert.alert_type, exc_info=True)

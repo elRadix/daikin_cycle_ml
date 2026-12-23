@@ -11,6 +11,12 @@ All notable changes to this project are documented here. The format is based on
   against ESPAltherma beta 8370a46. Definitions and entity names are
   unchanged; only the pinned commit moved (#1465).
 
+### Fixed
+
+- Daily summary card: today's alerts were shown in the notification language. The
+  title and the details now follow the language of the card. Details of alerts
+  from before this update stay as they were written (#1579).
+
 ## [1.42.1] - 2026-12-20
 
 ### Changed

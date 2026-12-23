@@ -48,7 +48,7 @@ Entity ids are shown for an English install
 | `quality_today` | score | Mean quality of today's cycles |
 | `compressor_starts_today` | | Compressor starts today (the unit's own count when it has one). `computed_count` / `per_mode`: runs that started today, the open run included; a heating ↔ hot-water split or a pump pulse is not a start |
 | `learned_thresholds` | min | The short-run threshold in use (learned, never below half the configured value); attributes `short_run_learned_min`, `good_off_min`, `target_cycles_per_day` |
-| `alerts_today` | | Alerts sent today; attributes per alert type with times |
+| `alerts_today` | | Alerts sent today; attributes per alert type with times, and per alert the text in every language (`texts`, #1579) |
 | `daily_summary_recent` | | Days with data; attributes `days` (per day and mode), `totals_by_mode`, `events_by_day` (backup heater minutes, defrosts) |
 | `source_health` | s | Seconds since the source last updated |
 
