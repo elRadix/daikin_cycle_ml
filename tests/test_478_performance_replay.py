@@ -47,8 +47,8 @@ def test_reported_case_has_reserve_not_a_limit(out):
     assert r["limits"]["fSeen"] is True and r["limits"]["fTop"] is None       # 44 rps: highest seen
     assert r["loads"]["electrical"] == pytest.approx(1.03 / 2.28 * 100, abs=1e-6)
     text = _text(r["html"])
-    assert "AT ITS LIMIT" not in text and "backup heater" not in text.lower()
-    assert "Maximum = highest speed seen so far" in text and "COP vs rating point" in text
+    assert "AT ITS LIMIT" not in text and "backup heater is on" not in text.lower() and "Backup heater Off" in " ".join(text.split())
+    assert "Maximum = highest speed at least 3 runs reached" in text and "COP vs rating point" in text
     assert "kW more heat available from the heat pump" in text
 
 
@@ -59,9 +59,9 @@ def test_backup_heater_on_is_shown_from_its_signal(out):
 
 
 @pytest.mark.parametrize(("lang", "words"), [
-    ("en", ["RESERVE", "highest speed seen so far"]),
-    ("nl", ["RESERVE", "hoogste toerental tot nu toe"]),
-    ("fr", ["RÉSERVE", "vitesse la plus haute vue jusqu"]),
+    ("en", ["RESERVE", "highest speed at least 3 runs reached"]),
+    ("nl", ["RESERVE", "hoogste toerental dat minstens 3 runs haalden"]),
+    ("fr", ["RÉSERVE", "vitesse la plus haute atteinte par au moins 3 cycles"]),
 ])
 def test_texts_in_every_language(out, lang, words):
     text = _text(out["cases"][lang]["html"])

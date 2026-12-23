@@ -52,7 +52,7 @@ for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang } };
   const m = M.buildModel(hass, c.config || {}, c.now ? Date.parse(c.now) / 1000 : undefined);
   out.cases[name] = { lang: m.lang, ok: m.ok, lvl: m.lvl, key: m.key, loads: m.loads, limits: m.limits, copPct: m.copPct,
-    headroom: m.headroom, staticLoad: m.staticLoad, primary: m.primary, atLimit: m.atLimit,
+    headroom: m.headroom, cold: m.cold, primary: m.primary, atLimit: m.atLimit,
     html: P.render.render(m, c.config || {}, Object.assign({ prof: true, msg: '', msgErr: false }, c.ui || {})) };
 }
 const pts = [{ t_out: 7, t_lwc: 35, hmax: 12 }, { t_out: -7, t_lwc: 35, hmax: 10 }, { t_out: 7, t_lwc: 55, hmax: 11, src: { hmax: 'manual' } }, { t_out: -7, t_lwc: 55, hmax: 9 }];
@@ -234,14 +234,14 @@ def test_loads_against_the_profile_limits(out):
     cop35 = 4.08 + (4.92 - 4.08) * (5.2 - 2) / 5
     cop = cop35 * _carnot(33, 5.2) / _carnot(35, 5.2)
     assert r["limits"]["copSpec"] == pytest.approx(cop, abs=1e-6)
-    assert r["loads"]["electrical"] == pytest.approx(0.95 / 2.28 * 100, abs=1e-6)   # Daikin max power input
-    assert r["limits"]["elEst"] is False and r["limits"]["fSeen"] is False and r["atLimit"] is False
+    # #1568: maximum heat / COP here (2.289 kW) is above Daikin's input at A7/W35 (2.28)
+    assert r["loads"]["electrical"] == pytest.approx(0.95 / (th_max / cop) * 100, abs=1e-6)
+    assert r["limits"]["elEst"] is True and r["limits"]["fSeen"] is False and r["atLimit"] is False
     # manual 15-95 beats learned 18-90; Tweakers: the dial runs from 0 rps to
     # the maximum (was (32 - 15) / 80, which read 0 % below the minimum)
     assert r["loads"]["compressor"] == pytest.approx(32 / 95 * 100)
     assert r["copPct"] == pytest.approx(5.2874 / cop * 100, abs=1e-6)
     assert r["headroom"] == pytest.approx(th_max - 5.02, abs=1e-6)
-    assert r["staticLoad"] == pytest.approx(5.02 / 12 * 100)
     assert (r["lvl"], r["key"]) == ("good", "ok_efficient")
 
 
@@ -671,7 +671,7 @@ def test_heating_curve_verdict_requires_confirmed_space_heating():
         heating = results["cases"][f"{lang}_heating"]
         assert result["atLimit"] is (mode == "heating"), name
         assert result["loads"] == heating["loads"], name
-        key = {"heating": "at_limit", "defrost": "defrost"}.get(mode, "heating_only")
+        key = {"heating": "at_limit", "defrost": "defrost", "dhw": "dhw", "dhw_override": "dhw"}.get(mode, "heating_only")
         assert result["key"] == key, name
         assert results["i18n"][lang][f"v_{key}"] in html.unescape(_text(result["html"])), name
         if mode == "defrost":

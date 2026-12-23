@@ -149,7 +149,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.10.0";
+  const CARD_VERSION = "1.11.0";
   const TAG = "daikin-performance-card";
   const EDITOR_TAG = "daikin-performance-card-editor";
   const PARTS = ["model", "render"];
@@ -187,7 +187,7 @@
     .boost, .cond { background: #151c24; border: 1px solid #26313c; border-radius: 12px; padding: 8px 10px; min-width: 0; }
     .boost .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
     .k { font-size: .68em; letter-spacing: .08em; text-transform: uppercase; color: #8392a1; font-weight: 700; }
-    .boost .n { font-weight: 800; font-variant-numeric: tabular-nums; }
+    .boost .n { white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
     .bar { position: relative; height: 10px; border-radius: 6px; background: #0a0e12; margin-top: 6px; overflow: hidden; }
     .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: linear-gradient(90deg, #1e6fa3, #4fc3f7); }
     .bar b { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: #e8eef4; }
@@ -213,7 +213,7 @@
       background: var(--card-background-color); color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
     input.empty { border-style: dashed; border-color: #E53935; }
     .pmeta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: .76em; }
-    .srcchip { border-radius: 999px; padding: 1px 8px; font-weight: 700; font-size: .78em; white-space: nowrap; }
+    .srcchip { display: inline-block; margin: 1px 0; border-radius: 999px; padding: 1px 8px; font-weight: 700; font-size: .78em; white-space: nowrap; }
     .srcchip.datasheet { background: rgba(0,151,224,.18); } .srcchip.learned { background: rgba(67,160,71,.22); }
     .srcchip.manual { background: rgba(251,140,0,.28); } .srcchip.estimate { background: rgba(142,142,147,.24); } .srcchip.missing { background: rgba(229,57,53,.2); }
     .lnk { border: 0; background: none; color: var(--dcm-accent, #0097E0); font: inherit; cursor: pointer; padding: 0; font-size: .95em; }
@@ -226,6 +226,7 @@
     @container (max-width: 420px) { th, td { padding: 4px 3px; } td input { width: 4.4em; } table { font-size: .82em; } }
     .btn { font: inherit; font-weight: 700; font-size: .86em; padding: 5px 10px; border-radius: 8px; border: 0; background: var(--dcm-accent, #0097E0); color: #fff; cursor: pointer; white-space: nowrap; }
     .pmsg { font-size: .84em; color: #43A047; } .pmsg.err { color: #E53935; }
+    td input::placeholder { color: var(--secondary-text-color); opacity: 1; font-style: italic; }
     @container (max-width: 520px) {
       .dials { grid-template-columns: 1fr 1fr; }
       .dial.main { grid-column: 1 / -1; order: -1; max-width: 300px; margin: 0 auto; width: 100%; }
