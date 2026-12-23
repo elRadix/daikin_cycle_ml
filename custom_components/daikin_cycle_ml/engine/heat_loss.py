@@ -101,8 +101,14 @@ def day_point(day: Mapping[str, Any], cap_kwh_k: float | None = None) -> tuple[d
         heat_s = max(heat_s, min(1.0, (_num(day.get("heat_sh_s")) or 0.0) / run_s) * day_s)
     if t_in is None or t_out is None:
         return None, "no_temperature"
+    if heat is None and (_num(day.get("heat_off_s")) or 0.0) >= MIN_HEAT_COVERAGE * day_s:
+        return None, "no_heat"  # #1513: fully measured, the heating was off all day
     if heat is None or heat_s < MIN_HEAT_COVERAGE * day_s:
         return None, "low_coverage"
+    if heat <= 0:
+        # #1513: without heat only the room's cooling down is left, which says
+        # what the house stores and not what it loses
+        return None, "no_heat"
     drift = _num(day.get("indoor_drift"))
     cap = cap_kwh_k if cap_kwh_k is not None and cap_kwh_k > 0 else None
     if drift is not None and abs(drift) > (MAX_ROOM_DRIFT_STORED_K if cap else MAX_ROOM_DRIFT_K):

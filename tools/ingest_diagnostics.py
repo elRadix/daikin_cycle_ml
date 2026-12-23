@@ -262,6 +262,9 @@ def ingest(text: str, *, origin: str, note: str = "", out_dir: Path = OUT_DIR) -
     raw = load_lenient(text)
     entry_id = str(((raw.get("data") or {}).get("entry") or {}).get("entry_id") or "")
     anon = Anonymiser(entry_id)
+    if not entry_id:
+        # the reporter took the ids out themselves: the content names the file
+        anon.anon = hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:10]
     doc = anon.walk(trim(raw))
     doc["anon_id"] = anon.anon
     stamp = re.sub(r"[^0-9]", "", str(doc.get("generated_at") or ""))[:12] or "undated"
