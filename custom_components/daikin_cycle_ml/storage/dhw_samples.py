@@ -178,7 +178,20 @@ async def restore_history(conn: Any, rows: Iterable[Sample]) -> int:
 
 
 async def prune(conn: Any, before: float) -> int:
-    cur = await conn.execute("DELETE FROM dhw_tank_samples WHERE ts < ?", (int(before),))
+    async with conn.execute("SELECT 1 FROM dhw_tank_samples WHERE ts < ? LIMIT 1", (int(before),)) as cur:
+        if await cur.fetchone() is None:
+            return 0
+    outer = conn.in_transaction
+    try:
+        cur = await conn.execute("DELETE FROM dhw_tank_samples WHERE ts < ?", (int(before),))
+    except sqlite3.OperationalError as err:
+        if not _busy(err):
+            raise
+        # #1572: the refused DELETE leaves its transaction open on an old
+        # snapshot, and every later save on this connection would fail.
+        if not outer:
+            await conn.rollback()
+        return 0            # the next round prunes
     n = cur.rowcount or 0
     await cur.close()
     await conn.commit()

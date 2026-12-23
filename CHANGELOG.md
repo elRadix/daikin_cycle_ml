@@ -47,6 +47,8 @@ All notable changes to this project are documented here. The format is based on
 - Hot water: when the heat pump works out the tank temperature from the outdoor temperature, it ignores a fixed target from the P1/P2 bridge. DCM now recognises this, uses the next controller and explains it (#1561).
 - Hot water, Solar boost and Cheap hours no longer say that the device changed when a controller was only never connected. They now say where to connect it (#1561).
 - A backup-heater meter that reads below zero counts as off, whatever the value, while the heat pump reports the heater off. Without that report only a small offset does (up to 10 W). The COP of a hot-water run now covers the whole run. A run that was only partly measured is corrected once when its heat and electricity are known for certain; every other run keeps its value (#1570).
+- Database: when the hourly clean-up of old hot-water readings met a busy moment, later saves could fail
+  with "database is locked". It now lets go and tries again the next hour (#1572).
 - Heating curve advice: it no longer contradicts your own days. The calculation expected more heat only from
   warmer water, but fan coils and rooms with valves deliver twice the heat at almost the same water. It then
   asked for water that was too warm in frost and too cool in mild weather. When your measured days show that,

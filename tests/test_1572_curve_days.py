@@ -3,17 +3,20 @@ beside any data source, and the graph laid out like the controller."""
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
+import aiosqlite
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import unit_curve as uc
 from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.engine import curve_2pt as c2
+from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from tests.test_660_curve_card_notify import CURVE_BROWSER, FIELDS, _Db, _refresh, _setup
@@ -47,6 +50,16 @@ def test_colder_than_measured_adds_the_extra_heat_only() -> None:
     assert t["-10"] < 35                                        # far below the law's 39
     # without a house fit the days' own heat gives the same picture
     assert abs(_advise(house=None)["low_lwt_c"] - r["low_lwt_c"]) <= 1
+
+
+def test_cold_days_are_predicted_from_the_mild_ones() -> None:
+    """Hide every day below 2 °C and predict it: right on average, 1.5 K off at worst."""
+    ua, cold = FX["house"]["ua_w_k"] / 1000, [p for p in FX["days"] if p["t_out"] < 2]
+    r = c2.advise([p for p in FX["days"] if p["t_out"] >= 2], house=FX["house"],
+                  target_c=FX["target_c"], heating_system="fan_coils", lwt_range=tuple(FX["limits"]))
+    pairs = [(c2._q(p, FX["house"]), p["lwt"] - p["dt"] / 2 - p["t_in"], p) for p in cold]
+    err = [r["table"][str(round(t))] - need for t, need in c2._held(pairs, ua, FX["target_c"])]
+    assert len(err) == 7 and abs(sum(err) / 7) < 0.2 and max(map(abs, err)) < 1.5
 
 
 def test_the_units_water_limits() -> None:
@@ -154,6 +167,27 @@ async def test_service_reaches_the_heat_pump(hass: HomeAssistant, monkeypatch: p
     assert (await S._handle_set_unit_curve(hass, SimpleNamespace(data=data)))["curve"] == CURVE
 
 
+async def test_refused_prune_does_not_block_later_saves(tmp_path: Path) -> None:
+    """CI: another writer made the hourly DELETE fail; its transaction stayed open and every save after it failed."""
+    path = tmp_path / "x.db"
+    async with aiosqlite.connect(path, timeout=0.05) as conn, aiosqlite.connect(path, timeout=0.05) as other:
+        await conn.execute("PRAGMA journal_mode = WAL")
+        await conn.execute(ds.DDL)
+        await conn.execute("INSERT INTO dhw_tank_samples VALUES (1, 50, 0), (100, 50, 0)")
+        await conn.commit()
+        await other.execute("INSERT INTO dhw_tank_samples VALUES (200, 50, 0)")           # holds the writer
+        assert await ds.prune(conn, 50) == 0 and not conn.in_transaction
+        await conn.execute("CREATE TEMP TABLE own (x)")
+        await conn.execute("INSERT INTO own VALUES (1)")                                    # a caller's own transaction
+        assert await ds.prune(conn, 50) == 0 and conn.in_transaction
+        await conn.rollback()
+        await other.commit()
+        assert await ds.prune(conn, 50) == 1 and await ds.prune(conn, 50) == 0
+        await conn.execute("DROP TABLE dhw_tank_samples")
+        with pytest.raises(sqlite3.OperationalError, match="no such table"):
+            await ds.prune(conn, 50)
+
+
 @pytest.fixture(scope="module")
 def two() -> dict[str, Any]:
     r = _advise()
@@ -188,6 +222,7 @@ def test_controller_graph(two: dict[str, Any]) -> None:
     assert "2° cooler" in en and "1° cooler" in en and "The advice follows those days" in en
     assert "Outside the graph: Max 60° · Backup heater 55°" in en            # named, no longer squeezing the graph
     assert "0.5° below the curve in the unit" in en
+    assert "Checked against your 52 days: usually within 0.9°." in en
     bare = _text(out["no_unit"])
     assert "is not read" in bare and 'data-mmi="unit"' not in out["no_unit"] and "In the unit now" not in bare
     wait = out["waiting"]
