@@ -41,6 +41,7 @@ from .const import (
 from .dhw_history_repair import HistoryRepair
 from .dhw_one_off import DhwOneOff
 from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, reported_v2_model
+from .dhw_room_tracker import DhwRoom
 from .engine import dhw_advice as dadv
 from .engine import dhw_balance as balance
 from .engine import dhw_boost as dboost
@@ -58,6 +59,7 @@ from .engine import weather_forecast as wf
 from .engine.thermal import dhw_tank_temp_from_attrs
 from .engine.timer_health import latest_source_report
 from .model_metadata import cylinder_litres
+from .storage import dhw_cop_repair
 from .storage import dhw_samples as ds
 
 _LOGGER = logging.getLogger(__name__)
@@ -223,6 +225,9 @@ async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: 
     return out
 
 
+TANK_STEP_K = 2.0         # the most a tank changes between two ticks
+
+
 class DhwUsage:
     """One per config entry; set as coordinator.dhw_tank."""
 
@@ -253,6 +258,7 @@ class DhwUsage:
         self._validation_state: dict[str, Any] | None = None
         self.one_off = DhwOneOff(self)
         self.repair = HistoryRepair(self)
+        self.room = DhwRoom(hass, coordinator, _recorder_points)      # #1570
 
     def _conn(self) -> Any:
         return self.coordinator.db._require()
@@ -263,6 +269,9 @@ class DhwUsage:
         db = self.coordinator.db
         if self.migrated or not await db.async_get_model_state(ds.MIGRATION_MARKER):
             await db.async_set_model_state(ds.MIGRATION_MARKER, {"completed": True, "created": self.migrated})
+        if not await db.async_get_model_state(dhw_cop_repair.MARKER):               # #1570
+            await db.async_set_model_state(
+                dhw_cop_repair.MARKER, {"completed": True, **await dhw_cop_repair.repair(conn)})
         await self.one_off.async_load()
         now = time.time()
         await self._maybe_backfill(now)
@@ -434,8 +443,9 @@ class DhwUsage:
                   if state is not None and state.state not in ("unknown", "unavailable") else 0.0)
         live_temp = (dhw_tank_temp_from_attrs(dict(state.attributes)) if tank_entity == source and state is not None
                      else _num(getattr(state, "state", None)))
-        if live_temp != temp:
-            report = 0.0
+        if live_temp != temp and not (
+                live_temp is not None and temp is not None and abs(live_temp - temp) <= TANK_STEP_K):
+            report = 0.0                       # #1570: a tank that heats up reports again within a tick
         # Both the value-producing snapshot and the tank entity itself must be current.
         sampled = _num(getattr(snap, "last_sample_ts", None))
         return temp, min(report, sampled) if report and sampled else None, tank_entity
@@ -562,6 +572,7 @@ class DhwUsage:
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
+                                      "room_recovery": self.room.result,                            # #1570
                                       "extra_boost": self.one_off.public(now)}
         self._refresh_window(now)
         if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:
@@ -846,6 +857,7 @@ class DhwUsage:
             _LOGGER.warning("hot-water tank sample not stored: %s", err)
         try:
             now = time.time()
+            await self.room.async_update(self._conn(), now)
             # Keep request bookkeeping alive, but do not grant any new
             # start permission or refresh the plan after a storage failure.
             await self.one_off.async_tick(now, allow_start=not sample_failed)

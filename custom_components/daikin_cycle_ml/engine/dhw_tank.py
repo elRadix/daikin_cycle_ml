@@ -31,6 +31,7 @@ STEP_S = 60
 HEATING = 1
 HEATER = 2
 OBSERVED = 4  # live matched tank report, never a recorder hold or legacy row
+UNREPORTED_S = 600    # #1570: longest stretch of a run without a matching tank report
 HOLIDAY = 8  # Onecta holiday active on this local date
 ONSET_K = 1.0           # fall below the recent maximum that starts a draw
 MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
@@ -200,14 +201,21 @@ def reheats(samples: Sequence[Sample]) -> int:
 
 
 def observed_reheats(samples: Sequence[Sample], day_start: float, now: float) -> list[dict[str, float | bool]]:
-    """Bounded observed DHW activity, without filling gaps or using Recorder holds."""
+    """Bounded observed DHW activity, without filling gaps or using Recorder holds.
+    #1570: a few minutes of heating without a matching tank report stay in the run."""
     events: list[dict[str, float | bool]] = []
-    last: float | None = None
+    last: float | None = None                    # last minute of heating
     for ts, _temp, flags in samples:
         if not day_start <= ts <= now:
             continue
-        if not (flags & OBSERVED and flags & HEATING):
+        if not flags & HEATING:
             last = None
+            continue
+        if not flags & OBSERVED:
+            if last is not None and ts - last <= 2 * STEP_S and ts - events[-1]["last_ts"] <= UNREPORTED_S:
+                last = ts
+            else:
+                last = None
             continue
         auxiliary = bool(flags & HEATER)
         if last is None or ts - last > 2 * STEP_S or auxiliary != events[-1]["auxiliary"]:

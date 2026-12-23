@@ -28,7 +28,7 @@ PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-live-window.js", "dcm-efficie
          "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
          "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js",
          "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js", "dcm-efficiency-dyntext.js",
-         "dcm-efficiency-bpsync.js", "dcm-efficiency-safety.js"]
+         "dcm-efficiency-bpsync.js", "dcm-efficiency-safety.js", "dcm-efficiency-recovery.js"]
 MAIN = "daikin-efficiency-card.js"
 # main file first, parts in reverse: the element waits for every part
 ORDER = [MAIN] + PARTS[::-1]
@@ -294,8 +294,8 @@ def test_every_verdict_of_the_assessment_has_a_text(out):
 def test_real_integration_renders_every_tab(out, lang):
     r = out["cases"][lang]
     # the fixture predates the savings sensor (#639); test_639_gain_card renders it from the prod-1 replay
-    # #641 PR5: the solar sensor is optional too (no PV in this fixture), like savings
-    assert r["ok"] is True and all(v for k, v in r["ids"].items() if k not in ("savings", "solar")), r["ids"]
+    # #641 PR5: the solar sensor is optional too (no PV in this fixture), like savings; #1570: the tank sensor came later (test_1570_room_recovery)
+    assert r["ok"] is True and all(v for k, v in r["ids"].items() if k not in ("savings", "solar", "dhw_usage")), r["ids"]
     assert r["samples"] > 100
     assert r["live"]["lwt"] == 33.0 and r["live"]["out"] == 5.2 and r["live"]["room"] == 20.4
     for tab, html in r["html"].items():

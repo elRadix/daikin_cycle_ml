@@ -1,5 +1,17 @@
 # Changelog · Efficiency card (native)
 
+## [1.30.0] - Unreleased
+
+### Added
+
+- The comfort graph shows what a hot-water run costs the room: the temperature
+  before the run, the loss, when it should be back and when it was. The numbers
+  and the earlier runs are below the graph (#1570).
+
+### Changed
+
+- The room axis of the comfort graph is finer, so a loss of 1 K is visible (#1570).
+
 ## [1.29.0] - Unreleased
 
 ### Changed

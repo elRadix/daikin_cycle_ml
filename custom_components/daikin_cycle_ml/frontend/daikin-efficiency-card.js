@@ -163,10 +163,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.29.0";
+  const CARD_VERSION = "1.30.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
-  const PARTS = ["data", "liveWindow", "liveUI", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety"];
+  const PARTS = ["data", "liveWindow", "liveUI", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety", "recovery"];
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const STYLE = `
     :host { display: block; }
@@ -353,7 +353,7 @@
         this._sig = sig;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${STYLE}${P.control.STYLE}${P.bpsync.STYLE}${P.safety.STYLE}${P.ui.STYLE}${P.liveUI.STYLE}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${STYLE}${P.control.STYLE}${P.bpsync.STYLE}${P.safety.STYLE}${P.ui.STYLE}${P.liveUI.STYLE}${P.recovery.STYLE}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div"); diagBox.hidden = true; // Settings owns the export controls, including during lazy setup.
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });

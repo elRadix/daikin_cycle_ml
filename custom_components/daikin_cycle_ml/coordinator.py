@@ -792,6 +792,15 @@ def _buh_running(attrs: Mapping[str, Any] | None) -> bool:
     return tolerant_on(view.get(ATTR_BUH_STEP1)) or tolerant_on(view.get(ATTR_BUH_STEP2))
 
 
+def _buh_known_off(attrs: Mapping[str, Any] | None) -> bool:
+    """#1570: the heat pump reports the backup heater, and both steps are off."""
+    if not attrs:
+        return False
+    step = build_compat_view(attrs).get(ATTR_BUH_STEP1)
+    reported = step is not None and str(step).strip().lower() not in ("", "none", STATE_UNKNOWN, STATE_UNAVAILABLE)
+    return reported and not _buh_running(attrs)
+
+
 def _detection_blocked(
     missing: list[str], attrs: Mapping[str, Any] | None = None,
 ) -> bool:
@@ -2463,6 +2472,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self, now: float, attrs: dict[str, Any] | None
     ) -> tuple[float | None, str]:
         """v1.14.0: raomin-aligned cascade (Discussion #599)."""
+        self._backup_off = _buh_known_off(attrs)
         pw = self._power_from_meter()
         if pw is not None:
             return pw, "power_meter"
@@ -2526,7 +2536,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         bs = getattr(self, "buh_power_sensor", None)
         if not bs:
             return None
-        return DaikinCycleMLCoordinator._buh_meter_w_from_state(self.hass.states.get(bs))
+        state = self.hass.states.get(bs)
+        return DaikinCycleMLCoordinator._buh_meter_w_from_state(state, off=getattr(self, "_backup_off", False) is True)
 
     def _fresh_buh_meter_report(self, now: float) -> tuple[float, float] | None:
         """Use a new-enough independent HA report for BUH display and accounting."""
@@ -2540,11 +2551,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         stamp = reported.timestamp()
         if not 0 <= now - stamp <= ENERGY_DT_CAP_S:
             return None
-        watts = self._buh_meter_w_from_state(state)
+        watts = self._buh_meter_w_from_state(state, off=getattr(self, "_backup_off", False) is True)
         return (watts, stamp) if watts is not None else None
 
     @staticmethod
-    def _buh_meter_w_from_state(st: Any) -> float | None:
+    def _buh_meter_w_from_state(st: Any, *, off: bool = False) -> float | None:
+        """Watts; ``off``: the heat pump reports the heater off this tick (#1570)."""
         if st is None:
             return None
         # A legacy template can omit class/units (watts). An explicit energy
@@ -2560,7 +2572,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw = float(st.state)
         except (TypeError, ValueError, OverflowError):
             return None
-        watts = _split_power.idle_zero(PowerConverter.convert(raw, unit, UnitOfPower.WATT))
+        watts = _split_power.backup_zero(PowerConverter.convert(raw, unit, UnitOfPower.WATT), off=off)
         return watts if math.isfinite(watts) and watts >= 0 else None
 
     def _buh_power_w(self, attrs: Mapping[str, Any] | None) -> float | None:
@@ -3170,6 +3182,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         backup = getattr(self, "buh_power_sensor", None)
         if not isinstance(backup, str) or not backup:
             return
+        if buh_report := DaikinCycleMLCoordinator._fresh_buh_meter_report(self, snap.last_sample_ts):
+            snap.display_buh_meter_w = buh_report[0]       # with this tick's heater state (#1570)
         primary = getattr(self, "power_sensor", None)
         cop_entity = getattr(self, "cop_sensor_entity", None)
         states = self.hass.states
@@ -3180,7 +3194,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             external=states.get(cop_entity) if cop_entity and snap.cop_source == "cop_sensor" else None,
             external_report=snap.cop_sensor_report_ts, cop=snap.cop, cop_source=snap.cop_source,
             computed_watts=snap.electrical_power_w, computed_source=snap.electrical_power_source,
-            source_report=snap.last_success_ts, same_tick=same_tick,
+            source_report=snap.last_success_ts, same_tick=same_tick, backup_off=getattr(self, "_backup_off", False) is True,
         )
 
     def _display_during_hold(self, snap: DataSnapshot, composite: _AutoSourceChoice | None) -> None:
@@ -3247,10 +3261,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # Installation type is known even before telemetry arrives.
             is_hybrid=self._is_hybrid_install(),
         )
+        if self._fresh_buh_meter_report(now) is None:
+            self._buh_meter_report_prev = None
+        # #1570: the heater state of the last tick proves nothing about this one
+        self._backup_off = False
         if buh_report := self._fresh_buh_meter_report(now):
             snap.display_buh_meter_w = buh_report[0]
-        else:
-            self._buh_meter_report_prev = None
         self.store.daily_reset_if_needed(now)
         # v1.6.0-C6a: persist OLD-day accumulators BEFORE reset
         _day_now = self._report_day(now)
@@ -5153,6 +5169,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw_dt = now - last
             dt_s = max(0.0, min(raw_dt, ENERGY_DT_CAP_S))
             self._last_runtime_tick_ts = now
+            self._backup_off = _buh_known_off(attrs)
             # A fresh reading can update the live diagnostic immediately.
             # Only book energy if the previous observed meter report is
             # also still qualified: the first recovery cannot fill a gap.

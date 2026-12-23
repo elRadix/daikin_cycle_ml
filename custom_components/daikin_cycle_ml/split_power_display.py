@@ -1,8 +1,10 @@
 """Instantaneous split-meter evidence for display, not energy or control."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 import math
 from typing import Any
 
@@ -19,6 +21,13 @@ IDLE_OFFSET_W = 10.0
 def idle_zero(watts: float) -> float:
     """#1568: a power meter without load often reads a little below zero."""
     return 0.0 if -IDLE_OFFSET_W <= watts < 0 else watts
+
+
+def backup_zero(watts: float, *, off: bool = False) -> float:
+    """#1570: any value below zero is no load while the heat pump reports the
+    backup heater off. Otherwise only the idle offset is: a larger one can be
+    a clamp mounted the wrong way round."""
+    return 0.0 if off and math.isfinite(watts) and watts < 0 else idle_zero(watts)
 
 
 @dataclass(frozen=True)
@@ -54,7 +63,7 @@ def _reported_at(state: State | None, now: float) -> float | None:
     return ts if ts > 0 and 0 <= now - ts <= _TTL else None
 
 
-def _meter(state: State | None, now: float) -> tuple[float, float] | None:
+def _meter(state: State | None, now: float, zero: Callable[[float], float] = idle_zero) -> tuple[float, float] | None:
     ts = _reported_at(state, now)
     if state is None or ts is None:
         return None
@@ -64,7 +73,7 @@ def _meter(state: State | None, now: float) -> tuple[float, float] | None:
     ):
         return None
     try:
-        watts = idle_zero(PowerConverter.convert(float(state.state), unit, UnitOfPower.WATT))
+        watts = zero(PowerConverter.convert(float(state.state), unit, UnitOfPower.WATT))
     except (ValueError, TypeError, OverflowError):
         return None
     return (watts, ts) if math.isfinite(watts) and watts >= 0 else None
@@ -82,11 +91,12 @@ def observe(
     external: State | None = None, external_report: float = 0,
     cop: float | None = None, cop_source: str = "none",
     computed_watts: float | None = None, computed_source: str = "none",
-    source_report: float = 0, same_tick: bool = False,
+    source_report: float = 0, same_tick: bool = False, backup_off: bool = False,
 ) -> SplitPowerDisplay:
     """Qualify two exact distinct State receipts and any synchronous live COP."""
     p = _meter(primary, now)
-    b = None if primary is not None and backup is not None and primary.entity_id == backup.entity_id else _meter(backup, now)
+    b = None if primary is not None and backup is not None and primary.entity_id == backup.entity_id else _meter(
+        backup, now, partial(backup_zero, off=backup_off))
     total: float | None = None
     total_until: float | None = None
     if p is not None and b is not None and math.isfinite(p[0] + b[0]):

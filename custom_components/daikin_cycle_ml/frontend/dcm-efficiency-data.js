@@ -46,6 +46,7 @@
     savings: ["savings", "besparing", "economies", "risparmio", "einsparung"],   /* #639: gain per blueprint */
     solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],   /* #641: the missed-solar advice */
     /* #596: forecast trim advice (opt-in, shadow mode) */
+    dhw_usage: ["dhw_usage", "warmwaterverbruik", "consommation_d_eau_chaude", "consumo_di_acqua_calda", "warmwasserverbrauch"],   /* #1570 */
     recommended_lwt_trim: ["recommended_lwt_trim", "aanbevolen_lwt_correctie", "correction_lwt_recommandee", "correzione_lwt_consigliata", "empfohlene_vorlaufkorrektur"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active", "short_cycling_pattern", "high_cycle_rate", "source_stale"];
@@ -444,6 +445,7 @@
         recent: (at("cop_curve_recent").points || []).filter((p) => p && p.mode === "heating"),
         two: at("heating_curve_advice").curve_2pt || null,   /* #660: advised two-point curve, daily points */
       },
+      room: at("dhw_usage").room_recovery || null,   /* #1570 */
       today: {
         cop: val("cop_combined_today"), copHeating: val("cop_today"),
         ...P.ui.todayEnergy(at("electrical_energy_total_today")),

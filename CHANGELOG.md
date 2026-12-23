@@ -26,6 +26,7 @@ All notable changes to this project are documented here. The format is based on
 - The mild-weather guard also works on models without a usable quiet mode, such as all-electric units. It then turns space heating off and on through Onecta or P1/P2, with the frost limit and safeguards of Room start/stop (#1561).
 - Heating curve sync and Quiet hours stay off on a model that is not known to take over these settings from P1/P2, and Smart hot water stays off without a tank. The Control tab says why (#1561).
 - The Control tab shows that a command was sent, that DCM waits for the heat pump, and who confirmed it after how many seconds (#1561).
+- Efficiency card, comfort graph: how much the room cools during a hot-water run, how long it should take to recover and how long it really took to get back to the last room temperature before the run. Earlier runs are listed below. The expected time is learned from your own runs (#1570).
 
 ### Fixed
 
@@ -42,6 +43,8 @@ All notable changes to this project are documented here. The format is based on
 - Efficiency card: a hot-water run, defrost or backup-heater run that is still going is coloured on every Live graph, and the comments name the hot-water run. The lines are thicker and smoother (#1564).
 - Hot water: when the heat pump works out the tank temperature from the outdoor temperature, it ignores a fixed target from the P1/P2 bridge. DCM now recognises this, uses the next controller and explains it (#1561).
 - Hot water, Solar boost and Cheap hours no longer say that the device changed when a controller was only never connected. They now say where to connect it (#1561).
+- A backup-heater meter that reads below zero counts as off, whatever the value, while the heat pump reports the heater off. Without that report only a small offset does (up to 10 W). The COP of a hot-water run now covers the whole run. A run that was only partly measured is corrected once when its heat and electricity are known for certain; every other run keeps its value (#1570).
+- Hot water: one reheat is listed as one reheat. Planner showed several of a minute each, because the tank had warmed up a little between two readings (#1570).
 - Hybrids: the EJHA monobloc hybrid can use Heating curve sync and Quiet hours like the EVLQ. Heating on/off through P1/P2 also works on units without a main-zone valve, and the mild-weather guard stops space heating when a hybrid has no quiet mode control (#1561, #309).
 
 - Fewer "database is locked" messages on a slow disk. Counters and tank samples no longer wait for a full disk flush while they hold the database, and reports are worked out first and written in one step (#1557).
