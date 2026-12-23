@@ -214,7 +214,7 @@
       tab_cycles: "Cykle", tab_duration: "Czas pracy", tab_events: "Zdarzenia",
       days: "dni", d: "d", heating: "Ogrzewanie", dhw: "Ciepła woda", cooling: "Chłodzenie",
       running: "W trakcie pracy", idle: "Sprężarka wyłączona", since: "od", run_for: "czas pracy:",
-      live_score: "Bieżąca ocena", cycles_today: "Dzisiejsze cykle", starts_today: "Dzisiejsze uruchomienia",
+      live_score: "Bieżąca ocena", cycles_today: "Dzisiejsze cykle", starts_today: "Starty dzisiaj",
       runtime_today: "Czas pracy dzisiaj", cop_today: "COP dzisiaj", quality_today: "Dzisiejsza jakość cykli",
       buh_today: "Grzałka", defrost_today: "Odszraniania",
       alerts_today: "Dzisiejsze alerty", no_alerts: "Brak dzisiejszych alertów",
