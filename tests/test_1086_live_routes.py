@@ -155,9 +155,10 @@ async def test_real_registry_routes(hass, tmp_path, freezer, name):
     assert len(calls) == 1
 
 
-async def test_live_schedule_and_windows(hass, tmp_path, freezer):
+async def test_live_schedule_and_windows(hass, tmp_path, freezer, monkeypatch):
     from homeassistant.util import dt as dt_util
     from custom_components.daikin_cycle_ml.engine import dhw_move
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_routes.MOVE_AHEAD_S", 86400)   # it is just past midnight
     s = await site(hass, tmp_path, freezer, HOT, move=True)
     local = dt_util.as_local(dt_util.utc_from_timestamp(time.time()))
     s.coordinator.dhw_schedule["move_plan"]["boost"] = _boost(dt_util.start_of_local_day(local).timestamp(), 13)
@@ -173,6 +174,19 @@ async def test_live_schedule_and_windows(hass, tmp_path, freezer):
     assert len(calls) == 1
     s.coordinator.dhw_schedule["move_plan"].clear()
     assert await s.scan() == "waiting_readback"
+
+
+async def test_an_earlier_run_never_waits_for_the_reserve(hass, tmp_path, freezer, monkeypatch):
+    """#1581: the tank runs low before the usual reheat. Heating earlier helps, heating later does not."""
+    from homeassistant.util import dt as dt_util
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_routes.MOVE_AHEAD_S", 86400)
+    s = await site(hass, tmp_path, freezer, HOT, move=True)
+    day = dt_util.start_of_local_day(dt_util.utc_from_timestamp(time.time())).timestamp()
+    s.coordinator.dhw_usage["comfort_plan"]["status"] = "low"
+    for hour, clear in ((9, True), (13, False)):
+        s.coordinator.dhw_schedule["move_plan"]["boost"] = _boost(day, hour)
+        found = Adapter(s.owner, s.runtime, s.cycle, HOT, s.stored[HOT], s.profiles[HOT], s.local).read().conditions
+        assert found.reserve_clear is clear and found.move["boost"]["start_ts"] == day + hour * 3600
 
 
 async def test_private_approval(hass, tmp_path, freezer):

@@ -341,6 +341,23 @@ async def test_ownership_and_manual_takeover(hass, tmp_path):
     assert len(s.calls) == 1
 
 
+async def test_a_command_that_never_left_is_not_waited_for(hass, tmp_path):
+    """#1581: a sensor changes between the note in the journal and the command."""
+    s = await make(hass, tmp_path)
+    await s.start()
+    count = iter(range(99))
+    stops = []
+
+    def active():                       # the installation changes right after the note was written
+        stops.append(next(count))
+        return len(stops) != 3
+    assert (await sweep(s.journal, s.profiles, {ROOM: s}, s.now, active))[ROOM] == "installation_changed"
+    assert len(stops) == 3 and not s.calls
+    s.now += 1
+    c = s.live.conditions
+    assert await s.run(conditions=replace(c, frame=replace(c.frame, observed=s.now))) == "sending" and len(s.calls) == 1
+
+
 async def test_late_independent_readback(hass, tmp_path):
     s = await make(hass, tmp_path)
     await s.start()

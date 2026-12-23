@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import emhass_loop, native_space
+from . import emhass_loop, native_schedule, native_space
 from .engine import dhw_advice, dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
@@ -33,6 +33,8 @@ from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
 from .native_provider import Blocked, require
 from .native_suitability import quiet
 from .native_unit import same_source, setpoint
+
+MOVE_AHEAD_S = 3 * 3600      # a hot-water reheat is moved at most this long before it runs
 
 
 @dataclass(frozen=True)
@@ -461,6 +463,8 @@ def route_budget(hass: HomeAssistant, route: Route, now: float) -> str | int:
 def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, ...], float]:
     if (raw := raw_observation(hass, route, now)) is not None:
         return (float(raw.offset.value),), raw.offset.measured
+    if route.role == "schedule" and route.sensors[0].startswith("select."):
+        return native_schedule.observe(hass, route.targets[0], route.sensors[0], now)
     values: list[Any] = []
     times = []
     for target, sensor in zip(route.targets, route.sensors, strict=True):
@@ -668,6 +672,10 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                         or not dhw_move.WRITE_BEFORE_S <= boost["reheat_ts"] - now <= 1800
                         or (auto.get("dhw_move") or {}).get("active")):
                     return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
+            elif boost and min(boost["start_ts"], boost["reheat_ts"]) - now > MOVE_AHEAD_S:
+                boost = None        # the forecast still changes: decide shortly before the run
+            elif boost and boost["start_ts"] < boost["reheat_ts"] and peak and finite(sample) and 0 <= now - sample <= 120:
+                c = replace(c, reserve_clear=True)      # heating earlier cannot leave the tank short
             day = None
             if boost:
                 local = dt_util.as_local(dt_util.utc_from_timestamp(float(boost["reheat_ts"])))

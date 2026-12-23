@@ -23,7 +23,7 @@ from .native_journal import encode
 from .native_profiles import GUARD, HOT, MILD, PRICE, ROOM, SUN
 from .native_coordination import coupled
 from .native_provider import Blocked, require
-from . import emhass_loop
+from . import emhass_loop, native_schedule
 from .native_self_check import confirms, proof as self_proof
 from .native_unit import Follow
 from .native_routes import Route, bind, frame_for, observe, route_budget, window
@@ -264,7 +264,7 @@ class Adapter:
         sample = self.owner.field.samples.get(name)
         observed_device = sample.report.measured if sample and sample.report.measured else observed
         proof = (self.owner.field.issue(self, route, observed, values, now) if name in self.owner.field.samples
-                 else self_proof(route, observed) if slow
+                 else self_proof(self, route, observed) if slow
                  else None if self.standalone else self.owner.proofs.get(route.binding))
         require(proof and proof.binding == route.binding and now < proof.expires <= now+300
                 and all(v is True for v in (proof.independent, proof.continuity, proof.exclusive,
@@ -338,6 +338,7 @@ class Adapter:
                         editor_revision=revision, cleanup_reason=reason,
                         meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
                         meter_at=observed_device, slow=slow, witness=witness,
+                        proven=route.role != "schedule" or not slow or native_schedule.proven(self.hass, route.targets[0], now),
                         cleanup=proof.retire and self.editor is not None and not reason)
 
     def offer(self, key: str, change: Change, returning: bool) -> None:

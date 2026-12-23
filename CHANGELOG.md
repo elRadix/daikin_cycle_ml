@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Smart hot water moves the hot-water block in the Onecta schedule for real. Daikin confirms the change through a refresh, and your own schedule comes back after the run (#1581).
+- The hour of the hot-water run is chosen by own solar power, price and COP together, and worked out again every day. The length of the run follows how cold the tank will be (#1581).
+- Planner, Hot water tab: a comparison of every start time shows own solar, grid power, cost and COP for the usual and the best time (#1581).
 - Efficiency card, Curve tab: one clear best-fit line through all measured points, with a band that holds 4 out of 5 of your days and the values in words (#1578).
 - Planner, Control tab: each function has a soft background for its mode: green for Automatic, amber for Ask, blue for Advice and grey for off. A small settings icon replaces the wide button, and the setup guide is only in the Settings tab (#1578).
 - Planner, Control tab: Comfort trim shows its connection and More info like the other functions. A function that stays on advice although you chose Ask or Automatic says why (#1578).
@@ -40,6 +43,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- A command that was noted but never sent, because a sensor changed at that moment, no longer keeps a function waiting for an answer (#1581).
 - A device lookup that Home Assistant 2027.8 no longer accepts is replaced, so P1/P2 bridges keep working and the warning in the log is gone (#1578).
 - **Find the best time** for extra hot water gives a plan when the tank is full: the first reheat that helps, after the expected use. If a reheat adds nothing, the card says so (#1576).
 - The tank advice no longer asks to reheat a tank that is already at its setting. It shows from when hot water may run short and suggests the reheat after that use. A full tank no longer holds back a heating start (#1576).

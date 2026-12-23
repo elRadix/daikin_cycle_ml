@@ -29,6 +29,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from . import dhw_best_inputs as best_in
 from .const import (
     ATTR_3WAY_VALVE,
     ATTR_BUH_STEP1,
@@ -44,6 +45,7 @@ from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, r
 from .dhw_room_tracker import DhwRoom
 from .engine import dhw_advice as dadv
 from .engine import dhw_balance as balance
+from .engine import dhw_best_time as best
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
 from .engine import dhw_extra as extra
@@ -868,6 +870,7 @@ class DhwUsage:
                 await self.async_learn(now)
                 self.refresh(now)
             if (time.time() - self.schedule_ts >= SCHEDULE_EVERY_S or self.move_due_soon(time.time())
+                    or best_in.due(self.hass, self.coordinator, self.schedule_ts)
                     or (self._judged_without_forecast and self._forecast_rows())):
                 await self.async_judge_schedule()
                 await self._readvise(time.time())
@@ -979,6 +982,7 @@ class DhwUsage:
             return await self._judge_snapshot(now)
 
     async def _judge_snapshot(self, now: float) -> dict[str, Any]:
+        from .plan_builder import export_price  # pylint: disable=import-outside-toplevel
         raw = await self._read_onecta()
         parsed = dsch.parse_onecta(self._original_raw(raw))   # beta.2: plan from the original
         runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
@@ -1014,10 +1018,27 @@ class DhwUsage:
         boost = dboost.plan(items, days=days, now=now, t_at=lambda ts: wf.t_at(rows, ts), model=model,
                             kwh_heat=kwh_heat, lang=lang, setpoint_c=sp_c, loss_k_per_h=loss, max_c=max_c)
         # beta.2: move mode, the reheat itself moves (one run); needs the Onecta schedule
-        move = (dboost.plan(items, days=days, now=now, t_at=lambda ts: wf.t_at(rows, ts), model=model,
-                            kwh_heat=kwh_heat, lang=lang, move=True, setpoint_c=sp_c, loss_k_per_h=loss,
-                            max_c=max_c)
-                if parsed and dsch.reheats(parsed) else {"boost": None, "reason": "no_onecta", "next_reheat": None})
+        if parsed and dsch.reheats(parsed):
+            original = dmove.entity_schedules(self._original_raw(raw))
+            cur = dsch.current(parsed) or {}
+            kwh_k = dadv.kwh_per_k(use["litres"]) if use.get("litres") else 0.0
+            own, export = best_in.solar(self.coordinator, now)
+            zone = dt_util.get_default_time_zone()
+            tank_c, seen = self._tank_measurement()
+            tank = ({"tank_c": tank_c, "target_c": sp_c, "kwh_k": kwh_k} if kwh_k and tank_c is not None
+                    and sp_c is not None and seen is not None and 0 <= now - seen <= comfort.FRESH_S else None)
+            move = best.plan(
+                items, days=days, now=now, t_at=lambda ts: wf.t_at(rows, ts), model=model, kwh_heat=kwh_heat,
+                tank=tank, kw=learned_kw, solar=own, export=export, price=best_in.price(self.coordinator, now),
+                export_rate=_num(export_price(self.hass, self.coordinator)),
+                draws=(comfort._draws(now, now + 2 * 86400, zone, self.profile or {}) or ([], 0))[0],
+                fits=lambda day, a, b: original is not None and dmove.moved(
+                    original[1], mode=str(cur.get("mode")), sched_id=str(cur.get("id")), weekday=day,
+                    from_s=a, to_s=b)[0] is not None,
+                loss_kw=kwh_k * (loss or 0.0), setpoint_c=sp_c, loss_k_per_h=loss, max_c=max_c, lang=lang,
+                currency=str(self.hass.config.currency or ""))
+        else:
+            move = {"boost": None, "reason": "no_onecta", "next_reheat": None, "compare": None}
         actual = dsch.parse_onecta(raw)
         self._active_schedule(actual)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),

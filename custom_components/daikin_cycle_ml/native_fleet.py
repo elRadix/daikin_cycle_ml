@@ -31,6 +31,8 @@ PREFIX = "native.runtime.functions.1."
 # State.last of a stop that ESPAltherma confirms, and how long that may take (#1538).
 SLOW = "espaltherma"
 SLOW_S = 300
+# Onecta reads a changed schedule back only after its own waiting time, and sometimes later.
+CLOUD_S = 900
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,8 @@ class Evidence:
     approved_intent: str = ""
     slow: bool = False
     witness: tuple[str, float, float] | None = None
+    # False when a cloud schedule must be read again before DCM may change it.
+    proven: bool = True
 
 
 class Port(Protocol):
@@ -268,7 +272,20 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
     async def persist() -> None:
         current()
         await journal.hass.async_add_executor_job(save, journal, name, previous, state, live)
-        current()
+        try:
+            current()
+        except Blocked:
+            if state.pending and state.sent == now and port.read().permitted:   # a withdrawn permission is never replayed
+                await unsent()
+            raise
+
+    async def unsent() -> None:
+        """Something changed right after the note was made, so nothing goes out: take the note back.
+
+        Without this the function waits for an answer to a command that was never sent."""
+        written, before = encode(asdict(state)), State(**json.loads(previous))
+        before.revision = state.revision
+        await journal.hass.async_add_executor_job(save, journal, name, written, before, live)
 
     async def lifecycle(action: str, phase: str) -> str:
         state.phase = phase
@@ -351,7 +368,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     stopped = (name in (ROOM, MILD) and bool(state.changes) and state.changes[0]["after"] == "off"
                and state.changes[0]["entity"].partition(".")[0] in ("climate", "switch"))
     if state.pending:
-        limit = SLOW_S if live.slow else 120
+        limit = CLOUD_S if c.role == "schedule" and live.slow else SLOW_S if live.slow else 120
         if live.generation <= state.generation or c.frame.observed <= state.sent:
             if now - state.sent > limit:
                 state.phase = "recovery"
@@ -363,10 +380,15 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             # The controller and the unit both still show the old value. The command may be under way.
             if now - state.sent <= limit:
                 return "waiting_readback"
-            if stopped and state.pending < 0:
-                state.pending = 0       # heating must come back, so send it again
+            if state.pending < 0 and (stopped or (c.role == "schedule" and matches(values, state))):
+                state.pending = 0       # heating, or the user's own schedule, must come back: send it again
                 await persist()
                 return "waiting_readback"
+            if c.role == "schedule" and matches(values, state):
+                # Daikin still has the original after all this time: nothing was changed.
+                state.changes, state.pending, state.until = [], 0, 0
+                await persist()
+                return "readback_timeout"
         state.count += state.pending
         state.pending = 0
         # A late confirmation by the unit itself is still a confirmation.
@@ -471,6 +493,8 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         if isinstance(port, Services) and port.notice_offer is not None:
             port.notice_offer(intent, command, state.returning)
         return "ask:" + ticket
+    # The user may have changed the schedule in the Onecta app since the last read.
+    require(live.proven, "cloud_check")
     if name == CURVE and not state.returning:
         require(live.reserve > 50, "curve_budget")
     if name == CURVE and not state.count:

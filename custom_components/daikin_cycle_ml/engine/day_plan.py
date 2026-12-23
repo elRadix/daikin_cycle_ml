@@ -140,7 +140,8 @@ def _bands(hours: Sequence[float], flags: Sequence[bool], kind: str, **extra: An
 def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, price: Sequence[dict[str, Any]],
               solar: Sequence[dict[str, Any]], t_out: Sequence[dict[str, Any]], cop_at: Callable[[float], float],
               heat_kwh: float, loss_kw: float, export_price: float | None,
-              native_reheats: Sequence[float] = ()) -> list[dict[str, Any]]:
+              native_reheats: Sequence[float] = (),
+              best_time: Mapping[float, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Choose independent earlier slots without spending a compressor hour twice."""
     out: list[dict[str, Any]] = []
     # The moves are advice: original device schedules still run unless
@@ -149,6 +150,14 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
     for at in reheats:
         hk = bisect_right(hours, at) - 1
         if at < now or hk < 0 or at >= hours[hk] + H:
+            continue
+        if (chosen := (best_time or {}).get(at)) is not None:
+            # #1581: solar, price and COP over the whole run were compared before
+            start = chosen["start"]
+            moved = start != at and now <= start < hours[-1] + H
+            out.append({"kind": "dhw_reheat", "start": start if moved else at, "end": (start if moved else at) + H,
+                        "moved": moved, "planned": at, "saving_cost": chosen["saving_cost"] if moved else 0.0,
+                        "saving_kwh": chosen["saving_kwh"] if moved else 0.0, "basis": "modelled", "by": "best_time"})
             continue
 
         def cost(k: int, lead_h: float) -> float | None:
@@ -385,7 +394,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         moves = dhw_moves(dhw["reheats"], hours=hours, now=now, price=price, solar=solar, t_out=t_out,
                           cop_at=dhw["cop_at"], heat_kwh=float(dhw.get("heat_kwh") or 2.0),
                           loss_kw=float(dhw.get("loss_kw") or 0.0), export_price=inp.get("export_price"),
-                          native_reheats=dhw.get("native_reheats") or ())
+                          native_reheats=dhw.get("native_reheats") or (), best_time=dhw.get("best_time"))
         actions += moves
     schedule = inp.get("heating_schedule")
     hp = None

@@ -23,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_witness
+from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_schedule, native_witness
 from .native_live import Live, Qualification
 from .native_notification_center import NotificationCenter
 from .native_coordination import water_pair, water_turn, water_priority
@@ -369,6 +369,7 @@ class NativeRuntime:
         status["commissioning"] = {"state": "blocked", "reason": "unverified_source"}
         if cycle is None:
             return status
+        await native_schedule.prepare(self, (cycle.attributes.get("controls") or {}).get("onecta_ratelimit") or "")
         await native_autoconnect.connect(self)
         items, instances = await self.inventory(cycle)
         status["features"] = sorted(i.feature for i in items)
@@ -477,6 +478,7 @@ class NativeRuntime:
                                    lambda: self.current() and self.function_ports == manual and not self.inhibit
                                    and ((not self.transfer and not (row and row.autonomy)) or (paired and set(ports) <= {profiles.HOT})))
             outcomes.update(errors)
+            native_schedule.after(self, outcomes.get(profiles.HOT, ""))
             if any(rows[k]["stopping"] and value == "confirmed" for k, value in outcomes.items()):
                 self.dirty = True
             self.live.finish(outcomes)

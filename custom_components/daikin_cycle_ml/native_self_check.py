@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
+from . import native_schedule
 from .native_actions import Change
 from .native_fleet import PREFIX, SLOW, State
 from .native_journal import Journal, digest, encode
@@ -45,10 +46,14 @@ FUNCTIONS = (*STOPS, SUN, PRICE)
 def confirms(adapter: Adapter, route: Route | None) -> bool:
     """Only a reviewed route of the native function, and only without a signing gateway."""
     name = adapter.name
-    if (route is None or name not in FUNCTIONS or not adapter.standalone or not route.reviewed
+    if (route is None or name not in (*FUNCTIONS, HOT) or not adapter.standalone or not route.reviewed
             or len(route.sensors) != 1 or name in adapter.owner.field.sources or name in adapter.owner.field.pins):
         return False
     row = er.async_get(adapter.hass).async_get(route.sensors[0])
+    if name == HOT:
+        # Onecta itself reads the changed schedule back from the Daikin cloud.
+        return route.role == "schedule" and route.sensors == tuple(native_schedule.readback(
+            adapter.hass, er.async_get(adapter.hass).async_get(route.targets[0])))
     if name in STOPS:
         return route.role in ("climate", "switch") and is_reading(row)
     if route.role != "offset" or not is_deviation(adapter.hass, row):
@@ -58,8 +63,15 @@ def confirms(adapter: Adapter, route: Route | None) -> bool:
                                          and bool(setpoint(adapter.hass, route.sensors[0])))
 
 
-def proof(route: Route, observed: float) -> Qualification:
+def proof(adapter: Adapter, route: Route, observed: float) -> Qualification:
     from .native_live import Qualification
+
+    if route.role == "schedule":
+        return Qualification(route.binding, observed + 120, independent=True, continuity=True, exclusive=True,
+                             rollout=True, permitted=True, readiness=True,
+                             reserve=native_schedule.reserve(adapter.hass, route.targets[0]),
+                             disinfection_clear=native_schedule.hygiene(
+                                 adapter.hass, route.targets[0], adapter.runtime.tracker.coordinator, observed))
 
     # Onecta has no write budget. For P1/P2 the measured budget replaces this value.
     return Qualification(route.binding, observed + 120, independent=True, continuity=True, exclusive=True,
