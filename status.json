@@ -1,12 +1,12 @@
 {
  "consecutive_failures": 0,
- "ha_etag": "W/\"8a154ff6ce4a794ddda4403355918eb3-ssl\"",
- "last_attempt_utc": "2026-12-23T12:30:39Z",
- "last_success_utc": "2026-12-23T12:30:39Z",
+ "ha_etag": "W/\"2618c57ea0d6331119abfbb7d9e7bcbf-ssl\"",
+ "last_attempt_utc": "2026-12-23T19:39:08Z",
+ "last_success_utc": "2026-12-23T19:39:08Z",
  "sources": {
   "github": "ok",
   "ha": "ok",
   "traffic": "not_configured"
  },
- "unchanged_runs": 2
+ "unchanged_runs": 0
 }

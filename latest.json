@@ -28,7 +28,7 @@
  "ecosystem": {
   "cohort": {
    "airzoneclouddaikin": 16,
-   "daikin": 24,
+   "daikin": 23,
    "daikin_airbase_hotwater": 2,
    "daikin_altherma": 228,
    "daikin_br": 126,
@@ -37,11 +37,11 @@
    "daikin_d3net": 11,
    "daikin_ha_ekrhh_modbus": 104,
    "daikin_madoka": 60,
-   "daikin_onecta": 8617,
+   "daikin_onecta": 8652,
    "daikin_residential": 5,
-   "daikinone": 263,
+   "daikinone": 264,
    "godaikin": 81,
-   "ha_daikin_altherma4_modbus": 82,
+   "ha_daikin_altherma4_modbus": 83,
    "local_daikin": 69
   },
   "date": "2026-12-23",
@@ -57,7 +57,7 @@
  },
  "fragmentation": {
   "newest": "2.0.0-beta.4",
-  "top_share": 57.1,
+  "top_share": 66.7,
   "versions": 10
  },
  "github": {
@@ -80,7 +80,7 @@
    "date": "2026-12-23",
    "downloads": 0,
    "forks": 6,
-   "open_issues": 68,
+   "open_issues": 74,
    "releases": 142,
    "stars": 31
   },
@@ -1680,7 +1680,7 @@
     "25": 2,
     "50": 2
    },
-   "latest_count": 3,
+   "latest_count": 2,
    "prerelease": false,
    "published": "2026-12-15",
    "version": "1.41.0"
@@ -1764,7 +1764,7 @@
     "25": 2,
     "50": null
    },
-   "latest_count": 7,
+   "latest_count": 4,
    "prerelease": false,
    "published": "2026-12-19",
    "version": "1.42.0"
@@ -1800,7 +1800,7 @@
     "25": 2,
     "50": 2
    },
-   "latest_count": 24,
+   "latest_count": 28,
    "prerelease": false,
    "published": "2026-12-20",
    "version": "1.42.1"
@@ -1812,7 +1812,7 @@
     "25": null,
     "50": null
    },
-   "latest_count": 1,
+   "latest_count": 0,
    "prerelease": true,
    "published": "2026-12-20",
    "version": "2.0.0-beta.11"
@@ -1821,29 +1821,29 @@
  "rolling_mean_7d": 40.7,
  "status": {
   "consecutive_failures": 0,
-  "ha_etag": "W/\"8a154ff6ce4a794ddda4403355918eb3-ssl\"",
-  "last_attempt_utc": "2026-12-23T12:30:39Z",
-  "last_success_utc": "2026-12-23T12:30:39Z",
+  "ha_etag": "W/\"2618c57ea0d6331119abfbb7d9e7bcbf-ssl\"",
+  "last_attempt_utc": "2026-12-23T19:39:08Z",
+  "last_success_utc": "2026-12-23T19:39:08Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 2
+  "unchanged_runs": 0
  },
  "traffic": null,
  "unusual": [],
  "uptake": {
   "prerelease": {
-   "count": 1,
+   "count": 0,
    "denominator": 2,
-   "pct": 50.0,
+   "pct": 0.0,
    "version": "2.0.0-beta.11"
   },
   "stable": {
-   "count": 24,
+   "count": 28,
    "denominator": 40,
-   "pct": 60.0,
+   "pct": 70.0,
    "version": "1.42.1"
   }
  }
