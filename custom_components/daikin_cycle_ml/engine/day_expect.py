@@ -28,7 +28,7 @@ from typing import Any
 
 from . import heat_loss as hl
 
-EXPECT_VERSION = 4            # 4: exclude cooling from logged forecasts even without a fit
+EXPECT_VERSION = 5            # 5: days rebuilt from history without their defrost time (#1566)
 WINDOW_D = 120               # trailing days for the fit and the models
 BAND_K = 2.0                 # outdoor band of the COP model (same as the reports)
 COP_MIN_DAYS = 3             # days in a band before its COP is used

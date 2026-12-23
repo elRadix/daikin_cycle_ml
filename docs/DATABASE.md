@@ -135,7 +135,14 @@ prunes it.
   `night_outdoor_mean`, `night_defrost_s`. Days filled from the history kept
   (data migration `data_migration_building_v2_completed`, or the service
   `recompute_building`) carry `building_reconstructed: true`; a day built
-  again without live values keeps them (#583).
+  again without live values keeps them (#583). `heat_gap_s` and
+  `heat_gap_kwh` are the time and heat such a day got inside gaps between
+  two samples, where a defrost can be (added once to older rebuilt days by
+  `data_migration_building_heat_gaps_v1_completed`, #1566). The heat loss
+  takes the defrost time off there, and leaves out a rebuilt day without
+  them when it had much defrost. That is an estimate: the history does not
+  say in which gap a defrost was, so the day's defrost total is spread over
+  them. The measured heat itself (`heat_sh_signed_kwh`) is never changed.
 - `all`, `savings` ([#639](https://github.com/elRadix/daikin_cycle_ml/issues/639),
   [Reports](REPORTS.md#9-savings)): finalised days from the baseline's
   freeze day: `el_expected_kwh` (the frozen COP for the day's heat plus the

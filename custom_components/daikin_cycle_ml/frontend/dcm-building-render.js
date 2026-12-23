@@ -207,7 +207,7 @@
     const E = P.model.esc;
     const segs = 10, lvl = b.level === null ? 0 : Math.round(b.level / 100 * segs);
     const heat = b.mode === "charging" || b.mode === "full";
-    const warmth = b.flow === "discharging" || b.mode === "off" ? 0.55 : heat ? 1 : 0.35;
+    const warmth = b.flow === "discharging" || b.mode === "off" || b.mode === "hot_water" ? 0.55 : heat ? 1 : 0.35;
     let s = `<svg class="scene" viewBox="0 0 420 240" role="img" aria-label="${E(B.title)}">`
       + `<defs><linearGradient id="dcmFloor" x1="0" x2="1"><stop offset="0" stop-color="#FF6D00" stop-opacity="${warmth}"/>`
       + `<stop offset="1" stop-color="#FFB74D" stop-opacity="${warmth * 0.6}"/></linearGradient></defs>`
@@ -218,7 +218,7 @@
       + `<rect x="80" y="100" width="200" height="108" rx="2" class="room"/>`
       + `<text x="180" y="146" text-anchor="middle" class="tin">${b.indoor === null ? "—" : f(b.indoor, 1) + "°"}</text>`
       + `<text x="180" y="166" text-anchor="middle" class="tl">${E(B.room)}</text>`;
-    if (heat || b.flow === "discharging" || b.mode === "off") {
+    if (heat || b.flow === "discharging" || b.mode === "off" || b.mode === "hot_water") {
       for (const x of [104, 136, 224, 256]) {
         s += `<path d="M${x} 196 q-6 -8 0 -16 q6 -8 0 -16 q-6 -8 0 -16" class="wave" style="opacity:${warmth}"/>`;
       }
@@ -274,7 +274,7 @@
       : b.turnover !== null ? F(B.turnover_how, { t: f(b.turnover, 0) }) : B.turnover_none)}`
       + (b.limit !== null ? ` ${E(F(B.limit_how, { t: f(b.limit, 0) }))}` : "") + `</div>`;
     if (b.cools !== null) html += `<div class="muted">${E(F(B.cools, { h: f(b.cools, 1), n: b.nights }))}</div>`;  /* #655 */
-    html += `<div class="seg3" role="list">` + ["charging", "full", "off"].map((k) =>
+    html += `<div class="seg3" role="list">` + ["charging", "full", b.mode === "hot_water" ? "hot_water" : "off"].map((k) =>
       `<span role="listitem" class="${b.mode === k || (k === "charging" && b.mode === "discharging") ? "on" : ""}">${E(B.modes[k])}</span>`).join("") + `</div>`;
     return html;
   }

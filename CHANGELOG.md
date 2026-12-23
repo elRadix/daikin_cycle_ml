@@ -30,6 +30,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Building: the heat loss no longer comes out too high after frosty days
+  rebuilt from history, because the defrost time counted as heating. "Keeps
+  warm" and the house's heat capacity take internal gains into account. The
+  steady nights are now an independent lower limit. A room sensor that drops
+  out, for a moment or a whole day, is no longer replaced by the heat pump's
+  own reading, and the card
+  says "Hot water" instead of "Compressor off" during a hot-water run
+  (Building card 1.12.4, #1566).
 - Performance card: power and COP no longer stay empty when an idle backup-heater meter reads just below zero. The maximum power follows the weather and water temperature, the highest compressor speed is one your runs really reached, and the maximum heat of every profile point follows your own measurements. A hot-water run is no longer compared with the heat the house needs (#1568).
 - Heating curve: a manual minimum compressor speed far below what the heat pump runs at no longer blocks collecting low-speed evidence (#1568).
 - Efficiency card: a hot-water run, defrost or backup-heater run that is still going is coloured on every Live graph, and the comments name the hot-water run. The lines are thicker and smoother (#1564).

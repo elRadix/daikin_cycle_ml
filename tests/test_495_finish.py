@@ -42,8 +42,7 @@ def _night(heat_kwh=3.5 * 7, t_in=21.0, t_out=1.0, drift=0.1, defrost=0, ns=7 * 
 
 
 def test_night_point_and_median():
-    # 3.5 kW over 20 K + 200 W of gains -> 185 W/K
-    assert hl.night_point(_night(), 200.0) == pytest.approx(185.0)
+    # 3.5 kW over 20 K; the fit's gains are no longer added (#1566)
     assert hl.night_point(_night()) == pytest.approx(175.0)
     for bad in (_night(ns=3600), _night(heat_kwh=None), _night(hs=3600), _night(t_in=None), _night(drift=0.3),
                 _night(drift=None), _night(defrost=7 * 360 + 1), _night(t_out=15.0)):
