@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.6.1";
+  const CARD_VERSION = "1.7.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -197,44 +197,44 @@
   const trim = "damped_lwt_comfort_trim";
   const friendly = {
     en: ["Comfort adjustment", "Adjusts leaving water, not your room thermostat.", "Advice mode", "Room comfort",
-      "Based on an imported blueprint", "Follow room thermostat", "Fixed target", "Current room target",
+      "Settings copied from your older automation", "Follow room thermostat", "Fixed target", "Current room target",
       "Comfort margin (deadband)", "Within this margin, no adjustment is needed.", "Advanced",
       "Water correction, temperature limits and wait time", "Minimum water correction", "Maximum water correction",
       "Minimum leaving-water temperature", "Maximum leaving-water temperature", "Wait between adjustments",
       "Example based on the displayed target and saved margin; safeguards may narrow the effective limits.",
-      "Room target unavailable", "Save settings", "Effective status", "No separate blueprint import is needed.",
+      "Room target unavailable", "Save settings", "Effective status", "Nothing to import.",
       "Configured margin preview", "Default", "Saved preference", "Fixed room target"],
     nl: ["Comfortbijsturing", "Past het aanvoerwater bij, niet je kamerthermostaat.", "Adviesmodus", "Kamercomfort",
-      "Basis: overgenomen blueprint", "Volg kamerthermostaat", "Vast setpunt", "Huidig kamerdoel",
+      "Instellingen overgenomen uit je oude automatisering", "Volg kamerthermostaat", "Vast setpunt", "Huidig kamerdoel",
       "Comfortmarge (deadband)", "Binnen deze marge is bijsturen niet nodig.", "Geavanceerd",
       "Correctiegrenzen, aanvoerwater en wachttijd", "Minimale aanvoerwatercorrectie", "Maximale aanvoerwatercorrectie",
       "Ondergrens aanvoerwater", "Bovengrens aanvoerwater", "Wachttijd tussen aanpassingen",
       "Voorbeeld bij het getoonde doel en de ingestelde marge; veiligheidsgrenzen blijven leidend.",
-      "Kamerdoel niet beschikbaar", "Instellingen opslaan", "Effectieve status", "Je hoeft geen blueprint te importeren.",
+      "Kamerdoel niet beschikbaar", "Instellingen opslaan", "Effectieve status", "Je hoeft niets te importeren.",
       "Voorbeeld van ingestelde marge", "Standaard", "Opgeslagen voorkeur", "Vast kamerdoel"],
     fr: ["Correction du confort", "Ajuste l’eau de départ, pas le thermostat d’ambiance.", "Mode de conseil", "Confort ambiant",
-      "Basé sur un blueprint importé", "Suivre le thermostat", "Consigne fixe", "Consigne d’ambiance actuelle",
+      "Réglages repris de votre ancienne automatisation", "Suivre le thermostat", "Consigne fixe", "Consigne d’ambiance actuelle",
       "Marge de confort (zone neutre)", "Aucun ajustement nécessaire dans cette marge.", "Avancé",
       "Correction, limites de température et délai", "Correction d’eau minimale", "Correction d’eau maximale",
       "Température de départ minimale", "Température de départ maximale", "Délai entre ajustements",
       "Exemple basé sur la consigne et la marge affichées ; les limites de sécurité restent prioritaires.",
-      "Consigne indisponible", "Enregistrer les préférences", "État effectif", "Aucun import de blueprint nécessaire.",
+      "Consigne indisponible", "Enregistrer les préférences", "État effectif", "Rien à importer.",
       "Aperçu de la marge configurée", "Par défaut", "Préférence enregistrée", "Consigne d’ambiance fixe"],
     it: ["Correzione comfort", "Regola l’acqua di mandata, non il termostato ambiente.", "Modalità consiglio", "Comfort ambiente",
-      "Basato su un blueprint importato", "Segui il termostato", "Obiettivo fisso", "Obiettivo ambiente attuale",
+      "Impostazioni copiate dalla vecchia automazione", "Segui il termostato", "Obiettivo fisso", "Obiettivo ambiente attuale",
       "Margine di comfort (banda morta)", "In questo margine non serve correggere.", "Avanzate",
       "Correzione, limiti acqua e attesa", "Correzione acqua minima", "Correzione acqua massima",
       "Temperatura di mandata minima", "Temperatura di mandata massima", "Attesa fra correzioni",
       "Esempio basato su obiettivo e margine mostrati; i limiti di sicurezza hanno priorità.",
-      "Obiettivo non disponibile", "Salva preferenze", "Stato effettivo", "Nessun blueprint da importare.",
+      "Obiettivo non disponibile", "Salva preferenze", "Stato effettivo", "Niente da importare.",
       "Anteprima margine configurato", "Predefinito", "Preferenza salvata", "Obiettivo ambiente fisso"],
     de: ["Komfortkorrektur", "Passt das Vorlaufwasser an, nicht den Raumthermostat.", "Empfehlungsmodus", "Raumkomfort",
-      "Basierend auf einem importierten Blueprint", "Dem Thermostat folgen", "Festes Ziel", "Aktuelles Raumziel",
+      "Einstellungen aus deiner alten Automation übernommen", "Dem Thermostat folgen", "Festes Ziel", "Aktuelles Raumziel",
       "Komfortspanne (Totband)", "Innerhalb dieser Spanne ist keine Korrektur nötig.", "Erweitert",
       "Korrektur, Wassergrenzen und Wartezeit", "Minimale Wasserkorrektur", "Maximale Wasserkorrektur",
       "Minimale Vorlauftemperatur", "Maximale Vorlauftemperatur", "Wartezeit zwischen Korrekturen",
       "Beispiel anhand des gezeigten Ziels und der Spanne; Sicherheitsgrenzen haben Vorrang.",
-      "Ziel nicht verfügbar", "Einstellungen speichern", "Tatsächlicher Status", "Kein Blueprint zum Importieren.",
+      "Ziel nicht verfügbar", "Einstellungen speichern", "Tatsächlicher Status", "Nichts zu importieren.",
       "Vorschau der eingestellten Spanne", "Standard", "Einstellung gespeichert", "Festes Raumziel"],
   };
   const names = {
@@ -280,8 +280,8 @@
     [data-profile-form] .pf-choices,[data-profile-form] .pf-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
     [data-profile-form] .pf-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));gap:4px;
       padding:3px;background:var(--card-background-color,#fff);border-radius:8px}
-    [data-profile-form] .pf-modes button{min-height:44px;padding:5px;font-size:12px}
-    [data-profile-form] .pf-modes button[aria-pressed=true]{border-color:var(--primary-color,#05689d);
+    [data-profile-form] .pf-modes button{border-color:var(--divider-color,#aaa)!important;min-height:44px;padding:5px;font-size:12px}
+    [data-profile-form] .pf-modes button[aria-pressed=true]{border-color:var(--primary-color,#05689d)!important;
       background:var(--secondary-background-color,#e4f2fb);font-weight:700}
     [data-profile-form] .pf-modes button:disabled{opacity:.68}
     [data-profile-form] .pf-range{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:5px;background:var(--secondary-background-color,#eef5fb);border-radius:6px}
@@ -290,13 +290,54 @@
     [data-profile-form] summary{font-weight:700;cursor:pointer}
     .pf-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
   `;
+  // #1559: what Save and Refresh did, always next to the button that was pressed.
+  const barText = {
+    en: {back:"Back to Control", leave:"Leave without saving your changes?", dirty:"Not saved yet", saving:"Saving…", busy:"Checking…",
+      fresh:"Refreshed at {t}", kept:"Refreshed at {t}. Your changes are not saved yet.", failed:"Not saved. Your changes are still here.",
+      unread:"Could not refresh. Try again.", refused:"Not changed.", conflict:"These settings changed elsewhere. Tap Refresh; your changes stay.",
+      offline:"Connection lost. Your changes stay here.", online:"Connected again", device:"Device and connection", more:"More info", now:"Now", chosen:"Chosen"},
+    nl: {back:"Terug naar Regeling", leave:"Teruggaan zonder je wijzigingen op te slaan?", dirty:"Nog niet opgeslagen", saving:"Opslaan…", busy:"Controleren…",
+      fresh:"Vernieuwd om {t}", kept:"Vernieuwd om {t}. Je wijzigingen zijn nog niet opgeslagen.", failed:"Niet opgeslagen. Je wijzigingen staan er nog.",
+      unread:"Vernieuwen is niet gelukt. Probeer opnieuw.", refused:"Niet gewijzigd.", conflict:"Deze instellingen zijn elders gewijzigd. Tik op Vernieuwen; je wijzigingen blijven staan.",
+      offline:"Verbinding kwijt. Je wijzigingen blijven staan.", online:"Weer verbonden", device:"Toestel en verbinding", more:"Meer info", now:"Nu", chosen:"Gekozen"},
+    fr: {back:"Retour au pilotage", leave:"Quitter sans enregistrer vos modifications ?", dirty:"Pas encore enregistré", saving:"Enregistrement…", busy:"Vérification…",
+      fresh:"Actualisé à {t}", kept:"Actualisé à {t}. Vos modifications ne sont pas encore enregistrées.", failed:"Non enregistré. Vos modifications sont conservées.",
+      unread:"Actualisation impossible. Réessayez.", refused:"Non modifié.", conflict:"Ces réglages ont changé ailleurs. Touchez Actualiser ; vos modifications restent.",
+      offline:"Connexion perdue. Vos modifications restent ici.", online:"Connexion rétablie", device:"Appareil et liaison", more:"Plus d’infos", now:"Actuel", chosen:"Choisi"},
+    it: {back:"Torna a Controllo", leave:"Uscire senza salvare le modifiche?", dirty:"Non ancora salvato", saving:"Salvataggio…", busy:"Verifica…",
+      fresh:"Aggiornato alle {t}", kept:"Aggiornato alle {t}. Le modifiche non sono ancora salvate.", failed:"Non salvato. Le modifiche sono ancora qui.",
+      unread:"Aggiornamento non riuscito. Riprova.", refused:"Non modificato.", conflict:"Impostazioni cambiate altrove. Tocca Aggiorna; le tue modifiche restano.",
+      offline:"Connessione persa. Le modifiche restano qui.", online:"Di nuovo connesso", device:"Dispositivo e collegamento", more:"Altre informazioni", now:"Ora", chosen:"Scelto"},
+    de: {back:"Zurück zu Steuerung", leave:"Ohne Speichern zurückgehen?", dirty:"Noch nicht gespeichert", saving:"Wird gespeichert…", busy:"Wird geprüft…",
+      fresh:"Aktualisiert um {t}", kept:"Aktualisiert um {t}. Deine Änderungen sind noch nicht gespeichert.", failed:"Nicht gespeichert. Deine Änderungen sind noch da.",
+      unread:"Aktualisieren fehlgeschlagen. Versuche es erneut.", refused:"Nicht geändert.", conflict:"Diese Einstellungen wurden anderswo geändert. Tippe auf Aktualisieren; deine Änderungen bleiben.",
+      offline:"Verbindung verloren. Deine Änderungen bleiben hier.", online:"Wieder verbunden", device:"Gerät und Verbindung", more:"Mehr Infos", now:"Aktuell", chosen:"Gewählt"},
+  };
+  const barStyle = `
+    dcm-native-preferences{display:block;scroll-margin-top:64px}
+    dcm-native-preferences .pf-back{justify-self:stretch;position:sticky;top:var(--header-height,0px);z-index:3;display:flex;align-items:center;gap:8px;min-height:48px;width:calc(100% + 36px);margin:-18px -18px 0;padding:0 14px;
+      border:0;border-bottom:1px solid var(--divider-color,#dce7ef);background:var(--card-background-color,#fff);color:var(--primary-color,#05689d);
+      font:inherit;font-weight:700;font-size:15px;text-align:start;cursor:pointer}
+    .pf-back:focus-visible,.pf-bar button:focus-visible{outline:2px solid var(--primary-color,#05689d);outline-offset:-2px}
+    .pf-bar{position:sticky;bottom:0;z-index:3;display:grid;gap:8px;margin:0 -18px -18px;padding:10px 18px calc(12px + env(safe-area-inset-bottom,0px));
+      border-top:1px solid var(--divider-color,#dce7ef);background:var(--card-background-color,#fff)}
+    .pf-bar [data-profile-status]:empty{display:none}
+    .pf-bar [data-profile-status]{padding:8px 10px;border-radius:8px;font-weight:600;background:var(--secondary-background-color,#eef5fb)}
+    .pf-bar [data-kind=ok]{background:color-mix(in srgb,#20975f 17%,var(--card-background-color,#fff))}
+    .pf-bar [data-kind=bad]{background:color-mix(in srgb,#c62828 15%,var(--card-background-color,#fff))}
+    .pf-bar [data-kind=dirty]{background:color-mix(in srgb,#df9116 17%,var(--card-background-color,#fff))}
+    .pf-buttons{display:flex;gap:8px}
+    .pf-buttons button{flex:1 1 auto;min-height:44px;cursor:pointer}
+    .pf-buttons button[data-act=save]{flex:3 1 auto;font-weight:700!important}
+  `;
   class Preferences extends HTMLElement {
     static get version() { return CARD_VERSION; }
-    setConfig({entity, feature, fixedFeature}) {
+    setConfig({entity, feature, fixedFeature, title}) {
       if (!/^sensor\.[a-z0-9_]+$/.test(entity)) throw new Error("Specify a cycle sensor.");
       this.entity = entity;
       this.initialFeature = feature;
       this.fixedFeature = fixedFeature;
+      this.heading = title;
       this.reset();
     }
     set hass(ha) {
@@ -317,7 +358,8 @@
     reset() {
       clearTimeout(this.proposalTimer);
       this.key = this.view = this.entry = this.request = null;
-      this.refreshComfortTarget = null;
+      this.refreshComfortTarget = this.edited = null;
+      this.shut = [];
       this.selected = this.initialFeature;
       this.replaceChildren();
     }
@@ -444,28 +486,86 @@
       make("summary", words[7], "cursor:pointer", more);
       make("code", offer.service + " " + JSON.stringify(payload), "display:block;margin-top:6px;font-size:12px;overflow-wrap:anywhere", more);
     }
+    get say() { return barText[this.ha?.language] || barText.en; }
+    tell(kind, text, code) {
+      const line = this.querySelector("[data-profile-status]");
+      if (!line) return;
+      line.dataset.kind = kind;
+      line.textContent = text;
+      if (code) line.title = code; else line.removeAttribute("title");
+    }
+    // The connection dropped or Home Assistant restarts: keep what was typed.
+    offline(lost) {
+      if (this.inert === lost) return;
+      this.inert = lost;
+      this.tell(lost ? "bad" : "ok", lost ? this.say.offline : this.say.online);
+    }
+    get dirty() { return !!this.edited && Object.keys(this.edited()).length > 0; }
+    get focusKey() {
+      const at = this.getRootNode()?.activeElement;
+      if (!at || !this.contains(at)) return null;
+      return at.dataset.preference ? `[data-preference="${at.dataset.preference}"]`
+        : at.dataset.act ? `[data-act="${at.dataset.act}"]` : "[data-profile-heading]";
+    }
     async load(action = "read_profiles", data = {}) {
       if (this.request || !this.entry) return;
-      const token = this.request = {};
-      this.querySelectorAll("button,select,input").forEach(el => { el.disabled = true; });
+      const token = this.request = {}, first = !this.view, reading = action === "read_profiles", t = this.say;
+      const focus = this.focusKey, draft = reading && this.edited ? this.edited() : null;
+      const held = [...this.querySelectorAll("button,select,input")].filter(el => !el.disabled && !el.hasAttribute("data-pc-profile"));
+      held.forEach(el => { el.disabled = true; });
+      if (!first) this.tell("busy", action === "save_profile" ? t.saving : t.busy);
       try {
         const response = await this.ha.callWS({type:"daikin_cycle_ml/native_commission",
           entry_id:this.entry, action, ...data});
         if (this.request !== token) return;
         this.view = response;
-        this.render(action === "read_profiles" ? "" : this.words[7]);
+        const changed = draft && Object.keys(draft).length > 0;
+        this.render(focus || this.focusKey, draft);
+        const time = this.clock(Date.now()/1000, this.ha.language);
+        if (["save_profile","undo_profile","reset_profile"].includes(action)) this.tell("ok", this.words[7]);
+        else if (!first) this.tell(changed ? "dirty" : "ok", (changed ? t.kept : t.fresh).replace("{t}", time));
       } catch (e) {
         if (this.request !== token) return;
-        this.view = null;
-        this.render(display(e.message || "Refresh required"));
+        const code = String(e?.message || "");
+        if (first) this.render(focus || this.focusKey);
+        held.forEach(el => { el.disabled = false; });
+        if (focus) this.querySelector(focus)?.focus({preventScroll:true});
+        const next = window.DaikinPlannerCardParts?.control?.functionHelp?.(this.ha.language, this.selected, code)?.next || "";
+        this.tell("bad", /changed|revision|stale/.test(code) && !reading && !next ? t.conflict
+          : [reading ? t.unread : action === "save_profile" ? t.failed : t.refused, next].filter(Boolean).join(" "), code);
       } finally {
         if (this.request === token) this.request = null;
       }
     }
-    render(note = "") {
+    render(focus = this.focusKey, draft = null) {
+      // Rebuild in one go. Focus moves last: focusing a half-built form makes
+      // the browser scroll, and the whole card seemed to jump (#1559).
+      const open = new Set([...this.querySelectorAll("details[open] > summary")].map(el => el.textContent));
+      this.build();
+      for (const el of this.querySelectorAll("details > summary")) if (open.has(el.textContent)) el.parentElement.open = true;
+      if (draft) this.apply?.(draft);
+      if (focus) (this.querySelector(focus + ":not(:disabled)") || this.querySelector("[data-profile-heading]"))?.focus({preventScroll:true});
+    }
+    // Always the same last block: what happened, then the buttons.
+    bar(parent, field) {
+      const box = document.createElement("div");
+      box.className = "pf-bar";
+      const line = document.createElement("div"), buttons = document.createElement("div");
+      line.dataset.profileStatus = "";
+      line.setAttribute("role", "status");
+      buttons.className = "pf-buttons";
+      box.append(line, buttons);
+      parent.append(box);
+      return (act, text, run) => {
+        const b = field("button", text, buttons);
+        b.dataset.act = act;
+        if (run) { b.type = "button"; b.onclick = run; }
+        return b;
+      };
+    }
+    build() {
       clearTimeout(this.proposalTimer);
-      this.refreshComfortTarget = null;
-      const wasEditing = this.contains(this.getRootNode()?.activeElement);
+      this.refreshComfortTarget = this.edited = this.apply = null;
       this.replaceChildren();
       const w = this.words;
       const add = (parent, tag, text = "") => {
@@ -474,8 +574,15 @@
         parent.append(el);
         return el;
       };
+      add(this, "style", barStyle);
       const card = add(this, "ha-card");
-      card.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:18px;font:14px/1.45 var(--paper-font-body1_-_font-family,sans-serif);overflow-wrap:anywhere";
+      card.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:18px;font:14px/1.45 var(--paper-font-body1_-_font-family,sans-serif);overflow-wrap:anywhere;overflow:visible";
+      if (this.fixedFeature) {
+        const back = add(card, "button", "‹ " + this.say.back);
+        back.type = "button";
+        back.className = "pf-back pc-setup-back";
+        back.setAttribute("data-pc-profile", "");
+      }
       const field = (tag, text, parent = card) => {
         const el = add(parent, tag, text);
         el.style.cssText = "box-sizing:border-box;min-width:0;padding:9px;border:1px solid var(--divider-color,#aaa);border-radius:8px;color:inherit;background:var(--card-background-color,white);font:inherit";
@@ -487,16 +594,10 @@
       heading.style.cssText = "font-size:18px;margin:0";
       if (!this.entry) { add(card, "span", w[8]); return; }
       if (!this.view) add(card,"span",w[6]);
-      const feedback = note ? add(card, "strong", note) : null;
-      if (feedback) {
-        feedback.setAttribute("role", "status");
-        feedback.tabIndex = -1;
-      }
-      if (wasEditing) (feedback || heading).focus({preventScroll:true});
       if (this.view) {
         const {profiles, revision, review} = this.view;
         const language = this.ha.language, text = friendly[language] || friendly.en;
-        const name = key => key === trim ? text[0] : (names[language] || names.en)[list.indexOf(key)] || display(key);
+        const name = key => this.heading && key === this.initialFeature ? this.heading : key === trim ? text[0] : (names[language] || names.en)[list.indexOf(key)] || display(key);
         const feature = this.selected = Object.hasOwn(profiles, this.selected) ? this.selected : Object.keys(profiles).sort()[0];
         const focused = this.querySelector("[data-profile-heading]");
         if (focused && feature) focused.textContent = this.fixedFeature ? name(feature) : w[0];
@@ -505,10 +606,14 @@
           menu.setAttribute("aria-label", w[0]);
           for (const key of Object.keys(profiles).sort()) add(menu,"option",name(key)).value = key;
           menu.value = feature;
-          menu.onchange = () => { this.selected = menu.value; this.render(); };
+          menu.onchange = () => {
+            if (this.dirty && !window.confirm(this.say.leave)) { menu.value = feature; return; }
+            this.selected = menu.value;
+            this.render();
+          };
         }
         const row = profiles[feature];
-        if (!row) { field("button",w[5]).onclick = () => this.load(); return; }
+        if (!row) { this.bar(card, field)("refresh", w[5], () => this.load()); return; }
         const isTrim = feature === trim, summary = review?.coordination || {};
         const policy = permissions[language] || permissions.en;
         const canRequest = row.source === "native" && !row.reason && (isTrim || this.view.functionAct === 1);
@@ -521,8 +626,9 @@
         if (isTrim) add(card, "span", text[1]);
         const status = add(card, "div");
         status.className = "pf-toolbar";
-        add(status, "small", text[20] + " · " + (modeName(row.effective)));
-        add(status, "small", row.source === "imported" ? text[4] : row.eligibility === "verified_settings" ? text[24] : text[23]);
+        add(status, "strong", (row.mode === row.effective ? "" : this.say.chosen + ": " + modeName(row.mode) + " · ")
+          + this.say.now + ": " + modeName(row.effective));
+        const origin = add(card, "small", row.source === "imported" ? text[4] : row.eligibility === "verified_settings" ? text[24] : text[23]);
         const devices = {en:["Device","No device selected"],nl:["Apparaat","Geen apparaat geselecteerd"],
           fr:["Appareil","Aucun appareil sélectionné"],it:["Dispositivo","Nessun dispositivo selezionato"],
           de:["Gerät","Kein Gerät ausgewählt"]};
@@ -534,8 +640,8 @@
         if (row.source !== "imported")
           add(card,"strong",deviceLabel+" · "+(adapterName ?
             adapterName+" · "+(targets.join(", ") || missingDevice) : missingDevice)).dataset.controlDevice = feature;
-        if (row.eligibility && !row.reason)
-          add(card, "span", row.eligibility === "verified_settings" ? w[10] : w[11]);
+        const checked = row.eligibility && !row.reason
+          ? add(card, "small", row.eligibility === "verified_settings" ? w[10] : w[11]) : null;
         if (row.reason) add(card, "span", display(row.reason));
         // The inventory is returned only by the authenticated administrative profile read.
         const labels = window.DaikinPlannerCardParts?.control?.routes;
@@ -546,9 +652,6 @@
         if (tips && guide) {
           const note = add(card,"div");
           note.dataset.functionGuide = feature;
-          if (!isTrim) {
-            if (l) add(note,"div",l[10]+" "+modeName(row.mode)+" · "+text[20]+" "+modeName(row.effective));
-          }
           add(note,"div",tips.hint);
           if (tips.next) add(note,"div",tips.next).setAttribute("role","status");
           if (tips.learning.length) {
@@ -570,8 +673,10 @@
             }
           }
         }
+        let links = null, review2 = null;
         if (guide && this.view.connections && this.ha.user?.is_admin) {
-          const links = add(card,"details");
+          links = add(card,"details");
+          links.className = "pf-panel";
           links.dataset.connectionReview = "";
           add(links,"summary",guide.routes);
           add(links,"p",guide.caution);
@@ -639,7 +744,8 @@
         const form = add(card, "form");
         form.dataset.profileForm = "";
         form.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:10px";
-        add(form, "style", detail);
+        add(form, "style", detail.replaceAll("[data-profile-form] ", "[data-native-form] "));
+        card.dataset.nativeForm = "";
         const panel = (title, parent = form, tint = false) => {
           const section = add(parent, "section");
           section.className = "pf-panel" + (tint ? " pf-tint" : "");
@@ -679,6 +785,7 @@
             buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === modes[i])));
           }
           updateMode();
+          this.redraw = updateMode;
           if (!canRequest) add(modem, "small", policy[2]);
         }
         if (canRequest) {
@@ -909,6 +1016,11 @@
             waiting_for_independent_report:1, readiness_required:2, competing_owner:3, resource_in_use:3,
             monitoring:4, idle:4, learning_paused:5, ambiguous_target:6, missing_target:6, missing_or_ambiguous_feedback:6,
             ask_pending:7, declined:8}[info.state];
+          review2 = review;
+          // Names, routes and report ages are for checking the connection: fold them.
+          const facts = add(review, "details");
+          add(facts, "summary", this.say.more);
+          facts.append(...[...review.children].filter(el => el !== facts && el.localName !== "h3"));
           add(review,"span",row.stopping ? a[2] : (states[language] || states.en)[pos] || (info.state ? display(info.state) : a[4]));
           // The proposal comes first; it is placed synchronously and filled once read.
           if (row.enrolled && info.state === "ask_pending") this.proposal(review, feature, language);
@@ -922,7 +1034,8 @@
           if (row.enrolled) {
             for (const control of form.querySelectorAll("input,select,button"))
               if (!review.contains(control)) control.disabled = true;
-            field("button",w[5]).onclick = () => this.load();
+            this.tidy(form, {origin, checked, links, review: null});
+            this.bar(form, field)("refresh", w[5], () => this.load());
             return;
           }
         }
@@ -933,24 +1046,72 @@
               this.load("reset_profile",payload);
           };
         }
-        const save = field("button",this.fixedFeature ? text[19] : w[3],form);
+        const read = () => {
+          const values = {};
+          for (const [k,el] of Object.entries(inputs)) values[k] = el.type === "checkbox" ?
+            el.checked : el.type === "number" ? el.valueAsNumber : el.value;
+          return values;
+        };
+        // What differs from the saved settings; also restores it after a refresh.
+        const saved = {...read(), "": mode.value};
+        this.edited = () => {
+          const now = {...read(), "": mode.value};
+          return Object.fromEntries(Object.entries(now).filter(([k,v]) => !Object.is(v, saved[k])));
+        };
+        this.apply = draft => {
+          for (const [k,v] of Object.entries(draft)) {
+            const el = k ? inputs[k] : mode;
+            if (!el) continue;
+            const before = el.value;
+            if (el.type === "checkbox") el.checked = v;
+            else el.value = Number.isNaN(v) ? "" : v;
+            if (el.localName === "select" && el.selectedIndex < 0) el.value = before;
+            el.oninput?.();
+            el.onchange?.();
+          }
+          this.redraw?.();
+        };
+        const mark = () => { if (!this.request && !this.inert) this.dirty ? this.tell("dirty", this.say.dirty) : this.tell("", ""); };
+        form.addEventListener("input", mark);
+        form.addEventListener("change", mark);
+        form.addEventListener("click", e => { if (!e.target.closest?.(".pf-bar")) mark(); });
+        if (row.undo) {
+          const undo = field("button", w[4], form);
+          undo.type = "button";
+          undo.dataset.act = "undo";
+          undo.onclick = () => this.load("undo_profile", payload);
+        }
+        this.tidy(form, {origin, checked, links, review: row.function?.ticket ? null : review2});
+        const button = this.bar(form, field);
+        const save = button("save", this.fixedFeature ? text[19] : w[3]);
         save.style.background = "var(--primary-color,#05689d)";
         save.style.color = "var(--text-primary-color,white)";
         form.onsubmit = e => {
           e.preventDefault();
-          const values = {};
-          for (const [k,el] of Object.entries(inputs)) values[k] = el.type === "checkbox" ?
-            el.checked : el.type === "number" ? el.valueAsNumber : el.value;
-          this.load("save_profile", {...payload, mode:mode.value, values});
+          this.load("save_profile", {...payload, mode:mode.value, values:read()});
         };
-        if (row.undo) {
-          const undo = field("button",w[4],form);
-          undo.type = "button";
-          undo.onclick = () => this.load("undo_profile",payload);
-        }
         if (row.reason) form.querySelectorAll("button,select,input").forEach(el => { el.disabled = true; });
+        button("refresh", w[5], () => this.load());
+        return;
       }
-      field("button",w[5]).onclick = () => this.load();
+      this.bar(card, field)("refresh", w[5], () => this.load());
+    }
+    // Settings first; everything about the connection comes after them, folded.
+    tidy(form, {origin, checked, links, review}) {
+      const make = tag => document.createElement(tag);
+      if (review) {
+        const fold = make("details"), title = make("summary");
+        fold.className = "pf-panel";
+        title.textContent = this.say.device;
+        review.querySelector("h3")?.remove();
+        const facts = review.querySelector("details");
+        if (facts) { facts.querySelector("summary").remove(); facts.replaceWith(...facts.childNodes); }
+        fold.append(title, ...review.childNodes);
+        review.remove();
+        form.append(fold);
+      }
+      if (links) form.append(links);
+      form.append(...[origin, checked, form.querySelector('[data-act="undo"]')].filter(Boolean));
     }
   }
   customElements.define(name, Preferences);

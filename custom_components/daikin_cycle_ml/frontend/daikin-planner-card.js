@@ -148,7 +148,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.43.2";
+  const CARD_VERSION = "2.44.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];
@@ -483,6 +483,11 @@
           if (boost) { if (!el.disabled) this._extraHotWater(boost); return; }
           const tab = el.getAttribute("data-tab");
           if (tab) {
+            // The Control tab also leaves the function being edited, like Back.
+            if (this._pc?.profile) {
+              if (this._nativePanel?.dirty && !window.confirm(this._nativePanel.say.leave)) return;
+              this._pc.profile = null;
+            }
             const kb = this.shadowRoot.activeElement === el;   /* keyboard (or a focused tab): keep the focus on it */
             this._set({ tab, hour: null });
             if (kb) this._focusTab(tab);

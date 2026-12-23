@@ -6,11 +6,14 @@ dashboard with ``add_extra_js_url``: users add
 ``type: custom:daikin-efficiency-card`` or
 ``type: custom:daikin-performance-card`` or
 ``type: custom:daikin-reports-card`` without installing anything
-or adding a Lovelace resource. The URL carries the integration version,
-so browsers fetch the new card after every update instead of a cached one.
+or adding a Lovelace resource. The URL carries the integration version and
+a hash of the file, so browsers and the app fetch a card that changed
+instead of a cached one, also when the version stayed the same (#1559).
 """
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import logging
 from pathlib import Path
 
@@ -81,8 +84,10 @@ _REGISTERED = f"{DOMAIN}_frontend_registered"
 
 
 def card_urls() -> list[str]:
-    """Versioned module URLs of the cards (cache-busting on update)."""
-    return [f"{URL_BASE}/{name}?v={VERSION}" for name in CARD_FILES]
+    """Module URLs of the cards with version and content hash (reads the files)."""
+    folder = Path(__file__).parent
+    return [f"{URL_BASE}/{name}?v={VERSION}-{hashlib.sha256((folder / name).read_bytes()).hexdigest()[:10]}"
+            for name in CARD_FILES]
 
 
 async def async_register_frontend(hass: HomeAssistant) -> None:
@@ -97,10 +102,11 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths([
             StaticPathConfig(URL_BASE, str(local_path), True)
         ])
-        for url in card_urls():
+        urls = await asyncio.to_thread(card_urls)
+        for url in urls:
             add_extra_js_url(hass, url)
     except Exception:  # a card must never break the integration
         _LOGGER.exception("Failed to register the Daikin Cycle ML card")
         return
     hass.data[_REGISTERED] = True
-    _LOGGER.debug("Daikin Cycle ML card registered: %s", card_urls())
+    _LOGGER.debug("Daikin Cycle ML card registered: %s", urls)

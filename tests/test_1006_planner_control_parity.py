@@ -187,7 +187,7 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
         assert screen["mode"] == "off" and screen["legacyClosed"] and screen["nativeButtons"] == 0
         assert screen["guide"].endswith("c0f08043ef213c52ceab6e836da8c5d26b1c2d28/docs/roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control")
 
-        assert screen["chips"][:4] == ["Advies", "Uitvoeren", "Uit", "Voorbeeld"]
+        assert screen["chips"][:4] == ["Advies", "Automatisch", "Uit", "Voorbeeld"]
         assert screen["icons"] >= 4
         assert [row["rendered"] for row in screen["screens"]] == screen["tabs"]
         assert all(row["fits"] and row["mode"] == "off" and row["header"] == screen["heading"]

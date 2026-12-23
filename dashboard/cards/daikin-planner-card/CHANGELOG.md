@@ -1,5 +1,32 @@
 # Changelog · Planner card (native)
 
+## [2.44.0] - Unreleased
+
+### Changed
+
+- Control tab: the functions come first, each with its state and next step. Setup notes
+  and technical details open with "More info" (#1559).
+- Function settings: "Back to Control" stays at the top. Save, Refresh and the last
+  result stay at the bottom. Connection details are folded below the settings (#1559).
+- The same mode has the same name everywhere: Automatic. The header says "DCM automatic" (#1559).
+- Texts speak of DCM functions instead of blueprints. Older automations
+  are in one folded line at the bottom (#1559).
+
+### Fixed
+
+- Save, Refresh, Undo and Stop always say what happened, next to the button (#1559).
+- A failed save, a refresh or a lost connection no longer removes what you typed (#1559).
+- The page no longer jumps or folds sections shut after saving (#1559).
+
+## [2.43.3] - Unreleased
+
+### Fixed
+
+- Each control function says "No connection chosen yet" instead of "No adapter
+  selected", and "Chosen: Ask · Now: Advise" instead of "Requested / Effective" (#1559).
+- Internal codes such as `device_mismatch` appear only when "Show more info by
+  default" is on. The line above them already explains the next step (#1559).
+
 ## [2.43.2] - Unreleased
 
 ### Fixed

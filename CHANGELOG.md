@@ -28,6 +28,9 @@ All notable changes to this project are documented here. The format is based on
 - The report of today is refreshed when you open it, at most every 15 minutes, and is not judged against a full day (#1557).
 - The cards show whether DCM's own control is on, holds a confirmed change or waits for confirmation. They said "Manual control". Changes from outside stay visible (#1557).
 - The Daily summary card shows alert titles in the language of the card (#1557).
+- Phones and browsers load a changed card at once. They could keep an old copy for a month when the version number stayed the same (#1559).
+- Planner control settings show clearly what Save and Refresh did, keep your changes when something fails and no longer jump. "Back to Control" stays in view (#1559).
+- Planner explains each control function in plain words and hides internal codes unless you ask for more info (#1559).
 - Reports > Compare shows temperature and share differences in °C and points instead of percentages (#1557).
 - The plan reads the hourly prices of the Belgian Electricity Prices integration, network costs and taxes included. A contract with one flat price also shows its published hours, up to the last one (#1555).
 - A planned hot-water reheat no longer disappears from the 24-hour view when the coming prices are unknown. Its saving is then unknown (#1555).

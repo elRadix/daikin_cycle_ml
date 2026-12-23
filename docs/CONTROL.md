@@ -22,8 +22,8 @@ Neither mode issues native commands. Check your pump’s local schedule before u
 
 Keep the old automation disabled. Open **Planner & Control → Control**.
 Look at the installation status and the **Comfort trim** row. If the
-requested mode is **Act** and the effective mode is **Advise**, DCM can
-show advice but makes no Comfort Trim changes. **No adapter selected** means
+chosen mode is **Automatic** and the current mode is **Advise**, DCM can
+show advice but makes no Comfort Trim changes. **No connection chosen yet** means
 the card has no confirmed route to show.
 
 1. **Which sensor should I choose?** Open **View settings → Connections to review**.

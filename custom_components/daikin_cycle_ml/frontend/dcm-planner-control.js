@@ -19,7 +19,7 @@
         binding_pending: "Version {version} · {saved} saved · {defaults} defaults. This preview does not confirm the device connection.",
         conflicting_instances: "Several automations could control this heat pump.",
         no_match: "The saved automation could not be found.",
-        unrecognized_source: "The installed blueprint could not be verified.",
+        unrecognized_source: "The older automation could not be verified.",
         unverified_identity: "The automation or heat pump could not be verified.",
         unsupported_input: "The saved inputs are unsupported or differ from the loaded settings.",
         inconsistent_limits: "Check the temperature limits.",
@@ -27,13 +27,13 @@
       title: "Your automations",
       summary: "{n} linked",
       updates: "{n} updates",
-      review: "Review blueprint versions",
+      review: "Review older automations",
       linked: "Linked to this heat pump",
       next: "Historical estimate",
       more: "Other estimates",
       none: "No automations linked to this heat pump yet.",
       sensorMissing: "This heat pump’s control data is unavailable.",
-      admin: "An administrator can review the local blueprint inventory.",
+      admin: "An administrator can review the older automations.",
       loading: "Reading Home Assistant…",
       retryInventory: "Retry inventory",
       readFailed: "Home Assistant couldn’t return this information.",
@@ -48,10 +48,10 @@
       noPotential: "No usable historical savings estimate.",
       trialDays: "{n} eligible days · {s} scored.",
       trialOnly: "Preview only; does not count towards Act.",
-      otherName: "Blueprint",
+      otherName: "Automation",
       ha: "A saved mode does not authorize native control.",
-      owner: {"manual": "You control the heat pump.", "blueprint": "Blueprints control the heat pump.", "mixed": "A blueprint and outside changes were detected.", "external": "Control changed outside the blueprints.", "unknown": "Current control is unknown."},
-      mode: {"off": "Off", "advise": "Advise", "ask": "Ask", "act": "Act", "enabled": "Enabled"},
+      owner: {"manual": "You control the heat pump.", "blueprint": "Older automations control the heat pump.", "mixed": "An older automation and outside changes were detected.", "external": "Control was changed from outside DCM.", "unknown": "Current control is unknown."},
+      mode: {"off": "Off", "advise": "Advise", "ask": "Ask", "act": "Automatic", "enabled": "Enabled"},
       version: {"missing": "Not installed", "current": "Current", "update_available": "Update available", "newer": "Newer local version", "unverified": "Unverified", "unavailable": "Unavailable"},
       names: {"room_temp_climate_start_stop": "Room start / stop", "damped_lwt_comfort_trim": "Comfort trim", "mild_weather_turnover_guard": "Mild-weather guard", "cheap_hours_preheat": "Efficient Heating Timing", "smart_hot_water": "Smart hot water", "solar_boost": "Solar boost", "learning_phase_guard": "Learning-phase guard", "p1p2_curve_sync": "Heating-curve sync", "quiet_hours": "Quiet Hours"},
       fixedHint: "Plan around better heat-pump efficiency, not a cheaper tariff.",
@@ -70,7 +70,7 @@
         binding_pending: "Versie {version} · {saved} opgeslagen · {defaults} standaardwaarden. Dit voorbeeld bevestigt de apparaatkoppeling niet.",
         conflicting_instances: "Meerdere automatiseringen kunnen deze warmtepomp regelen.",
         no_match: "De opgeslagen automatisering is niet gevonden.",
-        unrecognized_source: "De geïnstalleerde blueprint kon niet worden gecontroleerd.",
+        unrecognized_source: "De oude automatisering kon niet worden gecontroleerd.",
         unverified_identity: "De automatisering of warmtepomp kon niet worden geverifieerd.",
         unsupported_input: "De opgeslagen invoer wordt niet ondersteund of wijkt af van de geladen instellingen.",
         inconsistent_limits: "Controleer de temperatuurgrenzen.",
@@ -78,13 +78,13 @@
       title: "Jouw automatiseringen",
       summary: "{n} gekoppeld",
       updates: "{n} updates",
-      review: "Blueprintversies bekijken",
+      review: "Oude automatiseringen bekijken",
       linked: "Gekoppeld aan deze warmtepomp",
       next: "Historische schatting",
       more: "Andere schattingen",
       none: "Er zijn nog geen automatiseringen aan deze warmtepomp gekoppeld.",
       sensorMissing: "De regelgegevens van deze warmtepomp zijn niet beschikbaar.",
-      admin: "Een beheerder kan de lokale blueprintlijst bekijken.",
+      admin: "Een beheerder kan de oude automatiseringen bekijken.",
       loading: "Home Assistant uitlezen…",
       retryInventory: "Inventaris opnieuw ophalen",
       readFailed: "Home Assistant kon deze gegevens niet ophalen.",
@@ -99,10 +99,10 @@
       noPotential: "Geen bruikbare historische besparingsschatting.",
       trialDays: "{n} geschikte dagen · {s} beoordeeld.",
       trialOnly: "Alleen een voorbeeld; telt niet mee voor Uitvoeren.",
-      otherName: "Blueprint",
+      otherName: "Automatisering",
       ha: "Een opgeslagen modus geeft geen toestemming voor de ingebouwde regeling.",
-      owner: {"manual": "Je regelt de warmtepomp zelf.", "blueprint": "Blueprints regelen de warmtepomp.", "mixed": "Een blueprint en externe wijzigingen zijn gedetecteerd.", "external": "De regeling is buiten de blueprints gewijzigd.", "unknown": "De huidige regeling is onbekend."},
-      mode: {"off": "Uit", "advise": "Advies", "ask": "Vragen", "act": "Uitvoeren", "enabled": "Ingeschakeld"},
+      owner: {"manual": "Je regelt de warmtepomp zelf.", "blueprint": "Oude automatiseringen regelen de warmtepomp.", "mixed": "Een oude automatisering en wijzigingen van buitenaf zijn gedetecteerd.", "external": "De regeling is van buiten DCM gewijzigd.", "unknown": "De huidige regeling is onbekend."},
+      mode: {"off": "Uit", "advise": "Advies", "ask": "Vragen", "act": "Automatisch", "enabled": "Ingeschakeld"},
       version: {"missing": "Niet geïnstalleerd", "current": "Actueel", "update_available": "Update beschikbaar", "newer": "Nieuwere lokale versie", "unverified": "Niet geverifieerd", "unavailable": "Niet beschikbaar"},
       names: {"room_temp_climate_start_stop": "Kamerregeling", "damped_lwt_comfort_trim": "Comfortcorrectie", "mild_weather_turnover_guard": "Bewaking bij zacht weer", "cheap_hours_preheat": "Slim verwarmen op het juiste uur", "smart_hot_water": "Slim warm water", "solar_boost": "Zonneboost", "learning_phase_guard": "Bewaking leerfase", "p1p2_curve_sync": "Stooklijn synchroniseren", "quiet_hours": "Stille uren"},
       fixedHint: "Plan op rendement, niet op een goedkoper tarief.",
@@ -121,7 +121,7 @@
         binding_pending: "Version {version} · {saved} valeurs enregistrées · {defaults} par défaut. Cet aperçu ne confirme pas la liaison avec l’appareil.",
         conflicting_instances: "Plusieurs automatisations pourraient piloter cette pompe à chaleur.",
         no_match: "L’automatisation enregistrée est introuvable.",
-        unrecognized_source: "Impossible de vérifier le blueprint installé.",
+        unrecognized_source: "Impossible de vérifier l’ancienne automatisation.",
         unverified_identity: "Impossible de vérifier l’automatisation ou la pompe à chaleur.",
         unsupported_input: "Les paramètres enregistrés sont incompatibles ou diffèrent des paramètres chargés.",
         inconsistent_limits: "Vérifiez les limites de température.",
@@ -129,13 +129,13 @@
       title: "Vos automatisations",
       summary: "{n} liées",
       updates: "{n} mises à jour",
-      review: "Consulter les versions des blueprints",
+      review: "Voir les anciennes automatisations",
       linked: "Liées à cette pompe à chaleur",
       next: "Estimation historique",
       more: "Autres estimations",
       none: "Aucune automatisation n’est encore liée à cette pompe à chaleur.",
       sensorMissing: "Les données de pilotage de cette pompe à chaleur sont indisponibles.",
-      admin: "Un administrateur peut consulter les blueprints locaux.",
+      admin: "Un administrateur peut consulter les anciennes automatisations.",
       loading: "Lecture de Home Assistant…",
       retryInventory: "Réessayer l’inventaire",
       readFailed: "Home Assistant n’a pas pu fournir ces informations.",
@@ -150,10 +150,10 @@
       noPotential: "Aucune estimation historique exploitable.",
       trialDays: "{n} jours admissibles · {s} évalués.",
       trialOnly: "Aperçu uniquement ; ne compte pas pour le mode Action.",
-      otherName: "Blueprint",
+      otherName: "Automatisation",
       ha: "Le mode enregistré ne donne aucune autorisation de commande native.",
-      owner: {"manual": "Vous pilotez la pompe à chaleur.", "blueprint": "Les blueprints pilotent la pompe à chaleur.", "mixed": "Un blueprint et des changements externes ont été détectés.", "external": "Le pilotage a été modifié hors des blueprints.", "unknown": "Le pilotage actuel est inconnu."},
-      mode: {"off": "Désactivé", "advise": "Conseil", "ask": "Demander", "act": "Action", "enabled": "Activé"},
+      owner: {"manual": "Vous pilotez la pompe à chaleur.", "blueprint": "D’anciennes automatisations pilotent la pompe à chaleur.", "mixed": "Une ancienne automatisation et des changements externes ont été détectés.", "external": "Le pilotage a été modifié hors de DCM.", "unknown": "Le pilotage actuel est inconnu."},
+      mode: {"off": "Désactivé", "advise": "Conseil", "ask": "Demander", "act": "Automatique", "enabled": "Activé"},
       version: {"missing": "Non installé", "current": "À jour", "update_available": "Mise à jour disponible", "newer": "Version locale plus récente", "unverified": "Non vérifié", "unavailable": "Indisponible"},
       names: {"room_temp_climate_start_stop": "Démarrage / arrêt sur la température ambiante", "damped_lwt_comfort_trim": "Ajustement confort", "mild_weather_turnover_guard": "Protection par temps doux", "cheap_hours_preheat": "Chauffer au bon moment", "smart_hot_water": "Eau chaude intelligente", "solar_boost": "Boost solaire", "learning_phase_guard": "Protection de l’apprentissage", "p1p2_curve_sync": "Synchronisation de la courbe de chauffe", "quiet_hours": "Heures silencieuses"},
       fixedHint: "Planifiez selon le rendement, pas selon un tarif moins cher.",
@@ -172,7 +172,7 @@
         binding_pending: "Versione {version} · {saved} valori salvati · {defaults} predefiniti. Questa anteprima non conferma il collegamento al dispositivo.",
         conflicting_instances: "Più automazioni potrebbero controllare questa pompa di calore.",
         no_match: "Automazione salvata non trovata.",
-        unrecognized_source: "Impossibile verificare il blueprint installato.",
+        unrecognized_source: "Impossibile verificare la vecchia automazione.",
         unverified_identity: "Impossibile verificare l’automazione o la pompa di calore.",
         unsupported_input: "I valori salvati non sono supportati o differiscono dalle impostazioni caricate.",
         inconsistent_limits: "Controlla i limiti di temperatura.",
@@ -180,13 +180,13 @@
       title: "Le tue automazioni",
       summary: "{n} collegate",
       updates: "{n} aggiornamenti",
-      review: "Controlla le versioni dei blueprint",
+      review: "Vedi le vecchie automazioni",
       linked: "Collegate a questa pompa di calore",
       next: "Stima storica",
       more: "Altre stime",
       none: "Nessuna automazione è ancora collegata a questa pompa di calore.",
       sensorMissing: "I dati di controllo di questa pompa di calore non sono disponibili.",
-      admin: "Un amministratore può consultare i blueprint locali.",
+      admin: "Un amministratore può consultare le vecchie automazioni.",
       loading: "Lettura di Home Assistant…",
       retryInventory: "Riprova a caricare l’inventario",
       readFailed: "Home Assistant non ha potuto fornire queste informazioni.",
@@ -201,10 +201,10 @@
       noPotential: "Nessuna stima storica utilizzabile.",
       trialDays: "{n} giorni idonei · {s} valutati.",
       trialOnly: "Solo anteprima; non conta per la modalità Azione.",
-      otherName: "Blueprint",
+      otherName: "Automazione",
       ha: "La modalità salvata non autorizza il controllo nativo.",
-      owner: {"manual": "Controlli tu la pompa di calore.", "blueprint": "I blueprint controllano la pompa di calore.", "mixed": "Sono stati rilevati un blueprint e cambiamenti esterni.", "external": "Il controllo è cambiato al di fuori dei blueprint.", "unknown": "Il controllo attuale non è noto."},
-      mode: {"off": "Disattivato", "advise": "Consiglio", "ask": "Chiedi", "act": "Azione", "enabled": "Attivo"},
+      owner: {"manual": "Controlli tu la pompa di calore.", "blueprint": "Le vecchie automazioni controllano la pompa di calore.", "mixed": "Sono stati rilevati una vecchia automazione e cambiamenti esterni.", "external": "Il controllo è stato modificato fuori da DCM.", "unknown": "Il controllo attuale non è noto."},
+      mode: {"off": "Disattivato", "advise": "Consiglio", "ask": "Chiedi", "act": "Automatico", "enabled": "Attivo"},
       version: {"missing": "Non installato", "current": "Aggiornato", "update_available": "Aggiornamento disponibile", "newer": "Versione locale più recente", "unverified": "Non verificato", "unavailable": "Non disponibile"},
       names: {"room_temp_climate_start_stop": "Avvio / arresto su temperatura ambiente", "damped_lwt_comfort_trim": "Correzione comfort", "mild_weather_turnover_guard": "Protezione per clima mite", "cheap_hours_preheat": "Riscaldamento al momento giusto", "smart_hot_water": "Acqua calda intelligente", "solar_boost": "Boost solare", "learning_phase_guard": "Protezione fase di apprendimento", "p1p2_curve_sync": "Sincronizzazione curva climatica", "quiet_hours": "Ore silenziose"},
       fixedHint: "Pianifica in base al rendimento, non a una tariffa più economica.",
@@ -223,7 +223,7 @@
         binding_pending: "Version {version} · {saved} gespeicherte Werte · {defaults} Standardwerte. Diese Vorschau bestätigt nicht die Verbindung zum Gerät.",
         conflicting_instances: "Mehrere Automationen könnten diese Wärmepumpe steuern.",
         no_match: "Gespeicherte Automation nicht gefunden.",
-        unrecognized_source: "Der installierte Blueprint kann nicht geprüft werden.",
+        unrecognized_source: "Die alte Automation kann nicht geprüft werden.",
         unverified_identity: "Automation oder Wärmepumpe können nicht geprüft werden.",
         unsupported_input: "Die gespeicherten Werte werden nicht unterstützt oder weichen von den geladenen Einstellungen ab.",
         inconsistent_limits: "Prüfe die Temperaturgrenzen.",
@@ -231,13 +231,13 @@
       title: "Deine Automationen",
       summary: "{n} verknüpft",
       updates: "{n} Aktualisierungen",
-      review: "Prüfe die Versionen der Blueprints",
+      review: "Alte Automationen ansehen",
       linked: "Mit dieser Wärmepumpe verknüpft",
       next: "Historische Schätzung",
       more: "Weitere Schätzungen",
       none: "Noch ist keine Automation mit dieser Wärmepumpe verknüpft.",
       sensorMissing: "Die Steuerungsdaten dieser Wärmepumpe sind nicht verfügbar.",
-      admin: "Ein Administrator kann die lokalen Blueprints einsehen.",
+      admin: "Ein Administrator kann die alten Automationen einsehen.",
       loading: "Home Assistant wird gelesen…",
       retryInventory: "Inventar erneut laden",
       readFailed: "Home Assistant konnte diese Informationen nicht liefern.",
@@ -252,10 +252,10 @@
       noPotential: "Keine verwertbare historische Schätzung.",
       trialDays: "{n} geeignete Tage · {s} bewertet.",
       trialOnly: "Nur Vorschau; zählt nicht für den Modus Handeln.",
-      otherName: "Blueprint",
+      otherName: "Automation",
       ha: "Der gespeicherte Modus gibt die native Steuerung nicht frei.",
-      owner: {"manual": "Du steuerst die Wärmepumpe.", "blueprint": "Die Blueprints steuern die Wärmepumpe.", "mixed": "Ein Blueprint und externe Änderungen wurden erkannt.", "external": "Die Steuerung wurde außerhalb der Blueprints geändert.", "unknown": "Die aktuelle Steuerung ist nicht bekannt."},
-      mode: {"off": "Aus", "advise": "Beraten", "ask": "Fragen", "act": "Handeln", "enabled": "Aktiv"},
+      owner: {"manual": "Du steuerst die Wärmepumpe.", "blueprint": "Alte Automationen steuern die Wärmepumpe.", "mixed": "Eine alte Automation und externe Änderungen wurden erkannt.", "external": "Die Steuerung wurde außerhalb von DCM geändert.", "unknown": "Die aktuelle Steuerung ist nicht bekannt."},
+      mode: {"off": "Aus", "advise": "Beraten", "ask": "Fragen", "act": "Automatisch", "enabled": "Aktiv"},
       version: {"missing": "Nicht installiert", "current": "Aktuell", "update_available": "Aktualisierung verfügbar", "newer": "Neuere lokale Version", "unverified": "Nicht geprüft", "unavailable": "Nicht verfügbar"},
       names: {"room_temp_climate_start_stop": "Start / Stopp nach Raumtemperatur", "damped_lwt_comfort_trim": "Komfortkorrektur", "mild_weather_turnover_guard": "Schutz bei mildem Wetter", "cheap_hours_preheat": "Zum richtigen Zeitpunkt heizen", "smart_hot_water": "Intelligentes Warmwasser", "solar_boost": "Solar-Boost", "learning_phase_guard": "Schutz der Lernphase", "p1p2_curve_sync": "Abgleich der Heizkurve", "quiet_hours": "Ruhezeiten"},
       fixedHint: "Plant nach Effizienz, nicht nach einem günstigeren Tarif.",
@@ -281,37 +281,35 @@
   const setupText = {
     en: ["Set up built-in functions", "Planner & Control", "Native advice",
       "Choose a function", "Open a function to adjust its advice. Live control is authorized separately.",
-      "View settings", "All functions", "Existing blueprints", "Linked to this heat pump", "Advisory settings copied and backed up",
+      "View settings", "Back to Control", "Older automations", "Linked to this heat pump", "Advisory settings copied and backed up",
       "Some connections still need confirmation", "Waiting for a safe handoff", "No safe handoff has been confirmed. This status does not show who is controlling the heat pump.",
       "New installation?", "Nothing to import. Choose a function and start with advice.", "Handoff confirmed",
       "Handoff or recovery in progress", "Status unavailable"],
     nl: ["Ingebouwde functies instellen", "Planner & regeling", "Ingebouwd advies",
       "Kies een functie", "Open een functie om het advies in te stellen. Toestemming voor bediening staat daar los van.",
-      "Instellingen bekijken", "Alle functies", "Bestaande blueprints", "Gekoppeld aan deze warmtepomp", "Adviesinstellingen en back-up opgeslagen",
+      "Instellingen bekijken", "Terug naar Regeling", "Oude automatiseringen", "Gekoppeld aan deze warmtepomp", "Adviesinstellingen en back-up opgeslagen",
       "Sommige koppelingen zijn nog niet bevestigd", "Wacht op veilige overdracht", "Er is geen veilige overdracht bevestigd. Deze status zegt niet wie de warmtepomp aanstuurt.",
       "Nieuwe installatie?", "Je hoeft niets te importeren. Kies een functie en begin met advies.", "Overdracht bevestigd",
       "Overdracht of herstel bezig", "Status niet beschikbaar"],
     fr: ["Configurer les fonctions intégrées", "Planificateur et pilotage", "Conseils intégrés",
       "Choisir une fonction", "Ouvrez une fonction pour régler ses conseils. La commande exige une autorisation distincte.",
-      "Voir les réglages", "Toutes les fonctions", "Blueprints existants", "Associés à cette pompe à chaleur", "Conseils copiés et sauvegardés",
+      "Voir les réglages", "Retour au pilotage", "Anciennes automatisations", "Associés à cette pompe à chaleur", "Conseils copiés et sauvegardés",
       "Certaines associations restent à confirmer", "En attente d’un transfert sûr", "Aucun transfert sûr n’est confirmé. Cet état n’indique pas qui commande la pompe à chaleur.",
       "Nouvelle installation ?", "Rien à importer. Choisissez une fonction et commencez par le mode Conseil.", "Transfert confirmé",
       "Transfert ou restauration en cours", "État indisponible"],
     it: ["Configura le funzioni integrate", "Pianificazione e controllo", "Consigli integrati",
       "Scegli una funzione", "Apri una funzione per impostare i consigli. Il controllo richiede un’autorizzazione separata.",
-      "Vedi impostazioni", "Tutte le funzioni", "Blueprint esistenti", "Collegati a questa pompa di calore", "Impostazioni dei consigli copiate e salvate",
+      "Vedi impostazioni", "Torna a Controllo", "Vecchie automazioni", "Collegati a questa pompa di calore", "Impostazioni dei consigli copiate e salvate",
       "Alcuni collegamenti restano da confermare", "In attesa di un passaggio sicuro", "Non è stato confermato un passaggio sicuro. Questo stato non indica chi controlla la pompa di calore.",
       "Nuova installazione?", "Non occorre importare nulla. Scegli una funzione e inizia dai consigli.", "Passaggio confermato",
       "Passaggio o ripristino in corso", "Stato non disponibile"],
     de: ["Integrierte Funktionen einrichten", "Planung und Steuerung", "Integrierte Empfehlungen",
       "Wähle eine Funktion", "Öffne eine Funktion, um die Empfehlungen einzustellen. Die Steuerung braucht eine separate Freigabe.",
-      "Einstellungen ansehen", "Alle Funktionen", "Bestehende Blueprints", "Mit dieser Wärmepumpe verknüpft", "Empfehlungseinstellungen kopiert und gespeichert",
+      "Einstellungen ansehen", "Zurück zu Steuerung", "Alte Automationen", "Mit dieser Wärmepumpe verknüpft", "Empfehlungseinstellungen kopiert und gespeichert",
       "Einige Verknüpfungen sind noch zu bestätigen", "Warte auf einen sicheren Übergang", "Ein sicherer Übergang wurde nicht bestätigt. Dieser Status sagt nicht, wer die Wärmepumpe steuert.",
       "Neue Installation?", "Nichts zu importieren. Wähle eine Funktion und beginne mit den Empfehlungen.", "Übergang bestätigt",
       "Übergang oder Wiederherstellung läuft", "Status nicht verfügbar"],
   };
-  const replacedBy = ["Damped LWT Comfort Trim", "Smart Hot Water", "Solar Boost", "Cheap Hours Preheat",
-    "Room Temp Climate Start/Stop", "Mild Weather Turnover Guard", "Learning Phase Guard", "P1/P2 Curve Sync"];
   const setupStyle = `<style>
     .pc-setup-title,.pc-setup-grid{display:grid;gap:14px}
     .pc-setup-title{grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:4px}
@@ -319,6 +317,7 @@
     .pc-setup-title h3,.pc-setup-box h4{margin:0 0 4px}
     .pc-setup-title p,.pc-setup-box p{margin:0;color:var(--secondary-text-color);line-height:1.45}
     .pc-setup-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+    .pc-setup-grid.pc-one{grid-template-columns:minmax(0,1fr)}
     .pc-setup-box{border:1px solid var(--divider-color,#dce7ef);border-radius:13px;padding:13px;min-width:0}
     .pc-hero a:not(.pc-action){color:var(--primary-color,#057bac);text-decoration:underline}
     .pc-health [data-trim-advice]{border-bottom:1px solid var(--divider-color,#aaa);padding-bottom:8px;margin-bottom:10px}
@@ -333,8 +332,16 @@
     .pc-setup-grid .pc-versions details{font-size:.92em;overflow-wrap:anywhere}
     .pc-setup-grid .pc-versions summary{color:var(--primary-color,#057bac);cursor:pointer;padding:4px 0}
     .pc-setup-grid .pc-versions details a{color:var(--primary-color,#057bac)}
+    .pc-setup-grid .pc-versions li{align-items:flex-start;padding:11px}
     .pc-setup-grid .pc-versions li .pc-grow{min-width:135px}
-    .pc-setup-grid .pc-versions li .pc-action{margin:0;min-height:36px}
+    .pc-setup-grid .pc-versions li .pc-grow b{font-size:1em}
+    .pc-setup-grid .pc-versions li .pc-action{margin:0;flex:0 0 auto}
+    .pc-setup-grid .pc-versions .pc-todo{color:var(--primary-text-color);border-inline-start:3px solid #df9116;padding-inline-start:7px;margin-top:6px}
+    .pc-foot{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+    .pc-foot details{flex:1 1 130px;min-width:0}
+    .pc-foot details[open]{flex-basis:100%}
+    .pc-foot details small{display:block;margin-top:5px}
+    .pc-foot summary{min-height:36px;align-content:center}
     .pc-setup-aside{display:grid;gap:12px;align-content:start}
     .pc-setup-aside ol{margin:9px 0 0;padding-inline-start:18px;display:grid;gap:7px}
     .pc-setup-aside li::marker{color:var(--primary-color,#057bac)}
@@ -355,9 +362,9 @@
       approvals: "Approvals", noApproval: "No native approval available from Planner.",
       externalApproval: "Review and confirm in the commissioning card. Pending requests are not reported here.",
       features: "Functions", noFunctions: "No function has a verified native or linked status yet.",
-      nativeOwner: "Controlled by DCM", sourceUnknown: "No adapter selected",
-      legacyOwner: "Linked blueprint · {n} enabled", matched: "Installed function recognized",
-      legacy: "Blueprints and transition", guide: "Read the commissioning guide ↗",
+      nativeOwner: "Controlled by DCM", sourceUnknown: "No connection chosen yet",
+      legacyOwner: "Older automation · {n} enabled", matched: "Installed function recognized",
+      legacy: "Older automations", guide: "Read the commissioning guide ↗",
       other: "Other functions", notQualified: "Not available for native control",
     },
     nl: {
@@ -372,9 +379,9 @@
       approvals: "Goedkeuringen", noApproval: "Vanuit Planner is geen native goedkeuring beschikbaar.",
       externalApproval: "Gebruik de inbedrijfstellingskaart voor controle en bevestiging. Openstaande aanvragen staan hier niet.",
       features: "Functies", noFunctions: "Er is nog geen functie met een geverifieerde native of gekoppelde status.",
-      nativeOwner: "Geregeld door DCM", sourceUnknown: "Geen adapter geselecteerd",
-      legacyOwner: "Gekoppelde blueprint · {n} ingeschakeld", matched: "Geïnstalleerde functie herkend",
-      legacy: "Blueprints en overdracht", guide: "Lees de gids voor inbedrijfstelling ↗",
+      nativeOwner: "Geregeld door DCM", sourceUnknown: "Nog geen verbinding gekozen",
+      legacyOwner: "Oude automatisering · {n} ingeschakeld", matched: "Geïnstalleerde functie herkend",
+      legacy: "Oude automatiseringen", guide: "Lees de gids voor inbedrijfstelling ↗",
       other: "Overige functies", notQualified: "Niet beschikbaar voor native regeling",
     },
     fr: {
@@ -389,9 +396,9 @@
       approvals: "Approbations", noApproval: "Aucune approbation du pilotage intégré disponible dans le Planificateur.",
       externalApproval: "Vérifiez et confirmez dans la carte de mise en service. Les demandes en attente ne sont pas affichées ici.",
       features: "Fonctions", noFunctions: "Aucune fonction n’a encore un statut intégré ou associé vérifié.",
-      nativeOwner: "Piloté par DCM", sourceUnknown: "Aucun adaptateur sélectionné",
-      legacyOwner: "Blueprint associé · {n} activé(s)", matched: "Fonction installée reconnue",
-      legacy: "Blueprints et transfert", guide: "Lire le guide de mise en service ↗",
+      nativeOwner: "Piloté par DCM", sourceUnknown: "Aucune liaison choisie",
+      legacyOwner: "Ancienne automatisation · {n} activée(s)", matched: "Fonction installée reconnue",
+      legacy: "Anciennes automatisations", guide: "Lire le guide de mise en service ↗",
       other: "Autres fonctions", notQualified: "Non disponible pour le pilotage intégré",
     },
     it: {
@@ -406,9 +413,9 @@
       approvals: "Approvazioni", noApproval: "Nessuna approvazione del controllo integrato disponibile nel Pianificatore.",
       externalApproval: "Controlla e conferma nella scheda di messa in servizio. Le richieste in sospeso non sono visibili qui.",
       features: "Funzioni", noFunctions: "Nessuna funzione ha ancora uno stato integrato o associato verificato.",
-      nativeOwner: "Gestito da DCM", sourceUnknown: "Nessun adattatore selezionato",
-      legacyOwner: "Blueprint associato · {n} attivo/i", matched: "Funzione installata riconosciuta",
-      legacy: "Blueprint e passaggio di controllo", guide: "Leggi la guida alla messa in servizio ↗",
+      nativeOwner: "Gestito da DCM", sourceUnknown: "Nessun collegamento scelto",
+      legacyOwner: "Vecchia automazione · {n} attiva/e", matched: "Funzione installata riconosciuta",
+      legacy: "Vecchie automazioni", guide: "Leggi la guida alla messa in servizio ↗",
       other: "Altre funzioni", notQualified: "Non disponibile per il controllo integrato",
     },
     de: {
@@ -423,9 +430,9 @@
       approvals: "Freigaben", noApproval: "Im Planer sind keine Freigaben für die integrierte Steuerung verfügbar.",
       externalApproval: "Prüfe und bestätige in der Inbetriebnahmekarte. Offene Anfragen sind hier nicht sichtbar.",
       features: "Funktionen", noFunctions: "Noch keine Funktion hat einen geprüften integrierten oder verknüpften Status.",
-      nativeOwner: "Von DCM verwaltet", sourceUnknown: "Kein Adapter ausgewählt",
-      legacyOwner: "Verknüpfter Blueprint · {n} aktiv", matched: "Installierte Funktion erkannt",
-      legacy: "Blueprint und Steuerungsübergang", guide: "Anleitung zur Inbetriebnahme lesen ↗",
+      nativeOwner: "Von DCM verwaltet", sourceUnknown: "Noch keine Verbindung gewählt",
+      legacyOwner: "Alte Automation · {n} aktiv", matched: "Installierte Funktion erkannt",
+      legacy: "Alte Automationen", guide: "Anleitung zur Inbetriebnahme lesen ↗",
       other: "Weitere Funktionen", notQualified: "Nicht verfügbar für die integrierte Steuerung",
     },
   };
@@ -952,6 +959,11 @@
   function mount(card) {
     const m = card._m, pc = m.pc;
     const valid = pc.admin && pc.entry && nativeStatus(m) && card._hass.connected !== false;
+    if (!valid && pc.held && card._nativePanel) {
+      card._nativePanel.offline?.(true);
+      card.shadowRoot.querySelector("#root .planner-footer")?.remove();
+      return;
+    }
     const key = valid && JSON.stringify([pc.key, m.lang, m.tab]);
     if (key !== card._nativeKey) {
       resetPanel(card);
@@ -1024,11 +1036,13 @@
     if (!card._nativePanel) {
       const panel = card._nativePanel = document.createElement(name);
       panel.dataset.plannerEmbedded = "true";
-      panel.setConfig({entity:pc.sensor, feedback:resume, feature, fixedFeature:!!feature});
+      panel.setConfig({entity:pc.sensor, feedback:resume, feature, fixedFeature:!!feature,
+        title:feature ? (T[m.lang] || T.en).names[feature] : undefined});
       card._nativePanelKey = panelKey;
       card.shadowRoot.querySelector("ha-card").append(panel);
     }
     card._nativePanel.hass = card._hass;
+    card._nativePanel.offline?.(false);
     if (feature) {
       const footer = card.shadowRoot.querySelector("#root .planner-footer");
       if (footer && !card._profileFooter) {
@@ -1039,7 +1053,9 @@
     }
     if (feature && pc.focusProfile) {
       pc.focusProfile = false;
-      card._nativePanel.querySelector("[data-profile-heading]")?.focus();
+      card._nativePanel.querySelector("[data-profile-heading]")?.focus({preventScroll:true});
+      const top = card._nativePanel.getBoundingClientRect?.().top;
+      if (top < 64 || top > window.innerHeight / 2) card._nativePanel.scrollIntoView({block:"start"});
     }
   }
 
@@ -1143,7 +1159,7 @@
       const connection = pc?.admin ? `<a class="pc-action" href="/config/integrations/integration/daikin_cycle_ml">${esc(hint.open)}</a>` : "";
       const code = /^[a-z][a-z0-9_]{0,60}$/.test(reason || "") ? esc(reason) : "—";
       action += `<p>${connection} <a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(hint.help)}</a></p>`
-        + `<details data-pc-disclosure="reason"${(m.controlOpen?.has("reason") || (advanced(m) && !m.controlClosed?.has("reason"))) ? " open" : ""}><summary>${esc(hint.details)}</summary><code style="overflow-wrap:anywhere">${code}</code></details>`;
+        + (advanced(m) ? `<details data-pc-disclosure="reason"${m.controlClosed?.has("reason") ? "" : " open"}><summary>${esc(hint.details)}</summary><code style="overflow-wrap:anywhere">${code}</code></details>` : "");
     }
     const feedback = pc?.responseFor === check && pc.response;
     return `<section class="pc-hero" data-pc-check="${phase}"><small>${esc(t.title)} · Comfort Trim</small>`
@@ -1199,12 +1215,12 @@
   }
 
   const followUp = {
-    en: ["Requested", "Effective", "Wait for independent readback. Do not repeat the command.", "Check the original setting and verify the return.", "Check the device locally. Resolve any override before resuming.", "Another controller may own this target. Check pairing before enabling.", "Wait for the original controller to be verified.", "Matched meter windows", "Estimated cost saved", "No comparable reading", "Return verified", "Wait for a compatible forecast and fresh inputs.", "Hot water has priority. Check the tank reserve and schedule.", "Solar heating has priority over tariff heating.", "Waiting for learning to finish and readings to settle.", "Check model and adapter support for this action.", "Check the active heating schedule and away preset."],
-    nl: ["Gevraagd", "Effectief", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd", "Wacht op een passende voorspelling en actuele gegevens.", "Warm water heeft voorrang. Controleer de voorraad en het schema.", "Verwarmen met zonne-energie krijgt voorrang op tariefsturing.", "Wacht tot de leerperiode voorbij is en de metingen stabiel zijn.", "Controleer of dit model en deze adapter de actie ondersteunen.", "Controleer het verwarmingsschema en de afwezigheidsstand."],
-    fr: ["Demandé", "Effectif", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé", "Attendez une prévision compatible et des données récentes.", "L’eau chaude est prioritaire. Vérifiez la réserve et le programme.", "Le chauffage solaire passe avant le tarif.", "Attendez la fin de l’apprentissage et des mesures stables.", "Vérifiez la compatibilité du modèle et de l’adaptateur.", "Vérifiez le programme de chauffage et le mode absence."],
-    it: ["Richiesto", "Effettivo", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato", "Attendi previsioni compatibili e dati aggiornati.", "L’acqua calda ha la priorità. Verifica riserva e programma.", "Il riscaldamento solare ha priorità sulla tariffa.", "Attendi la fine dell’apprendimento e misure stabili.", "Verifica se modello e adattatore supportano questa azione.", "Verifica il programma di riscaldamento e la modalità assenza."]
+    en: ["Chosen", "Now", "Wait for independent readback. Do not repeat the command.", "Check the original setting and verify the return.", "Check the device locally. Resolve any override before resuming.", "Another controller may own this target. Check pairing before enabling.", "Wait for the original controller to be verified.", "Matched meter windows", "Estimated cost saved", "No comparable reading", "Return verified", "Wait for a compatible forecast and fresh inputs.", "Hot water has priority. Check the tank reserve and schedule.", "Solar heating has priority over tariff heating.", "Waiting for learning to finish and readings to settle.", "Check model and adapter support for this action.", "Check the active heating schedule and away preset."],
+    nl: ["Gekozen", "Nu", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd", "Wacht op een passende voorspelling en actuele gegevens.", "Warm water heeft voorrang. Controleer de voorraad en het schema.", "Verwarmen met zonne-energie krijgt voorrang op tariefsturing.", "Wacht tot de leerperiode voorbij is en de metingen stabiel zijn.", "Controleer of dit model en deze adapter de actie ondersteunen.", "Controleer het verwarmingsschema en de afwezigheidsstand."],
+    fr: ["Choisi", "Actuel", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé", "Attendez une prévision compatible et des données récentes.", "L’eau chaude est prioritaire. Vérifiez la réserve et le programme.", "Le chauffage solaire passe avant le tarif.", "Attendez la fin de l’apprentissage et des mesures stables.", "Vérifiez la compatibilité du modèle et de l’adaptateur.", "Vérifiez le programme de chauffage et le mode absence."],
+    it: ["Scelto", "Ora", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato", "Attendi previsioni compatibili e dati aggiornati.", "L’acqua calda ha la priorità. Verifica riserva e programma.", "Il riscaldamento solare ha priorità sulla tariffa.", "Attendi la fine dell’apprendimento e misure stabili.", "Verifica se modello e adattatore supportano questa azione.", "Verifica il programma di riscaldamento e la modalità assenza."]
   ,
-    de: ["Angefordert", "Tatsächlich", "Warte auf einen unabhängigen Messwert. Wiederhole den Befehl nicht.", "Prüfe den Ausgangswert und bestätige die Wiederherstellung.", "Prüfe das Gerät und manuelle Eingriffe, bevor du fortfährst.", "Ein anderer Befehl könnte auf dasselbe Ziel wirken. Prüfe die Verknüpfung.", "Warte auf die Prüfung der ursprünglichen Steuerung.", "Vergleichbare Messzeiträume", "Geschätzte Einsparung", "Keine vergleichbare Messung", "Wiederherstellung bestätigt", "Warte auf passende Vorhersagen und aktuelle Daten.", "Warmwasser hat Vorrang. Prüfe Reserve und Zeitplan.", "Solares Heizen hat Vorrang vor dem Tarif.", "Warte auf das Ende der Lernphase und stabile Messungen.", "Prüfe, ob Modell und Adapter diese Aktion unterstützen.", "Prüfe den Heizzeitplan und den Abwesenheitsmodus."]
+    de: ["Gewählt", "Aktuell", "Warte auf einen unabhängigen Messwert. Wiederhole den Befehl nicht.", "Prüfe den Ausgangswert und bestätige die Wiederherstellung.", "Prüfe das Gerät und manuelle Eingriffe, bevor du fortfährst.", "Ein anderer Befehl könnte auf dasselbe Ziel wirken. Prüfe die Verknüpfung.", "Warte auf die Prüfung der ursprünglichen Steuerung.", "Vergleichbare Messzeiträume", "Geschätzte Einsparung", "Keine vergleichbare Messung", "Wiederherstellung bestätigt", "Warte auf passende Vorhersagen und aktuelle Daten.", "Warmwasser hat Vorrang. Prüfe Reserve und Zeitplan.", "Solares Heizen hat Vorrang vor dem Tarif.", "Warte auf das Ende der Lernphase und stabile Messungen.", "Prüfe, ob Modell und Adapter diese Aktion unterstützen.", "Prüfe den Heizzeitplan und den Abwesenheitsmodus."]
   };
 
   function nextCheck(phase, result) {
@@ -1394,8 +1410,6 @@
       const rawMode = get(state?.functions, id);
       const ownMode = ["off","advise","ask","act"].includes(rawMode) ? rawMode : null;
       const confirmed = ownMode === "act" || ownMode === "ask" || (state !== null && state.mode !== "off" && id === TRIM);
-      const disabled = legacy(id).length > 0 && legacy(id).every(([,bp]) => bp.enabled === false);
-      const old = disabled ? `<small>${esc((routes[m.lang] || routes.en).disabled)}</small>` : "";
       const owner = confirmed ? (id === TRIM && check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
       const active = confirmed && !state?.stopping.includes(id) && !state?.recovery && !state?.starting;
@@ -1409,21 +1423,25 @@
       const decision = get({ask_pending:2,confirmed:3,restored:4},get(state?.outcomes,id));
       const last = decision ? `<small>${esc(decisions[1])} · ${esc(decisions[decision])}</small>` : "";
       const saved = ["ask","act","advise"].includes(requested) && requested !== effective
-        ? `<small data-pc-requested>${esc(help[0])} · ${esc(t.mode[requested])} / ${esc(help[1])} · ${esc(t.mode[effective] || n.unknown)}</small>` : "";
+        ? `<small data-pc-requested>${esc(help[0])}: ${esc(t.mode[requested])} · ${esc(help[1])}: ${esc(t.mode[effective] || n.unknown)}</small>` : "";
       const h = routes[m.lang] || routes.en, key = "why-"+id;
-      const featureNote = guide.next || (id !== TRIM && state && !confirmed ? guide.hint : "");
+      // Off needs no to-do line; the setup text stays under More info.
+      const featureNote = effective === "off" && !requested && !why ? "" : guide.next;
       const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
       const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(title + " · " + t.names[id])}">${esc(title)}</button>` : "";
       const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
+      const days = get(state?.progress,id);   // show the count only while it still counts
+      const learning = guide.learning.length > 0 && days.advise_days < days.need_days;
       const extra = id === TRIM || !state ? "" : `<details data-pc-disclosure="${key}"${expanded ? " open" : ""}>`
-        + `<summary>${esc(guide.learning[0] || h.details)}</summary>`
-        + (featureNote === guide.hint ? "" : `<small>${esc(guide.hint)}</small>`)
-        + guide.learning.slice(1).map(line=>`<small>${esc(line)}</small>`).join("")
-        + (result ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "")
+        + `<summary>${esc(learning ? guide.learning[0] : h.details)}</summary>`
+        + `<small>${esc(guide.hint)}</small>`
+        + guide.learning.slice(learning ? 1 : 0).map(line=>`<small>${esc(line)}</small>`).join("")
+        /* the internal code is for support: the line above already explains it */
+        + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "")
         + `<a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(h.help)}</a></details>`;
-      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(device || owner)}</small>`
-        + old + saved + last + (featureNote ? `<small data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + extra + `</div><span class="pc-chip" data-native-mode="${effective}"`
-        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}</li>`;
+      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
+        + saved + last + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span><div class="pc-foot">${action}${extra}</div></li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
     const installedFeatures = FUNCTIONS.filter(id => legacy(id).length > 0);
@@ -1443,7 +1461,9 @@
       return ["native", "retained"].includes(phases[i]) && current.length === 1 && current[0][1].enabled === false;
     });
     const imported = state?.preferences?.imported;
-    const linked = tracked.length ? `<section class="pc-setup-box" data-pc-handoff>
+    // Switched-off older automations need no attention once nothing is moving.
+    const idle = !underway && !deferred && !phases.some(Boolean) && installed.every(([, bp]) => bp.enabled === false);
+    const linked = tracked.length && !idle ? `<section class="pc-setup-box" data-pc-handoff>
       <h4>${esc(u[7])}</h4>
       <ol>${installedFeatures.length ? `<li>${esc(u[8])} · ${installedFeatures.length}</li>` : ""}
       ${Number.isInteger(imported) && imported > 0 ? `<li>${esc(u[9])} · ${imported}</li>` : ""}
@@ -1463,11 +1483,13 @@
     const progress = gate && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)
       ? `<p data-pc-trim-progress>` + esc([t.names[TRIM], step[0] + " " + gate.advise_days + "/" + gate.need_days,
         ...["readiness","backtest","shadow_score"].map((k,i) => gate.reasons?.includes(k) && step[i+1])].filter(Boolean).join(" · ")) + "</p>" : "";
-    const setup = setupStyle + healthPanel(m,state,mode) + (check ? background(m, check) : "") + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3><p>${esc(u[1])}</p></div>
+    const urgent = state?.recovery || state?.check?.enrolled || state?.check?.stopping || check?.state === "ready";
+    const status = healthPanel(m,state,mode) + (check ? background(m, check) : "");
+    const setup = setupStyle + (urgent ? status : "") + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3></div>
       <span class="pc-chip" data-pc-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</span></div>
-      <div class="pc-setup-grid"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
+      <div class="pc-setup-grid${linked ? "" : " pc-one"}"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
       <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
-      <div class="pc-setup-aside">${linked || `<section class="pc-setup-box"><h4>${esc(u[13])}</h4><p>${esc(u[14])}</p></section>`}</div></div>`;
+      ${linked ? `<div class="pc-setup-aside">${linked}</div>` : ""}</div>` + (urgent ? "" : status);
     return setup + `<section class="pc-hero" data-pc-native-status>${progress}<small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
@@ -1486,7 +1508,13 @@
       m.controlOpen?.clear();
       m.controlClosed?.clear();
     }
-    if (card._pc?.key !== key) card._pc = { key, entry, admin, sensor: m.ids.cycle_state, inventory: null, request: null };
+    // A short outage or restart must not close the function being edited (#1559).
+    const before = card._pc, same = before && user !== null && before.user === user && hass?.user?.is_admin === true
+      && (!entry || !before.entry || before.entry === entry);
+    const held = same && before.profile && (hass.connected === false || !nativeStatus(m));
+    if (held) { before.held = true; m.pc = before; return; }
+    if (before) before.held = false;
+    if (card._pc?.key !== key) card._pc = { key, user, profile: same ? before.profile : null, entry, admin, sensor: m.ids.cycle_state, inventory: null, request: null };
     const pc = card._pc, api = manager();
     m.pc = pc;
     const retry = incomplete(pc) && (pc.tab !== m.tab || pc.retry);
@@ -1766,6 +1794,7 @@
       ? `<button type="button" class="pc-action" data-pc-retry${pc.loading ? " disabled" : ""}>${esc(pc.loading ? t.loading : t.retryInventory)}</button>` : "";
     const more = candidates.filter((id) => id !== pick);
     const legacy = (nativeText[m.lang] || nativeText.en).legacy;
+    if (pc.profile && pc.held) return `<div class="pc-hub">${setupStyle}</div>`;
     if (pc.profile && nativeStatus(m) && pc.admin) {
       const u = setupText[m.lang] || setupText.en;
       const state = nativeStatus(m);
@@ -1775,7 +1804,8 @@
       const pending = FUNCTIONS.filter(id => id !== TRIM && id !== pc.profile &&
         (state.stopping.includes(id) || ["return_pending","readback_pending","recovery"].includes(get(state.migration,id))))
         .map(id => `<p role="status"><button type="button" class="pc-action" data-pc-profile="${id}">${esc(t.names[id])}</button> ${esc(get(state.migration,id) === "readback_pending" ? h.waiting : h.recovery)}</p>`).join("");
-      return `<div class="pc-hub">${setupStyle}${essential}${pending}<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button></div>`;
+      return `<div class="pc-hub">${setupStyle}${essential}${pending}${customElements.get("dcm-native-preferences") ? ""
+        : `<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button>`}</div>`;
     }
     const native = renderNative(m, t, nativeStatus(m) ? installed : []);
     if (!installed.length) return `<div class="pc-hub">${native}${fieldPanel(m,t,open)}</div>`;
@@ -1865,6 +1895,7 @@
       catch (_) { /* Private browsing can restrict storage. Keep the session choice. */ }
       for (const node of card.shadowRoot.querySelectorAll('[data-pc-disclosure="reason"],[data-pc-disclosure="learning"]'))
         node.open = el.checked;
+      card._draw(true);   // shows or hides the internal codes
       return true;
     }
     if (el.hasAttribute("data-pc-copy")) {
@@ -1890,11 +1921,16 @@
       const pc = card._pc, id = el.getAttribute("data-pc-profile");
       if (!pc?.admin || card._m?.tab !== "control" || card._hass?.user?.is_admin !== true
           || !nativeStatus(card._m) || (id && !FUNCTIONS.includes(id))) return true;
-      const previous = pc.profile;
+      const previous = pc.profile, panel = card._nativePanel;
+      if (!id && panel?.dirty && !window.confirm(panel.say.leave)) return true;
       pc.profile = id || null;
       pc.focusProfile = !!id;
       card._draw(true);
-      if (!id && previous) card.shadowRoot?.querySelector(`[data-pc-profile="${previous}"]`)?.focus();
+      if (!id && previous) {
+        const from = card.shadowRoot?.querySelector(`[data-pc-profile="${previous}"]`);
+        from?.focus({preventScroll:true});
+        from?.closest("li")?.scrollIntoView?.({block:"center"});
+      }
       return true;
     }
     if (el.hasAttribute("data-pc-native")) {

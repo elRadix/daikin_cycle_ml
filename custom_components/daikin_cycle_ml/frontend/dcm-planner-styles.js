@@ -391,7 +391,7 @@
     }
 
     :host { display: block; }
-    ha-card { display: block; overflow: hidden; container-type: inline-size; }
+    ha-card { display: block; overflow: hidden; overflow: clip; container-type: inline-size; }
     .hm { min-width: 0; flex: 1; }
     .body { padding: 10px 14px 14px; color: var(--primary-text-color); display: grid; gap: 10px; min-width: 0; }
     .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
