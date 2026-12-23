@@ -161,6 +161,10 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
             return float((heat_kwh + loss_kw * lead_h) / cop_at(t) * p)
         base = cost(hk, 0.0)
         if base is None:
+            # Without a price or outdoor temperature there is nothing to
+            # compare, but the reheat still runs at its own time.
+            out.append({"kind": "dhw_reheat", "start": at, "end": at + H, "moved": False, "planned": at,
+                        "saving_cost": None, "saving_kwh": None, "basis": "modelled"})
             continue
         best = (hk, base)
         for k in range(max(0, hk - DHW_LEAD_H), hk):
@@ -274,7 +278,7 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
     res: dict[str, Any] = {
         "ok": True, "saving_cost": round(save, 3),
         "defrost_shift": plan.get("defrost_shift"),
-        "compressor_heat_kwh": round(heat, 2),
+        "compressor_heat_kwh": round(heat, 2), "compressor_el_kwh": round(electric, 2),
         "planned_cop": round(heat / electric, 2) if electric > 0 else None,
         "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
         "hp_plan": [{"ts": hours[k], "kw": round(v, 2)} for k, v in zip(ks, plan["hp_kw"], strict=True)],
@@ -369,7 +373,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
     planning_hours = inp.get("planning_hours")
     hours = planning_hours or day_hours(day, tz)
     end = hours[-1] + H if planning_hours else day_bounds(day, tz)[1]
-    price = price_row(hours, inp.get("prices") or [], complete=inp.get("price_kind") == "dynamic")
+    price = price_row(hours, inp.get("prices") or [], complete=inp.get("price_kind") == "dynamic" or bool(inp.get("listed_only")))
     solar = solar_row(hours, inp.get("solar_wh") or {}) if inp.get("solar_wh") else []
     fc: Callable[[float], float | None] = inp.get("forecast_t") or (lambda ts: None)
     t_out = t_out_row(hours, now, inp.get("measured_out") or {}, fc)
@@ -424,12 +428,19 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
             actions.append({"kind": "solar_boost", "start": spl["start"], "end": spl["end"],
                             "green_kwh": spl["boost_kwh"], "heat_kwh": spl["heat_kwh"], "extra_k": spl["extra_k"],
                             "basis": "modelled"})
-    # Only count future, fully priced reheats. A missing slot is not zero demand.
+    # Only count future reheats, priced or not. A missing slot is not zero demand.
     remaining = [at for at in dhw.get("reheats") or [] if now <= at < end]
     water_heat = None
     if moves and len(moves) == len(remaining) and (dhw.get("heat_kwh") or 0) > 0:
         water_heat = round(sum(float(dhw["heat_kwh"]) + float(dhw.get("loss_kw") or 0.0)
                                * (item["planned"] - item["start"]) / H for item in moves), 2)
+    # What the meter will count: the heat over the COP at each reheat's own hour.
+    water_el = None
+    t_at = {r["ts"]: r["v"] for r in t_out}
+    slots = [t_at.get(hours[bisect_right(hours, m["start"]) - 1]) for m in moves]
+    if water_heat is not None and all(t is not None for t in slots):
+        water_el = round(sum((float(dhw["heat_kwh"]) + float(dhw.get("loss_kw") or 0.0) * (m["planned"] - m["start"]) / H)
+                             / dhw["cop_at"](t) for m, t in zip(moves, slots, strict=True)), 2)
     planned = [a for a in actions if a["kind"] in ("dhw_reheat", "preheat", "coast", "solar_boost")]
     ahead = sorted((a for a in planned if a["end"] > now), key=lambda a: a["start"])
     saving_cost = sum(a.get("saving_cost") or 0.0 for a in moves) + (hp["saving_cost"] if hp and hp.get("actions") else 0.0)
@@ -442,7 +453,8 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         "defrost_shift": (hp or {}).get("defrost_shift"),
         "estimates": {"heat_kwh": (hp or {}).get("compressor_heat_kwh"),
                       "cop": (hp or {}).get("planned_cop"), "heating_cost": (hp or {}).get("plan_cost"),
-                      "dhw_kwh": water_heat},
+                      "dhw_kwh": water_heat,
+                      "heating_el_kwh": (hp or {}).get("compressor_el_kwh"), "dhw_el_kwh": water_el},
         "hp_plan": (hp or {}).get("hp_plan") or [], "room_plan": (hp or {}).get("room_plan") or [],
         "house": None if hp is None else {k: hp.get(k) for k in ("ok", "reason", "saving_cost", "saving_kwh",
                                                                   "flat_cost", "plan_cost", "hp_max_kw", "solar_hours",

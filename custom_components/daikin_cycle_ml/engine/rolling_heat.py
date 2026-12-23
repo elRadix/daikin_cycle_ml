@@ -30,7 +30,7 @@ def coordinate(plan: dict[str, Any], native: list[float]) -> None:
             deferred.extend({"kind": k, "reason": reason} for k in heating)
             # Removing either half invalidates the whole predicted trajectory.
             plan.update(hp_plan=[], room_plan=[], defrost_shift=None, house={"ok": False, "reason": reason})
-            plan["estimates"].update(heat_kwh=None, cop=None, heating_cost=None)
+            plan["estimates"].update(heat_kwh=None, heating_el_kwh=None, cop=None, heating_cost=None)
             break
     excluded = {item["kind"] for item in deferred}
     plan["deferred"] = deferred
@@ -60,8 +60,8 @@ def build(day: dt.date, tz: dt.tzinfo, now: float, inp: dict[str, Any],
     spl = dict(inp.get("solar_plan") or {})
     if spl.get("ok") and not now <= spl["start"] < spl["end"] <= end:
         spl["ok"] = False
-    data = dict(inp, planning_hours=hours, dhw=dhw, solar_wh=blended, solar_plan=spl,
-                prices=inp["prices"] if inp["price_kind"] in ("fixed", "dynamic") else [],
+    data = dict(inp, planning_hours=hours, listed_only=True, dhw=dhw, solar_wh=blended, solar_plan=spl,
+                prices=inp["prices"] if inp["price_kind"] in ("fixed", "dynamic") else inp.get("published") or [],
                 defrost_risk={x["ts"]: x["cycle_fraction"] for x in risk})
     plan = dp.build(day=day, tz=tz, now=now, inp=data)
     plan["defrost_outlook"] = risk

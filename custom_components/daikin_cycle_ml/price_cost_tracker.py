@@ -32,6 +32,7 @@ STATE_KEY = "price_cost_v1"
 KEEP_DAYS = 400
 BACKFILL_DAYS = 60
 RECENT_DAYS = 14
+MIDNIGHT_S = 60.0
 PERIODS = ("week", "month", "year")
 H = 3600.0
 
@@ -108,6 +109,30 @@ def _published_period(items: Sequence[Mapping[str, Any]], currency: str) -> dict
     return {**result, "cost": result["cost"] if known else None, "currency": currency,
             "days_unpriced_currency": missing}
 
+def _declared_unit_hours(rows: Sequence[tuple[float, float | None]], src: Mapping[str, Any],
+                         priced: Mapping[float, float | None], lo: float, hi: float) -> bool:
+    """A price sensor without quote intervals: its own recorded states, all in
+    the declared unit, must carry the day. The first one may be written a few
+    seconds after midnight; the price before that hour ends is not compared."""
+    if not rows or rows[0][0] - lo > MIDNIGHT_S:
+        return False
+    pts = [(lo, rows[0][1]), *rows[1:]]
+    hours = [(h, p) for h, p in priced.items() if lo <= h < hi and p is not None]
+    for h, p in hours:
+        quoted = cl.tariff(src, dp.step_mean(pts, h, h + H, complete=True))
+        if quoted is None or (h != lo and not math.isclose(quoted, p, abs_tol=1e-8)):
+            return False
+    return bool(hours)
+
+
+def _state_price(state: Any) -> float | None:
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
 async def _verified_day_currencies(
     hass: HomeAssistant, src: Mapping[str, Any], days: Sequence[str], tz: dt.tzinfo,
     priced: Mapping[float, float | None],
@@ -138,12 +163,20 @@ async def _verified_day_currencies(
                        if not isinstance(state, dict) and lo <= state.last_updated.timestamp() < hi]
             if not samples or any(isinstance(state, dict) for state in observed):
                 continue
-            if any(state.attributes.get("unit_of_measurement") != scope["unit"] for state in samples):
+            typed = [state for state in samples if state.state not in ("unavailable", "unknown")]
+            if any(state.attributes.get("unit_of_measurement") != scope["unit"] for state in typed):
                 continue
-            observations = [es._declared_quotes(scope["platform"], state.state, state.attributes) for state in samples]
+            observations = [es._declared_quotes(scope["platform"], state.state, state.attributes) for state in typed]
             if any(quotes is None for quotes in observations):
                 continue
             quotes = {quote for observation in observations if observation is not None for quote in observation}
+            if not quotes:
+                rows = sorted((state.last_updated.timestamp(), _state_price(state)) for state in samples)
+                if _declared_unit_hours(rows, src, priced, lo, hi):
+                    out[day] = scope["currency"]
+                continue
+            if len(typed) != len(samples):
+                continue
             hours = [(h, p) for h, p in priced.items() if lo <= h < hi and p is not None]
             matches = []
             for h, p in hours:
@@ -177,6 +210,11 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
     days: dict[str, Any] = dict(stored.get("days") or {}) if isinstance(stored, dict) else {}
     todo = [d for d in final[-BACKFILL_DAYS:]
             if d not in days or days[d].get("reason") in ("no_data", "partial")]
+    # Priced days whose currency was not proven: try once more while the
+    # recorder still holds their prices. Only the currency can be added.
+    unproven = {d for d in final[-RECENT_DAYS:] if src["kind"] == "entity" and d in days and d not in todo
+                and days[d].get("cost") is not None and not days[d].get("currency")}
+    todo = sorted(unproven.union(todo))
     if todo:
         first = _shift(todo[0], -pc.PROFILE_DAYS)
         start = dt.datetime.fromtimestamp(_start(first, tz), tz)
@@ -200,6 +238,10 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
                     and hass.config.time_zone == zone and item.get("cost") is not None):
                 item["currency"] = known
             prior = days.get(d, {})
+            if d in unproven:
+                if item.get("currency") and math.isclose(item["cost"], prior["cost"], abs_tol=0.005):
+                    days[d] = {**prior, "currency": item["currency"]}
+                continue
             # Never replace an already denominated partial period with an
             # unverified or differently denominated recalculation.
             if prior.get("currency") and prior.get("currency") != item.get("currency"):

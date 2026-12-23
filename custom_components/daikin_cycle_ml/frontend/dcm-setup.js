@@ -263,14 +263,14 @@
     .dsc { border-radius: 999px; padding: 2px 10px; font-size: .78em; font-weight: 700; background: var(--secondary-background-color); color: var(--secondary-text-color); }
     .dss { border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
     .dss > h5 { margin: 0; font-size: .74em; text-transform: uppercase; letter-spacing: .06em; color: var(--secondary-text-color); }
-    .dsk { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start; font-size: .9em; }
+    .dsk { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; font-size: .9em; }
     .dsk .i { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #fff; }
     .dsk .i.ok { background: #2E7D32; } .dsk .i.optional { background: #90A4AE; } .dsk .i.warn { background: #F57C00; } .dsk .i.missing { background: #C62828; }
-    .dsk .n { font-weight: 600; line-height: 22px; } .dsk .h { grid-column: 2 / 4; color: var(--secondary-text-color); font-size: .9em; margin-top: -2px; line-height: 1.35; }
+    .dsk .n { font-weight: 600; line-height: 22px; } .dsk .h { grid-column: 2 / 4; color: var(--secondary-text-color); font-size: .9em; margin-top: -2px; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
     .dsk .s { font-size: .78em; font-weight: 700; line-height: 22px; color: var(--secondary-text-color); text-align: right; overflow-wrap: anywhere; }
     .dsr { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 14px; }
     .dsr div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--divider-color); padding: 3px 0; font-size: .88em; }
-    .dsr b { font-variant-numeric: tabular-nums; text-align: right; }
+    .dsr b { font-variant-numeric: tabular-nums; text-align: right; min-width: 0; overflow-wrap: anywhere; }
     .dsf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
     .dsf label { display: grid; gap: 3px; min-width: 0; align-content: start; }
     .dsf label > span { font-size: .78em; font-weight: 700; color: var(--secondary-text-color); }
@@ -291,6 +291,9 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (_, k) => (o[k] == null ? "" : o[k]));
   const tr = (lang) => I18N[lang] || I18N.en;
+  const PRICE_KIND = { en: { entity: "price sensor", fixed: "fixed rate" }, nl: { entity: "prijssensor", fixed: "vast tarief" },
+    fr: { entity: "capteur de prix", fixed: "tarif fixe" }, it: { entity: "sensore di prezzo", fixed: "tariffa fissa" },
+    de: { entity: "Preissensor", fixed: "Festpreis" } };
   const ICON = { ok: "✓", optional: "○", warn: "!", missing: "✕" };
   function fmt(v, T, unit) {
     if (v === null || v === undefined || v === "") return "–";
@@ -346,6 +349,7 @@
       let val = v;
       if (k === "heat_loss_days" && Array.isArray(v)) val = `${v[0] || 0} / ${v[1]}`;
       if (k === "phases" && v) val = v + "~";
+      if (k === "price_kind") val = (PRICE_KIND[lang] || PRICE_KIND.en)[v] || v;
       return `<div><span>${esc(T.rl[k] || k)}</span><b>${esc(fmt(val, T, k === "heat_loss_days" || k === "phases" ? "" : UNITS[k]))}</b></div>`;
     }).join("");
     const doms = Array.from(new Set(d.fields.filter((f) => f.kind === "entity").map((f) => f.domain)));

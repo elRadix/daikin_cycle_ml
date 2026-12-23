@@ -141,7 +141,8 @@ def test_dhw_moves_edge_cases() -> None:
     now = HOURS[9]
     assert _moves([HOURS[5]], now) == []                                     # already past
     assert _moves([HOURS[-1] + 2 * H], now) == []                            # not today
-    assert _moves([HOURS[19]], now, forecast=lambda ts: None) == []          # no outdoor temperature
+    blind = _moves([HOURS[19]], now, forecast=lambda ts: None)               # no outdoor temperature: it still runs
+    assert [(a["start"], a["moved"], a["saving_cost"]) for a in blind] == [(HOURS[19], False, None)]
     early = _moves([HOURS[11]], now)                                         # 2 h of lead only, 09 and 10 cost more
     assert early[0]["moved"] is False
     m = _moves([HOURS[19]], now, solar_wh={}, export_price=None,

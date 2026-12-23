@@ -310,6 +310,16 @@ Generated Energy cost sensors, inferred intervals and undenominated
 adders are not accepted as quote evidence. No automatic FX conversion or
 historical relabelling is performed.
 
+**Price lists.** When the import price is a sensor that lists its coming
+hours, the plan uses those hours and nothing after the last one. The Belgian
+Electricity Prices integration (`be_electricity_prices`) is read with network
+costs and taxes included. Leave the price factor and extra cost empty for it.
+
+**Solar forecast.** The plan corrects the solar forecast per hour of the day
+with what your panels really made, after 7 learned days for that hour and
+only while the correction beats the raw forecast. The plan can therefore show
+less sun than your forecast sensor.
+
 **Auto tariff preview (beta).** When there is no configured import price,
 Planner can show current and upcoming rates from compatible Home Assistant
 integrations. Explicit prices, the Energy dashboard and **Not used** still
