@@ -277,6 +277,7 @@
     de: ["Fragen", "Automatisch", "Steuerungsberechtigungen werden separat unter Steuerung verwaltet."],
   };
   const detail = `[data-profile-form] input,[data-profile-form] button,[data-profile-form] select{max-width:100%}
+    [data-profile-form] button{min-height:44px}
     [data-profile-form] .pf-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:12px;border:1px solid var(--divider-color,#dce7ef);border-radius:11px}
     [data-profile-form] .pf-tint{background:var(--secondary-background-color,#eef5fb)}
     [data-profile-form] .pf-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,32%);gap:8px;align-items:center;padding-top:5px}

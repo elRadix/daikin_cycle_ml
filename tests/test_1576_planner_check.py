@@ -160,6 +160,13 @@ def test_every_setting_choice_and_result_has_a_name():
               "quiet_hours", "backend_order", "follow_room_setpoint"}
     decisions = set(re.findall(r'decisions\[[A-Za-z]+\] = "([a-z_]+[a-z])"\n', Path(native_decisions.__file__).read_text(encoding="utf-8")))
     assert {"wait_for_use", "keep_schedule", "inside_deadband"} <= decisions
+    # What can hold a function back, as sent to the form.
+    package = Path(native_decisions.__file__).parent
+    for file, pattern in (("native_routes.py", r'veto ?= ?"([a-z_]+)"'), ("native_prediction.py", r'return "([a-z_]+)"'),
+                          ("native_fleet.py", r'return c\.veto or "([a-z_]+)"'), ("native_profiles.py", r'^ +reason = "([a-z_]+)"')):
+        found = set(re.findall(pattern, (package / file).read_text(encoding="utf-8"), re.M))
+        assert found, file
+        decisions |= found
     for language in LANGUAGES:
         assert all(set(words[group]) == LANGUAGES for group in ("fields", "options", "codes"))
         for feature in CATALOG:
