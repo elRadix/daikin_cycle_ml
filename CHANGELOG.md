@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.43.0] - 2026-12-23
+
 ### Added
 
 - Add Polish translations for Home Assistant setup, options, entities, repairs,
@@ -6192,7 +6194,8 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.42.1...HEAD
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.43.0...HEAD
+[1.43.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.42.1...v1.43.0
 [1.42.1]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.42.0...v1.42.1
 [1.42.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.41.1...v1.42.0
 [1.41.1]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.41.0...v1.41.1
