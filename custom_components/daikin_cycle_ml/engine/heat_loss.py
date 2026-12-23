@@ -112,7 +112,9 @@ def day_point(day: Mapping[str, Any], cap_kwh_k: float | None = None) -> tuple[d
             if gap_s is None or gap_kwh is None:
                 if defrost_s > MAX_UNPROVEN_DEFROST * sampled:
                     return None, "defrost"
-            elif gap_s > 0:
+            elif gap_s > 0 and gap_kwh > 0:
+                # an estimate: the day's defrost total does not say which gap
+                # it was in. Heat below zero in a gap was no credit to take off
                 heat -= gap_kwh * min(1.0, defrost_s / gap_s)
     if t_in is None or t_out is None:
         return None, "no_temperature"

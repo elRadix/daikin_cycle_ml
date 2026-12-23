@@ -54,6 +54,16 @@ def test_rebuilt_frosty_days_do_not_raise_the_heat_loss():
     assert hl.day_point(row)[0]["p_w"] == pytest.approx(row["heat_sh_signed_kwh"] / .024)
 
 
+def test_only_heat_credited_in_the_gaps_is_taken_off():
+    """Never more than the gaps gave, and a day whose gaps are below zero
+    keeps its heat: nothing was credited there."""
+    row = next(r for r in ROWS if r.get("building_reconstructed") and (r["heat_gap_kwh"] or 0) > 1 and r["defrost_min"] > 1 and hl.day_point(r)[0])
+    plain = hl.day_point({**row, "heat_gap_kwh": 0.0})[0]["p_w"]
+    taken = plain - hl.day_point({**row, "heat_gap_s": 60})[0]["p_w"]
+    assert taken * .024 == pytest.approx(row["heat_gap_kwh"], rel=1e-3)
+    assert hl.day_point({**row, "heat_gap_kwh": -0.272})[0]["p_w"] == plain
+
+
 def test_the_night_check_does_not_follow_the_fit():
     res = hl.night_ua(ROWS)
     assert res == {"ua_night_w_k": 244.0, "nights": 7}

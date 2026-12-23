@@ -140,7 +140,9 @@ prunes it.
   two samples, where a defrost can be (added once to older rebuilt days by
   `data_migration_building_heat_gaps_v1_completed`, #1566). The heat loss
   takes the defrost time off there, and leaves out a rebuilt day without
-  them when it had much defrost.
+  them when it had much defrost. That is an estimate: the history does not
+  say in which gap a defrost was, so the day's defrost total is spread over
+  them. The measured heat itself (`heat_sh_signed_kwh`) is never changed.
 - `all`, `savings` ([#639](https://github.com/elRadix/daikin_cycle_ml/issues/639),
   [Reports](REPORTS.md#9-savings)): finalised days from the baseline's
   freeze day: `el_expected_kwh` (the frozen COP for the day's heat plus the

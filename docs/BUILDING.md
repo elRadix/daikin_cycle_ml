@@ -52,7 +52,8 @@ it takes heat back from the water.
 Nothing to do for the heat loss itself: it starts on the first heating day
 after the update. On the first start the integration also fills earlier
 days from the history it keeps (COP samples and the room temperature of
-each run); those days are marked *rebuilt from history*.
+each run); those days are marked *rebuilt from history*. Their defrost
+correction is an estimate (spread over the gaps between samples, #1566).
 
 **Configure → Home profile** (all optional; 0 or *Unknown* = not set):
 
