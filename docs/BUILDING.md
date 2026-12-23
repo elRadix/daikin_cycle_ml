@@ -67,7 +67,7 @@ each run); those days are marked *rebuilt from history*.
 | Reference indoor temperature (°C) | The peak load. Default 20 |
 | Calculated heat loss (W) | The installer's or EPB value at the design temperature, compared with the measured peak |
 | Outdoor sensor | A sensor in the shade, used instead of the unit's own outdoor sensor (sun on the unit and defrosts bias that one) |
-| Room temperature from | *Automatic*: the room sensor from the setup, else the unit's or P1/P2 thermostat's own reading. *Room sensor only*, *Heat pump / thermostat only*, or *Mean of both* (the average of the two when they are within 3 K: two rooms say more about the whole house) |
+| Room temperature from | *Automatic*: the room sensor from the setup, or without one the unit's or P1/P2 thermostat's own reading. While a chosen room sensor is unavailable the room is unknown. *Room sensor only*, *Heat pump / thermostat only*, or *Mean of both* (the average of the two when they are within 3 K: two rooms say more about the whole house) |
 
 The same fields can be edited on the Building card (Profile tab, the same
 fields in the same order, under the headings Home, Heating, Design and

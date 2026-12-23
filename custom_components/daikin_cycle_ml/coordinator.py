@@ -1061,18 +1061,21 @@ async def _room_statistics(hass: Any, entity_id: str, days: int) -> list[Mapping
     return list((res or {}).get(entity_id) or [])
 
 
-def _pick_room(choice: str, sensor: float | None, unit: float | None) -> tuple[float | None, str | None]:
+def _pick_room(choice: str, sensor: float | None, unit: float | None,
+               configured: bool = False) -> tuple[float | None, str | None]:
     """#495: the room temperature for the building values, by the home
     profile's choice: ``auto`` (the setup's room sensor, else the unit's or
-    P1/P2 thermostat's reading), ``sensor``, ``unit`` or ``combined``."""
+    P1/P2 thermostat's reading), ``sensor``, ``unit`` or ``combined``.
+    #1566: a ``configured`` room sensor that is unavailable leaves the room
+    unknown: the unit's reading is another place, for a moment or all day."""
     if choice == "unit":
         return unit, ("controller" if unit is not None else None)
     if choice == "sensor":
         return sensor, ("sensor" if sensor is not None else None)
     if choice == "combined" and sensor is not None and unit is not None and abs(sensor - unit) <= ROOM_COMBINE_MAX_K:
         return (sensor + unit) / 2.0, "combined"
-    if sensor is not None:
-        return sensor, "sensor"
+    if sensor is not None or configured:
+        return sensor, ("sensor" if sensor is not None else None)
     return unit, ("controller" if unit is not None else None)
 
 def local_day(ts: float, offset: int = 0) -> str:
@@ -1662,6 +1665,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._restore_forecast_acc(time.time())
             await self._maybe_backfill_daily_summary()
             await self._maybe_repair_midnight_heat()  # #698, before derived reports
+            await self._maybe_add_heat_gaps()  # #1566, idem
             await self._maybe_backfill_reports()
             await self._maybe_rebuild_building()  # #495
             await self._maybe_fill_room_statistics()
@@ -3214,7 +3218,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         room = getattr(self, "indoor_temp_entity", None)
         sensor = read_configured_temperature_c(self.hass, room) if recent(room) else None
         indoor, _ = _pick_room(self.options.get(CONF_ROOM_SOURCE) or "auto", sensor,
-                               _safe_float_opt(frame.get(ATTR_INDOOR_AMBIENT_R1T)))
+                               _safe_float_opt(frame.get(ATTR_INDOOR_AMBIENT_R1T)), bool(room))
         outside = self.options.get(CONF_OUTDOOR_SENSOR)
         outdoor = self._building_outdoor(frame) if recent(outside) else _safe_float_opt(frame.get(ATTR_OUTDOOR_AIR_R1T))
         if indoor is not None and not math.isfinite(indoor):
@@ -4750,7 +4754,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # the unit's (or P1/P2 thermostat's) own room reading
         unit = _safe_float_opt(view.get(ATTR_INDOOR_AMBIENT_R1T))
         choice = (getattr(self, "options", None) or {}).get(CONF_ROOM_SOURCE) or "auto"
-        indoor, src = _pick_room(choice, sensor, unit)
+        indoor, src = _pick_room(choice, sensor, unit, bool(getattr(self, "indoor_temp_entity", None)))
         sun = hass.states.get("sun.sun") if hass is not None else None
         elev = (getattr(sun, "attributes", None) or {}).get("elevation")
         snap = getattr(self, "data", None)
@@ -5061,6 +5065,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         if stats["repaired_days"]:
             _LOGGER.info("Historical midnight heat repair (#698): %s", stats)
+
+    async def _maybe_add_heat_gaps(self) -> None:
+        """#1566: where a defrost can be in the heat of days rebuilt earlier."""
+        if self.db is None:
+            return
+        try:
+            rebuilt = await self.db.async_get_model_state(BUILDING_REBUILD_MARKER)
+            if not isinstance(rebuilt, dict) or not rebuilt.get("completed"):
+                return  # the reconstruction notes the gaps itself
+            stats = await _building_history.add_heat_gaps(self.db._require(), _report_builder.REPORTS_STATE_KEY)
+        except Exception:
+            _LOGGER.exception("sample gaps of rebuilt days failed")
+            return
+        if stats["days"] or stats["unproven"]:
+            _LOGGER.info("Sample gaps of rebuilt days (#1566): %s", stats)
 
     async def _maybe_rebuild_building(self) -> bool:
         """#495 PR 2: room and signed space heat for days before the live

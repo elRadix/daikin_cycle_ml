@@ -94,7 +94,7 @@ def _hass(states):
 
 @pytest.mark.parametrize(("entity", "states", "src", "mean"), [
     ("sensor.room", {"sensor.room": ("21.3", {})}, "sensor", 21.3),
-    ("sensor.room", {"sensor.room": ("unavailable", {})}, "controller", 20.0),   # falls back
+    ("sensor.room", {"sensor.room": ("unavailable", {})}, None, None),   # #1566: another place
     (None, {}, "controller", 20.0),
 ])
 def test_coordinator_reads_existing_room_and_sun(entity, states, src, mean):

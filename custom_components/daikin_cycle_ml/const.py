@@ -941,6 +941,7 @@ REPORTS_BACKFILL_MARKER = "data_migration_reports_v1_completed"
 # rebuilt values were lost at its next build) and to judge the days again
 BUILDING_REBUILD_MARKER = "data_migration_building_v2_completed"
 BUILDING_MIDNIGHT_REPAIR_MARKER = "data_migration_building_midnight_heat_v1_completed"
+BUILDING_HEAT_GAPS_MARKER = "data_migration_building_heat_gaps_v1_completed"  # #1566
 BUILDING_ROOM_STATS_MARKER = "data_migration_building_room_stats_v2_completed"
 # #495 home profile (Configure -> Home profile, PR 5)
 CONF_FLOOR_AREA_M2 = "floor_area_m2"

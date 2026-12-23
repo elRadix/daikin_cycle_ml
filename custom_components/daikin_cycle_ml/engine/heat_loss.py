@@ -32,6 +32,9 @@ MAX_ROOM_DRIFT_K = 0.5
 # instead of rejected, up to this drift (more is a sensor jump or a window)
 MAX_ROOM_DRIFT_STORED_K = 2.0
 MAX_DEFROST_SHARE = 0.10
+# a rebuilt day whose sample gaps are unknown: more defrost than this share of
+# the sampled time could be in its heat, so the day is left out (#1566)
+MAX_UNPROVEN_DEFROST = 0.02
 MIN_DT_K = 3.0               # indoor - outdoor: below it gains dominate
 MIN_DAYS = 14
 MIN_SPREAD_K = 6.0
@@ -102,8 +105,15 @@ def day_point(day: Mapping[str, Any], cap_kwh_k: float | None = None) -> tuple[d
         heat_s = max(heat_s, min(1.0, sampled / run_s) * day_s)
         if heat is not None and sampled > 0:
             # #1566: no sample is taken during a defrost, so the heating power
-            # before it was carried over it. The house got no heat then
-            heat *= max(0.0, 1.0 - (_num(day.get("defrost_min")) or 0.0) * 60.0 / sampled)
+            # before it was carried over it. The house got no heat then. Only
+            # heat credited inside a gap between samples can be that
+            defrost_s = (_num(day.get("defrost_min")) or 0.0) * 60.0
+            gap_s, gap_kwh = _num(day.get("heat_gap_s")), _num(day.get("heat_gap_kwh"))
+            if gap_s is None or gap_kwh is None:
+                if defrost_s > MAX_UNPROVEN_DEFROST * sampled:
+                    return None, "defrost"
+            elif gap_s > 0:
+                heat -= gap_kwh * min(1.0, defrost_s / gap_s)
     if t_in is None or t_out is None:
         return None, "no_temperature"
     if heat is None or heat_s < MIN_HEAT_COVERAGE * day_s:

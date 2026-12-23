@@ -12,14 +12,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.daikin_cycle_ml.const import ATTR_3WAY_VALVE, ATTR_OUTDOOR_AIR_R1T
+from custom_components.daikin_cycle_ml.const import (
+    ATTR_3WAY_VALVE, ATTR_INDOOR_AMBIENT_R1T, ATTR_OUTDOOR_AIR_R1T, BUILDING_HEAT_GAPS_MARKER, BUILDING_REBUILD_MARKER,
+)
 from custom_components.daikin_cycle_ml.engine import building_day as bd
 from custom_components.daikin_cycle_ml.engine import cooldown as cd
 from custom_components.daikin_cycle_ml.engine import heat_loss as hl
+from custom_components.daikin_cycle_ml.storage import building_history as bh
+from custom_components.daikin_cycle_ml.storage import reports as rs
+from custom_components.daikin_cycle_ml.storage.report_builder import REPORTS_STATE_KEY
 from tests import test_495_building_card as card
 from tests.test_495_building_day import HEAT
+from tests.test_495_building_history import _sample
 from tests.test_495_heat_loss import _house
-from tests.test_508_period_reports_coordinator import _coord
+from tests.test_508_period_reports_coordinator import _coord, _mk_db
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "heat_loss_days_1566.json").read_text())
 LANGS = ("en", "nl", "fr", "it", "de")
@@ -116,13 +122,135 @@ def test_todays_forecast_starts_again_with_the_sensor(freezer):
     state = SimpleNamespace(state="unavailable", attributes={"unit_of_measurement": "°C"})
     c.hass = SimpleNamespace(config=SimpleNamespace(time_zone="UTC"),
                              states=SimpleNamespace(get=lambda e: state if e == "sensor.room" else None))
-    from custom_components.daikin_cycle_ml.const import ATTR_INDOOR_AMBIENT_R1T
     view = {**HEAT, ATTR_INDOOR_AMBIENT_R1T: 20.0, ATTR_OUTDOOR_AIR_R1T: 6.0}
     c._tick_building(view, 600, forecast_now=now)
-    assert (c._forecast_totals["indoor_sum"], c._forecast_totals["indoor_s"]) == (12000, 600)
+    assert (c._forecast_totals["indoor_sum"], c._forecast_totals["indoor_s"]) == (0, 0)      # was 12000
     state.state = "22.0"
     c._tick_building(view, 60, forecast_now=now + 60)
     assert (c._forecast_totals["indoor_sum"], c._forecast_totals["indoor_s"]) == (1320, 60)
+
+
+@pytest.mark.parametrize("entity,choice,expected", [
+    ("sensor.room", "auto", (None, None)), ("sensor.room", "combined", (None, None)),
+    ("sensor.room", "unit", ("controller", 20.0)), (None, "auto", ("controller", 20.0)),
+])
+def test_a_room_sensor_gone_all_day(entity, choice, expected):
+    """The unit's 20.0 is not the room of a configured sensor, also after a
+    restart; an installation that uses the unit's reading keeps it."""
+    c = _coord()
+    c.options, c.indoor_temp_entity = {"room_source": choice}, entity
+    c.hass = SimpleNamespace(config=SimpleNamespace(time_zone="UTC"), states=SimpleNamespace(
+        get=lambda e: SimpleNamespace(state="unavailable", attributes={}) if e == entity else None))
+    view = {**HEAT, ATTR_INDOOR_AMBIENT_R1T: 20.0, ATTR_OUTDOOR_AIR_R1T: 6.0}
+    for hour in range(24):
+        if hour == 12:
+            c._building_acc = bd.restore(json.loads(json.dumps({"building": c._building_acc})))
+        c._tick_building(view, 3600)
+    day = bd.day_fields({"building": c._building_acc})
+    assert (day["indoor_source"], day["indoor_mean"]) == expected
+    point, why = hl.day_point({**day, "outdoor_mean": 6.0})
+    assert (point is None and why == "no_temperature") if expected[0] is None else point["dt_k"] == 14.0
+
+
+DAY, NEXT = "2026-11-18", "2026-11-19"
+
+
+async def _run(conn, start, hours, gap_s=0, *, step=330, r4t_after=None):
+    """Samples of a run at one power, with one gap in the middle."""
+    ts, end, half = start, start + hours * 3600, start + hours * 1800
+    while ts < end:
+        await _sample(conn, ts, **({"r4t": r4t_after} if r4t_after and ts > half else {}))
+        ts += gap_s if gap_s and ts <= half < ts + step else step
+    await _sample(conn, end, mode="dhw")
+
+
+async def _heat(conn, day=DAY, defrost_min=0.0):
+    """The day's credited heat, and what the heat loss takes for it."""
+    raw = await bh._heat_samples(conn)
+    kwh, seconds = bh._stored_heat(bh._heat_totals(raw, split=True).get(day))
+    row = {"heat_sh_signed_kwh": kwh, "heat_sh_s": seconds, "heat_runtime_s": seconds, "building_reconstructed": True,
+           "indoor_mean": 21.0, "indoor_s": 86400, "outdoor_mean": 5.0, "defrost_min": defrost_min,
+           **bh._gap_fields(bh._heat_gaps(raw).get(day))}
+    point, _ = hl.day_point(row)
+    return row, point["p_w"] * .024
+
+
+@pytest.fixture
+async def conn(tmp_path):
+    db = await _mk_db(tmp_path)
+    try:
+        yield db._require()
+    finally:
+        await db.async_close()
+
+
+@pytest.mark.parametrize("gap,defrost_min,gone_s", [
+    (0, 0, 0),
+    (0, 10, 0),            # no gap: nothing shows it was counted as heat
+    (780, 5, 300),         # part of the gap
+    (780, 30, 450),        # not more than was credited in the gap
+    (1800, 30, 570),       # credited up to 15 minutes only, not 30
+    (3000, 30, 0),         # a stop, no defrost
+])
+async def test_only_heat_credited_in_a_gap_is_taken_off(conn, gap, defrost_min, gone_s):
+    await _run(conn, rs.day_start_ts(DAY) + 3600, 7, gap)
+    row, used = await _heat(conn, defrost_min=defrost_min)
+    kw = row["heat_sh_signed_kwh"] / row["heat_sh_s"] * 3600
+    assert row["heat_sh_signed_kwh"] - used == pytest.approx(kw * gone_s / 3600, abs=.005)
+
+
+async def test_the_power_in_the_gap_counts_and_midnight_splits_it(conn):
+    # A gap at low power takes off less than the day's average power would.
+    start = rs.day_start_ts(DAY) + 3600
+    await _run(conn, start, 6, 900, r4t_after=20.0)
+    row, used = await _heat(conn, defrost_min=9.5)
+    average = row["heat_sh_signed_kwh"] / row["heat_sh_s"] * 570
+    assert row["heat_sh_signed_kwh"] - used < average * .9
+    # 900 s from 23:52: 150 s of the gap is before midnight, 420 s after it.
+    midnight = rs.day_start_ts(NEXT)
+    await _sample(conn, midnight - 480)
+    await _sample(conn, midnight + 420)
+    gaps = bh._heat_gaps(await bh._heat_samples(conn))
+    assert (gaps[DAY]["s"], gaps[NEXT]["s"]) == (570 + 150, 420)
+
+
+async def test_days_rebuilt_earlier_get_their_gaps_only_with_proof(tmp_path):
+    db = await _mk_db(tmp_path)
+    try:
+        conn = db._require()
+        days = ["2026-11-10", "2026-11-12", "2026-11-14"]
+        for day in days:
+            await _run(conn, rs.day_start_ts(day) + 3600, 20, 900)
+        raw = bh._heat_totals(await bh._heat_samples(conn), split=True)
+        stored = {}
+        for i, day in enumerate(days):
+            kwh, seconds = bh._stored_heat(raw[day])
+            stored[day] = {"heat_sh_signed_kwh": kwh + (5 if i == 1 else 0), "heat_sh_s": seconds, "defrost_min": 40.0,
+                           "heat_runtime_s": seconds, "indoor_mean": 21.0, "indoor_s": 86400, "outdoor_mean": 5.0,
+                           **({"building_reconstructed": True} if i < 2 else {})}
+        await rs.upsert_days(conn, [(d, "all", v, [], True) for d, v in stored.items()])
+        c = _coord(db)
+        await c._maybe_add_heat_gaps()                      # not rebuilt yet: nothing to do
+        assert await db.async_get_model_state(BUILDING_HEAT_GAPS_MARKER) is None
+        await db.async_set_model_state(BUILDING_REBUILD_MARKER, {"completed": True})
+        await db.async_set_model_state(REPORTS_STATE_KEY, {"expect_v": 9})
+        for _ in range(2):
+            await c._maybe_add_heat_gaps()
+            marker = await db.async_get_model_state(BUILDING_HEAT_GAPS_MARKER)
+            assert marker == {"completed": True, "days": 1, "unproven": 1}
+        assert (await db.async_get_model_state(REPORTS_STATE_KEY))["expect_v"] is None
+        async with conn.execute("SELECT day, data_json FROM daily_stats WHERE mode='all'") as cur:
+            now = {r["day"]: json.loads(r["data_json"]) for r in await cur.fetchall()}
+        assert now[days[0]] == {**stored[days[0]], "heat_gap_s": 570, "heat_gap_kwh": now[days[0]]["heat_gap_kwh"]}
+        assert now[days[1]] == stored[days[1]] and now[days[2]] == stored[days[2]]
+        assert hl.day_point(now[days[0]])[0] and hl.day_point(now[days[1]]) == (None, "defrost")
+        assert hl.day_point({**now[days[1]], "defrost_min": 5.0})[0]
+    finally:
+        await db.async_close()
+    broken = _coord(SimpleNamespace(async_get_model_state=lambda _k: 1 / 0))
+    await broken._maybe_add_heat_gaps()                     # logged, the start goes on
+    broken.db = None
+    await broken._maybe_add_heat_gaps()
 
 
 def test_a_hot_water_run_is_not_compressor_off():

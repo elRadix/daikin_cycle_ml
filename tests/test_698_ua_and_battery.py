@@ -104,7 +104,7 @@ async def test_rebuilt_history_splits_midnight_and_keeps_gap_cap(tmp_path, monke
                 boundary = rs.day_start_ts(day)
                 await _sample(conn, boundary - 300)
                 await _sample(conn, boundary + next_gap, mode="dhw")
-                by_day = await bh._space_heat(conn)
+                by_day = bh._heat_totals(await bh._heat_samples(conn), split=True)
                 kw = 5.023
                 assert by_day[prior] == {"s": 300, "kwh": pytest.approx(kw * 300 / 3600)}
                 assert by_day[day] == {"s": second_s, "kwh": pytest.approx(kw * second_s / 3600)}

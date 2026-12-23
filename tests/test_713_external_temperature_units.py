@@ -91,8 +91,10 @@ def test_invalid_configured_reading_falls_back_to_native_controller(raw, unit):
     assert _replay(c) == {
         "advice_room": 20.0, "cycle_room_sum": 0.0, "cycle_room_samples": 0,
         "blueprint_room": 20.0, "card_room": 20.0, "forecast_outdoor": 10.0, "battery_outdoor": 10.0,
-        "building_room": 20.0, "building_room_seconds": 60.0,
-        "building_room_source": "controller", "building_outdoor": 10.0,
+        # #1566: the learned building values leave the room unknown (was the unit's
+        # 20.0: another place, often a fixed number)
+        "building_room": None, "building_room_seconds": 0.0,
+        "building_room_source": None, "building_outdoor": 10.0,
     }
 
 

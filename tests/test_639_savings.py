@@ -1,9 +1,11 @@
 """#639: savings against the user's own frozen baseline (prod-1 replay)."""
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import sqlite3
+import tempfile
 import time
 from collections import defaultdict
 from contextlib import closing
@@ -11,11 +13,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import aiosqlite
 import pytest
 
 from custom_components.daikin_cycle_ml import savings_tracker as st
 from custom_components.daikin_cycle_ml.engine import period_reports as pr
 from custom_components.daikin_cycle_ml.engine import savings as sv
+from custom_components.daikin_cycle_ml.storage import building_history
 from custom_components.daikin_cycle_ml.storage import report_builder as rb
 from homeassistant.core import HomeAssistant
 from tests.test_574_blueprint_support import _setup
@@ -25,8 +29,31 @@ DB = Path(__file__).parent / "fixtures" / "db" / "epra12eav3_20261206.sql.gz"
 UTC = dt.UTC
 
 
+async def _upgrade(conn: sqlite3.Connection) -> None:
+    """#1566: the step an installation takes at its first start after the update."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "db"
+        with closing(sqlite3.connect(path)) as copy:
+            conn.backup(copy)
+        async with aiosqlite.connect(path) as live:
+            live.row_factory = aiosqlite.Row
+            assert await building_history.add_heat_gaps(live, rb.REPORTS_STATE_KEY) == {"days": 30, "unproven": 0}
+        with closing(sqlite3.connect(path)) as copy:
+            copy.backup(conn)
+
+
+def upgraded(conn: sqlite3.Connection) -> None:
+    """In the time zone the days were stored in."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("TZ", "Europe/Brussels")
+        time.tzset()
+        asyncio.run(_upgrade(conn))
+    time.tzset()
+
+
 def _fixture() -> tuple[dict[str, dict[str, dict[str, Any]]], dict[str, list[Any]]]:
     with closing(load(DB)) as conn:
+        upgraded(conn)
         by_day: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
         for d, m, j, ch, f in conn.execute("SELECT day, mode, data_json, checks, finalised FROM daily_stats"):
             by_day[d][m] = {"data": json.loads(j), "checks": [c for c in ch.split(",") if c], "finalised": bool(f)}
