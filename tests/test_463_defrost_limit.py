@@ -42,7 +42,7 @@ def _week(run_h: float, temp: float, events: int, days: int = 7):
 
 @pytest.mark.parametrize(("temp", "rate"), [
     (-10, 1.0), (-7, 1.5), (-3, 1.5), (-2, 2.0), (0, 2.0), (2.9, 2.0), (3, 1.5),
-    (6.9, 1.5), (7, 0.5), (9.9, 0.5), (10, 0.1), (25, 0.1),
+    (6.9, 1.5), (7, 0.5), (9.9, 0.5), (10, 0.2), (25, 0.2),   # #1640: 0.1 -> 0.2
 ])
 def test_rate_bands(temp: float, rate: float) -> None:
     assert dl.rate_for(temp) == rate
@@ -100,6 +100,16 @@ def test_warm_pattern_uses_unrounded_weighted_mean(
     assert [day["outdoor"] for day in result["per_day"]] == [10.0, 10.0]
 
 
+@pytest.mark.parametrize(("events", "excessive"), [(4, False), (5, True)])
+def test_a_timed_defrost_every_six_hours_is_normal(events: int, excessive: bool) -> None:
+    """#1640: a unit that runs all day at 10.6 °C: 4 a day in the report, 27 in 7 days."""
+    rows, ev, hourly = _week(23, 10.6, events)
+    ev[_day(6)]["defrost_events"] = events - 1
+    result = dl.compute(rows, ev, hourly, cutoff_day=_day(0))
+    assert result["excessive"] is excessive
+    assert result["warm_days"] == (6 if excessive else 0)
+
+
 def test_one_warm_day_is_not_enough() -> None:
     rows, ev, hourly = _week(2, 12.0, 0)
     ev[_day(0)]["defrost_events"] = 3
@@ -111,7 +121,7 @@ def test_mild_day_with_cold_night_uses_the_cold_hours() -> None:
     rows = [{"day": _day(0), "mode": "heating", "total_duration_s": 24 * 3600, "defrost_count": 0}]
     res = dl.compute(rows, {}, _hours(0, temps), cutoff_day=_day(0))
     day = res["per_day"][0]
-    assert day["rate"] == pytest.approx((8 * 2.0 + 16 * 0.1) / 24, abs=0.01)
+    assert day["rate"] == pytest.approx((8 * 2.0 + 16 * 0.2) / 24, abs=0.01)
     assert day["rate"] > dl.rate_for(day["outdoor"])  # daily mean would be stricter
 
 
