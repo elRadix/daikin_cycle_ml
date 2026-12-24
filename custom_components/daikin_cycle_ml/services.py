@@ -98,7 +98,7 @@ SCHEMA_EXPORT = vol.Schema({
 SCHEMA_LABEL = vol.Schema({
     vol.Required(ATTR_ENTRY_ID): str,
     vol.Required(ATTR_CYCLE_ID): int,
-    vol.Required(ATTR_LABEL): str,
+    vol.Required(ATTR_LABEL): vol.All(str, vol.Length(max=200)),
 })
 
 SCHEMA_BASELINE = vol.Schema({
@@ -114,8 +114,8 @@ SCHEMA_RECOMPUTE_KMEANS = vol.Schema({  # #443: 28 days (per-mode models)
 
 SCHEMA_RUN_MAINTENANCE = vol.Schema({
     vol.Required(ATTR_ENTRY_ID): str,
-    vol.Optional(ATTR_CYCLE_RETENTION_DAYS): int,
-    vol.Optional(ATTR_ALERT_RETENTION_DAYS): int,
+    vol.Optional(ATTR_CYCLE_RETENTION_DAYS): vol.All(int, vol.Range(min=1, max=36500)),      # #1639: 0 empties the table
+    vol.Optional(ATTR_ALERT_RETENTION_DAYS): vol.All(int, vol.Range(min=1, max=36500)),
     vol.Optional(ATTR_VACUUM): bool,
 })
 

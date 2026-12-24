@@ -34,7 +34,7 @@ RATE_BANDS: tuple[tuple[float, float], ...] = (
     (3.0, 2.0),     # -2 .. 3: peak frost formation
     (7.0, 1.5),     # 3 .. 7
     (10.0, 0.5),    # 7 .. 10
-    (math.inf, 0.1),  # >= 10: almost none
+    (math.inf, 0.2),  # >= 10: only the timed defrost, about every 6 h (#1640)
 )
 RATE_UNKNOWN = 2.0      # a day without outdoor data: the most lenient band
 MARGIN = 1.5
@@ -42,6 +42,7 @@ FLOOR = 10              # never fire below 10 defrosts a week
 WARM_C = 10.0           # defrosts on days this warm point to a problem
 WARM_DAY_EVENTS = 2     # more than 2 defrosts on such a day ...
 WARM_DAYS = 2           # ... on 2 days or more
+WARM_INTERVAL_H = 5.0   # ... and more than one per 5 running hours: a timed defrost comes about every 6 h (#1640)
 NO_FROST_MODES = frozenset({"cooling", "cool", "auto cool"})
 
 
@@ -129,7 +130,7 @@ def compute(
             day_rate, outdoor = RATE_UNKNOWN, None
         expected += hours * day_rate
         events_total += events
-        if outdoor is not None and outdoor >= WARM_C and events > WARM_DAY_EVENTS:
+        if outdoor is not None and outdoor >= WARM_C and events > max(WARM_DAY_EVENTS, hours / WARM_INTERVAL_H):
             warm_days += 1
         per_day.append({"day": day, "events": events, "run_h": round(hours, 1),
                         "outdoor": round(outdoor, 1) if outdoor is not None else None,

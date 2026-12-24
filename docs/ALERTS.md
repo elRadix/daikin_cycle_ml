@@ -118,10 +118,11 @@ plausible defrost rate at that outdoor temperature, times 1.5, at least
 | -2 to 3 °C | 2.0 |
 | 3 to 7 °C | 1.5 |
 | 7 to 10 °C | 0.5 |
-| 10 °C and warmer | 0.1 |
+| 10 °C and warmer | 0.2 |
 
 It also fires when 2 or more days at 10 °C or warmer had more than 2
-defrosts. Each start of *Defrost Operation* counts once. The option
+defrosts, and more than one per 5 running hours (a timed defrost comes
+about every 6 hours). Each start of *Defrost Operation* counts once. The option
 `defrost_7d_count_threshold` replaces the dynamic limit by a fixed count.
 Diagnostics show the limit under `defrost.limit_7d`.
 

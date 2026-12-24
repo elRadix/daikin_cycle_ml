@@ -20,7 +20,7 @@ from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.engine import control_tracker as ct
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Context, HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.storage import Store
 from tests.test_574_blueprint_support import _setup
 from tests.test_574_control import _eid, _fake_component, _refresh
@@ -207,8 +207,23 @@ async def test_removing_the_integration_releases(hass: HomeAssistant) -> None:
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert calls and calls[-1].data == {"entity_id": "number.hp_offset", "value": 0.0}
+    # #1639: all is put back, so its log goes along
+    store = Store(hass, control.STORE_VERSION, f"{DOMAIN}.control_{entry.entry_id}")
+    assert await store.async_load() is None
+
+
+async def test_removal_keeps_the_log_of_what_it_could_not_put_back(hass: HomeAssistant) -> None:
+    entry = await _setup(hass)
+    async_mock_service(hass, "number", "set_value", raise_exception=HomeAssistantError("offline"))
+    await _hold(hass)
+    await control.tracker_of(entry.runtime_data).async_unload()
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
     left = await Store(hass, control.STORE_VERSION, f"{DOMAIN}.control_{entry.entry_id}").async_load()
-    assert left["held"] == {} and left["released"][-1]["reason"] == "uninstall"
+    assert left is not None and left["released"][-1]["reason"] == "uninstall"
+
+
+async def test_release_without_a_store(hass: HomeAssistant) -> None:
     # nothing held: nothing to save
     assert await control.async_release_removed_entry(hass, "no_such_entry") == []
 

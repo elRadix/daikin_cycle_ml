@@ -23,7 +23,7 @@ from ..const import (
     ATTR_TARGET_COND_TEMP,
     REQUIRED_ATTRIBUTES,
 )
-from .attribute_compat import build_compat_view
+from .attribute_compat import ALIAS_GROUPS, build_compat_view
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,6 +48,24 @@ NUMERIC_ATTRIBUTES: frozenset[str] = frozenset({
     ATTR_LEAVING_WATER_BEFORE_BUH, ATTR_LW_SETPOINT, ATTR_OUTDOOR_AIR_R1T,
     ATTR_TARGET_COND_TEMP, "INV primary current (A)", "Water pressure",
 })
+
+
+# #1639: what a sensor can report. ESPAltherma gives 3276.7, -3276.8 or
+# 127 for a sensor that is broken or missing; one such value for 30 s
+# added 13 kWh of heat to the day.
+_LIMITS: dict[str, tuple[float, float]] = {
+    **dict.fromkeys((ATTR_DHW_TANK_TEMP, ATTR_INDOOR_AMBIENT_R1T, ATTR_INLET_WATER_R4T, ATTR_LEAVING_WATER_AFTER_BUH,
+                     ATTR_LEAVING_WATER_BEFORE_BUH, ATTR_LW_SETPOINT, ATTR_OUTDOOR_AIR_R1T, ATTR_TARGET_COND_TEMP), (-60.0, 120.0)),
+    **dict.fromkeys((ATTR_FLOW_SENSOR, ATTR_INV_FREQUENCY_RPS, ATTR_INV_FREQUENCY_2_RPS, "INV primary current (A)"), (-1000.0, 1000.0)),
+}
+# a reading is in the attributes under each of its names
+_LIMITS.update({name: _LIMITS[label] for label, names in ALIAS_GROUPS.items() if label in _LIMITS for name in names})
+_ANY = (-1e12, 1e12)       # counters and codes
+
+
+def possible(number: float | None, key: str | None) -> float | None:
+    low, high = _LIMITS.get(key or "", _ANY)
+    return number if number is not None and low <= number <= high else None
 
 
 def is_numeric_key(key: Any) -> bool:
@@ -92,32 +110,33 @@ def _to_float(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def _normalize(value: Any, key: str | None = None) -> float | bool | str | None:
+def _normalize(value: Any, key: str | None = None, *, check: bool = True) -> float | bool | str | None:
     """Normalize a raw ESPAltherma attribute.
 
     Returns float | bool | str | None. Strings survive for non-numeric
     attributes (mode names, valve states). Template garbage and
     placeholders are filtered to None. For a numeric ``key`` (#423) a
     number is read before ON/OFF, so "0" / "1" stay 0.0 / 1.0.
+    ``check`` False: the value is not in the unit of ``key`` yet.
     """
     numeric = is_numeric_key(key)
     if value is None or isinstance(value, bool):
         return None if numeric else value
     if isinstance(value, (int, float)):
-        return _to_float(value)
+        return possible(_to_float(value), key) if check else _to_float(value)
     if not isinstance(value, str):
         return None
     cleaned = _clean_raw(value)
     if cleaned is None:
         return None
     if numeric:
-        return _to_float(cleaned)
+        return possible(_to_float(cleaned), key) if check else _to_float(cleaned)
     b = _coerce_bool(cleaned)
     if b is not None:
         return b
     f = _to_float(cleaned)
     if f is not None:
-        return f
+        return possible(f, key) if check else f
     return cleaned
 
 

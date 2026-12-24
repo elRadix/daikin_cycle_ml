@@ -362,7 +362,7 @@ async def test_remove_entry_unlink_fails_logs(mig_env, monkeypatch):
     db_file = _per_entry(tmp_path, "a")
     db_file.write_bytes(b"db-content")
 
-    async def boom(fn):
+    async def boom(fn, *args):
         raise OSError("unlink fail")
 
     monkeypatch.setattr(hass, "async_add_executor_job", boom)

@@ -568,7 +568,9 @@ async def async_remove_entry(
     #646 §1: first puts back every value a blueprint held on the heat pump.
     """
     from .control import async_release_removed_entry
-    await async_release_removed_entry(hass, entry.entry_id)
+    released = await async_release_removed_entry(hass, entry.entry_id)
+    from .entry_files import async_remove_stores, remove_database
+    await async_remove_stores(hass, entry.entry_id, control=all(row.get("ok") for row in released))
     from .emhass_history import history_store
     from . import emhass_validation as preview
     from .emhass_setup import store
@@ -591,7 +593,7 @@ async def async_remove_entry(
             )
             return
         try:
-            await hass.async_add_executor_job(db_path.unlink)
+            await hass.async_add_executor_job(remove_database, db_path)
         except OSError:
             _LOGGER.exception(
                 "failed to delete per-entry DB %s on entry removal", db_path
