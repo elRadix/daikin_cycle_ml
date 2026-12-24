@@ -1,4 +1,4 @@
-"""#1632: the rooms take less heat than the heat pump makes. The fixture is a day of one home with fan coils."""
+"""#1632: the water stays far above its target while heating. The fixture is a day of one home with fan coils."""
 from __future__ import annotations
 
 import json
@@ -9,13 +9,16 @@ import pytest
 
 from custom_components.daikin_cycle_ml import binary_sensor as bs
 from custom_components.daikin_cycle_ml.const import (
-    ATTR_DEFROST_OPERATION, ATTR_LEAVING_WATER_BEFORE_BUH, ATTR_LW_SETPOINT,
+    ATTR_DEFROST_OPERATION, ATTR_INV_FREQUENCY_RPS, ATTR_LEAVING_WATER_BEFORE_BUH, ATTR_LW_SETPOINT, SOURCE_TYPE_MONOLITHIC,
 )
 from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator as Coordinator, DataSnapshot
 from custom_components.daikin_cycle_ml.engine.heat_uptake import HeatUptake
 from tests.test_467_performance_card import _run
 from tests.test_478_performance_replay import _reported
+from tests.test_574_blueprint_support import SRC
 from tests.test_efficiency_native_card import _set, _text
+from tests.test_v2_flap_recovery_e2e import _full_attrs
+from tests.test_v2_ha_lifecycle_e2e import _make_entry, _patch_platforms, _teardown
 
 DAY = json.loads((Path(__file__).parent / "fixtures/heat_uptake_1632.json").read_text())
 LANGS = ("en", "nl", "fr", "it", "de", "pl")
@@ -70,13 +73,14 @@ def _coordinator(**changes) -> Coordinator:
     c = Coordinator.__new__(Coordinator)
     attrs = {ATTR_LEAVING_WATER_BEFORE_BUH: 34.0, ATTR_LW_SETPOINT: 28.0, **changes.pop("attrs", {})}
     for minute in range(12):
-        c._record_heat_uptake(1_798_000_000 + minute * 60, DataSnapshot(
-            **{"state": "running", "mode": "heating", "attrs": attrs, **changes}))
+        now = 1_798_000_000 + minute * 60
+        c._record_heat_uptake(now, DataSnapshot(
+            last_success_ts=now, **{"state": "running", "mode": "heating", "attrs": attrs, **changes}))
     return c
 
 
 def test_the_binary_sensor():
-    spec = next(s for s in bs.BINARY_SENSOR_DEFS if s["key"] == "heat_not_taken_up")
+    spec = next(s for s in bs.BINARY_SENSOR_DEFS if s["key"] == "heat_surplus")
     c = _coordinator()
     assert spec["state_fn"](None, c) is True
     found = spec["attr_fn"](None, c)
@@ -87,7 +91,65 @@ def test_the_binary_sensor():
         off = _coordinator(**case)
         assert spec["state_fn"](None, off) is False, case
         assert set(spec["attr_fn"](None, off).values()) == {None}
-    assert spec["state_fn"](None, Coordinator.__new__(Coordinator)) is False
+
+
+async def _surplus(hass, freezer, source_type):
+    """A real coordinator after 11 minutes of heating with 34 °C water and a 28 °C target."""
+    freezer.move_to("2026-12-14T18:00:00+00:00")
+    _patch_platforms(hass)
+    entry = _make_entry(hass, "surplus", source_type)
+    c = Coordinator(hass, entry)
+    frame = {**_full_attrs(), ATTR_INV_FREQUENCY_RPS: 25, ATTR_LEAVING_WATER_BEFORE_BUH: 34.0, ATTR_LW_SETPOINT: 28.0}
+    sensor = bs.DaikinCycleMLBinarySensor(c, "heat_surplus", "x", lambda s, c: c.heat_uptake_now().on, attr_fn=bs._uptake_attrs)
+    await _heat(hass, freezer, c, frame, 22)
+    assert c.data.mode == "heating" and sensor.is_on is True and c.lwt_tracking_now()["surplus_k"] == 6.0
+    return entry, c, frame, sensor
+
+
+async def _heat(hass, freezer, c, frame, ticks):
+    for _ in range(ticks):
+        freezer.tick(30)
+        hass.states.async_set(SRC, "Online", frame, force_update=True)
+        c.data = await c._async_update_data()
+        assert not c.data.errors and not c.data.report_hold
+
+
+def _unknown(c, sensor) -> bool:
+    return (sensor.is_on is None and sensor.extra_state_attributes["reason_unknown"] == "no_fresh_readings"
+            and sensor.extra_state_attributes["above_target_k"] is None and "surplus_k" not in c.lwt_tracking_now())
+
+
+@pytest.mark.parametrize("loss", ["removed", "unavailable", "partial", "silent", "error"])
+async def test_a_lost_source_ends_the_hint_and_starts_the_time_again(hass, freezer, monkeypatch, loss):
+    entry, c, frame, sensor = await _surplus(hass, freezer, SOURCE_TYPE_MONOLITHIC)
+    try:
+        if loss == "removed":
+            hass.states.async_remove(SRC)
+        elif loss == "unavailable":
+            hass.states.async_set(SRC, "unavailable", {})
+        elif loss == "partial":
+            hass.states.async_set(SRC, "Online", {ATTR_LW_SETPOINT: 28.0})
+        elif loss == "error":
+            monkeypatch.setattr(c, "_track_setpoint", lambda attrs: 1 / 0)
+        freezer.tick(150 if loss == "silent" else 30)
+        c.data = await c._async_update_data()
+        assert _unknown(c, sensor)
+        monkeypatch.undo()
+        await _heat(hass, freezer, c, frame, 20)
+        assert sensor.is_on is False and "reason_unknown" not in sensor.extra_state_attributes
+        await _heat(hass, freezer, c, frame, 1)
+        assert sensor.is_on is True
+    finally:
+        await _teardown(hass, entry)
+
+
+def test_a_split_source_may_repeat_a_report_for_two_minutes():
+    c = _coordinator()
+    up, last = c.heat_uptake_now(), 1_798_000_000 + 11 * 60
+    up.hold(last + 120, lost=False)
+    assert up.on and up.known and up.over_k == 6.0
+    up.hold(last + 121, lost=False)
+    assert not up.on and not up.known and up.since is None
 
 
 def test_the_performance_sensor_carries_it_only_while_on():
@@ -111,14 +173,14 @@ def test_the_performance_card_says_what_to_do(cards):
     texts = {lang: _text(cards[lang]["html"]) for lang in LANGS}
     for lang in LANGS:
         assert (cards[lang]["lvl"], cards[lang]["key"]) == ("watch", "surplus"), lang
-        assert ("6.3 K" if lang == "en" else "6,3 K") in texts[lang] and "{k}" not in cards[lang]["html"], lang
-    assert "Open more fan coils or valves" in texts["en"] and "of kranen open, of laat de ventilatoren sneller" in texts["nl"]
+        assert ("+6.3 K" if lang == "en" else "+6,3 K") in texts[lang] and "{k}" not in cards[lang]["html"], lang
+    assert "The rooms may take less heat" in texts["en"] and "Misschien nemen de kamers minder warmte op" in texts["nl"]
     assert cards["none"]["key"] != "surplus"
 
 
 def test_names_and_docs_in_every_language():
     root = Path(bs.__file__).parent
-    names = {lang: json.loads((root / f"translations/{lang}.json").read_text())["entity"]["binary_sensor"]["heat_not_taken_up"]["name"]
+    names = {lang: json.loads((root / f"translations/{lang}.json").read_text())["entity"]["binary_sensor"]["heat_surplus"]["name"]
              for lang in LANGS}
     assert len(set(names.values())) == len(LANGS)
     recipe = (root.parents[1] / "docs/RECIPES.md").read_text()

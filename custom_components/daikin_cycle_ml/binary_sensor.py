@@ -250,7 +250,8 @@ def _uptake_attrs(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any
     """#1632: how far the water is above its target now, None while heating is not judged."""
     up = c.heat_uptake_now()
     return {"above_target_k": up.over_k, "water_c": up.water_c, "target_c": up.target_c,
-            "since": dt_util.utc_from_timestamp(up.since).isoformat() if up.on and up.since is not None else None}
+            "since": dt_util.utc_from_timestamp(up.since).isoformat() if up.on and up.since is not None else None,
+            **({} if up.known else {"reason_unknown": "no_fresh_readings"})}
 
 
 StateFn = Callable[[DataSnapshot, DaikinCycleMLCoordinator], bool]
@@ -293,6 +294,8 @@ class DaikinCycleMLBinarySensor(DaikinCycleMLEntity, BinarySensorEntity):
             return False
         if self._key in ("boiler_operation_demand", "boiler_dhw_demand") and snap.report_hold:
             return None
+        if self._key == "heat_surplus" and not self.coordinator.heat_uptake_now().known:
+            return None   # #1632: no fresh readings, so no claim either way
         try:
             return bool(self._state_fn(snap, self.coordinator))
         except Exception:
@@ -363,7 +366,7 @@ BINARY_SENSOR_DEFS: list[dict[str, Any]] = [
     {"key": "setpoint_oscillating", "name": "Setpoint oscillating",
      "device_class": BinarySensorDeviceClass.PROBLEM,
      "state_fn": lambda s, c: s.setpoint_oscillating},
-    {"key": "heat_not_taken_up", "name": "Rooms take too little heat",
+    {"key": "heat_surplus", "name": "Possible heat surplus",
      "device_class": BinarySensorDeviceClass.PROBLEM,
      "state_fn": lambda s, c: c.heat_uptake_now().on,
      "attr_fn": _uptake_attrs},

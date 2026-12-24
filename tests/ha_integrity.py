@@ -107,6 +107,7 @@ DURING_HOLD = [
     "cop_normalized_a7w35",
     "cop_vs_datasheet_pct",
     "degree_days_today",
+    "heat_surplus",
     "heating_curve_advice",
     "quality_today",
     "thermal_power_live",

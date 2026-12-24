@@ -407,8 +407,8 @@
       "setpoint_oscillating": {
         "name": "Setpoint oscillating"
       },
-      "heat_not_taken_up": {
-        "name": "Rooms take too little heat"
+      "heat_surplus": {
+        "name": "Possible heat surplus"
       },
       "short_off": {
         "name": "Short off"

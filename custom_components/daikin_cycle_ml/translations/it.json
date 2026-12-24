@@ -1456,8 +1456,8 @@
       "setpoint_oscillating": {
         "name": "Setpoint oscillante"
       },
-      "heat_not_taken_up": {
-        "name": "Le stanze assorbono troppo poco calore"
+      "heat_surplus": {
+        "name": "Possibile eccesso di calore"
       },
       "dhw_pendulum": {
         "name": "Pendolamento ACS"

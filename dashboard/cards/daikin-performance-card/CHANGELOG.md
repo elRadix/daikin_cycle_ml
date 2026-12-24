@@ -4,9 +4,8 @@
 
 ### Added
 
-- Says when the water runs far above its target because the rooms take less
-  heat than the heat pump makes, and what to do: open more fan coils or valves,
-  or raise the fan speed (#1632).
+- Says when the water has been far above its target for 10 minutes. The rooms may
+  take less heat than the heat pump makes: check the fan coils and valves (#1632).
 
 ## [1.11.1] - Unreleased
 

@@ -1456,8 +1456,8 @@
       "setpoint_oscillating": {
         "name": "Wahania wartości zadanej"
       },
-      "heat_not_taken_up": {
-        "name": "Pokoje odbierają za mało ciepła"
+      "heat_surplus": {
+        "name": "Możliwa nadwyżka ciepła"
       },
       "dhw_pendulum": {
         "name": "Taktowanie podczas podgrzewania CWU"

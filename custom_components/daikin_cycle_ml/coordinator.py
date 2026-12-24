@@ -3178,6 +3178,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         now = snap.last_sample_ts
         snap.report_hold = snap.report_hold or ("partial_source" if sample_present else "missing_source")
         await self._frozen_source_snapshot(snap, sample_present=sample_present)
+        # #1632: a split source without a new report is normal, anything else ends the evidence
+        self.heat_uptake_now().hold(now, lost=snap.report_hold not in ("repeated_report", "mixed_reports"))
         if getattr(self, "entry", None) is None:
             # Accumulator recovery can run before entry-scoped reporting is ready.
             return snap
@@ -3638,6 +3640,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             snap.errors = 1
             self._errors_total += 1
             snap.errors_total = self._errors_total
+            self.heat_uptake_now().hold(now, lost=True)
             _LOGGER.exception("Coordinator update failed: %s", err)
         return snap
 
@@ -6562,7 +6565,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._room_mean().record(now, self._room_now(attrs))
 
     def heat_uptake_now(self) -> HeatUptake:
-        """#1632: whether the rooms take less heat than the heat pump makes."""
+        """#1632: whether the water stays far above its target while heating."""
         found = getattr(self, "_heat_uptake", None)
         if found is None:
             found = self._heat_uptake = HeatUptake()
@@ -6570,6 +6573,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     def _record_heat_uptake(self, now: float, snap: DataSnapshot) -> None:
         """#1632: one reading per tick, only while the heat pump alone heats the rooms."""
+        if not 0 <= now - snap.last_success_ts <= 4 * UPDATE_INTERVAL_SECONDS:
+            self.heat_uptake_now().hold(now, lost=True)     # old values of a silent source
+            return
         view = build_compat_view(snap.attrs)
         heating = (snap.state == "running" and snap.mode == MODE_HEATING and not snap.boiler_active
                    and not tolerant_on(view.get(ATTR_DEFROST_OPERATION)) and not _buh_running(snap.attrs))
