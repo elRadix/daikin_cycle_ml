@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.57.2] - Unreleased
+
+### Fixed
+
+- Hot-water week: when Daikin refuses a change, the card says that your schedule
+  is as it was, instead of "not yet". It also says when a day has no room for
+  more switching times (#1626).
+
 ## [2.57.1] - Unreleased
 
 ### Fixed
