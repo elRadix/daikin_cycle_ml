@@ -71,6 +71,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Room start/stop: heating that DCM had switched off stays off after a restart
+  of Home Assistant. DCM took one reading that was not there yet for a broken
+  sensor. Heating now comes back only when a reading stays away for 10 minutes,
+  and the message says so. Frost protection still works at once (#1620).
 - Heat loss of the building: a compressor or 3-way valve that is not readable no longer counts as off. Time with the pump running counts only when the valve says the water goes to the house, or when it is certain that there is no hot-water tank (#1513).
 - Heat loss of the building on a hybrid with a gas boiler: days no longer fall
   below the 90 % measured time because the boiler ran, or because the pump kept

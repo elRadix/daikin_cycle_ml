@@ -103,11 +103,17 @@ def collect(feature: str, action: str, auto: Mapping[str, Any], *, before: Any =
 def reason(feature: str, action: str | None, facts: Mapping[str, Any]) -> str | None:
     """Why a room function switched heating. Only when the numbers show it."""
     room, target = _num(facts.get("room_c")), _num(facts.get("room_target_c"))
-    if feature not in HEAT_STOPS or room is None or target is None:
+    if feature not in HEAT_STOPS:
         return None
-    if action == "heating_off" and room > target:
-        return "room_warm"
-    return "room_cold" if action == "heating_on" and room < target else None
+    above = None if room is None or target is None else room - target
+    if action == "heating_off":
+        return "room_warm" if above is not None and above > 0 else None
+    if action != "heating_on":
+        return None
+    if above is not None and above < 0:
+        return "room_cold"
+    # #1620: a reading stayed away, so heating came back to be safe
+    return "missing_inputs" if room is None or _num(facts.get("outdoor_c")) is None else None
 
 
 def span(minutes: float) -> str:
