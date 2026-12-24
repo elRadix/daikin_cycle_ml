@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner 2.55.0, Hot water tab: the graph with the best time also shows today's measured hot-water runs: what the solar panels made in that time, and how much of the run came from own solar, the battery and the grid (#1616).
 - Planner 2.54.0, Hot water tab: shows the tank target, with who decides it: the unit's own curve, a temperature set by hand, or Smart hot water. You can set another temperature and go back to the unit's own curve. The card says when the unit has confirmed it (#1614).
 - The hot-water stock is learned from your own reheats: how much heat was still in the tank each time. It uses the upper tank probe when its place is known. Before, a tank at 43 °C was called almost empty while about 4.7 kWh was left (#1614).
 - The hot-water advice no longer asks for a temperature that cannot exist, such as 98 °C. When a day needs more than one full tank, it says so and advises an extra run (#1614).

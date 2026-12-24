@@ -41,6 +41,7 @@ from .const import (
     tolerant_on,
 )
 from .dhw_history_prefill import HistoryPrefill
+from .dhw_sources import RunSources
 from .dhw_history_repair import HistoryRepair
 from .dhw_one_off import DhwOneOff
 from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, reported_v2_model
@@ -274,6 +275,7 @@ class DhwUsage:
         self.one_off = DhwOneOff(self)
         self.repair = HistoryRepair(self)
         self.prefill = HistoryPrefill(self)             # #1614
+        self.sources = RunSources(self)                 # #1616
         self.stock: dict[str, Any] | None = None
         self.room = DhwRoom(hass, coordinator, _recorder_points)      # #1570
 
@@ -627,6 +629,7 @@ class DhwUsage:
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
                                       "room_recovery": self.room.result,                            # #1570
                                       "tank_target": self._target(),                                # #1614
+                                      "solar_runs": self.sources.result,                            # #1616
                                       "extra_boost": self.one_off.public(now)}
         self._refresh_window(now)
         if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:
@@ -925,6 +928,8 @@ class DhwUsage:
                 return
             if now - self._runs_ts >= RUNS_EVERY_S:
                 await self._load_runs(now)
+                self.refresh(now)
+            if await self.sources.async_update(now, dt_util.start_of_local_day().timestamp()):
                 self.refresh(now)
             if (await self.repair.async_run(now) or await self._maybe_backfill(now)
                     or await self.prefill.async_run(now)):

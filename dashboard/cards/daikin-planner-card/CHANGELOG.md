@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.55.0] - Unreleased
+
+### Added
+
+- Hot water tab: the graph with the best time also shows the measured runs of
+  today, from your energy meters: what the solar panels made, and the share of
+  the run from own solar, the battery and the grid (#1616).
+
 ## [2.54.0] - Unreleased
 
 ### Added
