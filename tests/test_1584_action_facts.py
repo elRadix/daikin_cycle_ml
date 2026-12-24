@@ -27,6 +27,9 @@ def test_room_control_tells_the_room_the_weather_and_the_time():
     assert af.reason(ROOM, "heating_off", off) == "room_warm"
     on = af.collect(ROOM, "heating_on", COLD, held_min=46.1)
     assert on["off_min"] == 46.1 and "ran_min" not in on and af.reason(ROOM, "heating_on", on) == "room_cold"
+    # #1620: heating that came back because a reading stayed away says so
+    assert af.reason(ROOM, "heating_on", {"room_c": 21.9, "room_target_c": 21.5}) == "missing_inputs"
+    assert af.reason(ROOM, "heating_on", {"room_c": 21.9, "room_target_c": 21.5, "outdoor_c": 13.0}) is None
     assert af.lines("nl", on) == ["Kamer: 20,7 °C", "Gewenste kamertemperatuur: 21,5 °C", "Buiten: 9,9 °C", "Verwarming stond uit: 46 min"]
     assert "Heating had run for: 2 h 08 min" in af.lines("en", off)
     assert af.reason(ROOM, "heating_on", {**on, "room_c": 22.0}) is None        # frost, or a sensor: do not guess
