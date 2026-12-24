@@ -94,6 +94,12 @@ class PlanInputWatch:
         if old is None or new is None or old.state != new.state or old.attributes != new.attributes:
             self._debouncer.async_schedule_call()
 
+    @callback
+    def async_hint(self) -> None:
+        """Something the plan is made of changed inside DCM."""
+        if not self._stopped:
+            self._debouncer.async_schedule_call()
+
     async def async_refresh(self) -> None:
         """Shared periodic/push entry point, including subscription reconciliation."""
         async with self._lock:

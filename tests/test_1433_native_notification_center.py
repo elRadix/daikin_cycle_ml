@@ -146,6 +146,8 @@ async def test_nco_planning_and_readback_states_remain_separate(hass, monkeypatc
     center.observe(mode, {"ts": NOW, "actions": []}, NOW + 60)
     assert center.view()[0]["status"] == "return_confirmed"         # one empty plan cancels nothing
     center.observe(mode, {"ts": NOW, "actions": []}, NOW + 361)
+    assert center.view()[0]["status"] == "return_confirmed"         # however long it stands (#1608)
+    center.observe(mode, {"ts": NOW + 361, "actions": []}, NOW + 362)
     assert center.view()[0]["status"] == "cancelled"
     assert center.view()[0]["source"] == "proposal"
 
