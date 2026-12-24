@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format is based on
 
 - `tests/test_1623_tank_target_released.py`: replay of an installation with two MQTT devices, of one with a single source sensor, and of both sensors together: one silent, one old, or two that disagree (#1623).
 - `tests/test_574_blueprints.py`: the blueprint's quarter-hour timer no longer starts a second run when a test crosses a quarter of an hour.
+- `tests/test_1585_dhw_draw_sizes.py`: unload before the clock jumps, so that overdue work no longer runs while the database closes.
 
 ## [2.0.0-beta.12] - 2026-12-24
 
