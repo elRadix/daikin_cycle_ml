@@ -10,12 +10,14 @@ import asyncio
 import shutil
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.daikin_cycle_ml.engine.blueprint_tuning import BLUEPRINT_REF
 from homeassistant.components.blueprint import models, schemas
+from homeassistant.components.homeassistant.triggers import time_pattern
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -141,7 +143,10 @@ async def _setup(hass: HomeAssistant, tmp_path: Path, name: str, inputs: dict[st
     if domain == "script":
         assert await async_setup_component(hass, "script", {"script": {"bp": use}})
     else:
-        assert await async_setup_component(hass, "automation", {"automation": {"id": "bp", "alias": "bp", **use}})
+        # The blueprint's own timer follows the real clock: a test that runs across a quarter of an hour ran twice.
+        with patch(f"{time_pattern.__name__}.async_track_time_change", return_value=lambda: None):
+            assert await async_setup_component(hass, "automation", {"automation": {"id": "bp", "alias": "bp", **use}})
+            await hass.async_block_till_done()
     await hass.async_block_till_done()
     assert hass.states.get(f"{domain}.bp") is not None
     return calls

@@ -150,5 +150,6 @@ async def test_a_control_without_a_curve_needs_a_reading_that_moved(pump: Any, m
 
 
 def test_without_a_reading_there_is_nothing_to_confirm_with(pump: Any) -> None:
-    assert dts._reading(pump.hass, None) is None and dts._reading(pump.hass, "sensor.unknown") is None
+    assert dts._sources(pump.hass, "number.unknown", None) == {} == dts._sources(pump.hass, "number.unknown", "sensor.unknown")
+    assert dts._value(pump.hass, "sensor.unknown", None) is None
     assert dts._number(None) is None and pump.change.with_request(None, None) is None

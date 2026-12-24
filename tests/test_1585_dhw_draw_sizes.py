@@ -67,6 +67,9 @@ async def test_the_sensor_uses_the_measured_sizes(hass: HomeAssistant, freezer: 
     monitor = coord.dhw_tank
     monitor.cache, monitor._runs = _samples(DATA["end"]), _runs()
     now = T0 + DATA["end"] * 60
+    # The jump makes every timer due. Without this they all start while the test shuts down.
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
     freezer.move_to(dt_util.utc_from_timestamp(now))
     with patch.object(du, "known_tank_litres", return_value=230.0):
         monitor.refresh(now)
