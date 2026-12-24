@@ -8,7 +8,8 @@
   extra run only when the same weekday ran short again and again, and proposes
   to remove a run that was not needed. Every day is a timeline with the runs,
   the usual use of hot water and the proposal. Tap a day to add, move or
-  remove a run, on more days at once if wanted. The card says when Daikin
+  remove a run, on more days at once if wanted, and choose Comfort or Eco with
+  the temperature of each as set on the heat pump. The card says when Daikin
   shows the change (#1619).
 
 ## [2.56.0] - Unreleased

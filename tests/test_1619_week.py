@@ -126,9 +126,9 @@ def _acts(payload: Any, day: str) -> Any:
     return payload["heating"]["scheduleHeatingMode1"]["actions"][day]
 
 
-def _change(kind: str, days: Any, at: float, to: float | None = None, src: Any = SCHEDULES, **kw: Any) -> Any:
+def _change(kind: str, days: Any, at: float, to: float | None = None, src: Any = SCHEDULES, level: str | None = None, **kw: Any) -> Any:
     return edit.change(src, **{**ASK, **kw}, kind=kind, weekdays=days if isinstance(days, list) else [days],
-                       at_s=int(at * 3600), to_s=None if to is None else int(to * 3600))
+                       at_s=int(at * 3600), to_s=None if to is None else int(to * 3600), level=level)
 
 
 def test_only_the_chosen_days_change() -> None:
@@ -173,3 +173,41 @@ def test_a_schedule_with_temperatures_and_short_times() -> None:
     got, _ = _change("remove", "monday", 6, src=src, mode="auto", sched_id="1")
     assert got["auto"]["1"]["actions"]["monday"] == {"0800": {"temp": 40}}             # what came before is another day: keep the end
     assert edit._plain(5) == {"value": 5}
+
+
+ECO = {"domesticHotWaterTemperature": "eco"}
+
+
+def test_a_run_can_heat_to_the_eco_temperature() -> None:
+    """Eco after 'off' is a run of its own. Eco after Comfort only lowers the target."""
+    one, _ = _change("add", "tuesday", 21, level="eco")
+    assert _acts(one, "tuesday")["21:00:00"] == ECO
+    found = [r for r in edit.runs(one, "heating", "scheduleHeatingMode1") if r["weekday"] == "tuesday"]
+    assert found == [{"weekday": "tuesday", "time_s": 39600, "eco": False}, {"weekday": "tuesday", "time_s": 75600, "eco": True}]
+    assert dhw_week.judge(None, found, target_c=58, may_drop=False)[1]["eco"] == [75600]
+    warm, _ = _change("move", "tuesday", 21, 21, src=one, level="comfort")
+    assert _acts(warm, "tuesday")["21:00:00"] == HOT
+    cool, _ = _change("move", ["monday", "tuesday"], 11, 12, level="eco")
+    assert _acts(cool, "monday") == {"00:00:00": OFF, "12:00:00": ECO, "16:00:00": OFF}
+    same, _ = _change("move", "tuesday", 21, 20, src=one)
+    assert _acts(same, "tuesday")["20:00:00"] == ECO                                       # no level: as it was
+    back, _ = _change("remove", "tuesday", 21, src=one)
+    assert back["heating"] == SCHEDULES["heating"]
+    after = {"00:00:00": OFF, "05:00:00": HOT, "06:30:00": ECO}
+    assert [r[3] for r in edit._day(after)] == [False, True, False]
+    assert [r[3] for r in edit._day({"20:00:00": ECO, "23:00:00": OFF})] == [True, False]  # off since yesterday
+
+
+def test_when_eco_can_be_chosen() -> None:
+    def ask(src: Any) -> bool:
+        return edit.has_levels(src, "heating", "scheduleHeatingMode1")
+    assert ask(SCHEDULES) and not edit.has_levels(SCHEDULES, "cooling", "x") and not edit.has_levels({}, None, None)
+    src = copy.deepcopy(SCHEDULES)
+    meta = src["heating"]["scheduleHeatingMode1"]["meta"]
+    meta["actionTypes"] = {"domesticHotWaterTemperature": {"values": ["comfort", "turn_off"]}}
+    assert not ask(src)
+    meta["actionTypes"]["domesticHotWaterTemperature"]["values"].append("eco")
+    assert ask(src)
+    warm = {"heating": {"1": {"actions": {"monday": {"06:00": {"temp": 50}, "08:00": {"temp": 40}}}}}}
+    assert not edit.has_levels(warm, "heating", "1")
+    assert _change("move", "monday", 6, 6, src=warm, sched_id="1", level="eco") == (None, "no_example")

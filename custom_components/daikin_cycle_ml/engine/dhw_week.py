@@ -144,6 +144,7 @@ def judge(facts: Mapping[str, Any] | None, items: Sequence[Mapping[str, Any]], *
     """One row per weekday: its runs and at most one proposal."""
     facts = facts or {"gaps": [], "spare": []}
     rows: list[dict[str, Any]] = [{"weekday": name, "runs": sorted({i["time_s"] for i in items if i["weekday"] in (name, "daily")}),
+             "eco": sorted({i["time_s"] for i in items if i.get("eco") and i["weekday"] == name}),
              "advice": None} for name in WEEKDAYS]
     for index, row in enumerate(rows):
         found = _adds(facts["gaps"], index, target_c)

@@ -32,6 +32,7 @@ from .engine.dhw_schedule import WEEKDAYS, time_s
 from .native_journal import digest
 from .native_provider import Blocked
 from .storage import dhw_samples as ds
+from .unit_curve import async_field
 
 if TYPE_CHECKING:
     from .dhw_usage import DhwUsage
@@ -52,12 +53,14 @@ class HotWaterWeek:
         self.lock = asyncio.Lock()
         self.learned: dict[str, Any] | None = None
         self.request: dict[str, Any] | None = None
+        self.eco_c: float | None = None
 
     async def async_learn(self, samples: Sequence[ds.Sample], draws: Sequence[dict[str, Any]], now: float) -> None:
         """What happened between the runs of the last weeks."""
         from .dhw_usage import known_tank_litres  # pylint: disable=import-outside-toplevel,cyclic-import
 
         usage = self.usage
+        self.eco_c = await async_field(usage.hass, usage.coordinator, "6-0B", (30, 60))    # tank storage, Eco
         if not samples:
             self.learned = None
             return
@@ -88,13 +91,14 @@ class HotWaterWeek:
         plan = getattr(usage.coordinator, "dhw_schedule", None) or {}
         if usage.hass is None or not plan:
             return None
-        entity, schedules, mode, _, why = self._place()
-        rows = dhw_week.judge(self.learned, plan.get("reheats") or [], target_c=usage.setpoint()[0],
+        entity, schedules, mode, sched_id, why = self._place()
+        rows = dhw_week.judge(self.learned, dhw_week_edit.runs(schedules, mode, sched_id), target_c=usage.setpoint()[0],
                               may_drop=(plan.get("legionella") or {}).get("status") == "ok")
         asked = self.request
         if asked and time.time() - asked["at"] > KEEP_S:
             asked = self.request = None
         return {"days": rows, "entity": entity, "reason": why, "target_c": usage.setpoint()[0],
+                "eco": dhw_week_edit.has_levels(schedules, mode, sched_id), "eco_c": self.eco_c,
                 "seen": _mark(schedules, mode) if entity else None,
                 "request": {k: asked[k] for k in ("at", "change", "state")} if asked else None}
 
@@ -155,7 +159,8 @@ async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveCon
         return why or "changed"
     at, to = time_s(msg["time"]), time_s(msg.get("to"))
     payload, refused = dhw_week_edit.change(schedules, mode=str(mode), sched_id=str(sched_id), kind=msg["change"],
-                                            weekdays=msg["weekdays"], at_s=-1 if at is None else at, to_s=to)
+                                            weekdays=msg["weekdays"], at_s=-1 if at is None else at, to_s=to,
+                                            level=msg.get("level"))
     if payload is None:
         return refused
     asked = {"at": time.time(), "change": msg["change"], "state": "wait"}
@@ -179,6 +184,7 @@ async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveCon
     vol.Required("change"): vol.In(("add", "remove", "move")),
     vol.Required("weekdays"): vol.All([vol.In(WEEKDAYS)], vol.Length(min=1, max=7), vol.Unique()),
     vol.Required("time"): vol.All(str, vol.Match(r"^\d{2}:\d{2}$")),
+    vol.Optional("level"): vol.In(("comfort", "eco")),
     vol.Optional("to"): vol.All(str, vol.Match(r"^\d{2}:\d{2}$")),
 })
 @async_response

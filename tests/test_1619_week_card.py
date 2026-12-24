@@ -44,11 +44,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   }, D);
   const plan = p.locator("daikin-planner-card .hw-plan7"), day = (n) => plan.locator(".hw-plan7-day").nth(n);
   const act = (name) => plan.locator(`.hw-plan7-panel [data-hw-week=${name}]`), tap = (n) => day(n).locator(".hw-plan7-row").click(), said = () => plan.innerText();
+  const level = (v) => plan.locator(`[data-hw-week=level][data-level=${v}]`);
   const also = (n) => plan.locator(`[data-hw-week=also][data-day="${n}"]`);
   for (const lang of D.langs) {
     await p.evaluate((l) => window.mount(l), lang);
     await tap(5); out.text[lang] = await said();                           // Saturday: DCM watches
-    await tap(1); await act("take").click(); await also(3).click();
+    await tap(1); await act("take").click(); await also(3).click(); await level("eco").click();
     out.text[lang] += await said();
     assert.ok(await p.evaluate(() => { const c = document.querySelector("daikin-planner-card").shadowRoot.querySelector(".hw-plan7"); return c.scrollWidth <= c.clientWidth + 1; }), lang);
     if (D.shots && ["nl", "en", "de"].includes(lang)) await plan.screenshot({ path: `${D.shots}/week-${lang}.png` });
@@ -81,6 +82,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   await p.clock.fastForward(700000); await p.evaluate(() => window.push());
   await tap(0); await act("move").click();
   assert.equal(await act("send").count(), 0);                              // still the same time
+  await level("eco").click();
+  assert.match(await said(), /Eco heats to 40 °C, as set on the heat pump. That is less than a shower needs/);
   await act("later").click(); await act("send").click();
   await p.evaluate(() => window.push({ request: { at: window.at, state: "done" } }));
   await tap(0); await act("add").click();
@@ -94,6 +97,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     await tap(4); await act("add").click(); await act("send").click();
     assert.match(await said(), text);
   }
+  await p.evaluate(() => { window.refuse = null; window.mount("en"); window.push({ eco_c: null }); });
+  await tap(6); await act("move").click();
+  assert.equal(await level("eco").getAttribute("aria-pressed"), "true");
+  assert.match(await said(), /DCM cannot read it here/);
+  await p.evaluate(() => { window.push({ eco: false }); });
+  assert.equal(await level("eco").count(), 0);
   out.calls = await p.evaluate(() => window.calls);
   for (const reason of ["no_schedule", "off", "smart"]) {
     await p.evaluate((r) => window.push({ reason: r }), reason);
@@ -119,10 +128,10 @@ async def test_the_user_plans_the_week(hass: Any, monkeypatch: pytest.MonkeyPatc
     base = json.loads(json.dumps(await _states(hass, monkeypatch, savings=False, hook=hook), default=str))
     sensor = next(k for k, v in base["entities"].items() if v["translation_key"] == "dhw_usage")
     plan = base["states"][sensor]["attributes"]["week_plan"]                       # as the integration makes it
-    assert [d["weekday"] for d in plan["days"]] == DAYS and set(plan) >= {"entity", "reason", "seen", "target_c", "request"}
+    assert [d["weekday"] for d in plan["days"]] == DAYS and set(plan) >= {"entity", "reason", "seen", "target_c", "eco", "eco_c", "request"}
     advice = {1: ("add", 22, 3, 4), 2: ("remove", 12, 4, 4), 5: ("watch", 22, 2, 2)}
-    plan.update(entity="water_heater.tank", reason=None, seen="abc", target_c=58.0, days=[
-        {"weekday": d, "runs": [12 * 3600], "advice": dict(zip(("kind", "time_s", "times", "of"), (a[0], a[1] * 3600, a[2], a[3]), strict=True))
+    plan.update(entity="water_heater.tank", reason=None, seen="abc", target_c=58.0, eco=True, eco_c=40.0, days=[
+        {"weekday": d, "runs": [12 * 3600], "eco": [12 * 3600] if i == 6 else [], "advice": dict(zip(("kind", "time_s", "times", "of"), (a[0], a[1] * 3600, a[2], a[3]), strict=True))
          if (a := advice.get(i)) else None} for i, d in enumerate(DAYS)])
     run = subprocess.run(["node", "-e", BROWSER], capture_output=True, text=True, timeout=100, check=False, input=json.dumps({
         "files": [str(FRONT / f) for f in FILES], "setup": str(FRONT / "dcm-setup.js"), "base": base, "sensor": sensor,
@@ -130,9 +139,9 @@ async def test_the_user_plans_the_week(hass: Any, monkeypatch: pytest.MonkeyPatc
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
     same = {"type": "daikin_cycle_ml/hot_water_week", "entry_id": out["calls"][0]["entry_id"], "entity": "water_heater.tank", "seen": "abc"}
-    assert out["calls"][:3] == [{**same, "change": "add", "weekdays": ["tuesday", "saturday"], "time": "21:00"},
+    assert out["calls"][:3] == [{**same, "change": "add", "weekdays": ["tuesday", "saturday"], "time": "21:00", "level": "comfort"},
                                 {**same, "change": "remove", "weekdays": ["wednesday"], "time": "12:00"},
-                                {**same, "change": "move", "weekdays": ["monday"], "time": "12:00", "to": "12:30"}] and same["entry_id"]
+                                {**same, "change": "move", "weekdays": ["monday"], "time": "12:00", "to": "12:30", "level": "eco"}] and same["entry_id"]
     nl = out["text"]["nl"]
     assert "3 van de laatste 4 keer" in nl and "niet tot 58 °C verwarmd" in nl and "Elke week een run om 22:00 toevoegen op: dinsdag, donderdag" in nl
     assert len(set(out["text"].values())) == len(LANGS) and not any("{" in t or "undefined" in t for t in out["text"].values())

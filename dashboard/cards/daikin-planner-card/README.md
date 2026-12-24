@@ -278,7 +278,8 @@ in **Settings** or **Configure → Energy**.
 - **Hot-water week** in the Hot water tab shows every weekday from midnight to
   midnight: the runs in your Daikin Onecta schedule, your usual use and what DCM
   proposes. Tap a day to add, move or remove a run, and choose more days if they
-  should get the same change. DCM proposes an extra run only when that weekday
+  should get the same change. Comfort or Eco decides how warm the run makes the
+  tank; the card shows the Eco temperature when a P1/P2 bridge reads it. DCM proposes an extra run only when that weekday
   ran short at least twice and in most of the last weeks, and proposes to remove
   a run only when enough hot water was left every time.
 - **Tank target** in the Hot water tab shows the temperature that the unit heats

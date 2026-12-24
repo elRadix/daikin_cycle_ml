@@ -252,7 +252,7 @@ All notable changes to this project are documented here. The format is based on
   enough left to skip a run? Only a recurring pattern gives a proposal, and a
   shortage from a time with a cooler tank is checked again first. The user taps
   a day on the timeline to add, move or remove a run, also for more days at
-  once; DCM changes only those days in the Onecta schedule and reports it as
+  once, and chooses Comfort or Eco for it; DCM changes only those days in the Onecta schedule and reports it as
   done when Daikin itself shows it (#1619).
 - [Hot Water Learning v2](docs/LEARNED_HOT_WATER.md#hot-water-learning-v2) compares adaptive routines with the weekly pattern. Planner shows the next expected draw, estimated showers above reserve, prediction quality and metered electricity changes separately from estimated savings (#1453).
 

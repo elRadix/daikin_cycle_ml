@@ -11,14 +11,14 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .dhw_move import _fmt, block
-from .dhw_move import moved as move_block
+from .dhw_move import _fmt
 from .dhw_schedule import WEEKDAYS, _hot, _num_of, _val, time_s
 
 MIN_S = 3600
 LATEST_END_S = 86400 - 600
 STEP_S = 600
 REST_S = 1800              # between two runs
+OFF_WORDS = ("turn_off", "off")
 
 
 def _plain(action: Any) -> dict[str, Any]:
@@ -26,24 +26,58 @@ def _plain(action: Any) -> dict[str, Any]:
     return {k: _val(v) for k, v in body.items()} if isinstance(body, Mapping) else {"value": body}
 
 
+def _word(action: Any) -> str | None:
+    """comfort / eco / turn_off as Daikin wrote it; None for a schedule with temperatures."""
+    return next((v.lower() for v in _plain(action).values() if isinstance(v, str)), None)
+
+
 def _day(actions: Mapping[str, Any]) -> list[tuple[int, str, Any, bool]]:
-    """(second, key, action, hot) in the order of the day."""
-    out, before = [], None
-    for at, key, action in sorted(((t, k, a) for k, a in actions.items() if (t := time_s(k)) is not None),
-                                  key=lambda r: r[0]):
+    """(second, key, action, hot) in the order of the day.
+
+    Eco starts a run when the tank was off before it. After Comfort it only lowers the target."""
+    rows = sorted(((t, k, a) for k, a in actions.items() if (t := time_s(k)) is not None), key=lambda r: r[0])
+    out: list[tuple[int, str, Any, bool]] = []
+    before = None
+    last = rows[-1][2] if rows else None            # the day before ended like this one, as far as this schedule tells
+    for at, key, action in rows:
         plain = _plain(action)
-        out.append((at, key, action, _hot(plain, before)))
-        before = _num_of(plain) if _num_of(plain) is not None else before
+        out.append((at, key, action, _hot(plain, before) or _word(action) == "eco" and _word(last) in OFF_WORDS))
+        before, last = _num_of(plain) if _num_of(plain) is not None else before, action
     return out
 
 
-def _open(schedules: Mapping[str, Any], mode: str, sched_id: str) -> tuple[dict[str, Any] | None, dict[str, Any], str | None]:
+def runs(schedules: Mapping[str, Any], mode: str | None, sched_id: str | None) -> list[dict[str, Any]]:
+    """Every run of the schedule: weekday, start, and whether it heats to the Eco temperature."""
+    _, days, _ = _open(schedules, str(mode), str(sched_id), read=True)
+    return [{"weekday": day, "time_s": at, "eco": _word(action) == "eco"} for day in WEEKDAYS
+            if isinstance(days.get(day), Mapping) for at, _, action, hot in _day(days[day]) if hot]
+
+
+def has_levels(schedules: Mapping[str, Any], mode: str | None, sched_id: str | None) -> bool:
+    """Comfort and Eco can be chosen: the schedule has words, not temperatures, and Daikin does not exclude Eco."""
+    _, days, why = _open(schedules, str(mode), str(sched_id))
+    words = {_word(a) for acts in days.values() if isinstance(acts, Mapping) for a in acts.values()}
+    types = _val((_val((_val(_val(schedules.get(str(mode))) or {}).get(str(sched_id)) or {}).get("meta")) or {}).get("actionTypes"))
+    allowed = [w for t in types.values() if isinstance(t, Mapping) for w in t.get("values") or ()] if isinstance(types, Mapping) else []
+    return why is None and bool(words & {"comfort", "eco"}) and (not allowed or "eco" in allowed)
+
+
+def _as_level(action: Any, level: str | None) -> Any:
+    """The same action with Comfort or Eco; None when it has no such word."""
+    if level is None or _word(action) == level:
+        return copy.deepcopy(action)
+    text = json.dumps(action)
+    word = json.dumps(next((v for v in _plain(action).values() if isinstance(v, str)), None))
+    return json.loads(text.replace(word, json.dumps(level))) if word != "null" else None
+
+
+def _open(schedules: Mapping[str, Any], mode: str, sched_id: str, read: bool = False) -> tuple[dict[str, Any] | None, dict[str, Any], str | None]:
     """A copy of the mode and the days of the schedule in it."""
     body = _val(schedules.get(mode))
     sched = body.get(sched_id) if isinstance(body, Mapping) else None
     if not isinstance(sched, Mapping) or not isinstance(sched.get("actions"), Mapping):
         return None, {}, "no_schedule"
-    if bool(_val((_val(sched.get("meta")) or {}).get("isReadOnly"))) or _val(sched.get("settable")) is False:
+    if not read and bool(_val((_val(sched.get("meta")) or {}).get("isReadOnly"))) or not read and _val(sched.get("settable")) is False:
         return None, {}, "read_only"
     out = copy.deepcopy(dict(body))
     return out, out[sched_id]["actions"], None
@@ -59,9 +93,10 @@ def _off_again(rows: dict[str, list[Any]]) -> list[tuple[int, Any]]:
     return [(b[0] - a[0], b[2]) for day in rows.values() for a, b in zip(day, day[1:], strict=False) if a[3] and not b[3]]
 
 
-def _add(days: dict[str, Any], weekday: str, at_s: int) -> str | None:
+def _add(days: dict[str, Any], weekday: str, at_s: int, level: str | None) -> str | None:
     rows = {day: _day(acts) for day, acts in days.items() if day in WEEKDAYS and isinstance(acts, Mapping)}
-    hot, ends = _common([r[2] for day in rows.values() for r in day if r[3]]), _off_again(rows)
+    found = [r[2] for day in rows.values() for r in day if r[3]]
+    hot, ends = _as_level(_common([a for a in found if _word(a) != "eco"] or found), level), _off_again(rows)
     if hot is None or not ends:
         return "no_example"                 # how this installation writes a run is not known
     if weekday not in WEEKDAYS or not 0 <= at_s < 86400 or at_s % STEP_S:
@@ -83,40 +118,58 @@ def _add(days: dict[str, Any], weekday: str, at_s: int) -> str | None:
     return None
 
 
+def _block(acts: Any, at_s: int) -> tuple[list[Any], int] | None:
+    """The actions of the day and which of them starts the run at ``at_s``; it must end that day."""
+    rows = _day(acts) if isinstance(acts, Mapping) else []
+    n = next((i for i, r in enumerate(rows) if r[0] == at_s and r[3]), None)
+    return (rows, n) if n is not None and n + 1 < len(rows) else None
+
+
 def _remove(days: dict[str, Any], weekday: str, at_s: int) -> str | None:
-    acts = days.get(weekday)
-    found = block(acts, at_s) if isinstance(acts, Mapping) else None
-    if not isinstance(acts, Mapping) or found is None or found[1] is None:
+    found = _block(days.get(weekday), at_s)
+    if found is None:
         return "overlap"
-    gone = {found[0]}
-    rows = _day(acts)
-    before = [r for r in rows if r[0] < at_s]
-    if before and not before[-1][3] and not next(r for r in rows if r[1] == found[1])[3]:
-        gone.add(found[1])                  # it was off before the run: that lasts, so 'off' again says nothing
-    days[weekday] = {k: v for k, v in acts.items() if k not in gone}
+    rows, n = found
+    gone = {rows[n][1]}
+    if n and not rows[n - 1][3] and not rows[n + 1][3]:
+        gone.add(rows[n + 1][1])            # it was off before the run: that lasts, so 'off' again says nothing
+    days[weekday] = {k: v for k, v in days[weekday].items() if k not in gone}
+    return None
+
+
+def _move(days: dict[str, Any], weekday: str, at_s: int, to_s: int | None, level: str | None) -> str | None:
+    """The same run, as long as it was, at another time or another temperature."""
+    found = _block(days.get(weekday), at_s)
+    if found is None or to_s is None or to_s % STEP_S:
+        return "overlap"
+    rows, n = found
+    start, stop, end = rows[n], rows[n + 1], rows[n + 1][0] + to_s - at_s
+    hot = _as_level(start[2], level)
+    if hot is None:
+        return "no_example"
+    if to_s != at_s:
+        if stop[3] or n and to_s <= rows[n - 1][0] or end >= (rows[n + 2][0] if n + 2 < len(rows) else 86400):
+            return "overlap"                # it stays between the action before it and the one after it
+    acts = {k: v for k, v in days[weekday].items() if k not in (start[1], stop[1])}
+    acts[_fmt(to_s, start[1]) if to_s != at_s else start[1]] = hot
+    acts[_fmt(end, stop[1]) if to_s != at_s else stop[1]] = stop[2]
+    days[weekday] = dict(sorted(acts.items(), key=lambda kv: time_s(kv[0]) or 0))
     return None
 
 
 def change(schedules: Mapping[str, Any], *, mode: str, sched_id: str, kind: str, weekdays: Sequence[str],
-           at_s: int, to_s: int | None = None) -> tuple[dict[str, Any] | None, str | None]:
+           at_s: int, to_s: int | None = None, level: str | None = None) -> tuple[dict[str, Any] | None, str | None]:
     """``add`` a run at ``at_s``, ``remove`` the one there, or ``move`` it to ``to_s``, on each weekday.
 
-    (mode, None), or (None, why). It is all of the days or none."""
+    ``level`` is comfort or eco, or None to leave it. (mode, None), or (None, why): all of the days or none."""
     out, days, why = _open(schedules, mode, sched_id)
     if out is None:
         return None, why
     for weekday in weekdays:
-        if kind == "move":
-            moved, why, _ = move_block({mode: out}, mode=mode, sched_id=sched_id, weekday=weekday, from_s=at_s,
-                                       to_s=-1 if to_s is None or to_s % STEP_S else to_s)
-            if moved is None:
-                return None, "overlap"
-            out = moved[mode]
-        else:
-            why = (_add if kind == "add" else _remove)(days, weekday, at_s)
-            if why:
-                return None, why
-    left = out[sched_id]["actions"]
-    if not any(r[3] for day, acts in left.items() if day in WEEKDAYS and isinstance(acts, Mapping) for r in _day(acts)):
+        why = (_add(days, weekday, at_s, level) if kind == "add" else _remove(days, weekday, at_s) if kind == "remove"
+               else _move(days, weekday, at_s, to_s, level))
+        if why:
+            return None, why
+    if not runs({mode: out}, mode, sched_id):
         return None, "last"
     return {mode: out}, None

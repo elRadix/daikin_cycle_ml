@@ -15,6 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import dhw_week as dw
 from custom_components.daikin_cycle_ml import native_schedule as cloud
+from custom_components.daikin_cycle_ml import unit_curve
 from custom_components.daikin_cycle_ml.dhw_probe_display import companion, companion_entity
 from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
 from tests.test_642_dhw_schedule import REAL
@@ -119,6 +120,10 @@ async def test_a_run_is_added_and_daikin_confirms(onecta: Any) -> None:
     assert await _done(onecta) == "done" and onecta.week.public()["days"][1]["runs"] == [39600]
     assert "at" in await onecta.ask("move", at="11:00", to="12:00")
     assert await _done(onecta) == "done" and onecta.week.public()["days"][1]["runs"] == [43200]
+    assert "at" in await onecta.ask("move", at="12:00", to="12:00", level="eco")
+    assert await _done(onecta) == "done"
+    shown = onecta.week.public()
+    assert shown["days"][1]["eco"] == shown["days"][1]["runs"] == [43200] and shown["eco"] is True and shown["eco_c"] is None
     onecta.week.request["at"] -= dw.KEEP_S + 1
     assert onecta.week.public()["request"] is None
 
@@ -187,8 +192,10 @@ async def test_reasons_not_to_change_it(onecta: Any, monkeypatch: pytest.MonkeyP
 
 async def test_what_is_learned_from(onecta: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     week, usage = onecta.week, onecta.usage
+    monkeypatch.setattr(unit_curve, "_bridge", AsyncMock(return_value=("x", "sensor.bridge0_")))
+    onecta.hass.states.async_set("sensor.bridge0_fieldsettings_6_0b_7432_tank_storage_eco", "40")
     await week.async_learn([], [], 0)
-    assert week.learned is None
+    assert week.learned is None and week.eco_c == 40.0
     monkeypatch.setattr(usage, "_conn", lambda: None)
     monkeypatch.setattr(dw.ds, "dhw_cycles", AsyncMock(return_value=[]))
     monkeypatch.setattr(usage, "tank_entity", lambda: "sensor.x_dhw_tank_temp_r5t")
