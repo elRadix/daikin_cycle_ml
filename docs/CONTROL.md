@@ -381,7 +381,7 @@ solar power in green, and the usual time next to the best time.
 | Own solar power | The corrected solar forecast minus the use of your house, hour by hour over the whole run |
 | Price | Your fixed or hourly import price. Solar gives a discount only when a feed-in price is set and the power would be sold |
 | COP | What your heat pump reached before at that outdoor temperature |
-| Comfort | A later run is refused when hot water is needed before it is ready |
+| Comfort | A later run is refused when hot water is needed before it is ready. While the tank is almost empty, the pattern of that day must also be known and show no use until the later run is done; draws seen on a quarter of the days or more count |
 
 The cheapest hour wins. When hours cost about the same, the one with the most
 own solar power wins. Every day is worked out again, so the hour can differ
@@ -680,6 +680,20 @@ Approve, Decline and Details where supported. The first valid decision closes
 the request across both channels. A click that can no longer be applied reports
 why; if a command was sent and the device did not confirm it, check the device
 before trying anything again. No estimated saving is shown as a measured result.
+
+A message about an **automatic change** that the heat pump confirmed has one
+button:
+
+| Message | Button | What happens |
+|---|---|---|
+| Space heating switched off | **Turn heating back on** | Heating comes back, and that function waits 4 hours |
+| Hot-water schedule moved | **Keep my own time** | Your own schedule comes back, and Smart hot water waits 12 hours |
+| Another setting changed | **Undo** | The original setting comes back, and that function waits 4 hours |
+| The original setting is back after your answer | **Let DCM continue** | The pause ends at once |
+
+The Control tab shows until when a function is paused, with a button to let DCM
+continue. A pause survives a restart and ends by itself. The button works for 24 hours, and only while that change is in force. After a
+restart of Home Assistant the buttons of older messages no longer respond.
 
 30 minutes is the reply window of every request, not a reservation or
 guarantee that a proposal stays suitable for 30 minutes. DCM checks the route,

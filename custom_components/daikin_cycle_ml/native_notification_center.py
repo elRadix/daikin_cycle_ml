@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from .blueprint_support import _quiet_now
 from . import native_action_log as action_log
+from . import native_pause
 from .engine import native_action_facts as action_facts
 from .engine.alert_texts import resolve_language
 from .engine.native_notification_format import render_notification
@@ -199,6 +200,7 @@ class NotificationCenter:
         self.auto: dict[str, Any] = {}              # room, weather and plans of the last scan
         self.running: dict[str, Entry] = {}         # one line per change, from sent to confirmed
         self.withheld: dict[str, str] = {}
+        self.pauses = native_pause.Pauses()
 
     async def load(self) -> None:
         if self.init_done:
@@ -212,11 +214,13 @@ class NotificationCenter:
         self.outcomes, self.withheld, self.advice = (dict(seen.get(key) or {}) for key in ("outcomes", "withheld", "advice"))
         self.plan = {kind: (float(slot[0]), float(slot[1])) for kind, slot in (seen.get("plan") or {}).items()}
         self.hot_water_schedule = tuple(seen.get("schedule") or ())
+        self.pauses.load(seen.get("paused"), time.time())
         self.saved = self._seen()
 
     def _seen(self) -> dict[str, Any]:
         return {"outcomes": self.outcomes, "withheld": dict(self.withheld), "advice": self.advice,
-                "plan": {kind: list(slot) for kind, slot in self.plan.items()}, "schedule": list(self.hot_water_schedule)}
+                "plan": {kind: list(slot) for kind, slot in self.plan.items()}, "schedule": list(self.hot_water_schedule),
+                "paused": dict(self.pauses.until)}
 
     def _save(self) -> None:
         self.store.async_delay_save(lambda: {"history": self.log, "seen": self._seen()}, 1)
@@ -247,6 +251,8 @@ class NotificationCenter:
         if notice.action and notice.status in {"confirmed", "return_confirmed"}:
             action_log.to_logbook(self.hass, self.entry.entry_id,
                                   resolve_language(self.entry.options, self.hass.config.language), notice)
+        if notice.action or notice.status in {"stopped", "return_pending", "uncertain", "return_failed", "manual_takeover"}:
+            self.pauses.offer(notice, notice.ts)
         if not self.settings.enabled:
             return
         if notice.mode not in self.settings.modes and notice.status not in {"return_failed", "uncertain"}:
@@ -290,11 +296,15 @@ class NotificationCenter:
         title, text = self.render(notice)
         lang = resolve_language(self.entry.options, self.hass.config.language)
         expired, handled, superseded, failed = _REPLY_COPY.get(lang, _REPLY_COPY["en"])
+        labels = _BUTTONS.get(lang, _BUTTONS["en"])
+        button = self.pauses.buttons.get(notice.feature or "")
+        if button is not None and button.audit != notice.audit:
+            button = None
         message = ChannelNotice(
-            key=key or f"{notice.mode}:{notice.feature or 'plan'}",
-            title=title, message=text, path=settings.path, expires=notice.deadline,
-            eligible=notice.status == "pending" and self.pending.get(key) is notice,
-            labels=_BUTTONS.get(lang, _BUTTONS["en"]),
+            key=key or (f"{native_pause.KEY}{notice.feature}" if notice.action else f"{notice.mode}:{notice.feature or 'plan'}"),
+            title=title, message=text, path=settings.path, expires=button.expires if button else notice.deadline,
+            eligible=button is not None or notice.status == "pending" and self.pending.get(key) is notice,
+            labels=(native_pause.label(lang, notice, button), labels[2]) if button else labels,
             expired=expired, handled=handled, superseded=superseded, failed=failed,
         )
         sender = self.channels.async_replace if replace_card else self.channels.async_send
@@ -338,6 +348,8 @@ class NotificationCenter:
         """Called only by a channel that verified an authorized identity."""
         now = time.time()
         rt = self.runtime
+        if action.key.startswith(native_pause.KEY):
+            return await self._answer_change(action, action.key.removeprefix(native_pause.KEY))
         async with rt.lock:
             pending = self.pending.get(action.key)
             if self.closed or not rt.current() or not self.settings.enabled or action.user_id != self.settings.admin:
@@ -374,6 +386,36 @@ class NotificationCenter:
         reason_line = next((line for line in text.splitlines()
                             if line.startswith(("Reason:", "Reden:", "Raison:", "Motivo:", "Grund:"))), "")
         return f"{title}\n{reason_line}" if reason_line else title
+
+    async def _answer_change(self, action: ChannelAction, feature: str) -> str:
+        """#1613: undo an automatic change, or let its function continue."""
+        rt = self.runtime
+        async with rt.lock:
+            now = time.time()
+            if self.closed or not rt.current() or not self.settings.enabled or action.user_id != self.settings.admin:
+                denied = Entry("act", "unauthorized", now, feature=feature, command="not_sent")
+                if not self.closed:
+                    self.record(denied)
+                return self.render(denied)[0]
+            answer = self.pauses.press(feature, now)
+            if answer is not None:
+                self._answered(feature, now)
+        until = dt_util.as_local(dt_util.utc_from_timestamp(self.pauses.until.get(feature, now)))
+        return native_pause.reply(resolve_language(self.entry.options, self.hass.config.language), answer, until.strftime("%H:%M"))
+
+    def resume(self, feature: str) -> None:
+        """The same answer, given in Planner."""
+        now = time.time()
+        if feature in self.pauses.active(now):
+            self.pauses.clear(feature)
+            self._answered(feature, now)
+
+    def _answered(self, feature: str, now: float) -> None:
+        until = self.pauses.until.get(feature)
+        self.record(Entry("act", "resumed" if until is None else "paused", now, feature=feature, command="not_sent", end=until))
+        self.saved = self._seen()
+        self._save()
+        self.runtime.schedule()
 
     def _trim_facts(self, trim: dict[str, Any]) -> dict[str, Any]:
         return action_facts.collect(action_facts.TRIM, "setting_changed", self.auto,
@@ -485,6 +527,8 @@ class NotificationCenter:
                 entry = replace(entry, seconds=now - sent.ts)       # the answer to a return leaves no record behind
             if command == "sent":
                 # One change is one line and one message: the message follows with the heat pump's answer.
+                if result == "return_pending":
+                    self.pauses.ended(feature)
                 self.running[feature] = entry
                 self.record(entry)
             else:

@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.53.0] - Unreleased
+
+### Added
+
+- Control tab: a function that you paused with the button in a message says until
+  when, with a button to let DCM continue now. The Logbook shows both answers (#1613).
+
 ## [2.52.0] - Unreleased
 
 ### Fixed

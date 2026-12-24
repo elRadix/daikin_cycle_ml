@@ -220,6 +220,12 @@ async def test_telegram_edit_and_link_unavailable(hass, center, telegram, notice
     binding, _, calls = telegram
     assert await channels.async_send(binding, notice)
     token = calls[-1][1]["inline_keyboard"][0][0][1]
+    assert await channels.async_send(binding, notice)
+    assert [name for name, _ in calls] == ["send_message", "send_message"]      # #1613: an edited message alerts nobody
+    async_dispatcher_send(hass, "telegram_bot_update_event_70", "telegram_callback", _callback(binding, token))
+    await hass.async_block_till_done()
+    assert calls[-1][1]["message"] == notice.superseded                          # and the older buttons stop working
+    token = calls[1][1]["inline_keyboard"][0][0][1]
     hass.config.external_url = None
     assert await channels.async_replace(binding, replace(notice, message="Expired", eligible=False))
     assert calls[-1][0] == "edit_message"
@@ -340,3 +346,14 @@ async def test_telegram_wrong_action_transport_and_edit_failure(hass, center, mo
     async_dispatcher_send(hass, "telegram_bot_update_event_70", "telegram_callback", _callback(binding, token))
     await hass.async_block_till_done()
     assert decide.await_count == 1
+
+
+async def test_a_message_can_have_one_action_button(hass, center, mobile, telegram, notice):      # #1613
+    channels, _ = center
+    one = replace(notice, labels=("Keep my own time", "Open"))
+    binding, pushed = mobile
+    assert await channels.async_send(binding, one)
+    assert [row["title"] for row in pushed[0]["data"]["actions"]] == ["Keep my own time", "Open"]
+    chat, _, calls = telegram
+    assert await channels.async_send(chat, one)
+    assert [[button[0] for button in row] for row in calls[0][1]["inline_keyboard"]] == [["Keep my own time"], ["Open"]]

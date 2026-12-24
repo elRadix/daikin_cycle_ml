@@ -23,6 +23,7 @@ from .native_actions import Change, Conditions, ORDER, RESTORE, plan, supported,
 from .native_archive import recover
 from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
+from .native_pause import PAUSED
 from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, PRICE, ROOM, SCHEDULE, SUN
 from .native_provider import Blocked, require
 from .native_quiet import quiet_hold
@@ -60,6 +61,7 @@ class Evidence:
     approved: str = ""
     approved_at: float = 0
     return_due: bool = False
+    paused: bool = False           # #1613: an administrator undid the change; restore it and wait
     rollback: bool = False
     stopping: bool = False
     cleanup: bool = False
@@ -441,6 +443,8 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         await persist()
         return "manual_takeover"
     if not state.changes:
+        if live.paused:
+            return PAUSED
         steps = plan(item, c, now)
         if not steps:
             return c.veto or "idle"
@@ -489,17 +493,18 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             else:
                 release = (now - state.held_since >= prefs["min_hold_minutes"] * 60 and
                            (c.frame.outdoor_c <= prefs["turnover_fallback"] or c.frame.room_c <= prefs["target_temp"]))
-        if not release and not live.rollback:
+        if not release and not live.rollback and not live.paused:
             return "holding"
         state.returning = True
-    if live.rollback or (name == GUARD and state.count and not c.frame.learning and c.settled):
+    undo = live.rollback or live.paused
+    if undo or (name == GUARD and state.count and not c.frame.learning and c.settled):
         state.returning = True
     # A rollback restores the original values. It needs the reserve, not a
     # forward permit or a fresh planning frame.
     # Turning heating back on is always the safe direction (#1535).
     resume = stopped and state.returning
     urgent = resume and room_release(c.frame, stop_prefs(item), now - state.held_since) in ("frost", "sensor")
-    require((live.rollback and state.returning) or resume
+    require((undo and state.returning) or resume
             or (live.permitted and _fresh(replace(c.frame, learning=False) if name == GUARD else c.frame, now)),
             "protected")
     if not state.returning:
@@ -526,7 +531,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
                             (c.slot.kind, c.slot.start, c.slot.end) if c.slot else None]))
     approved = (live.approved in (ticket, intent) or live.approved_intent == intent) and 0 <= now - live.approved_at <= 30
     # An administrator's Stop is the answer for the return. Forward changes always ask.
-    if live.mode == "ask" and not (live.stopping and state.returning) and not urgent and not approved:
+    if live.mode == "ask" and not ((live.stopping or live.paused) and state.returning) and not urgent and not approved:
         # The request stays the same while only the measurements refresh.
         port.offer(intent, command, state.returning)
         if isinstance(port, Services) and port.notice_offer is not None:

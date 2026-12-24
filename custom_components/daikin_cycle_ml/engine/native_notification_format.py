@@ -19,7 +19,7 @@ _STATUSES = (
     "superseded", "already_handled", "unauthorized", "blocked", "queued", "sent",
     "awaiting_confirmation", "confirmed", "uncertain", "manual_takeover", "stopped",
     "return_due", "return_pending", "return_confirmed", "return_failed",
-    "delivery_failed", "channel_unavailable", "unknown",
+    "delivery_failed", "channel_unavailable", "unknown", "paused", "resumed",
 )
 _FEATURES = (
     "damped_lwt_comfort_trim", "smart_hot_water", "solar_boost", "cheap_hours_preheat",
@@ -45,7 +45,7 @@ _CATALOG = {
         "Waiting for your answer|Approved|Declined|Replaced by a newer proposal|Already handled|Not authorized|"
         "Not executed|Queued|Command sent|Waiting for confirmation|Confirmed|Outcome uncertain|Manual takeover|"
         "Stopped|Return scheduled|Waiting for return confirmation|Original value confirmed|Return not confirmed|"
-        "Delivery failed|Channel unavailable|Status unavailable",
+        "Delivery failed|Channel unavailable|Status unavailable|Paused at your request|Continues at your request",
         "Comfort correction|Smart hot water|Solar boost|Efficient heating timing|Room control|Mild-weather guard|"
         "Learning guard|Heating curve sync|Hot water reheat|Preheat|Coast|Daikin schedule|Quiet hours",
         "Hot water takes priority|Solar surplus takes priority|Someone else took control|Future prices are missing|"
@@ -64,7 +64,7 @@ _CATALOG = {
         "Czeka na Twoją odpowiedź|Zatwierdzono|Odmówiono|Zastąpiono nowszą propozycją|Już obsłużono|Brak zgody|"
         "Nie wykonano|W kolejce|Wysłano polecenie|Oczekuje na potwierdzenie|Potwierdzono|Wynik niepewny|Przejęcie ręczne|"
         "Zatrzymano|Zaplanowano powrót|Oczekuje na potwierdzenie powrotu|Potwierdzono pierwotną wartość|Powrót niepotwierdzony|"
-        "Nie dostarczono|Kanał niedostępny|Stan niedostępny",
+        "Nie dostarczono|Kanał niedostępny|Stan niedostępny|Wstrzymano na Twoją prośbę|Wznowiono na Twoją prośbę",
         "Korekta komfortu|Inteligentna CWU|Doładowanie słoneczne|Ogrzewanie w najlepszym czasie|Sterowanie pokojowe|Ochrona przy łagodnej pogodzie|"
         "Ochrona etapu uczenia|Synchronizacja krzywej grzewczej|Dogrzewanie CWU|Grzanie na zapas|Korzystanie z zapasu ciepła|Harmonogram Daikin|Godziny ciszy",
         "Pierwszeństwo ma CWU|Pierwszeństwo ma nadwyżka słoneczna|Ktoś inny przejął sterowanie|Brakuje przyszłych cen|"
@@ -84,7 +84,7 @@ _CATALOG = {
         "Al afgehandeld|Geen toestemming|Niet uitgevoerd|In de wachtrij|Opdracht verstuurd|"
         "Wacht op bevestiging|Bevestigd|Uitkomst onzeker|Handmatig overgenomen|Gestopt|Terugzetten gepland|"
         "Wacht op bevestiging van terugzetten|Oorspronkelijke waarde bevestigd|Terugzetten niet bevestigd|"
-        "Melding niet bezorgd|Kanaal niet beschikbaar|Status niet beschikbaar",
+        "Melding niet bezorgd|Kanaal niet beschikbaar|Status niet beschikbaar|Gepauzeerd op jouw verzoek|Gaat verder op jouw verzoek",
         "Comfortcorrectie|Slim warm water|Zonneboost|Slim verwarmen op het juiste uur|Kamerregeling|"
         "Bewaking bij zacht weer|Bewaking leerfase|Stooklijn synchroniseren|Warm water opwarmen|"
         "Voorverwarmen|Uitrollen|Daikin-schema|Stille uren",
@@ -104,7 +104,7 @@ _CATALOG = {
         "En attente de votre réponse|Approuvé|Refusé|Remplacé par une nouvelle proposition|Déjà traité|"
         "Non autorisé|Non exécuté|En file d’attente|Commande envoyée|En attente de confirmation|Confirmé|"
         "Résultat incertain|Reprise manuelle|Arrêté|Retour planifié|En attente de confirmation du retour|"
-        "Valeur d’origine confirmée|Retour non confirmé|Échec de l’envoi|Canal indisponible|État indisponible",
+        "Valeur d’origine confirmée|Retour non confirmé|Échec de l’envoi|Canal indisponible|État indisponible|En pause à votre demande|Reprise à votre demande",
         "Correction de confort|Eau chaude intelligente|Boost solaire|Chauffage au bon moment|"
         "Régulation ambiante|Protection par temps doux|Protection de l’apprentissage|"
         "Synchronisation de la courbe de chauffe|Réchauffage de l’eau chaude|Préchauffage|Pause de chauffe|Programme Daikin|Heures silencieuses",
@@ -124,7 +124,7 @@ _CATALOG = {
         "Non pianificato|In attesa della tua risposta|Approvato|Rifiutato|Sostituito da una nuova proposta|"
         "Già gestito|Non autorizzato|Non eseguito|In coda|Comando inviato|In attesa di conferma|Confermato|"
         "Esito incerto|Controllo manuale|Interrotto|Ripristino pianificato|In attesa della conferma del ripristino|"
-        "Valore originale confermato|Ripristino non confermato|Invio non riuscito|Canale non disponibile|Stato non disponibile",
+        "Valore originale confermato|Ripristino non confermato|Invio non riuscito|Canale non disponibile|Stato non disponibile|In pausa su tua richiesta|Riprende su tua richiesta",
         "Correzione comfort|Acqua calda intelligente|Boost solare|Riscaldamento al momento giusto|"
         "Controllo ambiente|Protezione con clima mite|Protezione fase di apprendimento|"
         "Sincronizzazione curva climatica|Riscaldamento acqua calda|Preriscaldamento|Pausa di riscaldamento|Programma Daikin|Ore silenziose",
@@ -144,7 +144,7 @@ _CATALOG = {
         "Abgebrochen|Nicht eingeplant|Wartet auf deine Antwort|Freigegeben|Abgelehnt|Durch neuen Vorschlag ersetzt|"
         "Bereits erledigt|Nicht berechtigt|Nicht ausgeführt|In der Warteschlange|Befehl gesendet|Wartet auf Bestätigung|"
         "Bestätigt|Ausgang unklar|Manuell übernommen|Gestoppt|Rückkehr geplant|Bestätigung der Rückkehr steht aus|"
-        "Ausgangswert bestätigt|Rückkehr nicht bestätigt|Zustellung fehlgeschlagen|Kanal nicht verfügbar|Status nicht verfügbar",
+        "Ausgangswert bestätigt|Rückkehr nicht bestätigt|Zustellung fehlgeschlagen|Kanal nicht verfügbar|Status nicht verfügbar|Auf deinen Wunsch pausiert|Läuft auf deinen Wunsch weiter",
         "Komfortkorrektur|Intelligentes Warmwasser|Solar-Boost|Zum richtigen Zeitpunkt heizen|"
         "Raumregelung|Schutz bei mildem Wetter|Schutz der Lernphase|Heizkurve abgleichen|"
         "Warmwasser nachheizen|Vorheizen|Heizpause|Daikin-Zeitplan|Ruhezeiten",

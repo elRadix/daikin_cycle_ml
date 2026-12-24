@@ -398,6 +398,7 @@
     .pc-setup-grid .pc-versions li .pc-gear svg{width:20px;height:20px}
     .pc-setup-grid .pc-versions li .pc-gear:hover,.pc-setup-grid .pc-versions li .pc-gear:focus-visible{color:var(--primary-color,#057bac);background:color-mix(in srgb,currentColor 12%,transparent)}
     .pc-setup-grid .pc-versions .pc-todo{color:var(--primary-text-color);border-inline-start:3px solid #df9116;padding-inline-start:7px;margin-top:6px}
+    .pc-setup-grid .pc-versions [data-pc-resume]{margin-top:8px;border:1px solid var(--secondary-text-color,#5f6b76)}
     .pc-foot{flex:1 0 100%;margin-top:-6px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
     .pc-foot details{flex:1 1 130px;min-width:0}
     .pc-foot details[open]{flex-basis:100%}
@@ -1443,6 +1444,7 @@
       progress: raw.function_progress || {},
       feedback: raw.function_feedback || {},
       unsuitable: raw.unsuitable_functions || {},
+      paused: raw.paused_functions || {},      /* #1613 */
       stopping: Array.isArray(raw.stopping_functions) ? raw.stopping_functions : [],
       advice: raw.native_advice?.decisions || {},
       roomStop: raw.native_advice?.room_stop || null,
@@ -1455,6 +1457,27 @@
       qualification: ["unverified", "requires_current_evidence"].includes(raw.qualification) ? raw.qualification : null,
       features: new Set(Array.isArray(raw.features) ? raw.features.filter(id => FUNCTIONS.includes(id)) : []),
     };
+  }
+
+  const pausedText = {
+    en: ["Paused at your request until {t}.", "Let DCM continue", "That did not work. Try again."],
+    pl: ["Wstrzymano na Twoją prośbę do {t}.", "Pozwól DCM działać dalej", "Nie udało się. Spróbuj ponownie."],
+    nl: ["Gepauzeerd op jouw verzoek tot {t}.", "Laat DCM weer regelen", "Dat lukte niet. Probeer opnieuw."],
+    fr: ["En pause à votre demande jusqu’à {t}.", "Laisser DCM continuer", "Cela n’a pas fonctionné. Réessayez."],
+    it: ["In pausa su tua richiesta fino alle {t}.", "Lascia continuare DCM", "Non ha funzionato. Riprova."],
+    de: ["Auf deinen Wunsch pausiert bis {t}.", "DCM weiter regeln lassen", "Das hat nicht geklappt. Versuche es erneut."],
+  };
+
+  function pausedLine(m, state, id) {
+    const until = Object.hasOwn(state?.paused || {}, id) ? state.paused[id] : null;
+    if (!Number.isFinite(until) || until * 1000 <= Date.now()) return "";
+    const zone = m.hass?.config?.time_zone, L = pausedText[m.lang] || pausedText.en, esc = P.model.esc, asked = m.pc?.resume;
+    const now = asked?.id === id && asked.until === until ? asked.state : "";
+    if (now === "done") return "";
+    const line = L[0].replace("{t}", new Date(until * 1000).toLocaleTimeString(m.lang,
+      { hour: "2-digit", minute: "2-digit", hour12: false, ...(zone ? { timeZone: zone } : {}) }));
+    return `<small class="pc-todo" data-pc-paused role="status">${esc(line)}${now === "failed" ? " " + esc(L[2]) : ""}</small>`
+      + (m.pc?.admin && m.pc.entry ? `<button type="button" class="btn" data-pc-resume="${id}"${now === "sending" ? " disabled" : ""}>${esc(L[1])}</button>` : "");
   }
 
   const followUp = {
@@ -1783,7 +1806,8 @@
       const sent = feedbackLine(m,state,id), told = get(state?.feedback,id)?.state;
       // Waiting has its own line. A confirmed change that DCM still holds needs no action.
       const settled = !!sent && (told === "waiting" || (!state.stopping.includes(id) && ["holding","confirmed"].includes(result)));
-      const featureNote = (effective === "off" && !requested && !why) || settled ? "" : guide.next;
+      const paused = pausedLine(m,state,id);
+      const featureNote = paused !== "" || (effective === "off" && !requested && !why) || settled ? "" : guide.next;
       const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
       const action = canEdit ? `<button class="pc-gear" type="button" data-pc-profile="${id}" title="${esc(title)}" aria-label="${esc(title + " · " + t.names[id])}">${P.render.topIcon("settings")}</button>` : "";
       const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
@@ -1799,7 +1823,7 @@
         + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "") + "</details>";
       return `<li data-pc-feature="${id}" data-row-mode="${effective}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
         + saved + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last)
-        + (["ask", "act", "advise"].includes(effective) && learnedRoom.wait ? `<small data-pc-room-wait>${esc(learnedRoom.wait)}</small>` : "") + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + (["ask", "act", "advise"].includes(effective) && learnedRoom.wait ? `<small data-pc-room-wait>${esc(learnedRoom.wait)}</small>` : "") + paused + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}${extra ? `<div class="pc-foot">${extra}</div>` : ""}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
@@ -2285,6 +2309,16 @@
         pc.retry = true;
         card._draw(true);
       }
+      return true;
+    }
+    if (el.hasAttribute("data-pc-resume")) {          /* #1613: end a pause that was asked in a message */
+      const pc = card._pc, id = el.getAttribute("data-pc-resume"), until = nativeStatus(card._m)?.paused[id];
+      if (!pc?.admin || !pc.entry || !until || pc.resume?.state === "sending") return true;
+      const asked = pc.resume = { id, until, state: "sending" };
+      card._draw(true);
+      Promise.resolve().then(() => card._hass.callWS({ type: "daikin_cycle_ml/native_commission", entry_id: pc.entry,
+        action: "resume_function", feature: id })).then(() => { asked.state = "done"; }, () => { asked.state = "failed"; })
+        .finally(() => card._draw(true));
       return true;
     }
     if (el.hasAttribute("data-pc-profile")) {

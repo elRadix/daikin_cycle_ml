@@ -252,6 +252,7 @@ class NativeRuntime:
                 self.dirty = False
                 error_name, busy = None, False
                 try:
+                    await self.notifications.load()         # a pause must hold in the first scan after a restart
                     status = await self.scan()
                 except Exception as error:
                     busy = locked(error)
@@ -522,6 +523,8 @@ class NativeRuntime:
                 k: {field: review[field] for field in ("advise_days", "need_days", "progress")}
                 for k, review in self.function_reviews.items() if "progress" in review
             }
+            status["paused_functions"] = {k: until for k, until in self.notifications.pauses.active(time.time()).items()
+                                          if k in outcomes}
             status["stopping_functions"] = [k for k, value in rows.items() if value.get("stopping")]
             deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
             imported = sum(v["source"] == "imported" for v in rows.values())
