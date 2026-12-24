@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
-## [1.43.0] - 2026-12-23
+## [1.43.0] - 2026-12-24
 
 ### Added
 
