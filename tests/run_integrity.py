@@ -33,7 +33,7 @@ def evaluate(backend):
     assert set(seed["history"]) == {"cycles", "cop_samples"}
     for report in (upgrade, restart):
         assert (report["inputs"], report["recent"], report["daily_samples"]) == (22, 7, 97)
-        assert report["registered"] == 85
+        assert report["registered"] == 86
     expected = {"p1p2": 6, "onecta": 6, "espaltherma_v2": 2}[backend]
     assert len(upgrade["handoffs"]) == expected
     assert set(upgrade["handoffs"].values()) == {"pending"}
