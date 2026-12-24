@@ -11,7 +11,7 @@
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
   const WORDS = {
-    en: { title: "Best time for hot water", best: "Best at {best} instead of {usual}", same: "{usual} is already the best time",
+    en: { title: "Best time for hot water", best: "Best at {best} instead of {usual}", wait: "It stays at {usual} this time: the tank is almost empty and {best} is later. Enough hot water comes first.", same: "{usual} is already the best time",
       run: "{day} · the tank will need about {heat} kWh of heat by then: a run of about {min}.",
       usual: "Usual time", pick: "Best time", solar: "Own solar", grid: "From the grid", cop: "COP", out: "Outside", cost: "Cost", of: "{a} of {b} kWh ({p}%)",
       win: "{solar} kWh more own solar", less: "{kwh} kWh less electricity", cheaper: "{cost} cheaper", chart: "Electricity for the run per start time",
@@ -19,7 +19,7 @@
       sunless: "Hardly any solar is left for the tank on this day, after the use of the house.",
       why: { passed: "too late to change", taken: "another run is planned", water_needed: "hot water is needed before this run is ready", no_room: "does not fit in the Daikin schedule" },
       how: "Worked out again for every day, from the solar forecast, the use of your house, the power price, the outdoor temperature and how warm the tank is. All figures are estimates." },
-    pl: { title: "Najlepsza pora na CWU", best: "Najlepiej o {best} zamiast o {usual}", same: "{usual} to już najlepsza pora",
+    pl: { title: "Najlepsza pora na CWU", best: "Najlepiej o {best} zamiast o {usual}", wait: "Tym razem zostaje {usual}: zasobnik jest prawie pusty, a {best} to później. Komfort ciepłej wody ma pierwszeństwo.", same: "{usual} to już najlepsza pora",
       run: "{day} · zasobnik będzie wtedy potrzebował około {heat} kWh ciepła: cykl trwający około {min}.",
       usual: "Zwykła pora", pick: "Najlepsza pora", solar: "Własna energia słoneczna", grid: "Z sieci", cop: "COP", out: "Na zewnątrz", cost: "Koszt", of: "{a} z {b} kWh ({p}%)",
       win: "o {solar} kWh więcej własnej energii słonecznej", less: "o {kwh} kWh mniej prądu", cheaper: "o {cost} taniej", chart: "Prąd zużyty na cykl według godziny rozpoczęcia",
@@ -27,7 +27,7 @@
       sunless: "Tego dnia po pokryciu potrzeb domu zostanie dla zasobnika bardzo mało energii słonecznej.",
       why: { passed: "za późno na zmianę", taken: "zaplanowano inny cykl", water_needed: "ciepła woda będzie potrzebna przed końcem tego cyklu", no_room: "nie mieści się w harmonogramie Daikin" },
       how: "Obliczane na nowo każdego dnia z prognozy słonecznej, zużycia domu, ceny prądu, temperatury zewnętrznej i temperatury zasobnika. Wszystkie liczby są szacunkowe." },
-    nl: { title: "Beste tijd voor warm water", best: "Het best om {best} in plaats van {usual}", same: "{usual} is al de beste tijd",
+    nl: { title: "Beste tijd voor warm water", best: "Het best om {best} in plaats van {usual}", wait: "Deze keer blijft het {usual}: de tank is bijna leeg en {best} is later. Genoeg warm water gaat voor.", same: "{usual} is al de beste tijd",
       run: "{day} · de tank heeft dan ongeveer {heat} kWh warmte nodig: een run van ongeveer {min}.",
       usual: "Gewone tijd", pick: "Beste tijd", solar: "Eigen zon", grid: "Van het net", cop: "COP", out: "Buiten", cost: "Kosten", of: "{a} van {b} kWh ({p}%)",
       win: "{solar} kWh meer eigen zon", less: "{kwh} kWh minder stroom", cheaper: "{cost} goedkoper", chart: "Stroom voor de run per starttijd",
@@ -35,7 +35,7 @@
       sunless: "Na het verbruik van je huis blijft er deze dag bijna geen zon over voor de tank.",
       why: { passed: "te laat om te wijzigen", taken: "er staat al een andere run", water_needed: "er is warm water nodig voordat deze run klaar is", no_room: "past niet in het Daikin-schema" },
       how: "Elke dag opnieuw berekend uit de zonverwachting, het verbruik van je huis, de stroomprijs, de buitentemperatuur en hoe warm de tank is. Alle cijfers zijn schattingen." },
-    fr: { title: "Meilleure heure pour l'eau chaude", best: "Idéal à {best} au lieu de {usual}", same: "{usual} est déjà la meilleure heure",
+    fr: { title: "Meilleure heure pour l'eau chaude", best: "Idéal à {best} au lieu de {usual}", wait: "Cette fois, on garde {usual} : le ballon est presque vide et {best} est plus tard. Le confort passe d'abord.", same: "{usual} est déjà la meilleure heure",
       run: "{day} · le ballon aura alors besoin d'environ {heat} kWh de chaleur : une chauffe d'environ {min}.",
       usual: "Heure habituelle", pick: "Meilleure heure", solar: "Solaire propre", grid: "Du réseau", cop: "COP", out: "Dehors", cost: "Coût", of: "{a} sur {b} kWh ({p}%)",
       win: "{solar} kWh de solaire en plus", less: "{kwh} kWh d'électricité en moins", cheaper: "{cost} de moins", chart: "Électricité de la chauffe par heure de départ",
@@ -43,7 +43,7 @@
       sunless: "Après la consommation de la maison, il ne reste presque pas de solaire pour le ballon ce jour-là.",
       why: { passed: "trop tard pour changer", taken: "une autre chauffe est prévue", water_needed: "de l'eau chaude est nécessaire avant la fin de cette chauffe", no_room: "ne rentre pas dans le programme Daikin" },
       how: "Recalculé chaque jour avec la prévision solaire, la consommation de la maison, le prix de l'électricité, la température extérieure et la chaleur du ballon. Tous les chiffres sont des estimations." },
-    it: { title: "Ora migliore per l'acqua calda", best: "Meglio alle {best} invece che alle {usual}", same: "Le {usual} sono già l'ora migliore",
+    it: { title: "Ora migliore per l'acqua calda", best: "Meglio alle {best} invece che alle {usual}", wait: "Questa volta resta alle {usual}: il serbatoio è quasi vuoto e le {best} sono più tardi. Il comfort viene prima.", same: "Le {usual} sono già l'ora migliore",
       run: "{day} · il serbatoio avrà bisogno di circa {heat} kWh di calore: un ciclo di circa {min}.",
       usual: "Ora abituale", pick: "Ora migliore", solar: "Solare proprio", grid: "Dalla rete", cop: "COP", out: "Esterno", cost: "Costo", of: "{a} di {b} kWh ({p}%)",
       win: "{solar} kWh di solare in più", less: "{kwh} kWh di elettricità in meno", cheaper: "{cost} in meno", chart: "Elettricità del ciclo per ora di inizio",
@@ -51,7 +51,7 @@
       sunless: "Dopo i consumi della casa, in questo giorno non resta quasi solare per il serbatoio.",
       why: { passed: "troppo tardi per cambiare", taken: "è previsto un altro ciclo", water_needed: "serve acqua calda prima della fine di questo ciclo", no_room: "non entra nel programma Daikin" },
       how: "Ricalcolato ogni giorno da previsione solare, consumi della casa, prezzo dell'elettricità, temperatura esterna e calore del serbatoio. Tutti i valori sono stime." },
-    de: { title: "Beste Zeit für Warmwasser", best: "Am besten um {best} statt um {usual}", same: "{usual} ist schon die beste Zeit",
+    de: { title: "Beste Zeit für Warmwasser", best: "Am besten um {best} statt um {usual}", wait: "Dieses Mal bleibt es bei {usual}: Der Speicher ist fast leer und {best} ist später. Genug Warmwasser geht vor.", same: "{usual} ist schon die beste Zeit",
       run: "{day} · der Speicher braucht dann etwa {heat} kWh Wärme: ein Lauf von etwa {min}.",
       usual: "Übliche Zeit", pick: "Beste Zeit", solar: "Eigener Solarstrom", grid: "Aus dem Netz", cop: "COP", out: "Außen", cost: "Kosten", of: "{a} von {b} kWh ({p}%)",
       win: "{solar} kWh mehr eigener Solarstrom", less: "{kwh} kWh weniger Strom", cheaper: "{cost} günstiger", chart: "Strom für den Lauf je Startzeit",
@@ -129,7 +129,7 @@
     if (v.moves && more >= 0.1) wins.push(F(L.win, { solar: fmt(more, 1) }));
     if (v.moves && less >= 0.1) wins.push(F(L.less, { kwh: fmt(less, 1) }));
     if (v.moves && saved >= 0.01) wins.push(F(L.cheaper, { cost: cash(saved) }));
-    const notes = [];
+    const notes = [], stays = v.moves && plan.wait === "tank_low";      /* #1610 */
     if (!c.solar_known) notes.push(L.no_solar);
     else if (v.starts.every((r) => r.solar_kwh < 0.1)) notes.push(L.sunless);
     if (v.moves && c.price_known && more >= 0.3 && saved < 0.01) notes.push(L.no_credit);
@@ -138,6 +138,7 @@
     const line = (label, get) => `<tr><th scope="row">${E(label)}</th><td>${E(get(usual))}</td>` + (v.moves ? `<td class="bt-pick">${E(get(best))}</td>` : "") + "</tr>";
     return `<style>${style}</style><section class="hw-best"><h4>${E(L.title)}</h4>`
       + `<p class="bt-main">${E(F(v.moves ? L.best : L.same, { best: best.start, usual: usual.start }))}</p>`
+      + (stays ? `<p class="bt-note bt-wait"><b>${E(F(L.wait, { best: best.start, usual: usual.start }))}</b></p>` : "")
       + `<p class="bt-note">${E(F(L.run, { day: day.charAt(0).toUpperCase() + day.slice(1), heat: fmt(c.heat_kwh, 1), min: length }))}</p>`
       + (wins.length ? `<ul class="bt-wins">${wins.map((w) => `<li>${E(w)}</li>`).join("")}</ul>` : "")
       + chart(v, fmt, cash, narrow)

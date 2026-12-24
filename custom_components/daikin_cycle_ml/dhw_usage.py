@@ -1065,6 +1065,8 @@ class DhwUsage:
                 currency=str(self.hass.config.currency or ""))
         else:
             move = {"boost": None, "reason": "no_onecta", "next_reheat": None, "compare": None}
+        if _tank_waits(move, use) and self._original_raw(raw) is raw:
+            move["wait"] = "tank_low"       # #1610: Smart hot water does not postpone a run then, so do not announce it
         actual = dsch.parse_onecta(raw)
         self._active_schedule(actual)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
@@ -1097,7 +1099,15 @@ def _times(sched: Mapping[str, Any] | None) -> tuple[Any, ...]:
     """What the day plan takes from a schedule: the reheats and the best start."""
     found = sched or {}
     compare = (found.get("move_plan") or {}).get("compare") or {}
-    return found.get("source"), found.get("reheats"), compare.get("usual_ts"), compare.get("best_ts")
+    return (found.get("source"), found.get("reheats"), compare.get("usual_ts"), compare.get("best_ts"),
+            (found.get("move_plan") or {}).get("wait"))
+
+
+def _tank_waits(move: Mapping[str, Any], use: Mapping[str, Any]) -> bool:
+    """A later start is better, but the tank is too empty to wait for it."""
+    compare = move.get("compare") or {}
+    return bool(compare and compare["best_ts"] > compare["usual_ts"]
+                and (use.get("comfort_plan") or {}).get("status") == "low")
 
 
 def _num(v: Any) -> float | None:

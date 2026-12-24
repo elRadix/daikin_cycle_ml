@@ -271,7 +271,8 @@ def _best_time(sch: Mapping[str, Any]) -> dict[float, dict[str, Any]]:
     if not isinstance(found, Mapping):
         return {}
     at = {r["ts"]: r for r in found["starts"]}
-    usual, best = at[found["usual_ts"]], at[found["best_ts"]]
+    usual = at[found["usual_ts"]]
+    best = usual if sch["move_plan"].get("wait") else at[found["best_ts"]]
     cost = None if usual["cost"] is None or best["cost"] is None else round(usual["cost"] - best["cost"], 3)
     return {usual["ts"]: {"start": best["ts"], "saving_cost": cost, "saving_kwh": round(usual["kwh"] - best["kwh"], 2)}}
 

@@ -241,7 +241,7 @@ A recommendation alone never changes equipment settings.
 |---|---|---|
 | Run heating more efficiently | Efficient Heating Timing | Under a fixed tariff, an opportunity to use less electricity; under a dynamic tariff, also a lower-priced period. Fixed-tariff advice is not a cheaper-hour claim. |
 | Use spare PV for space heating | Solar Boost | Forecast solar left after other uses, within the comfort limits. |
-| Time hot-water reheating | Smart Hot Water | A useful reheat opportunity before expected demand. Keep the normal schedule when there is no reliable recommendation. |
+| Time hot-water reheating | Smart Hot Water | A useful reheat opportunity before expected demand. Keep the normal schedule when there is no reliable recommendation. A nearly empty tank is not made to wait for a later time; the Hot water tab says so. |
 
 To see which price the Planner uses, open **Settings → Checks and diagnostics**. A
 detected provider can preview price windows, but does not replace a manually
