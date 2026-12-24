@@ -95,7 +95,7 @@ async def test_the_curve_comes_back(pump: Any) -> None:
     pump.report(READING, "58", T0 + 6)
     assert pump.target()["request"]["state"] == "wait"
     pump.report(NUMBER, "58", T0 + 20, **OWN)
-    assert pump.target()["request"] == {"at": T0, "value": None, "state": "done"}
+    assert pump.target()["request"] == {"at": T0, "value": None, "state": "done", "confirmed": T0}
 
 
 async def test_what_changed_since_the_card_was_drawn_stops_the_command(pump: Any) -> None:

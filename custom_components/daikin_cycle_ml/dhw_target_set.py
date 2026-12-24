@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 import voluptuous as vol
@@ -18,10 +20,11 @@ import voluptuous as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import async_response, websocket_command
-from homeassistant.core import HomeAssistant, State
+from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_state_report_event
 
 from .const import DOMAIN
 
@@ -29,6 +32,8 @@ _LOGGER = logging.getLogger(__name__)
 COMMAND = f"{DOMAIN}/tank_target"
 WAIT_S = 180.0          # the unit reports a new target within a few minutes
 KEEP_S = 1800.0
+HELD_S = 86400.0         # #1623: after a confirmation, how long to notice that the unit went back to its curve
+RELEASED_S = 43200.0    # and how long the card then says so
 NEAR_K = 0.6
 _READING = "_dhw_setpoint"
 
@@ -54,15 +59,41 @@ def _reading(hass: HomeAssistant, entity: str | None) -> State | None:
 class TargetChange:
     """The last change made from the Planner and what the unit says about it. One per DhwUsage."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, publish: Callable[[], None] | None = None) -> None:
         self.hass = hass
         self.lock = asyncio.Lock()
         self.request: dict[str, Any] | None = None
+        self._publish = publish
+        self._stops: list[Callable[[], None]] = []
 
     def begin(self, seen: dict[str, Any], value: float | None, tank: str | None, now: float) -> None:
         unit = _reading(self.hass, tank)
         self.request = {"at": now, "value": value, "route": seen["route"], "entity": seen["entity"], "state": "wait",
                         "before": _number(unit.state) if unit else None}
+        self._watch([seen["entity"], *([unit.entity_id] if unit else [])])
+
+    def _watch(self, entities: list[str]) -> None:
+        """#1623: look at every report. A target can come and go between two updates of the sensor."""
+        self.close()
+        if self._publish is None:
+            return
+        publish = self._publish
+
+        @callback
+        def look(_event: Event[Any] | datetime) -> None:
+            publish()
+
+        self._stops = [async_track_state_change_event(self.hass, entities, look),
+                       async_track_state_report_event(self.hass, entities, look),
+                       async_call_later(self.hass, WAIT_S + 1, look)]
+
+    def close(self) -> None:
+        while self._stops:
+            self._stops.pop()()
+
+    def _forget(self) -> None:
+        self.request = None
+        self.close()
 
     def _confirmed(self, asked: dict[str, Any], found: dict[str, Any], tank: str | None) -> bool:
         unit, control = _reading(self.hass, tank), self.hass.states.get(asked["entity"])
@@ -78,19 +109,45 @@ class TargetChange:
         # These controls do not tell who set it: only a reading that moved to the new value does.
         return bool(near and asked["before"] is not None and abs(value - asked["before"]) > NEAR_K)
 
+    def _follow(self, asked: dict[str, Any], found: dict[str, Any]) -> None:
+        """A confirmed ESPAltherma target can end by itself: the unit is back on its own curve and nobody asked here."""
+        control = self.hass.states.get(asked["entity"])
+        if found["by"] == "smart":
+            self._forget()                      # from here on Smart hot water decides
+        elif control is None or found["reason"] is not None or control.last_reported.timestamp() <= asked["confirmed"]:
+            return
+        elif found["by"] == "curve":
+            asked.update(state="released", released=control.last_reported.timestamp())
+            self.close()
+        elif _number(control.state) != asked["value"]:
+            self._forget()                      # another temperature was set elsewhere
+
     def with_request(self, found: dict[str, Any] | None, tank: str | None) -> dict[str, Any] | None:
         asked = self.request
         if found is None or asked is None:
             return found
         now = time.time()
-        if now - asked["at"] > KEEP_S:
-            self.request = None
+        same = (found["route"], found["entity"]) == (asked["route"], asked["entity"])
+        if asked["state"] in ("wait", "late") and now - asked["at"] <= KEEP_S:
+            if same and self._confirmed(asked, found, tank):
+                asked.update(state="done", confirmed=now)
+            else:
+                asked["state"] = "wait" if now - asked["at"] <= WAIT_S else "late"
+        elif asked["state"] == "done" and same and asked["route"] == "espaltherma" and asked["value"] is not None:
+            self._follow(asked, found)
+        state = asked["state"]
+        if state == "released":
+            if now - asked["released"] > RELEASED_S:
+                self._forget()
+                return found
+        elif now - asked["at"] > KEEP_S:
+            if state != "done" or now - asked["at"] > HELD_S:
+                self._forget()
             return found
-        if asked["state"] != "done":
-            same = (found["route"], found["entity"]) == (asked["route"], asked["entity"])
-            asked["state"] = ("done" if same and self._confirmed(asked, found, tank)
-                              else "wait" if now - asked["at"] <= WAIT_S else "late")
-        return {**found, "request": {"at": round(asked["at"], 3), "value": asked["value"], "state": asked["state"]}}
+        if self.request is None:
+            return found
+        return {**found, "request": {"at": round(asked["at"], 3), "value": asked["value"], "state": state,
+                                     **{key: round(asked[key], 3) for key in ("confirmed", "released") if key in asked}}}
 
 
 def _refused(found: dict[str, Any] | None, msg: dict[str, Any]) -> bool:

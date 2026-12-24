@@ -49,7 +49,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     };
   }, D);
   const goal = p.locator("daikin-planner-card .hw-goal"), act = (name) => goal.locator(`[data-hw-target=${name}]`);
-  out.text = {};
+  out.text = {}; out.released = {};
   for (const lang of D.langs) {
     await p.evaluate((l) => window.mount(l), lang);
     await goal.locator("summary").click();
@@ -98,6 +98,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   await goal.locator("summary").click();
   await act("more").click(); await act("set").click();
   out.onecta = await p.evaluate(() => window.calls);
+  for (const lang of D.langs) {                                         // #1623: the target ended by itself
+    await p.evaluate(([l, ts]) => { window.mount(l); window.push({ request: { at: window.at, state: "released", value: 51, confirmed: ts, released: ts + 300 } }); }, [lang, D.clock]);
+    out.released[lang] = await goal.locator(".is-released").innerText();
+    assert.ok(await goal.evaluate((c) => c.scrollWidth <= c.clientWidth + 1), lang);
+    if (D.shots) await goal.screenshot({ path: `${D.shots}/released-${lang}.png` });
+  }
   await p.evaluate(() => window.push({ target_c: null, entity: null }));
   assert.equal(await goal.count(), 0);
   assert.deepEqual(errors, []);
@@ -138,6 +144,9 @@ async def test_the_user_sees_and_changes_the_tank_target(hass: Any, monkeypatch:
     assert out["calls"][:2] == [{**seen, "by": "curve", "value": 55}, {**seen, "by": "set", "restore": button}] and len(out["calls"]) == 5 and entry
     assert out["onecta"] == [{**seen, "route": "onecta", "entity": "water_heater.tank", "by": "set", "value": 53}]
     assert "Control tab" in out["not_linked"]
+    assert len(set(out["released"].values())) == len(LANGS)
+    for text in out["released"].values():
+        assert "51" in text and "Release a held target after" in text and "{" not in text and "—" not in text
     assert "58 °C" in out["text"]["nl"] and "eigen curve" in out["text"]["nl"] and "Zelf aanpassen" in out["text"]["nl"]
     assert len(set(out["text"].values())) == len(LANGS) and not any("{" in t or "undefined" in t for t in out["text"].values())
     assert "pause Smart hot water" in out["smart"] and "own curve back" in out["restoring"] and "on the heat pump itself" in out["no_control"]

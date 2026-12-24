@@ -278,7 +278,7 @@ class DhwUsage:
         self.repair = HistoryRepair(self)
         self.prefill = HistoryPrefill(self)             # #1614
         self.sources = RunSources(self)                 # #1616
-        self.target_change = TargetChange(hass)
+        self.target_change = TargetChange(hass, self._publish_target)
         self.week = HotWaterWeek(self)
         self.stock: dict[str, Any] | None = None
         self.room = DhwRoom(hass, coordinator, _recorder_points)      # #1570
@@ -532,6 +532,13 @@ class DhwUsage:
         tank = self.tank_entity()
         found = dhw_target.facts(self.hass, self.coordinator, target_c=value, source=source, tank=tank)
         return self.target_change.with_request(found, tank)
+
+    def _publish_target(self) -> None:
+        """#1623: show an answer of the unit at once instead of at the next sample."""
+        current, found = getattr(self.coordinator, "dhw_usage", None) or {}, self.target()
+        if "tank_target" in current and current["tank_target"] != found:
+            self.coordinator.dhw_usage = {**current, "tank_target": found}
+            self.coordinator.async_update_listeners()
 
     def _upper_probe(self, now: float, tank_entity: str | None) -> float | None:
         """#1614: the probe near the top, only on a tank with a documented layout and a fresh reading."""
@@ -1213,8 +1220,14 @@ async def async_setup_dhw_usage(hass: HomeAssistant, coordinator: Any) -> Callab
     usage = DhwUsage(hass, coordinator)
     await usage.async_setup()
     coordinator.dhw_tank = usage
-    return async_track_time_interval(hass, usage._on_interval, timedelta(seconds=dt_.STEP_S),
-                                     cancel_on_shutdown=True)
+    stop_interval = async_track_time_interval(hass, usage._on_interval, timedelta(seconds=dt_.STEP_S),
+                                              cancel_on_shutdown=True)
+
+    def stop() -> None:
+        stop_interval()
+        usage.target_change.close()
+
+    return stop
 
 
 async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
