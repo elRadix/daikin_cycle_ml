@@ -955,7 +955,8 @@ class DhwUsage:
                 self.refresh(now)
             if (time.time() - self.schedule_ts >= SCHEDULE_EVERY_S or self.move_due_soon(time.time())
                     or best_in.due(self.hass, self.coordinator, self.schedule_ts)
-                    or (self._judged_without_forecast and self._forecast_rows())):
+                    or (self._judged_without_forecast and self._forecast_rows())
+                    or await self._schedule_changed()):
                 await self.async_judge_schedule()
                 await self._readvise(time.time())
             if time.time() - self.profile_ts >= PROFILE_EVERY_S or _day_of(now) != _day_of(self.profile_ts):
@@ -1059,6 +1060,13 @@ class DhwUsage:
         # Never pass another tank through to the parser, planner or move target.
         body = raw.get(ent) if isinstance(raw, Mapping) else None
         return {ent: body} if isinstance(body, Mapping) else None
+
+    async def _schedule_changed(self) -> bool:
+        """#1630: someone changed the schedule, for example in the Onecta app.
+
+        Onecta's own copy is read, which costs no request at Daikin. No answer is no change."""
+        raw = await self._read_onecta()
+        return raw is not None and (raw != self.schedule_raw or self._selection != self._selected_schedule())
 
     async def async_judge_schedule(self, now: float | None = None) -> dict[str, Any]:
         """#642 PR 1: the reheats (Onecta schedule, else learned from the
