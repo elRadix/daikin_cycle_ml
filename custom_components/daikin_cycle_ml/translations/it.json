@@ -1456,6 +1456,9 @@
       "setpoint_oscillating": {
         "name": "Setpoint oscillante"
       },
+      "heat_surplus": {
+        "name": "Possibile eccesso di calore"
+      },
       "dhw_pendulum": {
         "name": "Pendolamento ACS"
       },

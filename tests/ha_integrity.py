@@ -107,6 +107,7 @@ DURING_HOLD = [
     "cop_normalized_a7w35",
     "cop_vs_datasheet_pct",
     "degree_days_today",
+    "heat_surplus",
     "heating_curve_advice",
     "quality_today",
     "thermal_power_live",
@@ -116,7 +117,7 @@ DURING_HOLD = [
 def audit(hass, entry, held=True):
     report = _entities_registry(hass, entry)
     counts = report["reporting_counts"]
-    assert sum(counts.values()) == report["registered"] == report["listed"] == 85
+    assert sum(counts.values()) == report["registered"] == report["listed"] == 86
     assert counts["missing"] == counts["unavailable"] == 0
     assert counts["disabled"] == 2, counts
     states = {}
@@ -126,7 +127,7 @@ def audit(hass, entry, held=True):
             assert row["reason_unknown"], key
             assert key in OPTIONAL or (held and key in DURING_HOLD), key
         states[key] = row["state"]
-    assert len(states) == 85
+    assert len(states) == 86
     return states
 
 

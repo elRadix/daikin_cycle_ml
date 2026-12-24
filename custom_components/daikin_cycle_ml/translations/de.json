@@ -1456,6 +1456,9 @@
       "setpoint_oscillating": {
         "name": "Sollwert schwankt"
       },
+      "heat_surplus": {
+        "name": "Möglicher Wärmeüberschuss"
+      },
       "dhw_pendulum": {
         "name": "Häufige Warmwassertakte"
       },

@@ -17,6 +17,7 @@ the [Configuration cookbook](CONFIGURATION.md#6-cookbook).
 - [Daily summary to your phone](#daily-summary-to-your-phone)
 - [Monthly report to your phone](#monthly-report-to-your-phone)
 - [Alert when ESPAltherma stops updating](#alert-when-espaltherma-stops-updating)
+- [Fan coils and zone valves](#fan-coils-and-zone-valves)
 - [Energy dashboard](#energy-dashboard)
 
 ## Heating-curve advice to your phone
@@ -124,6 +125,44 @@ actions:
       title: "ESPAltherma not updating"
       message: "No new values from the heat pump: check the ESP board."
 ```
+
+## Fan coils and zone valves
+
+An inverter heat pump cannot make less heat than its minimum. With too few
+fans or valves open the water may run far above its target, the COP drops and
+the unit often stops. DCM does not drive fans or valves; it gives a hint. This
+one sends it to your phone:
+
+```yaml
+alias: "Daikin: possible heat surplus"
+mode: single
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.daikin_cycle_ml_possible_heat_surplus
+    to: "on"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: "Heat pump"
+      message: >-
+        The water is {{ state_attr('binary_sensor.daikin_cycle_ml_possible_heat_surplus', 'above_target_k') }} K
+        above its target. Are enough fan coils or valves open?
+```
+
+Do you already have an automation that controls your fans? Use the sensor
+there as one more input, and keep your own limits:
+
+- Calculate the fan level again at every step from the room temperatures, and
+  raise it to a fixed maximum while the sensor is on. Do not add a step each
+  time: nothing would bring the fans back.
+- Leave rooms that are too warm, and fans that you set by hand, alone.
+- Treat `unknown` and `unavailable` as off.
+- Keep the fans on low while the compressor heats. Turn them off when
+  `binary_sensor.daikin_cycle_ml_heating_active` goes off.
+- With *Room start/stop* on, DCM learns at which room temperature it stops the
+  heating. If the fans turn off below it, the room may never get there. Read
+  the temperature with
+  `{{ state_attr('sensor.daikin_cycle_ml_control', 'native_control').native_advice.room_stop.stop_c }}`.
 
 ## Energy dashboard
 

@@ -1456,6 +1456,9 @@
       "setpoint_oscillating": {
         "name": "Setpoint oscillating"
       },
+      "heat_surplus": {
+        "name": "Possible heat surplus"
+      },
       "dhw_pendulum": {
         "name": "DHW pendulum"
       },

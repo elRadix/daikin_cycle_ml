@@ -1456,6 +1456,9 @@
             "setpoint_oscillating": {
                 "name": "Consigne instable"
             },
+            "heat_surplus": {
+                "name": "Surplus de chaleur possible"
+            },
             "dhw_pendulum": {
                 "name": "Cycles d'eau chaude trop fréquents"
             },

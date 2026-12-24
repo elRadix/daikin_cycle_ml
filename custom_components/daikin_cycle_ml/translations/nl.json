@@ -1456,6 +1456,9 @@
       "setpoint_oscillating": {
         "name": "Setpoint oscilleert"
       },
+      "heat_surplus": {
+        "name": "Mogelijk warmteoverschot"
+      },
       "dhw_pendulum": {
         "name": "SWW pendelen"
       },

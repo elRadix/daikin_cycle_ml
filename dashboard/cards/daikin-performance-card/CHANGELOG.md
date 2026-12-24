@@ -1,5 +1,12 @@
 # Changelog · Performance card (native)
 
+## [1.12.0] - Unreleased
+
+### Added
+
+- Says when the water has been far above its target for 10 minutes. The rooms may
+  take less heat than the heat pump makes: check the fan coils and valves (#1632).
+
 ## [1.11.1] - Unreleased
 
 ### Added

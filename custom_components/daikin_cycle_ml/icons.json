@@ -242,6 +242,9 @@
       "setpoint_oscillating": {
         "default": "mdi:sine-wave"
       },
+      "heat_surplus": {
+        "default": "mdi:hvac-off"
+      },
       "dhw_pendulum": {
         "default": "mdi:water-boiler-alert"
       },

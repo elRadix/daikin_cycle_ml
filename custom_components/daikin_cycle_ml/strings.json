@@ -407,6 +407,9 @@
       "setpoint_oscillating": {
         "name": "Setpoint oscillating"
       },
+      "heat_surplus": {
+        "name": "Possible heat surplus"
+      },
       "short_off": {
         "name": "Short off"
       },

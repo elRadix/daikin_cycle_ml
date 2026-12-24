@@ -1456,6 +1456,9 @@
       "setpoint_oscillating": {
         "name": "Wahania wartości zadanej"
       },
+      "heat_surplus": {
+        "name": "Możliwa nadwyżka ciepła"
+      },
       "dhw_pendulum": {
         "name": "Taktowanie podczas podgrzewania CWU"
       },
