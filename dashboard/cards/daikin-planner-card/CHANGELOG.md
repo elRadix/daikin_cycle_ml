@@ -1,5 +1,15 @@
 # Changelog · Planner card (native)
 
+## [2.57.1] - Unreleased
+
+### Fixed
+
+- Hot water tab, tank target: the card says "Confirmed by the unit" as soon as
+  the unit reports it. Before, a target that lasted a few minutes stayed "not
+  confirmed" (#1623).
+- When the unit goes back to its own curve afterwards, the card says when, and
+  names the ESPAltherma setting that can end a temperature (#1623).
+
 ## [2.57.0] - Unreleased
 
 ### Added

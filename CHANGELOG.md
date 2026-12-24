@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner 2.57.1, tank target: DCM sees the unit's confirmation at once instead of at the next five-minute check. When the unit goes back to its own curve afterwards, the card says when, and names the ESPAltherma setting *Release a held target after* (#1623).
 - Advice, questions and planned actions of every function now say in one sentence what they propose, with the temperatures and energy behind it: for example "make the heating water 1 °C cooler", room 22.2 °C, wanted 21.5 °C, comfortable up to 21.8 °C, flow target 27.1 → 26.1 °C. This applies to the Logbook of the Planner (2.56.0), phone messages and Telegram (#1617).
 - The Logbook marks an advice as new, the same as before (with the first time) or different (with the previous advice). The same advice sends one message a day; another time or temperature for the same proposal is a new advice and names the previous value (#1617).
 - The link in a message opens your Planner card directly, on the right tab. DCM finds the dashboard with that card itself; a path that you entered in the settings stays in use (#1617).
