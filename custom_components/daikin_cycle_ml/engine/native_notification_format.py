@@ -261,6 +261,7 @@ def render_notification(
     proposal: str | None = None,
     prior_proposal: str | None = None,
     prior_at: float | None = None,
+    prior_value: str | None = None,
 ) -> tuple[str, str]:
     """Return a literal title and body; transports must escape their own parse modes.
 
@@ -296,7 +297,7 @@ def render_notification(
     if status == "repeated" and given:
         line.append(f"{advice['first']}: {given}")
     elif before and given:
-        line.append(f"{advice['previous']} ({given}): {before}")
+        line.append(f"{advice['previous']} ({given}): {before}" + (f" ({prior_value})" if prior_value else ""))
     line += action_lines(language, action, via, by, seconds)
     add("source", sources.get(source or ""))
     if not said:

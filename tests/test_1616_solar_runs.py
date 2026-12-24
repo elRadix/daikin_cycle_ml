@@ -72,17 +72,20 @@ async def usage(hass: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> An
     await ds.migrate_v36(db._require())
     units = {"sensor.hp": ("Wh", meter(1500.0, 10.0)), "sensor.pv": ("kWh", meter(3.0, .1)), "sensor.grid": ("kWh", meter(.5, .001))}
 
-    async def points(_h: Any, entity: str, attr: bool, start: float) -> Any:
+    units["sensor.empty"] = ("kWh", [(DAY - 9 * 86400, 5.0)])           # a battery that was not used
+
+    async def points(_h: Any, entity: str, attr: bool, start: float, end: float) -> Any:
         assert attr is False
-        return [p for p in units.get(entity, ("", []))[1] if p[0] >= start]
+        rows = [p for p in units.get(entity, ("", []))[1] if p[0] <= end]
+        return [p for p in rows if p[0] < start][-1:] + [p for p in rows if p[0] >= start]
 
     for entity, (unit, _) in units.items():
         hass.states.async_set(entity, "1", {"unit_of_measurement": unit})
     monkeypatch.setattr(du, "_recorder_points", points)
-    found = {"hp": ["sensor.hp"], "solar": ["sensor.pv"], "import": ["sensor.grid"], "export": [], "b_in": [], "b_out": ["sensor.gone"]}
+    found = {"hp": ["sensor.hp"], "solar": ["sensor.pv"], "import": ["sensor.grid"], "export": [], "b_in": [], "b_out": ["sensor.empty"]}
     monkeypatch.setattr(solar_tracker, "meters", lambda *_: found)
     monitor = du.DhwUsage(hass, NS(db=db, options={}, detector=None))
-    monitor.found = found
+    monitor.found, monitor.units = found, units
     yield monitor
     await db.async_close()
 
@@ -144,6 +147,95 @@ async def test_the_minute_tick_shows_it(usage: Any, monkeypatch: pytest.MonkeyPa
     assert len(shown) == 1
 
 
+async def _update(usage: Any, now: float, day: float = DAY) -> Any:
+    usage.sources.next = 0.0
+    await usage.sources.async_update(now, day)
+    return usage.sources.result
+
+
+async def test_a_solar_meter_without_readings_is_not_a_run_without_sun(usage: Any) -> None:
+    await _cycle(usage, START, END)
+    usage.units["sensor.pv"] = ("kWh", [])
+    run = (await _update(usage, END + 600))["runs"][0]
+    assert run["kwh"] == {"hp": pytest.approx(1.5, abs=.01), "solar": None, "direct": None, "battery": None, "grid": None}
+    usage.units["sensor.pv"] = ("kWh", [(DAY, 7.0)])                    # the same value all day: really no sun
+    run = (await _update(usage, END + 600))["runs"][0]
+    assert run["kwh"]["solar"] == 0 and run["kwh"]["grid"] == pytest.approx(1.5, abs=.01)
+
+
+@pytest.mark.parametrize("unit", [None, "W"])
+async def test_a_meter_without_an_energy_unit_is_not_kwh(usage: Any, unit: str | None) -> None:
+    await _cycle(usage, START, END)
+    usage.hass.states.async_set("sensor.pv", "1", {"unit_of_measurement": unit} if unit else {})
+    assert (await _update(usage, END + 600))["runs"][0]["kwh"]["solar"] is None
+    usage.hass.states.async_set("sensor.hp", "1", {})
+    assert await _update(usage, END + 900) is None
+
+
+async def test_a_battery_meter_without_readings_leaves_the_panels_known(usage: Any) -> None:
+    await _cycle(usage, START, END)
+    usage.units["sensor.empty"] = ("kWh", [(DAY, 5.0), (START + 600, None)])
+    kwh = (await _update(usage, END + 600))["runs"][0]["kwh"]
+    assert kwh["solar"] == pytest.approx(3.0, abs=.01) and kwh["battery"] is None
+    usage.found["export"], usage.found["b_out"] = [], []                # the battery is no longer configured
+    assert (await _update(usage, END + 900))["runs"][0]["kwh"]["battery"] == 0
+
+
+async def test_a_late_reading_completes_the_run_and_then_it_stays(usage: Any) -> None:
+    await _cycle(usage, START, END)
+    whole = usage.units["sensor.pv"][1]
+    usage.units["sensor.pv"] = ("kWh", [p for p in whole if p[0] < START + 60] + [(START + 60, None)])
+    assert (await _update(usage, END + 2000))["runs"][0]["kwh"]["direct"] is None and not usage.sources.done
+    usage.units["sensor.pv"] = ("kWh", [p for p in whole if p[0] < START + 60] + [(START + 60, None), (START + 900, 133.75), (END + 60, 136.0)])
+    done = (await _update(usage, END + 2300))["runs"][0]
+    assert done["kwh"]["solar"] and done["kwh"]["direct"] and usage.sources.done
+    usage.units["sensor.pv"] = ("kWh", [])
+    assert (await _update(usage, END + 2600))["runs"][0] == done
+
+
+async def test_a_meter_that_never_answers_is_not_read_for_ever(usage: Any) -> None:
+    await _cycle(usage, START, END)
+    usage.units["sensor.pv"] = ("kWh", [])
+    await _update(usage, END + 3 * 3600)
+    assert not usage.sources.done
+    await _update(usage, END + 6 * 3600)
+    assert usage.sources.done
+
+
+async def test_another_meter_counts_again(usage: Any) -> None:
+    await _cycle(usage, START, END)
+    first = (await _update(usage, END + 1900))["runs"][0]
+    usage.units["sensor.pv2"] = ("kWh", meter(1.0, .1))
+    usage.hass.states.async_set("sensor.pv2", "1", {"unit_of_measurement": "kWh"})
+    usage.found["solar"] = ["sensor.pv2"]
+    second = (await _update(usage, END + 2300))["runs"][0]
+    assert first["kwh"]["solar"] == pytest.approx(3.0, abs=.01) and second["kwh"]["solar"] == pytest.approx(1.0, abs=.01)
+
+
+async def test_every_run_of_today_and_an_old_last_run(usage: Any) -> None:
+    for hour in (1, 4, 7, 11):
+        await _cycle(usage, DAY + hour * 3600, DAY + hour * 3600 + 1800)
+    got = await _update(usage, END)
+    assert got["today"] and [r["start_ts"] for r in got["runs"]] == [DAY + h * 3600 for h in (1, 4, 7, 11)]
+    later = DAY + 5 * 86400
+    await _cycle(usage, DAY + 86400, DAY + 90000)                        # the heat pump meter was silent then
+    usage.units["sensor.hp"][1].append((DAY + 80000, None))
+    got = await _update(usage, later + 600, later)
+    assert got["today"] is False and [r["start_ts"] for r in got["runs"]] == [DAY + 11 * 3600]
+
+
+def test_readings_during_the_run() -> None:
+    assert src.covers([(0, 1.0)], 100, 5000) and not src.covers([], 100, 5000)
+    assert not src.covers([(3000, 1.0)], 100, 5000) and src.covers([(700, 1.0)], 100, 5000)
+    assert src.covers([(0, 1.0), (200, None), (500, 1.1)], 100, 5000)    # a restart
+    assert not src.covers([(0, 1.0), (200, None), (2500, 1.1)], 100, 5000)
+    assert src.covers([(0, 1.0), (6000, None)], 100, 5000)               # silent only after the run
+    assert src.steps([(0, 5.0), (7200, None), (7500, 5.1)])[0][:2] == (5400, 7500)
+    hp = {"hp": [(0.0, 600.0, 1.0)], "solar": [(0.0, 600.0, 1.0)]}
+    got = src.run(hp, 0, 600, first=True, unknown={"import"})
+    assert got and got["kwh"]["direct"] == 1.0 and src.run(hp, 0, 600, first=True, unknown={"hp"}) is None
+
+
 BROWSER = r"""
 const { chromium } = require("playwright"), fs = require("fs"), assert = require("node:assert/strict");
 const D = JSON.parse(fs.readFileSync(0, "utf8"));
@@ -178,6 +270,11 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     }
   }
   assert.equal(await panel.locator(".bt-seen").count(), 2);
+  assert.equal(await panel.locator(".bt-sides").count(), 1);
+  // One time axis: the measured bar of 10:21 stands between the expected ones of 09:00 and 11:00, next to that of 10:00.
+  const lefts = (sel) => panel.locator(sel).evaluateAll((all) => all.map((e) => e.getBoundingClientRect().left));
+  const real = (await lefts(".bt-seen"))[1], hours = await lefts(".bt-plan");
+  assert.ok(hours[0] < real && real < hours[1] && hours[1] < hours[2]);
   const last = { today: false, runs: [{ ...D.solar.runs[1], live: true, cop: null, outdoor: null, kwh: { hp: 2, solar: 1.5, direct: 1, battery: 0, grid: 1 } }] };
   await show("en", last, null);
   out.last = await panel.innerText();
@@ -185,6 +282,13 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     await show("en", bad, null);
     assert.equal(await panel.count(), 0);
   }
+  const unknown = { hp: 2, solar: null, direct: null, battery: null, grid: null };
+  await show("nl", { today: true, runs: [0, 1, 2, 3].map((i) => ({ ...D.solar.runs[1], start_ts: D.solar.runs[1].start_ts + i * 600, ...(i === 3 ? { kwh: unknown } : {}) })) }, D.plan);
+  assert.equal(await panel.locator(".bt-seen").count(), 4);
+  assert.equal(await panel.locator(".bt-seen .bt-unknown").count(), 1);
+  assert.ok(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+  out.unknown = await panel.innerText();
+  if (D.shots) await panel.screenshot({ path: `${D.shots}/best-unknown.png` });
   await show("en", null, D.plan);
   assert.equal(await panel.locator(".bt-seen, .bt-measured").count(), 0);
   assert.deepEqual(errors, []);
@@ -214,10 +318,11 @@ async def test_the_measured_run_is_in_the_graph_of_the_best_time(hass: Any, monk
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
     nl = out["text"]["nl"]
-    assert "98% van de 2,7 kWh kwam van je eigen zon en batterij" in nl and "Panelen maakten" in nl and "4,9 kWh" in nl and "Vandaag, gemeten" in nl
+    assert "ongeveer 98% van de 2,7 kWh kwam van je eigen zon en batterij" in nl and "Panelen maakten" in nl and "4,9 kWh" in nl and "Vandaag, gemeten" in nl
     assert "Het best om 12:00" in nl and "Maandag, verwacht" in nl
     assert len(set(out["text"].values())) == len(LANGS) and not any("{" in t or "undefined" in t or "NaN" in t for t in out["text"].values())
-    assert "50% of the 2.0 kWh came from your own solar." in out["last"] and "Still running" in out["last"] and "day, measured" in out["last"]
+    assert "about 50% of the 2.0 kWh came from your own solar." in out["last"] and "Still running" in out["last"] and "day, measured" in out["last"]
+    assert "Waar die vandaan kwam is niet bekend" in out["unknown"] and "Onbekend" in out["unknown"] and "NaN" not in out["unknown"]
 
 
 def test_every_language_has_every_text() -> None:

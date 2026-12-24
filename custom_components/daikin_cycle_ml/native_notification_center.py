@@ -151,6 +151,7 @@ class Entry:
     proposal: str | None = None         # what an advice, a question or a plan would change (#1617)
     prior_proposal: str | None = None
     prior_at: float | None = None
+    prior_value: str | None = None      # the time or temperature of the advice before this one
     channels: dict[str, str] = field(default_factory=dict)
     audit: str = field(default_factory=lambda: uuid4().hex)
 
@@ -161,7 +162,8 @@ class Entry:
             "stage": self.stage, "start": self.start, "end": self.end, "prior_start": self.prior_start,
             "deadline": self.deadline, "action": self.action, "via": self.via, "by": self.by,
             "seconds": self.seconds, "facts": self.facts or None, "proposal": self.proposal,
-            "prior_proposal": self.prior_proposal, "prior_at": self.prior_at, "channels": dict(self.channels),
+            "prior_proposal": self.prior_proposal, "prior_at": self.prior_at, "prior_value": self.prior_value,
+            "channels": dict(self.channels),
         }.items() if value is not None}
 
 
@@ -289,6 +291,7 @@ class NotificationCenter:
             command_sent=False if notice.command == "not_sent" else None,
             action=notice.action, via=notice.via, by=notice.by, seconds=notice.seconds, facts=notice.facts,
             proposal=notice.proposal, prior_proposal=notice.prior_proposal, prior_at=notice.prior_at,
+            prior_value=notice.prior_value,
         )
 
     async def send(self, notice: Entry, key: str, replace_card: bool) -> None:
@@ -548,16 +551,20 @@ class NotificationCenter:
         self.outcomes = dict(results)
         choices = (status.get("native_advice") or {}).get("decisions") or {}
         modes = status.get("requested_modes") or {}
+        advice = dict(choices)
         for feature, choice in choices.items():
-            if choice in _ADVICE and modes.get(feature) == "advise" and self.advice.get(feature) != choice:
+            if choice in _ADVICE and modes.get(feature) == "advise":
                 what = native_advice_notice.details(feature, choice, status["native_advice"], self.auto, coordinator)
+                advice[feature] = native_advice_notice.seen(choice, what)
+                if self.advice.get(feature) == advice[feature]:
+                    continue
                 state, prior = native_advice_notice.history(self.log, feature, what)
                 notice = Entry("advise", state, now, feature=feature, reason=choice, command="not_sent", **what, **prior)
-                if state == "repeated" and now - prior["prior_at"] < native_advice_notice.REPEAT_S:
+                if native_advice_notice.told_today(self.log, feature, what, now):
                     self.record(notice)         # for example after a hot-water run: the log says so, the phone stays quiet
                 else:
                     self.emit(notice)
-        self.advice = dict(choices)
+        self.advice = advice
         generated = _ts(day.get("ts"))
         if generated is None or not 0 <= now - generated <= 1800:
             if self.plan and not self.stale_plan:

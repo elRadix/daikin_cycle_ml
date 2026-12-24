@@ -213,7 +213,8 @@ def _attribute_points(hass: HomeAssistant, entity: str, start: float, end: float
     return out
 
 
-async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: float) -> list[tuple[float, float | None]]:
+async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: float,
+                           end: float | None = None) -> list[tuple[float, float | None]]:
     if "recorder" not in hass.config.components:
         return []
     from homeassistant.components.recorder import history  # pylint: disable=import-outside-toplevel
@@ -225,7 +226,7 @@ async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: 
         return points
     res = await instance.async_add_executor_job(
         lambda: history.state_changes_during_period(
-            hass, dt_util.utc_from_timestamp(start), None, entity, True, False, None, True))
+            hass, dt_util.utc_from_timestamp(start), None if end is None else dt_util.utc_from_timestamp(end), entity, True, False, None, True))
     out: list[tuple[float, float | None]] = []
     for st in res.get(entity, []):
         try:

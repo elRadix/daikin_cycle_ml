@@ -178,7 +178,7 @@
     if (!Number.isFinite(row.prior_at)) return "";
     const said = word(lang, row.prior_proposal);
     return row.status === "repeated" ? word(lang, "first") + ": " + when(row.prior_at)
-      : said ? word(lang, "previous") + " (" + when(row.prior_at) + "): " + said : "";
+      : said ? word(lang, "previous") + " (" + when(row.prior_at) + "): " + said + (row.prior_value ? " (" + row.prior_value + ")" : "") : "";
   }
 
   /* The link of a notification: open the tab it is about and bring the card into view, once per message. */

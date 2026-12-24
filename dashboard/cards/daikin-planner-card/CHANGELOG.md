@@ -14,14 +14,19 @@
   proposed temperatures. It says whether the advice is new, the same as before
   (and since when) or different (and what it was). It also says that nothing
   was changed (#1617).
+- Logbook: another time or temperature for the same proposal is a different
+  advice, with the previous value (#1617).
 
 ## [2.55.0] - Unreleased
 
 ### Added
 
 - Hot water tab: the graph with the best time also shows the measured runs of
-  today, from your energy meters: what the solar panels made, and the share of
+  today, next to the expected bars on one time axis, from your energy meters: what the solar panels made, and the share of
   the run from own solar, the battery and the grid (#1616).
+  When an energy meter gave no readings during a run, the source is shown as not
+  known. A bar is the total of one run; the division over the sources is an
+  estimate (#1616).
 
 ## [2.54.0] - Unreleased
 

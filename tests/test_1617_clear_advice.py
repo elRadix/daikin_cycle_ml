@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from datetime import UTC
+from datetime import UTC, datetime
 from types import SimpleNamespace as NS
 from typing import Any
 
@@ -45,7 +45,8 @@ def said(center: Any, language: str = "nl") -> str:
     row = max(center.log, key=lambda r: r["ts"])
     return render_notification(language=language, category="advice", status=row["status"], model="EPRA12EAV3", observed_at=row["ts"], tz=UTC,
                                feature=row["feature"], reason=row["reason"], command_sent=False, facts=row["facts"], proposal=row["proposal"],
-                               prior_proposal=row.get("prior_proposal"), prior_at=row.get("prior_at"))[1]
+                               prior_proposal=row.get("prior_proposal"), prior_at=row.get("prior_at"),
+                               prior_value=row.get("prior_value"))[1]
 
 
 def test_the_comfort_correction_says_what_to_change_and_why(center: Any) -> None:
@@ -62,7 +63,8 @@ def test_the_comfort_correction_says_what_to_change_and_why(center: Any) -> None
     assert "Reden:" not in text
 
 
-def test_the_same_advice_after_a_hot_water_run_is_not_new(center: Any) -> None:
+async def test_the_same_advice_after_a_hot_water_run_is_not_new(hass: Any, center: Any) -> None:
+    await hass.config.async_set_time_zone("UTC")
     center.observe(advise(TRIM, "room_warm"), {}, NOW)
     center.observe(advise(TRIM, "protected_or_stale"), {}, NOW + 600)
     center.observe(advise(TRIM, "room_warm"), {}, NOW + 9000)
@@ -75,9 +77,8 @@ def test_the_same_advice_after_a_hot_water_run_is_not_new(center: Any) -> None:
     row = center.view()[0]
     assert (row["status"], row["prior_proposal"], row["facts"]["flow_new_c"]) == ("revised", "room_warm", 28.1)
     assert "Ander advies" in said(center) and "maak het verwarmingswater 1 °C koeler" in said(center) and "1 °C warmer" in said(center)
-    center.advice = {}
-    center.observe(advise(TRIM, "room_cold", trim={**LIMITS, "step_k": 1}), {}, NOW + 13000 + notice.REPEAT_S)
-    assert center.view()[0]["status"] == "repeated" and center.emit.call_count == 3      # half a day later it may be said again
+    center.observe(advise(TRIM, "room_warm"), {}, NOW + 13600)
+    assert center.view()[0]["status"] == "revised" and center.emit.call_count == 2       # back again: the log says so, no message
 
 
 def test_a_row_from_before_this_version_counts(center: Any) -> None:
@@ -124,10 +125,48 @@ def test_no_advice_is_without_a_sentence() -> None:
 
 def test_another_time_for_hot_water_is_another_advice(center: Any) -> None:
     center.observe(advise(HOT, "review_schedule_move"), {}, NOW)
-    center.advice = {}
+    # Other readings, the same proposal: nothing to say.
+    center.runtime.tracker.coordinator = NS(dhw_schedule={"move_plan": {"boost": {**MOVE, "solar_kwh": 0.4, "cop": 3.1}}}, dhw_usage={"comfort_plan": {"tank_c": 44.0}})
+    center.observe(advise(HOT, "review_schedule_move"), {}, NOW + 30)
+    assert len(center.log) == 1 and center.emit.call_count == 1
     center.runtime.tracker.coordinator = NS(dhw_schedule={"move_plan": {"boost": {**MOVE, "start": "14:00"}}}, dhw_usage={})
-    center.observe(advise(HOT, "review_schedule_move"), {}, NOW + 60)
-    assert center.view()[0]["status"] == "revised" and center.view()[0]["facts"]["moved"] == "14:00"
+    for later in (60, 90):
+        center.observe(advise(HOT, "review_schedule_move"), {}, NOW + later)
+    row = center.view()[0]
+    assert (row["status"], row["facts"]["moved"], row["prior_value"]) == ("revised", "14:00", "13:30")
+    assert len(center.log) == 2 == center.emit.call_count and "Vorig advies" in said(center) and "(13:30)" in said(center)
+
+
+def test_another_tank_target_is_another_advice(center: Any) -> None:
+    center.observe(advise(HOT, "review_boost"), {}, NOW)
+    center.auto = {**AUTO, "dhw_boost": {"target_c": 58.0}}
+    center.observe(advise(HOT, "review_boost"), {}, NOW + 60)
+    assert center.view()[0]["prior_value"] == "55 °C" and center.emit.call_count == 2
+
+
+async def test_one_message_per_local_day(hass: Any, center: Any) -> None:
+    await hass.config.async_set_time_zone("Europe/Brussels")
+
+    def at(text: str) -> float:
+        return datetime.fromisoformat(text).timestamp()
+
+    def give(ts: float) -> tuple[str, int]:
+        center.observe(advise(TRIM, "inside_deadband"), {}, ts - 60)
+        center.observe(advise(TRIM, "room_warm"), {}, ts)
+        return center.view()[0]["status"], center.emit.call_count
+
+    assert give(at("2027-01-14T08:00+01:00")) == ("new", 1)
+    assert give(at("2027-01-14T21:00+01:00")) == ("repeated", 1)        # 13 hours later, the same day
+    assert center.view()[0]["prior_at"] == at("2027-01-14T08:00+01:00")
+    assert give(at("2027-01-14T23:30+01:00")) == ("repeated", 1)
+    assert give(at("2027-01-15T00:30+01:00")) == ("repeated", 2)        # 23:30 UTC, but the next day here
+    seen = center._seen()["advice"]
+    center.advice = {}                                                  # a restart that lost the last state
+    center.observe(advise(TRIM, "room_warm"), {}, at("2027-01-15T09:00+01:00"))
+    assert center.emit.call_count == 2
+    center.advice, lines = json.loads(json.dumps(seen)), len(center.log)
+    center.observe(advise(TRIM, "room_warm"), {}, at("2027-01-15T09:01+01:00"))
+    assert len(center.log) == lines
 
 
 @pytest.mark.parametrize(("feature", "before", "after", "returning", "proposal", "facts"), [
