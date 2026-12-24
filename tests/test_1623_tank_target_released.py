@@ -144,3 +144,33 @@ async def test_nothing_is_published_before_the_first_sample(unit: Any) -> None:
     unit.updates.reset_mock()
     await unit.report(NUMBER, "51", 1, **SET)
     assert unit.coordinator.dhw_usage == {"state": None} and not unit.updates.called
+
+
+@pytest.fixture
+def own_sensor(heat_pump: Any) -> str:                         # noqa: F811
+    """A real installation: the source sensor sits on another MQTT device than ESPAltherma's own discovery."""
+    return str(heat_pump.add("sensor", "althermasensors", "Online", heat_pump.another("own"), **{"DHW setpoint": 58.2}))
+
+
+async def test_the_reading_is_found_on_the_device_of_the_control(hass: Any, unit: Any, own_sensor: str) -> None:
+    unit.clock[0] = T0
+    unit.change.begin({"route": "espaltherma", "entity": NUMBER}, 51.0, own_sensor, T0)
+    assert unit.change.request["before"] == 58.2
+    found = {"route": "espaltherma", "entity": NUMBER, "by": "set", "reason": None}
+    await unit.report(NUMBER, "51", 1, **SET)
+    assert unit.change.with_request(found, own_sensor)["request"]["state"] == "wait"
+    unit.updates.reset_mock()
+    await unit.report(READING, "51", 28)
+    assert unit.change.with_request(found, own_sensor)["request"] == {
+        "at": T0, "value": 51.0, "state": "done", "confirmed": T0 + 28}
+
+
+async def test_one_sensor_with_every_value_confirms_too(hass: Any, unit: Any, own_sensor: str) -> None:
+    unit.clock[0] = T0
+    unit.change.begin({"route": "onecta", "entity": "water_heater.tank"}, 51.0, own_sensor, T0)
+    found = {"route": "onecta", "entity": "water_heater.tank", "by": "set", "reason": None}
+    hass.states.async_set("water_heater.tank", "heat_pump", timestamp=T0 + 1)
+    await unit.report(own_sensor, "Online", 5, **{"DHW setpoint": 58.2})
+    assert unit.change.with_request(found, own_sensor)["request"]["state"] == "wait"
+    await unit.report(own_sensor, "Online", 28, **{"DHW setpoint": 51})
+    assert unit.change.with_request(found, own_sensor)["request"]["state"] == "done"

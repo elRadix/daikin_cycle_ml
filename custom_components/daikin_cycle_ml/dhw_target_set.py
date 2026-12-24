@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -36,6 +36,7 @@ HELD_S = 86400.0         # #1623: after a confirmation, how long to notice that 
 RELEASED_S = 43200.0    # and how long the card then says so
 NEAR_K = 0.6
 _READING = "_dhw_setpoint"
+_ATTRIBUTE = "DHW setpoint"
 
 
 def _number(value: Any) -> float | None:
@@ -45,15 +46,26 @@ def _number(value: Any) -> float | None:
         return None
 
 
-def _reading(hass: HomeAssistant, entity: str | None) -> State | None:
-    """The hot-water setpoint the unit itself reports, on the device of ``entity``."""
+def _reading(hass: HomeAssistant, entities: Sequence[str | None]) -> State | None:
+    """The hot-water setpoint the unit itself reports, on the device of the first of ``entities`` that has one.
+
+    The control and the tank sensor can sit on two devices: ESPAltherma's own discovery, and one the user made."""
     registry = er.async_get(hass)
-    row = registry.async_get(entity) if entity else None
-    if row is None or not row.device_id or row.platform != "mqtt":
-        return None
-    found = [r.entity_id for r in er.async_entries_for_device(registry, row.device_id)
-             if r.domain == "sensor" and r.platform == "mqtt" and r.unique_id.endswith(_READING)]
-    return hass.states.get(found[0]) if len(found) == 1 else None
+    for entity in entities:
+        row = registry.async_get(entity) if entity else None
+        if row is None or not row.device_id or row.platform != "mqtt":
+            continue
+        found = [r.entity_id for r in er.async_entries_for_device(registry, row.device_id)
+                 if r.domain == "sensor" and r.platform == "mqtt" and r.unique_id.endswith(_READING)]
+        if found:
+            return hass.states.get(found[0]) if len(found) == 1 else None
+    # One sensor with every value as an attribute, and no sensor of its own for the setpoint.
+    state = hass.states.get(tank) if (tank := next((e for e in reversed(entities) if e), None)) else None
+    return state if state is not None and _ATTRIBUTE in state.attributes else None
+
+
+def _value(unit: State | None) -> float | None:
+    return _number(unit.attributes.get(_ATTRIBUTE, unit.state)) if unit else None
 
 
 class TargetChange:
@@ -67,9 +79,9 @@ class TargetChange:
         self._stops: list[Callable[[], None]] = []
 
     def begin(self, seen: dict[str, Any], value: float | None, tank: str | None, now: float) -> None:
-        unit = _reading(self.hass, tank)
+        unit = _reading(self.hass, (seen["entity"], tank))
         self.request = {"at": now, "value": value, "route": seen["route"], "entity": seen["entity"], "state": "wait",
-                        "before": _number(unit.state) if unit else None}
+                        "before": _value(unit)}
         self._watch([seen["entity"], *([unit.entity_id] if unit else [])])
 
     def _watch(self, entities: list[str]) -> None:
@@ -96,8 +108,8 @@ class TargetChange:
         self.close()
 
     def _confirmed(self, asked: dict[str, Any], found: dict[str, Any], tank: str | None) -> bool:
-        unit, control = _reading(self.hass, tank), self.hass.states.get(asked["entity"])
-        value = _number(unit.state) if unit else None
+        unit, control = _reading(self.hass, (asked["entity"], tank)), self.hass.states.get(asked["entity"])
+        value = _value(unit)
         if (unit is None or value is None or control is None or found["reason"] is not None
                 or unit.last_reported.timestamp() <= asked["at"]):
             return False
