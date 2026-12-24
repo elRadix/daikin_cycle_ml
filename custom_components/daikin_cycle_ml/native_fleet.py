@@ -36,6 +36,9 @@ SLOW_S = 300
 TANK_PAUSE_S = 6 * 3600        # after a tank target the unit did not follow, or that someone else ended
 # Onecta reads a changed schedule back only after its own waiting time, and sometimes later.
 CLOUD_S = 900
+# A restart, or one lost report, is no broken sensor: a stop only ends when a reading stays away this long.
+BLIND_S = 600
+_BLIND: dict[tuple[str, str, float], float] = {}
 
 
 @dataclass(frozen=True)
@@ -381,6 +384,16 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
     return await execute(live, item, state, port, now, persist)
 
 
+def _stop_ends(live: Evidence, item: FeatureCopy, state: State, now: float) -> str:
+    """Why heating must come back, "" to keep it off. Frost and a cold room count at once."""
+    why = room_release(live.conditions.frame, stop_prefs(item), now - state.held_since)
+    key = (live.entry, item.feature, state.held_since)
+    if why == "sensor" and now - _BLIND.setdefault(key, now) < BLIND_S:
+        return ""
+    _BLIND.pop(key, None)
+    return why
+
+
 async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, now: float,
                   persist: Callable[[], Awaitable[None]]) -> str:
     c, name = live.conditions, item.feature
@@ -481,13 +494,13 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             release = not c.frame.learning and c.settled
         if name == ROOM:
             if stopped:
-                release = bool(room_release(c.frame, prefs, now - state.held_since))
+                release = bool(_stop_ends(live, item, state, now))
             else:
                 release = (now - state.held_since >= prefs["min_on_minutes"] * 60
                            and room_advice(c.frame, (item,), now) == "consider_stop")
         if name in (MILD, SCHEDULE):
             if stopped:
-                release = bool(room_release(c.frame, stop_prefs(item), now - state.held_since))
+                release = bool(_stop_ends(live, item, state, now))
             elif "quiet_hours" in prefs:
                 release = release or not quiet_hold(prefs, c.frame, now)
             else:

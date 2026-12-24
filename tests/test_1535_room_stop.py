@@ -20,6 +20,7 @@ from custom_components.daikin_cycle_ml import native_profiles as profiles
 from custom_components.daikin_cycle_ml import native_observation
 from custom_components.daikin_cycle_ml.engine.native_heat_plan import Frame, room_advice, room_release
 from custom_components.daikin_cycle_ml.native_actions import Conditions, plan, supported
+from custom_components.daikin_cycle_ml.native_fleet import BLIND_S
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_profiles import ROOM
 from custom_components.daikin_cycle_ml.native_routes import bind, frame_for, observe, route_options
@@ -269,8 +270,41 @@ async def test_a_held_stop_ends_by_itself(hass, tmp_path, mode, values, wait):
     c = s.live.conditions
     frame = replace(c.frame, observed=s.now, running=False, protections_clear=False, **values)
     s.live = replace(s.live, conditions=replace(c, frame=frame), permitted=False)
+    if "room_c" in values:          # #1620: one missing reading is no broken sensor, ten minutes without it is
+        assert await s.run() == "holding"
+        s.now += BLIND_S
+        s.live = replace(s.live, conditions=replace(c, frame=replace(frame, observed=s.now)))
     assert await s.run() == "returning"
     assert s.calls[-1] == ("climate.set_hvac_mode", {"entity_id": "climate.hp", "hvac_mode": "heat"})
+
+
+@pytest.mark.parametrize("missing", [{"outdoor_c": None}, {"room_c": None}])
+async def test_a_stop_survives_a_restart(hass, tmp_path, missing):
+    """#1620, seen on a real installation: off for 67 minutes, a restart, and heating was on again at 21.9 °C.
+
+    Right after the start the outdoor temperature was not there yet."""
+    s = await make(hass, tmp_path, ROOM)
+    await s.start()
+    assert await s.run() == "sending"
+    s.observe()
+    assert await s.run() == "confirmed"
+    s.now += 67 * 60
+    c = s.live.conditions
+    sent = len(s.calls)
+
+    async def scan(after: float, **values):
+        s.now += after
+        frame = replace(c.frame, observed=s.now, running=False, **values)
+        s.live = replace(s.live, conditions=replace(c, frame=frame))
+        return await s.run()
+
+    assert await scan(0, **missing) == "holding"
+    assert await scan(BLIND_S - 60, **missing) == "holding"
+    assert await scan(60) == "holding"                          # the reading is back: start counting again
+    assert await scan(60, **missing) == "holding"
+    assert await scan(BLIND_S - 60, **missing) == "holding"
+    assert len(s.calls) == sent
+    assert await scan(60, **missing) == "returning"
 
 
 async def test_a_held_start_still_ends_when_the_room_is_warm(hass, tmp_path):
