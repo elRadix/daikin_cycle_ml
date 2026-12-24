@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.12] - 2026-12-24
+
 - Choose the adapter order for each native heating or hot-water function. DCM tries P1/P2, Onecta and then ESPAltherma v2 by default. Added tank connection reviews, independent boost feedback and device labels in Planner. Active commands keep their original restoration route (#1508).
 
 ### Changed
@@ -247,6 +249,19 @@ All notable changes to this project are documented here. The format is based on
 - The startup repair no longer re-rolls a closed day whose Home Assistant and
   host-clock boundaries differ, so it cannot duplicate time already recorded
   in a legacy host-clock summary (#1379, from main #1450).
+
+### Documentation
+
+- The [beta guide](docs/BETA.md) explains the new features in nine tests: what is new, how to try it and what to report. The screenshots are in English and come from a real installation.
+- ESPAltherma's *Release a held target after* setting ends a tank target that you set yourself in the Planner. The guide says which value to use (#1614).
+
+### Tests
+
+- Added replays of a live beta.11 install for advice scoring and the runtime split (#1468, #1469), the hot-water disinfection reheat and low-confidence advice (#1480) and the I/U "DHW" idle label (#1482). Added P1/P2 gateway, raw receipt, preflight, review, route fallback and installation isolation tests (#1461 to #1464), Planner setup, control and Quiet Hours tests with a browser check (#1474), forecast and telemetry replays (#1472), hot-water sample contention (#1457) and the Home Assistant daily calendar (#1379). All nine native control simulations remain enabled. Real equipment verification continues under #1355, #1453 and #1462.
+
+- Added coverage for missing reheat schedules, forecast gaps, usable PV surplus, local day boundaries, stale meters, measured costs, missing power and sparse Reports charts (#1483, #1486, #1487, #1490, #1493, #1497, #1503, #1504).
+
+- Added a replay of a live restart where the hot-water advice ran before the schedule loaded (#1526), and options-flow checks in five languages for the main and backup controller, including that an old report can be connected but not used for control (#1527).
 
 ## [2.0.0-beta.11] - 2026-12-20
 
@@ -8121,7 +8136,10 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.9...beta
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.12...beta
+[2.0.0-beta.12]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.11...v2.0.0-beta.12
+[2.0.0-beta.11]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.10...v2.0.0-beta.11
+[2.0.0-beta.10]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.9...v2.0.0-beta.10
 [2.0.0-beta.9]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.8...v2.0.0-beta.9
 [2.0.0-beta.8]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.7...v2.0.0-beta.8
 [2.0.0-beta.7]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.6...v2.0.0-beta.7
