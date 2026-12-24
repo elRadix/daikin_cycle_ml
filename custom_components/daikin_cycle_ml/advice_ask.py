@@ -19,9 +19,10 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .access import is_admin_or_system
 from .const import DOMAIN
 from .engine import advice as adv
 
@@ -34,32 +35,38 @@ OPT_DIGEST = "advice_digest_enabled"
 DIGEST_HOUR = 18          # local time; before the usual quiet hours
 
 TEXTS: dict[str, dict[str, str]] = {
-    "en": {"automation": "Automation", "ask": "Daikin Cycle ML - apply this advice?", "apply": "Apply", "dismiss": "Dismiss",
+    "en": {"admin": "Not done: only a Home Assistant administrator can apply or dismiss this.",
+           "automation": "Automation", "ask": "Daikin Cycle ML - apply this advice?", "apply": "Apply", "dismiss": "Dismiss",
            "why": "Why", "effect": "Effect", "when": "When",
            "card": "Apply or dismiss it in the Efficiency card (Control → Advice).",
            "digest": "Daikin Cycle ML - advice today", "none": "No open advice.",
            "score": "This week: {advice} advice, {followed} followed, {right} of {scored} right."},
-    "pl": {"automation": "Automatyzacja", "ask": "Daikin Cycle ML - zastosować to zalecenie?", "apply": "Zastosuj", "dismiss": "Odrzuć",
+    "pl": {"admin": "Nie wykonano: tylko administrator Home Assistant może to zastosować lub odrzucić.",
+           "automation": "Automatyzacja", "ask": "Daikin Cycle ML - zastosować to zalecenie?", "apply": "Zastosuj", "dismiss": "Odrzuć",
            "why": "Dlaczego", "effect": "Efekt", "when": "Kiedy",
            "card": "Zastosuj lub odrzuć w karcie Sprawność (Sterowanie → Zalecenia).",
            "digest": "Daikin Cycle ML - dzisiejsze zalecenia", "none": "Brak otwartych zaleceń.",
            "score": "W tym tygodniu: zalecenia: {advice}, zastosowane: {followed}, trafne: {right} z {scored}."},
-    "nl": {"automation": "Automatisering", "ask": "Daikin Cycle ML - dit advies toepassen?", "apply": "Toepassen", "dismiss": "Negeren",
+    "nl": {"admin": "Niet uitgevoerd: alleen een beheerder van Home Assistant kan dit toepassen of negeren.",
+           "automation": "Automatisering", "ask": "Daikin Cycle ML - dit advies toepassen?", "apply": "Toepassen", "dismiss": "Negeren",
            "why": "Waarom", "effect": "Effect", "when": "Wanneer",
            "card": "Pas het toe of negeer het in de Efficiency-kaart (Control → Advice).",
            "digest": "Daikin Cycle ML - advies vandaag", "none": "Geen open advies.",
            "score": "Deze week: {advice} adviezen, {followed} gevolgd, {right} van {scored} juist."},
-    "fr": {"automation": "Automatisation", "ask": "Daikin Cycle ML - appliquer ce conseil ?", "apply": "Appliquer", "dismiss": "Ignorer",
+    "fr": {"admin": "Non effectué : seul un administrateur de Home Assistant peut l'appliquer ou l'ignorer.",
+           "automation": "Automatisation", "ask": "Daikin Cycle ML - appliquer ce conseil ?", "apply": "Appliquer", "dismiss": "Ignorer",
            "why": "Pourquoi", "effect": "Effet", "when": "Quand",
            "card": "Appliquez-le ou ignorez-le dans la carte Efficiency (Control → Advice).",
            "digest": "Daikin Cycle ML - conseils du jour", "none": "Aucun conseil ouvert.",
            "score": "Cette semaine : {advice} conseils, {followed} suivis, {right} sur {scored} justes."},
-    "it": {"automation": "Automazione", "ask": "Daikin Cycle ML - applicare questo consiglio?", "apply": "Applica", "dismiss": "Ignora",
+    "it": {"admin": "Non eseguito: solo un amministratore di Home Assistant può applicarlo o ignorarlo.",
+           "automation": "Automazione", "ask": "Daikin Cycle ML - applicare questo consiglio?", "apply": "Applica", "dismiss": "Ignora",
            "why": "Perché", "effect": "Effetto", "when": "Quando",
            "card": "Applicalo o ignoralo nella scheda Efficiency (Control → Advice).",
            "digest": "Daikin Cycle ML - consigli di oggi", "none": "Nessun consiglio aperto.",
            "score": "Questa settimana: {advice} consigli, {followed} seguiti, {right} su {scored} giusti."},
-    "de": {"automation": "Automation", "ask": "Daikin Cycle ML - diese Empfehlung anwenden?", "apply": "Anwenden", "dismiss": "Ignorieren",
+    "de": {"admin": "Nicht ausgeführt: Nur ein Administrator von Home Assistant kann das anwenden oder ignorieren.",
+           "automation": "Automation", "ask": "Daikin Cycle ML - diese Empfehlung anwenden?", "apply": "Anwenden", "dismiss": "Ignorieren",
            "why": "Warum", "effect": "Wirkung", "when": "Wann",
            "card": "Wende sie in der Karte Efficiency an oder ignoriere sie (Control → Advice).",
            "digest": "Daikin Cycle ML - Empfehlungen von heute", "none": "Keine offene Empfehlung.",
@@ -151,13 +158,19 @@ def digest_due(last_day: str | None) -> str | None:
     return day if now.hour == DIGEST_HOUR and day != last_day else None
 
 
-@callback
-def on_action(tracker: Any, event: Event) -> None:
-    """A tap on Apply / Dismiss in the mobile app."""
+async def on_action(tracker: Any, event: Event) -> None:
+    """A tap on Apply / Dismiss in the mobile app: an administrator's, as in the card."""
     parsed = parse_action(event.data.get("action"))
     if parsed is None:
         return
     kind, advice_id = parsed
+    rec = next((r for r in tracker.state.get("advice", ()) if r["id"] == advice_id and r["status"] in ("open", "approved")), None)
+    if rec is not None and not await is_admin_or_system(tracker.hass, event.context):
+        _LOGGER.warning("advice %s: %s needs an administrator", advice_id, kind)
+        t = texts(tracker.coordinator)
+        await async_send(tracker.hass, tracker.coordinator, t["ask"], [*advice_lines(rec, t, tracker.hass), t["admin"]],
+                         tag="advice_admin")
+        return
     rec = tracker.approve_advice(advice_id) if kind == "apply" else tracker.dismiss_advice(advice_id)
     if rec is None:
         _LOGGER.debug("advice %s is no longer open (%s)", advice_id, kind)

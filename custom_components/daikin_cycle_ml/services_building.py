@@ -16,6 +16,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 
+from .access import admin_if_user
 from .config_flow import NEEDS_MANUAL_RELOAD
 from .const import (
     BUILD_PERIODS,
@@ -113,5 +114,5 @@ def async_register_building_services(hass: HomeAssistant) -> None:
         (SERVICE_SET_HOME_PROFILE, _handle_set_home_profile, SCHEMA_SET_HOME_PROFILE),
         (SERVICE_RECOMPUTE_BUILDING, _handle_recompute_building, SCHEMA_RECOMPUTE_BUILDING),
     ):
-        hass.services.async_register(DOMAIN, name, partial(handler, hass), schema=schema,
+        hass.services.async_register(DOMAIN, name, partial(admin_if_user, hass, handler), schema=schema,
                                      supports_response=SupportsResponse.OPTIONAL)

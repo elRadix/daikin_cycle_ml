@@ -24,6 +24,7 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 
+from .access import admin_if_user
 from .blueprint_support import async_register_blueprint_services
 from .card_setup import async_register_card_setup_services
 from .const import DB_FILENAME, DB_FILENAME_TEMPLATE, DOMAIN
@@ -802,7 +803,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         supports_response=SupportsResponse.ONLY)
     hass.services.async_register(
         DOMAIN, SERVICE_RESET_COUNTERS,
-        partial(_handle_reset_counters, hass), schema=SCHEMA_RESET,
+        partial(admin_if_user, hass, _handle_reset_counters), schema=SCHEMA_RESET,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_EXPORT_CYCLES,
@@ -810,11 +811,11 @@ async def async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_LABEL_CYCLE,
-        partial(_handle_label_cycle, hass), schema=SCHEMA_LABEL,
+        partial(admin_if_user, hass, _handle_label_cycle), schema=SCHEMA_LABEL,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_RECOMPUTE_BASELINE,
-        partial(_handle_recompute_baseline, hass), schema=SCHEMA_BASELINE,
+        partial(admin_if_user, hass, _handle_recompute_baseline), schema=SCHEMA_BASELINE,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_RUN_MAINTENANCE,
@@ -833,31 +834,31 @@ async def async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_IMPORT_DATASHEET,
-        partial(_handle_import_datasheet, hass),
+        partial(admin_if_user, hass, _handle_import_datasheet),
         schema=SCHEMA_IMPORT_DATASHEET,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_RECOMPUTE_KMEANS,
-        partial(_handle_recompute_kmeans, hass),
+        partial(admin_if_user, hass, _handle_recompute_kmeans),
         schema=SCHEMA_RECOMPUTE_KMEANS,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_SET_MODEL_PROFILE,
-        partial(_handle_set_model_profile, hass),
+        partial(admin_if_user, hass, _handle_set_model_profile),
         schema=SCHEMA_SET_MODEL_PROFILE,
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_SET_UNIT_CURVE,
-        partial(_handle_set_unit_curve, hass),
+        partial(admin_if_user, hass, _handle_set_unit_curve),
         schema=SCHEMA_SET_UNIT_CURVE,
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_REMOVE_USER_DATASHEET,
-        partial(_handle_remove_user_datasheet, hass),
+        partial(admin_if_user, hass, _handle_remove_user_datasheet),
         schema=SCHEMA_REMOVE_USER_DATASHEET,
         supports_response=SupportsResponse.ONLY,
     )

@@ -48,6 +48,7 @@ from homeassistant.helpers.storage import Store
 
 from . import advice_ask, backtest_runner
 from . import dhw_actuator as da
+from .access import require_admin_if_user, require_control_if_user
 from .const import CONF_HEATING_SYSTEM, CONF_ROOM_SETPOINT_ENTITY, DOMAIN, MODE_DHW, MODE_HEATING
 from .engine import advice as adv
 from .engine import backtest as _replay
@@ -1357,7 +1358,7 @@ def _dhw_authorized(hass: HomeAssistant, tracker: ControlTracker, data: Mapping[
 
 
 async def _handle_dhw_write(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    await _require_admin_if_user(hass, call)
+    await require_admin_if_user(hass, call)
     from .services import _resolve_optional_coordinator
     tracker = tracker_of(_resolve_optional_coordinator(hass, call.data["entry_id"]))
     if tracker is None:
@@ -1373,6 +1374,9 @@ async def _handle_dhw_write(hass: HomeAssistant, call: ServiceCall) -> dict[str,
 
 
 async def _handle_report(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    # DCM puts a reported entity back later and can run the automation of an advice.
+    await require_control_if_user(hass, call, [
+        str(e).removesuffix(ch.SCHEDULE_SUFFIX) for e in (call.data["automation"], call.data.get("entity")) if e])
     from .services import _resolve_optional_coordinator
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
     tracker = tracker_of(coord)
@@ -1382,6 +1386,7 @@ async def _handle_report(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
 
 
 async def _handle_set_active(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    await require_admin_if_user(hass, call)
     from .services import _resolve_optional_coordinator
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
     tracker = tracker_of(coord)
@@ -1391,22 +1396,8 @@ async def _handle_set_active(hass: HomeAssistant, call: ServiceCall) -> dict[str
                                           call.data["turn_off_conflicting"], call.data.get("confirmed_conflicts"))
 
 
-async def _require_admin_if_user(hass: HomeAssistant, call: ServiceCall) -> None:
-    """M7.5: Release all, Apply and Dismiss act on the heat pump or the
-    advice of every user; the card shows them to administrators only, and
-    so does the service. A call without a user (an automation, the
-    fail-safe, a script run by Home Assistant) passes; the mobile
-    notification's Apply / Dismiss goes through advice_ask, not here."""
-    user_id = call.context.user_id
-    if user_id is None:
-        return
-    user = await hass.auth.async_get_user(user_id)
-    if user is None or not user.is_active or not user.is_admin:
-        raise Unauthorized(context=call.context)
-
-
 async def _handle_release(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    await _require_admin_if_user(hass, call)
+    await require_admin_if_user(hass, call)
     from .services import _resolve_optional_coordinator
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
     tracker = tracker_of(coord)
@@ -1421,7 +1412,7 @@ async def _handle_release(hass: HomeAssistant, call: ServiceCall) -> dict[str, A
 
 
 async def _handle_dismiss(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    await _require_admin_if_user(hass, call)
+    await require_admin_if_user(hass, call)
     from .services import _resolve_optional_coordinator
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
     tracker = tracker_of(coord)
@@ -1436,7 +1427,7 @@ async def _handle_dismiss(hass: HomeAssistant, call: ServiceCall) -> dict[str, A
 
 
 async def _handle_approve(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    await _require_admin_if_user(hass, call)
+    await require_admin_if_user(hass, call)
     from .services import _resolve_optional_coordinator
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
     tracker = tracker_of(coord)

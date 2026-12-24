@@ -15,9 +15,15 @@ All notable changes to this project are documented here. The format is based on
 - **Hot-water week: an extra run fits in Daikin's schedule.** Daikin takes only a few switching times a day, often four. A second run on a day that also starts with "off" made five, and Daikin refused it. DCM now leaves out an "off" that changes nothing. When a day is really full, the card says so and nothing is sent. When Daikin refuses a change, Planner 2.57.2 says that your schedule is as it was, instead of "not yet" (#1626).
 - **A schedule changed in the Onecta app shows in the Planner within about a minute.** Before, the hot-water week and the plan could keep the old runs, and a proposal for a run that was there already, for up to 6 hours. DCM looks at the copy that the Onecta integration holds, which uses no requests at Daikin (#1630).
 - **Hot water no longer shows as active when a heating run ends.** The indoor unit says "DHW" as soon as the room thermostat turns off, while the pump runs on for a minute or two. With the 3-way valve on the space circuit DCM now ignores that label for the first 3 minutes, also when water still flows. A real tank run, with the valve on the tank, shows at once as before (#1628).
+- **Actions for an administrator need an administrator everywhere.** *Apply* and *Dismiss* in a phone notification now check who tapped, as the card did already; someone else gets a message that says why nothing happened. The services that change the setup or the learned data also ask for an administrator when a person calls them: the home and model profile, the unit's curve, datasheets, resetting counters or the savings baseline, retraining, cycle labels, rebuilding reports, and turning a blueprint on or off. A person can report an action only for entities they may control. Automations, blueprints and reading reports work as before (#1634).
+
+### Security
+
+- The GitHub workflows use every action at a fixed commit, and the project notes no longer hold private machine addresses (#1634).
 
 ### Tests
 
+- `tests/test_1634_access.py`: notification taps, services and reports by an administrator, another person, a removed user and Home Assistant itself (#1634).
 - `tests/test_1632_heat_uptake.py`: replay of a day of heating with fan coils, the cases that must not count, a source that is lost or goes silent, and the Performance card in all languages (#1632).
 - `tests/test_1630_follow_onecta.py`: a run added outside DCM shows at the next look, and an unchanged or unavailable schedule changes nothing (#1630).
 - `tests/test_1626_week_daily_limit.py`: replay of a schedule with three actions a day that gets a second run, for every weekday, with and without Daikin's own number (#1626).
