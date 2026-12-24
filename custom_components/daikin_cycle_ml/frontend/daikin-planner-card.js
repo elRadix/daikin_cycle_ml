@@ -153,7 +153,7 @@
   const CARD_VERSION = "2.55.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "target", "asks"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "asks"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 

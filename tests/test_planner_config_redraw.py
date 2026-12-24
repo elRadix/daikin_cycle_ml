@@ -11,7 +11,7 @@ _BROWSER = r"""
 const assert = require("node:assert/strict"); const fs = require("node:fs");
 const path = require("node:path"); const { chromium } = require("playwright");
 const FRONT = process.argv[1];
-const parts = ["model","i18n","render","water","styles","today","views","settings","control","tour","plan","besttime","target","asks"];
+const parts = ["model","i18n","render","water","styles","today","views","settings","control","tour","plan","besttime","advice","target","asks"];
 (async () => {
   const b = await chromium.launch();
   try {

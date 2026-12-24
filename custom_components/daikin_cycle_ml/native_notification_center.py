@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from .blueprint_support import _quiet_now
 from . import native_action_log as action_log
+from . import native_advice_notice
 from . import native_pause
 from .engine import native_action_facts as action_facts
 from .engine.alert_texts import resolve_language
@@ -146,6 +147,9 @@ class Entry:
     by: str | None = None
     seconds: float | None = None
     facts: dict[str, Any] = field(default_factory=dict)      # measurements of this function
+    proposal: str | None = None         # what an advice, a question or a plan would change (#1617)
+    prior_proposal: str | None = None
+    prior_at: float | None = None
     channels: dict[str, str] = field(default_factory=dict)
     audit: str = field(default_factory=lambda: uuid4().hex)
 
@@ -155,7 +159,8 @@ class Entry:
             "reason": self.reason, "command": self.command, "source": self.source,
             "stage": self.stage, "start": self.start, "end": self.end, "prior_start": self.prior_start,
             "deadline": self.deadline, "action": self.action, "via": self.via, "by": self.by,
-            "seconds": self.seconds, "facts": self.facts or None, "channels": dict(self.channels),
+            "seconds": self.seconds, "facts": self.facts or None, "proposal": self.proposal,
+            "prior_proposal": self.prior_proposal, "prior_at": self.prior_at, "channels": dict(self.channels),
         }.items() if value is not None}
 
 
@@ -282,6 +287,7 @@ class NotificationCenter:
             emoji=opts.get("notify_emoji_enabled", True) is not False,
             command_sent=False if notice.command == "not_sent" else None,
             action=notice.action, via=notice.via, by=notice.by, seconds=notice.seconds, facts=notice.facts,
+            proposal=notice.proposal, prior_proposal=notice.prior_proposal, prior_at=notice.prior_at,
         )
 
     async def send(self, notice: Entry, key: str, replace_card: bool) -> None:
@@ -422,6 +428,7 @@ class NotificationCenter:
                                     before=trim.get("baseline"), after=trim.get("requested"))
 
     def observe(self, status: dict[str, Any], day: dict[str, Any], now: float) -> None:
+        coordinator = getattr(self.runtime.tracker, "coordinator", None)
         intents = {intent.ticket: intent for intent in self.runtime.live.notification_intents()}
         outcomes = {intent.ticket: intent for intent in self.runtime.live.notification_outcomes()}
         for key in tuple(self.pending):
@@ -451,6 +458,7 @@ class NotificationCenter:
                     current=_reading(change.after if intent.returning else change.before),
                     proposed=_reading(change.before if intent.returning else change.after),
                     unit=unit if isinstance(unit, str) else None,
+                    **native_advice_notice.question(intent, self.auto, coordinator),
                 )
                 self.pending[key] = notice
                 self.emit(notice, key)
@@ -466,7 +474,8 @@ class NotificationCenter:
                 if trim_mode == "ask" and trim_state == "ready" and trim.get("ticket"):
                     self.emit(Entry("ask", "proposed", now, feature="damped_lwt_comfort_trim",
                                     command="not_sent", proposed=_reading(trim.get("requested")),
-                                    current=_reading(trim.get("baseline")), unit=trim.get("unit")))
+                                    current=_reading(trim.get("baseline")), unit=trim.get("unit"), facts=self._trim_facts(trim),
+                                    proposal=native_advice_notice.trim_question(trim)))
                 elif trim_state == "verified":
                     self.emit(Entry(trim_mode, "confirmed", now, feature="damped_lwt_comfort_trim", command="confirmed",
                                     facts=self._trim_facts(trim)))
@@ -538,8 +547,13 @@ class NotificationCenter:
         modes = status.get("requested_modes") or {}
         for feature, choice in choices.items():
             if choice in _ADVICE and modes.get(feature) == "advise" and self.advice.get(feature) != choice:
-                self.emit(Entry("advise", "updated" if feature in self.advice else "new", now,
-                                feature=feature, reason=choice, command="not_sent"))
+                what = native_advice_notice.details(feature, choice, status["native_advice"], self.auto, coordinator)
+                state, prior = native_advice_notice.history(self.log, feature, what)
+                notice = Entry("advise", state, now, feature=feature, reason=choice, command="not_sent", **what, **prior)
+                if state == "repeated" and now - prior["prior_at"] < native_advice_notice.REPEAT_S:
+                    self.record(notice)         # for example after a hot-water run: the log says so, the phone stays quiet
+                else:
+                    self.emit(notice)
         self.advice = dict(choices)
         generated = _ts(day.get("ts"))
         if generated is None or not 0 <= now - generated <= 1800:
@@ -559,7 +573,7 @@ class NotificationCenter:
                 continue
             self.emit(Entry("plan", "rescheduled" if previous_slot else "proposed", now, feature=FEATURES[kind],
                             start=start, end=end, prior_start=previous_slot[0] if previous_slot else None, source="proposal",
-                            command="not_sent"))
+                            command="not_sent", **native_advice_notice.planned(kind, FEATURES[kind], self.auto, coordinator)))
         for kind, (start, end) in self.plan.items():
             if kind in slots:
                 self.missing.pop(kind, None)
@@ -571,7 +585,7 @@ class NotificationCenter:
             self.missing.pop(kind, None)
             if end > now:
                 self.emit(Entry("plan", "cancelled", now, feature=FEATURES[kind], start=start, end=end,
-                                source="proposal", command="not_sent"))
+                                source="proposal", command="not_sent", proposal=f"plan_{kind}"))
         self.plan = slots
 
     def observe_schedule(self, day: dict[str, Any], now: float) -> None:

@@ -18,7 +18,8 @@ SETTING = ("setting_changed", "setting_restored")
 
 # key: (unit, decimals). "min" is written as hours and minutes, "" is text.
 FACTS = {
-    "room_c": ("°C", 1), "room_target_c": ("°C", 1), "outdoor_c": ("°C", 1), "flow_target_c": ("°C", 1),
+    "room_c": ("°C", 1), "room_target_c": ("°C", 1), "comfort_low_c": ("°C", 1), "comfort_high_c": ("°C", 1),
+    "outdoor_c": ("°C", 1), "flow_target_c": ("°C", 1), "flow_new_c": ("°C", 1),
     "off_min": ("min", 0), "ran_min": ("min", 0), "held_min": ("min", 0),
     "tank_c": ("°C", 1), "tank_target_c": ("°C", 0), "usual": ("", 0), "moved": ("", 0),
     "before_k": ("K", 1), "after_k": ("K", 1), "before_c": ("°C", 1), "after_c": ("°C", 1),
@@ -26,27 +27,27 @@ FACTS = {
     "spare_kwh": ("kWh", 1), "battery_pct": ("%", 0), "window": ("", 0),
 }
 _WORDS = {
-    "en": "Room|Wanted room temperature|Outdoors|Flow temperature target|Heating was off for|Heating had run for|"
+    "en": "Room|Wanted room temperature|Comfortable from|Comfortable up to|Outdoors|Flow temperature target|Proposed flow temperature|Heating was off for|Heating had run for|"
           "Change lasted|Hot water in the tank|Hot-water target|Your own time|New time|Offset before|Offset now|"
           "Value before|Value now|Expected COP|Expected electricity use|Of which own solar power|Electricity saved|"
           "Spare solar power expected|Home battery|Planned for",
-    "pl": "Pokój|Zadana temperatura pokojowa|Na zewnątrz|Zadana temperatura zasilania|Ogrzewanie było wyłączone przez|Ogrzewanie działało przez|"
+    "pl": "Pokój|Zadana temperatura pokojowa|Komfort od|Komfort do|Na zewnątrz|Zadana temperatura zasilania|Proponowana temperatura zasilania|Ogrzewanie było wyłączone przez|Ogrzewanie działało przez|"
           "Czas trwania zmiany|Ciepła woda w zasobniku|Zadana temperatura CWU|Twoja pora|Nowa pora|Poprzednie przesunięcie|Obecne przesunięcie|"
           "Poprzednia wartość|Obecna wartość|Oczekiwany COP|Oczekiwane zużycie prądu|W tym własna energia słoneczna|Zaoszczędzony prąd|"
           "Oczekiwana nadwyżka słoneczna|Bateria domowa|Zaplanowano na",
-    "nl": "Kamer|Gewenste kamertemperatuur|Buiten|Doel aanvoertemperatuur|Verwarming stond uit|Verwarming draaide al|"
+    "nl": "Kamer|Gewenste kamertemperatuur|Comfortabel vanaf|Comfortabel tot|Buiten|Doel aanvoertemperatuur|Voorgestelde aanvoertemperatuur|Verwarming stond uit|Verwarming draaide al|"
           "Wijziging duurde|Water in de boiler|Doel warm water|Je eigen tijd|Nieuwe tijd|Correctie ervoor|Correctie nu|"
           "Waarde ervoor|Waarde nu|Verwachte COP|Verwacht stroomverbruik|Waarvan eigen zonnestroom|Bespaarde stroom|"
           "Verwacht zonne-overschot|Thuisbatterij|Gepland voor",
-    "fr": "Pièce|Température ambiante souhaitée|Extérieur|Consigne de départ|Chauffage arrêté pendant|Chauffage en marche depuis|"
+    "fr": "Pièce|Température ambiante souhaitée|Confort à partir de|Confort jusqu’à|Extérieur|Consigne de départ|Température de départ proposée|Chauffage arrêté pendant|Chauffage en marche depuis|"
           "Durée du changement|Eau dans le ballon|Consigne d’eau chaude|Votre horaire|Nouvel horaire|Correction avant|Correction actuelle|"
           "Valeur avant|Valeur actuelle|COP attendu|Consommation électrique attendue|Dont solaire propre|Électricité économisée|"
           "Surplus solaire attendu|Batterie domestique|Prévu pour",
-    "it": "Stanza|Temperatura ambiente desiderata|Esterno|Obiettivo di mandata|Riscaldamento spento per|Riscaldamento attivo da|"
+    "it": "Stanza|Temperatura ambiente desiderata|Comfort da|Comfort fino a|Esterno|Obiettivo di mandata|Temperatura di mandata proposta|Riscaldamento spento per|Riscaldamento attivo da|"
           "Durata della modifica|Acqua nel serbatoio|Obiettivo acqua calda|Il tuo orario|Nuovo orario|Correzione prima|Correzione ora|"
           "Valore prima|Valore ora|COP previsto|Consumo elettrico previsto|Di cui solare proprio|Elettricità risparmiata|"
           "Surplus solare previsto|Batteria domestica|Previsto per",
-    "de": "Raum|Gewünschte Raumtemperatur|Außen|Vorlauf-Sollwert|Heizung war aus|Heizung lief seit|"
+    "de": "Raum|Gewünschte Raumtemperatur|Komfort ab|Komfort bis|Außen|Vorlauf-Sollwert|Vorgeschlagene Vorlauftemperatur|Heizung war aus|Heizung lief seit|"
           "Dauer der Änderung|Wasser im Speicher|Warmwasser-Sollwert|Deine eigene Zeit|Neue Zeit|Korrektur vorher|Korrektur jetzt|"
           "Wert vorher|Wert jetzt|Erwartete COP|Erwarteter Stromverbrauch|Davon eigener Solarstrom|Gesparter Strom|"
           "Erwarteter Solarüberschuss|Hausbatterie|Geplant für",
@@ -60,7 +61,7 @@ def _num(value: Any) -> float | None:
 
 def collect(feature: str, action: str, auto: Mapping[str, Any], *, before: Any = None, after: Any = None,
             tank_c: Any = None, move: Mapping[str, Any] | None = None, window: str | None = None,
-            held_min: float | None = None) -> dict[str, float | str]:
+            held_min: float | None = None, trim: Mapping[str, Any] | None = None) -> dict[str, float | str]:
     """What was measured or expected when the command was sent. Unknown values are left out."""
     found: dict[str, Any] = {}
     returning = action in ("heating_on", "schedule_restored", "curve_restored", "setting_restored", "switched_off")
@@ -70,6 +71,11 @@ def collect(feature: str, action: str, auto: Mapping[str, Any], *, before: Any =
         found["ran_min"] = auto.get("run_min") if auto.get("heating") is True else None
     if feature == TRIM:
         found["flow_target_c"] = auto.get("lw_setpoint_c")
+        if trim:                                                             # #1617: what the advice compares
+            water, target, band = _num(auto.get("lw_setpoint_c")), trim["target_c"], trim["band_k"]
+            found.update(room_target_c=target, comfort_low_c=target - band, comfort_high_c=target + band)
+            if water is not None and trim["min_lwt_c"] <= water + trim["step_k"] <= trim["max_lwt_c"]:
+                found["flow_new_c"] = water + trim["step_k"]
     if returning and held_min is not None:
         found["off_min" if action == "heating_on" else "held_min"] = held_min
     if feature == HOT:
