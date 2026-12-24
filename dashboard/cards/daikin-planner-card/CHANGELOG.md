@@ -1,5 +1,16 @@
 # Changelog · Planner card (native)
 
+## [2.57.0] - Unreleased
+
+### Added
+
+- Hot water tab: a week planner with the runs of every weekday. It proposes an
+  extra run only when the same weekday ran short again and again, and proposes
+  to remove a run that was not needed. Every day is a timeline with the runs,
+  the usual use of hot water and the proposal. Tap a day to add, move or
+  remove a run, on more days at once if wanted. The card says when Daikin
+  shows the change (#1619).
+
 ## [2.56.0] - Unreleased
 
 ### Added

@@ -247,6 +247,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Hot water: a week planner in the Planner card. DCM looks at the last weeks per
+  weekday: did the tank run cold while water was still used, or was there
+  enough left to skip a run? Only a recurring pattern gives a proposal, and a
+  shortage from a time with a cooler tank is checked again first. The user taps
+  a day on the timeline to add, move or remove a run, also for more days at
+  once; DCM changes only those days in the Onecta schedule and reports it as
+  done when Daikin itself shows it (#1619).
 - [Hot Water Learning v2](docs/LEARNED_HOT_WATER.md#hot-water-learning-v2) compares adaptive routines with the weekly pattern. Planner shows the next expected draw, estimated showers above reserve, prediction quality and metered electricity changes separately from estimated savings (#1453).
 
 - [Seven-day hot water](docs/LEARNED_HOT_WATER.md#seven-day-control) in Planner shows reheat targets, first expected draws and Daikin fallback periods. Authorized native Learned control recalculates the week and checks each adjustment and return separately. Existing modes and device permissions stay unchanged (#651).

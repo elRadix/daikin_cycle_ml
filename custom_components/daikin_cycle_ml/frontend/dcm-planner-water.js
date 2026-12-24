@@ -842,8 +842,9 @@
     const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>` + (P.target ? P.target.render(m, disclosure) : "");
-    if (!m.waterComfort && w) return overview + w.bestTime(m.narrow) + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
-    return overview + (w ? w.bestTime(m.narrow) : "") + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
+    const plan7 = P.week ? P.week.render({ ...m, waterWeek: w?.hm }) : "";              /* #1619 */
+    if (!m.waterComfort && w) return overview + w.bestTime(m.narrow) + plan7 + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
+    return overview + (w ? w.bestTime(m.narrow) : "") + plan7 + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }
