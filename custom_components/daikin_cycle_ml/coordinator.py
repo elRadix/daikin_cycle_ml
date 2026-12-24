@@ -4432,6 +4432,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "unmapped_required": list(res.unmapped),
             "missing_required": list(res.missing_required),
             "rejected": dict(res.rejected),
+            "no_tank": res.no_tank,
             "mapping": dict(mapping),
             # the bridge computes its own COP: shown next to heat / electrical
             "cop_bridge": own,
@@ -4784,6 +4785,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # follow (#596 PR 2): the comfort trim blueprint steps towards it
         return {**_lwt_trim.view(st), "enabled": True, "mode": mode, "shadow": mode != "follow"}
 
+    def _surely_no_tank(self) -> bool:
+        """#1513: set by the user or reported by the P1/P2 bridge. A tank that is
+        not readable now is not "no tank"."""
+        if (getattr(self, "options", None) or {}).get(CONF_DHW_PRESENT) == DHW_PRESENT_NEVER:
+            return True
+        return bool((getattr(self, "_source_resolution", None) or {}).get("no_tank"))
+
     def _tick_building(self, view: Mapping[str, Any], dt_s: float, *, forecast_now: float | None = None) -> None:
         """#495: room, signed space heat and sun for the building's day row,
         from what the integration already reads: the configured room sensor
@@ -4808,7 +4816,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         local_hour = datetime.datetime.fromtimestamp(sample_ts, self._report_zone()).hour
         _building_day.tick(acc, view, dt_s=dt_s, indoor=indoor, indoor_src=src,
                            sun_elevation=elev, boiler=boiler,
-                           boiler_in_loop=getattr(snap, "is_hybrid", False) is True, outdoor=outdoor,
+                           boiler_in_loop=getattr(snap, "is_hybrid", False) is True,
+                           no_tank=self._surely_no_tank(), outdoor=outdoor,
                            hour=local_hour)
         if forecast_now is not None:
             day = _forecast_day(hass, forecast_now)
