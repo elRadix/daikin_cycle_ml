@@ -117,7 +117,7 @@ async def test_callbacks_correlate_once_and_keep_command_unsent(hass, monkeypatc
     assert "Daikin Cycle ML" in result
     rt.live.notification_answer.assert_called_once_with(FUNCTION, "intent", True)
     assert center.view()[0]["status"] == decision
-    assert center.view()[0]["command"] == "not_sent"
+    assert center.view()[0].get("command") == (None if decision == "approved" else "not_sent")
     assert rt.schedule.call_count == (1 if decision in {"approved", "declined"} else 0)
     await center.answer(ChannelAction("intent", True, USER, "telegram"))
     assert center.view()[0]["status"] == "already_handled"
@@ -250,7 +250,7 @@ def test_runtime_supersedes_proposals_and_reports_dispatch_refusal(hass, monkeyp
     )]
     hass.states.async_set("number.tank", "52", {"unit_of_measurement": "°C"})
     center.observe({}, {}, NOW)
-    assert [r["status"] for r in center.view()] == ["pending", "not_executed", "expired", "return_pending"]
+    assert [r["status"] for r in center.view()] == ["pending", "not_executed", "expired", "approved"]
     assert center.pending["return"].current == 52 and center.pending["return"].proposed == 50
     assert center.pending["return"].unit == "°C"
     assert center.pending["return"].stage == "return"

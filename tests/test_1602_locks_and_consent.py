@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from custom_components.daikin_cycle_ml import native_action_log as action_log
-from custom_components.daikin_cycle_ml import native_enrollment, native_fleet, native_runtime
+from custom_components.daikin_cycle_ml import native_enrollment, native_fleet, native_notification_center as nc, native_runtime
 from custom_components.daikin_cycle_ml.engine import control_tracker as ct
 from custom_components.daikin_cycle_ml.native_actions import Change
 from custom_components.daikin_cycle_ml.native_journal import CONSENT_S
@@ -179,3 +179,35 @@ def test_an_authorization_waits_half_an_hour_and_then_lapses(monkeypatch):
     clock[0] += 1
     with pytest.raises(Blocked, match="stale_proposal"):
         native_enrollment.grant(runtime, msg, "admin")
+
+
+async def test_every_request_and_its_answer_are_in_the_logbook(hass, monkeypatch):
+    """#1604: also with messages off, and also when the answer is given in Planner. One request is one line."""
+    center, runtime = _runtime(hass, monkeypatch, native_notifications_enabled=False)
+    live = runtime.live = Live()
+    live.configure_notification_ask(True)
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_live.time", NS(time=lambda: NOW))
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_ask_intent.time", NS(time=lambda: NOW, monotonic=lambda: 0.0))
+    for number, (action, result, said) in enumerate([
+            ("function_approve", "sending", "approved"), ("function_decline", "declined", "declined"),
+            (None, "comfort_limit", "superseded")]):
+        live.offer(ROOM, str(number), CHANGE, False)
+        live.notice_asks.offer(ROOM, str(number), "route", CHANGE, False, NOW)
+        center.observe(MODES, {}, NOW)
+        assert (len(center.view()), center.view()[-1 if not number else 0]["mode"]) == (number + 1, "ask")
+        assert center.log[-1]["status"] == "pending"
+        if action:
+            live.answer({"action": action, "feature": ROOM, "ticket": live.offers[ROOM].ticket})
+        live.finish({ROOM: result})
+        if said == "declined":
+            live.finish({})
+        center.observe(MODES, {}, NOW + 1)
+        assert (len(center.log), center.log[-1]["status"]) == (number + 1, said)
+    center.entry.async_create_background_task.assert_not_called()
+    # A message that was still being delivered does not undo the answer.
+    line = center.log[-1]
+    center.record(nc.Entry("ask", "pending", NOW, feature=ROOM, audit=line["_audit"]))
+    assert center.log[-1] == line
+    center.answered("damped_lwt_comfort_trim", declined=False, returning=True)
+    center.answered("damped_lwt_comfort_trim", declined=True, returning=False)
+    assert [(row["status"], row.get("stage")) for row in center.log[-2:]] == [("approved", "return"), ("declined", None)]

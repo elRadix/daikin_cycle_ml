@@ -368,8 +368,7 @@ class NativeRuntime:
         from .native_p1p2_receipts import synchronize
 
         await synchronize(self)
-        settings = self.notifications.settings
-        self.live.configure_notification_ask(settings.enabled and "ask" in settings.modes)
+        self.live.configure_notification_ask(True)   # the logbook has every request; the settings decide what is delivered
         if self.live.field.pins:
             from .native_device import refresh
             await refresh(self)

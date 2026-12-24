@@ -1,12 +1,23 @@
 # Changelog · Planner card (native)
 
-## [2.50.1] - Unreleased
+## [2.51.0] - Unreleased
 
 ### Added
 
 - Control tab: Room control says why the heating stays on while the room is warm,
   and from which temperature it does stop. More info shows how long the room takes
   to cool and to warm up (#1606).
+
+## [2.50.0] - Unreleased
+
+### Added
+
+- Today tab: requests that wait for your answer are at the top, with the change,
+  a timer that counts down and the buttons Approve and Decline. A request is
+  valid for 30 minutes and leaves the list after your answer. Only an
+  administrator can answer (#1604).
+- Logbook tab: every request is one line that ends as approved, declined,
+  expired or replaced, also with messages off (#1604).
 
 ## [2.49.1] - Unreleased
 
