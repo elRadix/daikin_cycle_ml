@@ -122,10 +122,16 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             decisions[HOT] = "restore_with_original_owner"
             out["priority"] = HOT
             return out
-        if joint_reason != "joint_model_unverified" or hot["peak_limit_kw"]:
+        # #1610: a low tank has no draw profile to wait for. That is the reason, not missing data.
+        short = joint_reason == "draw_profile_unverified" and water.get("status") == "low"
+        if joint_reason != "joint_model_unverified" and not short or hot["peak_limit_kw"]:
             decisions[HOT] = "tank_or_schedule_guard"
         elif water.get("status") == "low" and (water.get("next") or {}).get("reason") == "after_use":
             decisions[HOT] = "wait_for_use"
+        elif water.get("status") == "low" and move and signal.get("want") == "move" and (
+                signal.get("plan") or {}).get("quiet") is True:
+            decisions[HOT] = "review_schedule_move"      # #1612
+            candidates.append(HOT)
         elif water.get("status") == "low":
             decisions[HOT] = "preserve_reserve"
             out["priority"] = HOT

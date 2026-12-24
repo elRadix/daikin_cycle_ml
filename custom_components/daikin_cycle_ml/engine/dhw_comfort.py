@@ -14,6 +14,8 @@ FRESH_S = 300.0
 SCHEDULE_FRESH_S = 6 * 3600.0
 MIN_PATTERN_DAYS = 3
 ROUTINE_PROBABILITY = 0.5
+QUIET_KWH = 0.5             # washing hands
+QUIET_PROBABILITY = 0.25   # a run may wait with a low tank only if even an occasional draw is not expected
 MIN_USE_C = 40.0
 HOUR_S = 3600.0
 MAX_LOOK_S = 24 * HOUR_S
@@ -98,7 +100,8 @@ def _schedule(now: float, tz: dt.tzinfo, schedule: Mapping[str, Any]) -> float |
     return min(found, default=None)
 
 
-def _routine(model: Mapping[str, Any], similar: Mapping[str, Any] | None) -> dict[int, float] | None:
+def _routine(model: Mapping[str, Any], similar: Mapping[str, Any] | None,
+             at_least: float = ROUTINE_PROBABILITY) -> dict[int, float] | None:
     """Recurring draws of this weekday: half-hour slot and full event energy.
 
     #1548: with one or two observed days, add the routine of similar days and
@@ -119,12 +122,13 @@ def _routine(model: Mapping[str, Any], similar: Mapping[str, Any] | None) -> dic
                 return None
             # Use full event energy for recurring draws, not probability-
             # weighted showers. Rare draws are covered by the separate margin.
-            if probability >= ROUTINE_PROBABILITY:
+            if probability >= at_least:
                 out[int(slot)] = max(amount, out.get(int(slot), 0.0))
     return out
 
 
-def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any]) -> tuple[list[tuple[float, float]], int] | None:
+def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any],
+           at_least: float = ROUTINE_PROBABILITY) -> tuple[list[tuple[float, float]], int] | None:
     out = []
     quiet_days = 0
     for day in _date_range(now, end, tz):
@@ -136,7 +140,7 @@ def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any]) ->
         if quiet and not model:
             quiet_days += 1
             continue
-        routine = _routine(model, (learned.get("similar") or {}).get("weekend" if day.weekday() >= 5 else "workday"))
+        routine = _routine(model, (learned.get("similar") or {}).get("weekend" if day.weekday() >= 5 else "workday"), at_least)
         if not learned.get("ready") or routine is None:
             return None
         for slot, amount in routine.items():
@@ -145,6 +149,12 @@ def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any]) ->
             if ts is not None and ts + profile.SLOT_S > now and ts < end:
                 out.append((max(now, ts), amount))
     return sorted(out), quiet_days
+
+
+def quiet(start: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any]) -> bool:
+    """#1612: the learned pattern is known here and expects no hot-water use worth naming."""
+    found = _draws(start, end, tz, learned, QUIET_PROBABILITY)
+    return found is not None and sum(kwh for _, kwh in found[0]) <= QUIET_KWH
 
 
 def _price_at(rows: Sequence[Mapping[str, Any]], start: float, end: float) -> float | None:

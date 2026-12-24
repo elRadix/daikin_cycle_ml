@@ -53,7 +53,7 @@ class ChannelNotice:
     path: str
     expires: float | None = None
     eligible: bool = False
-    labels: tuple[str, str, str] = ("Approve", "Decline", "Details")
+    labels: tuple[str, ...] = ("Approve", "Decline", "Details")     # one button: its label and Details
     expired: str = "Request expired. No command was sent."
     handled: str = "Already handled. No new command was sent."
     superseded: str = "Request superseded. No command was sent."
@@ -211,12 +211,13 @@ class NotificationChannels:
         self._prune(receipt.made_at)
         return one, two
 
-    async def async_send(self, binding: Binding, notice: ChannelNotice) -> bool:
-        """Deliver or replace a correlated notice; False means unavailable/failed, not read."""
+    async def async_send(self, binding: Binding, notice: ChannelNotice, *, edit: bool = False) -> bool:
+        """Deliver a notice. The buttons of an earlier one with the same key stop working.
+        False means unavailable/failed, not read."""
         async with self._send_lock:
-            return await self._send(binding, notice)
+            return await self._send(binding, notice, edit)
 
-    async def _send(self, binding: Binding, notice: ChannelNotice) -> bool:
+    async def _send(self, binding: Binding, notice: ChannelNotice, edit: bool) -> bool:
         if self._closed or not await _admin(self.hass, binding.user_id, external=isinstance(binding, TelegramBinding)) or self._closed:
             return False
         key = binding, notice.key
@@ -232,13 +233,14 @@ class NotificationChannels:
         try:
             if isinstance(binding, MobileBinding):
                 return await self._send_mobile(binding, receipt, actionable)
-            return await self._send_telegram(binding, receipt, prior, actionable)
+            # Telegram does not alert for an edited message: only an answered request replaces its own message.
+            return await self._send_telegram(binding, receipt, prior if edit else None, actionable)
         except (HomeAssistantError, OSError, TimeoutError):
             receipt.closed = True
             return False
 
     async def async_replace(self, binding: Binding, notice: ChannelNotice) -> bool:
-        return await self.async_send(binding, notice)
+        return await self.async_send(binding, notice, edit=True)
 
     async def _send_mobile(self, binding: MobileBinding, receipt: _Receipt, actionable: bool) -> bool:
         service = _mobile_service(self.hass, binding)
@@ -246,15 +248,12 @@ class NotificationChannels:
             return False
         n = receipt.notice
         uri = _local_path(n.path)
-        actions: list[dict[str, Any]] = [{"action": "URI", "title": n.labels[2], "uri": uri}]
+        actions: list[dict[str, Any]] = [{"action": "URI", "title": n.labels[-1], "uri": uri}]
         if actionable:
             if self._mobile_unsub is None:
                 self._mobile_unsub = self.hass.bus.async_listen(_MOBILE_EVENT, self._mobile_callback)
-            approve, decline = self._register_tokens(receipt)
-            actions[:0] = [
-                {"action": approve, "title": n.labels[0], "authenticationRequired": True},
-                {"action": decline, "title": n.labels[1], "authenticationRequired": True},
-            ]
+            actions[:0] = [{"action": token, "title": title, "authenticationRequired": True}
+                           for title, token in zip(n.labels[:-1], self._register_tokens(receipt), strict=False)]
         await self.hass.services.async_call("notify", service, {
             "title": n.title, "message": n.message,
             "data": {"tag": "dcm:" + receipt.tag, "actions": actions, "url": uri, "clickAction": uri},
@@ -286,11 +285,11 @@ class NotificationChannels:
         bot_id = _telegram_bot(self.hass, binding, entry)
         receipt.bot_id = bot_id
         if (uri := _telegram_link(self.hass, n.path)) is not None:
-            buttons.append([[n.labels[2], uri]])
+            buttons.append([[n.labels[-1], uri]])
         if actionable and bot_id is not None:
             self._subscribe_telegram(bot_id)
-            approve, decline = self._register_tokens(receipt)
-            buttons.insert(0, [[n.labels[0], approve], [n.labels[1], decline]])
+            buttons.insert(0, [[title, token] for title, token in
+                               zip(n.labels[:-1], self._register_tokens(receipt), strict=False)])
         data: dict[str, Any] = {
             "config_entry_id": binding.bot_entry_id, "chat_id": binding.chat_id,
             "message": f"{n.title}\n{n.message}", "parse_mode": "plain_text",

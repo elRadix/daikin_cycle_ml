@@ -690,8 +690,10 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                     return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
             elif boost and min(boost["start_ts"], boost["reheat_ts"]) - now > MOVE_AHEAD_S:
                 boost = None        # the forecast still changes: decide shortly before the run
-            elif boost and boost["start_ts"] < boost["reheat_ts"] and peak and finite(sample) and 0 <= now - sample <= 120:
-                c = replace(c, reserve_clear=True)      # heating earlier cannot leave the tank short
+            elif boost and peak and finite(sample) and 0 <= now - sample <= 120 and (
+                    boost["start_ts"] < boost["reheat_ts"]          # heating earlier cannot leave the tank short
+                    or water.get("status") == "low" and sched["move_plan"].get("quiet") is True):    # #1612: nobody needs it
+                c = replace(c, reserve_clear=True)
             day = None
             if boost:
                 local = dt_util.as_local(dt_util.utc_from_timestamp(float(boost["reheat_ts"])))

@@ -140,6 +140,8 @@ def test_tank_priority():
     assert review(joint_reason="disinfection_not_cleared") == "tank_or_schedule_guard"
     assert review(auto={"dhw_move": {"want": "restore"}}) == "restore_with_original_owner"
     assert review(water={"status": "low"}) == "preserve_reserve"
+    assert review(water={"status": "low"}, joint_reason="draw_profile_unverified") == "preserve_reserve"      # #1610
+    assert review(joint_reason="draw_profile_unverified") == "tank_or_schedule_guard"
     assert review(auto={"dhw_move": {"want": "move"}}) == "review_schedule_move"
     assert review(extra, auto={"dhw_boost": {"want": True, "target_c": 53}}) == "review_boost"
     assert review(extra, auto={"dhw_boost": {"want": True, "target_c": 56}}) == "keep_schedule"

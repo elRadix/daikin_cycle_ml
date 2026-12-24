@@ -23,7 +23,7 @@ from .native_journal import CONSENT_S, encode
 from .native_profiles import GUARD, HOT, MILD, PRICE, ROOM, SUN
 from .native_coordination import coupled
 from .native_provider import Blocked, require
-from . import emhass_loop, native_schedule, native_tank_curve
+from . import native_pause, emhass_loop, native_schedule, native_tank_curve
 from .native_self_check import confirms, proof as self_proof
 from .native_unit import Follow
 from .native_routes import Route, bind, frame_for, observe, route_budget, window
@@ -345,6 +345,7 @@ class Adapter:
                         drained=True, permitted=proof.permitted is True and ready and not protected, reserve=reserve,
                         generation=int(observed*1000000), approved=key, approved_at=approved, approved_intent=intent,
                         return_due=proof.release or cancelled, rollback=proof.rollback,
+                        paused=native_pause.paused(runtime, name, now),
                         editor_revision=revision, cleanup_reason=reason,
                         meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
                         meter_at=observed_device, slow=slow, witness=witness,
