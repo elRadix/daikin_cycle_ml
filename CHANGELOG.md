@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Every request for permission stays valid for 30 minutes and then lapses, in Planner and in a message. It no longer lapses because a measurement refreshed (#1602).
+- A short lock of the database no longer takes the functions out: DCM tries again after two seconds, and the log says why when it does pause (#1602).
+- Planner, actions: each action shows its own measurements, actions are in order of time, commands of DCM itself are not listed as someone else's, and a restart no longer reports a planned window as cancelled and proposed again (#1602).
 - Efficiency card, Live graphs: lines and backgrounds go on after a restart of Home Assistant instead of leaving a hole, and the last reading is drawn up to now. Tap a line in the legend to hide or show it. The highest and lowest value are marked (#1590).
 - Smart hot water works while space heating is off, for example at night, in summer or after Room start/stop. The hot-water runs that DCM already measured count as proof, so an existing installation does not wait for a first advice (#1586).
 - Every change that a function makes on the heat pump is in the Planner logbook and in Home Assistant's own logbook: what changed, through which controller, and who confirmed it after how many seconds. Notifications do not have to be on. A restart no longer repeats the same messages (#1584).

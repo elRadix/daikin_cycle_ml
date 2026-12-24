@@ -55,7 +55,7 @@ def confirmation(db: sqlite3.Connection, name: str, live: Any, prior: dict[str, 
 
 
 def cycles(journal: Journal, name: str, pin: str) -> list[dict[str, Any]]:
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True, timeout=1)) as db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True, timeout=5)) as db:
         return _read(db, name, pin)
 
 

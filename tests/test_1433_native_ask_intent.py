@@ -23,34 +23,36 @@ ROUTE = Route("onecta", "climate", (CHANGE.entity,), ("sensor.hp",), "", "exact_
 def test_notification_is_opt_in_and_expiry_is_not_a_renewal(freezer):
     live = Live()
     now = time.time()
-    live.notice_asks.offer(ROOM, "same", ROUTE.binding, CHANGE, False, now, now+30)
+    live.notice_asks.offer(ROOM, "same", ROUTE.binding, CHANGE, False, now)
     assert live.notification_intents() == ()
     live.notice_asks.local_decision(ROOM, True)
     assert live.notification_outcomes() == ()
     live.configure_notification_ask(True)
-    live.notice_asks.offer(ROOM, "same", ROUTE.binding, CHANGE, False, now, now+30)
+    live.notice_asks.offer(ROOM, "same", ROUTE.binding, CHANGE, False, now)
     one, = live.notification_intents()
     assert one.expires == now+1800
     freezer.tick(1700)
-    live.notice_asks.offer(ROOM, "same", ROUTE.binding, CHANGE, False, now+1700, now+1730)
+    live.notice_asks.offer(ROOM, "same", ROUTE.binding, CHANGE, False, now+1700)
     assert live.notification_intents() == (one,)
     assert Live().notification_answer(ROOM, one.ticket, True)["status"] == "superseded"
     freezer.tick(100)
     assert live.notification_intents() == ()
     assert live.notification_answer(ROOM, one.ticket, True)["status"] == "expired"
     assert not live.notice_asks.answers
-    live.notice_asks.offer(ROOM, "same", ROUTE.binding, CHANGE, False, now+1800, now+1830)
+    live.notice_asks.offer(ROOM, "same", ROUTE.binding, CHANGE, False, now+1800)
     assert live.notification_intents() == ()
 
 
-def test_return_keeps_its_short_safety_deadline(freezer):
+def test_a_return_waits_as_long_as_a_change(freezer):
     book = NoticeIntents()
     book.configure(True)
     now = time.time()
-    book.offer(ROOM, "return", ROUTE.binding, CHANGE, True, now, now+24)
+    book.offer(ROOM, "return", ROUTE.binding, CHANGE, True, now)
     item, = book.pending()
-    assert item.expires == now+24
-    freezer.tick(24)
+    assert item.expires == now+1800
+    freezer.tick(1799)
+    assert book.pending() == (item,)
+    freezer.tick(1)
     assert book.decide(ROOM, item.ticket, True, ROUTE.binding)["status"] == "expired"
 
 
@@ -60,10 +62,10 @@ def test_stale_route_and_scope_fail_closed(reason):
     live.configure_notification_ask(True)
     now = time.time()
     live.routes[ROOM] = ROUTE
-    live.notice_asks.offer(ROOM, "basis", ROUTE.binding, CHANGE, False, now, now+30)
+    live.notice_asks.offer(ROOM, "basis", ROUTE.binding, CHANGE, False, now)
     old, = live.notification_intents()
     if reason == "changed":
-        live.notice_asks.offer(ROOM, "new", ROUTE.binding, replace(CHANGE, after="heat"), False, now, now+30)
+        live.notice_asks.offer(ROOM, "new", ROUTE.binding, replace(CHANGE, after="heat"), False, now)
     elif reason == "route":
         live.routes[ROOM] = replace(ROUTE, binding="another_installation")
     elif reason == "opt_out":
@@ -82,7 +84,7 @@ def test_dashboard_and_notification_share_one_decision(approve):
     live.routes[ROOM] = ROUTE
     live.offer(ROOM, "exact", CHANGE, False)
     exact = live.offers[ROOM]
-    live.notice_asks.offer(ROOM, "basis", ROUTE.binding, CHANGE, False, exact.expires-30, exact.expires)
+    live.notice_asks.offer(ROOM, "basis", ROUTE.binding, CHANGE, False, exact.expires-1800)
     item, = live.notification_intents()
     result = live.notification_answer(ROOM, item.ticket, approve)
     assert result["status"] == ("approved" if approve else "declined")
@@ -118,7 +120,7 @@ async def test_notification_reaches_dispatch_only_through_current_fleet_gate(has
 
     def offer_notice(basis, change, returning):
         offer = notice.offers[ROOM]
-        notice.notice_asks.offer(ROOM, basis, ROUTE.binding, change, returning, time.time(), offer.expires)
+        notice.notice_asks.offer(ROOM, basis, ROUTE.binding, change, returning, time.time())
 
     port = Services(hass, read, site.edit, offer, offer_notice)
     current = await sweep(journal, site.profiles, {ROOM: port}, time.time())
@@ -129,7 +131,7 @@ async def test_notification_reaches_dispatch_only_through_current_fleet_gate(has
     now = time.time()
     site.live = replace(site.live, conditions=replace(site.live.conditions, frame=replace(frame, observed=now, revision=frame.revision+1)))
     current = await sweep(journal, site.profiles, {ROOM: port}, now)
-    assert current[ROOM].startswith("ask:") and captured.key != original_exact
+    assert current[ROOM].startswith("ask:") and captured.key == original_exact
     assert notice.notification_intents() == (pending,)
     assert notice.notification_answer(ROOM, pending.ticket, True)["status"] == "approved"
     assert notice.notification_answer(ROOM, pending.ticket, True)["status"] == "already_handled"
@@ -155,10 +157,8 @@ def test_terminal_decisions_and_explicit_replacement(freezer):
     live.routes[ROOM] = ROUTE
     assert not live.notice_asks.declined(ROOM, "a")
     now = time.time()
-    live.notice_asks.offer(ROOM, "return", ROUTE.binding, CHANGE, True, now, now)
-    assert live.notification_intents() == ()
     live.offer(ROOM, "old", CHANGE, False)
-    live.notice_asks.offer(ROOM, "a", ROUTE.binding, CHANGE, False, now, now+30)
+    live.notice_asks.offer(ROOM, "a", ROUTE.binding, CHANGE, False, now)
     first, = live.notification_intents()
     live.answer({"action": "function_decline", "feature": ROOM, "ticket": live.offers[ROOM].ticket})
     assert live.notice_asks.declined(ROOM, "a")
@@ -171,10 +171,10 @@ def test_terminal_decisions_and_explicit_replacement(freezer):
     assert live.notification_answer(ROOM, first.ticket, True)["status"] == "already_handled"
 
     now = time.time()
-    live.notice_asks.offer(ROOM, "a", ROUTE.binding, CHANGE, False, now, now+30)
+    live.notice_asks.offer(ROOM, "a", ROUTE.binding, CHANGE, False, now)
     old, = live.notification_intents()
     assert live.notification_answer(ROOM, old.ticket, True)["status"] == "approved"
-    live.notice_asks.offer(ROOM, "b", ROUTE.binding, CHANGE, False, now, now+30)
+    live.notice_asks.offer(ROOM, "b", ROUTE.binding, CHANGE, False, now)
     live.finish({ROOM: "ask:updated"})
     assert live.notification_answer(ROOM, old.ticket, True) == {"status": "blocked", "reason": "proposal_changed"}
     next_notice, = live.notification_intents()
@@ -190,7 +190,7 @@ def test_notice_outcome_history_is_bounded():
     book.configure(True)
     now = time.time()
     for i in range(129):
-        book.offer(ROOM, str(i), ROUTE.binding, CHANGE, False, now, now+30)
+        book.offer(ROOM, str(i), ROUTE.binding, CHANGE, False, now)
         current, = book.pending()
         assert book.decide(ROOM, current.ticket, False, ROUTE.binding)["status"] == "declined"
         book.finish({})

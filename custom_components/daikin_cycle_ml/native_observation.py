@@ -52,7 +52,7 @@ def observe(journal: Journal, scope: str, now: float, stamp: float, error: float
             band: float, valid: bool, key: str = KEY, progress: dict[str, Any] | None = None,
             using: str = "", every: float = 0) -> tuple[int, bool]:
     """Score only a subsequent independent room sample, never the prediction itself."""
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
         db.execute("PRAGMA synchronous = NORMAL")  # #1557: learned data; no disk flush under the write lock
         def observation() -> tuple[dict[str, Any], bool]:
             row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()

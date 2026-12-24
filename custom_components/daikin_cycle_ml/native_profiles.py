@@ -327,7 +327,7 @@ def _passive(records: dict[str, Any]) -> bool:
 
 def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]) -> dict[str, Any]:
     """One per-entry transaction. Keep the initial source and each administrator revision."""
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
         # Pure native reviews can use a single committed snapshot. Never
         # promote that snapshot to a writer or use it for an enrolled profile.
         data = None
@@ -541,7 +541,7 @@ def score(journal: Journal, scope: str, now: float, observed: float, room: float
     from .native_decisions import match_interval
 
     key = KEY + ".forecast"
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
         db.execute("PRAGMA synchronous = NORMAL")  # #1557: learned data; no disk flush under the write lock
         def prediction() -> tuple[dict[str, Any], bool]:
             row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()

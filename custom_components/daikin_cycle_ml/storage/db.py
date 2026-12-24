@@ -3004,6 +3004,7 @@ class CycleDB:
         async with aiosqlite.connect(self._path) as conn:
             conn.row_factory = aiosqlite.Row
             await conn.execute("PRAGMA foreign_keys=ON")
+            await conn.execute("PRAGMA synchronous = NORMAL")  # #1557: as the main connection
             try:
                 await conn.execute("BEGIN IMMEDIATE")
                 yield conn
@@ -3101,6 +3102,7 @@ class CycleDB:
             # Don't let an unrelated operation on the normal connection
             # commit a partial learner pair during this write.
             async with aiosqlite.connect(self._path) as conn:
+                await conn.execute("PRAGMA synchronous = NORMAL")  # #1557
                 await write(conn)
 
     async def async_commit_unpaired_energy(
@@ -3969,6 +3971,7 @@ class CycleDB:
             # Use a private connection so another coordinator DB operation
             # cannot commit a partial model/assignment transaction.
             async with aiosqlite.connect(self._path) as conn:
+                await conn.execute("PRAGMA synchronous = NORMAL")  # #1557
                 await write(conn)
         return len(pairs)
 

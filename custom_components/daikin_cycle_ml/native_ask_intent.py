@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from uuid import uuid4
 
 from .native_actions import Change
+from .native_journal import CONSENT_S
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ class NoticeIntents:
         self.enabled = enabled
 
     def offer(self, feature: str, basis: str, route: str, change: Change, returning: bool,
-              now: float, short_expiry: float) -> None:
+              now: float) -> None:
         if not self.enabled or not route or not basis:
             return
         previous = self.current.get(feature)
@@ -61,10 +62,8 @@ class NoticeIntents:
             self.record(previous, "superseded", "proposal_changed")
         elif previous is not None and previous.status == "approved":
             self.record(previous, "blocked", "proposal_changed")
-        lifetime = min(30.0, short_expiry - now) if returning else 1800.0
-        if lifetime > 0:
-            self.current[feature] = NoticeIntent(feature, uuid4().hex, now, now+lifetime,
-                                                returning, deepcopy(change), basis, route, time.monotonic()+lifetime)
+        self.current[feature] = NoticeIntent(feature, uuid4().hex, now, now+CONSENT_S,
+                                             returning, deepcopy(change), basis, route, time.monotonic()+CONSENT_S)
 
     def expire(self, intent: NoticeIntent, now: float) -> NoticeIntent:
         if intent.status != "pending" or not intent.expired(now):

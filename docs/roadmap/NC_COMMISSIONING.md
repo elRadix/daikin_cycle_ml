@@ -35,7 +35,7 @@ The available action follows the linked configuration. Import itself
 does not transfer permission. Only a Home Assistant administrator can
 choose native control.
 
-- **Ask** shows the specific change. Approval expires after 30 seconds.
+- **Ask** shows the specific change. A request expires after 30 minutes.
   After verified readback, approve the return separately. Keep monitoring
   the unit until the original value and legacy owner are restored.
 - **Act** authorizes ongoing adjustments and returns. DCM checks readback
@@ -152,8 +152,8 @@ control; the restricted NCO routes above do not enable gas-price writes.
 
 Control refreshes private details for administrators while open. Verify
 the installation, target, measured feedback channel, proposed change and
-return conditions. A displayed offer expires after 90 seconds. Declining
-suppresses the unchanged offer for 90 seconds and sends no equipment
+return conditions. A displayed offer expires after 30 minutes. Declining
+suppresses the unchanged offer for 30 minutes and sends no equipment
 command. Declining a return leaves the current adjustment in place.
 A later return needs fresh feedback and a new decision. An accepted Ask
 step must start within 30 seconds. Changing installation or disconnecting
@@ -224,7 +224,7 @@ feedback: sensor.bridge0_lwt_deviation_heating
    Review leaves the existing automation running.
 2. Enter the original reading from the equipment. Only approve after
    checking the pairing, independent feedback, exclusive control and
-   operating limits. Review expires after 90 seconds. Dispatch requires
+   operating limits. Review expires after 30 minutes. Dispatch requires
    fresh admission within another 30 seconds. An accepted request is
    queued. Use **Refresh or resume this session** to inspect progress.
 3. When the phase is **sending**, check the equipment independently.

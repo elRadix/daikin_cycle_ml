@@ -23,7 +23,7 @@ from homeassistant.helpers import entity_registry as er
 
 from . import native_schedule, native_tank_curve
 from .native_actions import Change
-from .native_fleet import PREFIX, SLOW, State
+from .native_fleet import PREFIX, SLOW, State, announcer
 from .native_journal import Journal, digest, encode
 from .native_p1p2 import is_deviation
 from .native_profiles import HOT, MILD, PRICE, ROOM, SUN
@@ -127,7 +127,7 @@ def _returning(journal: Journal, previous: str, state: State, now: float, name: 
     state.count, state.pending, state.returning, state.sent = 1, -1, True, now
     state.revision += 1
     raw = encode(asdict(state))
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
         done = db.execute("UPDATE model_state SET value_json=?,updated_ts=? WHERE key=? AND value_json=?",
                           (encode([digest(raw), raw]), now, PREFIX+name, encode([digest(previous), previous])))
         require(done.rowcount == 1, "stale_transition")
@@ -180,6 +180,8 @@ async def rescue(runtime: Any, outcome: str, name: str = ROOM) -> bool:
         service, payload = change.service(True)
         if change.undo:
             service, payload = "button.press", native_tank_curve.restore_call(runtime.hass, change.entity)
+        if tell := announcer(runtime):
+            tell(service, payload)
         domain, action = service.split(".")
         await runtime.hass.services.async_call(domain, action, payload, blocking=True)
     except (Blocked, HomeAssistantError, sqlite3.Error, OSError, ValueError, KeyError, TypeError) as error:

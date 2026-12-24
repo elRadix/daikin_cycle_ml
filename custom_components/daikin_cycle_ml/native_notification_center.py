@@ -90,6 +90,7 @@ _REPLY_COPY = {
 }
 _MAX_LOG = 120
 _MAX_VIEW = 40
+_GONE_S = 300
 _AGE = 30 * 86400
 
 
@@ -190,6 +191,7 @@ class NotificationCenter:
         self.saved: dict[str, Any] = {}
         self.used: dict[str, str] = {}
         self.stale_plan = False
+        self.missing: dict[str, float] = {}          # since when a planned window is absent from the plan
         self.phase: str | None = None
         self.trim_state: tuple[str, str] | None = None
         self.hot_water_schedule: tuple[float, ...] = ()
@@ -220,7 +222,7 @@ class NotificationCenter:
         self.store.async_delay_save(lambda: {"history": self.log, "seen": self._seen()}, 1)
 
     def view(self) -> list[dict[str, Any]]:
-        return [{k: v for k, v in row.items() if k != "_audit"} for row in reversed(self.log[-_MAX_VIEW:])]
+        return [{k: v for k, v in row.items() if k != "_audit"} for row in sorted(reversed(self.log), key=lambda row: -row["ts"])[:_MAX_VIEW]]
 
     def close(self) -> None:
         self.closed = True
@@ -436,7 +438,14 @@ class NotificationCenter:
                 self.returning.discard(feature)
             action = self.actions.get(feature)
             if (at := action_log.missed(raw, action, feature, self.log)) is not None:
-                self.record(Entry("act", "confirmed", at, feature=feature, command="confirmed", **action_log.details(action)))
+                open_line = self.running.pop(feature, None)
+                details = action_log.details(action)
+                if open_line is None:       # around a restart: too late for a message
+                    self.record(Entry("act", "confirmed", at, feature=feature, command="confirmed", **details))
+                else:                       # an interrupted scan missed the answer
+                    facts = open_line.facts or details.get("facts") or {}
+                    self.emit(replace(open_line, status="confirmed", ts=at, command="confirmed", **{**details, "facts": facts},
+                                      reason=action_facts.reason(feature, open_line.action, facts)))
             if raw == self.outcomes.get(feature):
                 continue
             effective = (status.get("function_modes") or {}).get(feature)
@@ -500,7 +509,14 @@ class NotificationCenter:
                             start=start, end=end, prior_start=previous_slot[0] if previous_slot else None, source="proposal",
                             command="not_sent"))
         for kind, (start, end) in self.plan.items():
-            if kind not in slots and end > now:
+            if kind in slots:
+                self.missing.pop(kind, None)
+                continue
+            if end > now and now - self.missing.setdefault(kind, now) < _GONE_S:
+                slots[kind] = (start, end)      # a plan made before all data is loaded cancels nothing
+                continue
+            self.missing.pop(kind, None)
+            if end > now:
                 self.emit(Entry("plan", "cancelled", now, feature=FEATURES[kind], start=start, end=end,
                                 source="proposal", command="not_sent"))
         self.plan = slots

@@ -16,7 +16,7 @@ from .native_execution import ReturnPermit
 from .native_background import choose, details
 from .native_device import discover_trim, enroll_trim
 from .native_autonomy import scope, Mandate, disable, eligible, enable, reconcile_stopped
-from .native_journal import digest
+from .native_journal import CONSENT_S, digest
 from .native_profiles import GUARD, HOT
 from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
@@ -107,7 +107,7 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                     "mode": candidate.mode.value, "automation": candidate.selected.automation_id,
                     "target": candidate.target, "feedback": candidate.route.feedback.entity,
                     "original": candidate.before.offset.magnitude, "unit": candidate.route.limits.unit.value,
-                    "requested": candidate.wanted.magnitude, "expires_in": 90}
+                    "requested": candidate.wanted.magnitude, "expires_in": int(CONSENT_S)}
         site = runtime.provider
         if action == "status" and site is None:
             return {"phase": row.phase, "mode": "off", "pending": bool(row.command), "autonomous": "off"}

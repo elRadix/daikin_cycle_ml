@@ -588,6 +588,13 @@ class ControlTracker:
                 self._save()
 
     @callback
+    def own_call(self, service: str, payload: Mapping[str, Any]) -> None:
+        """A DCM function is about to send this command."""
+        value = next((v for k, v in payload.items() if k != "entity_id"), service.partition(".")[2])
+        for ent in _call_entities(payload):
+            ct.record_own(self.state, time.time(), ent, value)
+
+    @callback
     def _on_state(self, event: Event[EventStateChangedData]) -> None:
         old_st, new_st = event.data["old_state"], event.data["new_state"]
         old, new = value_of(old_st), value_of(new_st)

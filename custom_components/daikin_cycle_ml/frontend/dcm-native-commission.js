@@ -1,7 +1,7 @@
 // Commissioning and explicitly enrolled unattended operation. HA checks the current administrator on every command.
 (() => {
   const name = "dcm-native-commission";
-  const CARD_VERSION = "1.2.2";
+  const CARD_VERSION = "1.2.3";
   if (customElements.get(name)) return;
   class Commission extends HTMLElement {
     static get version() { return CARD_VERSION; }
@@ -141,7 +141,7 @@
           if (["sending", "returning"].includes(s.phase))
             add("span", "For unattended qualification, wait for a second independent sensor report at least one second after the value changes, then confirm the physical reading.");
           if (s.phase === "review") {
-            add("span", "Verify the device, main zone, independent readback, limits and exclusive control. ESPAltherma requires verified RAM-only operation. Approval expires in 90 seconds.");
+            add("span", "Verify the device, main zone, independent readback, limits and exclusive control. ESPAltherma requires verified RAM-only operation. Approval expires in 30 minutes.");
           }
           const label = add("label", "Enter the current reading from the equipment in " + unit + " ");
           const field = document.createElement("input");

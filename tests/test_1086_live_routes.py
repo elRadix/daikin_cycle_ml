@@ -201,6 +201,12 @@ async def test_private_approval(hass, tmp_path, freezer):
     s.legacy("off")
     assert await s.scan() == "native"
     calls = async_mock_service(hass, "climate", "set_hvac_mode")
+
+    def fresh():        # new measurements after half an hour
+        s.coordinator.data.last_sample_ts = time.time()
+        s.publish(list(s.live.conditions.readings))
+        s.certify(expires=time.time()+60)
+
     msg = dict(feature=ROOM, action="function_status")
     assert (await s.scan()).startswith("ask:")
     offer = await administer(s.runtime, "admin", msg)
@@ -212,13 +218,15 @@ async def test_private_approval(hass, tmp_path, freezer):
     s.owner.answer(dict(feature=ROOM, action="function_decline", ticket=offer["ticket"]))
     assert not calls
     assert await s.scan() == "declined"
-    freezer.tick(31)
+    freezer.tick(1801)
+    fresh()
     assert (await s.scan()).startswith("ask:")
     t = s.owner.answer(msg)["ticket"]
     assert t != offer["ticket"]
-    freezer.tick(31)
+    freezer.tick(1801)
     with pytest.raises(Blocked, match="no_current_proposal"):
         s.owner.answer(dict(feature=ROOM, action="function_approve", ticket=t))
+    fresh()
     assert (await s.scan()).startswith("ask:")
     s.owner.answer(dict(feature=ROOM, action="function_approve", ticket=s.owner.answer(msg)["ticket"]))
     assert await s.scan() == "sending"
