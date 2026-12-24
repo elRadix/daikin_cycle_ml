@@ -1,13 +1,13 @@
 """#1614: the tank target for the Planner, and whether the user can change it there.
 
-Read-only: this names the one entity that sets the target on this heat pump. The
-card changes it with Home Assistant's own service, only when the user presses the
-button. A tank on the unit's own curve takes a target only through ESPAltherma,
+Read-only: this names the one entity that sets the target on this heat pump, and
+only when Home Assistant's registry or a connection the user confirmed proves that
+it is this heat pump. ``dhw_target_set`` changes it when the user presses the button. A tank on the unit's own curve takes a target only through ESPAltherma,
 which can give the curve back.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
+import re
 from typing import Any
 
 from homeassistant.const import UnitOfTemperature
@@ -15,9 +15,13 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
 from . import native_p1p2
+from .blueprint_support import installation_entity_identity, installation_source_identity
+from .native_pairing import paired_targets
 from .native_profiles import HOT
 
 NUMBER = "_hot_water_target"
+ONECTA = "daikin_onecta"
+BRIDGE = re.compile(r"P1P2MQTT_([A-Za-z0-9-]+)_")
 OFFLINE = ("unknown", "unavailable")
 
 
@@ -25,28 +29,49 @@ def _num(value: Any) -> float | None:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-def _own(hass: HomeAssistant, rows: list[er.RegistryEntry], tank: str | None) -> er.RegistryEntry | None:
-    """The one that belongs to the device of the tank sensor, or the only one."""
-    source = er.async_get(hass).async_get(tank) if tank else None
-    same = [r for r in rows if source and source.device_id and r.device_id == source.device_id]
-    found = same or rows
-    return found[0] if len(found) == 1 else None
-
-
-def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None, onecta: str | None) -> Iterator[tuple[str, str, State]]:
-    """(route, entity, state) of every control that is online, best first."""
+def _devices(hass: HomeAssistant, entry: Any, tank: str | None) -> tuple[set[str], set[str]]:
+    """Devices and P1/P2 bridges proven to be this heat pump: its own source, its tank sensor and connections the user confirmed."""
     registry = er.async_get(hass)
-    rows = [r for r in registry.entities.values() if not r.disabled_by]
-    esp = _own(hass, [r for r in rows if r.domain == "number" and r.platform == "mqtt" and r.unique_id.endswith(NUMBER)], tank)
-    bridge = _own(hass, [r for r in rows if r.domain == "climate" and r.platform == "mqtt"
-                         and (match := native_p1p2.TANK.fullmatch(r.unique_id)) and match[2] == "Setpoint"], None)
-    for route, entity in (("espaltherma", esp.entity_id if esp else None), ("p1p2", bridge.entity_id if bridge else None),
-                          ("onecta", onecta)):
-        state = hass.states.get(entity) if entity else None
-        if entity and state is not None and state.state not in OFFLINE:
-            if route == "p1p2" and native_p1p2.tank_on_curve(hass, coordinator.entry, entity):
+    proven = [scope for scope in (installation_source_identity(hass, entry),
+                                  installation_entity_identity(hass, tank, "mqtt") if tank else None) if scope]
+    rows = [row for entity in paired_targets(hass, entry) if (row := registry.async_get(entity))]
+    devices = {scope[0] for scope in proven} | {row.device_id for row in rows if row.device_id}
+    # The bridge makes one device per subject: its name in the unique id ties them together.
+    bridges = {m[1] for device in devices for row in er.async_entries_for_device(registry, device, include_disabled_entities=True)
+               if row.platform == "mqtt" and (m := BRIDGE.match(row.unique_id))}
+    return devices, bridges
+
+
+def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None) -> tuple[list[tuple[str, str, State]], bool]:
+    """(route, entity, state) of every control of this heat pump that is online, best first, and whether others exist.
+
+    The only control in Home Assistant can still belong to another heat pump, so being alone proves nothing."""
+    devices, bridges = _devices(hass, coordinator.entry, tank)
+    found: dict[str, list[str]] = {"espaltherma": [], "p1p2": [], "onecta": []}
+    out, unproven = [], False
+    for row in er.async_get(hass).entities.values():
+        if row.disabled_by:
+            continue
+        own = row.device_id in devices
+        if row.platform == "mqtt" and row.domain == "number" and row.unique_id.endswith(NUMBER):
+            route = "espaltherma"
+        elif row.platform == "mqtt" and row.domain == "climate" and (m := native_p1p2.TANK.fullmatch(row.unique_id)) and m[2] == "Setpoint":
+            route, own = "p1p2", own or m[1] in bridges
+        elif row.platform == ONECTA and row.domain == "water_heater":
+            route = "onecta"
+        else:
+            continue
+        if own and installation_entity_identity(hass, row.entity_id, row.platform):
+            found[route].append(row.entity_id)
+        else:
+            unproven = True
+    for route, entities in found.items():
+        state = hass.states.get(entities[0]) if len(entities) == 1 else None
+        if state is not None and state.state not in OFFLINE:
+            if route == "p1p2" and native_p1p2.tank_on_curve(hass, coordinator.entry, entities[0]):
                 continue
-            yield route, entity, state
+            out.append((route, entities[0], state))
+    return out, unproven
 
 
 def _limits(hass: HomeAssistant, route: str, state: State) -> tuple[float, float, float] | None:
@@ -68,11 +93,14 @@ def _smart(coordinator: Any) -> bool:
 
 
 def facts(hass: HomeAssistant, coordinator: Any, *, target_c: float | None, source: str | None,
-          tank: str | None, onecta: str | None) -> dict[str, Any] | None:
+          tank: str | None) -> dict[str, Any] | None:
     """What the Planner shows. ``target_c`` is what the unit reports, not the entity's own number."""
     out: dict[str, Any] = {"target_c": target_c if source != "observed" else None, "route": None, "entity": None,
                            "by": None, "curve": None, "restore": None, "reason": "no_control"}
-    for route, entity, state in _candidates(hass, coordinator, tank, onecta):
+    own, unproven = _candidates(hass, coordinator, tank)
+    if unproven and not own:
+        out["reason"] = "not_linked"
+    for route, entity, state in own:
         limits = _limits(hass, route, state)
         if limits is None:
             continue

@@ -41,24 +41,24 @@ from .const import (
     tolerant_on,
 )
 from .dhw_history_prefill import HistoryPrefill
-from .dhw_sources import RunSources
 from .dhw_history_repair import HistoryRepair
 from .dhw_one_off import DhwOneOff
 from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, reported_v2_model
 from .dhw_room_tracker import DhwRoom
+from .dhw_sources import RunSources
+from .dhw_target_set import TargetChange
 from .engine import dhw_advice as dadv
 from .engine import dhw_balance as balance
 from .engine import dhw_best_time as best
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
 from .engine import dhw_extra as extra
-from .engine import dhw_learned
+from .engine import dhw_learned, dhw_stock
 from .engine import dhw_learning as learning
 from .engine import dhw_move as dmove
 from .engine import dhw_probe_validation as probe_validation
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
-from .engine import dhw_stock
 from .engine import dhw_tank as dt_
 from .engine import dhw_validation as validation
 from .engine import weather_forecast as wf
@@ -276,6 +276,7 @@ class DhwUsage:
         self.repair = HistoryRepair(self)
         self.prefill = HistoryPrefill(self)             # #1614
         self.sources = RunSources(self)                 # #1616
+        self.target_change = TargetChange(hass)
         self.stock: dict[str, Any] | None = None
         self.room = DhwRoom(hass, coordinator, _recorder_points)      # #1570
 
@@ -520,10 +521,14 @@ class DhwUsage:
                 advice["tank_layout_r8t_upper"] = True
         return advice
 
-    def _target(self) -> dict[str, Any] | None:
+    def tank_entity(self) -> str | None:
+        return self._tank_observation()[2]
+
+    def target(self) -> dict[str, Any] | None:
         value, source = self.setpoint()
-        return dhw_target.facts(self.hass, self.coordinator, target_c=value, source=source,
-                                tank=self._tank_observation()[2], onecta=self._onecta_entity())
+        tank = self.tank_entity()
+        found = dhw_target.facts(self.hass, self.coordinator, target_c=value, source=source, tank=tank)
+        return self.target_change.with_request(found, tank)
 
     def _upper_probe(self, now: float, tank_entity: str | None) -> float | None:
         """#1614: the probe near the top, only on a tank with a documented layout and a fresh reading."""
@@ -628,8 +633,8 @@ class DhwUsage:
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
                                       "room_recovery": self.room.result,                            # #1570
-                                      "tank_target": self._target(),                                # #1614
                                       "solar_runs": self.sources.result,                            # #1616
+                                      "tank_target": self.target(),                                # #1614
                                       "extra_boost": self.one_off.public(now)}
         self._refresh_window(now)
         if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:

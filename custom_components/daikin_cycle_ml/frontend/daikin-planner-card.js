@@ -309,6 +309,7 @@
         this._m.extraBoostEntity = ids.dhw_usage;
         this.classList.toggle("hw-wide", !this._m.narrow && this.clientWidth >= NARROW_PX);
         this._m.extraBoostEntry = boostEntry;
+        this._m.hwEntry = typeof hwEntry === "string" ? hwEntry : null;
         if (this._boostFeedback && (this._boostFeedback.entry !== boostEntry || this._boostFeedback.entity !== ids.dhw_usage)) this._boostFeedback = null;
         this._m.extraBoostFeedback = this._boostFeedback?.state;
         clearTimeout(this._hwExpiry);
