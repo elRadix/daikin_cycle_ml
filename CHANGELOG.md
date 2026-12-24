@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Heat loss of the building: a compressor or 3-way valve that is not readable no longer counts as off. Time with the pump running counts only when the valve says the water goes to the house, or when it is certain that there is no hot-water tank (#1513).
 - Daily summary card: today's alerts were shown in the notification language. The
   title and the details now follow the language of the card. Details of alerts
   from before this update stay as they were written (#1579).

@@ -25,6 +25,8 @@ from custom_components.daikin_cycle_ml.const import (
     ATTR_LEAVING_WATER_AFTER_BUH,
     ATTR_LEAVING_WATER_BEFORE_BUH,
     ATTR_OPERATION_MODE,
+    CONF_DHW_PRESENT,
+    DHW_PRESENT_NEVER,
 )
 from custom_components.daikin_cycle_ml.engine import building_day as bd
 from custom_components.daikin_cycle_ml.engine import heat_loss as hl
@@ -42,7 +44,7 @@ def _bridge(**roles):
     # this dump has no compressor frequency; the reporter's bridge does
     mapping = {"compressor_hz": "sensor.hc_mode_compressor_rpm", **p1p2.detect(STATES).mapping}
     states = {**STATES, **{mapping[k]: str(v) for k, v in roles.items()}}
-    return p1p2.resolve(mapping, states.get).attrs
+    return p1p2.resolve(mapping, states.get)
 
 
 def _day(*parts, hybrid=True):
@@ -51,7 +53,9 @@ def _day(*parts, hybrid=True):
     c.indoor_temp_entity = None
     c.hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: None))
     for seconds, roles in parts:
-        attrs = _bridge(**roles)
+        read = _bridge(**roles)
+        attrs = read.attrs
+        c._source_resolution = {"no_tank": read.no_tank}
         c.data = SimpleNamespace(is_hybrid=hybrid, is_bivalent=not hybrid,
                                  boiler_heat_active=attrs["Boiler Operation Demand"] == "ON")
         c._tick_building(attrs, seconds)
@@ -89,7 +93,7 @@ def test_boiler_heat_that_is_not_in_the_measurement_stays_out():
     assert outside["heat_sh_s"] == 0 and outside["heat_lost_s"] == lost
     # a hybrid whose water after the boiler is not read
     acc = bd.new_acc()
-    before = {k: v for k, v in _bridge(**BOILER).items() if k != ATTR_LEAVING_WATER_AFTER_BUH}
+    before = {k: v for k, v in _bridge(**BOILER).attrs.items() if k != ATTR_LEAVING_WATER_AFTER_BUH}
     assert ATTR_LEAVING_WATER_BEFORE_BUH in before
     bd.tick(acc, before, dt_s=600, indoor=21.0, indoor_src="sensor", sun_elevation=None,
             boiler=True, boiler_in_loop=True)
@@ -104,10 +108,50 @@ def test_boiler_heat_that_is_not_in_the_measurement_stays_out():
     ({}, False),                                            # compressor not known
     ({ATTR_INV_FREQUENCY_RPS: 0.0, ATTR_DHW_TANK_TEMP: 48.0}, False),   # maybe to the tank
     ({ATTR_INV_FREQUENCY_RPS: 0.0, ATTR_DHW_TANK_TEMP: 48.0, ATTR_3WAY_VALVE: "OFF"}, True),
+    # a reading that is not there says nothing about the compressor
+    ({ATTR_COMPRESSOR_ON_P1P2: "unknown"}, False),
+    ({ATTR_COMPRESSOR_ON_P1P2: "unavailable"}, False),
+    ({ATTR_COMPRESSOR_ON_P1P2: "garbage"}, False),
+    ({ATTR_COMPRESSOR_ON_P1P2: "unknown", ATTR_INV_FREQUENCY_RPS: 0.0}, True),
+    ({ATTR_COMPRESSOR_ON_P1P2: "ON", ATTR_INV_FREQUENCY_RPS: 0.0}, False),
 ])
 def test_mode_off_counts_only_when_the_water_goes_to_the_house(change, counts):
     off = {**HEAT, ATTR_OPERATION_MODE: "Off", ATTR_IU_OPERATION_MODE: None, **change}
-    assert (bd.space_heat_kw(off) is not None) is counts
+    assert (bd.space_heat_kw(off, no_tank=True) is not None) is counts
+
+
+@pytest.mark.parametrize("mode", ["Off", "DHW"])            # DHW: the mode that stays after a tank run (#582)
+@pytest.mark.parametrize(("valve", "counts"), [
+    ("OFF", True), (False, True), (0, True), ("0", True),
+    ("ON", False), (None, False), ("unknown", False), ("unavailable", False), ("garbage", False),
+])
+def test_a_tank_needs_a_valve_that_says_space(mode, valve, counts):
+    view = {**HEAT, ATTR_OPERATION_MODE: "Off", ATTR_IU_OPERATION_MODE: mode, ATTR_INV_FREQUENCY_RPS: 0.0,
+            ATTR_DHW_TANK_TEMP: 48.0, ATTR_3WAY_VALVE: valve}
+    assert (bd.space_heat_kw(view) is not None) is counts
+
+
+PAUSE = {**IDLE, "op_heating": "off", "flow": 12, "leaving_r1t": 29.0, "leaving_r2t": 29.0}
+
+
+@pytest.mark.parametrize(("roles", "counts"), [
+    ({}, True),                                                                 # this unit has no tank
+    ({"dhw_tank_installed": "on", "dhw_tank": 48, "threeway_valve": "off"}, True),
+    ({"dhw_tank_installed": "on", "dhw_tank": 48, "threeway_valve": "unavailable"}, False),
+    ({"dhw_tank_installed": "on", "dhw_tank": "unavailable", "threeway_valve": "unavailable"}, False),
+    ({"dhw_tank_installed": "unavailable", "dhw_tank": "unavailable", "threeway_valve": "unavailable"}, False),
+    ({"dhw_tank_installed": "off", "dhw_tank": "unavailable", "threeway_valve": "unavailable"}, True),
+])
+def test_an_unreadable_tank_is_not_a_unit_without_a_tank(roles, counts):
+    day = _day((600, {**PAUSE, **roles}))
+    assert day["heat_sh_s"] == (600 if counts else 0)
+
+
+def test_the_user_can_say_there_is_no_tank():
+    c = _bare()
+    assert c._surely_no_tank() is False
+    c.options = {CONF_DHW_PRESENT: DHW_PRESENT_NEVER}
+    assert c._surely_no_tank() is True
 
 
 def test_seconds_that_were_not_measured_have_a_cause():

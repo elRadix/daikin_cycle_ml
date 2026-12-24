@@ -87,28 +87,37 @@ def _num(v: Any) -> float | None:
     return x if math.isfinite(x) else None
 
 
-def _pump_only(view: Mapping[str, Any]) -> bool:
+def _says_off(raw: Any) -> bool:
+    """A reading that really says off; "unknown" or "unavailable" does not."""
+    if isinstance(raw, str) and raw.strip().lower() in ("off", "false", "no", "closed", "inactive"):
+        return True
+    return raw is False or _num(raw) == 0
+
+
+def _pump_only(view: Mapping[str, Any], no_tank: bool) -> bool:
     """The compressor stands still and the water surely goes to the house."""
     on = view.get(ATTR_COMPRESSOR_ON_P1P2)
-    stopped = not tolerant_on(on) if on is not None else _num(view.get(ATTR_INV_FREQUENCY_RPS)) == 0
-    # a tank without a readable 3-way valve: the water may go to the tank
-    return stopped and (view.get(ATTR_3WAY_VALVE) is not None or view.get(ATTR_DHW_TANK_TEMP) is None)
+    stopped = _says_off(on) or (not tolerant_on(on) and _num(view.get(ATTR_INV_FREQUENCY_RPS)) == 0)
+    # without a valve that says "space" only a unit without a tank is sure
+    return stopped and (_says_off(view.get(ATTR_3WAY_VALVE))
+                        or no_tank and view.get(ATTR_DHW_TANK_TEMP) is None)
 
 
-def space_heat_kw(view: Mapping[str, Any]) -> float | None:
+def space_heat_kw(view: Mapping[str, Any], *, no_tank: bool = False) -> float | None:
     """Signed space-heat power (kW) now, or None when it is not space heating
-    or not measurable. Negative during a defrost."""
+    or not measurable. Negative during a defrost. ``no_tank``: it is certain
+    that the unit has no hot-water tank (a missing reading is not enough)."""
     if tolerant_on(view.get(ATTR_3WAY_VALVE)):
         return None  # the water goes to the tank
     defrost = tolerant_on(view.get(ATTR_DEFROST_OPERATION))
     mode = classify_mode(view)
-    if mode == "dhw" and view.get(ATTR_3WAY_VALVE) is not None and _num(view.get(ATTR_INV_FREQUENCY_RPS)) == 0:
+    if mode == "dhw" and _says_off(view.get(ATTR_3WAY_VALVE)) and _num(view.get(ATTR_INV_FREQUENCY_RPS)) == 0:
         # #582: the I/U mode keeps reading "DHW" while the unit stands still
         # after a tank run (33 h on one install). With the compressor stopped
         # and the 3-way valve on the space circuit the water goes to the house
         # (flow x dT about 0); a real tank run has the compressor running
         mode = "heating"
-    elif mode == "unknown" and _pump_only(view):
+    elif mode == "unknown" and _pump_only(view, no_tank):
         # #1513: between two heating runs the controller reports "Off" while the
         # pump keeps the water moving: flow x dT is what the house gets then
         mode = "heating"
@@ -138,7 +147,7 @@ def heat_known_off(view: Mapping[str, Any]) -> bool:
 
 def tick(acc: dict[str, Any], view: Mapping[str, Any], *, dt_s: float,
          indoor: float | None, indoor_src: str | None,
-         sun_elevation: float | None, boiler: bool = False, boiler_in_loop: bool = False,
+         sun_elevation: float | None, boiler: bool = False, boiler_in_loop: bool = False, no_tank: bool = False,
          outdoor: float | None = None, hour: int | None = None) -> None:
     """Add one tick of ``dt_s`` seconds (``hour``: local hour, for the night).
 
@@ -156,7 +165,7 @@ def tick(acc: dict[str, Any], view: Mapping[str, Any], *, dt_s: float,
         acc["out_sum"] += t_out * dt_s
         acc["out_s"] += dt_s
     hidden = boiler and not (boiler_in_loop and _num(view.get(ATTR_LEAVING_WATER_AFTER_BUH)) is not None)
-    p = None if hidden else space_heat_kw(view)
+    p = None if hidden else space_heat_kw(view, no_tank=no_tank)
     if p is None and not hidden and heat_known_off(view):
         p = 0.0
         acc["heat_off_s"] += dt_s
