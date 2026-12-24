@@ -11,6 +11,7 @@ from homeassistant.components.websocket_api.decorators import async_response, re
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
+from . import native_pause
 from .const import DOMAIN
 from .native_execution import FEATURE, ReturnPermit
 from .native_background import choose, details
@@ -47,8 +48,6 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             runtime.schedule()
             return result
         if action in PROFILE_ACTIONS:
-            if action in ("authorize_function", "stop_function") and msg.get("feature"):
-                runtime.notifications.pauses.clear(msg["feature"])      # a new choice in Planner ends a pause
             if action == "authorize_function":
                 from .native_enrollment import grant
                 row = await runtime.journal.read()
@@ -64,12 +63,16 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                                   tank_target=route.targets[0], feedback=route.sensors[0])
                 msg = dict(msg, _grant=permit)
                 result = await runtime.preferences(msg)
+                native_pause.chosen(runtime, msg["feature"])
                 if msg["feature"] != GUARD:
                     # Hold the controller before the next scan: a parallel Comfort Trim
                     # start must not take it in the meantime.
                     runtime.reserved = True
                 return result
-            return await runtime.preferences(msg)
+            result = await runtime.preferences(msg)
+            if action == "stop_function":
+                native_pause.chosen(runtime, msg["feature"])
+            return result
         row = await runtime.journal.read()
         if row is None or not runtime.current():
             if action == "stop_unattended":

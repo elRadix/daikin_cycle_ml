@@ -102,6 +102,13 @@ def paused(runtime: Any, name: str, now: float) -> bool:
     return center is not None and name in center.pauses.active(now)
 
 
+def chosen(runtime: Any, name: str) -> None:
+    """A new choice in Planner that was accepted ends the pause."""
+    center = getattr(runtime, "notifications", None)
+    if center is not None:
+        center.pauses.clear(name)
+
+
 def label(language: str, entry: Entry, button: Button) -> str:
     words = _WORDS.get(language, _WORDS["en"])
     if button.resume:
