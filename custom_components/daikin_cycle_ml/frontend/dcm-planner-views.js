@@ -723,6 +723,10 @@
     `;
   }
 
-  P.views = { summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, notificationRows, renderAdvice, potentialModel, details, PERIODS };
+  function featureName(lang, id) {
+    return (NOTICE_WORDS[lang] || NOTICE_WORDS.en).feature[NOTICE_KEYS.feature.indexOf(id)] || id;
+  }
+
+  P.views = { featureName, summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, notificationRows, renderAdvice, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

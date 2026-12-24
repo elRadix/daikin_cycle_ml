@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
-from .native_execution import ReturnPermit
+from .native_execution import FEATURE, ReturnPermit
 from .native_background import choose, details
 from .native_device import discover_trim, enroll_trim
 from .native_autonomy import scope, Mandate, disable, eligible, enable, reconcile_stopped
@@ -73,6 +73,7 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             return details(runtime, row, user)
         if action in PLANNER:
             await choose(runtime, row, user, msg)
+            runtime.notifications.answered(FEATURE, declined=action == "decline", returning=action == "ask_return")
             return {"phase": "queued"}
         if action == "stop_unattended":
             if not row.autonomy:
