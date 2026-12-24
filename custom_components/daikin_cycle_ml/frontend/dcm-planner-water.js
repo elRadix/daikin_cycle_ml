@@ -304,7 +304,8 @@
       draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
       tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
       sch: scheduleModel(hass, a, T, lang, hhmm),
-      bestTime: P.besttime ? (narrow) => P.besttime.render(sched.move_plan, lang, hass, narrow) : () => "",   /* #1581 */
+      planned: !!(P.besttime && P.besttime.view(sched.move_plan, lang)),
+      bestTime: P.besttime ? (narrow) => P.besttime.render(sched.move_plan, lang, hass, narrow, a.solar_runs) : () => "",   /* #1581 */
     };
   }
 
@@ -478,7 +479,7 @@
 
     const tiles = `<div class="tiles t4">` + w.tiles.map((t) => `<div class="tile"><div class="tk">${esc(t.k)}</div>`
       + `<div class="tv">${esc(t.v)}</div>${t.sub ? `<div class="ts">${esc(t.sub)}</div>` : ""}</div>`).join("") + `</div>`;
-    const next = w.bestTime() ? "" : `<div class="act k-dhw_reheat"><div class="ah"><b>${esc(w.next.title)}</b>`
+    const next = w.planned ? "" : `<div class="act k-dhw_reheat"><div class="ah"><b>${esc(w.next.title)}</b>`
       + `<span class="bs">${esc(T.basis)}</span></div><div class="aw">${esc(w.next.why)}</div>`
       + (w.reheat ? `<div class="aw"><b>${esc(w.reheat)}</b></div>` : "")
       + `</div>`;

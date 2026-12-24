@@ -159,6 +159,7 @@ async def test_backfill_waits_for_a_grid_sample_then_refreshes_model(hass, monke
         assert await ds.fetch(conn, T) == []
         now = T + 30 + du.BACKFILL_RETRY_S
         usage.schedule_ts = now
+        monkeypatch.setattr(usage.sources, "async_update", AsyncMock())
         monkeypatch.setattr(du.time, "time", lambda: now)
         await usage._on_interval()
         assert usage.cache[0] == (T + 60, 48.0, 0)

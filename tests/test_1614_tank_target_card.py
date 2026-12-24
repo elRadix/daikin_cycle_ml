@@ -115,7 +115,7 @@ async def test_the_user_sees_and_changes_the_tank_target(hass: Any, monkeypatch:
         mqtt = MockConfigEntry(domain="mqtt")
         mqtt.add_to_hass(hass)
         device = dr.async_get(hass).async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "esp")})
-        er.async_get(hass).async_get_or_create("number", "mqtt", "espaltherma_hot_water_target", suggested_object_id="espaltherma_hot_water_target",
+        er.async_get(hass).async_get_or_create("number", "mqtt", "espaltherma_dhw_target", suggested_object_id="espaltherma_hot_water_target",
                                                config_entry=mqtt, device_id=device.id)
         monkeypatch.setattr(dhw_target, "paired_targets", lambda *_: [number])
         hass.states.async_set(number, "58", OWN)

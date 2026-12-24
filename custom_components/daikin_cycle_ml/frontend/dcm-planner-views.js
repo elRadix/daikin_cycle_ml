@@ -315,7 +315,7 @@
     status: ["new", "updated", "dismissed", "proposed", "scheduled", "rescheduled", "deferred", "cancelled",
       "not_scheduled", "pending", "approved", "declined", "expired", "superseded", "already_handled", "unauthorized",
       "blocked", "queued", "sent", "waiting_readback", "confirmed", "not_executed", "uncertain", "manual_takeover",
-      "stopped", "return_due", "return_pending", "return_confirmed", "return_failed", "delivery_failed", "unavailable", "paused", "resumed"],
+      "stopped", "return_due", "return_pending", "return_confirmed", "return_failed", "delivery_failed", "unavailable", "paused", "resumed", "repeated", "revised"],
     reason: ["missing_inputs", "price_unavailable", "hot_water_priority", "comfort_limit", "owner_conflict",
       "stale", "superseded", "unsupported", "timeout", "learning", "heating_schedule", "write_reserve", "protected", "solar_priority", "room_warm", "room_cold"],
     command: ["not_sent", "sent", "uncertain", "confirmed"],
@@ -331,7 +331,7 @@
       status: ["New advice", "Updated", "Dismissed", "Proposed", "Scheduled", "Rescheduled", "Deferred", "Cancelled",
         "Not scheduled", "Awaiting a reply", "Approved", "Declined", "Expired", "Replaced", "Already handled", "Not authorized",
         "Blocked", "Queued", "Command sent", "Awaiting device confirmation", "Confirmed", "Not executed", "Outcome uncertain",
-        "Manual takeover", "Stopped", "Restore scheduled", "Restore pending", "Restore confirmed", "Restore not confirmed", "Delivery failed", "Channel unavailable", "Paused at your request", "Continues at your request"],
+        "Manual takeover", "Stopped", "Restore scheduled", "Restore pending", "Restore confirmed", "Restore not confirmed", "Delivery failed", "Channel unavailable", "Paused at your request", "Continues at your request", "Same advice", "Other advice"],
       reason: ["Required data is missing.", "Price data is unavailable.", "Hot water takes priority.", "A comfort limit applies.",
         "Another controller has priority.", "The readings are no longer current.", "The proposal has changed.",
         "This action is not supported on this installation.", "The device did not confirm in time.", "DCM first checks this advice against your measurements.", "Your heating schedule takes priority.", "Too few commands left today for the change and its return.", "A safety check withheld the action.", "Your own solar power takes priority.", "The room was warm enough.", "The room was colder than you want."],
@@ -348,7 +348,7 @@
       status: ["Nowe zalecenie", "Zaktualizowano", "Odrzucone", "Zaproponowano", "Zaplanowano", "Zmieniono termin", "Odłożono", "Anulowano",
         "Niezaplanowane", "Oczekuje na odpowiedź", "Zatwierdzone", "Odrzucono", "Wygasłe", "Zastąpione", "Już obsłużono", "Brak zgody",
         "Zablokowane", "W kolejce", "Wysłano polecenie", "Oczekuje na potwierdzenie z urządzenia", "Potwierdzono", "Nie wykonano", "Wynik niepewny",
-        "Przejęcie ręczne", "Zatrzymano", "Zaplanowano przywrócenie", "Oczekuje na przywrócenie", "Przywrócenie potwierdzone", "Przywrócenie niepotwierdzone", "Nie dostarczono", "Kanał niedostępny", "Wstrzymano na Twoją prośbę", "Wznowiono na Twoją prośbę"],
+        "Przejęcie ręczne", "Zatrzymano", "Zaplanowano przywrócenie", "Oczekuje na przywrócenie", "Przywrócenie potwierdzone", "Przywrócenie niepotwierdzone", "Nie dostarczono", "Kanał niedostępny", "Wstrzymano na Twoją prośbę", "Wznowiono na Twoją prośbę", "To samo zalecenie", "Inne zalecenie"],
       reason: ["Brakuje wymaganych danych.", "Dane o cenach są niedostępne.", "Pierwszeństwo ma CWU.", "Obowiązuje granica komfortu.",
         "Pierwszeństwo ma inny kontroler.", "Odczyty nie są już aktualne.", "Propozycja się zmieniła.",
         "Ta instalacja nie obsługuje tego działania.", "Urządzenie nie potwierdziło na czas.", "DCM najpierw sprawdza to zalecenie na podstawie Twoich pomiarów.", "Pierwszeństwo ma Twój harmonogram ogrzewania.", "Na dziś zostało za mało poleceń na zmianę i jej cofnięcie.", "Działanie wstrzymała kontrola bezpieczeństwa.", "Pierwszeństwo ma Twoja energia słoneczna.", "W pomieszczeniu było wystarczająco ciepło.", "W pomieszczeniu było chłodniej, niż chcesz."],
@@ -366,7 +366,7 @@
         "Niet ingepland", "Wacht op antwoord", "Goedgekeurd", "Geweigerd", "Verlopen", "Vervangen", "Al afgehandeld", "Geen toestemming",
         "Geblokkeerd", "In de wachtrij", "Opdracht verstuurd", "Wacht op bevestiging van het toestel", "Bevestigd", "Niet uitgevoerd",
         "Uitkomst onzeker", "Handmatig overgenomen", "Gestopt", "Terugzetten ingepland", "Wacht op terugzetten", "Terugzetten bevestigd",
-        "Terugzetten niet bevestigd", "Bezorgen mislukt", "Kanaal niet beschikbaar", "Gepauzeerd op jouw verzoek", "Gaat verder op jouw verzoek"],
+        "Terugzetten niet bevestigd", "Bezorgen mislukt", "Kanaal niet beschikbaar", "Gepauzeerd op jouw verzoek", "Gaat verder op jouw verzoek", "Zelfde advies", "Ander advies"],
       reason: ["Er ontbreken gegevens.", "Prijsgegevens zijn niet beschikbaar.", "Warm water heeft voorrang.", "De comfortgrens is bereikt.",
         "Een andere regeling heeft voorrang.", "De metingen zijn niet meer actueel.", "Het voorstel is gewijzigd.",
         "Deze actie wordt op deze installatie niet ondersteund.", "Het toestel bevestigde niet op tijd.", "DCM toetst dit advies eerst aan je metingen.", "Je verwarmingsschema heeft voorrang.", "Vandaag zijn er te weinig opdrachten over voor de wijziging en het terugzetten.", "Een veiligheidscontrole hield de actie tegen.", "Je eigen zonnestroom heeft voorrang.", "De kamer was warm genoeg.", "De kamer was kouder dan je wilt."],
@@ -383,7 +383,7 @@
       status: ["Nouveau conseil", "Mis à jour", "Ignoré", "Proposé", "Programmé", "Déplacé", "Reporté", "Annulé", "Non programmé",
         "En attente de réponse", "Approuvé", "Refusé", "Expiré", "Remplacé", "Déjà traité", "Non autorisé", "Bloqué", "En file d’attente",
         "Commande envoyée", "En attente de confirmation de l’appareil", "Confirmé", "Non exécuté", "Résultat incertain", "Reprise manuelle",
-        "Arrêté", "Rétablissement programmé", "Rétablissement en attente", "Rétablissement confirmé", "Rétablissement non confirmé", "Envoi échoué", "Canal indisponible", "En pause à votre demande", "Reprise à votre demande"],
+        "Arrêté", "Rétablissement programmé", "Rétablissement en attente", "Rétablissement confirmé", "Rétablissement non confirmé", "Envoi échoué", "Canal indisponible", "En pause à votre demande", "Reprise à votre demande", "Même conseil", "Autre conseil"],
       reason: ["Des données sont manquantes.", "Les tarifs sont indisponibles.", "L’eau chaude est prioritaire.", "Une limite de confort s’applique.",
         "Un autre contrôle est prioritaire.", "Les mesures ne sont plus à jour.", "La proposition a changé.", "Cette installation ne prend pas en charge cette action.",
         "L’appareil n’a pas confirmé à temps.", "DCM vérifie d’abord ce conseil avec vos mesures.", "Votre programme de chauffage est prioritaire.", "Trop peu de commandes restantes aujourd’hui pour la modification et le retour.", "Un contrôle de sécurité a retenu l’action.", "Votre propre énergie solaire est prioritaire.", "La pièce était assez chaude.", "La pièce était plus froide que souhaité."],
@@ -400,7 +400,7 @@
       status: ["Nuovo consiglio", "Aggiornato", "Ignorato", "Proposto", "Programmato", "Spostato", "Rinviato", "Annullato", "Non programmato",
         "In attesa di risposta", "Approvato", "Rifiutato", "Scaduto", "Sostituito", "Già gestito", "Non autorizzato", "Bloccato", "In coda",
         "Comando inviato", "In attesa di conferma dal dispositivo", "Confermato", "Non eseguito", "Esito incerto", "Controllo manuale",
-        "Fermato", "Ripristino programmato", "Ripristino in attesa", "Ripristino confermato", "Ripristino non confermato", "Invio non riuscito", "Canale non disponibile", "In pausa su tua richiesta", "Riprende su tua richiesta"],
+        "Fermato", "Ripristino programmato", "Ripristino in attesa", "Ripristino confermato", "Ripristino non confermato", "Invio non riuscito", "Canale non disponibile", "In pausa su tua richiesta", "Riprende su tua richiesta", "Stesso consiglio", "Altro consiglio"],
       reason: ["Mancano dei dati.", "Le tariffe non sono disponibili.", "L’acqua calda ha la priorità.", "Si applica un limite di comfort.",
         "Un altro controllo ha la priorità.", "Le misurazioni non sono più aggiornate.", "La proposta è cambiata.",
         "Questa installazione non supporta l’azione.", "Il dispositivo non ha confermato in tempo.", "DCM verifica prima questo consiglio con le tue misure.", "Il tuo programma di riscaldamento ha la priorità.", "Oggi restano troppo pochi comandi per la modifica e il ripristino.", "Un controllo di sicurezza ha trattenuto l’azione.", "La tua energia solare ha la priorità.", "La stanza era abbastanza calda.", "La stanza era più fredda del desiderato."],
@@ -418,7 +418,7 @@
         "Wartet auf Antwort", "Freigegeben", "Abgelehnt", "Abgelaufen", "Ersetzt", "Bereits erledigt", "Nicht berechtigt", "Blockiert", "In Warteschlange",
         "Befehl gesendet", "Wartet auf Gerätebestätigung", "Bestätigt", "Nicht ausgeführt", "Ausgang unklar", "Manuell übernommen",
         "Gestoppt", "Wiederherstellung geplant", "Wiederherstellung ausstehend", "Wiederherstellung bestätigt",
-        "Wiederherstellung nicht bestätigt", "Zustellung fehlgeschlagen", "Kanal nicht verfügbar", "Auf deinen Wunsch pausiert", "Läuft auf deinen Wunsch weiter"],
+        "Wiederherstellung nicht bestätigt", "Zustellung fehlgeschlagen", "Kanal nicht verfügbar", "Auf deinen Wunsch pausiert", "Läuft auf deinen Wunsch weiter", "Gleiche Empfehlung", "Andere Empfehlung"],
       reason: ["Erforderliche Daten fehlen.", "Preisdaten sind nicht verfügbar.", "Warmwasser hat Vorrang.", "Eine Komfortgrenze ist erreicht.",
         "Eine andere Steuerung hat Vorrang.", "Die Messwerte sind nicht mehr aktuell.", "Der Vorschlag hat sich geändert.",
         "Diese Anlage unterstützt die Aktion nicht.", "Das Gerät hat nicht rechtzeitig bestätigt.", "DCM prüft diese Empfehlung zuerst an deinen Messwerten.", "Dein Heizprogramm hat Vorrang.", "Heute sind zu wenige Befehle für Änderung und Rückstellung übrig.", "Eine Sicherheitsprüfung hat die Aktion zurückgehalten.", "Dein eigener Solarstrom hat Vorrang.", "Der Raum war warm genug.", "Der Raum war kälter als gewünscht."],
@@ -449,14 +449,14 @@
   const CONTROLLERS = { onecta: "Onecta", p1p2: "P1/P2", espaltherma: "ESPAltherma", espaltherma_v2: "ESPAltherma" };
   const NOTICE_FIRST = 6;
   // The same facts and words as engine/native_action_facts.py; a test compares them.
-  const FACTS = {"room_c": ["°C", 1], "room_target_c": ["°C", 1], "outdoor_c": ["°C", 1], "flow_target_c": ["°C", 1], "off_min": ["min", 0], "ran_min": ["min", 0], "held_min": ["min", 0], "tank_c": ["°C", 1], "tank_target_c": ["°C", 0], "usual": ["", 0], "moved": ["", 0], "before_k": ["K", 1], "after_k": ["K", 1], "before_c": ["°C", 1], "after_c": ["°C", 1], "cop": ["", 1], "use_kwh": ["kWh", 1], "solar_kwh": ["kWh", 1], "saving_kwh": ["kWh", 1], "spare_kwh": ["kWh", 1], "battery_pct": ["%", 0], "window": ["", 0]};
+  const FACTS = {"room_c": ["°C", 1], "room_target_c": ["°C", 1], "comfort_low_c": ["°C", 1], "comfort_high_c": ["°C", 1], "outdoor_c": ["°C", 1], "flow_target_c": ["°C", 1], "flow_new_c": ["°C", 1], "off_min": ["min", 0], "ran_min": ["min", 0], "held_min": ["min", 0], "tank_c": ["°C", 1], "tank_target_c": ["°C", 0], "usual": ["", 0], "moved": ["", 0], "before_k": ["K", 1], "after_k": ["K", 1], "before_c": ["°C", 1], "after_c": ["°C", 1], "cop": ["", 1], "use_kwh": ["kWh", 1], "solar_kwh": ["kWh", 1], "saving_kwh": ["kWh", 1], "spare_kwh": ["kWh", 1], "battery_pct": ["%", 0], "window": ["", 0]};
   const FACT_WORDS = {
-    en: "Room|Wanted room temperature|Outdoors|Flow temperature target|Heating was off for|Heating had run for|Change lasted|Hot water in the tank|Hot-water target|Your own time|New time|Offset before|Offset now|Value before|Value now|Expected COP|Expected electricity use|Of which own solar power|Electricity saved|Spare solar power expected|Home battery|Planned for".split("|"),
-    pl: "Pokój|Zadana temperatura pokojowa|Na zewnątrz|Zadana temperatura zasilania|Ogrzewanie było wyłączone przez|Ogrzewanie działało przez|Czas trwania zmiany|Ciepła woda w zasobniku|Zadana temperatura CWU|Twoja pora|Nowa pora|Poprzednie przesunięcie|Obecne przesunięcie|Poprzednia wartość|Obecna wartość|Oczekiwany COP|Oczekiwane zużycie prądu|W tym własna energia słoneczna|Zaoszczędzony prąd|Oczekiwana nadwyżka słoneczna|Bateria domowa|Zaplanowano na".split("|"),
-    nl: "Kamer|Gewenste kamertemperatuur|Buiten|Doel aanvoertemperatuur|Verwarming stond uit|Verwarming draaide al|Wijziging duurde|Water in de boiler|Doel warm water|Je eigen tijd|Nieuwe tijd|Correctie ervoor|Correctie nu|Waarde ervoor|Waarde nu|Verwachte COP|Verwacht stroomverbruik|Waarvan eigen zonnestroom|Bespaarde stroom|Verwacht zonne-overschot|Thuisbatterij|Gepland voor".split("|"),
-    fr: "Pièce|Température ambiante souhaitée|Extérieur|Consigne de départ|Chauffage arrêté pendant|Chauffage en marche depuis|Durée du changement|Eau dans le ballon|Consigne d’eau chaude|Votre horaire|Nouvel horaire|Correction avant|Correction actuelle|Valeur avant|Valeur actuelle|COP attendu|Consommation électrique attendue|Dont solaire propre|Électricité économisée|Surplus solaire attendu|Batterie domestique|Prévu pour".split("|"),
-    it: "Stanza|Temperatura ambiente desiderata|Esterno|Obiettivo di mandata|Riscaldamento spento per|Riscaldamento attivo da|Durata della modifica|Acqua nel serbatoio|Obiettivo acqua calda|Il tuo orario|Nuovo orario|Correzione prima|Correzione ora|Valore prima|Valore ora|COP previsto|Consumo elettrico previsto|Di cui solare proprio|Elettricità risparmiata|Surplus solare previsto|Batteria domestica|Previsto per".split("|"),
-    de: "Raum|Gewünschte Raumtemperatur|Außen|Vorlauf-Sollwert|Heizung war aus|Heizung lief seit|Dauer der Änderung|Wasser im Speicher|Warmwasser-Sollwert|Deine eigene Zeit|Neue Zeit|Korrektur vorher|Korrektur jetzt|Wert vorher|Wert jetzt|Erwartete COP|Erwarteter Stromverbrauch|Davon eigener Solarstrom|Gesparter Strom|Erwarteter Solarüberschuss|Hausbatterie|Geplant für".split("|"),
+    en: "Room|Wanted room temperature|Comfortable from|Comfortable up to|Outdoors|Flow temperature target|Proposed flow temperature|Heating was off for|Heating had run for|Change lasted|Hot water in the tank|Hot-water target|Your own time|New time|Offset before|Offset now|Value before|Value now|Expected COP|Expected electricity use|Of which own solar power|Electricity saved|Spare solar power expected|Home battery|Planned for".split("|"),
+    pl: "Pokój|Zadana temperatura pokojowa|Komfort od|Komfort do|Na zewnątrz|Zadana temperatura zasilania|Proponowana temperatura zasilania|Ogrzewanie było wyłączone przez|Ogrzewanie działało przez|Czas trwania zmiany|Ciepła woda w zasobniku|Zadana temperatura CWU|Twoja pora|Nowa pora|Poprzednie przesunięcie|Obecne przesunięcie|Poprzednia wartość|Obecna wartość|Oczekiwany COP|Oczekiwane zużycie prądu|W tym własna energia słoneczna|Zaoszczędzony prąd|Oczekiwana nadwyżka słoneczna|Bateria domowa|Zaplanowano na".split("|"),
+    nl: "Kamer|Gewenste kamertemperatuur|Comfortabel vanaf|Comfortabel tot|Buiten|Doel aanvoertemperatuur|Voorgestelde aanvoertemperatuur|Verwarming stond uit|Verwarming draaide al|Wijziging duurde|Water in de boiler|Doel warm water|Je eigen tijd|Nieuwe tijd|Correctie ervoor|Correctie nu|Waarde ervoor|Waarde nu|Verwachte COP|Verwacht stroomverbruik|Waarvan eigen zonnestroom|Bespaarde stroom|Verwacht zonne-overschot|Thuisbatterij|Gepland voor".split("|"),
+    fr: "Pièce|Température ambiante souhaitée|Confort à partir de|Confort jusqu’à|Extérieur|Consigne de départ|Température de départ proposée|Chauffage arrêté pendant|Chauffage en marche depuis|Durée du changement|Eau dans le ballon|Consigne d’eau chaude|Votre horaire|Nouvel horaire|Correction avant|Correction actuelle|Valeur avant|Valeur actuelle|COP attendu|Consommation électrique attendue|Dont solaire propre|Électricité économisée|Surplus solaire attendu|Batterie domestique|Prévu pour".split("|"),
+    it: "Stanza|Temperatura ambiente desiderata|Comfort da|Comfort fino a|Esterno|Obiettivo di mandata|Temperatura di mandata proposta|Riscaldamento spento per|Riscaldamento attivo da|Durata della modifica|Acqua nel serbatoio|Obiettivo acqua calda|Il tuo orario|Nuovo orario|Correzione prima|Correzione ora|Valore prima|Valore ora|COP previsto|Consumo elettrico previsto|Di cui solare proprio|Elettricità risparmiata|Surplus solare previsto|Batteria domestica|Previsto per".split("|"),
+    de: "Raum|Gewünschte Raumtemperatur|Komfort ab|Komfort bis|Außen|Vorlauf-Sollwert|Vorgeschlagene Vorlauftemperatur|Heizung war aus|Heizung lief seit|Dauer der Änderung|Wasser im Speicher|Warmwasser-Sollwert|Deine eigene Zeit|Neue Zeit|Korrektur vorher|Korrektur jetzt|Wert vorher|Wert jetzt|Erwartete COP|Erwarteter Stromverbrauch|Davon eigener Solarstrom|Gesparter Strom|Erwarteter Solarüberschuss|Hausbatterie|Geplant für".split("|"),
   };
   function factRows(row, m) {
     const words = FACT_WORDS[m.lang] || FACT_WORDS.en, esc = P.model.esc;
@@ -513,8 +513,11 @@
         const prior = noticeTime(row.prior_start) ? `<p>${esc(copy.heading[3])}: ${timeTag(row.prior_start)}</p>` : "";
         const deadline = row.status === "pending" && noticeTime(row.deadline)
           ? `<p>${esc(copy.heading[5])}: ${timeTag(row.deadline)}</p>` : "";
-        const why = label("reason", row.reason);
-        const outcome = label("command", row.command);
+        const advise = row.mode === "advise", said = P.advice.sentence(m.lang, row), earlier = P.advice.before(m.lang, row, when);
+        const proposal = said ? `<p class="notice-proposal"><b>${esc(P.advice.word(m.lang, advise ? "advice" : "proposal"))}:</b> ${esc(said)}</p>`
+          + (earlier ? `<p>${esc(earlier)}</p>` : "") : "";
+        const why = said ? "" : label("reason", row.reason);
+        const outcome = advise ? P.advice.word(m.lang, "unchanged") : label("command", row.command);
         const did = words[ACTION_KEYS.indexOf(row.action)] || "", by = CONTROLLERS[row.by], via = CONTROLLERS[row.via];
         const route = did ? [via ? `${words[9]} ${via}` : "", by && row.command === "confirmed" ? `${words[10]} ${by}`
           + (Number.isFinite(row.seconds) ? " " + P.model.fill(words[11], { s: Math.round(row.seconds) }) : "") : ""].filter(Boolean).join(" · ") : "";
@@ -524,7 +527,7 @@
         }).filter(Boolean).join("");
         return `<article class="summary-log-row notice-row"><div class="summary-row"><b>${esc(title)}</b>`
           + `<span class="summary-badge">${esc(status)}</span></div><p>${timeTag(row.ts)}${from ? " · " + esc(from) : ""}</p>`
-          + (did ? `<p><b>${esc(did)}</b>${route ? "<br>" + esc(route) : ""}</p>` : "") + factRows(row, m) + prior + window + deadline + (why ? `<p>${esc(why)}</p>` : "") + (outcome && !(did && row.command === "confirmed") ? `<p><b>${esc(outcome)}</b></p>` : "")
+          + (did ? `<p><b>${esc(did)}</b>${route ? "<br>" + esc(route) : ""}</p>` : "") + proposal + factRows(row, m) + prior + window + deadline + (why ? `<p>${esc(why)}</p>` : "") + (outcome && !(did && row.command === "confirmed") ? `<p><b>${esc(outcome)}</b></p>` : "")
           + (channels ? `<ul class="notice-channels">${channels}</ul>` : "") + "</article>";
       })) + "</section>";
   }

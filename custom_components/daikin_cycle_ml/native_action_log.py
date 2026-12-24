@@ -28,10 +28,10 @@ def actions(changes: Mapping[str, Any], feedback: Mapping[str, Any], backends: M
         step = change["steps"][0]
         said = feedback.get(name) or {}
         done = said.get("state") == "confirmed"
-        code = _code(name, step["wanted"], step["before"], change["returning"])
+        code = code_of(name, step["wanted"], step["before"], change["returning"])
         old, new = (step["wanted"], step["before"]) if change["returning"] else (step["before"], step["wanted"])
         result[name] = {
-            "action": code, "facts": _facts(name, code, auto or {}, coordinator, old, new),
+            "action": code, "facts": facts_of(name, code, auto or {}, coordinator, old, new),
             "sent": change["sent"], "returning": change["returning"],
             "confirmed_at": change["confirmed_at"] if done else None,
             "via": backends.get(name), "by": said.get("by") or None, "seconds": said.get("seconds") if done else None,
@@ -39,13 +39,14 @@ def actions(changes: Mapping[str, Any], feedback: Mapping[str, Any], backends: M
     return result
 
 
-def _facts(name: str, code: str, auto: Mapping[str, Any], coordinator: Any, old: Any, new: Any) -> dict[str, Any]:
+def facts_of(name: str, code: str, auto: Mapping[str, Any], coordinator: Any, old: Any, new: Any,
+             trim: Mapping[str, Any] | None = None) -> dict[str, Any]:
     plan = ((getattr(coordinator, "dhw_schedule", None) or {}).get("move_plan") or {}).get("boost")
     comfort = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
     slot = ((auto.get("solar_boost") or {}).get("boost") if name == SUN else (auto.get("price_shift") or {}).get("window")) or {}
     window = " – ".join(dt_util.as_local(dt_util.utc_from_timestamp(slot[key])).strftime("%H:%M")
                         for key in ("start", "end")) if name in (SUN, PRICE) and slot else None
-    return action_facts.collect(name, code, auto, before=old, after=new, tank_c=comfort.get("tank_c"), move=plan, window=window)
+    return action_facts.collect(name, code, auto, before=old, after=new, tank_c=comfort.get("tank_c"), move=plan, window=window, trim=trim)
 
 
 def held_minutes(log: list[dict[str, Any]], feature: str, now: float) -> float | None:
@@ -64,7 +65,7 @@ def with_duration(entry: Entry, log: list[dict[str, Any]], now: float) -> dict[s
     return {**entry.facts, "off_min" if entry.action == "heating_on" else "held_min": round(minutes, 1)}
 
 
-def _code(name: str, wanted: Any, before: Any, returning: bool) -> str:
+def code_of(name: str, wanted: Any, before: Any, returning: bool) -> str:
     if name in STOPS and wanted == "off":
         return "heating_on" if returning else "heating_off"
     if name == HOT and wanted is None:

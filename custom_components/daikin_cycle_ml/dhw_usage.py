@@ -45,6 +45,7 @@ from .dhw_history_repair import HistoryRepair
 from .dhw_one_off import DhwOneOff
 from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, reported_v2_model
 from .dhw_room_tracker import DhwRoom
+from .dhw_sources import RunSources
 from .dhw_target_set import TargetChange
 from .engine import dhw_advice as dadv
 from .engine import dhw_balance as balance
@@ -212,7 +213,8 @@ def _attribute_points(hass: HomeAssistant, entity: str, start: float, end: float
     return out
 
 
-async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: float) -> list[tuple[float, float | None]]:
+async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: float,
+                           end: float | None = None) -> list[tuple[float, float | None]]:
     if "recorder" not in hass.config.components:
         return []
     from homeassistant.components.recorder import history  # pylint: disable=import-outside-toplevel
@@ -224,7 +226,7 @@ async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: 
         return points
     res = await instance.async_add_executor_job(
         lambda: history.state_changes_during_period(
-            hass, dt_util.utc_from_timestamp(start), None, entity, True, False, None, True))
+            hass, dt_util.utc_from_timestamp(start), None if end is None else dt_util.utc_from_timestamp(end), entity, True, False, None, True))
     out: list[tuple[float, float | None]] = []
     for st in res.get(entity, []):
         try:
@@ -274,6 +276,7 @@ class DhwUsage:
         self.one_off = DhwOneOff(self)
         self.repair = HistoryRepair(self)
         self.prefill = HistoryPrefill(self)             # #1614
+        self.sources = RunSources(self)                 # #1616
         self.target_change = TargetChange(hass)
         self.stock: dict[str, Any] | None = None
         self.room = DhwRoom(hass, coordinator, _recorder_points)      # #1570
@@ -631,6 +634,7 @@ class DhwUsage:
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
                                       "room_recovery": self.room.result,                            # #1570
+                                      "solar_runs": self.sources.result,                            # #1616
                                       "tank_target": self.target(),                                # #1614
                                       "extra_boost": self.one_off.public(now)}
         self._refresh_window(now)
@@ -930,6 +934,8 @@ class DhwUsage:
                 return
             if now - self._runs_ts >= RUNS_EVERY_S:
                 await self._load_runs(now)
+                self.refresh(now)
+            if await self.sources.async_update(now, dt_util.start_of_local_day().timestamp()):
                 self.refresh(now)
             if (await self.repair.async_run(now) or await self._maybe_backfill(now)
                     or await self.prefill.async_run(now)):

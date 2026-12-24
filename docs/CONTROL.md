@@ -668,8 +668,9 @@ settings are independent.
   requires an allowed private chat and a bot using Polling or Webhooks. An
   unmatched chat or callback cannot approve. A delivery-only notify target
   can receive information without action buttons.
-- **Dashboard:** set the local path of the dashboard containing the Planner &
-  Control card. For an approval, open **Regeling / Control**, select the feature
+- **Dashboard:** leave `/lovelace/0` and DCM finds the dashboard view with your
+  Planner card itself; the link opens the card on the tab that the message is
+  about. Enter another local path only when you want the link to go there. For an approval, open **Regeling / Control**, select the feature
   and review its current proposal. **Logbook** shows every change that a function
   made, with messages on or off, and the advice, plan changes and approvals. A successful send means accepted for delivery,
   not that someone read or approved it.

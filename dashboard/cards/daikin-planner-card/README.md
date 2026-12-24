@@ -139,6 +139,15 @@ after how many seconds. The same line is in Home Assistant's own logbook.
 Messages do not have to be on for this. Planning, approvals and refusals are
 listed too, with the channels that accepted a message.
 
+An **advice** says in one sentence what it proposes, with the numbers behind it:
+the measured, wanted and proposed temperatures. It is marked **New**, **Same
+advice** (with the time it was first given) or **Different advice** (with the
+previous one), and says that nothing was changed. Questions and planned actions
+have the same sentence.
+
+The link in a message opens this card on the right tab. You do not have to set
+a path: DCM looks for the dashboard view with this card.
+
 **Settings → Messages** switches the messages on, and sets the destination,
 the kinds of messages, the language and quiet hours. **Send a test message**
 says whether it was delivered. Until you choose a destination, DCM uses the one
@@ -261,6 +270,11 @@ in **Settings** or **Configure → Energy**.
   Mild weather or sunny hours are opportunities, not commands. Open an action
   to see why it was chosen, the estimated effect on room comfort, and the
   related function. Older recommendations are listed separately.
+- **Best time for hot water** compares the start times of the next run. To the left
+  of them it shows the measured runs of today. The light bar is what your panels
+  made in that time. The full bar is the run, split into own solar, battery and grid.
+  This needs a solar energy meter in the DCM energy settings or the Energy
+  dashboard. The last run stays visible until there is a new one.
 - **Tank target** in the Hot water tab shows the temperature that the unit heats
   the tank to and who decides it. **Change it myself** sets another temperature
   through ESPAltherma v2, P1/P2 or Onecta, whichever may set it. **Back to the

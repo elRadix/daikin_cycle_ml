@@ -80,6 +80,7 @@ CARD_FILES = (
     "dcm-planner-tour.js",
     "dcm-planner-plan.js",
     "dcm-planner-besttime.js",
+    "dcm-planner-advice.js",
     "dcm-planner-target.js",
     "dcm-planner-asks.js",
     "daikin-planner-card.js",

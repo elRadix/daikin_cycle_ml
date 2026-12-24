@@ -177,6 +177,8 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             decisions[TRIM] = "settings_unresolved"
         else:
             error = round(target - frame.room_c, 2)
+            out["trim"] = {"target_c": target, "band_k": trim["deadband"], "step_k": 1 if error > 0 else -1,
+                           "min_lwt_c": trim["min_lwt"], "max_lwt_c": trim["max_lwt"]}
             decisions[TRIM] = "inside_deadband"
             if abs(error) > trim["deadband"]:
                 decisions[TRIM] = "room_cold" if error > 0 else "room_warm"
