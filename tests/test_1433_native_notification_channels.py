@@ -338,7 +338,7 @@ async def test_telegram_wrong_action_transport_and_edit_failure(hass, center, mo
         raise HomeAssistantError("missing")
 
     hass.services.async_register("telegram_bot", "edit_message", fail)
-    assert await channels.async_send(binding, notice)
+    assert await channels.async_replace(binding, notice)
     assert calls[-1][0] == "send_message"
     token = calls[-1][1]["inline_keyboard"][0][0][1]
     hass.services.async_register("telegram_bot", "answer_callback_query", fail)
