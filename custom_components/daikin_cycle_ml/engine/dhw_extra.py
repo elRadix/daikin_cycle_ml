@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from . import dhw_comfort as comfort
+from . import dhw_stock
 from . import dhw_tank as tank
 
 HOUR = 3600.0
@@ -21,7 +22,8 @@ MIN_GAIN_K = comfort.MIN_GAIN_K
 def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c: float,
             draws: Sequence[tuple[float, float]], native_ts: float | None,
             cop_at: Callable[[float], float | None], spare_kw: Mapping[float, float],
-            deadline: float | None = None, look_ahead: bool = False) -> dict[str, Any]:
+            deadline: float | None = None, look_ahead: bool = False,
+            stock: dhw_stock.Stock | None = None, upper_c: float | None = None) -> dict[str, Any]:
     """Compare equal useful heat without extrapolating stale forecasts.
 
     ``look_ahead`` (display only) offers the first reheat that helps after the
@@ -34,21 +36,20 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
     solar_options: list[tuple[float, float, float, float]] = []
     fallback: tuple[float, float] | None = None
     cap = tank.kwh(1.0, litres)
-    usable = cap * comfort.USABLE_SHARE
+    stock = stock or dhw_stock.Stock(litres)
     # Cover all expected draws until the next regular reheat (or the preview
     # horizon if no verified schedule), not just the first shower.
     through = native_ts if native_ts is not None else ready
-    required = (comfort.MIN_USE_C
-                + (comfort.BUFFER_KWH + EXTRA_RESERVE_KWH + sum(kwh for ts, kwh in draws if ts <= through)) / usable)
-    minimum_now = required + loss_kph * (through - now) / HOUR
-    if tank_c >= minimum_now:
+    needed = comfort.BUFFER_KWH + EXTRA_RESERVE_KWH + sum(kwh for ts, kwh in draws if ts <= through)
+    required = stock.target_c(needed)
+    if stock.usable(tank_c, upper_c) >= needed + loss_kph * stock.per_k * (through - now) / HOUR:
         return {"state": "satisfied", "reason": "enough_reserve", "ready_by_ts": ready}
     if native_ts is not None and native_ts <= ready:
         # The native plan wins; re-preview after its measured result instead
         # of assuming a second run is useful or that the first will finish.
         return {"state": "unavailable", "reason": "native_reheat", "ready_by_ts": ready}
     later = (after_use(now=now, tank_c=tank_c, litres=litres, loss_kph=loss_kph, max_c=max_c, draws=draws,
-                       native_ts=native_ts, cop_at=cop_at) if look_ahead else None)
+                       native_ts=native_ts, cop_at=cop_at, stock=stock, upper_c=upper_c) if look_ahead else None)
     if ready - now < RUN_S:
         return later or {"state": "unavailable", "reason": "need_soon", "ready_by_ts": ready}
     # #1548: one reheat cannot always cover the whole need. Offer the best time
@@ -95,13 +96,14 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
 
 def after_use(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c: float,
               draws: Sequence[tuple[float, float]], native_ts: float | None,
-              cop_at: Callable[[float], float | None]) -> dict[str, Any] | None:
+              cop_at: Callable[[float], float | None], stock: dhw_stock.Stock | None = None,
+              upper_c: float | None = None) -> dict[str, Any] | None:
     """The reheat once the use that empties the tank is over, same moment as the comfort plan."""
     if native_ts is None:
         return None
     cap = tank.kwh(1.0, litres)
-    usable = cap * comfort.USABLE_SHARE
-    short = comfort.runs_short(now, usable * max(0.0, tank_c - comfort.MIN_USE_C) - comfort.BUFFER_KWH,
+    stock = stock or dhw_stock.Stock(litres)
+    short = comfort.runs_short(now, stock.usable(tank_c, upper_c) - comfort.BUFFER_KWH,
                                loss_kph * cap / HOUR, draws, native_ts)
     if short is None or short[1] <= now or short[1] + RUN_S > native_ts:
         return None
@@ -111,7 +113,7 @@ def after_use(*, now: float, tank_c: float, litres: float, loss_kph: float, max_
     if max_c - left < MIN_GAIN_K:
         return None
     rest = sum(kwh for ts, kwh in draws if ts >= start)
-    needed = (comfort.MIN_USE_C + (comfort.BUFFER_KWH + rest) / usable
+    needed = (stock.target_c(comfort.BUFFER_KWH + rest)
               + loss_kph * (native_ts - start) / HOUR)
     out: dict[str, Any] = {"state": "preview", "reason": "after_use", "start_ts": start,
                            "ready_by_ts": start + RUN_S, "target_c": max_c, "partial": needed > max_c}

@@ -44,6 +44,31 @@ The forecast combines all expected draws before a reheat and accounts for
 standing loss over that interval. When the evidence does not justify
 changing the next reheat, the preview keeps the normal schedule.
 
+## How DCM knows what is left in the tank
+
+Water at 40 °C is the least that still gives a warm shower. A tank is layered:
+the top stays hot while the lower probe is already cool. DCM therefore learns
+from your own full reheats, by the heat pump alone, how much heat was still in the
+tank when they started. It takes the careful quarter of those results as your
+stock. The upper probe is used when its place in your model is documented.
+
+This needs four full reheats of at least 20 minutes. Until then DCM counts only
+the heat above 40 °C, which is on the low side.
+
+Small uses, such as washing hands, hardly move the probe. When a reheat put more
+heat into the tank than the detected draws and the standing loss explain, DCM
+spreads the difference over the moments at which the tank cooled faster than usual.
+
+## Where the history comes from
+
+Once after the update DCM reads the tank temperature of the last eight weeks from
+Home Assistant, or less when you keep cycles for a shorter time. It uses the
+readings first. For older days it uses the hourly statistics, which Home Assistant keeps when the readings are gone.
+Checked on a real tank, the daily use from hourly statistics is within about 5 %
+of the use from readings. Values that DCM stored itself are never replaced, and
+estimated hours are not used to learn the stock. A tank temperature inside a combined
+sensor has no statistics; DCM then uses a separate R5T sensor, if its values agree.
+
 ## Compare before enabling Act
 
 Replay the normal schedule and preview on the same recorded days. Count

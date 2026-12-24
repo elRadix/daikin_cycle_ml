@@ -754,7 +754,7 @@
       : (!c.tankTemperature ? `<div class="hw-measure">${E(lastText || L.noTankTemperature)}</div>` : "");
     const status = `<section class="hw-summary hw-tank-panel" aria-label="${E(text[0])}"><h3>${E(text[0])}</h3><div class="hw-kicker">${E(L.measuredTank)}</div>`
       + tank + `<div class="hw-status">${both ? `<div class="hw-kicker">${E(text[7])}</div>` : ""}${reports}`
-      + `<h4>${E(c.title)}</h4>`
+      + (P.target ? P.target.line(m) : "") + `<h4>${E(c.title)}</h4>`
       + (c.until ? `<div class="hw-until">${E(c.until.text)}</div>` : "") + (c.reason ? `<div class="muted">${E(c.reason)}</div>` : "")
       + `<div class="hw-reserve-label">${E(c.history && c.history.reserveLevel ? L.lastReserve : L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div></div></section>`;
     const next = c.next && !c.next.fallback
@@ -840,7 +840,7 @@
     ].map(([label, value, basis]) => `<div><dt>${E(label)}</dt><dd>${E(value)}</dd><small>${E(basis)}</small></div>`).join("") + "</dl>" : "";
     const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
-    const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
+    const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>` + (P.target ? P.target.render(m, disclosure) : "");
     if (!m.waterComfort && w) return overview + w.bestTime(m.narrow) + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
     return overview + (w ? w.bestTime(m.narrow) : "") + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink

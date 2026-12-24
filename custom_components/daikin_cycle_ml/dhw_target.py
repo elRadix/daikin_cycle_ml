@@ -1,0 +1,127 @@
+"""#1614: the tank target for the Planner, and whether the user can change it there.
+
+Read-only: this names the one entity that sets the target on this heat pump, and
+only when Home Assistant's registry or a connection the user confirmed proves that
+it is this heat pump. ``dhw_target_set`` changes it when the user presses the button. A tank on the unit's own curve takes a target only through ESPAltherma,
+which can give the curve back.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from homeassistant.const import UnitOfTemperature
+from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
+
+from . import native_p1p2
+from .blueprint_support import installation_entity_identity, installation_source_identity
+from .native_pairing import paired_targets
+from .native_profiles import HOT
+
+NUMBER = "_hot_water_target"
+ONECTA = "daikin_onecta"
+BRIDGE = re.compile(r"P1P2MQTT_([A-Za-z0-9-]+)_")
+OFFLINE = ("unknown", "unavailable")
+
+
+def _num(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _devices(hass: HomeAssistant, entry: Any, tank: str | None) -> tuple[set[str], set[str]]:
+    """Devices and P1/P2 bridges proven to be this heat pump: its own source, its tank sensor and connections the user confirmed."""
+    registry = er.async_get(hass)
+    proven = [scope for scope in (installation_source_identity(hass, entry),
+                                  installation_entity_identity(hass, tank, "mqtt") if tank else None) if scope]
+    rows = [row for entity in paired_targets(hass, entry) if (row := registry.async_get(entity))]
+    devices = {scope[0] for scope in proven} | {row.device_id for row in rows if row.device_id}
+    # The bridge makes one device per subject: its name in the unique id ties them together.
+    bridges = {m[1] for device in devices for row in er.async_entries_for_device(registry, device, include_disabled_entities=True)
+               if row.platform == "mqtt" and (m := BRIDGE.match(row.unique_id))}
+    return devices, bridges
+
+
+def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None) -> tuple[list[tuple[str, str, State]], bool]:
+    """(route, entity, state) of every control of this heat pump that is online, best first, and whether others exist.
+
+    The only control in Home Assistant can still belong to another heat pump, so being alone proves nothing."""
+    devices, bridges = _devices(hass, coordinator.entry, tank)
+    found: dict[str, list[str]] = {"espaltherma": [], "p1p2": [], "onecta": []}
+    out, unproven = [], False
+    for row in er.async_get(hass).entities.values():
+        if row.disabled_by:
+            continue
+        own = row.device_id in devices
+        if row.platform == "mqtt" and row.domain == "number" and row.unique_id.endswith(NUMBER):
+            route = "espaltherma"
+        elif row.platform == "mqtt" and row.domain == "climate" and (m := native_p1p2.TANK.fullmatch(row.unique_id)) and m[2] == "Setpoint":
+            route, own = "p1p2", own or m[1] in bridges
+        elif row.platform == ONECTA and row.domain == "water_heater":
+            route = "onecta"
+        else:
+            continue
+        if own and installation_entity_identity(hass, row.entity_id, row.platform):
+            found[route].append(row.entity_id)
+        else:
+            unproven = True
+    for route, entities in found.items():
+        state = hass.states.get(entities[0]) if len(entities) == 1 else None
+        if state is not None and state.state not in OFFLINE:
+            if route == "p1p2" and native_p1p2.tank_on_curve(hass, coordinator.entry, entities[0]):
+                continue
+            out.append((route, entities[0], state))
+    return out, unproven
+
+
+def _limits(hass: HomeAssistant, route: str, state: State) -> tuple[float, float, float] | None:
+    attrs = state.attributes
+    keys = ("min", "max", "step") if route == "espaltherma" else ("min_temp", "max_temp", "target_temp_step")
+    low, high, step = (_num(attrs.get(k)) for k in keys)
+    unit = attrs.get("unit_of_measurement") if route == "espaltherma" else hass.config.units.temperature_unit
+    if unit != UnitOfTemperature.CELSIUS or low is None or high is None or not 20 <= low < high <= 80:
+        return None                 # Onecta reports -127 to 127 when the unit works out its own target
+    return low, high, max(1.0, step or 1.0)
+
+
+def _smart(coordinator: Any) -> bool:
+    """Smart hot water holds a temperature now: it puts the original back by itself."""
+    runtime = getattr(getattr(coordinator, "control", None), "native", None)
+    action = (getattr(getattr(runtime, "notifications", None), "actions", None) or {}).get(HOT) or {}
+    # Through Onecta it moves the time in the schedule, not the temperature.
+    return action.get("via") not in (None, "onecta") and not (action["returning"] and action["confirmed_at"])
+
+
+def facts(hass: HomeAssistant, coordinator: Any, *, target_c: float | None, source: str | None,
+          tank: str | None) -> dict[str, Any] | None:
+    """What the Planner shows. ``target_c`` is what the unit reports, not the entity's own number."""
+    out: dict[str, Any] = {"target_c": target_c if source != "observed" else None, "route": None, "entity": None,
+                           "by": None, "curve": None, "restore": None, "reason": "no_control"}
+    own, unproven = _candidates(hass, coordinator, tank)
+    if unproven and not own:
+        out["reason"] = "not_linked"
+    for route, entity, state in own:
+        limits = _limits(hass, route, state)
+        if limits is None:
+            continue
+        low, high, step = limits
+        out.update(route=route, entity=entity, min=low, max=high, step=step, by="set", reason=None)
+        attrs = state.attributes
+        if route == "espaltherma":
+            changed = (_num(attrs.get("curve_orig_hi")) or -1) >= 0 or (_num(attrs.get("held")) or -1) >= 0
+            warm, cold = _num(float(state.state)), _num(attrs.get("curve_low"))
+            if not changed:
+                out.update(by="curve", curve=[warm, cold] if cold is not None else None)
+            row = er.async_get(hass).async_get(entity)
+            button = er.async_get(hass).async_get_entity_id("button", "mqtt", f"{row.unique_id}_restore") if row else None
+            if changed and button and hass.states.get(button):
+                out["restore"] = button
+            out["saved"] = attrs.get("ram_only") is not True
+            if attrs.get("restoring") is True:
+                out["reason"] = "restoring"
+        else:
+            out["target_c"] = out["target_c"] or _num(attrs.get("temperature"))
+        break
+    if _smart(coordinator):
+        out.update(by="smart", reason="smart")
+    return out if out["target_c"] is not None or out["entity"] else None

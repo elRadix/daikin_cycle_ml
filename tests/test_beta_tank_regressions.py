@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import dhw_usage as du
 from custom_components.daikin_cycle_ml.engine import dhw_advice as adv, dhw_tank as tank
@@ -146,7 +147,7 @@ def test_tank_history_prefers_unique_prefix_without_borrowing_foreign_device(has
 async def test_backfill_waits_for_a_grid_sample_then_refreshes_model(hass, monkeypatch, tmp_path):
     db = await _mk_db(tmp_path)
     try:
-        coord = SimpleNamespace(db=db)
+        coord = SimpleNamespace(db=db, entry=MockConfigEntry(domain=du.DOMAIN))
         usage = du.DhwUsage(hass, coord)
         conn = db._require()
         await ds.migrate_v36(conn)

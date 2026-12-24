@@ -45,13 +45,14 @@ def run_hours(kwh_heat: float, kw: float | None) -> float:
 
 
 def tank_heat(start: float, *, since: float, tank_c: float, target_c: float, kwh_k: float, loss_k_per_h: float,
-              draws: Sequence[tuple[float, float]]) -> float:
+              draws: Sequence[tuple[float, float]], missing: float | None = None) -> float:
     """The heat (kWh) a run at ``start`` has to put back: every run is as long as the tank is cold.
 
     ``tank_c`` is the tank at ``since``; the expected draws and the standing loss up to the start come off it.
     """
     used = sum(kwh for ts, kwh in draws if since <= ts < start)
-    cold = kwh_k * (target_c - tank_c + loss_k_per_h * max(0.0, start - since) / HOUR) + used
+    gap = kwh_k * (target_c - tank_c) if missing is None else missing      # #1614: the lower half can be cold
+    cold = gap + kwh_k * loss_k_per_h * max(0.0, start - since) / HOUR + used
     return min(kwh_k * max(5.0, target_c - MAINS_C), max(kwh_k * 5.0, cold))
 
 
@@ -118,7 +119,7 @@ def _pick(rows: Sequence[dict[str, Any]], usual: Mapping[str, Any]) -> dict[str,
 
 def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]], now: float,
          t_at: Callable[[float], float | None], model: Mapping[str, Any] | None, kwh_heat: float,
-         tank: Mapping[str, float] | None = None, kw: float | None = None, solar: Mapping[float, float] | None = None,
+         tank: Mapping[str, float] | None = None, missing: float | None = None, kw: float | None = None, solar: Mapping[float, float] | None = None,
          export: Mapping[float, float] | None = None, price: Callable[[float], float | None] = lambda _: None,
          export_rate: float | None = None, draws: Sequence[tuple[float, float]] = (),
          fits: Callable[[str, int, int], bool] = lambda *_: True, loss_kw: float = 0.0,
@@ -147,7 +148,7 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
             # After an earlier run in between, the tank is back at its target.
             since, temp = (ahead[i - 1], tank["target_c"]) if i else (now, tank["tank_c"])
             need = tank_heat(reheat, since=since, tank_c=temp, target_c=tank["target_c"], kwh_k=tank["kwh_k"],
-                             loss_k_per_h=loss_k_per_h or 0.0, draws=draws)
+                             loss_k_per_h=loss_k_per_h or 0.0, draws=draws, missing=None if i else missing)
         hours = run_hours(need, kw)
         usual = at(reheat, reheat, need, hours)
         if usual is None:

@@ -9,6 +9,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner 2.54.0, Hot water tab: shows the tank target, with who decides it: the unit's own curve, a temperature set by hand, or Smart hot water. You can set another temperature and go back to the unit's own curve. The card says when the unit has confirmed it (#1614).
+- The tank target can be changed only through a controller that is proven to belong to this heat pump. DCM checks this again when you press the button, and says "confirmed" only after a new reading of the unit (#1614).
+- The hot-water stock is learned from your own reheats: how much heat was still in the tank each time. It uses the upper tank probe when its place is known. Before, a tank at 43 °C was called almost empty while about 4.7 kWh was left (#1614).
+- The hot-water advice no longer asks for a temperature that cannot exist, such as 98 °C. When a day needs more than one full tank, it says so and advises an extra run (#1614).
+- Small hot-water uses count: on a quiet day the learned use adds up to the heat that the reheat measured (#1614).
+- DCM fills the hot-water history once from all tank readings and hourly statistics that Home Assistant still has, up to eight weeks, and learns the weekly pattern again. Stored readings are kept (#1614).
 - The plan no longer proposes a later hot-water run while the tank is almost empty, because Smart hot water does not postpone it then. The Hot water tab says why it stays at your own time (#1610).
 - Smart hot water may now postpone a run while the tank is almost empty, but only when the learned pattern of that day is known and expects no hot-water use before the later run is done. Draws seen on a quarter of the days or more count. The Hot water tab shows the reason (#1612).
 - Telegram and mobile app messages about an automatic change have a button that puts the original setting back and pauses that function: "Turn heating back on", "Keep my own time" or "Undo". The next message has a button to let DCM continue. The Control tab shows until when a function is paused, with the same button. A new message is no longer written over an older one in Telegram, which gave no alert (#1613).

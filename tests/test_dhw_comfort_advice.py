@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from custom_components.daikin_cycle_ml.const import ATTR_DHW_TANK_TEMP
 from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
 from custom_components.daikin_cycle_ml.engine import dhw_comfort as engine
@@ -76,7 +78,7 @@ async def test_real_monitor_refresh_never_restamps_a_replayed_tank_value(hass):
     src = "sensor.test_tank"
     snap = SimpleNamespace(attrs={ATTR_DHW_TANK_TEMP: 59.0}, source_entity_ids=(src,), last_sample_ts=NOW,
                            last_success_ts=NOW, state="running", mode="dhw")
-    c = SimpleNamespace(source_entity=src, data=snap, dhw_present=True, options={"energy_tank": 200},
+    c = SimpleNamespace(entry=MockConfigEntry(domain="daikin_cycle_ml"), source_entity=src, data=snap, dhw_present=True, options={"energy_tank": 200},
                         dhw_schedule=args["schedule"])
     monitor = DhwUsage(hass, c)
     monitor.profile = args["learned"]
@@ -159,7 +161,7 @@ async def test_tank_freshness_uses_mapped_or_unambiguous_active_entity(hass):
         hass.states.async_set(entity, "59", timestamp=NOW)
     snap = SimpleNamespace(attrs={ATTR_DHW_TANK_TEMP: 59.0}, source_entity_ids=(custom,probe,other),
                            last_sample_ts=NOW, last_success_ts=NOW, state="running", mode="heating")
-    c = SimpleNamespace(source_entity="sensor.not_selected", data=snap, dhw_present=True,
+    c = SimpleNamespace(entry=MockConfigEntry(domain="daikin_cycle_ml"), source_entity="sensor.not_selected", data=snap, dhw_present=True,
                         options={"energy_tank":200}, dhw_schedule=args["schedule"],
                         _source_resolution={"mapping":{"dhw_tank":custom}})
     monitor = DhwUsage(hass,c)
@@ -246,7 +248,7 @@ async def test_unexpected_draw_and_sensor_silence_do_not_leak_across_tanks(hass,
     def monitor(src):
         snap = SimpleNamespace(attrs={ATTR_DHW_TANK_TEMP: 59.0}, source_entity_ids=(src,),
                                last_sample_ts=NOW, last_success_ts=NOW, state="idle")
-        c = SimpleNamespace(source_entity="sensor.unused", data=snap, dhw_present=True, db=SimpleNamespace(path="unused", async_get_model_state=AsyncMock(), async_set_model_state=AsyncMock()),
+        c = SimpleNamespace(entry=MockConfigEntry(domain="daikin_cycle_ml"), source_entity="sensor.unused", data=snap, dhw_present=True, db=SimpleNamespace(path="unused", async_get_model_state=AsyncMock(), async_set_model_state=AsyncMock()),
             options={"energy_tank":200}, dhw_schedule=args["schedule"], _source_resolution={"mapping":{"dhw_tank":src}})
         result = DhwUsage(hass,c)
         result.profile = args["learned"]

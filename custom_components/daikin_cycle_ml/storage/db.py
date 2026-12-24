@@ -207,6 +207,10 @@ def _lost_runs(
     return runs
 
 
+class DatabaseClosed(RuntimeError):
+    """No connection: before the start, or while the integration unloads."""
+
+
 class CycleDB:
     """Thin async wrapper around aiosqlite with schema bootstrap."""
 
@@ -247,7 +251,7 @@ class CycleDB:
 
     def _require(self) -> aiosqlite.Connection:
         if self._conn is None:
-            raise RuntimeError("CycleDB not opened — call async_open() first")
+            raise DatabaseClosed("CycleDB not opened — call async_open() first")
         return self._conn
 
     async def async_open(self) -> None:

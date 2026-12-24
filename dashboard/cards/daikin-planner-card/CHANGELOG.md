@@ -1,5 +1,18 @@
 # Changelog · Planner card (native)
 
+## [2.54.0] - Unreleased
+
+### Added
+
+- Hot water tab: the tank target, who decides it, and buttons to set another
+  temperature or go back to the unit's own curve. The card shows when the unit
+  has confirmed the change (#1614).
+
+### Fixed
+
+- Hot water tab: when a day needs more than one full tank, the text advises an
+  extra run and no longer names a temperature that cannot exist (#1614).
+
 ## [2.53.0] - Unreleased
 
 ### Added
