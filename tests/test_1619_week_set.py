@@ -135,7 +135,11 @@ async def test_onectas_own_copy_proves_nothing(onecta: Any) -> None:
     onecta.deaf = onecta.fails = True
     assert "at" in await onecta.ask()
     assert await onecta.ask() == "busy"
-    assert await _done(onecta) == "late" and onecta.pressed == 1 + dw.CHECKS
+    # #1626: an error, and Daikin still shows the old schedule: it was refused, not "not yet"
+    assert await _done(onecta) == "refused" and onecta.pressed == 1 + dw.CHECKS
+    onecta.fails = False
+    assert "at" in await onecta.ask()
+    assert await _done(onecta) == "late"                                               # no error: it can still come
     onecta.offline = True                                                              # nor does silence
     asked = onecta.week.request = {"at": 3.0, "state": "wait"}
     await onecta.week.confirm(asked, "x")

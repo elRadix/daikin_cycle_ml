@@ -18,6 +18,7 @@ MIN_S = 3600
 LATEST_END_S = 86400 - 600
 STEP_S = 600
 REST_S = 1800              # between two runs
+DAY_ACTIONS = 4            # what Daikin takes on one day of a hot-water schedule, when it gives no number
 OFF_WORDS = ("turn_off", "off")
 
 
@@ -157,6 +158,28 @@ def _move(days: dict[str, Any], weekday: str, at_s: int, to_s: int | None, level
     return None
 
 
+def _limit(sched: Mapping[str, Any]) -> int | None:
+    """The most actions on one day, as Daikin gives it."""
+    value = _val((_val(sched.get("meta")) or {}).get("maxActionsPerActionPeriod"))
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
+def _fit(days: dict[str, Any], weekday: str, limit: int | None) -> str | None:
+    """Leave out actions that repeat what is in force already, only as many as the day has too many."""
+    acts, most = days[weekday], limit or DAY_ACTIONS
+    n = WEEKDAYS.index(weekday)
+    earlier = (_day(days[day]) for i in range(1, 8) if isinstance(days.get(day := WEEKDAYS[n - i]), Mapping))
+    force = next((_plain(rows[-1][2]) for rows in earlier if rows), None)
+    for _, key, action, _ in _day(acts):
+        if len(acts) <= most:
+            break
+        if _plain(action) == force:
+            acts = {k: v for k, v in acts.items() if k != key}
+        force = _plain(action)
+    days[weekday] = acts
+    return "full" if limit is not None and len(acts) > limit else None
+
+
 def change(schedules: Mapping[str, Any], *, mode: str, sched_id: str, kind: str, weekdays: Sequence[str],
            at_s: int, to_s: int | None = None, level: str | None = None) -> tuple[dict[str, Any] | None, str | None]:
     """``add`` a run at ``at_s``, ``remove`` the one there, or ``move`` it to ``to_s``, on each weekday.
@@ -170,6 +193,10 @@ def change(schedules: Mapping[str, Any], *, mode: str, sched_id: str, kind: str,
                else _move(days, weekday, at_s, to_s, level))
         if why:
             return None, why
+    if kind == "add":
+        for weekday in weekdays:
+            if why := _fit(days, weekday, _limit(out[sched_id])):
+                return None, why
     if not runs({mode: out}, mode, sched_id):
         return None, "last"
     return {mode: out}, None
