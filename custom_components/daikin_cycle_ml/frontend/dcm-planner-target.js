@@ -1,0 +1,150 @@
+/*
+ * Daikin Cycle ML — Planner card: the tank target of the hot water (#1614).
+ * Part of custom:daikin-planner-card.
+ *
+ * Shows what the unit heats the tank to and who decides that. The user can set another
+ * temperature and give the unit its own curve back. Nothing is sent before a button is pressed.
+ */
+(function () {
+  "use strict";
+
+  const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  const WAIT_MS = 180000;       // the unit reports a new target within a few minutes
+  const WORDS = {
+    en: { title: "Tank target", now: "The unit heats the tank to", change: "Change it myself", set: "Set {t}", less: "1 degree lower", more: "1 degree higher",
+      restore: "Back to the unit's own curve", advice: "Advice from your use: {t}", range: "From {low} to {high}.",
+      by: { curve: "The unit works this out from its own curve: {warm} in mild weather, {cold} in cold weather.", curve_plain: "The unit works this out from its own curve.",
+        set: "This temperature was set by hand.", smart: "Smart hot water set this temperature for now. It puts your own setting back by itself." },
+      saved: "Your temperature replaces the unit's own curve until you go back. The unit remembers it, also after a power cut.", held: "Your temperature replaces the unit's own curve until you go back. It is not stored in the unit's permanent memory.",
+      smart: "Smart hot water picks the best time and keeps this temperature. It can also raise the temperature for a short time, if you choose an extra run in its settings and turn on 'working memory only' in ESPAltherma.",
+      why: { no_control: "The temperature can only be changed on the heat pump itself. DCM found no controller here that may set it.", restoring: "The unit is getting its own curve back. One moment.", smart: "To change it yourself, first pause Smart hot water in the Control tab." },
+      busy: "Sending…", wait: "Sent. Waiting until the unit confirms it.", done: "Confirmed by the unit.", late: "The unit has not confirmed it yet. Check the temperature on the heat pump.", failed: "It could not be sent. Nothing was changed." },
+    pl: { title: "Docelowa temperatura zasobnika", now: "Urządzenie grzeje zasobnik do", change: "Zmień samodzielnie", set: "Ustaw {t}", less: "1 stopień mniej", more: "1 stopień więcej",
+      restore: "Wróć do własnej krzywej urządzenia", advice: "Zalecenie według zużycia: {t}", range: "Od {low} do {high}.",
+      by: { curve: "Urządzenie oblicza to z własnej krzywej: {warm} przy łagodnej pogodzie, {cold} przy mrozie.", curve_plain: "Urządzenie oblicza to z własnej krzywej.",
+        set: "Tę temperaturę ustawiono ręcznie.", smart: "Inteligentna ciepła woda ustawiła tę temperaturę tymczasowo. Sama przywróci Twoje ustawienie." },
+      saved: "Twoja temperatura zastępuje krzywą urządzenia, dopóki jej nie przywrócisz. Urządzenie ją pamięta, także po zaniku prądu.", held: "Twoja temperatura zastępuje krzywą urządzenia, dopóki jej nie przywrócisz. Nie jest zapisywana w pamięci trwałej urządzenia.",
+      smart: "Inteligentna ciepła woda wybiera najlepszą porę i zachowuje tę temperaturę. Może też na krótko ją podnieść, jeśli w jej ustawieniach wybierzesz dodatkowy cykl i włączysz w ESPAltherma tylko pamięć roboczą.",
+      why: { no_control: "Temperaturę można zmienić tylko w samej pompie ciepła. DCM nie znalazł sterownika, który może ją ustawić.", restoring: "Urządzenie odzyskuje własną krzywą. Chwileczkę.", smart: "Aby zmienić ją samodzielnie, najpierw wstrzymaj inteligentną ciepłą wodę w karcie Sterowanie." },
+      busy: "Wysyłanie…", wait: "Wysłano. Czekam na potwierdzenie urządzenia.", done: "Potwierdzone przez urządzenie.", late: "Urządzenie jeszcze tego nie potwierdziło. Sprawdź temperaturę w pompie ciepła.", failed: "Nie udało się wysłać. Nic nie zmieniono." },
+    nl: { title: "Doeltemperatuur tank", now: "De unit verwarmt de tank tot", change: "Zelf aanpassen", set: "Stel {t} in", less: "1 graad lager", more: "1 graad hoger",
+      restore: "Terug naar de eigen curve van de unit", advice: "Advies volgens je verbruik: {t}", range: "Van {low} tot {high}.",
+      by: { curve: "De unit berekent dit met de eigen curve: {warm} bij zacht weer, {cold} bij koud weer.", curve_plain: "De unit berekent dit met de eigen curve.",
+        set: "Deze temperatuur is met de hand ingesteld.", smart: "Slim warm water heeft deze temperatuur tijdelijk ingesteld. Het zet je eigen instelling zelf terug." },
+      saved: "Jouw temperatuur vervangt de eigen curve van de unit tot je teruggaat. De unit onthoudt ze, ook na een stroomonderbreking.", held: "Jouw temperatuur vervangt de eigen curve van de unit tot je teruggaat. Ze komt niet in het vaste geheugen van de unit.",
+      smart: "Slim warm water kiest de beste tijd en houdt deze temperatuur aan. Het kan de temperatuur ook even verhogen, als je in de instellingen ervan een extra run kiest en in ESPAltherma 'alleen werkgeheugen' aanzet.",
+      why: { no_control: "De temperatuur kan alleen op de warmtepomp zelf worden aangepast. DCM vond hier geen regelaar die ze mag instellen.", restoring: "De unit krijgt de eigen curve terug. Even geduld.", smart: "Wil je ze zelf aanpassen, pauzeer dan eerst Slim warm water in het tabblad Regeling." },
+      busy: "Versturen…", wait: "Verstuurd. Wachten tot de unit het bevestigt.", done: "Bevestigd door de unit.", late: "De unit heeft het nog niet bevestigd. Controleer de temperatuur op de warmtepomp.", failed: "Versturen is niet gelukt. Er is niets gewijzigd." },
+    fr: { title: "Consigne du ballon", now: "L'unité chauffe le ballon à", change: "Modifier moi-même", set: "Régler sur {t}", less: "1 degré de moins", more: "1 degré de plus",
+      restore: "Revenir à la courbe de l'unité", advice: "Conseil selon votre usage : {t}", range: "De {low} à {high}.",
+      by: { curve: "L'unité la calcule avec sa propre courbe : {warm} par temps doux, {cold} par temps froid.", curve_plain: "L'unité la calcule avec sa propre courbe.",
+        set: "Cette température a été réglée à la main.", smart: "L'eau chaude intelligente a réglé cette température pour un moment. Elle remet elle-même votre réglage." },
+      saved: "Votre température remplace la courbe de l'unité jusqu'à ce que vous y reveniez. L'unité la retient, même après une coupure de courant.", held: "Votre température remplace la courbe de l'unité jusqu'à ce que vous y reveniez. Elle n'est pas écrite dans la mémoire permanente de l'unité.",
+      smart: "L'eau chaude intelligente choisit la meilleure heure et garde cette température. Elle peut aussi l'augmenter un court moment, si vous choisissez une chauffe supplémentaire dans ses réglages et activez la mémoire de travail seule dans ESPAltherma.",
+      why: { no_control: "La température ne peut être modifiée que sur la pompe à chaleur. DCM n'a trouvé ici aucun contrôleur qui peut la régler.", restoring: "L'unité retrouve sa propre courbe. Un instant.", smart: "Pour la modifier vous-même, mettez d'abord l'eau chaude intelligente en pause dans l'onglet Contrôle." },
+      busy: "Envoi…", wait: "Envoyé. En attente de la confirmation de l'unité.", done: "Confirmé par l'unité.", late: "L'unité ne l'a pas encore confirmé. Vérifiez la température sur la pompe à chaleur.", failed: "L'envoi a échoué. Rien n'a été modifié." },
+    it: { title: "Temperatura impostata del serbatoio", now: "L'unità scalda il serbatoio a", change: "Modifica da solo", set: "Imposta {t}", less: "1 grado in meno", more: "1 grado in più",
+      restore: "Torna alla curva dell'unità", advice: "Consiglio secondo il tuo uso: {t}", range: "Da {low} a {high}.",
+      by: { curve: "L'unità la calcola con la propria curva: {warm} con tempo mite, {cold} con il freddo.", curve_plain: "L'unità la calcola con la propria curva.",
+        set: "Questa temperatura è stata impostata a mano.", smart: "L'acqua calda intelligente ha impostato questa temperatura per ora. Ripristina da sola la tua impostazione." },
+      saved: "La tua temperatura sostituisce la curva dell'unità finché non torni indietro. L'unità la ricorda, anche dopo un blackout.", held: "La tua temperatura sostituisce la curva dell'unità finché non torni indietro. Non viene scritta nella memoria permanente dell'unità.",
+      smart: "L'acqua calda intelligente sceglie l'ora migliore e mantiene questa temperatura. Può anche alzarla per poco, se nelle sue impostazioni scegli un ciclo extra e attivi la sola memoria di lavoro in ESPAltherma.",
+      why: { no_control: "La temperatura si può cambiare solo sulla pompa di calore. DCM non ha trovato un controllore che possa impostarla.", restoring: "L'unità sta riprendendo la propria curva. Un momento.", smart: "Per cambiarla da solo, metti prima in pausa l'acqua calda intelligente nella scheda Controllo." },
+      busy: "Invio…", wait: "Inviato. In attesa della conferma dell'unità.", done: "Confermato dall'unità.", late: "L'unità non l'ha ancora confermato. Controlla la temperatura sulla pompa di calore.", failed: "Invio non riuscito. Non è stato cambiato nulla." },
+    de: { title: "Solltemperatur des Speichers", now: "Das Gerät heizt den Speicher auf", change: "Selbst ändern", set: "{t} einstellen", less: "1 Grad niedriger", more: "1 Grad höher",
+      restore: "Zurück zur Kurve des Geräts", advice: "Rat nach Ihrem Verbrauch: {t}", range: "Von {low} bis {high}.",
+      by: { curve: "Das Gerät berechnet sie mit der eigenen Kurve: {warm} bei mildem Wetter, {cold} bei Kälte.", curve_plain: "Das Gerät berechnet sie mit der eigenen Kurve.",
+        set: "Diese Temperatur wurde von Hand eingestellt.", smart: "Intelligentes Warmwasser hat diese Temperatur vorübergehend eingestellt. Es stellt Ihre Einstellung selbst wieder her." },
+      saved: "Ihre Temperatur ersetzt die Kurve des Geräts, bis Sie zurückkehren. Das Gerät merkt sie sich, auch nach einem Stromausfall.", held: "Ihre Temperatur ersetzt die Kurve des Geräts, bis Sie zurückkehren. Sie wird nicht im festen Speicher des Geräts abgelegt.",
+      smart: "Intelligentes Warmwasser wählt die beste Zeit und behält diese Temperatur bei. Es kann sie auch kurz erhöhen, wenn Sie in seinen Einstellungen einen zusätzlichen Lauf wählen und in ESPAltherma nur den Arbeitsspeicher nutzen.",
+      why: { no_control: "Die Temperatur lässt sich nur an der Wärmepumpe selbst ändern. DCM hat hier keinen Regler gefunden, der sie einstellen darf.", restoring: "Das Gerät erhält seine eigene Kurve zurück. Einen Moment.", smart: "Um sie selbst zu ändern, pausieren Sie zuerst Intelligentes Warmwasser im Tab Steuerung." },
+      busy: "Wird gesendet…", wait: "Gesendet. Warten auf die Bestätigung des Geräts.", done: "Vom Gerät bestätigt.", late: "Das Gerät hat es noch nicht bestätigt. Prüfen Sie die Temperatur an der Wärmepumpe.", failed: "Senden nicht möglich. Es wurde nichts geändert." },
+  };
+
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const facts = (m) => m.hw?.attributes?.tank_target || null;
+  const deg = (v, lang) => Number(v).toLocaleString(lang, { maximumFractionDigits: 1 }) + " °C";
+
+  /* The value the buttons work on: what the user chose, else what the unit has now. */
+  function draft(d, ui) {
+    const wanted = ui?.entity === d.entity ? num(ui?.value) : null;
+    const start = wanted ?? num(d.target_c) ?? d.min;
+    return Math.min(d.max, Math.max(d.min, d.min + Math.round((start - d.min) / d.step) * d.step));
+  }
+
+  function progress(d, ui, now) {
+    if (!ui || ui.entity !== d.entity) return null;
+    if (ui.busy) return "busy";
+    if (ui.failed) return "failed";
+    if (!ui.sent) return null;
+    const there = ui.sent === "restore" ? d.by === "curve" : num(d.target_c) !== null && Math.abs(d.target_c - ui.sent) < 0.6;
+    return there ? "done" : now - ui.at > WAIT_MS ? "late" : "wait";
+  }
+
+  function render(m, disclosure = () => "") {
+    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = m.tankTarget;
+    if (!d || (num(d.target_c) === null && !d.entity)) return "";
+    const t = (v) => deg(v, m.lang), curve = Array.isArray(d.curve) && d.curve.every((v) => num(v) !== null) ? d.curve : null;
+    const by = d.by === "curve" ? (curve ? fill(L.by.curve, { warm: t(curve[0]), cold: t(curve[1]) }) : L.by.curve_plain) : L.by[d.by];
+    let html = `<section class="hw-goal" aria-label="${E(L.title)}"><div class="hw-goal-head"><div><h4>${E(L.title)}</h4><small>${E(L.now)}</small></div>`
+      + `<b class="hw-goal-now">${num(d.target_c) === null ? "—" : E(t(d.target_c))}</b></div>` + (by ? `<p>${E(by)}</p>` : "");
+    const state = progress(d, ui, Date.now());
+    const status = state ? `<p class="hw-goal-status is-${state}" role="status">${E(L[state])}</p>` : "";
+    if (d.reason || !d.entity) return html + `<p class="muted">${E(L.why[d.reason] || L.why.no_control)}</p>${status}</section>`;
+    const value = draft(d, ui), off = ui?.busy ? " disabled" : "";
+    const advice = num(m.hw.attributes.setpoint_advice?.advice?.setpoint_c);
+    const button = (act, label, extra = "", cls = "") => `<button type="button" class="btn${cls}" data-hw-target="${act}"${extra}${off}>${E(label)}</button>`;
+    html += status + `<details ${disclosure("target")}><summary>${E(L.change)}</summary><div class="hw-goal-pick">`
+      + `<button type="button" class="btn" data-hw-target="less" aria-label="${E(L.less)}"${value <= d.min ? " disabled" : off}>−</button>`
+      + `<output aria-live="polite">${E(t(value))}</output>`
+      + `<button type="button" class="btn" data-hw-target="more" aria-label="${E(L.more)}"${value >= d.max ? " disabled" : off}>+</button>`
+      + button("set", fill(L.set, { t: t(value) }), d.by === "set" && num(d.target_c) !== null && Math.abs(value - d.target_c) < 0.6 ? " disabled" : "", " pri") + `</div>`
+      + (advice !== null && advice >= d.min && advice <= d.max && advice !== value ? button("advice", fill(L.advice, { t: t(advice) }), ` data-value="${advice}"`) : "")
+      + (d.restore ? button("restore", L.restore) : "")
+      + `<p class="muted">${E(fill(L.range, { low: t(d.min), high: t(d.max) }))}${d.route === "espaltherma" ? " " + E(d.saved === false ? L.held : L.saved) : ""}</p>`
+      + `<p class="muted">${E(L.smart)}</p></details>`;
+    return html + "</section>";
+  }
+
+  /* The short line inside the tank panel. */
+  function line(m) {
+    const d = facts(m), L = WORDS[m.lang] || WORDS.en;
+    return d && num(d.target_c) !== null ? `<div class="hw-goal-line">${P.model.esc(L.title)} · <b>${P.model.esc(deg(d.target_c, m.lang))}</b></div>` : "";
+  }
+
+  function click(card, el) {
+    const act = el.getAttribute("data-hw-target");
+    if (!act) return false;
+    const d = card._m && facts(card._m), ui = card._ui.tankTarget;
+    if (el.disabled || !d || d.reason || !d.entity || ui?.busy) return true;
+    const value = draft(d, ui), keep = (patch) => { card._ui.tankTarget = { entity: d.entity, value, ...patch }; card._draw(true); };
+    if (act === "less" || act === "more") keep({ value: Math.min(d.max, Math.max(d.min, value + (act === "more" ? d.step : -d.step))) });
+    else if (act === "advice") keep({ value: Number(el.getAttribute("data-value")) });
+    else if (act === "set" || act === "restore") {
+      const domain = d.entity.split(".")[0];
+      const call = act === "restore" ? ["button", "press", {}, d.restore] : domain === "number" ? ["number", "set_value", { value }, d.entity]
+        : [domain, "set_temperature", { temperature: value }, d.entity];
+      if (!call[3]) return true;
+      keep({ busy: true });
+      Promise.resolve().then(() => card._hass.callService(call[0], call[1], { ...call[2], entity_id: call[3] }))
+        .then(() => keep({ sent: act === "restore" ? "restore" : value, at: Date.now() }), () => keep({ failed: true }))
+        .then(() => setTimeout(() => card.isConnected && card._draw(true), WAIT_MS + 500));
+    }
+    return true;
+  }
+
+  const style = `
+    .hw-goal{min-width:0;margin:12px 0;padding:14px;border:1px solid var(--divider-color,#8884);border-radius:16px;background:var(--secondary-background-color)}
+    .hw-goal h4,.hw-goal p{margin:0 0 5px}.hw-goal small{color:var(--secondary-text-color)}
+    .hw-goal-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;margin-bottom:6px}
+    .hw-goal-now{font-size:1.7em;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .hw-goal summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+    .hw-goal summary::before{content:"＋";margin-right:8px}.hw-goal details[open] summary::before{content:"−"}
+    .hw-goal-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}.hw-goal .btn{margin:0 8px 8px 0;white-space:normal;min-height:44px;min-width:44px}
+    .hw-goal-pick .btn{margin:0}.hw-goal-pick output{min-width:4.2em;text-align:center;font-size:1.25em;font-weight:700;font-variant-numeric:tabular-nums}
+    .hw-goal-status{font-weight:700}.hw-goal-status.is-failed,.hw-goal-status.is-late{color:var(--error-color,#b3261e)}
+    .hw-goal-line{margin:2px 0 4px;font-size:.95em}`;
+
+  P.target = { render, line, click, style, WORDS };
+  if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
+})();

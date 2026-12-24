@@ -7,7 +7,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 
-from .engine import dhw_comfort as comfort, dhw_extra, dhw_tank, weather_forecast
+from .engine import dhw_comfort as comfort, dhw_extra, dhw_stock, dhw_tank, weather_forecast
 from .engine.joint_heat_advice import Space, Tank, TankOption, Window
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
@@ -41,8 +41,9 @@ def horizon(hass: HomeAssistant, coordinator: Any, frame: Frame, items: tuple[Fe
     if draws is None:
         return None
     capacity = dhw_tank.kwh(1., litres)
-    tank = Tank(water["tank_sample_ts"], water["reserve_kwh"], loss*capacity, capacity*comfort.USABLE_SHARE,
-                comfort.MIN_USE_C, comfort.BUFFER_KWH, stop, tuple(draws[0]), True)
+    stock = dhw_stock.of(litres, usage.get("stock"))
+    tank = Tank(water["tank_sample_ts"], water["reserve_kwh"], loss*capacity, stock.per_k, stock.base_c,
+                comfort.BUFFER_KWH, stop, tuple(draws[0]), True)
     day = getattr(coordinator, "day_plan", None) or {}
     weather = getattr(coordinator, "_weather", None) or {}
     stamp = comfort._num(weather.get("ok_ts"))

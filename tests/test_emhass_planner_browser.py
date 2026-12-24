@@ -13,7 +13,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const front = process.argv[1];
 const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "today", "views",
-  "settings", "control", "tour", "plan", "besttime","asks"].map(s => "dcm-planner-" + s), "daikin-planner-card"];
+  "settings", "control", "tour", "plan", "besttime", "target", "asks"].map(s => "dcm-planner-" + s), "daikin-planner-card"];
 (async () => {
   const b = await chromium.launch(process.env.DCM_TEST_CHROMIUM
     ? {executablePath: process.env.DCM_TEST_CHROMIUM} : {});

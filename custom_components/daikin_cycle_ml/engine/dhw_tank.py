@@ -33,6 +33,7 @@ HEATER = 2
 OBSERVED = 4  # live matched tank report, never a recorder hold or legacy row
 UNREPORTED_S = 600    # #1570: longest stretch of a run without a matching tank report
 HOLIDAY = 8  # Onecta holiday active on this local date
+HOURLY = 16  # #1614: rebuilt from an hourly statistic, never a live reading
 ONSET_K = 1.0           # fall below the recent maximum that starts a draw
 MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
 REF_WINDOW_S = 1800     # the reference: highest value of the last 30 min

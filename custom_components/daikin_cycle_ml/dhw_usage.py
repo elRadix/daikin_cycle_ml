@@ -30,6 +30,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import dhw_best_inputs as best_in
+from . import dhw_target
 from .const import (
     ATTR_3WAY_VALVE,
     ATTR_BUH_STEP1,
@@ -39,6 +40,7 @@ from .const import (
     MODE_DHW,
     tolerant_on,
 )
+from .dhw_history_prefill import HistoryPrefill
 from .dhw_history_repair import HistoryRepair
 from .dhw_one_off import DhwOneOff
 from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, reported_v2_model
@@ -55,6 +57,7 @@ from .engine import dhw_move as dmove
 from .engine import dhw_probe_validation as probe_validation
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
+from .engine import dhw_stock
 from .engine import dhw_tank as dt_
 from .engine import dhw_validation as validation
 from .engine import weather_forecast as wf
@@ -146,6 +149,13 @@ def resample(points: Sequence[tuple[float, float | None]], runs: list[tuple[floa
     return out
 
 
+def tank_sensors(hass: HomeAssistant) -> list[str]:
+    """Every sensor that is named after the tank probe R5T."""
+    return [s.entity_id for s in hass.states.async_all("sensor")
+            if ("r5t" in s.entity_id or "dhw_tank_temp" in s.entity_id)
+            and not s.entity_id.startswith("sensor.daikin_cycle_ml")]
+
+
 def history_entity(hass: HomeAssistant, coordinator: Any) -> tuple[str, bool] | None:
     """The entity whose history holds the tank temperature: (entity, in an
     attribute of the monolithic sensor) or None."""
@@ -153,9 +163,7 @@ def history_entity(hass: HomeAssistant, coordinator: Any) -> tuple[str, bool] | 
     st = hass.states.get(src) if src else None
     if st is not None and dhw_tank_temp_from_attrs(dict(st.attributes)) is not None:
         return str(src), True
-    candidates = [s.entity_id for s in hass.states.async_all("sensor")
-                  if ("r5t" in s.entity_id or "dhw_tank_temp" in s.entity_id)
-                  and not s.entity_id.startswith("sensor.daikin_cycle_ml")]
+    candidates = tank_sensors(hass)
     prefix = getattr(coordinator, "individual_prefix", None)
     if isinstance(prefix, str) and prefix:
         selected = [e for e in candidates if e.startswith(f"sensor.{prefix}")]
@@ -264,6 +272,8 @@ class DhwUsage:
         self._validation_state: dict[str, Any] | None = None
         self.one_off = DhwOneOff(self)
         self.repair = HistoryRepair(self)
+        self.prefill = HistoryPrefill(self)             # #1614
+        self.stock: dict[str, Any] | None = None
         self.room = DhwRoom(hass, coordinator, _recorder_points)      # #1570
 
     def _conn(self) -> Any:
@@ -491,6 +501,8 @@ class DhwUsage:
             displayed_setpoint_c=display_target,
             hp_max_c=_num(usage.get("hp_max_tank_c")), learned=self.profile or {},
             schedule=getattr(c, "dhw_schedule", None) or {}, prices=prices,
+            stock=dhw_stock.of(litres, usage.get("stock")) if litres else None,
+            upper_c=self._upper_probe(now, tank_entity),
             weather_fresh=not running_dhw and weather_ts is not None and 0 <= now - weather_ts <= wf.STALE_S,
         )
         # Animation is an observation, never inferred from an advisory time.
@@ -499,12 +511,24 @@ class DhwUsage:
                    and live_ts is not None and 0 <= now - live_ts <= comfort.FRESH_S
                    and advice["status"] != "unavailable")
         advice["heating"] = running_dhw if trusted else None
-        # The companion is display-only, never an input to comfort.plan or Act.
         if tank_entity is not None and (reading := companion(self.hass, tank_entity)) is not None:
             advice["second_probe_display"] = reading
             if documented_layout(self.hass, tank_entity):
                 advice["tank_layout_r8t_upper"] = True
         return advice
+
+    def _target(self) -> dict[str, Any] | None:
+        value, source = self.setpoint()
+        return dhw_target.facts(self.hass, self.coordinator, target_c=value, source=source,
+                                tank=self._tank_observation()[2], onecta=self._onecta_entity())
+
+    def _upper_probe(self, now: float, tank_entity: str | None) -> float | None:
+        """#1614: the probe near the top, only on a tank with a documented layout and a fresh reading."""
+        if tank_entity is None or not documented_layout(self.hass, tank_entity):
+            return None
+        reading = companion(self.hass, tank_entity) or {}
+        seen = reading.get("reported_ts")
+        return reading.get("temp_c") if seen is not None and 0 <= now - seen <= comfort.FRESH_S else None
 
     def extra_boost_preview(self, now: float, *, deadline: float | None = None, look_ahead: bool = False) -> dict[str, Any]:
         """Estimate one extra reheat without arming or changing the native schedule."""
@@ -557,6 +581,7 @@ class DhwUsage:
         return {**common, **extra.preview(
             now=now, tank_c=tank, litres=litres, loss_kph=loss, max_c=min(cap, setpoint),
             draws=pattern[0], native_ts=native, cop_at=measured_cop, deadline=deadline, look_ahead=look_ahead,
+            stock=dhw_stock.of(litres, usage.get("stock")), upper_c=self._upper_probe(now, self._tank_observation()[2]),
             spare_kw=extra.surplus(getattr(c, "solar_plan", None) or {}, now,
                                   battery_configured=bool(battery)),
         )}
@@ -592,12 +617,15 @@ class DhwUsage:
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S,
                         size=measured if volume and self._runs else None)
         counter = self._count(day_start, res)
+        res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(self.cache, self._runs)}
+                        if self.stock and self.stock["litres"] == volume else None)
         res["pause_reason"] = ("holiday" if self.cache[-1][2] & dt_.HOLIDAY else
                                "away" if dprof.absent(self.cache, res.get("last_draw_ts"), now) else None)
         self.coordinator.dhw_usage = {"state": counter, **res, "profile": self.profile,
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
                                       "room_recovery": self.room.result,                            # #1570
+                                      "tank_target": self._target(),                                # #1614
                                       "extra_boost": self.one_off.public(now)}
         self._refresh_window(now)
         if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:
@@ -671,11 +699,14 @@ class DhwUsage:
     async def _measured_draws(self, samples: list[ds.Sample]) -> list[dict[str, Any]]:
         """#1530: the draws, sized by the heat of the reheats when the volume is known."""
         litres = known_tank_litres(self.coordinator)
+        self.stock = None
         found = dt_.draws(samples, litres_of(self.coordinator))
         loss = dt_.standing_loss(samples, found)
         if litres is None or loss is None or not samples:
             return found
         runs = await ds.dhw_cycles(self._conn(), samples[0][0], all_runs=True)
+        if (learned := dhw_stock.learn(samples, runs, litres)) is not None:
+            self.stock = {**learned, "litres": litres}
         return balance.reconcile(found, samples, runs, litres, dt_.kwh(loss["k_per_h"], litres) * 24)
 
     async def async_learn(self, now: float | None = None) -> dict[str, Any]:
@@ -848,7 +879,8 @@ class DhwUsage:
         res = dadv.advise(self.profile or {}, litres=litres_of(self.coordinator), setpoint_c=sp,
                           loss=getattr(self.coordinator, "dhw_usage", None) or {}, reheats=reheats,
                           last_reheat_s=_sec_of_day(last) if last is not None else None, cop=cop,
-                          cop_per_k=per_k, price=_price(self.hass, self.coordinator), disinfection=fixed_reheats)
+                          cop_per_k=per_k, price=_price(self.hass, self.coordinator), disinfection=fixed_reheats,
+                          stock=dhw_stock.of(litres_of(self.coordinator), self.stock))
         res.update({"as_of": now, "reheats": sched.get("reheats"), "disinfection": disinfection, "setpoint_source": src,
                     "cop": round(cop, 2) if cop else None, "cop_per_k": per_k,
                     "cop_basis": basis, "text": dadv.text(res, str(self.hass.config.language or "en")[:2])})
@@ -891,7 +923,8 @@ class DhwUsage:
             if now - self._runs_ts >= RUNS_EVERY_S:
                 await self._load_runs(now)
                 self.refresh(now)
-            if await self.repair.async_run(now) or await self._maybe_backfill(now):
+            if (await self.repair.async_run(now) or await self._maybe_backfill(now)
+                    or await self.prefill.async_run(now)):
                 self.cache = await ds.fetch(self._conn(), now - WEEK_S)
                 await self.async_learn(now)
                 self.refresh(now)
@@ -1055,7 +1088,10 @@ class DhwUsage:
                     and sp_c is not None and seen is not None and 0 <= now - seen <= comfort.FRESH_S else None)
             move = best.plan(
                 items, days=days, now=now, t_at=lambda ts: wf.t_at(rows, ts), model=model, kwh_heat=kwh_heat,
-                tank=tank, kw=learned_kw, solar=own, export=export, price=best_in.price(self.coordinator, now),
+                tank=tank, kw=learned_kw,
+                missing=dhw_stock.of(use["litres"], use.get("stock")).missing(tank_c, sp_c)
+                if tank is not None and tank_c is not None and sp_c is not None else None,
+                solar=own, export=export, price=best_in.price(self.coordinator, now),
                 export_rate=_num(export_price(self.hass, self.coordinator)),
                 draws=(comfort._draws(now, now + 2 * 86400, zone, self.profile or {}) or ([], 0))[0],
                 fits=lambda day, a, b: original is not None and dmove.moved(
@@ -1175,6 +1211,7 @@ async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
                                                        "advice", "late_reheats", "cop", "cop_per_k", "cop_basis")}
     return {"store": await ds.stats(usage._conn()), "backfill": usage.backfill,
             "history_repair": usage.repair.result,                           # #1530
+            "history_prefill": usage.prefill.result,                         # #1614
             "migrated_v36": usage.migrated, "litres": litres_of(coordinator), "summary": out,
             "schedule": getattr(coordinator, "dhw_schedule", None),           # #642
             "onecta_schedule_raw": usage.schedule_raw,

@@ -11,6 +11,7 @@ from typing import Any
 
 from . import dhw_comfort as comfort
 from . import dhw_profile as profile
+from . import dhw_stock
 from . import dhw_tank as tank
 
 Day = dt.date
@@ -353,7 +354,9 @@ def live(
         # Bound usable volume by the colder reading. Display only.
         temp = min(temp, upper)
     capacity = tank.kwh(1, litres)
-    usable = max(0.0, temp - comfort.MIN_USE_C) * capacity * comfort.USABLE_SHARE
+    # A learned stock already knows what a colder lower half leaves (#1614).
+    stock = dhw_stock.of(litres, usage.get("stock"))
+    usable = stock.usable(float(plan["tank_c"]), upper) if stock.share is not None else stock.usable(temp)
     loss = usage.get("standing_loss_k_per_h")
     if loss is not None:
         usable = max(0.0, usable - capacity * loss)
