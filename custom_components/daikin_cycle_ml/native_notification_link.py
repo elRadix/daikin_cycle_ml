@@ -29,14 +29,14 @@ def _cards(node: Any) -> Iterator[dict[str, Any]]:
 async def find(hass: HomeAssistant, entry_id: str) -> str | None:
     """The first dashboard view with a Planner card of this heat pump."""
     boards = getattr(hass.data.get("lovelace"), "dashboards", None) or {}
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry_id)})
+    own = {None, "", *(device.id for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id))}
     for key, board in sorted(boards.items(), key=lambda item: (item[0] not in (None, "lovelace"), str(item[0]))):
         try:
             config = await board.async_load(False)
         except HomeAssistantError:
             continue                    # not edited yet, or a file that cannot be read
         for index, view in enumerate(config.get("views") or ()):
-            if any(card.get("device_id") in (None, "", device.id if device else None) for card in _cards(view)):
+            if any(card.get("device_id") in own for card in _cards(view)):
                 name = str(view.get("path") or index)
                 path = f"/{key or 'lovelace'}/{name}"
                 return path if LOCAL_PATH.fullmatch(path) else f"/{key or 'lovelace'}/{index}"
