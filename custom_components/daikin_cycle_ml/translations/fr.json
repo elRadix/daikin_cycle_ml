@@ -1456,6 +1456,9 @@
             "setpoint_oscillating": {
                 "name": "Consigne instable"
             },
+            "heat_not_taken_up": {
+                "name": "Les pièces prennent trop peu de chaleur"
+            },
             "dhw_pendulum": {
                 "name": "Cycles d'eau chaude trop fréquents"
             },

@@ -91,7 +91,8 @@ says that the heat goes to the tank.
 
 Verdicts: running with room to spare, working hard, at its limit (with or
 without the backup heater), backup heater on with reserve, defrost,
-compressor off. While the water warms up, recovers from a defrost or
+compressor off, and water far above its target because the rooms take less
+heat than the heat pump makes: open more fan coils or valves. While the water warms up, recovers from a defrost or
 the hour is still collecting, a full-speed compressor shows *Near its
 limit*, never *At its limit*. See the [advice catalogue](../../../docs/ADVICE.md).
 

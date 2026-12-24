@@ -9,7 +9,7 @@ from custom_components.daikin_cycle_ml import binary_sensor as bs_mod
 
 def test_binary_defs_has_17():
     keys = [spec["key"] for spec in bs_mod.BINARY_SENSOR_DEFS]
-    assert len(keys) == 20  # v1.19.9 #123: +cop_physically_impossible; #328: +dhw_installed
+    assert len(keys) == 21  # #1632: +heat_not_taken_up; v1.19.9 #123: +cop_physically_impossible; #328: +dhw_installed
     assert set(keys) == {
         "compressor_running",
         "pendulum_hourly",
@@ -27,6 +27,7 @@ def test_binary_defs_has_17():
         "cop_physically_impossible",
         "missing_attrs",
         "setpoint_oscillating",
+        "heat_not_taken_up",
         "dhw_pendulum",
         "high_cycle_rate",
         # v1.15.0 #218 (hybrid EVLQ support)

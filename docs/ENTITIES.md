@@ -523,6 +523,7 @@ handling, not these sensors.
 | `high_cycle_rate` | problem | Cycles per hour above 1.5 × the pendulum threshold |
 | `dhw_pendulum` | problem | Hot-water cycles per hour at or above the threshold |
 | `setpoint_oscillating` | problem | The water setpoint keeps reversing |
+| `heat_not_taken_up` | problem | *Rooms take too little heat*: during heating the leaving water stayed 5 K or more above its target for 10 minutes. The rooms take less than the heat pump makes: too few fan coils or valves are open, or the fans run too slowly. Off below 3 K or when heating stops. Not judged during hot water, defrost, backup heat or a boiler; a target lowered in the last 30 minutes does not count. Attributes: `above_target_k`, `water_c`, `target_c` (not recorded) and `since` ([recipe](RECIPES.md#fan-coils-and-zone-valves), [#1632](https://github.com/elRadix/daikin_cycle_ml/issues/1632)) |
 | `cop_physically_impossible` | problem | COP samples above the physical limit were rejected today |
 | `source_stale` | problem | No fresh report for over 120 s. The [critical alert](ALERTS.md) also requires evidence of unavailability. |
 | `missing_attrs` | problem | Required values are missing from the source (id `..._missing_attributes`) |

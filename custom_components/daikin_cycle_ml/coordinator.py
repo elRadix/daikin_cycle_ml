@@ -166,6 +166,7 @@ from .engine import hmax_learning as _hmax_learning
 from .engine import hybrid_activity as _hybrid_stats
 from .esp_mqtt_frame import individual_frame_report
 from .p1p2_mqtt_receipts import exact_phase_reports
+from .engine.heat_uptake import HeatUptake
 from .engine.lwt_tracking import MAX_GAP_S as LWT_MAX_GAP_S, LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
@@ -3620,6 +3621,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._track_cop_ds_pct(
                 now, None if _not_judged else snap.cop_vs_datasheet_pct)
             self._record_lwt_motion(now, snap)
+            self._record_heat_uptake(now, snap)
             self._tick_mark("datasheet")
             await self._async_dispatch_alerts(snap)
             self._tick_mark("alerts_dispatch")
@@ -6517,9 +6519,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if mo is None or not mo.rows:
             return None
         j = mo.judge(mo.rows[-1].t, self._rps_top())
+        up = self.heat_uptake_now()
         return {"hold": j.hold, "gap_k": None if j.gap is None else round(j.gap, 1),
                 "collected_min": round(j.collected_s / 60.0),
-                "rps": None if j.rps is None else round(j.rps)}
+                "rps": None if j.rps is None else round(j.rps),
+                **({"surplus_k": up.over_k} if up.on else {})}     # #1632
 
     def _lwt_motion(self) -> LwtMotion:
         """#623: the last 60 minutes of leaving water and its target."""
@@ -6556,6 +6560,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             _safe_float_opt(attrs.get(ATTR_LW_SETPOINT)),
             _safe_float_opt(view.get(ATTR_INV_FREQUENCY_RPS)), settled, curve_ok=curve_ok)
         self._room_mean().record(now, self._room_now(attrs))
+
+    def heat_uptake_now(self) -> HeatUptake:
+        """#1632: whether the rooms take less heat than the heat pump makes."""
+        found = getattr(self, "_heat_uptake", None)
+        if found is None:
+            found = self._heat_uptake = HeatUptake()
+        return found
+
+    def _record_heat_uptake(self, now: float, snap: DataSnapshot) -> None:
+        """#1632: one reading per tick, only while the heat pump alone heats the rooms."""
+        view = build_compat_view(snap.attrs)
+        heating = (snap.state == "running" and snap.mode == MODE_HEATING and not snap.boiler_active
+                   and not tolerant_on(view.get(ATTR_DEFROST_OPERATION)) and not _buh_running(snap.attrs))
+        self.heat_uptake_now().update(
+            now, _safe_float_opt(view.get(ATTR_LEAVING_WATER_BEFORE_BUH)),
+            _safe_float_opt(snap.attrs.get(ATTR_LW_SETPOINT)), heating=heating)
 
     def _room_mean(self) -> TimeMean:
         """#623: the room temperature over the last hour (curve advice)."""

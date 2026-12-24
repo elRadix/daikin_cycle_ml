@@ -24,6 +24,7 @@
       v_at_limit: "Sprężarka pracuje z pełną prędkością, a zasilanie utrzymuje się ponad 2 K poniżej nastawy. Niższa nastawa zasilania na krzywej grzewczej pozwala odzyskać część mocy cieplnej i poprawić COP.",
       v_at_limit_buh: "Pompa pracuje na granicy mocy i korzysta z grzałki. Niższa nastawa zasilania na krzywej grzewczej pozwala odzyskać część mocy cieplnej i poprawić COP.",
       v_near_limit: "Pompa pracuje blisko szacowanego maksimum dla tej temperatury wody i powietrza.",
+      v_surplus: "Woda jest o {k} K cieplejsza od nastawy: pokoje odbierają mniej ciepła, niż pompa wytwarza. Otwórz więcej klimakonwektorów lub zaworów albo zwiększ obroty wentylatorów.",
       v_ok_efficient: "Pompa ma rezerwę mocy, a COP osiąga lub przekracza wartość znamionową.",
       v_ok: "Pompa pracuje z rezerwą mocy.",
       profile: "Profil modelu", profile_hint: "Dane dotyczą modelu wybranego w konfiguracji. Możesz uzupełnić braki lub nadpisać wartości. Zmiany obowiązują w całej integracji.",
@@ -60,6 +61,7 @@
       v_at_limit: "Am Limit: Trotz maximaler Drehzahl bleibt der Vorlauf mehr als 2 K unter Soll. Eine niedrigere Heizkurve erhöht verfügbare Leistung und COP.",
       v_at_limit_buh: "Am Limit und Heizstab aktiv. Eine niedrigere Heizkurve erhöht verfügbare Leistung und COP.",
       v_near_limit: "Hohe Last: nahe am geschätzten Maximum für diese Außen- und Wassertemperatur.",
+      v_surplus: "Das Wasser ist {k} K wärmer als sein Sollwert: Die Räume nehmen weniger Wärme auf, als die Wärmepumpe erzeugt. Öffne mehr Gebläsekonvektoren oder Ventile oder erhöhe die Lüfterstufe.",
       v_ok_efficient: "Leistungsreserve und COP mindestens auf Nennniveau. Die Wärmepumpe arbeitet im effizienten Bereich.",
       v_ok: "Betrieb mit Leistungsreserve.",
       profile: "Modellprofil", profile_hint: "Werte des bei der Einrichtung gewählten Modells. Ergänzungen und Änderungen gelten für die gesamte Integration.",
@@ -100,6 +102,7 @@
       v_at_limit: "At its limit: the compressor is at full speed and the water stays more than 2 K below its target. A lower water temperature (heating curve) gives back capacity and COP.",
       v_at_limit_buh: "At its limit and the backup heater is on. A lower water temperature (heating curve) gives back capacity and COP.",
       v_near_limit: "Working hard: close to the estimated maximum at this outdoor and water temperature.",
+      v_surplus: "The water is {k} K warmer than its target: the rooms take less heat than the heat pump makes. Open more fan coils or valves, or raise the fan speed.",
       v_ok_efficient: "Room to spare and a COP at or above the rating point: the efficient part of the curve.",
       v_ok: "Running with room to spare.",
       profile: "Model profile", profile_hint: "From the model chosen in setup. Fill in what is missing or adjust a value: your value is used by the whole integration.",
@@ -140,6 +143,7 @@
       v_at_limit: "Op zijn grens: de compressor draait op vol toerental en het water blijft meer dan 2 K onder het doel. Een lagere watertemperatuur (stooklijn) geeft vermogen en COP terug.",
       v_at_limit_buh: "Op zijn grens en de backup-heater staat aan. Een lagere watertemperatuur (stooklijn) geeft vermogen en COP terug.",
       v_near_limit: "Werkt hard: dicht bij het geschatte maximum bij deze buiten- en watertemperatuur.",
+      v_surplus: "Het water is {k} K warmer dan zijn doel: de kamers nemen minder warmte op dan de warmtepomp maakt. Zet meer ventilo's of kranen open, of laat de ventilatoren sneller draaien.",
       v_ok_efficient: "Ruim binnen de grens en een COP op of boven het meetpunt: het zuinige deel van de curve.",
       v_ok: "Draait ruim binnen de grens.",
       profile: "Modelprofiel", profile_hint: "Uit het model van de installatie. Vul aan wat ontbreekt of pas een waarde aan: je waarde wordt door de hele integratie gebruikt.",
@@ -180,6 +184,7 @@
       v_at_limit: "À sa limite : le compresseur est à pleine vitesse et l'eau reste plus de 2 K sous sa cible. Une eau moins chaude (loi d'eau) rend de la puissance et du COP.",
       v_at_limit_buh: "À sa limite et l'appoint électrique est en marche. Une eau moins chaude (loi d'eau) rend de la puissance et du COP.",
       v_near_limit: "Travaille dur : proche du maximum estimé à cette température extérieure et d'eau.",
+      v_surplus: "L'eau est {k} K plus chaude que sa cible : les pièces prennent moins de chaleur que la pompe à chaleur n'en produit. Ouvrez plus de ventilo-convecteurs ou de vannes, ou augmentez la vitesse des ventilateurs.",
       v_ok_efficient: "De la réserve et un COP égal ou supérieur au point de mesure : la partie efficace de la courbe.",
       v_ok: "Fonctionne avec de la réserve.",
       profile: "Profil du modèle", profile_hint: "Issu du modèle choisi à l'installation. Complétez ce qui manque ou ajustez une valeur : elle est utilisée par toute l'intégration.",
@@ -220,6 +225,7 @@
       v_at_limit: "Al limite: il compressore è a piena velocità e l'acqua resta più di 2 K sotto il suo obiettivo. Acqua meno calda (curva climatica) restituisce potenza e COP.",
       v_at_limit_buh: "Al limite e la resistenza ausiliaria è in funzione. Acqua meno calda (curva climatica) restituisce potenza e COP.",
       v_near_limit: "Lavora duro: vicino al massimo stimato a questa temperatura esterna e dell'acqua.",
+      v_surplus: "L'acqua è {k} K più calda del suo obiettivo: le stanze assorbono meno calore di quanto la pompa di calore produce. Apri più ventilconvettori o valvole, oppure aumenta la velocità dei ventilatori.",
       v_ok_efficient: "Margine disponibile e un COP pari o superiore al punto di misura: la parte efficiente della curva.",
       v_ok: "Funziona con margine.",
       profile: "Profilo del modello", profile_hint: "Dal modello scelto all'installazione. Completa ciò che manca o modifica un valore: viene usato da tutta l'integrazione.",
@@ -321,13 +327,15 @@
   };
 
   function render(m, cfg, ui) {
-    const M = P.model, esc = M.esc, t = I18N[m.lang] || I18N.en, f = makeFmt(m.lang), L = m.limits, l = m.live;
+    const M = P.model, esc = M.esc, f = makeFmt(m.lang), L = m.limits, l = m.live;
+    let t = I18N[m.lang] || I18N.en;
     const subline = ["Daikin Cycle ML", m.model].filter(Boolean).join(" · ");
-    const badge = m.ok && t["v_" + m.key] ? `<span class="badge" role="img" aria-label="${esc(t["v_" + m.key])}" style="background:${C[m.lvl]}">`
-      + (m.lvl === "good" ? "✓" : m.lvl === "watch" ? "⚠" : m.lvl === "bad" ? "⛔" : "ℹ") + "</span>" : "";
     const gear = ui.headerSettings ? `<button class="perf-gear" type="button" aria-label="${esc(t.settings)}" title="${esc(t.settings)}" data-act="settings" data-card-settings aria-expanded="${Boolean(ui.settingsOpen)}">
       <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18m7-18v18m7-18v18M2 9h6m1 6h6m1-8h6"/></svg></button>` : "";
+    if (m.key === "surplus") t = { ...t, v_surplus: f.fill(t.v_surplus, { k: f.n1(m.surplus) }) };   /* #1632 */
+    const badge = m.ok && t["v_" + m.key] ? `<span class="badge" role="img" aria-label="${esc(t["v_" + m.key])}" style="background:${C[m.lvl]}">`
+      + (m.lvl === "good" ? "✓" : m.lvl === "watch" ? "⚠" : m.lvl === "bad" ? "⛔" : "ℹ") + "</span>" : "";
     const head = `<div class="head" data-ds-header><div class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 18a9 9 0 1 1 14.8 0H4.6zM12 13l4-4M7.5 13h.1M12 6.5v.1M16.5 13h.1"/></svg></div>`
       + `<div class="hm"><div class="ht">${esc((cfg && cfg.title) || t.title)}</div><div class="hs">${esc(subline)}</div></div>${badge}${gear}</div>`;

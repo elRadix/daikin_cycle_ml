@@ -1456,6 +1456,9 @@
       "setpoint_oscillating": {
         "name": "Setpoint oscillating"
       },
+      "heat_not_taken_up": {
+        "name": "Rooms take too little heat"
+      },
       "dhw_pendulum": {
         "name": "DHW pendulum"
       },

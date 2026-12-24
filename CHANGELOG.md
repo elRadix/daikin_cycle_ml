@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **For fan coils and zone valves: DCM tells when the rooms take too little heat.** With too few fans or valves open, the water runs far above its target, the COP drops and the heat pump often stops soon after. The new binary sensor *Rooms take too little heat* turns on after 10 minutes of that, so that your own automation can open more. The Performance card (1.12.0) says it too, and the recipes have an example. DCM itself does not drive fans or valves (#1632).
+
 ### Fixed
 
 - **Tank target: the confirmation is seen on every installation.** The card kept waiting for the heat pump, or said that it did not confirm, while the target was active. This happened when the ESPAltherma source sensor belongs to another device in Home Assistant than the tank-target control. DCM now follows the setpoint on the control's own device and in a source sensor that holds every value as an attribute, each with its own reading from before the change. A sensor that says nothing no longer hides the other one, and sensors that disagree confirm nothing (#1623).
@@ -14,6 +18,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1632_heat_uptake.py`: replay of a day of heating with fan coils, the cases that must not count, and the Performance card in all languages (#1632).
 - `tests/test_1630_follow_onecta.py`: a run added outside DCM shows at the next look, and an unchanged or unavailable schedule changes nothing (#1630).
 - `tests/test_1626_week_daily_limit.py`: replay of a schedule with three actions a day that gets a second run, for every weekday, with and without Daikin's own number (#1626).
 - `tests/test_1628_dhw_label_flow.py`: replay of the ends of four heating runs with the pump still running, and of a real tank run (#1628).

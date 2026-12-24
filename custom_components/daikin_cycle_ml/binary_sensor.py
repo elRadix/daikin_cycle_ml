@@ -17,6 +17,7 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTR_BUH_STEP1,
@@ -245,12 +246,22 @@ def _buh_attrs(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     return {"step": _buh_step(s, c)}
 
 
+def _uptake_attrs(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
+    """#1632: how far the water is above its target now, None while heating is not judged."""
+    up = c.heat_uptake_now()
+    return {"above_target_k": up.over_k, "water_c": up.water_c, "target_c": up.target_c,
+            "since": dt_util.utc_from_timestamp(up.since).isoformat() if up.on and up.since is not None else None}
+
+
 StateFn = Callable[[DataSnapshot, DaikinCycleMLCoordinator], bool]
 AttrFn = Callable[[DataSnapshot, DaikinCycleMLCoordinator], dict[str, Any]]
 
 
 class DaikinCycleMLBinarySensor(DaikinCycleMLEntity, BinarySensorEntity):
     """Binary sensor backed by coordinator snapshot + cycle store."""
+
+    # #1632: change with every reading; the water sensors have the history
+    _unrecorded_attributes = frozenset({"above_target_k", "water_c", "target_c"})
 
     def __init__(
         self,
@@ -352,6 +363,10 @@ BINARY_SENSOR_DEFS: list[dict[str, Any]] = [
     {"key": "setpoint_oscillating", "name": "Setpoint oscillating",
      "device_class": BinarySensorDeviceClass.PROBLEM,
      "state_fn": lambda s, c: s.setpoint_oscillating},
+    {"key": "heat_not_taken_up", "name": "Rooms take too little heat",
+     "device_class": BinarySensorDeviceClass.PROBLEM,
+     "state_fn": lambda s, c: c.heat_uptake_now().on,
+     "attr_fn": _uptake_attrs},
     {"key": "dhw_pendulum", "name": "DHW pendulum",
      "device_class": BinarySensorDeviceClass.PROBLEM,
      "state_fn": _is_dhw_pendulum},

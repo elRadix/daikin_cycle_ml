@@ -17,6 +17,7 @@ the [Configuration cookbook](CONFIGURATION.md#6-cookbook).
 - [Daily summary to your phone](#daily-summary-to-your-phone)
 - [Monthly report to your phone](#monthly-report-to-your-phone)
 - [Alert when ESPAltherma stops updating](#alert-when-espaltherma-stops-updating)
+- [Fan coils and zone valves](#fan-coils-and-zone-valves)
 - [Energy dashboard](#energy-dashboard)
 
 ## Heating-curve advice to your phone
@@ -124,6 +125,49 @@ actions:
       title: "ESPAltherma not updating"
       message: "No new values from the heat pump: check the ESP board."
 ```
+
+## Fan coils and zone valves
+
+An inverter heat pump cannot make less heat than its minimum. With too few
+fans or valves open the water runs too warm, the COP drops and the unit often
+stops. DCM does not drive fans or valves; it tells your automation when they
+have to do more. This one raises the fan coils until the water is back near
+its target:
+
+```yaml
+alias: "Fan coils: take up the heat"
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.daikin_cycle_ml_rooms_take_too_little_heat
+    to: "on"
+actions:
+  - repeat:
+      while:
+        - condition: state
+          entity_id: binary_sensor.daikin_cycle_ml_rooms_take_too_little_heat
+          state: "on"
+      sequence:
+        - action: fan.increase_speed
+          target:
+            entity_id: [fan.living_room, fan.bedroom]
+          data:
+            percentage_step: 10
+        - delay: "00:03:00"
+```
+
+For a 0-10 V dimmer use `light.turn_on` with `brightness_step_pct: 10`.
+
+Three more tips for your own fan automation:
+
+- Keep the fans on low while the compressor heats, also in a room that is warm
+  enough. Turn them off when `binary_sensor.daikin_cycle_ml_heating_active`
+  goes off, not on the room temperature alone.
+- With *Room start/stop* on, DCM learns at which room temperature it stops the
+  heating. A fan that turns off below it keeps the heat pump running with warm
+  water and nowhere to go. Read the temperature with
+  `{{ state_attr('sensor.daikin_cycle_ml_control', 'native_control').native_advice.room_stop.stop_c }}`.
+- Turn the fans off or low while `defrost_active` or `dhw_active` is on.
 
 ## Energy dashboard
 

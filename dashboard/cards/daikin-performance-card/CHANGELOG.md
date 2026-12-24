@@ -1,5 +1,13 @@
 # Changelog · Performance card (native)
 
+## [1.12.0] - Unreleased
+
+### Added
+
+- Says when the water runs far above its target because the rooms take less
+  heat than the heat pump makes, and what to do: open more fan coils or valves,
+  or raise the fan speed (#1632).
+
 ## [1.11.1] - Unreleased
 
 ### Added

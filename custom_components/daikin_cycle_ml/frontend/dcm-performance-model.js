@@ -311,9 +311,10 @@
     else if (atLimit) { lvl = "bad"; key = live.buh ? "at_limit_buh" : "at_limit"; }
     else if (live.buh) { lvl = "watch"; key = "buh_on"; }
     else if ((loads.thermal !== null && loads.thermal >= WATCH) || nearSpeed) { lvl = "watch"; key = "near_limit"; }
+    else if (trk && num(trk.surplus_k) !== null) { lvl = "watch"; key = "surplus"; }   /* #1632 */
     else { lvl = "good"; key = copPct !== null && copPct >= 100 ? "ok_efficient" : "ok"; }
     return {
-      ids, ok, lang, live, limits: L, loads, copPct, headroom, lvl, key, atLimit, entryId: entryOf(hass, ids.hp_specs),
+      ids, ok, lang, live, limits: L, loads, copPct, headroom, lvl, key, surplus: trk ? num(trk.surplus_k) : null, atLimit, entryId: entryOf(hass, ids.hp_specs),
       model: specs.model ? String(specs.model).toUpperCase() : "",
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant].filter((x) => x && String(x) !== "None").join(" · "),
       points: (Array.isArray(specs.points) ? specs.points : []).filter((p) => num(p.t_out) !== null && num(p.t_lwc) !== null),
