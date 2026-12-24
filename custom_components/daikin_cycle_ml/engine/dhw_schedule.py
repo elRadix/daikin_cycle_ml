@@ -115,6 +115,8 @@ def parse_onecta(response: Any) -> dict[str, Any] | None:
         if not isinstance(body, Mapping):
             continue
         scheds, undefined = [], []
+        common = _val(body.get("meta"))
+        common = common if isinstance(common, Mapping) else {}
         for sid, s in (_val(body.get("schedules")) or {}).items():
             s = _val(s)
             if not isinstance(s, Mapping):
@@ -122,11 +124,11 @@ def parse_onecta(response: Any) -> dict[str, Any] | None:
             name = _val(s.get("name"))
             if not name or str(name).lower() == "undefined":
                 undefined.append(str(sid))
-            meta = _val(s.get("meta")) or {}
+            meta = _val(s.get("meta"))
+            meta = meta if isinstance(meta, Mapping) else {}
             scheds.append({"id": str(sid), "name": name,
                            "read_only": bool(_val(meta.get("isReadOnly"))) or _val(s.get("settable")) is False,
-                           "action_types": _val(meta.get("actionTypes")) or _val((_val(body.get("meta")) or {})
-                                                                                .get("actionTypes")),
+                           "action_types": _val(meta.get("actionTypes")) or _val(common.get("actionTypes")),
                            "days": _actions(s.get("actions"))})
         out[str(mode)] = {"current": _val(body.get("currentSchedule")), "enabled": _val(body.get("enabled")),
                           "schedules": scheds, "undefined": undefined}

@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- The "many defrosts" alert no longer comes for a heat pump that runs all day in mild weather and defrosts by its timer, about once per six running hours. On days of 10 °C or warmer it now needs more than one defrost per five running hours (#1640).
 - **Tank target: the confirmation is seen on every installation.** The card kept waiting for the heat pump, or said that it did not confirm, while the target was active. This happened when the ESPAltherma source sensor belongs to another device in Home Assistant than the tank-target control. DCM now follows the setpoint on the control's own device and in a source sensor that holds every value as an attribute, each with its own reading from before the change. A sensor that says nothing no longer hides the other one, and sensors that disagree confirm nothing (#1623).
 - **Hot-water week: an extra run fits in Daikin's schedule.** Daikin takes only a few switching times a day, often four. A second run on a day that also starts with "off" made five, and Daikin refused it. DCM now leaves out an "off" that changes nothing. When a day is really full, the card says so and nothing is sent. When Daikin refuses a change, Planner 2.57.2 says that your schedule is as it was, instead of "not yet" (#1626).
 - **A schedule changed in the Onecta app shows in the Planner within about a minute.** Before, the hot-water week and the plan could keep the old runs, and a proposal for a run that was there already, for up to 6 hours. DCM looks at the copy that the Onecta integration holds, which uses no requests at Daikin (#1630).
@@ -19,6 +20,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Security
 
+- **One impossible sensor value no longer spoils the day.** ESPAltherma can report 3276.7 °C for a broken or missing sensor. A single one, for 30 seconds, added 13 kWh of heat and 3 kWh of electricity to the day; a larger one stopped the totals until midnight. Water, tank and air temperatures outside -60 to 120 °C, and a flow, compressor speed or current above 1000, now count as no reading (#1639).
+- An impossible date in a price list, a damaged Onecta schedule or a call counter of `inf` no longer stops the part that reads it (#1639).
+- Removing the integration also removes its alert log, change log, notification log, boiler data, model profile and imported datasheets from `.storage`. What could not be put back on the heat pump stays recorded (#1639).
+- `report_action` cuts long texts and records at most 200 automations. `label_cycle` takes at most 200 characters (#1639).
+- `run_maintenance` refuses 0 or a negative number of days, which deleted all complete days (#1639).
 - **The older YAML cards show an imported datasheet as text.** A datasheet file from someone else could put HTML in the card's header, and with it a script in your dashboard. The import now also refuses names and notes with markup, model keys with odd characters and more than 200 points. The native cards were not affected. **Paste the YAML cards again** if you use them (#1637).
 - **Diagnostics hold less about you.** The Telegram chat number, the chosen Home Assistant user, phone and bot, the IP address, a password in any link and the floor-heating area are hidden in the download (#1637).
 - A sensor that reports `nan` or `inf` is no longer read as a number. It could confirm a tank target that the heat pump never reported, or enter prices and costs (#1637).
@@ -27,6 +33,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1639_security_hunts.py`: impossible sensor values, damaged cloud data, removal, limits of reports and maintenance (#1639).
 - `tests/test_1637_security_hunts.py`: markup in every YAML card, readings that are no number, private values in the diagnostics, an entry of another integration and unsafe datasheets (#1637).
 - `tests/test_1634_access.py`: notification taps, services and reports by an administrator, another person, a removed user and Home Assistant itself (#1634).
 - `tests/test_1632_heat_uptake.py`: replay of a day of heating with fan coils, the cases that must not count, a source that is lost or goes silent, and the Performance card in all languages (#1632).

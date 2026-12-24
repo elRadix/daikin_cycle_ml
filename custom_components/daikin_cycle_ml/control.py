@@ -103,42 +103,50 @@ SCHEMA_DHW_WRITE = vol.Schema({
     vol.Optional("reason", default=""): cv.string,
 })
 
+def _text(value: Any) -> str:
+    """#1639: a longer text of a blueprint is cut, not refused: the change itself must be recorded."""
+    return cv.string(value)[:1000]
+
+
+_ID = vol.All(cv.string, vol.Length(max=255))
+MAX_REPORTERS = 200        # automations that can report changes
+
 SCHEMA_REPORT = vol.Schema({
-    vol.Required("automation"): cv.string,
-    vol.Required("blueprint"): cv.string,
-    vol.Optional("version", default=""): cv.string,
+    vol.Required("automation"): _ID,
+    vol.Required("blueprint"): _ID,
+    vol.Optional("version", default=""): _ID,
     vol.Optional("kind", default="step"): vol.In(ct.KINDS),
-    vol.Optional("entity"): vol.Any(None, cv.string),
-    vol.Optional("old"): vol.Any(None, vol.Coerce(float), cv.string),
-    vol.Optional("new"): vol.Any(None, vol.Coerce(float), cv.string),
-    vol.Optional("reason", default=""): vol.Any(None, cv.string),
+    vol.Optional("entity"): vol.Any(None, _ID),
+    vol.Optional("old"): vol.Any(None, vol.Coerce(float), _text),
+    vol.Optional("new"): vol.Any(None, vol.Coerce(float), _text),
+    vol.Optional("reason", default=""): vol.Any(None, _text),
     vol.Optional("cooldown_h"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("target"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("at_limit", default=False): cv.boolean,
-    vol.Optional("paused"): vol.Any(None, cv.entity_ids),
+    vol.Optional("paused"): vol.Any(None, vol.All(cv.entity_ids, vol.Length(max=100))),
     vol.Optional("source"): vol.Any(None, vol.In(ct.STEP_SOURCES)),
     # #646 §1: the value to put back (default: the old value of the first write)
-    vol.Optional("restore"): vol.Any(None, vol.Coerce(float), cv.string, dict),   # dict: a moved schedule
+    vol.Optional("restore"): vol.Any(None, vol.Coerce(float), _text, dict),   # dict: a moved schedule
     vol.Optional("max_hold_h"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0))),
     # #645: kind advice (what the blueprint would do); an empty action = no advice
-    vol.Optional("action"): vol.Any(None, cv.string),
-    vol.Optional("best_time"): vol.Any(None, cv.string),
-    vol.Optional("why"): vol.Any(None, cv.string),
+    vol.Optional("action"): vol.Any(None, _text),
+    vol.Optional("best_time"): vol.Any(None, _text),
+    vol.Optional("why"): vol.Any(None, _text),
     vol.Optional("expected_kwh"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("expected_cost"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("lost_kwh"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("lost_cost"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("confidence"): vol.Any(None, vol.In(adv.CONFIDENCE)),
-    vol.Optional("confidence_reason"): vol.Any(None, cv.string),
-    vol.Optional("comfort"): vol.Any(None, cv.string),
+    vol.Optional("confidence_reason"): vol.Any(None, _text),
+    vol.Optional("comfort"): vol.Any(None, _text),
     vol.Optional("comfort_k"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("expires_h"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0))),
-    vol.Optional("no_advice_reason"): vol.Any(None, cv.string),
+    vol.Optional("no_advice_reason"): vol.Any(None, _text),
     # #642 PR 2: the boost slot and the reheat it replaces (scores the advice)
     vol.Optional("slot_ts"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("check_ts"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("ask"): cv.boolean,          # #645 PR4: Ask mode sends "Apply?"
-    vol.Optional("entry_id"): cv.string,
+    vol.Optional("entry_id"): _ID,
 })
 
 # #659: Configure -> Device, when the room input averages rooms and the target is one room's setpoint
@@ -520,7 +528,7 @@ class ControlTracker:
         st = self.hass.states.get(ent) if ent else None
         try:
             return {"onecta": int(float(st.state))} if st is not None else {}
-        except ValueError:          # unavailable / unknown
+        except (ValueError, OverflowError):          # unavailable / unknown / inf
             return {}
 
     # ---------- what is watched ----------
@@ -1381,6 +1389,10 @@ async def _handle_report(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
     tracker = tracker_of(coord)
     if tracker is None:
+        return {"recorded": False}
+    known = tracker.state.get("controllers") or {}
+    if call.data["automation"] not in known and len(known) >= MAX_REPORTERS:
+        _LOGGER.warning("Change not recorded: %d automations report already", len(known))
         return {"recorded": False}
     return tracker.report(dict(call.data), call.context)
 

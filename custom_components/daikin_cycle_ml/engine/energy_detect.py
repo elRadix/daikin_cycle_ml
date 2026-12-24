@@ -140,15 +140,16 @@ def _by_platform(entities: Sequence[Mapping[str, Any]], platforms: Mapping[str, 
 
 
 def _ts(v: Any) -> float | None:
-    if isinstance(v, (int, float)):
-        return float(v) / 1000.0 if v > 1e11 else float(v)
-    if isinstance(v, str):
-        try:
-            return datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
-        except ValueError:
-            return None
-    if isinstance(v, datetime):
-        return v.timestamp()
+    try:
+        if isinstance(v, str):
+            v = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        if isinstance(v, datetime):
+            return v.timestamp()
+        if isinstance(v, (int, float)):
+            x = float(v) / 1000.0 if v > 1e11 else float(v)
+            return x if math.isfinite(x) else None
+    except (ValueError, OverflowError):
+        pass                                # no date, or one that no clock can hold (#1639)
     return None
 
 

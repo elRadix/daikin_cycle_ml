@@ -48,7 +48,7 @@ from ..attribute_compat import (  # v1.20.0: alias-aware lookup
     ALIAS_GROUPS,
     side_names,
 )
-from ..attribute_reader import _normalize  # reuse tested normalization
+from ..attribute_reader import _normalize, possible  # reuse tested normalization
 from .discovery import build_slug_index
 from .slug import DEFAULT_PREFIX, make_json_key
 
@@ -127,9 +127,10 @@ def _read_entity_state(
     raw = state.state
     if raw is None:
         return None
-    value = _normalize(raw, label)
+    value = _normalize(raw, label, check=False)
     unit = (getattr(state, "attributes", None) or {}).get("unit_of_measurement")
-    return to_label_unit(value, unit, label)
+    value = to_label_unit(value, unit, label)
+    return possible(value, label) if isinstance(value, float) else value
 
 
 # #510: Home Assistant lets a user show a sensor in another unit (kW as W,
