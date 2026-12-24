@@ -858,7 +858,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_attribute_mapping()
             try:
                 parsed = json.loads(last_raw)
-            except (ValueError, json.JSONDecodeError):
+            except (ValueError, RecursionError):
                 errors["custom_datasheet_json"] = "invalid_json"
             else:
                 spec, spec_errs = validate_spec(parsed)
@@ -925,7 +925,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 mapping = json.loads(raw) if raw else None
                 if mapping is not None and not isinstance(mapping, dict):
                     raise ValueError("not a dict")
-            except (ValueError, json.JSONDecodeError):
+            except (ValueError, RecursionError):
                 errors["custom_attribute_map"] = "invalid_json"
             else:
                 self._data["custom_attribute_map"] = mapping

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from .model_metadata import effective_supply_phases
 
+import math
 import re
 from functools import partial
 from typing import Any
@@ -143,9 +144,10 @@ def _num(v: Any) -> float | None:
     if v is None or isinstance(v, bool):
         return None
     try:
-        return float(v)
-    except (TypeError, ValueError):
+        x = float(v)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return x if math.isfinite(x) else None      # #1637: "nan" / "inf" is no reading
 
 
 def _state_ok(hass: HomeAssistant, entity_id: Any) -> bool | None:
@@ -431,7 +433,7 @@ SCHEMA_SET_CARD_SETTINGS = vol.Schema({
 def _coordinator(hass: HomeAssistant, call: ServiceCall) -> Any:
     from .services import _resolve_coordinator, _resolve_optional_coordinator  # pylint: disable=import-outside-toplevel
     if (entry_id := call.data.get("entry_id")) is not None:
-        return _resolve_coordinator(hass, entry_id, require_daikin_entry=True)
+        return _resolve_coordinator(hass, entry_id)
     return _resolve_optional_coordinator(hass, None)
 
 

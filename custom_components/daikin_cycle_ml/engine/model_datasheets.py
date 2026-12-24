@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -50,6 +51,21 @@ _BUH_KW_MIN, _BUH_KW_MAX = 0.0, 20.0
 _MIN_MOD_KW_MIN, _MIN_MOD_KW_MAX = 0.0, 20.0
 _MAX_FLOW_LMIN_MIN, _MAX_FLOW_LMIN_MAX = 0.0, 100.0
 _NOISE_DB_MIN, _NOISE_DB_MAX = 20.0, 90.0
+
+
+_MAX_POINTS = 200
+_MODEL_KEY = re.compile(r"[\w .+/()-]{1,64}\Z")
+
+
+def _validate_text(entry: dict[str, Any]) -> list[str]:
+    """#1637: names and notes of an imported file are plain, short text; the dashboards show them."""
+    errs = []
+    family = entry.get("family", "-")
+    if not isinstance(family, str) or not 0 < len(family) <= 80:
+        errs.append("family must be text of 1 to 80 characters")
+    errs.extend(f"{key} must be plain text without < or >, at most 1000 characters" for key, value in entry.items()
+                if isinstance(value, str) and (len(value) > 1000 or "<" in value or ">" in value))
+    return errs
 
 
 def _validate_optional(entry: dict[str, Any]) -> list[str]:
@@ -118,10 +134,14 @@ def _validate_spec_only(
         missing.discard("nom_cop")
     if missing:
         errs.append(f"missing {sorted(missing)}")
+    errs.extend(_validate_text(entry))
     errs.extend(_validate_optional(entry))
     errs.extend(_validate_required_ranges(entry))
     if not isinstance(pts, list):
         errs.append("points not a list")
+        return errs
+    if len(pts) > _MAX_POINTS:
+        errs.append(f"{len(pts)} points, at most {_MAX_POINTS}")
         return errs
     for i, p in enumerate(pts):
         if not isinstance(p, dict):
@@ -131,6 +151,9 @@ def _validate_spec_only(
         if miss:
             errs.append(f"points[{i}]: missing {sorted(miss)}")
             continue
+        label = p["label"]
+        if not isinstance(label, str) or len(label) > 80 or "<" in label or ">" in label:
+            errs.append(f"points[{i}].label must be plain text of at most 80 characters")
         for fname, lo, hi in (
             ("t_out", _T_OUT_MIN, _T_OUT_MAX),
             ("t_lwc", _T_LWC_MIN, _T_LWC_MAX),
@@ -234,6 +257,9 @@ def validate_user_payload(raw: Any) -> tuple[dict[str, Any], list[str]]:
         if not isinstance(key, str):
             errors.append(f"{key!r}: model key must be text")
             continue
+        if not _MODEL_KEY.match(key):
+            errors.append(f"{key[:64]!r}: a model key has letters, digits, spaces and . + / ( ) - _ only, at most 64")
+            continue
         groups.setdefault(MODEL_ALIASES.get(key, key), []).append(key)
     clean: dict[str, Any] = {}
     for canonical, keys in groups.items():
@@ -309,7 +335,9 @@ async def load_user(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
     # entry if both were saved, otherwise activate the old alias override.
     normalized = {MODEL_ALIASES.get(k, k): v for k, v in models.items()}
     normalized.update({k: v for k, v in models.items() if k not in MODEL_ALIASES})
-    return normalized
+    # A file imported before #1637 can hold markup in its family name.
+    return {k: {**v, "family": re.sub("[<>]", "", str(v["family"]))[:80]} if isinstance(v, dict) and "family" in v else v
+            for k, v in normalized.items()}
 
 
 async def save_user(

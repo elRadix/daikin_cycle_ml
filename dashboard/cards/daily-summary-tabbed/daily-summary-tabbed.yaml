@@ -106,8 +106,10 @@ cards:
                 .replace(/#[0-9a-fA-F]{6}\b/g, function (m) { return MAP[m.toUpperCase()] || m; });
             };
             var T3 = function (o) { return (o && typeof o === 'object') ? (o[lang] || o.en || '') : String(o || ''); };
-            var model = spA.model ? String(spA.model).toUpperCase() : '';
-            var meta = [spA.family, spA.kw ? spA.kw + ' kW' : '', spA.refrigerant].filter(function (x) { return x && String(x) !== 'None'; }).join(' · ');
+            /* #1637: text from an attribute is text, never HTML */
+            var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+            var model = spA.model ? esc(String(spA.model).toUpperCase()) : '';
+            var meta = [spA.family, spA.kw ? spA.kw + ' kW' : '', spA.refrigerant].filter(function (x) { return x && String(x) !== 'None'; }).map(esc).join(' · ');
             /* one header for every card: icon, title + model, subtitle + family / kW / refrigerant */
             var header = function (icon, title, sub) {
               return '<div class="dcm-header" style="display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:14px 16px;'
@@ -120,7 +122,7 @@ cards:
                 + '<div style="font-size:0.82em;font-weight:800;color:' + P.text2 + ';white-space:normal;">' + T3(sub) + (meta ? ' · ' + meta : '') + '</div>'
                 + '</div></div>';
             };
-            return { lang: lang, dark: dark, P: P, paint: paint, header: header, T3: T3, V: V, model: model,
+            return { esc: esc, lang: lang, dark: dark, P: P, paint: paint, header: header, T3: T3, V: V, model: model,
                      showHelp: V.show_help !== false && V.show_hints !== false };
           })();
           /* DCM-COMMON-END */
@@ -262,8 +264,10 @@ cards:
                 .replace(/#[0-9a-fA-F]{6}\b/g, function (m) { return MAP[m.toUpperCase()] || m; });
             };
             var T3 = function (o) { return (o && typeof o === 'object') ? (o[lang] || o.en || '') : String(o || ''); };
-            var model = spA.model ? String(spA.model).toUpperCase() : '';
-            var meta = [spA.family, spA.kw ? spA.kw + ' kW' : '', spA.refrigerant].filter(function (x) { return x && String(x) !== 'None'; }).join(' · ');
+            /* #1637: text from an attribute is text, never HTML */
+            var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+            var model = spA.model ? esc(String(spA.model).toUpperCase()) : '';
+            var meta = [spA.family, spA.kw ? spA.kw + ' kW' : '', spA.refrigerant].filter(function (x) { return x && String(x) !== 'None'; }).map(esc).join(' · ');
             /* one header for every card: icon, title + model, subtitle + family / kW / refrigerant */
             var header = function (icon, title, sub) {
               return '<div class="dcm-header" style="display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:14px 16px;'
@@ -276,7 +280,7 @@ cards:
                 + '<div style="font-size:0.82em;font-weight:800;color:' + P.text2 + ';white-space:normal;">' + T3(sub) + (meta ? ' · ' + meta : '') + '</div>'
                 + '</div></div>';
             };
-            return { lang: lang, dark: dark, P: P, paint: paint, header: header, T3: T3, V: V, model: model,
+            return { esc: esc, lang: lang, dark: dark, P: P, paint: paint, header: header, T3: T3, V: V, model: model,
                      showHelp: V.show_help !== false && V.show_hints !== false };
           })();
           /* DCM-COMMON-END */
@@ -572,8 +576,8 @@ cards:
             var rawDays = attr(SUMMARY, 'days', []);
             if(!Array.isArray(rawDays)) rawDays = [];
             var EVENTS_BY_DAY = attr(SUMMARY, 'events_by_day', {}) || {};
-            var specModel = attr(SPECS, 'model', null);
-            var specFamily = attr(SPECS, 'family', null);
+            var specModel = DCM.esc(attr(SPECS, 'model', null) || '');
+            var specFamily = DCM.esc(attr(SPECS, 'family', null) || '');
             var specKw = aN(SPECS, 'kw', null);
             var specConfigured = attr(SPECS, 'configured', false);
 

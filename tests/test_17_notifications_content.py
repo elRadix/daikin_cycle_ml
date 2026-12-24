@@ -224,6 +224,7 @@ def test_resolve_optional_single_entry():
     h = MagicMock()
     e = MagicMock()
     e.entry_id = "abc"
+    e.domain = "daikin_cycle_ml"
     e.runtime_data = "COORD"
     h.config_entries.async_entries = MagicMock(return_value=[e])
     h.config_entries.async_get_entry = MagicMock(return_value=e)

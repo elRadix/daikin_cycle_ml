@@ -162,6 +162,7 @@ async def test_emit_alert_no_context_leak():
 def _mk_hass_with_coord(coord):
     hass = MagicMock()
     entry = MagicMock()
+    entry.domain = "daikin_cycle_ml"
     entry.runtime_data = coord
     hass.config_entries.async_get_entry.return_value = entry
     return hass

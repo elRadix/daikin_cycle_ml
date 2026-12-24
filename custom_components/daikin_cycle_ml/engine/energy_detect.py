@@ -13,6 +13,7 @@ heat pump's model code (tank volume).
 
 from __future__ import annotations
 
+import math
 from ..model_metadata import cylinder_litres
 
 from collections.abc import Mapping, Sequence
@@ -154,9 +155,9 @@ def _ts(v: Any) -> float | None:
 def _num(v: Any) -> float | None:
     try:
         x = float(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    return x if x == x else None
+    return x if math.isfinite(x) else None
 
 
 def hourly_prices(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, float]]:

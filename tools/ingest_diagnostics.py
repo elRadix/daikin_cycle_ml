@@ -51,7 +51,11 @@ ENTITY_ATTR_DROP = {"icon", "friendly_name", "unit_of_measurement", "device_clas
 # private values (home profile, location) wherever they appear: the
 # integration redacted them in the entry only before #570
 REDACT_KEYS = {"floor_area_m2", "calc_heat_loss_w", "installer_calc_w", "installer_diff_pct",
-               "latitude", "longitude", "elevation"}
+               "floor_heating_area_m2", "latitude", "longitude", "elevation",
+               # who gets the messages, before #1637
+               "native_notify_admin", "native_notify_mobile", "native_notify_mobile_entry", "native_notify_target",
+               "native_notify_telegram_chat", "native_notify_telegram_entry", "native_notify_telegram_event",
+               "chat_id", "user_id", "ip_address"}
 REDACTED = "**REDACTED**"
 
 _ENTITY_RE = re.compile(

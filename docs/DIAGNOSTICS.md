@@ -43,6 +43,10 @@ Before the file is written, the integration removes:
 - your location: `latitude`, `longitude`, `elevation`;
 - the notify service (`notify.…` becomes `notify.**REDACTED**`, also
   inside text);
+- who gets the messages: the Home Assistant user, the phone and the
+  Telegram bot and chat;
+- the IP address of the ESPAltherma device, and the floor areas of your
+  home;
 - user names and passwords inside URLs.
 
 The file still contains your entity ids and names, the device name and

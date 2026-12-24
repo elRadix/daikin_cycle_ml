@@ -44,13 +44,17 @@ from .engine.thermal import boiler_signals_trusted as _boiler_signals_trusted
 _LOGGER = logging.getLogger(__name__)
 
 TO_REDACT: set[str] = {  # # DIAG-V1224
-    "notify_service",
+    "notify_service", "native_notify_target",
+    # #1637: who gets the messages and which app or chat belongs to that person
+    "native_notify_admin", "native_notify_mobile", "native_notify_mobile_entry", "native_notify_telegram_event",
+    "native_notify_telegram_entry", "native_notify_telegram_chat", "chat_id", "user_id",
+    "IP", "ip_address",
     "api_key", "apikey",
     "token", "access_token", "refresh_token",
     "password", "username", "client_secret",
     "latitude", "longitude", "elevation",
     # #495: the home profile's size of the house stays private
-    "floor_area_m2", "calc_heat_loss_w",
+    "floor_area_m2", "floor_heating_area_m2", "calc_heat_loss_w",
     # #570: the same values as entity attributes (building peak load /
     # specific load); the difference to the installer's value gives it away
     "installer_calc_w", "installer_diff_pct",
@@ -73,7 +77,7 @@ def _redact_strings_recursive(obj: Any) -> Any:
     if isinstance(obj, tuple):
         return tuple(_redact_strings_recursive(v) for v in obj)
     if isinstance(obj, str):
-        return _NOTIFY_SERVICE_RE.sub("notify.**REDACTED**", obj)
+        return _NOTIFY_SERVICE_RE.sub("notify.**REDACTED**", _URL_CREDS_RE.sub(r"\g<scheme>**REDACTED**@", obj))
     return obj
 
 ATTRS_SAMPLE_CAP = 20
