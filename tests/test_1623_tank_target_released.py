@@ -155,7 +155,7 @@ def own_sensor(heat_pump: Any) -> str:                         # noqa: F811
 async def test_the_reading_is_found_on_the_device_of_the_control(hass: Any, unit: Any, own_sensor: str) -> None:
     unit.clock[0] = T0
     unit.change.begin({"route": "espaltherma", "entity": NUMBER}, 51.0, own_sensor, T0)
-    assert unit.change.request["before"] == 58.2
+    assert unit.change.request["before"] == {READING: 58.2, own_sensor: 58.2}
     found = {"route": "espaltherma", "entity": NUMBER, "by": "set", "reason": None}
     await unit.report(NUMBER, "51", 1, **SET)
     assert unit.change.with_request(found, own_sensor)["request"]["state"] == "wait"
@@ -174,3 +174,82 @@ async def test_one_sensor_with_every_value_confirms_too(hass: Any, unit: Any, ow
     assert unit.change.with_request(found, own_sensor)["request"]["state"] == "wait"
     await unit.report(own_sensor, "Online", 28, **{"DHW setpoint": 51})
     assert unit.change.with_request(found, own_sensor)["request"]["state"] == "done"
+
+
+FOUND = {"route": "espaltherma", "entity": NUMBER, "by": "set", "reason": None}
+
+
+def state_of(unit: Any, tank: str, found: dict[str, Any] = FOUND) -> str:
+    return str(unit.change.with_request(found, tank)["request"]["state"])
+
+
+@pytest.mark.parametrize("own", ["unavailable", "missing", "stale"])
+async def test_a_silent_sensor_does_not_hide_the_other_one(hass: Any, unit: Any, own_sensor: str, own: str) -> None:
+    """Both exist: ESPAltherma's own setpoint sensor says nothing, the combined sensor does."""
+    if own == "missing":
+        hass.states.async_remove(READING)
+    elif own == "unavailable":
+        hass.states.async_set(READING, "unavailable", timestamp=T0 - 60)
+    await unit.report(own_sensor, "Online", -30, **{"DHW setpoint": 55})
+    unit.clock[0] = T0
+    unit.change.begin(FOUND, 51.0, own_sensor, T0)
+    assert unit.change.request["before"] == {READING: 58.2 if own == "stale" else None, own_sensor: 55.0}
+    await unit.report(NUMBER, "51", 1, **SET)
+    assert state_of(unit, own_sensor) == "wait"                  # the control alone is no proof
+    looked: list[float] = []
+    unit.change._publish = lambda: looked.append(unit.clock[0])
+    unit.change._watch([NUMBER, *unit.change.request["before"]])
+    await unit.report(own_sensor, "Online", 9, **{"DHW setpoint": 51})
+    assert looked == [T0 + 9]                                    # at the report, not at the next sample
+    assert state_of(unit, own_sensor) == "done"
+
+
+async def test_sources_that_disagree_prove_nothing(unit: Any, own_sensor: str) -> None:
+    unit.change.begin(FOUND, 51.0, own_sensor, T0)
+    await unit.report(NUMBER, "51", 1, **SET)
+    await unit.report(own_sensor, "Online", 5, **{"DHW setpoint": 58.2})
+    await unit.report(READING, "51", 6)
+    assert state_of(unit, own_sensor) == "wait"
+    await unit.report(own_sensor, "Online", 35, **{"DHW setpoint": 51})
+    assert state_of(unit, own_sensor) == "done"
+    unit.change.begin({**FOUND, "by": "set"}, None, own_sensor, T0 + 40)          # back to the unit's own curve
+    curve = {**FOUND, "by": "curve"}
+    await unit.report(NUMBER, "58", 41, **OWN)
+    await unit.report(READING, "58.2", 46)
+    await unit.report(own_sensor, "Online", 47, **{"DHW setpoint": 51})
+    assert state_of(unit, own_sensor, curve) == "wait"
+    await unit.report(own_sensor, "Online", 77, **{"DHW setpoint": 58.2})
+    assert state_of(unit, own_sensor, curve) == "done"
+
+
+async def test_a_source_only_counts_with_its_own_reading_from_before(hass: Any, unit: Any, own_sensor: str) -> None:
+    """Onecta does not tell who set the target. The baseline of one source says nothing about another."""
+    onecta = {"route": "onecta", "entity": "water_heater.tank", "by": "set", "reason": None}
+    hass.states.async_set("water_heater.tank", "heat_pump", timestamp=T0 - 5)
+    hass.states.async_set(READING, "unavailable", timestamp=T0 - 60)
+    await unit.report(own_sensor, "Online", -30, **{"DHW setpoint": 58.2})
+    unit.change.begin(onecta, 51.0, own_sensor, T0)
+    await unit.report(READING, "51", 6)                          # back with a value it can have had all along
+    assert state_of(unit, own_sensor, onecta) == "wait"
+    await unit.report(own_sensor, "Online", 28, **{"DHW setpoint": 51})
+    assert state_of(unit, own_sensor, onecta) == "done"
+
+
+async def test_another_tank_or_an_unrelated_sensor_never_confirms(unit: Any, heat_pump: Any, own_sensor: str) -> None:  # noqa: F811
+    other = heat_pump.add("sensor", "neighbour", "Online", heat_pump.another("neighbour"), **{"DHW setpoint": 58.2})
+    unit.change.begin(FOUND, 51.0, own_sensor, T0)
+    await unit.report(NUMBER, "51", 1, **SET)
+    await unit.report(other, "Online", 5, **{"DHW setpoint": 51})
+    assert state_of(unit, own_sensor) == "wait"                  # a matching number elsewhere
+    assert state_of(unit, other) == "wait"                       # the tank sensor was changed meanwhile
+    await unit.report(own_sensor, "Online", 9, **{"DHW setpoint": 51})
+    assert state_of(unit, other) == "wait" and state_of(unit, own_sensor) == "done"
+
+
+async def test_two_setpoint_sensors_on_one_device_are_not_chosen_from(unit: Any, heat_pump: Any) -> None:      # noqa: F811
+    heat_pump.add("sensor", "second_dhw_setpoint", "58")
+    unit.change.begin(FOUND, 51.0, None, T0)
+    assert unit.change.request["before"] == {}
+    await unit.report(NUMBER, "51", 1, **SET)
+    await unit.report(READING, "51", 6)
+    assert unit.change.with_request(FOUND, None)["request"]["state"] == "wait"

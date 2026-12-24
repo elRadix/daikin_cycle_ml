@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
@@ -20,12 +20,13 @@ import voluptuous as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import async_response, websocket_command
-from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_state_report_event
 
+from .blueprint_support import installation_entity_identity
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,26 +47,32 @@ def _number(value: Any) -> float | None:
         return None
 
 
-def _reading(hass: HomeAssistant, entities: Sequence[str | None]) -> State | None:
-    """The hot-water setpoint the unit itself reports, on the device of the first of ``entities`` that has one.
+def _sources(hass: HomeAssistant, control: str, tank: str | None) -> dict[str, str | None]:
+    """Where the unit itself reports its hot-water setpoint: entity -> attribute (None: the state).
 
-    The control and the tank sensor can sit on two devices: ESPAltherma's own discovery, and one the user made."""
-    registry = er.async_get(hass)
-    for entity in entities:
+    ESPAltherma's own sensor, on the device of the control or else of the tank sensor: these can be two devices.
+    And the tank sensor, when it holds every value as an attribute. Being registered does not make one of them report."""
+    registry, out = er.async_get(hass), dict[str, str | None]()
+    for entity in (control, tank):
         row = registry.async_get(entity) if entity else None
         if row is None or not row.device_id or row.platform != "mqtt":
             continue
         found = [r.entity_id for r in er.async_entries_for_device(registry, row.device_id)
                  if r.domain == "sensor" and r.platform == "mqtt" and r.unique_id.endswith(_READING)]
         if found:
-            return hass.states.get(found[0]) if len(found) == 1 else None
-    # One sensor with every value as an attribute, and no sensor of its own for the setpoint.
-    state = hass.states.get(tank) if (tank := next((e for e in reversed(entities) if e), None)) else None
-    return state if state is not None and _ATTRIBUTE in state.attributes else None
+            if len(found) == 1:
+                out[found[0]] = None
+            break
+    if tank and tank not in out and installation_entity_identity(hass, tank, "mqtt"):
+        out[tank] = _ATTRIBUTE
+    return out
 
 
-def _value(unit: State | None) -> float | None:
-    return _number(unit.attributes.get(_ATTRIBUTE, unit.state)) if unit else None
+def _value(hass: HomeAssistant, entity: str, attribute: str | None) -> float | None:
+    state = hass.states.get(entity)
+    if state is None or state.state in ("unknown", "unavailable"):
+        return None
+    return _number(state.attributes.get(attribute) if attribute else state.state)
 
 
 class TargetChange:
@@ -79,10 +86,12 @@ class TargetChange:
         self._stops: list[Callable[[], None]] = []
 
     def begin(self, seen: dict[str, Any], value: float | None, tank: str | None, now: float) -> None:
-        unit = _reading(self.hass, (seen["entity"], tank))
+        # Every source keeps its own reading from before the command.
+        before = {entity: _value(self.hass, entity, attribute)
+                  for entity, attribute in _sources(self.hass, seen["entity"], tank).items()}
         self.request = {"at": now, "value": value, "route": seen["route"], "entity": seen["entity"], "state": "wait",
-                        "before": _value(unit)}
-        self._watch([seen["entity"], *([unit.entity_id] if unit else [])])
+                        "tank": tank, "before": before}
+        self._watch([seen["entity"], *before])
 
     def _watch(self, entities: list[str]) -> None:
         """#1623: look at every report. A target can come and go between two updates of the sensor."""
@@ -108,18 +117,26 @@ class TargetChange:
         self.close()
 
     def _confirmed(self, asked: dict[str, Any], found: dict[str, Any], tank: str | None) -> bool:
-        unit, control = _reading(self.hass, (asked["entity"], tank)), self.hass.states.get(asked["entity"])
-        value = _value(unit)
-        if (unit is None or value is None or control is None or found["reason"] is not None
-                or unit.last_reported.timestamp() <= asked["at"]):
+        control = self.hass.states.get(asked["entity"])
+        if control is None or found["reason"] is not None or tank != asked["tank"]:
             return False
-        near = asked["value"] is None or abs(value - asked["value"]) <= NEAR_K
-        if asked["route"] == "espaltherma":
-            # ESPAltherma tells whether it holds a target; the same report must come after the command.
-            return bool(near and control.last_reported.timestamp() > asked["at"]
-                        and found["by"] == ("curve" if asked["value"] is None else "set"))
-        # These controls do not tell who set it: only a reading that moved to the new value does.
-        return bool(near and asked["before"] is not None and abs(value - asked["before"]) > NEAR_K)
+        if asked["route"] == "espaltherma" and (                  # it tells whether it holds a target
+                control.last_reported.timestamp() <= asked["at"]
+                or found["by"] != ("curve" if asked["value"] is None else "set")):
+            return False
+        proven, fresh = False, list[float]()
+        for entity, attribute in _sources(self.hass, asked["entity"], tank).items():
+            state, value = self.hass.states.get(entity), _value(self.hass, entity, attribute)
+            if state is None or value is None or state.last_reported.timestamp() <= asked["at"]:
+                continue                        # says nothing about this command
+            fresh.append(value)
+            if any(abs(value - other) > NEAR_K for other in (asked["value"], fresh[0]) if other is not None):
+                return False                    # the unit is not there yet, or two sources disagree
+            before = asked["before"].get(entity)
+            # The other controls do not tell who set it: only a reading that moved to the new value does.
+            proven = proven or entity in asked["before"] and (
+                asked["route"] == "espaltherma" or before is not None and abs(value - before) > NEAR_K)
+        return proven
 
     def _follow(self, asked: dict[str, Any], found: dict[str, Any]) -> None:
         """A confirmed ESPAltherma target can end by itself: the unit is back on its own curve and nobody asked here."""

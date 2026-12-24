@@ -7,11 +7,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- **Tank target: the confirmation is seen on every installation.** The card kept waiting for the heat pump, or said that it did not confirm, while the target was active. This happened when the ESPAltherma source sensor belongs to another device in Home Assistant than the tank-target control. DCM now reads the setpoint on the control's own device first, and from a source sensor that holds every value as an attribute (#1623).
+- **Tank target: the confirmation is seen on every installation.** The card kept waiting for the heat pump, or said that it did not confirm, while the target was active. This happened when the ESPAltherma source sensor belongs to another device in Home Assistant than the tank-target control. DCM now follows the setpoint on the control's own device and in a source sensor that holds every value as an attribute, each with its own reading from before the change. A sensor that says nothing no longer hides the other one, and sensors that disagree confirm nothing (#1623).
 
 ### Tests
 
-- `tests/test_1623_tank_target_released.py`: replay of an installation with two MQTT devices, and of one with a single source sensor (#1623).
+- `tests/test_1623_tank_target_released.py`: replay of an installation with two MQTT devices, of one with a single source sensor, and of both sensors together: one silent, one old, or two that disagree (#1623).
 - `tests/test_574_blueprints.py`: the blueprint's quarter-hour timer no longer starts a second run when a test crosses a quarter of an hour.
 
 ## [2.0.0-beta.12] - 2026-12-24
