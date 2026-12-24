@@ -11,6 +11,7 @@ import math
 import subprocess
 import time
 from pathlib import Path
+from unittest.mock import AsyncMock
 from types import SimpleNamespace
 
 import aiosqlite
@@ -179,6 +180,7 @@ async def test_tracker_reads_history_once_then_follows_the_sensor(hass, monkeypa
         return [(a, b, False) for a, b in RUNS[:-1] if b >= since]
 
     monkeypatch.setattr(tracker.ds, "dhw_runs", runs)
+    monkeypatch.setattr(tracker.ds, "heating_runs", AsyncMock(return_value=[]))
     snap = SimpleNamespace(state="running", mode="dhw", cycle_start_ts=RUNS[-1][0])
     c = SimpleNamespace(indoor_temp_entity="sensor.room", data=snap)
     t = tracker.DhwRoom(hass, c, reader)

@@ -197,6 +197,13 @@ async def stats(conn: Any) -> dict[str, Any]:
     return {"rows": int(n), "first_ts": first, "last_ts": last}
 
 
+async def heating_runs(conn: Any, since: float) -> list[tuple[float, float]]:
+    """The finished space-heating runs that ended after ``since``."""
+    async with conn.execute("SELECT start_ts, end_ts FROM cycles WHERE mode = 'heating' AND end_ts IS NOT NULL "
+                            "AND end_ts >= ? ORDER BY start_ts", (since,)) as cur:
+        return [(float(a), float(b)) for a, b in await cur.fetchall()]
+
+
 async def dhw_runs(conn: Any, since: float) -> list[tuple[float, float, bool]]:
     """Hot-water runs (start, end, electric heater) from the cycles table:
     the reheats of the recorder backfill."""

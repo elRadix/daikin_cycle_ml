@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.51.0] - Unreleased
+
+### Added
+
+- Control tab: Room control says why the heating stays on while the room is warm,
+  and from which temperature it does stop. More info shows how long the room takes
+  to cool and to warm up (#1606).
+
 ## [2.50.0] - Unreleased
 
 ### Added

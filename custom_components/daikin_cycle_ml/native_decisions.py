@@ -6,7 +6,7 @@ from math import isfinite
 from typing import Any
 
 from .engine.native_feature_inventory import FeatureCopy
-from .engine.native_heat_plan import Frame, _fresh, curve_difference
+from .engine.native_heat_plan import Frame, _fresh, curve_difference, stop_review
 from .native_quiet import quiet_start
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, TRIM
 
@@ -255,3 +255,12 @@ def idle_room(frame: Frame, now: float, items: tuple[FeatureCopy, ...], auto: di
     if not _fresh(rested, now):
         return None
     return room_advice(rested, items, now)
+
+
+def room_stop(frame: Frame, items: tuple[FeatureCopy, ...], auto: dict[str, Any]) -> dict[str, Any] | None:
+    """What Room start/stop learned about this home, and why it leaves a warm room heated for now (#1606)."""
+    room = next((dict(i.inputs) for i in items if i.feature == ROOM and i.enabled), None)
+    found = stop_review(frame, room) if room else None
+    if found and not (frame.running is True and auto.get("mode") == "heating"):
+        found["wait"] = None            # nothing to stop now
+    return found

@@ -1445,6 +1445,7 @@
       unsuitable: raw.unsuitable_functions || {},
       stopping: Array.isArray(raw.stopping_functions) ? raw.stopping_functions : [],
       advice: raw.native_advice?.decisions || {},
+      roomStop: raw.native_advice?.room_stop || null,
       trimGate: raw.native_trim,
       preferences: raw.preferences,
       migration: raw.migration_phases,
@@ -1645,6 +1646,47 @@
   };
 
   // What happened to the last command, in place of the general "wait" line.
+  /* #1606: DCM learned how fast this room cools and warms up. [too short a rest, too short a run, learned, hour, minute] */
+  const waitText = {
+    en: ["Heating stays on for now: after a stop the room would be below {on} °C again in about {cool} min, and a stop lasts at least {rest} min. DCM stops from {stop} °C.",
+      "Heating stays on for now: after a stop the next run would last only about {warm} min, and the shortest run is {run} min. This protects the compressor. DCM stops from {stop} °C.",
+      "Learned from your home: after a stop at {stop} °C the room gets below {on} °C after {cool}. Warming up again takes {warm}."],
+    nl: ["De verwarming blijft nog aan: na een stop zou de kamer in ongeveer {cool} min weer onder {on} °C zijn, en een stop duurt minstens {rest} min. DCM stopt vanaf {stop} °C.",
+      "De verwarming blijft nog aan: na een stop zou de volgende beurt maar ongeveer {warm} min duren, en de kortste beurt is {run} min. Zo spaart DCM de compressor. DCM stopt vanaf {stop} °C.",
+      "Geleerd van je huis: na een stop bij {stop} °C komt de kamer na {cool} onder {on} °C. Weer opwarmen duurt {warm}."],
+    fr: ["Le chauffage reste en marche : après un arrêt, la pièce repasserait sous {on} °C en environ {cool} min, et un arrêt dure au moins {rest} min. DCM arrête à partir de {stop} °C.",
+      "Le chauffage reste en marche : après un arrêt, le cycle suivant ne durerait qu’environ {warm} min, et le plus court est de {run} min. Cela ménage le compresseur. DCM arrête à partir de {stop} °C.",
+      "Appris de votre maison : après un arrêt à {stop} °C, la pièce passe sous {on} °C après {cool}. La réchauffer prend {warm}."],
+    it: ["Il riscaldamento resta acceso: dopo una pausa la stanza tornerebbe sotto {on} °C in circa {cool} min e una pausa dura almeno {rest} min. DCM spegne da {stop} °C.",
+      "Il riscaldamento resta acceso: dopo una pausa il ciclo successivo durerebbe solo circa {warm} min e il più breve è di {run} min. Così DCM protegge il compressore. DCM spegne da {stop} °C.",
+      "Appreso dalla tua casa: dopo una pausa a {stop} °C la stanza scende sotto {on} °C dopo {cool}. Per riscaldarla: {warm}."],
+    de: ["Die Heizung bleibt noch an: Nach einer Pause wäre der Raum in etwa {cool} min wieder unter {on} °C, und eine Pause dauert mindestens {rest} min. DCM schaltet ab {stop} °C aus.",
+      "Die Heizung bleibt noch an: Nach einer Pause würde der nächste Lauf nur etwa {warm} min dauern, und der kürzeste Lauf ist {run} min. Das schont den Verdichter. DCM schaltet ab {stop} °C aus.",
+      "Von deinem Haus gelernt: Nach einer Pause bei {stop} °C kommt der Raum nach {cool} unter {on} °C. Das Aufwärmen dauert {warm}."],
+    pl: ["Ogrzewanie pozostaje włączone: po przerwie w pokoju byłoby znowu poniżej {on} °C po około {cool} min, a przerwa trwa co najmniej {rest} min. DCM wyłącza od {stop} °C.",
+      "Ogrzewanie pozostaje włączone: po przerwie następny cykl trwałby tylko około {warm} min, a najkrótszy to {run} min. To chroni sprężarkę. DCM wyłącza od {stop} °C.",
+      "Wyuczone z Twojego domu: po przerwie przy {stop} °C temperatura w pokoju spada poniżej {on} °C – czas: {cool}. Ponowne ogrzanie – czas: {warm}."],
+  };
+
+  const spans = {en: ["about", "more than"], nl: ["ongeveer", "meer dan"], fr: ["environ", "plus de"], it: ["circa", "oltre"],
+    de: ["etwa", "mehr als"], pl: ["około", "ponad"]};
+
+  function roomLearned(m, state, id) {
+    const w = id === "room_temp_climate_start_stop" ? state?.roomStop : null, none = {wait: "", learned: ""};
+    if (!w || ![w.on_below_c, w.stop_c, w.rest_min, w.run_min].every(Number.isFinite)) return none;
+    const text = waitText[m.lang] || waitText.en, {fill, fmt} = P.model;
+    const long = n => n < 100 ? n + " min" : fmt(n / 60, 1, m.lang) + ({nl: " uur", de: " Std.", pl: " godz."}[m.lang] || " h");
+    const span = (minutes, ok, least) => { const words = spans[m.lang] || spans.en;
+      return Number.isFinite(minutes) ? words[0] + " " + long(minutes) : ok ? words[1] + " " + long(least) : null; };
+    const cool = span(w.cool_min, w.rest_ok, w.rest_min), warm = span(w.warm_min, w.run_ok, w.run_min);
+    const base = {on: fmt(w.on_below_c, 1, m.lang), stop: fmt(w.stop_c, 1, m.lang), rest: w.rest_min, run: w.run_min};
+    const waits = w.wait === "rest" && Number.isFinite(w.cool_min) || w.wait === "run" && Number.isFinite(w.warm_min);
+    return {
+      wait: waits ? fill(text[w.wait === "run" ? 1 : 0], {...base, cool: w.cool_min, warm: w.warm_min}) : "",
+      learned: !w.wait && cool && warm ? fill(text[2], {...base, cool, warm}) : "",
+    };
+  }
+
   function feedbackLine(m, state, id) {
     const info = get(state?.feedback,id), words = feedbackText[m.lang] || feedbackText.en;
     if (!info) return "";
@@ -1745,16 +1787,19 @@
       const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
       const action = canEdit ? `<button class="pc-gear" type="button" data-pc-profile="${id}" title="${esc(title)}" aria-label="${esc(title + " · " + t.names[id])}">${P.render.topIcon("settings")}</button>` : "";
       const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
+      const learnedRoom = roomLearned(m,state,id);
       const days = seen;   // show the count only while it still counts
       const learning = guide.learning.length > 0 && days.advise_days < days.need_days;
       const extra = !state ? "" : `<details data-pc-disclosure="${key}"${expanded ? " open" : ""}>`
         + `<summary>${esc(learning ? guide.learning[0] : h.details)}</summary>`
         + `<small>${esc(guide.hint)}</small>`
+        + (learnedRoom.learned ? `<small data-pc-room-learned>${esc(learnedRoom.learned)}</small>` : "")
         + guide.learning.slice(learning ? 1 : 0).map(line=>`<small>${esc(line)}</small>`).join("")
         /* the internal code is for support: the line above already explains it */
         + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "") + "</details>";
       return `<li data-pc-feature="${id}" data-row-mode="${effective}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
-        + saved + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last) + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + saved + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last)
+        + (["ask", "act", "advise"].includes(effective) && learnedRoom.wait ? `<small data-pc-room-wait>${esc(learnedRoom.wait)}</small>` : "") + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}${extra ? `<div class="pc-foot">${extra}</div>` : ""}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);

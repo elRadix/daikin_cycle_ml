@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from sqlalchemy.exc import SQLAlchemyError
 
 from .const import MODE_DHW
-from .engine import dhw_room
+from .engine import dhw_room, room_pause
 from .storage import dhw_samples as ds
 from .temperature_sensor import read_configured_temperature_c, temperature_to_celsius
 
@@ -34,6 +34,7 @@ class DhwRoom:
         self.entity: str | None = None
         self.points: list[dhw_room.Point] = []
         self.result: dict[str, Any] | None = None
+        self.learned = room_pause.Learned()          # #1606: for Room start/stop
         self._retry_at = 0.0
 
     def _running_since(self) -> float | None:
@@ -56,7 +57,7 @@ class DhwRoom:
         """Every minute, after the tank sample."""
         entity = getattr(self.coordinator, "indoor_temp_entity", None)
         if not isinstance(entity, str) or not entity:
-            self.entity, self.points, self.result = None, [], None
+            self.entity, self.points, self.result, self.learned = None, [], None, room_pause.Learned()
             return
         room = read_configured_temperature_c(self.hass, entity)
         if entity != self.entity:
@@ -71,7 +72,10 @@ class DhwRoom:
         if not self.points or self.points[-1][1] != room:
             self.points.append((now, room))
         self.points = [p for p in self.points if p[0] >= now - HISTORY_S] or self.points[-1:]
-        runs: list[dhw_room.Run] = [(a, b) for a, b, _heater in await ds.dhw_runs(conn, now - HISTORY_S)]
+        water = await ds.dhw_runs(conn, now - HISTORY_S)
+        runs: list[dhw_room.Run] = [(a, b) for a, b, _heater in water]
+        self.learned = room_pause.learn(self.points, await ds.heating_runs(conn, now - HISTORY_S),
+                                        [(a, b) for a, b, _heater in water], now)
         since = self._running_since()
         if since is not None:
             runs.append((since, None))

@@ -14,6 +14,7 @@ from . import emhass_loop, native_schedule, native_space, native_tank_curve
 from .engine import dhw_advice, dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
+from .engine.room_pause import Learned
 from .engine.native_heat_plan import Frame, room_target
 from .engine.p1p2_writes import supports_native
 from .native_actions import Conditions, stop_prefs
@@ -754,6 +755,12 @@ def room_setpoint(auto: dict[str, Any]) -> float | None:
     return value if finite(value) else None
 
 
+def room_learned(coordinator: Any) -> Learned:
+    """What earlier heating pauses and runs showed about this home (#1606)."""
+    found = getattr(getattr(getattr(coordinator, "dhw_tank", None), "room", None), "learned", None)
+    return found if isinstance(found, Learned) else Learned()
+
+
 def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Frame:
     auto, snap = cycle.attributes["automation"], tracker.coordinator.data
     day = getattr(tracker.coordinator, "day_plan", None) or {}
@@ -763,7 +770,8 @@ def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Fram
                   auto.get("room_c"), auto.get("outdoor_c"), auto.get("running"), auto.get("run_min"),
                   auto.get("defrost"), auto.get("curve_learning"),
                   any(now-change["ts"] <= 1800 for change in tracker.state["changes"]),
-                  auto.get("safe_to_adjust") is True and not held, room_setpoint(auto))
+                  auto.get("safe_to_adjust") is True and not held, room_setpoint(auto),
+                  room_learned(tracker.coordinator))
     if item.feature == HOT:
         return water_frame(frame, auto, held)
     if item.feature == ROOM and idle_room(frame, now, (item,), auto, snap, held) is not None:
