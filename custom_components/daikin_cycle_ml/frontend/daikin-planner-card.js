@@ -150,7 +150,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.55.0";
+  const CARD_VERSION = "2.56.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "asks"];
@@ -199,6 +199,8 @@
           panel?.focus?.({preventScroll: true});
         };
         window.addEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
+        this._plannerLink ??= () => this._draw(true);
+        window.addEventListener?.("location-changed", this._plannerLink);
         this._draw(true);
         if (typeof ResizeObserver === "undefined" || this._ro) return;
         this._ro = new ResizeObserver(() => {
@@ -215,6 +217,7 @@
         P.asks.stop(this);
         P.control.resetPanel(this);
         window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
+        window.removeEventListener?.("location-changed", this._plannerLink);
         clearTimeout(this._hwExpiry);
         clearTimeout(this._displayExpiry);
         clearTimeout(this._emhassExpiry);
@@ -394,6 +397,7 @@
         if (this._setup) this._setup.draw();
         /* after the Setup panel: the tab reuses its get_card_setup response */
         if (this._m.tab === "settings") P.settings.ensure(this, entry);
+        if (this.isConnected && this._m.status === "ok") P.advice.follow(this, entry);
       }
 
       /* keyboard: the selected tab keeps the focus after the redraw */

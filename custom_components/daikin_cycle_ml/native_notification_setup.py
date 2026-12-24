@@ -19,7 +19,8 @@ OFF_LABELS = {
     "de": ["Beraten", "Fragen", "Automatisch", "Aus / Stopp", "Planung"],
 }
 MODES = ("advise", "ask", "act", "off", "plan")
-_PATH = re.compile(r"/(?!/)[A-Za-z0-9._/-]{0,192}(?:\?[A-Za-z0-9._&=%/-]{0,192})?\Z")
+LOCAL_PATH = re.compile(r"/(?!/)[A-Za-z0-9._/-]{0,192}(?:\?[A-Za-z0-9._&=%/-]{0,192})?\Z")
+DEFAULT_PATH = "/lovelace/0"       # as long as this stands, DCM looks for the Planner card itself
 _CHAT = re.compile(r"[1-9][0-9]{0,15}\Z")
 _MOBILE = re.compile(r"notify\.mobile_app_[a-z0-9_]+\Z")
 _NOTIFY = re.compile(r"notify\.[a-z0-9_]+\Z")
@@ -50,8 +51,8 @@ class Settings:
         configured = options.get("native_notify_modes")
         modes = (frozenset(x for x in configured if isinstance(x, str)) & frozenset(MODES)
                  if isinstance(configured, list) else frozenset(MODES))
-        path = str(options.get("native_notify_path") or "/lovelace/0")
-        path = path if _PATH.fullmatch(path) else "/lovelace/0"
+        path = str(options.get("native_notify_path") or DEFAULT_PATH)
+        path = path if LOCAL_PATH.fullmatch(path) else DEFAULT_PATH
         own = str(options.get("native_notify_target") or "")
         if not own and not options.get("native_notify_mobile") and not options.get("native_notify_telegram_event"):
             # Nothing chosen here: use the destination that DCM's alerts already have (#1584).
@@ -98,7 +99,7 @@ async def async_schema(hass: HomeAssistant, opts: Mapping[str, Any]) -> vol.Sche
         field("native_notify_telegram_event"): choices([selector.SelectOptionDict(value=e, label=e) for e in events]),
         field("native_notify_telegram_chat"): selector.TextSelector(),
         field("native_notify_target"): selector.TextSelector(),
-        vol.Optional("native_notify_path", default=opts.get("native_notify_path", "/lovelace/0")): selector.TextSelector(),
+        vol.Optional("native_notify_path", default=opts.get("native_notify_path", DEFAULT_PATH)): selector.TextSelector(),
     })
 
 
@@ -108,9 +109,9 @@ async def async_validate(hass: HomeAssistant, values: Mapping[str, Any]) -> tupl
     out: dict[str, Any] = {field: str(values.get(field, "")).strip() for field in fields}
     out[_ENABLE] = values.get(_ENABLE) is True
     out["native_notify_modes"] = [mode for mode in MODES if mode in (values.get("native_notify_modes") or ())]
-    out["native_notify_path"] = out["native_notify_path"] or "/lovelace/0"
+    out["native_notify_path"] = out["native_notify_path"] or DEFAULT_PATH
     out["native_notify_telegram_entry"] = ""
-    if not _PATH.fullmatch(out["native_notify_path"]):
+    if not LOCAL_PATH.fullmatch(out["native_notify_path"]):
         return out, "nco_invalid_path"
     if out["native_notify_target"] and not _NOTIFY.fullmatch(out["native_notify_target"]):
         return out, "nco_invalid_target"

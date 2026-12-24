@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from .blueprint_support import _quiet_now
 from . import native_action_log as action_log
 from . import native_advice_notice
+from . import native_notification_link
 from . import native_pause
 from .engine import native_action_facts as action_facts
 from .engine.alert_texts import resolve_language
@@ -300,6 +301,8 @@ class NotificationCenter:
             self.record(notice)
             return
         title, text = self.render(notice)
+        path = await native_notification_link.link(self.hass, self.entry.entry_id, settings.path,
+                                                   native_notification_link.tab(notice.mode, notice.status, notice.feature), notice.ts)
         lang = resolve_language(self.entry.options, self.hass.config.language)
         expired, handled, superseded, failed = _REPLY_COPY.get(lang, _REPLY_COPY["en"])
         labels = _BUTTONS.get(lang, _BUTTONS["en"])
@@ -308,7 +311,7 @@ class NotificationCenter:
             button = None
         message = ChannelNotice(
             key=key or (f"{native_pause.KEY}{notice.feature}" if notice.action else f"{notice.mode}:{notice.feature or 'plan'}"),
-            title=title, message=text, path=settings.path, expires=button.expires if button else notice.deadline,
+            title=title, message=text, path=path, expires=button.expires if button else notice.deadline,
             eligible=button is not None or notice.status == "pending" and self.pending.get(key) is notice,
             labels=(native_pause.label(lang, notice, button), labels[2]) if button else labels,
             expired=expired, handled=handled, superseded=superseded, failed=failed,
@@ -324,7 +327,7 @@ class NotificationCenter:
                     # An unverified app registration gets a local URI, never a remote approval token.
                     await self.hass.services.async_call(
                         "notify", settings.mobile.removeprefix("notify."),
-                        {"title": title, "message": text, "data": {"url": settings.path, "clickAction": settings.path}},
+                        {"title": title, "message": text, "data": {"url": path, "clickAction": path}},
                         blocking=True,
                     )
                 except (HomeAssistantError, ValueError):

@@ -656,7 +656,7 @@
           "native_notify_telegram_event": "Scegli l’evento di aggiornamento del bot Telegram configurato.",
           "native_notify_telegram_chat": "Inserisci l’ID positivo della chat privata con il bot, non quello di un gruppo.",
           "native_notify_target": "Destinatario informativo facoltativo, ad esempio notify.mobile_app_phone, senza pulsanti di approvazione.",
-          "native_notify_path": "Inserisci il percorso locale della dashboard con la scheda Planner, ad esempio /lovelace/0."
+          "native_notify_path": "Lascia /lovelace/0 e DCM apre da solo la vista con la tua scheda Planner. Oppure inserisci un percorso locale, ad esempio /home/riscaldamento."
         }
       },
       "notifications_delivery": {

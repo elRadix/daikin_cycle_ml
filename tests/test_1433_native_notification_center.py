@@ -198,7 +198,7 @@ async def test_quiet_hours_and_unlinked_notifications_fall_back_locally(hass, mo
     await center.send(second, "", True)
     assert second.channels == {"mobile": "sent", "telegram": "failed", "notify": "sent"}
     assert "actions" not in mobile_reports[-1]["data"]
-    assert mobile_reports[-1]["data"]["url"] == "/lovelace/0"
+    assert mobile_reports[-1]["data"]["url"] == f"/lovelace/0?dcm_tab=advice&dcm_at={int(NOW)}"
 
     other, _ = _runtime(hass, monkeypatch, native_notify_mobile="")
     await other.send(Entry("act", "confirmed", NOW), "", False)

@@ -656,7 +656,7 @@
           "native_notify_telegram_event": "Wybierz encję zdarzeń skonfigurowanego bota Telegram.",
           "native_notify_telegram_chat": "Wpisz dodatni identyfikator prywatnego czatu z botem, a nie grupy.",
           "native_notify_target": "Opcjonalny odbiorca tylko do informacji, na przykład notify.mobile_app_phone; bez przycisków zatwierdzania.",
-          "native_notify_path": "Podaj lokalną ścieżkę z kartą Planner, na przykład /lovelace/0."
+          "native_notify_path": "Zostaw /lovelace/0, a DCM otworzy widok pulpitu z Twoją kartą Planner. Możesz też podać lokalną ścieżkę, na przykład /home/ogrzewanie."
         }
       },
       "notifications_delivery": {

@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Advice, questions and planned actions of every function now say in one sentence what they propose, with the temperatures and energy behind it: for example "make the heating water 1 °C cooler", room 22.2 °C, wanted 21.5 °C, comfortable up to 21.8 °C, flow target 27.1 → 26.1 °C. This applies to the Logbook of the Planner (2.56.0), phone messages and Telegram (#1617).
+- The Logbook marks an advice as new, the same as before (with the first time) or different (with the previous advice). The same advice within 12 hours sends no second message (#1617).
+- The link in a message opens your Planner card directly, on the right tab. DCM finds the dashboard with that card itself; a path that you entered in the settings stays in use (#1617).
 - Planner 2.55.0, Hot water tab: the graph with the best time also shows today's measured hot-water runs: what the solar panels made in that time, and how much of the run came from own solar, the battery and the grid (#1616).
 - Planner 2.54.0, Hot water tab: shows the tank target, with who decides it: the unit's own curve, a temperature set by hand, or Smart hot water. You can set another temperature and go back to the unit's own curve. The card says when the unit has confirmed it (#1614).
 - The tank target can be changed only through a controller that is proven to belong to this heat pump. DCM checks this again when you press the button, and says "confirmed" only after a new reading of the unit (#1614).

@@ -1,5 +1,20 @@
 # Changelog · Planner card (native)
 
+## [2.56.0] - Unreleased
+
+### Added
+
+- A link in a phone or Telegram message opens this card on the tab that the
+  message is about: a question under Today, a plan under Plan or Hot water, the
+  rest in the Logbook (#1617).
+
+### Changed
+
+- Logbook: an advice says what it proposes, with the measured, wanted and
+  proposed temperatures. It says whether the advice is new, the same as before
+  (and since when) or different (and what it was). It also says that nothing
+  was changed (#1617).
+
 ## [2.55.0] - Unreleased
 
 ### Added

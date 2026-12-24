@@ -994,7 +994,7 @@
           "native_notify_telegram_event": "Select the update event for your configured Telegram bot.",
           "native_notify_telegram_chat": "Enter the positive ID of your private chat with the bot, not a group.",
           "native_notify_target": "Optional information-only destination such as notify.mobile_app_phone; no approval buttons.",
-          "native_notify_path": "Use a local path, for example /lovelace/0, that contains your Planner card."
+          "native_notify_path": "Leave /lovelace/0 and DCM opens the dashboard view with your Planner card. Or enter a local path, for example /home/heating."
         }
       },
       "notifications_delivery": {

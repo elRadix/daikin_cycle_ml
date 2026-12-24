@@ -181,5 +181,18 @@
       : said ? word(lang, "previous") + " (" + when(row.prior_at) + "): " + said : "";
   }
 
-  P.advice = { KEYS, WORDS, word, sentence, before };
+  /* The link of a notification: open the tab it is about and bring the card into view, once per message. */
+  function follow(card, entry) {
+    if (typeof location === "undefined" || card.preview || !location.search || card._followed === location.search) return;
+    const query = new URLSearchParams(location.search), tab = query.get("dcm_tab"), owner = query.get("dcm_entry");
+    if (!P.model.TABS.includes(tab) || (owner && owner !== entry)) return;
+    card._followed = location.search;
+    setTimeout(() => {
+      if (!card.isConnected) return;
+      card._set({ tab, hour: null });
+      card.scrollIntoView?.({ block: "start" });
+    }, 0);
+  }
+
+  P.advice = { KEYS, WORDS, word, sentence, before, follow };
 })();
