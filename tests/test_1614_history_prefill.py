@@ -143,3 +143,31 @@ async def test_the_minute_tick_learns_after_the_fill(usage: Any, monkeypatch: py
 async def test_the_monitor_keeps_the_learned_stock(usage: Any) -> None:
     sized = await usage._measured_draws(samples())
     assert usage.stock["litres"] == 230 and usage.stock["runs"] >= 4 and any(d.get("small") for d in sized)
+
+
+@pytest.mark.parametrize("name", ["async_sample", "prefill"])
+async def test_a_tick_that_meets_a_closed_database_stops_quietly(
+    usage: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, name: str,
+) -> None:
+    """Home Assistant can stop while the minute tick still reads history."""
+    async def closing(*_a: Any) -> bool:
+        await usage.coordinator.db.async_close()
+        usage._conn()
+        return True
+
+    async def fill(*_a: Any) -> bool:
+        await usage.coordinator.db.async_close()
+        return True
+
+    if name == "prefill":
+        monkeypatch.setattr(usage, "async_sample", AsyncMock())
+        monkeypatch.setattr(usage.repair, "async_run", AsyncMock(return_value=False))
+        monkeypatch.setattr(usage, "_maybe_backfill", AsyncMock(return_value=False))
+        monkeypatch.setattr(usage.prefill, "async_run", fill)
+    else:
+        monkeypatch.setattr(usage, name, closing)
+    learn = AsyncMock()
+    monkeypatch.setattr(usage, "async_learn", learn)
+    await usage._on_interval()
+    learn.assert_not_awaited()
+    assert "hot-water" not in "".join(r.message for r in caplog.records if r.levelname == "WARNING")

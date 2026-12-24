@@ -66,6 +66,7 @@ from .engine.timer_health import latest_source_report
 from .model_metadata import cylinder_litres
 from .storage import dhw_cop_repair
 from .storage import dhw_samples as ds
+from .storage.db import DatabaseClosed
 
 _LOGGER = logging.getLogger(__name__)
 WEEK_S = 7 * 86400
@@ -909,6 +910,8 @@ class DhwUsage:
             await self.async_sample()
             # A missing reading cannot clear a previous storage hold.
             sample_failed = bool(self._pending_samples)
+        except DatabaseClosed:
+            return
         except DB_ERRORS as err:
             sample_failed = True
             _LOGGER.warning("hot-water tank sample not stored: %s", err)
@@ -936,6 +939,8 @@ class DhwUsage:
             if time.time() - self.profile_ts >= PROFILE_EVERY_S or _day_of(now) != _day_of(self.profile_ts):
                 await self.async_learn()
                 self.refresh(time.time())
+        except DatabaseClosed:
+            _LOGGER.debug("hot-water processing stops: the integration unloads")
         except DB_ERRORS as err:
             _LOGGER.warning("hot-water scheduled processing could not finish: %s", err)
 
