@@ -99,7 +99,7 @@ class HotWaterWeek:
             asked = self.request = None
         return {"days": rows, "entity": entity, "reason": why, "target_c": usage.setpoint()[0],
                 "eco": dhw_week_edit.has_levels(schedules, mode, sched_id), "eco_c": self.eco_c,
-                "seen": _mark(schedules, mode) if entity else None,
+                "seen": _mark(entity, schedules, mode, sched_id) if entity else None,
                 "request": {k: asked[k] for k in ("at", "change", "state")} if asked else None}
 
     async def check(self) -> bool:
@@ -123,9 +123,9 @@ class HotWaterWeek:
                 if self.request is not asked:
                     return
                 if await self.check():
-                    _, schedules, mode, _, _ = self._place()
+                    entity, schedules, mode, sched_id, _ = self._place()
                     # Only Daikin's own answer counts; it may still be the one from before the change.
-                    if _mark(schedules, mode) == wanted:
+                    if _mark(entity, schedules, mode, sched_id) == wanted:
                         asked["state"] = "done"
                         self.usage.refresh(time.time())
                         return
@@ -133,18 +133,20 @@ class HotWaterWeek:
         self.usage.refresh(time.time())
 
 
-def _mark(schedules: Mapping[str, Any], mode: str | None) -> str:
-    """What the schedules of this mode do, whatever Daikin wraps around it."""
+def _mark(entity: str | None, schedules: Mapping[str, Any], mode: str | None, sched_id: str | None) -> str:
+    """Which tank, mode and active schedule, and what the schedules of this mode do.
+
+    The same schedules with another one active are not what the user saw: a change would go into the wrong one."""
     body = schedules.get(mode or "") or {}
     days = {sid: {day: dhw_move.signature(body, sid, day) for day in WEEKDAYS} for sid in sorted(map(str, body))}
-    return digest(json.dumps(days, sort_keys=True))
+    return digest(json.dumps([entity, mode, sched_id, days], sort_keys=True))
 
 
 async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveConnection) -> str | None:
     """Make the change; the reason when nothing was sent or that is not certain."""
     usage, hass = week.usage, week.usage.hass
     entity, schedules, mode, sched_id, why = week._place()
-    if entity is None or why or msg["entity"] != entity or _mark(schedules, mode) != msg["seen"]:
+    if entity is None or why or msg["entity"] != entity or _mark(entity, schedules, mode, sched_id) != msg["seen"]:
         return why or "changed"
     cloud = hass.data.get(cloud_schedule.KEY, {}).get(entity)
     if cloud is not None and 0 <= time.time() - cloud.claimed < CLAIM_S and cloud.wanted:
@@ -155,7 +157,7 @@ async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveCon
     if not await week.check():
         return "offline"
     entity, schedules, mode, sched_id, why = week._place()      # the user may have used the Onecta app
-    if entity is None or why or _mark(schedules, mode) != msg["seen"]:
+    if entity is None or why or msg["entity"] != entity or _mark(entity, schedules, mode, sched_id) != msg["seen"]:
         return why or "changed"
     at, to = time_s(msg["time"]), time_s(msg.get("to"))
     payload, refused = dhw_week_edit.change(schedules, mode=str(mode), sched_id=str(sched_id), kind=msg["change"],
@@ -171,7 +173,7 @@ async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveCon
     except (HomeAssistantError, ValueError, OSError) as err:
         # It can have left before it failed: Daikin's own schedule tells.
         _LOGGER.warning("Hot-water week: Onecta reported an error (%s)", type(err).__name__)
-    hass.async_create_background_task(week.confirm(asked, _mark(payload, mode)), "daikin_cycle_ml hot-water week")
+    hass.async_create_background_task(week.confirm(asked, _mark(entity, payload, mode, sched_id)), "daikin_cycle_ml hot-water week")
     usage.refresh(time.time())
     return None
 

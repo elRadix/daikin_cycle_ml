@@ -30,16 +30,17 @@ def onecta(hass: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
     account = MockConfigEntry(domain="daikin_onecta")
     account.add_to_hass(hass)
     registry = er.async_get(hass)
-    for domain, unique, name in (("water_heater", "tank", "water_heater"), ("select", "tank_schedule", "tank_schedule"),
+    for domain, unique, name in (("water_heater", "tank", "water_heater"), ("water_heater", "tank2", "other"), ("select", "tank_schedule", "tank_schedule"),
                                  ("button", "x_refresh", "onecta_refresh"), ("sensor", "x_left", "left")):
         registry.async_get_or_create(domain, "daikin_onecta", unique, suggested_object_id=name, config_entry=account,
                                      translation_key="ratelimitremainingday" if domain == "sensor" else None)
     hass.states.async_set(TANK, "heat_pump")
-    s = NS(hass=hass, daikin=copy.deepcopy(REAL[TANK]["schedules"]), pressed=0, sent=[], deaf=False, offline=False, fails=False, left=100)
+    hass.states.async_set("water_heater.other", "heat_pump")
+    s = NS(hass=hass, daikin=copy.deepcopy(REAL[TANK]["schedules"]), pressed=0, sent=[], deaf=False, offline=False, fails=False, left=100, program="scheduleHeatingMode1", tank=TANK)
     s.local = copy.deepcopy(s.daikin)
 
     async def read(call: Any) -> Any:
-        return {TANK: {"schedules": copy.deepcopy(s.local)}}
+        return {s.tank: {"schedules": copy.deepcopy(s.local)}}
 
     async def write(call: Any) -> None:
         s.sent.append(call)
@@ -68,9 +69,9 @@ def onecta(hass: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
         assert parsed
         from custom_components.daikin_cycle_ml.engine import dhw_schedule as ds
         coordinator.dhw_schedule = {"source": "schedule", "reheats": ds.reheats(ds.parse_onecta(usage.schedule_raw)), "legionella": {"status": "ok"},
-                                    "current": {"mode": "heating", "id": "scheduleHeatingMode1", "enabled": True}}
+                                    "current": {"mode": "heating", "id": s.program, "enabled": True}}
 
-    monkeypatch.setattr(usage, "_onecta_entity", lambda: TANK)
+    monkeypatch.setattr(usage, "_onecta_entity", lambda: s.tank)
     monkeypatch.setattr(usage, "async_judge_schedule", judge)
     monkeypatch.setattr(usage, "schedule_current", lambda: True)
     monkeypatch.setattr(usage, "setpoint", lambda: (58.0, "espaltherma"))
@@ -147,6 +148,73 @@ async def test_a_newer_request_ends_the_old_check(onecta: Any) -> None:
     onecta.week.request = {"at": 2.0, "state": "wait"}
     await onecta.week.confirm(old, "x")
     assert old["state"] == "wait" and onecta.pressed == 0
+
+
+def _second_program(s: Any) -> str:
+    """A second program in the same mode, writable, with a run at the same time."""
+    mode = s.daikin["heating"]
+    mode["scheduleHeatingMode2"] = copy.deepcopy(mode["scheduleHeatingMode1"])
+    s.local = copy.deepcopy(s.daikin)
+    return "scheduleHeatingMode2"
+
+
+def _while_fetching(s: Any, **now: Any) -> None:
+    """Something changes at Daikin while DCM waits for its answer; no schedule itself changes."""
+    async def press(call: Any) -> None:
+        s.pressed += 1
+        s.local = copy.deepcopy(s.daikin)
+        vars(s).update(now)
+    s.hass.services.async_register("button", "press", press)
+
+
+async def test_another_active_program_is_not_what_the_user_saw(onecta: Any) -> None:
+    other = _second_program(onecta)
+    await onecta.judge()
+    _while_fetching(onecta, program=other)
+    assert await onecta.ask("remove", at="11:00") == "changed" and onecta.pressed == 1 and onecta.sent == []
+
+
+async def test_only_the_active_program_changes(onecta: Any) -> None:
+    other = _second_program(onecta)
+    await onecta.judge()
+    before = copy.deepcopy(onecta.daikin["heating"][other])
+    assert "at" in await onecta.ask("remove", at="11:00")
+    assert await _done(onecta) == "done"
+    sent = onecta.sent[0].data["schedules"]["heating"]
+    assert sent[other] == before and "11:00:00" not in sent["scheduleHeatingMode1"]["actions"]["tuesday"]
+
+
+@pytest.mark.parametrize("before", [True, False])
+async def test_another_tank_is_never_changed_or_confirmed(onecta: Any, before: bool) -> None:
+    """The permission and the press were for the tank the user saw."""
+    await onecta.judge()
+    if before:
+        _while_fetching(onecta, tank="water_heater.other")
+        assert await onecta.ask() == "offline" and onecta.sent == []
+        return
+    assert "at" in await onecta.ask()
+    onecta.tank = "water_heater.other"
+    assert await _done(onecta) == "late"
+
+
+async def test_a_rebound_tank_after_the_fetch_is_refused(onecta: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    await onecta.judge()
+
+    async def check() -> bool:
+        onecta.tank = "water_heater.other"
+        await onecta.judge()
+        return True
+
+    monkeypatch.setattr(onecta.week, "check", check)
+    assert await onecta.ask() == "changed" and onecta.sent == []
+
+
+async def test_another_program_before_the_confirmation_is_no_success(onecta: Any) -> None:
+    other = _second_program(onecta)
+    await onecta.judge()
+    assert "at" in await onecta.ask()
+    onecta.program = other
+    assert await _done(onecta) == "late"
 
 
 async def test_nothing_is_sent_when_the_schedule_is_not_what_the_user_saw(onecta: Any) -> None:
