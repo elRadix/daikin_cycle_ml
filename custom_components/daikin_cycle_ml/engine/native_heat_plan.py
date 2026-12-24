@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Any
 
-from . import hybrid_cost, joint_heat_advice as joint, solar_boost
+from . import hybrid_cost, joint_heat_advice as joint, room_pause, solar_boost
 from .native_feature_inventory import FeatureCopy
 from . import blueprint_heat_shadow as shadow
 from .delayed_house_plan import Bounds, Physics
@@ -28,6 +28,7 @@ class Frame:
     manual: bool
     protections_clear: bool
     target_c: float | None = None
+    learned: room_pause.Learned = room_pause.Learned()
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +99,15 @@ def room_release(frame: Frame, room: dict[str, Any], held_s: float) -> str:
     return "" if mild and not cold else "demand"
 
 
+def stop_review(frame: Frame, room: dict[str, Any]) -> dict[str, Any] | None:
+    """What a stop would give: long enough a rest, and long enough a run after it (#1606)."""
+    target = room_target(frame, room)
+    if target is None or not _number(frame.room_c):
+        return None
+    return room_pause.review(frame.learned, room_c=frame.room_c, target_c=target, hysteresis_k=room["hysteresis"],
+                             rest_min=room["min_off_minutes"], run_min=room["min_on_minutes"])
+
+
 def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> str:
     """Fixed, manual thermostat and turnover paths. Never infer control of a cap."""
     features = _selected(frame, copies, now)
@@ -116,7 +126,7 @@ def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> st
         if frame.running and frame.elapsed_minutes >= room["min_on_minutes"] and (
             frame.room_c > target + delta and (not gate or outdoor > threshold)
         ):
-            return "consider_stop"
+            return "keep_native" if (stop_review(frame, room) or {}).get("wait") else "consider_stop"
         if not frame.running and frame.elapsed_minutes >= room["min_off_minutes"] and (
             frame.room_c < target - delta or (gate and outdoor <= threshold - .5)
         ):

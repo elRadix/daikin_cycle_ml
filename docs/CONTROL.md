@@ -267,6 +267,20 @@ is off. If it does not, use Onecta.
 On an EPRA12EAV3 it did: the tank kept warming, and Onecta showed the same change
 within seconds.
 
+DCM learns how fast your room cools and warms up from the pauses and heating runs
+of the last 14 days. It measures this in the room itself, so it fits floor heating,
+radiators and fan coils without a setting. DCM does not stop yet when most of them
+show one of these:
+
+- The room would be below the start limit again before the minimum rest is over.
+- The next run would be shorter than the minimum run. Short runs wear the compressor.
+
+The function then says why, and from which temperature DCM does stop. A room that is
+1 °C over the stop limit always stops. With fewer than three pauses or runs DCM
+follows only your settings. A run right after hot water does not count, because the
+water is still hot then. A slow home, such as one with floor heating, normally stops
+at your own limit.
+
 DCM only ends a stop that it started itself. It never turns on heating that you
 or another system turned off. A stop ends when one of these is true:
 

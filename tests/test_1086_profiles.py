@@ -49,6 +49,7 @@ async def test_settings(hass, tmp_path, monkeypatch):
             patch.setattr(nd, "idle_room", lambda *_: "keep_native")
             assert (await runtime.scan())["native_advice"]["priority"] == "keep_native"
         assert p.ROOM in runtime.status["native_advice"]["decisions"]
+        assert runtime.status["native_advice"]["room_stop"]["pauses"] == 0
         assert "bridge0" not in str(runtime.status)
         restored = await call(hass, entry, "undo_profile", **edit(again, p.ROOM))
         assert restored["profiles"][p.ROOM]["effective"] == "off"
