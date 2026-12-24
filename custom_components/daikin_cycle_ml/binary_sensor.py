@@ -222,6 +222,8 @@ def _is_dhw_active(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:
         return False
     if idle_dhw_label(s.attrs or {}):
         return False   # #1482: valve on the space circuit, no flow: not a tank run
+    if getattr(s, "dhw_label_idle", False) is True:
+        return False   # #1628: the same, with the pump still running for a minute or two
     if s.state == "running":
         return True
     return _is_buh_active(s, c)

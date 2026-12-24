@@ -330,6 +330,7 @@ class DataSnapshot:
     attrs: dict[str, Any] = field(default_factory=dict)
     state: str = "idle"
     mode: str = "unknown"
+    dhw_label_idle: bool = False     # #1628: the unit says "DHW" while a heating run ends
     last_record: dict[str, Any] | None = None
     missing_attrs: list[str] = field(default_factory=list)
     last_sample_ts: float = 0.0
@@ -3152,6 +3153,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         )
         frozen = self.detector.snapshot()
         snap.state = self.detector.state
+        snap.dhw_label_idle = self.detector.ramp_down(snap.last_sample_ts)
         snap.mode = frozen.get("mode", "unknown")
         snap.cycle_start_ts = float(frozen.get("start_ts") or 0.0)
         # Partial readings can still supply BUH/defrost telemetry. With no
@@ -3552,6 +3554,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 await self._process_new_cycle(record, snap)
                 self._tick_mark("cycle_close")
             snap.state = self.detector.state
+            snap.dhw_label_idle = self.detector.ramp_down(now)
             snap.mode = self.detector.snapshot().get("mode", "unknown")
             # v1.19.9 #122: track mode transitions for SETTLE_S gate.
             self._track_mode_transition(snap, now)
