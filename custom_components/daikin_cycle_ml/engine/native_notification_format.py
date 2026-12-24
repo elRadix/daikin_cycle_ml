@@ -292,11 +292,11 @@ def render_notification(
     said = sentence(language, proposal)
     if said:                                    # #1617: what would change comes first
         line.append(f"{advice['advice' if category == 'advice' else 'proposal']}: {said}")
-    before, stamp = sentence(language, prior_proposal), _clock(prior_at, tz)
-    if status == "repeated" and stamp:
-        line.append(f"{advice['first']}: {stamp}")
-    elif before and stamp:
-        line.append(f"{advice['previous']} ({stamp}): {before}")
+    before, given = sentence(language, prior_proposal), _clock(prior_at, tz)
+    if status == "repeated" and given:
+        line.append(f"{advice['first']}: {given}")
+    elif before and given:
+        line.append(f"{advice['previous']} ({given}): {before}")
     line += action_lines(language, action, via, by, seconds)
     add("source", sources.get(source or ""))
     if not said:

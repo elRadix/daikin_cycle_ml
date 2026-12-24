@@ -55,6 +55,6 @@ def history(log: list[dict[str, Any]], feature: str, new: Mapping[str, Any]) -> 
 
 def trim_question(trim: Mapping[str, Any]) -> str | None:
     old, new = trim.get("baseline"), trim.get("requested")
-    if type(old) not in (int, float) or type(new) not in (int, float) or old == new:
+    if not isinstance(old, (int, float)) or not isinstance(new, (int, float)) or old == new:
         return None
     return "room_cold" if new > old else "room_warm"
