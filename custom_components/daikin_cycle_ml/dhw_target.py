@@ -19,7 +19,7 @@ from .blueprint_support import installation_entity_identity, installation_source
 from .native_pairing import paired_targets
 from .native_profiles import HOT
 
-NUMBER = "_hot_water_target"
+NUMBER = "_dhw_target"                # number.<name>_hot_water_target; ESPAltherma, include/topics.h
 ONECTA = "daikin_onecta"
 BRIDGE = re.compile(r"P1P2MQTT_([A-Za-z0-9-]+)_")
 OFFLINE = ("unknown", "unavailable")

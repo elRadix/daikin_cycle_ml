@@ -28,7 +28,8 @@ def heat_pump(hass: Any) -> Any:
     device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("mqtt", "esp")}).id
 
     def add(domain: str, name: str, state: str = "", owner: str | None = device, **attrs: Any) -> str:
-        entity = registry.async_get_or_create(domain, "mqtt", name, suggested_object_id=name, device_id=owner,
+        # ESPAltherma's own ids (include/topics.h): number.x_hot_water_target has the unique id x_dhw_target
+        entity = registry.async_get_or_create(domain, "mqtt", name.replace("hot_water_target", "dhw_target"), suggested_object_id=name, device_id=owner,
                                               config_entry=entry).entity_id
         hass.states.async_set(entity, state, attrs)
         return entity
