@@ -7,7 +7,11 @@ import subprocess
 from typing import Any
 
 import pytest
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.daikin_cycle_ml import dhw_target
 
 from tests.test_1614_tank_target import OWN
 from tests.test_652_planner_card import FILES, FRONT, LANGS, _hot_water, _states
@@ -25,7 +29,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   for (const f of [D.setup, ...D.files]) await p.addScriptTag({ content: fs.readFileSync(f, "utf8") });
   await p.clock.install({ time: new Date(D.clock * 1000) });
   await p.evaluate((D) => {
-    window.calls = [];
+    window.calls = []; window.at = 1000;
+    window.report = (state, patch = {}) => window.push({ request: { at: window.at, state }, ...patch });
     window.mount = (lang) => {
       document.querySelector("daikin-planner-card")?.remove();
       const card = document.createElement("daikin-planner-card");
@@ -37,7 +42,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         window.states = { ...window.states, [D.sensor]: { ...old, last_updated: String(Math.random()),
           attributes: { ...old.attributes, tank_target: { ...old.attributes.tank_target, ...patch } } } };
         card.hass = { ...D.base, states: window.states, language: lang, locale: { language: lang }, connected: true, user: { is_admin: true },
-          callWS: async () => ({}), callService: async (...a) => { window.calls.push(a); if (window.refuse) throw new Error("no"); } };
+          callService: async () => { throw new Error("DCM checks and sends"); },
+          callWS: async (a) => { if (a.type !== "daikin_cycle_ml/tank_target") return {}; window.calls.push(a); if (window.refuse) throw { code: window.refuse }; return { at: ++window.at }; } };
       };
       window.push();
     };
@@ -59,28 +65,36 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   assert.equal(await goal.locator("details[open]").count(), 1);          // stays open while choosing
   await act("set").click();
   assert.match(await goal.innerText(), /Waiting until the unit confirms/);
-  await p.evaluate((B) => window.push({ target_c: 55, by: "set", curve: null, restore: B }), D.button);
+  await p.evaluate(() => window.push({ target_c: 55 }));                  // an equal number is no confirmation
+  assert.match(await goal.innerText(), /Waiting until the unit confirms/);
+  await p.evaluate(() => window.push({ target_c: 58, request: { at: 5, state: "done" } }));    // an older request
+  assert.match(await goal.innerText(), /Waiting until the unit confirms/);
+  await p.evaluate((B) => window.report("done", { target_c: 55, by: "set", curve: null, restore: B }), D.button);
   assert.match(await goal.innerText(), /Confirmed by the unit/);
   await act("restore").click();
   assert.match(await goal.innerText(), /Waiting/);
-  await p.clock.runFor(181000);
+  await p.evaluate(() => window.report("wait"));
+  assert.match(await goal.innerText(), /Waiting/);
+  await p.evaluate(() => window.report("late"));
   assert.match(await goal.innerText(), /has not confirmed it yet/);
-  await p.evaluate(() => window.push({ target_c: 58, by: "curve", restore: null }));
+  await p.evaluate(() => window.report("done", { target_c: 58, by: "curve", restore: null }));
   assert.match(await goal.innerText(), /Confirmed by the unit/);
-  await p.evaluate(() => { window.refuse = true; });
-  await act("more").click(); await act("set").click();
-  assert.match(await goal.innerText(), /could not be sent/);
+  for (const [code, said] of [["changed", /Nothing was sent/], ["unauthorized", /may not change this/], ["uncertain", /not certain that this was sent/]]) {
+    await p.evaluate((c) => { window.refuse = c; }, code);
+    await act("more").click(); await act("set").click();
+    assert.match(await goal.innerText(), said);
+  }
   await act("advice").click();
   assert.match(await act("set").innerText(), /50 °C/);
   for (let i = 0; i < 5; i++) await act("less").click();
   assert.ok(await act("less").isDisabled());                             // never below the unit's own limit
   out.calls = await p.evaluate(() => window.calls);
-  for (const [reason, by] of [["smart", "smart"], ["restoring", "set"], ["no_control", null]]) {
+  for (const [reason, by] of [["smart", "smart"], ["restoring", "set"], ["no_control", null], ["not_linked", null]]) {
     await p.evaluate(([reason, by]) => window.push({ reason, by, entity: by && "number.x" }), [reason, by]);
     assert.equal(await goal.locator("button").count(), 0);
     out[reason] = await goal.innerText();
   }
-  await p.evaluate(() => { window.refuse = false; window.calls.length = 0; window.push({ reason: null, by: "set", entity: "water_heater.tank", route: "onecta", target_c: 52 }); });
+  await p.evaluate(() => { window.refuse = ""; window.calls.length = 0; window.push({ reason: null, by: "set", entity: "water_heater.tank", route: "onecta", target_c: 52 }); });
   await goal.locator("summary").click();
   await act("more").click(); await act("set").click();
   out.onecta = await p.evaluate(() => window.calls);
@@ -98,7 +112,12 @@ async def test_the_user_sees_and_changes_the_tank_target(hass: Any, monkeypatch:
     number, button = "number.espaltherma_hot_water_target", "button.espaltherma_hot_water_target_restore"
 
     async def hook(c: Any) -> None:
-        er.async_get(hass).async_get_or_create("number", "mqtt", "espaltherma_hot_water_target", suggested_object_id="espaltherma_hot_water_target")
+        mqtt = MockConfigEntry(domain="mqtt")
+        mqtt.add_to_hass(hass)
+        device = dr.async_get(hass).async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "esp")})
+        er.async_get(hass).async_get_or_create("number", "mqtt", "espaltherma_hot_water_target", suggested_object_id="espaltherma_hot_water_target",
+                                               config_entry=mqtt, device_id=device.id)
+        monkeypatch.setattr(dhw_target, "paired_targets", lambda *_: [number])
         hass.states.async_set(number, "58", OWN)
         monkeypatch.setattr(c.dhw_tank, "setpoint", lambda: (58.0, "espaltherma"))
         await _hot_water(hass, c, monkeypatch)
@@ -114,9 +133,11 @@ async def test_the_user_sees_and_changes_the_tank_target(hass: Any, monkeypatch:
         "button": button, "langs": LANGS, "clock": _clock(base), "shots": os.environ.get("DCM_SHOTS")}))
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
-    assert out["calls"] == [["number", "set_value", {"value": 55, "entity_id": number}], ["button", "press", {"entity_id": button}],
-                            ["number", "set_value", {"value": out["calls"][2][2]["value"], "entity_id": number}]]
-    assert out["onecta"] == [["water_heater", "set_temperature", {"temperature": 53, "entity_id": "water_heater.tank"}]]
+    entry = out["calls"][0]["entry_id"]
+    seen = {"type": "daikin_cycle_ml/tank_target", "entry_id": entry, "route": "espaltherma", "entity": number}
+    assert out["calls"][:2] == [{**seen, "by": "curve", "value": 55}, {**seen, "by": "set", "restore": button}] and len(out["calls"]) == 5 and entry
+    assert out["onecta"] == [{**seen, "route": "onecta", "entity": "water_heater.tank", "by": "set", "value": 53}]
+    assert "Control tab" in out["not_linked"]
     assert "58 °C" in out["text"]["nl"] and "eigen curve" in out["text"]["nl"] and "Zelf aanpassen" in out["text"]["nl"]
     assert len(set(out["text"].values())) == len(LANGS) and not any("{" in t or "undefined" in t for t in out["text"].values())
     assert "pause Smart hot water" in out["smart"] and "own curve back" in out["restoring"] and "on the heat pump itself" in out["no_control"]

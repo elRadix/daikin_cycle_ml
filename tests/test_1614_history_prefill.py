@@ -136,6 +136,7 @@ async def test_the_minute_tick_learns_after_the_fill(usage: Any, monkeypatch: py
     monkeypatch.setattr(usage.prefill, "async_run", AsyncMock(return_value=True))
     usage.profile_ts = usage.schedule_ts = 4e9
     monkeypatch.setattr(du, "_day_of", lambda _ts: ("x", 0))
+    monkeypatch.setattr(usage.sources, "async_update", AsyncMock())
     await usage._on_interval()
     assert ran == ["learn"]
 
@@ -168,6 +169,7 @@ async def test_a_tick_that_meets_a_closed_database_stops_quietly(
         monkeypatch.setattr(usage, name, closing)
     learn = AsyncMock()
     monkeypatch.setattr(usage, "async_learn", learn)
+    monkeypatch.setattr(usage.sources, "async_update", AsyncMock())
     await usage._on_interval()
     learn.assert_not_awaited()
     assert "hot-water" not in "".join(r.message for r in caplog.records if r.levelname == "WARNING")

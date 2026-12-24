@@ -271,6 +271,10 @@ in **Settings** or **Configure → Energy**.
   through ESPAltherma v2, P1/P2 or Onecta, whichever may set it. **Back to the
   unit's own curve** undoes that. Smart hot water moves the time and keeps this
   temperature, unless you choose an extra run in its settings.
+  DCM offers a controller only when Home Assistant, or a connection that you
+  confirmed in the Control tab, shows that it belongs to this heat pump. DCM
+  checks this again when you press the button. **Confirmed by the unit** needs a
+  reading that the unit sent after your change.
 - **Hot water** shows the measured temperature inside the tank drawing and
   estimates usable reserve separately. The fill is not a water-level sensor.
   With a matching ESPAltherma pair, the card also shows **Primary tank probe**
