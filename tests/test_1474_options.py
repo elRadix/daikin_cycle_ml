@@ -1,6 +1,8 @@
 """Read-only Options review using HA registries and each supported adapter."""
 from __future__ import annotations
 
+import re
+
 import pytest
 from homeassistant.helpers import entity_registry as er
 
@@ -17,7 +19,7 @@ def options(hass, entry):
     return flow
 
 
-@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de"])
+@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de", "pl"])
 async def test_offset_review(hass, freezer, language):
     entry, _, _ = _setup(hass)
     flow = options(hass, entry)
@@ -35,7 +37,8 @@ async def test_offset_review(hass, freezer, language):
     assert ready["data_schema"].schema["target"].config["include_entities"] == [target]
     assert "ESPAltherma" in ready["description_placeholders"]["operation"]
     confirm = await show({"target": target})
-    assert "P1/P2" not in confirm["description_placeholders"]["note"]
+    # A P1/P2 bridge may confirm the offset (#1561). Its write budget says nothing about Onecta.
+    assert not re.search(r"budget|quota", confirm["description_placeholders"]["note"], re.I)
     assert "Onecta" in confirm["description_placeholders"]["note"]
     assert (await show({"target": "number.unrelated"}))["errors"]["base"] == "pair_changed"
 
@@ -116,7 +119,7 @@ async def test_options_manager_rechecks_then_confirms_without_services(hass, fre
             return await flows.async_configure(fid, user_input=fields)
 
         overview = await submit(next_step_id="controllers")
-        assert overview["menu_options"] == ["controllers_heating", "controllers_water", "native_pairing"]
+        assert overview["menu_options"] == ["controllers_heating", "controllers_room", "controllers_water", "native_pairing"]
         op = await submit(next_step_id="native_pairing")
         assert op["step_id"] == "native_pairing"
         hass.states.async_set(sensor, "unavailable")
@@ -147,7 +150,7 @@ async def test_options_manager_rechecks_then_confirms_without_services(hass, fre
         ready = await submit()
         assert ready["data_schema"].schema["target"].config["include_entities"] == [target]
         review = await submit(target=target)
-        assert review["step_id"] == "native_pairing_confirm" and "P1/P2" not in review["description_placeholders"]["note"]
+        assert review["step_id"] == "native_pairing_confirm" and "budget" not in review["description_placeholders"]["note"]
         refusal = await submit(same_physical_pump=False)
         assert "same_physical_pump" in refusal["errors"]
         saved = await submit(same_physical_pump=True)
@@ -182,7 +185,7 @@ async def test_planner_reports_absence_and_duplicates_without_identifiers(hass):
     assert blocked_check(KeyError("private")) == {"state": "blocked", "reason": "incomplete_evidence"}
 
 
-@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de"])
+@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de", "pl"])
 async def test_all_operation_descriptions(hass, language):
     """The selector, preview and confirmation must agree even without a match."""
     from custom_components.daikin_cycle_ml.native_pairing import CHOICES
@@ -193,7 +196,7 @@ async def test_all_operation_descriptions(hass, language):
     initial = await flow.async_step_native_pairing()
     choices = initial["data_schema"].schema["route"].config["options"]
     assert tuple(choices) == CHOICES
-    assert len(choices) == 8
+    assert len(choices) == 10          # #1535: heating on/off through Onecta and P1/P2
     for route in choices:
         preview = await flow.async_step_native_pairing({"route": route})
         assert preview["step_id"] == "native_pairing_target"

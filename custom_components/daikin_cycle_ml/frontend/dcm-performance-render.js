@@ -10,11 +10,47 @@
   const C = { good: "#3ccf7a", watch: "#ffb020", bad: "#ff4d4d", info: "#4fc3f7" };
 
   const I18N = {
+    pl: {
+      house: "Przy {out} °C na zewnątrz budynek potrzebuje około {need} kW (straty ciepła {ua} W/K). Pompa dostarcza teraz {heat} kW.",
+      title: "Wydajność", sub: "Moc · sprężarka · COP względem punktu znamionowego", thermal: "Wykorzystanie mocy", electrical: "Moc elektryczna",
+      compressor: "Sprężarka", cop_spec: "COP względem punktu znamionowego", spec: "znamionowy", outdoor: "Na zewnątrz", water: "Zasilanie", heat: "Moc cieplna",
+      headroom: "REZERWA", little: "MAŁA REZERWA", none: "NA GRANICY MOCY",
+      room: "Szacowana rezerwa mocy cieplnej to {kw} kW przy {out} °C na zewnątrz i zasilaniu {lwt} °C.",
+      room_none: "Podaj w profilu modelu maksymalną moc dla tych warunków, aby zobaczyć rezerwę w kW.",
+      miss_hc: "Brak maksymalnej mocy cieplnej. Uzupełnij ją w profilu modelu.", miss_el: "Wymagana maksymalna moc cieplna i katalogowy COP", miss_f: "Zakres prędkości nie jest jeszcze znany",
+      nearest: "Najbliższy punkt: {from}. Dodaj punkt bliższy warunkom {out} °C / {lwt} °C.",
+      v_idle: "Sprężarka jest wyłączona. Wskaźniki zaktualizują się przy kolejnym cyklu.", v_defrost: "Trwa odszranianie: ocena ogrzewania jest wstrzymana. Bieżące odczyty są nadal widoczne.",
+      v_no_limits: "Brakuje limitów dla tego modelu. Dodaj punkty maksymalnej mocy cieplnej lub zakres prędkości sprężarki w profilu modelu.",
+      v_at_limit: "Sprężarka pracuje z pełną prędkością, a zasilanie utrzymuje się ponad 2 K poniżej nastawy. Niższa nastawa zasilania na krzywej grzewczej pozwala odzyskać część mocy cieplnej i poprawić COP.",
+      v_at_limit_buh: "Pompa pracuje na granicy mocy i korzysta z grzałki. Niższa nastawa zasilania na krzywej grzewczej pozwala odzyskać część mocy cieplnej i poprawić COP.",
+      v_near_limit: "Pompa pracuje blisko szacowanego maksimum dla tej temperatury wody i powietrza.",
+      v_ok_efficient: "Pompa ma rezerwę mocy, a COP osiąga lub przekracza wartość znamionową.",
+      v_ok: "Pompa pracuje z rezerwą mocy.",
+      profile: "Profil modelu", profile_hint: "Dane dotyczą modelu wybranego w konfiguracji. Możesz uzupełnić braki lub nadpisać wartości. Zmiany obowiązują w całej integracji.",
+      p_out: "Temp. zewnętrzna (°C)", p_water: "Temp. wody (°C)", p_hmax: "Maks. moc cieplna (kW)", p_cop: "COP katalogowy", p_src: "Źródło", add: "Dodaj punkt", new_hint: "W ostatnim wierszu możesz dodać punkt z tabeli mocy. Wpisz temperaturę zewnętrzną i temperaturę wody oraz maksymalną moc cieplną lub COP dla tych warunków. Wybierz „Dodaj punkt”.",
+      rps_min: "Min. prędkość sprężarki", rps_max: "Maks. prędkość sprężarki", learned_from: "wyznaczono z {n} cykli",
+      learned_hmax: "Wyznaczono z cykli przy pełnej prędkości", from_samples: "z {n} pomiarów",
+      src: { datasheet: "Karta katalogowa", learned: "Wyuczona", manual: "Wprowadzona ręcznie", estimate: "Szacowana" }, missing: "Brak", reset: "Usuń własną wartość",
+      saved: "Zapisano. Wartość obowiązuje w całej integracji.", error: "Nie zapisano: {msg}", not_found: "Brak encji Daikin Cycle ML.",
+      room_seen: "Pompa dostarcza więcej ciepła, niż przewidywano. Maksymalna moc wynosi co najmniej {kw} kW.",
+      est_max: "Szacunek z maksymalnej mocy Daikin ({kw} kW przy A7/W35), niższy przy mrozie",
+      est_nominal: "Szacunek z nominalnej mocy {kw} kW, niższy przy mrozie. Możesz go skorygować w profilu modelu.",
+      seen: "Odczyt przekroczył szacunek. Maksimum podniesiono do bieżącej mocy.",
+      f_seen: "Maksimum to najwyższa prędkość osiągnięta w co najmniej 3 cyklach",
+      el_est: "Szacunek (maksymalna moc cieplna ÷ COP)",
+      v_buh_on: "Grzałka pracuje, mimo że pompa ma rezerwę mocy. Decyduje o tym sterownik Daikin. Sprawdź temperaturę równowagi, opóźnienie po starcie, odszranianie i tryb awaryjny.",
+      states: { heating: "Ogrzewanie", dhw: "Ciepła woda", off: "Wył." }, house_dhw: "Dom: potrzebuje około {need} kW przy {out} °C (straty ciepła {ua} W/K). Pompa ciepła podgrzewa teraz zasobnik.", cold: "Zimny dzień ({out} °C): dom potrzebuje około {need} kW, a pompa ciepła może dać około {can} kW przy wodzie 35 °C (szacunek).", cold_short: "Brakuje około {kw} kW: musi pomóc grzałka.", v_dhw: "Przygotowanie CWU: ciepło trafia do zasobnika. Wskaźniki pokazują obciążenie pompy ciepła.", est_own: "Szacunek z Twoich pomiarów ({kw} kW przy {at})", seen_rps: "Twoje cykle wskazują około {v} rps. Usuń swoją wartość, aby jej użyć.", calc: "obliczone", settings: "Ustawienia", backup: "Grzałka", on: "Włączone", off: "Wyłączone", v_data_missing: "Bieżące dane są niepełne. Nie można jeszcze ocenić wydajności.", buh_reported: "Grzałka jest włączona.", v_speed_unconfirmed: "Oczekiwanie na prędkość sprężarki z tego samego okresu przed oceną limitu ogrzewania.", v_heating_only: "Zalecenia dla krzywej grzewczej są dostępne tylko podczas potwierdzonego ogrzewania pomieszczeń."
+    },
     de: {
+      house_dhw: "Gebäude: Bei {out} °C werden etwa {need} kW benötigt (Wärmeverlust {ua} W/K). Die Wärmepumpe erwärmt gerade den Speicher.",
+      cold: "Kalter Tag ({out} °C): Das Gebäude braucht etwa {need} kW, die Wärmepumpe schafft rund {can} kW bei 35 °C Wasser (Schätzung).",
+      cold_short: "Dann fehlen etwa {kw} kW, die der Heizstab liefern muss.",
+      v_dhw: "Warmwasserlauf: Die Wärme geht in den Speicher. Die Anzeigen zeigen, wie stark die Wärmepumpe arbeitet.",
+      est_own: "Schätzung aus eigenen Messwerten ({kw} kW bei {at})", seen_rps: "Deine Läufe zeigen etwa {v} rps. Entferne deinen Wert, um das zu verwenden.", calc: "berechnet",
       house: "Gebäude: Bei {out} °C werden etwa {need} kW benötigt (Wärmeverlust {ua} W/K). Die Wärmepumpe liefert derzeit {heat} kW.",
       title: "Leistung", sub: "Auslastung · Verdichter · COP am Nennbetriebspunkt", thermal: "Auslastung", electrical: "Elektrische Leistung",
       compressor: "Verdichter", cop_spec: "COP im Vergleich zum Nennwert", spec: "Nennwert", outdoor: "Außen", water: "Vorlauf", heat: "Heizleistung",
-      static: "Statische Last", of_nominal: "der Nennleistung", headroom: "RESERVE", little: "WENIG RESERVE", none: "AM LIMIT",
+      backup: "Heizstab", on: "Ein", off: "Aus", headroom: "RESERVE", little: "WENIG RESERVE", none: "AM LIMIT",
       room: "Bei {out} °C / {lwt} °C sind schätzungsweise noch {kw} kW Heizleistung verfügbar.",
       room_none: "Ergänze die maximale Heizleistung für diesen Betriebspunkt im Modellprofil, um die Reserve in kW zu sehen.",
       miss_hc: "Maximale Heizleistung unbekannt – im Modellprofil ergänzen", miss_el: "Maximale Heizleistung und Nenn-COP erforderlich", miss_f: "Drehzahlbereich noch unbekannt",
@@ -30,23 +66,28 @@
       p_out: "Außen °C", p_water: "Wasser °C", p_hmax: "Max. Heizleistung kW", p_cop: "Nenn-COP", p_src: "Quelle", add: "Punkt hinzufügen", new_hint: "Ergänze in der letzten Zeile einen Punkt aus der Leistungstabelle. Gib Außen- und Wassertemperatur sowie maximale Heizleistung und/oder COP an und wähle „Punkt hinzufügen“.",
       rps_min: "Mindestdrehzahl", rps_max: "Höchstdrehzahl", learned_from: "aus {n} Läufen erlernt",
       learned_hmax: "Aus Läufen bei Höchstdrehzahl erlernt", from_samples: "aus {n} Messwerten",
-      src: { datasheet: "Datenblatt", learned: "Erlernt", manual: "Anleitung", estimate: "Schätzung" }, missing: "Fehlt", reset: "Eigenen Wert entfernen",
+      src: { datasheet: "Datenblatt", learned: "Erlernt", manual: "Eigener Wert", estimate: "Schätzung" }, missing: "Fehlt", reset: "Eigenen Wert entfernen",
       saved: "Gespeichert. Gilt für die gesamte Integration.", error: "Nicht gespeichert: {msg}", not_found: "Keine Entitäten für Daikin Cycle ML gefunden.",
       room_seen: "Hier liefert das Gerät mehr als geschätzt. Das Maximum beträgt mindestens {kw} kW.",
       est_max: "Schätzung anhand des Daikin-Maximums ({kw} kW bei A7/W35), bei Frost geringer",
       est_nominal: "Schätzung anhand der Nennleistung von {kw} kW, bei Frost geringer. Im Modellprofil anpassbar.",
       seen: "Leistung über der Schätzung. Das Maximum wurde auf die aktuelle Leistung angehoben.",
-      f_seen: "Maximum = höchste bisher beobachtete Drehzahl",
+      f_seen: "Maximum = höchste Drehzahl, die mindestens 3 Läufe erreichten",
       el_est: "Schätzung (maximale Heizleistung ÷ COP)",
       v_buh_on: "Der Heizstab ist trotz Leistungsreserve aktiv. Der Daikin-Regler entscheidet darüber. Prüfe Bivalenztemperatur, Startverzögerung, Abtauung und Notbetrieb.",
       states: { heating: "Heizen", dhw: "Warmwasser", off: "Aus" }, settings: "Einstellungen", v_data_missing: "Die Live-Daten sind unvollständig. Die Leistung lässt sich noch nicht bewerten.", buh_reported: "Der Heizstab ist in Betrieb.", v_speed_unconfirmed: "Warte auf die im selben Zeitraum gemessene Verdichterdrehzahl, um die Heizgrenze zu bewerten.", v_heating_only: "Heizkurvenempfehlungen gibt es nur während der Raumheizung."
     },
     en: {
+      house_dhw: "House: needs about {need} kW at {out} °C (heat loss {ua} W/K). The heat pump is heating the tank now.",
+      cold: "Cold day ({out} °C): the house needs about {need} kW, the heat pump can give about {can} kW with 35 °C water (estimate).",
+      cold_short: "That is about {kw} kW short: the backup heater has to help.",
+      v_dhw: "Hot-water run: the heat goes to the tank. The dials show how hard the heat pump works.",
+      est_own: "Estimate from your own measurements ({kw} kW at {at})", seen_rps: "Your runs show about {v} rps. Remove your value to use that.", calc: "calculated",
       settings: "Settings",
       house: "House: needs about {need} kW at {out} °C (heat loss {ua} W/K); the heat pump gives {heat} kW now.",
       title: "Performance", sub: "Capacity · compressor · COP vs rating point", thermal: "Capacity used", electrical: "Electrical power",
       compressor: "Compressor", cop_spec: "COP vs rating point", spec: "rating", outdoor: "Outdoor", water: "Leaving water", heat: "Heat out",
-      static: "Static load", of_nominal: "of nominal", headroom: "RESERVE", little: "LITTLE RESERVE", none: "AT ITS LIMIT",
+      backup: "Backup heater", on: "On", off: "Off", headroom: "RESERVE", little: "LITTLE RESERVE", none: "AT ITS LIMIT",
       room: "About {kw} kW more heat available from the heat pump at {out} °C / {lwt} °C (estimate).",
       room_none: "Add the max heat for this condition in the model profile to see the kW left.",
       miss_hc: "Max heat unknown · add it in the model profile", miss_el: "Needs max heat and spec COP", miss_f: "Speed range not known yet",
@@ -71,17 +112,22 @@
       est_max: "Estimate from Daikin's maximum ({kw} kW at A7/W35), lower in frost",
       est_nominal: "Estimate from the nominal {kw} kW, lower in frost · adjust it in the model profile",
       seen: "Delivers more than the estimate: maximum raised to what it does now",
-      f_seen: "Maximum = highest speed seen so far",
+      f_seen: "Maximum = highest speed at least 3 runs reached",
       el_est: "Estimate (max heat ÷ COP)",
       v_buh_on: "The backup heater is on while the heat pump still has reserve. The Daikin controller decides this (equilibrium temperature, delay after start, defrost or emergency mode): check those settings.",
       states: { heating: "Heating", dhw: "Hot water", off: "Off" },
     },
     nl: {
+      house_dhw: "Woning: vraagt ongeveer {need} kW bij {out} °C (warmteverlies {ua} W/K). De warmtepomp verwarmt nu de boiler.",
+      cold: "Koude dag ({out} °C): de woning vraagt ongeveer {need} kW, de warmtepomp kan ongeveer {can} kW geven met water van 35 °C (schatting).",
+      cold_short: "Dat is ongeveer {kw} kW te weinig: de backup-heater moet dan helpen.",
+      v_dhw: "Warmwaterrun: de warmte gaat naar de boiler. De meters tonen hoe hard de warmtepomp werkt.",
+      est_own: "Schatting uit je eigen metingen ({kw} kW bij {at})", seen_rps: "Je runs tonen ongeveer {v} rps. Wis je waarde om die te gebruiken.", calc: "berekend",
       settings: "Instellingen",
       house: "Woning: vraagt ongeveer {need} kW bij {out} °C (warmteverlies {ua} W/K); de warmtepomp geeft nu {heat} kW.",
       title: "Prestatie", sub: "Vermogen · compressor · COP t.o.v. meetpunt", thermal: "Benut vermogen", electrical: "Elektrisch vermogen",
       compressor: "Compressor", cop_spec: "COP t.o.v. meetpunt", spec: "meetpunt", outdoor: "Buiten", water: "Aanvoer", heat: "Warmte",
-      static: "Statische last", of_nominal: "van nominaal", headroom: "RESERVE", little: "WEINIG RESERVE", none: "OP ZIJN GRENS",
+      backup: "Backup-heater", on: "Aan", off: "Uit", headroom: "RESERVE", little: "WEINIG RESERVE", none: "OP ZIJN GRENS",
       room: "Nog ongeveer {kw} kW warmte beschikbaar uit de warmtepomp bij {out} °C / {lwt} °C (schatting).",
       room_none: "Vul het maximale vermogen voor deze situatie in het modelprofiel in om de resterende kW te zien.",
       miss_hc: "Max. vermogen onbekend · vul het in het modelprofiel in", miss_el: "Vraagt max. vermogen en spec-COP", miss_f: "Toerenbereik nog niet bekend",
@@ -106,17 +152,22 @@
       est_max: "Schatting uit het Daikin-maximum ({kw} kW bij A7/W35), lager bij vorst",
       est_nominal: "Schatting uit het nominale vermogen {kw} kW, lager bij vorst · aan te passen in het modelprofiel",
       seen: "Levert meer dan de schatting: maximum verhoogd tot wat hij nu doet",
-      f_seen: "Maximum = hoogste toerental tot nu toe",
+      f_seen: "Maximum = hoogste toerental dat minstens 3 runs haalden",
       el_est: "Schatting (max. warmte ÷ COP)",
       v_buh_on: "De backup-heater staat aan terwijl de warmtepomp nog reserve heeft. Dat beslist de Daikin-regeling (evenwichtstemperatuur, vertraging na de start, ontdooien of noodbedrijf): controleer die instellingen.",
       states: { heating: "Verwarmen", dhw: "Warm water", off: "Uit" },
     },
     fr: {
+      house_dhw: "Logement : demande environ {need} kW à {out} °C (déperditions {ua} W/K). La pompe à chaleur chauffe actuellement le ballon.",
+      cold: "Jour froid ({out} °C) : le logement demande environ {need} kW, la pompe à chaleur peut fournir environ {can} kW avec une eau à 35 °C (estimation).",
+      cold_short: "Il manque environ {kw} kW : l'appoint électrique doit aider.",
+      v_dhw: "Cycle d'eau chaude : la chaleur va au ballon. Les cadrans montrent l'effort de la pompe à chaleur.",
+      est_own: "Estimation d'après vos propres mesures ({kw} kW à {at})", seen_rps: "Vos cycles indiquent environ {v} rps. Effacez votre valeur pour l'utiliser.", calc: "calculé",
       settings: "Paramètres",
       house: "Logement : demande environ {need} kW à {out} °C (déperditions {ua} W/K) ; la pompe à chaleur donne {heat} kW.",
       title: "Performance", sub: "Puissance · compresseur · COP / point de mesure", thermal: "Puissance utilisée", electrical: "Puissance électrique",
       compressor: "Compresseur", cop_spec: "COP / point de mesure", spec: "point", outdoor: "Extérieur", water: "Départ", heat: "Chaleur",
-      static: "Charge statique", of_nominal: "du nominal", headroom: "RÉSERVE", little: "PEU DE RÉSERVE", none: "À SA LIMITE",
+      backup: "Appoint", on: "Marche", off: "Arrêt", headroom: "RÉSERVE", little: "PEU DE RÉSERVE", none: "À SA LIMITE",
       room: "Encore environ {kw} kW de chaleur disponibles de la pompe à chaleur à {out} °C / {lwt} °C (estimation).",
       room_none: "Ajoutez la puissance max. pour cette condition dans le profil du modèle pour voir les kW restants.",
       miss_hc: "Puissance max. inconnue · ajoutez-la dans le profil du modèle", miss_el: "Demande la puissance max. et le COP de la fiche", miss_f: "Plage de vitesse pas encore connue",
@@ -141,17 +192,22 @@
       est_max: "Estimation à partir du maximum Daikin ({kw} kW à A7/W35), plus bas par gel",
       est_nominal: "Estimation à partir des {kw} kW nominaux, plus bas par gel · modifiable dans le profil du modèle",
       seen: "Fournit plus que l'estimation : maximum relevé à ce qu'elle fait maintenant",
-      f_seen: "Maximum = vitesse la plus haute vue jusqu'ici",
+      f_seen: "Maximum = vitesse la plus haute atteinte par au moins 3 cycles",
       el_est: "Estimation (chaleur max. ÷ COP)",
       v_buh_on: "L'appoint électrique est en marche alors que la pompe à chaleur a encore de la réserve. C'est la régulation Daikin qui décide (température d'équilibre, délai après le démarrage, dégivrage ou mode secours) : vérifiez ces réglages.",
       states: { heating: "Chauffage", dhw: "Eau chaude", off: "Arrêt" },
     },
     it: {
+      house_dhw: "Casa: richiede circa {need} kW a {out} °C (dispersioni {ua} W/K). La pompa di calore sta scaldando il serbatoio.",
+      cold: "Giorno freddo ({out} °C): la casa richiede circa {need} kW, la pompa di calore può fornire circa {can} kW con acqua a 35 °C (stima).",
+      cold_short: "Mancano circa {kw} kW: deve aiutare la resistenza ausiliaria.",
+      v_dhw: "Ciclo acqua calda: il calore va al serbatoio. I quadranti mostrano quanto lavora la pompa di calore.",
+      est_own: "Stima dalle tue misure ({kw} kW a {at})", seen_rps: "I tuoi cicli mostrano circa {v} rps. Cancella il tuo valore per usarlo.", calc: "calcolato",
       settings: "Impostazioni",
       house: "Casa: richiede circa {need} kW a {out} °C (dispersioni {ua} W/K); la pompa di calore fornisce {heat} kW.",
       title: "Prestazioni", sub: "Potenza · compressore · COP / punto di misura", thermal: "Potenza usata", electrical: "Potenza elettrica",
       compressor: "Compressore", cop_spec: "COP / punto di misura", spec: "punto", outdoor: "Esterna", water: "Mandata", heat: "Calore",
-      static: "Carico statico", of_nominal: "del nominale", headroom: "MARGINE", little: "POCO MARGINE", none: "AL LIMITE",
+      backup: "Resistenza", on: "Accesa", off: "Spenta", headroom: "MARGINE", little: "POCO MARGINE", none: "AL LIMITE",
       room: "Ancora circa {kw} kW di calore disponibili dalla pompa di calore a {out} °C / {lwt} °C (stima).",
       room_none: "Aggiungi la potenza max. per questa condizione nel profilo del modello per vedere i kW rimanenti.",
       miss_hc: "Potenza max. sconosciuta · aggiungila nel profilo del modello", miss_el: "Richiede la potenza max. e il COP della scheda tecnica", miss_f: "Campo di velocità non ancora noto",
@@ -176,7 +232,7 @@
       est_max: "Stima dal massimo Daikin ({kw} kW a A7/W35), più bassa con il gelo",
       est_nominal: "Stima dai {kw} kW nominali, più bassa con il gelo · modificabile nel profilo del modello",
       seen: "Fornisce più della stima: massimo alzato a quello che fa ora",
-      f_seen: "Massimo = velocità più alta vista finora",
+      f_seen: "Massimo = velocità più alta raggiunta da almeno 3 cicli",
       el_est: "Stima (calore max. ÷ COP)",
       v_buh_on: "La resistenza ausiliaria è in funzione mentre la pompa di calore ha ancora margine. Decide la regolazione Daikin (temperatura di equilibrio, ritardo dopo l'avvio, sbrinamento o modalità di emergenza): controlla queste impostazioni.",
       states: { heating: "Riscaldamento", dhw: "Acqua calda", off: "Spento" },
@@ -184,7 +240,7 @@
   };
 
   function makeFmt(lang) {
-    const loc = lang === "nl" ? "nl-NL" : lang === "fr" ? "fr-FR" : lang === "it" ? "it-IT" : lang === "de" ? "de-DE" : "en-GB";
+    const loc = lang === "nl" ? "nl-NL" : lang === "fr" ? "fr-FR" : lang === "it" ? "it-IT" : lang === "pl" ? "pl-PL" : lang === "de" ? "de-DE" : "en-GB";
     const nf = (d) => (v) => (v === null || v === undefined || !isFinite(v) ? "—"
       : Number(v).toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }));
     return { n0: nf(0), n1: nf(1), n2: nf(2), fill: (tpl, p) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => (p[k] === undefined || p[k] === null ? "—" : p[k])) };
@@ -220,24 +276,30 @@
       + `<div class="cap">${esc(title)}</div><div class="sub">${esc(sub)}</div>${note ? `<div class="miss">${esc(note)}</div>` : ""}</div>`;
   }
 
-  function srcChip(t, src) {
-    return src ? `<span class="srcchip ${src}">${P.model.esc(t.src[src] || src)}</span>` : `<span class="srcchip missing">${P.model.esc(t.missing)}</span>`;
+  function srcChip(t, src, what = "") {
+    return src ? `<span class="srcchip ${src}">${what}${P.model.esc(t.src[src] || src)}</span>` : `<span class="srcchip missing">${P.model.esc(t.missing)}</span>`;
   }
 
   function profile(m, t, f, ui) {
     const esc = P.model.esc, num = P.model.num, L = m.limits;
     const rpsRow = (k) => {
       const v = num(L[k === "rps_min" ? "fmin" : "fmax"]), src = m.sources[k] || null;
-      const note = src === "learned" && m.learned.runs ? " · " + f.fill(t.learned_from, { n: m.learned.runs }) : "";
+      const seen = num(m.learned[k]);   /* #1568: a value the unit's own runs contradict */
+      const odd = src === "manual" && v !== null && seen !== null && (k === "rps_min" ? v < seen / 2 : v < seen);
+      const note = odd ? f.fill(t.seen_rps, { v: f.n0(seen) }) : src === "learned" && m.learned.runs ? " · " + f.fill(t.learned_from, { n: m.learned.runs }) : "";
       return `<div class="pf"><label for="pf-${k}">${esc(t[k])}</label><div class="pin"><input id="pf-${k}" type="number" step="any" min="1" max="150" inputmode="decimal" data-field="${k}" value="${v === null ? "" : v}"><span>rps</span></div>`
         + `<div class="pmeta">${srcChip(t, src)}<span class="muted">${esc(note)}</span>${src === "manual" ? `<button type="button" class="lnk" data-act="clear-field" data-k="${k}">${esc(t.reset)}</button>` : ""}</div></div>`;
     };
     const rows = m.points.map((p) => {
       const src = p.src || {}, key = `${p.t_out}|${p.t_lwc}`;
-      const cell = (c) => `<input type="number" step="any" data-pt="${esc(key)}" data-c="${c}" aria-label="${esc(t["p_" + c])} ${esc(p.label || "")}" class="${num(p[c]) === null ? "empty" : ""}" value="${num(p[c]) === null ? "" : p[c]}">`;
+      /* a COP that is not in the profile is calculated from the other points */
+      const calc = num(p.cop) === null ? P.model.atCondition(m.points, "cop", num(p.t_out), num(p.t_lwc)) : null;
+      const cell = (c) => `<input type="number" step="any" data-pt="${esc(key)}" data-c="${c}" aria-label="${esc(t["p_" + c])} ${esc(p.label || "")}${c === "cop" && calc ? " · " + esc(t.calc) : ""}" ${c === "cop" && calc ? `placeholder="≈ ${f.n2(calc.value)}" title="${esc(t.calc)}" ` : ""}class="${num(p[c]) === null && !(c === "cop" && calc) ? "empty" : ""}" value="${num(p[c]) === null ? "" : p[c]}">`;
+      const chips = src.hmax && src.cop && src.hmax !== src.cop
+        ? srcChip(t, src.hmax, "kW ") + " " + srcChip(t, src.cop, "COP ") : srcChip(t, src.hmax || src.cop || null);
       const manual = src.hmax === "manual" || src.cop === "manual";
       return `<tr><td>${f.n0(num(p.t_out))}</td><td>${f.n0(num(p.t_lwc))}</td><td>${cell("hmax")}</td><td>${cell("cop")}</td>`
-        + `<td>${srcChip(t, src.hmax || src.cop || null)}${src.hmax === "learned" && num(p.hmax_n) ? ` <span class="muted">${esc(f.fill(t.from_samples, { n: f.n0(num(p.hmax_n)) }))}</span>` : ""}${manual ? ` <button type="button" class="lnk" data-act="clear-point" data-pt="${esc(key)}">${esc(t.reset)}</button>` : ""}</td></tr>`;
+        + `<td>${chips}${src.hmax === "learned" && num(p.hmax_n) ? ` <span class="muted">${esc(f.fill(t.from_samples, { n: f.n0(num(p.hmax_n)) }))}</span>` : ""}${manual ? ` <button type="button" class="lnk" data-act="clear-point" data-pt="${esc(key)}">${esc(t.reset)}</button>` : ""}</td></tr>`;
     }).join("");
     // Keep the draft row separate so publishing a point cannot replace its inputs.
     return `<div class="prof"><div class="hint">${esc(t.profile_hint)}</div><div class="pgrid">${rpsRow("rps_min")}${rpsRow("rps_max")}</div>`
@@ -254,7 +316,8 @@
     nl: ["Waarom deze omstandigheden vergelijken?", "Vergelijk stabiele verwarming bij gelijkaardige buiten- en aanvoertemperaturen. Ontdooien en warm water veranderen de belasting. Een profielwaarde is een referentie, geen meting."],
     fr: ["Pourquoi ces conditions ?", "Comparez un chauffage stable à températures extérieures et de départ similaires. Dégivrage et eau chaude modifient la charge. Le profil fournit une référence théorique."],
     it: ["Perché queste condizioni?", "Confronta il riscaldamento stabile con temperature esterne e di mandata simili. Sbrinamento e acqua calda cambiano il carico. Il profilo è un riferimento teorico."],
-    de: ["Warum diese Bedingungen?", "Vergleiche gleichmäßiges Heizen bei ähnlichen Außen- und Vorlauftemperaturen. Abtauen und Warmwasser ändern die Last. Profilwerte dienen als Referenz."]
+    de: ["Warum diese Bedingungen?", "Vergleiche gleichmäßiges Heizen bei ähnlichen Außen- und Vorlauftemperaturen. Abtauen und Warmwasser ändern die Last. Profilwerte dienen als Referenz."],
+    pl: ["Dlaczego porównywać te warunki?", "Porównuj stabilne ogrzewanie przy podobnej temperaturze zewnętrznej i zasilania. Odszranianie i CWU zmieniają obciążenie. Wartość z profilu to odniesienie, a nie wynik pomiaru."],
   };
 
   function render(m, cfg, ui) {
@@ -277,6 +340,7 @@
     };
     const note = {
       thermal: L.thMax === null ? (m.key === "data_missing" ? "" : t.miss_hc) : L.thSeen ? t.seen : L.thLearned ? t.learned_hmax
+        : L.thRef ? f.fill(t.est_own, { kw: f.n1(L.thRef.hmax), at: L.thRef.label })
         : L.thEstimate ? f.fill(L.basis === "max" ? t.est_max : t.est_nominal, { kw: L.basis === "max" ? f.n2(L.anchor) : f.n0(L.anchor) })
           : !L.thExact ? f.fill(t.nearest, { from: L.thFrom.join(", "), out: cond.out, lwt: cond.lwt }) : "",
       electrical: L.elMax === null ? t.miss_el : L.elEst ? t.el_est : "",
@@ -295,14 +359,16 @@
       + `<div class="boost"><div class="row"><span class="k">${esc(t.cop_spec)}</span><span class="n">${f.n2(l.cop)} · ${m.copPct === null ? "—" : f.n0(m.copPct) + " %"}</span></div>`
       + `<div class="bar"><i style="width:${copW.toFixed(1)}%"></i><b></b></div><div class="scale"><span>50 %</span><span>${esc(t.spec)} ${f.n2(L.copSpec)}</span><span>150 %</span></div></div>`
       + `<div class="cond"><div><div class="k">${esc(t.outdoor)}</div><div class="v">${cond.out} °C</div></div><div><div class="k">${esc(t.water)}</div><div class="v">${cond.lwt} °C</div></div>`
-      + `<div><div class="k">${esc(t.heat)}</div><div class="v">${l.heat === null && l.reportedHeat != null ? "≈" + f.n1(l.reportedHeat) : f.n1(l.heat)} kW</div></div><div><div class="k">${esc(t.static)}</div><div class="v">${m.staticLoad === null ? "—" : f.n0(m.staticLoad) + " % " + esc(t.of_nominal)}</div></div></div></div>`
+      + `<div><div class="k">${esc(t.heat)}</div><div class="v">${l.heat === null && l.reportedHeat != null ? "≈" + f.n1(l.reportedHeat) : f.n1(l.heat)} kW</div></div><div><div class="k">${esc(t.backup)}</div><div class="v">${m.ids.buh_active ? esc(l.buh ? t.on : t.off) : "—"}</div></div></div></div>`
       + (!showReserve ? "" : `<div class="room"><span class="pill" style="background:${C[hz]}">${esc(hz === "bad" ? t.none : hz === "watch" ? t.little : t.headroom)}</span><span>${esc(room)}</span></div>`) + "</div>";
     const verdict = `<div class="vd ${m.lvl}"><span>${m.lvl === "good" ? "✅" : m.lvl === "watch" ? "⚠️" : m.lvl === "bad" ? "⛔" : "ℹ️"}</span><span>${esc(t["v_" + m.key])}${incomplete && l.buh ? " " + esc(t.buh_reported) : ""}</span></div>`;
     const guidance = compare[m.lang] || compare.en;
     const why = `<details class="hint" data-perf-why><summary>${esc(guidance[0])}</summary>${esc(guidance[1])}</details>`;
     const prof = `<button type="button" class="more" data-act="prof" aria-expanded="${ui.prof ? "true" : "false"}">${ui.prof ? "▾" : "▸"} ${esc(t.profile)}</button>` + (ui.prof ? profile(m, t, f, ui) : "");
-    const hs = m.house && m.key !== "defrost" ? `<div class="house">🏠 ${esc(f.fill(t.house, { need: f.n1(m.house.needKw), out: cond.out, ua: f.n0(m.house.ua), heat: f.n1(l.heat) }))}</div>` : "";
-    return head + `<div class="body"><div class="hs">${esc([t.sub, m.meta].filter(Boolean).join(" · "))}</div>${cluster}${verdict}${hs}${why}${prof}</div>`;
+    const hs = m.house && m.key !== "defrost" ? `<div class="house">🏠 ${esc(f.fill(m.key === "dhw" ? t.house_dhw : t.house, { need: f.n1(m.house.needKw), out: cond.out, ua: f.n0(m.house.ua), heat: f.n1(l.heat) }))}</div>` : "";
+    const c = m.cold, short = c ? c.need - c.can : 0;
+    const cd = c ? `<div class="house">❄️ ${esc(f.fill(t.cold, { out: f.n0(c.out), need: f.n1(c.need), can: f.n1(c.can) }))}${short >= 0.5 ? " " + esc(f.fill(t.cold_short, { kw: f.n1(short) })) : ""}</div>` : "";
+    return head + `<div class="body"><div class="hs">${esc([t.sub, m.meta].filter(Boolean).join(" · "))}</div>${cluster}${verdict}${hs}${cd}${why}${prof}</div>`;
   }
 
   Object.assign(P, { render: { I18N, C, makeFmt, dial, render } });

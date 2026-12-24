@@ -69,34 +69,33 @@ def _reading(hass: HomeAssistant, state: State, value: Any, unit: str) -> dict[s
     return {"temp_c": temp, "reported_ts": latest_source_report(hass.states, (state.entity_id,)) or None}
 
 
-def companion(hass: HomeAssistant, primary: str | None) -> dict[str, float | None] | None:
-    """Same payload, registered device, or exact sibling of a selected source.
+def companion_entity(hass: HomeAssistant, primary: str) -> str | None:
+    """The entity of the second probe: registered on the same device, or the exact sibling of the selected source.
 
     An entity name fallback is used only when both entities lack a registered
     device. A known device mismatch is never overridden by the name.
     """
+    registry = er.async_get(hass)
+    entry = registry.async_get(primary)
+    if entry is not None and entry.device_id:
+        matches = [peer.entity_id for peer in er.async_entries_for_device(registry, entry.device_id)
+                   if peer.platform == entry.platform and peer.entity_id.startswith("sensor.")
+                   and peer.entity_id.endswith(SECOND_SUFFIX) and peer.disabled_by is None]
+        return matches[0] if len(matches) == 1 else None
+    if not primary.endswith(PRIMARY_SUFFIX):
+        return None
+    sibling = primary.removesuffix(PRIMARY_SUFFIX) + SECOND_SUFFIX
+    peer = registry.async_get(sibling)
+    return None if peer is not None and (peer.device_id or peer.disabled_by is not None) else sibling
+
+
+def companion(hass: HomeAssistant, primary: str | None) -> dict[str, float | None] | None:
+    """The second probe, from the same payload or its own entity."""
     st = hass.states.get(primary) if primary else None
     if st is None:
         return None
     if SECOND_ATTRIBUTE in st.attributes:
         return _reading(hass, st, st.attributes[SECOND_ATTRIBUTE], "°C")
-    registry = er.async_get(hass)
-    entry = registry.async_get(st.entity_id)
-    if entry is not None and entry.device_id:
-        matches = [peer.entity_id for peer in er.async_entries_for_device(registry, entry.device_id)
-                   if peer.platform == entry.platform and peer.entity_id.startswith("sensor.")
-                   and peer.entity_id.endswith(SECOND_SUFFIX) and peer.disabled_by is None]
-        if len(matches) != 1:
-            return None
-        second = hass.states.get(matches[0])
-    elif st.entity_id.endswith(PRIMARY_SUFFIX):
-        sibling = st.entity_id.removesuffix(PRIMARY_SUFFIX) + SECOND_SUFFIX
-        peer = registry.async_get(sibling)
-        if peer is not None and (peer.device_id or peer.disabled_by is not None):
-            return None
-        second = hass.states.get(sibling)
-    else:
-        return None
-    if second is None:
-        return None
-    return _reading(hass, second, second.state, str(second.attributes.get("unit_of_measurement")))
+    entity = companion_entity(hass, st.entity_id)
+    second = hass.states.get(entity) if entity else None
+    return None if second is None else _reading(hass, second, second.state, str(second.attributes.get("unit_of_measurement")))

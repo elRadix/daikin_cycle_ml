@@ -1,9 +1,11 @@
 # Daily summary — native card
 
+Polish follows the Home Assistant language automatically. Set `language: pl` to select it explicitly.
+
 A native card of **Daikin Cycle ML**:
 `type: custom:daikin-daily-summary-card`. Six tabs (Today, Overview,
 Quality, Cycles, Duration, Events), today's live run and alerts, day
-details on tap, English / Dutch / French / Italian / German, light and dark theme. The
+details on tap, English / Dutch / French / Italian / German / Polish, light and dark theme. The
 integration serves the card itself: **nothing to install, no YAML to
 paste**, and it updates with the integration.
 
@@ -31,11 +33,11 @@ sources without adding them. Low quality alone cannot establish the cause.
 
 | Tab | Content |
 |---|---|
-| **Today** | Live run (mode, how long, since when, live score); today's cycles, starts, runtime, COP, quality, backup-heater time and defrosts; one line against your savings baseline (#639: the last judged day, *yesterday −10.2 % (1.5 kWh less)*, "yesterday" by Home Assistant's calendar, and the month's figure or its status); **today's alerts** (tap one for its details; 3 shown, *Show all* for the rest) |
-| **Overview** | Period quality, cycles (and per day), runtime, average run segment, backup-heater minutes, defrosts; runtime per mode; best and worst day; trends |
+| **Today** | Live run (mode, how long, since when, live score); today's cycles, starts, runtime, COP, green share, quality, backup-heater time and defrosts; one line against your savings baseline (#639: the last judged day, *yesterday −10.2 % (1.5 kWh less)*, "yesterday" by Home Assistant's calendar, and the month's figure or its status); **today's alerts** (tap one for its details; 3 shown, *Show all* for the rest) |
+| **Overview** | Period quality, cycles (and per day), runtime, average cycle, backup-heater minutes, defrosts; runtime per mode; best and worst day; trends |
 | **Quality** | Quality per day with good / mid / low bands, the period average and an axis that fits the data; good / mid / low days |
-| **Cycles** | Cycles per day stacked per mode, with the average; total, per day, busiest day, average run segment |
-| **Duration** | Runtime per day stacked per mode, with the average; total, per day, average and longest run segments |
+| **Cycles** | Cycles per day stacked per mode, with the average; total, per day, busiest day, average cycle |
+| **Duration** | Runtime per day, one block per run with its duration inside (1.9.0), and the average; tap a day for the whole length of its cycles; total, per day, average and longest cycle |
 | **Events** | Defrosts and backup-heater minutes per day; totals, defrosts per cycle, days with backup heater |
 
 *vs. the [Daily summary (tabbed)](../daily-summary-tabbed/README.md) YAML
@@ -126,12 +128,12 @@ All optional. The visual editor sets them; in YAML:
 | `default_tab` | `today` | `today`, `overview`, `quality`, `cycles`, `duration`, `events` | Tab shown first |
 | `window` | `7` | `7`, `15`, `30` | Days shown first (tabs Overview to Events) |
 | `tabs` | all | list of tabs | Tabs to show, in this order |
-| `language` | auto | `en`, `nl`, `fr`, `it`, `de` | Card language; auto = Home Assistant language, then the integration language, then English |
+| `language` | auto | `en`, `nl`, `fr`, `it`, `de`, `pl` | Card language; auto = Home Assistant language, then the integration language, then English |
 | `show_help` | `true` | `true`, `false` | Explanation line under each tab |
 
 ### Language and theme
 
-The card speaks the Home Assistant language (English, Dutch, French, Italian or German);
+The card speaks the Home Assistant language (English, Dutch, French, Italian, German or Polish);
 `language` forces one. Numbers and dates follow that language (`5,2` in
 Dutch and French). Colours come from the Home Assistant theme, so the dark
 theme needs no option:
@@ -170,9 +172,16 @@ A day covered only by a run that started earlier (one run of several days)
 shows that run's score as an open, dashed point. It is not counted again in
 the average or the day counts.
 
+When the scoring rule changes, DCM converts older days to the current rule
+while reading, so the line and the average cover the whole period. The stored
+scores do not change. Days that cannot be converted (their runs were already
+cleaned up) get their own piece of line and no shared average.
+
 ### Cycles
 
-Cycles per day per mode (heating, hot water, cooling). Many short cycles
+Cycles per day per mode (heating, hot water, cooling). A cycle counts on the
+day it starts. The light part of a bar, and the number after the plus, is a
+run that began the day before or is still going. Many short cycles
 cost efficiency and wear; the average run is in the tiles.
 
 ### Duration
@@ -202,7 +211,7 @@ Tap a bar, a point or the best / worst day to open that day:
 | Backup heater, defrosts | Minutes and events of the day |
 | Per mode | Cycles, runtime and quality of heating, hot water and cooling |
 
-A run that crosses midnight contributes one segment to each day it runs. The period tiles summarize those daily segments, not complete compressor runs.
+A run that crosses midnight contributes one segment to each day it runs. The period tiles are for whole cycles since 1.9.0; with an older integration they summarize the daily segments.
 
 Tap the day again or ✕ to close. Keyboard: Tab to a tab, the best / worst
 day or an alert, Enter to open.
@@ -218,6 +227,7 @@ day or an alert, Enter to open.
 | `sensor.daikin_cycle_ml_current_cycle` | Live run: mode, duration, start |
 | `sensor.daikin_cycle_ml_quality_today` | Quality today, live score |
 | `sensor.daikin_cycle_ml_cycles_today`, `…_compressor_starts_today`, `…_runtime_compressor_today`, `…_cop_combined_today`, `…_runtime_buh_today`, `…_defrost_count_today` | Today's tiles |
+| `sensor.daikin_cycle_ml_solar` | Today's green share (shown when DCM knows your solar meter) |
 | `sensor.daikin_cycle_ml_alerts_today` | Today's alerts |
 | `sensor.daikin_cycle_ml_cycle_state`, `…_last_cycle` | Integration language; first-cycle note |
 

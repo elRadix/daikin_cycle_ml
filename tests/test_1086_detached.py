@@ -54,7 +54,9 @@ def migrate(tmp_path, domain, name, inputs):
 def detached(monkeypatch, request):
     from custom_components.daikin_cycle_ml import blueprint_support
     blueprint_support._cache.clear()
-    if request.function.__module__ in (solar.__name__, water.__name__, price.__name__):
+    # On the real clock a scheduled trigger can fire during setup; its cooldown delay then blocks the test.
+    if (request.function.__module__ in (solar.__name__, water.__name__, price.__name__)
+            or "freezer" in request.fixturenames):
         request.getfixturevalue("freezer").move_to("2026-01-15T12:01:15+00:00")
     monkeypatch.setattr(bp, "_offline_config", migrate)
 

@@ -125,6 +125,8 @@ const { chromium } = require("playwright"); const d = JSON.parse(fs.readFileSync
     assert.equal(await panel.count(), 0);
     await card.locator('[data-tab="curve"]').click();
     const curve = card.locator('.pop[data-key="now"]');
+    assert.equal(await curve.count(), 0);                    // #1572: closed until the live dot is chosen
+    await card.locator('.pt[data-key="now"]').press("Enter");
     assert.equal(await curve.count(), 1);
     await curve.locator("dt").first().click();
     assert.equal(await curve.count(), 1);

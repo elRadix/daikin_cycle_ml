@@ -176,7 +176,7 @@ def test_confidence_gate_needs_every_weekday_low() -> None:
 TILE = r"""
 () => {
   const P = window.DaikinPlannerCardParts, out = {};
-  for (const lang of ["en", "nl", "fr", "it", "de"]) {
+  for (const lang of ["en", "nl", "fr", "it", "de", "pl"]) {
     const usage = "sensor.test_hotwater";
     const hass = {
       language: lang, config: {time_zone: "Europe/Brussels", unit_system: {temperature: "°C"}},
@@ -194,12 +194,12 @@ TILE = r"""
 """
 
 LABELS = {"en": "still learning", "nl": "nog aan het leren", "fr": "encore en apprentissage",
-          "it": "ancora in apprendimento", "de": "lernt noch"}
+          "it": "ancora in apprendimento", "de": "lernt noch", "pl": "trwa uczenie"}
 
 
 NO_REGULAR_LABELS = {"en": "no regular reheat", "nl": "geen regelmatige opwarming",
                      "fr": "pas de chauffe régulière", "it": "nessun riscaldamento regolare",
-                     "de": "keine regelmäßige Aufheizung"}
+                     "de": "keine regelmäßige Aufheizung", "pl": "brak zwykłego dogrzewania"}
 
 
 @pytest.mark.parametrize(("reason", "labels"), [("low_confidence", LABELS), ("no_regular_reheat", NO_REGULAR_LABELS)])

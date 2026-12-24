@@ -41,7 +41,7 @@
         custom: ["Custom", "Your own limits in the two fields below."] },
       band: "Room band: {lo} – {hi}", band_k: "−{lo} K … +{hi} K around the room target", now: "Now", after: "After saving", target: "target {t}",
       grid_note: "Information only: the planner points out hours that would raise your monthly peak. It never limits the heat pump.",
-      water_ro: "Read-only here: the hot-water setpoint, the reheat advice and the legionella cycle stay with the heat pump and the Smart hot water blueprint.",
+      water_ro: "Read-only here: the hot-water setpoint, the reheat advice and the legionella cycle stay with the heat pump and Smart hot water.",
       auto: "found automatically", dflt: "default {v}", dirty: "Unsaved changes", save: "Save", saving: "Saving…", cancel: "Cancel", reset: "Reset to defaults",
       reset_note: "Reset fills the form with the defaults; nothing is saved until you press Save.",
       saved: "Saved: the integration reloads and the plan is rebuilt.", nochange: "Nothing changed.", failed: "Not saved: {msg}. Your changes are kept.",
@@ -49,6 +49,25 @@
       noentry: "No Daikin Cycle ML entry found for this card.", err: "Not available: {msg}", retry: "Try again", e: { num: "Enter a number.", range: "Between {min} and {max}.", step: "In steps of {step}.", entity: "A {d}.… entity id.", unknown: "{v} is not in Home Assistant.", choice: "Pick one of the options." },
       fix: "Not saved: correct the marked fields first.", reloading: "Saved; waiting for the integration to reload…", unconfirmed: "Saved, but the reloaded values could not be read yet. Open this tab again in a minute to check.",
       more: "Review checks, documentation and download diagnostics at the end of this tab.",
+    },
+    pl: {
+      eyebrow: "Instalacja i diagnostyka", title: "Ustawienia", sources: "Źródła energii", sources_edit: "Ustawienia źródeł", water_storage: "Ciepła woda i magazynowanie", advanced: "Ustawienia zaawansowane i diagnostyka", weather: "Źródło pogody", source_auto: "Wybór automatyczny", forecast_available: "Prognoza dostępna",
+      intro: "Co planer może przyjąć, planując Twój dzień. Zapisywane w integracji (Konfiguruj → Energia); nic tutaj nie przełącza pompy ciepła.",
+      g: { band: "Komfort lub oszczędność", prices: "Cena prądu", solar: "Słońce i bateria", grid: "Szczyt poboru z sieci", water: "Ciepła woda", sensors: "Czujniki" },
+      prof: { comfort: ["Maksymalny komfort", "Temperatura pozostaje blisko zadanej: niewielkie grzanie na zapas, bez obniżania."],
+        balanced: ["Zrównoważone", "Domyślnie: grzanie na zapas do 1 K, spadek do 0,5 K."],
+        savings: ["Maksymalna oszczędność", "Przenosi najwięcej ciepła na tanie godziny; temperatura bardziej się zmienia."],
+        custom: ["Własne", "Twoje granice w dwóch polach poniżej."] },
+      band: "Zakres w pomieszczeniu: {lo} – {hi}", band_k: "−{lo} K … +{hi} K wokół temperatury zadanej", now: "Teraz", after: "Po zapisaniu", target: "cel {t}",
+      grid_note: "Tylko informacja: planer wskazuje godziny, które podniosłyby miesięczny szczyt poboru. Nigdy nie ogranicza pompy ciepła.",
+      water_ro: "Tutaj tylko do odczytu: temperatura zadana CWU, zalecenia dogrzewania i cykl antylegionellowy pozostają po stronie pompy ciepła i funkcji Inteligentna CWU.",
+      auto: "znaleziono automatycznie", dflt: "domyślnie {v}", dirty: "Niezapisane zmiany", save: "Zapisz", saving: "Zapisywanie…", cancel: "Anuluj", reset: "Przywróć domyślne",
+      reset_note: "Pola zostaną wypełnione wartościami domyślnymi; nic nie zapisze się, dopóki nie naciśniesz Zapisz.",
+      saved: "Zapisano: integracja wczytuje się ponownie, a plan jest tworzony od nowa.", nochange: "Nic nie zmieniono.", failed: "Nie zapisano: {msg}. Twoje zmiany zostały zachowane.",
+      admin: "Te ustawienia może zmienić tylko administrator; widzisz używane wartości.", loading: "Wczytywanie…",
+      noentry: "Nie znaleziono wpisu Daikin Cycle ML dla tej karty.", err: "Niedostępne: {msg}", retry: "Spróbuj ponownie", e: { num: "Wpisz liczbę.", range: "Od {min} do {max}.", step: "Co {step}.", entity: "Identyfikator encji {d}.…", unknown: "{v} nie istnieje w Home Assistant.", choice: "Wybierz jedną z opcji." },
+      fix: "Nie zapisano: najpierw popraw zaznaczone pola.", reloading: "Zapisano; oczekiwanie na ponowne wczytanie integracji…", unconfirmed: "Zapisano, ale nie udało się jeszcze odczytać nowych wartości. Otwórz tę kartę ponownie za minutę, aby je sprawdzić.",
+      more: "Sprawdzenia, dokumentację i pobieranie diagnostyki znajdziesz na końcu tej karty.",
     },
     nl: {
       eyebrow: "Installatie en diagnose", title: "Instellingen", sources: "Energiebronnen", sources_edit: "Broninstellingen", water_storage: "Warm water en opslag", advanced: "Geavanceerde instellingen en diagnose", weather: "Weerbron", source_auto: "Automatische selectie", forecast_available: "Voorspelling beschikbaar",
@@ -60,7 +79,7 @@
         custom: ["Eigen", "Je eigen grenzen in de twee velden hieronder."] },
       band: "Kamerband: {lo} – {hi}", band_k: "−{lo} K … +{hi} K rond het kamerdoel", now: "Nu", after: "Na opslaan", target: "doel {t}",
       grid_note: "Alleen informatie: de planner wijst uren aan die je maandpiek zouden verhogen. De warmtepomp wordt nooit begrensd.",
-      water_ro: "Hier alleen te lezen: het warmwater-setpoint, het opwarmadvies en de legionellacyclus blijven bij de warmtepomp en de Smart hot water-blueprint.",
+      water_ro: "Hier alleen te lezen: het warmwater-setpoint, het opwarmadvies en de legionellacyclus blijven bij de warmtepomp en Slim warm water.",
       auto: "automatisch gevonden", dflt: "standaard {v}", dirty: "Niet opgeslagen wijzigingen", save: "Opslaan", saving: "Opslaan…", cancel: "Annuleren", reset: "Standaardwaarden",
       reset_note: "Standaardwaarden vult het formulier met de standaarden; er wordt pas iets opgeslagen als je op Opslaan drukt.",
       saved: "Opgeslagen: de integratie herlaadt en het plan wordt opnieuw opgebouwd.", nochange: "Niets gewijzigd.", failed: "Niet opgeslagen: {msg}. Je wijzigingen blijven staan.",
@@ -79,7 +98,7 @@
         custom: ["Personnalisé", "Vos propres limites dans les deux champs ci-dessous."] },
       band: "Plage de la pièce : {lo} – {hi}", band_k: "−{lo} K … +{hi} K autour de la consigne", now: "Actuel", after: "Après enregistrement", target: "consigne {t}",
       grid_note: "Information seulement : le planificateur signale les heures qui augmenteraient votre pointe mensuelle. Il ne limite jamais la pompe à chaleur.",
-      water_ro: "En lecture seule ici : la consigne d'eau chaude, le conseil de réchauffe et le cycle anti-légionelle restent à la pompe à chaleur et au blueprint Smart hot water.",
+      water_ro: "En lecture seule ici : la consigne d'eau chaude, le conseil de réchauffe et le cycle anti-légionelle restent à la pompe à chaleur et à Eau chaude intelligente.",
       auto: "trouvé automatiquement", dflt: "par défaut {v}", dirty: "Modifications non enregistrées", save: "Enregistrer", saving: "Enregistrement…", cancel: "Annuler", reset: "Valeurs par défaut",
       reset_note: "Les valeurs par défaut remplissent le formulaire ; rien n'est enregistré avant Enregistrer.",
       saved: "Enregistré : l'intégration se recharge et le plan est recalculé.", nochange: "Rien n'a changé.", failed: "Non enregistré : {msg}. Vos modifications sont conservées.",
@@ -98,7 +117,7 @@
         custom: ["Personalizzato", "I tuoi limiti nei due campi qui sotto."] },
       band: "Fascia della stanza: {lo} – {hi}", band_k: "−{lo} K … +{hi} K intorno all'obiettivo", now: "Ora", after: "Dopo il salvataggio", target: "obiettivo {t}",
       grid_note: "Solo informazione: il pianificatore indica le ore che alzerebbero il picco mensile. Non limita mai la pompa di calore.",
-      water_ro: "Qui in sola lettura: il setpoint dell'acqua calda, il consiglio di riscaldo e il ciclo antilegionella restano alla pompa di calore e al blueprint Smart hot water.",
+      water_ro: "Qui in sola lettura: il setpoint dell'acqua calda, il consiglio di riscaldo e il ciclo antilegionella restano alla pompa di calore e ad Acqua calda intelligente.",
       auto: "trovato automaticamente", dflt: "predefinito {v}", dirty: "Modifiche non salvate", save: "Salva", saving: "Salvataggio…", cancel: "Annulla", reset: "Valori predefiniti",
       reset_note: "I valori predefiniti riempiono il modulo; nulla è salvato finché non premi Salva.",
       saved: "Salvato: l'integrazione si ricarica e il piano viene ricostruito.", nochange: "Nulla è cambiato.", failed: "Non salvato: {msg}. Le modifiche restano.",
@@ -117,7 +136,7 @@
         custom: ["Benutzerdefiniert", "Deine Grenzen in den beiden Feldern unten."] },
       band: "Raumbereich: {lo} – {hi}", band_k: "−{lo} K … +{hi} K um das Ziel", now: "Jetzt", after: "Nach dem Speichern", target: "Ziel {t}",
       grid_note: "Nur zur Information: Der Planer zeigt die Stunden, die die Monatsspitze erhöhen würden. Er begrenzt die Wärmepumpe nie.",
-      water_ro: "Hier nur lesbar: Warmwasser-Sollwert, Aufheizempfehlung und Legionellenschutz bleiben bei der Wärmepumpe und dem Blueprint Smart hot water.",
+      water_ro: "Hier nur lesbar: Warmwasser-Sollwert, Aufheizempfehlung und Legionellenschutz bleiben bei der Wärmepumpe und Intelligentes Warmwasser.",
       auto: "automatisch gefunden", dflt: "Standard {v}", dirty: "Nicht gespeicherte Änderungen", save: "Speichern", saving: "Speichern…", cancel: "Abbrechen", reset: "Standardwerte",
       reset_note: "Die Standardwerte füllen das Formular; gespeichert wird erst mit Speichern.",
       saved: "Gespeichert: Die Integration wird neu geladen und der Plan neu erstellt.", nochange: "Nichts geändert.", failed: "Nicht gespeichert: {msg}. Die Änderungen bleiben erhalten.",
@@ -127,6 +146,37 @@
       more: "Prüfungen, Dokumentation und Download der Diagnose stehen unten auf dieser Registerkarte.",
     },
   };
+
+  /* #1584: messages about what the functions do */
+  const NOTIFY = ["native_notifications_enabled", "native_notify_target", "native_notify_modes", "notification_language", "quiet_hours_enabled"];
+  const NOTIFY_WORDS = {
+    en: { h: "Messages", note: "You get one message when a function changes something and the heat pump confirms it, and one when that fails. The Logbook tab keeps every action, also with messages off. To approve from Telegram or your phone, link your account in Configure → Notifications.",
+      test: "Send a test message", sent: "Test message sent to {t}.", fail: "Test message not delivered to {t}. Check the destination.", body: "Daikin Cycle ML: this is a test message. Messages about your heat pump arrive here.", unsaved: "Save first, then send a test message.",
+      f: [["Messages about the functions", "For example: heating switched off, hot-water schedule moved."], ["Send to", "A Telegram bot or phone, for example notify.telegram_bot."], ["Which messages", ""], ["Language of the messages", ""], ["No messages at night", "Advice and planning wait. Actions always come through."]],
+      m: ["Advice", "Ask", "Automatic actions", "Off and stopped", "Planning"] },
+    pl: { h: "Powiadomienia", note: "Otrzymasz jedno powiadomienie, gdy funkcja coś zmieni i pompa ciepła to potwierdzi, oraz jedno, gdy się to nie uda. Karta Dziennik zapisuje każde działanie, także przy wyłączonych powiadomieniach. Aby zatwierdzać z Telegrama lub telefonu, połącz konto w Konfiguruj → Powiadomienia.",
+      test: "Wyślij powiadomienie testowe", sent: "Wysłano powiadomienie testowe do {t}.", fail: "Nie dostarczono powiadomienia testowego do {t}. Sprawdź odbiorcę.", body: "Daikin Cycle ML: to jest powiadomienie testowe. Tutaj będą przychodzić informacje o Twojej pompie ciepła.", unsaved: "Najpierw zapisz, a potem wyślij powiadomienie testowe.",
+      f: [["Powiadomienia o funkcjach", "Na przykład: wyłączono ogrzewanie, przesunięto harmonogram CWU."], ["Wyślij do", "Bot Telegram lub telefon, na przykład notify.telegram_bot."], ["Które powiadomienia", ""], ["Język powiadomień", ""], ["Bez powiadomień w nocy", "Zalecenia i planowanie czekają. Działania są zawsze zgłaszane."]],
+      m: ["Zalecenie", "Pytaj", "Działania automatyczne", "Wyłączone i zatrzymane", "Planowanie"] },
+    nl: { h: "Meldingen", note: "Je krijgt één melding als een regeling iets wijzigt en de warmtepomp dat bevestigt, en één als dat mislukt. Het tabblad Logboek bewaart elke actie, ook als meldingen uitstaan. Wil je vanuit Telegram of je telefoon goedkeuren? Koppel dan je account via Configureren → Meldingen.",
+      test: "Stuur een testmelding", sent: "Testmelding verstuurd naar {t}.", fail: "Testmelding niet bezorgd bij {t}. Controleer de bestemming.", body: "Daikin Cycle ML: dit is een testmelding. Meldingen over je warmtepomp komen hier binnen.", unsaved: "Sla eerst op en stuur dan een testmelding.",
+      f: [["Meldingen over de regelingen", "Bijvoorbeeld: verwarming uitgeschakeld, warmwaterschema verplaatst."], ["Versturen naar", "Een Telegram-bot of telefoon, bijvoorbeeld notify.telegram_bot."], ["Welke meldingen", ""], ["Taal van de meldingen", ""], ["’s Nachts geen meldingen", "Advies en planning wachten. Acties komen altijd door."]],
+      m: ["Advies", "Vragen", "Automatische acties", "Uit en gestopt", "Planning"] },
+    fr: { h: "Notifications", note: "Vous recevez un message quand une fonction change un réglage et que la pompe à chaleur le confirme, et un autre en cas d’échec. L’onglet Journal garde chaque action, même sans notifications. Pour approuver depuis Telegram ou votre téléphone, liez votre compte dans Configurer → Notifications.",
+      test: "Envoyer un message de test", sent: "Message de test envoyé à {t}.", fail: "Message de test non remis à {t}. Vérifiez la destination.", body: "Daikin Cycle ML : ceci est un message de test. Les messages sur votre pompe à chaleur arrivent ici.", unsaved: "Enregistrez d’abord, puis envoyez un message de test.",
+      f: [["Messages sur les fonctions", "Par exemple : chauffage arrêté, programme d’eau chaude déplacé."], ["Envoyer à", "Un bot Telegram ou un téléphone, par exemple notify.telegram_bot."], ["Quels messages", ""], ["Langue des messages", ""], ["Pas de messages la nuit", "Conseils et planning attendent. Les actions passent toujours."]],
+      m: ["Conseil", "Demander", "Actions automatiques", "Arrêt", "Planification"] },
+    it: { h: "Notifiche", note: "Ricevi un messaggio quando una funzione cambia qualcosa e la pompa di calore lo conferma, e uno se non riesce. La scheda Registro conserva ogni azione, anche con le notifiche spente. Per approvare da Telegram o dal telefono, collega il tuo account in Configura → Notifiche.",
+      test: "Invia un messaggio di prova", sent: "Messaggio di prova inviato a {t}.", fail: "Messaggio di prova non consegnato a {t}. Controlla la destinazione.", body: "Daikin Cycle ML: questo è un messaggio di prova. I messaggi sulla pompa di calore arrivano qui.", unsaved: "Prima salva, poi invia un messaggio di prova.",
+      f: [["Messaggi sulle funzioni", "Per esempio: riscaldamento spento, programma acqua calda spostato."], ["Invia a", "Un bot Telegram o un telefono, per esempio notify.telegram_bot."], ["Quali messaggi", ""], ["Lingua dei messaggi", ""], ["Nessun messaggio di notte", "Consigli e piano aspettano. Le azioni arrivano sempre."]],
+      m: ["Consiglio", "Chiedi", "Azioni automatiche", "Spento e fermato", "Pianificazione"] },
+    de: { h: "Benachrichtigungen", note: "Du bekommst eine Nachricht, wenn eine Funktion etwas ändert und die Wärmepumpe das bestätigt, und eine, wenn es nicht klappt. Der Tab Logbuch behält jede Aktion, auch ohne Benachrichtigungen. Für Freigaben per Telegram oder Handy verknüpfst du dein Konto unter Konfigurieren → Benachrichtigungen.",
+      test: "Testnachricht senden", sent: "Testnachricht an {t} gesendet.", fail: "Testnachricht an {t} nicht zugestellt. Prüfe das Ziel.", body: "Daikin Cycle ML: Das ist eine Testnachricht. Meldungen zu deiner Wärmepumpe kommen hier an.", unsaved: "Erst speichern, dann eine Testnachricht senden.",
+      f: [["Nachrichten zu den Funktionen", "Zum Beispiel: Heizung ausgeschaltet, Warmwasser-Zeitplan verschoben."], ["Senden an", "Ein Telegram-Bot oder Handy, zum Beispiel notify.telegram_bot."], ["Welche Nachrichten", ""], ["Sprache der Nachrichten", ""], ["Nachts keine Nachrichten", "Empfehlungen und Planung warten. Aktionen kommen immer durch."]],
+      m: ["Beraten", "Fragen", "Automatische Aktionen", "Aus und gestoppt", "Planung"] },
+  };
+  const LANGUAGE_NAMES = { en: "English",
+  pl: "English", nl: "Nederlands", fr: "Français", it: "Italiano", de: "Deutsch" };
 
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined || v[k] === null ? "" : v[k]));
   const tr = (lang) => I18N[lang] || I18N.en;
@@ -159,7 +209,7 @@
       } else if (f.kind === "entity") {
         if (raw === "") { if (f.value) out[f.key] = null; continue; }
         if (raw !== f.value) out[f.key] = raw;
-      } else if (raw !== String(f.value)) out[f.key] = raw;
+      } else if (raw !== String(f.value)) out[f.key] = f.kind === "many" && raw === "" ? "none" : raw;
     }
     return out;
   }
@@ -167,7 +217,7 @@
   const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
   function invalid(f, raw, hass, T, lang) {
     const r = String(raw == null ? "" : raw).trim();
-    if (r === "") return null;
+    if (r === "" || f.kind === "switch" || f.kind === "many") return null;
     if (f.kind === "number") {
       const x = Number(r), loc = (n) => Number(n).toLocaleString(lang);
       if (!Number.isFinite(x)) return T.e.num;
@@ -178,7 +228,7 @@
     }
     if (f.kind === "entity") {
       if (!ENTITY_RE.test(r) || r.split(".")[0] !== f.domain) return fill(T.e.entity, { d: f.domain });
-      return hass && hass.states && !hass.states[r] ? fill(T.e.unknown, { v: r }) : null;
+      return hass && hass.states && !hass.states[r] && !(f.domain === "notify" && hass.services?.notify?.[r.slice(7)]) ? fill(T.e.unknown, { v: r }) : null;
     }
     return (f.options || []).map(String).includes(r) ? null : T.e.choice;
   }
@@ -197,6 +247,7 @@
     return Object.keys(settings).every((k) => {
       const f = fields.find((x) => x.key === k), want = settings[k];
       if (!f) return false;
+      if (f.kind === "many") return String(f.value) === (want === "none" ? "" : want);
       if (want === null) return !f.set || String(f.value) === String(f.default);
       return f.kind === "number" ? Number(f.value) === Number(want) : String(f.value) === String(want);
     });
@@ -215,7 +266,7 @@
   /* reset: every field back to its default, in the draft only */
   function defaultsDraft(fields) {
     const out = {};
-    for (const f of fields) out[f.key] = f.kind === "select" ? String(f.default) : "";
+    for (const f of fields) if (!NOTIFY.includes(f.key)) out[f.key] = f.kind === "select" ? String(f.default) : "";
     return out;
   }
 
@@ -244,6 +295,18 @@
   function fieldHtml(f, v, lang) {
     const esc = P.model.esc, T = v.T, val = shown(f, v.draft), err = (v.errs || {})[f.key];
     const id = "stf-" + f.key, dis = (v.admin && !v.st.busy ? "" : " disabled") + (err ? ` aria-invalid="true" aria-describedby="${id}-e"` : "");
+    const nw = NOTIFY_WORDS[lang] || NOTIFY_WORDS.en, own = nw.f[NOTIFY.indexOf(f.key)];
+    if (own) f = Object.assign({}, f, { label: own[0], help: own[1], choices: f.key === "notification_language" ? LANGUAGE_NAMES : f.choices });
+    if (f.kind === "switch") {
+      return `<label class="sf sw${v.draft && f.key in v.draft ? " ch" : ""}" for="${id}"><span>${esc(f.label)}</span>`
+        + `<input id="${id}" type="checkbox" role="switch" data-sf="${esc(f.key)}"${val === "on" ? " checked" : ""}${dis}>${f.help ? `<small>${esc(f.help)}</small>` : ""}</label>`;
+    }
+    if (f.kind === "many") {
+      const on = val.split(",");
+      return `<div class="sf many${v.draft && f.key in v.draft ? " ch" : ""}" role="group" aria-labelledby="${id}-l"><span id="${id}-l">${esc(f.label)}</span><div>`
+        + (f.options || []).map((o, i) => `<label><input id="${id}-${esc(o)}" type="checkbox" data-sf="${esc(f.key)}" data-choice="${esc(o)}"${on.includes(o) ? " checked" : ""}${dis}>${esc(nw.m[i] || o)}</label>`).join("")
+        + `</div></div>`;
+    }
     let input;
     if (BAND.includes(f.key) && f.kind === "number") {          /* #672: the band as a slider with its value */
       const x = effective(f, v.draft), txt = (x === null ? "—" : x.toLocaleString(lang)) + " " + (f.unit || "");
@@ -336,6 +399,13 @@
     if (overview) h += `<section class="sg"><h4>${esc(T.sources)}</h4>${overview}`
       + fold("sources", T.sources_edit, sourceKeys, sectionFields("prices") + sectionFields("sensors", ["weather_entity"])) + `</section>`;
     h += sect("band", bandHtml(v, m.lang) + profiles + `<div class="sfs">${bandFields}</div>`);
+    const nw = NOTIFY_WORDS[m.lang] || NOTIFY_WORDS.en;
+    if (v.by.native_notifications_enabled) {
+      h += `<section class="sg" data-settings-notify><h4>${esc(nw.h)}</h4><div class="sfs">`
+        + NOTIFY.filter((k) => v.by[k]).map((k) => fieldHtml(v.by[k], v, m.lang)).join("") + `</div>${muted(nw.note)}`
+        + (v.admin && v.by.native_notify_target.value ? `<div class="sbar"><button type="button" class="btn" data-st="notify"${dis}>${esc(nw.test)}</button>`
+          + (st.note ? `<div class="smsg ${st.noteErr ? "err" : "ok"}" role="status">${esc(st.note)}</div>` : "") + `</div>` : "") + `</section>`;
+    }
     h += sectionFields("grid", groups.grid, muted(T.grid_note));
     h += fold("storage", T.water_storage, [...groups.solar, ...groups.water],
       sectionFields("solar") + sectionFields("water", groups.water, muted(T.water_ro)));
@@ -450,6 +520,22 @@
     card._draw(true);
   }
 
+  /* a test message to the saved destination; the answer says whether it was delivered */
+  async function testMessage(card) {
+    const st = card._stg, w = NOTIFY_WORDS[st.lang] || NOTIFY_WORDS.en;
+    const say = (text, bad) => { st.note = text; st.noteErr = bad; card._draw(true); };
+    const target = st.data?.fields?.find((f) => f.key === "native_notify_target")?.value;
+    if (!isAdmin(card._hass) || !target) return;
+    if (NOTIFY.some((k) => k in st.draft)) { say(w.unsaved, true); return; }
+    let ok = false;
+    try {
+      const res = await card._hass.callWS({ type: "call_service", domain: DOMAIN, service: "send_test_notification",
+        service_data: { entry_id: st.entry, target, message: w.body }, return_response: true });
+      ok = res?.response?.ok === true;
+    } catch (err) { ok = false; }
+    if (card._stg === st) say(fill(ok ? w.sent : w.fail, { t: target }), !ok);
+  }
+
   /* a click inside the tab; true when handled */
   function click(card, el) {
     const st = card._stg, act = el.getAttribute("data-st"), prof = el.getAttribute("data-stp");
@@ -463,6 +549,7 @@
     }
     if (!act) return false;
     if (act === "save") save(card);
+    else if (act === "notify") testMessage(card);
     else if (act === "cancel") { st.draft = {}; st.msg = null; card._draw(true); }
     else if (act === "reset") { st.draft = defaultsDraft((st.data && st.data.fields) || []); st.msg = null; card._draw(true); }
     else if (act === "retry") { st.error = null; load(card, st.entry); }
@@ -473,7 +560,15 @@
   function input(card, el, redraw) {
     const key = el.getAttribute("data-sf");
     if (!key || card._stg.busy || !isAdmin(card._hass)) return;
-    card._stg.draft[key] = el.value;
+    if (el.type === "checkbox") {
+      const f = card._stg.data?.fields?.find((x) => x.key === key), choice = el.getAttribute("data-choice");
+      if (!f || !redraw) return;
+      if (choice) {
+        const on = shown(f, card._stg.draft).split(",");
+        card._stg.draft[key] = f.options.filter((o) => (o === choice ? el.checked : on.includes(o))).join(",");
+      } else card._stg.draft[key] = el.checked ? "on" : "off";
+    } else card._stg.draft[key] = el.value;
+    card._stg.note = null;
     if (redraw || el.type === "range") card._draw(true);       /* a slider moves the band preview live */
   }
 

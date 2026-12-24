@@ -126,6 +126,7 @@ async def test_startup_recovers_before_legacy_migration_and_hydration(db, monkey
     for name in (
         "_restore_detector_once", "_restore_runtime_acc", "_restore_energy_acc",
         "_restore_forecast_acc", "_maybe_backfill_daily_summary", "_maybe_repair_midnight_heat",
+        "_maybe_add_heat_gaps",
         "_maybe_backfill_reports", "_maybe_rebuild_building", "_maybe_fill_room_statistics",
         "_load_kmeans_state", "_heal_ml_state",
     ):

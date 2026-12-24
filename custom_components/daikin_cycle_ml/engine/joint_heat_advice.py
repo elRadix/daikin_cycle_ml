@@ -152,7 +152,7 @@ def _valid_tank(tank: Tank, now: float) -> bool:
         tank.minimum_use_c, tank.buffer_kwh, tank.through_ts,
     )) or not 0 <= now - tank.sample_ts <= 300 or not now < tank.through_ts <= now + MAX_HORIZON_S
             or not 0 <= tank.reserve_kwh <= 50 or not 0 <= tank.loss_kwh_per_hour <= 5
-            or not 0 < tank.kwh_per_k <= 2 or not 25 <= tank.minimum_use_c <= 55
+            or not 0 < tank.kwh_per_k <= 2 or not 5 <= tank.minimum_use_c <= 55
             or not 0 < tank.buffer_kwh <= 20 or len(tank.draws) > MAX_ROWS):
         return False
     last = now

@@ -16,6 +16,7 @@ from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
 
 LEGACY_ORDER = (GUARD, HOT, ROOM, MILD, SUN, PRICE, CURVE)
 ORDER = (*LEGACY_ORDER, SCHEDULE)
+RESTORE = "native.restore_curve"      # resolved to the restore button when it is sent
 CURVE_FIELDS = ("low_amb", "high_amb", "low_amb_lwt", "high_amb_lwt")
 
 
@@ -41,6 +42,8 @@ class Conditions:
     tank_request: str = ""
     boost_limit_c: float | None = None
     restore_schedule: bool = False
+    tank_own_c: float | None = None  # what the unit aims for while DCM may hold a target over its curve
+    stop_only: bool = False  # reviewed room route: DCM ends its own stops, never someone else's
 
 
 @dataclass(frozen=True)
@@ -50,14 +53,37 @@ class Change:
     after: Any
     operation: str
     attribute: str = ""
+    undo: str = ""          # returning is an action of its own, not the old value
 
     def service(self, returning: bool) -> tuple[str, dict[str, Any]]:
+        if returning and self.undo:
+            return self.undo, {"entity_id": self.entity}
         value = self.before if returning else self.after
         payload: dict[str, Any] = {"entity_id": self.entity}
         if self.attribute:
             payload[self.attribute] = value
             return self.operation, payload
         return self.operation + ".turn_" + value, payload
+
+
+def tank_change(target: str, wanted: float) -> Change:
+    """ESPAltherma holds the target over the unit's curve; its restore gives the curve back (#1581)."""
+    return Change(target, -1.0, wanted, "number.set_value", "value", RESTORE)
+
+
+def stop_prefs(item: FeatureCopy) -> dict[str, Any]:
+    """The mild-weather guard stops heating under the same limits as Room start/stop (#1561)."""
+    p = dict(item.inputs)
+    if item.feature != MILD:
+        return p
+    return dict(setpoint=p["target_temp"], hysteresis=p["hysteresis"], only_above_turnover=True,
+                turnover_fallback=p["turnover_fallback"], min_on_minutes=p["min_hold_minutes"],
+                min_off_minutes=p["min_hold_minutes"], frost_guard=min(2, p["turnover_fallback"]))
+
+
+def _room_method(item: FeatureCopy, state: Conditions) -> str:
+    """Only a connection the operator reviewed may use the bridge switch (#1535)."""
+    return state.role if state.stop_only and item.instance.startswith("native.") else str(dict(item.inputs)["control_mode"])
 
 
 def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]:
@@ -91,19 +117,28 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
     if len(targets) != 1:
         return ()
     target, old = targets[0], values[0]
+    if state.tank_own_c is not None and old != -1:
+        return ()               # someone already holds a target over the unit's curve
     domain = target.split(".")[0]
     if name == ROOM:
         decision = room_advice(f, (item,), now)
         if decision not in ("consider_start", "consider_stop"):
             return ()
         start = decision == "consider_start"
-        if p["control_mode"] == "climate" and domain == "climate" and old == ("off" if start else "heat"):
+        if start and state.stop_only:
+            return ()               # never turn on what DCM did not turn off itself (#1535)
+        method = _room_method(item, state)
+        if method == "climate" and domain == "climate" and old == ("off" if start else "heat"):
             return (Change(target, old, "heat" if start else "off", "climate.set_hvac_mode", "hvac_mode"),)
-        if p["control_mode"] == "switch" and domain == "switch" and old == ("off" if start else "on"):
+        if method == "switch" and domain == "switch" and old == ("off" if start else "on"):
             return (Change(target, old, "on" if start else "off", domain),)
         return ()
     if name in (MILD, SCHEDULE):
         enabled = quiet_start(p, f, now) if "quiet_hours" in p else room_advice(f, (item,), now) == "turnover_risk"
+        if enabled and state.stop_only and domain == state.role:
+            if domain == "climate" and old == "heat":
+                return (Change(target, old, "off", "climate.set_hvac_mode", "hvac_mode"),)
+            return (Change(target, old, "off", domain),) if domain == "switch" and old == "on" else ()
         if (enabled and domain == "select"
                 and p["method"] in ("quiet_mode", "auto") and old == p["quiet_off_option"]
                 and p["quiet_on_option"] != old):
@@ -112,6 +147,7 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
     if name == HOT:
         if not state.reserve_clear or not state.disinfection_clear:
             return ()
+        aims = old if state.tank_own_c is None else state.tank_own_c
         if p.get("learned_water"):
             chance = state.slot
             if (not supported(item, state) or not state.tank_request.startswith("tank:learned:")
@@ -121,9 +157,11 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
                     or not 0 <= chance.tank_c < chance.maximum):
                 return ()
             if state.role == "target":
-                if (not chance.ram_only or chance.current != old
-                        or not 0 < abs(chance.maximum - old) <= p["boost_k"]):
+                if (not chance.ram_only or chance.current != aims
+                        or not 0 < abs(chance.maximum - aims) <= p["boost_k"]):
                     return ()
+                if state.tank_own_c is not None:
+                    return (tank_change(target, chance.maximum),)
                 if domain == "climate":
                     return (Change(target, old, chance.maximum, "climate.set_temperature", "temperature"),)
                 return (Change(target, old, chance.maximum, "number.set_value", "value"),)
@@ -147,13 +185,17 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
                 return (Change(target, old, result["schedules"], "daikin_onecta.set_schedule_data", "schedules"),)
             return ()
     slot = state.slot
-    if (not slot or slot.backend != state.backend or slot.role != state.role or slot.current != old
+    held = name == HOT and state.tank_own_c is not None
+    if (not slot or slot.backend != state.backend or slot.role != state.role
+            or slot.current != (state.tank_own_c if held else old)
             or (name == SUN and (not finite(state.battery_soc) or state.battery_soc < p["battery_first_soc"]))
             or (name == PRICE and state.day.get("delayed_heat_advice") and not forecast(state.day, now, p))):
         return ()
     requested = comparison(f, item, slot, now, target)
     if requested is None:
         return ()
+    if held:
+        return (tank_change(target, requested),)
     if domain == "number" and slot.role in ("offset", "target"):
         return (Change(target, old, requested, "number.set_value", "value"),)
     if domain == "climate" and (slot.role == "room" or slot.backend == "p1p2"):
@@ -180,11 +222,15 @@ def supported(item: FeatureCopy, c: Conditions) -> bool:
         return False
     if item.feature == ROOM:
         return (not p["house_settings"] and not p["setpoint_entity"] and p["setpoint_unit"] != "fahrenheit"
-                and c.role == p["control_mode"] and target.startswith(c.role+".")
+                and c.role in ("climate", "switch") and c.role == _room_method(item, c) and target.startswith(c.role+".")
                 and p[c.role+"_entity"] in ("", target))
     if item.feature in (MILD, SCHEDULE):
         if item.feature == SCHEDULE and (c.backend != "p1p2" or not c.split_hybrid):
             return False
+        if item.feature == MILD and c.stop_only and "quiet_hours" not in p:
+            return (not p["house_settings"] and not p["forecast_hold"] and c.role in ("climate", "switch")
+                    and p["method"] in ("auto", c.role) and target.startswith(c.role+".")
+                    and p["control_entity"] in ("", target))
         return (not p["house_settings"] and not p["forecast_hold"] and c.role == "quiet_mode"
                 and p["method"] in ("auto", "quiet_mode") and target.startswith("select.")
                 and p["control_entity"] in ("", target) and p["quiet_on_option"] != p["quiet_off_option"])

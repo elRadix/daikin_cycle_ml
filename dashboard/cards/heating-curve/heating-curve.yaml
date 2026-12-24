@@ -50,10 +50,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus', 'stan_cyklu']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe', 'dane_techniczne_pompy_ciepla']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr', 'de'];
+            var LS = ['en', 'nl', 'fr', 'de', 'pl'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -106,8 +106,8 @@ cards:
           })();
           /* DCM-COMMON-END */
           return DCM.header("📈",
-            {de: "Heizkurve", en: "Heating curve", nl: "Stooklijn", fr: "Loi d'eau"},
-            {de: "Vorlauf und Außentemperatur · Wärmekarte · Betriebsarten · Bilanz", en: "LWT vs outdoor · heatmap · modes · balance", nl: "LWT vs buiten · heatmap · modi · balans", fr: "Départ / extérieur · carte COP · modes · bilan"});
+            {pl: "Krzywa grzewcza", de: "Heizkurve", en: "Heating curve", nl: "Stooklijn", fr: "Loi d'eau"},
+            {pl: "Zasilanie a temperatura zewnętrzna · mapa COP · tryby · bilans", de: "Vorlauf und Außentemperatur · Wärmekarte · Betriebsarten · Bilanz", en: "LWT vs outdoor · heatmap · modes · balance", nl: "LWT vs buiten · heatmap · modi · balans", fr: "Départ / extérieur · carte COP · modes · bilan"});
         ]]]
   - type: custom:button-card
     variables: *dcm
@@ -145,10 +145,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus', 'stan_cyklu']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe', 'dane_techniczne_pompy_ciepla']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr', 'de'];
+            var LS = ['en', 'nl', 'fr', 'de', 'pl'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -203,7 +203,7 @@ cards:
           return DCM.paint((function () {
           var _DEC = (function(){ try { var _lc = (typeof hass !== 'undefined' && hass && hass.locale) ? hass.locale : {}; var _nf = _lc.number_format; if (_nf === 'comma_decimal' || _nf === 'none') return '.'; if (_nf === 'decimal_comma' || _nf === 'space_comma') return ','; var _l = String(_lc.language || (typeof hass !== 'undefined' && hass && hass.language) || 'en'); return (1.5).toLocaleString(_l).indexOf(',') >= 0 ? ',' : '.'; } catch (e) { return '.'; } })(); /* #427: decimal separator from the HA number format */
           /* #347 entity resolver (EN id -> [translation_key, nl, fr]) */
-          var _dcmA = {"binary_sensor.daikin_cycle_ml_buh_active":["buh_active","daikin_cycle_ml_buh_actief","daikin_cycle_ml_appoint_en_marche","daikin_cycle_ml_heizstab_aktiv"],"binary_sensor.daikin_cycle_ml_compressor_running":["compressor_running","daikin_cycle_ml_compressor_actief","daikin_cycle_ml_compresseur_en_marche","daikin_cycle_ml_verdichter_lauft"],"binary_sensor.daikin_cycle_ml_defrost_active":["defrost_active","daikin_cycle_ml_defrost_actief","daikin_cycle_ml_degivrage_en_cours","daikin_cycle_ml_abtauung_aktiv"],"sensor.daikin_cycle_ml_cop_curve_recent":["cop_curve_recent","daikin_cycle_ml_cop_curve_recent","daikin_cycle_ml_courbe_de_cop_recente","daikin_cycle_ml_letzte_cop_kurve"],"sensor.daikin_cycle_ml_cop_mean_day":["cop_mean_day","daikin_cycle_ml_cop_gemiddelde_dag","daikin_cycle_ml_cop_moyen_du_jour","daikin_cycle_ml_mittlerer_tages_cop"],"sensor.daikin_cycle_ml_cop_mean_week":["cop_mean_week","daikin_cycle_ml_cop_gemiddelde_week","daikin_cycle_ml_cop_moyen_de_la_semaine","daikin_cycle_ml_mittlerer_wochen_cop"],"sensor.daikin_cycle_ml_cop_today":["cop_today","daikin_cycle_ml_cop_vandaag","daikin_cycle_ml_cop_chauffage_du_jour","daikin_cycle_ml_cop_heute"],"sensor.daikin_cycle_ml_current_cycle":["current_cycle","daikin_cycle_ml_huidige_cyclus","daikin_cycle_ml_cycle_en_cours","daikin_cycle_ml_aktueller_takt"],"sensor.daikin_cycle_ml_cycle_state":["cycle_state","daikin_cycle_ml_cyclus_status","daikin_cycle_ml_etat_du_cycle","daikin_cycle_ml_taktstatus"],"sensor.daikin_cycle_ml_heating_curve_advice":["heating_curve_advice","daikin_cycle_ml_stooklijn_advies","daikin_cycle_ml_conseil_de_loi_d_eau","daikin_cycle_ml_empfehlung_zur_heizkurve"],"sensor.daikin_cycle_ml_hp_specs":["hp_specs","daikin_cycle_ml_wp_specs","daikin_cycle_ml_caracteristiques_de_la_pac","daikin_cycle_ml_technische_daten_der_warmepumpe"],"sensor.daikin_cycle_ml_last_cycle":["last_cycle","daikin_cycle_ml_laatste_cyclus","daikin_cycle_ml_dernier_cycle","daikin_cycle_ml_letzter_takt"],"sensor.daikin_cycle_ml_thermal_power_live":["thermal_power_live","daikin_cycle_ml_thermisch_vermogen_live","daikin_cycle_ml_puissance_thermique_instantanee","daikin_cycle_ml_aktuelle_warmeleistung"]};
+          var _dcmA = {"binary_sensor.daikin_cycle_ml_buh_active":["buh_active","daikin_cycle_ml_buh_actief","daikin_cycle_ml_appoint_en_marche","daikin_cycle_ml_heizstab_aktiv","daikin_cycle_ml_grzalka_pracuje"],"binary_sensor.daikin_cycle_ml_compressor_running":["compressor_running","daikin_cycle_ml_compressor_actief","daikin_cycle_ml_compresseur_en_marche","daikin_cycle_ml_verdichter_lauft","daikin_cycle_ml_sprezarka_pracuje"],"binary_sensor.daikin_cycle_ml_defrost_active":["defrost_active","daikin_cycle_ml_defrost_actief","daikin_cycle_ml_degivrage_en_cours","daikin_cycle_ml_abtauung_aktiv","daikin_cycle_ml_trwa_odszranianie"],"sensor.daikin_cycle_ml_cop_curve_recent":["cop_curve_recent","daikin_cycle_ml_cop_curve_recent","daikin_cycle_ml_courbe_de_cop_recente","daikin_cycle_ml_letzte_cop_kurve","daikin_cycle_ml_najnowsza_krzywa_cop"],"sensor.daikin_cycle_ml_cop_mean_day":["cop_mean_day","daikin_cycle_ml_cop_gemiddelde_dag","daikin_cycle_ml_cop_moyen_du_jour","daikin_cycle_ml_mittlerer_tages_cop","daikin_cycle_ml_sredni_cop_dzisiaj"],"sensor.daikin_cycle_ml_cop_mean_week":["cop_mean_week","daikin_cycle_ml_cop_gemiddelde_week","daikin_cycle_ml_cop_moyen_de_la_semaine","daikin_cycle_ml_mittlerer_wochen_cop","daikin_cycle_ml_sredni_cop_z_tygodnia"],"sensor.daikin_cycle_ml_cop_today":["cop_today","daikin_cycle_ml_cop_vandaag","daikin_cycle_ml_cop_chauffage_du_jour","daikin_cycle_ml_cop_heute","daikin_cycle_ml_cop_dzisiaj"],"sensor.daikin_cycle_ml_current_cycle":["current_cycle","daikin_cycle_ml_huidige_cyclus","daikin_cycle_ml_cycle_en_cours","daikin_cycle_ml_aktueller_takt","daikin_cycle_ml_biezacy_cykl"],"sensor.daikin_cycle_ml_cycle_state":["cycle_state","daikin_cycle_ml_cyclus_status","daikin_cycle_ml_etat_du_cycle","daikin_cycle_ml_taktstatus","daikin_cycle_ml_stan_cyklu"],"sensor.daikin_cycle_ml_heating_curve_advice":["heating_curve_advice","daikin_cycle_ml_stooklijn_advies","daikin_cycle_ml_conseil_de_loi_d_eau","daikin_cycle_ml_empfehlung_zur_heizkurve","daikin_cycle_ml_zalecenie_dla_krzywej_grzewczej"],"sensor.daikin_cycle_ml_hp_specs":["hp_specs","daikin_cycle_ml_wp_specs","daikin_cycle_ml_caracteristiques_de_la_pac","daikin_cycle_ml_technische_daten_der_warmepumpe","daikin_cycle_ml_dane_techniczne_pompy_ciepla"],"sensor.daikin_cycle_ml_last_cycle":["last_cycle","daikin_cycle_ml_laatste_cyclus","daikin_cycle_ml_dernier_cycle","daikin_cycle_ml_letzter_takt","daikin_cycle_ml_ostatni_cykl"],"sensor.daikin_cycle_ml_thermal_power_live":["thermal_power_live","daikin_cycle_ml_thermisch_vermogen_live","daikin_cycle_ml_puissance_thermique_instantanee","daikin_cycle_ml_aktuelle_warmeleistung","daikin_cycle_ml_biezaca_moc_cieplna"]};
           var _dcmC = {};
           var _dcmR = function(id){ if (_dcmC[id]) return _dcmC[id]; var r = id, a = _dcmA[id], st = (typeof states !== 'undefined' && states) ? states : {}; if (!st[id] && a) { var dom = id.split('.')[0], i, k, ents = (typeof hass !== 'undefined' && hass && hass.entities) ? hass.entities : null; if (ents) { for (k in ents) { var e = ents[k]; if (e && e.platform === 'daikin_cycle_ml' && e.translation_key === a[0] && k.indexOf(dom + '.') === 0 && st[k]) { r = k; break; } } } if (r === id) { for (i = 1; i < a.length; i++) { if (st[dom + '.' + a[i]]) { r = dom + '.' + a[i]; break; } } } } _dcmC[id] = r; return r; };
           /* ============ helpers ============ */
@@ -256,6 +256,24 @@ cards:
               balanceTitle:'WARMTEBALANS', balanceDemand:'vraag', balanceSupply:'levering',
               defrostTitle:'DEFROST IMPACT', defrostEvts:'events', defrostLost:'min',
               tileLwtNow:'LWT NU', tileLwtOpt:'LWT OPT', tileSavings:'BESPARING', tileTrend:'COP TREND'
+            },
+            pl: {
+              defrost:"Odszranianie", heatingOff:"OGRZEWANIE WYŁĄCZONE",
+              buhAssist:"⚠ GRZAŁKA WSPOMAGAJĄCA", maxLwt:"MAKS. ZASILANIE", minLwt:"MIN. ZASILANIE",
+              xAxis:"TEMPERATURA ZEWNĘTRZNA (°C)", yAxis:"TEMPERATURA ZASILANIA (°C)",
+              specRangeLwt:"zasilanie", specOutdoor:"na zewnątrz", specNomCop:"nominalny COP",
+              specDefrost:"odszranianie <", specBuh:"grzałka >", specHeatOff:"ogrzewanie wyłączone >",
+              specRegression:"📈 Dopasowanie", specInsufficient:"za mało przedziałów",
+              specSamples:"pomiary", specBuckets:"przedziały", specInBucket:"w przedziale",
+              specTrend:"📊 Historia", specTrendUp:"24 godz. vs 7 dni",
+              specState:"stan", specCfg:"🔍 Wykryte encje",
+              adv:{ keep:"zachowaj", lower_lwt:"obniż temperaturę zasilania", raise_lwt:"podnieś temperaturę zasilania", no_data:"brak danych", unknown:"nieznany" },
+              modeHeating:"OGRZEWANIE", modeDhw:"CWU", modeCooling:"CHŁODZENIE",
+              modeCycles:"cykle", modeAvg:"średnia", modeLast:"ostatni",
+              carnotTitle:"SPRAWNOŚĆ CARNOTA", carnotActual:"aktualna", carnotMax:"maks.",
+              balanceTitle:"BILANS CIEPLNY", balanceDemand:"zapotrzebowanie", balanceSupply:"dostarczone",
+              defrostTitle:"WPŁYW ODSZRANIANIA", defrostEvts:"zdarzenia", defrostLost:"min",
+              tileLwtNow:"BIEŻĄCE ZASILANIE", tileLwtOpt:"OPTYMALNE ZASILANIE", tileSavings:"OSZCZĘDNOŚCI", tileTrend:"TREND COP"
             },
             de: {
               defrost:"❄ ABTAUUNG", heatingOff:"HEIZUNG AUS",
@@ -673,7 +691,7 @@ cards:
           }
 
           /* BUCKETS */
-          var hcL3 = function(nl, en, fr, de){ return LANG==='de' ? de : LANG==='nl' ? nl : (LANG==='fr' ? fr : en); };
+          var hcL3 = function(nl, en, fr, de, pl){ return LANG==='pl' ? pl : LANG==='de' ? de : LANG==='nl' ? nl : (LANG==='fr' ? fr : en); };
           var pops = '';
           for (var bi=0; bi<pts.length; bi++){
             var p = pts[bi];
@@ -693,11 +711,11 @@ cards:
             pops += '<div class="hc-pop" data-hc-pop="'+p.key+'" style="display:none;position:absolute;z-index:5;min-width:170px;background:#FFFFFF;border:2px solid #0097E0;border-radius:10px;'
               + 'box-shadow:0 6px 18px rgba(0,0,0,0.25);font-family:ui-monospace,monospace;font-size:11px;overflow:hidden;">'
               + '<div style="background:#0097E0;color:#fff;padding:6px 10px;font-weight:900;display:flex;justify-content:space-between;gap:10px;">'
-              + '<span>'+hcL3('Bucket','Bucket','Tranche', "Bereich")+' '+p.key+'°C</span><span>✕</span></div>'
+              + '<span>'+hcL3('Bucket','Bucket','Tranche', "Bereich", "Przedział")+' '+p.key+'°C</span><span>✕</span></div>'
               + row('COP', v2(p.cop), col)
-              + row(hcL3('LWT gem.','LWT avg','Départ moy.', "Ø Vorlauf"), v1(p.y)+'°C')
+              + row(hcL3('LWT gem.','LWT avg','Départ moy.', "Ø Vorlauf", "Śr. temperatura zasilania"), v1(p.y)+'°C')
               + row(t('specSamples'), String(p.n))
-              + (isCur ? row(hcL3('Nu','Now','Maintenant', "Jetzt"), hcL3('huidige bucket','current bucket','tranche actuelle', "aktueller Bereich"), '#0097E0') : '')
+              + (isCur ? row(hcL3('Nu','Now','Maintenant', "Jetzt", "Teraz"), hcL3('huidige bucket','current bucket','tranche actuelle', "aktueller Bereich", "bieżący przedział"), '#0097E0') : '')
               + '</div>';
           }
 
@@ -922,7 +940,7 @@ cards:
           s += '<text x="24" y="'+(spY+19)+'" font-family="ui-monospace,monospace" font-size="10.5" font-weight="900" fill="'+DK_BLUE_DK+'" letter-spacing="0.5">⚙ '+String(attr(S_STATE,'configured_model','—')).toUpperCase()+' · '+hp.family.toUpperCase()+' · '+hp.kw+' kW · '+hp.ref+'</text>';
           s += '<text x="24" y="'+(spY+36)+'" font-family="ui-monospace,monospace" font-size="9" font-weight="800" fill="'+DK_BLUE_MD+'">'+t('specRangeLwt')+' '+hp.lwtMin+'–'+hp.lwtMax+'°C  ·  '+t('specOutdoor')+' '+hp.outMin+'…+'+hp.outMax+'°C  ·  '+t('specNomCop')+' '+hp.nomCop.toFixed(1)+'</text>';
           s += '<text x="24" y="'+(spY+52)+'" font-family="ui-monospace,monospace" font-size="9" font-weight="800" fill="'+DK_BLUE_MD+'">'+t('specDefrost')+' +'+hp.defrostBelow+'°C  ·  '+t('specBuh')+' '+hp.buhAbove+'°C  ·  '+t('specHeatOff')+' +'+hp.offAbove+'°C</text>';
-          var regTxt = slope !== null ? 'LWT = '+inter.toFixed(1)+' '+(slope<0?'− ':'+ ')+Math.abs(slope).toFixed(2)+' × '+(LANG==='nl'?'T_buiten':(LANG==='fr'?'T_ext':(LANG==='de'?"T_außen":'T_out'))) : t('specInsufficient');
+          var regTxt = slope !== null ? 'LWT = '+inter.toFixed(1)+' '+(slope<0?'− ':'+ ')+Math.abs(slope).toFixed(2)+' × '+(LANG==='nl'?'T_buiten':(LANG==='fr'?'T_ext':(LANG==='pl' ? "T_out" : LANG==='de'?"T_außen":'T_out'))) : t('specInsufficient');
           /* R203: totalSamples = ALL buckets; show current-bucket sample count separately */
           var samplesLine = t('specSamples')+': '+totalSamples;
           if (stookBucketSamples > 0 && stookBucketKey) {
@@ -1020,10 +1038,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus', 'stan_cyklu']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe', 'dane_techniczne_pompy_ciepla']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr', 'de'];
+            var LS = ['en', 'nl', 'fr', 'de', 'pl'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -1078,7 +1096,7 @@ cards:
           return DCM.paint((function () {
           var _DEC = (function(){ try { var _lc = (typeof hass !== 'undefined' && hass && hass.locale) ? hass.locale : {}; var _nf = _lc.number_format; if (_nf === 'comma_decimal' || _nf === 'none') return '.'; if (_nf === 'decimal_comma' || _nf === 'space_comma') return ','; var _l = String(_lc.language || (typeof hass !== 'undefined' && hass && hass.language) || 'en'); return (1.5).toLocaleString(_l).indexOf(',') >= 0 ? ',' : '.'; } catch (e) { return '.'; } })(); /* #427: decimal separator from the HA number format */
           /* #347 entity resolver (EN id -> [translation_key, nl, fr]) */
-          var _dcmA = {"sensor.daikin_cycle_ml_cop_mean_day":["cop_mean_day","daikin_cycle_ml_cop_gemiddelde_dag","daikin_cycle_ml_cop_moyen_du_jour","daikin_cycle_ml_mittlerer_tages_cop"],"sensor.daikin_cycle_ml_cop_mean_week":["cop_mean_week","daikin_cycle_ml_cop_gemiddelde_week","daikin_cycle_ml_cop_moyen_de_la_semaine","daikin_cycle_ml_mittlerer_wochen_cop"],"sensor.daikin_cycle_ml_cycle_state":["cycle_state","daikin_cycle_ml_cyclus_status","daikin_cycle_ml_etat_du_cycle","daikin_cycle_ml_taktstatus"],"sensor.daikin_cycle_ml_heating_curve_advice":["heating_curve_advice","daikin_cycle_ml_stooklijn_advies","daikin_cycle_ml_conseil_de_loi_d_eau","daikin_cycle_ml_empfehlung_zur_heizkurve"]};
+          var _dcmA = {"sensor.daikin_cycle_ml_cop_mean_day":["cop_mean_day","daikin_cycle_ml_cop_gemiddelde_dag","daikin_cycle_ml_cop_moyen_du_jour","daikin_cycle_ml_mittlerer_tages_cop","daikin_cycle_ml_sredni_cop_dzisiaj"],"sensor.daikin_cycle_ml_cop_mean_week":["cop_mean_week","daikin_cycle_ml_cop_gemiddelde_week","daikin_cycle_ml_cop_moyen_de_la_semaine","daikin_cycle_ml_mittlerer_wochen_cop","daikin_cycle_ml_sredni_cop_z_tygodnia"],"sensor.daikin_cycle_ml_cycle_state":["cycle_state","daikin_cycle_ml_cyclus_status","daikin_cycle_ml_etat_du_cycle","daikin_cycle_ml_taktstatus","daikin_cycle_ml_stan_cyklu"],"sensor.daikin_cycle_ml_heating_curve_advice":["heating_curve_advice","daikin_cycle_ml_stooklijn_advies","daikin_cycle_ml_conseil_de_loi_d_eau","daikin_cycle_ml_empfehlung_zur_heizkurve","daikin_cycle_ml_zalecenie_dla_krzywej_grzewczej"]};
           var _dcmC = {};
           var _dcmR = function(id){ if (_dcmC[id]) return _dcmC[id]; var r = id, a = _dcmA[id], st = (typeof states !== 'undefined' && states) ? states : {}; if (!st[id] && a) { var dom = id.split('.')[0], i, k, ents = (typeof hass !== 'undefined' && hass && hass.entities) ? hass.entities : null; if (ents) { for (k in ents) { var e = ents[k]; if (e && e.platform === 'daikin_cycle_ml' && e.translation_key === a[0] && k.indexOf(dom + '.') === 0 && st[k]) { r = k; break; } } } if (r === id) { for (i = 1; i < a.length; i++) { if (st[dom + '.' + a[i]]) { r = dom + '.' + a[i]; break; } } } } _dcmC[id] = r; return r; };
           var st = function(s,d){ if(d===undefined)d=0; var x=states[s]; if(!x||!x.state)return d; if(x.state==='unknown'||x.state==='unavailable'||x.state==='')return d; var v=parseFloat(x.state); return isNaN(v)?d:v; };
@@ -1095,6 +1113,7 @@ cards:
           var LANG = DCM.lang; /* #427: shared language rule */
           var T = {
             nl: { lwtNow:'LWT NU', lwtOpt:'LWT OPT', sav:'BESPARING', trend:'COP TREND' },
+            pl: { lwtNow:"TERAZ", lwtOpt:"LWT OPT", sav:"OSZCZĘDNOŚCI", trend:"COP TREND" },
             de: { lwtNow:"VORLAUF IST", lwtOpt:"VORLAUF OPT.", sav:"ERSPARNIS", trend:"COP-TREND" }, en: { lwtNow:'LWT NOW', lwtOpt:'LWT OPT', sav:'SAVINGS', trend:'COP TREND' }
           };
           /* FR-I18N (azsono03) */

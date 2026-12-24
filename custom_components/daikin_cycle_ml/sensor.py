@@ -93,6 +93,7 @@ from .temperature_sensor import read_configured_temperature_c
 
 _ALERTS_ATTR_MAX_ITEMS = 10
 _ALERTS_ATTR_BYTE_LIMIT = 14 * 1024  # 14 KB safety margin under HA's 16384
+_ALERT_TEXTS_BYTE_LIMIT = 48 * 1024  # #1579: texts per language, live state only (not recorded)
 
 PARALLEL_UPDATES = 0  # read-only platform, HA serializes updates
 
@@ -561,8 +562,20 @@ def _attrs_alerts_today(
     Full history remains in SQLite and via services.get_alerts.
     """
     data = s.alerts_today or {}
-    alerts = data.get("alerts") or []
+    alerts = [{k: v for k, v in a.items() if k != "texts"} for a in data.get("alerts") or []]
+    texts = [a.get("texts") for a in data.get("alerts") or []]
     total_alerts = len(alerts)
+
+    def _with_texts(first: int, out: dict[str, Any]) -> dict[str, Any]:
+        """Add the text per language, newest alert first, while it fits."""
+        room = _ALERT_TEXTS_BYTE_LIMIT
+        for alert, own in zip(out["alerts"], texts[first:], strict=False):
+            room -= len(json.dumps(own)) if own else 0
+            if room < 0:
+                break
+            if own:
+                alert["texts"] = own
+        return out
 
     def _build(alerts_list: list[dict[str, Any]]) -> dict[str, Any]:
         shown = len(alerts_list)
@@ -585,13 +598,13 @@ def _attrs_alerts_today(
     # Branch 1: full list fits
     out = _build(alerts)
     if _size(out) <= _ALERTS_ATTR_BYTE_LIMIT:
-        return out
+        return _with_texts(0, out)
 
     # Branch 2: cap to last N items
     capped = _build(alerts[-_ALERTS_ATTR_MAX_ITEMS:])
     if _size(capped) <= _ALERTS_ATTR_BYTE_LIMIT:
         capped["truncated_reason"] = "attr_size_limit"
-        return capped
+        return _with_texts(max(0, total_alerts - _ALERTS_ATTR_MAX_ITEMS), capped)
 
     # Branch 3: even N items too big -> drop list (aggregates preserved)
     out = _build([])
@@ -661,7 +674,9 @@ def _compute_quality_today(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> float | None:
     """Average of closed cycle scores + live score for open cycle (#316)."""
-    closed = [cy for cy in c.store.cycles_today(_now()) if cy.get("quality_score") is not None]
+    # #1574: a pulse around a mode change is no run (the day table skips it too)
+    closed = [cy for cy in c.store.cycles_today(_now())
+              if cy.get("quality_score") is not None and not _is_transient_int(cy.get("is_transient"))]
     versions = (cy.get("quality_version", LEGACY_QUALITY_VERSION) for cy in closed)
     if quality_version(versions) == MIXED_QUALITY_VERSION:
         return None
@@ -874,10 +889,11 @@ def _state_label(state: str, step_c: int, lang: str) -> str:
         STOOKLIJN_STATE_LABEL_FR,
         STOOKLIJN_STATE_LABEL_IT,
         STOOKLIJN_STATE_LABEL_NL,
+        STOOKLIJN_STATE_LABEL_PL,
     )
     tbl = {
         'nl': STOOKLIJN_STATE_LABEL_NL, 'fr': STOOKLIJN_STATE_LABEL_FR, 'it': STOOKLIJN_STATE_LABEL_IT,
-        'de': STOOKLIJN_STATE_LABEL_DE,
+        'de': STOOKLIJN_STATE_LABEL_DE, 'pl': STOOKLIJN_STATE_LABEL_PL,
     }.get(lang, STOOKLIJN_STATE_LABEL_EN)
     tmpl = tbl.get(state) or state
     try:
@@ -2628,7 +2644,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "controllers", "changes", "controlled_entities",  # control (#574)
         "tuned", "blueprint_catalog",                # control (#625)
         "draws", "schedule", "profile", "setpoint_advice", "comfort_plan",   # dhw_usage (#651, #642)
-        "blueprint_changes", "extra_boost", "volume_training", "observed_reheats", "learning_v2",          # dhw_usage (beta.2 / #894)
+        "blueprint_changes", "extra_boost", "volume_training", "observed_reheats", "learning_v2", "room_recovery", "stock", "tank_target", "solar_runs", "week_plan",        # dhw_usage (beta.2 / #894)
         "last_runs",                                 # boiler_gas_efficiency (#644)
         "curve_2pt",                                 # heating_curve_advice (#660)
         "periods", "by_control",                     # savings (#639; "days" above)

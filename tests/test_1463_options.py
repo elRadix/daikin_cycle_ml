@@ -28,8 +28,10 @@ async def test_onecta_options_before_submit(hass, freezer):
     assert candidate() == (sensor, 0.0, True, "review")
     assert (await flow.async_step_native_pairing(data))["step_id"] == "native_pairing_confirm"
     freezer.tick(121)
+    assert candidate() == (sensor, 121.0, True, "review")        # #1545: polled every 10 to 60 minutes
+    freezer.tick(4500)
     # An old report can be connected (#1527); control still needs a fresh one.
-    assert candidate() == (sensor, 121.0, True, "stale")
+    assert candidate() == (sensor, 4621.0, True, "stale")
     assert (await flow.async_step_native_pairing(data))["step_id"] == "native_pairing_confirm"
     hass.states.async_remove(sensor)
     assert candidate() == (sensor, None, False, "unavailable")

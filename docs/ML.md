@@ -56,7 +56,10 @@ is from good, up to its maximum; the score is 100 minus the sum, rounded,
   steady load or a hydraulic fault. Other modes keep the existing rule.
   The reference is a scoring setting, separate from equipment limits.
 - Existing cycles and untagged reports keep the previous rules (version 2).
-  An upgrade does not rewrite their scores. Daily and period means retain
+  An upgrade does not rewrite their scores. For the daily card only, DCM also
+  gives each older day under the current rule (`quality_now`,
+  `quality_run_now`), by scoring its runs again without that deduction (#1574).
+  Stored daily and period means retain
   their values. Mixed periods carry version 0. Reports omit quality deltas,
   verdicts and trends across different or mixed rules. Other metrics keep
   their own comparisons.
@@ -338,7 +341,7 @@ hours.
 `C = litres × 4.186 / 3600`; draws laid on the plan by local clock time
 (a DST day keeps the 07:00 shower at 07:00); the heat-arrival delay
 `Q[t+1] = Q[t] + dt/tau × (heat[t] − Q[t])`; the house zone with loss
-`UA × (T − T_out)`, sun `area × g × GHI` and heat capacity `UA × tau`.
+`UA × (T − T_out)`, sun `area × g × GHI` and heat capacity `tau × (UA − gains / (T − T_out))`.
 `house_params` builds the house from our measured heat loss (#495) and the
 whole-house storage learned from night cooling (#655); `tank_params` the
 tank from its volume, standing loss and the heat pump's learned maximum

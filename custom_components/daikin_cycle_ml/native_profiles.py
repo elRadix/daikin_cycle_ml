@@ -40,6 +40,10 @@ BACKENDS = ("p1p2", "onecta", "espaltherma_v2")
 ORDER = InputSpec("backend_order", "select", ",".join(BACKENDS),
                   choices=tuple(",".join(order) for order in permutations(BACKENDS)))
 
+ORDERED = (TRIM, HOT, SUN, PRICE, ROOM)
+# Room start/stop may follow the room setpoint that is configured in DCM (#1535).
+FOLLOW = InputSpec("follow_room_setpoint", "boolean", False)
+
 
 def priority(values: dict[str, Any]) -> list[str]:
     value = values.get(ORDER.name, ORDER.default)
@@ -138,6 +142,20 @@ def paired(hass: HomeAssistant, entry: ConfigEntry, target: str) -> bool:
     return bool(endpoint and origin and endpoint[4] and endpoint[5] and origin[3:] == endpoint[3:])
 
 
+def installation(hass: HomeAssistant, entry: Any, cycle: State) -> list[Any]:
+    """The heat pump and its main measurements, without any control choice."""
+    facts = [entry.entry_id, entry.unique_id, entry.data.get("source_type"), entry.data.get("model"),
+             entry.data.get("p1p2_prefix"), dict(entry.data.get("p1p2_map") or {}), identity(hass, cycle.entity_id),
+             "main"]
+    # A stable DCM cycle entity can outlive a replaced MQTT source or room sensor.
+    mapping = entry.data.get("p1p2_map") or {}
+    for ref in (entry.data.get("source_sensor"), mapping.get("lw_setpoint"), mapping.get("room_temp"),
+                getattr(entry.runtime_data, "indoor_temp_entity", None)):
+        if ref:
+            facts.append((ref, identity(hass, ref)))
+    return facts
+
+
 def sources(hass: HomeAssistant, journal: Journal, cycle: State, items: tuple[FeatureCopy, ...],
             instances: dict[str, dict[str, Any]]) -> dict[str, Source]:
     """Pin the source and all relevant registry identities, including implicit targets."""
@@ -146,14 +164,7 @@ def sources(hass: HomeAssistant, journal: Journal, cycle: State, items: tuple[Fe
     require(entry and sensor and sensor[4] == journal.entry, "cycle_unverified")
     assert entry is not None
     controls = cycle.attributes.get("controls") or {}
-    facts = [entry.entry_id, entry.unique_id, entry.data.get("source_type"), entry.data.get("model"),
-             entry.data.get("p1p2_prefix"), dict(entry.data.get("p1p2_map") or {}), sensor, "main"]
-    # A stable DCM cycle entity can outlive a replaced MQTT source or room sensor.
-    mapping = entry.data.get("p1p2_map") or {}
-    for ref in (entry.data.get("source_sensor"), mapping.get("lw_setpoint"), mapping.get("room_temp"),
-                getattr(entry.runtime_data, "indoor_temp_entity", None)):
-        if ref:
-            facts.append((ref, identity(hass, ref)))
+    facts = installation(hass, entry, cycle)
     out = {}
     for name in CATALOG:
         names = [key for key, info in instances.items() if info["blueprint"] == name]
@@ -214,10 +225,14 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
 def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
     values = settings["values"]
     order = ORDER.default
-    if not source.copy and name in (TRIM, HOT, SUN, PRICE) and isinstance(values, dict):
+    follow = False
+    if not source.copy and name in ORDERED and isinstance(values, dict):
         priority(values)
         values = values.copy()
         order = values.pop(ORDER.name, ORDER.default)
+        if name == ROOM:
+            follow = values.pop(FOLLOW.name, FOLLOW.default)
+            require(type(follow) is bool, "invalid_preferences")
     schedule = "off"
     strategy = values.get("strategy") if name == HOT and not source.copy and type(values) is dict else None
     learned = strategy in ("learned", "learned_timing")
@@ -250,6 +265,8 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
     assert associated is not None
     if order != ORDER.default:
         associated = replace(associated, inputs=(*associated.inputs, (ORDER.name, order)))
+    if follow:
+        associated = replace(associated, inputs=(*associated.inputs, (FOLLOW.name, True)))
     if learned:
         flag = "learned_water" if strategy == "learned" else "learned_timing"
         return replace(associated, inputs=(*associated.inputs, (flag, True)))
@@ -310,7 +327,7 @@ def _passive(records: dict[str, Any]) -> bool:
 
 def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]) -> dict[str, Any]:
     """One per-entry transaction. Keep the initial source and each administrator revision."""
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
         # Pure native reviews can use a single committed snapshot. Never
         # promote that snapshot to a writer or use it for an enrolled profile.
         data = None
@@ -418,9 +435,12 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
                       "source": "imported" if saved and saved["original"] else "native",
                       "effective": "off" if reason or not saved else "advise" if current["mode"] in ("act", "ask") else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}
-        if name in (TRIM, HOT, SUN, PRICE) and not source.copy:
+        if name in ORDERED and not source.copy:
             rows[name]["fields"][ORDER.name] = asdict(ORDER)
             rows[name]["values"] = {ORDER.name: ORDER.default, **current["values"]}
+            if name == ROOM:
+                rows[name]["fields"][FOLLOW.name] = asdict(FOLLOW)
+                rows[name]["values"].setdefault(FOLLOW.name, FOLLOW.default)
         if name == HOT and not source.copy:
             spec = rows[name]["fields"]["strategy"]
             spec["choices"] = (*spec["choices"], "learned", "learned_timing")
@@ -438,6 +458,7 @@ def curve_channels(cycle: State) -> tuple[str, ...]:
 def curve_values(hass: HomeAssistant, cycle: State, cycles: dict[str, State], now: float) -> tuple[float, ...]:
     """Accept only four fresh measurements from a single mapped main-zone bridge."""
     from .blueprint_support import _num
+    from .native_liveness import is_current
 
     ids = curve_channels(cycle)
     if (not all(ids) or len(set(ids)) != 4 or any(
@@ -452,7 +473,7 @@ def curve_values(hass: HomeAssistant, cycle: State, cycles: dict[str, State], no
         state, bound = hass.states.get(entity), identity(hass, entity)
         if (not bound or bound[3:] != owner[3:] or not state or state.attributes.get("unit_of_measurement") != "°C"
                 or state.attributes.get("assumed_state") or state.attributes.get("restored")
-                or not 0 <= now - state.last_reported.timestamp() <= 120 or (v := _num(state.state)) is None):
+                or not is_current(hass, state, now) or (v := _num(state.state)) is None):
             return ()
         readings.append(v)
     return tuple(readings)
@@ -492,6 +513,11 @@ def saved_config(config: dict[str, Any], item: FeatureCopy, uid: str) -> str:
 async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...], instances: dict[str, Any],
                  request: dict[str, Any], *, archive: dict[str, Any] | None = None
                  ) -> tuple[dict[str, Any], tuple[FeatureCopy, ...]]:
+    from . import native_suitability
+
+    entry = journal.hass.config_entries.async_get_entry(journal.entry)
+    blocked = native_suitability.unsuitable(entry, cycle.attributes.get("controls")) if entry else {}
+    require(request.get("action") != "authorize_function" or request.get("feature") not in blocked, "unsupported_operation")
     found = sources(journal.hass, journal, cycle, items, instances)
     before = found.copy()
     if items:
@@ -507,7 +533,7 @@ async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...],
     require(sources(journal.hass, journal, cycle, items, instances) == before, "binding_changed")
     if archive is not None:
         archive.update(stored["profiles"])
-    return present(found, stored)
+    return native_suitability.apply(blocked, *present(found, stored))
 
 
 def score(journal: Journal, scope: str, now: float, observed: float, room: float,
@@ -515,7 +541,8 @@ def score(journal: Journal, scope: str, now: float, observed: float, room: float
     from .native_decisions import match_interval
 
     key = KEY + ".forecast"
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
+        db.execute("PRAGMA synchronous = NORMAL")  # #1557: learned data; no disk flush under the write lock
         def prediction() -> tuple[dict[str, Any], bool]:
             row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
             prior = json.loads(row[0]) if row else {}

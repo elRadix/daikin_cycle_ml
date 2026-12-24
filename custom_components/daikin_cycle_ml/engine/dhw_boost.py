@@ -32,6 +32,7 @@ REASONS = ("few_runs", "no_reheats", "no_gain",                       # plan
            "no_plan", "not_yet", "done", "tank_hot", "defrost")            # decide (the capacity peak: blueprint)
 TEXTS = {
     "en": "Boost the hot water at {start} (outdoor {t_out} °C, COP {cop}) so the {reheat} reheat (COP {cop_r}) has little left to do: about {kwh} kWh less electricity.",
+    "pl": "Doładuj CWU o {start} (na zewnątrz {t_out} °C, COP {cop}), aby dogrzewaniu o {reheat} (COP {cop_r}) zostało niewiele pracy: około {kwh} kWh mniej prądu.",
     "nl": "Warm water boosten om {start} (buiten {t_out} °C, COP {cop}), dan heeft de opwarming van {reheat} (COP {cop_r}) weinig meer te doen: ongeveer {kwh} kWh minder stroom.",
     "fr": "Booster l'eau chaude à {start} (extérieur {t_out} °C, COP {cop}) : la chauffe de {reheat} (COP {cop_r}) n'aura presque plus rien à faire, environ {kwh} kWh d'électricité en moins.",
     "it": "Boost dell'acqua calda alle {start} (esterno {t_out} °C, COP {cop}): il riscaldamento delle {reheat} (COP {cop_r}) avrà poco da fare, circa {kwh} kWh di elettricità in meno.",
@@ -40,6 +41,7 @@ TEXTS = {
 
 MOVE_TEXTS = {
     "en": "Move the {reheat} hot-water reheat (COP {cop_r}) to {start} (outdoor {t_out} °C, COP {cop}): about {kwh} kWh less electricity, still one run.",
+    "pl": "Przesuń dogrzewanie CWU z {reheat} (COP {cop_r}) na {start} (na zewnątrz {t_out} °C, COP {cop}): około {kwh} kWh mniej prądu, nadal jeden cykl.",
     "nl": "De warmwateropwarming van {reheat} (COP {cop_r}) verplaatsen naar {start} (buiten {t_out} °C, COP {cop}): ongeveer {kwh} kWh minder stroom, nog steeds één run.",
     "fr": "Déplacer la chauffe de l'eau chaude de {reheat} (COP {cop_r}) à {start} (extérieur {t_out} °C, COP {cop}) : environ {kwh} kWh d'électricité en moins, toujours une seule chauffe.",
     "it": "Spostare il riscaldamento dell'acqua calda delle {reheat} (COP {cop_r}) alle {start} (esterno {t_out} °C, COP {cop}): circa {kwh} kWh di elettricità in meno, sempre un solo ciclo.",

@@ -1,5 +1,222 @@
 # Changelog · Planner card (native)
 
+## [2.57.0] - Unreleased
+
+### Added
+
+- Hot water tab: a week planner with the runs of every weekday. It proposes an
+  extra run only when the same weekday ran short again and again, and proposes
+  to remove a run that was not needed. Every day is a timeline with the runs,
+  the usual use of hot water and the proposal. Tap a day to add, move or
+  remove a run, on more days at once if wanted, and choose Comfort or Eco with
+  the temperature of each as set on the heat pump. The card says when Daikin
+  shows the change (#1619).
+
+## [2.56.0] - Unreleased
+
+### Added
+
+- A link in a phone or Telegram message opens this card on the tab that the
+  message is about: a question under Today, a plan under Plan or Hot water, the
+  rest in the Logbook (#1617).
+
+### Changed
+
+- Logbook: an advice says what it proposes, with the measured, wanted and
+  proposed temperatures. It says whether the advice is new, the same as before
+  (and since when) or different (and what it was). It also says that nothing
+  was changed (#1617).
+- Logbook: another time or temperature for the same proposal is a different
+  advice, with the previous value (#1617).
+
+## [2.55.0] - Unreleased
+
+### Added
+
+- Hot water tab: the graph with the best time also shows the measured runs of
+  today, next to the expected bars on one time axis, from your energy meters: what the solar panels made, and the share of
+  the run from own solar, the battery and the grid (#1616).
+  When an energy meter gave no readings during a run, the source is shown as not
+  known. A bar is the total of one run; the division over the sources is an
+  estimate (#1616).
+
+## [2.54.0] - Unreleased
+
+### Added
+
+- Hot water tab: the tank target, who decides it, and buttons to set another
+  temperature or go back to the unit's own curve. The card shows when the unit
+  has confirmed the change (#1614).
+
+### Fixed
+
+- Hot water tab: when a day needs more than one full tank, the text advises an
+  extra run and no longer names a temperature that cannot exist (#1614).
+
+## [2.53.0] - Unreleased
+
+### Added
+
+- Control tab: a function that you paused with the button in a message says until
+  when, with a button to let DCM continue now. The Logbook shows both answers (#1613).
+
+## [2.52.0] - Unreleased
+
+### Fixed
+
+- Hot water tab: when the tank is almost empty, the comparison says that the run
+  stays at your own time and why. The Today tab shows that time too (#1610).
+
+### Added
+
+- Hot water tab: says when a run may wait although the tank is almost empty,
+  because your learned pattern expects no use before the later run is done (#1612).
+
+## [2.51.0] - Unreleased
+
+### Added
+
+- Control tab: Room control says why the heating stays on while the room is warm,
+  and from which temperature it does stop. More info shows how long the room takes
+  to cool and to warm up (#1606).
+
+## [2.50.0] - Unreleased
+
+### Added
+
+- Today tab: requests that wait for your answer are at the top, with the change,
+  a timer that counts down and the buttons Approve and Decline. A request is
+  valid for 30 minutes and leaves the list after your answer. Only an
+  administrator can answer (#1604).
+- Logbook tab: every request is one line that ends as approved, declined,
+  expired or replaced, also with messages off (#1604).
+
+## [2.49.1] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
+## [2.49.0] - Unreleased
+
+### Added
+
+- Logbook tab: every change by a function is one line: what changed, through
+  which controller, who confirmed it and after how many seconds. This works
+  with messages off too (#1584).
+- Logbook tab: each action shows its own measurements, such as room, outdoor
+  temperature and time off, tank and new time, or spare solar power (#1584).
+- Settings tab: a Messages section with on/off, destination, which messages,
+  language, quiet hours and a test message (#1584).
+- Hot water tab: draws show the size that the next reheat measured. A draw that
+  is not measured yet has a ± and an explanation (#1585).
+
+## [2.48.1] - Unreleased
+
+### Added
+
+- Smart hot water says that Daikin locks the hot-water schedule, for example
+  while the indoor unit is in installer mode (#1581).
+
+## [2.48.0] - Unreleased
+
+### Added
+
+- Hot water tab: the best time for the next hot-water run. One bar per start
+  time shows own solar and grid power, and a table puts the usual time next to
+  the best time. When the usual time is best, the card says why (#1581).
+
+### Changed
+
+- Clearer messages about a tank temperature through ESPAltherma, and when Onecta cannot confirm a changed schedule and while the
+  latest schedule is fetched (#1581).
+
+## [2.47.0] - Unreleased
+
+### Added
+
+- Control tab: a soft background shows the mode of each function: green for
+  Automatic, amber for Ask, blue for Advice, grey for off (#1578).
+- Control tab: a small settings icon per function instead of a wide button. The
+  setup guide is in the Settings tab only (#1578).
+
+### Fixed
+
+- Control tab: Comfort trim shows its connection and More info like the other
+  functions, and a function held on advice says why (#1578).
+
+### Changed
+
+- Texts speak of functions instead of blueprints where DCM itself is meant (#1578).
+
+## [2.46.0] - Unreleased
+
+### Added
+
+- A Settings button in the header, like the other cards. Press it again to go back (#1576).
+
+### Changed
+
+- Function settings: every field, choice and result has a plain name in all five languages.
+  Functions have the same names as in the Control tab (#1576).
+- The Control tab names the true reason: no sensor reports the Onecta schedule back, or
+  another DCM function is in control (#1576).
+
+### Fixed
+
+- Hot water: a full tank shows "Enough for now" and from when it may run short. The reheat
+  is suggested after that use, and "Find the best time" gives the same plan (#1576).
+- A measured hot-water run is one block, not several moments (#1576).
+- Savings: pre-heating only counts when it is in the plan (#1576).
+- Connection details in the function settings are on separate lines (#1576).
+
+## [2.45.0] - Unreleased
+
+### Changed
+
+- Control tab: each function shows whether its last command was only sent or confirmed by the
+  heat pump, by whom and after how many seconds (#1561).
+- A function your model cannot use shows "Not available" and why (#1561).
+
+## [2.44.0] - Unreleased
+
+### Changed
+
+- Control tab: the functions come first, each with its state and next step. Setup notes
+  and technical details open with "More info" (#1559).
+- Function settings: "Back to Control" stays at the top. Save, Refresh and the last
+  result stay at the bottom. Connection details are folded below the settings (#1559).
+- The same mode has the same name everywhere: Automatic. The header says "DCM automatic" (#1559).
+- Texts speak of DCM functions instead of blueprints. Older automations
+  are in one folded line at the bottom (#1559).
+
+### Fixed
+
+- A function names the step to take when its controller is not connected yet, and says when the
+  heat pump sets the tank temperature from the weather (#1561).
+- Save, Refresh, Undo and Stop always say what happened, next to the button (#1559).
+- A failed save, a refresh or a lost connection no longer removes what you typed (#1559).
+- The page no longer jumps or folds sections shut after saving (#1559).
+
+## [2.43.3] - Unreleased
+
+### Fixed
+
+- Each control function says "No connection chosen yet" instead of "No adapter
+  selected", and "Chosen: Ask · Now: Advise" instead of "Requested / Effective" (#1559).
+- Internal codes such as `device_mismatch` appear only when "Show more info by
+  default" is on. The line above them already explains the next step (#1559).
+
+## [2.43.2] - Unreleased
+
+### Fixed
+
+- The estimates on the Plan tab show electricity first, with the heat next to it. They showed heat only, without saying so (#1555).
+- The times a hot-water program switches off are no longer listed as hot water (#1555).
+- The advice about an early reheat says "before" the draw instead of "after" (#1555).
+- A known current price without hourly prices has its own message instead of "no import price" (#1555).
+- Small negative energy no longer shows as "-0.0 kWh", and long entity names wrap on the Settings tab (#1555).
+
 ## [2.43.1] - Unreleased
 
 ### Fixed

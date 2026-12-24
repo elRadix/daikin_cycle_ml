@@ -126,8 +126,9 @@ async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str
             against=call.data.get("compare", "previous"), include_days=call.data.get("include_days", False),
             scheme=coord.degree_day_scheme, tz=report_zone(hass),
         )
+    await coord.async_refresh_reports_today()
     report = await rq.get_report(
-        _conn(coord),
+        _conn(coord), today=dt.datetime.now(report_zone(hass)).date().isoformat(),
         period_type=call.data.get("period_type", "month"),
         key=call.data.get("period"),
         mode=call.data.get("mode", pr.ALL),

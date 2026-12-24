@@ -50,10 +50,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus', 'stan_cyklu']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe', 'dane_techniczne_pompy_ciepla']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr', 'de'];
+            var LS = ['en', 'nl', 'fr', 'de', 'pl'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -106,8 +106,8 @@ cards:
           })();
           /* DCM-COMMON-END */
           return DCM.header("🔵",
-            {de: "Daikin Cycle ML", en: "Daikin Cycle ML", nl: "Daikin Cycle ML", fr: "Daikin Cycle ML"},
-            {de: "Aktueller Takt · COP · Qualität · Warnungen", en: "Live cycle · COP · quality · alerts", nl: "Live cyclus · COP · kwaliteit · alerts", fr: "Cycle en direct · COP · qualité · alertes"});
+            {pl: "Daikin Cycle ML", de: "Daikin Cycle ML", en: "Daikin Cycle ML", nl: "Daikin Cycle ML", fr: "Daikin Cycle ML"},
+            {pl: "Bieżący cykl · COP · jakość · alerty", de: "Aktueller Takt · COP · Qualität · Warnungen", en: "Live cycle · COP · quality · alerts", nl: "Live cyclus · COP · kwaliteit · alerts", fr: "Cycle en direct · COP · qualité · alertes"});
         ]]]
   - type: custom:button-card
     variables: *dcm
@@ -145,10 +145,10 @@ cards:
               return null;
             };
             var A = function (id) { return (id && S[id] && S[id].attributes) ? S[id].attributes : {}; };
-            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus']));
-            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe']));
+            var csA = A(find('cycle_state', ['cycle_state', 'cyclus_status', 'etat_du_cycle', 'taktstatus', 'stan_cyklu']));
+            var spA = A(find('hp_specs', ['hp_specs', 'wp_specs', 'caracteristiques_de_la_pac', 'technische_daten_der_warmepumpe', 'dane_techniczne_pompy_ciepla']));
             /* language: lang_override, then the HA language, then the integration language, then English */
-            var LS = ['en', 'nl', 'fr', 'de'];
+            var LS = ['en', 'nl', 'fr', 'de', 'pl'];
             var ov = String(V.lang_override || '').toLowerCase();
             var ha = String(H.language || '').toLowerCase().slice(0, 2);
             var cl = String(csA.configured_language || '').toLowerCase();
@@ -203,7 +203,7 @@ cards:
           return DCM.paint((function () {
           var _DEC = (function(){ try { var _lc = (typeof hass !== 'undefined' && hass && hass.locale) ? hass.locale : {}; var _nf = _lc.number_format; if (_nf === 'comma_decimal' || _nf === 'none') return '.'; if (_nf === 'decimal_comma' || _nf === 'space_comma') return ','; var _l = String(_lc.language || (typeof hass !== 'undefined' && hass && hass.language) || 'en'); return (1.5).toLocaleString(_l).indexOf(',') >= 0 ? ',' : '.'; } catch (e) { return '.'; } })(); /* #427: decimal separator from the HA number format */
           /* #347 entity resolver (EN id -> [translation_key, nl, fr]) */
-          var _dcmA = {"binary_sensor.daikin_cycle_ml_buh_active":["buh_active","daikin_cycle_ml_buh_actief","daikin_cycle_ml_appoint_en_marche","daikin_cycle_ml_heizstab_aktiv"],"binary_sensor.daikin_cycle_ml_compressor_running":["compressor_running","daikin_cycle_ml_compressor_actief","daikin_cycle_ml_compresseur_en_marche","daikin_cycle_ml_verdichter_lauft"],"binary_sensor.daikin_cycle_ml_cooling_active":["cooling_active","daikin_cycle_ml_koeling_actief","daikin_cycle_ml_rafraichissement_en_cours","daikin_cycle_ml_kuhlbetrieb_aktiv"],"binary_sensor.daikin_cycle_ml_defrost_active":["defrost_active","daikin_cycle_ml_defrost_actief","daikin_cycle_ml_degivrage_en_cours","daikin_cycle_ml_abtauung_aktiv"],"binary_sensor.daikin_cycle_ml_dhw_active":["dhw_active","daikin_cycle_ml_sww_actief","daikin_cycle_ml_eau_chaude_en_cours","daikin_cycle_ml_warmwasserbereitung_aktiv"],"binary_sensor.daikin_cycle_ml_dhw_pendulum":["dhw_pendulum","daikin_cycle_ml_sww_pendelen","daikin_cycle_ml_cycles_d_eau_chaude_trop_frequents","daikin_cycle_ml_haufige_warmwassertakte"],"binary_sensor.daikin_cycle_ml_heating_active":["heating_active","daikin_cycle_ml_verwarming_actief","daikin_cycle_ml_chauffage_en_cours","daikin_cycle_ml_heizbetrieb_aktiv"],"binary_sensor.daikin_cycle_ml_high_cycle_rate":["high_cycle_rate","daikin_cycle_ml_hoge_cyclusfrequentie","daikin_cycle_ml_frequence_de_cycles_elevee","daikin_cycle_ml_hohe_taktfrequenz"],"binary_sensor.daikin_cycle_ml_missing_attributes":["missing_attrs","daikin_cycle_ml_ontbrekende_attributen","daikin_cycle_ml_valeurs_manquantes","daikin_cycle_ml_fehlende_attribute"],"binary_sensor.daikin_cycle_ml_pendulum_daily":["pendulum_daily","daikin_cycle_ml_pendelen_per_dag","daikin_cycle_ml_cycles_trop_frequents_jour","daikin_cycle_ml_haufiges_takten_pro_tag"],"binary_sensor.daikin_cycle_ml_pendulum_hourly":["pendulum_hourly","daikin_cycle_ml_pendelen_per_uur","daikin_cycle_ml_cycles_trop_frequents_heure","daikin_cycle_ml_haufiges_takten_pro_stunde"],"binary_sensor.daikin_cycle_ml_setpoint_oscillating":["setpoint_oscillating","daikin_cycle_ml_setpoint_oscilleert","daikin_cycle_ml_consigne_instable","daikin_cycle_ml_sollwert_schwankt"],"binary_sensor.daikin_cycle_ml_short_off":["short_off","daikin_cycle_ml_korte_off_tijd","daikin_cycle_ml_arret_court","daikin_cycle_ml_kurze_stillstandszeit"],"binary_sensor.daikin_cycle_ml_short_run":["short_run","daikin_cycle_ml_korte_run","daikin_cycle_ml_marche_courte","daikin_cycle_ml_kurze_laufzeit"],"binary_sensor.daikin_cycle_ml_source_stale":["source_stale","daikin_cycle_ml_bron_verouderd","daikin_cycle_ml_source_muette","daikin_cycle_ml_quelldaten_veraltet"],"sensor.daikin_cycle_ml_cop_today":["cop_today","daikin_cycle_ml_cop_vandaag","daikin_cycle_ml_cop_chauffage_du_jour","daikin_cycle_ml_cop_heute"],"sensor.daikin_cycle_ml_current_cycle":["current_cycle","daikin_cycle_ml_huidige_cyclus","daikin_cycle_ml_cycle_en_cours","daikin_cycle_ml_aktueller_takt"],"sensor.daikin_cycle_ml_cycle_state":["cycle_state","daikin_cycle_ml_cyclus_status","daikin_cycle_ml_etat_du_cycle","daikin_cycle_ml_taktstatus"],"sensor.daikin_cycle_ml_cycles_today":["cycles_today","daikin_cycle_ml_cycli_vandaag","daikin_cycle_ml_cycles_aujourd_hui","daikin_cycle_ml_takte_heute"],"sensor.daikin_cycle_ml_heating_curve_advice":["heating_curve_advice","daikin_cycle_ml_stooklijn_advies","daikin_cycle_ml_conseil_de_loi_d_eau","daikin_cycle_ml_empfehlung_zur_heizkurve"],"sensor.daikin_cycle_ml_last_cycle":["last_cycle","daikin_cycle_ml_laatste_cyclus","daikin_cycle_ml_dernier_cycle","daikin_cycle_ml_letzter_takt"],"sensor.daikin_cycle_ml_learned_thresholds":["learned_thresholds","daikin_cycle_ml_geleerde_drempels","daikin_cycle_ml_seuils_appris","daikin_cycle_ml_erlernte_schwellenwerte"],"sensor.daikin_cycle_ml_quality_today":["quality_today","daikin_cycle_ml_kwaliteit_vandaag","daikin_cycle_ml_qualite_du_jour","daikin_cycle_ml_taktqualitat_heute"],"sensor.daikin_cycle_ml_source_health":["source_health","daikin_cycle_ml_bron_gezondheid","daikin_cycle_ml_fraicheur_de_la_source","daikin_cycle_ml_zustand_der_datenquelle"]};
+          var _dcmA = {"binary_sensor.daikin_cycle_ml_buh_active":["buh_active","daikin_cycle_ml_buh_actief","daikin_cycle_ml_appoint_en_marche","daikin_cycle_ml_heizstab_aktiv","daikin_cycle_ml_grzalka_pracuje"],"binary_sensor.daikin_cycle_ml_compressor_running":["compressor_running","daikin_cycle_ml_compressor_actief","daikin_cycle_ml_compresseur_en_marche","daikin_cycle_ml_verdichter_lauft","daikin_cycle_ml_sprezarka_pracuje"],"binary_sensor.daikin_cycle_ml_cooling_active":["cooling_active","daikin_cycle_ml_koeling_actief","daikin_cycle_ml_rafraichissement_en_cours","daikin_cycle_ml_kuhlbetrieb_aktiv","daikin_cycle_ml_aktywne_chlodzenie"],"binary_sensor.daikin_cycle_ml_defrost_active":["defrost_active","daikin_cycle_ml_defrost_actief","daikin_cycle_ml_degivrage_en_cours","daikin_cycle_ml_abtauung_aktiv","daikin_cycle_ml_trwa_odszranianie"],"binary_sensor.daikin_cycle_ml_dhw_active":["dhw_active","daikin_cycle_ml_sww_actief","daikin_cycle_ml_eau_chaude_en_cours","daikin_cycle_ml_warmwasserbereitung_aktiv","daikin_cycle_ml_podgrzewanie_cwu"],"binary_sensor.daikin_cycle_ml_dhw_pendulum":["dhw_pendulum","daikin_cycle_ml_sww_pendelen","daikin_cycle_ml_cycles_d_eau_chaude_trop_frequents","daikin_cycle_ml_haufige_warmwassertakte","daikin_cycle_ml_taktowanie_podczas_podgrzewania_cwu"],"binary_sensor.daikin_cycle_ml_heating_active":["heating_active","daikin_cycle_ml_verwarming_actief","daikin_cycle_ml_chauffage_en_cours","daikin_cycle_ml_heizbetrieb_aktiv","daikin_cycle_ml_aktywne_ogrzewanie"],"binary_sensor.daikin_cycle_ml_high_cycle_rate":["high_cycle_rate","daikin_cycle_ml_hoge_cyclusfrequentie","daikin_cycle_ml_frequence_de_cycles_elevee","daikin_cycle_ml_hohe_taktfrequenz","daikin_cycle_ml_duza_czestotliwosc_cykli"],"binary_sensor.daikin_cycle_ml_missing_attributes":["missing_attrs","daikin_cycle_ml_ontbrekende_attributen","daikin_cycle_ml_valeurs_manquantes","daikin_cycle_ml_fehlende_attribute","daikin_cycle_ml_brakujace_atrybuty"],"binary_sensor.daikin_cycle_ml_pendulum_daily":["pendulum_daily","daikin_cycle_ml_pendelen_per_dag","daikin_cycle_ml_cycles_trop_frequents_jour","daikin_cycle_ml_haufiges_takten_pro_tag","daikin_cycle_ml_taktowanie_w_ciagu_dnia"],"binary_sensor.daikin_cycle_ml_pendulum_hourly":["pendulum_hourly","daikin_cycle_ml_pendelen_per_uur","daikin_cycle_ml_cycles_trop_frequents_heure","daikin_cycle_ml_haufiges_takten_pro_stunde","daikin_cycle_ml_taktowanie_w_ostatniej_godzinie"],"binary_sensor.daikin_cycle_ml_setpoint_oscillating":["setpoint_oscillating","daikin_cycle_ml_setpoint_oscilleert","daikin_cycle_ml_consigne_instable","daikin_cycle_ml_sollwert_schwankt","daikin_cycle_ml_wahania_wartosci_zadanej"],"binary_sensor.daikin_cycle_ml_short_off":["short_off","daikin_cycle_ml_korte_off_tijd","daikin_cycle_ml_arret_court","daikin_cycle_ml_kurze_stillstandszeit","daikin_cycle_ml_krotki_postoj"],"binary_sensor.daikin_cycle_ml_short_run":["short_run","daikin_cycle_ml_korte_run","daikin_cycle_ml_marche_courte","daikin_cycle_ml_kurze_laufzeit","daikin_cycle_ml_krotki_cykl"],"binary_sensor.daikin_cycle_ml_source_stale":["source_stale","daikin_cycle_ml_bron_verouderd","daikin_cycle_ml_source_muette","daikin_cycle_ml_quelldaten_veraltet","daikin_cycle_ml_dane_zrodlowe_sa_nieaktualne"],"sensor.daikin_cycle_ml_cop_today":["cop_today","daikin_cycle_ml_cop_vandaag","daikin_cycle_ml_cop_chauffage_du_jour","daikin_cycle_ml_cop_heute","daikin_cycle_ml_cop_dzisiaj"],"sensor.daikin_cycle_ml_current_cycle":["current_cycle","daikin_cycle_ml_huidige_cyclus","daikin_cycle_ml_cycle_en_cours","daikin_cycle_ml_aktueller_takt","daikin_cycle_ml_biezacy_cykl"],"sensor.daikin_cycle_ml_cycle_state":["cycle_state","daikin_cycle_ml_cyclus_status","daikin_cycle_ml_etat_du_cycle","daikin_cycle_ml_taktstatus","daikin_cycle_ml_stan_cyklu"],"sensor.daikin_cycle_ml_cycles_today":["cycles_today","daikin_cycle_ml_cycli_vandaag","daikin_cycle_ml_cycles_aujourd_hui","daikin_cycle_ml_takte_heute","daikin_cycle_ml_dzisiejsze_cykle"],"sensor.daikin_cycle_ml_heating_curve_advice":["heating_curve_advice","daikin_cycle_ml_stooklijn_advies","daikin_cycle_ml_conseil_de_loi_d_eau","daikin_cycle_ml_empfehlung_zur_heizkurve","daikin_cycle_ml_zalecenie_dla_krzywej_grzewczej"],"sensor.daikin_cycle_ml_last_cycle":["last_cycle","daikin_cycle_ml_laatste_cyclus","daikin_cycle_ml_dernier_cycle","daikin_cycle_ml_letzter_takt","daikin_cycle_ml_ostatni_cykl"],"sensor.daikin_cycle_ml_learned_thresholds":["learned_thresholds","daikin_cycle_ml_geleerde_drempels","daikin_cycle_ml_seuils_appris","daikin_cycle_ml_erlernte_schwellenwerte","daikin_cycle_ml_wyuczone_progi"],"sensor.daikin_cycle_ml_quality_today":["quality_today","daikin_cycle_ml_kwaliteit_vandaag","daikin_cycle_ml_qualite_du_jour","daikin_cycle_ml_taktqualitat_heute","daikin_cycle_ml_dzisiejsza_jakosc_cykli"],"sensor.daikin_cycle_ml_source_health":["source_health","daikin_cycle_ml_bron_gezondheid","daikin_cycle_ml_fraicheur_de_la_source","daikin_cycle_ml_zustand_der_datenquelle","daikin_cycle_ml_stan_zrodla_danych"]};
           var _dcmC = {};
           var _dcmR = function(id){ if (_dcmC[id]) return _dcmC[id]; var r = id, a = _dcmA[id], st = (typeof states !== 'undefined' && states) ? states : {}; if (!st[id] && a) { var dom = id.split('.')[0], i, k, ents = (typeof hass !== 'undefined' && hass && hass.entities) ? hass.entities : null; if (ents) { for (k in ents) { var e = ents[k]; if (e && e.platform === 'daikin_cycle_ml' && e.translation_key === a[0] && k.indexOf(dom + '.') === 0 && st[k]) { r = k; break; } } } if (r === id) { for (i = 1; i < a.length; i++) { if (st[dom + '.' + a[i]]) { r = dom + '.' + a[i]; break; } } } } _dcmC[id] = r; return r; };
           /* ============ helpers ============ */
@@ -247,6 +247,28 @@ cards:
               cstate:{ idle:'stil', running:'draait' },
               modes:{ heating:'verwarmen', dhw:'SWW', cooling:'koelen', unknown:'onbekend' },
               advice:{ keep:'Behouden', lower_lwt:'Verlaag LWT', raise_lwt:'Verhoog LWT', no_data:'Geen data', unknown:'Onbekend' }
+            },
+            pl: {
+              sub:"Bieżący cykl · COP · jakość · alerty",
+              phase:"Faza pracy", cop:"COP", runs:"Cykle", q:"Jakość", src:"Źródło",
+              today:"📅 Dzisiaj", last:"⏮️ Ostatni cykl",
+              dur:"Czas trwania", avgDur:"Śr. czas trwania", avgOff:"Śr. postój", longest:"Najdłuższy",
+              ratio:"Udział dobrych cykli", sr:"Krótkie cykle", mode:"Tryb", outdoor:"Na zewnątrz",
+              dt:"ΔT", rps:"obr./s", kw:"Moc", defrost:"Odszranianie", buh:"Grzałka",
+              stooklijn:"📈 Zalecenie dla krzywej grzewczej", state:"Stan", bucket:"Przedział",
+              savings:"Oszczędności", comfort:"Komfort", reliability:"Wiarygodność",
+              explain:"Wyższy COP oznacza większą sprawność · Q = jakość (0–100) · alerty są u góry",
+              noAlert:"Brak aktywnych alertów",
+              alertOne:"aktywne", alertMore:"więcej",
+              hydKring:"♻️ Obieg wody", hpEmitter:"POMPA CIEPŁA → ODBIORNIKI",
+              heatPump:"POMPA CIEPŁA", emitter:"ODBIORNIKI CIEPŁA",
+              supplyLabel:"🔥 ZASILANIE →", returnLabel:"← 💧 POWRÓT",
+              lvlCrit:"WYMAGANE DZIAŁANIE", lvlWarn:"UWAGA", lvlInfo:"INFO",
+              phases:{ idle:"POSTÓJ", defrost:"ODSZRANIANIE", buh:"GRZAŁKA", dhw:"CWU",
+                       heating:"OGRZEWANIE", cooling:"CHŁODZENIE", running:"SPRĘŻARKA" },
+              cstate:{ idle:"postój", running:"pracuje" },
+              modes:{ heating:"ogrzewanie", dhw:"CWU", cooling:"chłodzenie", unknown:"nieznany" },
+              advice:{ keep:"Zachowaj", lower_lwt:"Obniż temperaturę zasilania", raise_lwt:"Podnieś temperaturę zasilania", no_data:"Brak danych", unknown:"Nieznany" }
             },
             de: {
               sub:"Aktueller Takt · COP · Qualität · Warnungen",
@@ -403,11 +425,11 @@ cards:
             setpoint:'Setpoint oscillatie', copLow:'COP laag', defrost:'Vorige: defrost',
             buhLast:'Vorige: BUH', update:'Update beschikbaar', isStale:'is_stale flag'
           } : {
-            missing:(LANG==='de'?"Fehlende Attribute":FR('Missing attributes')), stale:(LANG==='de'?"Quelldaten veraltet":FR('Source stale')), buh:(LANG==='de'?"Heizstab aktiv":FR('BUH active')),
-            shortOff:(LANG==='de'?"Kurze Stillstandszeit":FR('Short off-time')), pendH:(LANG==='de'?"Takte/Stunde":FR('Pendulum/hour')), pendD:(LANG==='de'?"Takte/Tag":FR('Pendulum/day')),
-            shortRun:(LANG==='de'?"Kurze Laufzeit":FR('Short run')), dhwPend:(LANG==='de'?"Häufige Warmwassertakte":FR('DHW cycling')), highRate:(LANG==='de'?"Hohe Taktfrequenz":FR('High cycle rate')),
-            setpoint:(LANG==='de'?"Sollwertschwankungen":FR('Setpoint oscillation')), copLow:(LANG==='de'?"COP niedrig":FR('COP low')), defrost:(LANG==='de'?"Zuvor: Abtauung":FR('Previous: defrost')),
-            buhLast:(LANG==='de'?"Zuvor: Heizstab":FR('Previous: BUH')), update:(LANG==='de'?"Update verfügbar":FR('Update available')), isStale:(LANG==='de'?"Kennzeichen is_stale":FR('is_stale flag'))
+            missing:(LANG==='pl' ? "Brakujące atrybuty" : LANG==='de'?"Fehlende Attribute":FR('Missing attributes')), stale:(LANG==='pl' ? "Dane źródłowe są nieaktualne" : LANG==='de'?"Quelldaten veraltet":FR('Source stale')), buh:(LANG==='pl' ? "Grzałka pracuje" : LANG==='de'?"Heizstab aktiv":FR('BUH active')),
+            shortOff:(LANG==='pl' ? "Krótki postój" : LANG==='de'?"Kurze Stillstandszeit":FR('Short off-time')), pendH:(LANG==='pl' ? "Takty na godzinę" : LANG==='de'?"Takte/Stunde":FR('Pendulum/hour')), pendD:(LANG==='pl' ? "Takty na dobę" : LANG==='de'?"Takte/Tag":FR('Pendulum/day')),
+            shortRun:(LANG==='pl' ? "Krótki cykl" : LANG==='de'?"Kurze Laufzeit":FR('Short run')), dhwPend:(LANG==='pl' ? "Taktowanie CWU" : LANG==='de'?"Häufige Warmwassertakte":FR('DHW cycling')), highRate:(LANG==='pl' ? "Duża częstotliwość cykli" : LANG==='de'?"Hohe Taktfrequenz":FR('High cycle rate')),
+            setpoint:(LANG==='pl' ? "Wahania wartości zadanej" : LANG==='de'?"Sollwertschwankungen":FR('Setpoint oscillation')), copLow:(LANG==='pl' ? "Niski COP" : LANG==='de'?"COP niedrig":FR('COP low')), defrost:(LANG==='pl' ? "Poprzednio: odszranianie" : LANG==='de'?"Zuvor: Abtauung":FR('Previous: defrost')),
+            buhLast:(LANG==='pl' ? "Poprzednio: grzałka" : LANG==='de'?"Zuvor: Heizstab":FR('Previous: BUH')), update:(LANG==='pl' ? "Aktualizacja dostępna" : LANG==='de'?"Update verfügbar":FR('Update available')), isStale:(LANG==='pl' ? "is_stale" : LANG==='de'?"Kennzeichen is_stale":FR('is_stale flag'))
           };
           function push(sev,icon,key){ if(A[key]) alerts.push({sev:sev,icon:icon,label:alertLabels[key]}); }
           push('crit','❓','missing'); push('crit','📡','stale'); push('crit','⚡','buh');

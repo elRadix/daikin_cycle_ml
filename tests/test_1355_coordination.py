@@ -4,7 +4,7 @@ import time
 from types import SimpleNamespace as NS
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.daikin_cycle_ml.native_autonomy import Autonomous
@@ -13,7 +13,7 @@ from custom_components.daikin_cycle_ml.native_coordination import (
 )
 from custom_components.daikin_cycle_ml.native_journal import digest
 from custom_components.daikin_cycle_ml.native_profiles import CURVE, HOT, MILD, PRICE, ROOM, SUN, TRIM
-from custom_components.daikin_cycle_ml.native_standalone import observe
+from custom_components.daikin_cycle_ml.native_observation import observe, source
 from tests.test_1086_device_reports import wire
 from tests.test_1086_live_provider import V2, blueprint, call, pilot, real_reload  # noqa: F401
 from tests.test_1086_profiles import edit
@@ -52,7 +52,7 @@ def test_semantic_aliases():
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 async def test_serial_esp_heat_and_water(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, sensor, publish, writes, _ = await pilot(
         hass, tmp_path, monkeypatch, freezer, V2, "act", standalone=True)
     coordinator = entry.runtime_data
@@ -68,11 +68,11 @@ async def test_serial_esp_heat_and_water(hass, tmp_path, monkeypatch, freezer, h
         runtime.schedule()
         await hass.async_block_till_done(wait_background_tasks=True)
 
-    async def history(binding, *keys):
+    async def history(*keys):
         for n in range(31):
             ts = now - 15*86400 + n*43200
             for stamp in (ts-1801, ts):
-                await hass.async_add_executor_job(observe, runtime.journal, binding, stamp, stamp, 1, .4, True, *keys)
+                await hass.async_add_executor_job(observe, runtime.journal, source(runtime, cycle), stamp, stamp, 1, .4, True, *keys)
 
     try:
         data = dict(entry.data)
@@ -119,7 +119,7 @@ async def test_serial_esp_heat_and_water(hass, tmp_path, monkeypatch, freezer, h
 
         await sample(1, 51, False)
         await sample(2, 51, False)
-        await history(water.scope["binding"], "native.observation."+HOT)
+        await history("native.observation."+HOT)
         await scan()
         view = await command("read_profiles")
         hot = view["profiles"][HOT]
@@ -130,7 +130,7 @@ async def test_serial_esp_heat_and_water(hass, tmp_path, monkeypatch, freezer, h
         await command("save_profile", **dict(trim, mode="act"))
         await scan()
         assert runtime.water_binding and runtime.anchor and not writes, runtime.status
-        await history(digest(runtime.anchor))
+        await history()
         await scan()
         heat = await wire(hass, tmp_path, NS(), TRIM, entry.entry_id)
         heat.pin.update(ram_only=True)

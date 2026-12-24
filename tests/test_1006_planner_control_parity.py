@@ -185,9 +185,9 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
         assert screen["tabs"] == ["Vandaag", "Plan", "Warm water", "Besparing", "Logboek", "Regeling", "Instellingen"]
         assert "Alle updates bekijken (2)" in screen["updates"]
         assert screen["mode"] == "off" and screen["legacyClosed"] and screen["nativeButtons"] == 0
-        assert screen["guide"].endswith("c0f08043ef213c52ceab6e836da8c5d26b1c2d28/docs/roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control")
+        assert "guide" not in screen      # the setup guide is in the Settings tab (#1578)
 
-        assert screen["chips"][:4] == ["Advies", "Uitvoeren", "Uit", "Voorbeeld"]
+        assert screen["chips"][:4] == ["Advies", "Automatisch", "Uit", "Voorbeeld"]
         assert screen["icons"] >= 4
         assert [row["rendered"] for row in screen["screens"]] == screen["tabs"]
         assert all(row["fits"] and row["mode"] == "off" and row["header"] == screen["heading"]
@@ -255,7 +255,7 @@ process.stdout.write(JSON.stringify(results));
     process = subprocess.run(["node", "-e", script], input=json.dumps(data), timeout=15,
                              text=True, capture_output=True, check=False)
     assert process.returncode == 0, process.stderr
-    assert json.loads(process.stdout) == {"en": "Off", "nl": "Uit", "fr": "Désactivé", "it": "Disattivato", "de": "Aus"}
+    assert json.loads(process.stdout) == {"en": "Off", "nl": "Uit", "fr": "Désactivé", "it": "Disattivato", "de": "Aus", "pl": "Wyłączone"}
 
 
 @pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
@@ -273,7 +273,7 @@ const {chromium} = require("playwright"), fs = require("fs"), assert = require("
 const D = JSON.parse(fs.readFileSync(0, "utf8"));
 (async () => {
   const b = await chromium.launch();
-  for (const language of ["en", "nl", "fr", "it", "de"]) {
+  for (const language of ["en", "nl", "fr", "it", "de", "pl"]) {
     const p = await b.newPage({viewport:{width:360,height:900}});
     await p.setContent('<body style="font:15px Arial"><daikin-planner-card></daikin-planner-card></body>');
     for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});

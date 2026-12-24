@@ -35,17 +35,21 @@ from .const import (
     DEFAULT_GOOD_DT_K,
     DEFAULT_GOOD_OFF_MIN,
     DEFAULT_GOOD_RUN_MIN,
+    DEFAULT_NOTIFICATION_LANGUAGE,
     DEFAULT_PENDULUM_CPD,
+    DEFAULT_QUIET_HOURS_ENABLED,
     DEFAULT_SHORT_OFF_MIN,
     DEFAULT_SHORT_RUN_MIN,
     DEFAULT_TARGET_CYCLES_PER_DAY,
     DOMAIN,
+    NOTIFICATION_LANGUAGES,
     VERSION,
 )
 from .dhw_usage import litres_of
 from .engine import dhw_tank as _dhw_tank
 from .engine import heat_loss as _heat_loss
 from .engine.period_reports import DD_SCHEMES
+from .native_notification_setup import MODES as NOTIFY_MODES, Settings as NotifySettings
 
 # field -> kind, Configure's range or choices, default, where Configure keeps
 # its label (options.step.<path>.data.<field>)
@@ -86,6 +90,14 @@ FIELDS: dict[str, dict[str, Any]] = {
     "capacity_limit_kw": {"num": (1, 25, 0.1), "unit": "kW", "default": None, "t": "energy"},   # #643
     "plan_preheat_k": {"num": (0, 3, 0.5), "unit": "K", "default": 1.0, "t": "energy"},   # #672
     "plan_coast_k": {"num": (0, 2, 0.5), "unit": "K", "default": 0.5, "t": "energy"},     # #672
+    # #1584: messages about what the DCM functions do
+    "native_notifications_enabled": {"bool": True, "opts": ["off", "on"], "default": False, "t": "notifications_native"},
+    "native_notify_target": {"entity": "notify", "default": None, "t": "notifications_native"},
+    "native_notify_modes": {"many": list(NOTIFY_MODES), "default": list(NOTIFY_MODES), "t": "notifications_native"},
+    "notification_language": {"opts": list(NOTIFICATION_LANGUAGES), "default": DEFAULT_NOTIFICATION_LANGUAGE,
+                              "t": "notifications_content"},
+    "quiet_hours_enabled": {"bool": True, "opts": ["off", "on"], "default": DEFAULT_QUIET_HOURS_ENABLED,
+                            "t": "notifications_quiet_hours"},
 }
 
 # card -> its settings, the inputs it needs and the rules it shows
@@ -117,12 +129,14 @@ CARDS: dict[str, dict[str, list[str]]] = {
         "fields": ["energy_import_price", "energy_export_price", "energy_tank", "price_factor", "price_adder", "solar_share",
                    "battery_target_soc",
                    "battery_target_hour", "capacity_limit_kw", "plan_preheat_k", "plan_coast_k", "weather_entity",
-                   "indoor_temp_sensor", "outdoor_sensor_entity"],
+                   "indoor_temp_sensor", "outdoor_sensor_entity", "native_notifications_enabled", "native_notify_target",
+                   "native_notify_modes", "notification_language", "quiet_hours_enabled"],
         "checks": ["source", "import_price", "export_price", "solar", "tank", "outdoor", "room", "weather",
                    "heat_loss_days"],
     },
 }
-_ENTITY_RE = {"sensor": re.compile(r"^sensor\.[a-z0-9_]+\Z"), "weather": re.compile(r"^weather\.[a-z0-9_]+\Z")}
+_ENTITY_RE = {"sensor": re.compile(r"^sensor\.[a-z0-9_]+\Z"), "weather": re.compile(r"^weather\.[a-z0-9_]+\Z"),
+              "notify": re.compile(r"^notify\.[a-z0-9_]+\Z")}
 
 
 def _num(v: Any) -> float | None:
@@ -145,6 +159,8 @@ def _state_ok(hass: HomeAssistant, entity_id: Any) -> bool | None:
 def field_value(coord: Any, key: str) -> Any:
     """The value in use: the entry's option, else the model default, else ours."""
     explicit = dict(getattr(coord.entry, "options", None) or {})
+    if key == "native_notify_target":
+        return NotifySettings.read(explicit).notify or None       # also the one it takes over from the alerts
     if key in explicit:
         return explicit[key]
     effective = getattr(coord, "options", None) or {}
@@ -299,7 +315,12 @@ async def get_setup(hass: HomeAssistant, coord: Any, card: str, language: str) -
         f = FIELDS[k]
         item: dict[str, Any] = {"key": k, "value": field_value(coord, k), "default": f["default"],
                                 "set": k in (getattr(coord.entry, "options", None) or {}), **names[k]}
-        if "num" in f:
+        if "bool" in f:
+            item.update(kind="switch", options=list(f["opts"]), value="on" if item["value"] else "off",
+                        default="on" if f["default"] else "off")
+        elif "many" in f:
+            item.update(kind="many", options=list(f["many"]), value=",".join(item["value"]), default=",".join(f["default"]))
+        elif "num" in f:
             item.update(kind="number", min=f["num"][0], max=f["num"][1], step=f["num"][2], unit=f["unit"])
         elif "opts" in f:
             item.update(kind="select", options=list(f["opts"]))
@@ -340,6 +361,12 @@ def clean(hass: HomeAssistant, card: str, changes: dict[str, Any]) -> dict[str, 
                 raise ServiceValidationError(translation_domain=DOMAIN, translation_key="setting_invalid",
                                              translation_placeholders={"key": k, "value": str(raw)})
             val = int(x) if float(step).is_integer() and float(x).is_integer() else x
+        elif "many" in f:
+            asked = str(raw).split(",")
+            if not set(asked) <= {*f["many"], "none"}:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="setting_invalid",
+                                             translation_placeholders={"key": k, "value": str(raw)})
+            val = [choice for choice in f["many"] if choice in asked]
         elif "opts" in f:
             val = str(raw)
             if val not in f["opts"]:
@@ -347,10 +374,12 @@ def clean(hass: HomeAssistant, card: str, changes: dict[str, Any]) -> dict[str, 
                                              translation_placeholders={"key": k, "value": val})
         else:
             val = str(raw).strip()
-            if not _ENTITY_RE[f["entity"]].match(val) or hass.states.get(val) is None:
+            known = hass.states.get(val) is not None or (
+                f["entity"] == "notify" and hass.services.has_service("notify", val.removeprefix("notify.")))
+            if not _ENTITY_RE[f["entity"]].match(val) or not known:
                 raise ServiceValidationError(translation_domain=DOMAIN, translation_key="setting_invalid",
                                              translation_placeholders={"key": k, "value": val})
-        out[k] = val
+        out[k] = val == "on" if "bool" in f else val
     return out
 
 

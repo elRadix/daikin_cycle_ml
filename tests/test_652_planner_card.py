@@ -40,9 +40,9 @@ ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js", "dcm-planner-water.js", "dcm-planner-styles.js",
          "dcm-planner-today.js", "dcm-planner-views.js", "dcm-planner-settings.js", "dcm-planner-control.js",
-         "dcm-planner-tour.js", "dcm-planner-plan.js", "daikin-planner-card.js"]
+         "dcm-planner-tour.js", "dcm-planner-plan.js", "dcm-planner-besttime.js", "dcm-planner-advice.js", "dcm-planner-target.js", "dcm-planner-week.js", "dcm-planner-asks.js", "daikin-planner-card.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-planner-shots"
-LANGS = ("en", "nl", "fr", "it", "de")
+LANGS = ("en", "nl", "fr", "it", "de", "pl")
 TABS = ["today", "plan", "water", "savings", "advice", "control"]   # #672: "actions" is now "plan" (legacy YAML still maps)
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
@@ -244,9 +244,9 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     assert "Standing loss 0.16 K/h 0.82 kWh/day" in w
     # Keep model demand for diagnosis without presenting an unreachable target.
     assert base["states"][hid]["attributes"]["setpoint_advice"]["needed_c"] == 55
-    assert "above learned maximum" in w and "Needed 55 °C" not in w
+    assert "more than one full tank" in w and "Needed 55 °C" not in w
     assert "needs 55 °C in the tank" not in w
-    assert "The learned heat-pump maximum is 52 °C." in w and "Raise your setpoint" not in w
+    assert "On some days you use more hot water than one full tank of 52 °C holds." in w and "Raise your setpoint" not in w
     assert "Boost 13:00 instead of 03:00" in w and "9 °C outside, COP 3.1" in w and "saves 0.5 kWh" in w
     assert "Next reheat 03:00 · to 43 °C" in w
     assert "Tank today" in w and "Draws today" in w and "Weekly pattern" in w and "Darker = more often" in w

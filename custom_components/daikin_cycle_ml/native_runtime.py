@@ -23,24 +23,32 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background
+from . import native_action_log, native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_schedule, native_witness
 from .native_live import Live, Qualification
 from .native_notification_center import NotificationCenter
 from .native_coordination import water_pair, water_turn, water_priority
 from .native_field import Report
 from .native_managed import ConfigurationOwner
-from .native_fleet import Port, obligations, sweep
+from .native_fleet import Port, obligations, sweep, PREFIX
 from .native_journal import Journal, Record, encode
 from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
 from .native_provider import Blocked, Provider
 from .native_autonomy import Autonomous, drive
+from .native_routes import room_learned, room_setpoint
 from .native_migration import Editor, Transfer
 from .native_trim_discovery import InstalledTrim
 from .storage.migration import _per_entry_db_path
 
 
 _LOGGER = logging.getLogger(__name__)
+LOCK_RETRY_S = 2.0
+
+
+def locked(error: BaseException) -> bool:
+    """Another connection is writing the DCM database. That passes in moments."""
+    return isinstance(error, sqlite3.OperationalError) and (getattr(error, "sqlite_errorcode", 0) or 0) & 0xFF in (
+        sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
 def _feedback(sample: Any, binding: str) -> dict[str, int]:
@@ -118,6 +126,7 @@ class NativeRuntime:
         # No HA setting, blueprint input or dashboard request can populate this map.
         self.function_reviews: dict[str, dict[str, Any]] = {}
         self.guard_pause = False
+        self.supervised = dict.fromkeys(native_self_check.FUNCTIONS, time.time())
         self.reserved = False
         self.water_binding = self.water_sensor = self.water_target = ""
         self.water_first = False
@@ -125,6 +134,7 @@ class NativeRuntime:
         self.clear_since: float | None = None
         self.anchor = ""
         self.native_gate: dict[str, Any] = {}
+        self.trim_backend = ""
         self.live = Live()
         self.function_ports: dict[str, Port] = {}
         self.generation = uuid4().hex
@@ -236,13 +246,16 @@ class NativeRuntime:
                 self.task = self.entry.async_create_background_task(self.hass, self.refresh(), "Native control review")
 
     async def refresh(self) -> None:
+        retry = True
         async with self.lock:
             while self.dirty and self.current():
                 self.dirty = False
-                error_name = None
+                error_name, busy = None, False
                 try:
+                    await self.notifications.load()         # a pause must hold in the first scan after a restart
                     status = await self.scan()
                 except Exception as error:
+                    busy = locked(error)
                     # DB loss, cancellation of a device call or ambiguous ownership
                     # must never enable a second writer or leak private configuration.
                     error_name = type(error).__name__
@@ -254,7 +267,19 @@ class NativeRuntime:
                 # A completed scan from that old generation owns no publication.
                 if not self.current():
                     return
-                if "functions" not in status or status.get("settings_status") == "recovery":
+                if busy and retry:
+                    # Another part of DCM was writing. Every command is stored before it is sent,
+                    # so one new scan after a moment is as safe as the next scheduled one.
+                    retry, self.dirty = False, True
+                    self.live.finish({})
+                    self.function_reviews.clear()
+                    await asyncio.sleep(LOCK_RETRY_S)
+                    continue
+                lost = "functions" not in status
+                for name in (*native_self_check.FUNCTIONS, profiles.HOT):
+                    if await native_self_check.rescue(self, "lost" if lost else str(status["functions"].get(name)), name):
+                        self.dirty = True
+                if lost or status.get("settings_status") == "recovery":
                     # An interrupted scan cannot carry approval into another pass.
                     # Preserve declines and durable obligations for reconciliation.
                     self.live.finish({})
@@ -269,9 +294,9 @@ class NativeRuntime:
                     _LOGGER.warning("Native control paused for recovery (%s)", error_name)
                 self.status = status
                 self.ownership = native_notice.report(self.hass, self.entry.entry_id, self.ownership, status)
-                if self.notifications.settings.enabled:
-                    day = getattr(self.tracker.coordinator, "day_plan", None) or {}
-                    await self.notifications.refresh(status, day)
+                # The logbook keeps every action. The settings only decide what is delivered.
+                day = getattr(self.tracker.coordinator, "day_plan", None) or {}
+                await self.notifications.refresh(status, day)
 
     async def inventory(self, cycle: Any) -> tuple[tuple[FeatureCopy, ...], dict[str, Any]]:
         from .control import discover_instances
@@ -344,8 +369,7 @@ class NativeRuntime:
         from .native_p1p2_receipts import synchronize
 
         await synchronize(self)
-        settings = self.notifications.settings
-        self.live.configure_notification_ask(settings.enabled and "ask" in settings.modes)
+        self.live.configure_notification_ask(True)   # the logbook has every request; the settings decide what is delivered
         if self.live.field.pins:
             from .native_device import refresh
             await refresh(self)
@@ -362,6 +386,8 @@ class NativeRuntime:
         status["commissioning"] = {"state": "blocked", "reason": "unverified_source"}
         if cycle is None:
             return status
+        await native_schedule.prepare(self)
+        await native_autoconnect.connect(self)
         items, instances = await self.inventory(cycle)
         status["features"] = sorted(i.feature for i in items)
         status["unverified"] = len(instances) - len(items)
@@ -456,6 +482,7 @@ class NativeRuntime:
                     status["commissioning"] = native_background.blocked_check(error)
             manual = self.function_ports.copy()
             ports = manual.copy()
+            self.live.follow.waiting = await self.hass.async_add_executor_job(native_witness.load, self.journal, PREFIX)
             errors = self.live.review(self, cycle, archive, rows, {i.instance for i in items}, ports)
             self.guard_pause = bool(archive.get(profiles.GUARD, {}).get("permit"))
             if row and row.native and not row.autonomy and not row.command and row.phase == "restored":
@@ -468,16 +495,25 @@ class NativeRuntime:
                                    lambda: self.current() and self.function_ports == manual and not self.inhibit
                                    and ((not self.transfer and not (row and row.autonomy)) or (paired and set(ports) <= {profiles.HOT})))
             outcomes.update(errors)
+            native_schedule.after(self, outcomes.get(profiles.HOT, ""))
             if any(rows[k]["stopping"] and value == "confirmed" for k, value in outcomes.items()):
                 self.dirty = True
             self.live.finish(outcomes)
             self.live.notify(self.hass, self.entry.entry_id, outcomes)
             status["cleanup_pending"] = self.live.cleanup.copy()
-            status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal)
+            changes: dict[str, Any] = {}
+            status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal, changes)
+            status["function_feedback"] = native_self_check.feedback(self.hass, self.live.routes, changes)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
             status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
             status["function_backends"] = profiles.display_backends(
                 rows, self.function_reviews, self.live.routes, self.anchor)
+            self.notifications.actions = native_action_log.actions(
+                changes, status["function_feedback"], status["function_backends"], cycle.attributes["automation"], self.tracker.coordinator)
+            self.notifications.auto = cycle.attributes["automation"]
+            if self.trim_backend and rows[FEATURE]["effective"] == "advise":     # the route Comfort Trim would use
+                status["function_backends"].setdefault(FEATURE, self.trim_backend)
+            status["unsuitable_functions"] = {k: v["unsuitable"] for k, v in rows.items() if v.get("unsuitable")}
             status["requested_modes"] = {k: v["mode"] for k, v in rows.items() if v["source"] == "native"}
             status["function_modes"] = {k: native_enrollment.mode(row_info, outcomes.get(k))
                                         for k, row_info in rows.items() if k != FEATURE and
@@ -487,6 +523,8 @@ class NativeRuntime:
                 k: {field: review[field] for field in ("advise_days", "need_days", "progress")}
                 for k, review in self.function_reviews.items() if "progress" in review
             }
+            status["paused_functions"] = {k: until for k, until in self.notifications.pauses.active(time.time()).items()
+                                          if k in outcomes}
             status["stopping_functions"] = [k for k, value in rows.items() if value.get("stopping")]
             deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
             imported = sum(v["source"] == "imported" for v in rows.values())
@@ -503,8 +541,13 @@ class NativeRuntime:
                         cycle.attributes["automation"].get("room_c"), result.get("forecast"),
                         result["decisions"][profiles.PRICE] in ("review_price_window", "no_opportunity")
                         and result["priority"] in ("keep_native", profiles.PRICE))
-        except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error):
+            await native_observation.record(self, cycle, rows, status)
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error) as error:
+            if locked(error):
+                raise                           # refresh() tries once more
             state = "recovery"
+            if state != self.migration:
+                _LOGGER.warning("Native settings paused for recovery (%s)", type(error).__name__)
         profiles.notice(self.hass, self.entry.entry_id, self.migration, state)
         self.migration = status["settings_status"] = state
         return status
@@ -522,7 +565,7 @@ class NativeRuntime:
                       int(day.get("now") or cycle.last_updated.timestamp()), snap.last_sample_ts,
                       auto.get("room_c"), auto.get("outdoor_c"), auto.get("running"), auto.get("run_min"),
                       auto.get("defrost"), auto.get("curve_learning"), manual,
-                      auto.get("safe_to_adjust") is True and not self.tracker.state.get("held"))
+                      auto.get("safe_to_adjust") is True and not self.tracker.state.get("held"), room_setpoint(auto), room_learned(coordinator))
         blocked = frozenset(self.tracker.blocked())
         reason = _joint_heat_reason(coordinator, now)
         forecast = None
@@ -539,8 +582,10 @@ class NativeRuntime:
             hybrid = getattr(coordinator, "hybrid_cost_now", None) or {}
             curve = profiles.curve_values(self.hass, cycle, cycles, now)
             result["coordination"] = native_decisions.review(
-                frame, now, items, blocked, result, auto, day, water, hybrid, curve, reason)
+                frame, now, items, blocked, result, auto, day, water, hybrid, curve, reason,
+                bool(self.tracker.state.get("held")))
             coordinated = result["coordination"]
+            coordinated["room_stop"] = native_decisions.room_stop(frame, items, auto)
             if profiles.ROOM in coordinated["decisions"] and not blocked:
                 demand = native_decisions.idle_room(frame, now, items, auto, snap, bool(self.tracker.state.get("held")))
                 if demand is not None:

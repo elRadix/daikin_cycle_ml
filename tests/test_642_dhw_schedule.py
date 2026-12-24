@@ -180,13 +180,14 @@ async def test_judge_from_runs_with_a_forecast(hass: HomeAssistant, monkeypatch:
     # dhw_cycles always returns end_ts; the interval now works the advice out too (#1526)
     runs = [{**r, "start_ts": ts, "end_ts": ts + 3600} for r, ts in zip(_runs(), starts, strict=True)]
 
-    async def cycles(conn: Any, since: float) -> list[dict[str, Any]]:
+    async def cycles(conn: Any, since: float, **_: Any) -> list[dict[str, Any]]:
         return runs
 
     monkeypatch.setattr(du.ds, "dhw_cycles", cycles)
     c._weather = {"rows": [{"ts": now + h * 3600, "t": 8.0} for h in range(-24, 72)]}
     res = await usage.async_judge_schedule(now)
     assert res["source"] == "runs" and res["cop_model"] is not None
+    assert res["heat_kwh"] > 0                                          # measured; a schedule has times only
     assert res["reason"] in (None, "no_forecast")
     c._weather = None
     res = await usage.async_judge_schedule(now)

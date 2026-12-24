@@ -125,6 +125,7 @@ from .const import (
     LANG_FR,
     LANG_IT,
     LANG_DE,
+    LANG_PL,
     LANG_NL,
     MODEL_BASISPROFIEL,
     MODEL_CUSTOM,
@@ -285,7 +286,7 @@ def _num(
 
 
 def _build_language_selector() -> selector.SelectSelector:
-    """Dropdown: Home Assistant language (default), English, Dutch, French, Italian, German."""
+    """Dropdown: Home Assistant language (default), English, Dutch, French, Italian, German, Polish."""
     return selector.SelectSelector(
         selector.SelectSelectorConfig(
             options=[
@@ -295,6 +296,7 @@ def _build_language_selector() -> selector.SelectSelector:
                 selector.SelectOptionDict(value=LANG_FR, label="Français"),
                 selector.SelectOptionDict(value=LANG_IT, label="Italiano"),
                 selector.SelectOptionDict(value=LANG_DE, label="Deutsch"),
+                selector.SelectOptionDict(value=LANG_PL, label="Polski"),
             ],
             mode=selector.SelectSelectorMode.DROPDOWN,
         )
@@ -1489,7 +1491,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         saved = await nc.connections(self.hass, self.config_entry)
         return self.async_show_menu(
             step_id="controllers",
-            menu_options=["controllers_heating", "controllers_water", "native_pairing",
+            menu_options=["controllers_heating", "controllers_room", "controllers_water", "native_pairing",
                           *(["controllers_remove"] if saved else [])],
             description_placeholders={key: lines[key] for key in (*nc.FUNCTIONS, "note")},
         )
@@ -1519,6 +1521,9 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
 
     async def async_step_controllers_heating(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._choose_controllers("heating", user_input)
+
+    async def async_step_controllers_room(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._choose_controllers("room", user_input)
 
     async def async_step_controllers_water(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._choose_controllers("water", user_input)

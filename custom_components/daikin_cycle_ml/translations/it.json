@@ -22,13 +22,16 @@
     "route_budget": "Verifica il limite di scrittura e la riserva per il ripristino.",
     "route_mismatch": "Impostazione e misura diverse. Verifica il dispositivo sul posto.",
     "route_unsupported": "Operazione non supportata. Scegli un’altra funzione.",
+    "route_weather": "La pompa di calore regola il serbatoio in base alla temperatura esterna e ignora un valore fisso. Usa il boost dell’acqua calda.",
     "route_unverified": "Collegamento non verificato. Controlla adattatore e dispositivo.",
     "route_review": "Pronto per il collegamento. Non avvia il controllo.",
     "route_changed": "Collegamento cambiato. Verificalo di nuovo.",
     "route_waiting": "In attesa di misure verificate.",
     "route_bridge": "Misura {age} s · Quota {budget} s · Limite {limit} s. {status} Verifica separatamente il gateway indipendente.",
-    "route_onecta_heating_offset": "Onecta · Zona principale con curva climatica. Serve una lettura separata dello scostamento in K dallo stesso dispositivo. Stime ESPAltherma e copie sono escluse. Senza collegamento verificato i 14 giorni non iniziano. I consigli restano disponibili.",
+    "route_onecta_heating_offset": "Onecta · Zona principale con curva climatica. Serve una lettura separata dello scostamento in K dallo stesso dispositivo, o un ponte P1/P2 sulla stessa pompa di calore. Stime ESPAltherma e copie sono escluse. Senza collegamento verificato i 14 giorni non iniziano. I consigli restano disponibili.",
     "route_p1p2_heating_offset": "P1/P2 · Verifica scostamento principale e quota del ponte. Associazione possibile in attesa di dati recenti.",
+    "route_onecta_space_heating": "Onecta · Ferma e riavvia il riscaldamento con il termostato della zona principale. La pompa di calore deve confermarlo tramite ESPAltherma o P1/P2. L’acqua calda continua.",
+    "route_p1p2_space_heating": "P1/P2 · Ferma e riavvia il riscaldamento con l’interruttore Altherma_On del ponte. Verifica sull’unità che l’acqua calda continui quando è spento. La pompa di calore conferma la modifica tramite ESPAltherma o lo stesso ponte.",
     "route_p1p2_hot_water_target": "P1/P2 · Verifica la temperatura impostata per l’acqua calda, la lettura indipendente e la quota di scrittura del ponte.",
     "route_p1p2_hot_water_boost": "P1/P2 · Verifica il serbatoio, il segnale di boost indipendente e la quota di scrittura del ponte.",
     "route_onecta_hot_water_schedule": "Onecta · Verifica il serbatoio e la lettura indipendente della programmazione. Il segnale di boost non conferma la programmazione.",
@@ -653,7 +656,7 @@
           "native_notify_telegram_event": "Scegli l’evento di aggiornamento del bot Telegram configurato.",
           "native_notify_telegram_chat": "Inserisci l’ID positivo della chat privata con il bot, non quello di un gruppo.",
           "native_notify_target": "Destinatario informativo facoltativo, ad esempio notify.mobile_app_phone, senza pulsanti di approvazione.",
-          "native_notify_path": "Inserisci il percorso locale della dashboard con la scheda Planner, ad esempio /lovelace/0."
+          "native_notify_path": "Lascia /lovelace/0 e DCM apre da solo la vista con la tua scheda Planner. Oppure inserisci un percorso locale, ad esempio /home/riscaldamento."
         }
       },
       "notifications_delivery": {
@@ -1079,15 +1082,17 @@
       },
       "controllers": {
         "title": "Controllore principale e di riserva",
-        "description": "**Riscaldamento**\n{heating}\n\n**Acqua calda**\n{water}\n\nDCM usa il primo controllore collegato che fornisce una misura valida. La scelta qui non avvia il controllo. {note}",
+        "description": "**Riscaldamento**\n{heating}\n\n**Riscaldamento acceso/spento**\n{room}\n\n**Acqua calda**\n{water}\n\nDCM usa il primo controllore collegato che fornisce una misura valida. La scelta qui non avvia il controllo. {note}",
         "menu_options": {
           "controllers_heating": "Riscaldamento: scegli principale e riserva",
+          "controllers_room": "Riscaldamento acceso/spento: scegli principale e riserva",
           "controllers_water": "Acqua calda: scegli principale e riserva",
           "native_pairing": "Collega un controllore",
           "controllers_remove": "Scollega un controllore"
         },
         "menu_option_descriptions": {
           "controllers_heating": "P1/P2, Onecta o ESPAltherma v2 per la temperatura dell’acqua",
+          "controllers_room": "Onecta o P1/P2, per la regolazione in base alla stanza",
           "controllers_water": "P1/P2, Onecta o ESPAltherma v2 per il serbatoio",
           "native_pairing": "Collega un comando P1/P2, Onecta o ESPAltherma v2 a questa pompa di calore",
           "controllers_remove": "Rimuovi un collegamento salvato"
@@ -1096,6 +1101,18 @@
       "controllers_heating": {
         "title": "Principale e riserva per il riscaldamento",
         "description": "{now}\n\nDCM prova prima il controllore principale, poi la riserva. Il terzo è usato per ultimo. Vale per tutte le funzioni native di riscaldamento. {note}",
+        "data": {
+          "main": "Controllore principale",
+          "backup": "Controllore di riserva"
+        },
+        "data_description": {
+          "main": "Usato per primo se è collegato e fornisce una misura valida.",
+          "backup": "Usato se il principale non è disponibile prima dell’avvio del controllo. Una modifica in corso termina sempre sul controllore che l’ha avviata."
+        }
+      },
+      "controllers_room": {
+        "title": "Principale e riserva per riscaldamento acceso/spento",
+        "description": "{now}\n\nDCM prova prima il controllore principale, poi la riserva. Il terzo è usato per ultimo. Vale per la regolazione in base alla stanza. {note}",
         "data": {
           "main": "Controllore principale",
           "backup": "Controllore di riserva"
@@ -1759,6 +1776,36 @@
         }
       }
     },
+    "set_unit_curve": {
+      "name": "Imposta la curva climatica dell'unità",
+      "description": "Inserisci la curva climatica mostrata sul tuo comando, per il consiglio e la scheda Efficienza. Per impianti senza bridge P1/P2; una curva letta dall'unità ha sempre la precedenza. Non viene scritto nulla sulla pompa di calore.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione (facoltativo con una sola voce Daikin Cycle ML)."
+        },
+        "low_ambient_c": {
+          "name": "Punto freddo: esterno",
+          "description": "Temperatura esterna del punto freddo ([1-00])."
+        },
+        "low_lwt_c": {
+          "name": "Punto freddo: acqua",
+          "description": "Temperatura dell'acqua al punto freddo ([1-02])."
+        },
+        "high_ambient_c": {
+          "name": "Punto mite: esterno",
+          "description": "Temperatura esterna del punto mite ([1-01])."
+        },
+        "high_lwt_c": {
+          "name": "Punto mite: acqua",
+          "description": "Temperatura dell'acqua al punto mite ([1-03])."
+        },
+        "remove": {
+          "name": "Rimuovi",
+          "description": "Rimuovi la curva inserita."
+        }
+      }
+    },
     "set_model_profile": {
       "name": "Imposta profilo modello",
       "description": "Compila o modifica i valori del profilo modello della tua pompa di calore (il modello scelto in configurazione). I tuoi valori prevalgono sulla scheda tecnica e sono usati da tutta l'integrazione. Lascia un valore vuoto (null) per tornare alla scheda tecnica.",
@@ -1989,7 +2036,7 @@
         },
         "language": {
           "name": "Lingua",
-          "description": "Lingua delle etichette (en, nl, fr, it, de)."
+          "description": "Lingua delle etichette (en, nl, fr, it, de, pl)."
         },
         "rescan": {
           "name": "Cerca di nuovo gli ingressi energia",
@@ -2233,6 +2280,8 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Scostamento curva di riscaldamento",
         "onecta-heating_offset": "Onecta · Correzione curva climatica",
+        "onecta-space_heating": "Onecta · Riscaldamento acceso/spento",
+        "p1p2-space_heating": "P1/P2 · Riscaldamento acceso/spento",
         "p1p2-hot_water_boost": "P1/P2 · Boost acqua calda",
         "onecta-hot_water_schedule": "Onecta · Programma acqua calda",
         "onecta-hot_water_boost": "Onecta · Boost acqua calda",
@@ -2377,6 +2426,9 @@
     },
     "database_unavailable": {
       "message": "Il database Daikin Cycle ML non è disponibile. Controlla l'elenco riparazioni e il registro."
+    },
+    "unit_curve_invalid": {
+      "message": "Curva climatica non salvata. Compila tutti e quattro i valori. Il punto freddo ha la temperatura esterna più bassa (da -40 a 35 °C) e l'acqua più calda (da 15 a 80 °C)."
     },
     "profile_not_saved": {
       "message": "Profilo modello non salvato: {errors}"

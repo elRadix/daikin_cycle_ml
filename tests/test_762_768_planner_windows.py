@@ -66,7 +66,10 @@ async def test_dynamic_quotes_expire_at_provider_boundaries(hass, monkeypatch, d
     r = d.build(day=day,tz=tz,now=t,inp=data)
     assert kind == "dynamic"
     assert [x["v"] for x in r["price"][:5]] == [0.05,None,0.05,None,None]
-    assert not any(a["kind"] == "dhw_reheat" for a in r["actions"])
+    # #1555: the scheduled reheat stays where it is; no price may move or value it.
+    kept = next(a for a in r["actions"] if a["kind"] == "dhw_reheat")
+    assert kept["start"] == hours[5] and not kept["moved"]
+    assert kept["saving_cost"] is None and kept["saving_kwh"] is None
     fixed = d.build(day=day,tz=tz,now=t,inp={**data,"prices":[(t,0.05)],"price_kind":"fixed"})
     assert all(x["v"] == 0.05 for x in fixed["price"])
     assert any(a["kind"] == "dhw_reheat" for a in fixed["actions"])

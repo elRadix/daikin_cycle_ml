@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## [1.12.6] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
+## [1.12.5] - 2026-12-23
+
+### Added
+
+- Days left out now show *Heating was off* when the unit gave no heat all day.
+  Before, they read *Heat measured less than 90 % of the day* (#1513).
+
+## [1.12.4] - 2026-12-23
+
+### Fixed
+
+- Say "Hot water" instead of "Compressor off" while the heat goes to the tank (#1566).
+- Show the steady nights as a lower limit of the heat loss, without the internal gains (#1566).
+
 ### Fixed
 
 - Keep missing electrical draw distinct from reported zero in the solar popup; show a coverage percentage only when draw is positive (#1501).

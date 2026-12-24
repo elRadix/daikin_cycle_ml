@@ -101,7 +101,8 @@ the day), `total_duration_s` (runtime within the day, split at midnight),
 ### 2.6 `alerts`
 
 `ts`, `alert_type`, `severity`, `message`, `aggregated_count`: every alert
-sent, pruned after `alert_retention_days`.
+sent, pruned after `alert_retention_days`. `texts` holds the message in every
+language (JSON) for the cards; it is empty for alerts from before #1579.
 
 ### 2.7 `model_state`
 
@@ -135,7 +136,14 @@ prunes it.
   `night_outdoor_mean`, `night_defrost_s`. Days filled from the history kept
   (data migration `data_migration_building_v2_completed`, or the service
   `recompute_building`) carry `building_reconstructed: true`; a day built
-  again without live values keeps them (#583).
+  again without live values keeps them (#583). `heat_gap_s` and
+  `heat_gap_kwh` are the time and heat such a day got inside gaps between
+  two samples, where a defrost can be (added once to older rebuilt days by
+  `data_migration_building_heat_gaps_v1_completed`, #1566). The heat loss
+  takes the defrost time off there, and leaves out a rebuilt day without
+  them when it had much defrost. That is an estimate: the history does not
+  say in which gap a defrost was, so the day's defrost total is spread over
+  them. The measured heat itself (`heat_sh_signed_kwh`) is never changed.
 - `all`, `savings` ([#639](https://github.com/elRadix/daikin_cycle_ml/issues/639),
   [Reports](REPORTS.md#9-savings)): finalised days from the baseline's
   freeze day: `el_expected_kwh` (the frozen COP for the day's heat plus the
@@ -196,9 +204,13 @@ rate (#547), and `savings`: the period against the frozen baseline (#639).
 
 The hot-water tank temperature (R5T) once a minute while a tank is
 connected (#651): `ts` (primary key, whole minutes), `temp` and `flags`
-(1 = the heat pump heats the tank, 2 = the electric heater runs as well).
-Created by data migration `v36`; filled once from the recorder history
-(marker `dhw_tank_backfill_completed`). Pruned daily past
+(1 = the heat pump heats the tank, 2 = the electric heater runs as well,
+4 = a real tank report, 8 = holiday). Created by data migration `v36`;
+filled once from the recorder history (marker
+`dhw_tank_backfill_completed`). Marker `dhw_tank_history_repair_v1`: one
+repair of an earlier import (#1530) removes stretches of one constant
+temperature of 12 hours or more and reads the reports again. Live
+observed rows are never overwritten. Pruned daily past
 `cycle_retention_days`.
 
 ### 2.11 `control_savings`
@@ -235,6 +247,8 @@ written when missing. Created by data migration `v37`. **Kept forever.**
 | `retention.finalized_day.<day>` | Daily totals preserved after their raw cycles were pruned |
 | `reports_state` | Last period-reports build (days, periods, last final day) |
 | `data_migration_*` | One marker per data migration ([§5](#5-migrations)) |
+| `data_migration_dhw_partial_cop_v1_completed` | Hot-water runs that lost most COP samples to a backup-heater meter below zero: `cycles.cop_avg` set to the heat / electricity of the day when the run was the only one and all of its heat, with the backup heater known off; other runs unchanged. Keeps the values from before (#1570) |
+| `unit_curve_v1` | The last heating curve read from the unit's field settings or typed in, where it came from (bridge), whether the unit followed it, and the first day of that situation (#1572) |
 
 Daily runtime and energy keys, observed defrost starts and live cycle
 rollups use the configured Home Assistant calendar, including 23- and

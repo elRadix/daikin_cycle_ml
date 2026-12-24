@@ -941,6 +941,7 @@ REPORTS_BACKFILL_MARKER = "data_migration_reports_v1_completed"
 # rebuilt values were lost at its next build) and to judge the days again
 BUILDING_REBUILD_MARKER = "data_migration_building_v2_completed"
 BUILDING_MIDNIGHT_REPAIR_MARKER = "data_migration_building_midnight_heat_v1_completed"
+BUILDING_HEAT_GAPS_MARKER = "data_migration_building_heat_gaps_v1_completed"  # #1566
 BUILDING_ROOM_STATS_MARKER = "data_migration_building_room_stats_v2_completed"
 # #495 home profile (Configure -> Home profile, PR 5)
 CONF_FLOOR_AREA_M2 = "floor_area_m2"
@@ -990,8 +991,9 @@ LANG_NL = "nl"
 LANG_FR = "fr"
 LANG_IT = "it"
 LANG_DE = "de"
-NOTIFICATION_LANGUAGES = [LANG_EN, LANG_NL, LANG_FR, LANG_IT, LANG_DE]
-# #463: "auto" = the Home Assistant language (en / nl / fr / it / de, else English)
+LANG_PL = "pl"
+NOTIFICATION_LANGUAGES = [LANG_EN, LANG_NL, LANG_FR, LANG_IT, LANG_DE, LANG_PL]
+# #463: "auto" = the Home Assistant language (en / nl / fr / it / de / pl, else English)
 LANG_AUTO = "auto"
 # #463: English for everyone unless the user picks a language; "auto"
 # (Home Assistant language) is an option the user chooses.
@@ -1135,6 +1137,20 @@ STOOKLIJN_STATE_LABEL_DE = {
     "verlaag_lwt_2c": "Vorlauf um 2 \u00b0C senken",
     "verhoog_lwt_2c": "Vorlauf um 2 \u00b0C anheben",
     "geen_data": "Keine Daten",
+}
+
+STOOKLIJN_STATE_LABEL_PL = {
+    "keep": "Zachowaj bieżącą temperaturę zasilania",
+    "lower_lwt": "Obniż temperaturę zasilania o {step} °C",
+    "raise_lwt": "Podnieś temperaturę zasilania o {step} °C",
+    "no_data": "Brak danych",
+    "unknown": "Nieznany",
+    "behoud": "Zachowaj bieżącą temperaturę zasilania",
+    "verlaag_lwt": "Obniż temperaturę zasilania o {step} °C",
+    "verhoog_lwt": "Podnieś temperaturę zasilania o {step} °C",
+    "verlaag_lwt_2c": "Obniż temperaturę zasilania o 2 °C",
+    "verhoog_lwt_2c": "Podnieś temperaturę zasilania o 2 °C",
+    "geen_data": "Brak danych",
 }
 
 # --- B6: cop_hourly REST API + curve sensor ---

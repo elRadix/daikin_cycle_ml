@@ -56,6 +56,8 @@
    * app names a blob: download after its random id, so there the file goes
    * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
+    pl: { label: "Dane diagnostyczne do zgłoszenia błędu", save: "Pobierz", copy: "Kopiuj", busy: "Zbieranie danych…", saved: "Zapisano: {name}", copied: "Skopiowano: wklej dane do zgłoszenia",
+      no_entry: "Nie znaleziono pasującego wpisu integracji Daikin Cycle ML.", failed: "Niedostępne: {msg}" },
     de: { label: "Diagnosedaten für einen Fehlerbericht", save: "Herunterladen", copy: "Kopieren", busy: "Daten werden gesammelt…", saved: "Gespeichert: {name}", copied: "Kopiert – füge die Daten in deinen Fehlerbericht ein",
       no_entry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", failed: "Nicht verfügbar: {msg}" },
     en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
@@ -148,10 +150,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.43.1";
+  const CARD_VERSION = "2.57.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -197,6 +199,8 @@
           panel?.focus?.({preventScroll: true});
         };
         window.addEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
+        this._plannerLink ??= () => this._draw(true);
+        window.addEventListener?.("location-changed", this._plannerLink);
         this._draw(true);
         if (typeof ResizeObserver === "undefined" || this._ro) return;
         this._ro = new ResizeObserver(() => {
@@ -210,8 +214,10 @@
         P.tour.leave(this);
         P.tour.release(this);
         P.plan.release(this);
+        P.asks.stop(this);
         P.control.resetPanel(this);
         window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
+        window.removeEventListener?.("location-changed", this._plannerLink);
         clearTimeout(this._hwExpiry);
         clearTimeout(this._displayExpiry);
         clearTimeout(this._emhassExpiry);
@@ -222,7 +228,7 @@
         if (!this._config || !this._hass) return;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${P.styles}${P.views?.summaryCss?.() || ""}${P.plan.style}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${P.styles}${P.views?.summaryCss?.() || ""}${P.plan.style}${P.asks.style}${P.target.style}${P.week.style}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
           diagBox.hidden = true; // Settings owns the export controls, including during lazy setup.
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
@@ -306,6 +312,7 @@
         this._m.extraBoostEntity = ids.dhw_usage;
         this.classList.toggle("hw-wide", !this._m.narrow && this.clientWidth >= NARROW_PX);
         this._m.extraBoostEntry = boostEntry;
+        this._m.hwEntry = typeof hwEntry === "string" ? hwEntry : null;
         if (this._boostFeedback && (this._boostFeedback.entry !== boostEntry || this._boostFeedback.entity !== ids.dhw_usage)) this._boostFeedback = null;
         this._m.extraBoostFeedback = this._boostFeedback?.state;
         clearTimeout(this._hwExpiry);
@@ -348,6 +355,7 @@
           (node) => node.getAttribute("data-pc-disclosure")));
         const ctlReg = this._hass.entities?.[ids.cycle_state];
         P.control.sync(this, this._m, ctlReg?.config_entry_id || dcmDiagEntry(this._hass, { cycle_state: ids.cycle_state }));
+        P.asks.sync(this, this._m);
         this._m.tourAvailable = !this.preview && this._m.status === "ok";
         this._m.tour = P.tour.sync(this);
         if (this._m.status === "ok") {
@@ -389,6 +397,7 @@
         if (this._setup) this._setup.draw();
         /* after the Setup panel: the tab reuses its get_card_setup response */
         if (this._m.tab === "settings") P.settings.ensure(this, entry);
+        if (this.isConnected && this._m.status === "ok") P.advice.follow(this, entry);
       }
 
       /* keyboard: the selected tab keeps the focus after the redraw */
@@ -478,11 +487,16 @@
             if (this._m.tab !== "settings") this._focusTab(this._m.tab);
             return;
           }
-          if (P.control.click(this, el)) return;
+          if (P.asks.click(this, el) || P.target.click(this, el) || P.week.click(this, el) || P.control.click(this, el)) return;
           const boost = el.getAttribute("data-hw-boost");
           if (boost) { if (!el.disabled) this._extraHotWater(boost); return; }
           const tab = el.getAttribute("data-tab");
           if (tab) {
+            // The Control tab also leaves the function being edited, like Back.
+            if (this._pc?.profile) {
+              if (this._nativePanel?.dirty && !window.confirm(this._nativePanel.say.leave)) return;
+              this._pc.profile = null;
+            }
             const kb = this.shadowRoot.activeElement === el;   /* keyboard (or a focused tab): keep the focus on it */
             this._set({ tab, hour: null });
             if (kb) this._focusTab(tab);

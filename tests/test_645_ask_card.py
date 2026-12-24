@@ -50,7 +50,7 @@ async def test_apply_in_the_control_tab(hass: HomeAssistant) -> None:
     cases["user"] = _case("en", st, user={"is_admin": False})
     out = _run(cases)
     html = {k: v["html"]["control"] for k, v in out["cases"].items()}
-    words = {"en": "Approved", "nl": "Goedgekeurd", "fr": "Approuvé", "it": "Approvato", "de": "Genehmigt"}
+    words = {"en": "Approved", "nl": "Goedgekeurd", "fr": "Approuvé", "it": "Approvato", "de": "Genehmigt", "pl": "Zatwierdzone"}
     for lang in LANGS:
         txt = _text(html[lang])
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", txt), lang

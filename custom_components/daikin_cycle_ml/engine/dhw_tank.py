@@ -10,7 +10,8 @@ fixed step (``STEP_S``). ``flags`` bit 0 = the heat pump heats the tank
   highest value of the last ``REF_WINDOW_S`` outside a reheat (standing
   loss never falls that fast) and ends when no new low came for ``LAG_S``
   or a reheat starts. Its size is the fall from that reference to the
-  lowest value.
+  lowest value. A fall that levels off for ``LEVEL_S`` and then goes on is
+  a second draw (#1530: two showers a quarter of an hour apart).
 - **Standing loss:** the slope of quiet stretches (no reheat, no draw,
   ``SETTLE_S`` after a reheat) of at least ``QUIET_MIN_S``, as K/h,
   weighted by their length.
@@ -23,18 +24,22 @@ No Home Assistant import (engine rule).
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 STEP_S = 60
 HEATING = 1
 HEATER = 2
 OBSERVED = 4  # live matched tank report, never a recorder hold or legacy row
+UNREPORTED_S = 600    # #1570: longest stretch of a run without a matching tank report
 HOLIDAY = 8  # Onecta holiday active on this local date
+HOURLY = 16  # #1614: rebuilt from an hourly statistic, never a live reading
 ONSET_K = 1.0           # fall below the recent maximum that starts a draw
 MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
 REF_WINDOW_S = 1800     # the reference: highest value of the last 30 min
 LAG_S = 1200            # a draw ends 20 min after its last new low
+LEVEL_S = 600           # level this long inside a fall: the tap was closed
+LEVEL_K = 0.2           # level = at most this much lower
 SETTLE_S = 1800         # stratification settles after a reheat
 POST_HEAT_S = 600       # no draw starts in the first 10 min after a reheat
 QUIET_MIN_S = 3 * 3600  # shortest stretch used for the standing loss
@@ -54,6 +59,25 @@ def litres_40(kwh_: float) -> float:
     return kwh_ / (KWH_PER_K_L * (SHOWER_C - MAINS_C))
 
 
+def _split(points: Sequence[tuple[float, float]]) -> list[tuple[int, int]]:
+    """Index ranges of the separate draws in one continuous fall. Only a level
+    stretch with a real fall on both sides splits it, so the steps of a coarse
+    sensor never cut one draw into pieces too small to count."""
+    out: list[tuple[int, int]] = []
+    start = i = 0
+    last = min(v for _, v in points)
+    while i < len(points):
+        j = i
+        while j + 1 < len(points) and points[i][1] - points[j + 1][1] <= LEVEL_K:
+            j += 1
+        if (points[j][0] - points[i][0] >= LEVEL_S and points[start][1] - points[i][1] >= MIN_DRAW_K
+                and points[j][1] - last >= MIN_DRAW_K):
+            out.append((start, i))
+            start = i = j
+        i += 1
+    return [*out, (start, len(points) - 1)]
+
+
 def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
     """Every draw in ``samples`` (sorted by time)."""
     out: list[dict[str, Any]] = []
@@ -65,10 +89,15 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
     def close() -> None:
         nonlocal cur
         if cur is not None and cur["ref"] - cur["low"] >= MIN_DRAW_K:
-            k = round(cur["ref"] - cur["low"], 1)
-            e = kwh(k, litres)
-            out.append({"ts": cur["ts"], "onset_ts": cur["onset"], "end_ts": cur["low_ts"], "k": k,
-                        "kwh": round(e, 2), "litres_40": round(litres_40(e))})
+            points = [p for p in cur["points"] if p[0] <= cur["low_ts"]]
+            for a, b in _split(points):
+                top = points[a][1]
+                low, end = min((v, t) for t, v in points[a:b + 1])
+                k = round(top - low, 1)
+                e = kwh(k, litres)
+                onset = next((t for t, v in points[a:b + 1] if top - v >= ONSET_K), end)
+                out.append({"ts": points[a][0], "onset_ts": onset, "end_ts": end, "k": k,
+                            "kwh": round(e, 2), "litres_40": round(litres_40(e))})
         cur = None
 
     for ts, temp, flags in samples:
@@ -82,6 +111,7 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
             last_heat = ts
             continue
         if cur is not None:
+            cur["points"].append((ts, temp))
             if temp < cur["low"]:
                 cur["low"], cur["low_ts"] = temp, ts
             elif ts - cur["low_ts"] >= LAG_S:
@@ -96,7 +126,8 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
         recent.append((ts, temp))
         if ref is not None and ref - temp >= ONSET_K:
             start = max(t for t, v in recent if v == ref)
-            cur = {"ts": start, "ref": ref, "low": temp, "low_ts": ts, "onset": ts}
+            cur = {"ts": start, "ref": ref, "low": temp, "low_ts": ts,
+                   "points": [p for p in recent if p[0] >= start]}
     close()
     return out
 
@@ -171,14 +202,21 @@ def reheats(samples: Sequence[Sample]) -> int:
 
 
 def observed_reheats(samples: Sequence[Sample], day_start: float, now: float) -> list[dict[str, float | bool]]:
-    """Bounded observed DHW activity, without filling gaps or using Recorder holds."""
+    """Bounded observed DHW activity, without filling gaps or using Recorder holds.
+    #1570: a few minutes of heating without a matching tank report stay in the run."""
     events: list[dict[str, float | bool]] = []
-    last: float | None = None
+    last: float | None = None                    # last minute of heating
     for ts, _temp, flags in samples:
         if not day_start <= ts <= now:
             continue
-        if not (flags & OBSERVED and flags & HEATING):
+        if not flags & HEATING:
             last = None
+            continue
+        if not flags & OBSERVED:
+            if last is not None and ts - last <= 2 * STEP_S and ts - events[-1]["last_ts"] <= UNREPORTED_S:
+                last = ts
+            else:
+                last = None
             continue
         auxiliary = bool(flags & HEATER)
         if last is None or ts - last > 2 * STEP_S or auxiliary != events[-1]["auxiliary"]:
@@ -189,17 +227,27 @@ def observed_reheats(samples: Sequence[Sample], day_start: float, now: float) ->
     return events[-6:]
 
 
-def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_start: float) -> dict[str, Any]:
-    """Today (from ``day_start``) and the standing loss over the week."""
+def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_start: float,
+          size: Callable[[list[dict[str, Any]], float], list[dict[str, Any]]] | None = None) -> dict[str, Any]:
+    """Today (from ``day_start``) and the standing loss over the week.
+
+    ``size`` gives the draws the heat a later reheat measured (#1585). A draw
+    without that is provisional: the sensor sees that water was drawn, not how much."""
     week = [s for s in samples if s[0] >= week_start]
     found = draws(week, litres)
-    today = [d for d in found if d["onset_ts"] >= day_start]
-    today_s = [s for s in week if s[0] >= day_start]
     loss = standing_loss(week, found)
     loss_kw = kwh(loss["k_per_h"], litres) if loss else None
+    seen = round(sum(d["kwh"] for d in found if d["onset_ts"] >= day_start), 2)
+    if size is not None and loss_kw is not None:
+        found = size(found, loss_kw * 24.0)
+    today = [d for d in found if d["onset_ts"] >= day_start]
+    today_s = [s for s in week if s[0] >= day_start]
     drawn = round(sum(d["kwh"] for d in today), 2)
     return {
         "kwh_drawn": drawn,
+        # An energy meter may not run backwards when a draw turns out smaller.
+        "kwh_counter": max(drawn, seen),
+        "draws_provisional": sum(not d.get("measured") for d in today) if size is not None else 0,
         "draws_today": len(today),
         "litres_40_today": sum(d["litres_40"] for d in today),
         "draws": today,

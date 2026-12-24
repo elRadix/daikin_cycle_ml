@@ -57,6 +57,8 @@
    * app names a blob: download after its random id, so there the file goes
    * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
+    pl: { label: "Dane diagnostyczne do zgłoszenia błędu", save: "Pobierz", copy: "Kopiuj", busy: "Zbieranie danych…", saved: "Zapisano: {name}", copied: "Skopiowano: wklej dane do zgłoszenia",
+      no_entry: "Nie znaleziono pasującego wpisu integracji Daikin Cycle ML.", failed: "Niedostępne: {msg}" },
     de: { label: "Diagnosedaten für einen Fehlerbericht", save: "Herunterladen", copy: "Kopieren", busy: "Daten werden gesammelt…", saved: "Gespeichert: {name}", copied: "Kopiert – füge die Daten in deinen Fehlerbericht ein",
       no_entry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", failed: "Nicht verfügbar: {msg}" },
     en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
@@ -149,7 +151,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.10.0";
+  const CARD_VERSION = "1.11.1";
   const TAG = "daikin-performance-card";
   const EDITOR_TAG = "daikin-performance-card-editor";
   const PARTS = ["model", "render"];
@@ -187,7 +189,7 @@
     .boost, .cond { background: #151c24; border: 1px solid #26313c; border-radius: 12px; padding: 8px 10px; min-width: 0; }
     .boost .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
     .k { font-size: .68em; letter-spacing: .08em; text-transform: uppercase; color: #8392a1; font-weight: 700; }
-    .boost .n { font-weight: 800; font-variant-numeric: tabular-nums; }
+    .boost .n { white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
     .bar { position: relative; height: 10px; border-radius: 6px; background: #0a0e12; margin-top: 6px; overflow: hidden; }
     .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: linear-gradient(90deg, #1e6fa3, #4fc3f7); }
     .bar b { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: #e8eef4; }
@@ -213,7 +215,7 @@
       background: var(--card-background-color); color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
     input.empty { border-style: dashed; border-color: #E53935; }
     .pmeta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: .76em; }
-    .srcchip { border-radius: 999px; padding: 1px 8px; font-weight: 700; font-size: .78em; white-space: nowrap; }
+    .srcchip { display: inline-block; margin: 1px 0; border-radius: 999px; padding: 1px 8px; font-weight: 700; font-size: .78em; white-space: nowrap; }
     .srcchip.datasheet { background: rgba(0,151,224,.18); } .srcchip.learned { background: rgba(67,160,71,.22); }
     .srcchip.manual { background: rgba(251,140,0,.28); } .srcchip.estimate { background: rgba(142,142,147,.24); } .srcchip.missing { background: rgba(229,57,53,.2); }
     .lnk { border: 0; background: none; color: var(--dcm-accent, #0097E0); font: inherit; cursor: pointer; padding: 0; font-size: .95em; }
@@ -226,6 +228,7 @@
     @container (max-width: 420px) { th, td { padding: 4px 3px; } td input { width: 4.4em; } table { font-size: .82em; } }
     .btn { font: inherit; font-weight: 700; font-size: .86em; padding: 5px 10px; border-radius: 8px; border: 0; background: var(--dcm-accent, #0097E0); color: #fff; cursor: pointer; white-space: nowrap; }
     .pmsg { font-size: .84em; color: #43A047; } .pmsg.err { color: #E53935; }
+    td input::placeholder { color: var(--secondary-text-color); opacity: 1; font-style: italic; }
     @container (max-width: 520px) {
       .dials { grid-template-columns: 1fr 1fr; }
       .dial.main { grid-column: 1 / -1; order: -1; max-width: 300px; margin: 0 auto; width: 100%; }
@@ -401,12 +404,12 @@
 
       _schema() {
         const lang = window.DcmSetup?.editorLanguage?.(this) || "en";
-        const opt = (v, l) => ({ value: v, label: (lang === "de" && window.DcmSetup.editorOptionsDE[l]) || l });
+        const opt = (v, l) => ({ value: v, label: window.DcmSetup?.editorOption?.(lang, l) || l });
         return [
           { name: "device_id", selector: { device: { integration: M.DOMAIN } } },
           { name: "title", selector: { text: {} } },
           { name: "primary_load", selector: { select: { mode: "dropdown", options: [opt("compressor", "Compressor"), opt("thermal", "Thermal load"), opt("electrical", "Electrical load")] } } },
-          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch")] } } },
+          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch"), opt("pl", "Polski")] } } },
         ];
       }
 
@@ -414,7 +417,7 @@
         if (!this._config || !this._hass) return;
         if (!this._form) {
           this._form = document.createElement("ha-form");
-          this._form.computeLabel = (s) => (window.DcmSetup?.editorLanguage?.(this) === "de" && window.DcmSetup.editorDE[s.name]) || LABELS[s.name] || s.name;
+          this._form.computeLabel = (s) => window.DcmSetup?.editorLabel?.(window.DcmSetup.editorLanguage(this), s.name) || LABELS[s.name] || s.name;
           this._form.addEventListener("value-changed", (ev) => {
             const cfg = Object.assign({}, ev.detail.value);
             for (const k of Object.keys(cfg)) if (cfg[k] === "" || cfg[k] === undefined || cfg[k] === null) delete cfg[k];

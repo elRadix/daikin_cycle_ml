@@ -14,6 +14,15 @@
   "use strict";
 
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  /* #1585: a draw no reheat has measured yet */
+  const PROVISIONAL = {
+    en: ["provisional", "Provisional: the sensor in the tank sees that you use hot water, not how much. The next reheat measures the real amount."],
+    pl: ["wstępnie", "Wstępnie: czujnik w zasobniku widzi, że używasz ciepłej wody, ale nie ile. Rzeczywistą ilość zmierzy następne dogrzewanie."],
+    nl: ["voorlopig", "Voorlopig: de sensor in de boiler ziet dát je warm water gebruikt, niet hoeveel. Bij de volgende opwarming meet DCM de echte hoeveelheid."],
+    fr: ["provisoire", "Provisoire : la sonde du ballon voit que vous utilisez de l’eau chaude, pas combien. Le prochain réchauffage mesure la quantité réelle."],
+    it: ["provvisorio", "Provvisorio: la sonda del serbatoio vede che usi acqua calda, non quanta. Il prossimo riscaldamento misura la quantità reale."],
+    de: ["vorläufig", "Vorläufig: Der Fühler im Speicher sieht, dass du Warmwasser nutzt, nicht wie viel. Die nächste Aufheizung misst die echte Menge."],
+  };
   const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
   const SLOTS = 48;
   const PURPLE = "#8E24AA";
@@ -157,6 +166,10 @@
     const why = suggestion && words(labels.planReason, suggestion.reason);
     const fallback = !learned && suggestion && (suggestion.reason === "schedule" || suggestion.reason === "fallback");
     const actionableStatus = status === "enough" || status === "low";
+    // Low is a forecast here: the tank is at its setting now, so say when it may run short.
+    const full = status === "low" && until !== null && until > now
+      && ["after_use", "schedule"].includes(plan.next?.reason);
+    const reasonText = full ? P.model.fill(labels.shortLater, {time: when(until)}) : words(labels.reason, reason);
     // A weak model can explain a known schedule, never a new reheat time.
     const immediate = status === "low" && suggestion && suggestion.reason === "reserve" && start === asOf;
     const showNext = !stale && start !== null && (start >= now || immediate) && why && (actionableStatus || fallback);
@@ -223,13 +236,13 @@
     const expires = Number.isFinite(expiry) ? expiry : null;
     return {
       nextDraw: !stale && drawAt > now ? when(drawAt) : null,
-      decision: words(labels.reason, reason) && reason !== "reserve_sufficient" ? words(labels.reason, reason)
+      decision: reasonText && reason !== "reserve_sufficient" ? reasonText
         : words(labels.planReason, choice?.reason) || why || labels.noNext,
-      week, status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
+      week, status, mode: "advice", estimated: true, reason: reasonText,
       heating: tankC !== null && plan.heating === true,
       activity: tankC !== null && typeof plan.heating === "boolean" ? plan.heating : null,
       tankC, tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, normalWindow, expires,
-      title: history ? labels.lastReadingTitle : labels.status[status], badge: labels.advice, explanation: labels.explanation,
+      title: history ? labels.lastReadingTitle : full ? labels.fullTitle : labels.status[status], badge: labels.advice, explanation: labels.explanation,
       until: status === "enough" && until !== null && until >= now
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,
       next: showNext ? {
@@ -252,11 +265,12 @@
     const sa = a.setpoint_advice || null, sched = a.schedule || {}, prof = a.profile || null;
     const days = weekdayNames(lang);
     const sp = sa ? num(sa.setpoint_c) : null;
+    const prov = PROVISIONAL[lang] || PROVISIONAL.en;
     const tiles = [
       { k: T.tank_now, v: num(a.tank_c) === null ? T0.none : fmt(a.tank_c, 1) + " °C",
         sub: sp === null ? null : f(T.setpoint, { sp: fmt(sp, 0), src: T.src[sa.setpoint_source] || "" }) },
-      { k: T.drawn, v: num(st.state) === null ? T0.none : fmt(st.state, 2) + " kWh",
-        sub: f(num(a.draws_today) === 1 ? T.draws_1 : T.draws_n, { n: num(a.draws_today) || 0, l: num(a.litres_40_today) || 0 }) },
+      { k: T.drawn, v: num(a.kwh_drawn ?? st.state) === null ? T0.none : fmt(a.kwh_drawn ?? st.state, 2) + " kWh",
+        sub: f(num(a.draws_today) === 1 ? T.draws_1 : T.draws_n, { n: num(a.draws_today) || 0, l: num(a.litres_40_today) || 0 }) + (num(a.draws_provisional) > 0 ? ` (${prov[0]})` : "") },
       { k: T.loss, v: num(a.standing_loss_k_per_h) === null ? T0.none : fmt(a.standing_loss_k_per_h, 2) + " K/h",
         sub: num(a.standing_loss_kwh_day) === null ? null : f(T.per_day, { kwh: fmt(a.standing_loss_kwh_day, 2) }) },
       { k: T.needed, v: sa && sa.reason !== "insufficient_capacity" && num(sa.needed_c) !== null ? fmt(sa.needed_c, 0) + " °C" : T0.none,
@@ -283,13 +297,15 @@
     else if (leg && leg.status === "off") notes.push({ cls: "warn", text: T.leg.off });
     const learning = !prof || !prof.ready ? f(T.learning, { n: prof ? prof.days || 0 : 0, need: 7 }) : null;   /* #672: under Weekly pattern */
     const draws = (Array.isArray(a.draws) ? a.draws : []).map((d) => ({ ts: num(d.onset_ts) || num(d.ts), k: num(d.k),
-      kwh: num(d.kwh), l: num(d.litres_40) })).filter((d) => d.ts !== null);
+      kwh: num(d.kwh), l: num(d.litres_40), open: num(a.draws_provisional) > 0 && d.measured !== true })).filter((d) => d.ts !== null);
     return {
-      T, tiles, next, notes, learning, days, data: a, drawEnergy: num(st.state), hm: heatmap(prof), ready: !!(prof && prof.ready),
+      T, tiles, provisional: prov[1], next, notes, learning, days, data: a, drawEnergy: num(a.kwh_drawn ?? st.state), hm: heatmap(prof), ready: !!(prof && prof.ready),
       advice: adviceText(sa, T, lang, days),
       draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
       tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
       sch: scheduleModel(hass, a, T, lang, hhmm),
+      planned: !!(P.besttime && P.besttime.view(sched.move_plan, lang)),
+      bestTime: P.besttime ? (narrow) => P.besttime.render(sched.move_plan, lang, hass, narrow, a.solar_runs) : () => "",   /* #1581 */
     };
   }
 
@@ -463,7 +479,7 @@
 
     const tiles = `<div class="tiles t4">` + w.tiles.map((t) => `<div class="tile"><div class="tk">${esc(t.k)}</div>`
       + `<div class="tv">${esc(t.v)}</div>${t.sub ? `<div class="ts">${esc(t.sub)}</div>` : ""}</div>`).join("") + `</div>`;
-    const next = `<div class="act k-dhw_reheat"><div class="ah"><b>${esc(w.next.title)}</b>`
+    const next = w.planned ? "" : `<div class="act k-dhw_reheat"><div class="ah"><b>${esc(w.next.title)}</b>`
       + `<span class="bs">${esc(T.basis)}</span></div><div class="aw">${esc(w.next.why)}</div>`
       + (w.reheat ? `<div class="aw"><b>${esc(w.reheat)}</b></div>` : "")
       + `</div>`;
@@ -471,11 +487,11 @@
     const curve = tankSvg(w, labels);
     const draws = w.draws.length
       ? `<div class="tw"><table><tr><th>${esc(T.col.time)}</th><th class="r">${esc(T.col.l)}</th><th class="r">kWh</th><th class="r">K</th></tr>`
-        + w.draws.map((d) => `<tr><td>${esc(d.time)}</td><td class="r">${d.l === null ? "—" : esc(d.l)}</td>`
-          + `<td class="r">${esc(w.fmt(d.kwh, 2))}</td><td class="r">${esc(w.fmt(d.k, 1))}</td></tr>`).join("") + `</table></div>`
+        + w.draws.map((d) => `<tr><td>${esc(d.time)}</td><td class="r">${d.l === null ? "—" : (d.open ? "± " : "") + esc(d.l)}</td>`
+          + `<td class="r">${esc(w.fmt(d.kwh, 2))}</td><td class="r">${esc(w.fmt(d.k, 1))}</td></tr>`).join("") + `</table></div>` + (w.draws.some((d) => d.open) ? `<div class="muted">± ${esc(w.provisional)}</div>` : "")
       : `<div class="muted">${esc(T.no_draws)}</div>`;
     return (compact ? "" : tiles)
-      + (compact ? `<h4>${esc(m.T.waterComfort.blueprintPlan)}</h4>` : "") + next
+      + (compact && next ? `<h4>${esc(m.T.waterComfort.blueprintPlan)}</h4>` : "") + next
       + schedHtml(w)
       + (!compact && curve ? `<h4>${esc(T.curve)}</h4><div class="chart">${curve}</div>` : "")
       + (compact ? "" : `<h4>${esc(T.today_draws)}</h4>` + draws)
@@ -519,6 +535,7 @@
       start: planShown && !expired ? time(plan.start_ts) : null,
       ready: planShown && !expired ? time(plan.ready_by_ts) : null,
       reason: !expired && Object.hasOwn(labels.reasons, plan.reason) ? labels.reasons[plan.reason] : null,
+      partial: state === "preview" && !expired && plan.partial === true,
       expires: (state === "preview" || state === "scheduled") && !expired ? deadline : null,
       queueSupported: typeof caps.can_request === "boolean" || typeof caps.can_cancel === "boolean",
       canPreview: caps.can_preview === true && !isPending && !pending,
@@ -538,7 +555,7 @@
     const help = b.canRequest ? L.queueHelp : b.queueSupported && !b.canPreview ? L.requestHelp : L.previewHelp;
     return `<section class="hw-extra" aria-label="${E(L.title)}" aria-busy="${busy}"><div><h4>${E(L.title)}</h4><p>${E(help)}</p>`
       + `<div role="status" class="hw-extra-status">${E(message)}</div>`
-      + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason]
+      + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason, b.partial && L.partial]
         .filter(Boolean).map((text) => `<div class="muted">${E(text)}</div>`).join("")
       + `</div><div class="hw-extra-action">`
       + (b.canRequest ? button("request", true) : "")
@@ -550,6 +567,7 @@
 
   const HOT_WATER_DESIGN_COPY = {
     en: ["Hot water tank", "Boiler activity today", "Measured heating", "Last measured", "Next Daikin time", "Planner suggestion", "Points indicate scheduled settings, not heating duration.", "The higher reading is shown at the top.", "Hot water", "Tank, Daikin schedule and measured activity"],
+    pl: ["Zasobnik CWU", "Praca kotła dzisiaj", "Zmierzone podgrzewanie", "Ostatni pomiar", "Następna pora Daikin", "Sugestia Planner", "Punkty oznaczają zaplanowane ustawienia, a nie czas podgrzewania.", "Wyższy odczyt jest pokazany u góry.", "Ciepła woda", "Zasobnik, harmonogram Daikin i zmierzona praca"],
     nl: ["Warmwatertank", "Boileractiviteit vandaag", "Gemeten opwarming", "Laatst gemeten", "Volgend Daikin-tijdvak", "Voorstel van Planner", "Punten tonen schematijden, geen opwarmduur.", "De hoogste meting staat bovenaan.", "Warm water", "Tank, Daikin-schema en gemeten activiteit"],
     fr: ["Ballon d’eau chaude", "Activité du ballon aujourd’hui", "Chauffe mesurée", "Dernière mesure", "Prochain horaire Daikin", "Suggestion du planificateur", "Les repères indiquent les heures du programme, pas la durée de chauffe.", "La valeur la plus élevée apparaît en haut.", "Eau chaude", "Ballon, programme Daikin et chauffe mesurée"],
     it: ["Serbatoio dell’acqua calda", "Attività del bollitore oggi", "Riscaldamento misurato", "Ultima misura", "Prossimo orario Daikin", "Suggerimento del Planner", "I marcatori indicano gli orari programmati, non la durata del riscaldamento.", "Il valore più alto appare in alto.", "Acqua calda", "Serbatoio, programma Daikin e attività misurata"],
@@ -658,6 +676,16 @@
     return lastDay = {day, zone, start, end, wall, x, ticks};
   }
 
+  // Tank samples arrive in pieces. A run measured by the heat pump is one block from start to end.
+  function wholeRuns(rows, runs, now) {
+    const heated = (Array.isArray(runs) ? runs : []).filter((r) => r && r.mode === "dhw"
+      && Number.isFinite(r.start) && Number.isFinite(r.end) && r.start < r.end && r.end <= now);
+    const seen = rows.filter(Boolean), within = (x, r) => x.first_ts < r.end + 600 && x.last_ts > r.start - 600;
+    return [...heated.map((r) => ({first_ts: r.start, last_ts: r.end,
+      auxiliary: seen.some((x) => x.auxiliary === true && within(x, r))})),
+    ...seen.filter((x) => !heated.some((r) => within(x, r)))];
+  }
+
   function activityTracks(axis, entries, historyRows, L, text, label, timeLabel) {
     const E = P.model.esc;
     const ticks = axis.ticks.filter((t) => t.at !== undefined);
@@ -727,7 +755,7 @@
       : (!c.tankTemperature ? `<div class="hw-measure">${E(lastText || L.noTankTemperature)}</div>` : "");
     const status = `<section class="hw-summary hw-tank-panel" aria-label="${E(text[0])}"><h3>${E(text[0])}</h3><div class="hw-kicker">${E(L.measuredTank)}</div>`
       + tank + `<div class="hw-status">${both ? `<div class="hw-kicker">${E(text[7])}</div>` : ""}${reports}`
-      + `<h4>${E(c.title)}</h4>`
+      + (P.target ? P.target.line(m) : "") + `<h4>${E(c.title)}</h4>`
       + (c.until ? `<div class="hw-until">${E(c.until.text)}</div>` : "") + (c.reason ? `<div class="muted">${E(c.reason)}</div>` : "")
       + `<div class="hw-reserve-label">${E(c.history && c.history.reserveLevel ? L.lastReserve : L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div></div></section>`;
     const next = c.next && !c.next.fallback
@@ -738,7 +766,7 @@
     const now = m.waterClock ?? Date.now() / 1000;
     const todayDraws = w ? w.draws.filter((d) => d.ts > 0 && d.ts <= now && (!m.tl || (d.ts >= m.tl.start && d.ts < m.tl.end))) : [];
     const events = todayDraws.map((d) => `<li><details ${disclosure("draw-" + d.ts)}><summary><time datetime="${E(new Date(d.ts * 1000).toISOString())}">${E(d.time)}</time>`
-      + `<span>${E(L.drawEvent)}</span><span class="hw-basis">${E(L.observed)}</span></summary><p>${E(L.estimated)}: ${E(w.fmt(d.kwh, 2))} kWh</p></details></li>`);
+      + `<span>${E(L.drawEvent)}</span><span class="hw-basis">${E(L.observed)}</span></summary><p>${E(L.estimated)}: ${E(w.fmt(d.kwh, 2))} kWh${d.l === null ? "" : ` · ${E(d.l)} L (40 °C)`}</p>${d.open ? `<p>${E(w.provisional)}</p>` : ""}</details></li>`);
     if (c.next) events.push(`<li><details ${disclosure("next")}><summary><time datetime="${E(new Date(c.next.start * 1000).toISOString())}">${E(c.next.time)}</time>`
       + `<span>${E(L.next)}</span><span class="hw-basis">${E(c.next.fallback ? L.schedule : L.estimated)}</span></summary>`
       + `<p>${E(c.next.reason)}${c.next.targetText ? " · " + E(c.next.targetText) : ""}</p></details></li>`);
@@ -776,7 +804,7 @@
       && (Number.isFinite(entry.action) || (typeof entry.action === "string" && entry.action.trim()))
       && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.time)).slice(0, 24) : [];
     const raw = w?.data?.observed_reheats;
-    const historyRows = (Array.isArray(raw) ? raw : []).filter((x) => x && Number.isFinite(x.first_ts)
+    const historyRows = wholeRuns(Array.isArray(raw) ? raw : [], m.tl?.runs, now).filter((x) => x && Number.isFinite(x.first_ts)
       && Number.isFinite(x.last_ts) && x.first_ts > 0 && x.first_ts <= x.last_ts && x.last_ts <= now
       && x.first_ts < axis.end && x.last_ts >= axis.start).sort((a,b) => a.last_ts - b.last_ts).slice(-6);
     const activity = c.activity === true ? L.heating : c.activity === false ? L.inactive : L.activityUnknown;
@@ -813,9 +841,10 @@
     ].map(([label, value, basis]) => `<div><dt>${E(label)}</dt><dd>${E(value)}</dd><small>${E(basis)}</small></div>`).join("") + "</dl>" : "";
     const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
-    const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
-    if (!m.waterComfort && w) return overview + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
-    return overview + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
+    const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>` + (P.target ? P.target.render(m, disclosure) : "");
+    const plan7 = P.week ? P.week.render({ ...m, waterWeek: w?.hm }) : "";              /* #1619 */
+    if (!m.waterComfort && w) return overview + w.bestTime(m.narrow) + plan7 + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
+    return overview + (w ? w.bestTime(m.narrow) : "") + plan7 + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }

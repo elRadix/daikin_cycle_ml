@@ -12,7 +12,7 @@
 
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr", "it", "de"];
+  const LANGS = ["en", "nl", "fr", "it", "de", "pl"];
   const TABS = ["today", "plan", "water", "savings", "advice", "control", "emhass", "settings"];     // #672 v2.0
   const LEGACY = { actions: "plan" };                                  // YAML from 1.x keeps working
   const tabOf = (t) => LEGACY[t] || t;
@@ -21,12 +21,12 @@
   const SUFFIX = {
     plan: ["plan", "planning", "planification", "pianificazione"],
     emhass: ["emhass"],
-    savings: ["savings", "besparing", "economies", "risparmio", "einsparung"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
-    dhw_usage: ["dhw_usage", "warmwaterverbruik", "consommation_d_eau_chaude", "consumo_di_acqua_calda", "warmwasserverbrauch"],   // #652 ph3
-    control: ["control", "regeling", "pilotage", "controllo", "steuerung"],
-    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],
-    heat_cost_total: ["heat_cost_total", "warmtekosten_totaal", "cout_de_la_chaleur_total", "costo_del_calore_totale", "warmekosten_gesamt"],   // #643
+    savings: ["savings", "besparing", "economies", "risparmio", "einsparung", "oszczednosci"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus", "stan_cyklu"],
+    dhw_usage: ["dhw_usage", "warmwaterverbruik", "consommation_d_eau_chaude", "consumo_di_acqua_calda", "warmwasserverbrauch", "zuzycie_cwu"],   // #652 ph3
+    control: ["control", "regeling", "pilotage", "controllo", "steuerung", "sterowanie"],
+    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare", "energia_sloneczna"],
+    heat_cost_total: ["heat_cost_total", "warmtekosten_totaal", "cout_de_la_chaleur_total", "costo_del_calore_totale", "warmekosten_gesamt", "koszt_ciepla_lacznie"],   // #643
   };
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)
@@ -150,8 +150,13 @@
   }
 
   function fmt(v, d, lang) {
-    return v === null ? "—" : Number(v).toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+    if (v === null) return "—";
+    const n = Number(Number(v).toFixed(d)) === 0 ? 0 : Number(v);              /* never "-0,0" */
+    return n.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
   }
+
+  // A known current price without hourly prices is not a missing tariff.
+  function noPriceKey(a) { return num(a?.rolling?.price_now) === null ? "no_price" : "no_hours"; }
 
   // The lifetime total counts complete days only. An unknown total does not
   // invalidate separately measured tariff periods; unavailable may be stale.
@@ -257,7 +262,8 @@
     const inside = rates.filter((r) => r.ts !== null && r.ts < ac.end && r.ts + 3600 > ac.start);
     const tariff = priceKind !== "fixed" && inside.length > 0 && inside.every((r) => r.level === level);
     const whyKey = !tariff && (key === "preheat" || key === "coast")
-      ? (key === "preheat" && priceKind !== "fixed" ? "preheat_neutral" : key + "_fixed") : key;
+      ? (key === "preheat" && priceKind !== "fixed" ? "preheat_neutral" : key + "_fixed")
+      : ac.by === "best_time" ? (ac.moved ? "dhw_best" : "dhw_best_same") : key;   /* #1581 */
     return { kind: ac.kind, title: fill(T.act[key] || ac.kind, vars), why: fill(T.why[whyKey] || "", vars), saving,
       basis: ac.basis ? (T.basis[ac.basis] || ac.basis) : null, start: num(ac.start), end: num(ac.end), cost,
       past: num(ac.end) !== null && now !== null && num(ac.end) <= now, planned: PLANNED.includes(ac.kind) };
@@ -406,6 +412,9 @@
     /* #652 ph3: the Hot water tab, only while a tank reports */
     m.water = P.water ? P.water.model(hass, ids, T, lang, hhmm, tl) : null;
     const hw = ids.dhw_usage && hass.states[ids.dhw_usage];
+    m.hw = hw || null;
+    m.tankTarget = ui?.tankTarget || null;            /* #1614 */
+    m.weekPlan = ui?.weekPlan || null;                /* #1619 */
     m.extraBoost = P.water ? P.water.extraBoost(hw, T.waterComfort.extraBoost, hass, lang, m.waterClock, ui?.boostPreview, ui?.boostMutation) : null;
     if (m.water || (m.waterComfort && hw.attributes && (hw.attributes.reason !== "no_tank" || hw.attributes.tank_installed === true))) m.tabs.push("water");
     m.cost = costView(hass, ids, T, cash, lang);
@@ -453,7 +462,7 @@
       { k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) : T.none, sub: cur && cur.level ? T.levels[cur.level] : null, level: cur && cur.level },
       { k: T.cheapest, v: cheap.length ? cheap.slice(0, 2).join(", ") : T.none, sub: null },
     ];
-    if (tl.priceMin === null) m.notes.push({ cls: "warn", text: T.no_price });
+    if (tl.priceMin === null) m.notes.push({ cls: "warn", text: T[noPriceKey(a)] });
     if (a.solar_plan_reason === "battery_unverified") m.notes.push({ cls: "warn", text: T.solar_battery_unknown });
     if (a.solar_plan_reason === "native_dhw_overlap") m.notes.push({ cls: "warn", text: T.solar_dhw_overlap });
     const house = a.house || null;
@@ -477,7 +486,7 @@
     return m;
   }
 
-  P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
+  P.model = { noPriceKey, DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
     savingsRows, currencyMatches, buildModel, clock, money, costView, measuredTariff, hasMeasuredPeriod, inputFreshness };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

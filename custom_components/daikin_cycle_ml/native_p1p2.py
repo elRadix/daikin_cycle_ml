@@ -7,6 +7,7 @@ identifiers, then bind those registry records to an explicit pump review.
 """
 from __future__ import annotations
 
+import math
 import re
 import time
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .blueprint_support import installation_entity_identity, installation_source_identity
-from .const import MODEL_CHOICES, MODEL_BASISPROFIEL, MODEL_CUSTOM, resolve_model_key
+from .const import DOMAIN, MODEL_CHOICES, MODEL_BASISPROFIEL, MODEL_CUSTOM, resolve_model_key
 from .native_journal import digest, encode
 from .native_ownership import shared_device
 from .native_profiles import identity
@@ -67,12 +68,74 @@ def celsius_delta(hass: HomeAssistant, target: str, feedback: str) -> bool:
     return True
 
 
+_DEVIATION = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Deviation_Heating_0\Z")
+
+
+def is_deviation(hass: HomeAssistant, row: er.RegistryEntry | None) -> bool:
+    """The main-zone offset as the bridge reads it from the bus. It also follows Onecta (#1553)."""
+    match = _DEVIATION.fullmatch(row.unique_id) if row and row.domain == "sensor" and not row.disabled_by else None
+    scope = installation_entity_identity(hass, row.entity_id, "mqtt") if row and match else None
+    return bool(match and scope and _device_matches(hass, scope[0], match[1] + "_LWT"))
+
+
 def resolve(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> OffsetPair:
     bridge, destination = _offset_identity(hass, target, feedback)
     return _pair(hass, entry, target, feedback, bridge, destination, "offset")
 
 
 TANK = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_DHW_(Setpoint|Boost)_0\Z")
+# Heating/cooling on or off on the user interface. Hot water has its own setting.
+# High and low tank target, then the warm and cold outdoor temperature they belong to.
+_TANK_CURVE = ("B_A47_DHW_WD_Curve_High_Amb_Setpoint", "C_A47_DHW_WD_Curve_Low_Amb_Setpoint",
+               "D_A47_DHW_WD_Curve_High_Amb", "E_A47_DHW_WD_Curve_Low_Amb")
+SPACE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Altherma_On_0\Z")
+
+
+def _number(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def tank_on_curve(hass: HomeAssistant, entry: Any, target: str) -> bool:
+    """Does the unit work out its own tank target from the outdoor temperature?
+
+    It then ignores a fixed target from the bridge without refusing it (seen on
+    an EPRA12EAV3, #1561). The bridge shows whole degrees, so the evidence is
+    ESPAltherma: a target with decimals that lies on the curve in the field
+    settings. A whole degree on the curve proves nothing and keeps the last answer.
+    """
+    registry = er.async_get(hass)
+    row = registry.async_get(target)
+    match = TANK.fullmatch(row.unique_id) if row else None
+    if not match or match[2] != "Setpoint":
+        return False
+
+    def read(unique_id: str) -> float | None:
+        entity = registry.async_get_entity_id("sensor", "mqtt", unique_id)
+        state = hass.states.get(entity) if entity else None
+        return _number(state.state) if state else None
+
+    bridge = f"P1P2MQTT_{match[1]}_"
+    warm_c, cold_c, warm, cold = (read(f"{bridge}FF_0_0{key}_F") for key in _TANK_CURVE)
+    outdoor = read(bridge + "T1_Temperature_Outside_1")
+    source = hass.states.get({**entry.data, **entry.options}.get("source_sensor") or "")
+    actual = _number(source.attributes.get("DHW setpoint")) if source else None
+    if actual is None:
+        actual = read("espaltherma_dhw_setpoint")
+    known: set[str] = hass.data.setdefault(f"{DOMAIN}.tank_on_curve", set())
+    if (warm_c is None or cold_c is None or warm is None or cold is None
+            or outdoor is None or actual is None or warm <= cold):
+        return target in known
+    share = (warm - min(max(outdoor, cold), warm)) / (warm - cold)
+    away = abs(actual - (warm_c + share * (cold_c - warm_c)))
+    if away <= 0.6 and abs(actual * 2 - round(actual * 2)) > 0.05:
+        known.add(target)
+    elif away > 2:
+        known.discard(target)
+    return target in known
 
 
 def tank_pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, role: str) -> OffsetPair:
@@ -121,6 +184,17 @@ def _pair(hass: HomeAssistant, entry: Any, target: str, feedback: str, bridge: s
     return OffsetPair(target, feedback, budget, origin, devices, fingerprint)
 
 
+def space_pair(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> OffsetPair:
+    """The bridge's space-heating switch with its write budget (#1535)."""
+    row = er.async_get(hass).async_get(target)
+    match = SPACE.fullmatch(row.unique_id) if row else None
+    destination = installation_entity_identity(hass, target, "mqtt")
+    require(match and destination and _device_matches(hass, destination[0], match[1] + "_Mode"),
+            "bridge_mapping")
+    assert match and destination
+    return _pair(hass, entry, target, feedback, match[1], destination, "space_heating")
+
+
 def live_offset(hass: HomeAssistant, target: str) -> State:
     """The upstream deviation climate denotes the weather-dependent heating channel."""
     state = live(hass, target)
@@ -131,6 +205,7 @@ def live_offset(hass: HomeAssistant, target: str) -> State:
 
 def diagnostic(hass: HomeAssistant, pair: OffsetPair, now: float | None = None) -> dict[str, Any]:
     """Report the actual blockers; a review never makes stale data fresh."""
+    from .native_liveness import reported
     from .native_routes import Route, fresh, observe
 
     now = time.time() if now is None else now
@@ -150,7 +225,7 @@ def diagnostic(hass: HomeAssistant, pair: OffsetPair, now: float | None = None) 
     blockers = []
     for role, entity in (("feedback", pair.feedback), ("budget", pair.budget)):
         state = hass.states.get(entity)
-        ages[role] = None if state is None else round(now - state.last_reported.timestamp(), 1)
+        ages[role] = None if state is None else round(now - reported(hass, state, now), 1)
         try:
             fresh(hass, entity, now)
         except Blocked:

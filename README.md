@@ -24,13 +24,15 @@ Monitoring and planning run locally without a cloud account. Onecta uses the Dai
 Check [Releases](https://github.com/elRadix/daikin_cycle_ml/releases) for availability.
 If beta.12 is not listed, use the [beta.11 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.11/docs/BETA.md) for beta.11.
 
-**New in beta.12** · Planner & Control 2.43.1 shows the owner, effective mode
-and learning progress for [nine functions](docs/BETA.md#which-functions-can-i-test).
-[Quiet Hours](docs/BETA.md#quiet-hours) has its own schedule and needs fresh
-permission after migration. Solar Boost accounts for battery priority. Hot-water
-advice protects the weekly disinfection schedule. The cards distinguish missing
-measurements from zero and Reports shows gaps. [See the checks](docs/BETA.md#check-in-beta12)
-and [full changelog](CHANGELOG.md#200-beta12---2026-12-22).
+**New in beta.12** · [Plan your hot-water week](docs/BETA.md#1-plan-your-hot-water-week)
+in the card, see the [best time for hot water](docs/BETA.md#2-let-dcm-find-the-best-hot-water-time)
+by solar power, price and COP, and [stop heating when the room is warm](docs/BETA.md#4-stop-heating-when-the-room-is-warm)
+with any room sensor. [Requests](docs/BETA.md#5-answer-a-request) wait on the Today tab, messages have an undo
+button, and the [heating curve](docs/BETA.md#7-check-your-heating-curve) looks like the one on your Daikin
+controller. DCM connects its controllers itself when there is one possible match. All cards speak Polish now.
+[See the nine tests](docs/BETA.md#check-in-beta12) and [full changelog](CHANGELOG.md#200-beta12---2026-12-24).
+
+[![Best time for hot water with a measured run on solar power](dashboard/cards/daikin-planner-card/screenshot-best-time.png)](docs/BETA.md#2-let-dcm-find-the-best-hot-water-time)
 
 **New installation?** Add Planner & Control and try **Today → Plan** with native
 control Off. No blueprint or EMHASS server is required. Try [NCO in Advise](docs/BETA.md#native-control-nco)
@@ -48,7 +50,7 @@ Unattended operation and automatic blueprint removal remain outside public testi
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
 [![Version](https://img.shields.io/badge/version-2.0.0--beta.12-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
-[![Tests](https://img.shields.io/badge/tests-16513-brightgreen.svg)](#quality)
+[![Tests](https://img.shields.io/badge/tests-17318-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
 [![Pylint minimum score 8 out of 10](https://img.shields.io/badge/pylint-minimum%208%2F10-blue.svg)](.github/workflows/ci.yml)
@@ -134,7 +136,7 @@ and NCO work without EMHASS. Connecting it grants no control permissions.
 ## Native cards
 
 The integration includes six cards and updates them with each release. **Add card → search *Daikin***.
-English, Dutch, French, Italian and German, light and dark theme, one heat pump per card
+English, Dutch, French, Italian, German and Polish, light and dark theme, one heat pump per card
 when you have several.
 
 **[Planner & Control](dashboard/cards/daikin-planner-card/README.md)** shows what comes next. Open **Today** for the next recommendation and **Plan** to see how prices and weather affect timing. You can [review a control request](docs/CONTROL.md) or [connect an existing EMHASS installation](docs/EMHASS_BRIDGE.md) separately.
@@ -176,7 +178,7 @@ re-paste them after an update.
   your room temperature.
 - **21 alerts.** Pendulum, short runs, backup heater and defrost use,
   COP drops, ML anomalies, data problems. Per-alert switches, quiet hours,
-  any notify entity, English / Dutch / French / Italian / German.
+  any notify entity, English / Dutch / French / Italian / German / Polish.
   [Alerts](docs/ALERTS.md)
 - **Learns your installation.** A behaviour baseline per mode and outdoor
   band, adaptive thresholds and weekly clustering, all local.
@@ -316,7 +318,7 @@ Start at the [documentation index](docs/README.md).
 The full suite requires 100% statement and branch coverage. Python changes
 also run Ruff, strict mypy and Pylint with a minimum score of 8/10.
 Tests replay anonymized diagnostics and render native cards in English,
-Dutch, French, Italian and German. The self-declared **Platinum** rating
+Dutch, French, Italian, German and Polish. The self-declared **Platinum** rating
 on the Integration Quality Scale is checked by tests.
 See [Development](docs/DEVELOPMENT.md#4-quality-gates) for the checks.
 

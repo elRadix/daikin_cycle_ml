@@ -106,12 +106,21 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
-| Today on a phone | Today on a wide card | Plan with a weather forecast | Hot water on a phone |
+| Today on a phone | Today on a wide card | Plan with a weather forecast | Hot water |
 |---|---|---|---|
-| [<img src="preview.png" width="200" alt="Planner Today on a phone showing the next recommendation and the dynamic rate">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Planner Plan with tariff, weather and separate action rows">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Planner Hot water showing the tank on the left and separate schedule and observed heating timeline">](screenshot-hot-water.png) |
+| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Planner Plan with tariff, solar, weather and the hot-water schedule">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Planner Hot water with the tank, the best time, the week and the learned pattern">](screenshot-hot-water.png) |
 
-These examples use synthetic data. See also [Today with a fixed tariff and no
-remaining action (Dutch)](screenshot-fixed-mobile.png).
+| Hot-water week | Best time for hot water | Tank target | Control |
+|---|---|---|---|
+| [<img src="screenshot-hot-water-week.png" width="200" alt="Hot-water week with Tuesday open and a run being added">](screenshot-hot-water-week.png) | [<img src="screenshot-best-time.png" width="200" alt="Measured run of today next to the expected runs of tomorrow">](screenshot-best-time.png) | [<img src="screenshot-tank-target.png" width="200" alt="Tank target from the unit's own curve with the buttons to change it">](screenshot-tank-target.png) | [<img src="screenshot-control.png" width="200" alt="Control tab with a colour for the mode of each function">](screenshot-control.png) |
+
+| A request on Today | Messages | Logbook |
+|---|---|---|
+| [<img src="screenshot-requests.png" width="200" alt="Request to switch heating off with a timer, Approve and Decline">](screenshot-requests.png) | [<img src="screenshot-messages.png" width="200" alt="Messages section of the Settings tab">](screenshot-messages.png) | [<img src="screenshot-logbook.png" width="200" alt="Logbook with confirmed actions and advice">](screenshot-logbook.png) |
+
+These examples come from one real installation (EPRA12EAV3, 230 L tank, solar
+panels, battery, fixed tariff). The request is an example. See also [Today with a fixed
+tariff and no remaining action (Dutch, synthetic data)](screenshot-fixed-mobile.png).
 
 ---
 
@@ -131,11 +140,28 @@ cheap and dear hours, what the heat pump did, and what the plan would move.
 | `device_id` | first heat pump | The heat pump device, when you have several |
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
 
-## Notification history
+## Actions and messages
 
-**Logbook** shows recent Native Control and Planner notifications for the
-selected installation. It separates planning, approval, dispatch, device
-confirmation and return, and shows which channels accepted a message.
+**Logbook** shows every change that a function made on the selected
+installation: what changed, through which controller, who confirmed it and
+after how many seconds. The same line is in Home Assistant's own logbook.
+Messages do not have to be on for this. Planning, approvals and refusals are
+listed too, with the channels that accepted a message.
+
+An **advice** says in one sentence what it proposes, with the numbers behind it:
+the measured, wanted and proposed temperatures. It is marked **New**, **Same
+advice** (with the time it was first given) or **Different advice** (with the
+previous one), and says that nothing was changed. Questions and planned actions
+have the same sentence.
+
+The link in a message opens this card on the right tab. You do not have to set
+a path: DCM looks for the dashboard view with this card.
+
+**Settings → Messages** switches the messages on, and sets the destination,
+the kinds of messages, the language and quiet hours. **Send a test message**
+says whether it was delivered. Until you choose a destination, DCM uses the one
+of your existing alerts.
+
 For setup, permissions and examples, see the
 [notification guide](../../../docs/CONTROL.md#native-and-planner-notifications).
 
@@ -233,7 +259,7 @@ A recommendation alone never changes equipment settings.
 |---|---|---|
 | Run heating more efficiently | Efficient Heating Timing | Under a fixed tariff, an opportunity to use less electricity; under a dynamic tariff, also a lower-priced period. Fixed-tariff advice is not a cheaper-hour claim. |
 | Use spare PV for space heating | Solar Boost | Forecast solar left after other uses, within the comfort limits. |
-| Time hot-water reheating | Smart Hot Water | A useful reheat opportunity before expected demand. Keep the normal schedule when there is no reliable recommendation. |
+| Time hot-water reheating | Smart Hot Water | A useful reheat opportunity before expected demand. Keep the normal schedule when there is no reliable recommendation. A nearly empty tank waits for a later time only when the learned pattern expects no use before that run is done; the Hot water tab says which of the two applies. |
 
 To see which price the Planner uses, open **Settings → Checks and diagnostics**. A
 detected provider can preview price windows, but does not replace a manually
@@ -253,6 +279,27 @@ in **Settings** or **Configure → Energy**.
   Mild weather or sunny hours are opportunities, not commands. Open an action
   to see why it was chosen, the estimated effect on room comfort, and the
   related function. Older recommendations are listed separately.
+- **Best time for hot water** compares the start times of the next run. To the left
+  of them it shows the measured runs of today. The light bar is what your panels
+  made in that time. The full bar is the run, split into own solar, battery and grid.
+  This needs a solar energy meter in the DCM energy settings or the Energy
+  dashboard. The last run stays visible until there is a new one.
+- **Hot-water week** in the Hot water tab shows every weekday from midnight to
+  midnight: the runs in your Daikin Onecta schedule, your usual use and what DCM
+  proposes. Tap a day to add, move or remove a run, and choose more days if they
+  should get the same change. Comfort or Eco decides how warm the run makes the
+  tank; the card shows the Eco temperature when a P1/P2 bridge reads it. DCM proposes an extra run only when that weekday
+  ran short at least twice and in most of the last weeks, and proposes to remove
+  a run only when enough hot water was left every time.
+- **Tank target** in the Hot water tab shows the temperature that the unit heats
+  the tank to and who decides it. **Change it myself** sets another temperature
+  through ESPAltherma v2, P1/P2 or Onecta, whichever may set it. **Back to the
+  unit's own curve** undoes that. Smart hot water moves the time and keeps this
+  temperature, unless you choose an extra run in its settings.
+  DCM offers a controller only when Home Assistant, or a connection that you
+  confirmed in the Control tab, shows that it belongs to this heat pump. DCM
+  checks this again when you press the button. **Confirmed by the unit** needs a
+  reading that the unit sent after your change.
 - **Hot water** shows the measured temperature inside the tank drawing and
   estimates usable reserve separately. The fill is not a water-level sensor.
   With a matching ESPAltherma pair, the card also shows **Primary tank probe**
@@ -360,7 +407,7 @@ in **Settings** or **Configure → Energy**.
   The third, *☀ 42 % green this month*, is the share of the heat pump's
   electricity from your own solar (#641).
 
-[Control on a phone](screenshot-control.png) · [Review an existing installation](../../../docs/CONTROL.md#existing-installations). These native Dutch screenshots use synthetic data.
+[Control on a phone](screenshot-control.png) · [Review an existing installation](../../../docs/CONTROL.md#existing-installations). The screenshot comes from a real installation.
 
 ## Request or preview extra hot water
 
@@ -373,6 +420,9 @@ expected heat-pump efficiency. It gives you a proposed start, an estimated
 ready-by time, a suggested tank target and the reason it chose the slot.
 If the tank already has enough reserve, the usual reheat is sufficient,
 or the data cannot support a suggestion, it explains why instead.
+
+When the tank is already full, the preview shows the first reheat that helps: after the
+hot-water use DCM expects. If a reheat adds nothing, the card says so.
 
 [<img src="screenshot-extra-hot-water-preview.png" width="370" alt="Extra Hot Water panel after tapping Find the best time: suggested start 13:00, ready by 14:00, target 49.5 °C, and no reheat queued">](screenshot-extra-hot-water-preview.png)
 
@@ -395,7 +445,11 @@ normal tank setting, and disinfection are not changed.
 
 ## Where the numbers come from
 
-- **Hot water**: each usual reheat (from your Onecta schedule or learned
+- **Hot water, next run**: with an Onecta schedule, DCM compares every start
+  time of the day on own solar power, price and COP over the whole run. The
+  length of the run follows how cold the tank will be. The Hot water tab shows
+  the comparison and Plan uses the same time (#1581).
+- **Hot water, other runs**: each usual reheat (from your Onecta schedule or learned
   from your hot-water runs) may move to the cheapest of the 6 hours before
   it, never later. Cost = heat / COP at the outdoor temperature x price;
   heating earlier adds the tank's measured standing loss; an hour where the

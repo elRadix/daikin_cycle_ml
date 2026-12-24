@@ -19,8 +19,8 @@ def test_reheat_evidence_requires_observed_samples_and_does_not_bridge_gaps():
             (400.0, 43.0, confirmed | HEATER), (580.0, 44.0, confirmed | HEATER),
             (640.0, 44.0, confirmed)]
     assert observed_reheats(rows, 100, 600) == [
-        {"first_ts": 160.0, "last_ts": 220.0, "auxiliary": False},
-        {"first_ts": 340.0, "last_ts": 340.0, "auxiliary": False},
+        # #1570: one minute (280) without a matching tank report stays in the run
+        {"first_ts": 160.0, "last_ts": 340.0, "auxiliary": False},
         {"first_ts": 400.0, "last_ts": 400.0, "auxiliary": True},
         {"first_ts": 580.0, "last_ts": 580.0, "auxiliary": True},
     ]

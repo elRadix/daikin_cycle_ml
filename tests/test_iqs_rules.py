@@ -31,7 +31,7 @@ MANIFEST = json.loads((COMP / "manifest.json").read_text())
 ICONS = json.loads((COMP / "icons.json").read_text())
 STRINGS = json.loads((COMP / "strings.json").read_text())
 # libraries Home Assistant core itself requires
-CORE_LIBS = {"homeassistant", "voluptuous", "aiohttp", "cryptography"}
+CORE_LIBS = {"homeassistant", "voluptuous", "aiohttp", "cryptography", "sqlalchemy"}
 
 
 def _rules() -> dict[str, dict[str, str]]:
@@ -64,10 +64,11 @@ def test_platinum_declared_and_every_rule_done_or_exempt():
 
 
 def test_dependency_transparency_every_library_declared():
-    # Require the signature verifier to be pinned directly by HA Core.
+    # Require the signature verifier and the recorder's database library
+    # (#1570: its error class only) to be pinned directly by HA Core.
     pins = {req.split("==")[0].strip().lower() for req in requires("homeassistant")
             if "==" in req and ";" not in req}
-    assert "cryptography" in pins
+    assert {"cryptography", "sqlalchemy"} <= pins
     mods = set()
     for f in _py_files():
         for n in ast.walk(ast.parse(f.read_text())):
@@ -94,7 +95,7 @@ def test_icon_translations_every_entity_and_service_no_icon_in_code():
     for f in ("sensor.py", "binary_sensor.py", "entity.py"):
         assert "_attr_icon" not in (COMP / f).read_text(), f
     services = re.findall(r"^([a-z_]+):\s*$", (COMP / "services.yaml").read_text(), re.M)
-    assert len(services) == 31 and set(services) == set(ICONS["services"])  # #656 emhass_runtime, #588 +2, #574 notify + report_action + set_blueprint_active, #646 release_control, #639 reset_savings_baseline, #645 dismiss_advice + approve_advice, #894 request/cancel_dhw_boost
+    assert len(services) == 32 and set(services) == set(ICONS["services"])  # #656 emhass_runtime, #588 +2, #574 notify + report_action + set_blueprint_active, #646 release_control, #639 reset_savings_baseline, #645 dismiss_advice + approve_advice, #894 request/cancel_dhw_boost, #1572 set_unit_curve
     assert ICONS["services"]["emhass_runtime"]["service"].startswith("mdi:")
 
 
@@ -111,7 +112,7 @@ def test_exception_translations_every_raised_error():
             assert not n.exc.args and "translation_key" in kw and "translation_domain" in kw, f"{f.name}:{n.lineno}"
             ph = kw.get("translation_placeholders")
             used[kw["translation_key"].value] = {k.value for k in ph.keys} if isinstance(ph, ast.Dict) else set()
-    assert len(used) == 14  # v2 native_only, #508 reports_build_failed, #495 building_recompute_failed, report_range_needs_dates, #588 setting_not_allowed / setting_invalid, #574 not_a_blueprint, #645 advice_not_open
+    assert len(used) == 15  # #1572 unit_curve_invalid, v2 native_only, #508 reports_build_failed, #495 building_recompute_failed, report_range_needs_dates, #588 setting_not_allowed / setting_invalid, #574 not_a_blueprint, #645 advice_not_open
     for lang in ("en", "nl", "fr", "it"):
         tr = json.loads((COMP / f"translations/{lang}.json").read_text())["exceptions"]
         for key, ph in used.items():

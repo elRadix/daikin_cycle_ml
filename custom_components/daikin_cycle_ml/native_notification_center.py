@@ -16,6 +16,11 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .blueprint_support import _quiet_now
+from . import native_action_log as action_log
+from . import native_advice_notice
+from . import native_notification_link
+from . import native_pause
+from .engine import native_action_facts as action_facts
 from .engine.alert_texts import resolve_language
 from .engine.native_notification_format import render_notification
 from .native_notification_channels import (
@@ -39,7 +44,7 @@ FEATURES = {
 _ADVICE = frozenset({
     "consider_start", "consider_stop", "room_cold", "room_warm", "review_boost",
     "review_schedule_move", "turnover_risk", "quiet_window", "review_price_window",
-    "review_solar_window", "different", "pause_dependents",
+    "review_solar", "different", "pause_dependents",
 })
 _RESULTS = {
     "sending": ("sent", "sent"),
@@ -66,6 +71,7 @@ _FORMAT_STATUS = {
 }
 _BUTTONS = {
     "en": ("Approve", "Decline", "Open Home Assistant"),
+    "pl": ("Zatwierdź", "Odrzuć", "Otwórz Home Assistant"),
     "nl": ("Goedkeuren", "Weigeren", "Open Home Assistant"),
     "fr": ("Approuver", "Refuser", "Ouvrir Home Assistant"),
     "it": ("Approva", "Rifiuta", "Apri Home Assistant"),
@@ -74,6 +80,8 @@ _BUTTONS = {
 _REPLY_COPY = {
     "en": ("Request expired. No command was sent.", "Already handled. No new command was sent.",
            "Proposal superseded. No command was sent.", "Answer not confirmed. Check Home Assistant before trying again."),
+    "pl": ("Prośba wygasła. Nie wysłano polecenia.", "Już obsłużono. Nie wysłano nowego polecenia.",
+           "Propozycję zastąpiono nową. Nie wysłano polecenia.", "Nie potwierdzono odpowiedzi. Sprawdź Home Assistant, zanim spróbujesz ponownie."),
     "nl": ("Aanvraag verlopen. Geen opdracht verstuurd.", "Al afgehandeld. Geen nieuwe opdracht verstuurd.",
            "Voorstel vervangen. Geen opdracht verstuurd.", "Antwoord niet bevestigd. Controleer Home Assistant vóór je opnieuw probeert."),
     "fr": ("Demande expirée. Aucune commande envoyée.", "Déjà traité. Aucune nouvelle commande envoyée.",
@@ -85,6 +93,7 @@ _REPLY_COPY = {
 }
 _MAX_LOG = 120
 _MAX_VIEW = 40
+_GONE_S = 300
 _AGE = 30 * 86400
 
 
@@ -134,6 +143,15 @@ class Entry:
     proposed: float | bool | None = None
     confirmed: float | bool | None = None
     unit: str | None = None
+    action: str | None = None
+    via: str | None = None
+    by: str | None = None
+    seconds: float | None = None
+    facts: dict[str, Any] = field(default_factory=dict)      # measurements of this function
+    proposal: str | None = None         # what an advice, a question or a plan would change (#1617)
+    prior_proposal: str | None = None
+    prior_at: float | None = None
+    prior_value: str | None = None      # the time or temperature of the advice before this one
     channels: dict[str, str] = field(default_factory=dict)
     audit: str = field(default_factory=lambda: uuid4().hex)
 
@@ -142,7 +160,10 @@ class Entry:
             "mode": self.mode, "status": self.status, "ts": self.ts, "feature": self.feature,
             "reason": self.reason, "command": self.command, "source": self.source,
             "stage": self.stage, "start": self.start, "end": self.end, "prior_start": self.prior_start,
-            "deadline": self.deadline, "channels": dict(self.channels),
+            "deadline": self.deadline, "action": self.action, "via": self.via, "by": self.by,
+            "seconds": self.seconds, "facts": self.facts or None, "proposal": self.proposal,
+            "prior_proposal": self.prior_proposal, "prior_at": self.prior_at, "prior_value": self.prior_value,
+            "channels": dict(self.channels),
         }.items() if value is not None}
 
 
@@ -176,11 +197,18 @@ class NotificationCenter:
         self.plan: dict[str, tuple[float, float]] = {}
         self.advice: dict[str, str] = {}
         self.init_done = self.closed = False
+        self.saved: dict[str, Any] = {}
         self.used: dict[str, str] = {}
         self.stale_plan = False
+        self.missing: dict[str, float] = {}          # the first plan (its time) that lacks a planned window
         self.phase: str | None = None
         self.trim_state: tuple[str, str] | None = None
         self.hot_water_schedule: tuple[float, ...] = ()
+        self.actions: dict[str, Any] = {}           # what each function sent, from the last scan
+        self.auto: dict[str, Any] = {}              # room, weather and plans of the last scan
+        self.running: dict[str, Entry] = {}         # one line per change, from sent to confirmed
+        self.withheld: dict[str, str] = {}
+        self.pauses = native_pause.Pauses()
 
     async def load(self) -> None:
         if self.init_done:
@@ -189,9 +217,24 @@ class NotificationCenter:
         raw = await self.store.async_load() or {}
         self.log = [row for row in (raw.get("history") or ()) if isinstance(row, dict)
                     and (ts := _ts(row.get("ts"))) is not None and time.time() - _AGE <= ts <= time.time() + 60][-_MAX_LOG:]
+        # A restart or a changed setting must not announce the same things again.
+        seen = raw.get("seen") or {}
+        self.outcomes, self.withheld, self.advice = (dict(seen.get(key) or {}) for key in ("outcomes", "withheld", "advice"))
+        self.plan = {kind: (float(slot[0]), float(slot[1])) for kind, slot in (seen.get("plan") or {}).items()}
+        self.hot_water_schedule = tuple(seen.get("schedule") or ())
+        self.pauses.load(seen.get("paused"), time.time())
+        self.saved = self._seen()
+
+    def _seen(self) -> dict[str, Any]:
+        return {"outcomes": self.outcomes, "withheld": dict(self.withheld), "advice": self.advice,
+                "plan": {kind: list(slot) for kind, slot in self.plan.items()}, "schedule": list(self.hot_water_schedule),
+                "paused": dict(self.pauses.until)}
+
+    def _save(self) -> None:
+        self.store.async_delay_save(lambda: {"history": self.log, "seen": self._seen()}, 1)
 
     def view(self) -> list[dict[str, Any]]:
-        return [{k: v for k, v in row.items() if k != "_audit"} for row in reversed(self.log[-_MAX_VIEW:])]
+        return [{k: v for k, v in row.items() if k != "_audit"} for row in sorted(reversed(self.log), key=lambda row: -row["ts"])[:_MAX_VIEW]]
 
     def close(self) -> None:
         self.closed = True
@@ -202,18 +245,32 @@ class NotificationCenter:
         saved = dict(notice.public(), _audit=notice.audit)
         for index, row in enumerate(self.log):
             if row.get("_audit") == notice.audit:
+                if row["ts"] > notice.ts:
+                    return          # answered while the request was still being delivered
                 self.log[index] = saved
                 break
         else:
             self.log = [row for row in self.log if row["ts"] >= notice.ts - _AGE][1-_MAX_LOG:]
             self.log.append(saved)
-        self.store.async_delay_save(lambda: {"history": self.log}, 1)
+        self._save()
 
     def emit(self, notice: Entry, key: str = "", *, replace_card: bool = False) -> None:
         self.record(notice)
+        if notice.action and notice.status in {"confirmed", "return_confirmed"}:
+            action_log.to_logbook(self.hass, self.entry.entry_id,
+                                  resolve_language(self.entry.options, self.hass.config.language), notice)
+        if notice.action or notice.status in {"stopped", "return_pending", "uncertain", "return_failed", "manual_takeover"}:
+            self.pauses.offer(notice, notice.ts)
+        if not self.settings.enabled:
+            return
         if notice.mode not in self.settings.modes and notice.status not in {"return_failed", "uncertain"}:
             return
         self.entry.async_create_background_task(self.hass, self.send(notice, key, replace_card), "DCM native notification")
+
+    def answered(self, feature: str, *, declined: bool, returning: bool) -> None:
+        """An answer given in Planner to a request that is not one of the function requests."""
+        self.record(Entry("ask", "declined" if declined else "approved", time.time(), feature=feature,
+                          stage="return" if returning else None, command="not_sent" if declined else None))
 
     def render(self, notice: Entry) -> tuple[str, str]:
         opts = self.entry.options
@@ -232,6 +289,9 @@ class NotificationCenter:
             source={"proposal": "recommendation", "daikin": "equipment_schedule", "approved": "approved_action"}.get(notice.source or ""),
             emoji=opts.get("notify_emoji_enabled", True) is not False,
             command_sent=False if notice.command == "not_sent" else None,
+            action=notice.action, via=notice.via, by=notice.by, seconds=notice.seconds, facts=notice.facts,
+            proposal=notice.proposal, prior_proposal=notice.prior_proposal, prior_at=notice.prior_at,
+            prior_value=notice.prior_value,
         )
 
     async def send(self, notice: Entry, key: str, replace_card: bool) -> None:
@@ -244,13 +304,19 @@ class NotificationCenter:
             self.record(notice)
             return
         title, text = self.render(notice)
+        path = await native_notification_link.link(self.hass, self.entry.entry_id, settings.path,
+                                                   native_notification_link.tab(notice.mode, notice.status, notice.feature), notice.ts)
         lang = resolve_language(self.entry.options, self.hass.config.language)
         expired, handled, superseded, failed = _REPLY_COPY.get(lang, _REPLY_COPY["en"])
+        labels = _BUTTONS.get(lang, _BUTTONS["en"])
+        button = self.pauses.buttons.get(notice.feature or "")
+        if button is not None and button.audit != notice.audit:
+            button = None
         message = ChannelNotice(
-            key=key or f"{notice.mode}:{notice.feature or 'plan'}",
-            title=title, message=text, path=settings.path, expires=notice.deadline,
-            eligible=notice.status == "pending" and self.pending.get(key) is notice,
-            labels=_BUTTONS.get(lang, _BUTTONS["en"]),
+            key=key or (f"{native_pause.KEY}{notice.feature}" if notice.action else f"{notice.mode}:{notice.feature or 'plan'}"),
+            title=title, message=text, path=path, expires=button.expires if button else notice.deadline,
+            eligible=button is not None or notice.status == "pending" and self.pending.get(key) is notice,
+            labels=(native_pause.label(lang, notice, button), labels[2]) if button else labels,
             expired=expired, handled=handled, superseded=superseded, failed=failed,
         )
         sender = self.channels.async_replace if replace_card else self.channels.async_send
@@ -264,7 +330,7 @@ class NotificationCenter:
                     # An unverified app registration gets a local URI, never a remote approval token.
                     await self.hass.services.async_call(
                         "notify", settings.mobile.removeprefix("notify."),
-                        {"title": title, "message": text, "data": {"url": settings.path, "clickAction": settings.path}},
+                        {"title": title, "message": text, "data": {"url": path, "clickAction": path}},
                         blocking=True,
                     )
                 except (HomeAssistantError, ValueError):
@@ -294,6 +360,8 @@ class NotificationCenter:
         """Called only by a channel that verified an authorized identity."""
         now = time.time()
         rt = self.runtime
+        if action.key.startswith(native_pause.KEY):
+            return await self._answer_change(action, action.key.removeprefix(native_pause.KEY))
         async with rt.lock:
             pending = self.pending.get(action.key)
             if self.closed or not rt.current() or not self.settings.enabled or action.user_id != self.settings.admin:
@@ -316,7 +384,8 @@ class NotificationCenter:
                     if status in {"approved", "declined"}:
                         rt.schedule()
             notice = replace(pending or Entry("ask", status, now), ts=now, status=status,
-                             deadline=None, reason=reason, command="not_sent", channels={}, audit=uuid4().hex)
+                             deadline=None, reason=reason, command=None if status == "approved" else "not_sent", channels={},
+                             audit=pending.audit if pending is not None and status != "unauthorized" else uuid4().hex)
             if pending is not None and status != "unauthorized":
                 self.pending.pop(action.key, None)
                 self.used[action.key] = status
@@ -330,7 +399,42 @@ class NotificationCenter:
                             if line.startswith(("Reason:", "Reden:", "Raison:", "Motivo:", "Grund:"))), "")
         return f"{title}\n{reason_line}" if reason_line else title
 
+    async def _answer_change(self, action: ChannelAction, feature: str) -> str:
+        """#1613: undo an automatic change, or let its function continue."""
+        rt = self.runtime
+        async with rt.lock:
+            now = time.time()
+            if self.closed or not rt.current() or not self.settings.enabled or action.user_id != self.settings.admin:
+                denied = Entry("act", "unauthorized", now, feature=feature, command="not_sent")
+                if not self.closed:
+                    self.record(denied)
+                return self.render(denied)[0]
+            answer = self.pauses.press(feature, now)
+            if answer is not None:
+                self._answered(feature, now)
+        until = dt_util.as_local(dt_util.utc_from_timestamp(self.pauses.until.get(feature, now)))
+        return native_pause.reply(resolve_language(self.entry.options, self.hass.config.language), answer, until.strftime("%H:%M"))
+
+    def resume(self, feature: str) -> None:
+        """The same answer, given in Planner."""
+        now = time.time()
+        if feature in self.pauses.active(now):
+            self.pauses.clear(feature)
+            self._answered(feature, now)
+
+    def _answered(self, feature: str, now: float) -> None:
+        until = self.pauses.until.get(feature)
+        self.record(Entry("act", "resumed" if until is None else "paused", now, feature=feature, command="not_sent", end=until))
+        self.saved = self._seen()
+        self._save()
+        self.runtime.schedule()
+
+    def _trim_facts(self, trim: dict[str, Any]) -> dict[str, Any]:
+        return action_facts.collect(action_facts.TRIM, "setting_changed", self.auto,
+                                    before=trim.get("baseline"), after=trim.get("requested"))
+
     def observe(self, status: dict[str, Any], day: dict[str, Any], now: float) -> None:
+        coordinator = getattr(self.runtime.tracker, "coordinator", None)
         intents = {intent.ticket: intent for intent in self.runtime.live.notification_intents()}
         outcomes = {intent.ticket: intent for intent in self.runtime.live.notification_outcomes()}
         for key in tuple(self.pending):
@@ -338,10 +442,10 @@ class NotificationCenter:
                 old = self.pending.pop(key)
                 outcome = outcomes.get(key)
                 state = outcome.status if outcome is not None else "expired" if (old.deadline or 0) <= now else "superseded"
-                state = {"sending": "sent", "returning": "return_pending"}.get(state, state)
+                # The command itself has its own line: this one says what became of the request.
+                state = {"sending": "approved", "returning": "approved"}.get(state, state)
                 self.emit(replace(old, ts=now, status=state, reason=outcome.reason if outcome else None,
-                                  command="sent" if state in {"sent", "return_pending"} else "not_sent",
-                                  deadline=None, channels={}, audit=uuid4().hex), key, replace_card=True)
+                                  command=None if state == "approved" else "not_sent", deadline=None, channels={}), key, replace_card=True)
         for key, outcome in outcomes.items():
             previous = self.used.get(key)
             if previous == "approved" and outcome.status == "blocked":
@@ -360,6 +464,7 @@ class NotificationCenter:
                     current=_reading(change.after if intent.returning else change.before),
                     proposed=_reading(change.before if intent.returning else change.after),
                     unit=unit if isinstance(unit, str) else None,
+                    **native_advice_notice.question(intent, self.auto, coordinator),
                 )
                 self.pending[key] = notice
                 self.emit(notice, key)
@@ -375,9 +480,11 @@ class NotificationCenter:
                 if trim_mode == "ask" and trim_state == "ready" and trim.get("ticket"):
                     self.emit(Entry("ask", "proposed", now, feature="damped_lwt_comfort_trim",
                                     command="not_sent", proposed=_reading(trim.get("requested")),
-                                    current=_reading(trim.get("baseline")), unit=trim.get("unit")))
+                                    current=_reading(trim.get("baseline")), unit=trim.get("unit"), facts=self._trim_facts(trim),
+                                    proposal=native_advice_notice.trim_question(trim)))
                 elif trim_state == "verified":
-                    self.emit(Entry(trim_mode, "confirmed", now, feature="damped_lwt_comfort_trim", command="confirmed"))
+                    self.emit(Entry(trim_mode, "confirmed", now, feature="damped_lwt_comfort_trim", command="confirmed",
+                                    facts=self._trim_facts(trim)))
                 elif phase == "recovery_required":
                     self.emit(Entry(trim_mode, "return_failed", now, feature="damped_lwt_comfort_trim",
                                     reason="recovery_required", command="uncertain"))
@@ -394,32 +501,70 @@ class NotificationCenter:
                 self.returning.add(feature)
             elif raw == "sending":
                 self.returning.discard(feature)
+            action = self.actions.get(feature)
+            if (at := action_log.missed(raw, action, feature, self.log)) is not None:
+                open_line = self.running.pop(feature, None)
+                details = action_log.details(action)
+                if open_line is None:       # around a restart: too late for a message
+                    self.record(Entry("act", "confirmed", at, feature=feature, command="confirmed", **details))
+                else:                       # an interrupted scan missed the answer
+                    facts = open_line.facts or details.get("facts") or {}
+                    self.emit(replace(open_line, status="confirmed", ts=at, command="confirmed", **{**details, "facts": facts},
+                                      reason=action_facts.reason(feature, open_line.action, facts)))
             if raw == self.outcomes.get(feature):
                 continue
             effective = (status.get("function_modes") or {}).get(feature)
             mode = effective if effective in {"ask", "act"} else (status.get("requested_modes") or {}).get(feature)
             if raw in _WITHHELD and mode in {"ask", "act"}:
+                if self.withheld.get(feature) == raw:
+                    continue                    # said before, and nothing happened since
+                self.withheld[feature] = raw
                 self.emit(Entry(mode, "blocked", now, feature=feature, reason=raw))
                 continue
             if raw not in _RESULTS:
                 continue
+            self.withheld.pop(feature, None)
             if mode not in {"ask", "act"} and raw not in {"stopped", "readback_timeout", "recovery", "recovery_required"}:
                 continue
             result, command = _RESULTS[raw]
             if raw == "confirmed" and feature in self.returning:
                 result = "return_confirmed"
                 self.returning.discard(feature)
-            self.emit(Entry("off" if raw == "stopped" else (mode if mode in {"ask", "act"} else "act"), result,
-                            now, feature=feature, command=command,
-                            reason=raw if command == "uncertain" else None))
+            sent = self.running.get(feature)
+            entry = replace(
+                self.running.pop(feature) if feature in self.running else Entry("", "", now, feature=feature),
+                mode="off" if raw == "stopped" else (mode if mode in {"ask", "act"} else "act"), status=result,
+                ts=now, command=command, **{**action_log.details(action), **({"facts": sent.facts} if sent and sent.facts else {})})
+            if result in {"return_pending", "return_confirmed"}:
+                entry = replace(entry, facts=action_log.with_duration(entry, self.log, now))
+            entry = replace(entry, reason=raw if command == "uncertain" else action_facts.reason(feature, entry.action, entry.facts))
+            if command == "confirmed" and entry.action and entry.seconds is None and sent is not None:
+                entry = replace(entry, seconds=now - sent.ts)       # the answer to a return leaves no record behind
+            if command == "sent":
+                # One change is one line and one message: the message follows with the heat pump's answer.
+                if result == "return_pending":
+                    self.pauses.ended(feature)
+                self.running[feature] = entry
+                self.record(entry)
+            else:
+                self.emit(entry)
         self.outcomes = dict(results)
         choices = (status.get("native_advice") or {}).get("decisions") or {}
         modes = status.get("requested_modes") or {}
+        advice = dict(choices)
         for feature, choice in choices.items():
-            if choice in _ADVICE and modes.get(feature) == "advise" and self.advice.get(feature) != choice:
-                self.emit(Entry("advise", "updated" if feature in self.advice else "new", now,
-                                feature=feature, reason=choice, command="not_sent"))
-        self.advice = dict(choices)
+            if choice in _ADVICE and modes.get(feature) == "advise":
+                what = native_advice_notice.details(feature, choice, status["native_advice"], self.auto, coordinator)
+                advice[feature] = native_advice_notice.seen(choice, what)
+                if self.advice.get(feature) == advice[feature]:
+                    continue
+                state, prior = native_advice_notice.history(self.log, feature, what)
+                notice = Entry("advise", state, now, feature=feature, reason=choice, command="not_sent", **what, **prior)
+                if native_advice_notice.told_today(self.log, feature, what, now):
+                    self.record(notice)         # for example after a hot-water run: the log says so, the phone stays quiet
+                else:
+                    self.emit(notice)
+        self.advice = advice
         generated = _ts(day.get("ts"))
         if generated is None or not 0 <= now - generated <= 1800:
             if self.plan and not self.stale_plan:
@@ -438,11 +583,19 @@ class NotificationCenter:
                 continue
             self.emit(Entry("plan", "rescheduled" if previous_slot else "proposed", now, feature=FEATURES[kind],
                             start=start, end=end, prior_start=previous_slot[0] if previous_slot else None, source="proposal",
-                            command="not_sent"))
+                            command="not_sent", **native_advice_notice.planned(kind, FEATURES[kind], self.auto, coordinator)))
         for kind, (start, end) in self.plan.items():
-            if kind not in slots and end > now:
+            if kind in slots:
+                self.missing.pop(kind, None)
+                continue
+            if end > now and generated - self.missing.setdefault(kind, generated) < _GONE_S:
+                # One plan made before all data is loaded cancels nothing, however long it stands: a later plan has to agree.
+                slots[kind] = (start, end)
+                continue
+            self.missing.pop(kind, None)
+            if end > now:
                 self.emit(Entry("plan", "cancelled", now, feature=FEATURES[kind], start=start, end=end,
-                                source="proposal", command="not_sent"))
+                                source="proposal", command="not_sent", proposal=f"plan_{kind}"))
         self.plan = slots
 
     def observe_schedule(self, day: dict[str, Any], now: float) -> None:
@@ -468,7 +621,7 @@ class NotificationCenter:
             self.hot_water_schedule = real
 
     async def refresh(self, status: dict[str, Any], day: dict[str, Any]) -> None:
-        if self.closed or not self.settings.enabled:
+        if self.closed:
             return
         try:
             await self.load()
@@ -476,5 +629,8 @@ class NotificationCenter:
                 now = time.time()
                 self.observe(status, day, now)
                 self.observe_schedule(day, now)
+                if self.saved != self._seen():
+                    self.saved = self._seen()
+                    self._save()
         except (ValueError, KeyError, TypeError, OSError, HomeAssistantError) as error:
             _LOGGER.warning("Native notification review skipped (%s)", type(error).__name__)

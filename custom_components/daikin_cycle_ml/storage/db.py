@@ -11,7 +11,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from pathlib import Path
 from typing import Any, Literal
 
@@ -22,8 +22,10 @@ from ..engine.cycle_events import is_run_segment
 from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..engine.physics import COP_FLOOR
 from ..ml.features import VECTOR_LEN, extract_feature_vector
+from . import clock_days, quality_now, run_lengths
 from . import reports as report_dates
 from .cop_provenance import INDEPENDENT_HEAT
+from .safe_connection import SafeConnection
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -205,6 +207,10 @@ def _lost_runs(
     return runs
 
 
+class DatabaseClosed(RuntimeError):
+    """No connection: before the start, or while the integration unloads."""
+
+
 class CycleDB:
     """Thin async wrapper around aiosqlite with schema bootstrap."""
 
@@ -245,13 +251,13 @@ class CycleDB:
 
     def _require(self) -> aiosqlite.Connection:
         if self._conn is None:
-            raise RuntimeError("CycleDB not opened — call async_open() first")
+            raise DatabaseClosed("CycleDB not opened — call async_open() first")
         return self._conn
 
     async def async_open(self) -> None:
         if self._conn is not None:
             return
-        self._conn = await aiosqlite.connect(self._path)
+        self._conn = await aiosqlite.connect(self._path, factory=SafeConnection)
         self._conn.row_factory = aiosqlite.Row
         await self._conn.execute("PRAGMA foreign_keys=ON")
         if self._journal_mode == "wal":
@@ -327,6 +333,12 @@ class CycleDB:
         for col in ("buh_s", "defrost_s"):
             if col not in existing_cols:
                 await conn.execute(f"ALTER TABLE cycles ADD COLUMN {col} REAL")
+
+        # #1579: the alert in every language (JSON); older alerts stay NULL.
+        async with conn.execute("PRAGMA table_info(alerts)") as cur_al:
+            alert_cols = {row[1] for row in await cur_al.fetchall()}
+        if "texts" not in alert_cols:
+            await conn.execute("ALTER TABLE alerts ADD COLUMN texts TEXT DEFAULT NULL")
 
         # Older records did not carry continuation metadata. Preserve
         # their historical treatment rather than guessing from duration.
@@ -2996,6 +3008,7 @@ class CycleDB:
         async with aiosqlite.connect(self._path) as conn:
             conn.row_factory = aiosqlite.Row
             await conn.execute("PRAGMA foreign_keys=ON")
+            await conn.execute("PRAGMA synchronous = NORMAL")  # #1557: as the main connection
             try:
                 await conn.execute("BEGIN IMMEDIATE")
                 yield conn
@@ -3093,6 +3106,7 @@ class CycleDB:
             # Don't let an unrelated operation on the normal connection
             # commit a partial learner pair during this write.
             async with aiosqlite.connect(self._path) as conn:
+                await conn.execute("PRAGMA synchronous = NORMAL")  # #1557
                 await write(conn)
 
     async def async_commit_unpaired_energy(
@@ -3102,6 +3116,7 @@ class CycleDB:
         if self._path == ":memory:":
             return False
         async with aiosqlite.connect(self._path, timeout=0.1) as conn:
+            await conn.execute("PRAGMA synchronous = NORMAL")  # #1557: as the main connection
             try:
                 await conn.execute("BEGIN IMMEDIATE")
                 async with conn.execute(
@@ -3135,12 +3150,16 @@ class CycleDB:
             conn = self._require()
             args = (key, json.dumps(value), time.time())
             # A shared WAL reader can hold an obsolete snapshot. Its upgrade
-            # to a writer can fail immediately even with a busy timeout.
-            # Isolate only the two periodic counters. The lock above keeps
-            # snapshots ordered, and no unrelated transaction is committed.
-            if (self._journal_mode == "wal" and self._path != ":memory:"
-                    and key.startswith(("runtime_acc.", "energy_acc."))):
+            # to a writer then fails at once, and again on every retry, even
+            # with a busy timeout. A writer of its own has no old snapshot
+            # (#1557). A caller with an open transaction keeps the shared one:
+            # it would wait for itself.
+            if self._journal_mode == "wal" and self._path != ":memory:" and (
+                    not conn.in_transaction or key.startswith(("runtime_acc.", "energy_acc."))):
                 async with aiosqlite.connect(self._path, timeout=10.0) as writer:
+                    # #1557: as the main WAL connection. Without it every
+                    # save holds the write lock during a full disk flush.
+                    await writer.execute("PRAGMA synchronous = NORMAL")
                     await writer.execute(sql, args)
                     await writer.commit()
                 return
@@ -3233,14 +3252,16 @@ class CycleDB:
         message: str,
         *,
         ts: float | None = None,
+        texts: dict[str, str] | None = None,
     ) -> int | None:
         conn = self._require()
         ts_val = float(ts) if ts is not None else time.time()
         cur = await conn.execute(
             """INSERT OR IGNORE INTO alerts
-               (ts, alert_type, severity, message, aggregated_count)
-               VALUES (?,?,?,?,1)""",
-            (ts_val, alert_type, severity, message),
+               (ts, alert_type, severity, message, aggregated_count, texts)
+               VALUES (?,?,?,?,1,?)""",
+            (ts_val, alert_type, severity, message,
+             json.dumps(texts, ensure_ascii=False) if texts else None),
         )
         try:
             await conn.commit()
@@ -3525,6 +3546,7 @@ class CycleDB:
                 _LOGGER.exception(
                     "recent backfill failed for day=%s", day
                 )
+        await clock_days.repair(self)  # #1574, once
         return rebuilt
 
     async def async_prune_model_state(
@@ -3798,6 +3820,11 @@ class CycleDB:
         await self._carry_run_quality(conn, out)
         return out
 
+    async def async_quality_now(self, rows: list[dict[str, Any]], options: Mapping[str, Any]) -> None:
+        """#1574: add each older day's score under the current rule, and full run lengths."""
+        await run_lengths.annotate(self, rows)
+        await quality_now.annotate(self, rows, options)
+
     async def _carry_run_quality(self, conn: Any, rows: list[dict[str, Any]]) -> None:
         """#648: ``quality_run`` on a day no cycle started but a run covered.
 
@@ -3818,7 +3845,7 @@ class CycleDB:
         lo = min(b[0] for b in bounds.values())
         hi = max(b[1] for b in bounds.values())
         async with conn.execute(
-            "SELECT start_ts, end_ts, mode, quality_score, quality_version FROM cycles "
+            "SELECT start_ts, end_ts, mode, quality_score, quality_version, id FROM cycles "
             "WHERE end_ts IS NOT NULL AND start_ts < ? AND end_ts > ? "
             "AND COALESCE(is_transient, 0) = 0 AND quality_score IS NOT NULL",
             (hi, lo),
@@ -3826,16 +3853,17 @@ class CycleDB:
             runs = [tuple(r) for r in await cur.fetchall()]
         for d in todo:
             d_start, d_end = bounds[id(d)]
-            best: tuple[float, Any, int] | None = None
-            for r_start, r_end, r_mode, score, version in runs:
+            best: tuple[float, Any, int, Any] | None = None
+            for r_start, r_end, r_mode, score, version, run_id in runs:
                 if (r_mode or "unknown") != (d.get("mode") or "unknown"):
                     continue
                 ov = min(float(r_end), d_end) - max(float(r_start), d_start)
                 if ov > 0 and (best is None or ov > best[0]):
-                    best = (ov, score, version)
+                    best = (ov, score, version, run_id)
             if best is not None:
                 d["quality_run"] = int(best[1])
                 d["quality_run_version"] = best[2]
+                d["quality_run_id"] = best[3]
 
     async def async_update_cycle_cluster(  # pragma: no cover
         self, cycle_id: int, cluster_id: int
@@ -3947,6 +3975,7 @@ class CycleDB:
             # Use a private connection so another coordinator DB operation
             # cannot commit a partial model/assignment transaction.
             async with aiosqlite.connect(self._path) as conn:
+                await conn.execute("PRAGMA synchronous = NORMAL")  # #1557
                 await write(conn)
         return len(pairs)
 
@@ -4632,7 +4661,7 @@ class CycleDB:
         """Fetch alerts with ts >= since_ts, newest first."""
         conn = self._require()
         async with conn.execute(
-            "SELECT ts, alert_type, severity, message, aggregated_count "
+            "SELECT ts, alert_type, severity, message, aggregated_count, texts "
             "FROM alerts WHERE ts >= ? ORDER BY ts DESC LIMIT ?",
             (float(since_ts), int(limit)),
         ) as cur:

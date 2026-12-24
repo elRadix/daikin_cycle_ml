@@ -161,6 +161,10 @@ async def test_backtest_and_readiness_in_home_assistant(hass: HomeAssistant,
     trim = back["blueprints"]["damped_lwt_comfort_trim"]
     assert trim["days"] == bt.WINDOW_D and trim["hours"] > 100 and trim["reason"] is None
     assert back["blueprints"]["learning_phase_guard"]["reason"] == "no_saving_role"
+    # #1537: observation days need the room of the hour itself, not the mean of the day.
+    stored = c.observation_history
+    assert len(stored["hours"]) == trim["hours"] and {h["room"] for h in stored["hours"]} == {None}
+    assert isinstance(stored["water_days"], list) and "observation_history" not in back
     guard = back["blueprints"]["mild_weather_turnover_guard"]
     assert guard["el_kwh"] > 0 and guard["kwh_saved"] <= guard["el_kwh"]
     summ = control_summary(c)

@@ -19,7 +19,7 @@
         binding_pending: "Version {version} · {saved} saved · {defaults} defaults. This preview does not confirm the device connection.",
         conflicting_instances: "Several automations could control this heat pump.",
         no_match: "The saved automation could not be found.",
-        unrecognized_source: "The installed blueprint could not be verified.",
+        unrecognized_source: "The older automation could not be verified.",
         unverified_identity: "The automation or heat pump could not be verified.",
         unsupported_input: "The saved inputs are unsupported or differ from the loaded settings.",
         inconsistent_limits: "Check the temperature limits.",
@@ -27,13 +27,13 @@
       title: "Your automations",
       summary: "{n} linked",
       updates: "{n} updates",
-      review: "Review blueprint versions",
+      review: "Review older automations",
       linked: "Linked to this heat pump",
       next: "Historical estimate",
       more: "Other estimates",
       none: "No automations linked to this heat pump yet.",
       sensorMissing: "This heat pump’s control data is unavailable.",
-      admin: "An administrator can review the local blueprint inventory.",
+      admin: "An administrator can review the older automations.",
       loading: "Reading Home Assistant…",
       retryInventory: "Retry inventory",
       readFailed: "Home Assistant couldn’t return this information.",
@@ -48,13 +48,64 @@
       noPotential: "No usable historical savings estimate.",
       trialDays: "{n} eligible days · {s} scored.",
       trialOnly: "Preview only; does not count towards Act.",
-      otherName: "Blueprint",
+      otherName: "Automation",
       ha: "A saved mode does not authorize native control.",
-      owner: {"manual": "You control the heat pump.", "blueprint": "Blueprints control the heat pump.", "mixed": "A blueprint and outside changes were detected.", "external": "Control changed outside the blueprints.", "unknown": "Current control is unknown."},
-      mode: {"off": "Off", "advise": "Advise", "ask": "Ask", "act": "Act", "enabled": "Enabled"},
+      owner: {"manual": "You control the heat pump.", "blueprint": "Older automations control the heat pump.", "mixed": "An older automation and outside changes were detected.", "external": "Control was changed from outside DCM.", "unknown": "Current control is unknown."},
+      mode: {"off": "Off", "advise": "Advise", "ask": "Ask", "act": "Automatic", "enabled": "Enabled"},
       version: {"missing": "Not installed", "current": "Current", "update_available": "Update available", "newer": "Newer local version", "unverified": "Unverified", "unavailable": "Unavailable"},
       names: {"room_temp_climate_start_stop": "Room start / stop", "damped_lwt_comfort_trim": "Comfort trim", "mild_weather_turnover_guard": "Mild-weather guard", "cheap_hours_preheat": "Efficient Heating Timing", "smart_hot_water": "Smart hot water", "solar_boost": "Solar boost", "learning_phase_guard": "Learning-phase guard", "p1p2_curve_sync": "Heating-curve sync", "quiet_hours": "Quiet Hours"},
       fixedHint: "Plan around better heat-pump efficiency, not a cheaper tariff.",
+    },
+    pl: {
+      trim: {
+        snapshot: {
+          saved: "Obecne ustawienia zgadzają się z pierwszą prywatną kopią. Nie potwierdza to przeniesienia.",
+          changed: "Ustawienia lub dane urządzenia się różnią. Zachowano pierwszą kopię.",
+          missing: "Nie zapisano jeszcze kopii.",
+          unavailable: "Nie udało się sprawdzić zapisanej kopii.",
+          unverified: "Nie udało się zweryfikować mostka lub połączonej encji.",
+        },
+        off: "Sterowanie wbudowane pozostaje wyłączone.",
+        unchanged: "Twoja automatyzacja Home Assistant nie została zmieniona.",
+        binding_pending: "Wersja {version} · zapisane: {saved} · domyślne: {defaults}. Ten podgląd nie potwierdza połączenia z urządzeniem.",
+        conflicting_instances: "Tą pompą ciepła może sterować kilka automatyzacji.",
+        no_match: "Nie znaleziono zapisanej automatyzacji.",
+        unrecognized_source: "Nie udało się zweryfikować starszej automatyzacji.",
+        unverified_identity: "Nie udało się zweryfikować automatyzacji lub pompy ciepła.",
+        unsupported_input: "Zapisane dane wejściowe nie są obsługiwane lub różnią się od wczytanych ustawień.",
+        inconsistent_limits: "Sprawdź granice temperatury.",
+      },
+      title: "Twoje automatyzacje",
+      summary: "połączone: {n}",
+      updates: "aktualizacje: {n}",
+      review: "Sprawdź starsze automatyzacje",
+      linked: "Połączone z tą pompą ciepła",
+      next: "Szacunek historyczny",
+      more: "Inne szacunki",
+      none: "Z tą pompą ciepła nie połączono jeszcze żadnych automatyzacji.",
+      sensorMissing: "Dane sterowania tej pompy ciepła są niedostępne.",
+      admin: "Starsze automatyzacje może sprawdzić administrator.",
+      loading: "Odczytywanie z Home Assistant…",
+      retryInventory: "Spróbuj odczytać ponownie",
+      readFailed: "Home Assistant nie mógł zwrócić tych informacji.",
+      noApply: "Nie udało się zweryfikować lokalnego pliku YAML. Nic nie jest tu aktualizowane.",
+      preview: "Podgląd",
+      previewFooter: "Te szacunki służą do porównania. Sprawdź ustawienia wbudowane powyżej.",
+      diagnostics: "Otwórz diagnostykę sterowania",
+      view: "Sprawdź ustawienia",
+      native: "Kopia tylko do odczytu, do przeniesienia i odzyskiwania ustawień.",
+      inputs: "Obecne dane wejściowe",
+      potential: "{n} kWh potencjału z danych historycznych, a nie zmierzona oszczędność.",
+      noPotential: "Brak przydatnego historycznego szacunku oszczędności.",
+      trialDays: "Odpowiednie dni: {n} · ocenione: {s}.",
+      trialOnly: "Tylko podgląd; nie liczy się do trybu automatycznego.",
+      otherName: "Automatyzacja",
+      ha: "Zapisany tryb nie zezwala na sterowanie wbudowane.",
+      owner: {"manual": "Pompą ciepła sterujesz Ty.", "blueprint": "Pompą ciepła sterują starsze automatyzacje.", "mixed": "Wykryto starszą automatyzację i zmiany z zewnątrz.", "external": "Zmieniono sterowanie poza DCM.", "unknown": "Nie wiadomo, co teraz steruje."},
+      mode: {"off": "Wyłączone", "advise": "Zalecenia", "ask": "Pytaj", "act": "Automatycznie", "enabled": "Włączona"},
+      version: {"missing": "Nie zainstalowano", "current": "Aktualna", "update_available": "Dostępna aktualizacja", "newer": "Nowsza wersja lokalna", "unverified": "Niezweryfikowana", "unavailable": "Niedostępna"},
+      names: {"room_temp_climate_start_stop": "Start / stop według pomieszczenia", "damped_lwt_comfort_trim": "Korekta komfortu", "mild_weather_turnover_guard": "Ochrona przy łagodnej pogodzie", "cheap_hours_preheat": "Ogrzewanie w najlepszym czasie", "smart_hot_water": "Inteligentna CWU", "solar_boost": "Doładowanie słoneczne", "learning_phase_guard": "Ochrona etapu uczenia", "p1p2_curve_sync": "Synchronizacja krzywej grzewczej", "quiet_hours": "Godziny ciszy"},
+      fixedHint: "Planuj według lepszej sprawności pompy ciepła, a nie tańszej taryfy.",
     },
     nl: {
       trim: {
@@ -70,7 +121,7 @@
         binding_pending: "Versie {version} · {saved} opgeslagen · {defaults} standaardwaarden. Dit voorbeeld bevestigt de apparaatkoppeling niet.",
         conflicting_instances: "Meerdere automatiseringen kunnen deze warmtepomp regelen.",
         no_match: "De opgeslagen automatisering is niet gevonden.",
-        unrecognized_source: "De geïnstalleerde blueprint kon niet worden gecontroleerd.",
+        unrecognized_source: "De oude automatisering kon niet worden gecontroleerd.",
         unverified_identity: "De automatisering of warmtepomp kon niet worden geverifieerd.",
         unsupported_input: "De opgeslagen invoer wordt niet ondersteund of wijkt af van de geladen instellingen.",
         inconsistent_limits: "Controleer de temperatuurgrenzen.",
@@ -78,13 +129,13 @@
       title: "Jouw automatiseringen",
       summary: "{n} gekoppeld",
       updates: "{n} updates",
-      review: "Blueprintversies bekijken",
+      review: "Oude automatiseringen bekijken",
       linked: "Gekoppeld aan deze warmtepomp",
       next: "Historische schatting",
       more: "Andere schattingen",
       none: "Er zijn nog geen automatiseringen aan deze warmtepomp gekoppeld.",
       sensorMissing: "De regelgegevens van deze warmtepomp zijn niet beschikbaar.",
-      admin: "Een beheerder kan de lokale blueprintlijst bekijken.",
+      admin: "Een beheerder kan de oude automatiseringen bekijken.",
       loading: "Home Assistant uitlezen…",
       retryInventory: "Inventaris opnieuw ophalen",
       readFailed: "Home Assistant kon deze gegevens niet ophalen.",
@@ -99,10 +150,10 @@
       noPotential: "Geen bruikbare historische besparingsschatting.",
       trialDays: "{n} geschikte dagen · {s} beoordeeld.",
       trialOnly: "Alleen een voorbeeld; telt niet mee voor Uitvoeren.",
-      otherName: "Blueprint",
+      otherName: "Automatisering",
       ha: "Een opgeslagen modus geeft geen toestemming voor de ingebouwde regeling.",
-      owner: {"manual": "Je regelt de warmtepomp zelf.", "blueprint": "Blueprints regelen de warmtepomp.", "mixed": "Een blueprint en externe wijzigingen zijn gedetecteerd.", "external": "De regeling is buiten de blueprints gewijzigd.", "unknown": "De huidige regeling is onbekend."},
-      mode: {"off": "Uit", "advise": "Advies", "ask": "Vragen", "act": "Uitvoeren", "enabled": "Ingeschakeld"},
+      owner: {"manual": "Je regelt de warmtepomp zelf.", "blueprint": "Oude automatiseringen regelen de warmtepomp.", "mixed": "Een oude automatisering en wijzigingen van buitenaf zijn gedetecteerd.", "external": "De regeling is van buiten DCM gewijzigd.", "unknown": "De huidige regeling is onbekend."},
+      mode: {"off": "Uit", "advise": "Advies", "ask": "Vragen", "act": "Automatisch", "enabled": "Ingeschakeld"},
       version: {"missing": "Niet geïnstalleerd", "current": "Actueel", "update_available": "Update beschikbaar", "newer": "Nieuwere lokale versie", "unverified": "Niet geverifieerd", "unavailable": "Niet beschikbaar"},
       names: {"room_temp_climate_start_stop": "Kamerregeling", "damped_lwt_comfort_trim": "Comfortcorrectie", "mild_weather_turnover_guard": "Bewaking bij zacht weer", "cheap_hours_preheat": "Slim verwarmen op het juiste uur", "smart_hot_water": "Slim warm water", "solar_boost": "Zonneboost", "learning_phase_guard": "Bewaking leerfase", "p1p2_curve_sync": "Stooklijn synchroniseren", "quiet_hours": "Stille uren"},
       fixedHint: "Plan op rendement, niet op een goedkoper tarief.",
@@ -121,7 +172,7 @@
         binding_pending: "Version {version} · {saved} valeurs enregistrées · {defaults} par défaut. Cet aperçu ne confirme pas la liaison avec l’appareil.",
         conflicting_instances: "Plusieurs automatisations pourraient piloter cette pompe à chaleur.",
         no_match: "L’automatisation enregistrée est introuvable.",
-        unrecognized_source: "Impossible de vérifier le blueprint installé.",
+        unrecognized_source: "Impossible de vérifier l’ancienne automatisation.",
         unverified_identity: "Impossible de vérifier l’automatisation ou la pompe à chaleur.",
         unsupported_input: "Les paramètres enregistrés sont incompatibles ou diffèrent des paramètres chargés.",
         inconsistent_limits: "Vérifiez les limites de température.",
@@ -129,13 +180,13 @@
       title: "Vos automatisations",
       summary: "{n} liées",
       updates: "{n} mises à jour",
-      review: "Consulter les versions des blueprints",
+      review: "Voir les anciennes automatisations",
       linked: "Liées à cette pompe à chaleur",
       next: "Estimation historique",
       more: "Autres estimations",
       none: "Aucune automatisation n’est encore liée à cette pompe à chaleur.",
       sensorMissing: "Les données de pilotage de cette pompe à chaleur sont indisponibles.",
-      admin: "Un administrateur peut consulter les blueprints locaux.",
+      admin: "Un administrateur peut consulter les anciennes automatisations.",
       loading: "Lecture de Home Assistant…",
       retryInventory: "Réessayer l’inventaire",
       readFailed: "Home Assistant n’a pas pu fournir ces informations.",
@@ -150,10 +201,10 @@
       noPotential: "Aucune estimation historique exploitable.",
       trialDays: "{n} jours admissibles · {s} évalués.",
       trialOnly: "Aperçu uniquement ; ne compte pas pour le mode Action.",
-      otherName: "Blueprint",
+      otherName: "Automatisation",
       ha: "Le mode enregistré ne donne aucune autorisation de commande native.",
-      owner: {"manual": "Vous pilotez la pompe à chaleur.", "blueprint": "Les blueprints pilotent la pompe à chaleur.", "mixed": "Un blueprint et des changements externes ont été détectés.", "external": "Le pilotage a été modifié hors des blueprints.", "unknown": "Le pilotage actuel est inconnu."},
-      mode: {"off": "Désactivé", "advise": "Conseil", "ask": "Demander", "act": "Action", "enabled": "Activé"},
+      owner: {"manual": "Vous pilotez la pompe à chaleur.", "blueprint": "D’anciennes automatisations pilotent la pompe à chaleur.", "mixed": "Une ancienne automatisation et des changements externes ont été détectés.", "external": "Le pilotage a été modifié hors de DCM.", "unknown": "Le pilotage actuel est inconnu."},
+      mode: {"off": "Désactivé", "advise": "Conseil", "ask": "Demander", "act": "Automatique", "enabled": "Activé"},
       version: {"missing": "Non installé", "current": "À jour", "update_available": "Mise à jour disponible", "newer": "Version locale plus récente", "unverified": "Non vérifié", "unavailable": "Indisponible"},
       names: {"room_temp_climate_start_stop": "Démarrage / arrêt sur la température ambiante", "damped_lwt_comfort_trim": "Ajustement confort", "mild_weather_turnover_guard": "Protection par temps doux", "cheap_hours_preheat": "Chauffer au bon moment", "smart_hot_water": "Eau chaude intelligente", "solar_boost": "Boost solaire", "learning_phase_guard": "Protection de l’apprentissage", "p1p2_curve_sync": "Synchronisation de la courbe de chauffe", "quiet_hours": "Heures silencieuses"},
       fixedHint: "Planifiez selon le rendement, pas selon un tarif moins cher.",
@@ -172,7 +223,7 @@
         binding_pending: "Versione {version} · {saved} valori salvati · {defaults} predefiniti. Questa anteprima non conferma il collegamento al dispositivo.",
         conflicting_instances: "Più automazioni potrebbero controllare questa pompa di calore.",
         no_match: "Automazione salvata non trovata.",
-        unrecognized_source: "Impossibile verificare il blueprint installato.",
+        unrecognized_source: "Impossibile verificare la vecchia automazione.",
         unverified_identity: "Impossibile verificare l’automazione o la pompa di calore.",
         unsupported_input: "I valori salvati non sono supportati o differiscono dalle impostazioni caricate.",
         inconsistent_limits: "Controlla i limiti di temperatura.",
@@ -180,13 +231,13 @@
       title: "Le tue automazioni",
       summary: "{n} collegate",
       updates: "{n} aggiornamenti",
-      review: "Controlla le versioni dei blueprint",
+      review: "Vedi le vecchie automazioni",
       linked: "Collegate a questa pompa di calore",
       next: "Stima storica",
       more: "Altre stime",
       none: "Nessuna automazione è ancora collegata a questa pompa di calore.",
       sensorMissing: "I dati di controllo di questa pompa di calore non sono disponibili.",
-      admin: "Un amministratore può consultare i blueprint locali.",
+      admin: "Un amministratore può consultare le vecchie automazioni.",
       loading: "Lettura di Home Assistant…",
       retryInventory: "Riprova a caricare l’inventario",
       readFailed: "Home Assistant non ha potuto fornire queste informazioni.",
@@ -201,10 +252,10 @@
       noPotential: "Nessuna stima storica utilizzabile.",
       trialDays: "{n} giorni idonei · {s} valutati.",
       trialOnly: "Solo anteprima; non conta per la modalità Azione.",
-      otherName: "Blueprint",
+      otherName: "Automazione",
       ha: "La modalità salvata non autorizza il controllo nativo.",
-      owner: {"manual": "Controlli tu la pompa di calore.", "blueprint": "I blueprint controllano la pompa di calore.", "mixed": "Sono stati rilevati un blueprint e cambiamenti esterni.", "external": "Il controllo è cambiato al di fuori dei blueprint.", "unknown": "Il controllo attuale non è noto."},
-      mode: {"off": "Disattivato", "advise": "Consiglio", "ask": "Chiedi", "act": "Azione", "enabled": "Attivo"},
+      owner: {"manual": "Controlli tu la pompa di calore.", "blueprint": "Le vecchie automazioni controllano la pompa di calore.", "mixed": "Sono stati rilevati una vecchia automazione e cambiamenti esterni.", "external": "Il controllo è stato modificato fuori da DCM.", "unknown": "Il controllo attuale non è noto."},
+      mode: {"off": "Disattivato", "advise": "Consiglio", "ask": "Chiedi", "act": "Automatico", "enabled": "Attivo"},
       version: {"missing": "Non installato", "current": "Aggiornato", "update_available": "Aggiornamento disponibile", "newer": "Versione locale più recente", "unverified": "Non verificato", "unavailable": "Non disponibile"},
       names: {"room_temp_climate_start_stop": "Avvio / arresto su temperatura ambiente", "damped_lwt_comfort_trim": "Correzione comfort", "mild_weather_turnover_guard": "Protezione per clima mite", "cheap_hours_preheat": "Riscaldamento al momento giusto", "smart_hot_water": "Acqua calda intelligente", "solar_boost": "Boost solare", "learning_phase_guard": "Protezione fase di apprendimento", "p1p2_curve_sync": "Sincronizzazione curva climatica", "quiet_hours": "Ore silenziose"},
       fixedHint: "Pianifica in base al rendimento, non a una tariffa più economica.",
@@ -223,7 +274,7 @@
         binding_pending: "Version {version} · {saved} gespeicherte Werte · {defaults} Standardwerte. Diese Vorschau bestätigt nicht die Verbindung zum Gerät.",
         conflicting_instances: "Mehrere Automationen könnten diese Wärmepumpe steuern.",
         no_match: "Gespeicherte Automation nicht gefunden.",
-        unrecognized_source: "Der installierte Blueprint kann nicht geprüft werden.",
+        unrecognized_source: "Die alte Automation kann nicht geprüft werden.",
         unverified_identity: "Automation oder Wärmepumpe können nicht geprüft werden.",
         unsupported_input: "Die gespeicherten Werte werden nicht unterstützt oder weichen von den geladenen Einstellungen ab.",
         inconsistent_limits: "Prüfe die Temperaturgrenzen.",
@@ -231,13 +282,13 @@
       title: "Deine Automationen",
       summary: "{n} verknüpft",
       updates: "{n} Aktualisierungen",
-      review: "Prüfe die Versionen der Blueprints",
+      review: "Alte Automationen ansehen",
       linked: "Mit dieser Wärmepumpe verknüpft",
       next: "Historische Schätzung",
       more: "Weitere Schätzungen",
       none: "Noch ist keine Automation mit dieser Wärmepumpe verknüpft.",
       sensorMissing: "Die Steuerungsdaten dieser Wärmepumpe sind nicht verfügbar.",
-      admin: "Ein Administrator kann die lokalen Blueprints einsehen.",
+      admin: "Ein Administrator kann die alten Automationen einsehen.",
       loading: "Home Assistant wird gelesen…",
       retryInventory: "Inventar erneut laden",
       readFailed: "Home Assistant konnte diese Informationen nicht liefern.",
@@ -252,10 +303,10 @@
       noPotential: "Keine verwertbare historische Schätzung.",
       trialDays: "{n} geeignete Tage · {s} bewertet.",
       trialOnly: "Nur Vorschau; zählt nicht für den Modus Handeln.",
-      otherName: "Blueprint",
+      otherName: "Automation",
       ha: "Der gespeicherte Modus gibt die native Steuerung nicht frei.",
-      owner: {"manual": "Du steuerst die Wärmepumpe.", "blueprint": "Die Blueprints steuern die Wärmepumpe.", "mixed": "Ein Blueprint und externe Änderungen wurden erkannt.", "external": "Die Steuerung wurde außerhalb der Blueprints geändert.", "unknown": "Die aktuelle Steuerung ist nicht bekannt."},
-      mode: {"off": "Aus", "advise": "Beraten", "ask": "Fragen", "act": "Handeln", "enabled": "Aktiv"},
+      owner: {"manual": "Du steuerst die Wärmepumpe.", "blueprint": "Alte Automationen steuern die Wärmepumpe.", "mixed": "Eine alte Automation und externe Änderungen wurden erkannt.", "external": "Die Steuerung wurde außerhalb von DCM geändert.", "unknown": "Die aktuelle Steuerung ist nicht bekannt."},
+      mode: {"off": "Aus", "advise": "Beraten", "ask": "Fragen", "act": "Automatisch", "enabled": "Aktiv"},
       version: {"missing": "Nicht installiert", "current": "Aktuell", "update_available": "Aktualisierung verfügbar", "newer": "Neuere lokale Version", "unverified": "Nicht geprüft", "unavailable": "Nicht verfügbar"},
       names: {"room_temp_climate_start_stop": "Start / Stopp nach Raumtemperatur", "damped_lwt_comfort_trim": "Komfortkorrektur", "mild_weather_turnover_guard": "Schutz bei mildem Wetter", "cheap_hours_preheat": "Zum richtigen Zeitpunkt heizen", "smart_hot_water": "Intelligentes Warmwasser", "solar_boost": "Solar-Boost", "learning_phase_guard": "Schutz der Lernphase", "p1p2_curve_sync": "Abgleich der Heizkurve", "quiet_hours": "Ruhezeiten"},
       fixedHint: "Plant nach Effizienz, nicht nach einem günstigeren Tarif.",
@@ -264,6 +315,8 @@
   const parity = {
     en: ["Review what is enabled and what is in Advise.", "Review all updates ({n})", "1 suggestion", "Collapsed",
       "This automation is off", "Efficiency shows performance and history", "Version review", "Metadata only", "Configured mode"],
+    pl: ["Sprawdź, co jest włączone, a co tylko doradza.", "Sprawdź wszystkie aktualizacje ({n})", "1 sugestia", "Zwinięte",
+      "Ta automatyzacja jest wyłączona", "Karta Sprawność pokazuje wydajność i historię", "Sprawdzenie wersji", "Tylko metadane", "Ustawiony tryb"],
     nl: ["Bekijk wat actief is en wat op advies wacht.", "Alle updates bekijken ({n})", "1 suggestie", "Ingeklapt",
       "Automatisering is uitgeschakeld", "Rendement toont prestaties en historie", "Updates controleren", "Alleen versiegegevens", "Ingestelde modus"],
     fr: ["Voyez ce qui est activé et ce qui reste en mode Conseil.", "Voir toutes les mises à jour ({n})", "1 suggestion", "Replié",
@@ -281,37 +334,41 @@
   const setupText = {
     en: ["Set up built-in functions", "Planner & Control", "Native advice",
       "Choose a function", "Open a function to adjust its advice. Live control is authorized separately.",
-      "View settings", "All functions", "Existing blueprints", "Linked to this heat pump", "Advisory settings copied and backed up",
+      "View settings", "Back to Control", "Older automations", "Linked to this heat pump", "Advisory settings copied and backed up",
       "Some connections still need confirmation", "Waiting for a safe handoff", "No safe handoff has been confirmed. This status does not show who is controlling the heat pump.",
       "New installation?", "Nothing to import. Choose a function and start with advice.", "Handoff confirmed",
       "Handoff or recovery in progress", "Status unavailable"],
+    pl: ["Skonfiguruj wbudowane funkcje", "Planner i sterowanie", "Zalecenia wbudowane",
+      "Wybierz funkcję", "Otwórz funkcję, aby zmienić jej zalecenia. Na rzeczywiste sterowanie zezwalasz osobno.",
+      "Pokaż ustawienia", "Wróć do sterowania", "Starsze automatyzacje", "Połączone z tą pompą ciepła", "Ustawienia zaleceń skopiowane i zabezpieczone kopią",
+      "Niektóre połączenia wymagają jeszcze potwierdzenia", "Oczekiwanie na bezpieczne przejęcie", "Nie potwierdzono bezpiecznego przejęcia. Ten stan nie pokazuje, kto steruje pompą ciepła.",
+      "Nowa instalacja?", "Nie ma nic do zaimportowania. Wybierz funkcję i zacznij od zaleceń.", "Przejęcie potwierdzone",
+      "Trwa przejęcie lub przywracanie", "Stan niedostępny"],
     nl: ["Ingebouwde functies instellen", "Planner & regeling", "Ingebouwd advies",
       "Kies een functie", "Open een functie om het advies in te stellen. Toestemming voor bediening staat daar los van.",
-      "Instellingen bekijken", "Alle functies", "Bestaande blueprints", "Gekoppeld aan deze warmtepomp", "Adviesinstellingen en back-up opgeslagen",
+      "Instellingen bekijken", "Terug naar Regeling", "Oude automatiseringen", "Gekoppeld aan deze warmtepomp", "Adviesinstellingen en back-up opgeslagen",
       "Sommige koppelingen zijn nog niet bevestigd", "Wacht op veilige overdracht", "Er is geen veilige overdracht bevestigd. Deze status zegt niet wie de warmtepomp aanstuurt.",
       "Nieuwe installatie?", "Je hoeft niets te importeren. Kies een functie en begin met advies.", "Overdracht bevestigd",
       "Overdracht of herstel bezig", "Status niet beschikbaar"],
     fr: ["Configurer les fonctions intégrées", "Planificateur et pilotage", "Conseils intégrés",
       "Choisir une fonction", "Ouvrez une fonction pour régler ses conseils. La commande exige une autorisation distincte.",
-      "Voir les réglages", "Toutes les fonctions", "Blueprints existants", "Associés à cette pompe à chaleur", "Conseils copiés et sauvegardés",
+      "Voir les réglages", "Retour au pilotage", "Anciennes automatisations", "Associés à cette pompe à chaleur", "Conseils copiés et sauvegardés",
       "Certaines associations restent à confirmer", "En attente d’un transfert sûr", "Aucun transfert sûr n’est confirmé. Cet état n’indique pas qui commande la pompe à chaleur.",
       "Nouvelle installation ?", "Rien à importer. Choisissez une fonction et commencez par le mode Conseil.", "Transfert confirmé",
       "Transfert ou restauration en cours", "État indisponible"],
     it: ["Configura le funzioni integrate", "Pianificazione e controllo", "Consigli integrati",
       "Scegli una funzione", "Apri una funzione per impostare i consigli. Il controllo richiede un’autorizzazione separata.",
-      "Vedi impostazioni", "Tutte le funzioni", "Blueprint esistenti", "Collegati a questa pompa di calore", "Impostazioni dei consigli copiate e salvate",
+      "Vedi impostazioni", "Torna a Controllo", "Vecchie automazioni", "Collegati a questa pompa di calore", "Impostazioni dei consigli copiate e salvate",
       "Alcuni collegamenti restano da confermare", "In attesa di un passaggio sicuro", "Non è stato confermato un passaggio sicuro. Questo stato non indica chi controlla la pompa di calore.",
       "Nuova installazione?", "Non occorre importare nulla. Scegli una funzione e inizia dai consigli.", "Passaggio confermato",
       "Passaggio o ripristino in corso", "Stato non disponibile"],
     de: ["Integrierte Funktionen einrichten", "Planung und Steuerung", "Integrierte Empfehlungen",
       "Wähle eine Funktion", "Öffne eine Funktion, um die Empfehlungen einzustellen. Die Steuerung braucht eine separate Freigabe.",
-      "Einstellungen ansehen", "Alle Funktionen", "Bestehende Blueprints", "Mit dieser Wärmepumpe verknüpft", "Empfehlungseinstellungen kopiert und gespeichert",
+      "Einstellungen ansehen", "Zurück zu Steuerung", "Alte Automationen", "Mit dieser Wärmepumpe verknüpft", "Empfehlungseinstellungen kopiert und gespeichert",
       "Einige Verknüpfungen sind noch zu bestätigen", "Warte auf einen sicheren Übergang", "Ein sicherer Übergang wurde nicht bestätigt. Dieser Status sagt nicht, wer die Wärmepumpe steuert.",
       "Neue Installation?", "Nichts zu importieren. Wähle eine Funktion und beginne mit den Empfehlungen.", "Übergang bestätigt",
       "Übergang oder Wiederherstellung läuft", "Status nicht verfügbar"],
   };
-  const replacedBy = ["Damped LWT Comfort Trim", "Smart Hot Water", "Solar Boost", "Cheap Hours Preheat",
-    "Room Temp Climate Start/Stop", "Mild Weather Turnover Guard", "Learning Phase Guard", "P1/P2 Curve Sync"];
   const setupStyle = `<style>
     .pc-setup-title,.pc-setup-grid{display:grid;gap:14px}
     .pc-setup-title{grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:4px}
@@ -319,6 +376,7 @@
     .pc-setup-title h3,.pc-setup-box h4{margin:0 0 4px}
     .pc-setup-title p,.pc-setup-box p{margin:0;color:var(--secondary-text-color);line-height:1.45}
     .pc-setup-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+    .pc-setup-grid.pc-one{grid-template-columns:minmax(0,1fr)}
     .pc-setup-box{border:1px solid var(--divider-color,#dce7ef);border-radius:13px;padding:13px;min-width:0}
     .pc-hero a:not(.pc-action){color:var(--primary-color,#057bac);text-decoration:underline}
     .pc-health [data-trim-advice]{border-bottom:1px solid var(--divider-color,#aaa);padding-bottom:8px;margin-bottom:10px}
@@ -333,8 +391,19 @@
     .pc-setup-grid .pc-versions details{font-size:.92em;overflow-wrap:anywhere}
     .pc-setup-grid .pc-versions summary{color:var(--primary-color,#057bac);cursor:pointer;padding:4px 0}
     .pc-setup-grid .pc-versions details a{color:var(--primary-color,#057bac)}
-    .pc-setup-grid .pc-versions li .pc-grow{min-width:135px}
-    .pc-setup-grid .pc-versions li .pc-action{margin:0;min-height:36px}
+    .pc-setup-grid .pc-versions li{align-items:flex-start;padding:11px}
+    .pc-setup-grid .pc-versions li .pc-grow{min-width:110px}
+    .pc-setup-grid .pc-versions li .pc-grow b{font-size:1em}
+    .pc-setup-grid .pc-versions li .pc-gear{flex:0 0 44px;width:44px;height:44px;margin:-8px -8px -8px 0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--secondary-text-color);cursor:pointer}
+    .pc-setup-grid .pc-versions li .pc-gear svg{width:20px;height:20px}
+    .pc-setup-grid .pc-versions li .pc-gear:hover,.pc-setup-grid .pc-versions li .pc-gear:focus-visible{color:var(--primary-color,#057bac);background:color-mix(in srgb,currentColor 12%,transparent)}
+    .pc-setup-grid .pc-versions .pc-todo{color:var(--primary-text-color);border-inline-start:3px solid #df9116;padding-inline-start:7px;margin-top:6px}
+    .pc-setup-grid .pc-versions [data-pc-resume]{margin-top:8px;border:1px solid var(--secondary-text-color,#5f6b76)}
+    .pc-foot{flex:1 0 100%;margin-top:-6px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+    .pc-foot details{flex:1 1 130px;min-width:0}
+    .pc-foot details[open]{flex-basis:100%}
+    .pc-foot details small{display:block;margin-top:5px}
+    .pc-foot summary{min-height:36px;align-content:center}
     .pc-setup-aside{display:grid;gap:12px;align-content:start}
     .pc-setup-aside ol{margin:9px 0 0;padding-inline-start:18px;display:grid;gap:7px}
     .pc-setup-aside li::marker{color:var(--primary-color,#057bac)}
@@ -355,10 +424,27 @@
       approvals: "Approvals", noApproval: "No native approval available from Planner.",
       externalApproval: "Review and confirm in the commissioning card. Pending requests are not reported here.",
       features: "Functions", noFunctions: "No function has a verified native or linked status yet.",
-      nativeOwner: "Controlled by DCM", sourceUnknown: "No adapter selected",
-      legacyOwner: "Linked blueprint · {n} enabled", matched: "Installed function recognized",
-      legacy: "Blueprints and transition", guide: "Read the commissioning guide ↗",
+      nativeOwner: "Controlled by DCM", sourceUnknown: "No connection chosen yet",
+      legacyOwner: "Older automation · {n} enabled", matched: "Installed function recognized",
+      legacy: "Older automations", guide: "Read the commissioning guide ↗",
       other: "Other functions", notQualified: "Not available for native control",
+    },
+    pl: {
+      title: "Sterowanie wbudowane", mode: "Rzeczywisty tryb", unknown: "Niezweryfikowane",
+      off: "DCM nie wysyła własnych poleceń. Istniejące automatyzacje zachowują swoje ustawienia.",
+      active: "Trwa nadzorowana próba korekty komfortu. Nie daje ona zgody na sterowanie automatyczne.",
+      missing: "Czujnik Sterowanie nie ma zweryfikowanego stanu tej instalacji.",
+      recover: "Zmiana sterowania lub przywrócenie wymaga jeszcze potwierdzenia. Nie powtarzaj polecenia bez sprawdzenia.",
+      unqualified: "Połączenie i bezpieczny powrót nie zostały niezależnie potwierdzone.",
+      current: "Ta próba nadal wymaga nowych odczytów na każdym etapie.",
+      pending: "Bieżące dane instalacji nie są jeszcze dostępne.",
+      approvals: "Zgody", noApproval: "W karcie Planner nie ma prośby do zatwierdzenia.",
+      externalApproval: "Sprawdź i potwierdź w karcie uruchamiania. Oczekujące prośby nie są tu pokazywane.",
+      features: "Funkcje", noFunctions: "Żadna funkcja nie ma jeszcze zweryfikowanego stanu.",
+      nativeOwner: "Steruje DCM", sourceUnknown: "Nie wybrano jeszcze połączenia",
+      legacyOwner: "Starsza automatyzacja · włączone: {n}", matched: "Rozpoznano zainstalowaną funkcję",
+      legacy: "Starsze automatyzacje", guide: "Przeczytaj instrukcję uruchamiania ↗",
+      other: "Inne funkcje", notQualified: "Niedostępne dla sterowania wbudowanego",
     },
     nl: {
       title: "Native regeling", mode: "Effectieve modus", unknown: "Niet geverifieerd",
@@ -372,9 +458,9 @@
       approvals: "Goedkeuringen", noApproval: "Vanuit Planner is geen native goedkeuring beschikbaar.",
       externalApproval: "Gebruik de inbedrijfstellingskaart voor controle en bevestiging. Openstaande aanvragen staan hier niet.",
       features: "Functies", noFunctions: "Er is nog geen functie met een geverifieerde native of gekoppelde status.",
-      nativeOwner: "Geregeld door DCM", sourceUnknown: "Geen adapter geselecteerd",
-      legacyOwner: "Gekoppelde blueprint · {n} ingeschakeld", matched: "Geïnstalleerde functie herkend",
-      legacy: "Blueprints en overdracht", guide: "Lees de gids voor inbedrijfstelling ↗",
+      nativeOwner: "Geregeld door DCM", sourceUnknown: "Nog geen verbinding gekozen",
+      legacyOwner: "Oude automatisering · {n} ingeschakeld", matched: "Geïnstalleerde functie herkend",
+      legacy: "Oude automatiseringen", guide: "Lees de gids voor inbedrijfstelling ↗",
       other: "Overige functies", notQualified: "Niet beschikbaar voor native regeling",
     },
     fr: {
@@ -389,9 +475,9 @@
       approvals: "Approbations", noApproval: "Aucune approbation du pilotage intégré disponible dans le Planificateur.",
       externalApproval: "Vérifiez et confirmez dans la carte de mise en service. Les demandes en attente ne sont pas affichées ici.",
       features: "Fonctions", noFunctions: "Aucune fonction n’a encore un statut intégré ou associé vérifié.",
-      nativeOwner: "Piloté par DCM", sourceUnknown: "Aucun adaptateur sélectionné",
-      legacyOwner: "Blueprint associé · {n} activé(s)", matched: "Fonction installée reconnue",
-      legacy: "Blueprints et transfert", guide: "Lire le guide de mise en service ↗",
+      nativeOwner: "Piloté par DCM", sourceUnknown: "Aucune liaison choisie",
+      legacyOwner: "Ancienne automatisation · {n} activée(s)", matched: "Fonction installée reconnue",
+      legacy: "Anciennes automatisations", guide: "Lire le guide de mise en service ↗",
       other: "Autres fonctions", notQualified: "Non disponible pour le pilotage intégré",
     },
     it: {
@@ -406,9 +492,9 @@
       approvals: "Approvazioni", noApproval: "Nessuna approvazione del controllo integrato disponibile nel Pianificatore.",
       externalApproval: "Controlla e conferma nella scheda di messa in servizio. Le richieste in sospeso non sono visibili qui.",
       features: "Funzioni", noFunctions: "Nessuna funzione ha ancora uno stato integrato o associato verificato.",
-      nativeOwner: "Gestito da DCM", sourceUnknown: "Nessun adattatore selezionato",
-      legacyOwner: "Blueprint associato · {n} attivo/i", matched: "Funzione installata riconosciuta",
-      legacy: "Blueprint e passaggio di controllo", guide: "Leggi la guida alla messa in servizio ↗",
+      nativeOwner: "Gestito da DCM", sourceUnknown: "Nessun collegamento scelto",
+      legacyOwner: "Vecchia automazione · {n} attiva/e", matched: "Funzione installata riconosciuta",
+      legacy: "Vecchie automazioni", guide: "Leggi la guida alla messa in servizio ↗",
       other: "Altre funzioni", notQualified: "Non disponibile per il controllo integrato",
     },
     de: {
@@ -423,9 +509,9 @@
       approvals: "Freigaben", noApproval: "Im Planer sind keine Freigaben für die integrierte Steuerung verfügbar.",
       externalApproval: "Prüfe und bestätige in der Inbetriebnahmekarte. Offene Anfragen sind hier nicht sichtbar.",
       features: "Funktionen", noFunctions: "Noch keine Funktion hat einen geprüften integrierten oder verknüpften Status.",
-      nativeOwner: "Von DCM verwaltet", sourceUnknown: "Kein Adapter ausgewählt",
-      legacyOwner: "Verknüpfter Blueprint · {n} aktiv", matched: "Installierte Funktion erkannt",
-      legacy: "Blueprint und Steuerungsübergang", guide: "Anleitung zur Inbetriebnahme lesen ↗",
+      nativeOwner: "Von DCM verwaltet", sourceUnknown: "Noch keine Verbindung gewählt",
+      legacyOwner: "Alte Automation · {n} aktiv", matched: "Installierte Funktion erkannt",
+      legacy: "Alte Automationen", guide: "Anleitung zur Inbetriebnahme lesen ↗",
       other: "Weitere Funktionen", notQualified: "Nicht verfügbar für die integrierte Steuerung",
     },
   };
@@ -445,6 +531,7 @@
   const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
   const deviceNames = {
     en:["Controlled via ","no active control"],
+    pl:["Sterowanie przez ","brak aktywnego sterowania"],
     nl:["Aangestuurd via ","geen actieve aansturing"],
     fr:["Piloté via ","aucune commande active"],
     it:["Controllo tramite ","nessun controllo attivo"],
@@ -459,6 +546,17 @@
 
   const routes = {
     "en": {
+      "judging": "Stays on advice until DCM could judge one of its own suggestions. That takes a suitable moment first. You don't have to do anything.",
+      "requirements": "Stays on advice: a sensor, measurement or connection it needs is still missing. Check its settings.",
+      "advice_only": "This function only gives advice. Choose Ask or Automatic in its settings to let it control.",
+      "schedule_unconfirmed": "Smart hot water wants to move the Onecta schedule, but Onecta cannot confirm it here. In the Daikin Onecta integration, enable the button “Refresh” and the schedule selection of the tank (version 6.2 or newer). Or choose “Extra reheat besides the schedule”.",
+      "quota_unknown": "Daikin allows a limited number of calls per day. DCM moves a hot-water time only when it knows that enough calls are left to put your own time back. In Home Assistant, open the Daikin Onecta integration and enable the sensor “Rate limit remaining day”.",
+      "cloud_check": "Smart hot water first fetches the latest schedule from Daikin, so a change you made in the app is never overwritten. This takes a minute or two.",
+      "tank_curve": "ESPAltherma remembers an older hot-water curve than the one your heat pump uses now. After a run it would put that older curve back. In ESPAltherma, press “Restore the unit’s curve” once, then set your own curve on the heat pump again. DCM can set the tank temperature after that.",
+      "tank_memory": "DCM may only set a tank temperature that disappears by itself. In ESPAltherma open Settings → Experimental and turn on “Keep the targets in the unit’s working memory only”. The memory of your heat pump is then never written.",
+      "function_running": "Another DCM function already controls the heating. This one waits until you turn that off.",
+      "weather": "The heat pump sets the tank temperature from the outdoor temperature and ignores a fixed target. Use hot-water boost.",
+      "connect": "Not connected yet. Open Configure → Main and backup controller → Connect a controller.",
       "no_control": "No compatible control found. Check the adapter and operation.",
       "missing": "No independent sensor. Continue with advice or check another adapter.",
       "ambiguous": "Several sensors match. Check for duplicate devices.",
@@ -492,19 +590,19 @@
       "history": "Finalized days",
       "heating": "Building · heating days",
       "observation": "Comfort Trim observation",
-      "waiting_period": "Waiting for a verified connection. The 14 days begin with valid heating observations.",
+      "waiting_period": "Observation days begin with the first valid measurement. Stored measurements count too, and changing settings or controllers loses none.",
       "adviceOnly": "Advice only",
       "keepAdvice": "DCM makes no adjustments. Keep using advice while you check connections.",
-      "onectaOffset": "Onecta needs a separate offset sensor. Leave the field empty if only a number appears. ESPAltherma cannot verify this offset.",
+      "onectaOffset": "Onecta needs a separate offset sensor. A P1/P2 bridge on the same heat pump counts. Leave the field empty if only a number appears. ESPAltherma cannot verify this offset.",
       "noHistory": "No observation history available.",
       "age": "Report age",
       "compare": "The report is too old or differs from the setting. Wait for a new reading and compare both values.",
-      "not_started": "Not started. Valid heating observations need a verified connection.",
+      "past": "Days from stored measurements",
+      "not_started": "Not started. Waiting for the first valid measurement.",
       "collecting": "Collecting",
       "paused": "Paused until a valid heating observation",
       "complete": "Observation period complete",
-      "scope": "Restarted after a connection or setting changed",
-      "gap": "Restarted after a gap over 24 h or a clock change",
+      "scope": "Restarted after the heat pump or a main sensor changed",
       "since": "Started",
       "last": "Last valid reading",
       "score": "Advice evaluated",
@@ -519,13 +617,104 @@
       "routes": "Connections to review",
       "caution": "Check the pump and zone. Detection does not authorize control or change your preferred connection.",
       "room": "Room control",
+      "space": "Space heating on/off",
       "quiet": "Quiet mode",
       "offset": "Heating offset",
       "water": "Hot water",
       "heat": "Heating target",
       "legacy": "Imported settings from 1.5.3 can be reviewed. Linked automatic control requires verified 1.9.3 settings. Keep the old automation disabled."
     },
+    "pl": {
+      "judging": "Pozostaje przy zaleceniach, dopóki DCM nie oceni jednej ze swoich propozycji. Najpierw musi pojawić się odpowiedni moment. Nie musisz nic robić.",
+      "requirements": "Pozostaje przy zaleceniach: nadal brakuje potrzebnego czujnika, pomiaru lub połączenia. Sprawdź ustawienia funkcji.",
+      "advice_only": "Ta funkcja tylko doradza. Aby mogła sterować, wybierz w jej ustawieniach Pytaj lub Automatycznie.",
+      "schedule_unconfirmed": "Inteligentna CWU chce przesunąć harmonogram Onecta, ale Onecta nie może tego potwierdzić. W integracji Daikin Onecta włącz przycisk „Refresh” i wybór harmonogramu zasobnika (wersja 6.2 lub nowsza). Możesz też wybrać „Dodatkowe dogrzewanie poza harmonogramem”.",
+      "quota_unknown": "Daikin dopuszcza ograniczoną liczbę wywołań dziennie. DCM przesuwa porę CWU tylko wtedy, gdy wie, że zostało dość wywołań, by przywrócić Twoją porę. W Home Assistant otwórz integrację Daikin Onecta i włącz czujnik „Rate limit remaining day”.",
+      "cloud_check": "Inteligentna CWU najpierw pobiera najnowszy harmonogram z Daikin, aby nigdy nie nadpisać zmiany wprowadzonej w aplikacji. Trwa to minutę lub dwie.",
+      "tank_curve": "ESPAltherma pamięta starszą krzywą CWU niż ta, której używa teraz pompa ciepła. Po cyklu przywróciłaby starszą krzywą. W ESPAltherma naciśnij raz „Restore the unit’s curve”, a potem ponownie ustaw swoją krzywą w pompie ciepła. Następnie DCM będzie mogło ustawiać temperaturę zasobnika.",
+      "tank_memory": "DCM może ustawić tylko taką temperaturę zasobnika, która sama zniknie. W ESPAltherma otwórz Settings → Experimental i włącz „Keep the targets in the unit’s working memory only”. Pamięć trwała pompy ciepła nie będzie wtedy zapisywana.",
+      "function_running": "Ogrzewaniem steruje już inna funkcja DCM. Ta czeka, aż tamtą wyłączysz.",
+      "weather": "Pompa ciepła ustala temperaturę zasobnika na podstawie temperatury zewnętrznej i ignoruje stałą wartość. Użyj doładowania CWU.",
+      "connect": "Jeszcze nie połączono. Otwórz Konfiguruj → Sterownik główny i zapasowy → Połącz sterownik.",
+      "no_control": "Nie znaleziono zgodnego sterowania. Sprawdź połączenie i rodzaj działania.",
+      "missing": "Brak niezależnego czujnika. Korzystaj dalej z zaleceń lub sprawdź inne połączenie.",
+      "ambiguous": "Pasuje kilka czujników. Sprawdź, czy urządzenia się nie powtarzają.",
+      "stale": "Odczyt starszy niż 120 s. Poczekaj na nowy odczyt z urządzenia.",
+      "unavailable": "Odczyt niedostępny. Sprawdź połączenie.",
+      "untrusted": "Niezweryfikowane pochodzenie. Poczekaj na bezpośredni odczyt z urządzenia.",
+      "zone": "Sprawdź strefę główną, tryb pracy lub zasobnik.",
+      "owner": "Tego połączenia używa inna instalacja. Sprawdź to przed przełączeniem.",
+      "budget": "Sprawdź limit zapisów mostka i zostaw rezerwę na powrót.",
+      "mismatch": "Ustawienie i odczyt się nie zgadzają. Sprawdź urządzenie na miejscu.",
+      "unsupported": "Nieobsługiwane działanie. Wybierz inną funkcję.",
+      "unverified": "Niezweryfikowane połączenie. Sprawdź połączenie i urządzenie.",
+      "review": "Gotowe tylko do sprawdzenia. Nie udzielono zgody na sterowanie.",
+      "changed": "Połączenie się zmieniło. Sprawdź je ponownie.",
+      "waiting": "Oczekiwanie na zweryfikowane pomiary.",
+      "details": "Więcej informacji",
+      "open": "Sprawdź połączenia",
+      "help": "Instrukcja konfiguracji",
+      "learning": "Trwa uczenie. Poczekaj na prawidłowe obserwacje ogrzewania.",
+      "recovery": "Oczekiwanie na powrót. Przed wznowieniem sprawdź na miejscu pierwotne ustawienie.",
+      "pair": "Brak jednoznacznego czujnika potwierdzającego. Sprawdź, czy odczytów nie brakuje lub czy się nie powtarzają.",
+      "health": "Stan instalacji",
+      "advice": "Zalecenie",
+      "disabled": "Starsza automatyzacja wyłączona",
+      "pause": "Sprawdź, które automatyzacje Home Assistant można wstrzymać. Nie trzeba wskazywać wartości w pompie ciepła.",
+      "schedule": "Sprawdź harmonogram zasobnika w Onecta. Doładowanie to inne działanie.",
+      "monitor": "Monitorowanie",
+      "active": "Odbieranie danych",
+      "unknown": "Niezweryfikowana",
+      "control": "Tryb sterowania",
+      "history": "Zakończone dni",
+      "heating": "Budynek · dni grzewcze",
+      "observation": "Obserwacja korekty komfortu",
+      "waiting_period": "Dni obserwacji liczą się od pierwszego prawidłowego pomiaru. Zapisane pomiary też się liczą, a zmiana ustawień lub sterownika niczego nie kasuje.",
+      "adviceOnly": "Tylko zalecenia",
+      "keepAdvice": "DCM niczego nie zmienia. Podczas sprawdzania połączeń korzystaj z zaleceń.",
+      "onectaOffset": "Onecta wymaga osobnego czujnika przesunięcia. Może to być mostek P1/P2 na tej samej pompie ciepła. Jeśli widzisz tylko liczbę, pozostaw pole puste. ESPAltherma nie może potwierdzić tego przesunięcia.",
+      "noHistory": "Brak historii obserwacji.",
+      "age": "Wiek odczytu",
+      "compare": "Odczyt jest zbyt stary lub różni się od ustawienia. Poczekaj na nowy odczyt i porównaj obie wartości.",
+      "past": "Dni z zapisanych pomiarów",
+      "not_started": "Nie rozpoczęto. Oczekiwanie na pierwszy prawidłowy pomiar.",
+      "collecting": "Zbieranie danych",
+      "paused": "Wstrzymane do prawidłowej obserwacji ogrzewania",
+      "complete": "Okres obserwacji zakończony",
+      "scope": "Rozpoczęto od nowa po zmianie pompy ciepła lub głównego czujnika",
+      "since": "Rozpoczęto",
+      "last": "Ostatni prawidłowy odczyt",
+      "score": "Oceniono zalecenie",
+      "backtest": "Sprawdzenie na danych historycznych",
+      "ok": "Zaliczone",
+      "pending": "Oczekuje",
+      "permission": "Zakończenie obserwacji nigdy nie daje zgody na sterowanie. Zgody udzielasz osobno.",
+      "before": "Pierwotnie",
+      "wanted": "Żądana zmiana",
+      "confirmed": "Potwierdzone przez urządzenie",
+      "restore": "Wartość powrotna",
+      "routes": "Połączenia do sprawdzenia",
+      "caution": "Sprawdź pompę i strefę. Samo wykrycie nie daje zgody na sterowanie ani nie zmienia preferowanego połączenia.",
+      "room": "Sterowanie pokojowe",
+      "space": "Włączanie/wyłączanie ogrzewania pomieszczeń",
+      "quiet": "Tryb cichy",
+      "offset": "Przesunięcie ogrzewania",
+      "water": "Ciepła woda",
+      "heat": "Temperatura zadana ogrzewania",
+      "legacy": "Można sprawdzić ustawienia zaimportowane z wersji 1.5.3. Połączone sterowanie automatyczne wymaga zweryfikowanych ustawień 1.9.3. Starsza automatyzacja musi pozostać wyłączona."
+    },
     "nl": {
+      "judging": "Blijft op advies tot DCM één eigen advies achteraf kon beoordelen. Daarvoor is eerst een geschikt moment nodig. Je hoeft niets te doen.",
+      "requirements": "Blijft op advies: er ontbreekt nog een sensor, meting of verbinding. Bekijk de instellingen.",
+      "advice_only": "Deze regeling geeft alleen advies. Kies Vragen of Automatisch in de instellingen om haar te laten sturen.",
+      "schedule_unconfirmed": "Slim warm water wil het Onecta-schema verplaatsen, maar Onecta kan dat hier niet bevestigen. Zet in de integratie Daikin Onecta de knop ‘Vernieuwen’ en de schemakeuze van de tank aan (versie 6.2 of nieuwer). Of kies ‘Extra opwarming naast het schema’.",
+      "quota_unknown": "Daikin staat per dag een beperkt aantal aanroepen toe. DCM verschuift een warmwatertijd alleen als het zeker weet dat er genoeg over zijn om je eigen tijd terug te zetten. Open in Home Assistant de integratie Daikin Onecta en zet de sensor ‘Rate limit remaining day’ aan.",
+      "cloud_check": "Slim warm water haalt eerst het nieuwste schema bij Daikin op, zodat een wijziging die je in de app deed nooit wordt overschreven. Dat duurt één à twee minuten.",
+      "tank_curve": "ESPAltherma onthoudt een oudere warmwatercurve dan die je warmtepomp nu gebruikt. Na een run zou het die oude curve terugzetten. Druk in ESPAltherma één keer op ‘Restore the unit’s curve’ en stel daarna je eigen curve opnieuw in op de warmtepomp. Daarna kan DCM de tanktemperatuur instellen.",
+      "tank_memory": "DCM mag alleen een tanktemperatuur instellen die vanzelf weer verdwijnt. Open in ESPAltherma Settings → Experimental en zet ‘Keep the targets in the unit’s working memory only’ aan. Het geheugen van je warmtepomp wordt dan nooit beschreven.",
+      "function_running": "Een andere DCM-regeling stuurt de verwarming al. Deze wacht tot je die uitzet.",
+      "weather": "De warmtepomp bepaalt de tanktemperatuur zelf uit de buitentemperatuur en negeert een vaste waarde. Gebruik de warmwaterboost.",
+      "connect": "Nog niet gekoppeld. Open Configureren → Hoofd- en reserveregelaar → Regelaar koppelen.",
       "no_control": "Geen passende regeling gevonden. Controleer adapter en functie.",
       "missing": "Geen onafhankelijke sensor. Behoud advies of controleer een andere adapter.",
       "ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
@@ -559,19 +748,19 @@
       "history": "Afgesloten dagen",
       "heating": "Gebouw · verwarmingsdagen",
       "observation": "Observatie Comfort Trim",
-      "waiting_period": "Wacht op een bevestigde verbinding. De 14 dagen starten bij geldige verwarmingsmetingen.",
+      "waiting_period": "Observatiedagen starten bij de eerste geldige meting. Opgeslagen metingen tellen mee en je verliest niets als je instellingen of regelaars wijzigt.",
       "adviceOnly": "Alleen advies",
       "keepAdvice": "DCM voert geen aanpassingen uit. Gebruik advies terwijl je de verbindingen controleert.",
-      "onectaOffset": "Onecta vereist een aparte offsetsensor. Laat het veld leeg als je alleen een getal ziet. ESPAltherma kan deze offset niet bevestigen.",
+      "onectaOffset": "Onecta vereist een aparte offsetsensor. Een P1/P2-brug op dezelfde warmtepomp telt mee. Laat het veld leeg als je alleen een getal ziet. ESPAltherma kan deze offset niet bevestigen.",
       "noHistory": "Geen observatiegeschiedenis beschikbaar.",
       "age": "Leeftijd meting",
       "compare": "De meting is te oud of wijkt af van de instelling. Wacht op een nieuwe meting en vergelijk beide waarden.",
-      "not_started": "Niet gestart. Geldige verwarmingsmetingen vereisen een bevestigde verbinding.",
+      "past": "Dagen uit opgeslagen metingen",
+      "not_started": "Niet gestart. Wacht op de eerste geldige meting.",
       "collecting": "Bezig",
       "paused": "Gepauzeerd tot een geldige verwarmingsmeting",
       "complete": "Observatieperiode voltooid",
-      "scope": "Herstart na wijziging van verbinding of instelling",
-      "gap": "Herstart na ruim 24 uur zonder meting of een klokwijziging",
+      "scope": "Herstart na wijziging van warmtepomp of hoofdsensor",
       "since": "Gestart",
       "last": "Laatste geldige meting",
       "score": "Advies beoordeeld",
@@ -586,6 +775,7 @@
       "routes": "Te controleren verbindingen",
       "caution": "Controleer toestel en zone. Detectie geeft geen toestemming en wijzigt je voorkeur niet.",
       "room": "Kamerregeling",
+      "space": "Verwarming aan/uit",
       "quiet": "Stille modus",
       "offset": "Verwarmingscorrectie",
       "water": "Warm water",
@@ -593,6 +783,17 @@
       "legacy": "Instellingen uit 1.5.3 zijn in te zien. Gekoppelde automatische regeling vereist bevestigde instellingen van 1.9.3. Laat de oude automatisering uit."
     },
     "fr": {
+      "judging": "Reste en conseil tant que DCM n’a pas pu évaluer un de ses propres conseils. Il faut d’abord un moment favorable. Vous n’avez rien à faire.",
+      "requirements": "Reste en conseil : il manque encore un capteur, une mesure ou une connexion. Vérifiez les réglages.",
+      "advice_only": "Cette fonction donne seulement des conseils. Choisissez Demander ou Automatique dans ses réglages pour la laisser agir.",
+      "schedule_unconfirmed": "Eau chaude intelligente veut déplacer le programme Onecta, mais Onecta ne peut pas le confirmer ici. Dans l'intégration Daikin Onecta, activez le bouton « Actualiser » et le choix de programme du ballon (version 6.2 ou plus récente). Ou choisissez « Chauffe en plus du programme ».",
+      "quota_unknown": "Daikin autorise un nombre limité d’appels par jour. DCM ne déplace une heure d’eau chaude que s’il sait qu’il en reste assez pour remettre la vôtre. Dans Home Assistant, ouvrez l’intégration Daikin Onecta et activez le capteur « Rate limit remaining day ».",
+      "cloud_check": "Eau chaude intelligente demande d'abord le dernier programme à Daikin, afin de ne jamais écraser un changement fait dans l'application. Cela prend une à deux minutes.",
+      "tank_curve": "ESPAltherma garde une courbe d’eau chaude plus ancienne que celle utilisée maintenant. Après une chauffe, il remettrait cette ancienne courbe. Dans ESPAltherma, appuyez une fois sur « Restore the unit’s curve », puis réglez à nouveau votre courbe sur la pompe à chaleur. DCM pourra ensuite régler la température du ballon.",
+      "tank_memory": "DCM ne peut régler qu’une température de ballon qui disparaît d’elle-même. Dans ESPAltherma, ouvrez Settings → Experimental et activez « Keep the targets in the unit’s working memory only ». La mémoire de votre pompe à chaleur n’est alors jamais écrite.",
+      "function_running": "Une autre fonction DCM régule déjà le chauffage. Celle-ci attend que vous la désactiviez.",
+      "weather": "La pompe à chaleur règle la température du ballon selon la température extérieure et ignore une consigne fixe. Utilisez le boost d’eau chaude.",
+      "connect": "Pas encore connecté. Ouvrez Configurer → Régulateur principal et de secours → Associer un régulateur.",
       "no_control": "Aucune commande compatible. Vérifiez l’adaptateur et la fonction.",
       "missing": "Aucun capteur indépendant. Gardez les conseils ou vérifiez un autre adaptateur.",
       "ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
@@ -626,19 +827,19 @@
       "history": "Jours finalisés",
       "heating": "Bâtiment · jours de chauffe",
       "observation": "Observation Comfort Trim",
-      "waiting_period": "En attente d’une liaison vérifiée. Les 14 jours commencent avec des mesures de chauffage valides.",
+      "waiting_period": "Les jours d’observation commencent à la première mesure valide. Les mesures enregistrées comptent et modifier un réglage ou un contrôleur n’en fait perdre aucun.",
       "adviceOnly": "Conseils uniquement",
       "keepAdvice": "DCM ne modifie aucun réglage. Gardez les conseils et vérifiez les connexions.",
-      "onectaOffset": "Onecta exige un capteur de décalage distinct. Si seul un nombre apparaît, laissez le champ vide. ESPAltherma ne peut pas confirmer ce décalage.",
+      "onectaOffset": "Onecta exige un capteur de décalage distinct. Une passerelle P1/P2 sur la même pompe à chaleur convient. Si seul un nombre apparaît, laissez le champ vide. ESPAltherma ne peut pas confirmer ce décalage.",
       "noHistory": "Historique d’observation indisponible.",
       "age": "Âge du relevé",
       "compare": "Le relevé est trop ancien ou diffère de la consigne. Attendez une nouvelle mesure et comparez les deux valeurs.",
-      "not_started": "Non démarrée. Il faut une liaison vérifiée et des mesures de chauffage valides.",
+      "past": "Jours issus des mesures enregistrées",
+      "not_started": "Non démarrée. En attente de la première mesure valide.",
       "collecting": "En cours",
       "paused": "En pause jusqu’à une mesure de chauffage valide",
       "complete": "Période d’observation terminée",
-      "scope": "Reprise après modification de la liaison ou d’un réglage",
-      "gap": "Reprise après plus de 24 h sans mesure ou un changement d’heure",
+      "scope": "Reprise après un changement de pompe à chaleur ou de sonde principale",
       "since": "Début",
       "last": "Dernière mesure valide",
       "score": "Conseil évalué",
@@ -653,6 +854,7 @@
       "routes": "Connexions à vérifier",
       "caution": "Vérifiez la pompe et la zone. La détection ne donne aucune autorisation et conserve votre préférence.",
       "room": "Commande d’ambiance",
+      "space": "Chauffage marche/arrêt",
       "quiet": "Mode silencieux",
       "offset": "Décalage de chauffe",
       "water": "Eau chaude",
@@ -660,6 +862,17 @@
       "legacy": "Les réglages 1.5.3 restent consultables. Le pilotage lié exige les réglages 1.9.3 vérifiés. Gardez l’ancienne automatisation désactivée."
     },
     "it": {
+      "judging": "Resta su consiglio finché DCM non ha potuto valutare un proprio consiglio. Serve prima un momento adatto. Non devi fare nulla.",
+      "requirements": "Resta su consiglio: manca ancora un sensore, una misura o un collegamento. Controlla le impostazioni.",
+      "advice_only": "Questa funzione dà solo consigli. Scegli Chiedi o Automatico nelle impostazioni per lasciarla agire.",
+      "schedule_unconfirmed": "Acqua calda intelligente vuole spostare il programma Onecta, ma qui Onecta non può confermarlo. Nell'integrazione Daikin Onecta attiva il pulsante “Aggiorna” e la scelta del programma del serbatoio (versione 6.2 o successiva). Oppure scegli “Riscaldamento extra oltre al programma”.",
+      "quota_unknown": "Daikin consente un numero limitato di chiamate al giorno. DCM sposta un orario dell’acqua calda solo se sa che ne restano abbastanza per rimettere il tuo. In Home Assistant apri l’integrazione Daikin Onecta e attiva il sensore “Rate limit remaining day”.",
+      "cloud_check": "Acqua calda intelligente chiede prima a Daikin l'ultimo programma, così una modifica fatta nell'app non viene mai sovrascritta. Richiede uno o due minuti.",
+      "tank_curve": "ESPAltherma ricorda una curva dell’acqua calda più vecchia di quella in uso. Dopo un ciclo rimetterebbe quella vecchia. In ESPAltherma premi una volta “Restore the unit’s curve”, poi imposta di nuovo la tua curva sulla pompa di calore. In seguito DCM può impostare la temperatura del serbatoio.",
+      "tank_memory": "DCM può impostare solo una temperatura del serbatoio che sparisce da sola. In ESPAltherma apri Settings → Experimental e attiva “Keep the targets in the unit’s working memory only”. La memoria della pompa di calore non viene mai scritta.",
+      "function_running": "Un’altra funzione DCM regola già il riscaldamento. Questa attende che tu la disattivi.",
+      "weather": "La pompa di calore regola il serbatoio in base alla temperatura esterna e ignora un valore fisso. Usa il boost dell’acqua calda.",
+      "connect": "Non ancora collegato. Apri Configura → Controllore principale e di riserva → Collega un controllore.",
       "no_control": "Nessun comando compatibile. Verifica adattatore e funzione.",
       "missing": "Nessun sensore indipendente. Mantieni i consigli o verifica un altro adattatore.",
       "ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
@@ -693,19 +906,19 @@
       "history": "Giorni consolidati",
       "heating": "Edificio · giorni di riscaldamento",
       "observation": "Osservazione Comfort Trim",
-      "waiting_period": "In attesa di un collegamento verificato. I 14 giorni iniziano con misure valide in riscaldamento.",
+      "waiting_period": "I giorni di osservazione iniziano con la prima misura valida. Contano anche le misure salvate e cambiare impostazioni o controller non ne fa perdere.",
       "adviceOnly": "Solo consigli",
       "keepAdvice": "DCM non modifica le impostazioni. Continua con i consigli e controlla i collegamenti.",
-      "onectaOffset": "Onecta richiede un sensore di offset separato. Se vedi solo un numero, lascia il campo vuoto. ESPAltherma non può verificare questo offset.",
+      "onectaOffset": "Onecta richiede un sensore di offset separato. Va bene un ponte P1/P2 sulla stessa pompa di calore. Se vedi solo un numero, lascia il campo vuoto. ESPAltherma non può verificare questo offset.",
       "noHistory": "Cronologia delle osservazioni non disponibile.",
       "age": "Età della lettura",
       "compare": "La lettura è troppo vecchia o diversa dal valore impostato. Attendi una nuova lettura e confronta i valori.",
-      "not_started": "Non avviata. Servono un collegamento verificato e misure valide in riscaldamento.",
+      "past": "Giorni da misure salvate",
+      "not_started": "Non avviata. In attesa della prima misura valida.",
       "collecting": "In corso",
       "paused": "In pausa fino a una misura di riscaldamento valida",
       "complete": "Periodo di osservazione completato",
-      "scope": "Riavvio dopo cambio di collegamento o impostazione",
-      "gap": "Riavvio dopo più di 24 ore senza dati o cambio dell’ora",
+      "scope": "Riavvio dopo cambio della pompa di calore o di un sensore principale",
       "since": "Inizio",
       "last": "Ultima misura valida",
       "score": "Consiglio valutato",
@@ -720,6 +933,7 @@
       "routes": "Collegamenti da verificare",
       "caution": "Verifica pompa e zona. Il rilevamento non autorizza il controllo e non cambia la preferenza.",
       "room": "Controllo ambiente",
+      "space": "Riscaldamento acceso/spento",
       "quiet": "Modalità silenziosa",
       "offset": "Scostamento riscaldamento",
       "water": "Acqua calda",
@@ -727,6 +941,17 @@
       "legacy": "Puoi verificare le impostazioni 1.5.3. Il controllo collegato richiede quelle verificate della 1.9.3. Lascia disattivata la vecchia automazione."
     },
     "de": {
+      "judging": "Bleibt bei Empfehlung, bis DCM eine eigene Empfehlung auswerten konnte. Dafür braucht es erst einen passenden Moment. Du musst nichts tun.",
+      "requirements": "Bleibt bei Empfehlung: Ein Sensor, eine Messung oder eine Verbindung fehlt noch. Prüfe die Einstellungen.",
+      "advice_only": "Diese Funktion gibt nur Empfehlungen. Wähle in den Einstellungen Fragen oder Automatisch, damit sie steuert.",
+      "schedule_unconfirmed": "Intelligentes Warmwasser will den Onecta-Zeitplan verschieben, aber Onecta kann das hier nicht bestätigen. Aktiviere in der Integration Daikin Onecta die Taste „Aktualisieren“ und die Zeitplanauswahl des Speichers (Version 6.2 oder neuer). Oder wähle „Zusätzliches Aufheizen neben dem Zeitplan“.",
+      "quota_unknown": "Daikin erlaubt eine begrenzte Zahl von Aufrufen pro Tag. DCM verschiebt eine Warmwasserzeit nur, wenn sicher genug übrig sind, um deine eigene Zeit zurückzusetzen. Öffne in Home Assistant die Integration Daikin Onecta und aktiviere den Sensor „Rate limit remaining day“.",
+      "cloud_check": "Intelligentes Warmwasser holt zuerst den neuesten Zeitplan von Daikin, damit eine Änderung aus der App nie überschrieben wird. Das dauert ein bis zwei Minuten.",
+      "tank_curve": "ESPAltherma merkt sich eine ältere Warmwasserkurve als die, die deine Wärmepumpe jetzt nutzt. Nach einem Lauf würde es die alte Kurve zurücksetzen. Drücke in ESPAltherma einmal „Restore the unit’s curve“ und stelle danach deine eigene Kurve an der Wärmepumpe neu ein. Danach kann DCM die Speichertemperatur setzen.",
+      "tank_memory": "DCM darf nur eine Speichertemperatur setzen, die von selbst wieder verschwindet. Öffne in ESPAltherma Settings → Experimental und aktiviere „Keep the targets in the unit’s working memory only“. Der Speicher der Wärmepumpe wird dann nie beschrieben.",
+      "function_running": "Eine andere DCM-Funktion regelt die Heizung bereits. Diese wartet, bis du sie ausschaltest.",
+      "weather": "Die Wärmepumpe bestimmt die Speichertemperatur selbst nach der Außentemperatur und ignoriert einen festen Wert. Nutze den Warmwasser-Boost.",
+      "connect": "Noch nicht verbunden. Öffne Konfigurieren → Haupt- und Ersatzregler → Regler verbinden.",
       "no_control": "Keine passende Steuerung. Prüfe Adapter und Funktion.",
       "missing": "Kein unabhängiger Sensor. Nutze die Beratung oder prüfe einen anderen Adapter.",
       "ambiguous": "Mehrere passende Sensoren. Prüfe doppelte Geräte.",
@@ -760,19 +985,19 @@
       "history": "Abgeschlossene Tage",
       "heating": "Gebäude · Heiztage",
       "observation": "Comfort Trim beobachten",
-      "waiting_period": "Warte auf geprüfte Verbindung. Die 14 Tage beginnen mit gültigen Heizmessungen.",
+      "waiting_period": "Beobachtungstage beginnen mit der ersten gültigen Messung. Gespeicherte Messungen zählen mit, und geänderte Einstellungen oder Regler kosten keine Tage.",
       "adviceOnly": "Nur Beratung",
       "keepAdvice": "DCM nimmt keine Änderungen vor. Nutze weiter die Beratung und prüfe die Verbindungen.",
-      "onectaOffset": "Onecta braucht einen eigenen Offset-Sensor. Erscheint nur eine Zahl, lass das Feld leer. ESPAltherma kann diesen Offset nicht bestätigen.",
+      "onectaOffset": "Onecta braucht einen eigenen Offset-Sensor. Eine P1/P2-Brücke an derselben Wärmepumpe zählt. Erscheint nur eine Zahl, lass das Feld leer. ESPAltherma kann diesen Offset nicht bestätigen.",
       "noHistory": "Kein Beobachtungsverlauf verfügbar.",
       "age": "Alter der Meldung",
       "compare": "Die Meldung ist zu alt oder weicht vom Sollwert ab. Warte auf eine neue Meldung und vergleiche beide Werte.",
-      "not_started": "Noch nicht gestartet. Geprüfte Verbindung und gültige Heizdaten erforderlich.",
+      "past": "Tage aus gespeicherten Messungen",
+      "not_started": "Noch nicht gestartet. Warte auf die erste gültige Messung.",
       "collecting": "Läuft",
       "paused": "Pausiert bis zur nächsten gültigen Heizmessung",
       "complete": "Beobachtungszeit abgeschlossen",
-      "scope": "Neustart nach Änderung der Verbindung oder Einstellung",
-      "gap": "Neustart nach über 24 Stunden ohne Messung oder Zeitänderung",
+      "scope": "Neustart nach Wechsel der Wärmepumpe oder eines Hauptsensors",
       "since": "Beginn",
       "last": "Letzte gültige Messung",
       "score": "Empfehlung ausgewertet",
@@ -787,6 +1012,7 @@
       "routes": "Verbindungen prüfen",
       "caution": "Prüfe Gerät und Zone. Erkennung erteilt keine Freigabe und ändert deine Auswahl nicht.",
       "room": "Raumregelung",
+      "space": "Heizung ein/aus",
       "quiet": "Leiser Betrieb",
       "offset": "Heizversatz",
       "water": "Warmwasser",
@@ -820,6 +1046,31 @@
       owner: "DCM owns Comfort Trim",
       sent: "Request sent. Waiting for the next update.",
       readonly: "No equipment changes in this mode.",
+    },
+    pl: {
+      source: "Sprawdź źródło i zapisane ustawienia korekty komfortu. Innych sterowników nie zmieniaj.",
+      preferences: "Sprawdź zaimportowane ustawienia i stałą temperaturę pokojową na karcie Sterowanie.",
+      target: "Wybierz tryb i temperaturę ogrzewania na karcie Sterowanie.",
+      title: "Kontrole automatyczne",
+      ready: "Sprawdzono połączenie, odczyt i prawo do sterowania. Nie wysłano polecenia testowego.",
+      verifying: "Sprawdzanie reakcji urządzenia. Dalsze zmiany są wstrzymane.",
+      verified: "Niezależny odczyt potwierdził zmianę.",
+      monitoring: "DCM monitoruje korektę komfortu.",
+      waiting: "Nowa zmiana nie jest teraz potrzebna lub dozwolona.",
+      blocked: "Sterowanie zablokowane",
+      pair: "Sprawdź połączone urządzenie i jego niezależny czujnik potwierdzający.",
+      ownership: "Sterowanie blokuje inny kontroler lub brak potwierdzenia, kto steruje.",
+      failed: "Nie udało się potwierdzić reakcji urządzenia. Dalsze zapisy są zablokowane. Przed przywróceniem sprawdź urządzenie.",
+      consent: "Wybierz Automatycznie, aby zezwolić na automatyczne korekty komfortu i ich cofanie. DCM przejmie sterowanie od połączonej automatyzacji.",
+      act: "Użyj trybu automatycznego",
+      ask: "Zatwierdź zmianę",
+      restore: "Zatwierdź powrót do",
+      stop: "Zatrzymaj sterowanie automatyczne",
+      error: "Nie udało się wykonać prośby. Sprawdź aktualny stan.",
+      safety: "Oczekiwanie na nowy odczyt lub bezpieczne okno ogrzewania.",
+      owner: "DCM steruje korektą komfortu",
+      sent: "Wysłano prośbę. Oczekiwanie na kolejną aktualizację.",
+      readonly: "W tym trybie urządzenie nie jest zmieniane.",
     },
     nl: {
       source: "Controleer de bron en de opgeslagen Comfort Trim-instellingen. Laat andere regelaars ongewijzigd.",
@@ -925,6 +1176,7 @@
 
   const detailText = {
     en: ["Decline","Room and target","Return to the original setting after independent confirmation. Ask requires a second decision for the return.","Verify local recovery","Enter the original value measured on the unit after all commands have finished. This verifies recovery and can re-enable the original automation.","Installation","Target","Feedback","Declined. No change was sent.","Stop new adjustments and check the unit locally. Do not retry an uncertain command.","Saved","Effective","Refresh checks","No active permission. Confirm the original automation and its settings."],
+    pl: ["Odrzuć","Pomieszczenie i temperatura zadana","Powrót do pierwotnego ustawienia po niezależnym potwierdzeniu. W trybie Pytaj powrót wymaga drugiej decyzji.","Sprawdź przywrócenie na miejscu","Po zakończeniu wszystkich poleceń wpisz pierwotną wartość odczytaną na urządzeniu. Potwierdzi to przywrócenie i pozwoli ponownie włączyć pierwotną automatyzację.","Instalacja","Wartość docelowa","Potwierdzenie","Odrzucono. Nie wysłano żadnej zmiany.","Zatrzymaj nowe zmiany i sprawdź urządzenie na miejscu. Nie powtarzaj niepewnego polecenia.","Zapisany","Rzeczywisty","Odśwież kontrole","Brak aktywnej zgody. Sprawdź pierwotną automatyzację i jej ustawienia."],
     nl: ["Weigeren","Kamer en doel","Terug naar de oorspronkelijke waarde na onafhankelijke bevestiging. Vraag vereist opnieuw toestemming voor herstel.","Lokaal herstel controleren","Voer na alle opdrachten de oorspronkelijke waarde in die u op het toestel meet. Dit kan de oorspronkelijke automatisering weer inschakelen.","Installatie","Doel","Terugmelding","Geweigerd. Geen wijziging verstuurd.","Stop nieuwe aanpassingen en controleer het toestel. Herhaal geen onzekere opdracht.","Opgeslagen","Effectief","Opnieuw controleren","Geen actieve toestemming. Controleer de oorspronkelijke automatisering en instellingen."],
     fr: ["Refuser","Pièce et consigne","Retour au réglage initial après confirmation indépendante. Le mode Demander exige une nouvelle décision pour le retour.","Vérifier la reprise locale","Une fois les commandes terminées, saisissez la valeur initiale mesurée sur l’appareil. Cette vérification peut réactiver l’automatisation initiale.","Installation","Cible","Retour de mesure","Refusé. Aucune modification envoyée.","Arrêtez les réglages et vérifiez l’appareil. Ne répétez pas une commande incertaine.","Enregistré","Effectif","Actualiser les contrôles","Aucune autorisation active. Vérifiez l’automatisation d’origine et ses réglages."],
     it: ["Rifiuta","Ambiente e obiettivo","Ripristino dopo conferma indipendente. In modalità Chiedi occorre approvare anche il ripristino.","Verifica ripristino locale","A comandi conclusi inserisci il valore originale misurato sul dispositivo. La verifica può riattivare l’automazione originale.","Impianto","Destinazione","Riscontro","Rifiutato. Nessuna modifica inviata.","Ferma le regolazioni e controlla il dispositivo. Non ripetere comandi incerti.","Salvato","Effettivo","Aggiorna controlli","Nessuna autorizzazione attiva. Controlla l’automazione originale e le impostazioni."]
@@ -947,6 +1199,11 @@
   function mount(card) {
     const m = card._m, pc = m.pc;
     const valid = pc.admin && pc.entry && nativeStatus(m) && card._hass.connected !== false;
+    if (!valid && pc.held && card._nativePanel) {
+      card._nativePanel.offline?.(true);
+      card.shadowRoot.querySelector("#root .planner-footer")?.remove();
+      return;
+    }
     const key = valid && JSON.stringify([pc.key, m.lang, m.tab]);
     if (key !== card._nativeKey) {
       resetPanel(card);
@@ -1019,11 +1276,13 @@
     if (!card._nativePanel) {
       const panel = card._nativePanel = document.createElement(name);
       panel.dataset.plannerEmbedded = "true";
-      panel.setConfig({entity:pc.sensor, feedback:resume, feature, fixedFeature:!!feature});
+      panel.setConfig({entity:pc.sensor, feedback:resume, feature, fixedFeature:!!feature,
+        title:feature ? (T[m.lang] || T.en).names[feature] : undefined});
       card._nativePanelKey = panelKey;
       card.shadowRoot.querySelector("ha-card").append(panel);
     }
     card._nativePanel.hass = card._hass;
+    card._nativePanel.offline?.(false);
     if (feature) {
       const footer = card.shadowRoot.querySelector("#root .planner-footer");
       if (footer && !card._profileFooter) {
@@ -1034,7 +1293,9 @@
     }
     if (feature && pc.focusProfile) {
       pc.focusProfile = false;
-      card._nativePanel.querySelector("[data-profile-heading]")?.focus();
+      card._nativePanel.querySelector("[data-profile-heading]")?.focus({preventScroll:true});
+      const top = card._nativePanel.getBoundingClientRect?.().top;
+      if (top < 64 || top > window.innerHeight / 2) card._nativePanel.scrollIntoView({block:"start"});
     }
   }
 
@@ -1042,11 +1303,11 @@
   const problems = {
       missing_or_ambiguous_feedback:"pair", independent_feedback_required:"pair", untrusted_feedback:"untrusted",
       feedback_disagrees:"mismatch", binding_changed:"changed", unverified_main_zone:"zone",
-      write_budget:"budget", learning_paused:"learning", recovery_required:"recovery",
-      target_offline:"unavailable", missing_target:"no_control", unsupported_operation:"unsupported",
-    competing_owner:"owner", unverified_reference:"untrusted", missing_budget:"budget",
+      write_budget:"budget", write_reserve:"budget", learning_paused:"learning", recovery_required:"recovery",
+      target_offline:"unavailable", missing_target:"no_control", review_required:"connect", tank_weather_dependent:"weather", unsupported_operation:"unsupported",
+    competing_owner:"owner", schedule_unconfirmed:"schedule_unconfirmed", quota_unknown:"quota_unknown", cloud_check:"cloud_check", tank_curve_changed:"tank_curve", ram_target_unverified:"tank_memory", schedule_unavailable:"schedule", function_running:"function_running", unverified_reference:"untrusted", missing_budget:"budget",
     invalid_readback:"untrusted", device_mismatch:"changed", feedback_disagrees_or_stale:"compare",
-    unavailable_or_optimistic:"unavailable", feedback_stale_or_untrusted:"untrusted", p1p2_receipt_unavailable:"untrusted",
+    unavailable_or_optimistic:"unavailable", feedback_stale_or_untrusted:"untrusted", p1p2_receipt_unavailable:"untrusted", unit_not_following:"waiting",
   };
 
   function explain(m, reason) {
@@ -1081,6 +1342,7 @@
     const reason = check.reason;
     const hint = routes[m.lang] || routes.en;
     let text = t[phase];
+    if (phase === "waiting" && reason === "advice_only") text = hint.advice_only || text;
     if (phase === "blocked") {
       const match = feedbackProblem(check) && ["missing","ambiguous"].includes(check.feedback_status);
       text += ". " + (match ? hint[check.feedback_status] : explain(m,reason));
@@ -1138,7 +1400,7 @@
       const connection = pc?.admin ? `<a class="pc-action" href="/config/integrations/integration/daikin_cycle_ml">${esc(hint.open)}</a>` : "";
       const code = /^[a-z][a-z0-9_]{0,60}$/.test(reason || "") ? esc(reason) : "—";
       action += `<p>${connection} <a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(hint.help)}</a></p>`
-        + `<details data-pc-disclosure="reason"${(m.controlOpen?.has("reason") || (advanced(m) && !m.controlClosed?.has("reason"))) ? " open" : ""}><summary>${esc(hint.details)}</summary><code style="overflow-wrap:anywhere">${code}</code></details>`;
+        + (advanced(m) ? `<details data-pc-disclosure="reason"${m.controlClosed?.has("reason") ? "" : " open"}><summary>${esc(hint.details)}</summary><code style="overflow-wrap:anywhere">${code}</code></details>` : "");
     }
     const feedback = pc?.responseFor === check && pc.response;
     return `<section class="pc-hero" data-pc-check="${phase}"><small>${esc(t.title)} · Comfort Trim</small>`
@@ -1180,8 +1442,12 @@
       requests: raw.requested_modes || {},
       outcomes: raw.functions || {},
       progress: raw.function_progress || {},
+      feedback: raw.function_feedback || {},
+      unsuitable: raw.unsuitable_functions || {},
+      paused: raw.paused_functions || {},      /* #1613 */
       stopping: Array.isArray(raw.stopping_functions) ? raw.stopping_functions : [],
       advice: raw.native_advice?.decisions || {},
+      roomStop: raw.native_advice?.room_stop || null,
       trimGate: raw.native_trim,
       preferences: raw.preferences,
       migration: raw.migration_phases,
@@ -1193,13 +1459,35 @@
     };
   }
 
+  const pausedText = {
+    en: ["Paused at your request until {t}.", "Let DCM continue", "That did not work. Try again."],
+    pl: ["Wstrzymano na Twoją prośbę do {t}.", "Pozwól DCM działać dalej", "Nie udało się. Spróbuj ponownie."],
+    nl: ["Gepauzeerd op jouw verzoek tot {t}.", "Laat DCM weer regelen", "Dat lukte niet. Probeer opnieuw."],
+    fr: ["En pause à votre demande jusqu’à {t}.", "Laisser DCM continuer", "Cela n’a pas fonctionné. Réessayez."],
+    it: ["In pausa su tua richiesta fino alle {t}.", "Lascia continuare DCM", "Non ha funzionato. Riprova."],
+    de: ["Auf deinen Wunsch pausiert bis {t}.", "DCM weiter regeln lassen", "Das hat nicht geklappt. Versuche es erneut."],
+  };
+
+  function pausedLine(m, state, id) {
+    const until = Object.hasOwn(state?.paused || {}, id) ? state.paused[id] : null;
+    if (!Number.isFinite(until) || until * 1000 <= Date.now()) return "";
+    const zone = m.hass?.config?.time_zone, L = pausedText[m.lang] || pausedText.en, esc = P.model.esc, asked = m.pc?.resume;
+    const now = asked?.id === id && asked.until === until ? asked.state : "";
+    if (now === "done") return "";
+    const line = L[0].replace("{t}", new Date(until * 1000).toLocaleTimeString(m.lang,
+      { hour: "2-digit", minute: "2-digit", hour12: false, ...(zone ? { timeZone: zone } : {}) }));
+    return `<small class="pc-todo" data-pc-paused role="status">${esc(line)}${now === "failed" ? " " + esc(L[2]) : ""}</small>`
+      + (m.pc?.admin && m.pc.entry ? `<button type="button" class="btn" data-pc-resume="${id}"${now === "sending" ? " disabled" : ""}>${esc(L[1])}</button>` : "");
+  }
+
   const followUp = {
-    en: ["Requested", "Effective", "Wait for independent readback. Do not repeat the command.", "Check the original setting and verify the return.", "Check the device locally. Resolve any override before resuming.", "Another controller may own this target. Check pairing before enabling.", "Wait for the original controller to be verified.", "Matched meter windows", "Estimated cost saved", "No comparable reading", "Return verified", "Wait for a compatible forecast and fresh inputs.", "Hot water has priority. Check the tank reserve and schedule.", "Solar heating has priority over tariff heating.", "Waiting for learning to finish and readings to settle.", "Check model and adapter support for this action.", "Check the active heating schedule and away preset."],
-    nl: ["Gevraagd", "Effectief", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd", "Wacht op een passende voorspelling en actuele gegevens.", "Warm water heeft voorrang. Controleer de voorraad en het schema.", "Verwarmen met zonne-energie krijgt voorrang op tariefsturing.", "Wacht tot de leerperiode voorbij is en de metingen stabiel zijn.", "Controleer of dit model en deze adapter de actie ondersteunen.", "Controleer het verwarmingsschema en de afwezigheidsstand."],
-    fr: ["Demandé", "Effectif", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé", "Attendez une prévision compatible et des données récentes.", "L’eau chaude est prioritaire. Vérifiez la réserve et le programme.", "Le chauffage solaire passe avant le tarif.", "Attendez la fin de l’apprentissage et des mesures stables.", "Vérifiez la compatibilité du modèle et de l’adaptateur.", "Vérifiez le programme de chauffage et le mode absence."],
-    it: ["Richiesto", "Effettivo", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato", "Attendi previsioni compatibili e dati aggiornati.", "L’acqua calda ha la priorità. Verifica riserva e programma.", "Il riscaldamento solare ha priorità sulla tariffa.", "Attendi la fine dell’apprendimento e misure stabili.", "Verifica se modello e adattatore supportano questa azione.", "Verifica il programma di riscaldamento e la modalità assenza."]
+    en: ["Chosen", "Now", "Wait for independent readback. Do not repeat the command.", "Check the original setting and verify the return.", "Check the device locally. Resolve any override before resuming.", "Another controller may own this target. Check pairing before enabling.", "Wait for the original controller to be verified.", "Matched meter windows", "Estimated cost saved", "No comparable reading", "Return verified", "Wait for a compatible forecast and fresh inputs.", "Hot water has priority. Check the tank reserve and schedule.", "Solar heating has priority over tariff heating.", "Waiting for learning to finish and readings to settle.", "Check model and adapter support for this action.", "Check the active heating schedule and away preset."],
+    pl: ["Wybrane", "Teraz", "Poczekaj na niezależny odczyt. Nie powtarzaj polecenia.", "Sprawdź pierwotne ustawienie i potwierdź powrót.", "Sprawdź urządzenie na miejscu. Przed wznowieniem usuń ręczne zmiany.", "Tą wartością może sterować inny kontroler. Przed włączeniem sprawdź połączenie.", "Poczekaj na potwierdzenie pierwotnego kontrolera.", "Zgodne okna pomiarowe licznika", "Szacowany zaoszczędzony koszt", "Brak porównywalnego odczytu", "Powrót potwierdzony", "Poczekaj na odpowiednią prognozę i nowe dane.", "Pierwszeństwo ma CWU. Sprawdź zapas w zasobniku i harmonogram.", "Ogrzewanie energią słoneczną ma pierwszeństwo przed ogrzewaniem według taryfy.", "Oczekiwanie na koniec uczenia i ustabilizowanie odczytów.", "Sprawdź, czy model i połączenie obsługują to działanie.", "Sprawdź aktywny harmonogram ogrzewania i tryb nieobecności."],
+    nl: ["Gekozen", "Nu", "Wacht op onafhankelijke bevestiging. Herhaal de opdracht niet.", "Controleer de oorspronkelijke instelling en bevestig het herstel.", "Controleer het toestel lokaal. Los handmatige wijzigingen op voor je hervat.", "Mogelijk stuurt een andere regeling dit doel aan. Controleer de koppeling.", "Wacht op verificatie van de oorspronkelijke regeling.", "Vergelijkbare meetperiodes", "Geschatte kostenbesparing", "Geen vergelijkbare meting", "Herstel bevestigd", "Wacht op een passende voorspelling en actuele gegevens.", "Warm water heeft voorrang. Controleer de voorraad en het schema.", "Verwarmen met zonne-energie krijgt voorrang op tariefsturing.", "Wacht tot de leerperiode voorbij is en de metingen stabiel zijn.", "Controleer of dit model en deze adapter de actie ondersteunen.", "Controleer het verwarmingsschema en de afwezigheidsstand."],
+    fr: ["Choisi", "Actuel", "Attendez une lecture indépendante. Ne répétez pas la commande.", "Vérifiez la valeur initiale et confirmez le retour.", "Vérifiez l’appareil sur place et toute intervention manuelle avant de reprendre.", "Une autre commande peut agir sur cette cible. Vérifiez le couplage.", "Attendez la vérification de la commande initiale.", "Périodes de mesure comparables", "Économie estimée", "Aucune mesure comparable", "Retour confirmé", "Attendez une prévision compatible et des données récentes.", "L’eau chaude est prioritaire. Vérifiez la réserve et le programme.", "Le chauffage solaire passe avant le tarif.", "Attendez la fin de l’apprentissage et des mesures stables.", "Vérifiez la compatibilité du modèle et de l’adaptateur.", "Vérifiez le programme de chauffage et le mode absence."],
+    it: ["Scelto", "Ora", "Attendi una lettura indipendente. Non ripetere il comando.", "Verifica il valore iniziale e conferma il ripristino.", "Verifica il dispositivo e gli interventi manuali prima di riprendere.", "Un altro comando potrebbe agire sullo stesso obiettivo. Verifica l’abbinamento.", "Attendi la verifica del controllo originale.", "Periodi di misura comparabili", "Risparmio stimato", "Nessuna misura comparabile", "Ripristino confermato", "Attendi previsioni compatibili e dati aggiornati.", "L’acqua calda ha la priorità. Verifica riserva e programma.", "Il riscaldamento solare ha priorità sulla tariffa.", "Attendi la fine dell’apprendimento e misure stabili.", "Verifica se modello e adattatore supportano questa azione.", "Verifica il programma di riscaldamento e la modalità assenza."]
   ,
-    de: ["Angefordert", "Tatsächlich", "Warte auf einen unabhängigen Messwert. Wiederhole den Befehl nicht.", "Prüfe den Ausgangswert und bestätige die Wiederherstellung.", "Prüfe das Gerät und manuelle Eingriffe, bevor du fortfährst.", "Ein anderer Befehl könnte auf dasselbe Ziel wirken. Prüfe die Verknüpfung.", "Warte auf die Prüfung der ursprünglichen Steuerung.", "Vergleichbare Messzeiträume", "Geschätzte Einsparung", "Keine vergleichbare Messung", "Wiederherstellung bestätigt", "Warte auf passende Vorhersagen und aktuelle Daten.", "Warmwasser hat Vorrang. Prüfe Reserve und Zeitplan.", "Solares Heizen hat Vorrang vor dem Tarif.", "Warte auf das Ende der Lernphase und stabile Messungen.", "Prüfe, ob Modell und Adapter diese Aktion unterstützen.", "Prüfe den Heizzeitplan und den Abwesenheitsmodus."]
+    de: ["Gewählt", "Aktuell", "Warte auf einen unabhängigen Messwert. Wiederhole den Befehl nicht.", "Prüfe den Ausgangswert und bestätige die Wiederherstellung.", "Prüfe das Gerät und manuelle Eingriffe, bevor du fortfährst.", "Ein anderer Befehl könnte auf dasselbe Ziel wirken. Prüfe die Verknüpfung.", "Warte auf die Prüfung der ursprünglichen Steuerung.", "Vergleichbare Messzeiträume", "Geschätzte Einsparung", "Keine vergleichbare Messung", "Wiederherstellung bestätigt", "Warte auf passende Vorhersagen und aktuelle Daten.", "Warmwasser hat Vorrang. Prüfe Reserve und Zeitplan.", "Solares Heizen hat Vorrang vor dem Tarif.", "Warte auf das Ende der Lernphase und stabile Messungen.", "Prüfe, ob Modell und Adapter diese Aktion unterstützen.", "Prüfe den Heizzeitplan und den Abwesenheitsmodus."]
   };
 
   function nextCheck(phase, result) {
@@ -1224,58 +1512,70 @@
       "Check tank reserve and disinfection first. Match the boost, temporary target or Onecta schedule to its own device report.",
       "Check measured surplus, battery priority and peak demand. Verify the offset or Onecta room target independently.",
       "Check the forecast and tariff window. A fixed price needs an efficiency gain. Verify the offset or Onecta room target.",
-      "Pair the room thermostat with its own feedback. Check room demand and minimum run and rest times.",
-      "Limit cycling above the outdoor threshold. Verify quiet mode on a P1/P2 split hybrid. Stop Quiet Hours before switching.",
+      "Connect heating on/off under Configure → Main and backup controller. Any room sensor works. Check room demand and minimum run and rest times.",
+      "Limit cycling when it is mild and the room is warm enough. A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on through Onecta or P1/P2. Hot water keeps running.",
       "Pause new actions during learning. Two fresh readings outside learning allow starts again. No device command.",
-      "Check all four ordered points on a P1/P2 split hybrid, the weekly interval and write budget. All-electric field settings are unsupported.",
-      "Use local Home Assistant time. Check room comfort and minimum hold. Only a verified P1/P2 split hybrid can use this selector. Stop mild-weather control first."
+      "Check all four ordered points on a P1/P2 hybrid, the weekly interval and write budget. All-electric field settings are unsupported.",
+      "Use local Home Assistant time. Check room comfort and minimum hold. Only a verified P1/P2 hybrid can use this selector. Stop mild-weather control first."
+    ],
+    pl: [
+      "Sprawdź przesunięcie ogrzewania i jego niezależny odczyt albo obsługiwaną tymczasową temperaturę wody.",
+      "Najpierw sprawdź zapas w zasobniku i dezynfekcję. Doładowanie, tymczasowa temperatura lub harmonogram Onecta muszą mieć własny odczyt z urządzenia.",
+      "Sprawdź zmierzoną nadwyżkę, priorytet baterii i szczytowy pobór. Osobno potwierdź przesunięcie lub temperaturę pokojową w Onecta.",
+      "Sprawdź prognozę i okno taryfowe. Przy stałej cenie potrzebny jest zysk sprawności. Potwierdź przesunięcie lub temperaturę pokojową w Onecta.",
+      "Połącz włączanie i wyłączanie ogrzewania w Konfiguruj → Sterownik główny i zapasowy. Wystarczy dowolny czujnik pokojowy. Sprawdź zapotrzebowanie pomieszczenia oraz minimalny czas pracy i przerwy.",
+      "Ogranicza taktowanie, gdy jest łagodnie i wystarczająco ciepło w pomieszczeniu. Hybryda na P1/P2 używa trybu cichego. W innych modelach DCM wyłącza i włącza ogrzewanie pomieszczeń przez Onecta lub P1/P2. CWU działa dalej.",
+      "Wstrzymuje nowe działania podczas uczenia. Dwa nowe odczyty poza uczeniem pozwalają je wznowić. Nie wysyła polecenia do urządzenia.",
+      "Sprawdź cztery uporządkowane punkty na hybrydzie z P1/P2, odstęp tygodniowy i limit zapisów. Ustawienia instalatora w modelach całkowicie elektrycznych nie są obsługiwane.",
+      "Używany jest czas lokalny Home Assistant. Sprawdź komfort w pomieszczeniu i minimalny czas utrzymania. Tego przełącznika może używać tylko zweryfikowana hybryda na P1/P2. Najpierw wyłącz ochronę przy łagodnej pogodzie."
     ],
     nl: [
       "Controleer de verwarmingscorrectie met een onafhankelijke meting of kies een ondersteund tijdelijk waterdoel.",
       "Controleer de tankreserve en desinfectie. Koppel de boost, het tijdelijke doel of het Onecta-schema aan de juiste terugmelding.",
       "Controleer het gemeten overschot, de batterijprioriteit en de piek. Verifieer de correctie of het Onecta-kamerdoel onafhankelijk.",
       "Controleer de voorspelling en het tariefvenster. Een vast tarief vereist efficiëntiewinst. Verifieer de correctie of het Onecta-kamerdoel.",
-      "Koppel de kamerthermostaat aan zijn eigen terugmelding. Controleer de warmtevraag en de minimale draai- en rusttijd.",
-      "Beperk pendelen boven de buitengrens. Verifieer de stille modus op een P1/P2-splithybride. Stop eerst Stille uren.",
+      "Koppel verwarming aan/uit via Configureren → Hoofd- en reserveregelaar. Elke kamersensor werkt. Controleer de warmtevraag en de minimale draai- en rusttijd.",
+      "Beperk pendelen als het zacht is en de kamer warm genoeg is. Een hybride op P1/P2 gebruikt de stille modus. Bij andere modellen zet DCM de verwarming uit en aan via Onecta of P1/P2. Warm water blijft werken.",
       "Pauzeer nieuwe acties tijdens het leren. Twee verse metingen buiten de leerfase laten starten weer toe. Geen toestelcommando.",
-      "Controleer de vier geordende punten op een P1/P2-splithybride, de weektermijn en het schrijfbudget. Geen veldinstellingen voor volledig elektrische toestellen.",
-      "Gebruik de lokale tijd van Home Assistant. Controleer het kamercomfort en de minimumduur. Alleen voor een geverifieerde P1/P2-splithybride. Stop eerst de pendelbeperking."
+      "Controleer de vier geordende punten op een P1/P2-hybride, de weektermijn en het schrijfbudget. Geen veldinstellingen voor volledig elektrische toestellen.",
+      "Gebruik de lokale tijd van Home Assistant. Controleer het kamercomfort en de minimumduur. Alleen voor een geverifieerde P1/P2-hybride. Stop eerst de pendelbeperking."
     ],
     fr: [
       "Vérifiez la correction de chauffage avec une mesure indépendante ou une consigne d’eau temporaire compatible.",
       "Vérifiez la réserve et la désinfection du ballon. Associez la marche forcée, la consigne temporaire ou le programme Onecta au bon retour.",
       "Vérifiez le surplus mesuré, la priorité batterie et la pointe. Confirmez la correction ou la consigne ambiante Onecta par une mesure indépendante.",
       "Vérifiez les prévisions et le tarif. Un prix fixe exige un gain de rendement. Vérifiez la correction ou la consigne ambiante Onecta.",
-      "Associez le thermostat à son retour indépendant. Vérifiez la demande et les durées minimales de marche et de repos.",
-      "Limitez les cycles au-dessus du seuil extérieur. Vérifiez le mode silencieux sur un hybride split P1/P2. Arrêtez les heures silencieuses avant le changement.",
+      "Associez le chauffage marche/arrêt via Configurer → Régulateur principal et de secours. Tout capteur de pièce convient. Vérifiez la demande et les durées minimales de marche et de repos.",
+      "Limitez les cycles quand il fait doux et que la pièce est assez chaude. Un hybride sur P1/P2 utilise le mode silencieux. Sur les autres modèles, DCM coupe et relance le chauffage par Onecta ou P1/P2. L’eau chaude continue.",
       "Suspendez les démarrages pendant l’apprentissage. Deux relevés récents hors apprentissage autorisent la reprise. Aucune commande à la pompe.",
-      "Vérifiez les quatre points ordonnés sur un hybride split P1/P2, le délai hebdomadaire et le budget. Réglages terrain indisponibles en tout électrique.",
-      "Utilisez l’heure locale de Home Assistant. Vérifiez le confort et la durée minimale. Hybride split P1/P2 vérifié uniquement. Arrêtez d’abord la protection mi-saison."
+      "Vérifiez les quatre points ordonnés sur un hybride P1/P2, le délai hebdomadaire et le budget. Réglages terrain indisponibles en tout électrique.",
+      "Utilisez l’heure locale de Home Assistant. Vérifiez le confort et la durée minimale. Hybride P1/P2 vérifié uniquement. Arrêtez d’abord la protection mi-saison."
     ],
     it: [
       "Controlla la correzione con una lettura indipendente o usa una temperatura dell’acqua temporanea compatibile.",
       "Verifica riserva e disinfezione del serbatoio. Abbina il boost, il valore temporaneo o il programma Onecta alla rispettiva lettura.",
       "Verifica surplus misurato, priorità della batteria e picco. Conferma la correzione o la temperatura ambiente Onecta con una lettura indipendente.",
       "Verifica previsioni e tariffa. A prezzo fisso serve un guadagno di efficienza. Conferma la correzione o la temperatura ambiente Onecta.",
-      "Associa il termostato alla sua lettura indipendente. Verifica la richiesta e i tempi minimi di funzionamento e riposo.",
-      "Limita i cicli oltre la soglia esterna. Verifica la modalità silenziosa su un ibrido split P1/P2. Disattiva prima le ore silenziose.",
+      "Collega riscaldamento acceso/spento in Configura → Controllore principale e di riserva. Va bene qualsiasi sensore ambiente. Verifica la richiesta e i tempi minimi di funzionamento e riposo.",
+      "Limita i cicli quando è mite e la stanza è abbastanza calda. Un ibrido su P1/P2 usa la modalità silenziosa. Sugli altri modelli DCM spegne e riaccende il riscaldamento tramite Onecta o P1/P2. L’acqua calda continua.",
       "Sospendi gli avvii durante l’apprendimento. Due letture recenti fuori dalla fase di apprendimento consentono la ripresa. Nessun comando alla pompa.",
-      "Controlla i quattro punti in ordine su un ibrido split P1/P2, l’intervallo settimanale e il budget. Impostazioni di campo non disponibili sui modelli elettrici puri.",
-      "Usa l’ora locale di Home Assistant. Controlla comfort e durata minima. Solo per ibridi split P1/P2 verificati. Ferma prima la protezione clima mite."
+      "Controlla i quattro punti in ordine su un ibrido P1/P2, l’intervallo settimanale e il budget. Impostazioni di campo non disponibili sui modelli elettrici puri.",
+      "Usa l’ora locale di Home Assistant. Controlla comfort e durata minima. Solo per ibridi P1/P2 verificati. Ferma prima la protezione clima mite."
     ],
     de: [
       "Prüfe die Heizkorrektur mit einer unabhängigen Messung oder nutze einen unterstützten temporären Wassersollwert.",
       "Prüfe Speicherreserve und Desinfektion. Ordne Boost, temporären Sollwert oder Onecta-Zeitplan der passenden Rückmeldung zu.",
       "Prüfe Überschuss, Batterievorrang und Spitzenlast. Bestätige Korrektur oder Onecta-Raumsollwert unabhängig.",
       "Prüfe Prognose und Tarifzeit. Ein Festpreis erfordert einen Effizienzgewinn. Prüfe Korrektur oder Onecta-Raumsollwert.",
-      "Kopple den Raumthermostat mit seiner unabhängigen Rückmeldung. Prüfe Wärmebedarf sowie Mindestlauf- und Ruhezeit.",
-      "Begrenze Takten über der Außengrenze. Prüfe den leisen Modus an einem P1/P2-Split-Hybridgerät. Beende zuerst die Ruhezeiten.",
+      "Verbinde Heizung ein/aus unter Konfigurieren → Haupt- und Ersatzregler. Jeder Raumsensor funktioniert. Prüfe Wärmebedarf sowie Mindestlauf- und Ruhezeit.",
+      "Begrenze Takten, wenn es mild und der Raum warm genug ist. Ein Hybrid an P1/P2 nutzt den leisen Modus. Bei anderen Modellen schaltet DCM die Heizung über Onecta oder P1/P2 aus und ein. Warmwasser läuft weiter.",
       "Pausiere Starts während des Lernens. Zwei frische Messungen außerhalb der Lernphase erlauben neue Starts. Kein Gerätebefehl.",
-      "Prüfe vier geordnete Punkte am P1/P2-Split-Hybridgerät, Wochenfrist und Schreibbudget. Keine Feldeinstellungen bei rein elektrischen Geräten.",
-      "Nutze die Ortszeit von Home Assistant. Prüfe Raumkomfort und Mindestdauer. Nur für geprüfte P1/P2-Split-Hybridgeräte. Beende zuerst den Schutz bei mildem Wetter."
+      "Prüfe vier geordnete Punkte am P1/P2-Hybridgerät, Wochenfrist und Schreibbudget. Keine Feldeinstellungen bei rein elektrischen Geräten.",
+      "Nutze die Ortszeit von Home Assistant. Prüfe Raumkomfort und Mindestdauer. Nur für geprüfte P1/P2-Hybridgeräte. Beende zuerst den Schutz bei mildem Wetter."
     ]
   };
-  const reviewStop = {en:"Review or stop",nl:"Nakijken of stoppen",fr:"Vérifier ou arrêter",it:"Verifica o arresta",de:"Prüfen oder stoppen"};
+  const reviewStop = {en:"Review or stop",
+  pl:"Sprawdź lub zatrzymaj",nl:"Nakijken of stoppen",fr:"Vérifier ou arrêter",it:"Verifica o arresta",de:"Prüfen oder stoppen"};
   function functionHelp(lang, id, result, phase, stopping, gate, zone) {
     const h = routes[lang] || routes.en, actions = followUp[lang] || followUp.en;
     const why = nextCheck(phase,result);
@@ -1283,15 +1583,18 @@
       waiting_for_learning_state:"waiting", qualification_required:"unverified", ambiguous_target:"ambiguous",
       return_reserve:"budget", authority_changed:"changed", binding_changed:"changed", missing_identity:"unverified",
       waiting_readback:"waiting", sending:"waiting", returning:"recovery"},result) || get(problems,result);
-    const next = stopping ? h.recovery : why ? actions[why] : reason ? h[reason] : "";
+    const g = gate?.progress, met = g && g.ready !== false && g.backtest === true && gate.advise_days >= gate.need_days;
+    const held = result === "readiness_required" && g ? h[met && g.scored === false ? "judging" : "requirements"] : "";
+    const next = stopping ? h.recovery : why ? actions[why] : reason ? h[reason] : held;
     const hint = (guidance[lang] || guidance.en)[FUNCTIONS.indexOf(id)] || h.unverified;
     const p = gate?.progress, learning = [];
     if (p && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)) {
       const date = stamp => Number.isFinite(stamp) ? new Date(stamp * 1000).toLocaleString(lang, {
         timeZone:zone, month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
       learning.push(h.advice+" · "+gate.advise_days+"/"+gate.need_days+" · "+
-        (!p.last ? h.pending : gate.advise_days >= gate.need_days ? h.complete : p.collecting ? h.collecting : h.paused));
-      if (["gap","scope"].includes(p.reset)) learning.push(h[p.reset]);
+        (gate.advise_days >= gate.need_days ? h.complete : !p.last ? h.pending : p.collecting ? h.collecting : h.paused));
+      if (p.reset === "scope") learning.push(h.scope);
+      if (p.past > 0) learning.push(h.past+" · "+p.past);
       learning.push(h.since+" · "+date(p.since), h.last+" · "+date(p.last),
         h.score+" · "+(p.scored ? h.ok : h.pending), h.backtest+" · "+(p.backtest ? h.ok : h.pending), h.permission);
     }
@@ -1322,11 +1625,100 @@
   // controls remain outside disclosures, including during a profile review.
   const advancedText = {
     en:["Show more info by default","Last decision","Awaiting approval","Confirmed","Returned","Applied at"],
+    pl:["Domyślnie pokazuj więcej informacji","Ostatnia decyzja","Oczekuje na zgodę","Potwierdzono","Przywrócono","Zastosowano o"],
     nl:["Meer info standaard tonen","Laatste beslissing","Wacht op toestemming","Bevestigd","Hersteld","Toegepast om"],
     fr:["Afficher plus d’infos par défaut","Dernière décision","En attente d’accord","Confirmé","Rétabli","Appliqué à"],
     it:["Mostra sempre altre informazioni","Ultima decisione","In attesa di consenso","Confermato","Ripristinato","Applicato alle"],
     de:["Mehr Infos standardmäßig anzeigen","Letzte Entscheidung","Freigabe ausstehend","Bestätigt","Zurückgesetzt","Angewendet um"]
   };
+
+  const feedbackText = {
+    en:["Sent. Waiting for the heat pump to confirm","Original setting sent back. Waiting for the heat pump to confirm",
+      "The heat pump has not confirmed this yet. After 30 minutes without confirmation, DCM sends your own setting back","Confirmed by the heat pump after {n} s"],
+    pl:["Wysłano. Oczekiwanie na potwierdzenie z pompy ciepła","Wysłano przywrócenie pierwotnego ustawienia. Oczekiwanie na potwierdzenie z pompy ciepła",
+      "Pompa ciepła jeszcze tego nie potwierdziła. Po 30 minutach bez potwierdzenia DCM wyśle z powrotem Twoje ustawienie","Pompa ciepła potwierdziła po {n} s"],
+    nl:["Verstuurd. Wacht op bevestiging van de warmtepomp","Oude instelling teruggestuurd. Wacht op bevestiging van de warmtepomp",
+      "De warmtepomp heeft dit nog niet bevestigd. Na 30 minuten zonder bevestiging stuurt DCM je eigen instelling terug","Bevestigd door de warmtepomp na {n} s"],
+    fr:["Envoyé. En attente de la confirmation de la pompe à chaleur","Réglage d’origine renvoyé. En attente de la confirmation de la pompe à chaleur",
+      "La pompe à chaleur n’a pas encore confirmé. Après 30 minutes sans confirmation, DCM renvoie votre propre réglage","Confirmé par la pompe à chaleur après {n} s"],
+    it:["Inviato. In attesa della conferma della pompa di calore","Impostazione originale rinviata. In attesa della conferma della pompa di calore",
+      "La pompa di calore non ha ancora confermato. Dopo 30 minuti senza conferma, DCM rinvia la tua impostazione","Confermato dalla pompa di calore dopo {n} s"],
+    de:["Gesendet. Warte auf die Bestätigung der Wärmepumpe","Ursprüngliche Einstellung zurückgesendet. Warte auf die Bestätigung der Wärmepumpe",
+      "Die Wärmepumpe hat das noch nicht bestätigt. Nach 30 Minuten ohne Bestätigung sendet DCM deine eigene Einstellung zurück","Von der Wärmepumpe bestätigt nach {n} s"]
+  };
+
+  const unsuitableText = {
+    en:{chip:"Not available",all_electric:"Your model is all-electric. Most or all of those ignore this setting from P1/P2, while the bridge shows it as done. That is why DCM keeps this function off.",
+      model_unconfirmed:"Off: DCM only knows for certain that hybrids take over this setting from P1/P2, and your chosen model is not one of them. Check the model in the DCM settings.",
+      no_tank:"Off: DCM found no hot-water tank. If you do have one, set hot water to present in the DCM settings."},
+    pl:{chip:"Niedostępne",all_electric:"Twój model jest całkowicie elektryczny. Większość takich modeli lub wszystkie ignorują to ustawienie z P1/P2, choć mostek pokazuje, że je wykonano. Dlatego DCM pozostawia tę funkcję wyłączoną.",
+      model_unconfirmed:"Wyłączone: DCM ma pewność tylko co do hybryd, że przyjmują to ustawienie z P1/P2, a wybrany model nią nie jest. Sprawdź model w ustawieniach DCM.",
+      no_tank:"Wyłączone: DCM nie znalazło zasobnika CWU. Jeśli go masz, zaznacz w ustawieniach DCM, że ciepła woda jest dostępna."},
+    nl:{chip:"Niet beschikbaar",all_electric:"Je model is volledig elektrisch. De meeste of alle daarvan negeren deze instelling via P1/P2, terwijl de brug ze als uitgevoerd toont. Daarom houdt DCM deze functie uit.",
+      model_unconfirmed:"Uit: DCM weet alleen zeker dat hybrides deze instelling via P1/P2 overnemen, en je gekozen model hoort daar niet bij. Controleer het model in de DCM-instellingen.",
+      no_tank:"Uit: DCM vond geen boiler. Heb je er wel een, zet warm water dan op aanwezig in de DCM-instellingen."},
+    fr:{chip:"Non disponible",all_electric:"Votre modèle est tout électrique. La plupart ou la totalité d’entre eux ignorent ce réglage par P1/P2, alors que la passerelle l’affiche comme effectué. DCM laisse donc cette fonction désactivée.",
+      model_unconfirmed:"Désactivé : DCM est seulement certain que les hybrides reprennent ce réglage par P1/P2, et votre modèle n’en fait pas partie. Vérifiez le modèle dans les réglages DCM.",
+      no_tank:"Désactivé : DCM n’a trouvé aucun ballon. Si vous en avez un, indiquez eau chaude présente dans les réglages DCM."},
+    it:{chip:"Non disponibile",all_electric:"Il tuo modello è solo elettrico. La maggior parte o tutti ignorano questa impostazione via P1/P2, mentre il ponte la mostra come eseguita. Per questo DCM tiene spenta la funzione.",
+      model_unconfirmed:"Spenta: DCM sa con certezza solo che gli ibridi applicano questa impostazione via P1/P2, e il modello scelto non è tra questi. Controlla il modello nelle impostazioni DCM.",
+      no_tank:"Spenta: DCM non ha trovato un serbatoio. Se lo hai, imposta acqua calda come presente nelle impostazioni DCM."},
+    de:{chip:"Nicht verfügbar",all_electric:"Dein Modell ist rein elektrisch. Die meisten oder alle davon ignorieren diese Einstellung über P1/P2, während die Brücke sie als ausgeführt zeigt. Deshalb lässt DCM diese Funktion aus.",
+      model_unconfirmed:"Aus: DCM weiß nur bei Hybriden sicher, dass sie diese Einstellung über P1/P2 übernehmen, und dein gewähltes Modell gehört nicht dazu. Prüfe das Modell in den DCM-Einstellungen.",
+      no_tank:"Aus: DCM hat keinen Warmwasserspeicher gefunden. Falls du einen hast, stelle Warmwasser in den DCM-Einstellungen auf vorhanden."}
+  };
+
+  // What happened to the last command, in place of the general "wait" line.
+  /* #1606: DCM learned how fast this room cools and warms up. [too short a rest, too short a run, learned, hour, minute] */
+  const waitText = {
+    en: ["Heating stays on for now: after a stop the room would be below {on} °C again in about {cool} min, and a stop lasts at least {rest} min. DCM stops from {stop} °C.",
+      "Heating stays on for now: after a stop the next run would last only about {warm} min, and the shortest run is {run} min. This protects the compressor. DCM stops from {stop} °C.",
+      "Learned from your home: after a stop at {stop} °C the room gets below {on} °C after {cool}. Warming up again takes {warm}."],
+    nl: ["De verwarming blijft nog aan: na een stop zou de kamer in ongeveer {cool} min weer onder {on} °C zijn, en een stop duurt minstens {rest} min. DCM stopt vanaf {stop} °C.",
+      "De verwarming blijft nog aan: na een stop zou de volgende beurt maar ongeveer {warm} min duren, en de kortste beurt is {run} min. Zo spaart DCM de compressor. DCM stopt vanaf {stop} °C.",
+      "Geleerd van je huis: na een stop bij {stop} °C komt de kamer na {cool} onder {on} °C. Weer opwarmen duurt {warm}."],
+    fr: ["Le chauffage reste en marche : après un arrêt, la pièce repasserait sous {on} °C en environ {cool} min, et un arrêt dure au moins {rest} min. DCM arrête à partir de {stop} °C.",
+      "Le chauffage reste en marche : après un arrêt, le cycle suivant ne durerait qu’environ {warm} min, et le plus court est de {run} min. Cela ménage le compresseur. DCM arrête à partir de {stop} °C.",
+      "Appris de votre maison : après un arrêt à {stop} °C, la pièce passe sous {on} °C après {cool}. La réchauffer prend {warm}."],
+    it: ["Il riscaldamento resta acceso: dopo una pausa la stanza tornerebbe sotto {on} °C in circa {cool} min e una pausa dura almeno {rest} min. DCM spegne da {stop} °C.",
+      "Il riscaldamento resta acceso: dopo una pausa il ciclo successivo durerebbe solo circa {warm} min e il più breve è di {run} min. Così DCM protegge il compressore. DCM spegne da {stop} °C.",
+      "Appreso dalla tua casa: dopo una pausa a {stop} °C la stanza scende sotto {on} °C dopo {cool}. Per riscaldarla: {warm}."],
+    de: ["Die Heizung bleibt noch an: Nach einer Pause wäre der Raum in etwa {cool} min wieder unter {on} °C, und eine Pause dauert mindestens {rest} min. DCM schaltet ab {stop} °C aus.",
+      "Die Heizung bleibt noch an: Nach einer Pause würde der nächste Lauf nur etwa {warm} min dauern, und der kürzeste Lauf ist {run} min. Das schont den Verdichter. DCM schaltet ab {stop} °C aus.",
+      "Von deinem Haus gelernt: Nach einer Pause bei {stop} °C kommt der Raum nach {cool} unter {on} °C. Das Aufwärmen dauert {warm}."],
+    pl: ["Ogrzewanie pozostaje włączone: po przerwie w pokoju byłoby znowu poniżej {on} °C po około {cool} min, a przerwa trwa co najmniej {rest} min. DCM wyłącza od {stop} °C.",
+      "Ogrzewanie pozostaje włączone: po przerwie następny cykl trwałby tylko około {warm} min, a najkrótszy to {run} min. To chroni sprężarkę. DCM wyłącza od {stop} °C.",
+      "Wyuczone z Twojego domu: po przerwie przy {stop} °C temperatura w pokoju spada poniżej {on} °C – czas: {cool}. Ponowne ogrzanie – czas: {warm}."],
+  };
+
+  const spans = {en: ["about", "more than"], nl: ["ongeveer", "meer dan"], fr: ["environ", "plus de"], it: ["circa", "oltre"],
+    de: ["etwa", "mehr als"], pl: ["około", "ponad"]};
+
+  function roomLearned(m, state, id) {
+    const w = id === "room_temp_climate_start_stop" ? state?.roomStop : null, none = {wait: "", learned: ""};
+    if (!w || ![w.on_below_c, w.stop_c, w.rest_min, w.run_min].every(Number.isFinite)) return none;
+    const text = waitText[m.lang] || waitText.en, {fill, fmt} = P.model;
+    const long = n => n < 100 ? n + " min" : fmt(n / 60, 1, m.lang) + ({nl: " uur", de: " Std.", pl: " godz."}[m.lang] || " h");
+    const span = (minutes, ok, least) => { const words = spans[m.lang] || spans.en;
+      return Number.isFinite(minutes) ? words[0] + " " + long(minutes) : ok ? words[1] + " " + long(least) : null; };
+    const cool = span(w.cool_min, w.rest_ok, w.rest_min), warm = span(w.warm_min, w.run_ok, w.run_min);
+    const base = {on: fmt(w.on_below_c, 1, m.lang), stop: fmt(w.stop_c, 1, m.lang), rest: w.rest_min, run: w.run_min};
+    const waits = w.wait === "rest" && Number.isFinite(w.cool_min) || w.wait === "run" && Number.isFinite(w.warm_min);
+    return {
+      wait: waits ? fill(text[w.wait === "run" ? 1 : 0], {...base, cool: w.cool_min, warm: w.warm_min}) : "",
+      learned: !w.wait && cool && warm ? fill(text[2], {...base, cool, warm}) : "",
+    };
+  }
+
+  function feedbackLine(m, state, id) {
+    const info = get(state?.feedback,id), words = feedbackText[m.lang] || feedbackText.en;
+    if (!info) return "";
+    const by = get({p1p2:"P1/P2",espaltherma:"ESPAltherma",onecta:"Onecta"},info.by);
+    const late = info.rescue && Number.isFinite(info.since) && Date.now()/1000 - info.since > 300;
+    const line = info.state === "waiting" ? words[late && !info.returning ? 2 : info.returning ? 1 : 0]
+      : info.state === "confirmed" && Number.isFinite(info.seconds) ? P.model.fill(words[3],{n:info.seconds}) : "";
+    return line && line + (by ? " · " + by : "");
+  }
 
   function healthPanel(m, state, mode) {
     if (!state) return "";
@@ -1354,10 +1746,10 @@
     const progress = !p ? (missing && !state.check?.enrolled
       ? `<p>${esc(h.observation)} · ${esc(h.noHistory)} ${esc(h.waiting_period)}</p>` : "") : `<details data-pc-disclosure="learning"${(m.controlOpen?.has("learning") || (advanced(m) && !m.controlClosed?.has("learning"))) ? " open" : ""}>
       <summary>${esc(h.observation)} · ${esc(count(gate.advise_days,gate.need_days))}</summary>
-      <p>${esc(!p.last ? h.not_started : gate.advise_days >= gate.need_days ? h.complete : p.collecting ? h.collecting : h.paused)}</p>
-      ${["gap","scope"].includes(p.reset) ? `<p>${esc(h[p.reset])}</p>` : ""}
+      <p>${esc(gate.advise_days >= gate.need_days ? h.complete : !p.last ? h.not_started : p.collecting ? h.collecting : h.paused)}</p>
+      ${p.reset === "scope" ? `<p>${esc(h.scope)}</p>` : ""}
       <dl>${row("history",count(p.history,p.history_need))}${row("heating",count(p.heating,p.heating_need)+" · "+yes(p.model))}
-        ${row("since",date(p.since))}${row("last",date(p.last))}${row("score",yes(p.scored))}${row("backtest",yes(p.backtest))}</dl>
+        ${p.past > 0 ? row("past",p.past) : ""}${row("since",date(p.since))}${row("last",date(p.last))}${row("score",yes(p.scored))}${row("backtest",yes(p.backtest))}</dl>
       <p>${esc(h.permission)}</p></details>`;
     return `<section class="pc-setup-box pc-health" data-pc-health>${headline}<h4>${esc(h.health)}</h4><dl>${summary}</dl>
       ${recovery ? `<p role="status"><b>${esc(h.recovery)}</b></p>` : ""}${progress}${preference}</section>`;
@@ -1371,6 +1763,7 @@
     const perFunction = state?.mode === "off" && mode !== "off";
     const guidance = ({
       en: "Check each function’s effective mode. Open its settings to review requests.",
+      pl: "Sprawdź rzeczywisty tryb każdej funkcji. Otwórz jej ustawienia, aby zobaczyć prośby.",
       nl: "Controleer de effectieve stand per functie. Open de instellingen om aanvragen te bekijken.",
       fr: "Vérifiez le mode effectif de chaque fonction. Consultez ses demandes dans les réglages.",
       it: "Controlla la modalità effettiva di ogni funzione. Apri le impostazioni per vedere le richieste."
@@ -1388,8 +1781,6 @@
       const rawMode = get(state?.functions, id);
       const ownMode = ["off","advise","ask","act"].includes(rawMode) ? rawMode : null;
       const confirmed = ownMode === "act" || ownMode === "ask" || (state !== null && state.mode !== "off" && id === TRIM);
-      const disabled = legacy(id).length > 0 && legacy(id).every(([,bp]) => bp.enabled === false);
-      const old = disabled ? `<small>${esc((routes[m.lang] || routes.en).disabled)}</small>` : "";
       const owner = confirmed ? (id === TRIM && check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
       const active = confirmed && !state?.stopping.includes(id) && !state?.recovery && !state?.starting;
@@ -1398,26 +1789,42 @@
       const requested = get(state?.requests, id);
       const phase = get(state?.migration,id), result = get(state?.outcomes,id) || get(state?.advice,id);
       const why = nextCheck(phase,result);
-      const guide = functionHelp(m.lang,id,result,phase,state?.stopping.includes(id),get(state?.progress,id),m.hass?.config?.time_zone);
+      const no = unsuitableText[m.lang] || unsuitableText.en, code = get(state?.unsuitable,id), unfit = get(no,code);
+      if (unfit && !confirmed && !state.stopping.includes(id))
+        return `<li data-pc-feature="${id}" data-row-mode="off">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>`
+          + `<small data-pc-unsuitable>${esc(unfit)}</small></div><span class="pc-chip" data-native-mode="off">${esc(no.chip)}</span></li>`;
+      // Comfort trim keeps its observation in its own gate; every function explains itself the same way.
+      const seen = get(state?.progress,id) || (id === TRIM ? state?.trimGate : null);
+      const guide = functionHelp(m.lang,id,result,phase,state?.stopping.includes(id),seen,m.hass?.config?.time_zone);
       const decisions = advancedText[m.lang] || advancedText.en;
       const decision = get({ask_pending:2,confirmed:3,restored:4},get(state?.outcomes,id));
       const last = decision ? `<small>${esc(decisions[1])} · ${esc(decisions[decision])}</small>` : "";
       const saved = ["ask","act","advise"].includes(requested) && requested !== effective
-        ? `<small data-pc-requested>${esc(help[0])} · ${esc(t.mode[requested])} / ${esc(help[1])} · ${esc(t.mode[effective] || n.unknown)}</small>` : "";
+        ? `<small data-pc-requested>${esc(help[0])}: ${esc(t.mode[requested])} · ${esc(help[1])}: ${esc(t.mode[effective] || n.unknown)}</small>` : "";
       const h = routes[m.lang] || routes.en, key = "why-"+id;
-      const featureNote = guide.next || (id !== TRIM && state && !confirmed ? guide.hint : "");
+      // Off needs no to-do line; the setup text stays under More info.
+      const sent = feedbackLine(m,state,id), told = get(state?.feedback,id)?.state;
+      // Waiting has its own line. A confirmed change that DCM still holds needs no action.
+      const settled = !!sent && (told === "waiting" || (!state.stopping.includes(id) && ["holding","confirmed"].includes(result)));
+      const paused = pausedLine(m,state,id);
+      const featureNote = paused !== "" || (effective === "off" && !requested && !why) || settled ? "" : guide.next;
       const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
-      const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(title + " · " + t.names[id])}">${esc(title)}</button>` : "";
+      const action = canEdit ? `<button class="pc-gear" type="button" data-pc-profile="${id}" title="${esc(title)}" aria-label="${esc(title + " · " + t.names[id])}">${P.render.topIcon("settings")}</button>` : "";
       const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
-      const extra = id === TRIM || !state ? "" : `<details data-pc-disclosure="${key}"${expanded ? " open" : ""}>`
-        + `<summary>${esc(guide.learning[0] || h.details)}</summary>`
-        + (featureNote === guide.hint ? "" : `<small>${esc(guide.hint)}</small>`)
-        + guide.learning.slice(1).map(line=>`<small>${esc(line)}</small>`).join("")
-        + (result ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "")
-        + `<a href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(h.help)}</a></details>`;
-      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(device || owner)}</small>`
-        + old + saved + last + (featureNote ? `<small data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + extra + `</div><span class="pc-chip" data-native-mode="${effective}"`
-        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}</li>`;
+      const learnedRoom = roomLearned(m,state,id);
+      const days = seen;   // show the count only while it still counts
+      const learning = guide.learning.length > 0 && days.advise_days < days.need_days;
+      const extra = !state ? "" : `<details data-pc-disclosure="${key}"${expanded ? " open" : ""}>`
+        + `<summary>${esc(learning ? guide.learning[0] : h.details)}</summary>`
+        + `<small>${esc(guide.hint)}</small>`
+        + (learnedRoom.learned ? `<small data-pc-room-learned>${esc(learnedRoom.learned)}</small>` : "")
+        + guide.learning.slice(learning ? 1 : 0).map(line=>`<small>${esc(line)}</small>`).join("")
+        /* the internal code is for support: the line above already explains it */
+        + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "") + "</details>";
+      return `<li data-pc-feature="${id}" data-row-mode="${effective}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
+        + saved + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last)
+        + (["ask", "act", "advise"].includes(effective) && learnedRoom.wait ? `<small data-pc-room-wait>${esc(learnedRoom.wait)}</small>` : "") + paused + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}${extra ? `<div class="pc-foot">${extra}</div>` : ""}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
     const installedFeatures = FUNCTIONS.filter(id => legacy(id).length > 0);
@@ -1437,7 +1844,9 @@
       return ["native", "retained"].includes(phases[i]) && current.length === 1 && current[0][1].enabled === false;
     });
     const imported = state?.preferences?.imported;
-    const linked = tracked.length ? `<section class="pc-setup-box" data-pc-handoff>
+    // Switched-off older automations need no attention once nothing is moving.
+    const idle = !underway && !deferred && !phases.some(Boolean) && installed.every(([, bp]) => bp.enabled === false);
+    const linked = tracked.length && !idle ? `<section class="pc-setup-box" data-pc-handoff>
       <h4>${esc(u[7])}</h4>
       <ol>${installedFeatures.length ? `<li>${esc(u[8])} · ${installedFeatures.length}</li>` : ""}
       ${Number.isInteger(imported) && imported > 0 ? `<li>${esc(u[9])} · ${imported}</li>` : ""}
@@ -1447,6 +1856,7 @@
     const gate = state?.trimGate;
     const steps = {
       en: ["Advice days","Check the room sensor and heat-loss model","Backtest pending","Waiting for a persistent room deviation"],
+      pl: ["Dni zaleceń","Sprawdź czujnik pokojowy i model strat ciepła","Oczekiwanie na test na danych historycznych","Oczekiwanie na utrzymującą się odchyłkę temperatury w pomieszczeniu"],
       nl: ["Adviesdagen","Controleer de kamersensor en het warmteverliesmodel","Terugtest in afwachting","Wacht op een aanhoudende afwijking van de kamertemperatuur"],
       fr: ["Jours de conseil","Vérifiez la sonde et les déperditions","Test sur historique en attente","Écart de température durable attendu"],
       it: ["Giorni di consiglio","Verifica il sensore e le dispersioni","Verifica storica in attesa","In attesa di uno scostamento persistente"]
@@ -1457,15 +1867,17 @@
     const progress = gate && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)
       ? `<p data-pc-trim-progress>` + esc([t.names[TRIM], step[0] + " " + gate.advise_days + "/" + gate.need_days,
         ...["readiness","backtest","shadow_score"].map((k,i) => gate.reasons?.includes(k) && step[i+1])].filter(Boolean).join(" · ")) + "</p>" : "";
-    const setup = setupStyle + healthPanel(m,state,mode) + (check ? background(m, check) : "") + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3><p>${esc(u[1])}</p></div>
+    const urgent = state?.recovery || state?.check?.enrolled || state?.check?.stopping || check?.state === "ready";
+    const status = healthPanel(m,state,mode) + (check ? background(m, check) : "");
+    const setup = setupStyle + (urgent ? status : "") + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3></div>
       <span class="pc-chip" data-pc-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</span></div>
-      <div class="pc-setup-grid"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
+      <div class="pc-setup-grid${linked ? "" : " pc-one"}"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
       <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
-      <div class="pc-setup-aside">${linked || `<section class="pc-setup-box"><h4>${esc(u[13])}</h4><p>${esc(u[14])}</p></section>`}</div></div>`;
+      ${linked ? `<div class="pc-setup-aside">${linked}</div>` : ""}</div>` + (urgent ? "" : status);
     return setup + `<section class="pc-hero" data-pc-native-status>${progress}<small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
-      + (check ? "</section>" : `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`)
+      + "</section>"
       + (check || perFunction ? "" : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`);
   }
 
@@ -1480,7 +1892,13 @@
       m.controlOpen?.clear();
       m.controlClosed?.clear();
     }
-    if (card._pc?.key !== key) card._pc = { key, entry, admin, sensor: m.ids.cycle_state, inventory: null, request: null };
+    // A short outage or restart must not close the function being edited (#1559).
+    const before = card._pc, same = before && user !== null && before.user === user && hass?.user?.is_admin === true
+      && (!entry || !before.entry || before.entry === entry);
+    const held = same && before.profile && (hass.connected === false || !nativeStatus(m));
+    if (held) { before.held = true; m.pc = before; return; }
+    if (before) before.held = false;
+    if (card._pc?.key !== key) card._pc = { key, user, profile: same ? before.profile : null, entry, admin, sensor: m.ids.cycle_state, inventory: null, request: null };
     const pc = card._pc, api = manager();
     m.pc = pc;
     const retry = incomplete(pc) && (pc.tab !== m.tab || pc.retry);
@@ -1499,6 +1917,7 @@
 
   const fieldLabels = {
     en: ["Field acceptance","Supervised","Autonomous","Managed removal","No paired route","Two fresh signed readings","Field window or permission","Resolve pending work","Verify configuration owner","Recreation and handback","Concurrent edit refusal","Act mode","Two verified cycles","Safe manual override not verified","Safe outage recovery not verified","Safe restart not verified","Safe stop not verified","Check protections and binding","Evidence expired","Completed cycles","Evidence only. No actions are triggered.","Write reserve","Verified return","No current evidence"],
+    pl: ["Odbiór w instalacji","Nadzorowane","Samodzielne","Kontrolowane usunięcie","Brak połączonej trasy","Dwa nowe podpisane odczyty","Okno testowe lub zgoda","Dokończ oczekujące działania","Sprawdź, kto zarządza konfiguracją","Odtworzenie i oddanie sterowania","Odmowa równoczesnej edycji","Tryb automatyczny","Dwa zweryfikowane cykle","Bezpieczna zmiana ręczna niezweryfikowana","Bezpieczne przywrócenie po awarii niezweryfikowane","Bezpieczny restart niezweryfikowany","Bezpieczne zatrzymanie niezweryfikowane","Sprawdź zabezpieczenia i powiązanie","Dane są nieaktualne","Zakończone cykle","Tylko dane. Żadne działanie nie jest uruchamiane.","Rezerwa zapisów","Potwierdzony powrót","Brak aktualnych danych"],
     nl: ["Praktijktest","Onder toezicht","Autonoom","Beheerd verwijderen","Geen gekoppelde route","Twee actuele ondertekende metingen","Testperiode of toestemming","Openstaande actie oplossen","Configuratiebeheer verifiëren","Herstel en teruggave","Gelijktijdige wijziging geweigerd","Act-modus","Twee bevestigde cycli","Veilige handmatige overname nog niet bevestigd","Veilig herstel na uitval nog niet bevestigd","Veilige herstart nog niet bevestigd","Veilig stoppen nog niet bevestigd","Controleer beveiliging en koppeling","Bewijs verlopen","Voltooide cycli","Alleen bewijs. Er wordt niets uitgevoerd.","Schrijfreserve","Terugkeer bevestigd","Geen actueel bewijs"],
     fr: ["Validation sur site","Supervisé","Autonome","Suppression gérée","Aucune liaison","Deux relevés signés récents","Période ou autorisation","Action en attente","Vérifier le gestionnaire","Recréation et restitution","Refus de modification simultanée","Mode Act","Deux cycles vérifiés","Reprise manuelle sûre non vérifiée","Récupération après panne non vérifiée","Redémarrage sûr non vérifié","Arrêt sûr non vérifié","Vérifier protections et liaison","Preuve expirée","Cycles terminés","Consultation seule. Aucune action déclenchée.","Réserve d’écriture","Retour vérifié","Aucune preuve récente"],
     it: ["Verifica sul campo","Supervisione","Autonomia","Rimozione gestita","Nessun collegamento","Due letture firmate recenti","Periodo o permessi","Azione in sospeso","Verificare il gestore","Ripristino e restituzione","Rifiuto modifica simultanea","Modalità Act","Due cicli verificati","Intervento manuale sicuro non verificato","Ripristino dopo guasto non verificato","Riavvio sicuro non verificato","Arresto sicuro non verificato","Verificare protezioni e collegamento","Prova scaduta","Cicli completati","Sola lettura. Nessuna azione avviata.","Riserva di scrittura","Ritorno verificato","Nessuna prova recente"]
@@ -1510,6 +1929,9 @@
     en: ["Control readiness","Supervised Comfort Trim","Automatic Comfort Trim","Legacy automation recovery",
       "Available","Not available yet","Verified","Not verified yet","No recent results for this installation.",
       "No linked connection was found for this installation.","Other connections","Not in use here","What still needs to be checked"],
+    pl: ["Gotowość do sterowania","Nadzorowana korekta komfortu","Automatyczna korekta komfortu","Przywracanie starszej automatyzacji",
+      "Dostępne","Jeszcze niedostępne","Zweryfikowane","Jeszcze niezweryfikowane","Brak najnowszych wyników dla tej instalacji.",
+      "Nie znaleziono połączenia dla tej instalacji.","Inne połączenia","Tutaj nieużywane","Co trzeba jeszcze sprawdzić"],
     nl: ["Gereedheid voor regeling","Comfortbijsturing onder toezicht","Automatische comfortbijsturing","Herstel van bestaande automatisering",
       "Beschikbaar","Nog niet beschikbaar","Bevestigd","Nog niet bevestigd","Geen actuele resultaten voor deze installatie.",
       "Geen gekoppelde verbinding gevonden voor deze installatie.","Andere verbindingen","Hier niet in gebruik","Wat nog gecontroleerd moet worden"],
@@ -1551,6 +1973,7 @@
     const reasons = ["route","reports","invalid_window","pending","owner","recovery","edit_refused","act","cycles","override","outage","restart","stop"];
     const blocks = {
       en:["Check readiness or manual override","Heating protection active","Insufficient write budget","Waiting for independent confirmation","Verify removal and recovery"],
+      pl:["Sprawdź gotowość lub zmianę ręczną","Ochrona ogrzewania aktywna","Za mały limit zapisów","Oczekiwanie na niezależne potwierdzenie","Sprawdź usunięcie i przywrócenie"],
       nl:["Controleer gereedheid of handmatige ingreep","Verwarmingsbeveiliging actief","Onvoldoende schrijfbudget","Wacht op onafhankelijke bevestiging","Controleer verwijdering en herstel"],
       fr:["Vérifier disponibilité ou intervention","Protection chauffage active","Budget d’écriture insuffisant","Attente de confirmation indépendante","Vérifier suppression et récupération"],
       it:["Verificare disponibilità o intervento","Protezione riscaldamento attiva","Scritture insufficienti","In attesa di conferma indipendente","Verificare rimozione e ripristino"]
@@ -1559,6 +1982,7 @@
     };
     const proof = ({
       en:["Stale reading test","Verified returns","Model and firmware unverified"],
+      pl:["Test nieaktualnego odczytu","Potwierdzone powroty","Model i oprogramowanie niezweryfikowane"],
       nl:["Test met verouderde meting","Bevestigd herstel","Model en firmware niet bevestigd"],
       fr:["Test de mesure périmée","Retours vérifiés","Modèle et micrologiciel non vérifiés"],
       it:["Test con lettura obsoleta","Ripristini verificati","Modello e firmware non verificati"]
@@ -1577,6 +2001,7 @@
     };
     const meter = ({
       en:["Latest comparison","Baseline","Actual","Mean room temperature","Heat","Electricity","Gas","Solar used","Estimated cost"],
+      pl:["Ostatnie porównanie","Okres odniesienia","Rzeczywiście","Średnia temperatura w pomieszczeniu","Ciepło","Prąd","Gaz","Wykorzystana energia słoneczna","Szacowany koszt"],
       nl:["Laatste vergelijking","Referentie","Gemeten","Gemiddelde kamertemperatuur","Warmte","Elektriciteit","Gas","Zonverbruik","Geschatte kosten"],
       fr:["Dernière comparaison","Référence","Mesure","Température ambiante moyenne","Chaleur","Électricité","Gaz","Solaire utilisé","Coût estimé"],
       it:["Ultimo confronto","Riferimento","Misura","Temperatura ambiente media","Calore","Elettricità","Gas","Solare usato","Costo stimato"]
@@ -1622,7 +2047,8 @@
         const count = Array.isArray(value.comparisons) ? value.comparisons.length : 0;
         const valid = count > 0 && value.matched === count;
         const cost = attributionCost(value, m.hass);
-        const unknown = ({en:"Currency not verified",nl:"Valuta niet bevestigd",fr:"Devise non vérifiée",
+        const unknown = ({en:"Currency not verified",
+        pl:"Waluta niezweryfikowana",nl:"Valuta niet bevestigd",fr:"Devise non vérifiée",
           it:"Valuta non verificata",de:"Währung nicht bestätigt"})[m.lang] || "Currency not verified";
         const amount = cost === null ? "— ("+unknown+")"
           : cost.toLocaleString(m.lang, {maximumFractionDigits:5})+" "+value.currency;
@@ -1672,6 +2098,7 @@
     const empty = !data ? `<p>${c[8]}</p>` : !rows.length ? `<p>${c[9]}</p>` : "";
     const help = {
       en:["Pair independent feedback","Verify the pump and main zone, then match the actuator to a separate live sensor.","Pin the gateway’s public key and route locally. Keep the signing key on the gateway.","Check two fresh signed readings and enough budget for the adjustment and its return. A command echo cannot confirm a change.","Gateway setup"],
+      pl:["Połącz niezależny odczyt","Sprawdź pompę i strefę główną, a potem przypisz do elementu sterującego osobny bieżący czujnik.","Zapisz lokalnie klucz publiczny i trasę bramki. Klucz podpisujący pozostaw w bramce.","Sprawdź dwa nowe podpisane odczyty oraz limit wystarczający na zmianę i powrót. Samo powtórzenie polecenia nie potwierdza zmiany.","Konfiguracja bramki"],
       nl:["Onafhankelijke terugmelding koppelen","Controleer warmtepomp en hoofdzone. Koppel het stuurpunt aan een aparte actuele sensor.","Leg de openbare sleutel en route lokaal vast. Bewaar de ondertekeningssleutel op de gateway.","Controleer twee recente ondertekende metingen en voldoende budget voor aanpassing en herstel. Een echo van de opdracht telt niet.","Gateway instellen"],
       fr:["Associer une mesure indépendante","Vérifiez la pompe et la zone principale. Associez la commande à une sonde distincte et active.","Enregistrez localement la clé publique et le canal. Gardez la clé de signature sur la passerelle.","Vérifiez deux mesures signées récentes et le budget pour la modification et le retour. Un écho ne suffit pas.","Configurer la passerelle"],
       it:["Associa una lettura indipendente","Verifica la pompa e la zona principale. Associa il comando a un sensore separato e attivo.","Registra localmente la chiave pubblica e il canale. Conserva la chiave di firma sul gateway.","Verifica due letture firmate recenti e il budget per la modifica e il ripristino. Una semplice eco del comando non basta.","Configura il gateway"]
@@ -1760,6 +2187,7 @@
       ? `<button type="button" class="pc-action" data-pc-retry${pc.loading ? " disabled" : ""}>${esc(pc.loading ? t.loading : t.retryInventory)}</button>` : "";
     const more = candidates.filter((id) => id !== pick);
     const legacy = (nativeText[m.lang] || nativeText.en).legacy;
+    if (pc.profile && pc.held) return `<div class="pc-hub">${setupStyle}</div>`;
     if (pc.profile && nativeStatus(m) && pc.admin) {
       const u = setupText[m.lang] || setupText.en;
       const state = nativeStatus(m);
@@ -1769,7 +2197,8 @@
       const pending = FUNCTIONS.filter(id => id !== TRIM && id !== pc.profile &&
         (state.stopping.includes(id) || ["return_pending","readback_pending","recovery"].includes(get(state.migration,id))))
         .map(id => `<p role="status"><button type="button" class="pc-action" data-pc-profile="${id}">${esc(t.names[id])}</button> ${esc(get(state.migration,id) === "readback_pending" ? h.waiting : h.recovery)}</p>`).join("");
-      return `<div class="pc-hub">${setupStyle}${essential}${pending}<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button></div>`;
+      return `<div class="pc-hub">${setupStyle}${essential}${pending}${customElements.get("dcm-native-preferences") ? ""
+        : `<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button>`}</div>`;
     }
     const native = renderNative(m, t, nativeStatus(m) ? installed : []);
     if (!installed.length) return `<div class="pc-hub">${native}${fieldPanel(m,t,open)}</div>`;
@@ -1790,6 +2219,7 @@
   // export nor any free-form name, identifier, error or state is copied.
   const supportLabels = {
     en:["Support summary","Copy locally","Copied","Select and copy the text above","Nothing is uploaded."],
+    pl:["Podsumowanie dla pomocy technicznej","Kopiuj lokalnie","Skopiowano","Zaznacz i skopiuj tekst powyżej","Nic nie jest wysyłane."],
     nl:["Samenvatting voor hulp","Lokaal kopiëren","Gekopieerd","Selecteer en kopieer de tekst hierboven","Er wordt niets verzonden."],
     fr:["Résumé pour l’assistance","Copier localement","Copié","Sélectionnez et copiez le texte ci-dessus","Aucun envoi automatique."],
     it:["Riepilogo per assistenza","Copia in locale","Copiato","Seleziona e copia il testo sopra","Nessun invio automatico."],
@@ -1859,6 +2289,7 @@
       catch (_) { /* Private browsing can restrict storage. Keep the session choice. */ }
       for (const node of card.shadowRoot.querySelectorAll('[data-pc-disclosure="reason"],[data-pc-disclosure="learning"]'))
         node.open = el.checked;
+      card._draw(true);   // shows or hides the internal codes
       return true;
     }
     if (el.hasAttribute("data-pc-copy")) {
@@ -1880,15 +2311,30 @@
       }
       return true;
     }
+    if (el.hasAttribute("data-pc-resume")) {          /* #1613: end a pause that was asked in a message */
+      const pc = card._pc, id = el.getAttribute("data-pc-resume"), until = nativeStatus(card._m)?.paused[id];
+      if (!pc?.admin || !pc.entry || !until || pc.resume?.state === "sending") return true;
+      const asked = pc.resume = { id, until, state: "sending" };
+      card._draw(true);
+      Promise.resolve().then(() => card._hass.callWS({ type: "daikin_cycle_ml/native_commission", entry_id: pc.entry,
+        action: "resume_function", feature: id })).then(() => { asked.state = "done"; }, () => { asked.state = "failed"; })
+        .finally(() => card._draw(true));
+      return true;
+    }
     if (el.hasAttribute("data-pc-profile")) {
       const pc = card._pc, id = el.getAttribute("data-pc-profile");
       if (!pc?.admin || card._m?.tab !== "control" || card._hass?.user?.is_admin !== true
           || !nativeStatus(card._m) || (id && !FUNCTIONS.includes(id))) return true;
-      const previous = pc.profile;
+      const previous = pc.profile, panel = card._nativePanel;
+      if (!id && panel?.dirty && !window.confirm(panel.say.leave)) return true;
       pc.profile = id || null;
       pc.focusProfile = !!id;
       card._draw(true);
-      if (!id && previous) card.shadowRoot?.querySelector(`[data-pc-profile="${previous}"]`)?.focus();
+      if (!id && previous) {
+        const from = card.shadowRoot?.querySelector(`[data-pc-profile="${previous}"]`);
+        from?.focus({preventScroll:true});
+        from?.closest("li")?.scrollIntoView?.({block:"center"});
+      }
       return true;
     }
     if (el.hasAttribute("data-pc-native")) {

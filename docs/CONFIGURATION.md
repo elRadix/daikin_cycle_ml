@@ -58,7 +58,7 @@ are not needed for detection.
 | Option | Use |
 |---|---|
 | `power_sensor_entity` | Electrical power of the heat pump from a meter in W or kW (for example a Shelly). Not a fallback: when set it is the first source of the electrical power, the energy and every COP (before the ESPAltherma value and the estimate), and it tells running from standing still when RPS is missing. If it also measures the backup heater, leave `buh_power_sensor_entity` empty |
-| `buh_power_sensor_entity` | Instantaneous electrical power of the backup heater (for example W or kW), not cumulative energy (Wh or kWh). Leave unset if your main power meter already includes the backup heater |
+| `buh_power_sensor_entity` | Instantaneous electrical power of the backup heater (for example W or kW), not cumulative energy (Wh or kWh). A reading below zero counts as off while the heat pump reports the heater off; without that report only down to -10 W. Leave unset if your main power meter already includes the backup heater |
 | `cop_sensor_entity` | A COP sensor of your own (otherwise COP is computed) |
 | `indoor_temp_sensor` | Room temperature for the curve advice's comfort guard |
 | `room_setpoint_entity` | The room temperature you want: a thermostat (its target), an `input_number`, a `number` or a sensor. Wins over the Daikin room setpoint (*RT setpoint*, which the controller keeps at 20 °C even when it controls on leaving water) and the home profile's reference indoor temperature. Used by the curve advice, the comfort verdicts on the cards, the blueprints and the forecast trim advice (unless the comfort trim reports its own target). When the indoor sensor is an average of rooms (a group or min/max sensor) and the setpoint belongs to one room, this step says so ([#659](https://github.com/elRadix/daikin_cycle_ml/issues/659)) |
@@ -145,7 +145,7 @@ A sub-menu; see [Alerts](ALERTS.md) for every alert.
 |---|---|
 | Delivery | `persistent_enabled`, `notify_service` (notify entity or service), `notify_emoji_enabled`, `action_advice_enabled` |
 | Quiet hours and status | `quiet_hours_enabled`, `quiet_hours_start` / `_end` (22:00-07:00), `alert_aggregation_minutes` (30), `status_update_enabled`, `status_update_interval_hours` (24), `advice_digest_enabled` (off: the open advice of the blueprints once a day at 18:00, #645) |
-| Content and language | The seven alert groups, `notification_language` (`auto`, `en`, `nl`, `fr`) |
+| Content and language | The seven alert groups, `notification_language` (`auto`, `en`, `nl`, `fr`, `it`, `de`, `pl`) |
 | Per-alert enables | One switch per alert ([Alerts §5](ALERTS.md#5-switching-alerts-off)) |
 | Test notifications | Send one alert or all of them |
 
@@ -197,7 +197,7 @@ Empty = use the datasheet or the learned value.
 | Field | Meaning |
 |---|---|
 | `kw` | Nominal heat output, when your unit differs from the datasheet |
-| `rps_min`, `rps_max` | Compressor speed range. Learned from steady runs of 20 min or more over 60 days (5th percentile of run means, 95th of run peaks) after 20 runs |
+| `rps_min`, `rps_max` | Compressor speed range. Learned from steady runs of 20 min or more over 60 days (minimum: 5th percentile of the run means) and one year (maximum: the highest speed at least 3 runs reached) after 20 runs. Heating-curve evidence ignores a manual minimum below half the learned one |
 | `points` | Datasheet points: `t_out`, `t_lwc`, `hmax` (maximum heat), `cop` |
 
 **Maximum heat per point:** your value wins; else an estimate from the
@@ -226,7 +226,7 @@ fields only turn it into numbers you can compare.
 | `ref_indoor_c` | Indoor temperature of the peak load (default 20 °C) |
 | `calc_heat_loss_w` | The installer's calculated heat loss at the design temperature, compared with the measured value (`installer_diff_pct` on `building_peak_load`) |
 | `outdoor_sensor_entity` | An outdoor sensor in the shade for the building values, instead of the unit's own sensor |
-| `room_source` | `auto` (the room sensor from Configure → Device, else the unit's or P1/P2 thermostat's reading), `sensor`, `unit` or `combined` (the mean of both within 3 K) |
+| `room_source` | `auto` (the room sensor from Configure → Device, or without one the unit's or P1/P2 thermostat's reading; an unavailable sensor is not replaced), `sensor`, `unit` or `combined` (the mean of both within 3 K) |
 | `weather_entity` | A `weather.*` entity with an hourly forecast (temperature, clouds). The heat forecast uses it for the rest of today and tomorrow, and each day is judged by the forecast stored the evening before ([Reports §1.3](REPORTS.md#13-with-a-weather-forecast)). Recommended: [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local), free, no API key, hourly clouds. Empty = no forecast; the cards then ask for one |
 | `lwt_trim_forecast` | *Off* (default), *Advise* or *Follow*: the forecast trim advice ([#596](https://github.com/elRadix/daikin_cycle_ml/issues/596), sensor `recommended_lwt_trim`). Advise looks ahead over the floor's response time (weather forecast, sun, the measured heat loss) and publishes how many kelvin the leaving water should change from now (0 = keep it); nothing follows it (shadow mode). Follow: the comfort trim blueprint (1.2.1) steps the way it points, 1 K per cooldown within its limits, never against a room that is off its target. Needs `weather_entity` and a learned heat loss. Also on the Efficiency card: Control tab, **Turn on (advice only)** and **Let the trim follow it**, or ⚙ Setup |
 
@@ -309,6 +309,16 @@ provider quotes; old Recorder numbers cannot inherit today's currency.
 Generated Energy cost sensors, inferred intervals and undenominated
 adders are not accepted as quote evidence. No automatic FX conversion or
 historical relabelling is performed.
+
+**Price lists.** When the import price is a sensor that lists its coming
+hours, the plan uses those hours and nothing after the last one. The Belgian
+Electricity Prices integration (`be_electricity_prices`) is read with network
+costs and taxes included. Leave the price factor and extra cost empty for it.
+
+**Solar forecast.** The plan corrects the solar forecast per hour of the day
+with what your panels really made, after 7 learned days for that hour and
+only while the correction beats the raw forecast. The plan can therefore show
+less sun than your forecast sensor.
 
 **Auto tariff preview (beta).** When there is no configured import price,
 Planner can show current and upcoming rates from compatible Home Assistant
@@ -434,6 +444,20 @@ and one square per day coloured by the room (blue too cool, green OK,
 red too warm). It needs 14 heating days in 3 outdoor bands. Set the
 curve by hand at the unit or in the Onecta app: this advice writes
 nothing. See `curve_2pt` in [ENTITIES.md](ENTITIES.md).
+
+The second graph is laid out like the Daikin controller. The cold point
+sets the water temperature in frost, the mild point the one in mild
+weather. Too cold indoors when it freezes: raise the cold point. Too cold
+in mild weather: raise the mild point. Change 1 °C at a time and wait two
+days.
+
+The curve in the unit is read when a P1/P2 bridge publishes it. Next to
+another source, such as ESPAltherma, that works once you chose a P1/P2
+connection for this heat pump in the Planner card. ESPAltherma itself does
+not read the curve: without such a bridge, fill in the four
+numbers from the controller below the graph. Take the space heating curve,
+not the one with the tank (hot water). They are kept for the graph and the
+advice only; nothing is sent to the heat pump.
 
 On a same-source, non-hybrid feed, the advice can correct for consistently
 different measured and requested leaving water temperatures at low compressor

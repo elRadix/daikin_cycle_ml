@@ -67,7 +67,10 @@ async def test_offset_fallback_before_enrollment_only(hass, freezer, monkeypatch
     assert select(hass, s, copy) == primary
     # Stale alternate feedback fails closed, not back to primary under that mandate.
     # #1464: the mandate keeps its unchanged route; the stale readback blocks it.
+    # #1545: Onecta is polled every 10 to 60 minutes, so two minutes is not stale.
     freezer.tick(121)
+    assert route_reason(hass, alternative, copy) == ""
+    freezer.tick(4500)
     assert select(hass, s, copy, pinned=alternative.binding) == alternative
     assert route_reason(hass, alternative, copy) == "untrusted_feedback"
     hass.states.async_set(mode, "weather_dependent")
@@ -240,7 +243,7 @@ async def test_global_power_is_never_room_control(hass, explicit):
             "p1p2": {"heat_pump_switch": target, "write_budget": s.budget}}})
     s.cycle = hass.states.get(s.cycle.entity_id)
     copy = item(s, ROOM, control_mode="switch", switch_entity=target if explicit else "")
-    with pytest.raises(Blocked, match="ambiguous_target"):
+    with pytest.raises(Blocked, match="missing_target"):     # #1535: says there is no control
         select(hass, s, copy)
 
 

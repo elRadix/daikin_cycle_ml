@@ -10,7 +10,8 @@ from homeassistant.helpers import entity_registry as er
 
 from .native_autonomy import Autonomous, Mandate, scope
 from .native_device import discover_trim, enroll_trim
-from .native_journal import Record, digest, encode
+from .native_execution import FEATURE
+from .native_journal import CONSENT_S, Record, digest, encode
 from . import emhass_loop
 from .native_provider import Blocked, Provider, require
 
@@ -79,7 +80,7 @@ def offer(runtime: NativeRuntime, key: str) -> str:
     now = time.monotonic()
     if previous != key or now >= until:
         ticket = uuid4().hex
-        runtime.offer = (key, ticket, now + 90)
+        runtime.offer = (key, ticket, now + CONSENT_S)
     return ticket
 
 
@@ -140,6 +141,8 @@ def report(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> dict[
         return result
     if row.phase not in ("shadow", "restored") or runtime.provider:
         return {"state": "supervised"}
+    if row.native and (runtime.status.get("requested_modes") or {}).get(FEATURE) in ("off", "advise"):
+        return {"state": "waiting", "reason": "advice_only"}    # nothing to connect or check yet
     try:
         return check(runtime, row)[1]
     except (ValueError, KeyError, TypeError, AttributeError) as error:
@@ -204,6 +207,8 @@ def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
             result["feedback"] = feedback(runtime, result["backend"], result["target"], native=row.native)
         except Blocked:
             pass
+    if result.get("ticket"):
+        result["expires"] = time.time() + runtime.offer[2] - time.monotonic()
     if result.get("feedback"):
         result["feedback_age_s"] = report_age(runtime, result, native=row.native)
     return result
@@ -215,14 +220,14 @@ async def choose(runtime: NativeRuntime, row: Record, user: str, msg: dict[str, 
         proposal = details(runtime, row, user)
         require(proposal.get("configured") == "ask" and proposal.get("ticket")
                 and proposal["ticket"] == msg.get("ticket"), "stale_proposal")
-        runtime.offer = (runtime.offer[0], "", time.monotonic() + 90)
+        runtime.offer = (runtime.offer[0], "", time.monotonic() + CONSENT_S)
     elif action == "ask_return":
         site = runtime.provider
         require(isinstance(site, Autonomous) and site.mandate.ask is not None and site.user == user
                 and row.phase == "held" and msg.get("ticket") and msg["ticket"] == offer(runtime, digest(row.bytestring())), "stale_proposal")
         assert isinstance(site, Autonomous)
         site.observe(row)
-        runtime.offer = (runtime.offer[0], "", time.monotonic() + 90)
+        runtime.offer = (runtime.offer[0], "", time.monotonic() + CONSENT_S)
         site.allow_return_until = time.monotonic() + 30
     else:
         require(not row.autonomy and not runtime.provider and row.phase in ("shadow", "restored")

@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Any
 
-from . import hybrid_cost, joint_heat_advice as joint, solar_boost
+from . import hybrid_cost, joint_heat_advice as joint, room_pause, solar_boost
 from .native_feature_inventory import FeatureCopy
 from . import blueprint_heat_shadow as shadow
 from .delayed_house_plan import Bounds, Physics
@@ -27,6 +27,8 @@ class Frame:
     learning: bool
     manual: bool
     protections_clear: bool
+    target_c: float | None = None
+    learned: room_pause.Learned = room_pause.Learned()
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +70,44 @@ def _selected(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> dict
     return selected
 
 
+def _number(value: Any) -> bool:
+    return type(value) in (int, float) and isfinite(value)
+
+
+def room_target(frame: Frame, room: dict[str, Any]) -> float | None:
+    """The fixed value, or the room setpoint configured in DCM when the profile follows it (#1535)."""
+    if not room.get("follow_room_setpoint"):
+        return float(room["setpoint"])
+    value = frame.target_c
+    return float(value) if value is not None and _number(value) and 10 <= value <= 30 else None
+
+
+def room_release(frame: Frame, room: dict[str, Any], held_s: float) -> str:
+    """Why a stop that DCM holds must end, "" to keep it (#1535).
+
+    A stopped system cannot produce a new heating run, so this may not depend
+    on the last run, on hot water or on heating being settled."""
+    if _number(frame.outdoor_c) and frame.outdoor_c <= room["frost_guard"]:
+        return "frost"
+    if held_s < room["min_off_minutes"] * 60:
+        return ""
+    target = room_target(frame, room)
+    if not _number(frame.room_c) or not _number(frame.outdoor_c) or target is None:
+        return "sensor"
+    cold = frame.room_c < target - room["hysteresis"]
+    mild = not room["only_above_turnover"] or frame.outdoor_c > room["turnover_fallback"] - .5
+    return "" if mild and not cold else "demand"
+
+
+def stop_review(frame: Frame, room: dict[str, Any]) -> dict[str, Any] | None:
+    """What a stop would give: long enough a rest, and long enough a run after it (#1606)."""
+    target = room_target(frame, room)
+    if target is None or not _number(frame.room_c):
+        return None
+    return room_pause.review(frame.learned, room_c=frame.room_c, target_c=target, hysteresis_k=room["hysteresis"],
+                             rest_min=room["min_off_minutes"], run_min=room["min_on_minutes"])
+
+
 def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> str:
     """Fixed, manual thermostat and turnover paths. Never infer control of a cap."""
     features = _selected(frame, copies, now)
@@ -76,7 +116,9 @@ def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> st
     if room and guard:
         return "conflicting_controllers"
     if room and not (room["house_settings"] or room["setpoint_entity"] or room.get("setpoint_unit") not in ("auto", "celsius")):
-        target, delta = room["setpoint"], room["hysteresis"]
+        target, delta = room_target(frame, room), room["hysteresis"]
+        if target is None:
+            return "keep_native"
         outdoor, threshold = frame.outdoor_c, room["turnover_fallback"]
         gate = room["only_above_turnover"]
         if outdoor <= room["frost_guard"]:
@@ -84,7 +126,7 @@ def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> st
         if frame.running and frame.elapsed_minutes >= room["min_on_minutes"] and (
             frame.room_c > target + delta and (not gate or outdoor > threshold)
         ):
-            return "consider_stop"
+            return "keep_native" if (stop_review(frame, room) or {}).get("wait") else "consider_stop"
         if not frame.running and frame.elapsed_minutes >= room["min_off_minutes"] and (
             frame.room_c < target - delta or (gate and outdoor <= threshold - .5)
         ):

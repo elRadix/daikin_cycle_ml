@@ -24,7 +24,7 @@ PHASES = ["disabling", "native", "deleting", "removed", "recreating", "handback_
 def history(journal: Journal, pin: str, event: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """One bounded private record per installation. A changed pin starts a new series."""
     mode = "rw" if event else "ro"
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode="+mode, uri=True, timeout=1)) as db, db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode="+mode, uri=True, timeout=5)) as db, db:
         if event:
             db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT value_json FROM model_state WHERE key=?", (HISTORY,)).fetchone()
@@ -72,7 +72,7 @@ def recovery(journal: Journal, name: str, live: Evidence) -> dict[str, Any]:
     """Cross-check the archive and the ordered, route-bound fleet audit."""
     _, archive, state = record(journal, name, live)
     require(state.phase == "restored" and not state.pending and not state.changes, "pending")
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True, timeout=1)) as db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True, timeout=5)) as db:
         rows = db.execute("SELECT value_json,updated_ts FROM model_state WHERE key GLOB ? ORDER BY rowid",
                           (PREFIX+name+".audit.*",))
         phases = []

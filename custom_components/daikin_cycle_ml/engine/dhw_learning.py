@@ -11,6 +11,7 @@ from typing import Any
 
 from . import dhw_comfort as comfort
 from . import dhw_profile as profile
+from . import dhw_stock
 from . import dhw_tank as tank
 
 Day = dt.date
@@ -250,14 +251,21 @@ def learn(history: History, today: Day, replay: Replay | None = None) -> dict[st
                 changed = shift
             week.append(civil_forecast(candidate if use else baseline(day, prior), day, state.zone))
     last = [v for d, v in scores.items() if (today - d).days <= 30]
-    errors = sorted(max(0.0, s[3]) for s in last)
+    # #1533: the reserve covers what the forecast in use missed. A day it had too
+    # little history to predict says nothing about its error: all of that day's
+    # use would count as missed. Nor do scores of the forecast it replaced.
+    recent = zip(reversed(scores), reversed(new), strict=False)
+    errors = sorted(max(0.0, s[3]) for d, s in recent if s[0] and (today - d).days <= 30)
+    # Below 10 days the 90th percentile is the worst day. One exceptional
+    # day may not set the reserve alone: leave it out until there are enough (#1533).
+    rank = min(math.ceil(0.9 * len(errors)) - 1, len(errors) - 2)
     return dict(
         days=days,
         date=today.isoformat(),
         adaptive=use,
         changed=changed,
         week=week,
-        reserve_kwh=max(comfort.BUFFER_KWH, errors[math.ceil(0.9 * len(errors)) - 1])
+        reserve_kwh=max(comfort.BUFFER_KWH, errors[rank])
         if use and len(errors) >= 7
         else comfort.BUFFER_KWH,
         seven=metrics([v for d, v in scores.items() if (today - d).days <= 7]),
@@ -346,7 +354,9 @@ def live(
         # Bound usable volume by the colder reading. Display only.
         temp = min(temp, upper)
     capacity = tank.kwh(1, litres)
-    usable = max(0.0, temp - comfort.MIN_USE_C) * capacity * comfort.USABLE_SHARE
+    # A learned stock already knows what a colder lower half leaves (#1614).
+    stock = dhw_stock.of(litres, usage.get("stock"))
+    usable = stock.usable(float(plan["tank_c"]), upper) if stock.share is not None else stock.usable(temp)
     loss = usage.get("standing_loss_k_per_h")
     if loss is not None:
         usable = max(0.0, usable - capacity * loss)

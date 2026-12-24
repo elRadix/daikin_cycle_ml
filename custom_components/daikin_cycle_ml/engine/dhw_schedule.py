@@ -29,6 +29,7 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 SLOT_S = 1800
 MIN_SEEN = 2
 MIN_RUNS = 5
+CHECK_RUNS, CHECK_ERROR = 7, 0.15      # later runs whose COP the runs before them predicted
 WINDOW = (9 * 3600, 20 * 3600)      # default comfort window for a moved reheat
 MIN_GAIN_KWH = 0.2
 MIN_GAIN_COP = 0.2
@@ -37,6 +38,8 @@ HOT_WORDS = ("comfort", "on", "heating", "powerful", "boost")
 TEXTS = {
     "en": "Your {time} hot-water reheat runs at a COP of about {cop}; {best} would give {best_cop} "
           "(-{kwh} kWh per day, about {year} kWh a year).",
+    "pl": "Dogrzewanie CWU o {time} pracuje z COP około {cop}; o {best} byłoby to {best_cop} "
+          "(-{kwh} kWh dziennie, około {year} kWh rocznie).",
     "nl": "Je warmwateropwarming om {time} draait met een COP van ongeveer {cop}; om {best} wordt dat "
           "{best_cop} (-{kwh} kWh per dag, ongeveer {year} kWh per jaar).",
     "fr": "Votre chauffe de l'eau chaude à {time} tourne avec un COP d'environ {cop} ; à {best} ce serait "
@@ -227,6 +230,18 @@ def cop_model(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
             "t_min": min(p[0] for p in pts), "t_max": max(p[0] for p in pts),
             "bands": {str(k): round(sum(c * kk for c, kk in v) / sum(kk for _, kk in v), 2)
                       for k, v in sorted(bands.items())}}
+
+
+def cop_check(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """#1586: predict each run from the runs before it, then compare with what it measured."""
+    done = [r for r in runs if r.get("compressor_only") and r.get("cop") and r.get("outdoor") is not None]
+    errors = sorted(abs(cop_at(model, float(r["outdoor"])) / float(r["cop"]) - 1)
+                    for i, r in enumerate(done) if (model := cop_model(done[:i])) is not None)
+    if not errors:
+        return None
+    typical = errors[len(errors) // 2]
+    return {"runs": len(errors), "error_pct": round(typical * 100, 1),
+            "ok": len(errors) >= CHECK_RUNS and typical <= CHECK_ERROR}
 
 
 def cop_at(model: Mapping[str, Any], t_out: float) -> float:

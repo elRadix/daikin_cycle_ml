@@ -12,7 +12,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_mock_service
 
@@ -20,7 +20,7 @@ from custom_components.daikin_cycle_ml import native_enrollment
 from custom_components.daikin_cycle_ml.native_fleet import PREFIX, State, clear_restored, finish_stop
 from custom_components.daikin_cycle_ml.native_journal import digest, encode
 from custom_components.daikin_cycle_ml.native_profiles import PRICE, SUN
-from custom_components.daikin_cycle_ml.native_standalone import observe
+from custom_components.daikin_cycle_ml.native_observation import observe, source
 from tests.test_1086_live_provider import blueprint, call, pilot, real_reload  # noqa:F401
 from tests.test_1086_device_reports import disable, reporter, tick, wire
 from tests.test_1086_profiles import edit
@@ -30,7 +30,7 @@ INITIAL, DESIRED = [0], [2]
 
 async def enroll(hass, tmp_path, monkeypatch, freezer, user, mode="act"):
     """Save a native Sun Boost in mode, sign reports and reach awaiting_consent."""
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, sensor, _, trim, _ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act",
                                                      standalone=True)
     coordinator = entry.runtime_data
@@ -101,7 +101,7 @@ async def enroll(hass, tmp_path, monkeypatch, freezer, user, mode="act"):
     for n in range(31):
         ts = now - 15*86400 + n*43200
         for stamp in (ts-1801, ts):
-            await hass.async_add_executor_job(observe, runtime.journal, s.scope["binding"],
+            await hass.async_add_executor_job(observe, runtime.journal, source(runtime, cycle),
                                               stamp, stamp, 1, 0, True, "native.observation."+SUN)
     assert await scan() == "awaiting_consent"
     t.view = await command("read_profiles")

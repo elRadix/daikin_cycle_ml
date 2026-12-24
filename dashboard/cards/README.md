@@ -55,13 +55,13 @@ button-card). The other button-cards of the card reuse it with
 
     - type: custom:button-card
       variables: &dcm
-        lang_override: ''         # '' = auto | en | nl | fr | de
+        lang_override: ''         # '' = auto | en | nl | fr | de | pl
         theme_override: auto      # auto | light | dark
         show_help: true           # false = hide the explanation notes
 
 | Variable | Default | Values | Effect |
 |---|---|---|---|
-| `lang_override` | `''` | `''`, `en`, `nl`, `fr`, `de` | Force the card language; empty = automatic (see below) |
+| `lang_override` | `''` | `''`, `en`, `nl`, `fr`, `de`, `pl` | Force the card language; empty = automatic (see below) |
 | `theme_override` | `auto` | `auto`, `light`, `dark` | `auto` follows the Home Assistant dark mode |
 | `show_help` | `true` | `true`, `false` | Show the hint / explanation notes |
 
@@ -72,15 +72,15 @@ which is why they live in the header.
 
 ## Language
 
-English, Dutch, French and German. Without `lang_override` a card uses:
+English, Dutch, French, German and Polish. Without `lang_override` a card uses:
 
-1. the Home Assistant UI language, when it is English, Dutch, French or German;
+1. the Home Assistant UI language, when it is English, Dutch, French, German or Polish;
 2. otherwise the language of the integration (`configured_language`);
 3. otherwise English.
 
 Entity ids in any language work (the cards find the entities by their
 translation key). Numbers use the decimal separator of your Home
-Assistant number format (`5.27` in English, `5,27` in Dutch, French and German).
+Assistant number format (`5.27` in English, `5,27` in Dutch, French, German and Polish).
 
 ## Theme and dark mode
 
@@ -103,5 +103,5 @@ The language, theme and header code is the same block in every card,
 between `/* DCM-COMMON-BEGIN` and `/* DCM-COMMON-END */`. Edit
 `tools/card_common.js` and run `python3 tools/sync_card_common.py`; the
 tests fail when a card drifts (`--check`). `tests/test_427_cards_live_states.py`
-renders every card in English, Dutch, French, German and dark mode from the states
+renders every card in English, Dutch, French, German, Polish and dark mode from the states
 the integration writes.

@@ -11,12 +11,13 @@ from homeassistant.components.websocket_api.decorators import async_response, re
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
+from . import native_pause
 from .const import DOMAIN
-from .native_execution import ReturnPermit
+from .native_execution import FEATURE, ReturnPermit
 from .native_background import choose, details
 from .native_device import discover_trim, enroll_trim
 from .native_autonomy import scope, Mandate, disable, eligible, enable, reconcile_stopped
-from .native_journal import digest
+from .native_journal import CONSENT_S, digest
 from .native_profiles import GUARD, HOT
 from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
@@ -25,7 +26,7 @@ COMMAND = f"{DOMAIN}/native_commission"
 PROFILE_ACTIONS = ("authorize_function", "stop_function", "read_profiles", "save_profile", "undo_profile", "reset_profile")
 PLANNER = ("decline", "select_act", "select_ask", "ask_return")
 FUNCTIONS = ("function_status", "function_approve", "function_decline")
-ACTIONS = ("field_status", *FUNCTIONS, "planner_status", *PROFILE_ACTIONS, *PLANNER, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
+ACTIONS = ("field_status", "resume_function", *FUNCTIONS, "planner_status", *PROFILE_ACTIONS, *PLANNER, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
 
 
 async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> dict[str, Any]:
@@ -37,6 +38,10 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
         if action == "field_status":
             from .native_acceptance import review
             return await review(runtime)
+        if action == "resume_function":
+            require(runtime.current(), "runtime_offline")
+            runtime.notifications.resume(msg["feature"])
+            return {"phase": "queued"}
         if action in FUNCTIONS:
             require(runtime.current(), "runtime_offline")
             result = runtime.live.answer(msg)
@@ -58,12 +63,16 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                                   tank_target=route.targets[0], feedback=route.sensors[0])
                 msg = dict(msg, _grant=permit)
                 result = await runtime.preferences(msg)
+                native_pause.chosen(runtime, msg["feature"])
                 if msg["feature"] != GUARD:
                     # Hold the controller before the next scan: a parallel Comfort Trim
                     # start must not take it in the meantime.
                     runtime.reserved = True
                 return result
-            return await runtime.preferences(msg)
+            result = await runtime.preferences(msg)
+            if action == "stop_function":
+                native_pause.chosen(runtime, msg["feature"])
+            return result
         row = await runtime.journal.read()
         if row is None or not runtime.current():
             if action == "stop_unattended":
@@ -73,6 +82,7 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             return details(runtime, row, user)
         if action in PLANNER:
             await choose(runtime, row, user, msg)
+            runtime.notifications.answered(FEATURE, declined=action == "decline", returning=action == "ask_return")
             return {"phase": "queued"}
         if action == "stop_unattended":
             if not row.autonomy:
@@ -107,7 +117,7 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                     "mode": candidate.mode.value, "automation": candidate.selected.automation_id,
                     "target": candidate.target, "feedback": candidate.route.feedback.entity,
                     "original": candidate.before.offset.magnitude, "unit": candidate.route.limits.unit.value,
-                    "requested": candidate.wanted.magnitude, "expires_in": 90}
+                    "requested": candidate.wanted.magnitude, "expires_in": int(CONSENT_S)}
         site = runtime.provider
         if action == "status" and site is None:
             return {"phase": row.phase, "mode": "off", "pending": bool(row.command), "autonomous": "off"}

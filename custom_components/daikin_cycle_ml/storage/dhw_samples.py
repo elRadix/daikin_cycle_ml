@@ -11,6 +11,8 @@ from typing import Any
 
 import aiosqlite
 
+from .safe_connection import is_busy as _busy
+
 # A rollup can hold the WAL writer for several seconds (#1457). Keep
 # individual waits short for cancellation. Eight 100 ms busy waits plus
 # 4.1 s of backoff stay within the shared connection's 5 s busy budget.
@@ -64,6 +66,8 @@ async def insert_live(
 ) -> None:
     """Store one live observation without borrowing the shared DB transaction."""
     async with aiosqlite.connect(path, timeout=SAMPLE_BUSY_TIMEOUT_S) as conn:
+        # #1557: no full disk flush while this sample holds the write lock
+        await conn.execute("PRAGMA synchronous = NORMAL")
         try:
             await _execute_live_insert(conn, row)
         except sqlite3.OperationalError as err:
@@ -96,10 +100,6 @@ async def insert_live(
         (failure,) = completion.result()
         if isinstance(failure, BaseException):
             raise failure
-
-
-def _busy(err: sqlite3.OperationalError) -> bool:
-    return (getattr(err, "sqlite_errorcode", 0) & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
 async def _execute_live_insert(conn: aiosqlite.Connection, row: tuple[float, float, int]) -> None:
@@ -137,8 +137,54 @@ async def last_at_or_above(conn: Any, temp: float) -> float | None:
     return float(row[0]) if row and row[0] is not None else None
 
 
+async def unobserved_span(conn: Any) -> tuple[float, float] | None:
+    """First and last minute without the OBSERVED flag (4): imported rows, and
+    live rows from before that flag existed."""
+    async with conn.execute("SELECT MIN(ts), MAX(ts) FROM dhw_tank_samples WHERE flags & 4 = 0") as cur:
+        first, last = await cur.fetchone()
+    return None if first is None else (float(first), float(last))
+
+
+async def drop_frozen(conn: Any, stuck_s: float) -> int:
+    """#1530: remove unobserved rows that hold one value for ``stuck_s`` or
+    longer. A real tank cools, so these are one stale value stretched out."""
+    cur = await conn.execute(
+        "WITH g AS (SELECT ts, temp, ROW_NUMBER() OVER (ORDER BY ts) - ROW_NUMBER() OVER "
+        "(PARTITION BY temp ORDER BY ts) AS run FROM dhw_tank_samples WHERE flags & 4 = 0), "
+        "s AS (SELECT temp, run FROM g GROUP BY temp, run HAVING MAX(ts) - MIN(ts) >= ? "
+        "AND COUNT(*) * 120 >= ?) "      # not two equal readings around a gap
+        "DELETE FROM dhw_tank_samples WHERE ts IN (SELECT g.ts FROM g JOIN s ON g.temp = s.temp AND g.run = s.run)",
+        (stuck_s, stuck_s))
+    await cur.close()
+    async with conn.execute("SELECT changes()") as cur:       # rowcount is -1 after WITH
+        (n,) = await cur.fetchone()
+    await conn.commit()
+    return int(n)
+
+
+async def restore_history(conn: Any, rows: Iterable[Sample]) -> int:
+    """Recorder readings into the table; a live observed row always wins, and
+    an existing row keeps its own reheat and holiday flags."""
+    data = [(int(ts), float(t), int(f)) for ts, t, f in rows]
+    cur = await conn.executemany(
+        "INSERT INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?) ON CONFLICT(ts) DO UPDATE "
+        "SET temp = excluded.temp, flags = dhw_tank_samples.flags | (excluded.flags & 4) "
+        "WHERE dhw_tank_samples.flags & 4 = 0", data)
+    await cur.close()
+    await conn.commit()
+    return len(data)
+
+
 async def prune(conn: Any, before: float) -> int:
-    cur = await conn.execute("DELETE FROM dhw_tank_samples WHERE ts < ?", (int(before),))
+    async with conn.execute("SELECT 1 FROM dhw_tank_samples WHERE ts < ? LIMIT 1", (int(before),)) as cur:
+        if await cur.fetchone() is None:
+            return 0
+    try:
+        cur = await conn.execute("DELETE FROM dhw_tank_samples WHERE ts < ?", (int(before),))
+    except sqlite3.OperationalError as err:
+        if not _busy(err):
+            raise
+        return 0            # another writer was busy: the next round prunes
     n = cur.rowcount or 0
     await cur.close()
     await conn.commit()
@@ -151,6 +197,13 @@ async def stats(conn: Any) -> dict[str, Any]:
     return {"rows": int(n), "first_ts": first, "last_ts": last}
 
 
+async def heating_runs(conn: Any, since: float) -> list[tuple[float, float]]:
+    """The finished space-heating runs that ended after ``since``."""
+    async with conn.execute("SELECT start_ts, end_ts FROM cycles WHERE mode = 'heating' AND end_ts IS NOT NULL "
+                            "AND end_ts >= ? ORDER BY start_ts", (since,)) as cur:
+        return [(float(a), float(b)) for a, b in await cur.fetchall()]
+
+
 async def dhw_runs(conn: Any, since: float) -> list[tuple[float, float, bool]]:
     """Hot-water runs (start, end, electric heater) from the cycles table:
     the reheats of the recorder backfill."""
@@ -161,12 +214,13 @@ async def dhw_runs(conn: Any, since: float) -> list[tuple[float, float, bool]]:
         return [(float(r[0]), float(r[1]), bool(r[2])) for r in await cur.fetchall()]
 
 
-async def dhw_cycles(conn: Any, since: float) -> list[dict[str, Any]]:
-    """#642: hot-water runs with heat (kWh), COP and outdoor temperature."""
+async def dhw_cycles(conn: Any, since: float, *, all_runs: bool = False) -> list[dict[str, Any]]:
+    """#642: hot-water runs with heat (kWh), COP and outdoor temperature.
+    ``all_runs`` adds the short transient ones: their heat is in the tank too."""
     async with conn.execute(
         "SELECT start_ts, duration_s, thermal_kw_avg, cop_avg, outdoor_temp, buh_used FROM cycles "
-        "WHERE mode = 'dhw' AND end_ts IS NOT NULL AND start_ts >= ? AND COALESCE(is_transient, 0) = 0 "
-        "ORDER BY start_ts", (since,)
+        "WHERE mode = 'dhw' AND end_ts IS NOT NULL AND start_ts >= ? AND (? OR COALESCE(is_transient, 0) = 0) "
+        "ORDER BY start_ts", (since, all_runs)
     ) as cur:
         rows = await cur.fetchall()
     return [{"start_ts": float(r[0]), "end_ts": float(r[0]) + float(r[1] or 0),

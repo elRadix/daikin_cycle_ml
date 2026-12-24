@@ -22,13 +22,16 @@
     "route_budget": "Controleer het schrijfbudget en de reserve voor herstel.",
     "route_mismatch": "Instelling en meting verschillen. Controleer het toestel ter plaatse.",
     "route_unsupported": "Functie niet ondersteund. Kies een andere functie.",
+    "route_weather": "De warmtepomp bepaalt de tanktemperatuur zelf uit de buitentemperatuur en negeert een vaste waarde. Gebruik de warmwaterboost.",
     "route_unverified": "Verbinding niet bevestigd. Controleer adapter en toestel.",
     "route_review": "Klaar om te koppelen. Dit start geen aansturing.",
     "route_changed": "Verbinding gewijzigd. Controleer ze opnieuw.",
     "route_waiting": "Wacht op bevestigde metingen.",
     "route_bridge": "Meting {age} s oud · Budget {budget} s oud · Grens {limit} s. {status} Controleer de onafhankelijke gateway apart.",
-    "route_onecta_heating_offset": "Onecta · Weersafhankelijke hoofdzone. DCM vereist een aparte offsetmeting in K van dit toestel. Schattingen via ESPAltherma en kopieën tellen niet mee. Zonder bevestigde verbinding starten de 14 dagen niet. Advies blijft beschikbaar.",
+    "route_onecta_heating_offset": "Onecta · Weersafhankelijke hoofdzone. DCM vereist een aparte offsetmeting in K van dit toestel, of een P1/P2-brug op dezelfde warmtepomp. Schattingen via ESPAltherma en kopieën tellen niet mee. Zonder bevestigde verbinding starten de 14 dagen niet. Advies blijft beschikbaar.",
     "route_p1p2_heating_offset": "P1/P2 · Controleer de verwarmingscorrectie van de hoofdzone en het brugbudget. Koppelen kan in afwachting van verse gegevens.",
+    "route_onecta_space_heating": "Onecta · Stopt en start de verwarming met de thermostaat van de hoofdzone. De warmtepomp moet dit bevestigen via ESPAltherma of P1/P2. Warm water blijft werken.",
+    "route_p1p2_space_heating": "P1/P2 · Stopt en start de verwarming met de brugschakelaar Altherma_On. Controleer op je toestel dat warm water blijft werken als die uit staat. De warmtepomp bevestigt de wijziging via ESPAltherma of dezelfde brug.",
     "route_p1p2_hot_water_target": "P1/P2 · Controleer de gewenste warmwatertemperatuur, de onafhankelijke terugmelding en het schrijfbudget van de brug.",
     "route_p1p2_hot_water_boost": "P1/P2 · Controleer de boiler, de onafhankelijke boostmelding en het schrijfbudget van de brug.",
     "route_onecta_hot_water_schedule": "Onecta · Controleer de boiler en de onafhankelijke terugmelding van het warmwaterschema. Een boostmelding bevestigt het schema niet.",
@@ -653,7 +656,7 @@
           "native_notify_telegram_event": "Kies de updategebeurtenis van je ingestelde Telegram-bot.",
           "native_notify_telegram_chat": "Vul het positieve ID van je privéchat met de bot in, niet van een groep.",
           "native_notify_target": "Optioneel doel voor informatieve meldingen, zoals notify.mobile_app_phone. Zonder goedkeurknoppen.",
-          "native_notify_path": "Gebruik een lokaal pad naar het dashboard met je Planner-kaart, bijvoorbeeld /lovelace/0."
+          "native_notify_path": "Laat /lovelace/0 staan en DCM opent zelf het dashboard met je Planner-kaart. Of vul een lokaal pad in, bijvoorbeeld /home/verwarming."
         }
       },
       "notifications_delivery": {
@@ -1079,15 +1082,17 @@
       },
       "controllers": {
         "title": "Hoofd- en reserveregelaar",
-        "description": "**Verwarming**\n{heating}\n\n**Warm water**\n{water}\n\nDCM gebruikt de eerste regelaar die gekoppeld is en een goede meting geeft. Je keuze hier start geen aansturing. {note}",
+        "description": "**Verwarming**\n{heating}\n\n**Verwarming aan/uit**\n{room}\n\n**Warm water**\n{water}\n\nDCM koppelt regelaars zelf als er maar één mogelijkheid is, en gebruikt de eerste die gekoppeld is en een goede meting geeft. Je keuze hier start geen aansturing. {note}",
         "menu_options": {
           "controllers_heating": "Verwarming: kies hoofd en reserve",
+          "controllers_room": "Verwarming aan/uit: kies hoofd en reserve",
           "controllers_water": "Warm water: kies hoofd en reserve",
           "native_pairing": "Regelaar koppelen",
           "controllers_remove": "Regelaar ontkoppelen"
         },
         "menu_option_descriptions": {
           "controllers_heating": "P1/P2, Onecta of ESPAltherma v2 voor de watertemperatuur",
+          "controllers_room": "Onecta of P1/P2, voor de kamerregeling",
           "controllers_water": "P1/P2, Onecta of ESPAltherma v2 voor de boiler",
           "native_pairing": "Koppel een P1/P2-, Onecta- of ESPAltherma v2-regeling aan deze warmtepomp",
           "controllers_remove": "Verwijder een bewaarde koppeling"
@@ -1096,6 +1101,18 @@
       "controllers_heating": {
         "title": "Hoofd en reserve voor verwarming",
         "description": "{now}\n\nDCM probeert eerst de hoofdregelaar en daarna de reserve. De overblijvende komt als laatste. Dit geldt voor alle native functies voor verwarming. {note}",
+        "data": {
+          "main": "Hoofdregelaar",
+          "backup": "Reserveregelaar"
+        },
+        "data_description": {
+          "main": "Wordt eerst gebruikt als hij gekoppeld is en een goede meting geeft.",
+          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Een lopende wijziging eindigt altijd op de regelaar die ze startte."
+        }
+      },
+      "controllers_room": {
+        "title": "Hoofd en reserve voor verwarming aan/uit",
+        "description": "{now}\n\nDCM probeert eerst de hoofdregelaar en daarna de reserve. De overblijvende komt als laatste. Dit geldt voor de kamerregeling. {note}",
         "data": {
           "main": "Hoofdregelaar",
           "backup": "Reserveregelaar"
@@ -1759,6 +1776,36 @@
         }
       }
     },
+    "set_unit_curve": {
+      "name": "Stooklijn van de unit instellen",
+      "description": "Vul de stooklijn in die op je bediening staat, voor het advies en de Rendement-kaart. Voor installaties zonder P1/P2-bridge; een lijn die uit de unit wordt gelezen gaat altijd voor. Er wordt niets naar de warmtepomp geschreven.",
+      "fields": {
+        "entry_id": {
+          "name": "Configuratie",
+          "description": "ID van de configuratie (optioneel bij één Daikin Cycle ML-configuratie)."
+        },
+        "low_ambient_c": {
+          "name": "Koude punt: buiten",
+          "description": "Buitentemperatuur van het koude punt ([1-00])."
+        },
+        "low_lwt_c": {
+          "name": "Koude punt: water",
+          "description": "Watertemperatuur bij het koude punt ([1-02])."
+        },
+        "high_ambient_c": {
+          "name": "Zachte punt: buiten",
+          "description": "Buitentemperatuur van het zachte punt ([1-01])."
+        },
+        "high_lwt_c": {
+          "name": "Zachte punt: water",
+          "description": "Watertemperatuur bij het zachte punt ([1-03])."
+        },
+        "remove": {
+          "name": "Verwijderen",
+          "description": "De ingevulde stooklijn verwijderen."
+        }
+      }
+    },
     "set_model_profile": {
       "name": "Modelprofiel instellen",
       "description": "Vul waarden van het modelprofiel van je warmtepomp in of pas ze aan (het model uit de installatie). Jouw waarden gaan voor de datasheet en worden door de hele integratie gebruikt. Laat een waarde leeg (null) om terug te gaan naar de datasheet.",
@@ -1989,7 +2036,7 @@
         },
         "language": {
           "name": "Taal",
-          "description": "Taal van de labels (en, nl, fr, it, de)."
+          "description": "Taal van de labels (en, nl, fr, it, de, pl)."
         },
         "rescan": {
           "name": "Energie-invoer opnieuw zoeken",
@@ -2233,6 +2280,8 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Stooklijncorrectie",
         "onecta-heating_offset": "Onecta · Stooklijncorrectie",
+        "onecta-space_heating": "Onecta · Verwarming aan/uit",
+        "p1p2-space_heating": "P1/P2 · Verwarming aan/uit",
         "p1p2-hot_water_boost": "P1/P2 · Warmwaterboost",
         "onecta-hot_water_schedule": "Onecta · Warmwaterschema",
         "onecta-hot_water_boost": "Onecta · Warmwaterboost",
@@ -2377,6 +2426,9 @@
     },
     "database_unavailable": {
       "message": "De Daikin Cycle ML-database is niet beschikbaar. Kijk bij de reparaties en in het logboek."
+    },
+    "unit_curve_invalid": {
+      "message": "Stooklijn niet opgeslagen. Vul alle vier de getallen in. Het koude punt heeft de laagste buitentemperatuur (-40 tot 35 °C) en het warmste water (15 tot 80 °C)."
     },
     "profile_not_saved": {
       "message": "Modelprofiel niet opgeslagen: {errors}"

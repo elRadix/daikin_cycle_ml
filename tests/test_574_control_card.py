@@ -30,7 +30,7 @@ from tests.test_native_cards_responsive import _playwright
 
 pytestmark = pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
 SHOTS = Path(tempfile.gettempdir()) / "dcm-control-shots"
-LANGS = ["en", "nl", "fr", "it", "de"]
+LANGS = ["en", "nl", "fr", "it", "de", "pl"]
 NAMES = {"automation.comfort_trim": "Comfort trim", "automation.room_start_stop": "Room start/stop",
          "automation.mild_guard": "Mild guard", "automation.learning_guard": "Learning guard",
          "script.curve_sync": "Curve sync", "number.hp_offset": "LWT offset"}
@@ -222,8 +222,8 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert a["suggestions"]["cooldown_h"] == 4.5                    # underfloor 3.5 + thick screed 1
     assert second["attributes"]["verdict"] == "act"
 
-    # ---------- Node: every tab in EN / NL / FR / IT ----------
-    cases = {lang: _with_control(lang, first) for lang in LANGS}
+    # ---------- Node: localized tabs ----------
+    cases = {lang: _with_control(lang, first) for lang in (*LANGS, "pl")}
     cases["hunting"] = _with_control("en", second)
     cases["historical_owner"] = _with_control("en", {**first, "attributes": {
         **first["attributes"], "controlled_entities": {}}})
@@ -267,6 +267,13 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
         t = _text(html[lang]["control"])
         assert w in t and "Who controls" not in t and "Turn on" not in t, lang
 
+    pl = _text(html["pl"]["control"])
+    assert "Kto steruje pompą ciepła?" in pl
+    assert "Strefa nieczułości" in pl
+    assert "Wyłączenie ogrzewania powyżej" in pl
+    assert "4,5 h" in pl
+    assert not re.search(r"undefined|NaN|\{\w+\}|\[object", pl)
+
     # ---------- Node: switches and the shared badge ----------
     files = [str(FRONT / f) for f in ["dcm-setup.js", *ORDER]]
     r = _node(CLICKS, {"files": files, "case": cases["en"]})
@@ -278,9 +285,9 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert r["preview"] == [["automation.room_start_stop"], []]
     assert r["none"] == [None, None, None, ""]
     assert "No automation uses" in r["noCtl"]
-    assert "Blueprint + changes by hand" in r["badge"]["en"] and 'class="ctl watch"' in r["badge"]["en"]
-    assert "Blueprint + wijzigingen met de hand" in r["badge"]["nl"] and "Blueprint + changements manuels" in r["badge"]["fr"]
-    assert "Blueprint + modifiche manuali" in r["badge"]["it"] and 'data-ds="ctl"' not in r["badgeOpen"]
+    assert "Older automation + changes by hand" in r["badge"]["en"] and 'class="ctl watch"' in r["badge"]["en"]
+    assert "Oude automatisering + wijzigingen met de hand" in r["badge"]["nl"] and "Ancienne automatisation + changements manuels" in r["badge"]["fr"]
+    assert "Vecchia automazione + modifiche manuali" in r["badge"]["it"] and 'data-ds="ctl"' not in r["badgeOpen"]
     assert r["ctlEntity"] == r["ctlNoIds"] == "sensor.daikin_cycle_ml_control"
     assert r["ctl"] == {"id": "sensor.daikin_cycle_ml_control", "state": "mixed", "n": 1, "lvl": "watch"}
     assert r["noHass"] == [None, None]
@@ -298,10 +305,10 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     for name, res in br.items():
         if name != "other":
             assert res["errors"] == [] and res["tab"] == "control" and res["rows"] == 5 and res["width"], (name, res)
-    assert "Blueprint + changes by hand" in br["en_control"]["badge"]
+    assert "Older automation + changes by hand" in br["en_control"]["badge"]
     assert not br["en_control"]["canStart"]
     assert br["en_badge"]["tab"] == "control"
     assert br["en_control"]["calls"] == [["daikin_cycle_ml", "set_blueprint_active", {
         "automation": "automation.room_start_stop", "active": False, "turn_off_conflicting": False}]]
-    assert "Blueprint + wijzigingen met de hand" in br["other"]["text"]
+    assert "Oude automatisering + wijzigingen met de hand" in br["other"]["text"]
     assert br["other"]["more"] == ["sensor.daikin_cycle_ml_control"]

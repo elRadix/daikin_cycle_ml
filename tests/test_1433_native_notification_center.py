@@ -117,7 +117,7 @@ async def test_callbacks_correlate_once_and_keep_command_unsent(hass, monkeypatc
     assert "Daikin Cycle ML" in result
     rt.live.notification_answer.assert_called_once_with(FUNCTION, "intent", True)
     assert center.view()[0]["status"] == decision
-    assert center.view()[0]["command"] == "not_sent"
+    assert center.view()[0].get("command") == (None if decision == "approved" else "not_sent")
     assert rt.schedule.call_count == (1 if decision in {"approved", "declined"} else 0)
     await center.answer(ChannelAction("intent", True, USER, "telegram"))
     assert center.view()[0]["status"] == "already_handled"
@@ -144,6 +144,10 @@ async def test_nco_planning_and_readback_states_remain_separate(hass, monkeypatc
         assert center.view()[0]["status"] == expected
         assert center.view()[0]["command"] == command
     center.observe(mode, {"ts": NOW, "actions": []}, NOW + 60)
+    assert center.view()[0]["status"] == "return_confirmed"         # one empty plan cancels nothing
+    center.observe(mode, {"ts": NOW, "actions": []}, NOW + 361)
+    assert center.view()[0]["status"] == "return_confirmed"         # however long it stands (#1608)
+    center.observe(mode, {"ts": NOW + 361, "actions": []}, NOW + 362)
     assert center.view()[0]["status"] == "cancelled"
     assert center.view()[0]["source"] == "proposal"
 
@@ -194,7 +198,7 @@ async def test_quiet_hours_and_unlinked_notifications_fall_back_locally(hass, mo
     await center.send(second, "", True)
     assert second.channels == {"mobile": "sent", "telegram": "failed", "notify": "sent"}
     assert "actions" not in mobile_reports[-1]["data"]
-    assert mobile_reports[-1]["data"]["url"] == "/lovelace/0"
+    assert mobile_reports[-1]["data"]["url"] == f"/lovelace/0?dcm_tab=advice&dcm_at={int(NOW)}"
 
     other, _ = _runtime(hass, monkeypatch, native_notify_mobile="")
     await other.send(Entry("act", "confirmed", NOW), "", False)
@@ -248,7 +252,7 @@ def test_runtime_supersedes_proposals_and_reports_dispatch_refusal(hass, monkeyp
     )]
     hass.states.async_set("number.tank", "52", {"unit_of_measurement": "°C"})
     center.observe({}, {}, NOW)
-    assert [r["status"] for r in center.view()] == ["pending", "not_executed", "expired", "return_pending"]
+    assert [r["status"] for r in center.view()] == ["pending", "not_executed", "expired", "approved"]
     assert center.pending["return"].current == 52 and center.pending["return"].proposed == 50
     assert center.pending["return"].unit == "°C"
     assert center.pending["return"].stage == "return"

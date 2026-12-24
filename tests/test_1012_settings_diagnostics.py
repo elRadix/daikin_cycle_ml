@@ -57,7 +57,7 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
               data:{source:{fixture:"selected only"}}};
           }};
       },c);
-      const card=p.locator(c.tag), gear=card.locator("[data-card-settings],[data-planner-settings]");
+      const card=p.locator(c.tag), gear=card.locator("[data-card-settings]");
       const save=card.locator('[data-diag="save"]'), copy=card.locator('[data-diag="copy"]');
       await gear.waitFor();
       assert.equal(await save.isVisible(),false,c.tag+" hidden until Settings");

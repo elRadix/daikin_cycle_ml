@@ -1,5 +1,98 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.1] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
+## [1.33.0] - Unreleased
+
+### Added
+
+- Live graphs: tap a line in the legend to hide or show it; the scale follows.
+  The highest and lowest measured value of the main line are marked (#1590).
+- Live graphs: the last reading is drawn up to now while the sensor works (#1590).
+
+### Fixed
+
+- Live graphs: a restart of Home Assistant no longer leaves a hole. Lines, fill,
+  target band and background go on to the next reading, up to 30 minutes. One
+  missing value between other measured values stays visible (#1590).
+
+## [1.32.0] - Unreleased
+
+### Changed
+
+- Curve tab, measured water: one clear best-fit line through all measurements,
+  with a band that holds 4 out of 5 of your days and the values in words. The
+  old line was thin and hid behind the dots. The line from dot to dot is gone and
+  the graph zooms in further (#1578).
+- Texts speak of functions instead of blueprints where DCM itself is meant (#1578).
+
+### Fixed
+
+- Live tab, comfort graph: the expected recovery after hot water looks at how many
+  degrees the room has to gain, so it is no longer far too short after a large
+  drop (#1588).
+
+## [1.31.0] - Unreleased
+
+### Added
+
+- Curve tab: a graph laid out like the Daikin controller with the curve in the
+  unit, the advice and today's point, and a table with what to set (#1572).
+- Fill in the curve from your controller when no P1/P2 bridge reads it (#1572).
+- It says when the heat pump runs a fixed water temperature, when the points are
+  the last ones read, and when a bridge still has to be confirmed (#1572).
+
+### Changed
+
+- The top graph shows your measurements only and zooms in on the water
+  temperatures in use. The curves are in the new graph: the one in the unit is a
+  solid purple line, the advice a dashed green one. Limits far away are named
+  instead of drawn (#1572).
+- The pop-up of the live dot opens when you tap it; it covered the curves (#1572).
+- "Best measured water" is now "Average measured water", which it is (#1572).
+
+## [1.30.0] - Unreleased
+
+### Added
+
+- The comfort graph shows what a hot-water run costs the room: the temperature
+  before the run, the loss, when it should be back and when it was. The numbers
+  and the earlier runs are below the graph (#1570).
+
+### Changed
+
+- The room axis of the comfort graph is finer, so a loss of 1 K is visible (#1570).
+
+## [1.29.0] - Unreleased
+
+### Changed
+
+- The Live graphs have thicker, smoother lines and a soft fill under the main
+  one. A line is averaged over at most 5 minutes. Numbers, minimum, maximum
+  and the point you pick stay as measured (#1564).
+- Every Live graph colours defrosts, hot water and the backup heater. The room
+  graph did not (#1564).
+- During a hot-water run the comments on the compressor, flow, room, COP and
+  liquid graphs say so. A room that cools during the run is not judged until
+  heating is back (#1564).
+
+### Fixed
+
+- A run that is still going is coloured up to now. Its band appeared only
+  after the run had ended (#1564).
+
+## [1.28.4] - Unreleased
+
+### Fixed
+
+- The Control tab says the same about DCM's own functions. It said "You (by hand)" (#1557).
+- The badge shows whether DCM's own control is on, holds a confirmed change or
+  waits for confirmation. It said "Manual control" (#1557).
+
 ## [1.28.3] - Unreleased
 
 ### Fixed

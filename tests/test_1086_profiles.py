@@ -49,6 +49,7 @@ async def test_settings(hass, tmp_path, monkeypatch):
             patch.setattr(nd, "idle_room", lambda *_: "keep_native")
             assert (await runtime.scan())["native_advice"]["priority"] == "keep_native"
         assert p.ROOM in runtime.status["native_advice"]["decisions"]
+        assert runtime.status["native_advice"]["room_stop"]["pauses"] == 0
         assert "bridge0" not in str(runtime.status)
         restored = await call(hass, entry, "undo_profile", **edit(again, p.ROOM))
         assert restored["profiles"][p.ROOM]["effective"] == "off"
@@ -139,6 +140,8 @@ def test_tank_priority():
     assert review(joint_reason="disinfection_not_cleared") == "tank_or_schedule_guard"
     assert review(auto={"dhw_move": {"want": "restore"}}) == "restore_with_original_owner"
     assert review(water={"status": "low"}) == "preserve_reserve"
+    assert review(water={"status": "low"}, joint_reason="draw_profile_unverified") == "preserve_reserve"      # #1610
+    assert review(joint_reason="draw_profile_unverified") == "tank_or_schedule_guard"
     assert review(auto={"dhw_move": {"want": "move"}}) == "review_schedule_move"
     assert review(extra, auto={"dhw_boost": {"want": True, "target_c": 53}}) == "review_boost"
     assert review(extra, auto={"dhw_boost": {"want": True, "target_c": 56}}) == "keep_schedule"
@@ -272,8 +275,11 @@ async def test_no_blueprints_isolated_entries(hass, tmp_path):
         current = await call(hass, v2, "read_profiles")
         for name in p.CATALOG:
             current = await call(hass, v2, "save_profile", **edit(current, name))
-            assert current["profiles"][name]["effective"] == "advise"
-        assert set(current["review"]["coordination"]["decisions"]) == set(p.CATALOG)
+            # This model cannot use the curve or quiet settings of the bridge (#1561).
+            off = name in (p.CURVE, p.SCHEDULE)
+            assert current["profiles"][name]["effective"] == ("off" if off else "advise")
+            assert current["profiles"][name].get("unsuitable") == ("model_unconfirmed" if off else None)
+        assert set(current["review"]["coordination"]["decisions"]) == set(p.CATALOG) - {p.CURVE, p.SCHEDULE}
         for key in (V1, P12):
             assert (await call(hass, entries[key], "read_profiles"))["revision"] == 0
         assert await hass.config_entries.async_reload(v2.entry_id)

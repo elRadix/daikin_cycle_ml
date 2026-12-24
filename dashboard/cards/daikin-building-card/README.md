@@ -1,5 +1,7 @@
 # Building — native card
 
+Polish follows the Home Assistant language automatically. Set `language: pl` to select it explicitly.
+
 A native card of **Daikin Cycle ML**: `type: custom:daikin-building-card`.
 Your house as the heat pump measures it, **live**: the water flowing to your
 underfloor heating, radiators or fan coils, heat leaving through roof and
@@ -19,11 +21,11 @@ home profile. The integration serves the card itself: nothing to install, no YAM
 
 ![Tab tour](tabs.gif)
 
-| Live | Overview: area and fit warnings | Heat loss: provisional fit | Thermal battery: datasheet estimate |
+| Live | Overview: area and fit warnings | Heat loss: fit of a real home | Thermal battery: datasheet estimate |
 |---|---|---|---|
-| [<img src="preview.png" width="200" alt="Live tab">](preview.png) | [<img src="screenshot-overview.png" width="200" alt="Overview with entered heated area and two fit warnings">](screenshot-overview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss learning with a dashed provisional fit">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery and datasheet turnover estimate in dark mode">](screenshot-dark.png) |
+| [<img src="preview.png" width="200" alt="Live tab">](preview.png) | [<img src="screenshot-overview.png" width="200" alt="Overview with entered heated area and two fit warnings">](screenshot-overview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss with a fit through 46 days and the days left out">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery and datasheet turnover estimate in dark mode">](screenshot-dark.png) |
 
-The Overview, Heat loss and Thermal battery examples use simulated homes.
+The Overview and Thermal battery examples use simulated homes.
 
 ---
 
@@ -60,7 +62,7 @@ mildest of them.
 | `boiler` | auto | `on` draws the chimney of a gas boiler (bivalent install); automatic on a hybrid unit; `off` hides it |
 | `night` | auto | `auto` shows a night sky after sunset (`sun.sun`); `on` / `off` force it |
 | `title` | Building | Card title |
-| `language` | Home Assistant | `en`, `nl`, `fr`, `it` or `de` |
+| `language` | Home Assistant | `en`, `nl`, `fr`, `it`, `de` or `pl` |
 | `device_id` | first heat pump | When you have several |
 
 The floor area, the type of home, the design temperature and the

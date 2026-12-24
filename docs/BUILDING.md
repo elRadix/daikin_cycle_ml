@@ -44,15 +44,18 @@ COP is never used for the heat loss: in the simulation it was 15 to 43 % off.
 Without a flow measurement the heat loss stays unknown and a repair notice
 says so ([§ 12](#12-repair-notice)).
 
-Hot water, cooling and boiler time are left out. A defrost counts negative:
-it takes heat back from the water.
+Hot water and cooling are left out. A defrost counts negative: it takes heat
+back from the water. A hybrid's own gas boiler heats the same water before the
+R2T sensor, so its heat counts: the house needs it, whoever makes it. Time with
+an external boiler is left out, because its heat is not in the measurement.
 
 ## 3. Setup
 
 Nothing to do for the heat loss itself: it starts on the first heating day
 after the update. On the first start the integration also fills earlier
 days from the history it keeps (COP samples and the room temperature of
-each run); those days are marked *rebuilt from history*.
+each run); those days are marked *rebuilt from history*. Their defrost
+correction is an estimate (spread over the gaps between samples, #1566).
 
 **Configure → Home profile** (all optional; 0 or *Unknown* = not set):
 
@@ -67,7 +70,7 @@ each run); those days are marked *rebuilt from history*.
 | Reference indoor temperature (°C) | The peak load. Default 20 |
 | Calculated heat loss (W) | The installer's or EPB value at the design temperature, compared with the measured peak |
 | Outdoor sensor | A sensor in the shade, used instead of the unit's own outdoor sensor (sun on the unit and defrosts bias that one) |
-| Room temperature from | *Automatic*: the room sensor from the setup, else the unit's or P1/P2 thermostat's own reading. *Room sensor only*, *Heat pump / thermostat only*, or *Mean of both* (the average of the two when they are within 3 K: two rooms say more about the whole house) |
+| Room temperature from | *Automatic*: the room sensor from the setup, or without one the unit's or P1/P2 thermostat's own reading. While a chosen room sensor is unavailable the room is unknown. *Room sensor only*, *Heat pump / thermostat only*, or *Mean of both* (the average of the two when they are within 3 K: two rooms say more about the whole house) |
 
 The same fields can be edited on the Building card (Profile tab, the same
 fields in the same order, under the headings Home, Heating, Design and
@@ -124,7 +127,8 @@ The fit uses the last 120 days.
 | Heat measured for at least 90 % of the day (hot-water time and a stopped pump count as measured: the house gets no heat then; a day rebuilt from history counts when 90 % of its heating runtime was measured) | A partly measured day under-counts the heat |
 | Room drifted at most 0.5 K; with underfloor heating and a floor area in the home profile, at most 2 K, and the heat the screed stored or gave back (screed capacity × drift) is taken off the day's heat | A changing room temperature means heat went into or came out of the floor. Once the whole house's heat storage is learned from night cooling (below), that capacity replaces the screed's |
 | Defrost at most 10 % of the day | Long defrosts disturb the measurement |
-| Room − outdoor at least 3 K, and heat > 0 | On mild days the gains dominate |
+| Room − outdoor at least 3 K | On mild days the gains dominate |
+| The unit gave heat that day (otherwise: *Heating was off*) | Without heat only the cooling down of the room is left |
 
 Days left out are counted per reason (card: Heat loss tab, sensor attribute
 `rejected`).
@@ -133,7 +137,8 @@ Days left out are counted per reason (card: Heat loss tab, sensor attribute
 and few gains. A night counts when it is almost fully measured, the room
 drifted at most 0.2 K, defrost took at most 10 % and it was at least 10 K
 colder outside. The median over 5 or more such nights is shown next to the
-daily fit (`ua_night_w_k`). When the two agree, you can trust the value.
+daily fit (`ua_night_w_k`). Internal gains are not counted, so it is a lower
+limit: the heat loss should be above it. A fit below it is doubtful.
 
 **The whole house's heat storage, learned from cooling** (#655). Walls,
 floors and furniture store heat too, not only the screed. On nights when the
@@ -149,7 +154,7 @@ and stays at least 3 K above outside (the outdoor sensor of the home
 profile, else the day's mean). `tau` (hours) is the house's time constant;
 its median over the last 60 days is published from 3 nights (confidence
 low, medium from 6, high from 12). With the heat loss: whole-house
-capacity C = UA × tau (kWh/K), used by the drift correction above and by
+capacity C = tau × (UA − gains ÷ (room − outdoor)) in kWh/K, used by the drift correction above and by
 the "keeps warm" time of radiator and mixed homes (§7). Values: model_state
 `house_cooldown`, diagnostics section `house_cooldown`, attributes
 `house_tau_h`, `house_capacity_kwh_k`, `house_cools_1k_h` of the heat
@@ -433,8 +438,10 @@ errors; the heat loss would be 15 to 43 % off. Flow × ΔT is the heat itself.
 leaving and return water, outdoor, defrost and mode; its room-thermostat
 temperature is used when no room sensor is set.
 
-**Does a hybrid with a gas boiler work?** Boiler time is left out of the
-heat. Days with much boiler heat count as less measured.
+**Does a hybrid with a gas boiler work?** Yes. On a hybrid the leaving
+water is measured after the boiler (R2T), so the heat of both counts towards
+the heat loss of the house. Without an R2T value, or with an external boiler,
+boiler time counts as not measured.
 
 **How accurate is it?** In the simulation (two houses, five seasons), the
 daily fit was within 1 to 5 % of the true value after 60 days. On a real

@@ -303,6 +303,72 @@ export_legacy_db:
       selector:
         config_entry:
           integration: daikin_cycle_ml
+set_unit_curve:
+  name: "Set the unit's heating curve"
+  description: >-
+    Fill in the heating curve shown on your controller, for the advice and the Efficiency card. For installations without a P1/P2 bridge; a curve that is read from the unit always wins. Nothing is written to the heat pump.
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID (optional when there is one Daikin Cycle ML entry).
+      required: false
+      selector:
+        text: null
+    low_ambient_c:
+      name: "Cold point: outdoor"
+      description: "Outdoor temperature of the cold point ([1-00])."
+      required: false
+      example: -10
+      selector:
+        number:
+          min: -40
+          max: 35
+          step: 0.5
+          mode: box
+          unit_of_measurement: °C
+    low_lwt_c:
+      name: "Cold point: water"
+      description: "Water temperature at the cold point ([1-02])."
+      required: false
+      example: 45
+      selector:
+        number:
+          min: 15
+          max: 80
+          step: 0.5
+          mode: box
+          unit_of_measurement: °C
+    high_ambient_c:
+      name: "Mild point: outdoor"
+      description: "Outdoor temperature of the mild point ([1-01])."
+      required: false
+      example: 15
+      selector:
+        number:
+          min: -40
+          max: 35
+          step: 0.5
+          mode: box
+          unit_of_measurement: °C
+    high_lwt_c:
+      name: "Mild point: water"
+      description: "Water temperature at the mild point ([1-03])."
+      required: false
+      example: 30
+      selector:
+        number:
+          min: 15
+          max: 80
+          step: 0.5
+          mode: box
+          unit_of_measurement: °C
+    remove:
+      name: Remove
+      description: Remove the curve you filled in.
+      required: false
+      default: false
+      selector:
+        boolean: null
 set_model_profile:
   name: Set model profile
   description: >-
@@ -698,7 +764,7 @@ get_card_setup:
             - planner
     language:
       name: Language
-      description: Language of the labels (en, nl, fr, it, de).
+      description: Language of the labels (en, nl, fr, it, de, pl).
       required: false
       default: en
       selector:

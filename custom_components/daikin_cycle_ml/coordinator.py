@@ -7,6 +7,7 @@ from . import split_power_display as _split_power
 import asyncio
 import contextlib
 import functools
+import json
 import logging
 import math
 import sqlite3
@@ -283,12 +284,26 @@ def _clip_message(msg: str, limit: int = _ALERT_MESSAGE_MAX) -> str:
     cut = msg[:limit]
     end = max(cut.rfind("\n"), cut.rfind(" "))
     return (cut[:end] if end > limit // 2 else cut).rstrip() + "\u2026"
+
+
+def _alert_texts(raw: Any) -> dict[str, str]:
+    """The stored texts of an alert per language; empty for older alerts (#1579)."""
+    try:
+        data = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): _clip_message(v) for k, v in data.items() if isinstance(v, str)}
+
+
 _KMEANS_BACKFILL_DELAY_S = 300
 
 
 _PERSISTENT_ALERT_CHANNEL = "persistent_notification"
 _ALERT_RETRY_DELAYS_S = (60.0, 120.0)
 _ALERT_RETRY_LIFETIME_S = 300.0
+REPORTS_TODAY_S = 900.0  # #1557: today's report is at most this old when looked at
 _ALERT_RETRY_COOLDOWN_S = 900.0
 
 
@@ -791,6 +806,15 @@ def _buh_running(attrs: Mapping[str, Any] | None) -> bool:
     return tolerant_on(view.get(ATTR_BUH_STEP1)) or tolerant_on(view.get(ATTR_BUH_STEP2))
 
 
+def _buh_known_off(attrs: Mapping[str, Any] | None) -> bool:
+    """#1570: the heat pump reports the backup heater, and both steps are off."""
+    if not attrs:
+        return False
+    step = build_compat_view(attrs).get(ATTR_BUH_STEP1)
+    reported = step is not None and str(step).strip().lower() not in ("", "none", STATE_UNKNOWN, STATE_UNAVAILABLE)
+    return reported and not _buh_running(attrs)
+
+
 def _detection_blocked(
     missing: list[str], attrs: Mapping[str, Any] | None = None,
 ) -> bool:
@@ -893,6 +917,10 @@ def _compute_daily_summary_recent(
             # #648: the score of the run that covered a day no cycle started
             "quality_run": r.get("quality_run") if not cycles else None,
             "quality_run_version": r.get("quality_run_version"),
+            # #1574: the same day under the current scoring rule
+            **{k: r[k] for k in ("quality_now", "quality_run_now") if r.get(k) is not None},
+            # #1574: each run's time on the day, and whole runs that started then
+            **{k: r[k] for k in ("part_mins", "part_open", "run_mins") if k in r},
             "buh": int(r.get("buh_count") or 0),
             "defrost": int(r.get("defrost_count") or 0),
         })
@@ -1060,18 +1088,21 @@ async def _room_statistics(hass: Any, entity_id: str, days: int) -> list[Mapping
     return list((res or {}).get(entity_id) or [])
 
 
-def _pick_room(choice: str, sensor: float | None, unit: float | None) -> tuple[float | None, str | None]:
+def _pick_room(choice: str, sensor: float | None, unit: float | None,
+               configured: bool = False) -> tuple[float | None, str | None]:
     """#495: the room temperature for the building values, by the home
     profile's choice: ``auto`` (the setup's room sensor, else the unit's or
-    P1/P2 thermostat's reading), ``sensor``, ``unit`` or ``combined``."""
+    P1/P2 thermostat's reading), ``sensor``, ``unit`` or ``combined``.
+    #1566: a ``configured`` room sensor that is unavailable leaves the room
+    unknown: the unit's reading is another place, for a moment or all day."""
     if choice == "unit":
         return unit, ("controller" if unit is not None else None)
     if choice == "sensor":
         return sensor, ("sensor" if sensor is not None else None)
     if choice == "combined" and sensor is not None and unit is not None and abs(sensor - unit) <= ROOM_COMBINE_MAX_K:
         return (sensor + unit) / 2.0, "combined"
-    if sensor is not None:
-        return sensor, "sensor"
+    if sensor is not None or configured:
+        return sensor, ("sensor" if sensor is not None else None)
     return unit, ("controller" if unit is not None else None)
 
 def local_day(ts: float, offset: int = 0) -> str:
@@ -1194,6 +1225,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     backtest: dict[str, Any] | None = None       # #646 §4: blueprint backtest
     house_cooldown: dict[str, Any] | None = None  # #655: house tau and C from night cooling
     day_plan: dict[str, Any] | None = None        # #652: today's timeline for the Planner card
+    plan_hint: Callable[[], None] | None = None   # #1608: asks for a new day plan soon
     _expect_models: dict[str, Any] | None = None  # #547
     _forecast_hours: dict[str, dict[str, float]] | None = None  # #547
     _forecast_start: float | None = None
@@ -1245,6 +1277,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _p1p2_detected_ts: float = 0.0
     _p1p2_fields: dict[str, dict[str, Any]] = {}
     _p1p2_fields_ts: float = 0.0
+    _p1p2_field_prefix: str | None = None   # #1572: the bridge of this source
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.entry = entry
@@ -1661,6 +1694,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._restore_forecast_acc(time.time())
             await self._maybe_backfill_daily_summary()
             await self._maybe_repair_midnight_heat()  # #698, before derived reports
+            await self._maybe_add_heat_gaps()  # #1566, idem
             await self._maybe_backfill_reports()
             await self._maybe_rebuild_building()  # #495
             await self._maybe_fill_room_statistics()
@@ -1878,6 +1912,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "severity": sev,
                     "message": _clip_message(r.get("message") or ""),
                     "count": int(r.get("aggregated_count") or 1),
+                    "texts": _alert_texts(r.get("texts")),
                 })
             self._alerts_today_cache = {
                 "since": midnight.replace(tzinfo=None).isoformat(timespec="seconds"),
@@ -2458,6 +2493,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self, now: float, attrs: dict[str, Any] | None
     ) -> tuple[float | None, str]:
         """v1.14.0: raomin-aligned cascade (Discussion #599)."""
+        self._backup_off = _buh_known_off(attrs)
         pw = self._power_from_meter()
         if pw is not None:
             return pw, "power_meter"
@@ -2521,7 +2557,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         bs = getattr(self, "buh_power_sensor", None)
         if not bs:
             return None
-        return DaikinCycleMLCoordinator._buh_meter_w_from_state(self.hass.states.get(bs))
+        state = self.hass.states.get(bs)
+        return DaikinCycleMLCoordinator._buh_meter_w_from_state(state, off=getattr(self, "_backup_off", False) is True)
 
     def _fresh_buh_meter_report(self, now: float) -> tuple[float, float] | None:
         """Use a new-enough independent HA report for BUH display and accounting."""
@@ -2535,11 +2572,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         stamp = reported.timestamp()
         if not 0 <= now - stamp <= ENERGY_DT_CAP_S:
             return None
-        watts = self._buh_meter_w_from_state(state)
+        watts = self._buh_meter_w_from_state(state, off=getattr(self, "_backup_off", False) is True)
         return (watts, stamp) if watts is not None else None
 
     @staticmethod
-    def _buh_meter_w_from_state(st: Any) -> float | None:
+    def _buh_meter_w_from_state(st: Any, *, off: bool = False) -> float | None:
+        """Watts; ``off``: the heat pump reports the heater off this tick (#1570)."""
         if st is None:
             return None
         # A legacy template can omit class/units (watts). An explicit energy
@@ -2555,10 +2593,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw = float(st.state)
         except (TypeError, ValueError, OverflowError):
             return None
-        if not math.isfinite(raw) or raw < 0:
-            return None
-        watts = PowerConverter.convert(raw, unit, UnitOfPower.WATT)
-        return watts if math.isfinite(watts) else None
+        watts = _split_power.backup_zero(PowerConverter.convert(raw, unit, UnitOfPower.WATT), off=off)
+        return watts if math.isfinite(watts) and watts >= 0 else None
 
     def _buh_power_w(self, attrs: Mapping[str, Any] | None) -> float | None:
         """#605: the backup heater's power now: its own meter when one is
@@ -3167,6 +3203,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         backup = getattr(self, "buh_power_sensor", None)
         if not isinstance(backup, str) or not backup:
             return
+        if buh_report := DaikinCycleMLCoordinator._fresh_buh_meter_report(self, snap.last_sample_ts):
+            snap.display_buh_meter_w = buh_report[0]       # with this tick's heater state (#1570)
         primary = getattr(self, "power_sensor", None)
         cop_entity = getattr(self, "cop_sensor_entity", None)
         states = self.hass.states
@@ -3177,7 +3215,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             external=states.get(cop_entity) if cop_entity and snap.cop_source == "cop_sensor" else None,
             external_report=snap.cop_sensor_report_ts, cop=snap.cop, cop_source=snap.cop_source,
             computed_watts=snap.electrical_power_w, computed_source=snap.electrical_power_source,
-            source_report=snap.last_success_ts, same_tick=same_tick,
+            source_report=snap.last_success_ts, same_tick=same_tick, backup_off=getattr(self, "_backup_off", False) is True,
         )
 
     def _display_during_hold(self, snap: DataSnapshot, composite: _AutoSourceChoice | None) -> None:
@@ -3213,7 +3251,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         room = getattr(self, "indoor_temp_entity", None)
         sensor = read_configured_temperature_c(self.hass, room) if recent(room) else None
         indoor, _ = _pick_room(self.options.get(CONF_ROOM_SOURCE) or "auto", sensor,
-                               _safe_float_opt(frame.get(ATTR_INDOOR_AMBIENT_R1T)))
+                               _safe_float_opt(frame.get(ATTR_INDOOR_AMBIENT_R1T)), bool(room))
         outside = self.options.get(CONF_OUTDOOR_SENSOR)
         outdoor = self._building_outdoor(frame) if recent(outside) else _safe_float_opt(frame.get(ATTR_OUTDOOR_AIR_R1T))
         if indoor is not None and not math.isfinite(indoor):
@@ -3244,10 +3282,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # Installation type is known even before telemetry arrives.
             is_hybrid=self._is_hybrid_install(),
         )
+        if self._fresh_buh_meter_report(now) is None:
+            self._buh_meter_report_prev = None
+        # #1570: the heater state of the last tick proves nothing about this one
+        self._backup_off = False
         if buh_report := self._fresh_buh_meter_report(now):
             snap.display_buh_meter_w = buh_report[0]
-        else:
-            self._buh_meter_report_prev = None
         self.store.daily_reset_if_needed(now)
         # v1.6.0-C6a: persist OLD-day accumulators BEFORE reset
         _day_now = self._report_day(now)
@@ -3727,6 +3767,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         except Exception:
             _LOGGER.exception("daily_summary recent refresh failed")
             return
+        try:
+            await self.db.async_quality_now(rows, getattr(self, "options", None) or {})  # #1574
+        except (sqlite3.Error, RuntimeError):
+            _LOGGER.warning("day scores under the current rule unavailable", exc_info=True)
         events: dict[str, dict[str, Any]] = {}
         try:
             ev = await self.db.async_runtime_events_by_day(preserve_unknown_defrost=True)
@@ -4371,6 +4415,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if prefix is None and self.p1p2_map:
             # Infer only from this user's mapped entities, never other bridges.
             prefix = _p1p2.detect(mapping.values()).prefix
+        self._p1p2_field_prefix = prefix
         if not self._p1p2_fields_ts or now - self._p1p2_fields_ts >= P1P2_REDETECT_S:
             # the installer's field settings change rarely: read every 10 min
             self._p1p2_fields = _p1p2.field_settings(
@@ -4388,6 +4433,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "unmapped_required": list(res.unmapped),
             "missing_required": list(res.missing_required),
             "rejected": dict(res.rejected),
+            "no_tank": res.no_tank,
             "mapping": dict(mapping),
             # the bridge computes its own COP: shown next to heat / electrical
             "cop_bridge": own,
@@ -4740,6 +4786,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # follow (#596 PR 2): the comfort trim blueprint steps towards it
         return {**_lwt_trim.view(st), "enabled": True, "mode": mode, "shadow": mode != "follow"}
 
+    def _surely_no_tank(self) -> bool:
+        """#1513: set by the user or reported by the P1/P2 bridge. A tank that is
+        not readable now is not "no tank"."""
+        if (getattr(self, "options", None) or {}).get(CONF_DHW_PRESENT) == DHW_PRESENT_NEVER:
+            return True
+        return bool((getattr(self, "_source_resolution", None) or {}).get("no_tank"))
+
     def _tick_building(self, view: Mapping[str, Any], dt_s: float, *, forecast_now: float | None = None) -> None:
         """#495: room, signed space heat and sun for the building's day row,
         from what the integration already reads: the configured room sensor
@@ -4749,7 +4802,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # the unit's (or P1/P2 thermostat's) own room reading
         unit = _safe_float_opt(view.get(ATTR_INDOOR_AMBIENT_R1T))
         choice = (getattr(self, "options", None) or {}).get(CONF_ROOM_SOURCE) or "auto"
-        indoor, src = _pick_room(choice, sensor, unit)
+        indoor, src = _pick_room(choice, sensor, unit, bool(getattr(self, "indoor_temp_entity", None)))
         sun = hass.states.get("sun.sun") if hass is not None else None
         elev = (getattr(sun, "attributes", None) or {}).get("elevation")
         snap = getattr(self, "data", None)
@@ -4763,12 +4816,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         sample_ts = time.time() if forecast_now is None else forecast_now
         local_hour = datetime.datetime.fromtimestamp(sample_ts, self._report_zone()).hour
         _building_day.tick(acc, view, dt_s=dt_s, indoor=indoor, indoor_src=src,
-                           sun_elevation=elev, boiler=boiler, outdoor=outdoor,
+                           sun_elevation=elev, boiler=boiler,
+                           boiler_in_loop=getattr(snap, "is_hybrid", False) is True,
+                           no_tank=self._surely_no_tank(), outdoor=outdoor,
                            hour=local_hour)
         if forecast_now is not None:
             day = _forecast_day(hass, forecast_now)
             totals = self._forecast_acc(day)
             share = min(dt_s, forecast_now - day.today) / dt_s
+            if acc["indoor_s"] < before["indoor_s"]:
+                # #1566: the room sensor came back and the day's room started again
+                for key in ("indoor_sum", "indoor_s"):
+                    totals[key] = before[key] = 0.0
             for key in forecast_fields:
                 totals[key] += (acc[key] - before[key]) * share
         self._tick_battery(view, dt_s, indoor, outdoor)
@@ -4806,7 +4865,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._battery_view = _thermal_battery.view(st, heat_kw=heat, loss_kw=loss, running=running, cap=cap,
                                                    fit=fit, indoor=indoor, outdoor=outdoor,
                                                    house=getattr(self, "house_cooldown", None),
-                                                   heating_system=opts.get(CONF_HEATING_SYSTEM))
+                                                   heating_system=opts.get(CONF_HEATING_SYSTEM),
+                                                   tank=_building_day.to_tank(view))
 
     @property
     def thermal_battery(self) -> dict[str, Any] | None:
@@ -4833,10 +4893,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._building_acc = _building_day.restore(payload)  # #495
         self._battery_state = _thermal_battery.restore(payload.get("battery"))  # #495 PR 7
 
+    async def async_refresh_reports_today(self) -> None:
+        """#1557: the nightly build knows only the first hours of today. Build
+        again when somebody looks at the reports, at most every 15 minutes."""
+        if time.monotonic() - getattr(self, "_reports_built_at", -math.inf) >= REPORTS_TODAY_S:
+            await self.async_build_reports()
+
     async def async_build_reports(self, full: bool = False) -> dict[str, Any] | None:
         """#508: build the day / week / month / year / season reports. Never raises."""
         if self.db is None:
             return None
+        self._reports_built_at = time.monotonic()
         try:
             stats = await _report_builder.build_reports(
                 self.db,
@@ -5049,6 +5116,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if stats["repaired_days"]:
             _LOGGER.info("Historical midnight heat repair (#698): %s", stats)
 
+    async def _maybe_add_heat_gaps(self) -> None:
+        """#1566: where a defrost can be in the heat of days rebuilt earlier."""
+        if self.db is None:
+            return
+        try:
+            rebuilt = await self.db.async_get_model_state(BUILDING_REBUILD_MARKER)
+            if not isinstance(rebuilt, dict) or not rebuilt.get("completed"):
+                return  # the reconstruction notes the gaps itself
+            stats = await _building_history.add_heat_gaps(self.db._require(), _report_builder.REPORTS_STATE_KEY)
+        except Exception:
+            _LOGGER.exception("sample gaps of rebuilt days failed")
+            return
+        if stats["days"] or stats["unproven"]:
+            _LOGGER.info("Sample gaps of rebuilt days (#1566): %s", stats)
+
     async def _maybe_rebuild_building(self) -> bool:
         """#495 PR 2: room and signed space heat for days before the live
         accumulator, rebuilt once from cop_samples and cycle features."""
@@ -5123,6 +5205,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             raw_dt = now - last
             dt_s = max(0.0, min(raw_dt, ENERGY_DT_CAP_S))
             self._last_runtime_tick_ts = now
+            self._backup_off = _buh_known_off(attrs)
             # A fresh reading can update the live diagnostic immediately.
             # Only book energy if the previous observed meter report is
             # also still qualified: the first recovery cannot fill a gap.
@@ -6032,6 +6115,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             tz = _report_sources.report_zone(getattr(self, "hass", None))
             for day in _days_covered(open_cycle, now, tz):
                 await db.async_rollup_day(day, open_cycle=open_cycle)
+        except sqlite3.OperationalError as err:
+            # #1557: another save held the database. Try again next minute.
+            self._last_rollup_today_ts = now - 840.0
+            _LOGGER.warning("live daily rollup postponed: %s", err)
+            return
         except Exception:
             _LOGGER.exception("live daily rollup failed")
             return
@@ -6304,7 +6392,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ds, getattr(self, "_model_profile", None), model, getattr(self, "_rps_learned", None))
         zone = ha_timezone(getattr(self, "hass", None))
         # Learned days are Home Assistant days, not the host clock's.
-        res = {**_hmax_learning.learn_hmax(rows, top, localtime=lambda ts: datetime.datetime.fromtimestamp(ts, zone).timetuple()),
+        share = _hmax_learning.NEAR_TOP if source == _model_profile.SRC_LEARNED else _hmax_learning.FULL_SPEED
+        res = {**_hmax_learning.learn_hmax(rows, top, share=share, localtime=lambda ts: datetime.datetime.fromtimestamp(ts, zone).timetuple()),
                "rps_max_source": source}
         setter = getattr(db, "async_set_model_state", None)
         if setter is not None:
@@ -7889,8 +7978,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # #467: compressor speed range of this installation
             _rps_since = getattr(_db, "async_rps_since", None)
             if _rps_since is not None:
-                self._rps_learned = _model_profile.learn_rps(await _rps_since(
-                    time.time() - _model_profile.LEARN_DAYS * 86400.0))
+                _now = time.time()
+                self._rps_learned = _model_profile.learn_rps(
+                    await _rps_since(_now - _model_profile.LEARN_DAYS * 86400.0),
+                    await _rps_since(_now - _model_profile.PEAK_DAYS * 86400.0))
             await self._refresh_hmax_learned(_db)
         except Exception:
             _LOGGER.exception("7d rollup refresh failed")
@@ -9432,7 +9523,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             try:
                 await db.async_insert_alert(
                     alert_type=alert.alert_type, severity=alert.severity,
-                    message=alert.message, ts=now,
+                    message=alert.message, ts=now, texts=alert.texts,
                 )
             except Exception:
                 _LOGGER.debug("alert DB persist failed: %s", alert.alert_type, exc_info=True)

@@ -14,10 +14,10 @@ import json
 import re
 import shutil
 import subprocess
-import unicodedata
 from pathlib import Path
 
 import pytest
+from homeassistant.util import slugify
 
 from tests.test_427_cards_live_states import FIXTURE, HISTORY_FIXTURE, _localized
 
@@ -28,7 +28,7 @@ PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-live-window.js", "dcm-efficie
          "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
          "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js",
          "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js", "dcm-efficiency-dyntext.js",
-         "dcm-efficiency-bpsync.js", "dcm-efficiency-safety.js"]
+         "dcm-efficiency-bpsync.js", "dcm-efficiency-safety.js", "dcm-efficiency-recovery.js", "dcm-efficiency-curve.js"]
 MAIN = "daikin-efficiency-card.js"
 # main file first, parts in reverse: the element waits for every part
 ORDER = [MAIN] + PARTS[::-1]
@@ -181,7 +181,7 @@ def _settled(case: dict, minutes: int = 60, run_h: float = 2.0, **live) -> dict:
 
 
 def _scenarios() -> dict:
-    c = {lang: _case(lang) for lang in ("en", "nl", "fr", "it", "de")}
+    c = {lang: _case(lang) for lang in ("en", "nl", "fr", "it", "de", "pl")}
     c["no_registry"] = {**_case("nl"), "entities": {}}
     c["de_no_registry"] = {**_case("de"), "entities": {}}
     c["it_no_registry"] = {**_case("it"), "entities": {}}
@@ -257,16 +257,13 @@ def test_card_files_stay_small():
 
 
 def test_suffix_table_matches_translations(out):
-    def slug(s: str) -> str:
-        s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
-        return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
     tr = {lang: json.loads((COMP / f"translations/{lang}.json").read_text(encoding="utf-8"))["entity"]
-          for lang in ("en", "nl", "fr", "it", "de")}
+          for lang in ("en", "nl", "fr", "it", "de", "pl")}
     for role, names in out["suffix"].items():
         plat = "binary_sensor" if role in out["binary"] else "sensor"
         expected = []
-        for lang in ("en", "nl", "fr", "it", "de"):
-            s = slug(tr[lang][plat][role]["name"])
+        for lang in ("en", "nl", "fr", "it", "de", "pl"):
+            s = slugify(tr[lang][plat][role]["name"])
             if s not in expected:
                 expected.append(s)
         assert names == expected, role
@@ -275,7 +272,7 @@ def test_suffix_table_matches_translations(out):
 def test_texts_complete_in_every_language(out):
     for table in ("i18n", "verdicts"):
         en = out[table]["en"]
-        for lang in ("nl", "fr", "it", "de"):
+        for lang in ("nl", "fr", "it", "de", "pl"):
             assert set(out[table][lang]) == set(en), (table, lang)
             for k, v in en.items():
                 ph = lambda s: sorted(re.findall(r"\{(\w+)\}", json.dumps(s)))  # noqa: E731
@@ -290,19 +287,19 @@ def test_every_verdict_of_the_assessment_has_a_text(out):
     assert keys <= set(out["verdicts"]["en"])
 
 
-@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "de", "no_registry", "it_no_registry", "de_no_registry"])
+@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "de", "pl", "no_registry", "it_no_registry", "de_no_registry"])
 def test_real_integration_renders_every_tab(out, lang):
     r = out["cases"][lang]
     # the fixture predates the savings sensor (#639); test_639_gain_card renders it from the prod-1 replay
-    # #641 PR5: the solar sensor is optional too (no PV in this fixture), like savings
-    assert r["ok"] is True and all(v for k, v in r["ids"].items() if k not in ("savings", "solar")), r["ids"]
+    # #641 PR5: the solar sensor is optional too (no PV in this fixture), like savings; #1570: the tank sensor came later (test_1570_room_recovery)
+    assert r["ok"] is True and all(v for k, v in r["ids"].items() if k not in ("savings", "solar", "dhw_usage")), r["ids"]
     assert r["samples"] > 100
     assert r["live"]["lwt"] == 33.0 and r["live"]["out"] == 5.2 and r["live"]["room"] == 20.4
     for tab, html in r["html"].items():
         text = _text(html)
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", text), (lang, tab, text)
         assert html.count('class="vd ') >= {"advice": 1, "control": 0}.get(tab, 2), tab
-    assert r["html"]["live"].count("<polyline") >= 6
+    assert r["html"]["live"].count('class="ln"') >= 6
 
 
 def test_italian_verdicts_and_advice_are_written_out(out):
@@ -478,15 +475,17 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     const R = () => el.shadowRoot, q = (s) => R().querySelector(s);
     const tab = () => q('.tab.on').dataset.tab;
     out.first = tab(); out.range = q('.win.on').dataset.range;
-    out.lines = R().querySelectorAll('polyline').length;
+    out.lines = R().querySelectorAll('path.ln').length;
     q('[data-range="30m"]').click(); out.range2 = q('.win.on').dataset.range;
     q('[data-act="adv"]')?.click(); out.adv = R().querySelectorAll('.vd[data-vd="liquid"]').length;
     out.helpStartsClosed = !q('.hb');                                     // #617: Help starts closed
     q('[data-act="help"]').click(); out.helpOpen = !!q('.hb');
     q('[data-act="help"]').click(); out.helpClosed = !q('.hb');
     q('[data-tab="curve"]').click(); out.curve = tab();
-    /* #491: the live dot's pop-up is open; tapping another dot opens its own */
-    const livePop = !!q('.pop[data-key="now"]');
+    /* #491, #1572: no pop-up until a dot is tapped; tapping another dot opens its own */
+    const tap = (n) => n.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    const shut = !q('.pop'); tap(q('.pt[data-key="now"]'));
+    const livePop = shut && !!q('.pop[data-key="now"]');
     q('.pt').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     out.detail = livePop && !!q('.pop') && !q('.pop[data-key="now"]');
     for (const t of ['today', 'eff', 'advice']) { q(`[data-tab="${t}"]`).click(); out[t] = R().querySelectorAll('.vd').length; }
@@ -587,7 +586,7 @@ def test_recorded_live_average_requires_a_positive_observed_interval() -> None:
     )
     measurements = {
         "singleton": [(-600, 450)],
-        "long_gap": [(-1200, 0), (-500, 800)],
+        "long_gap": [(-2400, 0), (-500, 800)],
         "zero_average": [(-600, 0), (-540, 800)],
         "weighted": [(-600, 0), (-540, 800), (-360, 2000)],
     }
@@ -623,6 +622,6 @@ def test_recorded_live_average_requires_a_positive_observed_interval() -> None:
         )
         if name in {"singleton", "long_gap"}:
             assert plot.count('<circle ') == len(measurements[name]), name
-            assert "<polyline " not in plot, name
+            assert 'class="ln"' not in plot, name
         else:
-            assert plot.count("<polyline ") == 1, name
+            assert plot.count('class="ln"') == 1, name

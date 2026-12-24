@@ -264,6 +264,13 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                     "cop": round(cop, 2), "ramp_min": ramp,
                     "base_load": base, "forecast_kwh": round(sum(pv.values()), 2) if pv else None,
                     "forecast_hours": len(pv), "day_hours": len(day_h)})
+        if not fractional:
+            # #1581: tonight already shows the best hour for tomorrow's hot water
+            ahead = {h: forecast[h] for h in dp.day_hours(day + dt.timedelta(days=1), tz) if h in forecast}
+            house = {h: sp.base_at(base, *key_of(h)) for h in ahead}
+            out["tomorrow"] = [{"ts": h, "pv": round(v, 3), "base": round(b, 3)}
+                               for h, v in sp.corrected(ahead, state, slot_of)[0].items()
+                               if (b := house[h]) is not None]
     coordinator.solar_plan = out
     return out
 

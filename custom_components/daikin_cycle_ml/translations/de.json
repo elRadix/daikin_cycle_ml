@@ -22,13 +22,16 @@
     "route_budget": "Prüfe Schreibbudget und Reserve für die Rückkehr.",
     "route_mismatch": "Einstellung und Messung weichen ab. Prüfe das Gerät vor Ort.",
     "route_unsupported": "Funktion nicht unterstützt. Wähle eine andere.",
+    "route_weather": "Die Wärmepumpe bestimmt die Speichertemperatur selbst nach der Außentemperatur und ignoriert einen festen Wert. Nutze den Warmwasser-Boost.",
     "route_unverified": "Verbindung ungeprüft. Prüfe Adapter und Gerät.",
     "route_review": "Bereit zum Verbinden. Startet keine Steuerung.",
     "route_changed": "Verbindung geändert. Prüfe sie erneut.",
     "route_waiting": "Warte auf geprüfte Messungen.",
     "route_bridge": "Messalter {age} s · Budgetalter {budget} s · Grenze {limit} s. {status} Prüfe das unabhängige Gateway separat.",
-    "route_onecta_heating_offset": "Onecta · Witterungsgeführte Hauptzone. DCM braucht eine separate Rückmeldung der Verschiebung in K von diesem Gerät. ESPAltherma-Schätzungen und Kopien zählen nicht. Ohne geprüfte Verbindung starten die 14 Tage nicht. Beratung bleibt verfügbar.",
+    "route_onecta_heating_offset": "Onecta · Witterungsgeführte Hauptzone. DCM braucht eine separate Rückmeldung der Verschiebung in K von diesem Gerät oder eine P1/P2-Brücke an derselben Wärmepumpe. ESPAltherma-Schätzungen und Kopien zählen nicht. Ohne geprüfte Verbindung starten die 14 Tage nicht. Beratung bleibt verfügbar.",
     "route_p1p2_heating_offset": "P1/P2 · Prüfe Heizversatz der Hauptzone und Brückenbudget. Kopplung auch vor neuen Messwerten möglich.",
+    "route_onecta_space_heating": "Onecta · Stoppt und startet die Heizung mit dem Thermostat der Hauptzone. Die Wärmepumpe muss dies über ESPAltherma oder P1/P2 bestätigen. Warmwasser läuft weiter.",
+    "route_p1p2_space_heating": "P1/P2 · Stoppt und startet die Heizung mit dem Brückenschalter Altherma_On. Prüfe am Gerät, dass Warmwasser weiterläuft, wenn er aus ist. Die Wärmepumpe bestätigt die Änderung über ESPAltherma oder dieselbe Brücke.",
     "route_p1p2_hot_water_target": "P1/P2 · Prüfe den Warmwassersollwert, die unabhängige Rückmeldung und das Schreibbudget der Brücke.",
     "route_p1p2_hot_water_boost": "P1/P2 · Prüfe den Speicher, die unabhängige Boost-Anzeige und das Schreibbudget der Brücke.",
     "route_onecta_hot_water_schedule": "Onecta · Prüfe den Speicher und die unabhängige Rückmeldung zum Zeitplan. Eine Boost-Anzeige bestätigt den Zeitplan nicht.",
@@ -653,7 +656,7 @@
           "native_notify_telegram_event": "Wähle das Update-Ereignis deines Telegram-Bots.",
           "native_notify_telegram_chat": "Gib die positive ID deines privaten Chats mit dem Bot ein, nicht die einer Gruppe.",
           "native_notify_target": "Optionales Informationsziel wie notify.mobile_app_phone ohne Freigabeschaltflächen.",
-          "native_notify_path": "Gib den lokalen Dashboard-Pfad mit der Planner-Karte ein, z. B. /lovelace/0."
+          "native_notify_path": "Lass /lovelace/0 stehen, dann öffnet DCM selbst die Ansicht mit deiner Planner-Karte. Oder gib einen lokalen Pfad ein, z. B. /home/heizung."
         }
       },
       "notifications_delivery": {
@@ -1079,15 +1082,17 @@
       },
       "controllers": {
         "title": "Haupt- und Ersatzregler",
-        "description": "**Heizung**\n{heating}\n\n**Warmwasser**\n{water}\n\nDCM nutzt den ersten Regler, der verbunden ist und einen guten Messwert liefert. Deine Auswahl hier startet keine Steuerung. {note}",
+        "description": "**Heizung**\n{heating}\n\n**Heizung ein/aus**\n{room}\n\n**Warmwasser**\n{water}\n\nDCM verbindet Regler selbst, wenn es nur eine Möglichkeit gibt, und nutzt den ersten, der verbunden ist und einen guten Messwert liefert. Deine Auswahl hier startet keine Steuerung. {note}",
         "menu_options": {
           "controllers_heating": "Heizung: Haupt- und Ersatzregler wählen",
+          "controllers_room": "Heizung ein/aus: Haupt- und Ersatzregler wählen",
           "controllers_water": "Warmwasser: Haupt- und Ersatzregler wählen",
           "native_pairing": "Regler verbinden",
           "controllers_remove": "Regler trennen"
         },
         "menu_option_descriptions": {
           "controllers_heating": "P1/P2, Onecta oder ESPAltherma v2 für die Wassertemperatur",
+          "controllers_room": "Onecta oder P1/P2, für die Raumregelung",
           "controllers_water": "P1/P2, Onecta oder ESPAltherma v2 für den Speicher",
           "native_pairing": "Eine P1/P2-, Onecta- oder ESPAltherma-v2-Steuerung mit dieser Wärmepumpe verbinden",
           "controllers_remove": "Eine gespeicherte Verbindung entfernen"
@@ -1096,6 +1101,18 @@
       "controllers_heating": {
         "title": "Haupt- und Ersatzregler für die Heizung",
         "description": "{now}\n\nDCM versucht zuerst den Hauptregler, dann den Ersatz. Der übrige kommt zuletzt. Das gilt für alle nativen Funktionen für Heizung. {note}",
+        "data": {
+          "main": "Hauptregler",
+          "backup": "Ersatzregler"
+        },
+        "data_description": {
+          "main": "Wird zuerst genutzt, wenn er verbunden ist und einen guten Messwert liefert.",
+          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Eine laufende Änderung endet immer auf dem Regler, der sie begonnen hat."
+        }
+      },
+      "controllers_room": {
+        "title": "Haupt- und Ersatzregler für Heizung ein/aus",
+        "description": "{now}\n\nDCM versucht zuerst den Hauptregler, dann den Ersatz. Der übrige kommt zuletzt. Das gilt für die Raumregelung. {note}",
         "data": {
           "main": "Hauptregler",
           "backup": "Ersatzregler"
@@ -1759,6 +1776,36 @@
         }
       }
     },
+    "set_unit_curve": {
+      "name": "Heizkurve des Geräts eintragen",
+      "description": "Trage die Heizkurve ein, die dein Bediengerät zeigt, für die Empfehlung und die Effizienz-Karte. Für Anlagen ohne P1/P2-Bridge; eine aus dem Gerät gelesene Kurve hat immer Vorrang. An die Wärmepumpe wird nichts geschrieben.",
+      "fields": {
+        "entry_id": {
+          "name": "Konfigurationseintrag",
+          "description": "ID des Konfigurationseintrags (optional bei nur einem Daikin-Cycle-ML-Eintrag)."
+        },
+        "low_ambient_c": {
+          "name": "Kalter Punkt: außen",
+          "description": "Außentemperatur des kalten Punkts ([1-00])."
+        },
+        "low_lwt_c": {
+          "name": "Kalter Punkt: Wasser",
+          "description": "Wassertemperatur am kalten Punkt ([1-02])."
+        },
+        "high_ambient_c": {
+          "name": "Milder Punkt: außen",
+          "description": "Außentemperatur des milden Punkts ([1-01])."
+        },
+        "high_lwt_c": {
+          "name": "Milder Punkt: Wasser",
+          "description": "Wassertemperatur am milden Punkt ([1-03])."
+        },
+        "remove": {
+          "name": "Entfernen",
+          "description": "Die eingetragene Kurve entfernen."
+        }
+      }
+    },
     "set_model_profile": {
       "name": "Modellprofil festlegen",
       "description": "Werte für das bei der Einrichtung gewählte Wärmepumpenmodell ergänzen oder ändern. Deine Werte haben in der gesamten Integration Vorrang vor dem Datenblatt. Ein leerer Wert (null) stellt den Datenblattwert wieder her.",
@@ -1989,7 +2036,7 @@
         },
         "language": {
           "name": "Sprache",
-          "description": "Sprache der Bezeichnungen (en, nl, fr, it, de)."
+          "description": "Sprache der Bezeichnungen (en, nl, fr, it, de, pl)."
         },
         "rescan": {
           "name": "Energie-Eingaben erneut suchen",
@@ -2233,6 +2280,8 @@
       "options": {
         "p1p2-heating_offset": "P1/P2 · Heizkurvenverschiebung",
         "onecta-heating_offset": "Onecta · Verschiebung der Heizkurve",
+        "onecta-space_heating": "Onecta · Heizung ein/aus",
+        "p1p2-space_heating": "P1/P2 · Heizung ein/aus",
         "p1p2-hot_water_boost": "P1/P2 · Warmwasser-Boost",
         "onecta-hot_water_schedule": "Onecta · Warmwasserzeitplan",
         "onecta-hot_water_boost": "Onecta · Warmwasser-Boost",
@@ -2377,6 +2426,9 @@
     },
     "database_unavailable": {
       "message": "Die Datenbank von Daikin Cycle ML ist nicht verfügbar. Prüfe die Reparaturliste und das Protokoll."
+    },
+    "unit_curve_invalid": {
+      "message": "Heizkurve nicht gespeichert. Trage alle vier Werte ein. Der kalte Punkt hat die niedrigere Außentemperatur (-40 bis 35 °C) und das wärmere Wasser (15 bis 80 °C)."
     },
     "profile_not_saved": {
       "message": "Modellprofil nicht gespeichert: {errors}"

@@ -16,20 +16,21 @@
 
   const P = (window.DaikinPerformanceCardParts = window.DaikinPerformanceCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr", "it", "de"];
+  const LANGS = ["en", "nl", "fr", "it", "de", "pl"];
   const SUFFIX = {
-    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea", "aktuelle_warmeleistung"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
-    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo", "verdichter_lauft"],
-    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo", "abtauung_aktiv"],
-    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo", "warmwasserbereitung_aktiv"],
-    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo", "heizstab_aktiv"],
-    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute"],
+    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea", "aktuelle_warmeleistung", "biezaca_moc_cieplna"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe", "dane_techniczne_pompy_ciepla"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus", "stan_cyklu"],
+    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo", "verdichter_lauft", "sprezarka_pracuje"],
+    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo", "abtauung_aktiv", "trwa_odszranianie"],
+    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo", "warmwasserbereitung_aktiv", "podgrzewanie_cwu"],
+    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo", "heizstab_aktiv", "grzalka_pracuje"],
+    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute", "dzisiejsza_liczba_odszranian"],
     /* #623: the run's start (warm-up is no limit) */
-    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt"],
+    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt", "biezacy_cykl"],
     /* #495: the house line (optional) */
-    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio", "warmeverlust_des_gebaudes"],
+    building_peak_load: ["building_peak_load", "piekvermogen_woning", "puissance_de_pointe_du_logement", "carico_di_picco_edificio", "spitzenlast_des_gebaudes", "szczytowe_obciazenie_cieplne_budynku"],
+    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio", "warmeverlust_des_gebaudes", "straty_ciepla_budynku"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
@@ -121,12 +122,12 @@
   function atCondition(points, key, outdoor, lwt) {
     if (!Array.isArray(points) || outdoor === null || lwt === null) return null;
     const byW = {}, used = new Set();
-    let manual = false;
+    let manual = false, ref = null;   /* ref: the learned point an estimate was raised from (#1568) */
     const srcs = new Set();   /* sources of the points used: datasheet / learned / manual */
     for (const p of points) {
       const w = num(p.t_lwc), a = num(p.t_out), v = num(p[key]);
       if (w === null || a === null || v === null) continue;
-      (byW[w] = byW[w] || []).push({ a, v, label: p.label || `A${a}/W${w}`, m: !!(p.src && p.src[key] === "manual"), s: (p.src && p.src[key]) || "datasheet" });
+      (byW[w] = byW[w] || []).push({ a, v, label: p.label || `A${a}/W${w}`, m: !!(p.src && p.src[key] === "manual"), s: (p.src && p.src[key]) || "datasheet", r: (key === "hmax" && p.hmax_ref) || null });
     }
     const ws = Object.keys(byW).map(Number).sort((x, y) => x - y);
     if (!ws.length) return null;
@@ -138,11 +139,11 @@
         let i = 0;
         while (i < list.length - 2 && outdoor > list[i + 1].a) i++;
         const p0 = list[i], p1 = list[i + 1];
-        [p0, p1].forEach((p) => { used.add(p.label); manual = manual || p.m; srcs.add(p.s); });
+        [p0, p1].forEach((p) => { used.add(p.label); ref = ref || p.r; manual = manual || p.m; srcs.add(p.s); });
         return p0.v + (p1.v - p0.v) * (outdoor - p0.a) / (p1.a - p0.a);
       }
       const near = outdoor < lo.a ? lo : hi;
-      used.add(near.label); manual = manual || near.m; srcs.add(near.s);
+      used.add(near.label); ref = ref || near.r; manual = manual || near.m; srcs.add(near.s);
       if (Math.abs(near.a - outdoor) > NEAR_K) exact = false;
       if (key !== "cop") return near.v;
       const c0 = carnot(w, near.a), c1 = carnot(w, outdoor);
@@ -163,7 +164,7 @@
       const v0 = along(ws[i]), v1 = along(ws[i + 1]);
       value = v0 + (v1 - v0) * (lwt - ws[i]) / (ws[i + 1] - ws[i]);
     }
-    return { value, exact, from: [...used], manual, srcs: [...srcs] };
+    return { value, exact, from: [...used], manual, srcs: [...srcs], ref };
   }
 
   function limits(specs, outdoor, lwt) {
@@ -173,13 +174,15 @@
     const cop = atCondition(pts, "cop", outdoor, lwt);
     const thMax = hc ? hc.value : null, copSpec = cop ? cop.value : null;
     const fmin = num(specs.rps_min), fmax = num(specs.rps_max);
-    const maxIn = num(specs.max_input_kw);
+    /* #1568: Daikin's maximum input belongs to A7/W35. Frost and warm water
+       need more (its own sheet: 9.02 kW at COP 2.11 = 4.3 kW at A-7/W55). */
+    const maxIn = num(specs.max_input_kw), need = thMax && copSpec ? thMax / copSpec : null;
     const fSeen = vs.rps_max === "learned";
     return {
       thMax, thExact: hc ? hc.exact : false, thFrom: hc ? hc.from : [], thManual: hc ? hc.manual : false,
       copSpec,
       /* #478: Daikin's maximum power input; else an estimate */
-      elMax: maxIn !== null ? maxIn : thMax && copSpec ? thMax / copSpec : null, elEst: maxIn === null,
+      elMax: maxIn === null ? need : Math.max(maxIn, need || 0), elEst: need !== null && (maxIn === null || need > maxIn),
       fmin, fmax, fSrc: vs.rps_max || vs.rps_min || null,
       /* a learned maximum is only the highest speed seen so far */
       fSeen, fTop: fmax !== null && !fSeen ? fmax : null,
@@ -189,6 +192,7 @@
       thEstimate: !!hc && hc.srcs.includes("estimate") && !hc.manual,
       /* #473: a point learned from this installation's full-speed runs was used */
       thLearned: !!hc && hc.srcs.includes("learned") && !hc.manual,
+      thRef: hc && !hc.manual && hc.ref ? pts.find((p) => p.label === hc.ref) || null : null,
     };
   }
 
@@ -266,7 +270,6 @@
       compressor: live.rps !== null && L.fmax !== null && L.fmax > 0
         ? Math.max(0, (live.rps / L.fmax) * 100) : null,
     };
-    const staticLoad = pct(live.heat, L.kw);
     const copPct = live.cop !== null && L.copSpec ? (live.cop / L.copSpec) * 100 : null;
     const headroom = L.thMax !== null && live.heat !== null ? Math.max(0, L.thMax - live.heat) : null;
     /* #478 (Daikin engineer review): "at its limit" only when the water
@@ -301,6 +304,7 @@
     else if (tp?.attributes?.report_hold || live.running === null || live.heat === null) { lvl = "info"; key = "data_missing"; }
     else if (!live.running) { lvl = "info"; key = "idle"; }
     else if (live.buhDefrost) { lvl = "info"; key = "defrost"; }
+    else if (live.dhw || st("current_cycle")?.state === "dhw") { lvl = "info"; key = "dhw"; }
     else if (!heating) { lvl = "info"; key = "heating_only"; }
     else if (unconfirmedSpeed) { lvl = "info"; key = "speed_unconfirmed"; }
     else if (loads.thermal === null && loads.compressor === null) { lvl = "info"; key = "no_limits"; }
@@ -309,13 +313,13 @@
     else if ((loads.thermal !== null && loads.thermal >= WATCH) || nearSpeed) { lvl = "watch"; key = "near_limit"; }
     else { lvl = "good"; key = copPct !== null && copPct >= 100 ? "ok_efficient" : "ok"; }
     return {
-      ids, ok, lang, live, limits: L, loads, staticLoad, copPct, headroom, lvl, key, atLimit, entryId: entryOf(hass, ids.hp_specs),
+      ids, ok, lang, live, limits: L, loads, copPct, headroom, lvl, key, atLimit, entryId: entryOf(hass, ids.hp_specs),
       model: specs.model ? String(specs.model).toUpperCase() : "",
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant].filter((x) => x && String(x) !== "None").join(" · "),
       points: (Array.isArray(specs.points) ? specs.points : []).filter((p) => num(p.t_out) !== null && num(p.t_lwc) !== null),
       sources: specs.value_sources || {}, learned: specs.rps_learned || {},
       primary: LOADS.includes(config && config.primary_load) ? config.primary_load : "compressor",
-      house: house(st("building_heat_loss"), live),
+      house: house(st("building_heat_loss"), live), cold: cold(st("building_peak_load"), specs),
     };
   }
 
@@ -327,6 +331,14 @@
     if (ua === null || !a.published || live.outdoor === null) return null;
     const tIn = num(a.t_in_mean) !== null ? num(a.t_in_mean) : 20, gains = num(a.gains_w) || 0;
     return { ua, needKw: Math.max(0, (ua * (tIn - live.outdoor) - gains) / 1000), tIn };
+  }
+
+  /* #1568: the house's peak load at the design temperature against what the
+     unit can give there with water of 35 °C */
+  function cold(s, specs) {
+    const need = num(s && s.state), out = num(s && s.attributes && s.attributes.design_temp_c);
+    const can = need === null || out === null ? null : atCondition(specs.points, "hmax", out, 35);
+    return can ? { need, out, can: can.value } : null;
   }
 
   Object.assign(P, { model: { DOMAIN, SUFFIX, LOADS, WATCH, BAD, TOP, LAG_K, esc, num, on, pickLang, resolveEntities, entryOf, carnot, atCondition, limits, zone, house, buildModel } });

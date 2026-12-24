@@ -61,7 +61,8 @@ def test_tick_and_day_fields():
     # #605: drift compares the day's best source with itself: the sensor's
     # 21.0 replaces the controller's first 20.0 and the later controller
     # 22.0 is not the last value (was 22.0 - 20.0 = 2.0 across sources)
-    assert f["indoor_mean"] == 21.0 and f["indoor_drift"] == 0.0 and f["indoor_s"] == 5400
+    # #1566: and the controller's 1800 + 1800 s are not in the sensor's mean
+    assert f["indoor_mean"] == 21.0 and f["indoor_drift"] == 0.0 and f["indoor_s"] == 1800
     assert f["indoor_source"] == "sensor"              # a sensor seen once wins
     p = 18.0 * 4.186 * 4.0 / 60.0
     assert f["heat_sh_signed_kwh"] == pytest.approx(p * (3600 + 60) / 3600, abs=0.01)   # boiler tick left out
@@ -93,7 +94,7 @@ def _hass(states):
 
 @pytest.mark.parametrize(("entity", "states", "src", "mean"), [
     ("sensor.room", {"sensor.room": ("21.3", {})}, "sensor", 21.3),
-    ("sensor.room", {"sensor.room": ("unavailable", {})}, "controller", 20.0),   # falls back
+    ("sensor.room", {"sensor.room": ("unavailable", {})}, None, None),   # #1566: another place
     (None, {}, "controller", 20.0),
 ])
 def test_coordinator_reads_existing_room_and_sun(entity, states, src, mean):
@@ -139,6 +140,7 @@ async def test_diagnostics_last7(tmp_path):
         out = await _building_last7(db._require(), zone)
         assert out == [{"day": today, "outdoor_mean": 3.3, "indoor_mean": 21.2, "indoor_source": None,
                         "indoor_drift": None, "heat_sh_signed_kwh": 80.5, "heat_sh_s": None,
+                        "heat_off_s": None, "heat_lost_s": None,
                         "sun_h": None, "coverage": None, "degree_days": None}]
     finally:
         await db.async_close()

@@ -62,6 +62,8 @@
    * app names a blob: download after its random id, so there the file goes
    * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
+    pl: { label: "Dane diagnostyczne do zgłoszenia błędu", save: "Pobierz", copy: "Kopiuj", busy: "Zbieranie danych…", saved: "Zapisano: {name}", copied: "Skopiowano: wklej dane do zgłoszenia",
+      no_entry: "Nie znaleziono pasującego wpisu integracji Daikin Cycle ML.", failed: "Niedostępne: {msg}" },
     de: { label: "Diagnosedaten für einen Fehlerbericht", save: "Herunterladen", copy: "Kopieren", busy: "Daten werden gesammelt…", saved: "Gespeichert: {name}", copied: "Kopiert – füge die Daten in deinen Fehlerbericht ein",
       no_entry: "Kein passender Eintrag für Daikin Cycle ML gefunden.", failed: "Nicht verfügbar: {msg}" },
     en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
@@ -154,34 +156,35 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.8.1";
+  const CARD_VERSION = "1.9.3";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
   const TABS = ["today", "overview", "quality", "cycles", "duration", "events"];
   const WINDOWS = [7, 15, 30];
   const MODES = ["heating", "dhw", "cooling"];
-  const LANGS = ["en", "nl", "fr", "it", "de"];
+  const LANGS = ["en", "nl", "fr", "it", "de", "pl"];
   const HYBRID_PHASES = ["heat_pump_only_s", "combined_s", "boiler_only_s", "defrost_s", "unknown_s"];
 
   /* role -> object-id suffixes in en / nl / fr (fallback when the entity
      registry is not available). Generated from translations/*.json and
      checked by tests/test_daily_summary_native_card.py. */
   const SUFFIX = {
-    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours", "riepilogo_giornaliero_recente", "letzte_tageszusammenfassungen"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
-    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt"],
-    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle", "ultimo_ciclo", "letzter_takt"],
-    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour", "qualita_oggi", "taktqualitat_heute"],
-    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi", "takte_heute"],
-    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi", "verdichterstarts_heute"],
-    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi", "verdichterlaufzeit_heute"],
-    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi", "gesamt_cop_heute"],
-    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi", "warnungen_heute"],
-    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi", "heizstablaufzeit_heute"],
-    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute"],
-    savings: ["savings", "besparing", "economies", "risparmio", "einsparung"],
+    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours", "riepilogo_giornaliero_recente", "letzte_tageszusammenfassungen", "podsumowania_ostatnich_dni"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe", "dane_techniczne_pompy_ciepla"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus", "stan_cyklu"],
+    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale", "aktueller_takt", "biezacy_cykl"],
+    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle", "ultimo_ciclo", "letzter_takt", "ostatni_cykl"],
+    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour", "qualita_oggi", "taktqualitat_heute", "dzisiejsza_jakosc_cykli"],
+    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi", "takte_heute", "dzisiejsze_cykle"],
+    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi", "verdichterstarts_heute", "dzisiejsze_uruchomienia_sprezarki"],
+    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi", "verdichterlaufzeit_heute", "dzisiejszy_czas_pracy_sprezarki"],
+    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi", "gesamt_cop_heute", "laczny_cop_dzisiaj"],
+    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi", "warnungen_heute", "dzisiejsze_alerty"],
+    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi", "heizstablaufzeit_heute", "dzisiejszy_czas_pracy_grzalki"],
+    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi", "abtauvorgange_heute", "dzisiejsza_liczba_odszranian"],
+    savings: ["savings", "besparing", "economies", "risparmio", "einsparung", "oszczednosci"],
+    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare", "solar", "energia_sloneczna"],
   };
   const REQUIRED_ROLES = ["daily_summary_recent"];
 
@@ -195,6 +198,74 @@
   const ALERTS_SHOWN = 3;
 
   const I18N = {
+    pl: {
+      sessions: {
+        title: "Ostatnie okresy pracy hybrydowej dzisiaj",
+        elapsed: "Czas od rozpoczęcia",
+        active: "Ostatnia zaobserwowana aktywność",
+        empty: "Brak zarejestrowanych okresów pracy",
+        unconfirmed: "Dostępne odczyty nie potwierdzają ogrzewania. Pompa może nadal pracować, ponieważ niezmienione odczyty MQTT mogą nie otrzymać nowego znacznika czasu w Home Assistant.",
+        noPhases: "Brak danych o fazach pracy",
+        unknownStart: "Nie zaobserwowano początku", unknownEnd: "Nie zaobserwowano końca",
+        basis: "Paski pokazują czas całej sesji. Zmierzony czas pracy sprężarki jest podany osobno.",
+        bridge: "Fazy pracy kotła są ustalane na podstawie stanu kotła z mostka.",
+        proxy: "Do określenia faz pracy kotła użyto sygnału zapotrzebowania zamiast pomiaru pracy palnika.",
+      },
+      hybrid: {
+        title: "Dzisiejsza praca układu hybrydowego",
+        compressorTime: "Zmierzony czas pracy sprężarki",
+        compressorStarts: "Potwierdzone uruchomienia sprężarki",
+        episode: "Bieżący okres ogrzewania",
+        idle: "Brak zarejestrowanego bieżącego ogrzewania",
+        lastEpisode: "Ostatni zarejestrowany okres ogrzewania",
+        coverage: "Czas z ustaloną fazą pracy: {time}",
+        noCoverage: "Nie ustalono jeszcze czasu pracy poszczególnych faz",
+        minimum: "Czas pracy sprężarki to potwierdzone minimum. Pełny okres ogrzewania może być dłuższy.",
+        evidence: "Zliczane są tylko potwierdzone pomiary. Czas trwania faz może różnić się od czasu pracy sprężarki.",
+        phases: ["Tylko pompa ciepła", "Pompa ciepła + kocioł", "Tylko kocioł", "Odszranianie", "Nieznana faza lub luka w pomiarach"],
+      },
+      title: "Podsumowanie dnia", subtitle: "Cykle · czas trwania · jakość · zdarzenia",
+      tab_today: "Dzisiaj", tab_overview: "Przegląd", tab_quality: "Jakość",
+      tab_cycles: "Cykle", tab_duration: "Czas pracy", tab_events: "Zdarzenia",
+      days: "dni", d: "d", heating: "Ogrzewanie", dhw: "Ciepła woda", cooling: "Chłodzenie",
+      running: "W trakcie pracy", idle: "Sprężarka wyłączona", since: "od", run_for: "czas pracy:",
+      live_score: "Bieżąca ocena", cycles_today: "Dzisiejsze cykle", starts_today: "Starty dzisiaj",
+      runtime_today: "Czas pracy dzisiaj", cop_today: "COP dzisiaj", quality_today: "Dzisiejsza jakość cykli",
+      buh_today: "Grzałka", defrost_today: "Odszraniania",
+      alerts_today: "Dzisiejsze alerty", no_alerts: "Brak dzisiejszych alertów",
+      first_run: "Pierwszy cykl wciąż trwa. Ocena jakości i dane cyklu pojawią się po jego zakończeniu.",
+      alert_original: "Oryginalny tekst, wtedy nie zapisano go w Twoim języku.",
+      defrost_counts: "Źródło: {native} · zaobserwowane przez DCM: {computed}",
+      defrost_regressed: "Licznik dzisiaj się cofnął. Suma dzienna jest chwilowo nieznana.",
+      sv_line: "Wobec Twojego odniesienia: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % (o {k} kWh mniej)", sv_more: "{p} % (o {k} kWh więcej)", sv_month: "w tym miesiącu {p} %", sv_nodiff: "w tym miesiącu brak mierzalnej różnicy", sv_collect: "w tym miesiącu trwa zbieranie danych",
+      quality_now: "Starsze dni przeliczono według dzisiejszych zasad oceny, aby można było porównać wszystkie dni.",
+      carry_help: "Jasny kolor = praca trwa dalej: tego dnia pompa ciepła pracowała w cyklu, który zaczął się dzień wcześniej lub jeszcze się nie skończył. Przykład 1+2: 1 zakończony cykl rozpoczęty tego dnia i 2 trwające dalej. Taki cykl liczy się tylko raz, w dniu rozpoczęcia, po zakończeniu.",
+      avg_cycle: "Śr. cykl", longest_cycle: "Najdłuższy cykl", still: "Trwa nadal", whole: "Całe cykle rozpoczęte tego dnia",
+      cycle_help: "Każdy blok to jeden cykl z czasem pracy tego dnia; suma jest u góry. Cykl trwający przez północ jest widoczny w obu dniach: dotknij dnia rozpoczęcia, aby zobaczyć cały czas. Średni i najdłuższy cykl dotyczą całych cykli.",
+      carry: "Trwa dalej", started: "start", green: "Udział zielonej energii", green_of: "{g} z {h} kWh", starts_unit: "licznik pompy ciepła",
+      no_data: "Brak danych dziennych. Pierwsze wartości pojawią się po pełnej dobie.",
+      not_found: "Nie znaleziono encji Daikin Cycle ML. Sprawdź konfigurację integracji.",
+      quality_mixed: "Zmieniono zasady oceny. Wyniki obliczone według różnych zasad są wyświetlane osobno.",
+      quality: "Jakość", avg_quality: "Śr. jakość", cycles: "Cykle", runtime: "Czas pracy",
+      avg_run: "Średni czas odcinka pracy", longest: "Najdłuższy odcinek pracy", best_day: "Najlepszy dzień", worst_day: "Najgorszy dzień",
+      run_segment_help: "Cykl trwający przez północ ma osobny odcinek w każdej dobie. Liczby pokazują czas takich odcinków.",
+      mode_split: "Czas pracy według trybu", trends: "Trendy", per_day: "dziennie",
+      good_days: "Dni z wysoką oceną", mid_days: "Dni ze średnią oceną", low_days: "Dni z niską oceną",
+      total: "Razem", avg_day: "Śr. dziennie", max_day: "Maksymalnie w ciągu doby",
+      buh_min: "Grzałka wspomagająca (min)", defrost_events: "Zaobserwowane odszraniania", per_cycle: "na cykl",
+      quality_chart: "Dzienna jakość cykli", cycles_chart: "Cykle dziennie",
+      duration_chart: "Dzienny czas pracy", events_chart: "Zdarzenia na dobę",
+      good: "Wysoka ≥70", mid: "Średnia 40–70", low: "Niska <40", avg: "średnia",
+      tap_day: "Dotknij dnia, aby zobaczyć szczegóły", close: "Zamknij",
+      day_open: "z cyklami trwającymi dalej", carried: "kontynuacja cyklu z wcześniejszej doby",
+      h_quality: "Jakość to średnia ocen (0–100) cykli rozpoczętych danego dnia. Każdy cykl liczy się raz. Jeśli jedyna praca danego dnia to kontynuacja wcześniejszego cyklu, jego ocenę pokazuje osobny punkt poza średnią.",
+      h_cycles: "Cykl to jeden okres ciągłej pracy sprężarki. Częste krótkie cykle obniżają sprawność i przyspieszają zużycie.",
+      h_duration: "Dzienny czas pracy według trybu. Pracę obejmującą północ rozdzielono między obie doby.",
+      h_events: "Dzienny czas pracy grzałki i liczba odszraniań. Niższe wartości są korzystniejsze.",
+      h_today: "Dane za bieżący dzień. Liczniki zerują się o północy.",
+      sev_info: "info", sev_warning: "ostrzeżenie", sev_critical: "krytyczne",
+      ago: "temu", today: "dzisiaj", yesterday: "wczoraj", show_all: "Pokaż wszystkie", show_less: "Pokaż mniej",
+    },
     de: {
       sessions: {
         title: "Letzte Hybridläufe heute",
@@ -232,10 +303,16 @@
       defrost_counts: "Quelle: {native} · Von DCM erkannt: {computed}",
       defrost_regressed: "Der Zähler ist heute gesunken. Die Tageszahl bleibt vorerst unbekannt.",
       alerts_today: "Warnungen heute", no_alerts: "Heute keine Warnungen",
+      alert_original: "Ursprünglicher Text, damals nicht in deiner Sprache gespeichert.",
       first_run: "Der erste Takt läuft noch. Qualität und Taktwerte erscheinen nach seinem Ende.",
       sv_line: "Gegenüber deiner Referenz: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh weniger)", sv_more: "{p} % ({k} kWh mehr)", sv_month: "diesen Monat {p} %", sv_nodiff: "diesen Monat kein messbarer Unterschied", sv_collect: "diesen Monat noch in der Sammelphase",
       no_data: "Tageswerte erscheinen nach dem ersten vollständigen Tag.",
       not_found: "Keine Entitäten für Daikin Cycle ML gefunden. Ist die Integration eingerichtet?",
+      quality_now: "Ältere Tage sind auf die heutige Bewertungsregel umgerechnet, damit alle Tage vergleichbar sind.",
+      carry_help: "Hell = läuft weiter: An diesem Tag lief die Wärmepumpe in einem Takt, der am Vortag begann oder jetzt noch nicht fertig ist. Beispiel 1+2: 1 fertiger Takt, der an diesem Tag startete, 2 laufen weiter. Ein solcher Takt zählt nur einmal: am Starttag, sobald er fertig ist.",
+      avg_cycle: "Ø Takt", longest_cycle: "Längster Takt", still: "Läuft noch", whole: "Ganze Takte ab diesem Tag",
+      cycle_help: "Jeder Block ist ein Takt mit seiner Dauer an diesem Tag; oben steht die Summe. Ein Takt über Mitternacht steht an beiden Tagen: Tippe auf den Starttag für die ganze Dauer. Ø und längster Takt gelten für ganze Takte.",
+      carry: "Läuft weiter", started: "gestartet", green: "Solaranteil heute", green_of: "{g} von {h} kWh", starts_unit: "Zähler der Wärmepumpe",
       quality_mixed: "Die Bewertungsregeln haben sich geändert. Werte nach unterschiedlichen Regeln werden nicht verglichen.",
       quality: "Qualität", avg_quality: "Ø Qualität", cycles: "Takte", runtime: "Laufzeit",
       avg_run: "Ø Laufabschnitt", longest: "Längster Laufabschnitt", best_day: "Bester Tag", worst_day: "Schlechtester Tag",
@@ -248,7 +325,7 @@
       duration_chart: "Laufzeit pro Tag", events_chart: "Ereignisse pro Tag",
       good: "Gut ≥ 70", mid: "Mittel 40–70", low: "Niedrig < 40", avg: "Durchschnitt",
       tap_day: "Tippe für Details auf einen Tag", close: "Schließen",
-      day_open: "Einschließlich des laufenden Takts", carried: "Takt vom Vortag",
+      day_open: "einschließlich weiterlaufender Takte", carried: "Takt vom Vortag",
       h_quality: "Die Qualität ist die mittlere Bewertung aller an diesem Tag begonnenen Takte (0–100). Jeder Takt zählt einmal. Lief den ganzen Tag nur ein früher begonnener Takt, erscheint dessen Wert als offener Punkt außerhalb des Durchschnitts.",
       h_cycles: "Ein Takt ist ein ununterbrochener Verdichterlauf. Viele kurze Takte senken die Effizienz und erhöhen den Verschleiß.",
       h_duration: "Tägliche Laufzeit nach Betriebsart. Läufe über Mitternacht zählen anteilig an beiden Tagen.",
@@ -294,10 +371,16 @@
       defrost_counts: "Source: {native} · DCM observed: {computed}",
       defrost_regressed: "The counter went down today. The daily total is temporarily unknown.",
       alerts_today: "Today's alerts", no_alerts: "No alerts today",
+      alert_original: "Original text, not stored in your language at the time.",
       first_run: "The first cycle is still running. Quality and per-cycle numbers appear when it ends.",
       sv_line: "Against your baseline: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh less)", sv_more: "{p} % ({k} kWh more)", sv_month: "this month {p} %", sv_nodiff: "this month no measurable difference", sv_collect: "this month still collecting",
       no_data: "No daily data yet. Numbers appear after the first full day.",
       not_found: "Daikin Cycle ML entities not found. Is the integration set up?",
+      quality_now: "Older days are converted to today's scoring rule, so every day can be compared.",
+      carry_help: "Light = runs on: that day the heat pump ran in a cycle that began the day before, or that is not finished yet. Example 1+2: 1 finished cycle that started that day, 2 that run on. A cycle that runs on counts only once, on the day it started, when it is finished.",
+      avg_cycle: "Avg cycle", longest_cycle: "Longest cycle", still: "Still running", whole: "Whole cycles started this day",
+      cycle_help: "Each block is one run with its duration on that day; the total is on top. A run past midnight is on both days: tap the day it started for the whole duration. The average and longest cycle are for whole cycles.",
+      carry: "Runs on", started: "started", green: "Green share today", green_of: "{g} of {h} kWh", starts_unit: "heat pump's own counter",
       quality_mixed: "Scoring rules changed. Scores using different rules are not compared.",
       quality: "Quality", avg_quality: "Avg quality", cycles: "Cycles", runtime: "Runtime",
       avg_run: "Avg run segment", longest: "Longest run segment", best_day: "Best day", worst_day: "Worst day",
@@ -310,7 +393,7 @@
       duration_chart: "Runtime per day", events_chart: "Events per day",
       good: "Good ≥70", mid: "Mid 40–70", low: "Low <40", avg: "average",
       tap_day: "Tap a day for details", close: "Close",
-      day_open: "includes the run still going", carried: "run from an earlier day",
+      day_open: "includes runs that carry on", carried: "run from an earlier day",
       h_quality: "Quality = average score of the cycles that started that day (0–100). The average counts every cycle once. A day covered only by a run that started earlier shows that run's score as an open point, outside the average.",
       h_cycles: "A cycle is one continuous compressor run. Many short cycles cost efficiency and wear.",
       h_duration: "Runtime per day split per mode. Runs crossing midnight count on both days.",
@@ -356,10 +439,16 @@
       defrost_counts: "Bron: {native} · DCM telde: {computed}",
       defrost_regressed: "De teller is vandaag gedaald. Het dagtotaal is voorlopig onbekend.",
       alerts_today: "Meldingen vandaag", no_alerts: "Geen meldingen vandaag",
+      alert_original: "Oorspronkelijke tekst, destijds niet in jouw taal bewaard.",
       first_run: "De eerste cyclus loopt nog. Kwaliteit en cijfers per cyclus verschijnen zodra hij stopt.",
       sv_line: "Tegen je basislijn: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh minder)", sv_more: "{p} % ({k} kWh meer)", sv_month: "deze maand {p} %", sv_nodiff: "deze maand geen meetbaar verschil", sv_collect: "deze maand nog in opbouw",
       no_data: "Nog geen dagdata. De cijfers verschijnen na de eerste volledige dag.",
       not_found: "Daikin Cycle ML-entiteiten niet gevonden. Is de integratie ingesteld?",
+      quality_now: "Oudere dagen zijn omgerekend naar de huidige scoreregel, zodat alle dagen te vergelijken zijn.",
+      carry_help: "Licht = loopt door: de warmtepomp draaide die dag in een run die de dag ervoor begon, of die nu nog bezig is. Voorbeeld 1+2: 1 afgeronde run die op die dag startte, 2 die doorlopen. Een doorlopende run telt maar één keer mee: op de dag dat hij startte, zodra hij klaar is.",
+      avg_cycle: "Gem. cyclus", longest_cycle: "Langste cyclus", still: "Loopt nog", whole: "Hele cycli gestart op deze dag",
+      cycle_help: "Elk blok is één run met de duur op die dag; bovenaan staat het totaal. Een run over middernacht staat op beide dagen: tik op de startdag voor de hele duur. De gemiddelde en langste cyclus gaan over hele cycli.",
+      carry: "Loopt door", started: "gestart", green: "Groen aandeel vandaag", green_of: "{g} van {h} kWh", starts_unit: "teller van de warmtepomp",
       quality_mixed: "De scoreregels zijn gewijzigd. Scores volgens verschillende regels worden niet vergeleken.",
       quality: "Kwaliteit", avg_quality: "Gem. kwaliteit", cycles: "Cycli", runtime: "Bedrijfstijd",
       avg_run: "Gem. runsegment", longest: "Langste runsegment", best_day: "Beste dag", worst_day: "Slechtste dag",
@@ -372,7 +461,7 @@
       duration_chart: "Bedrijfstijd per dag", events_chart: "Events per dag",
       good: "Goed ≥70", mid: "Matig 40–70", low: "Laag <40", avg: "gemiddelde",
       tap_day: "Tik op een dag voor details", close: "Sluiten",
-      day_open: "inclusief de lopende run", carried: "run van een eerdere dag",
+      day_open: "inclusief doorlopende runs", carried: "run van een eerdere dag",
       h_quality: "Kwaliteit = gemiddelde score van de cycli die die dag startten (0–100). Het gemiddelde telt elke cyclus één keer. Een dag met alleen een run die eerder startte toont de score van die run als open punt, buiten het gemiddelde.",
       h_cycles: "Een cyclus is één ononderbroken compressorrun. Veel korte cycli kosten rendement en slijtage.",
       h_duration: "Bedrijfstijd per dag per modus. Runs over middernacht tellen op beide dagen.",
@@ -418,10 +507,16 @@
       defrost_counts: "Source : {native} · Détectés par DCM : {computed}",
       defrost_regressed: "Le compteur a baissé aujourd’hui. Le total du jour reste provisoirement inconnu.",
       alerts_today: "Alertes du jour", no_alerts: "Aucune alerte aujourd'hui",
+      alert_original: "Texte d'origine, pas enregistré dans votre langue à l'époque.",
       first_run: "Le premier cycle est toujours en cours. La qualité et les chiffres par cycle apparaissent à sa fin.",
       sv_line: "Par rapport à votre référence : {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh de moins)", sv_more: "{p} % ({k} kWh de plus)", sv_month: "ce mois-ci {p} %", sv_nodiff: "ce mois-ci aucun écart mesurable", sv_collect: "ce mois-ci encore en collecte",
       no_data: "Pas encore de données journalières. Elles apparaissent après la première journée complète.",
       not_found: "Entités Daikin Cycle ML introuvables. L'intégration est-elle configurée ?",
+      quality_now: "Les jours plus anciens sont convertis selon la règle de notation actuelle pour rester comparables.",
+      carry_help: "En clair = se poursuit : ce jour-là, la pompe à chaleur tournait dans un cycle commencé la veille ou pas encore terminé. Exemple 1+2 : 1 cycle terminé qui a démarré ce jour-là, 2 qui se poursuivent. Un tel cycle ne compte qu'une fois, le jour où il a démarré, quand il est terminé.",
+      avg_cycle: "Cycle moyen", longest_cycle: "Cycle le plus long", still: "En cours", whole: "Cycles entiers démarrés ce jour",
+      cycle_help: "Chaque bloc est un cycle avec sa durée ce jour-là ; le total est au-dessus. Un cycle qui passe minuit figure sur les deux jours : touchez le jour de départ pour la durée entière. Le cycle moyen et le plus long portent sur des cycles entiers.",
+      carry: "Se poursuit", started: "démarrés", green: "Part verte du jour", green_of: "{g} sur {h} kWh", starts_unit: "compteur de la pompe à chaleur",
       quality_mixed: "Les règles de notation ont changé. Les scores calculés selon des règles différentes ne sont pas comparés.",
       quality: "Qualité", avg_quality: "Qualité moy.", cycles: "Cycles", runtime: "Marche",
       avg_run: "Segment moyen", longest: "Plus long segment", best_day: "Meilleur jour", worst_day: "Pire jour",
@@ -434,7 +529,7 @@
       duration_chart: "Marche par jour", events_chart: "Événements par jour",
       good: "Bon ≥70", mid: "Moyen 40–70", low: "Faible <40", avg: "moyenne",
       tap_day: "Toucher un jour pour le détail", close: "Fermer",
-      day_open: "cycle en cours compris", carried: "cycle d'un jour précédent",
+      day_open: "cycles qui se poursuivent compris", carried: "cycle d'un jour précédent",
       h_quality: "Qualité = score moyen des cycles démarrés ce jour-là (0–100). La moyenne compte chaque cycle une fois. Un jour couvert seulement par un cycle démarré plus tôt montre le score de ce cycle en point ouvert, hors moyenne.",
       h_cycles: "Un cycle est une marche continue du compresseur. Beaucoup de cycles courts coûtent rendement et usure.",
       h_duration: "Marche par jour et par mode. Un cycle à cheval sur minuit compte sur les deux jours.",
@@ -480,10 +575,16 @@
       defrost_counts: "Fonte: {native} · Rilevati da DCM: {computed}",
       defrost_regressed: "Il contatore è diminuito oggi. Il totale del giorno è temporaneamente sconosciuto.",
       alerts_today: "Avvisi di oggi", no_alerts: "Nessun avviso oggi",
+      alert_original: "Testo originale, allora non salvato nella tua lingua.",
       first_run: "Il primo ciclo è ancora in corso. La qualità e i valori per ciclo compaiono quando termina.",
       sv_line: "Rispetto al riferimento: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh in meno)", sv_more: "{p} % ({k} kWh in più)", sv_month: "questo mese {p} %", sv_nodiff: "questo mese nessuna differenza misurabile", sv_collect: "questo mese ancora in raccolta",
       no_data: "Ancora nessun dato giornaliero. I valori compaiono dopo la prima giornata completa.",
       not_found: "Entità di Daikin Cycle ML non trovate. L'integrazione è configurata?",
+      quality_now: "I giorni più vecchi sono convertiti alla regola di valutazione attuale, così tutti i giorni sono confrontabili.",
+      carry_help: "Chiaro = prosegue: quel giorno la pompa di calore lavorava in un ciclo iniziato il giorno prima o non ancora finito. Esempio 1+2: 1 ciclo finito partito quel giorno, 2 che proseguono. Un ciclo che prosegue conta una volta sola, nel giorno in cui è partito, quando è finito.",
+      avg_cycle: "Ciclo medio", longest_cycle: "Ciclo più lungo", still: "Ancora in corso", whole: "Cicli interi avviati in questo giorno",
+      cycle_help: "Ogni blocco è un ciclo con la sua durata in quel giorno; in alto c'è il totale. Un ciclo oltre la mezzanotte è su entrambi i giorni: tocca il giorno di avvio per la durata intera. Il ciclo medio e il più lungo riguardano cicli interi.",
+      carry: "Prosegue", started: "avviati", green: "Quota verde oggi", green_of: "{g} di {h} kWh", starts_unit: "contatore della pompa di calore",
       quality_mixed: "Le regole di valutazione sono cambiate. I punteggi calcolati con regole diverse non vengono confrontati.",
       quality: "Qualità", avg_quality: "Qualità media", cycles: "Cicli", runtime: "Funzionamento",
       avg_run: "Segmento medio", longest: "Segmento più lungo", best_day: "Giorno migliore", worst_day: "Giorno peggiore",
@@ -496,7 +597,7 @@
       duration_chart: "Funzionamento per giorno", events_chart: "Eventi per giorno",
       good: "Buono ≥70", mid: "Medio 40–70", low: "Scarso <40", avg: "media",
       tap_day: "Tocca un giorno per i dettagli", close: "Chiudi",
-      day_open: "compreso il ciclo in corso", carried: "ciclo di un giorno precedente",
+      day_open: "compresi i cicli che proseguono", carried: "ciclo di un giorno precedente",
       h_quality: "Qualità = punteggio medio dei cicli avviati quel giorno (0–100). La media conta ogni ciclo una volta. Un giorno coperto solo da un ciclo iniziato prima mostra il punteggio di quel ciclo come punto vuoto, fuori dalla media.",
       h_cycles: "Un ciclo è un funzionamento continuo del compressore. Molti cicli brevi costano efficienza e usura.",
       h_duration: "Funzionamento per giorno e per modalità. I cicli a cavallo della mezzanotte contano su entrambi i giorni.",
@@ -585,7 +686,7 @@
     const by = new Map();
     const dayRow = (day, eventsOnly) => ({
       day, eventsOnly, cycles: 0, runs: 0, dur_min: 0, dur_max: 0,
-      q_sum: 0, q_w: 0, quality: null, q_run: null, q_versions: new Set(), run_versions: new Set(), buh: 0,
+      q_sum: 0, q_w: 0, quality: null, q_run: null, q_versions: new Set(), run_versions: new Set(), converted: false, buh: 0,
       buh_min: null, defrost_events: null,
       modes: { heating: null, dhw: null, cooling: null },
     });
@@ -599,20 +700,25 @@
       d.cycles += cyc; d.runs += runs; d.dur_min += dur;
       d.dur_max = Math.max(d.dur_max, num(r.dur_max) || 0);
       d.buh += num(r.buh) || 0;
-      const q = num(r.quality_avg);
+      /* #1574: the day under the current scoring rule, when DCM could convert it */
+      const qNow = num(r.quality_now), q = qNow ?? num(r.quality_avg);
       if (q !== null) {
         const w = Math.max(1, cyc);
         d.q_sum += q * w; d.q_w += w;
-        d.q_versions.add(num(r.quality_version) ?? 2);
+        d.q_versions.add(qNow !== null ? 3 : num(r.quality_version) ?? 2);
+        d.converted ||= qNow !== null;
       }
       /* #648: a day only a run from an earlier day covered: that run's score */
-      const qr = num(r.quality_run);
+      const qrNow = num(r.quality_run_now), qr = qrNow ?? num(r.quality_run);
       if (qr !== null) {
         if (d.q_run === null || qr < d.q_run) d.q_run = qr;
-        d.run_versions.add(num(r.quality_run_version) ?? 2);
+        d.run_versions.add(qrNow !== null ? 3 : num(r.quality_run_version) ?? 2);
+        d.converted ||= qrNow !== null;
       }
       const m = MODES.includes(r.mode) ? r.mode : null;
-      if (m) d.modes[m] = { cycles: cyc, runs, dur_min: dur, quality: q, dur_max: num(r.dur_max) || 0 };
+      if (m) d.modes[m] = { cycles: cyc, runs, dur_min: dur, quality: q, dur_max: num(r.dur_max) || 0,
+        full: Array.isArray(r.run_mins) ? r.run_mins.map(nonnegative).filter((v) => v !== null) : null,
+        parts: Array.isArray(r.part_mins) ? r.part_mins.map(nonnegative).filter((v) => v !== null) : null, open: r.part_open === true };
     }
     // Recorder can have real events on a day without any cycle data.
     for (const [day, e] of Object.entries(ev)) {
@@ -643,7 +749,14 @@
       buh_min: 0, buh_days: 0, defrosts: 0, longest: 0, buh_known: false, defrost_known: false, defrost_complete: days.length > 0,
       mode_min: { heating: 0, dhw: 0, cooling: 0 }, mode_cycles: { heating: 0, dhw: 0, cooling: 0 },
       good: 0, mid: 0, low: 0, best: null, worst: null, quality_mixed: false,
+      converted: days.some((d) => d.converted), full: null,
     };
+    /* #1574: whole cycles, when every day row brings them */
+    const parts = days.flatMap((d) => MODES.map((k) => d.modes[k]).filter(Boolean));
+    if (parts.length && parts.every((p) => p.full)) {
+      const all = parts.flatMap((p) => p.full);
+      s.full = { avg: all.length ? all.reduce((a, v) => a + v, 0) / all.length : null, longest: all.length ? Math.max(...all) : null };
+    }
     for (const d of days) {
       s.cycles += d.cycles; s.runs += d.runs; s.minutes += d.dur_min;
       s.q_sum += d.q_sum; s.q_w += d.q_w;
@@ -796,8 +909,9 @@
   function barChart(days, series, opts, f, sel) {
     const h = chartH(170);
     const totals = days.map((d) => series.reduce((a, se) => a + (se.get(d) || 0), 0));
-    const yMax = niceMax(Math.max(1, ...totals));
-    const fr = chartFrame(h, yMax, [0, yMax / 2, yMax], opts.tick);
+    const top = Math.max(1, ...totals), yMax = niceMax(top);
+    /* #1574: no half steps under a whole number ("13h" stood at 12.5) */
+    const fr = chartFrame(h, yMax, Number.isInteger(yMax / 2) ? [0, yMax / 2, yMax] : [0, yMax], opts.tick);
     const ax = xAxis(days, f, fr, sel);
     const bw = Math.max(4, Math.min(26, ax.slot * 0.62));
     let bars = "";
@@ -808,11 +922,11 @@
         const v = se.get(d) || 0;
         if (v <= 0) continue;
         const y0 = fr.y(acc), y1 = fr.y(acc + v);
-        bars += `<rect x="${x}" y="${y1}" width="${bw}" height="${Math.max(0.5, y0 - y1)}" rx="2" fill="${se.color}"/>`;
+        bars += `<rect x="${x}" y="${y1}" width="${bw}" height="${Math.max(0.5, y0 - y1)}" rx="2" fill="${se.color}"${se.light ? ' opacity="0.35"' : ""}/>`;
         acc += v;
       }
       if (opts.label && totals[i] > 0 && days.length <= 15) {
-        bars += `<text x="${x + bw / 2}" y="${fr.y(totals[i]) - 3}" class="val" text-anchor="middle">${esc(opts.label(totals[i]))}</text>`;
+        bars += `<text x="${x + bw / 2}" y="${fr.y(totals[i]) - 3}" class="val" text-anchor="middle">${esc(opts.label(totals[i], d))}</text>`;
       }
       bars += `<rect x="${fr.left + ax.slot * i}" y="${fr.top}" width="${ax.slot}" height="${fr.bottom - fr.top}" class="hit${sel === d.day ? " on" : ""}" data-day="${esc(d.day)}"/>`;
     });
@@ -840,7 +954,15 @@
       if (q !== null) pts.push({ d, q, run: d.quality === null, x: fr.left + ax.slot * (i + 0.5), y: fr.y(q) });
     });
     if (avg !== null) s += `<line x1="${fr.left}" x2="${fr.right}" y1="${fr.y(avg)}" y2="${fr.y(avg)}" class="avgline"/>`;
-    if (!mixed && pts.length > 1) s += `<polyline points="${pts.map((p) => p.x + "," + p.y).join(" ")}" class="qline"/>`;
+    /* #1574: a line for every stretch scored under one rule */
+    const parts = [];
+    for (const p of pts) {
+      const part = parts[parts.length - 1], v = p.d.quality_version;
+      if (part && (!mixed || (v !== 0 && v === part[part.length - 1].d.quality_version))) part.push(p); else parts.push([p]);
+    }
+    for (const part of parts) {
+      if (part.length > 1) s += `<polyline points="${part.map((p) => p.x + "," + p.y).join(" ")}" class="qline"/>`;
+    }
     pts.forEach((p, i) => {
       const last = i === pts.length - 1;
       s += p.run
@@ -989,8 +1111,11 @@
         duration_min: num(curA.duration_min), started_at: num(curA.started_at),
         live_score: num(at("quality_today").live_score),
         quality: num(st("quality_today") && st("quality_today").state),
-        cycles: num(st("cycles_today") && st("cycles_today").state),
+        /* #1574: without the pulses of a mode change, like the day table */
+        cycles: cyclesToday(st("cycles_today")),
         starts: num(st("compressor_starts_today") && st("compressor_starts_today").state),
+        starts_unit: at("compressor_starts_today").source === "native",
+        green: greenToday(at("solar"), stamp, timeZone),
         runtime_s: durationSeconds(st("runtime_compressor_today")),
         cop: num(st("cop_combined_today") && st("cop_combined_today").state),
         buh_s: durationSeconds(st("runtime_buh_today")),
@@ -1014,30 +1139,200 @@
       month: month && month.shown ? num(month.saved_pct) : null, status: month ? month.status : null };
   }
 
+  function cyclesToday(entity) {
+    const all = num(entity?.state), real = num(entity?.attributes?.non_transient_cycles_today);
+    return all === null || real === null ? all : Math.min(all, real);
+  }
+
+  /* #1574: how much of today's heat pump electricity was solar, straight or from the home battery */
+  function greenToday(a, now, timeZone) {
+    const ts = num(a.ts), d = a.today;
+    if (ts === null || !d || localDay(ts * 1000, timeZone) !== localDay(now, timeZone)) return null;
+    const kwh = nonnegative(d.green_kwh), hp = nonnegative(d.hp_kwh);
+    return kwh === null || hp === null ? null : { pct: nonnegative(d.green_pct), kwh, hp };
+  }
+
   /* title line of an alert message ("🧠 Daikin Cycle ML — ML anomaly detected") */
-  const ALERT_TITLES_DE = {
-    pendulum_hourly: "Häufiges Takten pro Stunde", pendulum_daily: "Häufiges Takten pro Tag",
-    short_run: "Kurze Laufzeit erkannt", short_off: "Kurze Stillstandszeit", short_cycling_pattern: "Wiederholte Kurztakte",
-    ml_anomaly: "ML-Anomalie erkannt", setpoint_osc: "Sollwert schwankt", cop_degradation: "COP sinkt",
-    defrost_excessive: "Häufiges Abtauen", buh_excessive: "Häufiger Heizstabeinsatz",
-    source_stale: "Quelldaten veraltet", cop_physically_impossible: "Physikalisch unmöglicher COP",
-    missing_attributes: "Fehlende Attribute", dhw_pendulum: "Häufige Warmwassertakte",
-    high_cycle_rate: "Hohe Taktfrequenz", cop_vs_datasheet_low: "COP unter Datenblattwert",
-    db_retention_warning: "Datenaufbewahrung prüfen", kmeans_retrain_stale: "K-Means-Training überfällig",
-    energy_daily_anomaly: "Ungewöhnlicher Tagesverbrauch", blueprint_manual_change: "Manueller Eingriff",
-    blueprint_hunting: "Blueprint-Regelung schwingt", cop_low: "Niedriger Tages-COP", stooklijn_advies: "Heizkurvenempfehlung",
+  /* #1579: a stored message is in the notification language, the card shows its
+     own. The same titles as the messages (engine/alert_texts_*). */
+  const ALERT_TITLES = {
+    en: {
+      blueprint_hunting: "Blueprint keeps reversing itself",
+      blueprint_manual_change: "Changed by hand while a blueprint controls it",
+      buh_excessive: "Backup heater used often",
+      cop_degradation: "COP lower than last week",
+      cop_low: "Low day COP",
+      cop_physically_impossible: "Impossible COP value",
+      cop_vs_datasheet_low: "COP below datasheet",
+      db_retention_warning: "Database cleanup not running",
+      defrost_excessive: "Many defrosts",
+      dhw_pendulum: "Hot water reheats often",
+      energy_daily_anomaly: "High electricity use today",
+      high_cycle_rate: "Very many starts this hour",
+      kmeans_retrain_stale: "Learning paused",
+      missing_attributes: "Values missing from the heat pump source",
+      ml_anomaly: "Unusual behaviour",
+      pendulum_daily: "Many runs today",
+      pendulum_hourly: "Many starts this hour",
+      setpoint_osc: "Water target keeps changing",
+      short_cycling: "Short cycling",
+      short_cycling_pattern: "Repeated short runs",
+      short_off: "Short pause between runs",
+      short_run: "Short run",
+      source_stale: "No data from ESPAltherma",
+      stooklijn_advies: "Heating curve advice",
+    },
+    pl: {
+      blueprint_hunting: "Automatyzacja wielokrotnie cofa własne zmiany",
+      blueprint_manual_change: "Ręczna zmiana nastawy sterowanej przez automatyzację",
+      buh_excessive: "Częsta praca grzałki wspomagającej",
+      cop_degradation: "COP niższy niż w zeszłym tygodniu",
+      cop_low: "Niski dzienny COP",
+      cop_physically_impossible: "Niemożliwa wartość COP",
+      cop_vs_datasheet_low: "COP poniżej wartości z karty katalogowej",
+      db_retention_warning: "Czyszczenie bazy danych nie działa",
+      defrost_excessive: "Częste odszranianie",
+      dhw_pendulum: "Częste podgrzewanie CWU",
+      energy_daily_anomaly: "Wysokie zużycie prądu dzisiaj",
+      high_cycle_rate: "Bardzo dużo uruchomień w tej godzinie",
+      kmeans_retrain_stale: "Uczenie wstrzymane",
+      missing_attributes: "Brak wartości w źródle danych pompy ciepła",
+      ml_anomaly: "Nietypowe zachowanie",
+      pendulum_daily: "Dużo cykli dzisiaj",
+      pendulum_hourly: "Dużo uruchomień w tej godzinie",
+      setpoint_osc: "Częste zmiany zadanej temperatury zasilania",
+      short_cycling_pattern: "Powtarzające się krótkie cykle",
+      short_off: "Krótki postój między cyklami",
+      short_run: "Krótki cykl",
+      source_stale: "Brak danych z ESPAltherma",
+      stooklijn_advies: "Zalecenie dla krzywej grzewczej",
+    },
+    nl: {
+      blueprint_hunting: "Blueprint draait zichzelf steeds terug",
+      blueprint_manual_change: "Handmatig gewijzigd terwijl een blueprint regelt",
+      buh_excessive: "Elektrische bijverwarming vaak gebruikt",
+      cop_degradation: "COP lager dan vorige week",
+      cop_low: "Lage dag-COP",
+      cop_physically_impossible: "Onmogelijke COP-waarde",
+      cop_vs_datasheet_low: "COP onder de datasheet",
+      db_retention_warning: "Database wordt niet opgeruimd",
+      defrost_excessive: "Veel ontdooiingen",
+      dhw_pendulum: "Boiler warmt vaak op",
+      energy_daily_anomaly: "Hoog stroomverbruik vandaag",
+      high_cycle_rate: "Zeer veel starts dit uur",
+      kmeans_retrain_stale: "Leren gepauzeerd",
+      missing_attributes: "Waarden ontbreken bij de bron",
+      ml_anomaly: "Ongewoon gedrag",
+      pendulum_daily: "Veel runs vandaag",
+      pendulum_hourly: "Veel starts dit uur",
+      setpoint_osc: "Gewenste aanvoertemperatuur wisselt steeds",
+      short_cycling: "Pendelen",
+      short_cycling_pattern: "Herhaalde korte runs",
+      short_off: "Korte pauze tussen runs",
+      short_run: "Korte run",
+      source_stale: "Geen data van ESPAltherma",
+      stooklijn_advies: "Stooklijn-advies",
+    },
+    fr: {
+      blueprint_hunting: "Le blueprint annule sans cesse ses changements",
+      blueprint_manual_change: "Modifié à la main pendant qu'un blueprint pilote",
+      buh_excessive: "Appoint électrique souvent utilisé",
+      cop_degradation: "COP plus bas que la semaine dernière",
+      cop_low: "COP du jour bas",
+      cop_physically_impossible: "Valeur de COP impossible",
+      cop_vs_datasheet_low: "COP inférieur à la fiche technique",
+      db_retention_warning: "Nettoyage de la base inactif",
+      defrost_excessive: "Beaucoup de dégivrages",
+      dhw_pendulum: "Le ballon d'ECS se réchauffe souvent",
+      energy_daily_anomaly: "Consommation élevée aujourd'hui",
+      high_cycle_rate: "Très nombreux démarrages cette heure",
+      kmeans_retrain_stale: "Apprentissage en pause",
+      missing_attributes: "Valeurs manquantes de la source",
+      ml_anomaly: "Comportement inhabituel",
+      pendulum_daily: "Beaucoup de cycles aujourd'hui",
+      pendulum_hourly: "Beaucoup de démarrages cette heure",
+      setpoint_osc: "La consigne de départ change sans cesse",
+      short_cycling: "Fonctionnement en cycles courts",
+      short_cycling_pattern: "Cycles courts répétés",
+      short_off: "Pause courte entre deux cycles",
+      short_run: "Cycle court",
+      source_stale: "Plus de données d'ESPAltherma",
+      stooklijn_advies: "Conseil de loi d'eau",
+    },
+    it: {
+      blueprint_hunting: "Il blueprint annulla di continuo le sue modifiche",
+      blueprint_manual_change: "Modificato a mano mentre un blueprint controlla",
+      buh_excessive: "Resistenza ausiliaria usata spesso",
+      cop_degradation: "COP più basso della settimana scorsa",
+      cop_low: "COP di oggi basso",
+      cop_physically_impossible: "Valore di COP impossibile",
+      cop_vs_datasheet_low: "COP inferiore alla scheda tecnica",
+      db_retention_warning: "Pulizia del database non attiva",
+      defrost_excessive: "Molti sbrinamenti",
+      dhw_pendulum: "Il serbatoio dell'acqua calda si riscalda spesso",
+      energy_daily_anomaly: "Consumo elevato oggi",
+      high_cycle_rate: "Moltissimi avvii in quest'ora",
+      kmeans_retrain_stale: "Apprendimento in pausa",
+      missing_attributes: "Valori mancanti dalla sorgente",
+      ml_anomaly: "Comportamento insolito",
+      pendulum_daily: "Molti cicli oggi",
+      pendulum_hourly: "Molti avvii in quest'ora",
+      setpoint_osc: "Il setpoint di mandata cambia continuamente",
+      short_cycling: "Cicli brevi",
+      short_cycling_pattern: "Cicli brevi ripetuti",
+      short_off: "Pausa breve tra due cicli",
+      short_run: "Ciclo breve",
+      source_stale: "Nessun dato da ESPAltherma",
+      stooklijn_advies: "Consiglio curva climatica",
+    },
+    de: {
+      blueprint_hunting: "Blueprint macht sich ständig rückgängig",
+      blueprint_manual_change: "Von Hand geändert, während ein Blueprint steuert",
+      buh_excessive: "Heizstab oft in Betrieb",
+      cop_degradation: "COP niedriger als letzte Woche",
+      cop_low: "Niedriger Tages-COP",
+      cop_physically_impossible: "Unmöglicher COP-Wert",
+      cop_vs_datasheet_low: "COP unter Datenblatt",
+      db_retention_warning: "Datenbankbereinigung läuft nicht",
+      defrost_excessive: "Viele Abtauungen",
+      dhw_pendulum: "Warmwasser wird oft nachgeheizt",
+      energy_daily_anomaly: "Hoher Stromverbrauch heute",
+      high_cycle_rate: "Sehr viele Starts in dieser Stunde",
+      kmeans_retrain_stale: "Lernen pausiert",
+      missing_attributes: "Werte fehlen in der Wärmepumpenquelle",
+      ml_anomaly: "Ungewöhnliches Verhalten",
+      pendulum_daily: "Viele Takte heute",
+      pendulum_hourly: "Viele Starts in dieser Stunde",
+      setpoint_osc: "Vorlaufsollwert ändert sich ständig",
+      short_cycling: "Takten",
+      short_cycling_pattern: "Wiederholte kurze Läufe",
+      short_off: "Kurze Pause zwischen Läufen",
+      short_run: "Kurzer Lauf",
+      source_stale: "Keine Daten von ESPAltherma",
+      stooklijn_advies: "Heizkurvenempfehlung",
+    },
   };
+  const firstTitle = (message) => {
+    const first = String(message || "").split("\n")[0], i = first.indexOf("—");
+    return (i >= 0 ? first.slice(i + 1) : first).trim();
+  };
+  const ownText = (a, lang) => (a && a.texts && typeof a.texts[lang] === "string" ? a.texts[lang] : null);
+  /* true when the text can only be shown as it was written, in another language */
+  function alertOriginal(a, lang) {
+    if (ownText(a, lang) !== null || !alertBody(a)) return false;
+    const title = firstTitle(a.message);
+    return !Object.entries(ALERT_TITLES).some(([l, all]) => l === lang && all[a.type] === title);
+  }
   function alertTitle(a, lang) {
-    if (lang === "de" && ALERT_TITLES_DE[a?.type]) return ALERT_TITLES_DE[a.type];
-    const first = String((a && a.message) || "").split("\n")[0];
-    const i = first.indexOf("—");
-    const t = (i >= 0 ? first.slice(i + 1) : first).trim();
+    const own = (ALERT_TITLES[lang] || {})[a?.type];
+    if (own) return own;
+    const t = firstTitle(ownText(a, lang) ?? (a && a.message));
     return t || String((a && a.type) || "").replace(/_/g, " ");
   }
 
   /* body of an alert message: without the title and separator lines */
-  function alertBody(a) {
-    return String((a && a.message) || "").split("\n").slice(1)
+  function alertBody(a, lang) {
+    return String(ownText(a, lang) ?? ((a && a.message) || "")).split("\n").slice(1)
       .filter((l) => !/^[\s━─=\-_]+$/.test(l)).join("\n").trim();
   }
 
@@ -1058,9 +1353,11 @@
       const md = d.modes[m];
       if (!md || (md.cycles === 0 && md.dur_min === 0)) continue;
       modes += `<div class="mrow"><span>${MODE_ICON[m]} ${esc(t[m])}</span>`
-        + `<span>${esc(f.n0(md.cycles))} × · ${esc(f.dur(md.dur_min))}</span>`
+        + `<span>${esc(f.n0(md.cycles))}${carriedRuns(md) ? "+" + esc(f.n0(carriedRuns(md))) : ""} × · ${esc(f.dur(md.dur_min))}</span>`
         + `<span style="color:${qColor(md.quality)}">${esc(md.quality === null ? "—" : f.n0(md.quality))}</span></div>`;
     }
+    const whole = MODES.flatMap((k) => ((d.modes[k] || {}).full || []).map((min) => MODE_ICON[k] + " " + f.dur(min)));
+    if (whole.length) modes += `<div class="mrow"><span>${esc(t.whole)}</span><span>${esc(whole.join(" · "))}</span></div>`;
     const open = d.runs > d.cycles;
     return `<div class="detail" role="dialog"><div class="dh"><b>${esc(f.wd(d.day))} ${esc(f.dm(d.day))}</b>`
       + `<button class="x" data-act="close" aria-label="${esc(t.close)}">✕</button></div>`
@@ -1170,6 +1467,7 @@
 
   const findings = {
     en: ["Why today?", "Check when the backup heater ran against hot water and outdoor temperature.", "Compare the two counts shown above. Do not add them together.", "Compare the length of completed runs on similar days in Duration.", "Compare defrosts in Events on equally cold and humid days."],
+    pl: ["Dlaczego dzisiaj?", "Porównaj czas pracy grzałki z przygotowaniem CWU i temperaturą zewnętrzną.", "Porównaj obie liczby podane powyżej. Nie dodawaj ich do siebie.", "Porównaj długość zakończonych cykli w podobne dni na karcie Czas pracy.", "Porównaj odszraniania na karcie Zdarzenia w równie zimne i wilgotne dni."],
     nl: ["Waarom vandaag?", "Vergelijk de bijverwarming met warmwatergebruik en buitentemperatuur.", "Vergelijk de twee tellingen hierboven. Tel ze niet op.", "Vergelijk de duur van afgeronde cycli op vergelijkbare dagen bij Duur.", "Vergelijk ontdooiingen bij Events op even koude en vochtige dagen."],
     fr: ["Pourquoi aujourd’hui ?", "Comparez les périodes d’appoint à l’eau chaude et à la température extérieure.", "Comparez les deux comptages ci-dessus sans les additionner.", "Comparez la durée des cycles terminés sur des jours similaires dans Durée.", "Comparez les dégivrages dans Événements par temps aussi froid et humide."],
     it: ["Perché oggi?", "Confronta l’uso della resistenza con l’acqua calda e la temperatura esterna.", "Confronta i due conteggi qui sopra senza sommarli.", "Confronta la durata dei cicli conclusi in giorni simili in Durata.", "Confronta gli sbrinamenti in Eventi in giorni altrettanto freddi e umidi."],
@@ -1210,9 +1508,11 @@
     }
     s += `<div class="tiles">`
       + tile(t.cycles_today, f.n0(td.cycles))
-      + (td.hybrid ? "" : tile(t.starts_today, f.n0(td.starts))
+      + (td.hybrid ? "" : tile(t.starts_today, f.n0(td.starts), null, td.starts_unit && td.starts !== td.cycles ? t.starts_unit : "")
         + tile(t.runtime_today, td.runtime_s === null ? "—" : f.dur(td.runtime_s / 60)))
       + tile(t.cop_today, td.cop === null ? "—" : f.n1(td.cop))
+      + (td.green ? tile(t.green, td.green.pct === null ? "—" : f.n0(td.green.pct) + " %", null,
+        t.green_of.replace("{g}", f.n1(td.green.kwh)).replace("{h}", f.n1(td.green.hp))) : "")
       + tile(t.quality_today, td.quality === null ? "—" : f.n0(td.quality), qColor(td.quality))
       + tile(t.buh_today, td.buh_s === null ? "—" : f.dur(td.buh_s / 60), td.buh_s ? C.buh : null)
       + renderDefrostTile(td.defrosts, t, f)
@@ -1231,7 +1531,7 @@
         s += `<div class="alert" style="border-left-color:${col}" data-act="alert" data-i="${i}" tabindex="0" role="button" aria-expanded="${open}">`
           + `<div class="ah"><span>${esc(alertTitle(a, m.lang))}</span><span class="muted">${esc(String(a.time || "").slice(11, 16))}`
           + `${(num(a.count) || 0) > 1 ? " · " + esc(a.count) + "×" : ""} · <b style="color:${col}">${esc(t["sev_" + sev] || sev)}</b></span></div>`
-          + (open ? `<pre class="msg">${esc(alertBody(a))}</pre>` : "")
+          + (open ? `<pre class="msg">${esc(alertBody(a, m.lang))}</pre>` + (alertOriginal(a, m.lang) ? `<div class="ts">${esc(t.alert_original)}</div>` : "") : "")
           + `</div>`;
       });
       if (td.alerts.length > ALERTS_SHOWN) {
@@ -1246,7 +1546,7 @@
       + tile(t.avg_quality, ps.quality === null ? "—" : f.n0(ps.quality), qColor(ps.quality))
       + tile(t.cycles, ps.days ? f.n0(ps.cycles) : "—", null, ps.days ? f.n1(ps.cycles_per_day) + " " + t.per_day : "")
       + tile(t.runtime, f.hours(ps.days ? ps.minutes : null))
-      + tile(t.avg_run, f.dur(ps.avg_run))
+      + avgTile(ps, t, f)
       + tile(t.buh_min, f.n0(ps.buh_known ? ps.buh_min : null), ps.buh_min ? C.buh : null)
       + tile(t.defrost_events, f.n0(ps.defrost_known ? ps.defrosts : null), ps.defrosts ? C.defrost : null)
       + `</div>`;
@@ -1274,7 +1574,7 @@
 
   function renderQuality(days, ps, t, f, ui) {
     return `<div class="sect">${esc(t.quality_chart)} <span class="muted">· ${esc(t.avg)} ${esc(ps.quality === null ? "—" : f.n0(ps.quality))}</span></div>`
-      + (ps.quality_mixed ? `<div class="muted">${esc(t.quality_mixed)}</div>` : "")
+      + (ps.quality_mixed ? `<div class="muted">${esc(t.quality_mixed)}</div>` : ps.converted ? `<div class="muted">${esc(t.quality_now)}</div>` : "")
       + qualityChart(days, ps.quality, f, ui.day, ps.quality_mixed)
       + legend([{ c: C.good, l: t.good }, { c: C.mid, l: t.mid }, { c: C.low, l: t.low }, { c: C.avg, l: t.avg }]
         .concat(days.some((d) => d.q_run !== null) ? [{ c: "transparent", l: "◌ " + t.carried }] : []))
@@ -1284,25 +1584,62 @@
       + `</div>`;
   }
 
+  const avgTile = (ps, t, f) => (ps.full ? tile(t.avg_cycle, f.dur(ps.full.avg)) : tile(t.avg_run, f.dur(ps.avg_run)));
+
+  /* runs on the day that did not start and end counting there: from the day before, or still going */
+  const carriedRuns = (md) => (md ? Math.max(0, md.runs - md.cycles) : 0);
+
   function renderCycles(days, ps, t, f, ui) {
+    const carried = (d) => MODES.reduce((a, k) => a + carriedRuns(d.modes[k]), 0);
     const maxDay = days.reduce((a, d) => Math.max(a, d.cycles), 0);
-    const present = MODES.filter((k) => ps.mode_cycles[k] > 0);
+    const present = MODES.filter((k) => days.some((d) => d.modes[k] && d.modes[k].runs > 0));
     return `<div class="sect">${esc(t.cycles_chart)}</div>`
-      + barChart(days, MODES.map((k) => ({ key: k, color: C[k], get: (d) => (d.modes[k] ? d.modes[k].cycles : 0) })),
-        { tick: (v) => f.n0(v), label: (v) => f.n0(v), avg: ps.cycles_per_day }, f, ui.day)
-      + legend(present.map((k) => ({ c: C[k], l: t[k] })).concat([{ c: C.avg, l: t.avg }]))
-      + `<div class="tiles">` + tile(t.total, f.n0(ps.cycles)) + tile(t.avg_day, f.n1(ps.cycles_per_day))
-      + tile(t.max_day, f.n0(maxDay)) + tile(t.avg_run, f.dur(ps.avg_run)) + `</div>`;
+      + barChart(days, MODES.flatMap((k) => [
+        { key: k, color: C[k], get: (d) => (d.modes[k] ? d.modes[k].cycles : 0) },
+        { key: k + "_on", color: C[k], light: true, get: (d) => carriedRuns(d.modes[k]) }]),
+        { tick: (v) => f.n0(v), label: (v, d) => f.n0(d.cycles) + (carried(d) ? "+" + f.n0(carried(d)) : ""), avg: ps.cycles_per_day }, f, ui.day)
+      + legend(present.flatMap((k) => [{ c: C[k], l: t[k] }].concat(days.some((d) => carriedRuns(d.modes[k]))
+        ? [{ c: C[k] + "59", l: `${t[k]} (${t.carry.toLowerCase()})` }] : [])).concat([{ c: C.avg, l: t.avg }]))
+      + (days.some(carried) ? `<div class="note" data-carry>${esc(t.carry_help)}</div>` : "")
+      + `<div class="tiles">` + tile(t.total, f.n0(ps.cycles), null, t.started) + tile(t.avg_day, f.n1(ps.cycles_per_day))
+      + tile(t.max_day, f.n0(maxDay)) + avgTile(ps, t, f) + `</div>`;
+  }
+
+  /* one block per run with its time on the day; the total above. Without that list: one block per mode */
+  function runBars(days, f, avg, sel) {
+    const h = chartH(250), tops = days.map((d) => d.dur_min / 60), top = Math.max(1, ...tops);
+    const yMax = [2, 4, 6, 12, 24].find((v) => v >= top) || niceMax(top);
+    const fr = chartFrame(h, yMax, [0, yMax / 2, yMax], (v) => f.n0(v) + "h"), ax = xAxis(days, f, fr, sel);
+    const bw = Math.max(5, Math.min(44, ax.slot * 0.72)), short = (min) => { const m = Math.round(min); return m < 60 ? m + "m" : Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0"); };
+    let s = "";
+    days.forEach((d, i) => {
+      const x = fr.left + ax.slot * (i + 0.5);
+      let acc = 0;
+      for (const k of MODES) {
+        const md = d.modes[k];
+        const list = !md || !(md.dur_min > 0) ? [] : md.parts && md.parts.length ? md.parts : [md.dur_min];
+        list.forEach((min, j) => {
+          const y1 = fr.y(acc + min / 60), px = fr.y(acc) - y1, live = md.open && j === list.length - 1;
+          s += `<rect x="${x - bw / 2}" y="${y1}" width="${bw}" height="${Math.max(0.5, px - (px > 3 ? 1.2 : 0))}" rx="2" fill="${C[k]}"${live ? ' opacity="0.35"' : ""} data-run="${live ? "live" : k}"/>`;
+          if (bw >= 28 && px >= 7.4) s += `<text x="${x}" y="${y1 + px / 2 + 2.4}" class="inbar${live ? " live" : k === "heating" ? "" : " dark"}" text-anchor="middle">${esc(short(min))}</text>`;
+          acc += min / 60;
+        });
+      }
+      if (acc > 0 && ax.slot >= 20) s += `<text x="${x}" y="${fr.y(acc) - 3}" class="val" text-anchor="middle">${esc(bw >= 28 ? short(d.dur_min) : f.n1(d.dur_min / 60))}</text>`;
+      s += `<rect x="${fr.left + ax.slot * i}" y="${fr.top}" width="${ax.slot}" height="${fr.bottom - fr.top}" class="hit${sel === d.day ? " on" : ""}" data-day="${esc(d.day)}"/>`;
+    });
+    if (avg > 0) s += `<line x1="${fr.left}" x2="${fr.right}" y1="${fr.y(avg)}" y2="${fr.y(avg)}" class="avgline"/>`;
+    return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="img">${fr.s}${s}${ax.s}</svg>`;
   }
 
   function renderDuration(days, ps, t, f, ui) {
-    const present = MODES.filter((k) => ps.mode_min[k] > 0);
+    const present = MODES.filter((k) => ps.mode_min[k] > 0), live = MODES.find((k) => days.some((d) => d.modes[k] && d.modes[k].open));
     return `<div class="sect">${esc(t.duration_chart)}</div>`
-      + barChart(days, MODES.map((k) => ({ key: k, color: C[k], get: (d) => (d.modes[k] ? d.modes[k].dur_min / 60 : 0) })),
-        { tick: (v) => f.n0(v) + "h", label: (v) => f.n1(v), avg: ps.days ? ps.minutes / 60 / ps.days : null }, f, ui.day)
-      + legend(present.map((k) => ({ c: C[k], l: t[k] })).concat([{ c: C.avg, l: t.avg }]))
+      + runBars(days, f, ps.days ? ps.minutes / 60 / ps.days : null, ui.day)
+      + legend(present.map((k) => ({ c: C[k], l: t[k] })).concat(live ? [{ c: C[live] + "59", l: t.still }] : [], [{ c: C.avg, l: t.avg }]))
+      + (ps.full ? `<div class="note">${esc(t.cycle_help)}</div>` : "")
       + `<div class="tiles">` + tile(t.total, f.hours(ps.minutes)) + tile(t.avg_day, f.hours(ps.days ? ps.minutes / ps.days : null))
-      + tile(t.avg_run, f.dur(ps.avg_run)) + tile(t.longest, f.dur(ps.longest)) + `</div>`;
+      + avgTile(ps, t, f) + (ps.full ? tile(t.longest_cycle, f.dur(ps.full.longest)) : tile(t.longest, f.dur(ps.longest))) + `</div>`;
   }
 
   function renderEvents(days, ps, t, f, ui) {
@@ -1366,7 +1703,7 @@
     }
     if (config.show_help !== false) {
       const help = [t["h_" + tab]];
-      if (cycleDays.length && ((selectedDay && !selectedDay.eventsOnly) || ["overview", "cycles", "duration"].includes(tab))) help.push(t.run_segment_help);
+      if (cycleDays.length && ((selectedDay && !selectedDay.eventsOnly) || (!ps.full && ["overview", "cycles", "duration"].includes(tab)))) help.push(t.run_segment_help);
       if (help.some(Boolean)) s += `<div class="help">💡 ${esc(help.filter(Boolean).join(" "))}</div>`;
     }
     return s + `</div>`;
@@ -1421,7 +1758,9 @@
     .chart .tick, .chart .xs { font-size: 8px; fill: var(--secondary-text-color); }
     .chart .xl { font-size: 9px; font-weight: 700; fill: var(--primary-text-color); }
     .chart .xl.sel { fill: var(--dcm-accent, #0097E0); }
-    .chart .val { font-size: 8.5px; font-weight: 800; fill: var(--primary-text-color); }
+    .chart .inbar { font-size: 8.5px; font-weight: 700; fill: #fff; pointer-events: none; } .chart .inbar.dark { fill: #111; } .chart .inbar.live { fill: var(--primary-text-color); }
+    .chart .val { font-size: 8.5px; font-weight: 800; fill: var(--primary-text-color);
+      paint-order: stroke; stroke: var(--card-background-color, #fff); stroke-width: 3px; stroke-linejoin: round; }
     .chart .avgline { stroke: ${C.avg}; stroke-width: 1.5; stroke-dasharray: 4 3; }
     .chart .qline { fill: none; stroke: var(--dcm-accent, #0097E0); stroke-width: 2.5; stroke-linejoin: round; }
     .chart .hit { fill: transparent; cursor: pointer; }
@@ -1659,14 +1998,14 @@
 
     _schema() {
       const lang = window.DcmSetup?.editorLanguage?.(this) || "en";
-      const opt = (v, l) => ({ value: v, label: (lang === "de" && window.DcmSetup.editorOptionsDE[l]) || l });
+      const opt = (v, l) => ({ value: v, label: window.DcmSetup?.editorOption?.(lang, l) || l });
       return [
         { name: "device_id", selector: { device: { integration: DOMAIN } } },
         { name: "title", selector: { text: {} } },
         { name: "default_tab", selector: { select: { mode: "dropdown", options: TABS.map((k) => opt(k, (I18N[lang] || I18N.en)["tab_" + k])) } } },
-        { name: "window", selector: { select: { mode: "dropdown", options: WINDOWS.map((w) => opt(String(w), w + (lang === "de" ? " Tage" : " days"))) } } },
+        { name: "window", selector: { select: { mode: "dropdown", options: WINDOWS.map((w) => opt(String(w), w + (lang === "pl" ? " dni" : lang === "de" ? " Tage" : " days"))) } } },
         { name: "tabs", selector: { select: { multiple: true, options: TABS.map((k) => opt(k, (I18N[lang] || I18N.en)["tab_" + k])) } } },
-        { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch")] } } },
+        { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch"), opt("pl", "Polski")] } } },
         { name: "show_help", selector: { boolean: {} } },
       ];
     }
@@ -1675,7 +2014,7 @@
       if (!this._config || !this._hass) return;
       if (!this._form) {
         this._form = document.createElement("ha-form");
-        this._form.computeLabel = (s) => (window.DcmSetup?.editorLanguage?.(this) === "de" && window.DcmSetup.editorDE[s.name]) || EDITOR_LABELS[s.name] || s.name;
+        this._form.computeLabel = (s) => window.DcmSetup?.editorLabel?.(window.DcmSetup.editorLanguage(this), s.name) || EDITOR_LABELS[s.name] || s.name;
         this._form.addEventListener("value-changed", (ev) => {
           const cfg = Object.assign({}, ev.detail.value);
           if (cfg.window !== undefined && cfg.window !== "") cfg.window = Number(cfg.window);
@@ -1711,7 +2050,7 @@
   /* pure helpers for tests and other cards */
   window.DaikinDailySummaryCard = {
     version: CARD_VERSION, SUFFIX, TABS, I18N,
-    resolveEntities, buildDays, periodStats, buildModel, render, pickLang, alertTitle, alertBody, esc, setChartWidth,
+    resolveEntities, buildDays, periodStats, buildModel, render, pickLang, alertTitle, alertBody, alertOriginal, esc, setChartWidth,
   };
 
   if (!window.__dcmSummaryCardLogged) {

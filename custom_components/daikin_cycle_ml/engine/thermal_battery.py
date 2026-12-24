@@ -125,13 +125,14 @@ def restore(payload: Any) -> dict[str, Any]:
 def view(state: Mapping[str, Any], *, heat_kw: float | None, loss_kw: float | None,
          running: bool, cap: Mapping[str, Any] | None, fit: Mapping[str, Any],
          indoor: float | None, outdoor: float | None, house: Mapping[str, Any] | None = None,
-         heating_system: Any = None) -> dict[str, Any]:
+         heating_system: Any = None, tank: bool = False) -> dict[str, Any]:
     """Everything the sensor and the card show.
 
     #655: ``house`` is the whole-house storage learned from night cooling
     (``engine.cooldown``). Once published, radiator and mixed homes get
     their "keeps warm" time from it (minutes until the room falls 1 K);
-    underfloor homes keep the screed battery."""
+    underfloor homes keep the screed battery. ``tank``: the water goes to the
+    hot-water tank, so a running compressor gives the house nothing (#1566)."""
     heat = heat_kw if running else 0.0
     balance = None if loss_kw is None or heat is None else heat - loss_kw
     cap_kwh = _num((cap or {}).get("kwh"))
@@ -139,6 +140,8 @@ def view(state: Mapping[str, Any], *, heat_kw: float | None, loss_kw: float | No
     level = None if stored is None or not cap_kwh else min(1.0, stored / cap_kwh)
     if heat is None:
         mode = "unknown"
+    elif running and tank:
+        mode = "hot_water"
     elif not running or heat <= 0:
         mode = "off"
     elif level is not None and level >= FULL_SHARE or (balance is not None and abs(balance) <= BALANCE_DEADBAND_KW):

@@ -210,15 +210,15 @@ def gates(state: dict[str, Any], instances: Mapping[str, Mapping[str, Any]],
 
 
 def act_allowed(check: Mapping[str, Any] | None, backtest_shown: bool, advise_days: int,
-                shadow_scored: bool) -> dict[str, Any]:
+                shadow_scored: bool, need_days: int = MIN_ADVISE_DAYS) -> dict[str, Any]:
     """The #653 gate before a blueprint may write: why not, in order."""
     reasons = []
     if not (check or {}).get("complete"):
         reasons.append("readiness")
     if not backtest_shown:
         reasons.append("backtest")
-    if advise_days < MIN_ADVISE_DAYS:
+    if advise_days < need_days:
         reasons.append("advise_days")
     if not shadow_scored:
         reasons.append("shadow_score")
-    return {"allowed": not reasons, "reasons": reasons, "advise_days": advise_days, "need_days": MIN_ADVISE_DAYS}
+    return {"allowed": not reasons, "reasons": reasons, "advise_days": advise_days, "need_days": need_days}

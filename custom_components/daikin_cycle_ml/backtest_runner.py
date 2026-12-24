@@ -65,17 +65,23 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
     ua = hl.get("ua_w_k")
     ua_kw = float(ua) / 1000.0 if isinstance(ua, (int, float)) and hl.get("published") else None
     hours: list[dict[str, Any]] = []
+    past: dict[str, Any] = {"hours": [], "water_days": []}
     if days:
         day_map = {d: {"heat_el": ((by_day[d].get("heating") or {}).get("data") or {}).get("el_kwh"),
                        "t_in": ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("indoor_mean")}
                    for d in days}
         hourly = [h for h in await _hours(conn, days[0], days[-1], tz) if h["day"] in day_map]
-        hours = bt.hours_of(day_map, hourly, await _room(hass, coordinator, len(days)))
+        room = await _room(hass, coordinator, len(days))
+        hours = bt.hours_of(day_map, hourly, room)
+        # Observation days need the room of that hour, never the mean of the day (#1537).
+        past = {"hours": [{**h, "room": room.get(h["ts"])} for h in hours],
+                "water_days": [d for d in days if ((by_day[d].get("dhw") or {}).get("data") or {}).get("el_kwh")]}
     res = {"window_days": bt.WINDOW_D, "history_days": len(final), "target": target,
            "settings": {k: settings[k] for k in ("basis", "turnover_c", "turnover_learned", "cooldown_h")},
            "blueprints": {b: bt.run(b, hours, settings, target=target, ua_kw_k=ua_kw) for b in BLUEPRINTS},
            "ts": round(time.time() if now is None else now)}
     coordinator.backtest = res
+    coordinator.observation_history = past
     return res
 
 

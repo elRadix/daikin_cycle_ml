@@ -320,18 +320,30 @@ async def finalised_days(conn: Any, first_day: str, last_day: str) -> set[str]:
         return {r[0] for r in await cur.fetchall()}
 
 
-async def upsert_period(conn: Any, period_type: str, key: str, mode: str, first_day: str,
-                        last_day: str, data: dict[str, Any], finalised: bool, *, force: bool = False) -> None:
-    """``force``: rewrite a frozen period too (#547: a derived block added to its days)."""
-    await conn.execute(
+PeriodRow = tuple[str, str, str, str, str, dict[str, Any], bool]
+
+
+async def upsert_periods(conn: Any, rows: list[PeriodRow], *, force: bool = False) -> None:
+    """Write (type, key, mode, first day, last day, data, finalised) rows.
+
+    #1557: one statement for all prepared rows, so the write lock is not held
+    while other periods are still being read and worked out. The caller commits.
+    ``force``: rewrite a frozen period too (#547: a derived block added to its days)."""
+    now = time.time()
+    await conn.executemany(
         "INSERT INTO period_reports (period_type, period_key, mode, first_day, last_day, data_json, "
         "finalised, updated_ts) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(period_type, period_key, mode) "
         "DO UPDATE SET first_day=excluded.first_day, last_day=excluded.last_day, data_json=excluded.data_json, "
         "finalised=excluded.finalised, "
         "updated_ts=excluded.updated_ts" + ("" if force else " WHERE period_reports.finalised = 0"),
-        (period_type, key, mode, first_day, last_day, json.dumps(data, separators=(",", ":")),
-         int(finalised), time.time()),
+        [(ptype, key, mode, first, last, json.dumps(data, separators=(",", ":")), int(final), now)
+         for ptype, key, mode, first, last, data, final in rows],
     )
+
+
+async def upsert_period(conn: Any, period_type: str, key: str, mode: str, first_day: str,
+                        last_day: str, data: dict[str, Any], finalised: bool, *, force: bool = False) -> None:
+    await upsert_periods(conn, [(period_type, key, mode, first_day, last_day, data, finalised)], force=force)
 
 
 async def fetch_periods(conn: Any, period_type: str, keys: list[str] | None = None,

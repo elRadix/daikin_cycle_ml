@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -14,7 +15,7 @@ from custom_components.daikin_cycle_ml import dhw_usage as du
 from custom_components.daikin_cycle_ml.const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_DHW_TANK_TEMP
 from custom_components.daikin_cycle_ml.engine import dhw_tank as dt
 from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from tests.test_574_blueprint_support import _setup
 from tools.ingest_db import load
 
@@ -244,19 +245,26 @@ async def test_history_entity_and_recorder_points(hass: HomeAssistant, monkeypat
     from homeassistant.components.recorder import history
     from homeassistant.helpers import recorder as rec
 
+    def reports(_hass: Any, start: Any, _end: Any, ids: list[str], **kw: Any) -> dict[str, list[Any]]:
+        assert kw["significant_changes_only"] is False      # attribute reports, not state changes (#1530)
+        if not kw["include_start_time_state"]:
+            return {}
+        when = start + timedelta(seconds=100)
+        return {ids[0]: [State(ids[0], "on", {ATTR_DHW_TANK_TEMP: v}, last_updated=when) for v in (48, -40.7)]}
+
     def changes(*args: Any) -> dict[str, list[Any]]:
         when = SimpleNamespace(timestamp=lambda: 100.0)
-        if args[3] == "sensor.mono":
-            return {"sensor.mono": [SimpleNamespace(attributes={ATTR_DHW_TANK_TEMP: 48}, last_updated=when),
-                                    SimpleNamespace(attributes={ATTR_DHW_TANK_TEMP: -40.7}, last_updated=when)]}
         return {args[3]: [SimpleNamespace(state=v, last_updated=when) for v in ("46.5", "unavailable", "-40")]}
 
     class Inst:
-        async def async_add_executor_job(self, fn: Any) -> Any:
-            return fn()
+        async def async_add_executor_job(self, fn: Any, *args: Any) -> Any:
+            return fn(*args)
 
     monkeypatch.setattr(history, "state_changes_during_period", changes)
+    monkeypatch.setattr(history, "get_significant_states", reports)
     monkeypatch.setattr(rec, "get_instance", lambda h: Inst())
     hass.config.components.add("recorder")
-    assert await du._recorder_points(hass, "sensor.mono", True, 0.0) == [(100.0, 48.0), (100.0, None)]
+    since = time.time() - 1.5 * 86400
+    assert await du._recorder_points(hass, "sensor.mono", True, since) == [
+        (pytest.approx(since + 100), 48.0), (pytest.approx(since + 100), None)]
     assert await du._recorder_points(hass, "sensor.r5t", False, 0.0) == [(100.0, 46.5), (100.0, None), (100.0, None)]

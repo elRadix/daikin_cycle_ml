@@ -59,6 +59,7 @@ SERVICE_CANCEL_DHW_BOOST = "cancel_dhw_boost"
 SERVICE_IMPORT_DATASHEET = "import_datasheet"
 SERVICE_REMOVE_USER_DATASHEET = "remove_user_datasheet"
 SERVICE_SET_MODEL_PROFILE = "set_model_profile"  # #467
+SERVICE_SET_UNIT_CURVE = "set_unit_curve"  # #1572
 SERVICE_ASSIGN_LEGACY_DB = "assign_legacy_db"
 SERVICE_ARCHIVE_LEGACY_DB = "archive_legacy_db"
 SERVICE_EXPORT_LEGACY_DB = "export_legacy_db"
@@ -155,6 +156,13 @@ SCHEMA_SET_MODEL_PROFILE = vol.Schema({
     vol.Optional("fields"): dict,
     vol.Optional("points"): list,
     vol.Optional("reset", default=False): bool,
+})
+
+# #1572: the heating curve in the unit, typed in when no P1/P2 bridge reads it
+SCHEMA_SET_UNIT_CURVE = vol.Schema({
+    vol.Optional(ATTR_ENTRY_ID): str,
+    **{vol.Optional(k): vol.Coerce(float) for k in ("low_ambient_c", "low_lwt_c", "high_ambient_c", "high_lwt_c")},
+    vol.Optional("remove", default=False): bool,
 })
 
 SCHEMA_ASSIGN_LEGACY_DB = vol.Schema({
@@ -470,6 +478,12 @@ async def _handle_set_model_profile(
     return {"model": model, "profile": saved}
 
 
+async def _handle_set_unit_curve(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """#1572: keep the curve the user reads on the controller."""
+    from .unit_curve import async_handle_set  # noqa: PLC0415
+    return await async_handle_set(hass, _resolve_optional_coordinator(hass, call.data.get(ATTR_ENTRY_ID)), call.data)
+
+
 async def _handle_remove_user_datasheet(
     hass: HomeAssistant, call: ServiceCall
 ) -> dict[str, Any]:
@@ -747,7 +761,7 @@ async def _handle_request_dhw_boost(hass: HomeAssistant, call: ServiceCall) -> d
     if call.data["mode"] == "queue":
         scheduled: dict[str, Any] = await tracker.one_off.async_request(time.time())
         return scheduled
-    result: dict[str, Any] = tracker.extra_boost_preview(time.time())
+    result: dict[str, Any] = tracker.extra_boost_preview(time.time(), look_ahead=True)
     return result
 
 
@@ -810,6 +824,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         DOMAIN, SERVICE_SEND_TEST_NOTIFICATION,
         partial(_handle_send_test_notification, hass),
         schema=SCHEMA_SEND_TEST,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_EXPORT_COP_HOURLY,
@@ -832,6 +847,12 @@ async def async_register_services(hass: HomeAssistant) -> None:
         DOMAIN, SERVICE_SET_MODEL_PROFILE,
         partial(_handle_set_model_profile, hass),
         schema=SCHEMA_SET_MODEL_PROFILE,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_SET_UNIT_CURVE,
+        partial(_handle_set_unit_curve, hass),
+        schema=SCHEMA_SET_UNIT_CURVE,
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(

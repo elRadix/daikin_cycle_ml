@@ -23,7 +23,7 @@ from tests.test_1461_p1p2_review import site
 from tests.test_1463_route_fallback import review
 from tests.test_1474_options import options
 
-LANGUAGES = ["en", "nl", "fr", "it", "de"]
+LANGUAGES = ["en", "nl", "fr", "it", "de", "pl"]
 
 
 async def orders(hass, entry):
@@ -185,7 +185,7 @@ async def test_overview_without_a_running_controller_and_disconnect(hass, langua
     assert f'P1/P2** · {text["common"]["route_no_control"]}' in info["heating"]
     steps = text["options"]["step"]
     assert set(steps["controllers"]["menu_options"]) == set(page["menu_options"])
-    for step in ("controllers", "controllers_heating", "controllers_water"):
+    for step in ("controllers", "controllers_heating", "controllers_room", "controllers_water"):
         filled = steps[step]["description"].format(now="", **info)
         assert "{" not in filled
     failed = await flow.async_step_controllers_heating({"main": "onecta", "backup": "p1p2"})

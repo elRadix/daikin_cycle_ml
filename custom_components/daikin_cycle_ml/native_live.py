@@ -18,12 +18,14 @@ from .native_actions import Change, Conditions, ORDER, supported
 from .native_ask_intent import NoticeIntent, NoticeIntents
 from .native_field import FieldProvider
 from .native_managed import Managed
-from .native_fleet import Evidence, Port, Services
-from .native_journal import encode
-from .native_profiles import GUARD, HOT, PRICE, SUN
+from .native_fleet import Evidence, Port, Services, announcer
+from .native_journal import CONSENT_S, encode
+from .native_profiles import GUARD, HOT, MILD, PRICE, ROOM, SUN
 from .native_coordination import coupled
 from .native_provider import Blocked, require
-from . import emhass_loop
+from . import native_pause, emhass_loop, native_schedule, native_tank_curve
+from .native_self_check import confirms, proof as self_proof
+from .native_unit import Follow
 from .native_routes import Route, bind, frame_for, observe, route_budget, window
 
 
@@ -79,6 +81,7 @@ class Live:
         self.answers: dict[str, tuple[str, float]] = {}
         self.routes: dict[str, Route] = {}
         self.notice_asks = NoticeIntents()
+        self.follow = Follow()
 
     def configure_notification_ask(self, enabled: bool) -> None:
         self.notice_asks.configure(enabled is True)
@@ -123,7 +126,7 @@ class Live:
         rejected, until = self.declined.get(name, ("", 0.))
         require(rejected != key or now >= until, "declined")
         if not old or old.key != key or old.expires <= now:
-            self.offers[name] = Offer(key, uuid4().hex, change, returning, now+30)
+            self.offers[name] = Offer(key, uuid4().hex, change, returning, now+CONSENT_S)
 
     def answer(self, msg: dict[str, Any]) -> dict[str, Any]:
         name, now = msg["feature"], time.time()
@@ -159,7 +162,8 @@ class Live:
                 continue
             try:
                 adapter = Adapter(self, runtime, cycle, name, saved, rows[name], local)
-                self.adapters[name] = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer, adapter.notice_offer)
+                self.adapters[name] = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer, adapter.notice_offer,
+                                                announcer(runtime))
                 adapter.read()
                 ports[name] = self.adapters[name]
             except Blocked as error:
@@ -244,6 +248,16 @@ class Adapter:
                      pinned=pinned if self.standalone else "", allow_alternate=name not in self.owner.field.sources)
         self.owner.routes[name] = route
         values, observed = observe(self.hass, route, now)
+        slow = confirms(self, route)
+        witness = None
+        if slow and route.backend == "p1p2" and route.role == "offset":
+            witness = self.owner.follow.check(self.hass, name, route.sensors[0], float(values[0]), now)
+        if slow:
+            # Any report of the ESP32 renews the time. One scan keeps its first reading.
+            seen = getattr(self, "seen", None)
+            if seen and seen[0] == values and seen[1] <= observed <= seen[1] + 60:
+                observed = seen[1]
+            self.seen = values, observed
         mode = dict(item.inputs)["run_mode"]
         require(mode in ("act", "ask") and (self.standalone or "run_mode" in self.config["use_blueprint"]["input"]), "advisory_only")
         self.owner.field.roles[name] = item.instance, mode
@@ -251,6 +265,7 @@ class Adapter:
         sample = self.owner.field.samples.get(name)
         observed_device = sample.report.measured if sample and sample.report.measured else observed
         proof = (self.owner.field.issue(self, route, observed, values, now) if name in self.owner.field.samples
+                 else self_proof(self, route, observed) if slow
                  else None if self.standalone else self.owner.proofs.get(route.binding))
         require(proof and proof.binding == route.binding and now < proof.expires <= now+300
                 and all(v is True for v in (proof.independent, proof.continuity, proof.exclusive,
@@ -290,16 +305,26 @@ class Adapter:
         c = Conditions(frame, route.backend, route.role, route.targets, values,
                        boost_limit_c=proof.boost_limit_c, day=getattr(coordinator, "day_plan", None) or {}, settled=proof.settled,
                        disinfection_clear=proof.disinfection_clear, split_hybrid=proof.split_hybrid,
+                       stop_only=name in (ROOM, MILD) and route.reviewed,
                        curve_request=proof.curve_request, days_since_sync=int((now-proof.last_sync)/86400))
         require(supported(item, c) and (route.role != "target" or proof.ram_only), "unsupported_mapping")
         target = self.hass.states.get(route.targets[0])
         assert target
-        require(route.role != "target" or target.attributes.get("ram_only") is not False, "ram_target_unverified")
+        held = native_tank_curve.holds(self.hass, route)
+        if held:
+            c = replace(c, tank_own_c=native_tank_curve.own_c(target))
+        else:
+            require(route.role != "target" or target.attributes.get("ram_only") is not False, "ram_target_unverified")
         options = getattr(runtime.entry, "options", {})
         dhw_revision = options.get(emhass_loop.DHW)
         if dhw_revision is not None and not (dhw_revision == options.get("emhass_link") == options.get("emhass_trim_revision")):
             dhw_revision = ""
         c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator, dhw_revision)
+        if slow and c.role == "schedule" and c.move and (
+                why := native_schedule.refusal(self.hass, route.targets[0], coordinator, c.move, now)):
+            c = replace(c, veto=why)
+        if held and (why := native_tank_curve.reason(target)):
+            c = replace(c, veto=why)        # no new target, and a held one can still go back
         if name != GUARD and getattr(runtime, "guard_pause", False) is True:
             # An enrolled learning guard pauses every writer, imported or native. Returns still run.
             c = replace(c, veto="learning_paused")
@@ -320,9 +345,11 @@ class Adapter:
                         drained=True, permitted=proof.permitted is True and ready and not protected, reserve=reserve,
                         generation=int(observed*1000000), approved=key, approved_at=approved, approved_intent=intent,
                         return_due=proof.release or cancelled, rollback=proof.rollback,
+                        paused=native_pause.paused(runtime, name, now),
                         editor_revision=revision, cleanup_reason=reason,
                         meter_pin=self.owner.field.pins.get(name, ("", ""))[1] if sample else "",
-                        meter_at=observed_device,
+                        meter_at=observed_device, slow=slow, witness=witness,
+                        proven=route.role != "schedule" or not slow or native_schedule.proven(self.hass, route.targets[0], now),
                         cleanup=proof.retire and self.editor is not None and not reason)
 
     def offer(self, key: str, change: Change, returning: bool) -> None:
@@ -335,7 +362,7 @@ class Adapter:
             if self.owner.notice_asks.declined(self.name, basis):
                 self.owner.offers.pop(self.name, None)
                 raise Blocked("declined")
-            self.owner.notice_asks.offer(self.name, basis, route.binding, change, returning, time.time(), offer.expires)
+            self.owner.notice_asks.offer(self.name, basis, route.binding, change, returning, time.time())
 
     async def edit(self, operation: str, archive: dict[str, Any]) -> None:
         require(self.editor and archive["scope"] == self.scope, "managed_editor_required")

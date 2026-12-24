@@ -18,8 +18,8 @@ from homeassistant.core import HomeAssistant
 from tests.test_574_control_card import _control_states, _with_control
 from tests.test_efficiency_native_card import _case, _run, _text
 
-LANGS = ["en", "nl", "fr", "it", "de"]
-HEAD = {"en": "Now", "nl": "Nu", "fr": "Actuel", "it": "Ora", "de": "Jetzt"}
+LANGS = ["en", "nl", "fr", "it", "de", "pl"]
+HEAD = {"en": "Now", "nl": "Nu", "fr": "Actuel", "it": "Ora", "de": "Jetzt", "pl": "Teraz"}
 
 
 def test_control_log_merges_blueprints_and_changes_newest_first() -> None:

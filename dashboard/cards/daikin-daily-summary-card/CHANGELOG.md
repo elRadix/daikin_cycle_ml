@@ -1,5 +1,59 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.3] - Unreleased
+
+### Added
+
+- Polish: all texts of this card are now available in Polish (#1466).
+
+## [1.9.2] - Unreleased
+
+### Fixed
+
+- Today's alerts follow the language of the card, also the details. Details of
+  alerts from before this update stay in the language they were written in, and
+  the card says so (#1579).
+
+## [1.9.1] - Unreleased
+
+### Changed
+
+- Texts speak of functions instead of blueprints where DCM itself is meant (#1578).
+
+## [1.9.0] - Unreleased
+
+### Added
+
+- Today tab: today's green share, the part of the heat pump's electricity
+  that came from your solar panels, directly or through the battery (#1574).
+
+### Changed
+
+- Cycles tab: a run that began the day before or is still going is shown as a
+  light part of the bar, and as the number after the plus. A day with one
+  long heating run no longer looks like a day without heating. The legend
+  names it per mode and a note under the chart explains it (#1574).
+- Duration tab: one block per run with its duration inside, light for the one still
+  running, the total on top; tap a day for whole cycles. Average and longest cycle are for whole cycles, no longer cut at
+  midnight. Runtime per day has a 24-hour scale (#1574).
+- Today tab: starts say when they come from the heat pump's own counter (#1574).
+
+### Fixed
+
+- Quality tab: the line and the average are back. Days from before the change
+  of the scoring rule are converted to the current rule (#1574).
+- Today tab: a pulse of a minute around a mode change is no longer counted as
+  a cycle, like on the other tabs (#1574).
+
+## [1.8.2] - Unreleased
+
+### Fixed
+
+- Alert titles follow the language of the card, not the language of your
+  notifications (#1557).
+- The badge shows whether DCM's own control is on, holds a confirmed change or
+  waits for confirmation. It said "Manual control" (#1557).
+
 ## [1.8.1] - Unreleased
 
 ### Fixed

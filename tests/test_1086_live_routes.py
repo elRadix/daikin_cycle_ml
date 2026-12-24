@@ -155,9 +155,10 @@ async def test_real_registry_routes(hass, tmp_path, freezer, name):
     assert len(calls) == 1
 
 
-async def test_live_schedule_and_windows(hass, tmp_path, freezer):
+async def test_live_schedule_and_windows(hass, tmp_path, freezer, monkeypatch):
     from homeassistant.util import dt as dt_util
     from custom_components.daikin_cycle_ml.engine import dhw_move
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_routes.MOVE_AHEAD_S", 86400)   # it is just past midnight
     s = await site(hass, tmp_path, freezer, HOT, move=True)
     local = dt_util.as_local(dt_util.utc_from_timestamp(time.time()))
     s.coordinator.dhw_schedule["move_plan"]["boost"] = _boost(dt_util.start_of_local_day(local).timestamp(), 13)
@@ -175,6 +176,19 @@ async def test_live_schedule_and_windows(hass, tmp_path, freezer):
     assert await s.scan() == "waiting_readback"
 
 
+async def test_an_earlier_run_never_waits_for_the_reserve(hass, tmp_path, freezer, monkeypatch):
+    """#1581: the tank runs low before the usual reheat. Heating earlier helps, heating later does not."""
+    from homeassistant.util import dt as dt_util
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_routes.MOVE_AHEAD_S", 86400)
+    s = await site(hass, tmp_path, freezer, HOT, move=True)
+    day = dt_util.start_of_local_day(dt_util.utc_from_timestamp(time.time())).timestamp()
+    s.coordinator.dhw_usage["comfort_plan"]["status"] = "low"
+    for hour, clear in ((9, True), (13, False)):
+        s.coordinator.dhw_schedule["move_plan"]["boost"] = _boost(day, hour)
+        found = Adapter(s.owner, s.runtime, s.cycle, HOT, s.stored[HOT], s.profiles[HOT], s.local).read().conditions
+        assert found.reserve_clear is clear and found.move["boost"]["start_ts"] == day + hour * 3600
+
+
 async def test_private_approval(hass, tmp_path, freezer):
     import asyncio
     s = await site(hass, tmp_path, freezer, ROOM, "ask")
@@ -187,6 +201,12 @@ async def test_private_approval(hass, tmp_path, freezer):
     s.legacy("off")
     assert await s.scan() == "native"
     calls = async_mock_service(hass, "climate", "set_hvac_mode")
+
+    def fresh():        # new measurements after half an hour
+        s.coordinator.data.last_sample_ts = time.time()
+        s.publish(list(s.live.conditions.readings))
+        s.certify(expires=time.time()+60)
+
     msg = dict(feature=ROOM, action="function_status")
     assert (await s.scan()).startswith("ask:")
     offer = await administer(s.runtime, "admin", msg)
@@ -198,13 +218,15 @@ async def test_private_approval(hass, tmp_path, freezer):
     s.owner.answer(dict(feature=ROOM, action="function_decline", ticket=offer["ticket"]))
     assert not calls
     assert await s.scan() == "declined"
-    freezer.tick(31)
+    freezer.tick(1801)
+    fresh()
     assert (await s.scan()).startswith("ask:")
     t = s.owner.answer(msg)["ticket"]
     assert t != offer["ticket"]
-    freezer.tick(31)
+    freezer.tick(1801)
     with pytest.raises(Blocked, match="no_current_proposal"):
         s.owner.answer(dict(feature=ROOM, action="function_approve", ticket=t))
+    fresh()
     assert (await s.scan()).startswith("ask:")
     s.owner.answer(dict(feature=ROOM, action="function_approve", ticket=s.owner.answer(msg)["ticket"]))
     assert await s.scan() == "sending"
@@ -509,7 +531,7 @@ async def test_foreign_transport_never_borrows_a_physical_device_link(hass, tmp_
 
 
 @pytest.mark.parametrize("name", [MILD, CURVE])
-@pytest.mark.parametrize("model", ["", "evlq_fake", "epra12eav3", "ejha04av3"])
+@pytest.mark.parametrize("model", ["", "evlq_fake", "epra12eav3", "ejha_fake"])
 async def test_p1p2_model_gate_never_trusts_global_capability(hass, tmp_path, freezer, name, model):
     s = await site(hass, tmp_path, freezer, name)
     s.runtime.entry.data["model"] = model

@@ -22,7 +22,7 @@ _BASELINE = frozenset("""
     set_model_profile write_dhw_control
 """.split())
 # Separately account for the response-only action added by #656.
-_EXPECTED = _BASELINE | {"emhass_runtime"}
+_EXPECTED = _BASELINE | {"emhass_runtime", "set_unit_curve"}      # #1572
 
 
 @pytest.mark.usefixtures("real_reload")

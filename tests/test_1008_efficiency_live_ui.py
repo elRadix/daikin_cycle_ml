@@ -98,8 +98,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       if (dark) await p.setViewportSize({width:320,height:1100});
       const contrast = await p.locator('[data-live-plot="liquid"]').evaluate(hit => {
         const chart = hit.closest("svg");
-        const line = chart.querySelector("polyline");
-        const eventBand = chart.querySelector('rect[opacity="0.16"]');
+        const line = chart.querySelector("path.ln");
+        const eventBand = chart.querySelector('rect[data-band]');
         const rgb = color => color.match(/\d+(?:\.\d+)?/g).map(Number);
         const lum = color => color.reduce((sum, channel, i) => {
           const s = channel / 255;
@@ -165,6 +165,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await p.locator('[data-tab="curve"]').click();
       const pane = p.locator(".cwrap").first();
       const popup = pane.locator(".pop");
+      assert.equal(await popup.count(),0);          // #1572: closed until a dot is chosen
+      await p.locator('.pt[data-key="now"]').press("Enter");
       assert.equal(await popup.count(),1);
       await popup.getByRole("button",{name:"Close point details"}).press("Enter");
       const measured = p.locator('.pt[data-key^="r"]').first();

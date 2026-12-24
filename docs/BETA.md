@@ -4,7 +4,7 @@
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [What to check](#check-in-beta12) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta12) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
 **Check availability first.** Look for **v2.0.0-beta.12** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
@@ -89,74 +89,228 @@ Use **Edit dashboard → Add card → Daikin Cycle ML · Planner & Control**.
 For manual setup use `type: custom:daikin-planner-card`. Select the correct
 pump and allow up to 15 minutes for the first plan.
 
+[![Planner Today with the live readings, the next step and the weather](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)
+
 1. In **Today**, compare the room and outdoor readings with the sensors.
-   A suggested action can appear while control is Off.
 2. In **Plan**, select an hour. Compare the price, weather and solar forecast
    with their sources. Check the Home Assistant time zone if midnight looks wrong.
-3. Open **Control**. In the example below, monitoring works and Comfort Trim
-   can give advice. Its requested mode is Act, but its effective mode is
-   Advise because independent confirmation is missing. The old automation
-   being disabled does not establish who controls the pump.
+3. In **Control**, check the mode of each function before you change anything.
 
-[![English Planner and Control showing monitoring, advice and a blocked Comfort Trim connection](images/control/guide/en-1040-light.png)](images/control/guide/en-1040-light.png)
+## Check in beta.12
 
-[Phone view](images/control/guide/en-360-light.png) · [Phone in dark mode](images/control/guide/en-360-dark.png) · [Desktop in dark mode](images/control/guide/en-1040-dark.png)
+These are the new features since beta.11. The screenshots come from one real
+installation: an all-electric EPRA12EAV3 with a 230 L tank, solar panels, a
+home battery and a fixed tariff. Your own values will differ.
 
-### Check in beta.12
+| Test | Where | Can it change the pump? |
+|---|---|---|
+| [1. Hot-water week](#1-plan-your-hot-water-week) | Planner → Hot water | Only when you press **Save in Onecta** |
+| [2. Best time for hot water](#2-let-dcm-find-the-best-hot-water-time) | Planner → Hot water | Only with Smart hot water allowed |
+| [3. Tank target](#3-see-and-change-the-tank-target) | Planner → Hot water | Only when you press **Set** |
+| [4. Room control](#4-stop-heating-when-the-room-is-warm) | Planner → Control | Only when you allow it |
+| [5. Requests](#5-answer-a-request) | Planner → Today | Only when you approve |
+| [6. Messages and Logbook](#6-get-messages-you-understand) | Planner → Settings, Logbook | An undo button in a message can |
+| [7. Heating curve](#7-check-your-heating-curve) | Efficiency → Curve | No |
+| [8. Live graphs](#8-follow-the-room-during-hot-water) | Efficiency → Live | No |
+| [9. Daily runs and heat loss](#9-compare-daily-runs-and-heat-loss) | Daily summary, Building | No |
 
-| Where to look | What to expect |
+**Little time?** Do tests 1, 2 and 7. They show the most and change nothing
+as long as you only look.
+
+### 1. Plan your hot-water week
+
+**What is new:** a week planner for the runs in your Onecta schedule. Blue is a
+run, purple is when your home usually uses hot water. Tap a day to add, move
+or remove a run and choose **Comfort** or **Eco**. When the same weekday runs
+cold again and again, DCM proposes an extra run. When a run is not needed, it
+proposes to remove it. Onecta stays in charge: nothing changes until you save.
+
+[![Hot-water week with Tuesday open, a run being added at 22:00 and the choice between Comfort and Eco](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)
+
+**You need:** a tank and the Daikin Onecta integration with a tank schedule.
+
+1. Compare the blue runs with the schedule in the Onecta app.
+2. Compare the purple blocks with when you really shower or do the dishes.
+3. Optional: add one run, press **Save in Onecta** and wait for *Confirmed*.
+   Check it in the app, then remove it again the same way.
+
+**Tell us:** a run that differs from the app, or a proposal that makes no
+sense for that day. Saving to Onecta is the newest part and has had the
+least testing on real installations.
+
+### 2. Let DCM find the best hot-water time
+
+**What is new:** DCM compares every start time of the day on your own solar
+power, the electricity price, the COP and how cold the tank will be. Every day
+can have another best time. After a run, the same graph shows what it really
+used from your panels, the battery and the grid.
+
+[![Best time for hot water: the measured run of today next to the expected runs of tomorrow](../dashboard/cards/daikin-planner-card/screenshot-best-time.png)](../dashboard/cards/daikin-planner-card/screenshot-best-time.png)
+
+In this example the run of 11:04 took 2.8 kWh, of which 98 % came from the
+panels and the battery. The COP was 3.5.
+
+1. Look at **Best time for hot water** before and after a run.
+2. Compare the measured kWh with your own meter and solar app.
+3. Want DCM to move the run? Set **Smart hot water** to **Ask** first. It needs
+   Daikin Onecta 6.2 or newer, and it puts your own time back after the run.
+   [How it works](CONTROL.md#hot-water-at-the-best-hour).
+
+**Tell us:** a best time that would leave you without hot water, or a measured
+run that is far from your meter. The split between solar, battery and grid is
+an estimate.
+
+### 3. See and change the tank target
+
+**What is new:** the card shows the tank target and who decides it: the unit's
+own weather curve, a temperature set by hand, or Smart hot water. You can set
+another temperature and give the unit its own curve back.
+
+[![Tank target of 58.2 °C from the unit's own curve, with the buttons to set another temperature](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)
+
+1. Compare the target with the display of the heat pump.
+2. Optional: set 1 °C less, wait for *Confirmed by the unit*, then go back to
+   the unit's own curve.
+
+> [!IMPORTANT]
+> With ESPAltherma, a target lasts as long as its setting **Release a held
+> target after** (Settings → Experimental). With 5 minutes there, the unit
+> goes back to its own curve after 5 minutes, and the card can then say that
+> the unit has not confirmed it. Set it to 0 (never) or at least 240 minutes for this test.
+
+### 4. Stop heating when the room is warm
+
+**What is new:** **Room start/stop** works with any room sensor and without a
+Daikin room thermostat. It switches space heating off when the room is warm
+enough and on again when it cools. It learns from the last 14 days how fast
+your room cools and warms up, so that it does not stop for a few minutes only.
+A stop now also survives a restart of Home Assistant.
+
+[![Control tab with a colour for each mode, the connection and the reason a function stays on advice](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png)
+
+Each function has the colour of its mode: green is Automatic, amber is Ask,
+blue is Advise and grey is off.
+
+1. Connect **Space heating on/off** under **Configure → Main and backup
+   controller**. DCM does this itself when there is only one possible match.
+2. Set the function to **Advise** and read its reason for a day.
+3. Then choose **Ask** while you are at home. Check on the unit that heating
+   stops, that hot water still works and that heating comes back.
+
+**Tell us:** your heat emitter (floor, radiators, fan coils), the times it
+stopped and started, and the room temperature at both moments.
+
+### 5. Answer a request
+
+**What is new:** requests are at the top of **Today**, with a timer. You have
+30 minutes. Without an answer nothing changes. An answered request leaves the
+list and stays in the Logbook.
+
+[![A request to switch heating off with 28 minutes left and the buttons Approve and Decline](../dashboard/cards/daikin-planner-card/screenshot-requests.png)](../dashboard/cards/daikin-planner-card/screenshot-requests.png)
+
+*This request is an example on the same installation.*
+
+### 6. Get messages you understand
+
+**What is new:** the **Settings** tab has a Messages section: destination, kinds,
+language and a test message. A message says what changed, with the temperatures
+behind it, and opens your Planner card directly. A message about an automatic
+change has a button to undo it.
+
+[![Messages section with the kinds of messages, the language and the night setting](../dashboard/cards/daikin-planner-card/screenshot-messages.png)](../dashboard/cards/daikin-planner-card/screenshot-messages.png)
+
+[![Logbook with an automatic stop confirmed by the heat pump and an advice with its temperatures](../dashboard/cards/daikin-planner-card/screenshot-logbook.png)](../dashboard/cards/daikin-planner-card/screenshot-logbook.png)
+
+1. Send the test message to your phone or Telegram.
+2. Open the link. It must show the Planner card on the right tab.
+3. Compare the **Logbook** with what the heat pump did. *Confirmed* means that
+   the heat pump itself reported the change.
+
+**Tell us:** a message you did not understand, or a button that did nothing.
+Never post chat IDs or bot tokens.
+
+### 7. Check your heating curve
+
+**What is new:** one best-fit line through all your measured days, and a graph
+laid out like the Daikin controller. The table tells you which point to change,
+or to keep it.
+
+[![The heating curve as on the Daikin controller, with the setting in the unit and the advice per point](../dashboard/cards/daikin-efficiency-card/screenshot-curve-controller.png)](../dashboard/cards/daikin-efficiency-card/screenshot-curve-controller.png)
+
+1. Compare **In the unit now** with your controller. Without a P1/P2 bridge you
+   can fill the curve in below the graph. This writes nothing to the heat pump.
+2. Change one point by 1 °C at a time and wait two days.
+
+[See the full Curve tab](../dashboard/cards/daikin-efficiency-card/screenshot-curve.png).
+
+### 8. Follow the room during hot water
+
+**What is new:** the comfort graph shows how much the room cools during a
+hot-water run, how long it should take to recover and how long it really took.
+Graphs continue after a restart. Tap a line in the legend to hide it.
+
+[![Comfort graph: the room lost 1.3 degrees during hot water and was back 16 minutes after the run](../dashboard/cards/daikin-efficiency-card/screenshot-room-recovery.png)](../dashboard/cards/daikin-efficiency-card/screenshot-room-recovery.png)
+
+[See the full Live tab](../dashboard/cards/daikin-efficiency-card/screenshot-live.png).
+
+### 9. Compare daily runs and heat loss
+
+**What is new:** the **Duration** tab of the Daily summary shows every run as its
+own block. Heat loss no longer counts moments when a reading was missing, and
+the card says why a day is left out.
+
+| Runs per day | Heat loss of the house |
 |---|---|
-| **Control → View settings** | Check the selected pump, owner, effective mode and next step for [each function](#which-functions-can-i-test). Keep it Off or in Advise. |
-| **Plan → Tomorrow** | Hourly details can use a saved outdoor forecast. Missing hours stay blank. A missing tariff interval can also leave a gap. |
-| **Solar Boost** | A sunny hour can lose to a later one if battery charging leaves less power for heating. Compare usable surplus and the battery reserve. Check for missing forecast hours before assuming there is no solar production. |
-| **Today and Savings** | A measured period can appear even if yesterday or the lifetime total is unknown. Check partial coverage and [tariff currency](CONFIGURATION.md#49-energy) if an amount is missing. Changing the Home Assistant currency does not convert earlier prices. |
-| **Building and COP & Energy** | A measured zero is a reading. A blank or unknown value means the evidence is missing. With separate meters, both readings need fresh values and power units for a total. A separately measured COP can still appear. |
-| **Reports** | Gaps show where observations are missing. Reconnecting refreshes the report. Earlier measurements are preserved. |
-| **Efficiency → Advice → This week** | Withdrawn advice and windows without a measurable outcome are counted separately from right and wrong. |
+| [![Every run as a block with its duration, and the total per day](../dashboard/cards/daikin-daily-summary-card/screenshot-duration.png)](../dashboard/cards/daikin-daily-summary-card/screenshot-duration.png) | [![Heating power per day against the temperature difference, with the fit and the days left out](../dashboard/cards/daikin-building-card/screenshot-heat-loss.png)](../dashboard/cards/daikin-building-card/screenshot-heat-loss.png) |
 
-**Using a fixed rate in Home Assistant Energy?** Open **Configure → Energy**.
-When a single grid meter and fixed rate are identified, confirm the actual
-three-letter currency, for example EUR. Confirm import and feed-in separately
-and recheck after changing the meter or rate. A dedicated cost or compensation
-statistic takes priority. Confirmation applies going forward. Earlier amounts
-can stay blank while kWh readings remain visible.
+1. Compare the runs of yesterday with what you remember or with the graph of
+   your meter.
+2. After the update, some earlier days can disappear from the heat-loss graph.
+   That is expected when their readings were incomplete.
+
+### Also check after an upgrade
+
+- **Observation days** are kept when you change a target, a limit or a
+  controller. Days that DCM already stored count as well.
+- **Hot-water history** is filled once from what Home Assistant still has, up
+  to eight weeks. The weekly pattern can change on the first day.
+- **P1/P2 only?** Most functions no longer need ESPAltherma.
+  [See which](CONTROL.md#which-functions-work-without-espaltherma).
+- **Polish** is new, next to English, Dutch, French, German and Italian.
+- **Prices:** open **Configure → Energy** if an amount is missing. For a fixed
+  rate, confirm the currency of import and feed-in once. Earlier amounts can
+  stay blank while the kWh stay visible.
+- **Gaps** in Reports mean that no measurement was stored. A measured zero is
+  shown as zero.
 
 ### Check hot water
 
-The weekly disinfection counts when calculating the time since a reheat.
-Keep the unit's own disinfection schedule enabled. Until enough days are
-observed for each weekday, setpoint advice stays in learning. Without a
-regular reheat schedule, you may see approximate draw times, with no
-setpoint or schedule change suggested from disinfection alone.
-
-At the end of heating, some indoor units briefly report DHW. If the valve
-is explicitly on the space circuit and flow is below 1 L/min, that label
-alone should leave **Hot water active** off. Without both readings the
-earlier detection rules still apply.
-
-1. Leave control **Off** or in **Advise**. Verify the tank volume, probe reading and local schedule.
-2. Open **Planner & Control → Hot water → Weekly pattern → Next 7 days**. Compare the first expected draw with the planned reheat. A schedule fallback leaves that period to Daikin.
-3. Check **Hot water learning** after seven sufficiently observed days with draws. A shower equivalent represents 40 L of mixed water above reserve. Small draws can be missed.
-4. Under **Forecast quality**, compare matched draws with predictions and detected draws. Matches allow 30 minutes either way. Irregular use and temporary routine changes can reduce accuracy. Meter comparisons require two complete observed weeks and suitable electrical readings.
-5. For a report, include the local date, time zone, predicted and observed times, tank volume and effective mode. Remove household identifiers. [Learning and limitations](LEARNED_HOT_WATER.md#hot-water-learning-v2) explains the estimates.
+1. Verify the tank volume and the probe reading. Keep the unit's own
+   disinfection schedule on. It counts as a reheat.
+2. Check **Hot water learning** after seven days with draws. A shower
+   equivalent is 40 L of mixed water above reserve. Small draws can be missed.
+3. Under **Forecast quality**, compare predicted and detected draws. A match may
+   be 30 minutes early or late. A holiday or visitors lower the accuracy.
+4. In a report, give the date, time zone, expected and real times, tank volume
+   and mode. [Learning and limitations](LEARNED_HOT_WATER.md#hot-water-learning-v2)
+   explains the estimates.
 
 ## Native control (NCO)
 
 **Read the effective mode first.** For a first test, choose one function,
 such as Comfort Trim, save **Advise** and watch its recommendations.
-Check **Control readiness** for the pump, target, limits, owner and independent
-feedback. Saving a preference alone gives no authority to write.
+Check the connection, the limits and the reason under **More info**. Saving a preference alone gives no authority to write.
 
 | Mode | What to expect |
 |---|---|
 | Off | Default for new profiles. Monitoring continues. |
 | Advise | Recommendations only. Compare them with local operation. |
 | Ask | An eligible, authorized function waits for your approval. Stay present for the change and return. |
-| Act / Automatic | Allows ongoing adjustments. Leave this off for general public testing. |
+| Act / Automatic | Allows ongoing adjustments. Use it only after Ask worked well, and check the pump regularly. |
 
 ### Which functions can I test?
 
-Select **Control → View settings** beside one function. Check the device,
+Select the **settings icon** beside one function in **Control**. Check the device,
 the owner and **Effective status**. **Control owner not verified** means DCM
 cannot establish who has authority. Keep the existing fallback available.
 Expand **Technical details** or the advice counter for observations and
@@ -168,12 +322,12 @@ the last decision. A learning counter is progress toward a check, never permissi
 
 | Function | What to check in Off or Advise | If the function is blocked or stops |
 |---|---|---|
-| **Comfort Trim** | Check a fixed room target, limits and a P1/P2 or Onecta offset in K, or a supported ESPAltherma v2 temporary water target in °C. | Check independent feedback and verify the original offset or water target on return. |
+| **Comfort trim** | Check a fixed room target, limits and a P1/P2 or Onecta offset in K, or a supported ESPAltherma v2 temporary water target in °C. | Check independent feedback and verify the original offset or water target on return. |
 | **Smart Hot Water** | Check reserve, disinfection and the exact schedule or boost. An ESPAltherma v2 RAM target, Onecta schedule move and mode boost have different checks. | Keep the local schedule. P1/P2 and Onecta mode boosts need a verified EMHASS tank interval and signed device limit. Verify the original schedule or target. |
-| **Solar Boost** | Check measured surplus, battery priority, peak limit and a single P1/P2 or Onecta heating target. | Compare available power with the forecast. Verify the original target when the window ends. |
+| **Solar boost** | Check measured surplus, battery priority, peak limit and a single P1/P2 or Onecta heating target. With Onecta and P1/P2 together it needs no signed reports. It stays on advice until DCM has scored one of its own suggestions. | Compare available power with the forecast. Verify the original target when the window ends. |
 | **Heating timing** | Cheap Hours Preheat uses dynamic prices. Efficient Heating Timing uses fixed-rate efficiency evidence. Both use the same P1/P2 or Onecta profile. | Review price coverage or measured COP and heat arrival. Check the target after the window. [Fixed-tariff upgrades](#existing-installation) need separate review. |
-| **Room start/stop** | Check the paired climate entity, room sensor, minimum run and rest times and frost protection on the three supported adapters. Matched switches are import-only. | Check local heating demand and the original state before changing owner. |
-| **Mild-weather guard** | Check cycling risk, outdoor threshold and exact quiet selector options on a verified P1/P2 split hybrid. | Confirm the original selector position after the hold before using Quiet Hours. |
+| **Room start/stop** | Check the room sensor, the *Space heating on/off* connection, minimum run and rest times and the frost limit. It works through Onecta or P1/P2 and needs no signed reports. | Check local heating demand and the original state before changing owner. |
+| **Mild-weather guard** | A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on, with the limits of Room start/stop. Use one of the two. | Confirm that heating or the original quiet option is back. |
 | **Learning-phase guard** | A native guard pauses new adjustments internally. It has no Ask mode and sends no equipment command. | Wait for two fresh readings outside learning. Check linked automations separately for an imported guard. |
 | **Heating-curve sync** | A verified P1/P2 split hybrid needs an explicit request, four independent point readings, a seven-day interval and sufficient write budget. | Check every curve point locally if confirmation fails. All-electric field settings are unsupported. Imported scripts have no Ask mode. |
 | **Quiet Hours** | Verify a P1/P2 split hybrid, local interval, room comfort, outdoor threshold and time for a full hold. | Check the original quiet option and [review the schedule after upgrading](#quiet-hours). |
@@ -191,7 +345,7 @@ control the installation together.
 
 1. On upgrade, an enrolled schedule stays with the old owner until it has
    stopped and the original selector value is confirmed. Never force a handoff.
-2. Open **Control** and choose **View settings** beside **Quiet Hours**. Check the transferred
+2. Open **Control** and select the settings icon beside **Quiet Hours**. Check the transferred
    interval, room target, switching margin, outdoor threshold and minimum hold.
 3. Off stays Off. Other requests migrate to Advise. The new profile inherits
    no permission. Any later activation requires fresh qualification and
@@ -199,7 +353,7 @@ control the installation together.
 
 ### Check the control route
 
-1. Open **View settings → Connections to review**. If feedback is missing
+1. Open the settings icon of the function and look for **Connections to review**. If feedback is missing
    or ambiguous, DCM cannot identify one independent reading. Leave the field
    empty if only a writable number appears. Use **Check connections**.
 2. An administrator can open **Settings → Devices & services → Daikin Cycle ML
@@ -218,12 +372,12 @@ control the installation together.
 
 [![Missing Onecta feedback and the Check connections link](images/control/guide/connections.png)](images/control/guide/connections.png)
 
-For Comfort Trim, the 14-day window starts with a valid heating observation
-on a verified route. Opening the card or importing settings cannot start it.
-Check the start date and last valid observation. A change of scope or a gap
-over 24 hours starts a new window. A completed window still requires a scored
-outcome, backtest, current checks and permission. See the [connection
-walkthrough](roadmap/NC_COMMISSIONING.md#check-an-alternative-connection-before-pairing).
+The observation days depend on the function: 3 for Room start/stop, the
+mild-weather guard and Quiet Hours, 7 for hot water and solar boost, 14 for
+Comfort trim and cheap-hours preheat. Stored days of the last 30 days count.
+They stay when you change a setting or a controller. Only another heat pump or
+main sensor starts again. Your own permission is always needed as well. See the
+[connection walkthrough](roadmap/NC_COMMISSIONING.md#check-an-alternative-connection-before-pairing).
 
 ### Supervised Comfort Trim example
 
@@ -281,6 +435,12 @@ does not authorize NCO to control the pump.
 
 ## Known limitations
 
+- A tank target that you set yourself through ESPAltherma ends when ESPAltherma
+  releases it. See [test 3](#3-see-and-change-the-tank-target).
+- Smart hot water does not compare the cost when the prices of the coming hours
+  are unknown. It then uses solar power and COP.
+- **Changed from outside** in the footer can also appear after a change by
+  Onecta or the unit itself. Check the Logbook for changes made by DCM.
 - During unassisted heating, Efficiency and Reports can show [additional
   metered electricity](ENTITIES.md#22-runtime-and-energy) when the heat
   measurement is missing. This requires supported composite telemetry.
@@ -289,8 +449,9 @@ does not authorize NCO to control the pump.
 - [Backup-heater runtime](https://github.com/elRadix/daikin_cycle_ml/issues/1476)
   can still be uncertain when water circulates without a measured temperature rise.
 - Simulations cover representative installations. Firmware behavior, physical
-  returns and competing controllers still need local verification. Unattended
-  operation and automatic production blueprint removal are outside this trial.
+  returns and competing controllers still need local verification. The live
+  tests ran on one all-electric EPRA12EAV3. Hybrids were tested with simulations.
+  Automatic removal of blueprints is outside this trial.
 - Hybrid fuel switching, pre-cooling and cooling dew-point control are unavailable.
   Onecta depends on cloud connectivity and its displayed call budget is estimated.
 - Check [historical day boundaries](https://github.com/elRadix/daikin_cycle_ml/issues/1379)

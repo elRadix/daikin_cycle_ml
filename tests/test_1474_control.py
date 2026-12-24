@@ -22,7 +22,7 @@ def test_blocked_messages_are_localized_and_distinct(monkeypatch):
     monkeypatch.setattr(card, "TABS", ("control",))
     reasons = ("unverified_source", "unsupported_preferences", "explicit_mode_and_target", "unknown_code")
     starts = {"en": "Check the source", "nl": "Controleer de bron", "fr": "Vérifiez la source",
-              "it": "Verifica la fonte", "de": "Prüfe die Quelle"}
+              "it": "Verifica la fonte", "de": "Prüfe die Quelle", "pl": "Sprawdź źródło"}
     cases = {lang + r: blocked_case(r, lang) for lang in card.LANGS for r in reasons}
     screens = card._node(cases)["cases"]
     for lang in card.LANGS:
@@ -40,7 +40,7 @@ def test_progress_tracks_valid_observations_without_granting_control(tmp_path):
     import sqlite3
     from types import SimpleNamespace
 
-    from custom_components.daikin_cycle_ml.native_standalone import observe
+    from custom_components.daikin_cycle_ml.native_observation import observe
     from custom_components.daikin_cycle_ml.engine.readiness import act_allowed
 
     journal = SimpleNamespace(path=tmp_path / "test.sqlite")
@@ -60,9 +60,11 @@ def test_progress_tracks_valid_observations_without_granting_control(tmp_path):
     assert days == 14 and not scored and info["since"] == start and info["collecting"]
     assert not act_allowed({"complete": True}, True, days, scored)["allowed"]
     assert read(14.5, False) == (14, False) and not info["collecting"]
-    assert read(16) == (0, False) and info["reset"] == "gap"
-    assert read(16, scope="b") == (0, False) and info["reset"] == "scope"
-    assert read(17, scope="b") == (1, False) and info["reset"] == "scope"
+    # A pause of more than a day adds nothing and takes nothing away (#1537).
+    assert read(16) == (14, False) and info["reset"] is None and info["since"] == start
+    assert read(17) == (15, False)
+    assert read(17, scope="b") == (0, False) and info["reset"] == "scope"
+    assert read(18, scope="b") == (1, False) and info["reset"] == "scope"
 
 
 def test_learning_and_recovery_visible_in_control(monkeypatch):
@@ -71,12 +73,12 @@ def test_learning_and_recovery_visible_in_control(monkeypatch):
     attrs = case["states"][CONTROL]["attributes"]["native_control"]
     attrs.update(trim_advice=True, recovery_pending=True)
     first = card._node({"one": case})["cases"]["one"]["html"]["control"]
-    assert "14 days begin" in first and "Return pending" in first
+    assert "Observation days begin" in first and "Return pending" in first
     attrs["native_trim"] = {"advise_days": 3, "need_days": 14, "progress": {
         "since": 1700000000, "last": 1700259200, "history": 21, "heating": 10, "history_need": 14,
-        "heating_need": 14, "reset": "gap", "collecting": False, "model": False}}
+        "heating_need": 14, "reset": "scope", "collecting": False, "model": False}}
     again = card._node({"one": case})["cases"]["one"]["html"]["control"]
-    assert "3 / 14" in again and "gap over 24" in again and "Paused" in again and "10 / 14" in again
+    assert "3 / 14" in again and "main sensor changed" in again and "Paused" in again and "10 / 14" in again
     assert "Not started" not in again and "undefined" not in again
 
 

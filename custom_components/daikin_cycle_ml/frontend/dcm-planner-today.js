@@ -48,6 +48,7 @@
 
   const SNAPSHOT = {
     en: ["Room target", "Solar today", "Hot water · measured", "Price, weather and heat pump details", "Next scheduled action", "Hot water", "Your normal tank schedule is unchanged."],
+    pl: ["Temperatura zadana", "Słońce dzisiaj", "Ciepła woda · pomiar", "Cena, pogoda i szczegóły pompy ciepła", "Następne zaplanowane działanie", "Ciepła woda", "Zwykły harmonogram zasobnika bez zmian."],
     nl: ["Kamerdoel", "Zon vandaag", "Warm water · gemeten", "Prijs, weer en warmtepompdetails", "Volgende geplande actie", "Warm water", "Je gewone opwarmschema blijft ongewijzigd."],
     fr: ["Consigne de la pièce", "Solaire aujourd’hui", "Eau chaude · mesurée", "Prix, météo et détails de la pompe à chaleur", "Prochaine action programmée", "Eau chaude", "Votre programme habituel d’eau chaude reste inchangé."],
     it: ["Obiettivo ambiente", "Solare oggi", "Acqua calda · misurata", "Prezzi, meteo e dettagli della pompa di calore", "Prossima azione programmata", "Acqua calda", "Il normale programma dell’acqua calda resta invariato."],
@@ -56,6 +57,7 @@
 
   const DASH = {
     en: ["Now", "Heat pump", "Heating", "Hot water", "Defrosting", "Standby", "Cooling", "Live state unavailable", "Room · measured", "Outside · measured", "Weather today", "Rain chance {rain}%", "Awaiting approval", "Suggested · not scheduled", "Next", "Reported by your heat pump"],
+    pl: ["Teraz", "Pompa ciepła", "Ogrzewanie", "Ciepła woda", "Odszranianie", "Czuwanie", "Chłodzenie", "Bieżący stan niedostępny", "Pomieszczenie · pomiar", "Na zewnątrz · pomiar", "Pogoda dzisiaj", "Szansa na deszcz {rain}%", "Oczekuje na zgodę", "Sugerowane · niezaplanowane", "Dalej", "Zgłoszone przez pompę ciepła"],
     nl: ["Nu", "Warmtepomp", "Verwarmt", "Warm water", "Ontdooit", "Stand-by", "Koelt", "Actuele status niet beschikbaar", "Kamer · gemeten", "Buiten · gemeten", "Weer vandaag", "{rain}% kans op regen", "Toestemming nodig", "Voorstel · niet ingepland", "Hierna", "Gemeld door je warmtepomp"],
     fr: ["Maintenant", "Pompe à chaleur", "Chauffage", "Eau chaude", "Dégivrage", "En veille", "Refroidissement", "État actuel indisponible", "Pièce · mesurée", "Extérieur · mesuré", "Météo aujourd’hui", "{rain} % de risque de pluie", "En attente d’approbation", "Proposé · non programmé", "Ensuite", "État signalé par votre pompe à chaleur"],
     it: ["Adesso", "Pompa di calore", "Riscaldamento", "Acqua calda", "Sbrinamento", "In attesa", "Raffrescamento", "Stato attuale non disponibile", "Ambiente · misurato", "Esterno · misurato", "Meteo oggi", "Probabilità di pioggia {rain}%", "In attesa di approvazione", "Proposta · non programmata", "A seguire", "Stato rilevato dalla pompa di calore"],
@@ -83,7 +85,8 @@
   function dailyWeather(m) {
     const d = m.planWeather?.today, M = P.model, esc = M.esc;
     const labels = DASH[m.lang] || DASH.en;
-    const missing = { en: "No daily forecast available", nl: "Geen dagverwachting beschikbaar",
+    const missing = { en: "No daily forecast available",
+    pl: "Brak prognozy dziennej", nl: "Geen dagverwachting beschikbaar",
       fr: "Aucune prévision quotidienne disponible", it: "Previsione giornaliera non disponibile" ,
       de: "Tagesvorhersage nicht verfügbar" };
     const format = (v) => M.fmt(v, 1, m.lang);
@@ -196,7 +199,7 @@
   /* the day's prices as bars from the zero line (negative prices go below it) */
   function priceChart(m) {
     const M = P.model, tl = m.tl, td = m.today, n = tl.price.length || 24;
-    if (tl.priceMin === null) return `<div class="note warn">${M.esc(m.T.no_price)}</div>`;
+    if (tl.priceMin === null) return `<div class="note warn">${M.esc(m.T[M.noPriceKey(m.planAttributes)])}</div>`;
     const W = m.narrow ? 320 : 480, L = 14, R = 14, top = 14, H = 92, base = H - 16, PW = W - L - R, bw = PW / n;
     const lo = Math.min(0, tl.priceMin), hi = Math.max(0, tl.priceMax), span = hi - lo || 1;
     const Y = (v) => top + (hi - v) / span * (base - top);
@@ -227,6 +230,7 @@
 
   const ARRIVAL = {
     en: ["Heat-delay preview · advice only", "Modeled room range", "Electrical power"],
+    pl: ["Podgląd opóźnienia ogrzewania · tylko zalecenie", "Modelowany zakres temperatury w pomieszczeniu", "Moc elektryczna"],
     nl: ["Warmtevertraging · alleen advies", "Berekend temperatuurbereik", "Elektrisch vermogen"],
     fr: ["Délai de chauffe · conseil uniquement", "Plage de température estimée", "Puissance électrique"],
     it: ["Ritardo termico · solo consiglio", "Intervallo di temperatura stimato", "Potenza elettrica"],
@@ -249,6 +253,7 @@
 
   const AUTO = {
     en: ["Auto", "Supplier rate · preview only", "Market rate · not your bill", "Rates unavailable", "Multiple sources: pick your tariff in Settings", "Currency mismatch: pick your tariff in Settings", "Lowest upcoming rate", "Rates through"],
+    pl: ["Auto", "Cena sprzedawcy · tylko podgląd", "Cena rynkowa · to nie Twój rachunek", "Ceny niedostępne", "Kilka źródeł: wybierz taryfę w Ustawieniach", "Niezgodna waluta: wybierz taryfę w Ustawieniach", "Najniższa nadchodząca cena", "Ceny do"],
     nl: ["Auto", "Leverancierstarief · alleen ter inzage", "Marktprijs · niet je factuur", "Tarieven niet beschikbaar", "Meerdere bronnen: kies je tarief bij Instellingen", "Andere valuta: kies je tarief bij Instellingen", "Laagste komende tarief", "Tarieven tot"],
     fr: ["Auto", "Tarif fournisseur · aperçu uniquement", "Prix de marché · hors facture", "Tarifs indisponibles", "Plusieurs sources : choisissez votre tarif dans les paramètres", "Devise différente : choisissez votre tarif dans les paramètres", "Prochain tarif le plus bas", "Tarifs jusqu'au"],
     it: ["Auto", "Tariffa del fornitore · solo anteprima", "Prezzo di mercato · non è la bolletta", "Tariffe non disponibili", "Più fonti: scegli la tariffa nelle impostazioni", "Valuta diversa: scegli la tariffa nelle impostazioni", "Tariffa minima in arrivo", "Tariffe fino a"],
@@ -257,6 +262,7 @@
 
   const RATE_DETAIL = {
     en: ["Current rate only; no forecast", "Gap in upcoming rates", "Tomorrow’s rates aren’t available yet", "Overlapping rates; no price shown", "VAT included", "VAT excluded", "Tariff settings"],
+    pl: ["Tylko obecna cena; brak prognozy", "Luka w nadchodzących cenach", "Jutrzejsze ceny nie są jeszcze dostępne", "Ceny się nakładają; nie pokazano ceny", "Z VAT", "Bez VAT", "Ustawienia taryfy"],
     nl: ["Alleen huidig tarief; geen voorspelling", "Onderbreking in de komende tarieven", "De tarieven voor morgen zijn nog niet beschikbaar", "Overlappende tarieven; geen prijs getoond", "Incl. btw", "Excl. btw", "Tariefinstellingen"],
     fr: ["Tarif actuel uniquement ; pas de prévision", "Interruption dans les prochains tarifs", "Les tarifs de demain ne sont pas encore disponibles", "Tarifs qui se chevauchent ; aucun prix affiché", "TVA incluse", "Hors TVA", "Paramètres du tarif"],
     it: ["Solo tariffa attuale; nessuna previsione", "Interruzione nelle prossime tariffe", "Le tariffe di domani non sono ancora disponibili", "Tariffe sovrapposte; nessun prezzo mostrato", "IVA inclusa", "IVA esclusa", "Impostazioni tariffa"],
@@ -265,6 +271,7 @@
 
   const CACHE_RATE = {
     en: ["Selected tariff", "Cached rates", "Fresh and cached rates", "oldest refresh"],
+    pl: ["Wybrana taryfa", "Zapisane ceny", "Nowe i zapisane ceny", "najstarsze odświeżenie"],
     nl: ["Gekozen tarief", "Bewaarde tarieven", "Nieuwe en bewaarde tarieven", "oudste update"],
     fr: ["Tarif choisi", "Tarifs en cache", "Tarifs récents et en cache", "dernière mise à jour des plus anciens"],
     it: ["Tariffa scelta", "Tariffe in cache", "Tariffe aggiornate e in cache", "aggiornamento più vecchio"],
@@ -313,6 +320,7 @@
 
   const SAVED_CHART = {
     en: "Published prices today · includes saved rates",
+    pl: "Dzisiejsze opublikowane ceny · obejmuje zapisane",
     nl: "Gepubliceerde prijzen vandaag · inclusief bewaarde tarieven",
     fr: "Prix publiés aujourd’hui · inclut les tarifs en cache",
     it: "Prezzi pubblicati oggi · include tariffe in cache",

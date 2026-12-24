@@ -164,6 +164,13 @@
     .pc-native ul { margin-block:4px; padding-inline-start:1.2em; }
     .pc-versions { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
     .pc-versions li { border:1px solid var(--divider-color); border-radius:9px; }
+    /* the mode at a glance: green controls, amber asks first, blue only advises, grey is off (the chip says it in words) */
+    .pc-versions li[data-row-mode] { --row:#7d8790; background:color-mix(in srgb, var(--row) 9%, var(--card-background-color, #fff));
+      border-color:color-mix(in srgb, var(--row) 30%, var(--card-background-color, #fff)); }
+    .pc-versions li[data-row-mode="act"] { --row:#20975f; }
+    .pc-versions li[data-row-mode="ask"] { --row:#df9116; }
+    .pc-versions li[data-row-mode="advise"] { --row:#2f8fc4; }
+    .pc-versions li[data-row-mode] > .pc-chip { background:color-mix(in srgb, var(--row) 24%, var(--card-background-color, #fff)); }
     .pc-more > summary { display:flex; justify-content:space-between; align-items:center; gap:7px; font-size:.91em; }
     .pc-more[open] > summary small { visibility:hidden; }
     .pc-footer { display:flex; align-items:center; flex-wrap:wrap; gap:0 8px; border-top:1px solid var(--divider-color); }
@@ -363,6 +370,10 @@
     .sf input, .sf select { font: inherit; min-height: 40px; box-sizing: border-box; width: 100%; min-width: 0; padding: 4px 8px; border-radius: 8px;
       border: 1px solid var(--divider-color); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
     .sf input:disabled, .sf select:disabled { opacity: .8; }
+    .sf.sw { grid-template-columns: 1fr auto; align-items: center; } .sf.sw small { grid-column: 1 / -1; }
+    .sf input[type=checkbox] { width: 22px; min-height: 22px; height: 22px; margin: 0; accent-color: var(--dcm-accent, #0097E0); }
+    .sf.many { grid-column: 1 / -1; } .sf.many > div { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .sf.many label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
     .sf .rg input[type=range] { min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--dcm-accent, #0097E0); flex: 1; }
     .sf .rg output { min-width: 3.5em; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
     .sf.bad input, .sf.bad select { border-color: #C62828; } .sf .fe { color: #C62828; font-weight: 700; }
@@ -391,7 +402,7 @@
     }
 
     :host { display: block; }
-    ha-card { display: block; overflow: hidden; container-type: inline-size; }
+    ha-card { display: block; overflow: hidden; overflow: clip; container-type: inline-size; }
     .hm { min-width: 0; flex: 1; }
     .body { padding: 10px 14px 14px; color: var(--primary-text-color); display: grid; gap: 10px; min-width: 0; }
     .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

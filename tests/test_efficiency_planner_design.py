@@ -131,8 +131,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         assert.equal(await panel.locator(":scope > .eff-lead:first-child").count(), 1);
         assert.equal(await tab(id).locator(".tn").evaluate(el => getComputedStyle(el).whiteSpace), "nowrap");
         if (id === "curve") {
-          assert.equal(await panel.locator('[data-c2-big] .tile').count(), 2);
-          assert.equal(await panel.locator('[data-c2="adv"],[data-c2="cur"]').count(), 2);
+          assert.equal(await panel.locator('[data-c2-big] tr.grp').count(), 2);
+          assert.equal(await panel.locator('[data-mmi="adv"],[data-mmi="unit"]').count(), 2);
           assert.equal(await panel.locator("details[data-sec='curve-setting']").count(), 1);
         }
         if (id === "today") assert.equal(await panel.locator(':scope > .eff-metrics .tile').count(), 4);

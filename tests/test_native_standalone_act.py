@@ -3,10 +3,11 @@ import time
 from types import SimpleNamespace as NS
 
 import pytest
-from freezegun.api import real_monotonic
+from tests import loop_clock
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from custom_components.daikin_cycle_ml.native_standalone import FEATURE, digest, observe
+from custom_components.daikin_cycle_ml.native_observation import observe, source
+from custom_components.daikin_cycle_ml.native_standalone import FEATURE, digest
 from tests.test_1086_live_provider import BUDGET, P12, V2, blueprint, call, pilot, real_reload  # noqa:F401
 from tests.test_1086_device_reports import wire
 from tests.test_1086_profiles import edit
@@ -94,7 +95,7 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
     drills = mode == "drills"
     if drills:
         mode = "act"
-    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     entry, runtime, sensor, publish, writes, gate = await pilot(
         hass, tmp_path, monkeypatch, freezer, backend, mode, standalone=True)
 
@@ -147,7 +148,8 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
         for n in range(31):
             ts = time.time() - 15*86400 + n*43200
             for stamp in (ts-1801, ts):
-                await hass.async_add_executor_job(observe, runtime.journal, digest(runtime.anchor),
+                await hass.async_add_executor_job(observe, runtime.journal, source(runtime, next(
+                    row for row in hass.states.async_all("sensor") if "automation" in row.attributes)),
                                                  stamp, stamp, 1 if n else 0, .4, True)
         await scan()
         assert runtime.native_gate["allowed"], runtime.status

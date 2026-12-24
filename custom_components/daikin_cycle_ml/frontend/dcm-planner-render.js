@@ -221,22 +221,25 @@
   const topIcon = (name) => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${controlIcons[name]}"/></svg>`;
   const nativeCopy = {
-    en: ["Native Off", "Native Ask", "Native Act", "Control status unavailable", "Recommendations are not commands.",
+    en: ["DCM off", "DCM asks first", "DCM automatic", "Control status unavailable", "Recommendations are not commands.",
       "View who is in control", "Native status", "Commissioning guide"],
-    nl: ["Native uit", "Native Ask", "Native Act", "Regelstatus niet beschikbaar", "Adviezen zijn geen opdrachten.",
+    pl: ["DCM wyłączone", "DCM najpierw pyta", "DCM automatycznie", "Stan sterowania niedostępny", "Zalecenia nie są poleceniami.",
+      "Zobacz, kto steruje", "Stan sterowania wbudowanego", "Instrukcja uruchamiania"],
+    nl: ["DCM uit", "DCM vraagt eerst", "DCM automatisch", "Regelstatus niet beschikbaar", "Adviezen zijn geen opdrachten.",
       "Bekijk wie regelt", "Native status", "Gids voor inbedrijfstelling"],
-    fr: ["Pilotage natif désactivé", "Natif Ask", "Natif Act", "État du pilotage indisponible", "Les conseils ne sont pas des commandes.",
+    fr: ["DCM désactivé", "DCM demande", "DCM automatique", "État du pilotage indisponible", "Les conseils ne sont pas des commandes.",
       "Voir qui pilote", "État du pilotage natif", "Guide de mise en service"],
-    it: ["Controllo integrato spento", "Nativo Ask", "Nativo Act", "Stato del controllo non disponibile", "I consigli non sono comandi.",
+    it: ["DCM spento", "DCM chiede", "DCM automatico", "Stato del controllo non disponibile", "I consigli non sono comandi.",
       "Vedi chi controlla", "Stato del controllo integrato", "Guida alla messa in servizio"],
-    de: ["Integrierte Steuerung aus", "Nativ Fragen", "Nativ Handeln", "Steuerungsstatus nicht verfügbar", "Empfehlungen sind keine Befehle.",
+    de: ["DCM aus", "DCM fragt", "DCM automatisch", "Steuerungsstatus nicht verfügbar", "Empfehlungen sind keine Befehle.",
       "Sehen, wer steuert", "Status der integrierten Steuerung", "Anleitung zur Inbetriebnahme"],
   };
 
   function nativePresentation(m) {
     const words = nativeCopy[m.lang] || nativeCopy.en, state = P.control?.nativeStatus(m);
     const mode = P.control?.overallMode?.(state) || state?.mode || "unknown";
-    const advice = ({en:"Native Advise", nl:"Native advies", fr:"Conseil natif", it:"Consiglio integrato",
+    const advice = ({en:"Native Advise",
+    pl:"Zalecenia wbudowane", nl:"Native advies", fr:"Conseil natif", it:"Consiglio integrato",
     de:"Integrierte Empfehlung"})[m.lang] || "Native Advise";
     return { mode, label: mode === "advise" ? advice : words[["off", "ask", "act", "unknown"].indexOf(mode)], advice: words[4],
       owner: words[5], heading: words[6], guide: words[7] };
@@ -252,7 +255,8 @@
     if (td?.updated) sub.push(td.updated);
     return `<div class="head control-head"><div class="ic" aria-hidden="true">${topIcon("calendar")}</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
       + `<div class="hs">${esc(sub.join(" · "))}${td?.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
-      + (m.status === "ok" ? `<span class="advo planner-native-mode" data-planner-native-mode="${native.mode}">${esc(native.label)}</span>` : "") + "</div>";
+      + (m.status === "ok" ? `<span class="advo planner-native-mode" data-planner-native-mode="${native.mode}">${esc(native.label)}</span>` : "")
+      + (m.status === "ok" ? `<button type="button" class="planner-gear" data-planner-settings data-card-settings aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}" aria-expanded="${m.tab === "settings"}">${topIcon("settings")}</button>` : "") + "</div>";
   }
 
   const connectionBroken = b => b?.status === "unavailable" && b.shared_status !== "changed" && b.api_connected !== true;
@@ -290,6 +294,10 @@
         "The bridge compares planned pump power with available meter readings. A plan alone cannot confirm a change.",
         "Fresh power request. Check Control for permission and device confirmation.",
         "No current power request to Comfort Trim."],
+    pl:["Tylko eksport. Czujnik diagnostyczny udostępnia dane lokalnie. Nie połączono planu EMHASS.",
+        "Mostek porównuje planowaną moc pompy z dostępnymi odczytami licznika. Sam plan nie potwierdza zmiany.",
+        "Nowe żądanie mocy. Zgodę i potwierdzenie z urządzenia sprawdzisz na karcie Sterowanie.",
+        "Brak aktualnego żądania mocy dla korekty komfortu."],
     nl:["Alleen export. De diagnosesensor levert lokale gegevens. Er is geen EMHASS-plan gekoppeld.",
         "De verbinding vergelijkt het geplande vermogen met beschikbare metingen. Een plan alleen bevestigt geen wijziging.",
         "Actueel vermogensverzoek. Controleer bij Regeling de toestemming en bevestiging door het toestel.",
@@ -317,6 +325,7 @@
 
   const emhassStreamCopy = {
     en: ["Home Assistant disconnected", "Live EMHASS data is hidden. Any comparison shown is from the last update."],
+    pl: ["Home Assistant rozłączony", "Bieżące dane EMHASS są ukryte. Widoczne porównanie pochodzi z ostatniej aktualizacji."],
     nl: ["Verbinding met Home Assistant verbroken", "Live EMHASS-gegevens zijn verborgen. Een getoonde vergelijking komt uit de laatste update."],
     fr: ["Home Assistant déconnecté", "Les données EMHASS en direct sont masquées. La comparaison affichée provient de la dernière mise à jour."],
     it: ["Home Assistant disconnesso", "I dati EMHASS in tempo reale sono nascosti. I confronti mostrati risalgono all’ultimo aggiornamento."],
@@ -445,7 +454,7 @@
     // The slot stays mounted so an asynchronous invitation cannot replace a focused tab panel.
     h += tabBar(m) + `<div class="dcm-tour-slot">${P.tour?.render(m) || ""}</div><div class="body" id="planner-tabpanel" role="tabpanel" aria-labelledby="planner-tab-${m.tab}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
     if (m.tab === "water") h += inputFreshness(m);
-    if (m.tab === "today") h += m.today ? P.today.render(m) : tiles(m);
+    if (m.tab === "today") h += (P.asks?.render(m) || "") + (m.today ? P.today.render(m) : tiles(m));
     else if (m.tab === "plan") h += m.plan ? (P.plan?.render(m) ?? P.views.renderPlan(m)) : actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);
     else if (m.tab === "emhass") h += emhassView(m);
@@ -458,7 +467,8 @@
       const info = inputFreshness(m) + (m.heatingSchedule
         ? `<div class="note" data-heating-schedule>${esc(m.heatingSchedule)}</div>` : "");
       if (info) {
-        const labels = { en: "Sources and schedule", nl: "Bronnen en schema",
+        const labels = { en: "Sources and schedule",
+        pl: "Źródła i harmonogram", nl: "Bronnen en schema",
           fr: "Sources et programme", it: "Fonti e programma" ,
           de: "Quellen und Zeitplan" };
         h += `<details class="tlx planner-context" data-planner-context${m.plannerContextOpen ? " open" : ""}>`
@@ -468,6 +478,6 @@
     return h + `<div class="muted ro planner-footer"><span>${esc(T.read_only)}</span>${P.tour?.footer(m) || ""}</div></div>`;
   }
 
-  P.render = { render, header, tabBar, visibleTabs, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
+  P.render = { render, topIcon, header, tabBar, visibleTabs, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

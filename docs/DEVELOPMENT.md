@@ -66,7 +66,7 @@ pytest --no-cov tests/<file>    # one file, no coverage
   `test_corpus_native_cards.py`.
 - **Fixtures come from production code**, not typed by hand (card states:
   the generator in `test_427_cards_live_states.py`).
-- **Native cards** are rendered under Node in English, Dutch, French, Italian and German
+- **Native cards** are rendered under Node in English, Dutch, French, Italian, German and Polish
   and in Chromium; look at a screenshot before committing a card change.
 - Long simulations: `--timeout=0`.
 

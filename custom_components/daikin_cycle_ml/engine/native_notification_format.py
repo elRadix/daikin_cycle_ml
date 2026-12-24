@@ -3,7 +3,14 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from datetime import datetime, tzinfo
+from typing import Any
+
+from .native_action_facts import lines as fact_lines
+from .native_action_words import lines as action_lines
+from .native_advice_words import WORDS as ADVICE_WORDS
+from .native_advice_words import sentence
 
 TITLE_PREFIX = "Daikin Cycle ML — "
 _DIVIDER = "━━━━━━━━━━━━━━━━━━━━━━"
@@ -14,7 +21,7 @@ _STATUSES = (
     "superseded", "already_handled", "unauthorized", "blocked", "queued", "sent",
     "awaiting_confirmation", "confirmed", "uncertain", "manual_takeover", "stopped",
     "return_due", "return_pending", "return_confirmed", "return_failed",
-    "delivery_failed", "channel_unavailable", "unknown",
+    "delivery_failed", "channel_unavailable", "unknown", "paused", "resumed", "repeated", "revised",
 )
 _FEATURES = (
     "damped_lwt_comfort_trim", "smart_hot_water", "solar_boost", "cheap_hours_preheat",
@@ -40,7 +47,7 @@ _CATALOG = {
         "Waiting for your answer|Approved|Declined|Replaced by a newer proposal|Already handled|Not authorized|"
         "Not executed|Queued|Command sent|Waiting for confirmation|Confirmed|Outcome uncertain|Manual takeover|"
         "Stopped|Return scheduled|Waiting for return confirmation|Original value confirmed|Return not confirmed|"
-        "Delivery failed|Channel unavailable|Status unavailable",
+        "Delivery failed|Channel unavailable|Status unavailable|Paused at your request|Continues at your request|Same advice|Other advice",
         "Comfort correction|Smart hot water|Solar boost|Efficient heating timing|Room control|Mild-weather guard|"
         "Learning guard|Heating curve sync|Hot water reheat|Preheat|Coast|Daikin schedule|Quiet hours",
         "Hot water takes priority|Solar surplus takes priority|Someone else took control|Future prices are missing|"
@@ -53,6 +60,25 @@ _CATALOG = {
         "The command has not yet been confirmed by the heat pump.|Approval does not confirm execution.|"
         "Open Planner & Control in Home Assistant.|Not available",
     ),
+    "pl": (
+        "Zalecenie|Prośba o zgodę|Sterowanie automatyczne|Sterowanie zatrzymane|Planner|Przywracanie",
+        "Nowe zalecenie|Zaktualizowano|Odrzucono|Wygasło|Zaproponowano|Zaplanowano|Zmieniono termin|Odłożono|Anulowano|Niezaplanowane|"
+        "Czeka na Twoją odpowiedź|Zatwierdzono|Odmówiono|Zastąpiono nowszą propozycją|Już obsłużono|Brak zgody|"
+        "Nie wykonano|W kolejce|Wysłano polecenie|Oczekuje na potwierdzenie|Potwierdzono|Wynik niepewny|Przejęcie ręczne|"
+        "Zatrzymano|Zaplanowano powrót|Oczekuje na potwierdzenie powrotu|Potwierdzono pierwotną wartość|Powrót niepotwierdzony|"
+        "Nie dostarczono|Kanał niedostępny|Stan niedostępny|Wstrzymano na Twoją prośbę|Wznowiono na Twoją prośbę|To samo zalecenie|Inne zalecenie",
+        "Korekta komfortu|Inteligentna CWU|Doładowanie słoneczne|Ogrzewanie w najlepszym czasie|Sterowanie pokojowe|Ochrona przy łagodnej pogodzie|"
+        "Ochrona etapu uczenia|Synchronizacja krzywej grzewczej|Dogrzewanie CWU|Grzanie na zapas|Korzystanie z zapasu ciepła|Harmonogram Daikin|Godziny ciszy",
+        "Pierwszeństwo ma CWU|Pierwszeństwo ma nadwyżka słoneczna|Ktoś inny przejął sterowanie|Brakuje przyszłych cen|"
+        "Pomiary nie są już aktualne|Przekroczono by granice komfortu|Tę samą wartość zmienia inny kontroler|"
+        "Brakuje prognozy pogody|Zmieniły się warunki planowania|To urządzenie lub połączenie nie obsługuje tej zmiany|"
+        "Pierwszeństwo ma istniejący harmonogram ogrzewania|Brak niezależnego potwierdzenia z pompy ciepła",
+        "Zalecenie DCM|Istniejący harmonogram Daikin|Zatwierdzone działanie DCM",
+        "Pompa ciepła|Tryb|Stan|Funkcja|Powód|Obecna wartość|Proponowana wartość|Potwierdzona wartość|Przedział czasu|"
+        "Poprzedni start|Odpowiedz do|Źródło|Włączone|Wyłączone|Nie wysłano polecenia.|Sprawdź pompę ciepła, zanim spróbujesz ponownie.|"
+        "Pompa ciepła jeszcze nie potwierdziła polecenia.|Zgoda nie potwierdza wykonania.|"
+        "Otwórz Planner i sterowanie w Home Assistant.|Niedostępne",
+    ),
     "nl": (
         "Advies|Goedkeuringsvraag|Automatische regeling|Regeling gestopt|Planning|Herstel",
         "Nieuw advies|Bijgewerkt|Genegeerd|Verlopen|Voorgesteld|Ingepland|Verplaatst|Uitgesteld|Geannuleerd|"
@@ -60,7 +86,7 @@ _CATALOG = {
         "Al afgehandeld|Geen toestemming|Niet uitgevoerd|In de wachtrij|Opdracht verstuurd|"
         "Wacht op bevestiging|Bevestigd|Uitkomst onzeker|Handmatig overgenomen|Gestopt|Terugzetten gepland|"
         "Wacht op bevestiging van terugzetten|Oorspronkelijke waarde bevestigd|Terugzetten niet bevestigd|"
-        "Melding niet bezorgd|Kanaal niet beschikbaar|Status niet beschikbaar",
+        "Melding niet bezorgd|Kanaal niet beschikbaar|Status niet beschikbaar|Gepauzeerd op jouw verzoek|Gaat verder op jouw verzoek|Zelfde advies|Ander advies",
         "Comfortcorrectie|Slim warm water|Zonneboost|Slim verwarmen op het juiste uur|Kamerregeling|"
         "Bewaking bij zacht weer|Bewaking leerfase|Stooklijn synchroniseren|Warm water opwarmen|"
         "Voorverwarmen|Uitrollen|Daikin-schema|Stille uren",
@@ -80,7 +106,7 @@ _CATALOG = {
         "En attente de votre réponse|Approuvé|Refusé|Remplacé par une nouvelle proposition|Déjà traité|"
         "Non autorisé|Non exécuté|En file d’attente|Commande envoyée|En attente de confirmation|Confirmé|"
         "Résultat incertain|Reprise manuelle|Arrêté|Retour planifié|En attente de confirmation du retour|"
-        "Valeur d’origine confirmée|Retour non confirmé|Échec de l’envoi|Canal indisponible|État indisponible",
+        "Valeur d’origine confirmée|Retour non confirmé|Échec de l’envoi|Canal indisponible|État indisponible|En pause à votre demande|Reprise à votre demande|Même conseil|Autre conseil",
         "Correction de confort|Eau chaude intelligente|Boost solaire|Chauffage au bon moment|"
         "Régulation ambiante|Protection par temps doux|Protection de l’apprentissage|"
         "Synchronisation de la courbe de chauffe|Réchauffage de l’eau chaude|Préchauffage|Pause de chauffe|Programme Daikin|Heures silencieuses",
@@ -100,7 +126,7 @@ _CATALOG = {
         "Non pianificato|In attesa della tua risposta|Approvato|Rifiutato|Sostituito da una nuova proposta|"
         "Già gestito|Non autorizzato|Non eseguito|In coda|Comando inviato|In attesa di conferma|Confermato|"
         "Esito incerto|Controllo manuale|Interrotto|Ripristino pianificato|In attesa della conferma del ripristino|"
-        "Valore originale confermato|Ripristino non confermato|Invio non riuscito|Canale non disponibile|Stato non disponibile",
+        "Valore originale confermato|Ripristino non confermato|Invio non riuscito|Canale non disponibile|Stato non disponibile|In pausa su tua richiesta|Riprende su tua richiesta|Stesso consiglio|Altro consiglio",
         "Correzione comfort|Acqua calda intelligente|Boost solare|Riscaldamento al momento giusto|"
         "Controllo ambiente|Protezione con clima mite|Protezione fase di apprendimento|"
         "Sincronizzazione curva climatica|Riscaldamento acqua calda|Preriscaldamento|Pausa di riscaldamento|Programma Daikin|Ore silenziose",
@@ -120,7 +146,7 @@ _CATALOG = {
         "Abgebrochen|Nicht eingeplant|Wartet auf deine Antwort|Freigegeben|Abgelehnt|Durch neuen Vorschlag ersetzt|"
         "Bereits erledigt|Nicht berechtigt|Nicht ausgeführt|In der Warteschlange|Befehl gesendet|Wartet auf Bestätigung|"
         "Bestätigt|Ausgang unklar|Manuell übernommen|Gestoppt|Rückkehr geplant|Bestätigung der Rückkehr steht aus|"
-        "Ausgangswert bestätigt|Rückkehr nicht bestätigt|Zustellung fehlgeschlagen|Kanal nicht verfügbar|Status nicht verfügbar",
+        "Ausgangswert bestätigt|Rückkehr nicht bestätigt|Zustellung fehlgeschlagen|Kanal nicht verfügbar|Status nicht verfügbar|Auf deinen Wunsch pausiert|Läuft auf deinen Wunsch weiter|Gleiche Empfehlung|Andere Empfehlung",
         "Komfortkorrektur|Intelligentes Warmwasser|Solar-Boost|Zum richtigen Zeitpunkt heizen|"
         "Raumregelung|Schutz bei mildem Wetter|Schutz der Lernphase|Heizkurve abgleichen|"
         "Warmwasser nachheizen|Vorheizen|Heizpause|Daikin-Zeitplan|Ruhezeiten",
@@ -157,15 +183,21 @@ _REASON_ALIASES = {
     "no_weather": "missing_weather", "no_forecast": "missing_weather", "unsupported_operation": "unsupported",
     "unsupported_mapping": "unsupported", "p1p2_capability_unverified": "unsupported",
     "comfort_veto": "comfort", "feedback_unverified": "missing_feedback",
+    "readiness_required": "learning", "incomplete_evidence": "learning", "unverified_prediction": "learning",
+    "competing_owner": "conflict", "existing_owner": "conflict", "legacy_busy": "conflict",
+    "plan_changed": "proposal_changed", "profile_changed": "proposal_changed",
+    "curve_budget": "write_reserve", "return_reserve": "write_reserve",
+    "schedule": "heating_schedule", "review_solar": "review_solar_window", "handoff_unconfirmed": "missing_feedback",
 }
 _EXTRA_REASON_CODES = ("proposal_changed", "route_changed", "protected", "write_reserve", "missing_inputs",
-                       "room_cold", "room_warm", "review_boost", "review_price_window", "review_solar_window")
+                       "room_cold", "room_warm", "review_boost", "review_price_window", "review_solar_window", "learning")
 _EXTRA_REASONS = {
-    "en": "The proposed change is no longer the same|The authorized device or route changed|A safety check withheld the action|Not enough capacity for both the change and its return|Required planner data is missing|The room is below its comfort range|The room is above its comfort range|A hot-water opportunity is available|Check the expected price window|Check the expected solar window",
-    "nl": "Het voorstel is gewijzigd|Het bevoegde apparaat of de regelroute is gewijzigd|Een veiligheidscontrole heeft de actie geblokkeerd|Onvoldoende schrijfreserve voor de wijziging én het terugzetten|Vereiste planningsgegevens ontbreken|De kamer zit onder het comfortbereik|De kamer zit boven het comfortbereik|Er is een geschikt moment voor warm water|Bekijk het verwachte tariefvenster|Bekijk het verwachte zonnevenster",
-    "fr": "La proposition a changé|L’appareil ou la route autorisée a changé|Un contrôle de sécurité a bloqué l’action|Réserve insuffisante pour la modification et le retour|Données de planification nécessaires manquantes|La pièce est sous la plage de confort|La pièce est au-dessus de la plage de confort|Un créneau est disponible pour l’eau chaude|Vérifiez la période tarifaire prévue|Vérifiez le créneau solaire prévu",
-    "it": "La proposta è cambiata|Il dispositivo o il percorso autorizzato è cambiato|Un controllo di sicurezza ha bloccato l’azione|Riserva insufficiente per modifica e ripristino|Mancano dati necessari alla pianificazione|La stanza è sotto la fascia di comfort|La stanza è sopra la fascia di comfort|Fascia disponibile per l’acqua calda|Controlla la fascia tariffaria prevista|Controlla la fascia solare prevista",
-    "de": "Der Vorschlag hat sich geändert|Das freigegebene Gerät oder der Steuerweg hat sich geändert|Eine Sicherheitsprüfung hat die Aktion blockiert|Die Reserve für Änderung und Rückstellung reicht nicht|Benötigte Planungsdaten fehlen|Die Raumtemperatur liegt unter dem Komfortbereich|Die Raumtemperatur liegt über dem Komfortbereich|Ein passendes Zeitfenster für Warmwasser ist verfügbar|Prüfe das erwartete Tarifzeitfenster|Prüfe das erwartete Solarzeitfenster",
+    "en": "The proposed change is no longer the same|The authorized device or route changed|A safety check withheld the action|Not enough capacity for both the change and its return|Required planner data is missing|The room is below its comfort range|The room is above its comfort range|A hot-water opportunity is available|Check the expected price window|Check the expected solar window|DCM first checks this advice against your measurements",
+    "pl": "Proponowana zmiana nie jest już taka sama|Zmieniło się dozwolone urządzenie lub połączenie|Działanie wstrzymała kontrola bezpieczeństwa|Za mało dostępnych zapisów na zmianę i jej cofnięcie|Brakuje wymaganych danych planera|W pomieszczeniu jest chłodniej niż zakres komfortu|W pomieszczeniu jest cieplej niż zakres komfortu|Jest dobra okazja do podgrzania CWU|Sprawdź oczekiwane okno cenowe|Sprawdź oczekiwane okno słoneczne|DCM najpierw sprawdza to zalecenie na podstawie Twoich pomiarów",
+    "nl": "Het voorstel is gewijzigd|Het bevoegde apparaat of de regelroute is gewijzigd|Een veiligheidscontrole heeft de actie geblokkeerd|Onvoldoende schrijfreserve voor de wijziging én het terugzetten|Vereiste planningsgegevens ontbreken|De kamer zit onder het comfortbereik|De kamer zit boven het comfortbereik|Er is een geschikt moment voor warm water|Bekijk het verwachte tariefvenster|Bekijk het verwachte zonnevenster|DCM toetst dit advies eerst aan je metingen",
+    "fr": "La proposition a changé|L’appareil ou la route autorisée a changé|Un contrôle de sécurité a bloqué l’action|Réserve insuffisante pour la modification et le retour|Données de planification nécessaires manquantes|La pièce est sous la plage de confort|La pièce est au-dessus de la plage de confort|Un créneau est disponible pour l’eau chaude|Vérifiez la période tarifaire prévue|Vérifiez le créneau solaire prévu|DCM vérifie d’abord ce conseil avec vos mesures",
+    "it": "La proposta è cambiata|Il dispositivo o il percorso autorizzato è cambiato|Un controllo di sicurezza ha bloccato l’azione|Riserva insufficiente per modifica e ripristino|Mancano dati necessari alla pianificazione|La stanza è sotto la fascia di comfort|La stanza è sopra la fascia di comfort|Fascia disponibile per l’acqua calda|Controlla la fascia tariffaria prevista|Controlla la fascia solare prevista|DCM verifica prima questo consiglio con le tue misure",
+    "de": "Der Vorschlag hat sich geändert|Das freigegebene Gerät oder der Steuerweg hat sich geändert|Eine Sicherheitsprüfung hat die Aktion blockiert|Die Reserve für Änderung und Rückstellung reicht nicht|Benötigte Planungsdaten fehlen|Die Raumtemperatur liegt unter dem Komfortbereich|Die Raumtemperatur liegt über dem Komfortbereich|Ein passendes Zeitfenster für Warmwasser ist verfügbar|Prüfe das erwartete Tarifzeitfenster|Prüfe das erwartete Solarzeitfenster|DCM prüft diese Empfehlung zuerst an deinen Messwerten",
 }
 _EXTRA = {lang: dict(zip(_EXTRA_REASON_CODES, copy.split("|"), strict=True)) for lang, copy in _EXTRA_REASONS.items()}
 _ICONS = {"advice": "💡", "ask": "❓", "act": "⚙️", "off": "⏸️", "plan": "📅", "recovery": "⚠️"}
@@ -195,6 +227,11 @@ def _reading(value: float | bool | None, unit: str | None, language: str, labels
     return f"{number} {unit}" if unit in _UNITS else number
 
 
+def feature_name(language: str, feature: str | None) -> str:
+    """The name of a function as every notification writes it."""
+    return str(_COPY.get(language, _COPY["en"])[2].get(feature or "") or "DCM")
+
+
 def render_notification(
     *,
     language: str,
@@ -216,6 +253,15 @@ def render_notification(
     source: str | None = None,
     emoji: bool = True,
     command_sent: bool | None = None,
+    action: str | None = None,
+    via: str | None = None,
+    by: str | None = None,
+    seconds: float | None = None,
+    facts: Mapping[str, Any] | None = None,
+    proposal: str | None = None,
+    prior_proposal: str | None = None,
+    prior_at: float | None = None,
+    prior_value: str | None = None,
 ) -> tuple[str, str]:
     """Return a literal title and body; transports must escape their own parse modes.
 
@@ -243,9 +289,21 @@ def render_notification(
             line.append(f"{labels[key]}: {text}")
 
     add("function", feature_label)
+    advice = ADVICE_WORDS[language]
+    said = sentence(language, proposal)
+    if said:                                    # #1617: what would change comes first
+        line.append(f"{advice['advice' if category == 'advice' else 'proposal']}: {said}")
+    before, given = sentence(language, prior_proposal), _clock(prior_at, tz)
+    if status == "repeated" and given:
+        line.append(f"{advice['first']}: {given}")
+    elif before and given:
+        line.append(f"{advice['previous']} ({given}): {before}" + (f" ({prior_value})" if prior_value else ""))
+    line += action_lines(language, action, via, by, seconds)
     add("source", sources.get(source or ""))
-    add("reason", (reasons | _EXTRA[language]).get(_REASON_ALIASES.get(reason or "", reason or "")))
+    if not said:
+        add("reason", (reasons | _EXTRA[language]).get(_REASON_ALIASES.get(reason or "", reason or "")))
     details = len(line)
+    line += fact_lines(language, facts or {})
     add("before", _reading(current, unit, language, labels))
     add("proposal", _reading(proposed, unit, language, labels))
     if status in {"confirmed", "return_confirmed"}:
@@ -264,6 +322,8 @@ def render_notification(
         line.append(labels["sent_only"])
     elif status in {"approved", "queued"}:
         line.append(labels["approved_only"])
+    elif category == "advice" and command_sent is False:
+        line.append(advice["unchanged"])
     elif command_sent is False and status in {"declined", "blocked", "expired", "unauthorized", "superseded"}:
         line.append(labels["no_write"])
     line.append(labels["open"])

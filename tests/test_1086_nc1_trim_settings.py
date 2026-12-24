@@ -24,6 +24,7 @@ from tests.test_1086_nc1_trim_shadow import (
     BUDGET,
     SETPOINT,
     TARGET,
+    no_wall_clock,  # noqa: F401
     prepare,
     read_row,
     register,

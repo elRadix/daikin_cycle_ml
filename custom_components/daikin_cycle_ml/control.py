@@ -144,6 +144,8 @@ SCHEMA_REPORT = vol.Schema({
 ROOM_NOTE = {
     "en": "The indoor temperature sensor is an average of several rooms, but the room setpoint belongs to one room. "
           "The comfort trim compares the two: pick that room's temperature here, or a room setpoint that suits the average.",
+    "pl": "Czujnik temperatury wewnętrznej podaje średnią z kilku pomieszczeń, a temperatura zadana dotyczy jednego. "
+          "Korekta komfortu porównuje obie wartości: wybierz tu temperaturę tego pomieszczenia albo temperaturę zadaną pasującą do średniej.",
     "nl": "De binnentemperatuursensor is een gemiddelde van meerdere kamers, maar het kamersetpoint hoort bij één kamer. "
           "De comfortbijsturing vergelijkt die twee: kies hier de temperatuur van die kamer, of een kamersetpoint dat bij het gemiddelde past.",
     "fr": "Le capteur de température intérieure est une moyenne de plusieurs pièces, mais la consigne est celle d'une seule pièce. "
@@ -584,6 +586,13 @@ class ControlTracker:
                         da.cooldown(self.state, row["dhw_scope"], until)
                 ch.take_over(self.state, ent)   # #646 §1: the person owns it now
                 self._save()
+
+    @callback
+    def own_call(self, service: str, payload: Mapping[str, Any]) -> None:
+        """A DCM function is about to send this command."""
+        value = next((v for k, v in payload.items() if k != "entity_id"), service.partition(".")[2])
+        for ent in _call_entities(payload):
+            ct.record_own(self.state, time.time(), ent, value)
 
     @callback
     def _on_state(self, event: Event[EventStateChangedData]) -> None:

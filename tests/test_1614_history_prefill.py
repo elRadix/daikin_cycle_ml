@@ -1,0 +1,175 @@
+"""#1614: the hot-water history is filled once from everything Home Assistant still has."""
+from __future__ import annotations
+
+import datetime as dt
+from types import SimpleNamespace as NS
+from typing import Any
+from unittest.mock import AsyncMock
+
+import pytest
+from homeassistant.core import State
+
+from custom_components.daikin_cycle_ml import dhw_history_prefill as hp
+from custom_components.daikin_cycle_ml import dhw_history_repair as hr
+from custom_components.daikin_cycle_ml import dhw_usage as du
+from custom_components.daikin_cycle_ml.engine import dhw_tank as tank
+from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
+from tests.test_1614_tank_stock import DATA, T0, samples
+from tests.test_508_period_reports_coordinator import _mk_db
+
+NOW = T0 + DATA["end"] * 60 + 60
+SENSOR = "sensor.espaltherma_dhw_tank_temp_r5t"
+LIVE_FROM = T0 + 60 * 86400
+
+
+class Recorder:
+    """Readings since ``LIVE_FROM`` and the hourly statistics of nine weeks."""
+
+    asked: dict[str, Any]
+
+    def __init__(self) -> None:
+        self.asked, self.offset = {}, 0.0
+
+    async def async_add_executor_job(self, fn: Any, *args: Any) -> Any:
+        return fn(*args)
+
+    def states(self, _hass: Any, start: Any, _end: Any, entity: str, *_a: Any) -> dict[str, list[State]]:
+        self.asked["states"] = start.timestamp()
+        return {entity: [State(entity, str(t), last_updated=dt.datetime.fromtimestamp(T0 + m * 60, dt.UTC))
+                         for m, t, _ in DATA["points"] if T0 + m * 60 >= LIVE_FROM]}
+
+    def hours(self, _hass: Any, start: Any, _end: Any, ids: set[str], period: str, units: Any, types: Any) -> dict[str, Any]:
+        assert (period, units, types) == ("hour", {"temperature": "°C"}, {"mean", "min", "max"})
+        self.asked["hours"] = ids
+        rows = [dict(start=T0 + h * 3600, mean=m + self.offset, min=lo + self.offset, max=hi + self.offset)
+                for h, m, lo, hi in DATA["hourly"] if T0 + h * 3600 >= start.timestamp()]
+        return {next(iter(ids)): [*rows, dict(start=NOW, mean=None, min=None, max=None)]}
+
+
+@pytest.fixture
+async def recorder(hass: Any, monkeypatch: pytest.MonkeyPatch) -> Recorder:
+    from homeassistant.components.recorder import history, statistics
+    from homeassistant.helpers import recorder as rec
+    fake = Recorder()
+    await hass.config.async_set_time_zone("UTC")
+    hass.config.components.add("recorder")
+    monkeypatch.setattr(rec, "get_instance", lambda _h: fake)
+    monkeypatch.setattr(history, "state_changes_during_period", fake.states)
+    monkeypatch.setattr(statistics, "statistics_during_period", fake.hours)
+    return fake
+
+
+@pytest.fixture
+async def usage(hass: Any, recorder: Recorder, tmp_path: Any) -> Any:
+    db = await _mk_db(tmp_path)
+    conn = db._require()
+    await ds.migrate_v36(conn)
+    for start, length, kw, heater in DATA["runs"]:
+        await conn.execute(
+            "INSERT INTO cycles (start_ts, end_ts, duration_s, mode, thermal_kw_avg, buh_used, is_transient) "
+            "VALUES (?, ?, ?, 'dhw', ?, ?, 0)", (T0 + start, T0 + start + length, length, kw, heater))
+    await ds.insert(conn, [(NOW - 3600 + m * 60, 57.0, tank.OBSERVED) for m in range(60)])
+    await db.async_set_model_state(hr.MARKER, {"completed": True})
+    hass.states.async_set(SENSOR, "57.0")
+    monitor = du.DhwUsage(hass, NS(db=db, options={"energy_tank": 230}, source_entity="sensor.mono", individual_prefix="espaltherma"))
+    yield monitor
+    await db.async_close()
+
+
+async def test_nine_weeks_come_from_readings_and_statistics(usage: Any, recorder: Recorder) -> None:
+    assert await usage.prefill.async_run(NOW) is True
+    rows = await ds.fetch(usage._conn(), 0)
+    assert recorder.asked == {"states": NOW - hp.SPAN_S, "hours": {SENSOR}}
+    assert rows[0][0] <= NOW - hp.SPAN_S + 7200 and rows[0][2] & tank.HOURLY
+    assert not any(f & tank.HOURLY for ts, _, f in rows if ts > LIVE_FROM + 7200)    # readings come first
+    assert [r for r in rows if r[0] >= NOW - 3600] == [(NOW - 3600 + m * 60, 57.0, tank.OBSERVED) for m in range(60)]
+    assert usage.prefill.result["hours"] > 1000 and usage.prefill.result["readings"] > 8000
+    # The pattern and the stock are learned again from all of it.
+    usage.async_advise = AsyncMock(return_value={})
+    profile = await usage.async_learn(NOW)
+    assert profile["days"] >= 45 and all(row["confidence"] == "high" for row in profile["weekdays"].values())
+    assert await usage.prefill.async_run(NOW + 9999) is False
+    again = hp.HistoryPrefill(usage)                                 # after a restart
+    assert await again.async_run(NOW) is False and again.result["completed"]
+    assert await again.async_run(NOW + 9999) is False
+
+
+async def test_it_waits_for_the_repair_and_the_sensor(usage: Any, hass: Any) -> None:
+    db = usage.coordinator.db
+    await db.async_set_model_state(hr.MARKER, {})
+    assert await usage.prefill.async_run(NOW) is False and await usage.prefill.async_run(NOW + 60) is False
+    await db.async_set_model_state(hr.MARKER, {"completed": True})
+    hass.states.async_remove(SENSOR)
+    assert await usage.prefill.async_run(NOW + hp.RETRY_S) is False and usage.prefill.result is None
+    hass.config.components.remove("recorder")
+    hass.states.async_set(SENSOR, "57.0")
+    assert await usage.prefill.async_run(NOW + 2 * hp.RETRY_S) is True
+    assert usage.prefill.result == {"completed": True, "entity": SENSOR, "readings": 0, "hours": 0, "first_ts": None}
+
+
+@pytest.mark.parametrize(("offset", "sensor", "used"), [(0.0, True, True), (6.0, True, False), (0.0, False, False)])
+async def test_a_combined_sensor_borrows_only_the_same_probe(
+    usage: Any, hass: Any, recorder: Recorder, monkeypatch: pytest.MonkeyPatch, offset: float, sensor: bool, used: bool,
+) -> None:
+    async def points(*_a: Any) -> list[Any]:
+        return [(T0 + m * 60, t) for m, t, _ in DATA["points"] if T0 + m * 60 >= LIVE_FROM]
+
+    monkeypatch.setattr(du, "_recorder_points", points)
+    recorder.offset = offset
+    await usage.coordinator.db.async_set_model_state(
+        ds.BACKFILL_MARKER, {"completed": True, "entity": "sensor.mono", "attribute": True})
+    if not sensor:
+        hass.states.async_remove(SENSOR)
+    assert await usage.prefill.async_run(NOW) is True
+    assert usage.prefill.result["entity"] == "sensor.mono" and (usage.prefill.result["hours"] > 1000) is used
+
+
+async def test_the_minute_tick_learns_after_the_fill(usage: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    ran: list[str] = []
+    for name in ("async_sample", "async_judge_schedule", "_readvise", "_load_runs"):
+        monkeypatch.setattr(usage, name, AsyncMock(return_value=True))
+    monkeypatch.setattr(usage, "async_learn", AsyncMock(side_effect=lambda *_: ran.append("learn")))
+    monkeypatch.setattr(usage, "refresh", lambda _now: None)
+    monkeypatch.setattr(usage.room, "async_update", AsyncMock())
+    monkeypatch.setattr(usage.one_off, "async_tick", AsyncMock())
+    monkeypatch.setattr(usage, "_maybe_backfill", AsyncMock(return_value=False))
+    monkeypatch.setattr(usage.prefill, "async_run", AsyncMock(return_value=True))
+    usage.profile_ts = usage.schedule_ts = 4e9
+    monkeypatch.setattr(du, "_day_of", lambda _ts: ("x", 0))
+    monkeypatch.setattr(usage.sources, "async_update", AsyncMock())
+    await usage._on_interval()
+    assert ran == ["learn"]
+
+
+async def test_the_monitor_keeps_the_learned_stock(usage: Any) -> None:
+    sized = await usage._measured_draws(samples())
+    assert usage.stock["litres"] == 230 and usage.stock["runs"] >= 4 and any(d.get("small") for d in sized)
+
+
+@pytest.mark.parametrize("name", ["async_sample", "prefill"])
+async def test_a_tick_that_meets_a_closed_database_stops_quietly(
+    usage: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, name: str,
+) -> None:
+    """Home Assistant can stop while the minute tick still reads history."""
+    async def closing(*_a: Any) -> bool:
+        await usage.coordinator.db.async_close()
+        usage._conn()
+        return True
+
+    async def fill(*_a: Any) -> bool:
+        await usage.coordinator.db.async_close()
+        return True
+
+    if name == "prefill":
+        monkeypatch.setattr(usage, "async_sample", AsyncMock())
+        monkeypatch.setattr(usage.repair, "async_run", AsyncMock(return_value=False))
+        monkeypatch.setattr(usage, "_maybe_backfill", AsyncMock(return_value=False))
+        monkeypatch.setattr(usage.prefill, "async_run", fill)
+    else:
+        monkeypatch.setattr(usage, name, closing)
+    learn = AsyncMock()
+    monkeypatch.setattr(usage, "async_learn", learn)
+    monkeypatch.setattr(usage.sources, "async_update", AsyncMock())
+    await usage._on_interval()
+    learn.assert_not_awaited()
+    assert "hot-water" not in "".join(r.message for r in caplog.records if r.levelname == "WARNING")

@@ -5,13 +5,50 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
-## [2.0.0-beta.12] - 2026-12-22
+## [2.0.0-beta.12] - 2026-12-24
 
 - Choose the adapter order for each native heating or hot-water function. DCM tries P1/P2, Onecta and then ESPAltherma v2 by default. Added tank connection reviews, independent boost feedback and device labels in Planner. Active commands keep their original restoration route (#1508).
 
 ### Changed
 
-- Planner 2.43.1 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
+- Advice, questions and planned actions of every function now say in one sentence what they propose, with the temperatures and energy behind it: for example "make the heating water 1 °C cooler", room 22.2 °C, wanted 21.5 °C, comfortable up to 21.8 °C, flow target 27.1 → 26.1 °C. This applies to the Logbook of the Planner (2.56.0), phone messages and Telegram (#1617).
+- The Logbook marks an advice as new, the same as before (with the first time) or different (with the previous advice). The same advice sends one message a day; another time or temperature for the same proposal is a new advice and names the previous value (#1617).
+- The link in a message opens your Planner card directly, on the right tab. DCM finds the dashboard with that card itself; a path that you entered in the settings stays in use (#1617).
+- Planner 2.55.0, Hot water tab: the graph with the best time also shows today's measured hot-water runs, on the same time axis next to the expected bars: what the solar panels made in that time, and how much of the run came from own solar, the battery and the grid. When an energy meter gave no readings during the run, the card says that the source is not known instead of 0 kWh (#1616).
+- Planner 2.54.0, Hot water tab: shows the tank target, with who decides it: the unit's own curve, a temperature set by hand, or Smart hot water. You can set another temperature and go back to the unit's own curve. The card says when the unit has confirmed it (#1614).
+- The tank target can be changed only through a controller that is proven to belong to this heat pump. DCM checks this again when you press the button, and says "confirmed" only after a new reading of the unit (#1614).
+- The hot-water stock is learned from your own reheats: how much heat was still in the tank each time. It uses the upper tank probe when its place is known. Before, a tank at 43 °C was called almost empty while about 4.7 kWh was left (#1614).
+- The hot-water advice no longer asks for a temperature that cannot exist, such as 98 °C. When a day needs more than one full tank, it says so and advises an extra run (#1614).
+- Small hot-water uses count: on a quiet day the learned use adds up to the heat that the reheat measured (#1614).
+- DCM fills the hot-water history once from all tank readings and hourly statistics that Home Assistant still has, up to eight weeks, and learns the weekly pattern again. Stored readings are kept (#1614).
+- The plan no longer proposes a later hot-water run while the tank is almost empty, because Smart hot water does not postpone it then. The Hot water tab says why it stays at your own time (#1610).
+- Smart hot water may now postpone a run while the tank is almost empty, but only when the learned pattern of that day is known and expects no hot-water use before the later run is done. Draws seen on a quarter of the days or more count. The Hot water tab shows the reason (#1612).
+- Telegram and mobile app messages about an automatic change have a button that puts the original setting back and pauses that function: "Turn heating back on", "Keep my own time" or "Undo". The next message has a button to let DCM continue. The Control tab shows until when a function is paused, with the same button. A new message is no longer written over an older one in Telegram, which gave no alert (#1613).
+- A restart no longer drops the hot-water run from the day plan for up to 15 minutes, nor reports it as cancelled. DCM plans again as soon as the hot-water schedule is known, and says cancelled only when a later plan agrees (#1608).
+- Room start/stop learns from the last 14 days how fast the room cools and warms up, with any kind of emitter. It skips a stop after which the room would be cold again before the minimum rest is over, or the next run would be too short for the compressor. Planner says why (#1606).
+- Planner, Today tab: requests that wait for your answer are at the top, with a timer and the buttons Approve and Decline (#1604).
+- Every request for permission stays valid for 30 minutes and then lapses, in Planner and in a message. It no longer lapses because a measurement refreshed (#1602).
+- A short lock of the database no longer takes the functions out: DCM tries again after two seconds, and the log says why when it does pause (#1602).
+- Planner, actions: each action shows its own measurements, actions are in order of time, commands of DCM itself are not listed as someone else's, and a restart no longer reports a planned window as cancelled and proposed again (#1602).
+- Efficiency card, Live graphs: lines and backgrounds go on after a restart of Home Assistant instead of leaving a hole, and the last reading is drawn up to now. Tap a line in the legend to hide or show it. The highest and lowest value are marked (#1590).
+- Smart hot water works while space heating is off, for example at night, in summer or after Room start/stop. The hot-water runs that DCM already measured count as proof, so an existing installation does not wait for a first advice (#1586).
+- Every change that a function makes on the heat pump is in the Planner logbook and in Home Assistant's own logbook: what changed, through which controller, and who confirmed it after how many seconds. Notifications do not have to be on. A restart no longer repeats the same messages (#1584).
+- Messages and the logbook show the measurements that matter for each function: room, outdoor temperature and how long heating was off for room control; tank temperature, old and new time, COP and energy for hot water; spare solar power, home battery and offset for solar (#1584).
+- Planner, Settings tab: a Messages section with on/off, destination, kinds, language, quiet hours and a test message. The destination of the existing alerts is used until you choose one (#1584).
+- Hot water: today's draws show the size that the next reheat measured. A draw that is not measured yet is marked as provisional (#1585).
+- Smart hot water moves the hot-water block in the Onecta schedule for real. Daikin confirms the change through a refresh, and your own schedule comes back after the run (#1581).
+- The hour of the hot-water run is chosen by own solar power, price and COP together, and worked out again every day. The length of the run follows how cold the tank will be (#1581).
+- DCM connects the Onecta hot-water schedule by itself. It wrongly rejected it because Onecta reports the tank a moment after the schedule (#1581).
+- Smart hot water says so when Daikin locks the schedule, for example while the indoor unit is in installer mode (#1581).
+- Smart hot water can set the tank temperature through ESPAltherma v2. The heat pump confirms it and gets its own hot-water curve back after the run. This also works when P1/P2 and Onecta cannot set a temperature (#1581).
+- Planner, Hot water tab: a comparison of every start time shows own solar, grid power, cost and COP for the usual and the best time (#1581).
+- Efficiency card, Curve tab: one clear best-fit line through all measured points, with a band that holds 4 out of 5 of your days and the values in words (#1578).
+- Planner, Control tab: each function has a soft background for its mode: green for Automatic, amber for Ask, blue for Advice and grey for off. A small settings icon replaces the wide button, and the setup guide is only in the Settings tab (#1578).
+- Planner, Control tab: Comfort trim shows its connection and More info like the other functions. A function that stays on advice although you chose Ask or Automatic says why (#1578).
+- Cards speak of functions instead of blueprints where DCM itself is meant (#1578).
+- Planner: a Settings button in the header, like the other cards. Every setting, choice and result of the DCM functions has a plain name in five languages, and a function has the same name everywhere (#1576).
+- Daily summary card 1.9.0 shows today's green share on the Today tab (#1574).
+- Planner 2.43.0 gives each of the nine functions its own setup guidance, connection checks and recovery information. Quiet Hours has a separate local schedule and requires fresh permission after migration. The mild-weather guard and Quiet Hours cannot share control (#1474).
 
 - Planner shows who can adjust Comfort Trim, distinguishes missing and duplicate feedback, and shows administrators the age of the device report (#1474).
 - Alternative control routes now filter the selected operation, show why feedback is missing or unusable and reserve bridge diagnostics for P1/P2 (#1474).
@@ -23,8 +60,105 @@ All notable changes to this project are documented here. The format is based on
   history snapshot per UTC day. Show the latest attempt and successful
   collection times on the dashboard (#1105, from main #1430).
 
+- DCM connects its controllers by itself when there is only one possible match on the heat pump it reads. For another bridge or Onecta unit you confirm one operation, and DCM adds the rest. You can still change, replace or disconnect them, and you still allow each function yourself (#1561).
+- The built-in control functions no longer need ESPAltherma. With only a P1/P2 bridge, or a bridge and Onecta, the heat pump's own answer on the bus confirms heating on/off, the heating offset and the hot-water boost (#1561, #1553).
+- The mild-weather guard also works on models without a usable quiet mode, such as all-electric units. It then turns space heating off and on through Onecta or P1/P2, with the frost limit and safeguards of Room start/stop (#1561).
+- Heating curve sync and Quiet hours stay off on a model that is not known to take over these settings from P1/P2, and Smart hot water stays off without a tank. The Control tab says why (#1561).
+- The Control tab shows that a command was sent, that DCM waits for the heat pump, and who confirmed it after how many seconds (#1561).
+- Efficiency card, comfort graph: how much the room cools during a hot-water run, how long it should take to recover and how long it really took to get back to the last room temperature before the run. Earlier runs are listed below. The expected time is learned from your own runs (#1570).
+- Efficiency card, Curve tab: a second graph laid out like the Daikin controller, with the curve in the unit, the advice and today's point. A table below it shows what to set for each point, how sure it is and which point to change when a room is too cold or too warm (#1572).
+- Without a P1/P2 bridge you can fill in the curve from your controller below that graph (service `set_unit_curve`). A curve that is read from the unit always wins (#1572).
+- The curve in the unit is also shown when a P1/P2 bridge stands next to another data source, such as ESPAltherma, once you confirmed that bridge for this heat pump (a P1/P2 connection in Planner). The advice also stays within the lowest and highest water temperature set in the unit (#1572).
+- The Curve tab says when the heat pump runs a fixed water temperature and so does not follow its curve, and when the points are the last ones read. The advice then does not count with them (#1572).
+
 ### Fixed
 
+- Room start/stop: heating that DCM had switched off stays off after a restart
+  of Home Assistant. DCM took one reading that was not there yet for a broken
+  sensor. Heating now comes back only when a reading stays away for 10 minutes,
+  and the message says so. Frost protection still works at once (#1620).
+- Heat loss of the building: a compressor or 3-way valve that is not readable no longer counts as off. Time with the pump running counts only when the valve says the water goes to the house, or when it is certain that there is no hot-water tank (#1513).
+- Heat loss of the building on a hybrid with a gas boiler: days no longer fall
+  below the 90 % measured time because the boiler ran, or because the pump kept
+  running between two heating runs. The water is measured after the boiler, so
+  its heat counts towards the heat loss of the house (#1513).
+- Heat loss of the building: a day with the heating off is shown as *Heating was
+  off* and no longer gives a heat-loss value of its own (#1513).
+- Diagnostics show per day why time could not be measured: boiler, operation
+  mode or a missing reading (#1513).
+- Daily summary card: the details of today's alerts follow the language of the card, like the titles. Details of alerts from before this update stay as they were written (#1579).
+- Efficiency card, comfort graph: the expected recovery of the room after a hot-water run was far too short after a large drop (7 minutes expected, 78 real). DCM now compares with how long the room needed after earlier runs to gain as many degrees (#1588).
+- A command that was noted but never sent, because a sensor changed at that moment, no longer keeps a function waiting for an answer (#1581).
+- A device lookup that Home Assistant 2027.8 no longer accepts is replaced, so P1/P2 bridges keep working and the warning in the log is gone (#1578).
+- **Find the best time** for extra hot water gives a plan when the tank is full: the first reheat that helps, after the expected use. If a reheat adds nothing, the card says so (#1576).
+- The tank advice no longer asks to reheat a tank that is already at its setting. It shows from when hot water may run short and suggests the reheat after that use. A full tank no longer holds back a heating start (#1576).
+- Smart hot water says that no sensor reports the Onecta tank schedule back, instead of "Connection changed". Comfort Trim says when another DCM function is in control, instead of naming an unknown writer. In Advice mode it is no longer shown as blocked (#1576).
+- Planner: a measured hot-water run is one block instead of several moments, and the Savings tab only counts pre-heating that is in today's plan (#1576).
+- Daily summary card: the quality line and average are back after the change of the scoring rule, a heating run that carries on from the day before or is still going is visible on the Cycles tab, and a one-minute pulse no longer counts as a cycle or as a perfect score of today (#1574).
+- Daily summary card, Duration tab: every run is its own block in the bar, with its duration inside, and the total on top. Tap a day for the whole length of runs that pass midnight. The average and longest cycle are for whole cycles; they used to be cut at midnight (#1574).
+- Daily summary card: the scale of the graphs no longer rounds a half step ("13h" stood at 12.5 hours); runtime per day has a 24-hour scale (#1574).
+- Runtime per day: the day the clocks go back has 25 hours. Days counted by an older version with 24 are corrected once from the stored runs (#1574).
+- Building: the heat loss no longer comes out too high after frosty days
+  rebuilt from history, because the defrost time counted as heating. "Keeps
+  warm" and the house's heat capacity take internal gains into account. The
+  steady nights are now an independent lower limit. A room sensor that drops
+  out, for a moment or a whole day, is no longer replaced by the heat pump's
+  own reading, and the card
+  says "Hot water" instead of "Compressor off" during a hot-water run
+  (Building card 1.12.4, #1566).
+- Performance card: power and COP no longer stay empty when an idle backup-heater meter reads just below zero. The maximum power follows the weather and water temperature, the highest compressor speed is one your runs really reached, and the maximum heat of every profile point follows your own measurements. A hot-water run is no longer compared with the heat the house needs (#1568).
+- Heating curve: a manual minimum compressor speed far below what the heat pump runs at no longer blocks collecting low-speed evidence (#1568).
+- Efficiency card: a hot-water run, defrost or backup-heater run that is still going is coloured on every Live graph, and the comments name the hot-water run. The lines are thicker and smoother (#1564).
+- Hot water: when the heat pump works out the tank temperature from the outdoor temperature, it ignores a fixed target from the P1/P2 bridge. DCM now recognises this, uses the next controller and explains it (#1561).
+- Hot water, Solar boost and Cheap hours no longer say that the device changed when a controller was only never connected. They now say where to connect it (#1561).
+- A backup-heater meter that reads below zero counts as off, whatever the value, while the heat pump reports the heater off. Without that report only a small offset does (up to 10 W). The COP of a hot-water run now covers the whole run. A run that was only partly measured is corrected once when its heat and electricity are known for certain; every other run keeps its value (#1570).
+- Database: when a clean-up or save met a busy moment, every later save on that connection could fail with
+  "database is locked". The connection now lets go right away, so the next save works (#1572).
+- Heating curve advice: it no longer contradicts your own days. The calculation expected more heat only from
+  warmer water, but fan coils and rooms with valves deliver twice the heat at almost the same water. It then
+  asked for water that was too warm in frost and too cool in mild weather. When your measured days show that,
+  the advice now follows them, and allows for water that stays below the curve in the unit (#1572).
+- Hot water: one reheat is listed as one reheat. Planner showed several of a minute each, because the tank had warmed up a little between two readings (#1570).
+- Hybrids: the EJHA monobloc hybrid can use Heating curve sync and Quiet hours like the EVLQ. Heating on/off through P1/P2 also works on units without a main-zone valve, and the mild-weather guard stops space heating when a hybrid has no quiet mode control (#1561, #309).
+
+- Fewer "database is locked" messages on a slow disk. Counters and tank samples no longer wait for a full disk flush while they hold the database, and reports are worked out first and written in one step (#1557).
+- The daily scores of the control functions and the hourly energy checkpoint also save without that full flush. Steps that lead to a command to the heat pump keep it (#1557).
+- Learned data and settings are saved even while another part of DCM is still reading. SQLite refused such a save at once when native control had just written (#1557).
+- Measured costs appear within minutes when the price sensor starts later than DCM after a restart. They stayed empty for six hours (#1557).
+- The report of today is refreshed when you open it, at most every 15 minutes, and is not judged against a full day (#1557).
+- The cards show whether DCM's own control is on, holds a confirmed change or waits for confirmation. They said "Manual control". Changes from outside stay visible (#1557).
+- The Daily summary card shows alert titles in the language of the card (#1557).
+- Phones and browsers load a changed card at once. They could keep an old copy for a month when the version number stayed the same (#1559).
+- Planner control settings show clearly what Save and Refresh did, keep your changes when something fails and no longer jump. "Back to Control" stays in view (#1559).
+- Planner explains each control function in plain words and hides internal codes unless you ask for more info (#1559).
+- Reports > Compare shows temperature and share differences in °C and points instead of percentages (#1557).
+- The plan reads the hourly prices of the Belgian Electricity Prices integration, network costs and taxes included. A contract with one flat price also shows its published hours, up to the last one (#1555).
+- A planned hot-water reheat no longer disappears from the 24-hour view when the coming prices are unknown. Its saving is then unknown (#1555).
+- The tank curve reheats to your tank setpoint, not to the hottest reading of the week, and the plan uses the measured heat of your reheats instead of 2 kWh (#1555).
+- The estimates on the Plan tab show electricity for heating and hot water, with the heat next to it. They showed heat only (#1555).
+- The plan shows the run that is going on now, not only finished runs (#1555).
+- The plan uses the solar correction learned from your own panels, as long as it beats the raw forecast (#1555).
+- Measured electricity cost counts days of a price sensor that records its price in your currency per kWh but gives no start and end with it. Such days stayed "not included: unknown currency". Days the recorder still holds are added afterwards, up to 14 days back (#1555).
+- The Plan tab no longer lists the times your hot-water program switches off as hot water (#1555).
+- The hot-water advice says that a reheat comes before the draw. It said after (#1555).
+- The Planner no longer asks for a tariff when your current price is known and only the hourly prices are missing (#1555).
+- Room start/stop also reads the ESPAltherma indoor unit mode (Heating, DHW). It can confirm a stop on heat pumps without the space heating on/off value. When both exist, a stop counts only if the mode no longer says Heating (#1535).
+- Extra hot water and Smart Hot Water no longer say "still learning" once DCM has a week of hot-water use. A weekday with one or two observed days also uses similar days (Monday to Friday, or the weekend) and counts the larger draw. When one reheat cannot cover all expected use, the card gives the best time up to the tank setting and says so (#1548).
+
+- Observation days are no longer lost. The 14 days and the shadow score stay when you change a target, limit, mode or controller, or when measurements pause for more than a day. DCM now records them for every control function, also when it is off or has no connection yet. Existing counts are kept. Only a different heat pump or main sensor starts again (#1537).
+- Existing installations no longer wait for observations DCM already has. Stored heating and hot-water days of the last 30 days count, and DCM replays them with your current settings. The number of days now fits the function: 3 for Room start/stop, the mild-weather guard and Quiet Hours, 7 for hot water and solar boost, 14 for Comfort Trim and cheap-hours preheat. Connection, readiness and permission checks are unchanged (#1537).
+- **Room start/stop** no longer needs a gateway with signed device reports. For heating on/off only, ESPAltherma's own *Space heating Operation ON/OFF* signal confirms each stop and start. The connection review, observation days and administrator authorization stay required (#1538).
+- When DCM cannot check the heat pump for 30 minutes during such a stop, it turns heating back on and shows a notification. A restart of heating that the heat pump does not follow is sent again (#1538).
+- **Main and backup controller** and all native functions accept controllers that send a value only when it changes. ESPAltherma and P1/P2 values stay current while the same controller keeps sending heat pump readings; Wi-Fi and uptime do not count. This also covers the P1/P2 write budget, which blocked every P1/P2 connection between changes. Onecta connections hold for 75 minutes, and a write through Onecta waits for the next poll (#1545).
+- **Main and backup controller** no longer calls the heating on/off signal of ESPAltherma old while the ESP32 keeps reporting. ESPAltherma only sends that signal when it changes (#1538).
+- **Room start/stop** works on heat pumps without a Daikin room thermostat, with any room sensor. Connect heating on/off through Onecta, P1/P2 or both under **Configure → Main and backup controller** and choose which one is used first. ESPAltherma has to confirm each stop. The function can follow your own room setpoint, and says there is no usable control instead of reporting several (#1535).
+- **Solar boost** and **Cheap-hours preheat** work without signed device reports when Onecta changes the heating offset and P1/P2 reads it back. Connect both under **Configure → Main and backup controller**. Without that confirmation for 30 minutes DCM puts your own offset back. Your review, the observation days and your authorization stay required (#1553).
+- Room start/stop can switch heating off while the hot-water reserve is low. That blocked it for hours, although stopping leaves the heat pump free for the tank. Its forecast check now also uses the followed thermostat setpoint (#1551).
+- A stop by Room start/stop now also ends at the frost limit, when the room or outdoor sensor fails and after a hot-water run. It could stay active in all three cases (#1535).
+- Hot-water learning gets its lost days back. The first import missed the tank readings of a combined ESPAltherma sensor and stored days of normal use as one constant temperature, which counted as "away". Existing installs are repaired once, about a minute after startup, as far back as Home Assistant's history goes (#1530).
+- The learned hot-water reserve only counts what the forecast in use missed. Days without a forecast counted in full, which could ask for more than the tank can hold (#1533).
+- With fewer than 10 forecast days, the single worst day no longer sets that reserve on its own (#1533).
+- Two showers shortly after each other count as two draws, and the learned draw sizes follow the heat the next reheat put back into the tank instead of one sensor reading (#1530).
 - **Configure → Main and backup controller** replaces Alternative control routes. It shows the main, backup and last adapter (P1/P2, Onecta or ESPAltherma v2) for heating and for hot water with their connection, and lets you change the order, connect and disconnect. Hot-water connections can now be selected when their last report is older than 120 s. DCM still needs a fresh report before it controls anything (#1527).
 - After a restart, the hot-water setpoint advice follows the Onecta schedule as soon as it arrives. It could say there was no regular reheat for up to 6 hours. The schedule is also checked again once the weather forecast has loaded (#1526).
 - Restore the P1/P2 hot-water target and boost screens and the Onecta schedule screen in Alternative control routes. All eight previews and confirmation descriptions are tested in five languages (#1514).
@@ -115,6 +249,11 @@ All notable changes to this project are documented here. The format is based on
   host-clock boundaries differ, so it cannot duplicate time already recorded
   in a legacy host-clock summary (#1379, from main #1450).
 
+### Documentation
+
+- The [beta guide](docs/BETA.md) explains the new features in nine tests: what is new, how to try it and what to report. The screenshots are in English and come from a real installation.
+- ESPAltherma's *Release a held target after* setting ends a tank target that you set yourself in the Planner. The guide says which value to use (#1614).
+
 ### Tests
 
 - Added replays of a live beta.11 install for advice scoring and the runtime split (#1468, #1469), the hot-water disinfection reheat and low-confidence advice (#1480) and the I/U "DHW" idle label (#1482). Added P1/P2 gateway, raw receipt, preflight, review, route fallback and installation isolation tests (#1461 to #1464), Planner setup, control and Quiet Hours tests with a browser check (#1474), forecast and telemetry replays (#1472), hot-water sample contention (#1457) and the Home Assistant daily calendar (#1379). All nine native control simulations remain enabled. Real equipment verification continues under #1355, #1453 and #1462.
@@ -127,6 +266,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Hot water: a week planner in the Planner card. DCM looks at the last weeks per
+  weekday: did the tank run cold while water was still used, or was there
+  enough left to skip a run? Only a recurring pattern gives a proposal, and a
+  shortage from a time with a cooler tank is checked again first. The user taps
+  a day on the timeline to add, move or remove a run, also for more days at
+  once, and chooses Comfort or Eco for it; DCM changes only those days in the Onecta schedule and reports it as
+  done when Daikin itself shows it (#1619).
 - [Hot Water Learning v2](docs/LEARNED_HOT_WATER.md#hot-water-learning-v2) compares adaptive routines with the weekly pattern. Planner shows the next expected draw, estimated showers above reserve, prediction quality and metered electricity changes separately from estimated savings (#1453).
 
 - [Seven-day hot water](docs/LEARNED_HOT_WATER.md#seven-day-control) in Planner shows reheat targets, first expected draws and Daikin fallback periods. Authorized native Learned control recalculates the week and checks each adjustment and return separately. Existing modes and device permissions stay unchanged (#651).
@@ -154,6 +300,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- Tests with a frozen time use an event loop clock that keeps moving (`tests/loop_clock.py`). The frozen one made the loop spin and could run native control tests into the 120 s limit in CI (#1559).
 - Added rolling hot-water forecast comparisons, local clock changes, corrected history, mixed meter evidence and mobile and desktop Planner checks (#1455). All nine native control simulations remain enabled. Real equipment verification continues under #651 and #1355.
 
 ## [2.0.0-beta.10] - 2026-12-20

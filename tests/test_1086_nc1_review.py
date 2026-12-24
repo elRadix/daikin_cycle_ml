@@ -17,6 +17,14 @@ from tests.test_1086_nc1_trim_preferences import BINDING, SELECTED
 from tests.test_1086_nc1_trim_shadow import AUTO, TARGET, blueprint, prepare, real_reload  # noqa: F401
 
 
+@pytest.fixture(autouse=True)
+def no_clock_trigger(monkeypatch):
+    """The automation runs every ten minutes: on that second its state changes in the middle of a review."""
+    from homeassistant.components.homeassistant.triggers import time_pattern
+    monkeypatch.setattr(time_pattern, "async_track_time_change", lambda *_a, **_k: lambda: None)
+
+
+
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 async def test_persisted_route_and_edits_require_independent_association(hass, tmp_path):

@@ -23,6 +23,7 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from . import dhw_stock
 from .dhw_profile import WEEKDAYS
 
 P_EVENT = 0.5
@@ -40,6 +41,11 @@ TEXT = {
            " about €{eur} a month",
            " Your {sp} °C setpoint may run short: raise it to {need} °C.",
            " The {reheat} reheat comes {h} h before the {time} draw on {day}: move it closer."),
+    "pl": ("Zasobnik o temperaturze {need} °C pokryje zużycie ciepłej wody (najtrudniejszy dzień: {day} {time}).",
+           " Ustawienie {sp} °C kosztuje około {kwh} kWh tygodniowo przez straty postojowe i niższy COP{eur}.",
+           " około €{eur} miesięcznie",
+           " Przy ustawieniu {sp} °C może zabraknąć ciepłej wody: podnieś je do {need} °C.",
+           " Dogrzewanie o {reheat} odbywa się {h} godz. przed poborem o {time} ({day}): zbliż te pory."),
     "nl": ("Een boiler van {need} °C dekt je warm water (de zwaarste dag: {day} {time}).",
            " Je setpoint van {sp} °C kost ongeveer {kwh} kWh per week aan stilstandsverlies en lagere COP{eur}.",
            " ongeveer €{eur} per maand",
@@ -63,6 +69,7 @@ TEXT = {
 }
 DAYS = {
     "en": WEEKDAYS,
+    "pl": ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"),
     "nl": ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
     "fr": ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
     "it": ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"),
@@ -94,10 +101,13 @@ def kwh_per_k(litres: float) -> float:
     return litres * 4.186 / 3600.0
 
 
-def needed_c(kwh: float, litres: float, *, loss_k_per_h: float | None, hours: float, cap_c: float | None) -> float:
+def needed_c(kwh: float, litres: float, *, loss_k_per_h: float | None, hours: float, cap_c: float | None,
+             stock: dhw_stock.Stock | None = None) -> float:
     """Tank temperature that covers ``kwh`` (+ reserve) after ``hours`` of standing loss."""
     k = kwh * (1.0 + RESERVE) / kwh_per_k(litres) + max(0.0, loss_k_per_h or 0.0) * max(0.0, hours)
     t = max(MIN_TANK_C, USABLE_C + k)
+    if stock is not None and stock.share is not None:        # #1614: the usable share is the reserve
+        t = max(MIN_TANK_C, stock.target_c(kwh) + max(0.0, loss_k_per_h or 0.0) * max(0.0, hours))
     return round(min(t, cap_c) if cap_c is not None else t, 1)
 
 
@@ -197,7 +207,7 @@ def _observed_draw_days(
 def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, loss: Mapping[str, Any],
            reheats: Mapping[str, Sequence[int]], last_reheat_s: int | None, cop: float | None,
            cop_per_k: float, price: float | None,
-           disinfection: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+           disinfection: Sequence[Mapping[str, Any]] = (), stock: dhw_stock.Stock | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {"setpoint_c": setpoint_c, "needed_c": None, "days": [], "advice": None,
                            "late_reheats": [], "reason": None}
     if not prof.get("ready"):
@@ -236,7 +246,7 @@ def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, 
             drawn_kwh += e["kwh"]
             e["needed_c"] = needed_c(drawn_kwh, litres,
                                      loss_k_per_h=float(k_h) if isinstance(k_h, (int, float)) else None,
-                                     hours=e["hours"], cap_c=None)
+                                     hours=e["hours"], cap_c=None, stock=stock)
             if worst is None or e["needed_c"] > worst["needed_c"]:
                 worst = e
         big = max((e for _, e in group), key=lambda e: e["kwh"])
@@ -296,13 +306,15 @@ def text(res: Mapping[str, Any], lang: str) -> str | None:
     w = res["worst"]
     if res.get("reason") == "insufficient_capacity":
         messages = {
-            "en": "Expected demand needs {need:g} °C, above the learned heat-pump maximum of {cap:g} °C.",
-            "nl": "Verwacht verbruik vraagt {need:g} °C, boven het geleerde warmtepompmaximum van {cap:g} °C.",
-            "fr": "La demande prévue nécessite {need:g} °C, au-dessus du maximum appris de {cap:g} °C.",
-            "it": "La domanda prevista richiede {need:g} °C, oltre il massimo appreso di {cap:g} °C.",
-            "de": "Der erwartete Bedarf erfordert {need:g} °C, mehr als das erlernte Maximum von {cap:g} °C.",
+            "en": "The hot water you normally use on {day} before {time} is more than one full tank of {cap:g} °C holds. An extra reheat before that keeps the water warm.",
+            "pl": "Zwykłe zużycie ciepłej wody w {day} przed {time} przekracza jeden pełny zasobnik o temperaturze {cap:g} °C. Dodatkowe dogrzanie wcześniej utrzyma ciepłą wodę.",
+            "nl": "Het warm water dat u op {day} normaal vóór {time} gebruikt, is meer dan één volle tank van {cap:g} °C bevat. Een extra opwarming daarvoor houdt het water warm.",
+            "fr": "L'eau chaude que vous utilisez d'habitude le {day} avant {time} dépasse ce que contient un ballon plein à {cap:g} °C. Une réchauffe supplémentaire avant garde l'eau chaude.",
+            "it": "L'acqua calda che usa di solito {day} prima delle {time} supera quella di un serbatoio pieno a {cap:g} °C. Un riscaldamento in più prima mantiene l'acqua calda.",
+            "de": "Das Warmwasser, das Sie am {day} normalerweise vor {time} verbrauchen, ist mehr, als ein voller Speicher mit {cap:g} °C enthält. Eine zusätzliche Aufheizung davor hält das Wasser warm.",
         }
-        out = messages.get(lang, messages["en"]).format(need=res["needed_c"], cap=res["hp_max_tank_c"])
+        out = messages.get(lang, messages["en"]).format(
+            cap=res["hp_max_tank_c"], day=days[WEEKDAYS.index(w["weekday"])], time=w["time"])
     else:
         out = lead.format(need=f"{res['needed_c']:g}", day=days[WEEKDAYS.index(w["weekday"])], time=w["time"])
     adv = res.get("advice") or {}

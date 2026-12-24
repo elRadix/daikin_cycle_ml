@@ -30,9 +30,37 @@
   const HA_PAGES = { energy: "/config/energy", configure: "/config/integrations/integration/" + DOMAIN };
 
   const I18N = {
+    pl: {
+      setup: "Konfiguracja", back: "Wróć do karty", card: "Karta", integration: "Integracja", model: "Model", missing_n: "Do sprawdzenia: {n}",
+      ctl: { manual: "Sterowanie ręczne", blueprint: "Sterowanie przez starsze automatyzacje ({n})", external: "Zmiany z zewnętrznego źródła", mixed: "Starsza automatyzacja i ręczne zmiany", native: "Steruje DCM", native_ready: "Tryb automatyczny DCM włączony", native_wait: "DCM czeka na potwierdzenie" }, ctl_title: "Kto steruje pompą ciepła?",
+      names: { daily_summary: "Podsumowanie dnia", efficiency: "Sprawność", performance: "Wydajność", reports: "Raporty", building: "Budynek", planner: "Planner"  },
+      sec: { data: "Dane wykorzystywane przez kartę", rules: "Zasady i wartości", settings: "Ustawienia", docs: "Dokumentacja", help: "Pomoc i zgłaszanie błędów" },
+      st: { ok: "OK", optional: "Opcjonalne", warn: "Sprawdź", missing: "Brak" },
+      ck: { source: "Źródło danych ESPAltherma", water: "Temperatury wody", flow: "Przepływ wody", outdoor: "Temperatura zewnętrzna", power: "Licznik mocy",
+        buh_power: "Licznik mocy grzałki", room: "Temperatura w pomieszczeniu", weather: "Prognoza pogody", model: "Model pompy ciepła", floor_area: "Powierzchnia podłogi",
+        heat_loss_days: "Dni do oceny strat ciepła", history: "Historia raportów" },
+      hint: { source: "Brak źródła lub dane są nieaktualne: {v}", water: "W źródle brakuje temperatury zasilania lub powrotu.",
+        flow: "Brak odczytu przepływu. Moc cieplna i COP są szacowane.", outdoor: "Ustaw czujnik zewnętrzny lub sprawdź odczyt R1T jednostki.",
+        power: "Licznik nie jest używany: {v}. COP jest obliczany z oszacowania jednostki.", power_opt: "Opcjonalny. Bez licznika COP jest obliczany z oszacowania jednostki.", buh_power: "Oddzielny licznik mocy grzałki (opcjonalny).",
+        room: "Wybierz czujnik temperatury w pomieszczeniu do oceny komfortu i strat ciepła.", weather: "Brak prognozy. Dane na najbliższe godziny opierają się na dzisiejszej pogodzie.",
+        model: "Używany jest profil ogólny. Wybierz model, aby używać limitów z karty katalogowej.", floor_area: "Podaj powierzchnię ogrzewaną w karcie Budynek → Profil, aby otrzymać W/m² i klasę izolacji.",
+        heat_loss_days: "Dni ze stabilną pracą: {a} z {b}. Trwa wyznaczanie strat ciepła.", history: "Brak danych z całej zakończonej doby." },
+      noread: "Brak odczytu z {v}.",
+      rl: { short_run_min: "Próg krótkiego cyklu", short_off_min: "Próg krótkiego postoju", good_run_min: "Minimalny czas pełnej oceny pracy", good_off_min: "Minimalny czas pełnej oceny postoju",
+        good_dt_k: "Referencyjna ΔT", target_cycles: "Docelowa liczba cykli na dobę", pendulum_day: "Próg taktowania (cykle na dobę)", cycles_stored: "Zapisane cykle",
+        comfort: "Zakres komfortu", cop_source: "Źródło COP", datasheet: "Karta katalogowa", rps_threshold: "Próg pracy sprężarki", rps_learned: "Wyuczony zakres prędkości sprężarki",
+        phases: "Fazy zasilania", buh_kw: "Stopnie mocy grzałki", scheme: "Metoda obliczania stopniodni", days: "Liczba zapisanych dni", first_day: "Pierwszy dzień",
+        last_final_day: "Ostatni zakończony dzień", heat_loss_days: "Dni ze stabilną pracą", published: "Wyznaczone straty ciepła", method: "Metoda", room_source: "Źródło temperatury w pomieszczeniu", price_kind: "Cena zakupu prądu", price_hours: "Godziny z ceną", house_plan: "Plan domu gotowy"  },
+      yes: "tak", no: "nie", dflt: "domyślnie {v}", none: "brak", save: "Zapisz", saving: "Zapisywanie…", saved: "Zapisano. Integracja wczytuje nowe ustawienia.",
+      nochange: "Brak zmian.", failed: "Nie zapisano: {msg}", admin: "Tylko administrator może zmienić te ustawienia.", where: "Te opcje są też w Ustawienia → Urządzenia i usługi → Daikin Cycle ML → Konfiguruj.",
+      loading: "Wczytywanie…", noentry: "Brak wpisu integracji Daikin Cycle ML dla tej karty.", err: "Niedostępne: {msg}",
+      doc: { guide: "Instrukcja karty", ml: "Cykle i jakość", entities: "Czujniki i usługi", config: "Konfiguracja", models: "Obsługiwane modele",
+        faq: "FAQ", reports: "Raporty", building: "Budynek", trouble: "Rozwiązywanie problemów" },
+      issue: "Zgłoś problem", issue_hint: "Otwiera formularz zgłoszenia z nazwą karty, wersjami i modelem. Dołącz dane diagnostyczne dostępne poniżej.", sv: "{p} % energii {per}", sv_per: {"month": "w tym miesiącu", "season": "w tym sezonie"}, sv_title: "Wobec Twojego własnego odniesienia przy tej samej pogodzie (karta Raporty, zakładka Oszczędności)", so: "{p} % zielonej energii {per}", so_title: "Prąd pompy ciepła z Twojej energii słonecznej, bezpośrednio lub przez baterię (karta Raporty, zakładka Słońce)"
+    },
     de: {
       setup: "Einrichtung", back: "Zurück zur Karte", card: "Karte", integration: "Integration", model: "Modell", missing_n: "{n} zu prüfen",
-      ctl: { manual: "Manuelle Steuerung", blueprint: "Steuerung durch {n} Blueprints", external: "Extern geändert", mixed: "Blueprint und manuelle Eingriffe" }, ctl_title: "Wer steuert die Wärmepumpe?",
+      ctl: { native: "Steuerung durch DCM", native_ready: "DCM-Automatik an", native_wait: "DCM wartet auf Bestätigung", manual: "Manuelle Steuerung", blueprint: "Steuerung durch {n} alte Automation(en)", external: "Extern geändert", mixed: "Alte Automation und manuelle Eingriffe" }, ctl_title: "Wer steuert die Wärmepumpe?",
       names: { daily_summary: "Tageszusammenfassung", efficiency: "Effizienz", performance: "Leistung", reports: "Berichte", building: "Gebäude", planner: "Planer" },
       sec: { data: "Daten der Karte", rules: "Regeln und Kennzahlen", settings: "Einstellungen", docs: "Dokumentation", help: "Hilfe und Fehlerberichte" },
       st: { ok: "OK", optional: "Optional", warn: "Prüfen", missing: "Fehlt" },
@@ -60,7 +88,7 @@
     },
     en: {
       setup: "Setup", back: "Back to the card", card: "Card", integration: "Integration", model: "Model", missing_n: "{n} to check",
-      ctl: { manual: "Manual control", blueprint: "Controlled by {n} blueprint(s)", external: "Changed from outside", mixed: "Blueprint + changes by hand" }, ctl_title: "Who controls the heat pump", sv: "{p} % energy {per}", sv_per: {"month": "this month", "season": "this season"}, sv_title: "Against your own baseline at the same weather (Reports card, Savings tab)", so: "{p} % green {per}", so_title: "The heat pump's electricity from your own solar, directly or through the battery (Reports card, Solar tab)",
+      ctl: { native: "Controlled by DCM", native_ready: "DCM automatic mode on", native_wait: "DCM waits for confirmation", manual: "Manual control", blueprint: "Controlled by {n} older automation(s)", external: "Changed from outside", mixed: "Older automation + changes by hand" }, ctl_title: "Who controls the heat pump", sv: "{p} % energy {per}", sv_per: {"month": "this month", "season": "this season"}, sv_title: "Against your own baseline at the same weather (Reports card, Savings tab)", so: "{p} % green {per}", so_title: "The heat pump's electricity from your own solar, directly or through the battery (Reports card, Solar tab)",
       names: { daily_summary: "Daily summary", efficiency: "Efficiency", performance: "Performance", reports: "Reports", building: "Building", planner: "Planner" },
       sec: { data: "Data the card uses", rules: "Rules and numbers", settings: "Settings", docs: "Documentation", help: "Help and bug reports" },
       st: { ok: "OK", optional: "Optional", warn: "Check", missing: "Missing" },
@@ -89,7 +117,7 @@
     },
     nl: {
       setup: "Instellingen", back: "Terug naar de kaart", card: "Kaart", integration: "Integratie", model: "Model", missing_n: "{n} te controleren",
-      ctl: { manual: "Handmatige regeling", blueprint: "Geregeld door {n} blueprint(s)", external: "Van buitenaf gewijzigd", mixed: "Blueprint + wijzigingen met de hand" }, ctl_title: "Wie regelt de warmtepomp", sv: "{p} % energie {per}", sv_per: {"month": "deze maand", "season": "dit seizoen"}, sv_title: "Tegen je eigen basislijn bij hetzelfde weer (Rapportenkaart, tabblad Besparing)", so: "{p} % groen {per}", so_title: "Stroom van de warmtepomp uit je eigen zonnepanelen, direct of via de batterij (Rapportenkaart, tabblad Zon)",
+      ctl: { native: "Geregeld door DCM", native_ready: "DCM automatisch aan", native_wait: "DCM wacht op bevestiging", manual: "Handmatige regeling", blueprint: "Geregeld door {n} oude automatisering(en)", external: "Van buitenaf gewijzigd", mixed: "Oude automatisering + wijzigingen met de hand" }, ctl_title: "Wie regelt de warmtepomp", sv: "{p} % energie {per}", sv_per: {"month": "deze maand", "season": "dit seizoen"}, sv_title: "Tegen je eigen basislijn bij hetzelfde weer (Rapportenkaart, tabblad Besparing)", so: "{p} % groen {per}", so_title: "Stroom van de warmtepomp uit je eigen zonnepanelen, direct of via de batterij (Rapportenkaart, tabblad Zon)",
       names: { daily_summary: "Dagoverzicht", efficiency: "Efficiëntie", performance: "Prestaties", reports: "Rapporten", building: "Gebouw", planner: "Planner" },
       sec: { data: "Gegevens die de kaart gebruikt", rules: "Regels en cijfers", settings: "Instellingen", docs: "Documentatie", help: "Hulp en foutmeldingen" },
       st: { ok: "OK", optional: "Optioneel", warn: "Controleren", missing: "Ontbreekt" },
@@ -118,7 +146,7 @@
     },
     fr: {
       setup: "Réglages", back: "Retour à la carte", card: "Carte", integration: "Intégration", model: "Modèle", missing_n: "{n} à vérifier",
-      ctl: { manual: "Pilotage manuel", blueprint: "Piloté par {n} blueprint(s)", external: "Modifié de l'extérieur", mixed: "Blueprint + changements manuels" }, ctl_title: "Qui pilote la pompe à chaleur", sv: "{p} % d'énergie {per}", sv_per: {"month": "ce mois-ci", "season": "cette saison"}, sv_title: "Par rapport à votre propre référence à météo égale (carte Rapports, onglet Économies)", so: "{p} % vert {per}", so_title: "Électricité de la pompe à chaleur issue de vos panneaux, en direct ou via la batterie (carte Rapports, onglet Solaire)",
+      ctl: { native: "Piloté par DCM", native_ready: "Mode auto DCM activé", native_wait: "DCM attend une confirmation", manual: "Pilotage manuel", blueprint: "Piloté par {n} ancienne(s) automatisation(s)", external: "Modifié de l'extérieur", mixed: "Ancienne automatisation + changements manuels" }, ctl_title: "Qui pilote la pompe à chaleur", sv: "{p} % d'énergie {per}", sv_per: {"month": "ce mois-ci", "season": "cette saison"}, sv_title: "Par rapport à votre propre référence à météo égale (carte Rapports, onglet Économies)", so: "{p} % vert {per}", so_title: "Électricité de la pompe à chaleur issue de vos panneaux, en direct ou via la batterie (carte Rapports, onglet Solaire)",
       names: { daily_summary: "Résumé du jour", efficiency: "Efficacité", performance: "Performances", reports: "Rapports", building: "Bâtiment", planner: "Planificateur" },
       sec: { data: "Données utilisées par la carte", rules: "Règles et chiffres", settings: "Réglages", docs: "Documentation", help: "Aide et rapports de bug" },
       st: { ok: "OK", optional: "Optionnel", warn: "À vérifier", missing: "Manquant" },
@@ -147,7 +175,7 @@
     },
     it: {
       setup: "Impostazioni", back: "Torna alla scheda", card: "Scheda", integration: "Integrazione", model: "Modello", missing_n: "{n} da controllare",
-      ctl: { manual: "Controllo manuale", blueprint: "Controllata da {n} blueprint", external: "Modificata dall'esterno", mixed: "Blueprint + modifiche manuali" }, ctl_title: "Chi controlla la pompa di calore", sv: "{p} % di energia {per}", sv_per: {"month": "questo mese", "season": "questa stagione"}, sv_title: "Rispetto al tuo riferimento con lo stesso meteo (scheda Report, scheda Risparmio)", so: "{p} % verde {per}", so_title: "Elettricità della pompa di calore dai tuoi pannelli, diretta o tramite la batteria (scheda Report, scheda Solare)",
+      ctl: { native: "Controllata da DCM", native_ready: "Automatico DCM attivo", native_wait: "DCM attende conferma", manual: "Controllo manuale", blueprint: "Controllata da {n} vecchia/e automazione/i", external: "Modificata dall'esterno", mixed: "Vecchia automazione + modifiche manuali" }, ctl_title: "Chi controlla la pompa di calore", sv: "{p} % di energia {per}", sv_per: {"month": "questo mese", "season": "questa stagione"}, sv_title: "Rispetto al tuo riferimento con lo stesso meteo (scheda Report, scheda Risparmio)", so: "{p} % verde {per}", so_title: "Elettricità della pompa di calore dai tuoi pannelli, diretta o tramite la batteria (scheda Report, scheda Solare)",
       names: { daily_summary: "Riepilogo giornaliero", efficiency: "Efficienza", performance: "Prestazioni", reports: "Report", building: "Edificio", planner: "Pianificatore" },
       sec: { data: "Dati usati dalla scheda", rules: "Regole e numeri", settings: "Impostazioni", docs: "Documentazione", help: "Aiuto e segnalazioni" },
       st: { ok: "OK", optional: "Facoltativo", warn: "Da controllare", missing: "Mancante" },
@@ -189,6 +217,18 @@
         model_code: "From the model code: {v} L", home_assistant: "From Home Assistant: {v}" },
       rl: { solar_hours: "Hours with a solar forecast", export_price: "Feed-in price", tank_litres: "Hot-water tank" },
       ha: { energy: "Energy dashboard settings", configure: "Configure → Energy", rescan: "Re-scan", rescanning: "Searching…" }, diag: "Checks and diagnostics", tab: "The planner's settings are in its Settings tab.", tab_btn: "Open the Settings tab",
+    },
+    pl: {
+      ck: { import_price: "Cena zakupu prądu", export_price: "Cena sprzedaży prądu", solar: "Prognoza słoneczna", tank: "Zasobnik CWU" },
+      hint: { import_price: "Nie znaleziono ceny: plan nie może wybrać tanich godzin. Dodaj cenę w panelu Energia lub ustaw ją poniżej.",
+        export_price: "Nie znaleziono: słoneczne godziny nie są uznawane za tańsze dla CWU.",
+        solar: "Brak paneli słonecznych w panelu Energia: plan korzysta tylko z cen.",
+        solar_fc: "Znaleziono produkcję słoneczną, ale w panelu Energia nie ma prognozy: plan nie widzi słonecznych godzin.",
+        tank: "Nie znaleziono wielkości zasobnika: przyjęto {v} l. Ustaw pojemność poniżej (0 = według kodu modelu).", off: "Wyłączone w Konfiguruj → Energia." },
+      src: { energy_dashboard: "Z panelu Energia: {v}", integration: "Znalezione przez integrację: {v}", user: "Ustawione w Konfiguruj → Energia: {v}",
+        model_code: "Z kodu modelu: {v} l", home_assistant: "Z Home Assistant: {v}" },
+      rl: { solar_hours: "Godziny z prognozą słoneczną", export_price: "Cena sprzedaży prądu", tank_litres: "Zasobnik CWU" },
+      ha: { energy: "Ustawienia panelu Energia", configure: "Konfiguruj → Energia", rescan: "Skanuj ponownie", rescanning: "Wyszukiwanie…" }, diag: "Kontrole i diagnostyka", tab: "Ustawienia planera są na jego karcie Ustawienia.", tab_btn: "Otwórz kartę Ustawienia",
     },
     nl: {
       ck: { import_price: "Afnameprijs", export_price: "Terugleverprijs", solar: "Zonneprognose", tank: "Warmwaterboiler" },
@@ -263,14 +303,14 @@
     .dsc { border-radius: 999px; padding: 2px 10px; font-size: .78em; font-weight: 700; background: var(--secondary-background-color); color: var(--secondary-text-color); }
     .dss { border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
     .dss > h5 { margin: 0; font-size: .74em; text-transform: uppercase; letter-spacing: .06em; color: var(--secondary-text-color); }
-    .dsk { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start; font-size: .9em; }
+    .dsk { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; font-size: .9em; }
     .dsk .i { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #fff; }
     .dsk .i.ok { background: #2E7D32; } .dsk .i.optional { background: #90A4AE; } .dsk .i.warn { background: #F57C00; } .dsk .i.missing { background: #C62828; }
-    .dsk .n { font-weight: 600; line-height: 22px; } .dsk .h { grid-column: 2 / 4; color: var(--secondary-text-color); font-size: .9em; margin-top: -2px; line-height: 1.35; }
+    .dsk .n { font-weight: 600; line-height: 22px; } .dsk .h { grid-column: 2 / 4; color: var(--secondary-text-color); font-size: .9em; margin-top: -2px; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
     .dsk .s { font-size: .78em; font-weight: 700; line-height: 22px; color: var(--secondary-text-color); text-align: right; overflow-wrap: anywhere; }
     .dsr { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 14px; }
     .dsr div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--divider-color); padding: 3px 0; font-size: .88em; }
-    .dsr b { font-variant-numeric: tabular-nums; text-align: right; }
+    .dsr b { font-variant-numeric: tabular-nums; text-align: right; min-width: 0; overflow-wrap: anywhere; }
     .dsf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
     .dsf label { display: grid; gap: 3px; min-width: 0; align-content: start; }
     .dsf label > span { font-size: .78em; font-weight: 700; color: var(--secondary-text-color); }
@@ -291,6 +331,9 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (_, k) => (o[k] == null ? "" : o[k]));
   const tr = (lang) => I18N[lang] || I18N.en;
+  const PRICE_KIND = { en: { entity: "price sensor", fixed: "fixed rate" }, nl: { entity: "prijssensor", fixed: "vast tarief" },
+    fr: { entity: "capteur de prix", fixed: "tarif fixe" }, it: { entity: "sensore di prezzo", fixed: "tariffa fissa" },
+    de: { entity: "Preissensor", fixed: "Festpreis" }, pl: { entity: "czujnik ceny", fixed: "stała cena" } };
   const ICON = { ok: "✓", optional: "○", warn: "!", missing: "✕" };
   function fmt(v, T, unit) {
     if (v === null || v === undefined || v === "") return "–";
@@ -346,6 +389,7 @@
       let val = v;
       if (k === "heat_loss_days" && Array.isArray(v)) val = `${v[0] || 0} / ${v[1]}`;
       if (k === "phases" && v) val = v + "~";
+      if (k === "price_kind") val = (PRICE_KIND[lang] || PRICE_KIND.en)[v] || v;
       return `<div><span>${esc(T.rl[k] || k)}</span><b>${esc(fmt(val, T, k === "heat_loss_days" || k === "phases" ? "" : UNITS[k]))}</b></div>`;
     }).join("");
     const doms = Array.from(new Set(d.fields.filter((f) => f.kind === "entity").map((f) => f.domain)));
@@ -380,10 +424,22 @@
   }
   const ctlEntity = (hass, ids) => entityOf(hass, ids, "control");
   /* who controls the heat pump: state, number of active blueprints, the worst verdict */
+  /* #1557: DCM's own functions. native: it holds a change the heat pump
+     confirmed; native_wait: a change without confirmation yet; native_ready:
+     Act is on, but nothing is changed now. null: none of these. */
+  const N_WAIT = ["sending", "sent", "waiting_readback", "readback_timeout", "returning"], N_HELD = ["holding", "confirmed"];
+  function nativeState(a) {
+    const nc = a.native_control || {}, now = Object.values(nc.functions || {});
+    if (now.some((s) => N_WAIT.includes(s))) return "native_wait";
+    if (now.some((s) => N_HELD.includes(s))) return "native";
+    return nc.mode === "act" || Object.values(nc.function_modes || {}).includes("act") ? "native_ready" : null;
+  }
   function ctlOf(hass, ids) {
     const id = ctlEntity(hass, ids), st = id && hass.states[id];
     if (!st || !["manual", "blueprint", "external", "mixed"].includes(st.state)) return null;
     const a = st.attributes || {};
+    const own = st.state === "manual" ? nativeState(a) : null;   /* never over a real external or blueprint change */
+    if (own) return { id, state: own, n: 0, lvl: own === "native_wait" ? "watch" : "" };
     if (st.state === "manual" && !Object.keys(a.blueprints || {}).length) return null;   /* no blueprint at all: nothing to tell */
     const lvl = a.verdict === "act" ? "bad" : a.verdict === "watch" || st.state === "mixed" ? "watch" : "";
     return { id, state: st.state, n: new Set(Object.values(a.controlled_entities || {})).size, lvl };
@@ -630,12 +686,49 @@
     "None (one storey)": "Keine (eingeschossig)", "Auto (after sunset)": "Automatisch (nach Sonnenuntergang)",
     Always: "Immer", Never: "Nie", "Auto (hybrid unit)": "Automatisch (Hybridgerät)", Yes: "Ja", No: "Nein",
   };
+  const editorOptionsPL = {
+    "Auto (Home Assistant)": "Auto (Home Assistant)",
+    "Compressor": "Sprężarka",
+    "Thermal load": "Obciążenie cieplne",
+    "Electrical load": "Obciążenie elektryczne",
+    "Auto (home profile)": "Auto (profil budynku)",
+    "Underfloor": "Ogrzewanie podłogowe",
+    "Radiators": "Grzejniki",
+    "Underfloor + radiators": "Ogrzewanie podłogowe + grzejniki",
+    "Fan coils": "Klimakonwektory",
+    "Underfloor + fan coils": "Ogrzewanie podłogowe + klimakonwektory",
+    "Radiators + fan coils": "Grzejniki + klimakonwektory",
+    "Underfloor + radiators + fan coils": "Ogrzewanie podłogowe + grzejniki + klimakonwektory",
+    "None (one storey)": "Brak (budynek parterowy)",
+    "Auto (after sunset)": "Auto (po zachodzie słońca)",
+    "Always": "Zawsze",
+    "Never": "Nigdy",
+    "Auto (hybrid unit)": "Auto (jednostka hybrydowa)",
+    "Yes": "Tak",
+    "No": "Nie",
+  };
+
+  const editorPL = {
+    device_id: "Pompa ciepła (jeśli masz kilka)", title: "Tytuł", language: "Język",
+    default_tab: "Karta początkowa", tabs: "Karty", window: "Liczba wyświetlanych dni",
+    show_help: "Pokaż objaśnienia", range: "Zakres wykresów na żywo",
+    min_flow: "Minimalny przepływ z instrukcji montażu (l/min)",
+    target_dt: "Referencyjna ΔT na wykresie (K). Puste pole używa wartości odniesienia integracji. Nie zmienia ustawień urządzenia.",
+    climate_entity: "Encja Daikin do regulacji temperatury zasilania lub przesunięcia krzywej (climate lub number)",
+    room_entity: "Czujnik temperatury w pomieszczeniu lub termostat (sensor lub climate)",
+    primary_load: "Główny wskaźnik", period_type: "Okres", mode: "Tryb pracy", compare: "Porównaj z",
+    pv_entity: "Czujnik mocy PV (opcjonalny)", emitters: "Odbiorniki ciepła na parterze",
+    upstairs: "Odbiorniki ciepła na piętrze", night: "Nocne niebo", boiler: "Kocioł gazowy (komin)",
+  };
   function editorLanguage(editor) {
     const h = editor._hass;
     return String(editor._config?.language || h?.locale?.language || h?.language || "en").toLowerCase().slice(0, 2);
   }
 
-  window.DcmSetup = { editorLanguage, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf, svOf, svText, soOf };
+  const editorLabel = (language, key) => (language === "pl" ? editorPL : language === "de" ? editorDE : {})[key];
+  const editorOption = (language, key) => (language === "pl" ? editorOptionsPL : language === "de" ? editorOptionsDE : {})[key] || key;
+
+  window.DcmSetup = { editorLanguage, editorLabel, editorOption, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf, nativeState, svOf, svText, soOf };
   /* cards loaded before this file mount it on their next redraw */
   window.dispatchEvent && window.dispatchEvent(new Event("dcm-setup-ready"));
 })();

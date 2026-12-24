@@ -22,8 +22,8 @@ Neither mode issues native commands. Check your pump’s local schedule before u
 
 Keep the old automation disabled. Open **Planner & Control → Control**.
 Look at the installation status and the **Comfort trim** row. If the
-requested mode is **Act** and the effective mode is **Advise**, DCM can
-show advice but makes no Comfort Trim changes. **No adapter selected** means
+chosen mode is **Automatic** and the current mode is **Advise**, DCM can
+show advice but makes no Comfort Trim changes. **No connection chosen yet** means
 the card has no confirmed route to show.
 
 1. **Which sensor should I choose?** Open **View settings → Connections to review**.
@@ -37,11 +37,25 @@ the card has no confirmed route to show.
    feedback from a different adapter or a copied value cannot qualify
    Onecta. [See the offline comparison](roadmap/NC_COMMISSIONING.md#can-espaltherma-verify-the-onecta-offset).
    A supported ESPAltherma v2 RAM target has its own independent checks.
-3. **Have the 14 days started?** Look for a start date and a last valid
-   observation. The first valid heating observation on a verified route
-   starts the counter. Importing 1.5.3 settings or opening this page
-   starts no timer. A missing progress report does not establish a start
-   date. A scope change or gap over 24 hours starts a new window.
+3. **Have the observation days started?** Look for a start date and a last valid
+   observation. The first valid measurement starts the counter of every
+   function, also when it is off or has no connection yet. Days stay when
+   you change a target, limit, mode or controller, and after a pause. Time
+   without valid measurements is not added. Only a different heat pump or
+   main sensor starts again.
+   Measurements that DCM already stored count too: days in the last 30 with at
+   least six heating hours that have a room and outdoor temperature, or days
+   with hot water for the tank functions. DCM uses the longer of the two counts.
+   It replays those hours with your current settings to see whether a proposal
+   was still justified an hour later. How many days a function needs depends on
+   what it predicts:
+
+   | Function | Days |
+   |---|---|
+   | Room start/stop, Mild-weather guard, Quiet Hours | 3 |
+   | Smart hot water, Solar boost | 7 |
+   | Comfort Trim, Cheap-hours preheat | 14 |
+
    A completed window still needs a scored outcome, a backtest, current
    checks and permission. Building heating days and finalized history
    are separate.
@@ -164,20 +178,158 @@ does not authorize Act. A verified return ends that one adjustment.
 | Function | What Act does | What to verify |
 |---|---|---|
 | [Comfort Trim](#automatic-comfort-trim-on-a-new-installation) | Adjusts the heating offset or RAM water target | Fixed room target, limits and return budget |
-| Room start/stop | Toggles a paired heating climate control with minimum run and rest times | Main room sensor, fixed setpoint and frost protection |
-| Mild-weather guard | Enables quiet mode during turnover risk and restores it after the hold | P1/P2 quiet-mode support and exact on/off options |
-| [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 split hybrid, room comfort, outdoor threshold and time for a complete hold |
+| [Room start/stop](#room-startstop-with-your-own-room-sensor) | Stops space heating when the room is warm and starts it again, through the main or backup controller | Main room sensor, fixed or followed setpoint, heating on/off connection and frost limit |
+| Mild-weather guard | Holds the heat pump back when it is mild and the room is warm enough. A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on again, with the same limits as Room start/stop | Quiet-mode support, or a *Space heating on/off* connection through Onecta or P1/P2. Use this or Room start/stop, not both |
+| [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
-| Smart hot water | Moves a supported Onecta schedule or runs a bounded boost | Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
+| Smart hot water | Moves the Onecta hot-water block to the best hour of the day, or runs a bounded boost | **Move** needs Daikin Onecta 6.2 or newer with its refresh button enabled ([how it works](#hot-water-at-the-best-hour)). Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
 | Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
 | Cheap-hours preheat | Shifts heating within an eligible window and returns at its end | Dynamic prices or a separately qualified fixed-rate efficiency window, measured house plan and comfort checks |
-| Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 split hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
+| Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
+
+### Tank temperature that follows the weather
+
+Some installations let the heat pump work out the tank temperature from the
+outdoor temperature. It then ignores a fixed target from the P1/P2 bridge, and
+the bridge reports no error. DCM recognises this when ESPAltherma shows a target
+with decimals that lies on the curve in the field settings. It then uses the
+next controller. Choose hot-water boost, or set a fixed tank temperature at the
+unit if you want DCM to change the target through P1/P2.
+
+### Which controllers DCM connects by itself
+
+You do not have to connect a controller when there is only one possible match.
+DCM saves the connection itself when all of this is true:
+
+- Home Assistant has one Daikin Cycle ML heat pump.
+- There is one control for the operation, and one reading that confirms it.
+- The controller belongs to the heat pump DCM reads. DCM knows that for its own data
+  source, and for a controller you confirmed yourself: once you connect one operation
+  of a P1/P2 bridge or an Onecta unit, DCM adds the others. Equal temperatures are no
+  proof, because two heat pumps can have the same setpoint.
+
+DCM uses P1/P2, Onecta and ESPAltherma v2 in the order you can change under
+**Configure → Main and backup controller**. A connection you make yourself is never
+replaced. One you disconnect stays away until you connect it again. A
+connection is not permission: you still allow each function in **Control**.
+
+### Which functions work without ESPAltherma
+
+A P1/P2 bridge is enough, with or without Onecta. DCM reads the heat pump's own
+answer on the bus, not the setting the bridge sent. On an EPRA12EAV3 that answer came
+within 2 seconds.
+
+| Operation | What confirms it |
+| --- | --- |
+| Heating on/off | The main-zone valve and the bridge switch agree. A unit without that valve, such as the EVLQ hybrid, uses its heating-active value (`Climate_Active_Q4`) instead. This was measured on an EPRA12EAV3, not yet on a hybrid |
+| Heating offset | The leaving water setpoint moves along by at least half the step |
+| Hot-water boost | The tank mode the heat pump reports |
+
+The starting value is stored with each offset command. After a restart, DCM still waits
+until the water setpoint has moved from there.
+
+The Control tab shows the last command as *Sent*, then *Confirmed by the heat pump
+after N s*, with the source.
+
+### Functions your heat pump cannot use
+
+DCM keeps a function off and says why when the model cannot run it:
+
+- **Heating curve sync** and **Quiet Hours** write settings that only hybrids
+  (EVLQ and EJHA) take over from P1/P2. Most or all all-electric models ignore them, while the
+  bridge shows them as done.
+- **Smart hot water** needs a tank.
+
+Your saved settings stay. The function becomes available again when you change the
+model or the hot-water setting in DCM.
+
+### Room start/stop with your own room sensor
+
+You do not need a Daikin room thermostat. The room temperature can come from
+any sensor you selected in DCM, such as Loxone, KNX or Zigbee. Turn on **Follow
+room thermostat** in the function's settings to use the room setpoint from
+**Configure** instead of a fixed target. DCM does not follow the reference
+temperature of the home profile: without a real setpoint it changes nothing.
+
+1. Open **Configure → Main and backup controller → Connect a controller**.
+2. Choose **Onecta · Space heating on/off**, **P1/P2 · Space heating on/off** or
+   both, one after the other. Only the main zone is offered.
+3. Choose the order under **Heating on/off: choose main and backup**.
+
+With ESPAltherma v2, it has to report *Space heating Operation ON/OFF* or *I/U operation mode*
+(Heating, DHW). With both, heating counts as stopped only when neither says it is on. DCM uses it to
+check that heating really stopped, because it reads the heat pump itself. This
+value is only sent when it changes. DCM accepts an older value while the same
+ESP32 still sends other measurements, and refuses it when the ESP32 is silent.
+
+For P1/P2, check on your unit that hot water keeps working while `Altherma_On`
+is off. If it does not, use Onecta.
+On an EPRA12EAV3 it did: the tank kept warming, and Onecta showed the same change
+within seconds.
+
+DCM learns how fast your room cools and warms up from the pauses and heating runs
+of the last 14 days. It measures this in the room itself, so it fits floor heating,
+radiators and fan coils without a setting. DCM does not stop yet when most of them
+show one of these:
+
+- The room would be below the start limit again before the minimum rest is over.
+- The next run would be shorter than the minimum run. Short runs wear the compressor.
+
+The function then says why, and from which temperature DCM does stop. A room that is
+1 °C over the stop limit always stops. With fewer than three pauses or runs DCM
+follows only your settings. A run right after hot water does not count, because the
+water is still hot then. A slow home, such as one with floor heating, normally stops
+at your own limit.
+
+DCM only ends a stop that it started itself. It never turns on heating that you
+or another system turned off. A stop ends when one of these is true:
+
+- The room is colder than the target minus the margin, after the minimum rest time.
+- It gets colder outside than the turnover limit, after the minimum rest time.
+- The outdoor temperature reaches the frost limit. DCM does not wait, and does
+  not ask first in Ask mode.
+- The room or outdoor value is missing after the minimum rest time.
+
+Hot water running in the meantime does not delay this.
+
+ESPAltherma's or the heat pump's own signal on P1/P2 confirms each stop and start, so this function needs no
+[signed device reports](roadmap/NC_DEVICE_REPORTS.md). If you do have a gateway
+that signs reports, DCM uses that. The connection review, the observation days
+and your authorization stay required.
+
+- A confirmation may take up to 5 minutes. DCM sends a restart of heating again
+  when the heat pump does not follow.
+- When DCM cannot check the heat pump for 30 minutes during a stop, for example
+  because the ESP32 is offline, it turns heating back on and tells you.
+- While Home Assistant itself is off, DCM cannot end a stop. Turn heating back
+  on in the Onecta app or at the unit if that takes long.
+
+**Solar boost and Cheap-hours preheat with Onecta and P1/P2:** these work without
+signed reports too. Onecta changes the leaving water offset and P1/P2 reads it back
+from the heat pump. Connect *Heating offset* through Onecta under **Configure → Main
+and backup controller** and select the P1/P2 deviation sensor as feedback. Onecta has
+to be on a weather-dependent setpoint.
+
+- P1/P2 can also change the offset itself. The leaving water setpoint of the heat
+  pump then has to follow.
+- When P1/P2 cannot confirm the offset for 30 minutes, DCM puts your own setting
+  back and tells you. It leaves an offset alone that someone else changed.
+
+**Values that are only sent when they change:** ESPAltherma and P1/P2 do this for most
+settings. DCM treats such a value as current while the same controller sent any heat
+pump reading in the last 2 minutes. Signals about the module itself, such as Wi-Fi and
+uptime, do not count. An Onecta connection holds for 75 minutes between polls. DCM
+writes through Onecta right after a poll, so it does not replace a newer change you
+made in the app.
 
 **Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
-Stock Home Assistant entities alone cannot authorize device writes. For room,
-mild weather, Quiet Hours, hot water, solar and prices, leave Automatic requested while DCM
+Stock Home Assistant entities alone cannot authorize device writes. There are two
+exceptions: heating on/off by Room start/stop and the Mild-weather guard, confirmed by
+ESPAltherma or P1/P2, and the heating offset of Solar boost and Cheap-hours preheat,
+confirmed by P1/P2.
+For the other functions and connections, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
-backtest and at least 14 days of observations, including a proposed adjustment
+backtest and the observation days of that function, including a proposed adjustment
 whose direction persists 30–60 minutes later. A different route or settings
 restart that observation window. Curve sync has separate hardware checks.
 
@@ -189,6 +341,68 @@ authority for new adjustments. Stop, verify the return and qualify the new basis
 
 The reported budget is the device report snapshot at refresh. The backend
 rechecks freshness and available reserve before dispatch.
+
+### Tank temperature through ESPAltherma v2
+
+Many heat pumps work out the tank temperature from the outdoor temperature.
+They ignore a fixed value from P1/P2, and Onecta offers no temperature then.
+ESPAltherma v2 can hold a tank target on those units. DCM uses it for
+**Smart hot water** with the **Extra** or learned plan.
+
+1. In ESPAltherma open **Settings → Experimental** and turn on the hot water
+   target.
+2. Turn on **Keep the targets in the unit's working memory only**. DCM refuses
+   to write without it.
+3. Set **Release a held target after** to 240 minutes. The heat pump then gets
+   its own curve back when Home Assistant stops for a long time.
+
+DCM sends the target and waits until the heat pump itself aims for it. After
+the run it presses the restore button of ESPAltherma, so your own hot-water
+curve comes back. It does not write the old number back: that number is one
+point of your curve, not a fixed temperature. When the heat pump does not
+follow within five minutes, DCM gives the curve back and waits six hours.
+
+DCM never asks for more than the heat pump reaches by itself at the current
+outdoor temperature, and never raises the target near a disinfection.
+
+When the card says that ESPAltherma would put an older curve back, press
+**Restore the unit's curve** in ESPAltherma once and set your own curve on the
+heat pump again.
+
+### Hot water at the best hour
+
+DCM compares every start time of the day for the next hot-water run. The
+**Hot water** tab shows the result: one bar per start time, with your own
+solar power in green, and the usual time next to the best time.
+
+| What counts | How |
+|---|---|
+| Length of the run | How cold the tank will be: its temperature now, the hot water you normally use until then and the heat it loses |
+| Own solar power | The corrected solar forecast minus the use of your house, hour by hour over the whole run |
+| Price | Your fixed or hourly import price. Solar gives a discount only when a feed-in price is set and the power would be sold |
+| COP | What your heat pump reached before at that outdoor temperature |
+| Comfort | A later run is refused when hot water is needed before it is ready. While the tank is almost empty, the pattern of that day must also be known and show no use until the later run is done; draws seen on a quarter of the days or more count |
+
+The cheapest hour wins. When hours cost about the same, the one with the most
+own solar power wins. Every day is worked out again, so the hour can differ
+from day to day.
+
+When you allow **Smart hot water**, DCM moves that day's block in the Onecta
+schedule, at most three hours before the run:
+
+1. It fetches the latest schedule from Daikin, so a change you made in the
+   app is not overwritten.
+2. It moves the block. Its length and temperature stay the same.
+3. It fetches the schedule again. Only that counts as confirmed.
+4. After the block has ended it puts your own schedule back and confirms that.
+
+Daikin allows a limited number of calls per day for the whole account. DCM only
+moves a time when enough are left to put your own time back as well, next to
+what the integration needs itself. For that it needs the Onecta sensor **Rate
+limit remaining day**: enable it when the card asks for it. Both the old and
+the new block stay away from a disinfection, up to their real end. If your schedule cannot be put
+back in time, for example because Daikin is offline, DCM keeps trying and
+tells you in a notification.
 
 ### Choose adapters for heating and hot water
 
@@ -216,8 +430,8 @@ and feedback in the function editor. Saving a preference never grants control.
 |---|---|
 | Heating offset | P1/P2 or Onecta with matching independent deviation. A power limit cannot replace an offset. |
 | Comfort Trim | The offset routes above, or a separately verified temporary ESPAltherma v2 water target in fixed mode. No automatic conversion from a moving curve to an absolute setpoint. |
-| Smart Hot Water, Move or Learned timing | Only the matching Onecta schedule with independent schedule data. A boost cannot replace a schedule move. |
-| Smart Hot Water, Extra or Learned | A reviewed P1/P2 temporary tank target or boost, Onecta Performance, or a verified ESPAltherma v2 RAM target. Temperature adjustments need proof that they are temporary. |
+| Smart Hot Water, Move or Learned timing | Only the Onecta schedule of the same tank. DCM confirms it by fetching the schedule from Daikin again. A boost cannot replace a schedule move. |
+| Smart Hot Water, Extra or Learned | A reviewed P1/P2 temporary tank target or boost, Onecta Performance, or a [tank temperature through ESPAltherma v2](#tank-temperature-through-espaltherma-v2). Temperature adjustments need proof that they are temporary. |
 
 Use the integration options to review each connection on the same physical
 pump. A P1/P2 tank has its own discovery device and shares its bridge budget.
@@ -280,8 +494,8 @@ then select one function. Leave it in Advise until its prerequisites and
 independent reports are available. Losing control readiness does not
 require deleting the integration or disabling monitoring.
 
-The administrator's enrollment review expires after 90 seconds. In Ask,
-each proposed change has its own 30-second approval window. Reopen the
+The administrator's enrollment review and each proposed change in Ask
+stay valid for 30 minutes and then expire. Reopen the
 proposal after expiry. Declining a request leaves the equipment unchanged.
 For curve sync, verify each point separately. Stop cancels further
 adjustments and permits a controlled return. Wait for fresh confirmation
@@ -298,9 +512,9 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
    adjustment limits and cooldown. Start with **Advise**. No blueprint or EMHASS
    installation is required.
 2. Check the room sensor, published heat-loss model and backtest. Allow at least
-   14 days of observations on the same settings and main zone. DCM checks whether
-   a room deviation persists 30–60 minutes later. A gap over one day restarts
-   the observation period.
+   14 days of observations on the same heat pump. Stored measurements count. DCM checks whether a room
+   deviation persists 30–60 minutes later. Changed settings and pauses keep the
+   days that were already recorded.
 3. Pair one supported control route with independent feedback. Set up a
    [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) for signed device reports.
    Stock HA entities alone cannot meet this requirement. Leave other controllers
@@ -403,7 +617,7 @@ These Planner screenshots use demo data. The example changes the offset by
 1 K. Your values may differ. Stay with the equipment until the return is verified.
 
 1. Review the installation, current value, proposed value and return conditions.
-   Approve only the exact change you expect. An offer expires after 90 seconds.
+   Approve only the exact change you expect. An offer expires after 30 minutes.
    An approved step must start within 30 seconds.
 
    ![Ask offers a change from 0 to 1 K after automatic checks](images/control/ask.png)
@@ -437,7 +651,9 @@ restoring the automation.
 ## Native and Planner notifications
 
 Open **Settings → Devices & services → Daikin Cycle ML → Configure →
-Notifications → Planner & Native Control**. Enable messages only for the
+Notifications → Planner & Native Control**. The **Settings** tab of the Planner
+card has the main choices as well, with a test message. Until you choose a
+destination, the one of your existing alerts is used. Enable messages only for the
 installation and modes you want. They use the existing notification language
 and emoji preferences. Advice and planning respect quiet hours; a pending
 approval or uncertain return should not be hidden. The original DCM Alerts
@@ -452,10 +668,11 @@ settings are independent.
   requires an allowed private chat and a bot using Polling or Webhooks. An
   unmatched chat or callback cannot approve. A delivery-only notify target
   can receive information without action buttons.
-- **Dashboard:** set the local path of the dashboard containing the Planner &
-  Control card. For an approval, open **Regeling / Control**, select the feature
-  and review its current proposal. **Logbook** shows advice, plan changes and
-  approval/readback history. A successful send means accepted for delivery,
+- **Dashboard:** leave `/lovelace/0` and DCM finds the dashboard view with your
+  Planner card itself; the link opens the card on the tab that the message is
+  about. Enter another local path only when you want the link to go there. For an approval, open **Regeling / Control**, select the feature
+  and review its current proposal. **Logbook** shows every change that a function
+  made, with messages on or off, and the advice, plan changes and approvals. A successful send means accepted for delivery,
   not that someone read or approved it.
 
 Every title starts with **Daikin Cycle ML —**. For example, an Ask notice gives
@@ -465,10 +682,24 @@ the request across both channels. A click that can no longer be applied reports
 why; if a command was sent and the device did not confirm it, check the device
 before trying anything again. No estimated saving is shown as a measured result.
 
-30 minutes is the forward notification reply window, not a reservation or
+A message about an **automatic change** that the heat pump confirmed has one
+button:
+
+| Message | Button | What happens |
+|---|---|---|
+| Space heating switched off | **Turn heating back on** | Heating comes back, and that function waits 4 hours |
+| Hot-water schedule moved | **Keep my own time** | Your own schedule comes back, and Smart hot water waits 12 hours |
+| Another setting changed | **Undo** | The original setting comes back, and that function waits 4 hours |
+| The original setting is back after your answer | **Let DCM continue** | The pause ends at once |
+
+The Control tab shows until when a function is paused, with a button to let DCM
+continue. A pause survives a restart and ends by itself. The button works for 24 hours, and only while that change is in force. After a
+restart of Home Assistant the buttons of older messages no longer respond.
+
+30 minutes is the reply window of every request, not a reservation or
 guarantee that a proposal stays suitable for 30 minutes. DCM checks the route,
 fingerprint, timing, ownership and current readback before dispatch. Existing
-equipment hold limits and shorter safe return deadlines are unchanged.
+equipment hold limits are unchanged.
 Supervised commissioning stays in Home Assistant and is not authorized by
 notification buttons. Pending action tokens are intentionally invalidated on
 restart or integration reload; reload does not restore permission from the

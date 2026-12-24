@@ -15,6 +15,9 @@ qualification or permission to edit automation storage ships with DCM.
 | ESPAltherma v2 | `ram_readback` | Fresh working-memory target from the paired v2 unit in °C. Require the reviewed RAM-only mapping. |
 | Onecta | `gateway_poll` | Fresh device poll of the paired management point, excluding cached values and optimistic updates. |
 
+Some connections need no signed report, because a second controller reads the
+result from the heat pump: [heating on/off and the Onecta heating offset](../CONTROL.md).
+
 These reports supplement the existing device, sensor, protection,
 ownership and readiness checks. Off and Advise never write. Ask still
 requires its normal decision. Act can verify the first authorized change

@@ -1,5 +1,7 @@
 # Efficiency — native card
 
+Polish follows the Home Assistant language automatically. Set `language: pl` to select it explicitly.
+
 A native card of **Daikin Cycle ML**:
 `type: custom:daikin-efficiency-card`. It merges the
 [LWT fine-tuning](../lwt-fine-tuning/README.md),
@@ -18,7 +20,13 @@ card itself: nothing to install, no YAML to paste.
 [All six tabs on a phone](screenshot-aligned-tabs.png) ·
 [Curve in dark mode](screenshot-aligned-curve-dark.png)
 
-These native screenshots use synthetic data. Live keeps its existing charts.
+| Live | Room during hot water | Today | Curve | Curve as on the controller |
+|---|---|---|---|---|
+| [<img src="screenshot-live.png" width="200" alt="Live tab over 12 hours with a hot-water run">](screenshot-live.png) | [<img src="screenshot-room-recovery.png" width="200" alt="Comfort graph with the temperature loss and recovery after hot water">](screenshot-room-recovery.png) | [<img src="screenshot-today.png" width="200" alt="Today tab with the COP per hour">](screenshot-today.png) | [<img src="screenshot-curve.png" width="200" alt="Curve tab with the best-fit line">](screenshot-curve.png) | [<img src="screenshot-curve-controller.png" width="200" alt="Heating curve laid out like the Daikin controller with the advice per point">](screenshot-curve-controller.png) |
+
+[Live on a phone](preview.png). The table and this image come from a real installation (EPRA12EAV3).
+
+The two linked phone overviews use synthetic data. Live keeps its existing charts.
 The Curve tab keeps measured COP points, fitted and suggested curves, the
 24-hour defrost and backup-heat strip, readings and unit specifications.
 The six tabs share the same header, navigation and visual hierarchy as
@@ -73,7 +81,7 @@ arrives.
 | `default_tab` | `live` | `live`, `today`, `eff`, `curve`, `advice`, `control` | Tab shown first |
 | `range` | `3h` | `30m`, `1h`, `3h`, `6h`, `12h`, `24h` | Time range of the Live graphs (switch in the card too) |
 | `tabs` | all | list of tabs | Tabs to show, in this order |
-| `language` | auto | `en`, `nl`, `fr`, `it`, `de` | Card language; auto = Home Assistant language, then the integration language |
+| `language` | auto | `en`, `nl`, `fr`, `it`, `de`, `pl` | Card language; auto = Home Assistant language, then the integration language |
 | `show_help` | `true` | `true`, `false` | Help section at the bottom of each tab |
 | `min_flow` | none | l/min | Optional comparison for space heating. Use a documented limit that applies during space heating. A defrost or backup-heater limit may apply only in that mode. |
 | `target_dt` | the integration's **ΔT scoring reference**, else 5 | K | Comparison reference for leaving minus return temperature in the card, 2 to 15 K. The chart marks a band from 60% of the reference to 3 K above it. This setting does not change the heat pump or establish a minimum flow. |
@@ -88,7 +96,7 @@ Example with both:
 
 ### Language and theme
 
-English, Dutch, French, Italian and German; numbers follow the language (`5,3`). Colours
+English, Dutch, French, Italian, German and Polish; numbers follow the language (`5,3`). Colours
 come from the Home Assistant theme, dark included:
 
 | Dark · Live | Dark · Curve | Dutch | French |
@@ -115,10 +123,10 @@ verdict of the live graphs and today).
 
 | Tab | Content |
 |---|---|
-| **Live** | Setpoint tracker (target, 10-min water mean, difference, compressor speed); five graphs on one zoomable timeline, each with a table of **latest / min / avg / max** per line (the mean is time-weighted over recorded intervals): **water temperatures** (leaving, return, target with ±1 K band; defrost, hot water and backup-heater bands), **compressor** (rps, power, start ▲ / stop ▲ markers), **flow and ΔT** (design 5 K, your minimum flow), **comfort** (room, room setpoint, outdoor); **refrigerant liquid (R3T) − leaving water** when measured |
+| **Live** | Setpoint tracker (target, 10-min water mean, difference, compressor speed); five graphs on one zoomable timeline, each with a table of **latest / min / avg / max** per line (the mean is time-weighted over recorded intervals): **water temperatures** (leaving, return, target with ±1 K band; defrost, hot water and backup-heater bands), **compressor** (rps, power, start ▲ / stop ▲ markers), **flow and ΔT** (design 5 K, your minimum flow), **comfort** (room, room setpoint, outdoor, and for a hot-water run: the room before it, the loss, the expected and the real recovery); **refrigerant liquid (R3T) − leaving water** when measured. Tap a line in a legend to hide or show it; the highest and lowest value are marked, and a restart of Home Assistant leaves no hole (1.33.0, [#1590](https://github.com/elRadix/daikin_cycle_ml/issues/1590)) |
 | **Today** | COP, electricity, heat, run time, starts, cycles, defrosts, backup heater, duty cycle; **expected so far** against the electricity used, **expected today** (with the forecast's confidence) and **tomorrow** with its COP (Heat forecast sensor). Without a weather forecast the tab asks for one (free: [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local)); per mode; COP per hour (24 h) |
 | **Efficiency** | COP over 24 h / week / month against the nominal COP; per mode; COP at A7/W35 against the datasheet; season SPF against the datasheet SCOP at 35 °C and 55 °C; COP drop at the same weather and the 30-day trend |
-| **Curve** | The heating curve: best measured water temperature per outdoor band (colour = COP: dark green ≥ 5, light green 3.5–5, amber below 3.5, grey without COP), the fitted curve, the last 48 h (rings, one per hour of heating, newest darkest), now. The live dot's pop-up is open in the chart (water, heat, COP and how far it is from the fitted curve); tap any dot, rings included, for its own pop-up next to it, ✕ closes; defrost zone, backup-heater, maximum and minimum lines; **heating-curve advice** (curve shape, bands away from the curve, which end to move now, in the direction of the main advice); the **advised two-point curve** (1.21.0, [#660](https://github.com/elRadix/daikin_cycle_ml/issues/660): advised line, the unit's own curve when the P1/P2 bridge reads it, one square per day coloured by the room, the two water temperatures in large type with their field settings [1-00]..[1-03] and confidence); 24 h backup-heater and defrost strip; Carnot efficiency, heat balance, defrost today; specifications of your model; tiles |
+| **Curve** | The heating curve: average measured water temperature per outdoor band (colour = COP: dark green ≥ 5, light green 3.5–5, amber below 3.5, grey without COP), the best-fit line through all measurements with a band that holds 4 out of 5 days (1.32.0), the last 48 h (rings, one per hour of heating, newest darkest), now. Tap any dot, rings and the live dot included, for its pop-up (water, heat, COP and how far it is from the best-fit line), ✕ closes; defrost zone, backup-heater, maximum and minimum temperature (named above the graph when far away); **Your curve on the Daikin** (1.31.0, [#1572](https://github.com/elRadix/daikin_cycle_ml/issues/1572)): laid out like the controller, with the curve in the unit (read through a P1/P2 bridge, or filled in by you from the controller), the advice, today's point and a table with what to set; **heating-curve advice** (curve shape, bands away from the curve, which end to move now, in the direction of the main advice); the **advised two-point curve** (1.21.0, [#660](https://github.com/elRadix/daikin_cycle_ml/issues/660): advised line, the unit's own curve when a P1/P2 bridge reads it, one square per day coloured by the room); 24 h backup-heater and defrost strip; Carnot efficiency, heat balance, defrost today; specifications of your model; tiles |
 | **Advice** | **Main advice**: one diagnosis with its cause, the one action and the checks behind it (*Because*, each with a link to its tab), then *Also* for the rest; then the heating-curve advice in plain words, target now → advised, expected COP gain, confidence; **Change the heating curve** with your `climate_entity` (− / +, apply the advice); comfort guard, tracker, when the advice changes and how to change the curve. The advice never contradicts the comfort check: no warmer curve for a room that is warm enough, no cooler curve for a room that is cold. The comfort guard compares the room with the room setpoint: the integration's *Room setpoint* option (Configure → Device → Sensors), else the Daikin RT setpoint, else the home profile's indoor temperature; without one the tab says where to set it ([#613](https://github.com/elRadix/daikin_cycle_ml/issues/613)) |
 | **Control** | See who controls the heat pump and the overall blueprint verdict. Inspect **Held values**, **Last releases**, the write budget, seasonal pauses, and the ten most recent changes. Admins can release held values and still review or approve pending advice here. **Open Planner & Control** opens the matching heat pump’s [Planner](../daikin-planner-card/README.md). Existing settings remain visible for troubleshooting. |
 

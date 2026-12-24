@@ -21,7 +21,21 @@
         "Compare measured costs with estimates. A proposed or confirmed action does not by itself prove a saving.",
         "Check what was proposed, blocked or confirmed and who took the action.",
         "Check who controls each function. Open its settings to review connections, imported preferences and learning. Pairing never enables control.",
-        "Find your data sources, blueprint handoff status and diagnostics. The tour does not change any settings.",
+        "Find your data sources, settings and diagnostics. The tour does not change any settings.",
+      ],
+    },
+    pl: {
+      badge: "Rozpocznij prezentację", title: "Poznaj Planner i sterowanie", start: "Rozpocznij", skip: "Pomiń",
+      prev: "Wstecz", next: "Dalej", stop: "Zakończ prezentację", finish: "Gotowe", progress: "Krok {n} z {total}",
+      intro: "Przejdź przez dostępne karty i zobacz, co Planner wie i co sugeruje. Prezentacja niczego nie zmienia w pompie ciepła.",
+      steps: [
+        "Zobacz, co teraz robi pompa ciepła i co Planner sugeruje dalej. Sugestia nie jest poleceniem.",
+        "Wybierz przedział czasu, aby zobaczyć ceny, dostępną pogodę i powód propozycji.",
+        "Sprawdź zmierzone temperatury zasobnika. Harmonogram Daikin i zaobserwowane podgrzewanie są pokazane osobno, jeśli są dostępne.",
+        "Porównaj zmierzone koszty z szacunkami. Proponowane lub potwierdzone działanie samo w sobie nie dowodzi oszczędności.",
+        "Sprawdź, co zaproponowano, zablokowano lub potwierdzono i kto wykonał działanie.",
+        "Sprawdź, kto steruje każdą funkcją. W jej ustawieniach zobaczysz połączenia, zaimportowane preferencje i postęp uczenia. Samo połączenie nigdy nie włącza sterowania.",
+        "Znajdziesz tu źródła danych, ustawienia i diagnostykę. Prezentacja nie zmienia żadnych ustawień.",
       ],
     },
     nl: {
@@ -35,7 +49,7 @@
         "Vergelijk gemeten kosten met schattingen. Een voorstel of bevestigde actie bewijst op zichzelf geen besparing.",
         "Zie wat werd voorgesteld, geblokkeerd of bevestigd, en wie de actie uitvoerde.",
         "Controleer wie elke functie regelt. Open de instellingen voor verbindingen, overgenomen voorkeuren en leerstatus. Koppelen activeert geen regeling.",
-        "Hier vind je bronnen, de status van de blueprint-overgang en diagnose. De rondleiding verandert geen instellingen.",
+        "Hier vind je bronnen, instellingen en diagnose. De rondleiding verandert geen instellingen.",
       ],
     },
     fr: {
@@ -49,7 +63,7 @@
         "Comparez les coûts mesurés aux estimations. Une proposition ou une action confirmée ne prouve pas une économie.",
         "Voyez ce qui a été proposé, bloqué ou confirmé, et qui a effectué l’action.",
         "Vérifiez qui pilote chaque fonction. Consultez les connexions, les réglages importés et l’apprentissage. L’association n’active aucune commande.",
-        "Retrouvez vos sources, l’état de la transition des blueprints et les diagnostics. La visite ne change aucun réglage.",
+        "Retrouvez vos sources, vos réglages et les diagnostics. La visite ne change aucun réglage.",
       ],
     },
     it: {
@@ -63,7 +77,7 @@
         "Confronta i costi misurati con le stime. Una proposta o un’azione confermata non dimostra da sola un risparmio.",
         "Vedi cosa è stato proposto, bloccato o confermato e chi ha eseguito l’azione.",
         "Verifica chi controlla ogni funzione. Apri le impostazioni per collegamenti, preferenze importate e apprendimento. L’associazione non attiva il controllo.",
-        "Trova le fonti, lo stato della transizione dei blueprint e la diagnostica. Il tour non modifica le impostazioni.",
+        "Trova le fonti, le impostazioni e la diagnostica. Il tour non modifica le impostazioni.",
       ],
     },
     de: {
@@ -77,7 +91,7 @@
         "Vergleiche gemessene Kosten mit Schätzungen. Ein Vorschlag oder eine bestätigte Aktion beweist allein keine Einsparung.",
         "Sieh, was vorgeschlagen, blockiert oder bestätigt wurde und wer die Aktion ausgeführt hat.",
         "Prüfe, wer die Funktion steuert. Öffne die Einstellungen für Verbindungen, übernommene Werte und Lernstand. Koppeln aktiviert keine Steuerung.",
-        "Finde Quellen, den Übergangsstatus der Blueprints und die Diagnose. Die Tour ändert keine Einstellungen.",
+        "Finde Quellen, Einstellungen und die Diagnose. Die Tour ändert keine Einstellungen.",
       ],
     },
   };

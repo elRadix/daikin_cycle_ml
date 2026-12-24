@@ -13,6 +13,7 @@ import logging
 import math
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -121,6 +122,23 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
     return sorted(paid.items()), "dynamic" if dynamic else "entity"
 
 
+def published_prices(hass: HomeAssistant, coordinator: Any) -> list[tuple[float, float | None]]:
+    """What the price sensor itself lists, and nothing past its last row: the
+    known hours of a contract whose price does not change either."""
+    src = price_source(coordinator)
+    if src is None or src["kind"] != "entity":
+        return []
+    ent = str(src["entity"])
+    st, reg = hass.states.get(ent), er.async_get(hass).async_get(ent)
+    if st is None or reg is None or st.state in ("unavailable", "unknown"):
+        return []
+    steps: dict[float, float | None] = {}
+    for start, end, value in ed.price_intervals(reg.platform, dict(st.attributes)):
+        steps[start] = tariff(src, value)
+        steps[end] = None
+    return sorted(steps.items())
+
+
 def _live_entity_price(hass: HomeAssistant, coordinator: Any, kind: str | None) -> float | None:
     """Display the current generic quote, separately from any forecast."""
     if kind != "entity":
@@ -169,13 +187,21 @@ async def _hourly_rows(conn: Any, start: float) -> list[tuple[float, str, float 
         return [(float(h) * 3600.0, str(m), _num(o), _num(lw)) for h, m, o, lw in await cur.fetchall()]
 
 
-async def _runs(conn: Any, start: float, end: float, now: float) -> list[dict[str, Any]]:
+async def _runs(conn: Any, start: float, end: float, now: float,
+                open_cycle: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+    """The day's runs; a run is stored when it ends, so the one going on now
+    comes from the detector."""
     async with conn.execute("SELECT start_ts, end_ts, mode, defrost_used, buh_used FROM cycles "
                             "WHERE start_ts < ? AND (end_ts IS NULL OR end_ts > ?) ORDER BY start_ts",
                             (end, start)) as cur:
         rows = await cur.fetchall()
-    return [{"start": float(s), "end": float(e) if e is not None else max(float(s), min(now, end)), "mode": m or "unknown",
-             "defrost": bool(d), "buh": bool(b)} for s, e, m, d, b in rows]
+    out = [{"start": float(s), "end": float(e) if e is not None else max(float(s), min(now, end)), "mode": m or "unknown",
+            "defrost": bool(d), "buh": bool(b)} for s, e, m, d, b in rows]
+    if open_cycle and open_cycle["start_ts"] < min(now, end) and not any(s == open_cycle["start_ts"] or e is None
+                                                                         for s, e, *_ in rows):
+        out.append({"start": open_cycle["start_ts"], "end": min(now, end), "mode": open_cycle["mode"],
+                    "defrost": False, "buh": False})
+    return out
 
 
 def supply_fit(rows: list[tuple[float, str, float | None, float | None]]) -> Callable[[float], float]:
@@ -231,6 +257,26 @@ def house_cop(coordinator: Any) -> Callable[[float], float] | None:
     return lambda o: float(de.cop_at(bands, o) or 0.0)
 
 
+def _reheat_top(coordinator: Any, use: Mapping[str, Any]) -> float | None:
+    """Where a planned reheat stops: the tank setpoint. The highest reading
+    of the week (a disinfection, a boost) only without one."""
+    tank = getattr(coordinator, "dhw_tank", None)
+    setpoint = _num(tank.setpoint()[0]) if tank is not None else None
+    return setpoint if setpoint is not None else _num(use.get("hp_max_tank_c"))
+
+
+def _best_time(sch: Mapping[str, Any]) -> dict[float, dict[str, Any]]:
+    """#1581: the start the best-time comparison chose for a reheat, so every tab gives the same advice."""
+    found = (sch.get("move_plan") or {}).get("compare")
+    if not isinstance(found, Mapping):
+        return {}
+    at = {r["ts"]: r for r in found["starts"]}
+    usual = at[found["usual_ts"]]
+    best = usual if sch["move_plan"].get("wait") == "tank_low" else at[found["best_ts"]]
+    cost = None if usual["cost"] is None or best["cost"] is None else round(usual["cost"] - best["cost"], 3)
+    return {usual["ts"]: {"start": best["ts"], "saving_cost": cost, "saving_kwh": round(usual["kwh"] - best["kwh"], 2)}}
+
+
 def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
     sch = getattr(coordinator, "dhw_schedule", None) or {}
     use = getattr(coordinator, "dhw_usage", None) or {}
@@ -242,6 +288,8 @@ def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
     litres = _num(use.get("litres"))
     loss_k = _num(use.get("standing_loss_k_per_h"))
     kwh = [float(r["kwh"]) for r in sch.get("next_day") or [] if r.get("kwh")]
+    # A device schedule has times only: its heat is that of the measured runs.
+    measured = _num(sch.get("heat_kwh"))
     # For a repeated local time choose its first occurrence; a nonexistent
     # time is not evidence that the actual thermostat will reheat later.
     reheats = []
@@ -252,13 +300,13 @@ def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
         ts = wall.replace(tzinfo=tz, fold=0).timestamp()
         if dt.datetime.fromtimestamp(ts, tz).replace(tzinfo=None) == wall:
             reheats.append(ts)
-    return {"reheats": reheats,
+    return {"reheats": reheats, "best_time": _best_time(sch),
             "native_reheats": (reheats if sch.get("source") == "schedule"
                                and (sch.get("current") or {}).get("enabled") is not False else []),
             "cop_at": (lambda t: dsch.cop_at(model, t)) if model else None,
-            "heat_kwh": sum(kwh) / len(kwh) if kwh else 2.0,
+            "heat_kwh": sum(kwh) / len(kwh) if kwh else measured or 2.0,
             "loss_kw": loss_k * hm.tank_capacity_kwh_k(litres) if loss_k is not None and litres else 0.0,
-            "tank_c": _num(use.get("tank_c")), "loss_k_per_h": loss_k, "top_c": _num(use.get("hp_max_tank_c"))}
+            "tank_c": _num(use.get("tank_c")), "loss_k_per_h": loss_k, "top_c": _reheat_top(coordinator, use)}
 
 
 def _joint_heat_reason(coordinator: Any, now: float) -> str:
@@ -312,6 +360,22 @@ def _joint_heat_status(coordinator: Any, now: float) -> dict[str, Any] | None:
     }
 
 
+async def _learned_solar(coordinator: Any, pv: pv_forecast_cache.Snapshot, hours: Sequence[float],
+                         tz: dt.tzinfo) -> pv_forecast_cache.Snapshot:
+    """The solar forecast with this house's learned hourly bias, as the solar
+    plan uses it: only while it beats the provider's own forecast."""
+    if not (pv.watt_hours or pv.outlook) or hours[0] % dp.H:   # learned on whole UTC hours
+        return pv
+    from . import solar_planner  # pylint: disable=import-outside-toplevel
+    from .engine import solar_plan  # pylint: disable=import-outside-toplevel
+
+    state = await solar_planner._state(coordinator)            # pylint: disable=protected-access
+
+    def fix(rows: dict[float, float]) -> dict[float, float]:
+        return solar_plan.corrected(rows, state, lambda ts: dt.datetime.fromtimestamp(ts, tz).hour)[0]
+    return replace(pv, watt_hours=fix(pv.watt_hours), outlook=fix(pv.outlook))
+
+
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
     tz = dt_util.get_default_time_zone()
@@ -358,11 +422,15 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     outlook_hours = dp.day_hours(tomorrow, tz)
     outlook_start, outlook_end = dp.day_bounds(tomorrow, tz)
     pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now, outlook_hours=outlook_hours)
+    pv = await _learned_solar(coordinator, pv, hours, tz)
     solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
-    inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
+    from .coordinator import _open_cycle_from_detector  # pylint: disable=import-outside-toplevel
+    listed = published_prices(hass, coordinator) if kind == "entity" else []
+    inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "published": listed, "export_price": export_price(hass, coordinator),
            "solar_wh": pv.watt_hours, "measured_out": measured,
            "forecast_t": forecast_at,
-           "runs": await _runs(conn, hours[0], civil_end, now),
+           "runs": await _runs(conn, hours[0], civil_end, now,
+                               _open_cycle_from_detector(getattr(coordinator, "detector", None))),
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
            "dhw": dhw_inputs(coordinator, hours[0]), "house": house,
            "solar_plan": solar_plan}   # #641 PR 3
@@ -381,7 +449,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
     # Outlook is display-only, not a plan. Never roll today's generic entity
     # quote or recommended actions into tomorrow without a published horizon.
-    outlook_rates = pr if kind in ("fixed", "dynamic") else []
+    outlook_rates = pr if kind in ("fixed", "dynamic") else listed
     res["outlook"] = {"start": outlook_start, "end": outlook_end,
                       "day": tomorrow.isoformat(), "price": dp.price_row(outlook_hours, outlook_rates, complete=True),
                       "solar": dp.solar_row(outlook_hours, pv.outlook),
@@ -510,6 +578,7 @@ async def async_setup_plan(hass: HomeAssistant, coordinator: Any) -> Callable[[]
             notify()
 
     watch = plan_input_watch.async_watch_inputs(hass, coordinator, _refresh_inputs)
+    coordinator.plan_hint = watch.async_hint
 
     async def _tick(_now: Any = None) -> None:
         await watch.async_refresh()
@@ -518,6 +587,7 @@ async def async_setup_plan(hass: HomeAssistant, coordinator: Any) -> Callable[[]
 
     @callback
     def _stop() -> None:
+        coordinator.plan_hint = None
         watch.async_stop()
         stop_tick()
 

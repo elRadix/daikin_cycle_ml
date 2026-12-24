@@ -48,7 +48,7 @@ Entity ids are shown for an English install
 | `quality_today` | score | Mean quality of today's cycles |
 | `compressor_starts_today` | | The daily and hourly counts each prefer the unit's own counter. `starts_last_hour_source` identifies the source. Firmware can count restarts during defrost within one heating run. `computed_count`, `computed_starts_last_hour` and `per_mode` use detected runs, including the open run and excluding mode splits and pump pulses. |
 | `learned_thresholds` | min | The short-run threshold in use (learned, never below half the configured value); attributes `short_run_learned_min`, `good_off_min`, `target_cycles_per_day` |
-| `alerts_today` | | Alerts sent today; attributes per alert type with times |
+| `alerts_today` | | Alerts sent today; attributes per alert type with times, and per alert the text in every language (`texts`, #1579) |
 | `daily_summary_recent` | | Days with data; attributes `days` (per day and mode), `totals_by_mode`, `events_by_day` (backup heater minutes, defrosts) |
 | `source_health` | s | Seconds since the source last updated |
 
@@ -125,7 +125,7 @@ With separate main and backup power meters, the live total is unknown whenever e
 | `building_peak_load` | kW | Heat needed at the design temperature (option `design_temp_c`, default -7 °C) and 20 °C indoor (`ref_indoor_c`); attributes `at_comfort_kw` at your measured room temperature, `installer_calc_w` / `installer_diff_pct` (Configure → Home profile) and `profile` |
 | `building_specific_load` | W/m² | Peak load per m² (needs the option `floor_area_m2`); attribute `class` (passive / very_good / good / moderate / poor) once the fit is precise |
 | `heat_forecast` | kWh | Today's expected electricity for heating and hot water ([#547](https://github.com/elRadix/daikin_cycle_ml/issues/547)): the hours so far at their measured outdoor temperature, the rest at the latest one. Attributes: `expected_so_far_kwh`, `actual_so_far_kwh`, `delta_kwh`, `delta_pct`, `progress`, `today_heat_kwh`, `dhw_kwh`, `cop_expected`, `t_out_so_far`, `t_out_now`, `tomorrow_heat_kwh`, `tomorrow_el_kwh`, `tomorrow_cop`, `tomorrow_t_out`, `forecast_error_pct` / `forecast_bias_pct` / `forecast_hit_pct` / `forecast_days` (last 14 days), `yesterday`, `confidence` (learning / low / medium / high), `source` (`persistence`, or `forecast` with a weather entity: then also `rest_t_out`, `tomorrow_sun_h`, `tomorrow_cloud_pct`, `weather_entity`, `weather_error`), `reason`, `learning`, `hourly` (per hour: `t_out`, `heat_exp`, `el_exp`, `el`, `cum_exp`, `cum_el`; not recorded) |
-| `building_heat_balance` | kW | Space heat of the heat pump now minus what the house loses now (needs the measured heat loss); attributes `mode` (charging / full / discharging / off), `heat_pump_kw`, `house_loss_kw`, `stored_kwh`, `capacity_kwh`, `level_pct`, `keeps_warm_min`, `turnover_c`, `heating_limit_c`, `settled` (thermal battery: underfloor heating and floor area in Configure → Home profile) |
+| `building_heat_balance` | kW | Space heat of the heat pump now minus what the house loses now (needs the measured heat loss); attributes `mode` (charging / full / discharging / off / hot_water), `heat_pump_kw`, `house_loss_kw`, `stored_kwh`, `capacity_kwh`, `level_pct`, `keeps_warm_min`, `turnover_c`, `heating_limit_c`, `settled` (thermal battery: underfloor heating and floor area in Configure → Home profile) |
 
 The building sensors, how they are measured and the home profile: [Building](BUILDING.md).
 
@@ -204,7 +204,16 @@ fit give the water temperature that holds the room target (the room
 setpoint, else `comfort_min_c`) at every outdoor temperature. A straight
 line through that table is read at -10 and +15 °C and rounded to whole
 °C, never below the emitter floor (fan coils 25, underfloor 22,
-radiators 28 °C).
+radiators 28 °C) or outside the unit's water limits ([9-01], [9-00]).
+
+Fan coils and rooms with valves do not follow the emitter law: they
+deliver twice the heat at almost the same water temperature. When the law
+misses the measured water by more than 1 K and a line through the days is
+closer, the days lead (`basis: days`,
+[#1572](https://github.com/elRadix/daikin_cycle_ml/issues/1572)): each
+day's water, corrected for how far the room was from the target. Colder
+than the coldest measured day, the extra heat demand is added at the
+emission of those coldest days.
 
 | Key | Meaning |
 |---|---|
@@ -215,10 +224,16 @@ radiators 28 °C).
 | `delta_per_5k` | The curve's slope per 5 K |
 | `days`, `days_by_band` | Days observed, per 2 K band |
 | `fit_days` | Days that enter the fit (with usable heat output); confidence and the span gates count only these (#696) |
-| `basis` | `heat_model` (the heat-loss fit) or `measured` (the day's space heat) |
-| `fit` | `k_kw`, `n`, `residual`, the ΔT against the load |
+| `basis` | `heat_model` (the heat-loss fit), `measured` (the day's space heat) or `days` (the measured water leads) |
+| `fit` | `k_kw`, `n`, `residual`, the ΔT against the load; `error_k` and `days_error_k`: how far the emitter law and the line through the days are from the measured water |
+| `limited` | Point (`low`, `high`) held at the unit's lowest (`min`) or highest (`max`) water temperature |
+| `delivered_gap_k` | How far the measured water stays below the unit's curve (last 14 days since `current_since`, only while the days agree); added to the advice |
 | `reason_unknown` | `few_days` (fewer than 14 days, 3 bands or 6 K), `no_heat` |
-| `current_curve` | The unit's curve, when the P1/P2 bridge reads [1-00]..[1-03]; its outdoor points then replace -10 / +15 |
+| `current_curve` | The unit's curve, when a P1/P2 bridge reads [1-00]..[1-03], also next to another data source once the user confirmed that bridge for this heat pump; or typed in (`set_unit_curve`); its outdoor points then replace -10 / +15 |
+| `current_state` | `active` (read, weather-dependent), `fixed` (read, but the unit runs a fixed water temperature), `last_read` (cannot be read now) or `manual`. Only `active` and `manual` count in the advice |
+| `current_since` | First day of this curve and state; earlier days are not compared with it |
+| `bridge_unconfirmed` | `true` when a P1/P2 bridge is there but not confirmed for this heat pump |
+| `current_source` | `p1p2` (read from the unit) or `manual` (typed in; a curve that is read replaces it) |
 | `delta_at` | Advised minus current, per point (`low`, `high`) |
 | `target_c` | The room target the advice holds |
 | `points` | Daily points: `day`, `t_out`, `t_in`, `lwt` and `room` (`cool` below the target - 0.5 K, `warm` above + 0.5 K, else `ok`) |
@@ -263,9 +278,27 @@ hot water drawn from the tank today, worked out from the tank temperature
 (R5T) every minute. A draw is a fall of at least 1 K outside a reheat; its
 energy uses the tank volume (Configure → Energy, else the model code, else
 180 L). Unknown without a tank (R5T about -40 °C, `reason` `no_tank`). R5T
-sits mid-height: a draw shows late and smaller than it was, so treat the
-values as estimates. The first start fills a week from the recorder
+sits mid-height: a draw shows late and smaller than it was, so treat
+today's values as estimates. A fall that levels off for 10 minutes and
+then goes on counts as two draws. Each draw is
+sized again by the measured heat of the next full reheat, minus the
+standing loss, when the tank volume is known and the period is complete
+(#1530, #1585). Until then it is provisional: `draws_provisional` counts
+those, and a measured draw has `measured: true`. `kwh_drawn` follows the
+corrected sizes; the state is a meter for today and never goes down. The first start fills a week from the recorder
 history of the tank temperature.
+
+`room_recovery` on the same sensor holds the last four hot-water runs seen
+from the room (#1570): `before_c`, `low_c`, `loss_k`, `recovery_min` (from
+the end of the run until the room is back at `before_c`), `total_min` (from
+its start), `expected_min` with `expected_from_min` / `expected_to_min`, and
+`status`: `running`, `no_drop`, `recovering`, `recovered`, `not_recovered`
+(12 h) or `unknown` (the room sensor was unavailable for over 10 minutes). The expectation is the median time the room needed after your earlier runs to
+gain as many degrees (#1588) and needs three of them. A run after which the room
+never gained that much counts as the slowest; when that is true for most of
+them there is no expectation. `expected_to_min` is empty when too many runs never
+got there to know the slow side; `expected_runs_back` counts the ones that did. It uses the room sensor from the
+options and is not stored in the history database.
 
 | Attribute | Meaning |
 |---|---|
@@ -530,6 +563,7 @@ the UI).
 | `release_control` | `automation`, `entity` | Puts back the values official blueprints hold away from their normal setting (all, or one automation or entity) ([fail-safe release](BLUEPRINTS.md#fail-safe-release)) |
 | `set_blueprint_active` | `automation`, `active`, `turn_off_conflicting` (on) | Turns an automation that uses an official blueprint on or off; on also turns off the blueprints it may not run with |
 | `set_model_profile` | `fields`, `points`, `reset` | Sets your own datasheet values or points for the model; empty = back to the datasheet (the Performance card uses it) |
+| `set_unit_curve` | `low_ambient_c`, `low_lwt_c`, `high_ambient_c`, `high_lwt_c`, `remove` | Keeps the heating curve your controller shows, for the advice and the Efficiency card, when no P1/P2 bridge reads it. Writes nothing to the heat pump |
 | `import_datasheet` | `payload`, `source_url` | Imports a datasheet for a model (required: `family`, `kw`, `lwt_min`, `lwt_max`, `nom_cop`; optional `points` and more) |
 | `remove_user_datasheet` | `model_key` | Removes an imported datasheet |
 | `assign_legacy_db` | `target_entry_id` | Moves a database to another heat pump (several heat pumps from before v1.10) |

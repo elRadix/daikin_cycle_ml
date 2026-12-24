@@ -14,21 +14,22 @@
 
   const P = (window.DaikinReportsCardParts = window.DaikinReportsCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr", "it", "de"];
+  const LANGS = ["en", "nl", "fr", "it", "de", "pl"];
   const TYPES = ["day", "week", "month", "year", "season", "range"];
   const MODES = ["all", "heating", "dhw", "cooling"];
   const AGAINST = ["previous", "last_year", "none"];
   const TABS = ["overview", "energy", "temps", "cycling", "events", "forecast", "savings", "solar", "compare"];
   const HISTORY = 12;
   const POINTS = ["quality_mean", "buh_share_pct"];
+  const ABSOLUTE = ["°C", "%"];   /* #1557: a percentage of these says nothing: show the difference */
   const SUFFIX = {
-    last_month_report: ["last_month_report", "rapport_vorige_maand", "rapport_du_mois_dernier", "report_mese_scorso", "bericht_fur_den_vormonat"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus"],
-    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento", "warmebedarfsprognose"],
-    savings: ["savings", "besparing", "economies", "risparmio", "einsparung"],
-    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],
-    heat_source_cost: ["heat_source_cost", "kosten_warmtebron", "cout_de_la_source_de_chaleur", "costo_della_fonte_di_calore", "kosten_der_warmequelle"],
+    last_month_report: ["last_month_report", "rapport_vorige_maand", "rapport_du_mois_dernier", "report_mese_scorso", "bericht_fur_den_vormonat", "raport_za_poprzedni_miesiac"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc", "technische_daten_der_warmepumpe", "dane_techniczne_pompy_ciepla"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo", "taktstatus", "stan_cyklu"],
+    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento", "warmebedarfsprognose", "prognoza_zapotrzebowania_na_cieplo"],
+    savings: ["savings", "besparing", "economies", "risparmio", "einsparung", "oszczednosci"],
+    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare", "energia_sloneczna"],
+    heat_source_cost: ["heat_source_cost", "kosten_warmtebron", "cout_de_la_source_de_chaleur", "costo_della_fonte_di_calore", "kosten_der_warmequelle", "koszt_zrodla_ciepla"],
   };
   /* tiles of the overview: metric, unit, decimals */
   const TILES = [["cop", "", 2], ["el_kwh", "kwh", 0], ["th_kwh", "kwh", 0], ["runtime_h", "h", 0],
@@ -228,7 +229,8 @@
     const coverage = num(data.coverage_days), n = num(data.n_days_recorded), days = num(data.n_days);
     /* Match report_compare.is_partial. Only combined coverage is exposed by
        the service; missing coverage cannot locate the incomplete side. */
-    m.comparisonNote = m.partial
+    m.running = !!cmp.running;
+    m.comparisonNote = m.running ? T.open : m.partial
       ? coverage === null ? T.partial : coverage >= 0.8 ? T.partial_ref
         : n !== null && n >= 0 && days !== null && n < days ? fill(T.partial_current_days, { n, d: days })
         : T.partial_current
@@ -244,7 +246,7 @@
     }));
     m.rows = ROWS.map(([k, unit, dec]) => ({
       k, unit, dec, value: k === "cop_matched" ? num(d(k).cur) : val(k), ref: num(d(k).ref),
-      delta: num(d(k).delta), pct: num(d(k).delta_pct),
+      delta: num(d(k).delta), pct: ABSOLUTE.includes(unit) ? null : num(d(k).delta_pct),
     })).filter((row) => row.value !== null || row.ref !== null);
     /* the COP verdict is judged on the weather-matched COP when there is one */
     const judgedOn = (k) => (k === "cop" && metrics.cop_matched ? "cop_matched" : k);

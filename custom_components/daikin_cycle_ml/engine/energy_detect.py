@@ -35,7 +35,11 @@ PRICE_ADAPTERS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...
     "tibber": (("today", "tomorrow", "prices"), ("startsAt", "start"), ("total", "price"), 1.0),
     "easyenergy": (("prices",), ("timestamp", "start"), ("price",), 1.0),
     "energyzero": (("prices",), ("timestamp", "start"), ("price",), 1.0),
+    # the Belgian contract sensor (HA): what is paid, network and taxes included
+    "be_electricity_prices": (("today", "tomorrow"), ("start",), ("all_in",), 1.0),
 }
+# Providers whose documented list is back to back: a row ends where the next starts.
+BACK_TO_BACK = frozenset({"be_electricity_prices"})
 GENERIC_TIME = ("start", "from", "time", "datetime", "startsAt", "start_time", "timestamp")
 GENERIC_VALUE = ("value", "price", "total", "electricity_price")
 # P1 quarter-hour peak (Belgian capacity tariff), by platform and object id ending

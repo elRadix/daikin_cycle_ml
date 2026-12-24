@@ -19,6 +19,7 @@ EXPECTED_SERVICES = {
     "import_datasheet",
     "remove_user_datasheet",
     "set_model_profile",  # #467
+    "set_unit_curve",  # #1572
     "notify",  # #574 blueprints
     "report_action", "set_blueprint_active",  # #574 control
     "release_control",  # #646 fail-safe release
