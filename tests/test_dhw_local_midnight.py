@@ -7,6 +7,8 @@ from zoneinfo import ZoneInfo
 import pytest
 from homeassistant.util import dt as dt_util
 
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from custom_components.daikin_cycle_ml import dhw_usage as du
 from custom_components.daikin_cycle_ml.engine import dhw_tank as dt
 
@@ -18,7 +20,7 @@ async def test_dhw_today_and_tomorrow_follow_local_date(hass, monkeypatch, month
         tz_patch.setattr(dt_util, "DEFAULT_TIME_ZONE", zone)
         now = datetime(2026, month, day, 0, 37, tzinfo=zone)
         prev = now - timedelta(days=1)
-        c = SimpleNamespace(dhw_usage={}, options={"energy_tank": 230}, dhw_present=True)
+        c = SimpleNamespace(entry=MockConfigEntry(domain=du.DOMAIN), dhw_usage={}, options={"energy_tank": 230}, dhw_present=True)
         usage = du.DhwUsage(hass, c)
         usage.cache = [
             (prev.replace(hour=10).timestamp(), 50.0, dt.HEATING | dt.OBSERVED),
