@@ -1,0 +1,294 @@
+{
+ "_note": "#1628: recorder history of a live install (EPRA 12 kW, ESPAltherma v2), Europe/Brussels. 'stops': the ends of four heating runs, where the I/U mode reads DHW while the pump still runs and the valve stays on the space circuit; 'tank_run': a real tank run.",
+ "stops": [
+  [
+   {
+    "local": "2026-12-23T23:38:00",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 17.4,
+     "I/U operation mode": "Heating",
+     "INV frequency (rps)": 25.0
+    }
+   },
+   {
+    "local": "2026-12-23T23:39:26",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 17.0,
+     "I/U operation mode": "Heating",
+     "INV frequency (rps)": 25.0
+    }
+   },
+   {
+    "local": "2026-12-23T23:41:26",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 17.4,
+     "I/U operation mode": "Heating",
+     "INV frequency (rps)": 25.0
+    }
+   },
+   {
+    "local": "2026-12-23T23:42:26",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 28.5,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 20.0
+    }
+   },
+   {
+    "local": "2026-12-23T23:43:26",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 0.0,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 10.0
+    }
+   },
+   {
+    "local": "2026-12-23T23:44:26",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 0.0,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 0.0
+    }
+   }
+  ],
+  [
+   {
+    "local": "2026-12-24T06:18:00",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 17.0,
+     "I/U operation mode": "Heating",
+     "INV frequency (rps)": 25.0
+    }
+   },
+   {
+    "local": "2026-12-24T06:21:48",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 16.1,
+     "I/U operation mode": "Heating",
+     "INV frequency (rps)": 25.0
+    }
+   },
+   {
+    "local": "2026-12-24T06:22:48",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 12.9,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 25.0
+    }
+   },
+   {
+    "local": "2026-12-24T06:23:48",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 28.2,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 15.0
+    }
+   },
+   {
+    "local": "2026-12-24T06:24:48",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 0.0,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 0.0
+    }
+   }
+  ],
+  [
+   {
+    "local": "2026-12-24T14:06:00",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 14.6,
+     "I/U operation mode": "Heating",
+     "INV frequency (rps)": 26.0
+    }
+   },
+   {
+    "local": "2026-12-24T14:08:12",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 14.4,
+     "I/U operation mode": "Heating",
+     "INV frequency (rps)": 26.0
+    }
+   },
+   {
+    "local": "2026-12-24T14:10:12",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 27.9,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 20.0
+    }
+   },
+   {
+    "local": "2026-12-24T14:11:12",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 0.0,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 10.0
+    }
+   },
+   {
+    "local": "2026-12-24T14:12:12",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 0.0,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 0.0
+    }
+   }
+  ],
+  [
+   {
+    "local": "2026-12-24T16:20:00",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 15.3,
+     "I/U operation mode": "Heating",
+     "INV frequency (rps)": 23.0
+    }
+   },
+   {
+    "local": "2026-12-24T16:20:20",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 15.0,
+     "I/U operation mode": "Heating",
+     "INV frequency (rps)": 23.0
+    }
+   },
+   {
+    "local": "2026-12-24T16:24:20",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 28.5,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 20.0
+    }
+   },
+   {
+    "local": "2026-12-24T16:25:20",
+    "attrs": {
+     "3way valve(On:DHW_Off:Space)": "OFF",
+     "Flow sensor (l/min)": 0.0,
+     "I/U operation mode": "DHW",
+     "INV frequency (rps)": 0.0
+    }
+   }
+  ]
+ ],
+ "tank_run": [
+  {
+   "local": "2026-12-24T10:57:00",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "OFF",
+    "Flow sensor (l/min)": 17.6,
+    "I/U operation mode": "Heating",
+    "INV frequency (rps)": 19.0
+   }
+  },
+  {
+   "local": "2026-12-24T10:58:02",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "OFF",
+    "Flow sensor (l/min)": 17.6,
+    "I/U operation mode": "Heating",
+    "INV frequency (rps)": 15.0
+   }
+  },
+  {
+   "local": "2026-12-24T10:59:02",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "OFF",
+    "Flow sensor (l/min)": 17.4,
+    "I/U operation mode": "Heating",
+    "INV frequency (rps)": 15.0
+   }
+  },
+  {
+   "local": "2026-12-24T11:00:02",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "OFF",
+    "Flow sensor (l/min)": 17.6,
+    "I/U operation mode": "Heating",
+    "INV frequency (rps)": 15.0
+   }
+  },
+  {
+   "local": "2026-12-24T11:01:02",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "ON",
+    "Flow sensor (l/min)": 0.0,
+    "I/U operation mode": "Heating + DHW",
+    "INV frequency (rps)": 19.0
+   }
+  },
+  {
+   "local": "2026-12-24T11:02:02",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "ON",
+    "Flow sensor (l/min)": 0.0,
+    "I/U operation mode": "Heating + DHW",
+    "INV frequency (rps)": 18.0
+   }
+  },
+  {
+   "local": "2026-12-24T11:03:02",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "ON",
+    "Flow sensor (l/min)": 0.0,
+    "I/U operation mode": "Heating + DHW",
+    "INV frequency (rps)": 16.0
+   }
+  },
+  {
+   "local": "2026-12-24T11:04:02",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "ON",
+    "Flow sensor (l/min)": 26.4,
+    "I/U operation mode": "DHW",
+    "INV frequency (rps)": 16.0
+   }
+  },
+  {
+   "local": "2026-12-24T11:05:02",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "ON",
+    "Flow sensor (l/min)": 26.1,
+    "I/U operation mode": "DHW",
+    "INV frequency (rps)": 20.0
+   }
+  },
+  {
+   "local": "2026-12-24T11:06:02",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "ON",
+    "Flow sensor (l/min)": 26.4,
+    "I/U operation mode": "DHW",
+    "INV frequency (rps)": 18.0
+   }
+  },
+  {
+   "local": "2026-12-24T11:07:03",
+   "attrs": {
+    "3way valve(On:DHW_Off:Space)": "ON",
+    "Flow sensor (l/min)": 26.4,
+    "I/U operation mode": "DHW",
+    "INV frequency (rps)": 20.0
+   }
+  }
+ ]
+}

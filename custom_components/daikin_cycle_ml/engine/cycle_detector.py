@@ -181,6 +181,7 @@ def detect_compressor_on(
 
 
 IDLE_FLOW_LPM: float = 1.0
+RAMP_DOWN_S: float = 180.0   # #1628: the pump runs on for up to 2 min with the label "DHW"
 
 
 def idle_dhw_label(attrs: Mapping[str, Any]) -> bool:
@@ -312,6 +313,7 @@ class CycleDetector:
         self._pump_off_count: int = 0
         self._pending_mode: str | None = None
         self._pending_mode_since: float = 0.0
+        self._label_since: float | None = None   # #1628: "DHW" on the space circuit, in a heating or cooling run
         self._boiler_samples: int = 0
         self._boiler_heat_samples: int = 0
         self._boiler_dhw_samples: int = 0
@@ -328,6 +330,22 @@ class CycleDetector:
     @property
     def state(self) -> str:
         return self._state
+
+    def ramp_down(self, now: float) -> bool:
+        """#1628: the run still ends as heating or cooling, although the unit says "DHW".
+
+        The room thermostat turned off: the label changes at once, but the pump
+        runs on and the 3-way valve stays on the space circuit. A label that
+        lasts longer than ``RAMP_DOWN_S`` counts again: then the valve reading
+        may be the one that is wrong."""
+        return self._label_since is not None and 0 <= now - self._label_since < RAMP_DOWN_S
+
+    def _watch_label(self, attrs: Mapping[str, Any], now: float) -> None:
+        if (self._state != STATE_RUNNING or self._mode not in ("heating", "cooling")
+                or classify_mode(attrs) != "dhw" or _parse_valve(attrs) != "OFF"):
+            self._label_since = None
+        elif self._label_since is None:
+            self._label_since = now
 
     def interrupt_interval(self) -> None:
         """Keep the open run, without carrying elapsed time or debounce evidence."""
@@ -507,6 +525,7 @@ class CycleDetector:
         self._state = STATE_IDLE
         self._start_ts = None
         self._mode = "unknown"
+        self._label_since = None
         self._rps_samples = []
         self._dt_samples = []
         self._outdoor_samples = []
@@ -612,6 +631,8 @@ class CycleDetector:
         mode = classify_mode(attrs)
         if mode == "dhw" and idle_dhw_label(attrs):
             return "unknown"          # #1482: a heating run ramping down
+        if mode == "dhw" and self._now is not None and self.ramp_down(self._now):
+            return "unknown"          # #1628: the same, with the pump still running
         if not self._dhw_present:
             # Opening has a heating fallback; an ignored DHW reading is
             # not evidence that an already running cooling cycle switched.
@@ -699,6 +720,7 @@ class CycleDetector:
         if self._start_ts is not None and now < self._start_ts:
             _LOGGER.debug("Clock skew detected (now < start_ts), ignoring sample")
             return None
+        self._watch_label(attrs, now)
 
         on = detect_compressor_on(attrs, self._options, power_w, boiler_active=boiler_active)
         in_defrost = _is_on(attrs, ATTR_DEFROST_OPERATION)
