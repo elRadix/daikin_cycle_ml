@@ -20,7 +20,7 @@ from .engine.native_trim_advice import TrimSample, offset_advice
 from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSource, preview_trim, native_preview
 from .native_execution import FEATURE, Feedback, Request, ReturnPermit, Selection
 from .native_feedback import SensorCommission
-from .native_journal import Record, digest
+from .native_journal import CONSENT_S, Record, digest
 from .native_planning import Delivery
 from .native_trim_discovery import device_belongs_to
 
@@ -365,7 +365,7 @@ class Provider:
                           room_ceiling_c=request.ceiling_c if request else None)
 
     def approve(self) -> SensorCommission:
-        require(self.approval is None and not self.undo and nc.within_window(self.issued, 90, self.now()),
+        require(self.approval is None and not self.undo and nc.within_window(self.issued, CONSENT_S, self.now()),
                 "expired_or_used")
         sample = self.measure()
         now = self.now()

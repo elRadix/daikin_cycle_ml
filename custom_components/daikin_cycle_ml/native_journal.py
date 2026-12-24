@@ -12,6 +12,8 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+CONSENT_S = 1800.0      # every request for permission is valid this long, and then lapses
+
 KEY = "native.runtime.1"
 
 
@@ -50,7 +52,7 @@ class Record:
 
 
 def load(path: Path, entry: str) -> Record | None:
-    with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True, timeout=1)) as db:
+    with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True, timeout=5)) as db:
         row = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
     if row is None:
         return None
@@ -63,7 +65,7 @@ def load(path: Path, entry: str) -> Record | None:
 
 
 def _commit(path: Path, prior: Record, current: Record, claim: tuple[str, ...]) -> None:
-    with closing(sqlite3.connect(path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+    with closing(sqlite3.connect(path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if current.phase in ("disabling", "active", "sending", "deleting") and not prior.command:
             if db.execute("SELECT 1 FROM model_state WHERE key GLOB 'nc1.comfort_trim.preferences*'").fetchone():

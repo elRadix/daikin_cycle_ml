@@ -239,7 +239,7 @@ async def test_commission_denials(hass, tmp_path, monkeypatch, freezer):
         params = dict(ticket=info["ticket"], measured=info["original"], verified_pairing_and_limits=True)
         await call(hass, entry, "approve_act", error="approval_mismatch", **params)
         await call(hass, entry, "restore", ticket=info["ticket"], error="owned_value_required")
-        runtime.provider.issued = replace(runtime.provider.issued, seconds=runtime.provider.issued.seconds - 91)
+        runtime.provider.issued = replace(runtime.provider.issued, seconds=runtime.provider.issued.seconds - 1801)
         await call(hass, entry, "approve_ask", error="expired_or_used", **params)
         params["ticket"] = (await review())["ticket"]
         hass.states.async_set(sensor, "-1", {"unit_of_measurement": "K", "revision": 2})

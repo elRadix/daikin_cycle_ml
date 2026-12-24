@@ -52,6 +52,7 @@ MAX_ACTIONS = 60           # per controller
 MAX_CHANGES = 40
 ACTIVE_S = 7 * 86400.0     # a controller without a report for 7 days is idle
 STABILIZE_S = 48 * 3600.0  # first 48 h after the first write
+OWN_S = 900.0              # a command of DCM itself and its state change, through the cloud
 MATCH_S = 180.0            # a reported write and its state change
 # #605: the P1/P2 bridge reports a written value only once the unit has it
 # (prod-1: 20-50 min after the write), often on a second entity of the same
@@ -216,7 +217,16 @@ def _reported(state: Mapping[str, Any], change: Mapping[str, Any]) -> bool:
         a for ctrl in (state.get("controllers") or {}).values() for a in ctrl.get("actions") or ()
         if a.get("kind") in WRITE_KINDS and a.get("entity") == change.get("entity")
         and abs(float(a.get("ts", 0)) - ts) <= MATCH_S]
-    return any(_matches_target(change, a) for a in _prefer_context(change, writes))
+    return any(_matches_target(change, a) for a in _prefer_context(change, writes)) or any(
+        a["entity"] == change.get("entity") and 0 <= ts - a["ts"] <= OWN_S and _matches_target(change, a)
+        for a in state.get("own") or ())
+
+
+def record_own(state: dict[str, Any], now: float, entity: str, new: Any) -> None:
+    """A command DCM's own functions send: its state change is not someone else's."""
+    own = [a for a in state.get("own") or () if 0 <= now - a["ts"] <= OWN_S]
+    state["own"] = [*own, {"ts": now, "entity": entity, "new": new}][-MAX_CHANGES:]
+
 
 def _numval(v: Any) -> float | None:
     """A written value as a number: -3, "-3" or a climate's "heat/-3.0"."""

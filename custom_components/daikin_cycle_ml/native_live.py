@@ -18,8 +18,8 @@ from .native_actions import Change, Conditions, ORDER, supported
 from .native_ask_intent import NoticeIntent, NoticeIntents
 from .native_field import FieldProvider
 from .native_managed import Managed
-from .native_fleet import Evidence, Port, Services
-from .native_journal import encode
+from .native_fleet import Evidence, Port, Services, announcer
+from .native_journal import CONSENT_S, encode
 from .native_profiles import GUARD, HOT, MILD, PRICE, ROOM, SUN
 from .native_coordination import coupled
 from .native_provider import Blocked, require
@@ -126,7 +126,7 @@ class Live:
         rejected, until = self.declined.get(name, ("", 0.))
         require(rejected != key or now >= until, "declined")
         if not old or old.key != key or old.expires <= now:
-            self.offers[name] = Offer(key, uuid4().hex, change, returning, now+30)
+            self.offers[name] = Offer(key, uuid4().hex, change, returning, now+CONSENT_S)
 
     def answer(self, msg: dict[str, Any]) -> dict[str, Any]:
         name, now = msg["feature"], time.time()
@@ -162,7 +162,8 @@ class Live:
                 continue
             try:
                 adapter = Adapter(self, runtime, cycle, name, saved, rows[name], local)
-                self.adapters[name] = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer, adapter.notice_offer)
+                self.adapters[name] = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer, adapter.notice_offer,
+                                                announcer(runtime))
                 adapter.read()
                 ports[name] = self.adapters[name]
             except Blocked as error:
@@ -360,7 +361,7 @@ class Adapter:
             if self.owner.notice_asks.declined(self.name, basis):
                 self.owner.offers.pop(self.name, None)
                 raise Blocked("declined")
-            self.owner.notice_asks.offer(self.name, basis, route.binding, change, returning, time.time(), offer.expires)
+            self.owner.notice_asks.offer(self.name, basis, route.binding, change, returning, time.time())
 
     async def edit(self, operation: str, archive: dict[str, Any]) -> None:
         require(self.editor and archive["scope"] == self.scope, "managed_editor_required")

@@ -98,7 +98,7 @@ def _tip(db: sqlite3.Connection) -> tuple[str, str] | None:
 
 
 def _load(path: Path, base: Settings) -> Settings | None:
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)) as db:
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
         rows = dict(db.execute("SELECT key,value_json FROM model_state WHERE key IN (?,?)", (SHADOW_KEY, KEY)))
         tip = _tip(db)
     if rows.get(SHADOW_KEY) != base.original or (tip and tip[1] != rows.get(KEY)):
@@ -154,7 +154,7 @@ def _save(path: Path, current: Settings, values: dict[str, Any]) -> bool:
     """Compare both rows under the same lock. Never create a database or replace an original."""
     payload = current.encode(values, current.revision + 1)
     try:
-        with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=1)) as db, db:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=5)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             rows = dict(db.execute("SELECT key,value_json FROM model_state WHERE key IN (?,?)", (SHADOW_KEY, KEY)))
             if rows.get(SHADOW_KEY) != current.original or rows.get(KEY) != current.saved:

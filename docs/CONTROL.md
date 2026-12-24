@@ -480,8 +480,8 @@ then select one function. Leave it in Advise until its prerequisites and
 independent reports are available. Losing control readiness does not
 require deleting the integration or disabling monitoring.
 
-The administrator's enrollment review expires after 90 seconds. In Ask,
-each proposed change has its own 30-second approval window. Reopen the
+The administrator's enrollment review and each proposed change in Ask
+stay valid for 30 minutes and then expire. Reopen the
 proposal after expiry. Declining a request leaves the equipment unchanged.
 For curve sync, verify each point separately. Stop cancels further
 adjustments and permits a controlled return. Wait for fresh confirmation
@@ -603,7 +603,7 @@ These Planner screenshots use demo data. The example changes the offset by
 1 K. Your values may differ. Stay with the equipment until the return is verified.
 
 1. Review the installation, current value, proposed value and return conditions.
-   Approve only the exact change you expect. An offer expires after 90 seconds.
+   Approve only the exact change you expect. An offer expires after 30 minutes.
    An approved step must start within 30 seconds.
 
    ![Ask offers a change from 0 to 1 K after automatic checks](images/control/ask.png)
@@ -667,10 +667,10 @@ the request across both channels. A click that can no longer be applied reports
 why; if a command was sent and the device did not confirm it, check the device
 before trying anything again. No estimated saving is shown as a measured result.
 
-30 minutes is the forward notification reply window, not a reservation or
+30 minutes is the reply window of every request, not a reservation or
 guarantee that a proposal stays suitable for 30 minutes. DCM checks the route,
 fingerprint, timing, ownership and current readback before dispatch. Existing
-equipment hold limits and shorter safe return deadlines are unchanged.
+equipment hold limits are unchanged.
 Supervised commissioning stays in Home Assistant and is not authorized by
 notification buttons. Pending action tokens are intentionally invalidated on
 restart or integration reload; reload does not restore permission from the

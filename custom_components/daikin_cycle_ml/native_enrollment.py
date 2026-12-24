@@ -14,8 +14,8 @@ from .engine.native_feature_inventory import FeatureCopy
 from . import native_schedule
 from .native_actions import ORDER, plan
 from .native_decisions import finite, forecast
-from .native_fleet import Evidence, Port, Services, holding
-from .native_journal import encode, digest
+from .native_fleet import Evidence, Port, Services, announcer, holding
+from .native_journal import CONSENT_S, encode, digest
 from .native_live import Adapter, Editor
 from .native_coordination import coupled
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, Source, materialize
@@ -123,7 +123,7 @@ def grant(runtime: Any, msg: dict[str, Any], user: str) -> dict[str, Any]:
     require(offer.get("ticket") and msg.get("ticket") == offer["ticket"]
             and offer["revision"] == msg["revision"] and time.monotonic() < offer["until"]
             and runtime.current(), "stale_proposal")
-    # The review is up to 90 s old. Recheck what may have claimed the route since.
+    # The review is up to half an hour old. Recheck what may have claimed the route since.
     require(not runtime.transfer and not runtime.function_ports and name not in runtime.live.adapters,
             "competing_owner")
     targets = set(offer.get("targets") or ())
@@ -251,7 +251,8 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                 if permit:
                     adapter.admitted = True
                     adapter.read()
-                    port = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer, adapter.notice_offer)
+                    port = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer, adapter.notice_offer,
+                                    announcer(runtime))
                     runtime.live.adapters[name] = port
                     ports[name] = port
                     continue
@@ -262,7 +263,7 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                 if old.get("basis") == info.get("basis") and old.get("binding") == info["binding"] and old.get("revision") == view["revision"] and time.monotonic() < old.get("until", 0):
                     info.update(ticket=old["ticket"], until=old["until"])
                 else:
-                    info.update(ticket=uuid4().hex, until=time.monotonic()+90)
+                    info.update(ticket=uuid4().hex, until=time.monotonic()+CONSENT_S)
         except Blocked as error:
             errors[name] = str(error)
         except (ValueError, KeyError, TypeError, AttributeError, IndexError):

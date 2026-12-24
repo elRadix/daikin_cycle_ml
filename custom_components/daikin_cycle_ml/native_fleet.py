@@ -89,6 +89,7 @@ class Services:
     edit: Callable[[str, dict[str, Any]], Awaitable[None]]
     offer: Callable[[str, Change, bool], None]
     notice_offer: Callable[[str, Change, bool], None] | None = None
+    announce: Callable[[str, dict[str, Any]], None] | None = None
 
     async def legacy(self, operation: str, original: dict[str, Any]) -> None:
         entity = original["instance"]
@@ -103,8 +104,15 @@ class Services:
         if service == RESTORE:
             service, payload = "button.press", restore_call(self.hass, payload["entity_id"])
         domain, operation = service.split(".")
+        if self.announce:
+            self.announce(service, payload)
         async with asyncio.timeout(10):
             await self.hass.services.async_call(domain, operation, payload, blocking=True)
+
+
+def announcer(runtime: Any) -> Callable[[str, dict[str, Any]], None] | None:
+    """Where DCM notes its own commands, so that their result is not logged as someone else's."""
+    return getattr(getattr(runtime, "tracker", None), "own_call", None)
 
 
 @dataclass
@@ -245,7 +253,7 @@ def obligations(journal: Journal, details: dict[str, Any] | None = None) -> dict
 
 def save(journal: Journal, name: str, previous: str, state: State, live: Evidence) -> None:
     key = PREFIX+name
-    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
         require((row and row[0] == encode([digest(previous), previous])) or (not row and not state.revision),
@@ -508,7 +516,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     command = Change(**state.changes[index])
     ticket = digest(encode([state.binding, state.revision, state.changes, index, state.returning,
                             c.frame.revision, c.frame.forecast, state.until, c.curve_request, c.tank_request]))
-    # Consent delivered by a bound notification can outlive telemetry refreshes,
+    # Consent can outlive telemetry refreshes,
     # but never an actual change in binding, command, controller or time window.
     # This digest only relaxes equality of observation timestamps, not the
     # freshly recomputed admission checks above or the short dispatch deadline.
@@ -516,13 +524,14 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
                             state.revision, state.changes, index, state.returning,
                             c.backend, c.role, state.until, c.curve_request, c.tank_request,
                             (c.slot.kind, c.slot.start, c.slot.end) if c.slot else None]))
-    approved = (live.approved == ticket or live.approved_intent == intent) and 0 <= now - live.approved_at <= 30
+    approved = (live.approved in (ticket, intent) or live.approved_intent == intent) and 0 <= now - live.approved_at <= 30
     # An administrator's Stop is the answer for the return. Forward changes always ask.
     if live.mode == "ask" and not (live.stopping and state.returning) and not urgent and not approved:
-        port.offer(ticket, command, state.returning)
+        # The request stays the same while only the measurements refresh.
+        port.offer(intent, command, state.returning)
         if isinstance(port, Services) and port.notice_offer is not None:
             port.notice_offer(intent, command, state.returning)
-        return "ask:" + ticket
+        return "ask:" + intent
     # The user may have changed the schedule in the Onecta app since the last read.
     require(live.proven, "cloud_check")
     if name == CURVE and not state.returning:

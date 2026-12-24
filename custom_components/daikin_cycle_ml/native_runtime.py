@@ -42,6 +42,13 @@ from .storage.migration import _per_entry_db_path
 
 
 _LOGGER = logging.getLogger(__name__)
+LOCK_RETRY_S = 2.0
+
+
+def locked(error: BaseException) -> bool:
+    """Another connection is writing the DCM database. That passes in moments."""
+    return isinstance(error, sqlite3.OperationalError) and (getattr(error, "sqlite_errorcode", 0) or 0) & 0xFF in (
+        sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
 def _feedback(sample: Any, binding: str) -> dict[str, int]:
@@ -239,13 +246,15 @@ class NativeRuntime:
                 self.task = self.entry.async_create_background_task(self.hass, self.refresh(), "Native control review")
 
     async def refresh(self) -> None:
+        retry = True
         async with self.lock:
             while self.dirty and self.current():
                 self.dirty = False
-                error_name = None
+                error_name, busy = None, False
                 try:
                     status = await self.scan()
                 except Exception as error:
+                    busy = locked(error)
                     # DB loss, cancellation of a device call or ambiguous ownership
                     # must never enable a second writer or leak private configuration.
                     error_name = type(error).__name__
@@ -257,6 +266,14 @@ class NativeRuntime:
                 # A completed scan from that old generation owns no publication.
                 if not self.current():
                     return
+                if busy and retry:
+                    # Another part of DCM was writing. Every command is stored before it is sent,
+                    # so one new scan after a moment is as safe as the next scheduled one.
+                    retry, self.dirty = False, True
+                    self.live.finish({})
+                    self.function_reviews.clear()
+                    await asyncio.sleep(LOCK_RETRY_S)
+                    continue
                 lost = "functions" not in status
                 for name in (*native_self_check.FUNCTIONS, profiles.HOT):
                     if await native_self_check.rescue(self, "lost" if lost else str(status["functions"].get(name)), name):
@@ -523,8 +540,12 @@ class NativeRuntime:
                         result["decisions"][profiles.PRICE] in ("review_price_window", "no_opportunity")
                         and result["priority"] in ("keep_native", profiles.PRICE))
             await native_observation.record(self, cycle, rows, status)
-        except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error):
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error) as error:
+            if locked(error):
+                raise                           # refresh() tries once more
             state = "recovery"
+            if state != self.migration:
+                _LOGGER.warning("Native settings paused for recovery (%s)", type(error).__name__)
         profiles.notice(self.hass, self.entry.entry_id, self.migration, state)
         self.migration = status["settings_status"] = state
         return status

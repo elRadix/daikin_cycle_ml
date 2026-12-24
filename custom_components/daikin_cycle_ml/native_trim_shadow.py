@@ -151,11 +151,11 @@ def _compare(path: Path, expected: str, save: bool, automation: str = "") -> str
     """Never create a missing database, replace a row, or trust a failed read."""
     uri = path.as_uri()
     if save:
-        with closing(sqlite3.connect(uri + "?mode=rw", uri=True, timeout=1)) as db, db:
+        with closing(sqlite3.connect(uri + "?mode=rw", uri=True, timeout=5)) as db, db:
             db.execute("INSERT INTO model_state(key,value_json,updated_ts) VALUES(?,?,?) "
                        "ON CONFLICT(key) DO NOTHING", (SHADOW_KEY, expected, time.time()))
     # Verify the committed bytes from a second, read-only connection.
-    with closing(sqlite3.connect(uri + "?mode=ro", uri=True, timeout=1)) as check:
+    with closing(sqlite3.connect(uri + "?mode=ro", uri=True, timeout=5)) as check:
         row = check.execute("SELECT value_json FROM model_state WHERE key=?", (SHADOW_KEY,)).fetchone()
         journal = check.execute("SELECT value_json FROM model_state WHERE key=?", (JOURNAL_KEY,)).fetchone()
     if row is None:
