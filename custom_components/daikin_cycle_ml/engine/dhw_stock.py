@@ -83,14 +83,20 @@ def of(litres: float, learned: Mapping[str, Any] | None) -> Stock:
     return Stock(litres, row.get("share"), row.get("full_c"), row.get("typical"))
 
 
+def _measured(samples: Sequence[tank.Sample]) -> list[tank.Sample]:
+    """Without the minutes rebuilt from hourly statistics: those are no readings of a start or an end."""
+    return [s for s in samples if not s[2] & tank.HOURLY]
+
+
 def last_full(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]]) -> float | None:
     """The temperature of the last real reheat with a reading at its end."""
     whole = [r for r in runs if float(r["end_ts"]) - float(r["start_ts"]) >= MIN_RUN_S]
-    return next((t for _, t in reversed(balance.ends(samples, whole)) if t is not None), None)
+    return next((t for _, t in reversed(balance.ends(_measured(samples), whole)) if t is not None), None)
 
 
 def learn(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]], litres: float) -> dict[str, Any] | None:
     """The share of the tank that was still hot at the start of the reheats."""
+    samples = _measured(samples)
     ends = balance.ends(samples, runs)
     known = sorted(t for _, t in ends if t is not None)
     if not known:
@@ -102,7 +108,7 @@ def learn(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]], lit
         i = bisect_right(samples, start, key=lambda s: s[0]) - 1
         if (end_c is None or end_c < usual - balance.FULL_WITHIN_K or not run.get("compressor_only") or not heat
                 or heat <= 0 or float(run["end_ts"]) - start < MIN_RUN_S
-                or i < 0 or start - samples[i][0] > START_AGE_S or samples[i][2] & tank.HOURLY):
+                or i < 0 or start - samples[i][0] > START_AGE_S):
             continue
         start_c = samples[i][1]
         if not START_C <= start_c <= end_c - MIN_RISE_K:

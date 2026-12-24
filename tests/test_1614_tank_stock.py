@@ -81,6 +81,18 @@ def test_too_little_evidence_keeps_the_old_rule() -> None:
     assert stock.Stock(LITRES, .5).usable(50) == pytest.approx(tank.kwh(40, LITRES) * .5)
 
 
+def test_an_end_rebuilt_from_statistics_proves_no_stock() -> None:
+    """The start was read, the end came from the hourly statistics (review of #1615)."""
+    ends = {r["end_ts"] for r in runs()}
+    mixed = [(ts, t, f | tank.HOURLY if any(end - 600 <= ts <= end + 60 for end in ends) else f) for ts, t, f in samples()]
+    assert stock.learn(mixed, runs(), LITRES) is None and stock.last_full(mixed, runs()) is None
+    real = stock.learn(samples(), runs(), LITRES)
+    last = max(ends)
+    one = [(ts, t, f | tank.HOURLY if last - 600 <= ts <= last + 60 else f) for ts, t, f in samples()]
+    kept = stock.learn(one, runs(), LITRES)
+    assert real and kept and real["runs"] - 1 <= kept["runs"] <= real["runs"]
+
+
 def test_the_length_of_a_run_counts_the_cold_lower_half() -> None:
     """A tank at 40.5 °C took 9.6 kWh, not the 4.7 kWh of a mixed tank."""
     model = stock.of(LITRES, {"share": .42, "typical": .5, "full_c": 58.0})

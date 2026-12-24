@@ -21,6 +21,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
+from . import native_p1p2, native_schedule, native_tank_curve
 from .blueprint_support import (
     _ESP_DHW,
     _ESP_LWT,
@@ -29,16 +30,14 @@ from .blueprint_support import (
     installation_source_identity,
 )
 from .const import DOMAIN
-from .native_liveness import is_current, reported
+from .native_autoconnect import OFF
 from .native_journal import digest, encode
-from . import native_p1p2, native_schedule, native_tank_curve
+from .native_liveness import is_current, reported
 from .native_ownership import shared_device
 from .native_profiles import identity
-from .native_autoconnect import OFF
 from .native_provider import Blocked, require
 from .native_routes import Route, fresh, observe
-from .native_space import SPACE_BIT, preferred
-from .native_space import is_reading
+from .native_space import SPACE_BIT, is_reading, preferred
 from .native_unit import BOOST, answers, is_heating, space_answers
 
 COMMAND = f"{DOMAIN}/native_pairing"
@@ -479,3 +478,20 @@ async def pairing(hass: HomeAssistant, connection: ActiveConnection, msg: dict[s
         connection.send_error(msg["id"], "pairing_blocked", "incomplete_evidence")
     else:
         connection.send_result(msg["id"], result)
+
+
+def paired_targets(hass: HomeAssistant, entry: Any) -> list[str]:
+    """The controls of the connections the user confirmed as the same heat pump, still unchanged (#1614)."""
+    review = hass.data.get(KEY)
+    if not isinstance(review, Review) or not review.saved:
+        return []
+    found = []
+    for choice in review.saved.get(entry.entry_id, {}).values():
+        try:
+            route = reviewed_p1p2(hass, entry) if (choice["backend"], choice["operation"]) == ("p1p2", "heating_offset") else (
+                reviewed_alternate(hass, entry, choice["backend"], choice["operation"], live=False))
+        except (ValueError, KeyError, TypeError):
+            continue
+        if route is not None:
+            found.append(str(choice["target"]))
+    return found

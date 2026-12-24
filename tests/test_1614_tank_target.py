@@ -5,13 +5,15 @@ from types import SimpleNamespace as NS
 from typing import Any
 
 import pytest
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.daikin_cycle_ml import dhw_target, native_p1p2
+from custom_components.daikin_cycle_ml import dhw_target, native_p1p2, native_pairing
 from custom_components.daikin_cycle_ml import dhw_usage as du
 from custom_components.daikin_cycle_ml.engine import dhw_comfort as comfort
 from custom_components.daikin_cycle_ml.native_profiles import HOT
+from custom_components.daikin_cycle_ml.native_provider import Blocked
 
 TANK = "sensor.espaltherma_dhw_tank_temp_r5t"
 OWN = dict(min=45, max=60, step=1, unit_of_measurement="°C", effective=53, ceiling=61, curve_low=60, saved=-1,
@@ -20,7 +22,6 @@ OWN = dict(min=45, max=60, step=1, unit_of_measurement="°C", effective=53, ceil
 
 @pytest.fixture
 def heat_pump(hass: Any) -> Any:
-    from homeassistant.helpers import device_registry as dr
     entry = MockConfigEntry(domain="mqtt")
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
@@ -35,10 +36,13 @@ def heat_pump(hass: Any) -> Any:
     add("sensor", TANK.split(".")[1], "45")
     coordinator = NS(entry=MockConfigEntry(domain="daikin_cycle_ml"), control=None)
 
-    def facts(target: float | None = 58.0, source: str | None = "espaltherma", onecta: str | None = None, tank: str | None = TANK) -> Any:
-        return dhw_target.facts(hass, coordinator, target_c=target, source=source, tank=tank, onecta=onecta)
+    def facts(target: float | None = 58.0, source: str | None = "espaltherma", tank: str | None = TANK) -> Any:
+        return dhw_target.facts(hass, coordinator, target_c=target, source=source, tank=tank)
 
-    return NS(add=add, facts=facts, coordinator=coordinator, hass=hass)
+    def another(name: str) -> str:
+        return dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("mqtt", name)}).id
+
+    return NS(add=add, facts=facts, another=another, coordinator=coordinator, hass=hass)
 
 
 def test_the_units_own_curve(heat_pump: Any) -> None:
@@ -82,26 +86,65 @@ def test_without_a_control_the_target_is_only_shown(heat_pump: Any) -> None:
 
 
 def test_two_heat_pumps_are_never_mixed(heat_pump: Any) -> None:
+    other = heat_pump.another("other")
+    theirs = heat_pump.add("number", "other_hot_water_target", "50", other, **OWN)
+    got = heat_pump.facts()                      # the only number there is, but of another heat pump
+    assert (got["entity"], got["reason"], got["target_c"]) == (None, "not_linked", 58.0)
     mine = heat_pump.add("number", "espaltherma_hot_water_target", "58", **OWN)
-    heat_pump.add("number", "other_hot_water_target", "50", None, **OWN)
     assert heat_pump.facts()["entity"] == mine
-    assert heat_pump.facts(tank=None)["entity"] is None
+    er.async_get(heat_pump.hass).async_update_entity(mine, disabled_by=er.RegistryEntryDisabler.USER)
+    assert heat_pump.facts()["entity"] is None and theirs != mine        # never the other one instead
+    er.async_get(heat_pump.hass).async_update_entity(mine, disabled_by=None)
+    heat_pump.add("number", "second_hot_water_target", "50", **OWN)
+    assert heat_pump.facts()["entity"] is None and heat_pump.facts(tank=None)["entity"] is None
 
 
-def test_onecta_and_p1p2_without_espaltherma(heat_pump: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    hass = heat_pump.hass
-    tank = "water_heater.altherma"
-    hass.states.async_set(tank, "performance", dict(min_temp=-127, max_temp=127, temperature=58))
-    assert heat_pump.facts(onecta=tank)["entity"] is None          # weather dependent: the unit decides
+def test_onecta_and_p1p2_count_once_the_user_linked_them(heat_pump: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    hass, registry = heat_pump.hass, er.async_get(heat_pump.hass)
+    cloud = MockConfigEntry(domain="daikin_onecta")
+    cloud.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=cloud.entry_id, identifiers={("daikin_onecta", "cloud")}).id
+    tank = registry.async_get_or_create("water_heater", "daikin_onecta", "tank", suggested_object_id="altherma",
+                                        device_id=device, config_entry=cloud).entity_id
     hass.states.async_set(tank, "heat_pump", dict(min_temp=30, max_temp=60, temperature=52, target_temp_step=.5))
-    got = heat_pump.facts(None, None, onecta=tank)
+    linked = [tank]
+    monkeypatch.setattr(dhw_target, "paired_targets", lambda *_: linked if linked[0] else [])
+    linked[0] = ""
+    assert heat_pump.facts(None, None) is None and heat_pump.facts()["reason"] == "not_linked"
+    linked[0] = tank
+    got = heat_pump.facts(None, None)
     assert (got["entity"], got["target_c"], got["by"], got["step"]) == (tank, 52, "set", 1)
-    bridge = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_DHW_Setpoint_0", "heat", None, min_temp=30, max_temp=60, temperature=50)
+    hass.states.async_set(tank, "performance", dict(min_temp=-127, max_temp=127, temperature=58))
+    assert heat_pump.facts()["entity"] is None          # weather dependent: the unit decides
+    hass.states.async_set(tank, "heat_pump", dict(min_temp=30, max_temp=60, temperature=52))
+    dhw, heating = (heat_pump.another(name) for name in ("bridge_DHW", "bridge_LWT"))
+    bridge = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_DHW_Setpoint_0", "heat", dhw, min_temp=30, max_temp=60, temperature=50)
+    offset = heat_pump.add("climate", "P1P2MQTT_bridge0_S0_LWT_Deviation_0", "heat", heating)
     curve = [True]
     monkeypatch.setattr(native_p1p2, "tank_on_curve", lambda *_: curve[0])
-    assert heat_pump.facts(onecta=tank)["route"] == "onecta"
+    assert heat_pump.facts()["route"] == "onecta"       # a bridge alone in the house is not proof
+    linked.append(offset)
+    assert heat_pump.facts()["route"] == "onecta"
     curve[0] = False
-    assert heat_pump.facts(onecta=tank)["entity"] == bridge
+    assert heat_pump.facts()["entity"] == bridge
+
+
+def test_only_an_unchanged_link_counts(hass: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    entry = MockConfigEntry(domain="daikin_cycle_ml")
+    assert native_pairing.paired_targets(hass, entry) == []
+    review = native_pairing._review(hass)
+    review.saved = {entry.entry_id: {k: {"backend": k, "operation": o, "target": f"x.{k}"} for k, o in (
+        ("p1p2", "heating_offset"), ("onecta", "hot_water_schedule"), ("espaltherma_v2", "hot_water_target"))}}
+
+    def alternate(_hass: Any, _entry: Any, backend: str, _operation: str, live: bool) -> Any:
+        assert live is False
+        if backend == "onecta":
+            raise Blocked("review_required")
+        return None
+
+    monkeypatch.setattr(native_pairing, "reviewed_alternate", alternate)
+    monkeypatch.setattr(native_pairing, "reviewed_p1p2", lambda *_: object())
+    assert native_pairing.paired_targets(hass, entry) == ["x.p1p2"]
 
 
 @pytest.mark.parametrize(("layout", "reading", "expected"), [
