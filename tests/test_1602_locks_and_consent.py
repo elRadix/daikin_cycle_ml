@@ -120,6 +120,8 @@ async def test_actions_are_in_order_and_a_restart_cancels_no_plan(hass, monkeypa
     center.observe(MODES, empty, NOW + 400)
     assert [row["status"] for row in center.view()] == ["proposed"]
     center.observe(MODES, empty, NOW + 710)
+    assert [row["status"] for row in center.view()] == ["proposed"]       # the same plan again proves nothing (#1608)
+    center.observe(MODES, {**empty, "ts": NOW + 710}, NOW + 711)
     assert [row["status"] for row in center.view()] == ["cancelled", "proposed"]
     assert center.view()[0]["feature"] == HOT and not center.missing
     # A window that has passed goes without a word.

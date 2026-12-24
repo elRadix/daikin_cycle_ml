@@ -1081,13 +1081,23 @@ class DhwUsage:
                                              getattr(self.coordinator, "_p1p2_fields", None))}
         # No await between publishing the response, its age and the matching plan.
         self.schedule_raw, self.schedule_ts, self._selection = raw, now, selection
+        changed = _times(getattr(self.coordinator, "dhw_schedule", None)) != _times(out)
         self.coordinator.dhw_schedule = out
+        if changed and callable(hint := getattr(self.coordinator, "plan_hint", None)):
+            hint()              # #1608: the plan made before this, for example at a start, does not know these times
         # The schedule changed, not the sampled tank statistics. Refresh the
         # preview without replacing the observations used by the setpoint model.
         usage = self.coordinator.dhw_usage or {}
         self.coordinator.dhw_usage = {**usage, "comfort_plan": self._comfort(now, usage)}
         self._refresh_window(now)
         return out
+
+
+def _times(sched: Mapping[str, Any] | None) -> tuple[Any, ...]:
+    """What the day plan takes from a schedule: the reheats and the best start."""
+    found = sched or {}
+    compare = (found.get("move_plan") or {}).get("compare") or {}
+    return found.get("source"), found.get("reheats"), compare.get("usual_ts"), compare.get("best_ts")
 
 
 def _num(v: Any) -> float | None:

@@ -577,6 +577,7 @@ async def async_setup_plan(hass: HomeAssistant, coordinator: Any) -> Callable[[]
             notify()
 
     watch = plan_input_watch.async_watch_inputs(hass, coordinator, _refresh_inputs)
+    coordinator.plan_hint = watch.async_hint
 
     async def _tick(_now: Any = None) -> None:
         await watch.async_refresh()
@@ -585,6 +586,7 @@ async def async_setup_plan(hass: HomeAssistant, coordinator: Any) -> Callable[[]
 
     @callback
     def _stop() -> None:
+        coordinator.plan_hint = None
         watch.async_stop()
         stop_tick()
 

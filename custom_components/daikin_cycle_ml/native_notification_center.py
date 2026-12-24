@@ -191,7 +191,7 @@ class NotificationCenter:
         self.saved: dict[str, Any] = {}
         self.used: dict[str, str] = {}
         self.stale_plan = False
-        self.missing: dict[str, float] = {}          # since when a planned window is absent from the plan
+        self.missing: dict[str, float] = {}          # the first plan (its time) that lacks a planned window
         self.phase: str | None = None
         self.trim_state: tuple[str, str] | None = None
         self.hot_water_schedule: tuple[float, ...] = ()
@@ -520,8 +520,9 @@ class NotificationCenter:
             if kind in slots:
                 self.missing.pop(kind, None)
                 continue
-            if end > now and now - self.missing.setdefault(kind, now) < _GONE_S:
-                slots[kind] = (start, end)      # a plan made before all data is loaded cancels nothing
+            if end > now and generated - self.missing.setdefault(kind, generated) < _GONE_S:
+                # One plan made before all data is loaded cancels nothing, however long it stands: a later plan has to agree.
+                slots[kind] = (start, end)
                 continue
             self.missing.pop(kind, None)
             if end > now:
