@@ -106,12 +106,21 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
-| Today on a phone | Today on a wide card | Plan with a weather forecast | Hot water on a phone |
+| Today on a phone | Today on a wide card | Plan with a weather forecast | Hot water |
 |---|---|---|---|
-| [<img src="preview.png" width="200" alt="Planner Today on a phone showing the next recommendation and the dynamic rate">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Planner Plan with tariff, weather and separate action rows">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Planner Hot water showing the tank on the left and separate schedule and observed heating timeline">](screenshot-hot-water.png) |
+| [<img src="preview.png" width="200" alt="Planner Today on a phone with the live readings and the next step">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Planner Plan with tariff, solar, weather and the hot-water schedule">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Planner Hot water with the tank, the best time, the week and the learned pattern">](screenshot-hot-water.png) |
 
-These examples use synthetic data. See also [Today with a fixed tariff and no
-remaining action (Dutch)](screenshot-fixed-mobile.png).
+| Hot-water week | Best time for hot water | Tank target | Control |
+|---|---|---|---|
+| [<img src="screenshot-hot-water-week.png" width="200" alt="Hot-water week with Tuesday open and a run being added">](screenshot-hot-water-week.png) | [<img src="screenshot-best-time.png" width="200" alt="Measured run of today next to the expected runs of tomorrow">](screenshot-best-time.png) | [<img src="screenshot-tank-target.png" width="200" alt="Tank target from the unit's own curve with the buttons to change it">](screenshot-tank-target.png) | [<img src="screenshot-control.png" width="200" alt="Control tab with a colour for the mode of each function">](screenshot-control.png) |
+
+| A request on Today | Messages | Logbook |
+|---|---|---|
+| [<img src="screenshot-requests.png" width="200" alt="Request to switch heating off with a timer, Approve and Decline">](screenshot-requests.png) | [<img src="screenshot-messages.png" width="200" alt="Messages section of the Settings tab">](screenshot-messages.png) | [<img src="screenshot-logbook.png" width="200" alt="Logbook with confirmed actions and advice">](screenshot-logbook.png) |
+
+These examples come from one real installation (EPRA12EAV3, 230 L tank, solar
+panels, battery, fixed tariff). The request is an example. See also [Today with a fixed
+tariff and no remaining action (Dutch, synthetic data)](screenshot-fixed-mobile.png).
 
 ---
 
@@ -401,7 +410,7 @@ in **Settings** or **Configure → Energy**.
   The third, *☀ 42 % green this month*, is the share of the heat pump's
   electricity from your own solar (#641).
 
-[Control on a phone](screenshot-control.png) · [Review an existing installation](../../../docs/CONTROL.md#existing-installations). These native Dutch screenshots use synthetic data.
+[Control on a phone](screenshot-control.png) · [Review an existing installation](../../../docs/CONTROL.md#existing-installations). The screenshot comes from a real installation.
 
 ## Request or preview extra hot water
 

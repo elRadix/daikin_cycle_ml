@@ -17,14 +17,22 @@ control to give DCM.
 
 Monitoring and planning run locally without a cloud account. Onecta uses the Daikin cloud.
 
-## Public testing · v2.0.0-beta.11
+## Public testing · v2.0.0-beta.12
 
-**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.11.md)
+**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.12.md)
 
-**New in beta.11** · Open **Planner & Control → Hot water** for the next expected
-draw, a seven-day reheat outlook and forecast accuracy over 7 and 30 days.
-[How learning works](docs/LEARNED_HOT_WATER.md#hot-water-learning-v2) explains
-which readings count and why a change in metered electricity can have several causes.
+Check [Releases](https://github.com/elRadix/daikin_cycle_ml/releases) for availability.
+If beta.12 is not listed, use the [beta.11 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.11/docs/BETA.md) for beta.11.
+
+**New in beta.12** · [Plan your hot-water week](docs/BETA.md#1-plan-your-hot-water-week)
+in the card, see the [best time for hot water](docs/BETA.md#2-let-dcm-find-the-best-hot-water-time)
+by solar power, price and COP, and [stop heating when the room is warm](docs/BETA.md#4-stop-heating-when-the-room-is-warm)
+with any room sensor. [Requests](docs/BETA.md#5-answer-a-request) wait on the Today tab, messages have an undo
+button, and the [heating curve](docs/BETA.md#7-check-your-heating-curve) looks like the one on your Daikin
+controller. DCM connects its controllers itself when there is one possible match. All cards speak Polish now.
+[See the nine tests](docs/BETA.md#check-in-beta12) and [full changelog](CHANGELOG.md#200-beta12---2026-12-24).
+
+[![Best time for hot water with a measured run on solar power](dashboard/cards/daikin-planner-card/screenshot-best-time.png)](docs/BETA.md#2-let-dcm-find-the-best-hot-water-time)
 
 **New installation?** Add Planner & Control and try **Today → Plan** with native
 control Off. No blueprint or EMHASS server is required. Try [NCO in Advise](docs/BETA.md#native-control-nco)
@@ -41,11 +49,11 @@ Unattended operation and automatic blueprint removal remain outside public testi
 
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
-[![Version](https://img.shields.io/badge/version-2.0.0--beta.11-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.11)
-[![Tests](https://img.shields.io/badge/tests-15856-brightgreen.svg)](#quality)
+[![Version](https://img.shields.io/badge/version-2.0.0--beta.12-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
+[![Tests](https://img.shields.io/badge/tests-17328-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
-[![Pylint](https://img.shields.io/badge/pylint-10.00%2F10-brightgreen.svg)](https://pylint.readthedocs.io/)
+[![Pylint minimum score 8 out of 10](https://img.shields.io/badge/pylint-minimum%208%2F10-blue.svg)](.github/workflows/ci.yml)
 [![mypy](https://img.shields.io/badge/mypy-strict%200%20errors-brightgreen.svg)](https://mypy-lang.org/)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9%2B-blue.svg)](https://www.home-assistant.io/)
 [![IQS](https://img.shields.io/badge/IQS-Platinum-blueviolet.svg)](docs/DEVELOPMENT.md#8-integration-quality-scale)
@@ -133,7 +141,7 @@ when you have several.
 
 **[Planner & Control](dashboard/cards/daikin-planner-card/README.md)** shows what comes next. Open **Today** for the next recommendation and **Plan** to see how prices and weather affect timing. You can [review a control request](docs/CONTROL.md) or [connect an existing EMHASS installation](docs/EMHASS_BRIDGE.md) separately.
 
-[<img src="dashboard/cards/daikin-planner-card/screenshot-today-wide.png" width="520" alt="Planner Today with the next recommendation and timeline">](dashboard/cards/daikin-planner-card/README.md)
+[<img src="docs/images/control/guide/en-1040-light.png" width="520" alt="Planner and Control shows Comfort Trim advice while an independent reading is missing">](docs/BETA.md#check-that-it-works)
 
 | Daily summary | Efficiency | Performance | Reports | Building |
 |---|---|---|---|---|
@@ -307,11 +315,12 @@ Start at the [documentation index](docs/README.md).
 <!-- ha-marketplace:exclude-start -->
 ## Quality
 
-100 % test coverage, mypy strict, Pylint 10/10 and ruff on every pull
-request; the tests replay real diagnostics files from users' installations
-and render every native card in English, Dutch, French, Italian, German and Polish. Integration
-Quality Scale: **Platinum** (self-declared, checked by tests). Details in
-[Development](docs/DEVELOPMENT.md).
+The full suite requires 100% statement and branch coverage. Python changes
+also run Ruff, strict mypy and Pylint with a minimum score of 8/10.
+Tests replay anonymized diagnostics and render native cards in English,
+Dutch, French, Italian, German and Polish. The self-declared **Platinum** rating
+on the Integration Quality Scale is checked by tests.
+See [Development](docs/DEVELOPMENT.md#4-quality-gates) for the checks.
 
 ---
 

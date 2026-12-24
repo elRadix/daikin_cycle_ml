@@ -21,11 +21,11 @@ home profile. The integration serves the card itself: nothing to install, no YAM
 
 ![Tab tour](tabs.gif)
 
-| Live | Overview: area and fit warnings | Heat loss: provisional fit | Thermal battery: datasheet estimate |
+| Live | Overview: area and fit warnings | Heat loss: fit of a real home | Thermal battery: datasheet estimate |
 |---|---|---|---|
-| [<img src="preview.png" width="200" alt="Live tab">](preview.png) | [<img src="screenshot-overview.png" width="200" alt="Overview with entered heated area and two fit warnings">](screenshot-overview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss learning with a dashed provisional fit">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery and datasheet turnover estimate in dark mode">](screenshot-dark.png) |
+| [<img src="preview.png" width="200" alt="Live tab">](preview.png) | [<img src="screenshot-overview.png" width="200" alt="Overview with entered heated area and two fit warnings">](screenshot-overview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss with a fit through 46 days and the days left out">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery and datasheet turnover estimate in dark mode">](screenshot-dark.png) |
 
-The Overview, Heat loss and Thermal battery examples use simulated homes.
+The Overview and Thermal battery examples use simulated homes.
 
 ---
 

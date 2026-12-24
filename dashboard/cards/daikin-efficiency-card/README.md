@@ -20,7 +20,13 @@ card itself: nothing to install, no YAML to paste.
 [All six tabs on a phone](screenshot-aligned-tabs.png) ·
 [Curve in dark mode](screenshot-aligned-curve-dark.png)
 
-These native screenshots use synthetic data. Live keeps its existing charts.
+| Live | Room during hot water | Today | Curve | Curve as on the controller |
+|---|---|---|---|---|
+| [<img src="screenshot-live.png" width="200" alt="Live tab over 12 hours with a hot-water run">](screenshot-live.png) | [<img src="screenshot-room-recovery.png" width="200" alt="Comfort graph with the temperature loss and recovery after hot water">](screenshot-room-recovery.png) | [<img src="screenshot-today.png" width="200" alt="Today tab with the COP per hour">](screenshot-today.png) | [<img src="screenshot-curve.png" width="200" alt="Curve tab with the best-fit line">](screenshot-curve.png) | [<img src="screenshot-curve-controller.png" width="200" alt="Heating curve laid out like the Daikin controller with the advice per point">](screenshot-curve-controller.png) |
+
+[Live on a phone](preview.png). The table and this image come from a real installation (EPRA12EAV3).
+
+The two linked phone overviews use synthetic data. Live keeps its existing charts.
 The Curve tab keeps measured COP points, fitted and suggested curves, the
 24-hour defrost and backup-heat strip, readings and unit specifications.
 The six tabs share the same header, navigation and visual hierarchy as
