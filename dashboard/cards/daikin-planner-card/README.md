@@ -275,6 +275,13 @@ in **Settings** or **Configure → Energy**.
   made in that time. The full bar is the run, split into own solar, battery and grid.
   This needs a solar energy meter in the DCM energy settings or the Energy
   dashboard. The last run stays visible until there is a new one.
+- **Hot-water week** in the Hot water tab shows every weekday from midnight to
+  midnight: the runs in your Daikin Onecta schedule, your usual use and what DCM
+  proposes. Tap a day to add, move or remove a run, and choose more days if they
+  should get the same change. Comfort or Eco decides how warm the run makes the
+  tank; the card shows the Eco temperature when a P1/P2 bridge reads it. DCM proposes an extra run only when that weekday
+  ran short at least twice and in most of the last weeks, and proposes to remove
+  a run only when enough hot water was left every time.
 - **Tank target** in the Hot water tab shows the temperature that the unit heats
   the tank to and who decides it. **Change it myself** sets another temperature
   through ESPAltherma v2, P1/P2 or Onecta, whichever may set it. **Back to the

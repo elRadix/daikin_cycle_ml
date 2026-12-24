@@ -447,6 +447,7 @@ async def _command(
 def async_register_planner_automation(hass: HomeAssistant) -> None:
     """Register the administrator-only Planner and native backend commands."""
     from .dhw_target_set import tank_target
+    from .dhw_week import hot_water_week
     from .native_commission import commission
     from .native_device import device
     from .native_pairing import pairing
@@ -455,3 +456,4 @@ def async_register_planner_automation(hass: HomeAssistant) -> None:
     async_register_command(hass, _command)
     async_register_command(hass, commission)
     async_register_command(hass, tank_target)
+    async_register_command(hass, hot_water_week)

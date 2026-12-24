@@ -47,6 +47,7 @@ from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, r
 from .dhw_room_tracker import DhwRoom
 from .dhw_sources import RunSources
 from .dhw_target_set import TargetChange
+from .dhw_week import HotWaterWeek
 from .engine import dhw_advice as dadv
 from .engine import dhw_balance as balance
 from .engine import dhw_best_time as best
@@ -278,6 +279,7 @@ class DhwUsage:
         self.prefill = HistoryPrefill(self)             # #1614
         self.sources = RunSources(self)                 # #1616
         self.target_change = TargetChange(hass)
+        self.week = HotWaterWeek(self)
         self.stock: dict[str, Any] | None = None
         self.room = DhwRoom(hass, coordinator, _recorder_points)      # #1570
 
@@ -636,6 +638,7 @@ class DhwUsage:
                                       "room_recovery": self.room.result,                            # #1570
                                       "solar_runs": self.sources.result,                            # #1616
                                       "tank_target": self.target(),                                # #1614
+                                      "week_plan": self.week.public(),                             # #1619
                                       "extra_boost": self.one_off.public(now)}
         self._refresh_window(now)
         if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:
@@ -727,6 +730,7 @@ class DhwUsage:
         today = _day_of(now)[0]
         today_d = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
         draws = await self._measured_draws(samples)
+        await self.week.async_learn(samples, draws, now)
         zone = dt_util.get_default_time_zone()
         covered = dprof.days_of(samples, _day_of, dt_.STEP_S, zone=zone)
 
@@ -1145,7 +1149,7 @@ class DhwUsage:
         # The schedule changed, not the sampled tank statistics. Refresh the
         # preview without replacing the observations used by the setpoint model.
         usage = self.coordinator.dhw_usage or {}
-        self.coordinator.dhw_usage = {**usage, "comfort_plan": self._comfort(now, usage)}
+        self.coordinator.dhw_usage = {**usage, "comfort_plan": self._comfort(now, usage), "week_plan": self.week.public()}
         self._refresh_window(now)
         return out
 

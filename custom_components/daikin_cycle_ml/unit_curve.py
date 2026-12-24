@@ -81,6 +81,12 @@ def _fields(hass: HomeAssistant, prefix: str | None) -> Mapping[str, Mapping[str
                                 if "fieldsettings_" in st.entity_id}, prefix)
 
 
+async def async_field(hass: HomeAssistant, coordinator: Any, code: str, span: tuple[float, float]) -> float | None:
+    """One installer setting of this heat pump, from a bridge that surely belongs to it."""
+    _, prefix = await _bridge(hass, coordinator)
+    return _value(_fields(hass, prefix), code, span)
+
+
 def _mode(hass: HomeAssistant, prefix: str | None) -> str | None:
     """weather_dependent / fixed for heating, as the bridge reports it."""
     start = "select." + (prefix or "").split(".", 1)[-1]
