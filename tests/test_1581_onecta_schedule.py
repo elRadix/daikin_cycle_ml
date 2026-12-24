@@ -225,7 +225,10 @@ async def test_a_change_in_the_app_is_never_overwritten(hass, unit, freezer):
     mine["18:00:00"] = mine.pop("17:00:00")
     jump(freezer, s, 17.01)
     s.plan = False
-    await until(s, ("manual_takeover",))
+    # DCM says manual_takeover once and recovery_required from the next scan on, which may follow at once.
+    await until(s, ("manual_takeover", "recovery_required"))
+    for _ in range(3):
+        assert await s.scan(tick=20) == "recovery_required"
     assert len(o.writes) == 1 and "18:00:00" in o.cloud["heating"][SID]["actions"]["monday"]
 
 

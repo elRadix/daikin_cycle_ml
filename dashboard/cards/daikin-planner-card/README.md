@@ -300,6 +300,9 @@ in **Settings** or **Configure → Energy**.
   confirmed in the Control tab, shows that it belongs to this heat pump. DCM
   checks this again when you press the button. **Confirmed by the unit** needs a
   reading that the unit sent after your change.
+  With ESPAltherma v2, a temperature can end by itself. The card then says when
+  the unit went back to its own curve. Change this on the web page of
+  ESPAltherma: **Settings → Experimental → Release a held target after** (minutes, 0 = never).
 - **Hot water** shows the measured temperature inside the tank drawing and
   estimates usable reserve separately. The fill is not a water-level sensor.
   With a matching ESPAltherma pair, the card also shows **Primary tank probe**

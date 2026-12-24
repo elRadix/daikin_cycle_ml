@@ -173,10 +173,10 @@ another temperature and give the unit its own curve back.
    the unit's own curve.
 
 > [!IMPORTANT]
-> With ESPAltherma, a target lasts as long as its setting **Release a held
-> target after** (Settings → Experimental). With 5 minutes there, the unit
-> goes back to its own curve after 5 minutes, and the card can then say that
-> the unit has not confirmed it. Set it to 0 (never) or at least 240 minutes for this test.
+> With ESPAltherma, a target can end by itself. Open the web page of
+> ESPAltherma, **Settings → Experimental → Release a held target after**, and
+> set 240 minutes, or 0 for never. With 5 minutes there, the unit goes back to
+> its own curve after 5 minutes. The card then says when that happened.
 
 ### 4. Stop heating when the room is warm
 
@@ -436,7 +436,7 @@ does not authorize NCO to control the pump.
 ## Known limitations
 
 - A tank target that you set yourself through ESPAltherma ends when ESPAltherma
-  releases it. See [test 3](#3-see-and-change-the-tank-target).
+  releases it. The setting is on ESPAltherma's own web page. See [test 3](#3-see-and-change-the-tank-target).
 - Smart hot water does not compare the cost when the prices of the coming hours
   are unknown. It then uses solar power and COP.
 - **Changed from outside** in the footer can also appear after a change by
