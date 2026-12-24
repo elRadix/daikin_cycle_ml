@@ -119,6 +119,8 @@ def test_a_holiday_says_nothing() -> None:
 HOT = {"domesticHotWaterTemperature": "comfort"}
 OFF = {"domesticHotWaterTemperature": "turn_off"}
 SCHEDULES = REAL["water_heater.water_heater"]["schedules"]
+# #1626: Daikin takes four actions a day, so the "off" at midnight that repeats yesterday's goes when a second run comes.
+ROOM = {k: v for k, v in _DAY.items() if k != "00:00:00"}
 ASK: dict[str, Any] = {"mode": "heating", "sched_id": "scheduleHeatingMode1"}
 
 
@@ -131,13 +133,18 @@ def _change(kind: str, days: Any, at: float, to: float | None = None, src: Any =
                        at_s=int(at * 3600), to_s=None if to is None else int(to * 3600), level=level)
 
 
+def _same_runs(payload: Any) -> bool:
+    return edit.runs(payload, "heating", "scheduleHeatingMode1") == edit.runs(SCHEDULES, "heating", "scheduleHeatingMode1")
+
+
 def test_only_the_chosen_days_change() -> None:
     before = copy.deepcopy(SCHEDULES)
     more, why = _change("add", ["tuesday", "saturday"], 21)
-    assert why is None and _acts(more, "tuesday") == _acts(more, "saturday") == {**_DAY, "21:00:00": HOT, "23:50:00": OFF}
+    assert why is None and _acts(more, "tuesday") == _acts(more, "saturday") == {**ROOM, "21:00:00": HOT, "23:50:00": OFF}
     assert all(_acts(more, d) == _acts(SCHEDULES, d) for d in sched.WEEKDAYS if d not in ("tuesday", "saturday"))
     back, why = _change("remove", ["tuesday", "saturday"], 21, src=more)
-    assert why is None and back["heating"] == SCHEDULES["heating"]                          # exactly as it was
+    assert why is None and _acts(back, "tuesday") == _acts(back, "saturday") == ROOM
+    assert _same_runs(back)                                                                # the same runs as before
     sunday, why = _change("add", "sunday", 11)
     assert why is None and _acts(sunday, "sunday") == {**_acts(SCHEDULES, "sunday"), "11:00:00": HOT}
     later, why = _change("move", ["monday", "friday"], 11, 12.5)
@@ -192,7 +199,7 @@ def test_a_run_can_heat_to_the_eco_temperature() -> None:
     same, _ = _change("move", "tuesday", 21, 20, src=one)
     assert _acts(same, "tuesday")["20:00:00"] == ECO                                       # no level: as it was
     back, _ = _change("remove", "tuesday", 21, src=one)
-    assert back["heating"] == SCHEDULES["heating"]
+    assert _acts(back, "tuesday") == ROOM and _same_runs(back)
     after = {"00:00:00": OFF, "05:00:00": HOT, "06:30:00": ECO}
     assert [r[3] for r in edit._day(after)] == [False, True, False]
     assert [r[3] for r in edit._day({"20:00:00": ECO, "23:00:00": OFF})] == [True, False]  # off since yesterday

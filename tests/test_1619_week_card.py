@@ -77,6 +77,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   await act("send").click();
   await p.evaluate(() => window.push({ request: { at: window.at, state: "late" } }));
   assert.match(await said(), /does not show the change yet/);
+  await p.evaluate(() => window.push({ request: { at: window.at, state: "refused" } }));
+  assert.match(await said(), /did not accept the change. Your schedule is as it was/);
   await p.evaluate(() => { window.push({ request: null }); });
   await tap(0); assert.equal(await act("move").count(), 0); await tap(0);  // still waiting
   await p.clock.fastForward(700000); await p.evaluate(() => window.push());
@@ -92,7 +94,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   assert.ok(await also(3).isDisabled());                                   // no room there any more
   await act("send").click();
   assert.match(await said(), /no room for a run/);
-  for (const [code, text] of [["changed", /has changed in the meantime/], ["quota", /no more requests/], ["odd", /not certain/]]) {
+  for (const [code, text] of [["changed", /has changed in the meantime/], ["quota", /no more requests/], ["full", /no more switching times on this day/], ["odd", /not certain/]]) {
     await p.evaluate((c) => { window.refuse = c; window.mount("en"); }, code);
     await tap(4); await act("add").click(); await act("send").click();
     assert.match(await said(), text);

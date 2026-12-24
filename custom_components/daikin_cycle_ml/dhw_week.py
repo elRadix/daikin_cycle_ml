@@ -115,21 +115,26 @@ class HotWaterWeek:
         await cloud_schedule._fetch(hass, cloud, entity)
         return bool(cloud.proven > before)
 
-    async def confirm(self, asked: dict[str, Any], wanted: Any) -> None:
-        """Daikin needs a moment. Look again until it shows the change."""
+    async def confirm(self, asked: dict[str, Any], wanted: Any, before: Any = None) -> None:
+        """Daikin needs a moment. Look again until it shows the change.
+
+        ``before`` is the schedule from before a change that Onecta reported an error on."""
+        shown = None
         for _ in range(CHECKS):
             await asyncio.sleep(cloud_schedule.SETTLE_S)
             async with self.lock:
                 if self.request is not asked:
                     return
+                shown = None                    # what Daikin shows at the last look, not before
                 if await self.check():
                     entity, schedules, mode, sched_id, _ = self._place()
                     # Only Daikin's own answer counts; it may still be the one from before the change.
-                    if _mark(entity, schedules, mode, sched_id) == wanted:
+                    shown = _mark(entity, schedules, mode, sched_id)
+                    if shown == wanted:
                         asked["state"] = "done"
                         self.usage.refresh(time.time())
                         return
-        asked["state"] = "late"
+        asked["state"] = "refused" if before is not None and shown == before else "late"
         self.usage.refresh(time.time())
 
 
@@ -166,14 +171,15 @@ async def _change(week: HotWaterWeek, msg: dict[str, Any], connection: ActiveCon
     if payload is None:
         return refused
     asked = {"at": time.time(), "change": msg["change"], "state": "wait"}
-    week.request = asked
+    week.request, before = asked, None
     try:
         await hass.services.async_call(cloud_schedule.ONECTA, "set_schedule_data", {"entity_id": entity, "schedules": payload},
                                        blocking=True, context=connection.context(msg))
     except (HomeAssistantError, ValueError, OSError) as err:
         # It can have left before it failed: Daikin's own schedule tells.
         _LOGGER.warning("Hot-water week: Onecta reported an error (%s)", type(err).__name__)
-    hass.async_create_background_task(week.confirm(asked, _mark(entity, payload, mode, sched_id)), "daikin_cycle_ml hot-water week")
+        before = msg["seen"]
+    hass.async_create_background_task(week.confirm(asked, _mark(entity, payload, mode, sched_id), before), "daikin_cycle_ml hot-water week")
     usage.refresh(time.time())
     return None
 

@@ -8,9 +8,11 @@ All notable changes to this project are documented here. The format is based on
 ### Fixed
 
 - **Tank target: the confirmation is seen on every installation.** The card kept waiting for the heat pump, or said that it did not confirm, while the target was active. This happened when the ESPAltherma source sensor belongs to another device in Home Assistant than the tank-target control. DCM now follows the setpoint on the control's own device and in a source sensor that holds every value as an attribute, each with its own reading from before the change. A sensor that says nothing no longer hides the other one, and sensors that disagree confirm nothing (#1623).
+- **Hot-water week: an extra run fits in Daikin's schedule.** Daikin takes only a few switching times a day, often four. A second run on a day that also starts with "off" made five, and Daikin refused it. DCM now leaves out an "off" that changes nothing. When a day is really full, the card says so and nothing is sent. When Daikin refuses a change, Planner 2.57.2 says that your schedule is as it was, instead of "not yet" (#1626).
 
 ### Tests
 
+- `tests/test_1626_week_daily_limit.py`: replay of a schedule with three actions a day that gets a second run, for every weekday, with and without Daikin's own number (#1626).
 - `tests/test_1623_tank_target_released.py`: replay of an installation with two MQTT devices, of one with a single source sensor, and of both sensors together: one silent, one old, or two that disagree (#1623).
 - `tests/test_574_blueprints.py`: the blueprint's quarter-hour timer no longer starts a second run when a test crosses a quarter of an hour.
 - `tests/test_1585_dhw_draw_sizes.py`: unload before the clock jumps, so that overdue work no longer runs while the database closes.
