@@ -253,6 +253,7 @@ class Resolved:
     rejected: dict[str, str] = field(default_factory=dict)     # role -> why
     missing_required: list[str] = field(default_factory=list)  # ESPAltherma labels
     unmapped: list[str] = field(default_factory=list)          # required roles without entity
+    no_tank: bool = False                                      # the bridge says so; not a missing reading
 
 
 def resolve(mapping: Mapping[str, str], get_state: Callable[[str], Any]) -> Resolved:
@@ -283,8 +284,8 @@ def resolve(mapping: Mapping[str, str], get_state: Callable[[str], Any]) -> Reso
     # no tank (R5T about -40 °C, or field setting E-06 off): a 3-way valve on
     # the bus is not a hot-water signal (the hybrid's Intergas makes the
     # hot water itself)
-    no_tank = "no tank" in out.rejected.get("dhw_tank", "") or v.get("dhw_tank_installed") == "OFF"
-    if no_tank and v.get("threeway_valve") is not None:
+    out.no_tank = "no tank" in out.rejected.get("dhw_tank", "") or v.get("dhw_tank_installed") == "OFF"
+    if out.no_tank and v.get("threeway_valve") is not None:
         v.pop("threeway_valve")
         out.rejected["threeway_valve"] = "no hot-water tank"
     if "r1t" in mapping.get("outdoor", "") and "outside" not in mapping.get("outdoor", ""):
