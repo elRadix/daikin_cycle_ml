@@ -89,10 +89,14 @@ async def test_services_handler_no_service():
     hass.services.async_call = AsyncMock()
     hass.states = MagicMock()
     hass.states.get = MagicMock(return_value=None)
+    entry = MagicMock(domain="daikin_cycle_ml", runtime_data=MagicMock(options={}))
+    hass.config_entries.async_entries.return_value = [entry]
+    hass.config_entries.async_get_entry.return_value = entry
     call = MagicMock()
     call.data = {"target": "notify.missing", "message": "hi"}
-    with contextlib.suppress(Exception):
-        await svc._handle_send_test_notification(hass, call)
+    answer = await svc._handle_send_test_notification(hass, call)
+    assert answer["target"] == "notify.missing" and answer["message"] == "hi"
+    hass.services.async_services.assert_called_once()
 
 
 def test_sensor_setup_entry_with_coordinator():
