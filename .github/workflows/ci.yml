@@ -96,8 +96,8 @@ jobs:
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/ruff-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/ruff-action@4919ec5cf1f49eff0871dbcea0da843445b837e6  # v3
         with:
           args: check --select E,F,W --ignore E501,E402,F401 --exclude tests
 
@@ -109,8 +109,8 @@ jobs:
     steps:
       - name: Require HA simulations and all nine reporting gates
         run: test "${{ needs.ha-native-matrix.result }}" = success
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.13"
           cache: pip
@@ -125,11 +125,11 @@ jobs:
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.14"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
         with:
           enable-cache: true
           cache-dependency-glob: .github/workflows/ci.yml
@@ -150,11 +150,11 @@ jobs:
       matrix:
         ha: ["2026.9.0", "2026.12.2"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.14"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
       - name: Install exact Home Assistant
         env:
           HA_VERSION: ${{ matrix.ha }}
@@ -174,10 +174,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           # Published v1.41.1 for an in-place integration upgrade.
           ref: 8ed7e7ed3542c4f4eca81f0c420ec4e259595615
@@ -186,7 +186,7 @@ jobs:
           sparse-checkout: |
             custom_components
             blueprints/automation/daikin_cycle_ml
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           # Published v2.0.0-beta.8 for an in-place integration upgrade.
           ref: 5aa53fe98fbdd9562e09d137a5409fcf5c809476
@@ -212,7 +212,7 @@ jobs:
               --entrypoint python3 "$IMAGE" -B /work/tests/ha_ml_evidence.py /config "$phase" \
               | tee -a ml-simulation.jsonl
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: ml-simulation
           path: |
@@ -228,30 +228,30 @@ jobs:
     # Three sequential upgrade and restart batches can exceed 20 minutes.
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.14"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
       - name: Install HA and the compatible Onecta client
         run: |
           uv pip install --system --override tests/ha-native-overrides.txt \
             pytest-homeassistant-custom-component==0.13.375 daikin-onecta==0.7.11 aiosqlite hypothesis
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: Arnold-n/P1P2MQTT
           ref: 56fa520da628e480125ab091a955b59ac53c95c3
           path: upstream/P1P2MQTT
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: raomin/ESPAltherma
           ref: 8370a461fb41dc92ab72918554c180c334b0de25
           path: upstream/ESPAltherma
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: jwillemsen/daikin_onecta
           ref: dc31c53823226a28fa588366d0af4187f7c32e50
@@ -261,26 +261,26 @@ jobs:
         env:
           NCO_UPSTREAM: ${{ github.workspace }}/upstream
         run: python -m tests.run_ha_native_matrix nco-simulation.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: nco-simulation
           path: nco-simulation.json
           if-no-files-found: error
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           # Released v2.0.0-beta.6, independent of the PR checkout.
           ref: 30d62eddd5784705880d345b7901c41f257b9ea2
           path: previous
           persist-credentials: false
           sparse-checkout: custom_components
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           # Published v1.41.1
           ref: 8ed7e7ed3542c4f4eca81f0c420ec4e259595615
           path: v1.41.1
           persist-credentials: false
           sparse-checkout: custom_components
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           # Published v2.0.0-beta.8
           ref: 5aa53fe98fbdd9562e09d137a5409fcf5c809476
@@ -312,7 +312,7 @@ jobs:
                 ha-integrity python -B -m tests.run_integrity
             done
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: reporting-integrity
           path: ${{ runner.temp }}/audit/*/integrity.json
@@ -329,11 +329,11 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.shard_ids) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.13"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
         with:
           enable-cache: true
           cache-dependency-glob: requirements_test.txt
@@ -356,7 +356,7 @@ jobs:
             -n auto --dist loadfile --durations=15 -p scripts.ci_shards \
             --cov --cov-branch --cov-fail-under=0 --cov-report=
           test -s "$DCM_SHARD_MANIFEST" && test -s "$COVERAGE_FILE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: ci-coverage-shard-${{ matrix.shard }}
           path: ${{ runner.temp }}/ci-shard/
@@ -364,7 +364,7 @@ jobs:
           overwrite: true
           retention-days: 7
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ always() && hashFiles('tests/test_planner_control_setup_mockup.py') != '' }}
         with:
           name: planner-fixtures-${{ matrix.shard }}
@@ -391,11 +391,11 @@ jobs:
             true:0:skipped|true:2:skipped|true:4:skipped|false:0:skipped|false:2:success|false:4:success) ;;
             *) echo "Unexpected CI results: docs=$DOCS shards=$COUNT status=$SHARDS"; exit 1 ;;
           esac
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.13"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
         with:
           enable-cache: true
           cache-dependency-glob: requirements_test.txt
@@ -422,7 +422,7 @@ jobs:
             --cov-fail-under=100 \
             --cov-report=term-missing:skip-covered
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
         if: needs.test-shards.result == 'success'
         with:
           pattern: ci-coverage-shard-*
@@ -437,7 +437,7 @@ jobs:
           python scripts/ci_shards.py "$RUNNER_TEMP/ci-shards" "$COUNT" "$REVISION" "$RUNNER_TEMP/ci-combined"
           python -m coverage combine "$RUNNER_TEMP/ci-combined"
           python -m coverage report --fail-under=100 --show-missing --skip-covered
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: needs.test-shards.result == 'success'
         with:
           name: ci-file-durations
@@ -452,5 +452,5 @@ jobs:
     if: needs.changes.outputs.markdown == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - run: bash scripts/check-markdown.sh

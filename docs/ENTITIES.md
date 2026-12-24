@@ -578,6 +578,10 @@ the UI).
 | `get_card_setup` | `card`, `language`, `entry_id`, `rescan` | What a native card's Setup tab shows: its settings with Configure's labels, help and ranges, the status of every input it needs (missing room sensor, weather, power meter, ...) and the rules it judges by. `rescan: true` runs the energy auto-detect again first ([#658](https://github.com/elRadix/daikin_cycle_ml/issues/658), the Planner's **Re-scan**) |
 | `set_card_settings` | `card`, `settings`, `entry_id` | Saves settings from a native card's Setup tab: only that card's own Configure options, within Configure's ranges, administrators only (`null` restores the default); reloads the integration |
 
+When a person calls a service that changes the setup, the learned data or a
+blueprint, that person must be an administrator. Automations and blueprints
+may call them as before, and everyone can read and export reports.
+
 Services that return data (`export_*`, `recompute_*`, `set_model_profile`, `get_report`, `rebuild_reports`, `set_home_profile`, `get_card_setup`, `set_card_settings`)
 can be called with *Return response* in Developer tools.
 

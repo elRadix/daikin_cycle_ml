@@ -478,8 +478,8 @@ small; the live state comes from GitHub via the bootstrap block.
 
 ## SSH
 
-    Tailscale: ssh root@100.81.96.34 -p 2222
-    LAN:       ssh root@192.168.1.237 -p 2222
+The addresses of the production machine are private: they are not in this
+public file. Ask the user, or read DEEPSEEK.md in the dev container.
 
 
 ## Scope boundaries

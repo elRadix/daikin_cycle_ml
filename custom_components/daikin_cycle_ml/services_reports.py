@@ -15,6 +15,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 
+from .access import admin_if_user
 from .const import DOMAIN
 from .engine import period_reports as pr
 from .engine import solar_share
@@ -180,7 +181,9 @@ def async_register_report_services(hass: HomeAssistant) -> None:
         (SERVICE_RESET_SAVINGS, _handle_reset_savings, SCHEMA_RESET_SAVINGS),
     ):
         hass.services.async_register(
-            DOMAIN, name, partial(handler, hass), schema=schema,
+            DOMAIN, name,
+            partial(handler, hass) if name in (SERVICE_GET_REPORT, SERVICE_EXPORT_REPORTS)
+            else partial(admin_if_user, hass, handler), schema=schema,
             supports_response=(SupportsResponse.ONLY if name in (SERVICE_GET_REPORT, SERVICE_EXPORT_REPORTS)
                                else SupportsResponse.OPTIONAL),
         )
