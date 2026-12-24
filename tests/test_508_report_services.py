@@ -55,7 +55,7 @@ def _coord(db) -> DaikinCycleMLCoordinator:
 
 
 def _hass(coord):
-    entry = SimpleNamespace(entry_id="e1", runtime_data=coord)
+    entry = SimpleNamespace(entry_id="e1", domain="daikin_cycle_ml", runtime_data=coord)
     hass = MagicMock()
     hass.config_entries.async_get_entry = MagicMock(return_value=entry)
     hass.config_entries.async_entries = MagicMock(return_value=[entry])

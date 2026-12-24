@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- The model, family and refrigerant of an imported datasheet are shown as text, never as HTML. Paste the card again to get this (#1637).
 - Show unavailable live electrical draw and COP as unknown. Keep reported zero and omit the power split when readings cannot support it (#1501).
 
 ## [1.1.1] - 2026-12-19

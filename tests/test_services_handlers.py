@@ -20,6 +20,8 @@ from homeassistant.exceptions import HomeAssistantError
 
 def _hass_with_entry(entry):
     hass = MagicMock()
+    if entry is not None:
+        entry.domain = "daikin_cycle_ml"
     hass.config_entries.async_get_entry = MagicMock(return_value=entry)
     return hass
 

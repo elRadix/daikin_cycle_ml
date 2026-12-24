@@ -26,7 +26,7 @@ OFFLINE = ("unknown", "unavailable")
 
 
 def _num(value: Any) -> float | None:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < 1e6 else None
 
 
 def _devices(hass: HomeAssistant, entry: Any, tank: str | None) -> tuple[set[str], set[str]]:

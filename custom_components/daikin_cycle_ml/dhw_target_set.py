@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -42,9 +43,10 @@ _ATTRIBUTE = "DHW setpoint"
 
 def _number(value: Any) -> float | None:
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        x = float(value)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return x if math.isfinite(x) else None      # #1637: "nan" / "inf" is no reading
 
 
 def _sources(hass: HomeAssistant, control: str, tank: str | None) -> dict[str, str | None]:

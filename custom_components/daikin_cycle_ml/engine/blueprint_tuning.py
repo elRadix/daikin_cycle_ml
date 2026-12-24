@@ -77,9 +77,10 @@ RELAX_S = 14 * 86400.0         # one step back after two quiet weeks
 
 def _num(v: Any) -> float | None:
     try:
-        return float(v)
-    except (TypeError, ValueError):
+        x = float(v)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return x if math.isfinite(x) else None      # #1637: "nan" / "inf" is no reading
 
 
 def _ver(v: Any) -> tuple[int, ...]:

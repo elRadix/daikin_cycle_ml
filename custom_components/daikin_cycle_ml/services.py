@@ -179,10 +179,10 @@ SCHEMA_EXPORT_LEGACY_DB = vol.Schema({
 
 
 def _resolve_coordinator(
-    hass: HomeAssistant, entry_id: str, *, require_daikin_entry: bool = False,
+    hass: HomeAssistant, entry_id: str,
 ) -> Any:
     entry: ConfigEntry | None = hass.config_entries.async_get_entry(entry_id)
-    if entry is None or (require_daikin_entry and entry.domain != DOMAIN):
+    if entry is None or entry.domain != DOMAIN:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_entry",
                                  translation_placeholders={"entry_id": str(entry_id)})
     coord = getattr(entry, "runtime_data", None)
@@ -370,7 +370,7 @@ def _fire_kmeans_notification(
 
 
 async def _handle_run_maintenance(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID], require_daikin_entry=True)
+    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID])
     runner = getattr(coord, "async_run_maintenance", None)
     if runner is None:
         return {"ok": False, "reason": "not_supported"}
@@ -426,7 +426,7 @@ async def _handle_import_datasheet(
     if isinstance(raw, str):
         try:
             payload = json.loads(raw)
-        except json.JSONDecodeError as exc:
+        except (ValueError, RecursionError) as exc:
             errors = [f"json parse error: {exc}"]
             raise_datasheet_import_invalid(hass, entry_id, errors)
             return {"imported": [], "errors": errors}
@@ -754,7 +754,7 @@ async def _handle_export_legacy_db(
 
 async def _handle_request_dhw_boost(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     """Preview by default, or persist an explicitly requested extra reheat."""
-    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID], require_daikin_entry=True)
+    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID])
     tracker = getattr(coord, "dhw_tank", None)
     if tracker is None or getattr(coord, "dhw_present", None) is False:
         return {"state": "unavailable", "reason": "no_tank", "can_preview": False,
@@ -768,7 +768,7 @@ async def _handle_request_dhw_boost(hass: HomeAssistant, call: ServiceCall) -> d
 
 async def _handle_cancel_dhw_boost(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     """Cancel only the identified request; stale clients cannot cancel another."""
-    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID], require_daikin_entry=True)
+    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID])
     tracker = getattr(coord, "dhw_tank", None)
     if tracker is None:
         return {"state": "unavailable", "reason": "no_tank", "can_preview": False,

@@ -6,6 +6,10 @@
 
 - Polish follows the Home Assistant language automatically. Set `lang_override: pl` to select it explicitly.
 
+### Fixed
+
+- The model, family and refrigerant of an imported datasheet are shown as text, never as HTML. Paste the card again to get this (#1637).
+
 ## [1.1.3] - 2026-12-19
 
 ### Added

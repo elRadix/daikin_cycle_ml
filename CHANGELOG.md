@@ -19,10 +19,15 @@ All notable changes to this project are documented here. The format is based on
 
 ### Security
 
+- **The older YAML cards show an imported datasheet as text.** A datasheet file from someone else could put HTML in the card's header, and with it a script in your dashboard. The import now also refuses names and notes with markup, model keys with odd characters and more than 200 points. The native cards were not affected. **Paste the YAML cards again** if you use them (#1637).
+- **Diagnostics hold less about you.** The Telegram chat number, the chosen Home Assistant user, phone and bot, the IP address, a password in any link and the floor-heating area are hidden in the download (#1637).
+- A sensor that reports `nan` or `inf` is no longer read as a number. It could confirm a tank target that the heat pump never reported, or enter prices and costs (#1637).
+- The services accept only an entry of Daikin Cycle ML itself (#1637).
 - The GitHub workflows use every action at a fixed commit, and the project notes no longer hold private machine addresses (#1634).
 
 ### Tests
 
+- `tests/test_1637_security_hunts.py`: markup in every YAML card, readings that are no number, private values in the diagnostics, an entry of another integration and unsafe datasheets (#1637).
 - `tests/test_1634_access.py`: notification taps, services and reports by an administrator, another person, a removed user and Home Assistant itself (#1634).
 - `tests/test_1632_heat_uptake.py`: replay of a day of heating with fan coils, the cases that must not count, a source that is lost or goes silent, and the Performance card in all languages (#1632).
 - `tests/test_1630_follow_onecta.py`: a run added outside DCM shows at the next look, and an unchanged or unavailable schedule changes nothing (#1630).

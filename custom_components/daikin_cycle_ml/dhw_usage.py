@@ -1189,9 +1189,10 @@ def _num(v: Any) -> float | None:
     if isinstance(v, bool):
         return None
     try:
-        return float(v)
-    except (TypeError, ValueError):
+        x = float(v)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return x if math.isfinite(x) else None      # #1637: "nan" / "inf" is no reading
 
 
 def _price(hass: HomeAssistant, coordinator: Any) -> float | None:
