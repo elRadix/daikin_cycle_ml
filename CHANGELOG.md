@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tank target: the confirmation is seen on every installation.** The card kept waiting for the heat pump, or said that it did not confirm, while the target was active. This happened when the ESPAltherma source sensor belongs to another device in Home Assistant than the tank-target control. DCM now reads the setpoint on the control's own device first, and from a source sensor that holds every value as an attribute (#1623).
+
+### Tests
+
+- `tests/test_1623_tank_target_released.py`: replay of an installation with two MQTT devices, and of one with a single source sensor (#1623).
+- `tests/test_574_blueprints.py`: the blueprint's quarter-hour timer no longer starts a second run when a test crosses a quarter of an hour.
+
 ## [2.0.0-beta.12] - 2026-12-24
 
 - Choose the adapter order for each native heating or hot-water function. DCM tries P1/P2, Onecta and then ESPAltherma v2 by default. Added tank connection reviews, independent boost feedback and device labels in Planner. Active commands keep their original restoration route (#1508).
