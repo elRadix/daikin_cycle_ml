@@ -454,7 +454,7 @@
     // The slot stays mounted so an asynchronous invitation cannot replace a focused tab panel.
     h += tabBar(m) + `<div class="dcm-tour-slot">${P.tour?.render(m) || ""}</div><div class="body" id="planner-tabpanel" role="tabpanel" aria-labelledby="planner-tab-${m.tab}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
     if (m.tab === "water") h += inputFreshness(m);
-    if (m.tab === "today") h += m.today ? P.today.render(m) : tiles(m);
+    if (m.tab === "today") h += (P.asks?.render(m) || "") + (m.today ? P.today.render(m) : tiles(m));
     else if (m.tab === "plan") h += m.plan ? (P.plan?.render(m) ?? P.views.renderPlan(m)) : actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);
     else if (m.tab === "emhass") h += emhassView(m);

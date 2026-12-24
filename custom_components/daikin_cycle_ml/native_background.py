@@ -207,6 +207,8 @@ def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
             result["feedback"] = feedback(runtime, result["backend"], result["target"], native=row.native)
         except Blocked:
             pass
+    if result.get("ticket"):
+        result["expires"] = time.time() + runtime.offer[2] - time.monotonic()
     if result.get("feedback"):
         result["feedback_age_s"] = report_age(runtime, result, native=row.native)
     return result

@@ -150,10 +150,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.49.1";
+  const CARD_VERSION = "2.50.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "asks"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -212,6 +212,7 @@
         P.tour.leave(this);
         P.tour.release(this);
         P.plan.release(this);
+        P.asks.stop(this);
         P.control.resetPanel(this);
         window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
         clearTimeout(this._hwExpiry);
@@ -224,7 +225,7 @@
         if (!this._config || !this._hass) return;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${P.styles}${P.views?.summaryCss?.() || ""}${P.plan.style}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${P.styles}${P.views?.summaryCss?.() || ""}${P.plan.style}${P.asks.style}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
           diagBox.hidden = true; // Settings owns the export controls, including during lazy setup.
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
@@ -350,6 +351,7 @@
           (node) => node.getAttribute("data-pc-disclosure")));
         const ctlReg = this._hass.entities?.[ids.cycle_state];
         P.control.sync(this, this._m, ctlReg?.config_entry_id || dcmDiagEntry(this._hass, { cycle_state: ids.cycle_state }));
+        P.asks.sync(this, this._m);
         this._m.tourAvailable = !this.preview && this._m.status === "ok";
         this._m.tour = P.tour.sync(this);
         if (this._m.status === "ok") {
@@ -480,7 +482,7 @@
             if (this._m.tab !== "settings") this._focusTab(this._m.tab);
             return;
           }
-          if (P.control.click(this, el)) return;
+          if (P.asks.click(this, el) || P.control.click(this, el)) return;
           const boost = el.getAttribute("data-hw-boost");
           if (boost) { if (!el.disabled) this._extraHotWater(boost); return; }
           const tab = el.getAttribute("data-tab");

@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Planner, Today tab: requests that wait for your answer are at the top, with a timer and the buttons Approve and Decline (#1604).
 - Every request for permission stays valid for 30 minutes and then lapses, in Planner and in a message. It no longer lapses because a measurement refreshed (#1602).
 - A short lock of the database no longer takes the functions out: DCM tries again after two seconds, and the log says why when it does pause (#1602).
 - Planner, actions: each action shows its own measurements, actions are in order of time, commands of DCM itself are not listed as someone else's, and a restart no longer reports a planned window as cancelled and proposed again (#1602).

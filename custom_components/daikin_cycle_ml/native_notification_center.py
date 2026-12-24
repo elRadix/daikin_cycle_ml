@@ -233,6 +233,8 @@ class NotificationCenter:
         saved = dict(notice.public(), _audit=notice.audit)
         for index, row in enumerate(self.log):
             if row.get("_audit") == notice.audit:
+                if row["ts"] > notice.ts:
+                    return          # answered while the request was still being delivered
                 self.log[index] = saved
                 break
         else:
@@ -250,6 +252,11 @@ class NotificationCenter:
         if notice.mode not in self.settings.modes and notice.status not in {"return_failed", "uncertain"}:
             return
         self.entry.async_create_background_task(self.hass, self.send(notice, key, replace_card), "DCM native notification")
+
+    def answered(self, feature: str, *, declined: bool, returning: bool) -> None:
+        """An answer given in Planner to a request that is not one of the function requests."""
+        self.record(Entry("ask", "declined" if declined else "approved", time.time(), feature=feature,
+                          stage="return" if returning else None, command="not_sent" if declined else None))
 
     def render(self, notice: Entry) -> tuple[str, str]:
         opts = self.entry.options
@@ -353,7 +360,8 @@ class NotificationCenter:
                     if status in {"approved", "declined"}:
                         rt.schedule()
             notice = replace(pending or Entry("ask", status, now), ts=now, status=status,
-                             deadline=None, reason=reason, command="not_sent", channels={}, audit=uuid4().hex)
+                             deadline=None, reason=reason, command=None if status == "approved" else "not_sent", channels={},
+                             audit=pending.audit if pending is not None and status != "unauthorized" else uuid4().hex)
             if pending is not None and status != "unauthorized":
                 self.pending.pop(action.key, None)
                 self.used[action.key] = status
@@ -379,10 +387,10 @@ class NotificationCenter:
                 old = self.pending.pop(key)
                 outcome = outcomes.get(key)
                 state = outcome.status if outcome is not None else "expired" if (old.deadline or 0) <= now else "superseded"
-                state = {"sending": "sent", "returning": "return_pending"}.get(state, state)
+                # The command itself has its own line: this one says what became of the request.
+                state = {"sending": "approved", "returning": "approved"}.get(state, state)
                 self.emit(replace(old, ts=now, status=state, reason=outcome.reason if outcome else None,
-                                  command="sent" if state in {"sent", "return_pending"} else "not_sent",
-                                  deadline=None, channels={}, audit=uuid4().hex), key, replace_card=True)
+                                  command=None if state == "approved" else "not_sent", deadline=None, channels={}), key, replace_card=True)
         for key, outcome in outcomes.items():
             previous = self.used.get(key)
             if previous == "approved" and outcome.status == "blocked":
