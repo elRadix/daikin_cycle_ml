@@ -128,6 +128,10 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             decisions[HOT] = "tank_or_schedule_guard"
         elif water.get("status") == "low" and (water.get("next") or {}).get("reason") == "after_use":
             decisions[HOT] = "wait_for_use"
+        elif water.get("status") == "low" and move and signal.get("want") == "move" and (
+                signal.get("plan") or {}).get("quiet") is True:
+            decisions[HOT] = "review_schedule_move"      # #1612
+            candidates.append(HOT)
         elif water.get("status") == "low":
             decisions[HOT] = "preserve_reserve"
             out["priority"] = HOT

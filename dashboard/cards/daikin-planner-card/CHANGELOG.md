@@ -7,6 +7,11 @@
 - Hot water tab: when the tank is almost empty, the comparison says that the run
   stays at your own time and why. The Today tab shows that time too (#1610).
 
+### Added
+
+- Hot water tab: says when a run may wait although the tank is almost empty,
+  because your learned pattern expects no use before the later run is done (#1612).
+
 ## [2.51.0] - Unreleased
 
 ### Added

@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format is based on
 ### Changed
 
 - The plan no longer proposes a later hot-water run while the tank is almost empty, because Smart hot water does not postpone it then. The Hot water tab says why it stays at your own time (#1610).
+- Smart hot water may now postpone a run while the tank is almost empty, but only when the learned pattern of that day is known and expects no hot-water use before the later run is done. Draws seen on a quarter of the days or more count. The Hot water tab shows the reason (#1612).
 - A restart no longer drops the hot-water run from the day plan for up to 15 minutes, nor reports it as cancelled. DCM plans again as soon as the hot-water schedule is known, and says cancelled only when a later plan agrees (#1608).
 - Room start/stop learns from the last 14 days how fast the room cools and warms up, with any kind of emitter. It skips a stop after which the room would be cold again before the minimum rest is over, or the next run would be too short for the compressor. Planner says why (#1606).
 - Planner, Today tab: requests that wait for your answer are at the top, with a timer and the buttons Approve and Decline (#1604).

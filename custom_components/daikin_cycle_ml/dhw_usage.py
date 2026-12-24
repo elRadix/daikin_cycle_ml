@@ -792,7 +792,7 @@ class DhwUsage:
         out["temp"] = {"want": bool(live["want"] and out["active"]), "reason": live["reason"],
                        "target_c": (tb or {}).get("target_c")}
         out["plan"] = {k: boost.get(k) for k in ("start", "reheat", "weekday", "saving_kwh", "target_c", "text",
-                                                  "start_ts", "reheat_ts")} if boost else None
+                                                  "start_ts", "reheat_ts")} | {"quiet": plan.get("quiet") is True} if boost else None
         out["plan_reason"] = plan.get("reason")
         return out
 
@@ -1065,8 +1065,11 @@ class DhwUsage:
                 currency=str(self.hass.config.currency or ""))
         else:
             move = {"boost": None, "reason": "no_onecta", "next_reheat": None, "compare": None}
-        if _tank_waits(move, use) and self._original_raw(raw) is raw:
-            move["wait"] = "tank_low"       # #1610: Smart hot water does not postpone a run then, so do not announce it
+        if (span := _later(move)) is not None:
+            # #1612: with a low tank a run is postponed only if no use is expected before the later run is done.
+            move["quiet"] = comfort.quiet(*span, dt_util.get_default_time_zone(), self.profile or {})
+            if (use.get("comfort_plan") or {}).get("status") == "low" and self._original_raw(raw) is raw:
+                move["wait"] = "no_use" if move["quiet"] else "tank_low"      # #1610: what Smart hot water will do
         actual = dsch.parse_onecta(raw)
         self._active_schedule(actual)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
@@ -1103,11 +1106,12 @@ def _times(sched: Mapping[str, Any] | None) -> tuple[Any, ...]:
             (found.get("move_plan") or {}).get("wait"))
 
 
-def _tank_waits(move: Mapping[str, Any], use: Mapping[str, Any]) -> bool:
-    """A later start is better, but the tank is too empty to wait for it."""
+def _later(move: Mapping[str, Any]) -> tuple[float, float] | None:
+    """From the usual start until a later best run has heated the tank. None when later is not better."""
     compare = move.get("compare") or {}
-    return bool(compare and compare["best_ts"] > compare["usual_ts"]
-                and (use.get("comfort_plan") or {}).get("status") == "low")
+    if not compare or compare["best_ts"] <= compare["usual_ts"]:
+        return None
+    return compare["usual_ts"], compare["best_ts"] + 60.0 * compare["minutes"]
 
 
 def _num(v: Any) -> float | None:
