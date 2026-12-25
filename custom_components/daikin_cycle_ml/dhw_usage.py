@@ -99,7 +99,9 @@ def sample_of(snap: Any) -> tuple[float, int] | None:
     backup = tolerant_on(attrs.get(ATTR_BUH_STEP1)) or tolerant_on(attrs.get(ATTR_BUH_STEP2))
     heating = (running and (getattr(snap, "mode", "") == MODE_DHW or valve)) or (valve and backup)
     heater = heating and backup
-    return float(temp), (dt_.HEATING if heating else 0) | (dt_.HEATER if heater else 0)
+    defrost = heating and tolerant_on(attrs.get(ATTR_DEFROST_OPERATION))
+    return float(temp), ((dt_.HEATING if heating else 0) | (dt_.HEATER if heater else 0)
+                         | (dt_.DEFROSTING if defrost else 0))
 
 
 def known_tank_litres(coordinator: Any) -> float | None:

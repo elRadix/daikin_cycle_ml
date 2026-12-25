@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import time
-from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
@@ -15,7 +14,6 @@ from custom_components.daikin_cycle_ml import native_self_check as check
 from custom_components.daikin_cycle_ml.native_profiles import ORDER, SUN, priority
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_routes import Route, observe
-from custom_components.daikin_cycle_ml.native_unit import Follow, is_esp_setpoint, setpoint
 from tests.test_1334_adapter_isolation import _device, _role
 from tests.test_1561_auto_and_model import other_source, runtime, saved
 from tests.test_1561_p1p2_only import bridge_only
@@ -75,11 +73,11 @@ async def test_the_only_onecta_unit_is_connected_by_itself(hass, monkeypatch):
     assert s.unit.id in native_autoconnect.known_devices(hass, s.entry, {})
     assert await native_autoconnect.connect(runtime(hass, s))
     links = await saved(hass, s.entry)
-    # Heating on/off, the water offset and hot water: each with ESPAltherma's reading of the unit.
-    expected = {"onecta-space_heating": (s.climate, s.bit), "onecta-heating_offset": (s.offset, s.setpoint),
-                "onecta-hot_water_boost": (s.tank, s.powerful)}
+    # Heating on/off and hot water, each with ESPAltherma's reading of the unit.
+    expected = {"onecta-space_heating": (s.climate, s.bit), "onecta-hot_water_boost": (s.tank, s.powerful)}
     assert {key: (links[key]["target"], links[key]["feedback"]) for key in expected} == expected
     assert all(links[key]["auto"] for key in expected)
+    assert "onecta-heating_offset" not in links              # nothing reads the offset itself
 
 
 async def test_two_onecta_units_leave_the_choice_to_the_user(hass, monkeypatch):
@@ -115,43 +113,19 @@ async def test_without_its_own_source_dcm_knows_no_device(hass, monkeypatch):
     assert native_autoconnect.known_devices(hass, object(), {}) == set()
 
 
-# Without P1/P2, ESPAltherma's own water setpoint confirms an Onecta offset.
+# ESPAltherma's water setpoint moves with the offset, but with the weather as well.
 
-async def test_espaltherma_confirms_the_onecta_offset(hass, monkeypatch):
-    s = await site(hass, monkeypatch)
-    assert np.feedback_for(hass, "onecta", "heating_offset", s.offset) == s.setpoint
-    # The reading is the water setpoint: the value reported is the offset that was set.
-    assert observe(hass, s.route, time.time())[0] == (0.0,)
-    hass.states.async_set(s.offset, "1", {"min": -10, "max": 10, "step": 1})
-    assert observe(hass, s.route, time.time())[0] == (1.0,)
-    hass.states.async_set(s.setpoint, "unknown", {"unit_of_measurement": "°C"})
-    with pytest.raises(Blocked):
-        observe(hass, s.route, time.time())
-    with pytest.raises(Blocked):                                  # only after a review
-        observe(hass, replace(s.route, reviewed=False), time.time())
-
-
-async def test_the_water_setpoint_has_to_move_with_the_offset(hass, monkeypatch):
+async def test_the_water_setpoint_is_no_proof_of_an_onecta_offset(hass, monkeypatch):
     s = await site(hass, monkeypatch)
     adapter = NS(name=SUN, standalone=True, hass=hass, owner=NS(field=NS(sources={}, pins={})))
-    assert check.confirms(adapter, s.route)
-    assert not check.confirms(adapter, replace(s.route, backend="p1p2"))
-    follow, now = Follow(), time.time()
-    assert follow.check(hass, SUN, s.setpoint, 0.0, now)[1:] == (0.0, 31.0)
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        np.feedback_for(hass, "onecta", "heating_offset", s.offset)
+    assert not check.confirms(adapter, s.route)
+    # Onecta shows +1 and the weather alone moved the water from 31 to 32 °C.
+    hass.states.async_set(s.offset, "1", {"min": -10, "max": 10, "step": 1})
     hass.states.async_set(s.setpoint, "32.0", {"unit_of_measurement": "°C"})
-    assert follow.check(hass, SUN, s.setpoint, 1.0, time.time())[1:] == (1.0, 32.0)
-    with pytest.raises(Blocked, match="unit_not_following"):        # +1 again, the water stays
-        follow.check(hass, SUN, s.setpoint, 2.0, time.time())
-
-
-def test_only_the_main_zone_setpoint_of_espaltherma_counts(hass):
-    config, device = _device(hass, "mqtt", "esp")
-    names = ("espaltherma_lw_setpoint_main", "espaltherma_lw_setpoint_add", "espaltherma_leaving_water_temp")
-    readings = [_role(hass, (config, device), "sensor", name, None, state="30") for name in names]
-    target = _role(hass, (config, device), "number", "espaltherma_lwt_target", None, state="30")
-    rows = er.async_get(hass)
-    assert [is_esp_setpoint(hass, rows.async_get(e)) for e in (*readings, target)] == [True, False, False, False]
-    assert setpoint(hass, readings[0]) == readings[0] and setpoint(hass, readings[1]) == ""
+    with pytest.raises(Blocked):
+        observe(hass, s.route, time.time())
 
 
 async def test_the_only_espaltherma_belongs_to_the_heat_pump(hass):

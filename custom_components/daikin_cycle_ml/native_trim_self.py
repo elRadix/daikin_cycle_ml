@@ -1,10 +1,8 @@
 """Comfort Trim without a signing gateway: the heat pump itself confirms the water offset (#1653).
 
-One reading confirms, never the controller that sent the command:
-
-- Onecta sends, P1/P2 reads the same offset on the bus;
-- Onecta sends, ESPAltherma reads the water setpoint, which has to move with the offset;
-- P1/P2 sends, the heat pump answers with its water setpoint on the bus.
+Onecta sends, and P1/P2 reads the same offset on the bus. Nothing else counts: Onecta shows
+what it was asked, and the water setpoint also moves with the weather. The way back is held to
+the same proof, so an offset that was not seen to return stays open.
 
 Everything that is needed to put the user's own offset back is stored before the
 command is sent. So a restart, a lost sensor or a removed source ends the same way:
@@ -33,11 +31,10 @@ from .engine.native_trim_advice import preheat
 from .native_execution import FEATURE
 from .native_fleet import announcer
 from .native_journal import Record, encode
-from .native_liveness import POLLED_S, current, reported
+from .native_liveness import POLLED_S, reported
 from .native_p1p2 import is_deviation
 from .native_provider import Blocked, Provider, require
 from .native_routes import Route, observe
-from .native_unit import is_esp_setpoint, setpoint
 
 if TYPE_CHECKING:
     from .native_autonomy import Mandate
@@ -46,38 +43,34 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 CONFIRM_S = 900.0     # a change the heat pump has not shown by then goes back
 SETTLE_S = 300.0      # a cloud value can show the previous offset for a poll
+RETRY_S = 6 * 3600.0  # longest wait before an unconfirmed return is sent again
 LOST_S = 1800.0       # without a check for this long, the own offset goes back
 WAITS = ("no_safe_step", "readiness_or_override", "heating_protection", "predicted_comfort_recovery",
          "scheduled_reheat_overlap", "protect_tank_reserve", "night_setback")
 
 
 def eligible(runtime: NativeRuntime, backend: str, sensor: str) -> bool:
-    """Can another reading confirm this route? A signing gateway keeps its own, stricter way."""
-    field = runtime.live.field
-    if FEATURE in field.pins or FEATURE in field.sources:
+    """Does P1/P2 read this Onecta offset? A signing gateway keeps its own, stricter way."""
+    if backend != "onecta" or not is_deviation(runtime.hass, er.async_get(runtime.hass).async_get(sensor)):
         return False
-    row = er.async_get(runtime.hass).async_get(sensor)
-    if backend == "onecta":
-        return is_deviation(runtime.hass, row) or is_esp_setpoint(runtime.hass, row)
-    return backend == "p1p2" and bool(setpoint(runtime.hass, sensor))
+    field = runtime.live.field
+    return FEATURE not in field.pins and FEATURE not in field.sources
 
 
 @dataclass(frozen=True)
 class Line:
-    """The control, and the reading that confirms it."""
+    """The Onecta offset, and the reading on the bus that confirms it."""
 
-    backend: str
     target: str
     sensor: str
 
     def offset(self, hass: HomeAssistant, now: float) -> float:
         """The offset now, when control and reading agree and both still report."""
-        route = Route(self.backend, "offset", (self.target,), (self.sensor,), "", "", True)
+        route = Route("onecta", "offset", (self.target,), (self.sensor,), "", "", True)
         value = float(observe(hass, route, now)[0][0])
-        if self.backend == "onecta":
-            state = hass.states.get(self.target)
-            assert state
-            require(now - reported(hass, state, now) <= POLLED_S, "feedback_disagrees_or_stale")
+        state = hass.states.get(self.target)
+        assert state
+        require(now - reported(hass, state, now) <= POLLED_S, "feedback_disagrees_or_stale")
         return value
 
     def shown(self, hass: HomeAssistant) -> float | None:
@@ -85,46 +78,22 @@ class Line:
         state = hass.states.get(self.target)
         if state is None or state.state in ("unknown", "unavailable"):
             return None
-        return _num(state.attributes.get("temperature") if state.domain == "climate" else state.state)
-
-    def water(self, hass: HomeAssistant, now: float) -> float | None:
-        """The heat pump's water setpoint. None when P1/P2 already reads Onecta's offset itself."""
-        if self.backend == "onecta" and is_deviation(hass, er.async_get(hass).async_get(self.sensor)):
-            return None
-        entity = setpoint(hass, self.sensor)
-        require(entity, "independent_feedback_required")
-        value = _num(current(hass, entity, now)[0].state)
-        require(value is not None, "invalid_readback")
-        return value
-
-    def answered(self, hass: HomeAssistant, command: dict[str, Any], returning: bool, now: float) -> bool:
-        start, wanted = command["wanted"], command["before"]
-        if not returning:
-            start, wanted = wanted, start
-        if self.offset(hass, now) != wanted:
-            return False
-        water = self.water(hass, now)
-        # The setpoint also moves a little with the weather, so half of the step is enough.
-        return water is None or (water - command["water"]) / (wanted - start) >= 0.5
+        return _num(state.state)
 
 
 def line(row: Record, sensor: str) -> Line:
-    inputs = json.loads(row.original)["inputs"]
-    return Line(inputs["backend"], inputs["offset_entity"], sensor)
+    return Line(json.loads(row.original)["inputs"]["offset_entity"], sensor)
 
 
 async def _send(runtime: NativeRuntime, row: Record, link: Line, value: float) -> None:
     tracker = runtime.tracker
-    cb.note(tracker.state, now=time.time(), backend=link.backend, automation=json.loads(row.original)["entity"])
+    cb.note(tracker.state, now=time.time(), backend="onecta", automation=json.loads(row.original)["entity"])
     tracker._save()
-    climate = link.target.startswith("climate.")
-    service, key = ("climate.set_temperature", "temperature") if climate else ("number.set_value", "value")
-    payload = {"entity_id": link.target, key: value}
+    payload = {"entity_id": link.target, "value": value}
     if tell := announcer(runtime):
-        tell(service, payload)
-    domain, action = service.split(".")
+        tell("number.set_value", payload)
     try:
-        await runtime.hass.services.async_call(domain, action, payload, blocking=True)
+        await runtime.hass.services.async_call("number", "set_value", payload, blocking=True)
     except (HomeAssistantError, TimeoutError) as error:
         # The stored command stays open: it is confirmed, sent back or sent again later.
         _LOGGER.warning("Comfort trim: the controller refused a command (%s)", type(error).__name__)
@@ -132,11 +101,8 @@ async def _send(runtime: NativeRuntime, row: Record, link: Line, value: float) -
 
 async def _return(runtime: NativeRuntime, row: Record, link: Line, now: float) -> Record:
     command = json.loads(row.command)
-    try:
-        command["water"] = link.water(runtime.hass, now)
-    except Blocked:
-        pass            # the last known setpoint; without an answer the control's own value has to do
-    command["sent"] = now
+    # Sent again after 15 minutes, then after twice as long each time.
+    command.update(sent=now, tries=command["tries"] + 1 if row.phase == "returning" else 0)
     row = await runtime.journal.advance(row, "returning", command=encode(command))
     await _send(runtime, row, link, command["before"])
     return row
@@ -150,7 +116,7 @@ async def _close(runtime: NativeRuntime, row: Record, *, release: bool) -> Recor
 
 
 def _tell(runtime: NativeRuntime, text: str) -> None:
-    _LOGGER.warning("Comfort trim stopped: %s", text)
+    _LOGGER.warning("Comfort trim: %s", text)
     persistent_notification.async_create(
         runtime.hass, text, title="Daikin Cycle ML · Comfort trim",
         notification_id=f"dcm_native_{runtime.entry.entry_id}_trim_stopped")
@@ -189,7 +155,7 @@ async def settle(runtime: NativeRuntime, row: Record, mandate: Mandate, status: 
         status["reason"] = "target_offline"
         return row
     returning = row.phase == "returning"
-    late = now - command["sent"] > CONFIRM_S
+    late = now - command["sent"] > min(CONFIRM_S * 2 ** min(command.get("tries", 0), 5), RETRY_S)
     state = hass.states.get(link.target)
     assert state
     moved = shown not in (command["before"], command["wanted"]) or (row.phase == "held" and shown != command["wanted"])
@@ -204,21 +170,23 @@ async def settle(runtime: NativeRuntime, row: Record, mandate: Mandate, status: 
         return await _close(runtime, row, release=True)
     if row.phase != "held":
         try:
-            answered = link.answered(hass, command, returning, now)
+            answered = link.offset(hass, now) == command["before" if returning else "wanted"]
         except Blocked as error:
             status["reason"], answered = str(error), False
-        if returning and not answered and late and shown == command["before"]:
-            # The own offset is set, and the controller reported again since. The heat pump may
-            # never have shown the change, or the weather moved its setpoint the other way.
-            answered = state.last_reported.timestamp() > command["sent"] + 60 or link.backend == "p1p2"
         if answered and returning:
             status.pop("reason", None)
+            if command["tries"]:
+                _tell(runtime, "The heat pump confirms your own water offset again.")
             return await _close(runtime, row, release=mandate.stopping or mandate.ask is not None)
         if answered:
             status.pop("reason", None)
             return await runtime.journal.advance(row, "held", command=encode({**command, "applied_at": now}))
-        if late and returning and shown == command["wanted"]:
-            return await _return(runtime, row, link, now)       # the return got lost: send it again
+        if late and returning:
+            # Not seen on the bus: the change stays open, whatever Onecta shows.
+            if not command["tries"]:
+                _tell(runtime, f"DCM sent your own water offset ({command['before']:g}) back, but P1/P2 does not confirm "
+                      "it. Check the offset on the heat pump. DCM tries again and keeps this open until P1/P2 shows it.")
+            return await _return(runtime, row, link, now)
         if late and not returning:
             _tell(runtime, "The heat pump did not show the new water offset within 15 minutes, so DCM sent your own "
                   "offset back. Check the controllers in Configure → Main and backup controller.")
@@ -242,7 +210,7 @@ async def _start(runtime: NativeRuntime, row: Record, mandate: Mandate, site: Pr
         raise Blocked("no_safe_step")
     token = uuid4().hex
     command = dict(id=token, before=before, wanted=site.wanted.magnitude, unit=site.wanted.unit.value, sent=now,
-                   water=link.water(runtime.hass, now), demand=emhass_loop.identity(site.demand),
+                   demand=emhass_loop.identity(site.demand),
                    heat={key: getattr(sample, key) for key in ("power_step", "room_c", "room_peak_c", "room_ceiling_c")})
     row = await runtime.journal.advance(row, "sending", claim=("proposal:" + token,), command=encode(command),
                                         mode=site.mode.value)

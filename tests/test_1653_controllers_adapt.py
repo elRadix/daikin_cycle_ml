@@ -57,7 +57,9 @@ async def test_only_the_controllers_of_this_home(hass, monkeypatch):
     info, text = page["description_placeholders"], common("en")
     # Opening the screen connected Onecta at once, without waiting for the next check.
     for group in nc.FUNCTIONS:
-        assert info[group] == f'- **{text["controller_main"]}: Onecta** · {text["controller_connected"]}'
+        # Nothing here reads the water offset itself, and the water setpoint is no proof (#1651).
+        state = text["controller_unconfirmed" if group == "heating" else "controller_connected"]
+        assert info[group] == f'- **{text["controller_main"]}: Onecta** · {state}'
     assert scans == [1]
     # One controller per group: nothing to choose, and no remark about different orders.
     assert page["menu_options"] == ["native_pairing", "controllers_remove"]

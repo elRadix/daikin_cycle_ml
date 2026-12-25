@@ -21,7 +21,6 @@ def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | tuple[str, str,
     """Choose a reviewed alternate only when commissioning a new, idle trim route."""
     from .native_pairing import reviewed_alternate, reviewed_p1p2
     from .native_p1p2 import diagnostic
-    from .native_trim_self import eligible
 
     def bound_route(backend: str, target: str, *, native: bool = True) -> tuple[str, str, str]:
         sensor = feedback(runtime, backend, target, native=native)
@@ -55,10 +54,7 @@ def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | tuple[str, str,
     choices = []
     pair = reviewed_p1p2(runtime.hass, runtime.entry)
     if pair is not None:
-        # Raw messages serve a signing gateway. Without one, the heat pump's answer counts (#1653).
-        own = eligible(runtime, "p1p2", pair.feedback) and diagnostic(
-            runtime.hass, pair)["blockers"] == ["p1p2_raw_receipts_unavailable"]
-        if own or not diagnostic(runtime.hass, pair)["blockers"]:
+        if not diagnostic(runtime.hass, pair)["blockers"]:
             budget = runtime.hass.states.get(pair.budget)
             if budget and float(budget.state) >= minimum + 2:
                 choices.append(bound_route("p1p2", pair.target))

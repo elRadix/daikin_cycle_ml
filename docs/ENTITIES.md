@@ -275,7 +275,8 @@ steps the way it points. How it is computed:
 
 `dhw_usage` (kWh, [#651](https://github.com/elRadix/daikin_cycle_ml/issues/651)):
 hot water drawn from the tank today, worked out from the tank temperature
-(R5T) every minute. A draw is a fall of at least 1 K outside a reheat; its
+(R5T) every minute. A draw is a fall of at least 1 K outside a reheat, or a
+tank that stops rising for 12 minutes or more during one (#1658); its
 energy uses the tank volume (Configure → Energy, else the model code, else
 180 L). Unknown without a tank (R5T about -40 °C, `reason` `no_tank`). R5T
 sits mid-height: a draw shows late and smaller than it was, so treat
