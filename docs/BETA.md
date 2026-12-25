@@ -1,15 +1,15 @@
-# Test Daikin Cycle ML v2.0.0-beta.13
+# Test Daikin Cycle ML v2.0.0-beta.14
 
 **Start with monitoring and advice.** You can test heating plans, hot water,
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta13) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta14) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
-**Check availability first.** Look for **v2.0.0-beta.13** marked **Pre-release**
+**Check availability first.** Look for **v2.0.0-beta.14** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
 If it is missing, stay on your installed version and use its matching guide
-([beta.12](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.12/docs/BETA.md)).
+([beta.13](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.13/docs/BETA.md)).
 
 > [!WARNING]
 > **Before upgrading**, make sure the heat pump's own schedule can maintain
@@ -32,10 +32,10 @@ If it is missing, stay on your installed version and use its matching guide
    **Add from link** with `https://github.com/elRadix/daikin_cycle_ml`.
    On HA before 2026.11 use HACS and add the custom repository as an Integration.
 2. Choose **Download** for a new installation or **⋮ → Redownload** to update.
-   Enable **Show beta versions**, select **v2.0.0-beta.13** and confirm.
+   Enable **Show beta versions**, select **v2.0.0-beta.14** and confirm.
 3. Restart Home Assistant. Hard-refresh your browser with **Ctrl + Shift + R**.
    In the Companion App, use **Settings → Companion App → Troubleshooting → Reset frontend cache**.
-4. Verify the installed version is **2.0.0-beta.13**. If you already have DCM,
+4. Verify the installed version is **2.0.0-beta.14**. If you already have DCM,
    go straight to [Existing installation](#existing-installation).
 
 ## New installation
@@ -96,9 +96,70 @@ pump and allow up to 15 minutes for the first plan.
    with their sources. Check the Home Assistant time zone if midnight looks wrong.
 3. In **Control**, check the mode of each function before you change anything.
 
+## Check in beta.14
+
+These are the new features since beta.13. Coming from an older version? Then also
+do the [six tests of beta.13](#check-in-beta13) below.
+
+| Test | Where | Can it change the pump? |
+|---|---|---|
+| [G. Onecta with ESPAltherma 1.x](#g-use-onecta-with-espaltherma-1x) | Configure → Main and backup controller | Only with Room start/stop allowed |
+| [H. Comfort trim with P1/P2 alone](#h-comfort-trim-with-p1p2-alone) | Planner → Control → Comfort trim | Only when you allow it |
+| [I. The size of your showers](#i-check-the-size-of-your-showers) | Planner → Hot water | No |
+| [J. Today's electricity](#j-read-todays-electricity) | Building and Efficiency cards | No |
+
+**Little time?** Do I and J. They send nothing to the heat pump.
+
+### G. Use Onecta with ESPAltherma 1.x
+
+**What is new:** ESPAltherma 1.x puts all values in one sensor (`sensor.althermasensors`).
+DCM can now read there whether heating or a hot-water boost really switched. Before, the
+screen said *Found, but no sensor confirms a change yet* and the functions stayed on advice.
+
+1. Open **Configure → Main and backup controller** and check that heating and hot water
+   show Onecta with `sensor.althermasensors`.
+2. Set **Room start/stop** to **Ask** and approve one stop.
+3. Check on the heat pump that heating stopped, and that the Planner says so too.
+
+**Tell us:** your indoor and outdoor unit, and whether the stop was confirmed.
+
+### H. Comfort trim with P1/P2 alone
+
+**What is new:** a P1/P2 bridge can now send the water offset and confirm it without Onecta.
+DCM reads the heat pump's own answer on the bus, so this also works when the internet is down.
+
+> [!IMPORTANT]
+> The bridge has to report raw bus messages and its control function has to stay on. On an
+> EPRA12EAV3, turning that function off again gave warning **U8**. Read
+> [what you need](CONTROL.md#comfort-trim-with-p1p2-alone) first.
+
+1. Let the heat pump heat steadily, with no hot water running.
+2. Change the water offset by 1 K on the heat pump's own control, wait 3 minutes and put it
+   back. DCM only watches.
+3. Open **Planner → Control → Comfort trim**. P1/P2 can now do it alone.
+
+**Tell us:** your model and whether DCM saw the step. Only an EPRA12EAV3 was measured so far.
+
+### I. Check the size of your showers
+
+**What is new:** the tank sensor sits halfway up, so the first shower after a full reheat
+showed as a hand wash and the next one got the heat of both. Each now gets its share after
+the next full reheat. Your stored days are recalculated by themselves.
+
+1. Take two showers after a full reheat.
+2. After the next full reheat, look at their sizes in **Planner → Hot water**.
+
+**Tell us:** a shower that is missing or far too small, with its time.
+
+### J. Read today's electricity
+
+**What is new:** the Building card shows heating and hot water apart. The percentage judges
+heating only, so a disinfection run no longer reads as a house that uses far too much. The
+Efficiency card does the same. On the day you update, the heating part can stay empty until midnight.
+
 ## Check in beta.13
 
-These are the new features since beta.12. Coming from an older version? Then also
+These features came with beta.13. Coming from an older version? Then also
 do the [nine tests of beta.12](#check-in-beta12) below.
 
 | Test | Where | Can it change the pump? |
@@ -154,8 +215,8 @@ too cool or too warm. It used to need a gateway that signs its reports. With One
 and a P1/P2 bridge it no longer does: Onecta sends the change, and P1/P2 reads the
 offset that the heat pump really uses.
 
-**You need:** Onecta and P1/P2. With other controllers Comfort trim stays on advice,
-because nothing there reads the offset itself.
+**You need:** Onecta and P1/P2, or [P1/P2 alone](#h-comfort-trim-with-p1p2-alone). With other
+controllers Comfort trim stays on advice, because nothing there reads the offset itself.
 
 > [!NOTE]
 > This part was tested on simulated heat pumps only. Be at home for the first
@@ -535,10 +596,13 @@ does not authorize NCO to control the pump.
 - With only P1/P2, Solar boost and Cheap-hours preheat accept a water setpoint that moves
   within 2 minutes of the command. The weather can move it at that moment too, so check the
   first change on the unit.
-- Comfort trim without a gateway was tested on simulated heat pumps only. A temporary
+- Comfort trim without a gateway was tested on simulated heat pumps only. With P1/P2 alone, one
+  step of 1 K and back was measured on a real EPRA12EAV3, not a complete run. A temporary
   water target through ESPAltherma v2 still needs signed device reports.
 - A tank target that you set yourself through ESPAltherma ends when ESPAltherma
   releases it. The setting is on ESPAltherma's own web page. See [test 3](#3-see-and-change-the-tank-target).
+- Onecta control with ESPAltherma 1.x was tested with the readings of one real installation, but
+  not yet with a real stop. Check the first one on the heat pump.
 - Smart hot water does not compare the cost when the prices of the coming hours
   are unknown. It then uses solar power and COP.
 - **Changed from outside** in the footer can also appear after a change by
@@ -571,7 +635,7 @@ does not authorize NCO to control the pump.
 ## Reporting a problem
 
 [Open an issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose)
-with `[2.0.0-beta.13]` in the title. Include your HA version, model, adapter,
+with `[2.0.0-beta.14]` in the title. Include your HA version, model, adapter,
 firmware, previous version, new or migrated setup, effective mode, time zone,
 steps, expected result and actual result. For EMHASS, add the mode and interval.
 Review screenshots and [diagnostics](DIAGNOSTICS.md) before sharing. Remove
