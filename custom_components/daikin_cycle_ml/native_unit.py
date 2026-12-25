@@ -66,7 +66,9 @@ def space_answers(hass: HomeAssistant, target: er.RegistryEntry) -> list[er.Regi
                      if (match := ACTIVE.fullmatch(row.unique_id)) and match[1] not in taken]
 
 
-_ESP_SETPOINT = re.compile(r"espaltherma.*lw_setpoint", re.IGNORECASE)
+# ESPAltherma 2.0 names a reading "<prefix>_<label key>": "LW setpoint (main)" becomes
+# espaltherma_lw_setpoint_main. "LW setpoint (add)" is the second zone, never the offset's.
+_ESP_SETPOINT = re.compile(r"espaltherma.*_lw_setpoint_main\Z", re.IGNORECASE)
 
 
 def is_esp_setpoint(hass: HomeAssistant, row: er.RegistryEntry | None) -> bool:

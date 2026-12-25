@@ -20,12 +20,33 @@ from tests.test_1334_adapter_isolation import _device, _role
 from tests.test_1561_auto_and_model import other_source, runtime, saved
 
 
-def onecta(hass, name="cloud"):
-    """One Daikin heat pump in Onecta: its main zone."""
-    unit = _device(hass, "daikin_onecta", name)
-    climate = _role(hass, unit, "climate", f"{name}_climateControlMainZone_leavingWaterOffset",
-                    "leaving_water_offset", state="heat")
-    return unit, climate
+GATEWAY = "60555ce9-f7e3-417e-90d0-c7626f7a8aee"
+
+
+def onecta(hass, gateway=GATEWAY):
+    """One Daikin heat pump as Daikin Onecta 6.2 registers it (taken from a live EPRA12EAV3):
+    the unit with its main-zone entities, the tank as a child device of the unit."""
+    config, unit = _device(hass, "daikin_onecta", gateway)
+    devices = dr.async_get(hass)
+    tank = devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", f"{gateway}_domesticHotWaterTank")},
+                                       via_device=("daikin_onecta", gateway))
+    zone = f"{gateway}_climateControlMainZone"
+    climate = _role(hass, (config, unit), "climate", f"{zone}_leavingWaterOffset", "leaving_water_offset", state="heat")
+    return (config, unit), climate, tank
+
+
+def esp_only(hass, s):
+    """ESPAltherma 2.0 readings with their own unique IDs ("<prefix>_<label key>"), and no P1/P2 bridge."""
+    registry = er.async_get(hass)
+    for row in list(registry.entities.values()):
+        if row.unique_id.startswith("P1P2MQTT_"):
+            registry.async_remove(row.entity_id)
+    esp = s.device("ESPAltherma", "ESP32")
+    s.setpoint = s.role(esp, "sensor", "espaltherma_lw_setpoint_main", "espaltherma_lw_setpoint_main", "31.0",
+                        unit_of_measurement="°C")
+    s.powerful = s.role(esp, "binary_sensor", "espaltherma_powerful_dhw_operation_onoff",
+                        "espaltherma_powerful_dhw_operation_onoff", "off")
+    return s
 
 
 def test_onecta_comes_first_and_espaltherma_is_its_backup():
@@ -33,50 +54,45 @@ def test_onecta_comes_first_and_espaltherma_is_its_backup():
     assert priority({})[1:] == ["onecta", "espaltherma_v2"]
 
 
+async def site(hass, monkeypatch):
+    """One heat pump with Onecta and ESPAltherma, no P1/P2: DCM reads ESPAltherma."""
+    s = esp_only(hass, await other_source(hass, monkeypatch, "31.0"))
+    (config, s.unit), s.climate, s.tank_device = onecta(hass)
+    zone = f"{GATEWAY}_climateControlMainZone"
+    s.offset = _role(hass, (config, s.unit), "number", f"{zone}_leavingWaterOffset", "leaving_water_offset",
+                     state="0", min=-10, max=10, step=1)
+    _role(hass, (config, s.unit), "sensor", f"{zone}_setpointMode", "setpointmode", state="weather_dependent")
+    s.tank = _role(hass, (config, s.tank_device), "water_heater", f"{GATEWAY}_domesticHotWaterTank", None,
+                   state="heat_pump", operation_list=["off", "heat_pump", "performance"], supported_features=2)
+    s.route = Route("onecta", "offset", (s.offset,), (s.setpoint,), "", "b", True)
+    return s
+
+
 async def test_the_only_onecta_unit_is_connected_by_itself(hass, monkeypatch):
-    s = await other_source(hass, monkeypatch, "31.0")
-    (config, device), climate = onecta(hass)
-    assert native_autoconnect.onecta_unit(hass) == device.id
-    assert device.id in native_autoconnect.known_devices(hass, s.entry, {})
-    unit = (config, device)
-    tank = _role(hass, unit, "water_heater", "cloud_domesticHotWaterTank", None, state="heat_pump",
-                 operation_list=["heat_pump", "performance"], supported_features=2)
-    powerful = s.role(s.device("ESPAltherma", "ESP32"), "binary_sensor", "espaltherma_powerful_dhw_operation_onoff",
-                      "powerful", "off")
+    s = await site(hass, monkeypatch)
+    assert native_autoconnect.onecta_unit(hass) == s.unit.id
+    assert s.unit.id in native_autoconnect.known_devices(hass, s.entry, {})
     assert await native_autoconnect.connect(runtime(hass, s))
     links = await saved(hass, s.entry)
-    # Heating on/off and hot water both have a controller, without the user choosing.
-    space, boost = links["onecta-space_heating"], links["onecta-hot_water_boost"]
-    assert (space["target"], space["feedback"], space["auto"]) == (climate, s.bit, True)
-    assert (boost["target"], boost["feedback"], boost["auto"]) == (tank, powerful, True)
-
-
-async def test_its_tank_belongs_to_the_unit(hass):
-    (config, device), _ = onecta(hass)
-    tank = dr.async_get(hass).async_get_or_create(config_entry_id=config.entry_id,
-                                                  identifiers={("daikin_onecta", "tank")},
-                                                  via_device=("daikin_onecta", "cloud"))
-    _role(hass, (config, tank), "water_heater", "cloud_domesticHotWaterTank", None, state="heat_pump")
-    assert native_autoconnect.onecta_unit(hass) == device.id
+    # Heating on/off, the water offset and hot water: each with ESPAltherma's reading of the unit.
+    expected = {"onecta-space_heating": (s.climate, s.bit), "onecta-heating_offset": (s.offset, s.setpoint),
+                "onecta-hot_water_boost": (s.tank, s.powerful)}
+    assert {key: (links[key]["target"], links[key]["feedback"]) for key in expected} == expected
+    assert all(links[key]["auto"] for key in expected)
 
 
 async def test_two_onecta_units_leave_the_choice_to_the_user(hass, monkeypatch):
-    s = await other_source(hass, monkeypatch, "31.0")
-    onecta(hass)
-    onecta(hass, "second")
+    s = await site(hass, monkeypatch)
+    onecta(hass, "second-gateway")
     assert native_autoconnect.onecta_unit(hass) is None
     await native_autoconnect.connect(runtime(hass, s))
-    assert "onecta-space_heating" not in await saved(hass, s.entry)
+    assert not any(key.startswith("onecta-") for key in await saved(hass, s.entry))
 
 
 async def test_a_control_outside_the_unit_leaves_the_choice_to_the_user(hass):
     onecta(hass)
-    _role(hass, _device(hass, "daikin_onecta", "elsewhere"), "water_heater", "elsewhere_tank", None,
+    _role(hass, _device(hass, "daikin_onecta", "elsewhere"), "water_heater", "elsewhere_domesticHotWaterTank", None,
           state="heat_pump")
-    assert native_autoconnect.onecta_unit(hass) is None
-
-
-async def test_without_onecta_nothing_changes(hass):
     assert native_autoconnect.onecta_unit(hass) is None
 
 
@@ -84,6 +100,10 @@ async def test_a_unit_with_only_a_tank_counts(hass):
     config, device = _device(hass, "daikin_onecta", "water_only")
     _role(hass, (config, device), "water_heater", "water_only_domesticHotWaterTank", None, state="heat_pump")
     assert native_autoconnect.onecta_unit(hass) == device.id
+
+
+async def test_without_onecta_nothing_changes(hass):
+    assert native_autoconnect.onecta_unit(hass) is None
 
 
 async def test_without_its_own_source_dcm_knows_no_device(hass, monkeypatch):
@@ -96,31 +116,14 @@ async def test_without_its_own_source_dcm_knows_no_device(hass, monkeypatch):
 
 # Without P1/P2, ESPAltherma's own water setpoint confirms an Onecta offset.
 
-async def esp_and_onecta(hass, monkeypatch):
-    s = await other_source(hass, monkeypatch, "31.0")
-    # The fixture's P1/P2 deviation would confirm the offset first: here there is no bridge reading.
-    deviation = [r.entity_id for r in er.async_get(hass).entities.values() if np.native_p1p2.is_deviation(hass, r)]
-    for entity in deviation:
-        er.async_get(hass).async_remove(entity)
-    unit, s.climate = onecta(hass)
-    s.offset = _role(hass, unit, "number", "cloud_climateControlMainZone_offset", "leaving_water_offset",
-                     state="0", min=-10, max=10, step=1)
-    _role(hass, unit, "sensor", "cloud_setpointMode", "setpointmode", state="weather_dependent")
-    s.route = Route("onecta", "offset", (s.offset,), (s.own,), "", "b", True)
-    return s
-
-
 async def test_espaltherma_confirms_the_onecta_offset(hass, monkeypatch):
-    s = await esp_and_onecta(hass, monkeypatch)
-    assert np.feedback_for(hass, "onecta", "heating_offset", s.offset) == s.own
-    assert await native_autoconnect.connect(runtime(hass, s))
-    link = (await saved(hass, s.entry))["onecta-heating_offset"]
-    assert (link["target"], link["feedback"]) == (s.offset, s.own)
+    s = await site(hass, monkeypatch)
+    assert np.feedback_for(hass, "onecta", "heating_offset", s.offset) == s.setpoint
     # The reading is the water setpoint: the value reported is the offset that was set.
     assert observe(hass, s.route, time.time())[0] == (0.0,)
     hass.states.async_set(s.offset, "1", {"min": -10, "max": 10, "step": 1})
     assert observe(hass, s.route, time.time())[0] == (1.0,)
-    hass.states.async_set(s.own, "unknown", {"unit_of_measurement": "°C"})
+    hass.states.async_set(s.setpoint, "unknown", {"unit_of_measurement": "°C"})
     with pytest.raises(Blocked):
         observe(hass, s.route, time.time())
     with pytest.raises(Blocked):                                  # only after a review
@@ -128,23 +131,23 @@ async def test_espaltherma_confirms_the_onecta_offset(hass, monkeypatch):
 
 
 async def test_the_water_setpoint_has_to_move_with_the_offset(hass, monkeypatch):
-    s = await esp_and_onecta(hass, monkeypatch)
+    s = await site(hass, monkeypatch)
     adapter = NS(name=SUN, standalone=True, hass=hass, owner=NS(field=NS(sources={}, pins={})))
     assert check.confirms(adapter, s.route)
     assert not check.confirms(adapter, replace(s.route, backend="p1p2"))
     follow, now = Follow(), time.time()
-    assert follow.check(hass, SUN, s.own, 0.0, now)[1:] == (0.0, 31.0)
-    hass.states.async_set(s.own, "32.0", {"unit_of_measurement": "°C"})
-    assert follow.check(hass, SUN, s.own, 1.0, time.time())[1:] == (1.0, 32.0)
+    assert follow.check(hass, SUN, s.setpoint, 0.0, now)[1:] == (0.0, 31.0)
+    hass.states.async_set(s.setpoint, "32.0", {"unit_of_measurement": "°C"})
+    assert follow.check(hass, SUN, s.setpoint, 1.0, time.time())[1:] == (1.0, 32.0)
     with pytest.raises(Blocked, match="unit_not_following"):        # +1 again, the water stays
-        follow.check(hass, SUN, s.own, 2.0, time.time())
+        follow.check(hass, SUN, s.setpoint, 2.0, time.time())
 
 
-def test_only_an_espaltherma_setpoint_counts(hass):
+def test_only_the_main_zone_setpoint_of_espaltherma_counts(hass):
     config, device = _device(hass, "mqtt", "esp")
-    other = _role(hass, (config, device), "sensor", "espaltherma_lw_temperature", None, state="30")
-    number = _role(hass, (config, device), "number", "espaltherma_lw_setpoint_target", None, state="30")
-    reading = _role(hass, (config, device), "sensor", "espaltherma_lw_setpoint_main", None, state="30")
+    names = ("espaltherma_lw_setpoint_main", "espaltherma_lw_setpoint_add", "espaltherma_leaving_water_temp")
+    readings = [_role(hass, (config, device), "sensor", name, None, state="30") for name in names]
+    target = _role(hass, (config, device), "number", "espaltherma_lwt_target", None, state="30")
     rows = er.async_get(hass)
-    assert [is_esp_setpoint(hass, rows.async_get(e)) for e in (other, number, reading)] == [False, False, True]
-    assert setpoint(hass, reading) == reading and setpoint(hass, other) == ""
+    assert [is_esp_setpoint(hass, rows.async_get(e)) for e in (*readings, target)] == [True, False, False, False]
+    assert setpoint(hass, readings[0]) == readings[0] and setpoint(hass, readings[1]) == ""
