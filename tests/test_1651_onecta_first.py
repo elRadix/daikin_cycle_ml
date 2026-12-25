@@ -216,3 +216,7 @@ async def test_another_indoor_unit_drops_an_espaltherma_that_is_not_the_source(h
     reported(s, "EHBX08EF6V")
     devices = native_autoconnect.known_devices(hass, s.entry, {})
     assert unit[1].id not in devices and s.device("ESPAltherma", "ESP32").id not in devices
+
+
+def test_a_removed_unit_names_no_model(hass):
+    assert native_autoconnect.onecta_models(hass, "gone") == set()
