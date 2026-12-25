@@ -118,8 +118,8 @@ body:
     id: espaltherma_version
     attributes:
       label: ESPAltherma version
-      description: Optional. The firmware on your ESP (for example a release tag, or "beta" with its date).
-      placeholder: "e.g. v2.x / beta 2026-11"
+      description: Optional. The firmware on your ESP (for example a release tag such as v2.0.0, or v1.x).
+      placeholder: "e.g. v2.0.0"
 
   - type: dropdown
     id: source_type
