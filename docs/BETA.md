@@ -175,7 +175,8 @@ another temperature and give the unit its own curve back.
 > [!IMPORTANT]
 > With ESPAltherma, a target can end by itself. Open the web page of
 > ESPAltherma, **Settings → Experimental → Release a held target after**, and
-> set 240 minutes, or 0 for never. With 5 minutes there, the unit goes back to
+> set 240 minutes. Keep a limit there: the unit then gets its own curve back
+> when Home Assistant stops for a long time. With 5 minutes there, the unit goes back to
 > its own curve after 5 minutes. The card then says when that happened.
 
 ### 4. Stop heating when the room is warm

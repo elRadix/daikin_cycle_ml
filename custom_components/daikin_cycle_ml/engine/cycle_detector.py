@@ -314,6 +314,7 @@ class CycleDetector:
         self._pending_mode: str | None = None
         self._pending_mode_since: float = 0.0
         self._label_since: float | None = None   # #1628: "DHW" on the space circuit, in a heating or cooling run
+        self._label_held = False                 # no readings now: the label gets its time again
         self._boiler_samples: int = 0
         self._boiler_heat_samples: int = 0
         self._boiler_dhw_samples: int = 0
@@ -337,14 +338,15 @@ class CycleDetector:
         The room thermostat turned off: the label changes at once, but the pump
         runs on and the 3-way valve stays on the space circuit. A label that
         lasts longer than ``RAMP_DOWN_S`` counts again: then the valve reading
-        may be the one that is wrong."""
-        return self._label_since is not None and 0 <= now - self._label_since < RAMP_DOWN_S
+        may be the one that is wrong. Time without readings is no such evidence."""
+        return self._label_since is not None and (self._label_held or 0 <= now - self._label_since < RAMP_DOWN_S)
 
-    def _watch_label(self, attrs: Mapping[str, Any], now: float) -> None:
+    def _watch_label(self, attrs: Mapping[str, Any], now: float, broken: bool) -> None:
+        self._label_held = False
         if (self._state != STATE_RUNNING or self._mode not in ("heating", "cooling")
                 or classify_mode(attrs) != "dhw" or _parse_valve(attrs) != "OFF"):
             self._label_since = None
-        elif self._label_since is None:
+        elif self._label_since is None or broken:
             self._label_since = now
 
     def interrupt_interval(self) -> None:
@@ -352,6 +354,7 @@ class CycleDetector:
         self._previous_tick_ts = None
         self._pending_mode = None
         self._pending_mode_since = 0.0
+        self._label_held = self._label_since is not None
 
     def snapshot(self) -> dict[str, Any]:
         return {
@@ -526,6 +529,7 @@ class CycleDetector:
         self._start_ts = None
         self._mode = "unknown"
         self._label_since = None
+        self._label_held = False
         self._rps_samples = []
         self._dt_samples = []
         self._outdoor_samples = []
@@ -702,7 +706,8 @@ class CycleDetector:
         # #421: time this sample stands for (a gap > 5 min counts nothing)
         gap = now - prev_seen if prev_seen is not None else 0.0
         self._tick_dt = gap if 0.0 < gap <= MAX_TICK_GAP_S else 0.0
-        if prev_seen is None or gap < 0 or gap > MAX_TICK_GAP_S:
+        broken = prev_seen is None or gap < 0 or gap > MAX_TICK_GAP_S
+        if broken:
             self._pending_mode = None
             self._pending_mode_since = 0.0
         self._now = now
@@ -720,7 +725,7 @@ class CycleDetector:
         if self._start_ts is not None and now < self._start_ts:
             _LOGGER.debug("Clock skew detected (now < start_ts), ignoring sample")
             return None
-        self._watch_label(attrs, now)
+        self._watch_label(attrs, now, broken)
 
         on = detect_compressor_on(attrs, self._options, power_w, boiler_active=boiler_active)
         in_defrost = _is_on(attrs, ATTR_DEFROST_OPERATION)
