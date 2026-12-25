@@ -358,7 +358,7 @@ or another system turned off. A stop ends when one of these is true:
 
 Hot water running in the meantime does not delay this.
 
-ESPAltherma's or the heat pump's own signal on P1/P2 confirms each stop and start, so this function needs no
+ESPAltherma's (1.x or 2.0) or the heat pump's own signal on P1/P2 confirms each stop and start, so this function needs no
 [signed device reports](roadmap/NC_DEVICE_REPORTS.md). If you do have a gateway
 that signs reports, DCM uses that. The connection review, the observation days
 and your authorization stay required.

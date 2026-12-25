@@ -77,6 +77,7 @@ BACKFILL_DAYS = 10
 BACKFILL_RETRY_S = 6 * 3600
 RECORDER_HOLD_S = 1800
 PRUNE_EVERY_S = 86400
+COUNTER_KEY = "dhw_usage_counter"      # #1671
 RUNS_EVERY_S = 900
 SCHEDULE_EVERY_S = 6 * 3600
 MAX_TANK_C = 60.0            # beta.2: the plan never heats the tank above this
@@ -257,7 +258,7 @@ class DhwUsage:
         self.last_prune = 0.0
         self._runs: list[dict[str, Any]] = []           # #1585: the reheats of the last week
         self._runs_ts = 0.0
-        self._counter = (0.0, 0.0)
+        self._counter = self._counter_saved = (0.0, 0.0)       # start of the day, highest state
         self.backfill: dict[str, Any] | None = None
         self.backfill_retry_at = 0.0
         self.migrated = False
@@ -302,6 +303,8 @@ class DhwUsage:
         await self._maybe_backfill(now)
         self.cache = await ds.fetch(conn, now - WEEK_S)
         await self._load_runs(now)
+        saved = await db.async_get_model_state(COUNTER_KEY) or {}      # #1671: a restart may not lower the meter
+        self._counter = self._counter_saved = (_num(saved.get("day")) or 0.0, _num(saved.get("kwh")) or 0.0)
         await self.async_learn(now)
         self.refresh(now)
 
@@ -388,6 +391,9 @@ class DhwUsage:
             await ds.prune(self._conn(), now - days * 86400)
             self.last_prune = now
         self.refresh(now)
+        if self._counter != self._counter_saved:
+            await self.coordinator.db.async_set_model_state(COUNTER_KEY, dict(zip(("day", "kwh"), self._counter, strict=True)))
+            self._counter_saved = self._counter
         await self._record_temperature_validation(now, temp, latest, tank_entity)
         return True
 
