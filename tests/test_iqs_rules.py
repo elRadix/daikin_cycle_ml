@@ -31,7 +31,7 @@ MANIFEST = json.loads((COMP / "manifest.json").read_text())
 ICONS = json.loads((COMP / "icons.json").read_text())
 STRINGS = json.loads((COMP / "strings.json").read_text())
 # libraries Home Assistant core itself requires
-CORE_LIBS = {"homeassistant", "voluptuous", "aiohttp", "cryptography", "sqlalchemy"}
+CORE_LIBS = {"homeassistant", "voluptuous", "aiohttp", "cryptography", "sqlalchemy", "astral"}
 
 
 def _rules() -> dict[str, dict[str, str]]:
@@ -65,10 +65,10 @@ def test_platinum_declared_and_every_rule_done_or_exempt():
 
 def test_dependency_transparency_every_library_declared():
     # Require the signature verifier and the recorder's database library
-    # (#1570: its error class only) to be pinned directly by HA Core.
+    # (#1570: its error class only) and the sun times (#1686) to be pinned directly by HA Core.
     pins = {req.split("==")[0].strip().lower() for req in requires("homeassistant")
             if "==" in req and ";" not in req}
-    assert {"cryptography", "sqlalchemy"} <= pins
+    assert {"cryptography", "sqlalchemy", "astral"} <= pins
     mods = set()
     for f in _py_files():
         for n in ast.walk(ast.parse(f.read_text())):
