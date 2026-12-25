@@ -205,8 +205,16 @@ DCM saves the connection itself when all of this is true:
 - There is one control for the operation, and one reading that confirms it.
 - The controller belongs to the heat pump DCM reads. DCM knows that for its own data
   source, and for a controller you confirmed yourself: once you connect one operation
-  of a P1/P2 bridge or an Onecta unit, DCM adds the others. Equal temperatures are no
-  proof, because two heat pumps can have the same setpoint.
+  of a P1/P2 bridge or an Onecta unit, DCM adds the others. With one Daikin heat pump
+  in Onecta (one unit with its main zone or tank), that unit counts as yours as well.
+  Equal temperatures are no proof, because two heat pumps can have the same setpoint.
+
+Without a P1/P2 bridge this gives, for heating and hot water alike:
+
+| Found in Home Assistant | Main controller | Backup |
+| --- | --- | --- |
+| Onecta and ESPAltherma v2 with controls | Onecta | ESPAltherma v2 |
+| Only ESPAltherma v2 with controls | ESPAltherma v2 | none |
 
 DCM uses P1/P2, Onecta and ESPAltherma v2 in the order you can change under
 **Configure → Main and backup controller**. A connection you make yourself is never

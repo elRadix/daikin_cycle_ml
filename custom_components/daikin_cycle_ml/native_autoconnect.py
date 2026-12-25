@@ -42,15 +42,40 @@ def _related(hass: HomeAssistant, device: str | None, known: set[str]) -> bool:
         getattr(registry.async_get(other), "via_device_id", None) == device for other in known)
 
 
+def onecta_unit(hass: HomeAssistant) -> str | None:
+    """The Onecta unit when Home Assistant has exactly one Daikin heat pump in Onecta.
+
+    With one DCM installation that unit is this heat pump: Onecta then comes
+    first and ESPAltherma v2 is its backup, by the default order. With two
+    units, or a control on a device outside the unit, the user chooses."""
+    from .native_pairing import _matches
+
+    rows = [row for row in er.async_get(hass).entities.values() if row.platform == "daikin_onecta"]
+    devices = {operation: {row.device_id for row in rows if row.device_id and _matches(row, "onecta", operation)}
+               for operation in ("space_heating", "heating_offset", "hot_water_schedule", "hot_water_boost")}
+    units = devices["space_heating"] or devices["hot_water_schedule"] | devices["hot_water_boost"]
+    if len(units) != 1:
+        return None
+    unit = next(iter(units))
+    if not all(_related(hass, device, {unit}) for found in devices.values() for device in found):
+        return None
+    return unit
+
+
 def known_devices(hass: HomeAssistant, entry: Any, saved: dict[str, Any]) -> set[str]:
-    """Devices that belong to this heat pump: DCM's own source, and what the user confirmed.
+    """Devices that belong to this heat pump: DCM's own source, what the user confirmed,
+    and the only Onecta unit in Home Assistant.
 
     An equal temperature is no proof. Two heat pumps can have the same setpoint."""
     from .blueprint_support import installation_source_identity
 
     origin = installation_source_identity(hass, entry)
-    return {origin[0], *(device for link in saved.values() if not link.get("auto")
-                         for device in (link["device"], *link.get("devices", ())))} if origin else set()
+    if not origin:
+        return set()
+    unit = onecta_unit(hass)
+    return {origin[0], *((unit,) if unit else ()),
+            *(device for link in saved.values() if not link.get("auto")
+              for device in (link["device"], *link.get("devices", ())))}
 
 
 def _only(hass: HomeAssistant, entry: Any, route: str, known: set[str]) -> dict[str, str] | None:
