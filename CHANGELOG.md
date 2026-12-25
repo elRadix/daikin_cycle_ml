@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **A missing configured room sensor no longer looks like a cold room.** The stable Room Start/Stop blueprint waits for that sensor rather than using the heat pump’s own room value; frost and outdoor turnover protection remain active (#1681).
 - **A tank disinfection run no longer reads as a house that uses far too much.** *Electricity today so far* on the Building card, and *Expected so far* on the Efficiency card, compared the total electricity with a normal day's hot water. Heating and hot water are now shown apart: the percentage judges heating only, and hot water stands next to a normal day. The Heat forecast sensor has the extra attributes `heating_so_far_kwh`, `heating_expected_so_far_kwh`, `heating_delta_pct` and `dhw_so_far_kwh`; the existing ones keep their meaning (#1663).
 - **On the day you update, cooling is not shown as heating.** An older version did not store how much of that day was cooling. The heating part then stays empty until midnight; the total and the hot water stay visible (#1663).
 

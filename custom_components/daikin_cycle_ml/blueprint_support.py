@@ -32,7 +32,6 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 
-from .ha_clock import ha_timezone
 from .const import (
     ATTR_DEFROST_OPERATION,
     CONF_HEATING_SYSTEM,
@@ -46,6 +45,7 @@ from .const import (
 )
 from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import p1p2_writes as _p1p2_writes
+from .ha_clock import ha_timezone
 from .temperature_sensor import read_configured_temperature_c
 
 _LOGGER = logging.getLogger(__name__)
@@ -313,9 +313,9 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     attrs = getattr(s, "attrs", None) or {}
     temps = _stooklijn_room(attrs)
     hass = getattr(c, "hass", None)
-    room = read_configured_temperature_c(hass, getattr(c, "indoor_temp_entity", None))
-    if room is None:
-        room = temps.get("room_c")
+    # An unavailable configured room sensor is not evidence that the room cooled.
+    sensor = getattr(c, "indoor_temp_entity", None)
+    room = read_configured_temperature_c(hass, sensor) if sensor else temps.get("room_c")
     opts = getattr(c, "options", None) or {}
     # the user's own room setpoint, else the controller's, else the reference (#613: one resolver)
     from .coordinator import resolve_room_setpoint
