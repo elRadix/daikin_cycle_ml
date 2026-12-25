@@ -1,6 +1,6 @@
 """Main and backup controller of an installation, for the options screen (#1527).
 
-The order is the ``backend_order`` preference of each native function, the
+The order is the ``backend_order`` preference of each native function (automatic by default), the
 connections are the operator reviews of ``native_pairing``. Neither one is
 write authority: enrollment, live feedback and ownership are checked elsewhere.
 """
@@ -10,10 +10,12 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+from . import native_autoconnect
 from .native_pairing import administer, connection_reason, review_candidates
-from .native_profiles import HOT, ORDER, PRICE, ROOM, SUN, TRIM, priority
+from .native_profiles import FIXED, HOT, ORDER, PRICE, ROOM, SUN, TRIM, automatic, ranked
 from .native_provider import require
 
+AUTO = "auto"
 NAMES = {"p1p2": "P1/P2", "onecta": "Onecta", "espaltherma_v2": "ESPAltherma v2"}
 FUNCTIONS = {"heating": (TRIM, SUN, PRICE), "room": (ROOM,), "water": (HOT,)}
 ROUTES = {
@@ -49,26 +51,48 @@ def adapter_status(hass: HomeAssistant, entry: Any, saved: dict[str, str], group
     return "route_" + rows[0]["reason"] if rows else "route_no_control"
 
 
+def present(hass: HomeAssistant, entry: Any, saved: dict[str, str], group: str) -> list[str]:
+    """The adapters this home has for a group: one with a control, or with a saved connection."""
+    return [backend for backend in NAMES
+            if adapter_status(hass, entry, saved, group, backend) != "route_no_control"]
+
+
+async def refresh(entry: Any) -> None:
+    """Connect what is certain now, instead of at the next check (#1653)."""
+    runtime = native(entry)
+    async with runtime.lock:
+        runtime.autoconnect_at = 0.0
+        added = await native_autoconnect.connect(runtime)
+    if added:
+        runtime.schedule()
+
+
 def _functions(view: dict[str, Any], group: str) -> dict[str, dict[str, Any]]:
     """Imported automations keep their own binding and have no order."""
     return {name: view["profiles"][name] for name in FUNCTIONS[group]
             if ORDER.name in view["profiles"][name]["fields"]}
 
 
-async def orders(entry: Any) -> dict[str, tuple[list[str], bool]]:
-    """The adapter order of each group, and whether its functions differ."""
+async def orders(entry: Any) -> dict[str, tuple[list[str], bool, bool]]:
+    """The adapter order of each group, whether its functions differ, and whether DCM chooses."""
     view = await native(entry).preferences({"action": "read_profiles"})
     out = {}
     for group in FUNCTIONS:
-        found = [priority(row["values"]) for row in _functions(view, group).values()]
-        out[group] = (found[0] if found else priority({}), any(order != found[0] for order in found))
+        rows = _functions(view, group)
+        found = [ranked(name, row["values"]) for name, row in rows.items()] or [ranked(FUNCTIONS[group][0], {})]
+        out[group] = (found[0], any(order != found[0] for order in found),
+                      all(automatic(row["values"]) for row in rows.values()))
     return out
 
 
-async def choose(entry: Any, group: str, main: str, backup: str) -> None:
+async def choose(entry: Any, group: str, main: str, backup: str = "") -> None:
     """Save one order for every native function of the group. Nothing is enrolled."""
-    require(main in NAMES and backup in NAMES and main != backup, "same_controller")
-    order = ",".join((main, backup, *(name for name in NAMES if name not in (main, backup))))
+    if main == AUTO:
+        order = str(ORDER.default)
+    else:
+        require(main in NAMES and backup in (*NAMES, "") and main != backup, "same_controller")
+        order = ",".join(dict.fromkeys(name for name in (main, backup, *NAMES) if name))
+        order = FIXED if order == ORDER.default else order      # the user's own choice, not automatic
     runtime = native(entry)
     async with runtime.lock:
         view = await runtime.preferences({"action": "read_profiles"})

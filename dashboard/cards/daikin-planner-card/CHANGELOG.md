@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.58.2] - Unreleased
+
+### Added
+
+- Adapter priority has **Automatic** as its first choice: DCM uses the best controller
+  for that function. An order you chose yourself stays (#1653).
+
 ## [2.58.1] - Unreleased
 
 ### Added

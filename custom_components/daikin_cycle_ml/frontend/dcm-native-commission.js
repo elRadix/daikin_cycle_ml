@@ -890,8 +890,17 @@
             it: "Appreso · aumento o riduzione temporanea",
             de: "Gelernt · vorübergehend höher oder niedriger"
           };
+          const automatic = {
+            en: "Automatic: the best one for this function",
+            nl: "Automatisch: de beste voor deze functie",
+            de: "Automatisch: der beste für diese Funktion",
+            fr: "Automatique : le meilleur pour cette fonction",
+            it: "Automatico: il migliore per questa funzione",
+            pl: "Automatycznie: najlepszy dla tej funkcji"
+          };
           if (spec.choices.length) for (const v of spec.choices)
-            add(control, "option", k === "backend_order" ? v.split(",").map(key =>
+            add(control, "option", k === "backend_order" && v === spec.default ? automatic[language] || automatic.en :
+              k === "backend_order" ? (v === "p1p2,onecta" ? v + ",espaltherma_v2" : v).split(",").map(key =>
               ({p1p2:"P1/P2",onecta:"Onecta",espaltherma_v2:"ESPAltherma v2"})[key]).join(" → ") : v === "learned" ? learned[language] || learned.en :
               v === "learned_timing" ? timing[language] || timing.en : option(v, language)).value = v;
           else if (spec.grid) {

@@ -29,7 +29,7 @@ def test_order_round_trip_and_old_settings(name):
     presentation, _ = profiles.present({name:source}, dict(profiles={}, revision=1))
     row = presentation["profiles"][name]
     assert row["values"]["backend_order"] == "p1p2,onecta,espaltherma_v2"
-    assert len(row["fields"]["backend_order"]["choices"]) == 6
+    assert len(row["fields"]["backend_order"]["choices"]) == 7
     old_copy = profiles.materialize(name, source, old)
     assert profiles.materialize(name, source, row) == old_copy
     for order in profiles.ORDER.choices[1:]:

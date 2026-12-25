@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- **Each function picks the best controller for its task.** Room start/stop uses Onecta first, because it switches space heating only. Water offsets use P1/P2 first, because it answers within seconds. Extra hot water uses a tank temperature before a boost, which can use the backup heater. When the best one is not available, DCM takes the next one that works, and another controller confirms the change where possible. This is the new default, *Automatic*, in the function's settings and under *Main and backup controller*; an order you chose yourself stays. A function that is allowed already keeps its controller until you allow it again (#1653).
+- **The controller screen adapts to your home.** *Main and backup controller* shows only the controllers you have, and the first of those is the main one. Opening it connects at once what is certain. You choose a main and a backup only where you have more than one (#1653).
+- **The controller screen follows the language of your own profile**, also when Home Assistant itself is set to another language. The text for a controller without a confirming sensor is clearer (#1653).
 - **ESPAltherma 2.0 is released, and DCM follows its main branch.** Nothing changes for your sensors, learned data or settings: all value names are the same as in the last beta that DCM was checked with. The settings no longer call v2 a beta (#1647).
 
 ### Fixed
@@ -47,6 +50,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1653_controllers_adapt.py`: homes with one, two or no controllers, and a user whose language differs from Home Assistant (#1653).
 - `tests/test_1626_week_daily_limit.py` and `tests/test_1628_dhw_label_flow.py`: a start after a night that ended hot, and a gap in the readings (#1626, #1628).
 - `tests/test_1644_pause_stop.py`: replay of a night in which the compressor paused itself after 37 minutes, and the cases in which heating stays on (#1644).
 - `tests/test_1642_room_night.py`: a night with a run that goes on past the start, a restart, the morning, summer time, saved settings that stay as they were, Comfort trim, and the settings and Planner row in all languages (#1642).

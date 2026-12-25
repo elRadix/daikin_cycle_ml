@@ -38,8 +38,11 @@ HOT = "smart_hot_water"
 SUN = "solar_boost"
 PRICE = "cheap_hours_preheat"
 BACKENDS = ("p1p2", "onecta", "espaltherma_v2")
+# The default was saved with every profile without anybody choosing it. It means automatic:
+# DCM ranks the controllers for what each function does (#1653). FIXED is the same order as a choice.
+FIXED = "p1p2,onecta"
 ORDER = InputSpec("backend_order", "select", ",".join(BACKENDS),
-                  choices=tuple(",".join(order) for order in permutations(BACKENDS)))
+                  choices=(*(",".join(order) for order in permutations(BACKENDS)), FIXED))
 
 ORDERED = (TRIM, HOT, SUN, PRICE, ROOM)
 # Room start/stop may follow the room setpoint that is configured in DCM (#1535).
@@ -49,7 +52,29 @@ FOLLOW = InputSpec("follow_room_setpoint", "boolean", False)
 def priority(values: dict[str, Any]) -> list[str]:
     value = values.get(ORDER.name, ORDER.default)
     require(value in ORDER.choices, "invalid_preferences")
-    return str(value).split(",")
+    names = str(value).split(",")
+    return [*names, *(name for name in BACKENDS if name not in names)]
+
+
+def automatic(values: dict[str, Any]) -> bool:
+    return bool(values.get(ORDER.name, ORDER.default) == ORDER.default)
+
+
+def ranked(feature: str, values: dict[str, Any]) -> list[str]:
+    """The controllers in the order this function tries them: the user's choice, or the best for its task.
+
+    - Heating on/off: Onecta switches space heating only, whatever the unit does with hot water.
+      The bridge switch is the fallback without a cloud.
+    - The hot-water schedule exists only in Onecta.
+    - A water offset or a tank temperature: P1/P2 answers within seconds and needs no cloud.
+    - A tank temperature without P1/P2: ESPAltherma sets one, Onecta can only boost."""
+    if not automatic(values):
+        return priority(values)
+    if feature == ROOM or (feature == HOT and values.get("strategy") in ("move", "learned_timing")):
+        return ["onecta", "p1p2", "espaltherma_v2"]
+    if feature == HOT:
+        return ["p1p2", "espaltherma_v2", "onecta"]
+    return list(BACKENDS)
 
 
 def trim_device(profile: dict[str, Any], selection: str) -> None:

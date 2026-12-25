@@ -359,8 +359,8 @@ control the installation together.
    or ambiguous, DCM cannot identify one independent reading. Leave the field
    empty if only a writable number appears. Use **Check connections**.
 2. An administrator can open **Settings → Devices & services → Daikin Cycle ML
-   → Configure → Main and backup controller**. It shows the main, backup and
-   last adapter for heating and for hot water. Under **Connect a controller**,
+   → Configure → Main and backup controller**. It shows the main and backup
+   controller of your home for heating and for hot water. Under **Connect a controller**,
    submit without a target to refresh. Verify the actual pump and zone or tank.
 3. For P1/P2, check both the offset and bridge budget ages. An installer must
    verify a trusted gateway that receives fresh bus responses independently

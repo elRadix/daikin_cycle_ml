@@ -12,7 +12,7 @@
     "trim_legacy_mode_advise": "Beraten (eingestellt)",
     "trim_legacy_mode_ask": "Fragen (eingestellt)",
     "route_no_control": "Keine passende Steuerung. Prüfe Adapter und Funktion.",
-    "route_missing": "Kein unabhängiger Sensor. Nutze die Beratung oder prüfe einen anderen Adapter.",
+    "route_missing": "Gefunden, aber noch bestätigt kein Sensor eine Änderung. DCM gibt weiter Empfehlungen.",
     "route_ambiguous": "Mehrere passende Sensoren. Prüfe doppelte Geräte.",
     "route_stale": "Der letzte Messwert ist älter als 120 s. Du kannst ihn jetzt verbinden. DCM wartet auf einen neuen Messwert, bevor es etwas ändert.",
     "route_unavailable": "Messwert fehlt. Prüfe die Adapterverbindung.",
@@ -28,7 +28,7 @@
     "route_changed": "Verbindung geändert. Prüfe sie erneut.",
     "route_waiting": "Warte auf geprüfte Messungen.",
     "route_bridge": "Messalter {age} s · Budgetalter {budget} s · Grenze {limit} s. {status} Prüfe das unabhängige Gateway separat.",
-    "route_onecta_heating_offset": "Onecta · Witterungsgeführte Hauptzone. DCM braucht eine separate Rückmeldung der Verschiebung in K von diesem Gerät oder eine P1/P2-Brücke an derselben Wärmepumpe. ESPAltherma-Schätzungen und Kopien zählen nicht. Ohne geprüfte Verbindung starten die 14 Tage nicht. Beratung bleibt verfügbar.",
+    "route_onecta_heating_offset": "Onecta · Witterungsgeführte Hauptzone. Ein Messwert der Wärmepumpe muss die Verschiebung bestätigen: der Vorlaufsollwert der Hauptzone in ESPAltherma, eine P1/P2-Brücke an derselben Wärmepumpe oder eine separate Rückmeldung in K von diesem Gerät. Ohne Bestätigung starten die 14 Tage nicht. Beratung bleibt verfügbar.",
     "route_p1p2_heating_offset": "P1/P2 · Prüfe Heizversatz der Hauptzone und Brückenbudget. Kopplung auch vor neuen Messwerten möglich.",
     "route_onecta_space_heating": "Onecta · Stoppt und startet die Heizung mit dem Thermostat der Hauptzone. Die Wärmepumpe muss dies über ESPAltherma oder P1/P2 bestätigen. Warmwasser läuft weiter.",
     "route_p1p2_space_heating": "P1/P2 · Stoppt und startet die Heizung mit dem Brückenschalter Altherma_On. Prüfe am Gerät, dass Warmwasser weiterläuft, wenn er aus ist. Die Wärmepumpe bestätigt die Änderung über ESPAltherma oder dieselbe Brücke.",
@@ -39,10 +39,12 @@
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Prüfe Heizsollwert und separate Messung in °C. Automatik erfordert einen temporären RAM-Sollwert.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Prüfe Speichersollwert, eigene Messung in °C und reinen RAM-Betrieb.",
     "controller_main": "Haupt",
+    "controller_auto": "Automatisch: DCM wählt den besten für jede Funktion und den nächsten, wenn dieser nicht verfügbar ist.",
     "controller_backup": "Ersatz",
     "controller_last": "Zuletzt",
     "controller_connected": "verbunden",
     "controller_found": "gefunden, noch nicht verbunden",
+    "controller_none": "Kein Regler gefunden. DCM gibt nur Empfehlungen.",
     "controller_mixed": "Die Funktionen nutzen derzeit unterschiedliche Reihenfolgen. Beim Speichern erhalten alle dieselbe.",
     "controller_offline": "Die gespeicherte Reihenfolge ist noch nicht verfügbar. DCM startet noch."
   },
@@ -1106,8 +1108,8 @@
           "backup": "Ersatzregler"
         },
         "data_description": {
-          "main": "Wird zuerst genutzt, wenn er verbunden ist und einen guten Messwert liefert.",
-          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Eine laufende Änderung endet immer auf dem Regler, der sie begonnen hat."
+          "main": "Mit Automatisch wählt DCM für jede Funktion den besten, der funktioniert. Deine eigene Wahl kommt sonst zuerst.",
+          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Bei Automatisch ohne Wirkung. Eine laufende Änderung endet immer bei dem Regler, der sie begonnen hat."
         }
       },
       "controllers_room": {
@@ -1118,8 +1120,8 @@
           "backup": "Ersatzregler"
         },
         "data_description": {
-          "main": "Wird zuerst genutzt, wenn er verbunden ist und einen guten Messwert liefert.",
-          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Eine laufende Änderung endet immer auf dem Regler, der sie begonnen hat."
+          "main": "Mit Automatisch wählt DCM für jede Funktion den besten, der funktioniert. Deine eigene Wahl kommt sonst zuerst.",
+          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Bei Automatisch ohne Wirkung. Eine laufende Änderung endet immer bei dem Regler, der sie begonnen hat."
         }
       },
       "controllers_water": {
@@ -1130,8 +1132,8 @@
           "backup": "Ersatzregler"
         },
         "data_description": {
-          "main": "Wird zuerst genutzt, wenn er verbunden ist und einen guten Messwert liefert.",
-          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Eine laufende Änderung endet immer auf dem Regler, der sie begonnen hat."
+          "main": "Mit Automatisch wählt DCM für jede Funktion den besten, der funktioniert. Deine eigene Wahl kommt sonst zuerst.",
+          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Bei Automatisch ohne Wirkung. Eine laufende Änderung endet immer bei dem Regler, der sie begonnen hat."
         }
       },
       "controllers_remove": {
@@ -2425,6 +2427,7 @@
     },
     "controller": {
       "options": {
+        "auto": "Automatisch: der beste für jede Funktion",
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"

@@ -80,7 +80,9 @@ async def test_status_per_adapter(hass):
 
 
 @blueprint.HASS
-async def test_choose_main_and_backup(hass, tmp_path):
+async def test_choose_main_and_backup(hass, tmp_path, monkeypatch):
+    # A home with all three adapters; which ones a home has is tested in test_1653.
+    monkeypatch.setattr(nc, "present", lambda *_: list(nc.NAMES))
     entry, _, _ = await prepare(hass, tmp_path, standalone=True)
     flows = hass.config_entries.options
     before = dict(entry.options)
@@ -95,18 +97,21 @@ async def test_choose_main_and_backup(hass, tmp_path):
         info = page["description_placeholders"]
         assert page["type"] == "menu" and "controllers_remove" not in page["menu_options"]
         assert [line.split(" · ")[0] for line in info["heating"].splitlines()] == [
-            "- **Main: P1/P2**", "- **Backup: Onecta**", "- **Last: ESPAltherma v2**"]
+            "- **Main: P1/P2**", "- **Backup: Onecta**", "- **Last: ESPAltherma v2**",
+            "- Automatic: DCM picks the best one for each function, and the next one when it is not available."]
         assert info["note"] == ""
+        assert "picks the best one" in info["heating"]                                 # nobody chose yet (#1653)
+        assert info["room"].startswith("- **Main: Onecta**")
         with patch.object(type(hass.services), "async_call", wraps=hass.services.async_call) as services:
             form = await submit(next_step_id="controllers_heating")
-            assert form["data_schema"]({}) == {"main": "p1p2", "backup": "onecta"}
+            assert form["data_schema"]({}) == {"main": "auto", "backup": "onecta"}
             same = await submit(main="onecta", backup="onecta")
             assert same["errors"] == {"base": "controllers_same"}
             page = await submit(main="onecta", backup="espaltherma_v2")
             services.assert_not_called()
         assert page["step_id"] == "controllers"
         assert page["description_placeholders"]["heating"].startswith("- **Main: Onecta**")
-        assert page["description_placeholders"]["water"].startswith("- **Main: P1/P2**")
+        assert page["description_placeholders"]["water"].startswith("- **Main: Onecta**")     # its schedule
         heating = "onecta,espaltherma_v2,p1p2"
         assert await orders(hass, entry) == {TRIM: heating, SUN: heating, PRICE: heating,
                                              HOT: "p1p2,onecta,espaltherma_v2"}
@@ -122,12 +127,20 @@ async def test_choose_main_and_backup(hass, tmp_path):
         await nc.choose(entry, "water", "onecta", "p1p2")
         assert (await call(hass, entry, "read_profiles"))["revision"] == revision
 
+        # The order that used to be the default can still be a choice, and automatic can come back.
+        await nc.choose(entry, "water", "p1p2", "onecta")
+        assert (await orders(hass, entry))[HOT] == "p1p2,onecta"
+        assert (await nc.orders(entry))["water"] == (["p1p2", "onecta", "espaltherma_v2"], False, False)
+        await nc.choose(entry, "water", "auto")
+        assert (await orders(hass, entry))[HOT] == "p1p2,onecta,espaltherma_v2"
+        assert (await nc.orders(entry))["water"][2] is True
+
         # An order set per function in Planner shows as mixed until it is saved here.
         view = await call(hass, entry, "read_profiles")
         row = view["profiles"][SUN]
         await call(hass, entry, "save_profile", feature=SUN, mode=row["mode"], revision=view["revision"],
                    scope=row["scope"], values={**row["values"], "backend_order": "p1p2,onecta,espaltherma_v2"})
-        assert (await nc.orders(entry))["heating"] == (heating.split(","), True)
+        assert (await nc.orders(entry))["heating"] == (heating.split(","), True, False)
         page = await submit(next_step_id="controllers_heating")
         assert "different orders" in page["description_placeholders"]["now"]
         flows.async_abort(start["flow_id"])
@@ -157,7 +170,7 @@ async def test_enrolled_imported_or_changed_functions_are_not_changed(hass, tmp_
             with pytest.raises(Blocked, match=error):
                 await nc.choose(entry, "heating", "onecta", "p1p2")
             if "fields" in change:
-                assert (await nc.orders(entry))["heating"] == (list(nc.NAMES), False)
+                assert (await nc.orders(entry))["heating"] == (list(nc.NAMES), False, True)
             shown = await options(hass, entry).async_step_controllers_heating({"main": "onecta", "backup": "p1p2"})
             assert shown["errors"]["base"] == {"stop_unattended_first": "controllers_in_use",
                                                "binding_changed": "controllers_failed",
@@ -182,9 +195,11 @@ async def test_overview_without_a_running_controller_and_disconnect(hass, langua
     text = json.loads((root / f"{language}.json").read_text(encoding="utf-8"))
     assert info["note"] == text["common"]["controller_offline"]
     assert f'Onecta** · {text["common"]["controller_connected"]}' in info["heating"]
-    assert f'P1/P2** · {text["common"]["route_no_control"]}' in info["heating"]
+    assert "P1/P2" not in info["heating"]                                            # not in this home (#1653)
+    assert info["water"] == "- " + text["common"]["controller_none"]
     steps = text["options"]["step"]
-    assert set(steps["controllers"]["menu_options"]) == set(page["menu_options"])
+    assert page["menu_options"] == ["native_pairing", "controllers_remove"]          # one controller: no choice
+    assert set(steps["controllers"]["menu_options"]) == {"controllers_" + g for g in nc.FUNCTIONS} | set(page["menu_options"])
     for step in ("controllers", "controllers_heating", "controllers_room", "controllers_water"):
         filled = steps[step]["description"].format(now="", **info)
         assert "{" not in filled

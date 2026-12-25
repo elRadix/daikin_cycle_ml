@@ -98,7 +98,8 @@ async def test_hot_water_only_uses_reviewed_equivalent_and_ram_mode(hass):
     with pytest.raises(Blocked, match="ambiguous_target"):
         select(hass, s, item(s, HOT, strategy="extra", method="target"))
     hass.states.async_set(esp["target"], "47", {"ram_only": True})
-    assert select(hass, s, copy).backend == "onecta"
+    assert select(hass, s, copy).backend == "espaltherma_v2"      # automatic: a temperature before a boost (#1653)
+    assert select(hass, s, item(s, HOT, strategy="extra", backend_order="p1p2,onecta")).backend == "onecta"
     preferred = item(s, HOT, strategy="extra", backend_order="espaltherma_v2,p1p2,onecta")
     selected = select(hass, s, preferred)
     assert selected.backend == "espaltherma_v2" and selected.role == "target"

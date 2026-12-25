@@ -12,7 +12,7 @@
     "trim_legacy_mode_advise": "Advise (configured)",
     "trim_legacy_mode_ask": "Ask (configured)",
     "route_no_control": "No compatible control found. Check the adapter and operation.",
-    "route_missing": "No independent sensor. Keep advice or check another adapter.",
+    "route_missing": "Found, but no sensor confirms a change yet. DCM keeps giving advice.",
     "route_ambiguous": "Several sensors match. Check for duplicate devices.",
     "route_stale": "Last reading is older than 120 s. You can connect it now. DCM waits for a new reading before it changes anything.",
     "route_unavailable": "Reading unavailable. Check the adapter connection.",
@@ -28,7 +28,7 @@
     "route_changed": "Connection changed. Review it again.",
     "route_waiting": "Waiting for verified measurements.",
     "route_bridge": "Feedback age {age} s · Budget age {budget} s · Limit {limit} s. {status} Verify the independent gateway separately.",
-    "route_onecta_heating_offset": "Onecta · Main zone in weather-dependent mode. DCM needs a separate offset reading in K from this device, or a P1/P2 bridge on the same heat pump. ESPAltherma estimates and copies do not qualify. Without a verified route the 14 days cannot start. Advice remains available.",
+    "route_onecta_heating_offset": "Onecta · Main zone in weather-dependent mode. A reading from the heat pump has to confirm the offset: ESPAltherma's leaving water setpoint (main), a P1/P2 bridge on the same heat pump, or a separate offset reading in K from this device. Without one the 14 days cannot start. Advice remains available.",
     "route_p1p2_heating_offset": "P1/P2 · Check the main heating offset and bridge budget. Pairing is possible while waiting for fresh data.",
     "route_onecta_space_heating": "Onecta · Stops and starts space heating with the main-zone thermostat. The heat pump must confirm this through ESPAltherma or P1/P2. Hot water keeps running.",
     "route_p1p2_space_heating": "P1/P2 · Stops and starts space heating with the bridge switch Altherma_On. Check on your unit that hot water keeps running while it is off. The heat pump confirms the change through ESPAltherma or the same bridge.",
@@ -39,10 +39,12 @@
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Check the main heating target and separate °C reading. Automatic use requires a temporary RAM target.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Check the tank target and separate °C reading. Verify RAM-only operation.",
     "controller_main": "Main",
+    "controller_auto": "Automatic: DCM picks the best one for each function, and the next one when it is not available.",
     "controller_backup": "Backup",
     "controller_last": "Last",
     "controller_connected": "connected",
     "controller_found": "found, not connected yet",
+    "controller_none": "No controller found. DCM gives advice only.",
     "controller_mixed": "The functions now use different orders. Saving gives them all the same one.",
     "controller_offline": "The saved order is not available yet. DCM is still starting."
   },
@@ -1106,8 +1108,8 @@
           "backup": "Backup controller"
         },
         "data_description": {
-          "main": "Used first when it is connected and gives a good reading.",
-          "backup": "Used when the main controller is not available before control starts. A running change always finishes on the controller that started it."
+          "main": "Automatic lets DCM pick the best one that works for each function. Your own choice is tried first instead.",
+          "backup": "Used when the main controller is not available before control starts. It does nothing with Automatic. A running change always finishes on the controller that started it."
         }
       },
       "controllers_room": {
@@ -1118,8 +1120,8 @@
           "backup": "Backup controller"
         },
         "data_description": {
-          "main": "Used first when it is connected and gives a good reading.",
-          "backup": "Used when the main controller is not available before control starts. A running change always finishes on the controller that started it."
+          "main": "Automatic lets DCM pick the best one that works for each function. Your own choice is tried first instead.",
+          "backup": "Used when the main controller is not available before control starts. It does nothing with Automatic. A running change always finishes on the controller that started it."
         }
       },
       "controllers_water": {
@@ -1130,8 +1132,8 @@
           "backup": "Backup controller"
         },
         "data_description": {
-          "main": "Used first when it is connected and gives a good reading.",
-          "backup": "Used when the main controller is not available before control starts. A running change always finishes on the controller that started it."
+          "main": "Automatic lets DCM pick the best one that works for each function. Your own choice is tried first instead.",
+          "backup": "Used when the main controller is not available before control starts. It does nothing with Automatic. A running change always finishes on the controller that started it."
         }
       },
       "controllers_remove": {
@@ -2425,6 +2427,7 @@
     },
     "controller": {
       "options": {
+        "auto": "Automatic: the best one for each function",
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"

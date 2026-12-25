@@ -88,10 +88,11 @@ async def test_main_then_backup_and_a_pinned_route_stays(hass):
     onecta_first = room(s, backend_order="onecta,p1p2,espaltherma_v2")
     main = chosen(hass, s, onecta_first)
     assert main.backend == "onecta"
-    bridge = chosen(hass, s, room(s))
+    assert chosen(hass, s, room(s)).backend == "onecta"      # automatic: it switches space heating only (#1653)
+    bridge = chosen(hass, s, room(s, backend_order="p1p2,onecta"))
     assert (bridge.backend, bridge.role, bridge.targets, bridge.budget) == ("p1p2", "switch", (s.switch,), s.budget)
     hass.states.async_set(s.climate, "unavailable")
-    assert chosen(hass, s, onecta_first).backend == "p1p2"
+    assert chosen(hass, s, onecta_first).backend == chosen(hass, s, room(s)).backend == "p1p2"
     # A mandate never moves to the other controller by itself.
     assert chosen(hass, s, onecta_first, pinned=main.binding).binding == main.binding
     hass.states.async_set(s.switch, "unavailable")

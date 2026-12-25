@@ -32,7 +32,7 @@ from .native_journal import digest, encode
 from .native_liveness import current
 from .native_ownership import shared_device
 from .native_prediction import defer
-from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, curve_channels, identity, priority
+from .native_profiles import BACKENDS, CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, automatic, curve_channels, identity, ranked
 from .native_provider import Blocked, require
 from .native_suitability import quiet
 from .native_unit import same_source, setpoint
@@ -146,7 +146,6 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
         # installation-scoped route; the review must not re-route it (#1464).
         if direct := _direct(hass, entry, cycle, item, scope, coordinator, local, pinned):
             return direct
-    order = priority(dict(item.inputs))
     candidates = [primary] if primary and not pinned and available(hass, primary, item) else []
     # Discovery can contain more than one backend. Restrict each probe to
     # one adapter and repeat the same ownership, identity and feedback checks.
@@ -172,7 +171,7 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
         elif alternate and item.feature == ROOM:
             failure = Blocked(route_reason(hass, alternate, item) or "binding_changed")
     if candidates:
-        return min(candidates, key=lambda route: order.index(route.backend))
+        return min(candidates, key=lambda route: rank(item, route.backend, route.role))
     require(not pinned, "binding_changed")
     if primary:
         return primary  # expose the actual blocker; never erase the original discovery
@@ -182,6 +181,13 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     if str(failure) == "device_mismatch" and item.feature == HOT and dict(item.inputs).get("strategy") == "move":
         raise Blocked("schedule_unconfirmed")   # no sensor here reports the Onecta schedule back
     raise failure
+
+
+def rank(item: FeatureCopy, backend: str, role: str) -> tuple[int, int]:
+    """Which route comes first. Automatic hot water prefers a temperature: a boost can use the backup heater."""
+    prefs = dict(item.inputs)
+    boost = item.feature == HOT and role in ("switch", "performance") and automatic(prefs)
+    return int(boost), ranked(item.feature, prefs).index(backend)
 
 
 def _stops_heating(entry: Any, item: FeatureCopy, cycle: State) -> bool:
@@ -242,7 +248,7 @@ def scoped_choices(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureC
         return []
     controls = cycle.attributes["controls"]
     routes = []
-    for adapter in priority(prefs):
+    for adapter in ranked(item.feature, prefs):
         if not controls.get(adapter):
             continue
         narrowed = replace(item, inputs=tuple({**prefs, "backend": adapter}.items()))
@@ -310,8 +316,8 @@ def route_options(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCo
         except Blocked as error:
             reason = str(error)
         rows.append(dict(backend=backend, operation=role, reason=reason))
-    order = priority(dict(item.inputs))
-    return sorted(rows, key=lambda row: order.index(row["backend"]) if row["backend"] in order else -1)
+    return sorted(rows, key=lambda row: rank(item, row["backend"], row["operation"])
+                  if row["backend"] in BACKENDS else (-1, -1))
 
 
 def _alternate(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,

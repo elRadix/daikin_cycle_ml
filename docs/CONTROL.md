@@ -218,9 +218,13 @@ Without a P1/P2 bridge this gives, for heating and hot water alike:
 | Onecta and ESPAltherma v2 with controls | Onecta | ESPAltherma v2 |
 | Only ESPAltherma v2 with controls | ESPAltherma v2 | none |
 
-DCM uses P1/P2, Onecta and ESPAltherma v2 in the order you can change under
-**Configure → Main and backup controller**. A connection you make yourself is never
-replaced. One you disconnect stays away until you connect it again. A
+Each function uses the [best controller for its task](#choose-adapters-for-heating-and-hot-water),
+or the order you choose under **Configure → Main and backup controller**. A connection you make yourself is never
+replaced. One you disconnect stays away until you connect it again.
+
+That screen shows only the controllers your home has, and the first of those is the main
+one. Opening it connects at once what is certain. You can choose a main and a backup
+controller where your home has more than one. A
 connection is not permission: you still allow each function in **Control**.
 
 ### Which functions work without ESPAltherma
@@ -387,7 +391,8 @@ made in the app.
 Stock Home Assistant entities alone cannot authorize device writes. There are two
 exceptions: heating on/off by Room start/stop and the Mild-weather guard, confirmed by
 ESPAltherma or P1/P2, and the heating offset of Solar boost and Cheap-hours preheat,
-confirmed by P1/P2.
+confirmed by P1/P2 or by ESPAltherma's leaving water setpoint. Comfort trim still needs a
+signed device report and stays on advice without one.
 For the other functions and connections, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
 backtest and the observation days of that function, including a proposed adjustment
@@ -468,14 +473,28 @@ tells you in a notification.
 ### Choose adapters for heating and hot water
 
 Open **Planner → Control**, edit a native function and select **Adapter priority**.
-The default is **P1/P2 → Onecta → ESPAltherma v2**. With no P1/P2, DCM tries
-Onecta first. Comfort Trim, Solar Boost, price control and Smart Hot Water
+The default is **Automatic**: DCM uses the best controller that works for that function,
+and the next one when it is not available.
+
+| Function | Best first | Why |
+|---|---|---|
+| Room start/stop, Mild-weather guard without quiet mode | Onecta, then P1/P2 | Onecta switches space heating only. The bridge switch works without a cloud, but check your unit's hot water |
+| Comfort trim, Solar boost, Cheap-hours preheat | P1/P2, then Onecta | P1/P2 answers within seconds, Onecta after its next poll |
+| Smart hot water, moving the schedule | Onecta | Only Onecta has the schedule |
+| Smart hot water, extra heat | P1/P2 or ESPAltherma v2 with a tank temperature, then a boost | A boost can use the backup heater |
+
+DCM combines controllers where it can: each function has its own, and another one
+confirms the change when it reads the heat pump itself, for example Onecta with P1/P2 or
+ESPAltherma. A function that is allowed already keeps its controller. To let it choose
+again, stop it and allow it again.
+
+You can also set your own order. Comfort Trim, Solar Boost, price control and Smart Hot Water
 can each use a different order. Choose any permutation. A method you select
 still restricts the operation. Imported automations keep their exact bindings.
 
 To set them all at once, open the integration's **Configure → Main and backup
-controller**. It shows the main, backup and last adapter for heating and for
-hot water with their connection. Choosing a main and backup saves one order
+controller**. It shows the controllers of your home for heating and for
+hot water with their connection. Choosing a main and backup, or **Automatic**, saves one order
 for all native heating functions, or for Smart Hot Water. You can also connect
 and disconnect an adapter there. A connection can be made with an old report,
 because a boost bit or tank target reports only when it changes. DCM still
