@@ -7,13 +7,19 @@ mixed, so the heat measured in between is what was drawn plus what was lost:
 
     drawn = heat in + stored at the first end - stored at the second end - loss
 
-The draws found in that period share the difference in proportion, so their
-times stay as measured. A period without a detected draw, with a heater, an
+The draws found in that period share that heat, so their times stay as
+measured. A period without a detected draw, with a heater, an
 unmeasured run or an implausible factor keeps the sensor's own sizes.
 
 #1614: a hand wash or a dish wash moves the sensor less than a draw has to.
 When the heat is far more than the detected draws explain, the half hours in
 which the tank fell faster than its standing loss are uses as well.
+
+#1668: cold water comes in below, so the sensor stays in hot water until about
+half the tank is used. A shower in that first half moves it a kelvin or two,
+whatever its size; the shower that brings the cold layer to the sensor got the
+heat of both. The first half is therefore shared by the falls before the cold
+layer, each counted up to ``HOT_K``, and only the rest by the falls after it.
 Pure: no Home Assistant import (engine rule).
 """
 from __future__ import annotations
@@ -30,6 +36,8 @@ FACTOR = (0.3, 5.0)            # outside this the balance itself is not credible
 MISSED = 2.0                   # above this the sensor missed uses
 SLOT_S = 1800
 SMALL_K = 0.25                 # a fall per half hour on top of the standing loss
+FRONT_K = 8.0                  # this far below a full tank the cold layer has reached the sensor
+HOT_K = 2.0                    # a larger fall before that is the layer coming near, not more water
 END_AGE_S = 2 * tank.STEP_S
 
 
@@ -75,6 +83,18 @@ def _small(samples: Sequence[tank.Sample], start: float, end: float, draws: Sequ
             for first, last, k in slots.values() if k >= SMALL_K]
 
 
+def _shares(mine: Sequence[Mapping[str, Any]], samples: Sequence[tank.Sample], start: float, top: float,
+            loss_kph: float) -> list[tuple[float, float]]:
+    """Each draw's fall (K) before and after the cold layer reached the sensor."""
+    out = []
+    for d in mine:
+        temp, flags = samples[bisect_right(samples, d["ts"], key=lambda s: s[0]) - 1][1:]
+        level = top - loss_kph * (d["ts"] - start) / 3600 - FRONT_K
+        hot = 0.0 if flags & tank.HEATING else min(d["k"], max(0.0, temp - level))
+        out.append((hot, d["k"] - hot))
+    return out
+
+
 def reconcile(draws: Sequence[dict[str, Any]], samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]],
               litres: float, loss_kwh_day: float | None) -> list[dict[str, Any]]:
     """``draws`` with the energy corrected where a full period allows it."""
@@ -99,18 +119,25 @@ def reconcile(draws: Sequence[dict[str, Any]], samples: Sequence[tank.Sample], r
             continue
         stored = tank.kwh(float(found[a][1] or 0) - float(found[b][1] or 0), litres)
         drawn = sum(float(k or 0) for k in heat) + stored - loss_kwh_day * (second - first) / 86400
-        small = []
-        if drawn > MISSED * seen:
-            small = _small(samples, first, second, mine, loss_kwh_day / tank.kwh(1.0, litres) / 24, litres)
-            mine += small
-            seen += sum(d["kwh"] for d in small)
-        if seen <= 0:
+        top, kph = float(found[a][1] or 0), loss_kwh_day / tank.kwh(1.0, litres) / 24
+        half = tank.kwh(top - tank.MAINS_C, litres) / 2
+        front = min((d["ts"] for d, (_, cold) in zip(mine, _shares(mine, samples, first, top, kph), strict=True)
+                     if cold > 0 and drawn > half), default=first)
+        small = [d for d in _small(samples, first, second, mine, kph, litres)
+                 if drawn > MISSED * seen or d["ts"] < front]
+        mine += small
+        seen += sum(d["kwh"] for d in small)
+        if seen <= 0 or drawn < FACTOR[0] * seen or drawn > max(FACTOR[1] * seen, half):
             continue
-        factor = drawn / seen
-        if not FACTOR[0] <= factor <= FACTOR[1]:
-            continue
-        for d in mine:
-            energy = d["kwh"] * factor
+        shares = _shares(mine, samples, first, top, kph)
+        # Without a cold layer at the sensor, or with less than half a tank drawn, one rate fits all.
+        split = drawn > half and all(sum(x) > 0 for x in zip(*shares, strict=True))
+        if split:
+            shares = [(min(above, HOT_K), below) for above, below in shares]
+        hot, cold = (sum(x) for x in zip(*shares, strict=True))
+        for d, (above, below) in zip(mine, shares, strict=True):
+            energy = (half * above / hot + (drawn - half) * below / cold if split
+                      else drawn * (above + below) / (hot + cold))
             d.update(kwh=round(energy, 2), litres_40=round(tank.litres_40(energy)), measured=True)
         out += small
     return sorted(out, key=lambda d: d["ts"])

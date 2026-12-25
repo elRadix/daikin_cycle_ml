@@ -47,8 +47,8 @@ def test_the_reheat_sizes_what_was_drawn_before_it() -> None:
     assert [d.get("measured", False) for d in got["draws"]] == [True, True, True, False]
     # The evening shower came after the reheat of 11:00: seen, not yet measured.
     assert got["draws"][-1]["litres_40"] == raw["draws"][-1]["litres_40"] and got["draws_provisional"] == 1
-    assert all(new["kwh"] >= old["kwh"] for new, old in zip(got["draws"], raw["draws"], strict=True))
-    assert got["kwh_drawn"] > raw["kwh_drawn"]
+    # #1668: the tank was already cold at the sensor, so most of the heat went to the draws of the day before.
+    assert 0.7 * raw["kwh_drawn"] < got["kwh_drawn"] < raw["kwh_drawn"]
     assert got["kwh_drawn"] == pytest.approx(sum(d["kwh"] for d in got["draws"]), abs=0.02)
 
 
