@@ -39,6 +39,7 @@
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Check the main heating target and separate °C reading. Automatic use requires a temporary RAM target.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Check the tank target and separate °C reading. Verify RAM-only operation.",
     "controller_main": "Main",
+    "controller_auto": "Automatic: DCM picks the best one for each function, and the next one when it is not available.",
     "controller_backup": "Backup",
     "controller_last": "Last",
     "controller_connected": "connected",
@@ -1107,8 +1108,8 @@
           "backup": "Backup controller"
         },
         "data_description": {
-          "main": "Used first when it is connected and gives a good reading.",
-          "backup": "Used when the main controller is not available before control starts. A running change always finishes on the controller that started it."
+          "main": "Automatic lets DCM pick the best one that works for each function. Your own choice is tried first instead.",
+          "backup": "Used when the main controller is not available before control starts. It does nothing with Automatic. A running change always finishes on the controller that started it."
         }
       },
       "controllers_room": {
@@ -1119,8 +1120,8 @@
           "backup": "Backup controller"
         },
         "data_description": {
-          "main": "Used first when it is connected and gives a good reading.",
-          "backup": "Used when the main controller is not available before control starts. A running change always finishes on the controller that started it."
+          "main": "Automatic lets DCM pick the best one that works for each function. Your own choice is tried first instead.",
+          "backup": "Used when the main controller is not available before control starts. It does nothing with Automatic. A running change always finishes on the controller that started it."
         }
       },
       "controllers_water": {
@@ -1131,8 +1132,8 @@
           "backup": "Backup controller"
         },
         "data_description": {
-          "main": "Used first when it is connected and gives a good reading.",
-          "backup": "Used when the main controller is not available before control starts. A running change always finishes on the controller that started it."
+          "main": "Automatic lets DCM pick the best one that works for each function. Your own choice is tried first instead.",
+          "backup": "Used when the main controller is not available before control starts. It does nothing with Automatic. A running change always finishes on the controller that started it."
         }
       },
       "controllers_remove": {
@@ -2426,6 +2427,7 @@
     },
     "controller": {
       "options": {
+        "auto": "Automatic: the best one for each function",
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"

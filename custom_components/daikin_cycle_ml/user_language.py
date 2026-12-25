@@ -5,9 +5,10 @@ DCM fills in is made on the server, whose language can be another one.
 """
 from __future__ import annotations
 
-from homeassistant.components.http import KEY_HASS_USER, current_request
 from homeassistant.components.frontend.storage import async_user_store
+from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.http import current_request
 
 
 async def own_language(hass: HomeAssistant) -> str:

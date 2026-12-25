@@ -1472,19 +1472,25 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             orders = await nc.orders(self.config_entry)
             note = ""
         except _CONTROL_ERRORS:
-            orders = dict.fromkeys(nc.FUNCTIONS, (list(nc.NAMES), False))
+            orders = dict.fromkeys(nc.FUNCTIONS, (list(nc.NAMES), False, True))
             note = text["controller_offline"]
         out = {"note": note}
         for group in groups:
-            order, mixed = orders[group]
+            order, mixed, auto = orders[group]
             # Only the adapters of this home: the first of those is the main controller (#1653).
             here = nc.present(self.hass, self.config_entry, saved, group)
             found = [backend for backend in order if backend in here]
+            if auto:        # what is connected is what DCM uses
+                found.sort(key=lambda name: nc.adapter_status(
+                    self.hass, self.config_entry, saved, group, name) != "controller_connected")
             lines = [f'- **{text["controller_" + place]}: {nc.NAMES[backend]}** · '
                      + text[nc.adapter_status(self.hass, self.config_entry, saved, group, backend)]
                      for place, backend in zip(("main", "backup", "last"), found)] or [f'- {text["controller_none"]}']
             mixed = mixed and len(found) > 1
+            if auto and len(found) > 1:
+                lines.append(f'- {text["controller_auto"]}')
             out[group] = "\n".join([*lines, *(["", text["controller_mixed"]] if mixed else [])])
+            out[group + "_auto"] = "yes" if auto else ""
             out[group + "_found"] = ",".join(found)
             # What this home has comes first; the others keep their place behind it.
             out[group + "_order"] = ",".join([*found, *(name for name in order if name not in found)])
@@ -1515,23 +1521,28 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         errors = {}
         if user_input is not None:
             try:
-                await nc.choose(self.config_entry, group, user_input["main"], user_input["backup"])
+                await nc.choose(self.config_entry, group, user_input["main"], user_input.get("backup", ""))
                 return await self.async_step_controllers()
             except _CONTROL_ERRORS as err:
                 errors["base"] = {"same_controller": "controllers_same", "stop_unattended_first": "controllers_in_use",
                                   "imported_functions": "controllers_imported"}.get(str(err), "controllers_failed")
         lines = await self._controller_lines(group)
         order = lines[group + "_order"].split(",")
-        chosen = user_input or {"main": order[0], "backup": order[1]}
-        select = selector.SelectSelector(selector.SelectSelectorConfig(
-            translation_key="controller", mode=selector.SelectSelectorMode.DROPDOWN,
-            options=[name for name in nc.NAMES if name in lines[group + "_found"].split(",")]
-            if "," in lines[group + "_found"] else list(nc.NAMES)))
+        found = [name for name in nc.NAMES if name in lines[group + "_found"].split(",")]
+        choices = found if len(found) > 1 else list(nc.NAMES)
+        chosen = {"main": nc.AUTO if lines[group + "_auto"] else order[0], "backup": order[1], **(user_input or {})}
+
+        def select(options: list[str]) -> selector.SelectSelector:
+            return selector.SelectSelector(selector.SelectSelectorConfig(
+                translation_key="controller", mode=selector.SelectSelectorMode.DROPDOWN, options=options))
+
+        fields: dict[Any, Any] = {vol.Required("main", default=chosen["main"]): select([nc.AUTO, *choices])}
+        if len(choices) > 2:        # with two, the other one is the backup
+            fields[vol.Required("backup", default=chosen["backup"])] = select(choices)
         return self.async_show_form(
             step_id="controllers_" + group, errors=errors, last_step=False,
             description_placeholders={"now": lines[group], "note": lines["note"]},
-            data_schema=vol.Schema({vol.Required("main", default=chosen["main"]): select,
-                                    vol.Required("backup", default=chosen["backup"]): select}),
+            data_schema=vol.Schema(fields),
         )
 
     async def async_step_controllers_heating(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

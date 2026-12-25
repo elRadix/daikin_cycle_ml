@@ -390,5 +390,5 @@ async def test_onecta_discovery_without_synthetic_feedback(hass, tmp_path):
                 translation_key=entity.translation_key, config_entry=owner, device_id=zone.id)
     flow = options(hass, entry)
     result = await flow.async_step_native_pairing({"route": "onecta-heating_offset"})
-    assert "No independent sensor" in result["description_placeholders"]["preview"]
+    assert "no sensor confirms a change yet" in result["description_placeholders"]["preview"]
     assert not result["data_schema"].schema and flow._pairing_request is None

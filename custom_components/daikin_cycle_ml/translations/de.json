@@ -39,6 +39,7 @@
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Prüfe Heizsollwert und separate Messung in °C. Automatik erfordert einen temporären RAM-Sollwert.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Prüfe Speichersollwert, eigene Messung in °C und reinen RAM-Betrieb.",
     "controller_main": "Haupt",
+    "controller_auto": "Automatisch: DCM wählt den besten für jede Funktion und den nächsten, wenn dieser nicht verfügbar ist.",
     "controller_backup": "Ersatz",
     "controller_last": "Zuletzt",
     "controller_connected": "verbunden",
@@ -1107,8 +1108,8 @@
           "backup": "Ersatzregler"
         },
         "data_description": {
-          "main": "Wird zuerst genutzt, wenn er verbunden ist und einen guten Messwert liefert.",
-          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Eine laufende Änderung endet immer auf dem Regler, der sie begonnen hat."
+          "main": "Mit Automatisch wählt DCM für jede Funktion den besten, der funktioniert. Deine eigene Wahl kommt sonst zuerst.",
+          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Bei Automatisch ohne Wirkung. Eine laufende Änderung endet immer bei dem Regler, der sie begonnen hat."
         }
       },
       "controllers_room": {
@@ -1119,8 +1120,8 @@
           "backup": "Ersatzregler"
         },
         "data_description": {
-          "main": "Wird zuerst genutzt, wenn er verbunden ist und einen guten Messwert liefert.",
-          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Eine laufende Änderung endet immer auf dem Regler, der sie begonnen hat."
+          "main": "Mit Automatisch wählt DCM für jede Funktion den besten, der funktioniert. Deine eigene Wahl kommt sonst zuerst.",
+          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Bei Automatisch ohne Wirkung. Eine laufende Änderung endet immer bei dem Regler, der sie begonnen hat."
         }
       },
       "controllers_water": {
@@ -1131,8 +1132,8 @@
           "backup": "Ersatzregler"
         },
         "data_description": {
-          "main": "Wird zuerst genutzt, wenn er verbunden ist und einen guten Messwert liefert.",
-          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Eine laufende Änderung endet immer auf dem Regler, der sie begonnen hat."
+          "main": "Mit Automatisch wählt DCM für jede Funktion den besten, der funktioniert. Deine eigene Wahl kommt sonst zuerst.",
+          "backup": "Wird genutzt, wenn der Hauptregler vor dem Start der Steuerung nicht verfügbar ist. Bei Automatisch ohne Wirkung. Eine laufende Änderung endet immer bei dem Regler, der sie begonnen hat."
         }
       },
       "controllers_remove": {
@@ -2426,6 +2427,7 @@
     },
     "controller": {
       "options": {
+        "auto": "Automatisch: der beste für jede Funktion",
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"

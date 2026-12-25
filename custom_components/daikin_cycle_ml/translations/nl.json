@@ -39,6 +39,7 @@
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Controleer het verwarmingsdoel en de aparte °C-meting. Automatisch gebruik vereist een tijdelijk RAM-doel.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Controleer boilerdoel en aparte °C-meting. Verifieer werking in RAM.",
     "controller_main": "Hoofd",
+    "controller_auto": "Automatisch: DCM kiest de beste voor elke functie, en de volgende als die niet beschikbaar is.",
     "controller_backup": "Reserve",
     "controller_last": "Laatste",
     "controller_connected": "gekoppeld",
@@ -1107,8 +1108,8 @@
           "backup": "Reserveregelaar"
         },
         "data_description": {
-          "main": "Wordt eerst gebruikt als hij gekoppeld is en een goede meting geeft.",
-          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Een lopende wijziging eindigt altijd op de regelaar die ze startte."
+          "main": "Met Automatisch kiest DCM voor elke functie de beste die werkt. Kies je zelf, dan komt jouw keuze eerst.",
+          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Bij Automatisch doet dit niets. Een lopende wijziging eindigt altijd bij de regelaar die ze begon."
         }
       },
       "controllers_room": {
@@ -1119,8 +1120,8 @@
           "backup": "Reserveregelaar"
         },
         "data_description": {
-          "main": "Wordt eerst gebruikt als hij gekoppeld is en een goede meting geeft.",
-          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Een lopende wijziging eindigt altijd op de regelaar die ze startte."
+          "main": "Met Automatisch kiest DCM voor elke functie de beste die werkt. Kies je zelf, dan komt jouw keuze eerst.",
+          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Bij Automatisch doet dit niets. Een lopende wijziging eindigt altijd bij de regelaar die ze begon."
         }
       },
       "controllers_water": {
@@ -1131,8 +1132,8 @@
           "backup": "Reserveregelaar"
         },
         "data_description": {
-          "main": "Wordt eerst gebruikt als hij gekoppeld is en een goede meting geeft.",
-          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Een lopende wijziging eindigt altijd op de regelaar die ze startte."
+          "main": "Met Automatisch kiest DCM voor elke functie de beste die werkt. Kies je zelf, dan komt jouw keuze eerst.",
+          "backup": "Wordt gebruikt als de hoofdregelaar niet beschikbaar is voordat de aansturing start. Bij Automatisch doet dit niets. Een lopende wijziging eindigt altijd bij de regelaar die ze begon."
         }
       },
       "controllers_remove": {
@@ -2426,6 +2427,7 @@
     },
     "controller": {
       "options": {
+        "auto": "Automatisch: de beste voor elke functie",
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"

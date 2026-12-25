@@ -14,6 +14,8 @@ from homeassistant.components.http import KEY_HASS_USER
 
 from custom_components.daikin_cycle_ml import native_controllers as nc
 from custom_components.daikin_cycle_ml import user_language
+from custom_components.daikin_cycle_ml.native_profiles import FIXED, HOT, ROOM, SUN, TRIM, ranked
+from custom_components.daikin_cycle_ml.native_routes import rank
 from custom_components.daikin_cycle_ml.user_language import own_language
 from tests.test_1338_native_pairing import _setup
 from tests.test_1474_options import options
@@ -34,7 +36,7 @@ def viewer(monkeypatch):
     return lambda user: monkeypatch.setattr(user_language, "current_request", NS(get=lambda: {KEY_HASS_USER: user}))
 
 
-def running(hass, s, monkeypatch, scans):
+def running(hass, s, monkeypatch, scans, auto=False):
     import asyncio
 
     live = runtime(hass, s)
@@ -43,7 +45,7 @@ def running(hass, s, monkeypatch, scans):
     order = ["p1p2", "onecta", "espaltherma_v2"]
 
     async def orders(entry):
-        return dict.fromkeys(nc.FUNCTIONS, (order, True))
+        return dict.fromkeys(nc.FUNCTIONS, (order, True, auto))
 
     monkeypatch.setattr(nc, "orders", orders)
 
@@ -75,8 +77,53 @@ async def test_a_backup_can_be_chosen_when_there_is_one(hass, monkeypatch):
     lines = page["description_placeholders"]["water"].splitlines()
     assert lines[0].startswith("- **Main: Onecta**") and lines[1].startswith("- **Backup: ESPAltherma v2**")
     form = await flow.async_step_controllers_water()
-    assert form["data_schema"]({}) == {"main": "onecta", "backup": "espaltherma_v2"}
-    assert form["data_schema"].schema["main"].config["options"] == ["onecta", "espaltherma_v2"]
+    # With two controllers the other one is the backup.
+    assert form["data_schema"]({}) == {"main": "onecta"}
+    assert form["data_schema"].schema["main"].config["options"] == ["auto", "onecta", "espaltherma_v2"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+async def test_automatic_shows_what_is_connected_first(hass, monkeypatch, language):
+    s = await site(hass, monkeypatch)
+    hass.config.language = language
+    esp = s.device("ESPAltherma", "ESP32")
+    s.role(esp, "number", "espaltherma_dhw_target", "espaltherma_hot_water_target", "48", min=30, max=60, step=1,
+           unit_of_measurement="°C")
+    running(hass, s, monkeypatch, [], auto=True)
+
+    async def orders(entry):
+        return dict.fromkeys(nc.FUNCTIONS, (["p1p2", "espaltherma_v2", "onecta"], False, True))
+
+    monkeypatch.setattr(nc, "orders", orders)
+    flow, text = options(hass, s.entry), common(language)
+    lines = (await flow.async_step_controllers())["description_placeholders"]["water"].splitlines()
+    assert "Onecta" in lines[0] and "ESPAltherma" in lines[1] and lines[2] == "- " + text["controller_auto"]
+    assert (await flow.async_step_controllers_water())["data_schema"]({}) == {"main": "auto"}
+
+
+@pytest.mark.parametrize(("feature", "values", "best"), [
+    (ROOM, {}, ["onecta", "p1p2", "espaltherma_v2"]),
+    (HOT, {"strategy": "move"}, ["onecta", "p1p2", "espaltherma_v2"]),
+    (HOT, {"strategy": "learned_timing"}, ["onecta", "p1p2", "espaltherma_v2"]),
+    (HOT, {"strategy": "extra"}, ["p1p2", "espaltherma_v2", "onecta"]),
+    (SUN, {}, ["p1p2", "onecta", "espaltherma_v2"]),
+    (TRIM, {}, ["p1p2", "onecta", "espaltherma_v2"]),
+])
+def test_each_function_has_its_own_best_controller(feature, values, best):
+    assert ranked(feature, values) == best
+    # A choice of the user wins for every function, also the order that used to be the default.
+    assert ranked(feature, {**values, "backend_order": FIXED}) == ["p1p2", "onecta", "espaltherma_v2"]
+    assert ranked(feature, {**values, "backend_order": "espaltherma_v2,onecta,p1p2"})[0] == "espaltherma_v2"
+
+
+def test_hot_water_takes_a_temperature_before_a_boost():
+    def order(**prefs):
+        item = NS(feature=HOT, inputs=tuple({"strategy": "extra", **prefs}.items()))
+        routes = [("onecta", "performance"), ("p1p2", "switch"), ("espaltherma_v2", "target"), ("p1p2", "target")]
+        return sorted(routes, key=lambda route: rank(item, *route))
+
+    assert order() == [("p1p2", "target"), ("espaltherma_v2", "target"), ("p1p2", "switch"), ("onecta", "performance")]
+    assert order(backend_order="onecta,p1p2,espaltherma_v2")[0] == ("onecta", "performance")
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

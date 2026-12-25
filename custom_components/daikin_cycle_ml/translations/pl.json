@@ -39,6 +39,7 @@
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Sprawdź temperaturę zadaną ogrzewania strefy głównej i osobny odczyt w °C. Praca automatyczna wymaga tymczasowej wartości w pamięci RAM.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Sprawdź temperaturę zadaną zasobnika i osobny odczyt w °C. Upewnij się, że używana jest tylko pamięć RAM.",
     "controller_main": "Główny",
+    "controller_auto": "Automatycznie: DCM wybiera najlepszy dla każdej funkcji, a następny, gdy ten jest niedostępny.",
     "controller_backup": "Zapasowy",
     "controller_last": "Ostatni",
     "controller_connected": "połączono",
@@ -1107,8 +1108,8 @@
           "backup": "Sterownik zapasowy"
         },
         "data_description": {
-          "main": "Używany jako pierwszy, gdy jest połączony i daje prawidłowy odczyt.",
-          "backup": "Używany, gdy sterownik główny jest niedostępny przed rozpoczęciem sterowania. Trwająca zmiana zawsze kończy się na sterowniku, który ją rozpoczął."
+          "main": "W trybie automatycznym DCM wybiera dla każdej funkcji najlepszy działający sterownik. W innym razie Twój wybór jest pierwszy.",
+          "backup": "Używany, gdy sterownik główny jest niedostępny przed rozpoczęciem sterowania. W trybie automatycznym nie ma znaczenia. Trwająca zmiana zawsze kończy się na sterowniku, który ją rozpoczął."
         }
       },
       "controllers_room": {
@@ -1119,8 +1120,8 @@
           "backup": "Sterownik zapasowy"
         },
         "data_description": {
-          "main": "Używany jako pierwszy, gdy jest połączony i daje prawidłowy odczyt.",
-          "backup": "Używany, gdy sterownik główny jest niedostępny przed rozpoczęciem sterowania. Trwająca zmiana zawsze kończy się na sterowniku, który ją rozpoczął."
+          "main": "W trybie automatycznym DCM wybiera dla każdej funkcji najlepszy działający sterownik. W innym razie Twój wybór jest pierwszy.",
+          "backup": "Używany, gdy sterownik główny jest niedostępny przed rozpoczęciem sterowania. W trybie automatycznym nie ma znaczenia. Trwająca zmiana zawsze kończy się na sterowniku, który ją rozpoczął."
         }
       },
       "controllers_water": {
@@ -1131,8 +1132,8 @@
           "backup": "Sterownik zapasowy"
         },
         "data_description": {
-          "main": "Używany jako pierwszy, gdy jest połączony i daje prawidłowy odczyt.",
-          "backup": "Używany, gdy sterownik główny jest niedostępny przed rozpoczęciem sterowania. Trwająca zmiana zawsze kończy się na sterowniku, który ją rozpoczął."
+          "main": "W trybie automatycznym DCM wybiera dla każdej funkcji najlepszy działający sterownik. W innym razie Twój wybór jest pierwszy.",
+          "backup": "Używany, gdy sterownik główny jest niedostępny przed rozpoczęciem sterowania. W trybie automatycznym nie ma znaczenia. Trwająca zmiana zawsze kończy się na sterowniku, który ją rozpoczął."
         }
       },
       "controllers_remove": {
@@ -2426,6 +2427,7 @@
     },
     "controller": {
       "options": {
+        "auto": "Automatycznie: najlepszy dla każdej funkcji",
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"

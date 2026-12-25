@@ -39,6 +39,7 @@
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Verifica obiettivo principale e lettura separata in °C. Per il controllo automatico serve un obiettivo temporaneo in RAM.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Verifica obiettivo accumulo, lettura separata in °C e modalità solo RAM.",
     "controller_main": "Principale",
+    "controller_auto": "Automatico: DCM sceglie il migliore per ogni funzione, e il successivo se non è disponibile.",
     "controller_backup": "Riserva",
     "controller_last": "Ultimo",
     "controller_connected": "collegato",
@@ -1107,8 +1108,8 @@
           "backup": "Controllore di riserva"
         },
         "data_description": {
-          "main": "Usato per primo se è collegato e fornisce una misura valida.",
-          "backup": "Usato se il principale non è disponibile prima dell’avvio del controllo. Una modifica in corso termina sempre sul controllore che l’ha avviata."
+          "main": "Con Automatico DCM sceglie per ogni funzione il migliore che funziona. Altrimenti la tua scelta viene prima.",
+          "backup": "Usato quando il controllore principale non è disponibile prima dell’avvio del controllo. Con Automatico non ha effetto. Una modifica in corso termina sempre sul controllore che l’ha iniziata."
         }
       },
       "controllers_room": {
@@ -1119,8 +1120,8 @@
           "backup": "Controllore di riserva"
         },
         "data_description": {
-          "main": "Usato per primo se è collegato e fornisce una misura valida.",
-          "backup": "Usato se il principale non è disponibile prima dell’avvio del controllo. Una modifica in corso termina sempre sul controllore che l’ha avviata."
+          "main": "Con Automatico DCM sceglie per ogni funzione il migliore che funziona. Altrimenti la tua scelta viene prima.",
+          "backup": "Usato quando il controllore principale non è disponibile prima dell’avvio del controllo. Con Automatico non ha effetto. Una modifica in corso termina sempre sul controllore che l’ha iniziata."
         }
       },
       "controllers_water": {
@@ -1131,8 +1132,8 @@
           "backup": "Controllore di riserva"
         },
         "data_description": {
-          "main": "Usato per primo se è collegato e fornisce una misura valida.",
-          "backup": "Usato se il principale non è disponibile prima dell’avvio del controllo. Una modifica in corso termina sempre sul controllore che l’ha avviata."
+          "main": "Con Automatico DCM sceglie per ogni funzione il migliore che funziona. Altrimenti la tua scelta viene prima.",
+          "backup": "Usato quando il controllore principale non è disponibile prima dell’avvio del controllo. Con Automatico non ha effetto. Una modifica in corso termina sempre sul controllore che l’ha iniziata."
         }
       },
       "controllers_remove": {
@@ -2426,6 +2427,7 @@
     },
     "controller": {
       "options": {
+        "auto": "Automatico: il migliore per ogni funzione",
         "p1p2": "P1/P2",
         "onecta": "Onecta",
         "espaltherma_v2": "ESPAltherma v2"

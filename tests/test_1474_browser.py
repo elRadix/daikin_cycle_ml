@@ -386,7 +386,7 @@ NINE = PRELUDE + r"""
           assert.match(await tips.innerText(),/6\/14/);
           const priority=editor.locator('[data-preference="backend_order"]');
           assert.equal(await priority.inputValue(),"p1p2,onecta,espaltherma_v2");
-          assert.equal(await priority.locator("option").count(),6);
+          assert.equal(await priority.locator("option").count(),7);
           assert.match(await editor.locator("[data-control-device]").innerText(),/Onecta/);
         }
         if(id===quiet){

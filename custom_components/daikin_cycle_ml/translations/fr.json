@@ -39,6 +39,7 @@
     "route_espaltherma_v2_heating_target": "ESPAltherma v2 · Vérifiez la consigne principale et la mesure distincte en °C. L’automatisme exige une consigne temporaire en RAM.",
     "route_espaltherma_v2_hot_water_target": "ESPAltherma v2 · Vérifiez la consigne du ballon, le retour en °C et le mode RAM uniquement.",
     "controller_main": "Principal",
+    "controller_auto": "Automatique : DCM choisit le meilleur pour chaque fonction, et le suivant s’il n’est pas disponible.",
     "controller_backup": "Secours",
     "controller_last": "Dernier",
     "controller_connected": "associé",
@@ -1107,8 +1108,8 @@
                   "backup": "Régulateur de secours"
                 },
                 "data_description": {
-                  "main": "Utilisé en premier s’il est associé et que sa mesure est correcte.",
-                  "backup": "Utilisé si le principal est indisponible avant le début du pilotage. Une modification en cours se termine toujours sur le régulateur qui l’a lancée."
+                  "main": "Avec Automatique, DCM choisit pour chaque fonction le meilleur qui fonctionne. Sinon, votre propre choix passe en premier.",
+                  "backup": "Utilisé quand le régulateur principal n’est pas disponible avant le début du pilotage. Sans effet avec Automatique. Un changement en cours se termine toujours sur le régulateur qui l’a commencé."
                 }
               },
               "controllers_room": {
@@ -1119,8 +1120,8 @@
                     "backup": "Régulateur de secours"
                 },
                 "data_description": {
-                    "main": "Utilisé en premier s’il est associé et que sa mesure est correcte.",
-                    "backup": "Utilisé si le principal est indisponible avant le début du pilotage. Une modification en cours se termine toujours sur le régulateur qui l’a lancée."
+                    "main": "Avec Automatique, DCM choisit pour chaque fonction le meilleur qui fonctionne. Sinon, votre propre choix passe en premier.",
+                    "backup": "Utilisé quand le régulateur principal n’est pas disponible avant le début du pilotage. Sans effet avec Automatique. Un changement en cours se termine toujours sur le régulateur qui l’a commencé."
                 }
             },
             "controllers_water": {
@@ -1131,8 +1132,8 @@
                     "backup": "Régulateur de secours"
                 },
                 "data_description": {
-                    "main": "Utilisé en premier s’il est associé et que sa mesure est correcte.",
-                    "backup": "Utilisé si le principal est indisponible avant le début du pilotage. Une modification en cours se termine toujours sur le régulateur qui l’a lancée."
+                    "main": "Avec Automatique, DCM choisit pour chaque fonction le meilleur qui fonctionne. Sinon, votre propre choix passe en premier.",
+                    "backup": "Utilisé quand le régulateur principal n’est pas disponible avant le début du pilotage. Sans effet avec Automatique. Un changement en cours se termine toujours sur le régulateur qui l’a commencé."
                 }
             },
             "controllers_remove": {
@@ -2426,6 +2427,7 @@
         },
         "controller": {
             "options": {
+                "auto": "Automatique : le meilleur pour chaque fonction",
                 "p1p2": "P1/P2",
                 "onecta": "Onecta",
                 "espaltherma_v2": "ESPAltherma v2"
