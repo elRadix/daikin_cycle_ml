@@ -25,7 +25,7 @@ from homeassistant.setup import async_setup_component
 from tests import test_574_blueprints as blueprint
 from tests.test_512_p1p2_e2e import _load
 from tests.test_1086_nc1_trim_settings import form
-from tests.test_1086_nc1_trim_shadow import AUTO, SETPOINT, TARGET, prepare, read_row
+from tests.test_1086_nc1_trim_shadow import AUTO, SETPOINT, TARGET, no_timer, prepare, read_row
 from tests.test_1087_nc0_legacy_trim_parity import _ARCHIVED_ROOT
 
 
@@ -154,7 +154,8 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
             assert await second.config_entries.async_setup(entry_id)
             assert await second.async_add_executor_job(config_path.read_bytes) == config
             assert await second.async_add_executor_job(blueprint_path.read_bytes) == artifact
-            assert await async_setup_component(second, "automation", yaml.safe_load(config))
+            with no_timer():
+                assert await async_setup_component(second, "automation", yaml.safe_load(config))
             await second.async_block_till_done(wait_background_tasks=True)
             reopened = await form(second, restored)
             assert reopened["type"] == "form" and reopened["step_id"] == "trim_settings", reopened

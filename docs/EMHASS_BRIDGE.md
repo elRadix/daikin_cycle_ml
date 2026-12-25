@@ -31,7 +31,7 @@ below that matches how you configured the pump. Then connect your existing
 automation once. Saving the wizard alone does not change a scheduled request.
 
 > [!IMPORTANT]
-> [Install v2.0.0-beta.14](BETA.md#install-the-beta) for the wizard, preheat and tank details.
+> [Install v2.0.0-beta.15](BETA.md#install-the-beta) for the wizard, preheat and tank details.
 > Beta.8 predates the wizard. The screenshots use demo data in Home Assistant and the Planner.
 > The bridge never sends a heating command. Physical operation and savings
 > still need verification on your installation.

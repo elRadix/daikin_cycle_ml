@@ -12,7 +12,6 @@ from custom_components.daikin_cycle_ml import native_pairing as np
 from custom_components.daikin_cycle_ml import native_space as space
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_routes import observe
-from custom_components.daikin_cycle_ml.native_self_check import is_reading
 from tests.test_1086_device_reports import wire  # noqa: F401
 from tests.test_1086_live_provider import real_reload  # noqa: F401
 from tests.test_1463_route_fallback import review
@@ -40,24 +39,13 @@ async def test_heating_is_not_stopped_while_the_unit_mode_says_heating(hass):
     assert observe(hass, route, time.time() + 1)[0] == ("off",)
 
 
-async def test_the_mode_alone_can_confirm(hass):
+async def test_the_mode_alone_never_confirms(hass):
+    """#1671: DHW or Stop says what the unit heats, not that heating is switched off."""
     s = home(hass)
-    mode = _mode(hass, s)
+    mode = _mode(hass, s, "DHW")
     s.registry.async_remove(s.bit)
     hass.states.async_remove(s.bit)
-    pick = {**s.onecta, "feedback": mode}
     row, = np.review_candidates(hass, s.entry, "onecta-space_heating")
-    assert (row["feedback"], row["selectable"]) == (mode, True)
-    await review(hass, s, pick)
-    route = chosen(hass, s, room(s))
-    assert route.sensors == (mode,) and is_reading(s.registry.async_get(mode))
-    for climate, value in (("heat", "Heating"), ("heat", "Heating + DHW"), ("off", "DHW"), ("off", "Stop")):
-        hass.states.async_set(s.climate, climate)
-        hass.states.async_set(mode, value)
-        assert observe(hass, route, time.time() + 1)[0] == (climate,)
-    hass.states.async_set(s.climate, "heat")
-    with pytest.raises(Blocked, match="feedback_disagrees"):
-        observe(hass, route, time.time() + 1)
-    hass.states.async_set(mode, "Cooling")
-    with pytest.raises(Blocked, match="invalid_readback"):
-        observe(hass, route, time.time() + 1)
+    assert (row["feedback"], row["selectable"]) == ("", False)
+    with pytest.raises(Blocked):
+        await review(hass, s, {**s.onecta, "feedback": mode})

@@ -49,6 +49,8 @@ def adapter_status(hass: HomeAssistant, entry: Any, saved: dict[str, str], group
     rows = [row for route in routes for row in review_candidates(hass, entry, route)]
     if any(row["selectable"] for row in rows):
         return "controller_found"
+    if group == "room" and rows and rows[0]["reason"] == "missing":
+        return "route_missing_space"        # nearly every model has the value, it only has to be switched on (#1671)
     return "route_" + rows[0]["reason"] if rows else "route_no_control"
 
 

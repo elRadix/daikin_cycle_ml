@@ -288,9 +288,10 @@ temperature of the home profile: without a real setpoint it changes nothing.
    both, one after the other. Only the main zone is offered.
 3. Choose the order under **Heating on/off: choose main and backup**.
 
-With ESPAltherma v2, it has to report *Space heating Operation ON/OFF* or *I/U operation mode*
-(Heating, DHW). With both, heating counts as stopped only when neither says it is on. DCM uses it to
-check that heating really stopped, because it reads the heat pump itself. This
+With ESPAltherma, it has to report *Space heating Operation ON/OFF*. The *I/U operation mode* alone is
+not enough: it says what the unit heats, not whether heating is switched on. Almost every model has
+the on/off value: switch it on in ESPAltherma, and DCM connects it by itself. When both are there,
+heating counts as stopped only when neither says it is on. DCM uses it to check that heating really stopped, because it reads the heat pump itself. This
 value is only sent when it changes. DCM accepts an older value while the same
 ESP32 still sends other measurements, and refuses it when the ESP32 is silent.
 

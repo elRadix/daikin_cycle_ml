@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.15] - 2026-12-25
+
 ### Changed
 
 - *Main and backup controller* now says **Water temperature** instead of *Heating*, because that group only adjusts the water. On a heat pump with a fixed water temperature it explains why DCM only gives advice there. Heating on/off and hot water work without it (#1671).
@@ -13,6 +15,7 @@ All notable changes to this project are documented here. The format is based on
 
 - **Smart hot water also starts without an indoor model in DCM.** DCM did not know the tank volume when only the outdoor model was set, and then never knew how much hot water was left. It now takes the volume from the indoor unit that Onecta names, only when that unit belongs to the same heat pump and DCM's own source does not read another one. Your own value still comes first. Hot-water amounts that used the default of 180 litres are recalculated (#1671).
 - **You can give Room start/stop and the mild-weather guard permission at any moment.** After you saved *Ask* or *Automatic*, the button *Authorize automatic control* only appeared while the compressor was heating. A change still waits until the heat pump allows it (#1671).
+- **DCM no longer accepts a stop that only the operation mode suggests.** *DHW* or *Stop* says what the unit heats, not that heating is switched off. Room start/stop and the mild-weather guard now need `Space heating Operation ON/OFF`, or the heat pump's own answer over P1/P2. Without it they give advice, and the controller screen names the value to switch on in ESPAltherma; 34 of the 35 model definitions with an operation mode have it. The screen and the guides recommend ESPAltherma 2.x, where you select the value on a web page. All other functions keep working (#1671).
 - **Room start/stop also stops during a pause of a heat pump that then names no mode.** The rule existed, but a later check still held the stop back. The card called this *protected or stale* (#1671).
 - **No button for a tank target that Daikin does not let Onecta change.** The Planner then says that you can only change it on the heat pump. The hot-water schedule and the boost keep working (#1671).
 - After a start, *Connect a controller* says that DCM is still waiting for Onecta's hot-water schedule, instead of *Connection unverified* (#1671).
@@ -20,7 +23,7 @@ All notable changes to this project are documented here. The format is based on
 - **Each function says why it waits.** The cards showed *protected or stale* for every wait. Now you read, for example, that heating has just started and that DCM looks again after 15 minutes of steady running (#1675).
 - The percentage of the thermal battery in the night picture of the Building card is readable in the light theme (#1675).
 - **A heat pump without a boiler is no longer treated as bivalent.** ESPAltherma v1 sends `Bivalent Operation: OFF` on every heat pump, and DCM only looked whether it was there. Heating-curve tracking and other measurements then stayed empty. Now only `ON` counts (#1676).
-- **A room sensor you set later also corrects the earlier days.** DCM kept the heat pump's own room value, often a fixed 20.0 °C, for those days. It now takes the history of your sensor, for the heat loss and the curve advice. (#1676).
+- **A room sensor you set later also corrects the earlier days.** DCM kept the heat pump's own room value, often a fixed 20.0 °C, for those days. It now takes the history of your sensor, for the heat loss and the curve advice (#1676).
 - **Pulses no longer count as good or bad runs** in *Quality today* and the status report. They were already left out of the score (#1676).
 - **Faster start.** The seasonal COP read a year of measurements three times. The database now works it out in one pass (#1676).
 
