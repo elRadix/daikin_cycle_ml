@@ -436,9 +436,9 @@
   }
   function ctlOf(hass, ids) {
     const id = ctlEntity(hass, ids), st = id && hass.states[id];
-    if (!st || !["manual", "blueprint", "external", "mixed"].includes(st.state)) return null;
+    if (!st || !["manual", "blueprint", "external", "mixed", "native", "native_ready", "native_wait"].includes(st.state)) return null;
     const a = st.attributes || {};
-    const own = st.state === "manual" ? nativeState(a) : null;   /* never over a real external or blueprint change */
+    const own = st.state.startsWith("native") ? st.state : st.state === "manual" ? nativeState(a) : null;   /* never over a real external or blueprint change */
     if (own) return { id, state: own, n: 0, lvl: own === "native_wait" ? "watch" : "" };
     if (st.state === "manual" && !Object.keys(a.blueprints || {}).length) return null;   /* no blueprint at all: nothing to tell */
     const lvl = a.verdict === "act" ? "bad" : a.verdict === "watch" || st.state === "mixed" ? "watch" : "";

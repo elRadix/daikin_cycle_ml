@@ -449,9 +449,10 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     hass = getattr(c, "hass", None)
     # Your own sensor missing for a moment (a restart) is no cold room: the unit's own value is
     # another place, and often a fixed 20.0. It switched heating back on at 22.2 °C (#1679).
-    sensor = getattr(c, "indoor_temp_entity", None)
-    room = read_configured_temperature_c(hass, sensor) if sensor else temps.get("room_c")
     opts = getattr(c, "options", None) or {}
+    # Options can already identify the chosen sensor while the runtime is starting.
+    sensor = getattr(c, "indoor_temp_entity", None) or opts.get("indoor_temp_sensor")
+    room = read_configured_temperature_c(hass, sensor) if sensor else temps.get("room_c")
     # the user's own room setpoint, else the controller's, else the reference (#613: one resolver)
     from .coordinator import resolve_room_setpoint
     setpoint, sp_src = resolve_room_setpoint(hass, opts, temps.get("room_setpoint_c"))

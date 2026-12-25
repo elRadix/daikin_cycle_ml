@@ -953,6 +953,9 @@ class DhwUsage:
             sample_failed = bool(self._pending_samples)
         except DatabaseClosed:
             return
+        except ds.SampleBusy as err:
+            sample_failed = True
+            _LOGGER.warning("Tank write delayed, %d minute(s) queued for retry: %s", len(self._pending_samples), err)
         except DB_ERRORS as err:
             sample_failed = True
             _LOGGER.warning("hot-water tank sample not stored: %s", err)

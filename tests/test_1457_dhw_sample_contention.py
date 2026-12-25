@@ -100,7 +100,8 @@ async def test_exhausted_sample_does_not_skip_scheduler_tick(tmp_path, monkeypat
         monkeypatch.setattr(ds, "sleep", pause)
         usage.schedule_ts = usage.profile_ts = NOW
         await usage._on_interval()
-        assert "tank sample not stored: database is locked" in caplog.text
+        assert "1 minute(s) queued for retry: database is locked" in caplog.text
+        assert "tank sample not stored" not in caplog.text
         assert pause.await_count == len(ds.SAMPLE_RETRY_DELAYS_S) == 7
         tick.assert_awaited_once_with(NOW, allow_start=False)
         backfill.assert_not_awaited()

@@ -325,6 +325,9 @@ def test_mounted_cards_tell_enabled_held_waiting_and_external_apart(tmp_path):
 
     want = {"en_control": ("manual", "idle", "DCM automatic mode on", "DCM, automatic mode on"),
             "held": ("manual", "holding", "Controlled by DCM", "DCM itself"),
+            "native": ("native", "holding", "Controlled by DCM", "DCM itself"),
+            "ready": ("native_ready", "idle", "DCM automatic mode on", "DCM, automatic mode on"),
+            "pending": ("native_wait", "waiting_readback", "DCM waits for confirmation", "DCM, waiting for confirmation"),
             "waiting": ("manual", "waiting_readback", "DCM waits for confirmation", "DCM, waiting for confirmation"),
             "external": ("external", "holding", "Changed from outside", "Another app or automation")}
     script = BROWSER.replace("r.rows =", "r.text = el.shadowRoot.textContent; r.rows =")

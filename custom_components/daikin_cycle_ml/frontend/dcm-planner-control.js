@@ -527,7 +527,7 @@
     return `<span class="pc-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${GLYPH[key]}"/></svg></span>`;
   };
-  const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external"].includes(state) ? state : "unknown";
+  const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external", "native", "native_ready", "native_wait"].includes(state) ? state : "unknown";
   const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
   const deviceNames = {
     en:["Controlled via ","no active control"],
@@ -2165,7 +2165,8 @@
     const used = new Set(installed.map(([, bp]) => bp.blueprint));
     const candidates = IDS.filter((id) => !used.has(id) && (Object.hasOwn(catalog, id) || get(attrs.blueprint_trial?.candidates, id)));
     const pick = (m.priceKind === "fixed" ? ["cheap_hours_preheat"] : []).concat(IDS).find((id) => candidates.includes(id));
-    const status = t.owner[statusOf(m.control?.state)];
+    const key = statusOf(m.control?.state);
+    const status = t.owner[key] || window.DcmSetup?.I18N?.[m.lang]?.ctl?.[key] || t.owner.unknown;
     const byId = Object.fromEntries((review?.rows || []).map((r) => [r.id, r]));
     const name = (id) => get(t.names, id) || t.otherName;
     const open = (id) => m.controlOpen?.has(id) ? " open" : "";
