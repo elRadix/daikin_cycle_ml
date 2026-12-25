@@ -13,7 +13,7 @@
     "trim_legacy_mode_ask": "Chiedi (configurata)",
     "route_no_control": "Nessun comando compatibile. Verifica adattatore e funzione.",
     "route_missing": "Trovato, ma nessun sensore conferma ancora una modifica. DCM continua a dare consigli.",
-    "route_missing_space": "Trovato, ma la pompa di calore non indica ancora se il riscaldamento è acceso o spento. Attiva Space heating Operation ON/OFF in ESPAltherma; poi DCM lo collega da solo. Fino ad allora questa funzione dà consigli.",
+    "route_missing_space": "Trovato, ma la pompa di calore non indica ancora se il riscaldamento è acceso o spento. Attiva Space heating Operation ON/OFF in ESPAltherma; poi DCM lo collega da solo. Hai ancora ESPAltherma 1.x? Passa alla 2.x: lì selezioni il valore direttamente nella pagina web. Fino ad allora questa funzione dà consigli.",
     "route_ambiguous": "Più sensori compatibili. Controlla i dispositivi duplicati.",
     "route_stale": "L’ultima misura ha più di 120 s. Puoi collegarlo ora. DCM attende una nuova misura prima di modificare qualcosa.",
     "route_unavailable": "Lettura non disponibile. Controlla la connessione dell’adattatore.",

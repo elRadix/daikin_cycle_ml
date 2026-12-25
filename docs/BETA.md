@@ -118,8 +118,12 @@ the tank volume comes from the indoor unit that Onecta names.
 sensor. With only `I/U operation mode`, DCM now keeps Room start/stop and the mild-weather guard
 on advice: the mode says what the unit heats, not that heating is switched off. Almost every model
 has the on/off value: switch it on in ESPAltherma, and DCM connects it by itself
-([#1671](https://github.com/elRadix/daikin_cycle_ml/issues/1671)). With ESPAltherma 1.x you do that
-in the definition file of your model, and then build and upload the firmware again.
+([#1671](https://github.com/elRadix/daikin_cycle_ml/issues/1671)).
+
+**Still on ESPAltherma 1.x? We recommend [upgrading to 2.x](https://github.com/raomin/ESPAltherma#coming-from-espaltherma-1x).** You install it from your
+browser and select the values on its web page, without editing or building anything. Stay on 1.x with
+an ESP8266 board, because 2.x needs an ESP32. In 1.x you switch the value on in the definition file of
+your model, and then build and upload the firmware again.
 
 Set a room sensor and the room temperature you want. Room start/stop needs 3 observation days; stored
 days count. Switch off an automation from the *Room temperature start / stop* blueprint first: only one of the two may

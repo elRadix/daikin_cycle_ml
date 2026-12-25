@@ -13,7 +13,7 @@
     "trim_legacy_mode_ask": "Fragen (eingestellt)",
     "route_no_control": "Keine passende Steuerung. Prüfe Adapter und Funktion.",
     "route_missing": "Gefunden, aber noch bestätigt kein Sensor eine Änderung. DCM gibt weiter Empfehlungen.",
-    "route_missing_space": "Gefunden, aber die Wärmepumpe meldet noch nicht, ob die Heizung ein- oder ausgeschaltet ist. Aktiviere Space heating Operation ON/OFF in ESPAltherma; danach verbindet DCM sie selbst. Bis dahin gibt diese Funktion Empfehlungen.",
+    "route_missing_space": "Gefunden, aber die Wärmepumpe meldet noch nicht, ob die Heizung ein- oder ausgeschaltet ist. Aktiviere Space heating Operation ON/OFF in ESPAltherma; danach verbindet DCM sie selbst. Noch ESPAltherma 1.x? Wechsle zu 2.x: Dort wählst du den Wert einfach auf der Webseite aus. Bis dahin gibt diese Funktion Empfehlungen.",
     "route_ambiguous": "Mehrere passende Sensoren. Prüfe doppelte Geräte.",
     "route_stale": "Der letzte Messwert ist älter als 120 s. Du kannst ihn jetzt verbinden. DCM wartet auf einen neuen Messwert, bevor es etwas ändert.",
     "route_unavailable": "Messwert fehlt. Prüfe die Adapterverbindung.",
