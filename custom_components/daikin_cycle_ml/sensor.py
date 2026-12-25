@@ -1906,7 +1906,7 @@ def _attrs_electrical_power_estimated(
 def _value_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> str | None:
     """Display native activity without changing the tracker or granting control."""
     summary = control_summary(c)
-    state = summary.get("state")
+    state: str | None = summary.get("state")
     if state != "manual":
         return state
     native = summary.get("native_control") or {}
