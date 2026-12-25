@@ -68,7 +68,8 @@ def ranked(feature: str, values: dict[str, Any]) -> list[str]:
       The bridge switch is the fallback without a cloud.
     - The hot-water schedule exists only in Onecta.
     - A water offset: Onecta sends, so P1/P2 can read that same offset on the bus. What P1/P2 sends
-      itself is only confirmed by the water setpoint.
+      itself is only confirmed by the water setpoint. Comfort trim chooses its own route, see
+      native_standalone.route.
     - A tank temperature: P1/P2 answers within seconds and needs no cloud.
     - A tank temperature without P1/P2: ESPAltherma sets one, Onecta can only boost."""
     if not automatic(values):

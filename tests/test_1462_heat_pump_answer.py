@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.daikin_cycle_ml.native_p1p2_receipts import Answer, decode, proves
+from custom_components.daikin_cycle_ml.native_p1p2_receipts import Answer, decode, proven_step
 from tests.test_1462_p1p2_gateway import crc8
 
 NOW = 1798000000
@@ -26,6 +26,11 @@ def test_the_answer_holds_the_offset_and_the_heat_pumps_own_water_target():
     assert decode(good, utc, NOW + 31) is None
 
 
+def proves(answers, before, wanted):
+    step = proven_step(answers)
+    return step is not None and (step.before, step.wanted) == (before, wanted)
+
+
 def series(*steps, every=10):
     """(from second, offset, water), one answer every ten seconds, the command at 0."""
     return [Answer(t, *next((o, w) for start, o, w in reversed(steps) if t >= start)) for t in range(-120, 61, every)]
@@ -34,7 +39,7 @@ def series(*steps, every=10):
 @pytest.mark.parametrize("before,wanted,water,after", [(0, 1, 31, 32), (1, 0, 32, 31), (0, -1, 31, 30), (-1, 0, 30, 31)])
 def test_the_recorded_changes_and_returns_are_proven(before, wanted, water, after):
     # 23 December: the offset first, the unit's own water target two seconds later.
-    assert proves(series((-120, before, water), (1, wanted, water), (3, wanted, after)), 0, before, wanted)
+    assert proves(series((-120, before, water), (1, wanted, water), (3, wanted, after)), before, wanted)
 
 
 @pytest.mark.parametrize("steps", [
@@ -48,15 +53,15 @@ def test_the_recorded_changes_and_returns_are_proven(before, wanted, water, afte
     [(-120, 1, 32)],                                    # it already had this offset
 ])
 def test_anything_less_clear_proves_nothing(steps):
-    assert not proves(series(*steps), 0, 0, 1)
+    assert not proves(series(*steps), 0, 1)
 
 
 def test_a_restart_or_a_silent_bus_proves_nothing():
     good = series((-120, 0, 31), (1, 1, 32))
-    assert proves(good, 0, 0, 1)
-    assert not proves([a for a in good if a.measured > 0], 0, 0, 1)      # nothing seen before the change
-    assert not proves([a for a in good if not -40 < a.measured <= 0], 0, 0, 1)
-    assert not proves(good[:14], 0, 0, 1)                                # one answer is not enough
+    assert proves(good, 0, 1)
+    assert not proves([a for a in good if a.measured > 0], 0, 1)      # nothing seen before the change
+    assert not proves([a for a in good if not -40 < a.measured <= 0], 0, 1)
+    assert not proves(good[:14], 0, 1)                                # one answer is not enough
 
 
 # Recorded on an EPRA12EAV3, 25 December: +1 K sent at 15:35:42, back to 0 at 15:38:10.
@@ -80,7 +85,7 @@ def recorded(start: str, *frames: tuple[str, int]) -> list[Answer]:
 
 def test_the_field_test_is_proven_both_ways():
     there = recorded("15:33:42", (ZERO_27, 122), (PLUS_28, 10))
-    assert proves(there, there[0].measured + 120.5, 0, 1)
+    assert proves(there, 0, 1)
     back = recorded("15:36:10", (PLUS_28, 122), (ZERO_28, 2), (ZERO_27, 10))
-    assert proves(back, back[0].measured + 120.5, 1, 0)
-    assert not proves(back[:62], back[0].measured + 120.5, 1, 0)     # only received
+    assert proves(back, 1, 0)
+    assert not proves(back[:62], 1, 0)     # only received

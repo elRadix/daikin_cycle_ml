@@ -117,7 +117,9 @@ def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]
             require(runtime.native_gate.get("allowed"), "readiness_or_override")
             site.measure()
             from .native_device import verify_trim
+            from .native_trim_self import unproven
             if not site.self_checked:
+                require(backend != "p1p2" or not unproven(runtime, target), "p1p2_step_needed")
                 verify_trim(site)
         summary["ticket"] = offer(runtime, digest(encode([row.revision, scope(site), summary,
             runtime.entry.options.get(emhass_loop.LOOP), emhass_loop.identity(site.demand)])))

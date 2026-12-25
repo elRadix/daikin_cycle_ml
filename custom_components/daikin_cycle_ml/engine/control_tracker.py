@@ -137,6 +137,10 @@ def normalize(data: Any) -> dict[str, Any]:
     night = data.get("room_night")    # #1642: the night in which heating has been off
     if isinstance(night, str):
         out["room_night"] = night
+    proof = data.get("p1p2_answers")  # #1462: this heat pump's proof that it acts on a P1/P2 offset
+    if isinstance(proof, Mapping) and isinstance(proof.get("pair"), str):
+        out["p1p2_answers"] = {"pair": proof["pair"], **{way: float(proof[way]) for way in ("up", "down")
+                                                        if isinstance(proof.get(way), (int, float))}}
     trial = _trial.normalize(data.get(_trial.STATE_KEY))
     if trial:
         out[_trial.STATE_KEY] = trial

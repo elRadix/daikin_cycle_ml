@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.58.4] - Unreleased
+
+### Added
+
+- Comfort trim over P1/P2: the card says how your heat pump can show once that it acts on a
+  P1/P2 offset, so P1/P2 can work on its own (#1462).
+
 ## [2.58.3] - Unreleased
 
 ### Changed

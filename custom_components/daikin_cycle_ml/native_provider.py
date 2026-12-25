@@ -130,7 +130,7 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
             # P1/P2 can confirm an Onecta offset: it reads the offset itself on the bus.
             from .native_trim_self import eligible
 
-            source_platform = "mqtt" if eligible(runtime, backend, sensor) else platform
+            source_platform = "mqtt" if eligible(runtime, backend, target, sensor) else platform
             return ReviewedAlternateRoute(channel(hass, target, platform), channel(hass, sensor, source_platform),
                                           limits, None, alternate["binding"])
     controls = cycle.attributes["controls"]
@@ -208,7 +208,7 @@ class Provider:
         require(row.entry == runtime.entry.entry_id, "foreign_record")
         from .native_trim_self import eligible
 
-        self.self_checked = self.native and eligible(runtime, self.backend, sensor)
+        self.self_checked = self.native and eligible(runtime, self.backend, self.target, sensor)
         self.route = resolve(runtime, self.backend, self.target, sensor, self.cycle(), native=self.native)
         dest = self.route.target
         role = nc.Role.LWT_ABSOLUTE if self.backend == "espaltherma_v2" else nc.Role.LWT_OFFSET
@@ -332,7 +332,7 @@ class Provider:
         if self.self_checked:
             from .native_trim_self import Line
 
-            link = Line(self.target, self.route.feedback.entity)
+            link = Line(self.target, self.route.feedback.entity, self.backend)
             return nc.Quantity(link.offset(self.hass, time.time()), self.route.limits.unit)
         actuator, sensor = self.states()
         raw = self.raw_reading()
