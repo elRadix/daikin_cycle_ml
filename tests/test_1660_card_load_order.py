@@ -7,7 +7,10 @@ from pathlib import Path
 
 import pytest
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLOptionsFlow
+from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.coordinator import resolve_room_setpoint
 from custom_components.daikin_cycle_ml.frontend import CARD_FILES
 
@@ -48,3 +51,12 @@ def test_a_fixed_room_setpoint(hass: HomeAssistant) -> None:
     assert resolve_room_setpoint(hass, both, 19.0) == (19.0, "controller")
     hass.states.async_set("input_number.room", "22")
     assert resolve_room_setpoint(hass, both, 19.0) == (22.0, "entity")
+
+
+async def test_the_fixed_value_can_be_cleared(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, data={"source_type": "monolithic"}, options={"room_setpoint_c": 21.0})
+    entry.add_to_hass(hass)
+    flow = DaikinCycleMLOptionsFlow()
+    flow.hass, flow.handler, flow.flow_id = hass, entry.entry_id, "fixture"
+    result = await flow.async_step_device({"source_type": {"source_type": "monolithic"}, "sensors": {}})
+    assert result["data"]["room_setpoint_c"] is None         # an empty field is left out of what the form sends
