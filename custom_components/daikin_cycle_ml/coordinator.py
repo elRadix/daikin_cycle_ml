@@ -4481,7 +4481,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._forecast_zone = day.zone_key
             self._forecast_from_midnight = False
             self._forecast_hours = _day_forecast.new_hours()
-            self._forecast_totals = dict.fromkeys(("el", "th", "dhw", "indoor_sum", "indoor_s", "sun_h"), 0.0)
+            self._forecast_totals = dict.fromkeys(("el", "th", "dhw", "cooling", "indoor_sum", "indoor_s", "sun_h"), 0.0)
         return self._forecast_totals
 
     def _tick_forecast_hours(self, view: Mapping[str, Any], dt_s: float, now: float) -> None:
@@ -4502,8 +4502,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         share = min(dt_s, now - day.today) / dt_s
         acc["el"] += el * share
         acc["th"] += th * share
-        if mode == "dhw":
-            acc["dhw"] += el * share
+        if mode in ("dhw", "cooling"):
+            acc[mode] += el * share
         # The weather tick records the hour even when the pump is idle.
         hours = self._forecast_hours
         assert hours is not None
@@ -4564,13 +4564,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             sun_h=acc.get("sun_h"), el_so_far=acc.get("el", 0.0),
             weather=self._weather_windows(now, day=day, for_planning=not for_logging),
             tomorrow_s=day.after - day.tomorrow,
-            dhw_el_so_far=acc.get("dhw"))
+            dhw_el_so_far=acc.get("dhw"), cooling_el_so_far=acc.get("cooling", 0.0))
         complete = same_day and self._forecast_from_midnight
         res["actual_since_midnight"] = complete
         if not complete:
             # Partial observed usage must not look like a daily total, nor
             # produce a savings verdict or a misleading cumulative chart.
-            for key in ("actual_so_far_kwh", "delta_kwh", "delta_pct"):
+            for key in ("actual_so_far_kwh", "delta_kwh", "delta_pct",
+                        "heating_so_far_kwh", "heating_delta_pct", "dhw_so_far_kwh"):
                 res[key] = None
             for row in res.get("hourly", ()):
                 row["el"] = row["cum_el"] = None

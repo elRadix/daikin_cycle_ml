@@ -44,9 +44,10 @@
       p_pv: "Panele wytwarzają {pv} kW, a pompa pobiera {el} kW. Fotowoltaika może pokryć do {share} % tego poboru. Obliczenie pomija inne urządzenia w budynku.",
       p_pv_grid: "Szacowany pobór pompy ciepła z sieci: {g} kW.",
       today: "Dzisiaj",
-      t_today: "Dzisiaj: zużycie do tej pory / oczekiwane",
-      today_line: "Oczekiwane dzisiaj {day} kWh · jutro {tm} kWh (COP {cop})",
-      p_today: "Pompa zużyła dotąd {act} kWh. Oczekiwane zużycie dla tego budynku i pogody to około {exp} kWh, z uwzględnieniem temperatury w każdej godzinie i podgrzewania CWU. Szacunek na całą dobę to {day} kWh. Na jutro przy {tout} °C przewidywane jest {tm} kWh i COP {cop}. {src}, wiarygodność: {conf}.",
+      t_today: "Prąd dzisiaj do tej pory: zużycie / oczekiwane", t_heat: "Ogrzewanie", t_dhw: "Ciepła woda",
+      dhw_line: "Normalny dzień: {d} kWh. Dezynfekcja zbiornika zużywa więcej.",
+      today_line: "Oczekiwane dzisiaj {day} kWh z ciepłą wodą · jutro {tm} kWh (COP {cop})",
+      p_today: "Ogrzewanie zużyło dotąd {act} kWh prądu. Oczekiwane zużycie dla tego budynku i pogody to około {exp} kWh, z uwzględnieniem temperatury w każdej godzinie. Ciepła woda: {dhw} kWh, w normalny dzień {dhwDay} kWh. Nie wpływa na wartość procentową. Szacunek na całą dobę, z ciepłą wodą: {day} kWh. Na jutro przy {tout} °C przewidywane jest {tm} kWh i COP {cop}. {src}, wiarygodność: {conf}.",
       p_today_err: "Średni błąd prognozy na dzień następny wyniósł {e} % w ostatnich 14 dniach.",
       src_persistence: "Prognoza na podstawie dzisiejszej pogody", src_forecast: "Prognoza z serwisu pogodowego",
       wx_none: "Nie ustawiono prognozy. Obliczenia na resztę dnia i jutro używają dzisiejszej pogody. Wybierz encję pogody, np. z Open-Meteo Enhanced, w Konfiguruj → Profil budynku → Prognoza pogody.", wx_err: "Nie udało się odczytać prognozy pogody ({e}). Obliczenia użyją dzisiejszej pogody.",
@@ -82,9 +83,10 @@
       p_pv_input_zero: "Die PV-Anlage liefert {pv} kW. Für die Wärmepumpe werden {el} kW Leistungsaufnahme angezeigt.",
       p_pv_grid: "Geschätzter Netzbezug der Wärmepumpe: {g} kW.",
       today: "Heute",
-      t_today: "Heute bisher: Verbrauch / Prognose",
-      today_line: "Heute voraussichtlich {day} kWh · morgen {tm} kWh (COP {cop})",
-      p_today: "Bisheriger Verbrauch {act} kWh. Für dein Haus wären bei diesem Wetter etwa {exp} kWh zu erwarten (stündliche Außentemperatur plus Warmwasser). Ganzer Tag: etwa {day} kWh. Morgen bei {tout} °C: {tm} kWh, COP {cop}. {src}, Zuverlässigkeit {conf}.",
+      t_today: "Strom heute bisher: Verbrauch / Prognose", t_heat: "Heizen", t_dhw: "Warmwasser",
+      dhw_line: "Normaler Tag: {d} kWh. Eine Desinfektion braucht mehr.",
+      today_line: "Heute voraussichtlich {day} kWh mit Warmwasser · morgen {tm} kWh (COP {cop})",
+      p_today: "Das Heizen hat bisher {act} kWh Strom verbraucht. Für dein Haus wären bei diesem Wetter etwa {exp} kWh zu erwarten (stündliche Außentemperatur). Warmwasser: {dhw} kWh, an einem normalen Tag {dhwDay} kWh. Es zählt nicht für die Prozentzahl. Ganzer Tag mit Warmwasser: etwa {day} kWh. Morgen bei {tout} °C: {tm} kWh, COP {cop}. {src}, Zuverlässigkeit {conf}.",
       p_today_err: "Die Prognose für den Folgetag wich in den letzten 14 Tagen im Mittel um {e} % ab.",
       src_persistence: "Prognose anhand des heutigen Wetters", src_forecast: "Prognose vom Wetterdienst",
       wx_none: "Keine Wettervorhersage eingerichtet. Für den Rest des Tages und morgen gilt das heutige Wetter. Füge z. B. Open-Meteo Enhanced kostenlos ohne Konto oder API-Schlüssel hinzu und wähle die Wetterentität unter Konfigurieren → Gebäudeprofil → Wettervorhersage.", wx_err: "Wettervorhersage ({e}) nicht abrufbar. Die Prognose verwendet das heutige Wetter.",
@@ -121,9 +123,10 @@
       p_pv_input_zero: "The panels give {pv} kW. The heat pump’s reported electrical draw is {el} kW.",
       p_pv_grid: "Estimated grid draw for the heat pump: {g} kW.",
       today: "Today",
-      t_today: "Today so far: used / expected",
-      today_line: "Expected today {day} kWh · tomorrow {tm} kWh (COP {cop})",
-      p_today: "So far the heat pump used {act} kWh; for this weather and this house it should have used about {exp} kWh (each hour at its own outdoor temperature, plus hot water). The whole day: about {day} kWh. Tomorrow at {tout} °C: {tm} kWh, COP {cop}. {src}, confidence {conf}.",
+      t_today: "Electricity today so far: used / expected", t_heat: "Heating", t_dhw: "Hot water",
+      dhw_line: "A normal day: {d} kWh. A tank disinfection uses more.",
+      today_line: "Expected today {day} kWh with hot water · tomorrow {tm} kWh (COP {cop})",
+      p_today: "So far heating used {act} kWh of electricity; for this weather and this house it should have used about {exp} kWh (each hour at its own outdoor temperature). Hot water used {dhw} kWh; a normal day is {dhwDay} kWh. It does not count for the percentage. The whole day with hot water: about {day} kWh. Tomorrow at {tout} °C: {tm} kWh, COP {cop}. {src}, confidence {conf}.",
       p_today_err: "The day-ahead forecast was {e} % off on average over the last 14 days.",
       src_persistence: "Forecast from today's weather", src_forecast: "Forecast from the weather service",
       wx_none: "No weather forecast set up: the rest of today and tomorrow are forecast from today's weather. Add a free one, e.g. Open-Meteo Enhanced (no account or API key), and pick its weather entity under Configure → Home profile → Weather forecast.", wx_err: "The weather forecast ({e}) could not be read: the forecast falls back to today's weather.",
@@ -160,9 +163,10 @@
       p_pv_input_zero: "De panelen leveren {pv} kW. Het gerapporteerde stroomverbruik van de warmtepomp is {el} kW.",
       p_pv_grid: "Geschatte netafname van de warmtepomp: {g} kW.",
       today: "Vandaag",
-      t_today: "Vandaag tot nu: verbruikt / verwacht",
-      today_line: "Verwacht vandaag {day} kWh · morgen {tm} kWh (COP {cop})",
-      p_today: "Tot nu verbruikte de warmtepomp {act} kWh; voor dit weer en dit huis had dat ongeveer {exp} kWh moeten zijn (elk uur bij zijn eigen buitentemperatuur, plus warm water). De hele dag: ongeveer {day} kWh. Morgen bij {tout} °C: {tm} kWh, COP {cop}. {src}, betrouwbaarheid {conf}.",
+      t_today: "Stroom vandaag tot nu: verbruikt / verwacht", t_heat: "Verwarming", t_dhw: "Warm water",
+      dhw_line: "Een normale dag: {d} kWh. Een legionellarun verbruikt meer.",
+      today_line: "Verwacht vandaag {day} kWh met warm water · morgen {tm} kWh (COP {cop})",
+      p_today: "Tot nu verbruikte de verwarming {act} kWh stroom; voor dit weer en dit huis had dat ongeveer {exp} kWh moeten zijn (elk uur bij zijn eigen buitentemperatuur). Warm water verbruikte {dhw} kWh; een normale dag is {dhwDay} kWh. Dat telt niet mee in het percentage. De hele dag met warm water: ongeveer {day} kWh. Morgen bij {tout} °C: {tm} kWh, COP {cop}. {src}, betrouwbaarheid {conf}.",
       p_today_err: "De prognose voor de volgende dag zat de laatste 14 dagen gemiddeld {e} % ernaast.",
       src_persistence: "Prognose op basis van het weer van vandaag", src_forecast: "Prognose op basis van de weersverwachting",
       wx_none: "Geen weersverwachting ingesteld: de rest van vandaag en morgen worden voorspeld met het weer van vandaag. Voeg een gratis bron toe, bv. Open-Meteo Enhanced (geen account of API-sleutel), en kies de weer-entiteit bij Configureren → Woningprofiel → Weersverwachting.", wx_err: "De weersverwachting ({e}) kon niet gelezen worden: de prognose valt terug op het weer van vandaag.",
@@ -199,9 +203,10 @@
       p_pv_input_zero: "Les panneaux donnent {pv} kW. La puissance électrique indiquée pour la pompe à chaleur est de {el} kW.",
       p_pv_grid: "Prélèvement réseau estimé pour la pompe à chaleur : {g} kW.",
       today: "Aujourd'hui",
-      t_today: "Aujourd'hui : consommé / attendu",
-      today_line: "Attendu aujourd'hui {day} kWh · demain {tm} kWh (COP {cop})",
-      p_today: "Jusqu'ici la pompe à chaleur a consommé {act} kWh ; pour cette météo et ce logement, environ {exp} kWh étaient attendus (chaque heure à sa propre température extérieure, plus l'eau chaude). Toute la journée : environ {day} kWh. Demain à {tout} °C : {tm} kWh, COP {cop}. {src}, fiabilité {conf}.",
+      t_today: "Électricité aujourd'hui : consommée / attendue", t_heat: "Chauffage", t_dhw: "Eau chaude",
+      dhw_line: "Une journée normale : {d} kWh. Une désinfection du ballon consomme plus.",
+      today_line: "Attendu aujourd'hui {day} kWh avec l'eau chaude · demain {tm} kWh (COP {cop})",
+      p_today: "Jusqu'ici le chauffage a consommé {act} kWh d'électricité ; pour cette météo et ce logement, environ {exp} kWh étaient attendus (chaque heure à sa propre température extérieure). Eau chaude : {dhw} kWh ; une journée normale, {dhwDay} kWh. Elle ne compte pas dans le pourcentage. Toute la journée avec l'eau chaude : environ {day} kWh. Demain à {tout} °C : {tm} kWh, COP {cop}. {src}, fiabilité {conf}.",
       p_today_err: "La prévision de la veille s'écartait en moyenne de {e} % sur les 14 derniers jours.",
       src_persistence: "Prévision d'après la météo du jour", src_forecast: "Prévision d'après le service météo",
       wx_none: "Aucune prévision météo configurée : le reste de la journée et demain sont prévus avec la météo du jour. Ajoutez-en une gratuite, p. ex. Open-Meteo Enhanced (sans compte ni clé API), et choisissez son entité météo dans Configurer → Profil du logement → Prévisions météo.", wx_err: "Les prévisions météo ({e}) n'ont pas pu être lues : la prévision reprend la météo du jour.",
@@ -238,9 +243,10 @@
       p_pv_input_zero: "I pannelli danno {pv} kW. La potenza elettrica indicata per la pompa di calore è di {el} kW.",
       p_pv_grid: "Prelievo stimato dalla rete per la pompa di calore: {g} kW.",
       today: "Oggi",
-      t_today: "Oggi finora: consumata / attesa",
-      today_line: "Attesa oggi {day} kWh · domani {tm} kWh (COP {cop})",
-      p_today: "Finora la pompa di calore ha consumato {act} kWh; per questo meteo e questa casa ne erano attesi circa {exp} (ogni ora alla propria temperatura esterna, più l'acqua calda). Tutto il giorno: circa {day} kWh. Domani a {tout} °C: {tm} kWh, COP {cop}. {src}, affidabilità {conf}.",
+      t_today: "Elettricità oggi finora: consumata / attesa", t_heat: "Riscaldamento", t_dhw: "Acqua calda",
+      dhw_line: "Un giorno normale: {d} kWh. Una disinfezione del serbatoio consuma di più.",
+      today_line: "Attesa oggi {day} kWh con l'acqua calda · domani {tm} kWh (COP {cop})",
+      p_today: "Finora il riscaldamento ha consumato {act} kWh di elettricità; per questo meteo e questa casa ne erano attesi circa {exp} (ogni ora alla propria temperatura esterna). Acqua calda: {dhw} kWh; un giorno normale {dhwDay} kWh. Non conta per la percentuale. Tutto il giorno con l'acqua calda: circa {day} kWh. Domani a {tout} °C: {tm} kWh, COP {cop}. {src}, affidabilità {conf}.",
       p_today_err: "La previsione del giorno prima ha sbagliato in media del {e} % negli ultimi 14 giorni.",
       src_persistence: "Previsione dal meteo di oggi", src_forecast: "Previsione dal servizio meteo",
       wx_none: "Nessuna previsione meteo configurata: il resto di oggi e domani sono previsti con il meteo di oggi. Aggiungine una gratuita, ad es. Open-Meteo Enhanced (senza account né chiave API), e scegli la sua entità meteo in Configura → Profilo abitazione → Previsioni meteo.", wx_err: "Le previsioni meteo ({e}) non sono state lette: la previsione torna al meteo di oggi.",
@@ -302,7 +308,9 @@
     /* #547: today so far against expected, from the heat forecast sensor */
     const hf = st("heat_forecast"), fa = (hf && hf.attributes) || {};
     const today = hf && num(fa.expected_so_far_kwh) !== null ? {
-      exp: num(fa.expected_so_far_kwh), act: num(fa.actual_so_far_kwh), pct: num(fa.delta_pct), dk: num(fa.delta_kwh),
+      /* #1663: heating is judged on its own, hot water stands next to a normal day */
+      exp: num(fa.heating_expected_so_far_kwh), act: num(fa.heating_so_far_kwh), pct: num(fa.heating_delta_pct),
+      dhw: num(fa.dhw_so_far_kwh), dhwDay: num(fa.dhw_kwh),
       day: num(hf.state), tm: num(fa.tomorrow_el_kwh), cop: num(fa.tomorrow_cop), tmOut: num(fa.tomorrow_t_out),
       src: fa.tomorrow_source || fa.source || "persistence", conf: fa.confidence || "low", err: num(fa.forecast_error_pct),
     } : null;
@@ -528,7 +536,7 @@
       case "today": {
         const d = L.today;
         if (!d) return "";
-        return F(t.p_today, { act: f(d.act, 1), exp: f(d.exp, 1), day: f(d.day, 1), tm: f(d.tm, 1), cop: f(d.cop, 1),
+        return F(t.p_today, { act: f(d.act, 1), exp: f(d.exp, 1), dhw: f(d.dhw, 1), dhwDay: f(d.dhwDay, 1), day: f(d.day, 1), tm: f(d.tm, 1), cop: f(d.cop, 1),
           tout: f(d.tmOut, 1), src: t["src_" + d.src] || d.src, conf: t["conf_" + d.conf] || d.conf })
           + (d.err !== null ? " " + F(t.p_today_err, { e: f(d.err, 0) }) : "");
       }
@@ -551,13 +559,15 @@
     /* #547: today so far against what the house and the weather called for */
     const d = L.today;
     if (d) {
-      const top = Math.max(d.day || 0, d.act || 0, d.exp || 0, 0.1);
+      const top = Math.max((d.day || 0) - (d.dhwDay || 0), d.act || 0, d.exp || 0, 0.1);
       const cls = d.pct === null || Math.abs(d.pct) <= 5 ? "n" : d.pct > 0 ? "b" : "g";
       h += `<div class="lvtd hot${L.pop === "today" ? " sel" : ""}" data-pop="today" role="button" tabindex="0">`
-        + `<div class="lvtdh"><span>${E(t.t_today)}</span><b>${f(d.act, 1)} / ${f(d.exp, 1)} kWh</b>`
+        + `<div class="muted">${E(t.t_today)}</div><div class="lvtdh"><span>${E(t.t_heat)}</span><b>${f(d.act, 1)} / ${f(d.exp, 1)} kWh</b>`
         + (d.pct !== null ? `<span class="chg ${cls}">${(d.pct > 0 ? "+" : "") + f(d.pct, 0)} %</span>` : "") + `</div>`
         + `<div class="lvb lvtdb"><i style="width:${(100 * Math.max(0, d.act || 0) / top).toFixed(0)}%;background-color:${HOT}"></i>`
         + `<u style="left:${(100 * Math.max(0, d.exp || 0) / top).toFixed(0)}%"></u></div>`
+        + (d.dhw || d.dhwDay ? `<div class="lvtdh"><span>${E(t.t_dhw)}</span><b>${f(d.dhw, 1)} kWh</b></div>`
+          + `<div class="muted">${E(F(t.dhw_line, { d: f(d.dhwDay, 1) }))}</div>` : "")
         + `<div class="muted">${E(F(t.today_line, { day: f(d.day, 1), tm: f(d.tm, 1), cop: f(d.cop, 1) }))}</div></div>`;
     }
     if (L.wx) h += `<div class="note lvwx">${E(L.wx.k === "none" ? t.wx_none : F(t.wx_err, { e: L.wx.e }))}</div>`;

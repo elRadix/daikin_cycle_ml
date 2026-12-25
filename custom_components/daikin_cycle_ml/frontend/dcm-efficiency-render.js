@@ -191,12 +191,12 @@
     let more = `<div class="tiles">` + tile(t.cycles, f.n0(T.cycles), T.avgRun !== null ? t.avg_run + " " + f.n0(T.avgRun) + " min" : "")
       + tile(t.defrosts, f.n0(T.defrosts), T.defrost_s ? f.dur(T.defrost_s) : "", T.defrosts ? C.defrost : null)
       + tile(t.buh_min, f.dur(T.buh_s), "", T.buh_s ? C.buh : null) + tile(t.duty, unit(T.duty, f.n0, "%")) + `</div>`;
-    /* #547: what the house and the weather called for so far */
+    /* #547: what the house and the weather called for so far; #1663: heating on its own */
     const X = T.expect;
     if (X) {
-      more += `<div class="tiles">` + tile(t.exp_so_far, f.n1(X.soFar) + " kWh", t.used + " " + f.n1(X.act) + " kWh"
+      more += `<div class="tiles">` + tile(t.heating + ": " + t.exp_so_far, f.n1(X.soFar) + " kWh", t.used + " " + f.n1(X.act) + " kWh"
         + (X.pct !== null ? " (" + (X.pct > 0 ? "+" : "") + f.n0(X.pct) + " %)" : ""))
-        + tile(t.exp_today, f.n1(X.day) + " kWh", X.conf ? t.confidence + " " + (t.conf[X.conf] || X.conf) : "")
+        + tile(t.exp_today, f.n1(X.day) + " kWh", t.heating + " + " + t.dhw + (X.conf ? " · " + t.confidence + " " + (t.conf[X.conf] || X.conf) : ""))
         + tile(t.exp_tomorrow, f.n1(X.tm) + " kWh", X.tmCop !== null ? "COP " + f.n1(X.tmCop) : "") + `</div>`;
     }
     if (T.wx) more += `<div class="note">${P.data.esc(T.wx.k === "none" ? t.wx_none : t.wx_err.replace("{e}", T.wx.e))}</div>`;

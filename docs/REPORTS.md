@@ -95,6 +95,11 @@ days before today) to today as it goes:
   expected so far, and the rest of the day expects only what is left, so a
   tank heated at night no longer reads as "above expected" in the morning
   ([#605](https://github.com/elRadix/daikin_cycle_ml/issues/605)).
+- **Heating and hot water apart**: `heating_so_far_kwh` against
+  `heating_expected_so_far_kwh` (`heating_delta_pct`), and
+  `dhw_so_far_kwh` next to a normal day (`dhw_kwh`). The cards judge heating
+  only, so a tank disinfection does not read as heating above expected
+  ([#1663](https://github.com/elRadix/daikin_cycle_ml/issues/1663)).
 - **Today** (the state): so far plus the rest of the day at the latest
   hour's outdoor temperature.
 - **Tomorrow**: a whole day at today's outdoor mean, yesterday's sun and
