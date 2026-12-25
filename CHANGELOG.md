@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.14] - 2026-12-25
+
 ### Added
 
 - **Comfort trim can work with P1/P2 alone, without a cloud.** DCM reads the heat pump's own answer on the bus and counts a step only when the offset and the heat pump's own water target move together. Your heat pump first has to show this once, up and back; until then Onecta sends and P1/P2 confirms, or the function stays on advice. A return that is not proven stays open and blocks new changes. The bridge must report raw bus messages, see *Comfort trim with P1/P2 alone* in the control guide (#1462).
