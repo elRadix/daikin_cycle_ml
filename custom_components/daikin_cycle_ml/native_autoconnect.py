@@ -77,8 +77,12 @@ def esp_unit(hass: HomeAssistant) -> str | None:
 def onecta_models(hass: HomeAssistant, unit: str) -> set[str]:
     """The models Onecta reports for a unit: gateway, indoor and outdoor unit (child devices)."""
     registry = dr.async_get(hass)
-    rows = [registry.async_get(unit), *(row for row in registry.devices.values() if row.via_device_id == unit)]
-    return {str(row.model).casefold() for row in rows if row and row.model}
+    device = registry.async_get(unit)
+    if device is None:
+        return set()
+    rows = [device, *(row for entry in device.config_entries
+                      for row in dr.async_entries_for_config_entry(registry, entry) if row.via_device_id == unit)]
+    return {str(row.model).casefold() for row in rows if row.model}
 
 
 def esp_model(hass: HomeAssistant, device: str) -> str:

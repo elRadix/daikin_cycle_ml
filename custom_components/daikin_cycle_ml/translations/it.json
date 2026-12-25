@@ -1532,7 +1532,10 @@
     },
     "model_mismatch": {
       "title": "Il modello di pompa di calore non corrisponde alla tua unità",
-      "description": "La tua pompa di calore riporta l'unità **{unit_model}**, ma Daikin Cycle ML è configurato come **{configured}**. I valori di scheda tecnica (COP, potenza termica massima, limiti) e i consigli seguono il modello configurato.\n\nModelli compatibili con la tua unità: **{candidates}**.\n\nPer correggere: Impostazioni → Dispositivi e servizi → Daikin Cycle ML → ⋮ → **Riconfigura**, poi scegli il modello. La cronologia viene mantenuta. Questo messaggio scompare da solo quando il modello corrisponde.",
+      "description": "La tua pompa di calore riporta l'unità **{unit_model}**, ma Daikin Cycle ML è configurato come **{configured}**. I valori di scheda tecnica (COP, potenza termica massima, limiti) e i consigli seguono il modello configurato.\n\nModelli compatibili con la tua unità: **{candidates}**.\n\nPer correggere: Impostazioni → Dispositivi e servizi → Daikin Cycle ML → ⋮ → **Riconfigura**, poi scegli il modello. La cronologia viene mantenuta. Questo messaggio scompare da solo quando il modello corrisponde."
+    },
+    "model_mismatch_fixable": {
+      "title": "Il modello di pompa di calore non corrisponde alla tua unità",
       "fix_flow": {
         "step": {
           "confirm": {

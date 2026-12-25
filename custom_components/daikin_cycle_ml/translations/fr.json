@@ -1532,7 +1532,10 @@
         },
         "model_mismatch": {
             "title": "Le modèle de la pompe à chaleur ne correspond pas à votre unité",
-            "description": "Votre pompe à chaleur signale l'unité **{unit_model}**, mais Daikin Cycle ML est configuré en **{configured}**. Les valeurs de la fiche technique (COP, chaleur maximale, limites) et les conseils suivent le modèle configuré.\n\nModèles qui correspondent à votre unité : **{candidates}**.\n\nPour corriger : Paramètres → Appareils et services → Daikin Cycle ML → ⋮ → **Reconfigurer**, puis choisissez le modèle. Votre historique est conservé. Ce message disparaît de lui-même dès que le modèle correspond.",
+            "description": "Votre pompe à chaleur signale l'unité **{unit_model}**, mais Daikin Cycle ML est configuré en **{configured}**. Les valeurs de la fiche technique (COP, chaleur maximale, limites) et les conseils suivent le modèle configuré.\n\nModèles qui correspondent à votre unité : **{candidates}**.\n\nPour corriger : Paramètres → Appareils et services → Daikin Cycle ML → ⋮ → **Reconfigurer**, puis choisissez le modèle. Votre historique est conservé. Ce message disparaît de lui-même dès que le modèle correspond."
+        },
+        "model_mismatch_fixable": {
+            "title": "Le modèle de la pompe à chaleur ne correspond pas à votre unité",
             "fix_flow": {
                 "step": {
                     "confirm": {

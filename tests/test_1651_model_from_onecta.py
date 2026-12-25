@@ -125,3 +125,4 @@ async def test_the_repair_offers_the_reported_model(hass):
     repairs._check_model_mismatch(hass, "one", NS(entry=entry, source_type=None))
     issue = ir.async_get(hass).async_get_issue("daikin_cycle_ml", "model_mismatch_one")
     assert issue.is_fixable and issue.data == {"entry_id": "one", "model": "epra12eav3"}
+    assert issue.translation_key == "model_mismatch_fixable"

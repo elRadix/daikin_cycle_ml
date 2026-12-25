@@ -345,7 +345,10 @@ def onecta_unit_models(hass: Any) -> tuple[str, str]:
     if not isinstance(hass, HomeAssistant):
         return "", ""           # a states-only view (diagnostics replay) has no device registry
     parts: dict[str, list[str]] = {"_outdoorUnit": [], "_indoorUnitHydro": []}
-    for device in dr.async_get(hass).devices.values():
+    registry = dr.async_get(hass)
+    devices = {device.id: device for entry in hass.config_entries.async_entries("daikin_onecta")
+               for device in dr.async_entries_for_config_entry(registry, entry.entry_id)}
+    for device in devices.values():
         for domain, name in device.identifiers:
             for suffix, models in parts.items():
                 if domain == "daikin_onecta" and name.endswith(suffix) and device.model:

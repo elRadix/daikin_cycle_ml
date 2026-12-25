@@ -354,7 +354,7 @@ def _check_model_mismatch(hass: HomeAssistant, entry_id: str, coord: Any) -> Non
         is_fixable=bool(fix),
         data={"entry_id": entry_id, "model": fix} if fix else None,
         severity=ir.IssueSeverity.WARNING,
-        translation_key=ISSUE_MODEL_MISMATCH,
+        translation_key=f"{ISSUE_MODEL_MISMATCH}_fixable" if fix else ISSUE_MODEL_MISMATCH,
         translation_placeholders={
             "unit_model": check["unit_model"],
             "configured": model_display(model),
