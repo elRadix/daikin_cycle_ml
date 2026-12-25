@@ -20,7 +20,7 @@ from .native_live import Adapter, Editor
 from .native_coordination import coupled
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, Source, materialize
 from .native_provider import Blocked, require
-from .native_self_check import confirms
+from .native_self_check import STOPS, confirms
 from .native_observation import gate as verdict, key_for, observe, settings, source
 
 # Modes an administrator enrolls separately. Ask needs no unattended mandate per change,
@@ -193,7 +193,8 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         same = not adapter.permit or adapter.permit.get("basis", "dynamic") == basis
         require((same and eligible and (gate["allowed"] or latched)) or live.rollback or (adapter.permit and adapter.permit["stopping"]),
                 "readiness_required")
-    require(live.permitted and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0))
+    # Permission to stop heating may be given at any moment. The stop still waits for a safe one (#1671).
+    require((live.permitted or name in STOPS) and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0))
             or adapter.permit, "not_ready" if not live.slow or c.role != "schedule"
             else "quota_unknown" if native_schedule.left(adapter.hass, c.targets[0], c.frame.observed) is None else "write_reserve")
 

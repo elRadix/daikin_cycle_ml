@@ -12,11 +12,14 @@ All notable changes to this project are documented here. The format is based on
 ### Fixed
 
 - **Smart hot water also starts without an indoor model in DCM.** DCM did not know the tank volume when only the outdoor model was set, and then never knew how much hot water was left. It now takes the volume from the indoor unit that Onecta names. Your own value still comes first. Hot-water amounts that used the default of 180 litres are recalculated (#1671).
+- **You can give Room start/stop and the mild-weather guard permission at any moment.** After you saved *Ask* or *Automatic*, the button *Authorize automatic control* only appeared while the compressor was heating. A change still waits until the heat pump allows it (#1671).
+- **Room start/stop also stops during a pause of a heat pump that then names no mode.** The rule existed, but a later check still held the stop back. The card called this *protected or stale* (#1671).
 - **No button for a tank target that Daikin does not let Onecta change.** The Planner then says that you can only change it on the heat pump. The hot-water schedule and the boost keep working (#1671).
 - After a start, *Connect a controller* says that DCM is still waiting for Onecta's hot-water schedule, instead of *Connection unverified* (#1671).
 
 ### Tests
 
+- `tests/test_1671_v1_automatic.py`: Automatic from saving to a confirmed stop, during heating, a pause and hot water (#1671).
 - `tests/test_1671_espaltherma_v1.py`: the same install with a fixed water temperature, and its diagnostics in the corpus (#1671).
 
 ## [2.0.0-beta.14] - 2026-12-25
