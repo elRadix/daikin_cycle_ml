@@ -127,9 +127,9 @@ def test_catalogue_model_maps_to_espaltherma_definition(model):
     assert any(pattern in d for d in ESPA_DEFS), (model, pattern)
 
 
-def test_model_attributes_pinned_to_beta():
+def test_model_attributes_pinned_to_main():
     meta = ESPA["_meta"]
-    assert meta["branch"] == "beta" and len(meta["commit"]) == 40
+    assert meta["branch"] == "main" and len(meta["commit"]) == 40
 
 
 # #473: heating capacities (kW) from the Daikin product tables, read online.
