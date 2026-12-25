@@ -64,6 +64,8 @@ async def standalone_site(hass, tmp_path, name, role, mode, *, existing=None, ba
             def clock(ts):
                 return dt_util.as_local(dt_util.utc_from_timestamp(ts)).strftime("%H:%M")
             values["quiet_hours"] = clock(0) + "-" + clock(7200)
+        if name == ROOM:
+            values["follow_room_setpoint"] = False      # an own target (#1662)
         if name == HOT:
             values["strategy"] = "move" if role == "schedule" and strategy == "extra" else strategy
         revision = transact(journal, {}, {})["revision"]
