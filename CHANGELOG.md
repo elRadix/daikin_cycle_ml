@@ -27,6 +27,7 @@ All notable changes to this project are documented here. The format is based on
 - **A restart no longer switches heating back on in a warm room.** Many heat pumps report a fixed 20.0 °C as their room temperature. DCM used that value until your own room sensor was back, and ended a stop with *room cold*. Control now waits for your own sensor and your own room setpoint (#1679).
 - **The Planner shows the solar forecast of Forecast.Solar again.** That service adds sunrise and sunset to the second. DCM read those as steps of one second, and no hour was ever complete (#1655).
 - **The Planner shows the hourly prices of Zonneplan.** It said there was no electricity price, although the plan had them. Zonneplan lists raw amounts without an end time, and DCM could not verify a single hour (#1683).
+- **The Advice tab of the Efficiency card no longer says that everything is in order while the badge shows a point to watch.** This happened when the only point was a small one, such as the heat balance. Efficiency card 1.33.4 (#1655).
 - **Pulses no longer count as good or bad runs** in *Quality today* and the status report. They were already left out of the score (#1676).
 - **Faster start.** The seasonal COP read a year of measurements three times. The database now works it out in one pass (#1676).
 

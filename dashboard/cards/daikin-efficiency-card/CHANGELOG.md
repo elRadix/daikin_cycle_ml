@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.4] - Unreleased
+
+### Fixed
+
+- The Advice tab said *All good* while the badge showed *Watch · 1*, when the only point was a small one without its own diagnosis, such as the heat balance. That point is now listed (#1655).
+
 ## [1.33.3] - Unreleased
 
 ### Changed
