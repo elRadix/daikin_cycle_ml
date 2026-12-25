@@ -105,6 +105,13 @@ def route(runtime: Any, cycle: Any, *, pinned: tuple[str, str] | tuple[str, str,
                 choices.append(bound_route(backend, target, native=False))
             except Blocked:
                 continue
+    if len(choices) > 1 and choices[0][0] == "p1p2":
+        from .native_trim_self import eligible
+
+        # Without a gateway P1/P2 goes first only after this heat pump has proven it (#1462).
+        # Until then Onecta sends and P1/P2 confirms, where that is possible.
+        ready = [c for c in choices if eligible(runtime, c[0], c[1], feedback(runtime, c[0], c[1], native=True))]
+        choices = ready or choices
     if choices:
         return min(choices, key=lambda route: ranking.index(route[0]))
     if pair is not None:

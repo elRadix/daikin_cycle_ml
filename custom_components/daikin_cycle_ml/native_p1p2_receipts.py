@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -24,11 +25,14 @@ from .native_p1p2 import OffsetPair, _offset_identity, live_offset
 from .native_provider import Blocked, require
 
 KEY = "daikin_cycle_ml.native_p1p2_receipts"
+PROOF = "p1p2_answers"
 TTL = 30
 # The bridge stamps frames with its own clock. Accept the same small lead
 # over the HA clock as scripts/p1p2_preflight.py; a larger lead is a clock
 # fault and never qualifies (#1464).
 SKEW = 2
+STEADY_S = 120.0  # the water target must stand still this long before a change
+ANSWER_S = 30.0   # measured: two seconds
 _FRAME = re.compile(
     r"R ?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+"
     r"(?:(T)\s+\d+\.\d+:\s*|(P)\s+)([0-9A-Fa-f]+)\s*\Z"
@@ -39,6 +43,13 @@ _FRAME = re.compile(
 class Receipt:
     measured: float
     value: int
+
+
+@dataclass(frozen=True)
+class Answer(Receipt):
+    """Packet 400014: the offset the heat pump received, and the water target it works out itself (#1462)."""
+
+    water: float
 
 
 @dataclass(frozen=True)
@@ -81,9 +92,54 @@ def decode(payload: str, timezone: ZoneInfo, now: float) -> tuple[str, Receipt] 
         raw = frame[11]
         value = -(raw & 15) if raw & 16 else raw & 15
         return ("offset", Receipt(measured, value)) if -10 <= value <= 10 else None
+    if match[2] and frame[:3] == b"\x40\x00\x14" and 21 <= len(frame) <= 24:
+        raw = frame[11]
+        value = -(raw & 15) if raw & 16 else raw & 15
+        whole, tenths = frame[18] - 256 * (frame[18] > 127), frame[19]
+        if -10 <= value <= 10 and tenths < 10 and 5 <= whole <= 80:
+            return "answer", Answer(measured, value, whole + tenths / 10)
+        return None
     if match[3] and frame[:3] == b"\x00\x00\x0f" and len(frame) == 24 and frame[5] <= 100:
         return "budget", Receipt(measured, frame[5])
     return None
+
+
+@dataclass(frozen=True)
+class Step:
+    """One change of the offset that the heat pump acted on."""
+
+    measured: float
+    before: int
+    wanted: int
+
+
+def steady(answers: Sequence[Answer], now: float) -> Answer | None:
+    """The heat pump's answer, when its water target stood still for the last two minutes."""
+    recent = [a for a in answers if now - STEADY_S <= a.measured <= now + SKEW]
+    if (len(recent) < 2 or now - recent[-1].measured > TTL
+            or recent[-1].measured - recent[0].measured < STEADY_S / 2
+            or any((a.value, a.water) != (recent[0].value, recent[0].water) for a in recent)):
+        return None
+    return recent[-1]
+
+
+def proven_step(answers: Sequence[Answer]) -> Step | None:
+    """The last change of the offset, if the heat pump acted on it by its own answers alone.
+
+    The offset it received proves only receipt. Its water target must take the same step, from a
+    target that stood still before the change, promptly after it, and seen twice. The weather also
+    moves that target, so anything less clear proves nothing."""
+    turn = next((i for i in range(len(answers) - 1, 0, -1) if answers[i].value != answers[i - 1].value), 0)
+    after = answers[turn:]
+    before = steady(answers[:turn], answers[turn - 1].measured) if turn else None
+    if before is None or len(after) < 2:
+        return None
+    goal = round(before.water + after[0].value - before.value, 1)
+    first = next((a for a in after if round(a.water, 1) == goal), None)
+    if (first is None or first.measured - before.measured > ANSWER_S
+            or any(round(a.water, 1) != goal for a in after[-2:])):
+        return None
+    return Step(after[0].measured, before.value, after[0].value)
 
 
 class Receiver:
@@ -98,6 +154,9 @@ class Receiver:
         self.receipts: dict[str, Receipt] = {}
         self.high: dict[str, float] = {}
         self.previous: Receipt | None = None
+        self.answers: deque[Answer] = deque(maxlen=240)
+        self.step: Step | None = None
+        self.still = 0.0      # since when the heat pump answers with this same offset, without a gap
         self.unsub: list[Callable[[], None]] = []
 
     @callback
@@ -108,6 +167,7 @@ class Receiver:
         self.connected = connected
         self.floor = time.time()
         self.receipts.clear()
+        self.answers.clear()
         self.previous = None
         if changed:
             self.runtime.schedule()
@@ -138,19 +198,45 @@ class Receiver:
                 self.receipts.pop(role, None)
                 if role == "offset":
                     self.previous = None
+                elif role == "answer":
+                    self.answers.clear()
                 self.runtime.schedule()
             return
         self.high[role] = receipt.measured
         if role == "offset":
             self.previous = old
+        elif isinstance(receipt, Answer):
+            self.answered(receipt)
         self.receipts[role] = receipt
         if old is None or old.value != receipt.value:
             self.runtime.schedule()
+
+    def answered(self, answer: Answer) -> None:
+        last = self.answers[-1] if self.answers else None
+        if last is None or answer.measured - last.measured > TTL:
+            self.answers.clear()
+        if not self.answers or last is None or last.value != answer.value:
+            self.still = answer.measured
+        self.answers.append(answer)
+        step = proven_step(list(self.answers))
+        if step is None or step == self.step:
+            return
+        self.step = step
+        tracker = self.runtime.tracker
+        proof = tracker.state.get(PROOF) or {}
+        if proof.get("pair") != self.pair.binding:
+            proof = {"pair": self.pair.binding}
+        way = "up" if step.wanted > step.before else "down"
+        if way not in proof:
+            tracker.state[PROOF] = {**proof, way: step.measured}
+            tracker._save()
+        self.runtime.schedule()
 
     def close(self) -> None:
         self.closed = True
         self.connected = False
         self.receipts.clear()
+        self.answers.clear()
         self.previous = None
         for unsubscribe in self.unsub:
             unsubscribe()
@@ -185,6 +271,18 @@ def trusted_state(hass: HomeAssistant, entity: str) -> State:
             and not state.context.user_id and not state.context.parent_id, "untrusted_feedback")
     assert state
     return state
+
+
+def receiver_of(hass: HomeAssistant, target: str) -> Receiver | None:
+    return next((r for r in hass.data.get(KEY, {}).values() if r.pair.target == target), None)
+
+
+def proven(runtime: Any, target: str) -> bool:
+    """Has this heat pump, on this connection, shown both ways that it acts on a new offset?"""
+    receiver = receiver_of(runtime.hass, target)
+    proof = runtime.tracker.state.get(PROOF) or {}
+    return bool(receiver and receiver.runtime is runtime and proof.get("pair") == receiver.pair.binding
+                and "up" in proof and "down" in proof)
 
 
 def registered(hass: HomeAssistant, binding: str) -> Receiver | None:

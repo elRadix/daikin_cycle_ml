@@ -480,7 +480,8 @@ and the next one when it is not available.
 | Function | Best first | Why |
 |---|---|---|
 | Room start/stop, Mild-weather guard without quiet mode | Onecta, then P1/P2 | Onecta switches space heating only. The bridge switch works without a cloud, but check your unit's hot water |
-| Comfort trim, Solar boost, Cheap-hours preheat | Onecta, then P1/P2 | P1/P2 reads the offset that Onecta sent on the bus. An offset that P1/P2 sends itself is only confirmed by the water setpoint |
+| Comfort trim | P1/P2 once [your heat pump has proven it](#comfort-trim-with-p1p2-alone), until then Onecta | Then every step and return is confirmed at home, without a cloud |
+| Solar boost, Cheap-hours preheat | Onecta, then P1/P2 | P1/P2 reads the offset that Onecta sent on the bus. An offset that P1/P2 sends itself is only confirmed by the water setpoint |
 | Smart hot water, moving the schedule | Onecta | Only Onecta has the schedule |
 | Smart hot water, extra heat | P1/P2 or ESPAltherma v2 with a tank temperature, then a boost | A boost can use the backup heater |
 
@@ -587,6 +588,35 @@ temporary tank target can use local demand. An EMHASS tank interval
 is required for the P1/P2 and Onecta mode boosts. These routes also
 require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.md).
 
+## Comfort trim with P1/P2 alone
+
+P1/P2 can send the water offset and confirm it by itself, without Onecta or a gateway. DCM
+then reads the answer that the heat pump gives on the bus. That answer holds the offset it
+received **and** the water target it works out itself. DCM counts a step only when both take
+the same step within 30 seconds, from a water target that stood still. A bus message that
+only shows the offset proves receipt, not that the heat pump uses it.
+
+**What you need**
+
+1. The bridge's control function on, and *Heating offset* through P1/P2 connected under
+   **Configure → Main and backup controller**. Then leave it on. On an EPRA12EAV3 the heat
+   pump showed warning **U8** within two minutes after the control function was turned off. It
+   kept heating, and the warning went away after a reset.
+2. The bridge has to report the raw bus messages, all the time. Send `J7` to
+   `P1P2/W/P1P2MQTT/bridge0` with the action `mqtt.publish` (your bridge may have another
+   name). `J2` puts the normal setting back. DCM never changes this for you. It gives
+   about 20 more MQTT messages per second.
+3. Proof from your own heat pump. While it heats, change the water offset by 1 K on its own
+   control, wait 3 minutes, and put it back. DCM only watches. A step that Onecta sent counts too.
+
+Until then Onecta sends and P1/P2 confirms, or Comfort trim stays on advice. A new connection
+needs new proof. This was measured on an EPRA12EAV3; another model has to show it first.
+
+**The way back** needs the same proof. DCM waits up to 10 minutes for a still water target
+before it sends your own offset. Without proof the return stays open and DCM makes no new
+change. DCM tells you. Check the offset on the heat pump then, and make the 1 K step and back
+by hand to close it.
+
 ## Automatic Comfort Trim on a new installation
 
 1. Open **Planner → Control → Comfort Trim**. Follow the main room target or set an own target, deadband,
@@ -597,7 +627,8 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
    deviation persists 30–60 minutes later. Changed settings and pauses keep the
    days that were already recorded.
 3. Connect Onecta and P1/P2. Onecta sends the offset, and P1/P2 reads that same offset
-   on the bus. Leave other controllers for the same setting off.
+   on the bus. Leave other controllers for the same setting off. P1/P2 can also do it
+   [without Onecta](#comfort-trim-with-p1p2-alone).
 
    With other controllers you need a [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) with
    signed device reports, or Comfort trim stays on advice. Onecta alone only shows what it
@@ -675,7 +706,7 @@ switching. See [recovery](roadmap/NC_UNATTENDED.md) if either is uncertain.
 |---|---|
 | ESPAltherma v1 | Monitoring only through this connection. |
 | ESPAltherma v2 | Writable RAM target and independent leaving water temperature target in °C. |
-| P1/P2 | Main heating deviation and matching independent feedback in K, through a trusted gateway. |
+| P1/P2 | Main heating deviation, confirmed by the heat pump's own answer on the bus, or through a trusted gateway. |
 | Onecta | Weather-dependent offset, confirmed by the offset P1/P2 reads on the bus. A cloud command appearing on screen does not prove the unit applied it. |
 
 **Using EMHASS?** Start with [Monitor](EMHASS_BRIDGE.md#quick-start).

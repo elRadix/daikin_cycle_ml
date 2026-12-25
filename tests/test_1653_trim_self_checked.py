@@ -330,13 +330,13 @@ async def test_an_unavailable_controller_keeps_the_way_back(hass, home):
 
 async def test_only_the_offset_on_the_bus_counts_without_a_gateway(home):
     h = await home()
-    assert own.eligible(h.runtime, "onecta", h.sensor)
-    assert not own.eligible(h.runtime, "onecta", h.water)       # ESPAltherma: also moves with the weather
-    assert not own.eligible(h.runtime, "p1p2", h.sensor)        # P1/P2 cannot vouch for its own command
+    assert own.eligible(h.runtime, "onecta", h.target, h.sensor)
+    assert not own.eligible(h.runtime, "onecta", h.target, h.water)       # ESPAltherma: also moves with the weather
+    assert not own.eligible(h.runtime, "p1p2", h.target, h.sensor)       # needs the proof of #1462
     h.runtime.live.field.sources[FEATURE] = object()
-    assert not own.eligible(h.runtime, "onecta", h.sensor)
+    assert not own.eligible(h.runtime, "onecta", h.target, h.sensor)
     del h.runtime.live.field.sources[FEATURE]
-    assert not own.eligible(h.runtime, "espaltherma_v2", h.sensor)
+    assert not own.eligible(h.runtime, "espaltherma_v2", h.target, h.sensor)
 
 
 async def test_a_refused_command_is_followed_up(hass, home, caplog, monkeypatch):
