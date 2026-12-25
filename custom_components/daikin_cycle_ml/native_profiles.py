@@ -16,6 +16,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .engine.native_feature_inventory import FeatureCopy, _ARTIFACTS, validated
 from .engine.native_trim_preferences import InputSpec
+from .engine import room_night
 from .native_archive import preserve
 from .native_journal import Journal, digest, encode
 from .native_provider import require
@@ -226,13 +227,15 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
     values = settings["values"]
     order = ORDER.default
     follow = False
+    night: tuple[tuple[str, Any], ...] = ()
     if not source.copy and name in ORDERED and isinstance(values, dict):
         priority(values)
         values = values.copy()
         order = values.pop(ORDER.name, ORDER.default)
         if name == ROOM:
             follow = values.pop(FOLLOW.name, FOLLOW.default)
-            require(type(follow) is bool, "invalid_preferences")
+            require(type(follow) is bool and room_night.valid(values), "invalid_preferences")
+            night = tuple((spec.name, values.pop(spec.name, spec.default)) for spec in room_night.FIELDS)
     schedule = "off"
     strategy = values.get("strategy") if name == HOT and not source.copy and type(values) is dict else None
     learned = strategy in ("learned", "learned_timing")
@@ -267,6 +270,8 @@ def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureC
         associated = replace(associated, inputs=(*associated.inputs, (ORDER.name, order)))
     if follow:
         associated = replace(associated, inputs=(*associated.inputs, (FOLLOW.name, True)))
+    if dict(night).get(room_night.HOURS.name, "off") != "off":
+        associated = replace(associated, inputs=(*associated.inputs, *night))
     if learned:
         flag = "learned_water" if strategy == "learned" else "learned_timing"
         return replace(associated, inputs=(*associated.inputs, (flag, True)))
@@ -439,8 +444,9 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
             rows[name]["fields"][ORDER.name] = asdict(ORDER)
             rows[name]["values"] = {ORDER.name: ORDER.default, **current["values"]}
             if name == ROOM:
-                rows[name]["fields"][FOLLOW.name] = asdict(FOLLOW)
-                rows[name]["values"].setdefault(FOLLOW.name, FOLLOW.default)
+                for extra in (FOLLOW, *room_night.FIELDS):
+                    rows[name]["fields"][extra.name] = asdict(extra)
+                    rows[name]["values"].setdefault(extra.name, extra.default)
         if name == HOT and not source.copy:
             spec = rows[name]["fields"]["strategy"]
             spec["choices"] = (*spec["choices"], "learned", "learned_timing")

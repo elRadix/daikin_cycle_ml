@@ -505,6 +505,11 @@ class ControlTracker:
     def _save(self) -> None:
         self._store.async_delay_save(lambda: self.state, SAVE_DELAY_S)
 
+    def note(self, key: str, value: Any) -> None:
+        """Keep one value over a restart."""
+        self.state[key] = value
+        self._save()
+
     def _backends(self) -> dict[str, str]:
         """#646 §2: control entity -> backend (Onecta, P1/P2, ESPAltherma)."""
         from .blueprint_support import controls_cached

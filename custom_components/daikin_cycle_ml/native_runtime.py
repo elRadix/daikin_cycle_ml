@@ -23,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_action_log, native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_schedule, native_witness
+from . import native_action_log, native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_schedule, native_room_night, native_witness
 from .native_live import Live, Qualification
 from .native_notification_center import NotificationCenter
 from .native_coordination import water_pair, water_turn, water_priority
@@ -35,6 +35,7 @@ from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
 from .native_provider import Blocked, Provider
 from .native_autonomy import Autonomous, drive
+from .native_quiet import local_minute
 from .native_routes import room_learned, room_setpoint
 from .native_migration import Editor, Transfer
 from .native_trim_discovery import InstalledTrim
@@ -505,19 +506,21 @@ class NativeRuntime:
             status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal, changes)
             status["function_feedback"] = native_self_check.feedback(self.hass, self.live.routes, changes)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
+            status["function_modes"] = {k: native_enrollment.mode(row_info, outcomes.get(k))
+                                        for k, row_info in rows.items() if k != FEATURE and
+                                        (k in self.function_reviews or row_info["effective"] == "advise")}
+            night = native_room_night.update(self, rows, status["function_modes"])
+            auto = native_room_night.lowered_auto(cycle.attributes["automation"], self.tracker.coordinator)
             status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
             status["function_backends"] = profiles.display_backends(
                 rows, self.function_reviews, self.live.routes, self.anchor)
             self.notifications.actions = native_action_log.actions(
-                changes, status["function_feedback"], status["function_backends"], cycle.attributes["automation"], self.tracker.coordinator)
-            self.notifications.auto = cycle.attributes["automation"]
+                changes, status["function_feedback"], status["function_backends"], auto, self.tracker.coordinator)
+            self.notifications.auto = auto
             if self.trim_backend and rows[FEATURE]["effective"] == "advise":     # the route Comfort Trim would use
                 status["function_backends"].setdefault(FEATURE, self.trim_backend)
             status["unsuitable_functions"] = {k: v["unsuitable"] for k, v in rows.items() if v.get("unsuitable")}
             status["requested_modes"] = {k: v["mode"] for k, v in rows.items() if v["source"] == "native"}
-            status["function_modes"] = {k: native_enrollment.mode(row_info, outcomes.get(k))
-                                        for k, row_info in rows.items() if k != FEATURE and
-                                        (k in self.function_reviews or row_info["effective"] == "advise")}
             # No target, sensor, binding, enrollment ticket or user identifiers.
             status["function_progress"] = {
                 k: {field: review[field] for field in ("advise_days", "need_days", "progress")}
@@ -532,6 +535,7 @@ class NativeRuntime:
             status["preferences"] = {"revision": view["revision"], "imported": imported, "deferred": deferred}
             if enabled:
                 status["native_advice"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"]["coordination"]
+                status["native_advice"]["room_night"] = night
                 if rows[profiles.PRICE]["effective"] == "advise":
                     result = status["native_advice"]
                     scope = rows[profiles.PRICE]["scope"] + str(view["revision"])
@@ -565,7 +569,8 @@ class NativeRuntime:
                       int(day.get("now") or cycle.last_updated.timestamp()), snap.last_sample_ts,
                       auto.get("room_c"), auto.get("outdoor_c"), auto.get("running"), auto.get("run_min"),
                       auto.get("defrost"), auto.get("curve_learning"), manual,
-                      auto.get("safe_to_adjust") is True and not self.tracker.state.get("held"), room_setpoint(auto), room_learned(coordinator))
+                      auto.get("safe_to_adjust") is True and not self.tracker.state.get("held"), room_setpoint(auto),
+                      room_learned(coordinator), local_minute(now))
         blocked = frozenset(self.tracker.blocked())
         reason = _joint_heat_reason(coordinator, now)
         forecast = None

@@ -1459,6 +1459,9 @@
       "heat_surplus": {
         "name": "Possible heat surplus"
       },
+      "night_target": {
+        "name": "Night target active"
+      },
       "dhw_pendulum": {
         "name": "DHW pendulum"
       },

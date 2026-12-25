@@ -1459,6 +1459,9 @@
       "heat_surplus": {
         "name": "Possibile eccesso di calore"
       },
+      "night_target": {
+        "name": "Obiettivo notturno attivo"
+      },
       "dhw_pendulum": {
         "name": "Pendolamento ACS"
       },

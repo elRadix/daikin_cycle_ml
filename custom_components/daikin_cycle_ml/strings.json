@@ -410,6 +410,9 @@
       "heat_surplus": {
         "name": "Possible heat surplus"
       },
+      "night_target": {
+        "name": "Night target active"
+      },
       "short_off": {
         "name": "Short off"
       },

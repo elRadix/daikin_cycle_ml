@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Any
 
-from . import hybrid_cost, joint_heat_advice as joint, room_pause, solar_boost
+from . import hybrid_cost, joint_heat_advice as joint, room_night, room_pause, solar_boost
 from .native_feature_inventory import FeatureCopy
 from . import blueprint_heat_shadow as shadow
 from .delayed_house_plan import Bounds, Physics
@@ -29,6 +29,7 @@ class Frame:
     protections_clear: bool
     target_c: float | None = None
     learned: room_pause.Learned = room_pause.Learned()
+    minute: int | None = None        # of the local day, for a night target (#1642)
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,11 +76,15 @@ def _number(value: Any) -> bool:
 
 
 def room_target(frame: Frame, room: dict[str, Any]) -> float | None:
-    """The fixed value, or the room setpoint configured in DCM when the profile follows it (#1535)."""
+    """The fixed value, or the room setpoint configured in DCM when the profile follows it (#1535).
+
+    At night the night target counts, when it is lower (#1642)."""
     if not room.get("follow_room_setpoint"):
-        return float(room["setpoint"])
+        return room_night.lowered(room, float(room["setpoint"]), frame.minute)
     value = frame.target_c
-    return float(value) if value is not None and _number(value) and 10 <= value <= 30 else None
+    if value is None or not _number(value) or not 10 <= value <= 30:
+        return None
+    return room_night.lowered(room, float(value), frame.minute)
 
 
 def room_release(frame: Frame, room: dict[str, Any], held_s: float) -> str:

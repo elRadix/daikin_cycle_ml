@@ -16,6 +16,7 @@ from .native_device import discover_trim, enroll_trim, verify_trim
 from .native_execution import FEATURE, Feedback, ReturnPermit, Selection, route_id
 from .native_journal import Record, digest, encode
 from .native_prediction import defer
+from .native_room_night import lowers
 from .engine.native_trim_advice import preheat
 from . import emhass_loop
 from .native_provider import Blocked, Provider, number, require
@@ -138,6 +139,8 @@ class Autonomous(Provider):
         limits = {limit.name: limit.value for limit in self.plan.limits}
         if self.runtime.water_first:
             return "protect_tank_reserve"
+        if self.wanted.magnitude > self.before.offset.magnitude and lowers(coordinator) is not None:
+            return "night_setback"            # no warmer water while Room start/stop lets the room cool (#1642)
         return defer(day, water, time.time(), float(prefs["target_temp"]), limits["deadband"],
                      limits["cooldown_hours"] * 3600, self.wanted.magnitude - self.before.offset.magnitude)
 
@@ -303,7 +306,8 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
             site.propose()
         except Blocked as error:
             if str(error) not in ("no_safe_step", "readiness_or_override", "heating_protection",
-                                  "predicted_comfort_recovery", "scheduled_reheat_overlap", "protect_tank_reserve"):
+                                  "predicted_comfort_recovery", "scheduled_reheat_overlap", "protect_tank_reserve",
+                                  "night_setback"):
                 raise
             status["reason"] = str(error)
             if transfer.owns(row):

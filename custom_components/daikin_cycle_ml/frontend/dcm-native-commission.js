@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.8.0";
+  const CARD_VERSION = "1.9.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -847,7 +847,7 @@
         const trimLabels = {target_temp: text[25], deadband: text[8], min_offset: text[12],
           max_offset: text[13], min_lwt: text[14], max_lwt: text[15], cooldown_hours: text[16]};
         const comfort = new Set(["target_temp", "follow_room_setpoint", "deadband"]);
-        const primary = new Set([...everyday, "quiet_hours", "target_temp", "room_hysteresis", "min_room_c", "target_c",
+        const primary = new Set([...everyday, "quiet_hours", "night_hours", "night_setpoint", "target_temp", "room_hysteresis", "min_room_c", "target_c",
           "dhw_target_c", "min_surplus_w", "price_threshold"]);
         const wrappers = {};
         for (const [k,spec] of entries) {
@@ -911,6 +911,43 @@
           };
           follow.onchange = toggle;
           toggle();
+        }
+        if (inputs.night_hours && inputs.night_setpoint) {
+          // #1642: the saved value stays one text, "off" or "22:00-06:00". The form shows a switch and two times.
+          const saved = inputs.night_hours, word = key => window.DcmNativeWords?.field(language, key) || key;
+          const line = (key, type) => {
+            const label = add(basics, "label");
+            label.className = "pf-row";
+            add(label, "span", word(key));
+            const el = field("input", "", label);
+            el.type = type;
+            el.dataset.night = key;
+            return el;
+          };
+          const on = line("night_hours", "checkbox"), from = line("night_from", "time"), until = line("night_until", "time");
+          basics.append(wrappers.night_setpoint);
+          const help = add(basics, "small", word("night_help"));
+          wrappers.night_hours.hidden = true;
+          wrappers.night_hours.style.display = "none";
+          saved.type = "hidden";
+          const show = () => {
+            for (const el of [from.parentElement, until.parentElement, wrappers.night_setpoint, help]) el.style.display = on.checked ? "" : "none";
+            from.required = until.required = on.checked;
+          };
+          const pull = () => {
+            on.checked = saved.value !== "off";
+            [from.value, until.value] = on.checked ? saved.value.split("-") : [from.value || "22:00", until.value || "06:00"];
+            show();
+          };
+          const push = () => {
+            // Equal times are no night. Leave the end empty, so that the browser asks for it.
+            if (on.checked && from.value === until.value) until.value = "";
+            saved.value = on.checked ? from.value + "-" + until.value : "off";
+            show();
+          };
+          on.onchange = from.onchange = until.onchange = push;
+          saved.oninput = pull;
+          pull();
         }
         if (isTrim && inputs.follow_room_setpoint && inputs.target_temp && inputs.deadband) {
           const follow = inputs.follow_room_setpoint, fixed = inputs.target_temp;

@@ -245,6 +245,9 @@
       "heat_surplus": {
         "default": "mdi:hvac-off"
       },
+      "night_target": {
+        "default": "mdi:weather-night"
+      },
       "dhw_pendulum": {
         "default": "mdi:water-boiler-alert"
       },

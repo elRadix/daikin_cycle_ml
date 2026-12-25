@@ -1,0 +1,320 @@
+"""#1642: a lower target at night for Room start/stop.
+
+Seen on a real home: a clock gave the rooms their night target during a heating run.
+Their valves closed while the heat pump was still making heat.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+from dataclasses import replace
+from datetime import datetime, timedelta
+from types import SimpleNamespace as NS
+from zoneinfo import ZoneInfo
+
+import pytest
+from homeassistant.util import dt as dt_util
+
+from custom_components.daikin_cycle_ml import binary_sensor, native_observation, native_room_night as night
+from custom_components.daikin_cycle_ml import native_profiles as profiles
+from custom_components.daikin_cycle_ml.engine import control_tracker, room_night
+from custom_components.daikin_cycle_ml.engine.native_heat_plan import room_advice, room_release, room_target, stop_review
+from custom_components.daikin_cycle_ml.native_autonomy import Autonomous
+from custom_components.daikin_cycle_ml.native_profiles import ROOM
+from custom_components.daikin_cycle_ml.native_provider import Blocked
+from tests import loop_clock, test_652_planner_card as card
+from tests.test_1086_live_provider import blueprint, call, pilot, real_reload  # noqa: F401
+from tests.test_1086_profiles import edit
+from tests.test_1474_browser import CONTROL, PRELUDE, SENSOR, blocked_case
+from tests.test_1535_room_stop import FRAME, PREFS, home, room
+from tests.test_efficiency_native_card import _playwright
+
+BRUSSELS = ZoneInfo("Europe/Brussels")
+SET = {"night_hours": "22:00-06:00", "night_setpoint": 20.5}
+
+
+@pytest.fixture
+def brussels():
+    before = dt_util.DEFAULT_TIME_ZONE
+    dt_util.set_default_time_zone(BRUSSELS)
+    yield
+    dt_util.set_default_time_zone(before)
+
+
+def test_the_lower_target_counts_only_at_night():
+    assert room_night.hours("22:00-06:00") == (1320, 360)
+    assert [room_night.since(SET, m) for m in (1319, 1320, 0, 359, 360, None)] == [None, 0, 120, 479, None, None]
+    assert [room_night.lowered(SET, 21.5, m) for m in (1319, 1320, 359, 360)] == [21.5, 20.5, 20.5, 21.5]
+    assert room_night.lowered(SET, 19.0, 0) == 19.0                       # the night never raises the target
+    assert room_night.lowered({**SET, "night_hours": "off"}, 21.5, 0) == 21.5 == room_night.lowered({}, 21.5, 0)
+    assert room_night.valid({}) and room_night.valid(SET)
+    for bad in ({"night_hours": "22:00"}, {"night_hours": "22:00-22:00"}, {"night_hours": None}, {"night_setpoint": 14},
+                {"night_setpoint": 20.3}, {"night_setpoint": True}, {"night_setpoint": float("nan")}):
+        assert not room_night.valid({**SET, **bad}), bad
+
+
+async def test_room_control_steers_to_the_night_target(hass):
+    s = home(hass)
+    day = dict(follow_room_setpoint=True, hysteresis=0.5)
+    item, plain = replace(room(s, **day, **SET), entry="one"), replace(room(s, **day), entry="one")
+    warm = replace(FRAME, room_c=21.3, target_c=21.5, minute=1319)
+    assert room_advice(warm, (item,), 100) == "keep_native"               # 21:59
+    late = replace(warm, minute=1320)
+    assert room_advice(late, (item,), 100) == "consider_stop"             # 22:00: 21.3 is over 20.5 + 0.5
+    assert room_advice(late, (plain,), 100) == "keep_native"
+    prefs = dict(item.inputs)
+    assert (room_target(late, prefs), room_target(replace(late, target_c=None), prefs)) == (20.5, None)
+    assert stop_review(late, prefs)["stop_c"] == 21.0
+    held = {**PREFS, **SET, "setpoint": 21.5, "hysteresis": 0.5}
+    cool = replace(late, room_c=20.4, running=False)
+    assert room_release(cool, held, 9999) == ""                           # above 20.0 the stop goes on
+    assert room_release(replace(cool, minute=360), held, 9999) == "demand"          # 06:00: the day target again
+
+
+async def test_saved_settings_and_permits_stay_as_they_were(hass):
+    s = home(hass)
+    before, off = room(s), room(s, night_hours="off", night_setpoint=18)
+    assert before == off and not {"night_hours", "night_setpoint"} & set(dict(before.inputs))
+    assert dict(room(s, **SET).inputs)["night_hours"] == "22:00-06:00"
+    for bad in ({"night_hours": "late"}, {"night_setpoint": 40}):
+        with pytest.raises(Blocked, match="invalid_preferences"):
+            room(s, **{**SET, **bad})
+    source = profiles.Source(s.entry.entry_id, s.cycle.entity_id, "scope", None)
+    row = profiles.present({ROOM: source}, dict(profiles={}, revision=1))[0]["profiles"][ROOM]
+    assert (row["values"]["night_hours"], row["values"]["night_setpoint"]) == ("off", 20)
+    assert row["fields"]["night_setpoint"]["grid"] == (15, 26, 0.5)
+
+
+class Home:
+    """One installation: its state survives a restart of DCM, its routes do not."""
+
+    def __init__(self, monkeypatch, values=SET, effective="act", mode="act"):
+        self.reading, self.route, self.saves = ("heat",), object(), 0
+        self.rows, self.mode = {ROOM: dict(values=dict(values), effective=effective)}, mode
+        self.state = control_tracker.new_state()
+        monkeypatch.setattr(night, "observe", self.observe)
+
+    def observe(self, _hass, _route, _now):
+        if self.reading is None:
+            raise Blocked("untrusted_feedback")
+        return self.reading, 0
+
+    def note(self, key, value):
+        self.state[key] = value
+        self.saves += 1
+
+    def at(self, text, monkeypatch):
+        stamp = datetime.fromisoformat(text).replace(tzinfo=BRUSSELS).timestamp()
+        monkeypatch.setattr(night.time, "time", lambda: stamp)
+        self.coordinator = NS(data=None)
+        routes = {} if self.route is None else {ROOM: self.route}
+        runtime = NS(tracker=NS(state=self.state, note=self.note, coordinator=self.coordinator), hass=None, live=NS(routes=routes))
+        found = night.update(runtime, self.rows, {ROOM: self.mode})
+        assert found is self.coordinator.room_night
+        return found and found["phase"]
+
+    def restart(self):
+        self.state = control_tracker.normalize(json.loads(json.dumps(self.state)))
+
+
+@pytest.mark.usefixtures("brussels")
+def test_the_rooms_wait_until_heating_is_off(monkeypatch):
+    house = Home(monkeypatch)
+    at = lambda text: house.at(text, monkeypatch)                          # noqa: E731
+    assert at("2026-12-24T21:59:59") == "day"
+    assert at("2026-12-24T22:00:00") == "waiting" == at("2026-12-25T00:30:00")       # the run goes on
+    house.reading = None
+    assert at("2026-12-25T01:00:00") == "waiting"                           # no proof
+    house.reading, route, house.route = ("off",), house.route, None
+    assert at("2026-12-25T01:01:00") == "waiting"                           # nothing connected
+    house.route = route
+    assert at("2026-12-25T01:02:00") == "night" and house.saves == 1
+    house.restart()
+    house.reading = ("heat",)
+    assert at("2026-12-25T03:00:00") == "night" and house.saves == 1        # a restart and a new run
+    assert at("2026-12-25T05:59:59") == "night"
+    assert at("2026-12-25T06:00:00") == "day"
+    assert at("2026-12-25T22:00:00") == "waiting"                           # the next night starts again
+    house.reading = ("off",)
+    assert at("2026-12-25T22:01:00") == "night" and house.saves == 2
+
+
+@pytest.mark.usefixtures("brussels")
+@pytest.mark.parametrize("evening,morning", [("2026-10-24", "2026-10-25"), ("2027-03-27", "2027-03-28")])
+def test_the_night_in_which_the_clock_changes(monkeypatch, evening, morning):
+    house = Home(monkeypatch)
+    house.reading = ("off",)
+    assert house.at(evening + "T23:00:00", monkeypatch) == "night"
+    house.reading = ("heat",)
+    assert [house.at(f"{morning}T{t}:00", monkeypatch) for t in ("01:30", "03:30", "05:59", "06:00")] == ["night"] * 3 + ["day"]
+
+
+@pytest.mark.usefixtures("brussels")
+def test_the_score_of_past_days_uses_the_target_of_that_hour():
+    values = dict(PREFS, setpoint=21.5, hysteresis=0.5, **SET)
+    hour = lambda clock: dict(room=21.3, t_out=9, ts=datetime(2026, 12, 24, clock, tzinfo=BRUSSELS).timestamp())      # noqa: E731
+    assert [native_observation._direction(ROOM, hour(clock), values, None) for clock in (21, 22, 5, 6)] == [0, -1, -1, 0]
+
+
+@pytest.mark.usefixtures("brussels")
+def test_signal_messages_and_comfort_trim(monkeypatch):
+    house, stamp = Home(monkeypatch), "2026-12-25T00:30:00"
+    sensor = binary_sensor.DaikinCycleMLBinarySensor.__new__(binary_sensor.DaikinCycleMLBinarySensor)
+    sensor._key, auto = "night_target", {"room_setpoint_c": 21.5}
+
+    def signal():
+        sensor.coordinator = house.coordinator
+        return sensor.is_on
+
+    house.at(stamp, monkeypatch)
+    assert signal() is False
+    row = next(row for row in binary_sensor.BINARY_SENSOR_DEFS if row["key"] == "night_target")
+    assert row["attr_fn"](None, house.coordinator) == {"phase": "waiting", "night_c": 20.5, "from": "22:00", "until": "06:00"}
+    assert row["state_fn"](None, house.coordinator) is False and row["enabled_default"] is False
+    # DCM itself steers to the night target from the first minute, so its messages name it.
+    assert night.lowered_auto(auto, house.coordinator) == {"room_setpoint_c": 20.5}
+    assert night.lowered_auto({"room_setpoint_c": 19}, house.coordinator) == {"room_setpoint_c": 19}
+    assert night.lowered_auto({}, house.coordinator) == {"room_setpoint_c": 20.5}
+
+    def veto(step):
+        site = NS(runtime=NS(tracker=NS(coordinator=house.coordinator), water_first=False), wanted=NS(magnitude=step),
+                  before=NS(offset=NS(magnitude=0)), plan=NS(preferences=[NS(spec=NS(name="target_temp"), value=21.5)],
+                                                          limits=[NS(name="deadband", value=.3), NS(name="cooldown_hours", value=1)]))
+        return Autonomous.veto(site)
+
+    assert (veto(1), veto(-1)) == ("night_setback", None)
+    house.reading = ("off",)
+    house.at(stamp, monkeypatch)
+    assert signal() is True
+    house.at("2026-12-25T12:00:00", monkeypatch)
+    assert signal() is False and veto(1) is None and night.lowered_auto(auto, house.coordinator) is auto
+    house.mode = "advise"                                                   # nobody steers to it yet
+    house.at(stamp, monkeypatch)
+    assert veto(1) is None
+    for rows in (dict(values=dict(SET), effective="off"), dict(values={**SET, "night_hours": "off"}, effective="act")):
+        house.rows = {ROOM: rows}
+        assert house.at(stamp, monkeypatch) is None and signal() is None
+        assert row["attr_fn"](None, house.coordinator) == {}
+
+
+BROWSER = PRELUDE + r"""
+    const out={};
+    for (const lang of D.langs) {
+      await p.setViewportSize({width:390,height:1024});
+      out[lang]=await p.evaluate(({D,lang})=>D.steps.map(step=>{
+        document.body.replaceChildren();
+        const el=window.el=document.body.appendChild(document.createElement("daikin-planner-card"));
+        el.setConfig({default_tab:"control",language:lang});
+        D.fixture.states[D.control].attributes.native_control.native_advice.room_night=step;
+        el.hass={...D.fixture,language:lang,connected:true,user:{id:"a",is_admin:true},callWS:async()=>({})};
+        const row=el.shadowRoot.querySelector('[data-pc-feature="room_temp_climate_start_stop"]');
+        return row.querySelector("[data-pc-room-night]")?.innerText||"";
+      }),{D,lang});
+      if(lang==="nl") await p.locator('[data-pc-feature="room_temp_climate_start_stop"]').screenshot({path:D.out+"/1642-planner.png"});
+    }
+    // The settings form of the same function.
+    const open=async(lang,values)=>{
+      await p.evaluate(({D,lang,values})=>{
+        document.body.replaceChildren();
+        window.calls=[];
+        const el=document.body.appendChild(document.createElement("daikin-planner-card"));
+        el.setConfig({default_tab:"control",language:lang});
+        el.hass={...D.fixture,language:lang,connected:true,user:{id:"a",is_admin:true},callWS:async m=>{
+          if(m.action==="save_profile"){window.calls.push(m.values);values=m.values;}
+          return {revision:4,profiles:{room_temp_climate_start_stop:{fields:D.fields,values,source:"native",scope:"s",
+            eligibility:"verified_settings",mode:"advise",effective:"advise"}},review:{}};
+        }};
+      },{D,lang,values});
+      await p.locator('[data-pc-profile="room_temp_climate_start_stop"]').click();
+      const form=p.locator("dcm-native-preferences [data-profile-form]");
+      await form.waitFor();
+      return form;
+    };
+    const parts=f=>["night_hours","night_from","night_until"].map(k=>f.locator(`[data-night="${k}"]`));
+    out.labels={};
+    for (const lang of D.langs) {
+      const f=await open(lang,D.values), [on,from,until]=parts(f), target=f.locator('[data-preference="night_setpoint"]');
+      assert(!await on.isChecked() && !await from.isVisible() && !await target.isVisible());
+      await on.check();
+      assert.deepEqual([await from.inputValue(),await until.inputValue(),await target.inputValue()],["22:00","06:00","20"]);
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      out.labels[lang]=await f.evaluate(el=>[...el.querySelectorAll("[data-night],[data-preference=night_setpoint]")].map(e=>e.parentElement.innerText.trim()));
+      if(["nl","de"].includes(lang)) await f.screenshot({path:D.out+"/1642-form-"+lang+".png"});
+    }
+    const f=await open("nl",D.values), [on,from,until]=parts(f), target=f.locator('[data-preference="night_setpoint"]');
+    const save=f.locator('[data-act="save"]');
+    const sent=async n=>{await p.waitForFunction(n=>window.calls.length===n,n);return p.evaluate(()=>window.calls.at(-1));};
+    await on.check(); await from.fill("22:30"); await until.fill("22:30"); await until.blur();
+    await save.click();
+    assert.equal(await p.evaluate(()=>window.calls.length),0);          // equal times are no night
+    await until.fill("06:30"); await target.fill("20.5");
+    await save.click();
+    out.saved=await sent(1);
+    assert(await parts(f)[0].isChecked());
+    assert.equal(await parts(f)[1].inputValue(),"22:30");
+    await parts(f)[0].uncheck();
+    await f.locator('[data-act="save"]').click();
+    out.off=await sent(2);
+    process.stdout.write(JSON.stringify(out));
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exit(1)});
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+async def test_settings_and_planner_row_in_every_language(hass):
+    s = home(hass)
+    source = profiles.Source(s.entry.entry_id, s.cycle.entity_id, "scope", None)
+    row = profiles.present({ROOM: source}, dict(profiles={}, revision=1))[0]["profiles"][ROOM]
+    fixture = blocked_case("missing_or_ambiguous_feedback")
+    fixture["states"][SENSOR]["last_updated"] = dt_util.utcnow().isoformat()
+    fixture["states"][CONTROL]["attributes"].update(blueprints={}, blueprint_catalog={}, native_control=dict(
+        mode="off", phase="shadow", planner_api=1, requested_modes={ROOM: "act"}, function_modes={ROOM: "act"},
+        functions={ROOM: "idle"}, function_backends={ROOM: "onecta"}, native_advice={"decisions": {ROOM: "no_opportunity"}}))
+    step = {"night_c": 20.5, "from": "22:00", "until": "06:00"}
+    shots = card.SHOTS / "v2"
+    shots.mkdir(parents=True, exist_ok=True)
+    data = json.dumps({"fixture": fixture, "files": [str(card.FRONT / n) for n in [*card.FILES, "dcm-native-words.js", "dcm-native-commission.js"]],
+                       "langs": card.LANGS, "control": CONTROL, "out": str(shots), "fields": row["fields"], "values": row["values"],
+                       "steps": [None, {"phase": "day", **step}, {"phase": "night", **step}, {"phase": "waiting", **step}]}, default=str)
+    result = await hass.async_add_executor_job(lambda: subprocess.run(
+        ["node", "-e", BROWSER], text=True, capture_output=True, timeout=110, check=False, input=data))
+    assert result.returncode == 0, result.stderr[-1800:]
+    out = json.loads(result.stdout)
+    for lang in card.LANGS:
+        none, day, after, waiting = out[lang]
+        degrees = "20.5 °C" if lang == "en" else "20,5 °C"
+        assert none == "" and degrees in day and "22:00" in day and degrees in after and "06:00" in after and degrees in waiting
+        assert len(set(out["labels"][lang])) == 4
+    assert len({text for lang in card.LANGS for text in out[lang]}) == 3 * len(card.LANGS) + 1
+    assert len({text for texts in out["labels"].values() for text in texts}) == 4 * len(card.LANGS)
+    assert (out["saved"]["night_hours"], out["saved"]["night_setpoint"]) == ("22:30-06:30", 20.5)
+    assert out["off"] == {**out["saved"], "night_hours": "off"}
+    assert room(s, **{k: v for k, v in out["saved"].items() if k != "backend_order"})        # DCM accepts what the form sends
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_through_the_integration(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
+    """Saved in the form, shown in the control sensor and in the signal for other systems."""
+    monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
+    entry, runtime, *_ = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act", standalone=True)
+    user = hass_admin_user.id
+    local = dt_util.now()
+    clock = [(local + timedelta(hours=h)).strftime("%H:%M") for h in (-1, 2)]
+    try:
+        assert entry.runtime_data.room_night is None
+        change = edit(await call(hass, entry, "read_profiles", user=user), ROOM)
+        change["values"] = {**change["values"], "night_hours": "-".join(clock), "night_setpoint": 19.5}
+        await call(hass, entry, "save_profile", user=user, **dict(change, mode="advise"))
+        runtime.schedule()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        wanted = {"phase": "waiting", "night_c": 19.5, "from": clock[0], "until": clock[1], "acts": False}
+        assert runtime.status["native_advice"]["room_night"] == wanted == entry.runtime_data.room_night
+        stored = (await call(hass, entry, "read_profiles", user=user))["profiles"][ROOM]["values"]
+        assert (stored["night_hours"], stored["night_setpoint"]) == ("-".join(clock), 19.5)
+        runtime.tracker.note(night.KEY, "2026-12-24")
+        assert runtime.tracker.state[night.KEY] == "2026-12-24"
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)

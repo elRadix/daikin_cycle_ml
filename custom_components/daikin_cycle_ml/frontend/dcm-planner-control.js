@@ -1448,6 +1448,7 @@
       stopping: Array.isArray(raw.stopping_functions) ? raw.stopping_functions : [],
       advice: raw.native_advice?.decisions || {},
       roomStop: raw.native_advice?.room_stop || null,
+      roomNight: raw.native_advice?.room_night || null,      /* #1642 */
       trimGate: raw.native_trim,
       preferences: raw.preferences,
       migration: raw.migration_phases,
@@ -1691,6 +1692,22 @@
       "Wyuczone z Twojego domu: po przerwie przy {stop} °C temperatura w pokoju spada poniżej {on} °C – czas: {cool}. Ponowne ogrzanie – czas: {warm}."],
   };
 
+  /* #1642: [by day, until heating is off, night] */
+  const nightText = {
+    en: ["Night target {night} °C from {from}.", "Night target {night} °C · waits until heating is off.", "Night target {night} °C until {until}."],
+    nl: ["Nachtdoel {night} °C vanaf {from}.", "Nachtdoel {night} °C · wacht tot de verwarming uit is.", "Nachtdoel {night} °C tot {until}."],
+    fr: ["Consigne de nuit {night} °C à partir de {from}.", "Consigne de nuit {night} °C · attend l’arrêt du chauffage.", "Consigne de nuit {night} °C jusqu’à {until}."],
+    it: ["Obiettivo notturno {night} °C dalle {from}.", "Obiettivo notturno {night} °C · attende che il riscaldamento sia spento.", "Obiettivo notturno {night} °C fino alle {until}."],
+    de: ["Nachtziel {night} °C ab {from} Uhr.", "Nachtziel {night} °C · wartet, bis die Heizung aus ist.", "Nachtziel {night} °C bis {until} Uhr."],
+    pl: ["Temperatura nocna {night} °C od {from}.", "Temperatura nocna {night} °C · czeka na wyłączenie ogrzewania.", "Temperatura nocna {night} °C do {until}."],
+  };
+
+  function roomNight(m, state, id) {
+    const w = id === "room_temp_climate_start_stop" ? state?.roomNight : null, step = ["day", "waiting", "night"].indexOf(w?.phase);
+    return step < 0 || !Number.isFinite(w.night_c) ? "" : P.model.fill((nightText[m.lang] || nightText.en)[step],
+      {night: P.model.fmt(w.night_c, 1, m.lang), from: w.from, until: w.until});
+  }
+
   const spans = {en: ["about", "more than"], nl: ["ongeveer", "meer dan"], fr: ["environ", "plus de"], it: ["circa", "oltre"],
     de: ["etwa", "mehr als"], pl: ["około", "ponad"]};
 
@@ -1811,7 +1828,7 @@
       const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
       const action = canEdit ? `<button class="pc-gear" type="button" data-pc-profile="${id}" title="${esc(title)}" aria-label="${esc(title + " · " + t.names[id])}">${P.render.topIcon("settings")}</button>` : "";
       const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
-      const learnedRoom = roomLearned(m,state,id);
+      const learnedRoom = roomLearned(m,state,id), night = effective === "off" ? "" : roomNight(m,state,id);
       const days = seen;   // show the count only while it still counts
       const learning = guide.learning.length > 0 && days.advise_days < days.need_days;
       const extra = !state ? "" : `<details data-pc-disclosure="${key}"${expanded ? " open" : ""}>`
@@ -1823,7 +1840,8 @@
         + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "") + "</details>";
       return `<li data-pc-feature="${id}" data-row-mode="${effective}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
         + saved + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last)
-        + (["ask", "act", "advise"].includes(effective) && learnedRoom.wait ? `<small data-pc-room-wait>${esc(learnedRoom.wait)}</small>` : "") + paused + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + (["ask", "act", "advise"].includes(effective) && learnedRoom.wait ? `<small data-pc-room-wait>${esc(learnedRoom.wait)}</small>` : "")
+        + (night ? `<small data-pc-room-night="${esc(state.roomNight.phase)}">${esc(night)}</small>` : "") + paused + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}${extra ? `<div class="pc-foot">${extra}</div>` : ""}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);

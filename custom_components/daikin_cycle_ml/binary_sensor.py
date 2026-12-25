@@ -1,6 +1,6 @@
 """Binary sensor platform for Daikin Cycle ML (Batch 31d).
 
-17 binary sensors. BUH step1/2 merged into buh_active with step attribute.
+18 binary sensors. BUH step1/2 merged into buh_active with step attribute.
 Cluster binaries removed (see sensor.last_cycle attribute "cluster").
 """
 from __future__ import annotations
@@ -75,6 +75,15 @@ def _attr_contains_mode(
     s = raw.strip().lower().replace("/", "+")
     tokens = {t.strip() for t in s.split("+") if t.strip()}
     return mode_lower in tokens
+
+
+def _is_night_target(c: DaikinCycleMLCoordinator) -> bool | None:
+    """#1642: the signal for rooms of another system. On when they may go to their night target."""
+    return c.room_night["phase"] == "night" if c.room_night else None
+
+
+def _night_target_attrs(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
+    return {k: v for k, v in (c.room_night or {}).items() if k != "acts"}
 
 
 def _is_short_run(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:
@@ -289,6 +298,8 @@ class DaikinCycleMLBinarySensor(DaikinCycleMLEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
+        if self._key == "night_target":       # a lost source is not the end of the night
+            return _is_night_target(self.coordinator)
         snap = self.snapshot()
         if snap is None:
             return False
@@ -370,6 +381,8 @@ BINARY_SENSOR_DEFS: list[dict[str, Any]] = [
      "device_class": BinarySensorDeviceClass.PROBLEM,
      "state_fn": lambda s, c: c.heat_uptake_now().on,
      "attr_fn": _uptake_attrs},
+    {"key": "night_target", "name": "Night target active", "enabled_default": False,
+     "state_fn": lambda s, c: _is_night_target(c) is True, "attr_fn": _night_target_attrs},
     {"key": "dhw_pendulum", "name": "DHW pendulum",
      "device_class": BinarySensorDeviceClass.PROBLEM,
      "state_fn": _is_dhw_pendulum},

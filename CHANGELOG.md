@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Room start/stop: a lower target at night.** Turn it on in the settings of the function, with a night target and two times. DCM heats to the lower target at night, within your minimum run and rest times. The Planner shows whether the night target waits or counts. For rooms that another system controls, such as Loxone, the new binary sensor *Night target active* turns on once heating is off, so that no valve closes during a heating run. Off by default; saved settings and observation days stay (#1642).
 - **For fan coils and zone valves: a hint when the water stays far above its target.** With too few fans or valves open, the rooms may take less heat than the heat pump makes. The COP then drops and the heat pump often stops soon after. The new binary sensor *Possible heat surplus* turns on after 10 minutes of that. The Performance card (1.12.0) says it too, and the recipes have a notification and tips for your own fan automation. Without fresh readings the sensor is unknown. DCM itself does not drive fans or valves (#1632).
 
 ### Fixed
@@ -33,6 +34,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1642_room_night.py`: a night with a run that goes on past the start, a restart, the morning, summer time, saved settings that stay as they were, Comfort trim, and the settings and Planner row in all languages (#1642).
 - `tests/test_1639_security_hunts.py`: impossible sensor values, damaged cloud data, removal, limits of reports and maintenance (#1639).
 - `tests/test_1637_security_hunts.py`: markup in every YAML card, readings that are no number, private values in the diagnostics, an entry of another integration and unsafe datasheets (#1637).
 - `tests/test_1634_access.py`: notification taps, services and reports by an administrator, another person, a removed user and Home Assistant itself (#1634).
