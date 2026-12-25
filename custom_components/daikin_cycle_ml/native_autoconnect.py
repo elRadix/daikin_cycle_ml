@@ -82,7 +82,8 @@ def onecta_models(hass: HomeAssistant, unit: str) -> set[str]:
         return set()
     rows = [device, *(row for entry in device.config_entries
                       for row in dr.async_entries_for_config_entry(registry, entry) if row.via_device_id == unit)]
-    return {str(row.model).casefold() for row in rows if row.model}
+    # A child device of HA 2026.9 may carry no model of its own.
+    return {str(model).casefold() for row in rows if (model := getattr(row, "model", None))}
 
 
 def esp_model(hass: HomeAssistant, device: str) -> str:
