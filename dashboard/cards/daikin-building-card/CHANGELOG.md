@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.12.8] - Unreleased
+
+### Fixed
+
+- Night picture with underfloor heating: the percentage of the thermal battery was pale text on a white label in the light theme. It now has the normal text colour (#1675).
+- *Electricity today so far*: heating also has a number on the day of an update (#1675).
+
 ## [1.12.7] - Unreleased
 
 ### Changed

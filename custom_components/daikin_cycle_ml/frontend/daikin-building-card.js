@@ -155,7 +155,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.12.7";
+  const CARD_VERSION = "1.12.8";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render", "live"];
@@ -276,7 +276,7 @@
     .lv .star { fill: #fff; animation: lvtw 3s ease-in-out infinite; } .lv .frost { font-size: 14px; fill: #29B6F6; animation: lvpulse 1.2s ease-in-out infinite; }
     .lv .pv { fill: #1A237E; stroke: #90CAF9; stroke-width: .8; } .lv .pv.on { animation: lvshine 2.4s ease-in-out infinite; } .lv .pvt { fill: #F9A825; font-weight: 700; }
     .lv .wire { fill: none; stroke: #FBC02D; stroke-width: 2; opacity: .6; } .lv .wdots { fill: none; stroke: #FFF59D; stroke-width: 2; stroke-dasharray: 2 8; stroke-linecap: round; }
-    .lv .bdg { fill: var(--card-background-color); stroke: #FB8C00; } .lv .chg { animation: lvpulse 2.2s ease-in-out infinite; }
+    .lv .bdg { fill: var(--card-background-color); stroke: #FB8C00; } .lv.night .bdg + .sm { fill: var(--primary-text-color); } .lv .chg { animation: lvpulse 2.2s ease-in-out infinite; }
     .lv .fan { animation: lvspin 1s linear infinite; } .lv .mv { animation: lvflow linear infinite; }
     .lv .pipe, .lv .dots, .lv .rise, .lv .air, .lv .wire, .lv .wdots, .lv .pring, .lv .beam, .lv text { pointer-events: none; }
     .lv .hot { cursor: pointer; outline: none; } .lv .hot.sel, .lv .hot:focus-visible { filter: drop-shadow(0 0 3px var(--dcm-accent, #0097E0)) drop-shadow(0 0 1px var(--dcm-accent, #0097E0)); }
