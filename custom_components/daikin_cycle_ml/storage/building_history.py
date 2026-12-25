@@ -342,19 +342,23 @@ def keep_rebuilt(new: dict[str, Any], old: Any) -> None:
     if not new.get("indoor_s") and old.get("indoor_s") and old.get("indoor_source") in REPLACEABLE_ROOM[1:]:
         new.update({k: old.get(k) for k in ROOM_FIELDS})
         kept = kept or bool(old.get("building_reconstructed"))
+    elif new.get("indoor_source") == "controller" and old.get("indoor_source") == "statistics":
+        new.update({k: old.get(k) for k in ROOM_FIELDS})  # the room sensor's history, not the unit's place
     if kept:
         new["building_reconstructed"] = True
 
 
-async def fill_room(conn: Any, room: dict[str, dict[str, float]]) -> int:
+async def fill_room(conn: Any, room: dict[str, dict[str, float]], *, replace_unit: bool = False) -> int:
     """Room means into the "all" day rows without a live room value; returns
-    the days filled."""
+    the days filled. ``replace_unit``: also over the unit's own reading (often
+    a fixed 20.0), kept while no room sensor was set."""
+    replaceable = REPLACEABLE_ROOM[1:] + (("controller",) if replace_unit else ())
     async with conn.execute("SELECT day, data_json FROM daily_stats WHERE mode = 'all'") as cur:
         rows = await cur.fetchall()
     updates: list[tuple[str, float, str]] = []
     for r in rows:
         data, t = json.loads(r["data_json"]), room.get(r["day"])
-        if not t or (data.get("indoor_s") and data.get("indoor_source") not in REPLACEABLE_ROOM[1:]):
+        if not t or (data.get("indoor_s") and data.get("indoor_source") not in replaceable):
             continue
         data.update({"indoor_mean": round(t["sum"] / t["s"], 2), "indoor_source": "statistics",
                      "indoor_s": int(t["s"]), "indoor_drift": None})

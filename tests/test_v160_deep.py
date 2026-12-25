@@ -287,7 +287,7 @@ def test_fuzz_attrs_cop_hourly_mode(mode, period):
 def _mk_spf_coord(opts):
     c = object.__new__(DaikinCycleMLCoordinator)
     c.db = MagicMock()
-    c.db.async_fetch_cop_samples_between = AsyncMock(return_value=[])
+    c.db.async_mean_cop_since = AsyncMock(return_value=[(None, 0)] * 3)
     c.db.async_set_model_state = AsyncMock()
     c.options = opts
     c._spf_state_cache = {}
@@ -299,9 +299,8 @@ async def test_spf_season_year_rolls_back_when_start_after_now():
     c = _mk_spf_coord({"season_start_month": 10})
     now = time.mktime((2026, 3, 15, 12, 0, 0, 0, 0, -1))
     await c._refresh_spf_state(now)
-    calls = c.db.async_fetch_cop_samples_between.await_args_list
-    assert len(calls) >= 1
-    lt = time.localtime(calls[0].args[0])
+    starts = c.db.async_mean_cop_since.await_args.args[0]
+    lt = time.localtime(starts[0])
     assert lt.tm_year == 2025
     assert lt.tm_mon == 10
     assert lt.tm_mday == 1
@@ -312,8 +311,8 @@ async def test_spf_season_same_year_when_start_before_now():
     c = _mk_spf_coord({"season_start_month": 1})
     now = time.mktime((2026, 3, 15, 12, 0, 0, 0, 0, -1))
     await c._refresh_spf_state(now)
-    calls = c.db.async_fetch_cop_samples_between.await_args_list
-    lt = time.localtime(calls[0].args[0])
+    starts = c.db.async_mean_cop_since.await_args.args[0]
+    lt = time.localtime(starts[0])
     assert lt.tm_year == 2026
     assert lt.tm_mon == 1
 
@@ -323,8 +322,8 @@ async def test_spf_season_december_rolls_back_from_january():
     c = _mk_spf_coord({"season_start_month": 12})
     now = time.mktime((2026, 1, 5, 12, 0, 0, 0, 0, -1))
     await c._refresh_spf_state(now)
-    calls = c.db.async_fetch_cop_samples_between.await_args_list
-    lt = time.localtime(calls[0].args[0])
+    starts = c.db.async_mean_cop_since.await_args.args[0]
+    lt = time.localtime(starts[0])
     assert lt.tm_year == 2025
     assert lt.tm_mon == 12
 
@@ -334,8 +333,8 @@ async def test_spf_ytd_always_current_year():
     c = _mk_spf_coord({"season_start_month": 10})
     now = time.mktime((2026, 3, 15, 12, 0, 0, 0, 0, -1))
     await c._refresh_spf_state(now)
-    calls = c.db.async_fetch_cop_samples_between.await_args_list
-    lt = time.localtime(calls[1].args[0])
+    starts = c.db.async_mean_cop_since.await_args.args[0]
+    lt = time.localtime(starts[1])
     assert lt.tm_year == 2026
     assert lt.tm_mon == 1
     assert lt.tm_mday == 1

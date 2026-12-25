@@ -216,6 +216,8 @@ class CycleStore:
             if self.day_at(float(ts)) != today:
                 continue
             cycles_today += 1
+            if _is_transient_int(c.get("is_transient")):
+                continue  # a pulse is no run: neither good nor bad
             qs = c.get("quality_score")
             if isinstance(qs, bool) or not isinstance(qs, int):
                 continue

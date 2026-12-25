@@ -1,10 +1,9 @@
 """#288: bivalent installs (HP + external boiler) get the same trusted
 boiler-signal handling as EVLQ hybrids; everything else is unchanged.
 
-Opt-in is the ESPAltherma register "Bivalent Operation" (commented out by
-default). Present -> boiler demand signals drive the cycle-close guard,
+Opt-in is the ESPAltherma register "Bivalent Operation". ON -> boiler demand signals drive the cycle-close guard,
 alert suppression and boiler-only COP sample skip, exactly like a hybrid.
-Absent -> monovalent behaviour, byte-for-byte as before (v1.17.2 guard
+OFF or absent -> monovalent behaviour, byte-for-byte as before (v1.17.2 guard
 against template drift stays in force).
 """
 from __future__ import annotations
@@ -38,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 @pytest.mark.parametrize(
     "attrs,expected",
     [({}, False), ({ATTR_BIVALENT_OPERATION: None}, False),
-     ({ATTR_BIVALENT_OPERATION: "OFF"}, True), ({ATTR_BIVALENT_OPERATION: False}, True),
+     ({ATTR_BIVALENT_OPERATION: "OFF"}, False), ({ATTR_BIVALENT_OPERATION: False}, False),
      ({ATTR_BIVALENT_OPERATION: "ON"}, True)],
 )
 def test_bivalent_present(attrs, expected):

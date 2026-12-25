@@ -19,15 +19,15 @@ def _now() -> float:
     return time.time()
 
 
-def _mk_coord(spf_state=None, opts=None, rows=None, raise_on_fetch=False):
+def _mk_coord(spf_state=None, opts=None, means=None, raise_on_fetch=False):
     from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
 
     c = object.__new__(DaikinCycleMLCoordinator)
     c.db = MagicMock()
     if raise_on_fetch:
-        c.db.async_fetch_cop_samples_between = AsyncMock(side_effect=RuntimeError("db"))
+        c.db.async_mean_cop_since = AsyncMock(side_effect=RuntimeError("db"))
     else:
-        c.db.async_fetch_cop_samples_between = AsyncMock(return_value=rows or [])
+        c.db.async_mean_cop_since = AsyncMock(return_value=means or [(None, 0)] * 3)
     c.db.async_set_model_state = AsyncMock()
     c.options = opts or {}
     c._spf_state_cache = spf_state if spf_state is not None else {}
@@ -47,7 +47,7 @@ async def test_refresh_spf_no_db():
 
 @pytest.mark.asyncio
 async def test_refresh_spf_empty_rows():
-    c = _mk_coord(rows=[])
+    c = _mk_coord()
     await c._refresh_spf_state(_now())
     assert c._spf_state_cache["spf_season"] is None
     assert c._spf_state_cache["spf_season_n"] == 0
@@ -57,27 +57,12 @@ async def test_refresh_spf_empty_rows():
 
 @pytest.mark.asyncio
 async def test_refresh_spf_with_data():
-    rows = [{"ts": _now() - 100, "cop": 4.0}, {"ts": _now() - 200, "cop": 5.0}]
-    c = _mk_coord(rows=rows)
+    c = _mk_coord(means=[(4.5, 2)] * 3)
     await c._refresh_spf_state(_now())
     assert c._spf_state_cache["spf_season"] == 4.5
     assert c._spf_state_cache["spf_season_n"] == 2
     assert c._spf_state_cache["spf_ytd"] == 4.5
     assert c._spf_state_cache["scop_365d"] == 4.5
-
-
-@pytest.mark.asyncio
-async def test_refresh_spf_filters_nonpositive():
-    rows = [
-        {"ts": _now() - 100, "cop": 4.0},
-        {"ts": _now() - 200, "cop": 0.0},
-        {"ts": _now() - 300, "cop": -1.0},
-        {"ts": _now() - 400, "cop": "nan"},
-    ]
-    c = _mk_coord(rows=rows)
-    await c._refresh_spf_state(_now())
-    assert c._spf_state_cache["spf_season"] == 4.0
-    assert c._spf_state_cache["spf_season_n"] == 1
 
 
 @pytest.mark.asyncio
@@ -156,7 +141,7 @@ async def test_maybe_refresh_spf_fresh_skips():
     c = _mk_coord(spf_state={"updated_ts": n - 100, "spf_season": 4.0})
     await c._maybe_refresh_spf(n)
     assert c._spf_state_cache["spf_season"] == 4.0
-    assert c.db.async_fetch_cop_samples_between.await_count == 0
+    assert c.db.async_mean_cop_since.await_count == 0
 
 
 @pytest.mark.asyncio
@@ -164,7 +149,7 @@ async def test_maybe_refresh_spf_stale():
     n = _now()
     c = _mk_coord(spf_state={"updated_ts": n - 7200, "spf_season": 99.0})
     await c._maybe_refresh_spf(n)
-    assert c.db.async_fetch_cop_samples_between.await_count > 0
+    assert c.db.async_mean_cop_since.await_count > 0
     assert c._spf_state_cache["spf_season"] is None
 
 
