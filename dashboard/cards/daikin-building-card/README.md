@@ -103,9 +103,11 @@ integration's own sensors:
 - **Chimney** only with a gas boiler: a hybrid unit, or `boiler: on`.
 - **Night**: a dark sky with the moon and stars after sunset, the window lit.
 
-- **Today so far** (with the Heat forecast sensor): the electricity used
-  against what the house and the weather called for by now (bar and mark,
-  the difference in %), the expected total for today and tomorrow. Tap it
+- **Electricity today so far** (with the Heat forecast sensor): what heating
+  used against what the house and the weather called for by now (bar and
+  mark, the difference in %). Hot water stands apart, next to a normal day:
+  a tank disinfection does not count in the percentage. Below it, the
+  expected total with hot water for today and tomorrow. Tap it
   for how it is computed, the source (today's weather or the weather
   service) and the confidence.
   Without a weather forecast a note asks for one (free:

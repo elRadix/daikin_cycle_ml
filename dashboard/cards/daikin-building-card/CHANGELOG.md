@@ -1,5 +1,11 @@
 # Changelog · Building card (native)
 
+## [1.7.3] - Unreleased
+
+### Changed
+
+- A tank disinfection run or a day with many showers no longer reads as heating far above expected: *Electricity today so far* shows heating and hot water apart. The percentage judges heating only; hot water stands next to a normal day (#1663).
+
 ## [1.7.2] - 2026-12-23
 
 ### Added

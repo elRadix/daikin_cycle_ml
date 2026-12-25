@@ -69,6 +69,23 @@ def test_today_so_far_rest_and_tomorrow():
     assert more["delta_pct"] == pytest.approx(10.0, abs=0.1)
 
 
+def test_a_disinfection_run_does_not_judge_the_heating():
+    """#1663: 8.9 kWh used, 8.7 of it hot water, read as +134 % for a house that hardly heated."""
+    kw = {"elapsed_s": 12 * 3600, "weekday": 0, "t_in": 20.0, "sun_h": 0.0}
+    mild = _hours(12, t_out=17.0)                      # (250 x 3 - 200) W x 12 h / COP 3 = 2.2 kWh
+    f = df.forecast(_models(), mild, el_so_far=8.9, dhw_el_so_far=6.5, **kw)
+    assert f["delta_pct"] > 100                        # the total keeps its meaning
+    assert f["heating_so_far_kwh"] == 2.4 and f["heating_expected_so_far_kwh"] == 2.2
+    assert f["heating_delta_pct"] == pytest.approx(9.1, abs=0.1)
+    assert f["dhw_so_far_kwh"] == 6.5 and f["dhw_kwh"] == 2.0
+    # cooling is not heating; without the hot-water part, or with hardly any heat expected, no percentage
+    assert df.forecast(_models(), mild, el_so_far=8.9, dhw_el_so_far=6.5, cooling_el_so_far=2.0,
+                       **kw)["heating_so_far_kwh"] == 0.4
+    unknown = df.forecast(_models(), mild, el_so_far=8.9, **kw)
+    assert unknown["heating_so_far_kwh"] is unknown["heating_delta_pct"] is unknown["dhw_so_far_kwh"] is None
+    assert df.forecast(_models(), _hours(12, t_out=19.0), el_so_far=8.9, dhw_el_so_far=8.7, **kw)["heating_delta_pct"] is None
+
+
 def test_sun_missing_seconds_and_the_room_from_the_fit():
     sunny = _models(fit={**FIT, "solar_w": 1500.0})
     a = df.forecast(sunny, _hours(12), elapsed_s=12 * 3600, weekday=0, t_in=20.0, sun_h=2.0, el_so_far=0.0)
