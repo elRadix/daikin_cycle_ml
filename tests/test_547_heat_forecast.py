@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import datetime, timezone
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -229,3 +230,20 @@ async def test_a_day_saved_without_its_cooling_does_not_show_cooling_as_heating(
             await c._restore_forecast_acc(now)
     c._record_forecast_energy(now + 86400, 30.0, "cooling", el=0.2)
     assert c._forecast_totals["cooling"] > 0     # the next day counts everything again
+
+
+@pytest.mark.parametrize(("cooling", "heating"), [(0.0, 3.0), (1.5, 1.5)])
+async def test_the_day_counters_fill_in_the_cooling_an_older_version_did_not_save(monkeypatch, cooling, heating):
+    """#1675: a winter day with an update showed no heating at all until midnight."""
+    now = datetime(2026, 12, 21, 12, tzinfo=timezone.utc).timestamp()
+    monkeypatch.setattr(c_mod.time, "time", lambda: now)
+    day = c_mod._forecast_day(None, now)
+    saved = {"forecast_acc": {"start": day.today, "zone": day.zone_key, "hours": {}, "from_midnight": True,
+                              "totals": {"el": 4.0, "th": 0.0, "dhw": 1.0}},
+             f"energy_acc.{day.local.date().isoformat()}": {"cooling_el_kwh": cooling}}
+    c = _coord()
+    c.db, c._expect_models = AsyncMock(), _models()
+    c.db.async_get_model_state.side_effect = saved.get
+    await c._restore_forecast_acc(now)
+    c._tick_forecast_hours({"Outdoor air temp.(R1T)": 3.0}, 300.0, now)
+    assert c.heat_forecast["heating_so_far_kwh"] == heating

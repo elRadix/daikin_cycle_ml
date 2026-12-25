@@ -45,6 +45,7 @@
     "controller_connected": "verbunden",
     "controller_found": "gefunden, noch nicht verbunden",
     "controller_none": "Kein Regler gefunden. DCM gibt nur Empfehlungen.",
+    "controller_fixed": "Nur Empfehlungen. Diese Wärmepumpe läuft mit fester Wassertemperatur, daher gibt es keine Verschiebung zum Anpassen. Heizung ein/aus und Warmwasser funktionieren trotzdem.",
     "controller_mixed": "Die Funktionen nutzen derzeit unterschiedliche Reihenfolgen. Beim Speichern erhalten alle dieselbe.",
     "controller_offline": "Die gespeicherte Reihenfolge ist noch nicht verfügbar. DCM startet noch."
   },
@@ -1088,9 +1089,9 @@
       },
       "controllers": {
         "title": "Haupt- und Ersatzregler",
-        "description": "**Heizung**\n{heating}\n\n**Heizung ein/aus**\n{room}\n\n**Warmwasser**\n{water}\n\nDCM verbindet Regler selbst, wenn es nur eine Möglichkeit gibt, und nutzt den ersten, der verbunden ist und einen guten Messwert liefert. Deine Auswahl hier startet keine Steuerung. {note}",
+        "description": "**Wassertemperatur**\n{heating}\n\n**Heizung ein/aus**\n{room}\n\n**Warmwasser**\n{water}\n\nDCM verbindet Regler selbst, wenn es nur eine Möglichkeit gibt, und nutzt den ersten, der verbunden ist und einen guten Messwert liefert. Deine Auswahl hier startet keine Steuerung. {note}",
         "menu_options": {
-          "controllers_heating": "Heizung: Haupt- und Ersatzregler wählen",
+          "controllers_heating": "Wassertemperatur: Haupt- und Ersatzregler wählen",
           "controllers_room": "Heizung ein/aus: Haupt- und Ersatzregler wählen",
           "controllers_water": "Warmwasser: Haupt- und Ersatzregler wählen",
           "native_pairing": "Regler verbinden",
@@ -1105,7 +1106,7 @@
         }
       },
       "controllers_heating": {
-        "title": "Haupt- und Ersatzregler für die Heizung",
+        "title": "Haupt- und Ersatzregler für die Wassertemperatur",
         "description": "{now}\n\nDCM versucht zuerst den Hauptregler, dann den Ersatz. Der übrige kommt zuletzt. Das gilt für alle nativen Funktionen für Heizung. {note}",
         "data": {
           "main": "Hauptregler",

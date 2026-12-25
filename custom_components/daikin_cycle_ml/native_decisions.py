@@ -89,7 +89,9 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
     decisions = dict.fromkeys(choices, "no_opportunity")
     out: dict[str, Any] = {"decisions": decisions, "priority": "keep_native"}
     if not _fresh(frame, now):
-        cause = "defrost" if frame.defrost else "learning" if frame.learning else "protected_or_stale"
+        settling = auto.get("heating") is True and not held and _fresh(replace(frame, protections_clear=True), now)
+        cause = "defrost" if frame.defrost else "learning" if frame.learning else (
+            "run_settling" if settling else "protected_or_stale")
         out["decisions"] = dict.fromkeys(choices, cause)
         if GUARD in choices and frame.learning and _fresh(replace(frame, learning=False), now):
             out["decisions"][GUARD] = "pause_dependents"

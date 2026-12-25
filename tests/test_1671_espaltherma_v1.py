@@ -9,19 +9,25 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.daikin_cycle_ml import dhw_target
 from custom_components.daikin_cycle_ml import dhw_usage as du
 from custom_components.daikin_cycle_ml import native_autoconnect
+from custom_components.daikin_cycle_ml import native_controllers as nc
 from custom_components.daikin_cycle_ml import native_pairing as np
+from custom_components.daikin_cycle_ml import native_schedule as ns
 from custom_components.daikin_cycle_ml import native_self_check as check
 from custom_components.daikin_cycle_ml.native_profiles import ROOM
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_routes import Route, observe
+from tests.test_1334_adapter_isolation import _role
+from tests.test_1474_options import options
 from tests.test_1535_room_stop import chosen, room
 from tests.test_1561_auto_and_model import runtime, saved
 from tests.test_1561_p1p2_only import bridge_only
-from tests.test_1651_onecta_first import GATEWAY, _role, onecta
+from tests.test_1651_onecta_first import GATEWAY, models, onecta
 from tests.test_651_dhw_tank import _coord, _setup
 
 V1 = json.loads((Path(__file__).parent / "fixtures" / "espaltherma_v1_combined.json").read_text())
@@ -143,3 +149,86 @@ async def test_a_restart_does_not_lower_the_hot_water_meter(hass):
     await again.async_setup()
     assert again._count(day, {"kwh_drawn": 8.39}) == 9.92
     assert again._count(day + 86400, {"kwh_drawn": 0.1}) == 0.1
+
+
+def fixed_home(hass):
+    """The same install as its Onecta diagnostics show it: a fixed water temperature, a tank target
+    that Onecta may not set, and the models ERLA11DAV3 and EBVH11S23DJ6V."""
+    s = v1_home(hass)
+    hass.config_entries.async_update_entry(s.entry, data=dict(source_sensor=s.esp, model="erla11dav3"))
+    registry = er.async_get(hass)
+    row = registry.async_get(s.tank)
+    unit = (hass.config_entries.async_get_entry(row.config_entry_id), s.unit)
+    models(hass, unit, indoor="EBVH11S23DJ6V", outdoor="ERLA11DAV3")
+    s.mode = _role(hass, unit, "sensor", f"{GATEWAY}_climateControlMainZone_setpointMode", "setpointmode", state="fixed")
+    hass.states.async_set(s.tank, "heat_pump", dict(
+        min_temp=30.0, max_temp=60.0, temperature=50.0, target_temp_step=1.0, supported_features=10,
+        operation_list=["off", "heat_pump", "performance"]))
+    s.select = _role(hass, (unit[0], NS(id=row.device_id)), "select", f"{row.unique_id}_schedule", None, state="User defined")
+    _role(hass, unit, "button", "account_refresh", None, state="unknown")
+    for name in ("get_schedule_data", "set_schedule_data"):
+        hass.services.async_register("daikin_onecta", name, lambda _call: None)
+    return s
+
+
+async def test_only_the_tank_target_is_missing_and_the_rest_works(hass):
+    s = fixed_home(hass)
+    row, = np.review_candidates(hass, s.entry, "onecta-hot_water_schedule")
+    assert (row["selectable"], row["reason"]) == (False, "waiting")         # DCM has not read the schedule yet
+    raw = {s.tank: {"schedules": {"heating": {"scheduleHeatingMode1": {"actions": {}}}}}}
+    hass.data.setdefault(ns.KEY, {})[s.tank] = ns.Cloud(NS(schedule_raw=raw))
+    assert await native_autoconnect.connect(runtime(hass, s))
+    links = await saved(hass, s.entry)
+    assert {key: link["feedback"] for key, link in links.items()} == {
+        "onecta-space_heating": s.esp, "onecta-hot_water_schedule": s.select, "onecta-hot_water_boost": s.esp}
+    assert chosen(hass, s, room(s)).backend == "onecta"
+
+    coordinator = NS(entry=s.entry, control=None)
+    seen = dhw_target.facts(hass, coordinator, target_c=50.5, source="espaltherma", tank=None)
+    assert (seen["target_c"], seen["entity"], seen["reason"]) == (50.5, None, "no_control")
+    hass.states.async_set(s.tank, "heat_pump", {**hass.states.get(s.tank).attributes, "supported_features": 11})
+    assert dhw_target.facts(hass, coordinator, target_c=50.5, source="espaltherma", tank=None)["entity"] == s.tank
+
+
+async def test_onecta_names_the_tank(hass):
+    """Without the volume there is no reserve, and Smart hot water never starts."""
+    s = fixed_home(hass)
+    coordinator = NS(hass=hass, entry=s.entry, options={}, energy_setup={})
+    assert du.known_tank_litres(coordinator) == 230
+    coordinator.options = {"energy_tank": 200}                              # the user's own value comes first
+    assert du.known_tank_litres(coordinator) == 200
+    coordinator.options = {}
+    hass.config_entries.async_update_entry(s.entry, data={**s.entry.data, "model": "epra12eav3"})
+    assert du.known_tank_litres(coordinator) is None                        # Onecta shows another heat pump
+
+
+async def test_the_tank_of_another_heat_pump_does_not_count(hass):
+    s = fixed_home(hass)
+    coordinator = NS(hass=hass, entry=s.entry, options={}, energy_setup={}, source_type="monolithic", source_entity=s.esp)
+    report(hass, s, **{"Unit model": "EBVH11S18DJ6V"})                      # DCM's own source reads a 180 L unit
+    assert du.known_tank_litres(coordinator) is None
+    coordinator.options = {"energy_tank": 180}
+    assert du.known_tank_litres(coordinator) == 180
+    coordinator.options = {}
+    report(hass, s, **{"Unit model": "EBVH11S23DJ6V"})
+    assert du.known_tank_litres(coordinator) == 230
+
+    devices = dr.async_get(hass)
+    indoor, = [d for d in devices.devices.values() if ("daikin_onecta", f"{GATEWAY}_indoorUnitHydro") in d.identifiers]
+    devices.async_update_device(indoor.id, new_identifiers={("daikin_onecta", "gateway-b_indoorUnitHydro")})
+    assert du.known_tank_litres(coordinator) is None                        # the indoor unit hangs on another gateway
+
+
+@pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de", "pl"])
+async def test_a_fixed_water_temperature_is_explained(hass, language):
+    s = fixed_home(hass)
+    hass.config.language = language
+    await native_autoconnect.connect(runtime(hass, s))
+    folder = Path(nc.__file__).parent / "translations"
+    text = json.loads((folder / f"{language}.json").read_text(encoding="utf-8"))["common"]
+    info = (await options(hass, s.entry).async_step_controllers())["description_placeholders"]
+    assert info["heating"] == "- " + text["controller_fixed"]
+    assert text["controller_connected"] in info["room"] and text["controller_connected"] in info["water"]
+    hass.states.async_set(s.mode, "weather_dependent")
+    info = (await options(hass, s.entry).async_step_controllers())["description_placeholders"]
+    assert info["heating"] == "- " + text["controller_none"]

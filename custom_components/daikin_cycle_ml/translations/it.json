@@ -45,6 +45,7 @@
     "controller_connected": "collegato",
     "controller_found": "trovato, non ancora collegato",
     "controller_none": "Nessun controllore trovato. DCM dà solo consigli.",
+    "controller_fixed": "Solo consigli. Questa pompa di calore usa una temperatura dell’acqua fissa, quindi non c’è uno scostamento da regolare. Riscaldamento acceso/spento e acqua calda funzionano comunque.",
     "controller_mixed": "Le funzioni usano ora ordini diversi. Il salvataggio assegna a tutte lo stesso.",
     "controller_offline": "L’ordine salvato non è ancora disponibile. DCM si sta avviando."
   },
@@ -1088,9 +1089,9 @@
       },
       "controllers": {
         "title": "Controllore principale e di riserva",
-        "description": "**Riscaldamento**\n{heating}\n\n**Riscaldamento acceso/spento**\n{room}\n\n**Acqua calda**\n{water}\n\nDCM usa il primo controllore collegato che fornisce una misura valida. La scelta qui non avvia il controllo. {note}",
+        "description": "**Temperatura dell’acqua**\n{heating}\n\n**Riscaldamento acceso/spento**\n{room}\n\n**Acqua calda**\n{water}\n\nDCM usa il primo controllore collegato che fornisce una misura valida. La scelta qui non avvia il controllo. {note}",
         "menu_options": {
-          "controllers_heating": "Riscaldamento: scegli principale e riserva",
+          "controllers_heating": "Temperatura dell’acqua: scegli principale e riserva",
           "controllers_room": "Riscaldamento acceso/spento: scegli principale e riserva",
           "controllers_water": "Acqua calda: scegli principale e riserva",
           "native_pairing": "Collega un controllore",
@@ -1105,7 +1106,7 @@
         }
       },
       "controllers_heating": {
-        "title": "Principale e riserva per il riscaldamento",
+        "title": "Principale e riserva per la temperatura dell’acqua",
         "description": "{now}\n\nDCM prova prima il controllore principale, poi la riserva. Il terzo è usato per ultimo. Vale per tutte le funzioni native di riscaldamento. {note}",
         "data": {
           "main": "Controllore principale",

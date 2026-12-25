@@ -45,6 +45,7 @@
     "controller_connected": "połączono",
     "controller_found": "znaleziono, jeszcze nie połączono",
     "controller_none": "Nie znaleziono sterownika. DCM podaje tylko zalecenia.",
+    "controller_fixed": "Tylko zalecenia. Ta pompa ciepła pracuje ze stałą temperaturą wody, więc nie ma przesunięcia do regulacji. Włączanie/wyłączanie ogrzewania i ciepła woda działają bez niego.",
     "controller_mixed": "Funkcje używają teraz różnych kolejności. Po zapisaniu wszystkie będą miały tę samą.",
     "controller_offline": "Zapisana kolejność nie jest jeszcze dostępna. DCM nadal się uruchamia."
   },
@@ -1088,9 +1089,9 @@
       },
       "controllers": {
         "title": "Sterownik główny i zapasowy",
-        "description": "**Ogrzewanie**\n{heating}\n\n**Włączanie/wyłączanie ogrzewania**\n{room}\n\n**Ciepła woda**\n{water}\n\nDCM samo łączy sterowniki, gdy jest tylko jedno możliwe dopasowanie, i używa pierwszego połączonego, który daje prawidłowy odczyt. Twój wybór tutaj nie uruchamia sterowania. {note}",
+        "description": "**Temperatura wody**\n{heating}\n\n**Włączanie/wyłączanie ogrzewania**\n{room}\n\n**Ciepła woda**\n{water}\n\nDCM samo łączy sterowniki, gdy jest tylko jedno możliwe dopasowanie, i używa pierwszego połączonego, który daje prawidłowy odczyt. Twój wybór tutaj nie uruchamia sterowania. {note}",
         "menu_options": {
-          "controllers_heating": "Ogrzewanie: wybierz główny i zapasowy",
+          "controllers_heating": "Temperatura wody: wybierz główny i zapasowy",
           "controllers_room": "Włączanie/wyłączanie ogrzewania: wybierz główny i zapasowy",
           "controllers_water": "Ciepła woda: wybierz główny i zapasowy",
           "native_pairing": "Połącz sterownik",
@@ -1105,7 +1106,7 @@
         }
       },
       "controllers_heating": {
-        "title": "Główny i zapasowy dla ogrzewania",
+        "title": "Główny i zapasowy dla temperatury wody",
         "description": "{now}\n\nDCM najpierw używa sterownika głównego, potem zapasowego. Pozostały jest używany na końcu. Dotyczy to wszystkich wbudowanych funkcji ogrzewania. {note}",
         "data": {
           "main": "Sterownik główny",

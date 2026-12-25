@@ -45,6 +45,7 @@
     "controller_connected": "associé",
     "controller_found": "trouvé, pas encore associé",
     "controller_none": "Aucun régulateur trouvé. DCM donne seulement des conseils.",
+    "controller_fixed": "Conseils seulement. Cette pompe à chaleur utilise une température d’eau fixe : il n’y a pas de décalage à régler. Chauffage marche/arrêt et eau chaude fonctionnent sans lui.",
     "controller_mixed": "Les fonctions utilisent actuellement des ordres différents. L’enregistrement leur donne le même.",
     "controller_offline": "L’ordre enregistré n’est pas encore disponible. DCM démarre."
   },
@@ -1088,9 +1089,9 @@
             },
             "controllers": {
                 "title": "Régulateur principal et de secours",
-                "description": "**Chauffage**\n{heating}\n\n**Chauffage marche/arrêt**\n{room}\n\n**Eau chaude**\n{water}\n\nDCM associe lui-même les régulateurs quand une seule possibilité existe, et utilise le premier régulateur associé dont la mesure est correcte. Votre choix ici ne lance aucun pilotage. {note}",
+                "description": "**Température de l’eau**\n{heating}\n\n**Chauffage marche/arrêt**\n{room}\n\n**Eau chaude**\n{water}\n\nDCM associe lui-même les régulateurs quand une seule possibilité existe, et utilise le premier régulateur associé dont la mesure est correcte. Votre choix ici ne lance aucun pilotage. {note}",
                 "menu_options": {
-                    "controllers_heating": "Chauffage : choisir le principal et le secours",
+                    "controllers_heating": "Température de l’eau : choisir le principal et le secours",
                     "controllers_room": "Chauffage marche/arrêt : choisir le principal et le secours",
                     "controllers_water": "Eau chaude : choisir le principal et le secours",
                     "native_pairing": "Associer un régulateur",
@@ -1105,7 +1106,7 @@
                 }
             },
             "controllers_heating": {
-                "title": "Principal et secours pour le chauffage",
+                "title": "Principal et secours pour la température de l’eau",
                 "description": "{now}\n\nDCM essaie d’abord le régulateur principal, puis celui de secours. Le troisième vient en dernier. Ce choix vaut pour toutes les fonctions natives de chauffage. {note}",
                 "data": {
                   "main": "Régulateur principal",

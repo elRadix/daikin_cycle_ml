@@ -82,8 +82,8 @@ def test_replay_diagnostic_corpus():
         mode = row["source_chosen"] or row["source_type"]
         attrs = doc["coordinator"]["attrs_sample"] if mode == P12 else doc["source"]["attributes"]
         counts[mode, replay_weather(row["file"], *readings(attrs))] += 1
-    assert counts["individual", "matched"] == 11 and counts["monolithic", "matched"] == 3    # 3 and 36 since #1655
-    assert sum(counts.values()) == 36
+    assert counts["individual", "matched"] == 11 and counts["monolithic", "matched"] == 5    # 3 and 36 since #1655, 4 and 37 since #1671, 5 and 39 since #1675
+    assert sum(counts.values()) == 39
     assert counts["auto", "matched"] == 1 and counts[P12, "sufficient_reserve"] == 1
     assert counts[P12, "missing"] and counts["monolithic", "missing"]
 

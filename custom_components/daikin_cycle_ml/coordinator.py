@@ -4526,12 +4526,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         db = getattr(self, "db", None)
         if db is None:
             return
+        day = _forecast_day(getattr(self, "hass", None), now)
         try:
             payload = await db.async_get_model_state("forecast_acc")
+            energy = await db.async_get_model_state(f"energy_acc.{day.local.date().isoformat()}")
         except Exception:
             _LOGGER.debug("forecast progress not restored", exc_info=True)
             return
-        day = _forecast_day(getattr(self, "hass", None), now)
         if not isinstance(payload, dict) or (payload.get("start"), payload.get("zone")) != (day.today, day.zone_key):
             return
         totals = payload.get("totals")
@@ -4546,7 +4547,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             elif key == "cooling":
                 unknown = True          # saved before #1663: that day's cooling is not zero but unknown
         if unknown:
-            del acc["cooling"]
+            # the day's energy counters did split it already
+            cooling = _safe_float_opt(energy.get("cooling_el_kwh")) if isinstance(energy, dict) else None
+            if cooling is not None and math.isfinite(cooling):
+                acc["cooling"] = cooling
+            else:
+                del acc["cooling"]
         self._forecast_hours = _day_forecast.restore_hours(payload.get("hours"))
         self._forecast_from_midnight = payload.get("from_midnight") is True
 

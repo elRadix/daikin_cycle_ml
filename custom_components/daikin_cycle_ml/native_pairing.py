@@ -269,6 +269,8 @@ def _preview_reason(reason: str, state: Any, age: float | None) -> str:
         return "budget"
     return {"feedback_disagrees": "mismatch", "target_offline": "unavailable",
             "unsupported_operation": "unsupported", "tank_weather_dependent": "weather", "missing": "missing", "ambiguous": "ambiguous",
+            # Onecta's schedule: DCM reads it after a start, or asks Daikin for it again (#1671).
+            "schedule_unavailable": "waiting", "cloud_check": "waiting", "waiting_readback": "waiting",
             "": "review"}.get(reason, "unverified")
 
 

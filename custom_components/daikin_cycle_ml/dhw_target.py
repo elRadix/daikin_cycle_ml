@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from homeassistant.components.water_heater import WaterHeaterEntityFeature
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
@@ -70,6 +71,9 @@ def _candidates(hass: HomeAssistant, coordinator: Any, tank: str | None) -> tupl
         if state is not None and state.state not in OFFLINE:
             if route == "p1p2" and native_p1p2.tank_on_curve(hass, coordinator.entry, entities[0]):
                 continue
+            features = state.attributes.get("supported_features")
+            if route == "onecta" and isinstance(features, int) and not features & WaterHeaterEntityFeature.TARGET_TEMPERATURE:
+                continue            # Daikin does not let Onecta set the tank temperature of this unit (#1671)
             out.append((route, entities[0], state))
     return out, unproven
 

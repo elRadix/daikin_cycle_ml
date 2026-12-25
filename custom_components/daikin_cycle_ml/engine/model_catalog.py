@@ -338,13 +338,13 @@ def onecta_unit_models(hass: Any) -> tuple[str, str]:
     """The outdoor and indoor model of the only Daikin heat pump in Onecta, or ("", "").
 
     Daikin Onecta 6.2 registers them as child devices "<gateway>_outdoorUnit" and
-    "<gateway>_indoorUnitHydro" of the unit."""
+    "<gateway>_indoorUnitHydro" of the unit. Two units under different gateways are two heat pumps."""
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers import device_registry as dr
 
     if not isinstance(hass, HomeAssistant):
         return "", ""           # a states-only view (diagnostics replay) has no device registry
-    parts: dict[str, list[str]] = {"_outdoorUnit": [], "_indoorUnitHydro": []}
+    parts: dict[str, list[tuple[str, Any]]] = {"_outdoorUnit": [], "_indoorUnitHydro": []}
     registry = dr.async_get(hass)
     devices = {device.id: device for entry in hass.config_entries.async_entries("daikin_onecta")
                for device in dr.async_entries_for_config_entry(registry, entry.entry_id)}
@@ -352,11 +352,11 @@ def onecta_unit_models(hass: Any) -> tuple[str, str]:
         for domain, name in device.identifiers:
             for suffix, models in parts.items():
                 if domain == "daikin_onecta" and name.endswith(suffix) and device.model:
-                    models.append(str(device.model).strip()[:64])
+                    models.append((str(device.model).strip()[:64], (name.removesuffix(suffix), device.via_device_id)))
     outdoor, indoor = parts["_outdoorUnit"], parts["_indoorUnitHydro"]
-    if len(outdoor) != 1 or len(indoor) > 1:
+    if len(outdoor) != 1 or len(indoor) > 1 or (indoor and indoor[0][1] != outdoor[0][1]):
         return "", ""
-    return outdoor[0], indoor[0] if indoor else ""
+    return outdoor[0][0], indoor[0][0] if indoor else ""
 
 
 def model_check(hass: Any, model: str | None, *, coord: Any = None) -> dict[str, Any]:

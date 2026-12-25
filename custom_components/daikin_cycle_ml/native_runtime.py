@@ -595,7 +595,8 @@ class NativeRuntime:
             coordinated = result["coordination"]
             coordinated["room_stop"] = native_decisions.room_stop(frame, items, auto)
             if profiles.ROOM in coordinated["decisions"] and not blocked:
-                demand = native_decisions.idle_room(frame, now, items, auto, snap, bool(self.tracker.state.get("held")))
+                known = {**auto, "mode": "idle"} if auto.get("mode") == "unknown" else auto     # as in frame_for
+                demand = native_decisions.idle_room(frame, now, items, known, snap, bool(self.tracker.state.get("held")))
                 if demand is not None:
                     coordinated["decisions"][profiles.ROOM] = demand
                     if demand == "consider_start":

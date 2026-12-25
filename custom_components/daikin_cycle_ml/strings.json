@@ -45,6 +45,7 @@
     "controller_connected": "connected",
     "controller_found": "found, not connected yet",
     "controller_none": "No controller found. DCM gives advice only.",
+    "controller_fixed": "Advice only. This heat pump runs on a fixed water temperature, so there is no water offset to adjust. Heating on/off and hot water work without it.",
     "controller_mixed": "The functions now use different orders. Saving gives them all the same one.",
     "controller_offline": "The saved order is not available yet. DCM is still starting."
   },
@@ -1456,9 +1457,9 @@
       },
       "controllers": {
         "title": "Main and backup controller",
-        "description": "**Heating**\n{heating}\n\n**Heating on/off**\n{room}\n\n**Hot water**\n{water}\n\nDCM connects controllers by itself when there is only one possible match, and uses the first one that is connected and gives a good reading. Your choice here does not start control. {note}",
+        "description": "**Water temperature**\n{heating}\n\n**Heating on/off**\n{room}\n\n**Hot water**\n{water}\n\nDCM connects controllers by itself when there is only one possible match, and uses the first one that is connected and gives a good reading. Your choice here does not start control. {note}",
         "menu_options": {
-          "controllers_heating": "Heating: choose main and backup",
+          "controllers_heating": "Water temperature: choose main and backup",
           "controllers_room": "Heating on/off: choose main and backup",
           "controllers_water": "Hot water: choose main and backup",
           "native_pairing": "Connect a controller",
@@ -1473,7 +1474,7 @@
         }
       },
       "controllers_heating": {
-        "title": "Main and backup for heating",
+        "title": "Main and backup for the water temperature",
         "description": "{now}\n\nDCM tries the main controller first, then the backup. The remaining one is used last. This applies to all native heating functions. {note}",
         "data": {
           "main": "Main controller",

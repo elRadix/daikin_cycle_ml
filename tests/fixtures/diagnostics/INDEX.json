@@ -304,6 +304,25 @@
   "generated_at": "2026-12-13T21:19:07.550008+01:00"
  },
  {
+  "file": "epra12eav3_2_0_0-beta_13_441e207ca5_202612251844.json",
+  "anon_id": "441e207ca5",
+  "origin": "maintainer",
+  "note": "ESPAltherma v1, fan coils, home battery, first day after an update",
+  "model": "epra12eav3",
+  "unit_model": "ETVX12S23EJ6V",
+  "integration_version": "2.0.0-beta.13",
+  "ha_version": "2026.12.3",
+  "source_type": "monolithic",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 454,
+  "cop_samples": 17759,
+  "generated_at": "2026-12-25T18:44:31.417094+01:00"
+ },
+ {
   "file": "erga08eav3_2_0_0-beta_12_5e3fc6b1ef_202612251250.json",
   "anon_id": "5e3fc6b1ef",
   "origin": "user",
@@ -380,6 +399,25 @@
   "generated_at": "2026-11-28T12:33:22.824002+01:00"
  },
  {
+  "file": "erla11dav3_2_0_0-beta_14_855f04b147_202612251816.json",
+  "anon_id": "855f04b147",
+  "origin": "user",
+  "note": "ESPAltherma 1.x with Onecta, fixed water temperature, tank target not settable in Onecta (#1671)",
+  "model": "erla11dav3",
+  "unit_model": null,
+  "integration_version": "2.0.0-beta.14",
+  "ha_version": "2026.12.3",
+  "source_type": "monolithic",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": true,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 590,
+  "cop_samples": 14578,
+  "generated_at": "2026-12-25T18:16:16.271990+01:00"
+ },
+ {
   "file": "edla09d3v3_1_29_1_8ef865c795_202611220957.json",
   "anon_id": "8ef865c795",
   "origin": "user",
@@ -454,6 +492,25 @@
   "cycles": 554,
   "cop_samples": 11241,
   "generated_at": "2026-12-05T09:05:59.483069+01:00"
+ },
+ {
+  "file": "epra08eav3_2_0_0-beta_14_95d43f8546_202612251842.json",
+  "anon_id": "95d43f8546",
+  "origin": "user",
+  "note": "ESPAltherma v1, underfloor heating, two solar forecasts for one meter, first day after an update",
+  "model": "epra08eav3",
+  "unit_model": null,
+  "integration_version": "2.0.0-beta.14",
+  "ha_version": "2026.12.3",
+  "source_type": "monolithic",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": true,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 645,
+  "cop_samples": 14605,
+  "generated_at": "2026-12-25T18:42:27.640724+01:00"
  },
  {
   "file": "evlq08cv3_1_42_1_964110121e_202612231446.json",

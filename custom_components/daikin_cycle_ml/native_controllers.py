@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from . import native_autoconnect
 from .native_pairing import administer, connection_reason, review_candidates
@@ -55,6 +56,15 @@ def present(hass: HomeAssistant, entry: Any, saved: dict[str, str], group: str) 
     """The adapters this home has for a group: one with a control, or with a saved connection."""
     return [backend for backend in NAMES
             if adapter_status(hass, entry, saved, group, backend) != "route_no_control"]
+
+
+def fixed_water(hass: HomeAssistant) -> bool:
+    """Onecta says that the heat pump keeps a fixed water temperature: there is no offset to adjust (#1671)."""
+    unit = native_autoconnect.onecta_unit(hass)
+    rows = [row for row in er.async_entries_for_device(er.async_get(hass), unit)
+            if row.platform == "daikin_onecta" and row.translation_key == "setpointmode"] if unit else []
+    state = hass.states.get(rows[0].entity_id) if len(rows) == 1 else None
+    return state is not None and state.state in ("fixed", "weather_dependent_cooling_fixed_heating")
 
 
 async def refresh(entry: Any) -> None:

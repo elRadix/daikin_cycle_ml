@@ -302,6 +302,8 @@ class Adapter:
         if name == GUARD:
             observed = frame.observed
         frame = replace(frame, observed=min(frame.observed, observed, observed_device))
+        if frame.paused and route.reviewed:
+            frame = replace(frame, protections_clear=True)      # a pause without a mode, as in plan() (#1671)
         c = Conditions(frame, route.backend, route.role, route.targets, values,
                        boost_limit_c=proof.boost_limit_c, day=getattr(coordinator, "day_plan", None) or {}, settled=proof.settled,
                        disinfection_clear=proof.disinfection_clear, split_hybrid=proof.split_hybrid,

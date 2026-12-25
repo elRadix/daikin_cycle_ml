@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.58.5] - Unreleased
+
+### Fixed
+
+- Each function says in plain words why it waits. "protected or stale" is gone; a run that has just
+  started says that DCM looks again after 15 minutes of steady running (#1675).
+
 ## [2.58.4] - Unreleased
 
 ### Added
