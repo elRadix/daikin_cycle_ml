@@ -17,18 +17,18 @@ control to give DCM.
 
 Monitoring and planning run locally without a cloud account. Onecta uses the Daikin cloud.
 
-## Public testing · v2.0.0-beta.14
+## Public testing · v2.0.0-beta.15
 
-**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.14.md)
+**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.15.md)
 
 Check [Releases](https://github.com/elRadix/daikin_cycle_ml/releases) for availability.
-If beta.14 is not listed, use the [beta.13 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.13/docs/BETA.md) for beta.13.
+If beta.15 is not listed, use the [beta.14 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.14/docs/BETA.md) for beta.14.
 
-**New in beta.14** · Onecta control works with [ESPAltherma 1.x](docs/BETA.md#g-use-onecta-with-espaltherma-1x) too,
-[Comfort trim](docs/BETA.md#h-comfort-trim-with-p1p2-alone) can run over P1/P2 without a cloud, the
-[first shower after a reheat](docs/BETA.md#i-check-the-size-of-your-showers) gets its real size, and
-[today's electricity](docs/BETA.md#j-read-todays-electricity) shows heating and hot water apart.
-[See the tests](docs/BETA.md#check-in-beta14) and [full changelog](CHANGELOG.md#200-beta14---2026-12-25).
+**New in beta.15** · Fixes for homes with ESPAltherma 1.x and Onecta:
+[Room start/stop and Smart hot water](docs/BETA.md#k-automatic-control-with-espaltherma-1x) now run through to a confirmed change,
+each function [says why it waits](docs/BETA.md#l-read-why-a-function-waits), and a
+[room sensor you add later](docs/BETA.md#m-add-a-room-sensor) also corrects the earlier days.
+[See the tests](docs/BETA.md#check-in-beta15) and [full changelog](CHANGELOG.md#200-beta15---2026-12-25).
 
 [![Best time for hot water with a measured run on solar power](dashboard/cards/daikin-planner-card/screenshot-best-time.png)](docs/BETA.md#2-let-dcm-find-the-best-hot-water-time)
 
@@ -47,8 +47,8 @@ Unattended operation and automatic blueprint removal remain outside public testi
 
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
-[![Version](https://img.shields.io/badge/version-2.0.0--beta.14-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
-[![Tests](https://img.shields.io/badge/tests-17645-brightgreen.svg)](#quality)
+[![Version](https://img.shields.io/badge/version-2.0.0--beta.15-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
+[![Tests](https://img.shields.io/badge/tests-17691-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
 [![Pylint minimum score 8 out of 10](https://img.shields.io/badge/pylint-minimum%208%2F10-blue.svg)](.github/workflows/ci.yml)

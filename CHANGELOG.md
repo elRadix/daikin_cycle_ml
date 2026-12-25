@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.15] - 2026-12-25
+
 ### Changed
 
 - *Main and backup controller* now says **Water temperature** instead of *Heating*, because that group only adjusts the water. On a heat pump with a fixed water temperature it explains why DCM only gives advice there. Heating on/off and hot water work without it (#1671).
@@ -20,7 +22,7 @@ All notable changes to this project are documented here. The format is based on
 - **Each function says why it waits.** The cards showed *protected or stale* for every wait. Now you read, for example, that heating has just started and that DCM looks again after 15 minutes of steady running (#1675).
 - The percentage of the thermal battery in the night picture of the Building card is readable in the light theme (#1675).
 - **A heat pump without a boiler is no longer treated as bivalent.** ESPAltherma v1 sends `Bivalent Operation: OFF` on every heat pump, and DCM only looked whether it was there. Heating-curve tracking and other measurements then stayed empty. Now only `ON` counts (#1676).
-- **A room sensor you set later also corrects the earlier days.** DCM kept the heat pump's own room value, often a fixed 20.0 °C, for those days. It now takes the history of your sensor, for the heat loss and the curve advice. (#1676).
+- **A room sensor you set later also corrects the earlier days.** DCM kept the heat pump's own room value, often a fixed 20.0 °C, for those days. It now takes the history of your sensor, for the heat loss and the curve advice (#1676).
 - **Pulses no longer count as good or bad runs** in *Quality today* and the status report. They were already left out of the score (#1676).
 - **Faster start.** The seasonal COP read a year of measurements three times. The database now works it out in one pass (#1676).
 
