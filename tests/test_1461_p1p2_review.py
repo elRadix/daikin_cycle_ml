@@ -46,7 +46,7 @@ def site(hass, mqtt=None):
     cycle_id = registry.async_get_or_create("sensor", DOMAIN, "cycle", config_entry=entry, suggested_object_id="cycle").entity_id
     hass.states.async_set(cycle_id, "idle", {"controls": {"p1p2": {}}, "configured_entry_id": entry.entry_id})
     return NS(entry=entry, source=source, target=target, readback=readback, budget=budget, device=device,
-              role=role, cycle=hass.states.get(cycle_id), rt=NS(entry=entry, hass=hass),
+              role=role, cycle=hass.states.get(cycle_id), rt=NS(entry=entry, hass=hass, live=NS(field=NS(pins={}, sources={}))),
               coordinator=NS(data=NS(source_entity_ids=(source,))), registry=registry,
               pick=dict(backend="p1p2", operation="heating_offset", target=target, feedback=readback))
 

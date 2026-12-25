@@ -40,6 +40,7 @@ class Mandate:
     signed: bool = False
     feedback_revision: str | None = None
     ask_demand: str | None = None
+    self_checked: bool = False
 
     def dump(self) -> str:
         data = asdict(self)
@@ -47,6 +48,8 @@ class Mandate:
             del data["feedback_revision"], data["ask_demand"]
         if not self.signed:
             del data["signed"]
+        if not self.self_checked:
+            del data["self_checked"]
         if not self.automatic:
             del data["automatic"], data["ask"], data["generation"]
         return encode(data)
@@ -257,6 +260,10 @@ class Autonomous(Provider):
 
 async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> Record:
     mandate = Mandate.load(row)
+    if mandate.self_checked:
+        from . import native_trim_self
+
+        return await native_trim_self.drive(runtime, row, mandate, status)
     status["autonomous"] = "stopping" if mandate.stopping else "waiting"
     admin = await runtime.hass.auth.async_get_user(mandate.user)
     expired = (mandate.ask is not None and not row.command and
@@ -332,7 +339,8 @@ async def finish(runtime: NativeRuntime, row: Record, status: dict[str, Any]) ->
 async def reconcile_stopped(runtime: NativeRuntime, row: Record, user: str, msg: dict[str, Any]) -> None:
     """Close a manually restored obligation, never send a replacement equipment command."""
     mandate = Mandate.load(row)
-    require(mandate.stopping and row.command and msg.get("verified_local_restore") is True
+    # A self-checked change puts itself back and needs no manual closing.
+    require(not mandate.self_checked and mandate.stopping and row.command and msg.get("verified_local_restore") is True
             and msg.get("ticket") == digest(row.bytestring())[:32], "stale_recovery")
     site = Autonomous(runtime, row, mandate)
     sensor = site.states()[1]

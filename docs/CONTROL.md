@@ -171,7 +171,7 @@ then waits in the function's panel with the exact service call. **Approve**
 sends it, **Decline** skips that proposal. A new window or plan makes a new
 proposal. Returns after **Stop** run without a new question. The learning guard sends no
 commands and has no Ask mode. For **Comfort Trim**, select **Ask** even on
-a new installation. Wait for readiness and signed feedback. Approve the exact
+a new installation. Wait until DCM shows it is ready. Approve the exact
 adjustment and its normal return separately in Control. Declining a proposal
 does not authorize Act. A verified return ends that one adjustment.
 
@@ -387,12 +387,13 @@ uptime, do not count. An Onecta connection holds for 75 minutes between polls. D
 writes through Onecta right after a poll, so it does not replace a newer change you
 made in the app.
 
-**Before activation** set up [independent device reports](roadmap/NC_DEVICE_REPORTS.md).
-Stock Home Assistant entities alone cannot authorize device writes. There are two
-exceptions: heating on/off by Room start/stop and the Mild-weather guard, confirmed by
-ESPAltherma or P1/P2, and the heating offset of Solar boost and Cheap-hours preheat,
-confirmed by P1/P2 or by ESPAltherma's leaving water setpoint. Comfort trim still needs a
-signed device report and stays on advice without one.
+**No signed device reports needed** for these functions, because the heat pump confirms
+each change itself: heating on/off by Room start/stop and the Mild-weather guard
+(ESPAltherma or P1/P2), and the water offset of Solar boost, Cheap-hours preheat and
+[Comfort trim](#automatic-comfort-trim-on-a-new-installation) (P1/P2 or ESPAltherma's
+leaving water setpoint). Every other function needs
+[independent device reports](roadmap/NC_DEVICE_REPORTS.md): stock Home Assistant entities
+alone cannot authorize those writes.
 For the other functions and connections, leave Automatic requested while DCM
 observes the signed route. The profile stays in advice mode. DCM checks the
 backtest and the observation days of that function, including a proposed adjustment
@@ -519,7 +520,7 @@ DCM compares the climate target with the matching bus setpoint. For a mode
 boost it can compare an independent ESPAltherma Powerful DHW bit with the
 P1/P2 switch or Onecta mode. The bit cannot prove a setpoint, schedule or
 off state of the entire tank. Unavailable, ambiguous, stale or disagreeing
-feedback blocks the route. Signed independent reports are still required.
+feedback blocks the route. Functions that need signed independent reports still need them.
 
 Selection runs before enrollment. An enrolled or pending action retains
 its original adapter, target, report and restoration path through outages
@@ -595,19 +596,38 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
    14 days of observations on the same heat pump. Stored measurements count. DCM checks whether a room
    deviation persists 30–60 minutes later. Changed settings and pauses keep the
    days that were already recorded.
-3. Pair one supported control route with independent feedback. Set up a
-   [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) for signed device reports.
-   Stock HA entities alone cannot meet this requirement. Leave other controllers
-   for the same setting off.
+3. Connect one of these. Leave other controllers for the same setting off.
+
+   | You have | DCM sends through | The heat pump confirms with |
+   |---|---|---|
+   | Onecta and ESPAltherma | Onecta | ESPAltherma's leaving water setpoint, which moves with the offset |
+   | Onecta and P1/P2 | Onecta | The offset that P1/P2 reads on the bus |
+   | P1/P2 only | P1/P2 | The leaving water setpoint on the bus |
+
+   Only a temporary ESPAltherma v2 water target still needs a
+   [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) with signed device reports. If you
+   have set up such a gateway, DCM keeps using its reports.
 4. Save **Automatic**. This requests Act and keeps the profile in advice mode
-   until an administrator confirms in **Control**. Wait for fresh reports,
-   review the exact target and current value, then authorize automatic control
-   while you can observe the first adjustment and return.
+   until an administrator confirms in **Control**. Review the exact target and
+   current value, then authorize automatic control while you can observe the
+   first adjustment and return.
 5. Check the [nine safety checks](#what-are-the-nine-safety-checks) before
    leaving the system unattended. **Stop automatic control** before editing.
-   After an interruption, check the device locally. DCM retains any open change
-   and blocks replay. If asked, restore the original value locally, wait for
-   fresh reports and confirm recovery in Control.
+   After an interruption with a trusted gateway, check the device locally. DCM
+   retains any open change and blocks replay. If asked, restore the original value
+   locally, wait for fresh reports and confirm recovery in Control.
+
+**What happens without a trusted gateway?** DCM stores your own offset before it sends
+a change.
+
+| Situation | What DCM does |
+|---|---|
+| The heat pump follows | Keeps the change until the room is comfortable again or the cooldown ends, then sends your own offset back |
+| The heat pump does not show the change within 15 minutes | Sends your own offset back, stops Comfort trim and tells you |
+| Home Assistant restarts | Goes on where it was |
+| DCM cannot check the heat pump for 30 minutes | Sends your own offset back and stops |
+| You choose another offset yourself, for example in the Onecta app | Leaves your choice as it is and stops |
+| The controller is offline | Waits, and sends your own offset back when it returns |
 
 ![Administrator checking a confirmed adjustment and the original setting before stopping automatic control](images/control/guide/en-360-return.png)
 
@@ -658,8 +678,8 @@ switching. See [recovery](roadmap/NC_UNATTENDED.md) if either is uncertain.
 |---|---|
 | ESPAltherma v1 | Monitoring only through this connection. |
 | ESPAltherma v2 | Writable RAM target and independent leaving water temperature target in °C. |
-| P1/P2 | Main heating deviation and matching independent feedback in K. |
-| Onecta | Weather-dependent offset and separate offset feedback in K. A cloud command appearing on screen does not prove the unit applied it. |
+| P1/P2 | Main heating deviation, its reading on the bus and the leaving water setpoint. |
+| Onecta | Weather-dependent offset, confirmed by P1/P2 or by ESPAltherma's leaving water setpoint. A cloud command appearing on screen does not prove the unit applied it. |
 
 **Using EMHASS?** Start with [Monitor](EMHASS_BRIDGE.md#quick-start).
 [Space heating](EMHASS_BRIDGE.md#optional-closed-loop-heating) and

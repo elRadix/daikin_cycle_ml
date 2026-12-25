@@ -95,7 +95,22 @@ def _price(entity: Any, number: Any) -> dict[str, Any] | None:
     return None
 
 
-def from_preferences(prefs: Mapping[str, Any] | None) -> dict[str, Any]:
+# What a forecast covers: its integration, and each roof face as (azimuth, declination).
+Faces = Mapping[str, tuple[str, frozenset[tuple[float, float]]]]
+
+
+def _separate(entries: set[str], faces: Faces) -> bool:
+    """Do the forecasts of one meter each cover their own roof face (#1655)?
+
+    Two providers can both describe the same panels (#1472), so adding them needs
+    one provider that states a different direction or tilt for every forecast."""
+    known = [faces.get(entry, ("", frozenset())) for entry in entries]
+    planes = [plane for _, own in known for plane in own]
+    return (len({provider for provider, _ in known}) == 1 and all(own for _, own in known)
+            and len(planes) == len(set(planes)))
+
+
+def from_preferences(prefs: Mapping[str, Any] | None, faces: Faces | None = None) -> dict[str, Any]:
     """What the Energy dashboard names (empty dict per missing source)."""
     out: dict[str, Any] = {"solar": [], "forecast_entries": [], "battery": [], "gas": [],
                            "grid": {"import": [], "export": [], "import_price": None,
@@ -124,11 +139,13 @@ def from_preferences(prefs: Mapping[str, Any] | None) -> dict[str, Any]:
                       for d in (prefs or {}).get("device_consumption") or [] if _get(d, "stat_consumption")]
     out["forecast_entries"] = list(dict.fromkeys(out["forecast_entries"]))
     # Energy preferences describe meter links, not which panels are forecast.
-    # Require one distinct forecast per configured production meter before
+    # Every production meter needs its own forecast, or one per roof face, before
     # adding the entries. A provider can otherwise cover any subset of meters.
     count = len(out["forecast_entries"])
     out["forecast_scope_ambiguous"] = bool(count) and (
-        count != len(by_meter) or any(len(entries) != 1 for entries in by_meter.values())
+        count != sum(map(len, by_meter.values()))       # one forecast for two meters
+        or any(not entries or (len(entries) > 1 and not _separate(entries, faces or {}))
+               for entries in by_meter.values())
     )
     return out
 
@@ -227,12 +244,12 @@ def _line(status: str, source: str | None = None, **data: Any) -> dict[str, Any]
 def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]],
            *, model: Any = None,
            overrides: Mapping[str, Any] | None = None,
-           heat_pump_entities: Sequence[str] = ()) -> dict[str, Any]:
+           heat_pump_entities: Sequence[str] = (), faces: Faces | None = None) -> dict[str, Any]:
     """One line per input: status found / missing / not_used / override,
     where it came from and the entities. ``overrides`` (the ``energy_*``
     options) win; lines in ``energy_not_used`` are switched off by the user."""
     ov = overrides or {}
-    p = from_preferences(prefs)
+    p = from_preferences(prefs, faces)
     lines: dict[str, dict[str, Any]] = {}
     ed = "energy_dashboard"
     lines["solar"] = (_line("found", ed, entities=p["solar"], forecast_entries=p["forecast_entries"],
@@ -306,7 +323,7 @@ def summary(res: Mapping[str, Any] | None) -> str:
     """One line per input for the Configure step (language-neutral marks)."""
     rows = []
     for key, ln in ((res or {}).get("lines") or {}).items():
-        detail = (ln.get("entity") or (ln.get("entities") or [None])[0] or (ln.get("imports") or [None])[0]
+        detail = (ln.get("entity") or ", ".join(ln.get("entities") or ln.get("imports") or ())      # all of them (#1655)
                   or ln.get("meter") or ln.get("provider") or ln.get("number") or ln.get("litres") or "")
         extra = f" ({ln['provider']})" if ln.get("provider") and detail != ln.get("provider") else ""
         rows.append(f"{MARKS.get(ln.get('status', ''), '?')} {key}: {detail}{extra}".rstrip(": "))

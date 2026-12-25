@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Comfort trim works without a signing gateway.** With Onecta and ESPAltherma, with Onecta and P1/P2, or with P1/P2 alone, the heat pump itself confirms each water offset, and Comfort trim can adjust it once you allow that. Before, it stayed on advice. DCM stores your own offset before it sends a change and puts it back when the room is comfortable, when the cooldown ends, when you stop, and when the heat pump does not follow or cannot be checked. When you choose another offset yourself, DCM leaves it and stops. A temporary ESPAltherma v2 water target still needs signed reports (#1653).
 - **Without P1/P2, Onecta is your main controller and ESPAltherma v2 its backup, without connecting anything.** With one Daikin heat pump in Onecta, DCM connects that unit by itself, for heating and hot water, in the default order P1/P2, Onecta, ESPAltherma v2. With only ESPAltherma v2, that is the main controller. Each connection still needs a reading that confirms it, and you still allow each function yourself. With two Onecta units you choose (#1651).
 - **Without P1/P2, ESPAltherma confirms an Onecta water offset.** The heat pump's own leaving water setpoint, as ESPAltherma reads it, has to move with the offset by at least half the step, also after a restart. Before, only a P1/P2 bridge could confirm it, so heating trim through Onecta needed a bridge (#1651).
 - **Your model is found for you.** Onecta names the outdoor unit (for example EPRA12EAV3) and ESPAltherma reads the indoor unit from the hydro board. When the two agree, a new setup fills in the model, and an installation set up with another model gets a repair with **one step to take over the reported model**. Your history is kept. A change between an all-electric unit and a hybrid stays a reconfigure (#1651).
@@ -24,6 +25,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **The solar forecast works with more than one roof face per meter.** With an east and a west roof on one inverter, each with its own Forecast.Solar entry, the Planner used no forecast at all. DCM now adds the forecasts of one meter when they come from the same integration and each has its own direction or tilt. Different services for the same panels are still not added up. *Configure → Energy* also names every solar and grid meter instead of only the first (#1655).
 - **Hot-water week: the new start time always stays.** On a day with too many actions for Daikin, a day after a night that ended on Comfort could lose the start you just added, and keep only its end. DCM now leaves out another action that says nothing new, or refuses the change (#1626).
 - **Hot water no longer shows as active right after a gap in the readings** when a heating run was ending. Time without readings counted as proof (#1628).
 - **Room start/stop also stops when the heat pump cycles by itself.** In mild weather the water can get too warm, and the heat pump then turns its compressor off before your minimum run is over. DCM started counting again at each start, so heating stayed on however warm the room was. It now uses the heat pump's own pause to stop, also when the hot-water reserve is low (#1644).
@@ -50,6 +52,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1653_trim_self_checked.py`: a full Comfort trim step and its return on three kinds of homes, a restart, a heat pump that does not follow, a lost return, an offset from someone else, a lost source and Ask (#1653).
+- `tests/test_1655_roof_faces.py` and one more anonymised diagnostics file: two inverters with an east and a west roof, and forecasts that can overlap (#1655).
 - `tests/test_1653_controllers_adapt.py`: homes with one, two or no controllers, and a user whose language differs from Home Assistant (#1653).
 - `tests/test_1626_week_daily_limit.py` and `tests/test_1628_dhw_label_flow.py`: a start after a night that ended hot, and a gap in the readings (#1626, #1628).
 - `tests/test_1644_pause_stop.py`: replay of a night in which the compressor paused itself after 37 minutes, and the cases in which heating stays on (#1644).
