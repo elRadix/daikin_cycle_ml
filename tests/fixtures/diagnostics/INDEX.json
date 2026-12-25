@@ -532,6 +532,25 @@
   "generated_at": "2026-12-25T18:42:27.640724+01:00"
  },
  {
+  "file": "epra08eav3_2_0_0-beta_15_95d43f8546_202612252305.json",
+  "anon_id": "95d43f8546",
+  "origin": "user",
+  "note": "EPRA08 heat pump only, ESPAltherma 1.x with Onecta, heating switched off by hand, two solar forecasts on one meter",
+  "model": "epra08eav3",
+  "unit_model": null,
+  "integration_version": "2.0.0-beta.15",
+  "ha_version": "2026.12.3",
+  "source_type": "monolithic",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 647,
+  "cop_samples": 14624,
+  "generated_at": "2026-12-25T23:05:08.106860+01:00"
+ },
+ {
   "file": "evlq08cv3_1_42_1_964110121e_202612231446.json",
   "anon_id": "964110121e",
   "origin": "user",
