@@ -48,6 +48,7 @@ SETTLE_S = 1800         # stratification settles after a reheat
 POST_HEAT_S = 600       # no draw starts in the first 10 min after a reheat
 QUIET_MIN_S = 3 * 3600  # shortest stretch used for the standing loss
 STALL_S = 720           # a tank that is heated and does not rise this long: water is used
+FLICKER_K = 0.15        # one step of the sensor is no rise
 PACE_S, PACE_MIN_S = 900, 600   # the rise before it, over 15 min and at least 10
 RISE_K_MIN = 0.15       # slower than this the tank still mixes, as at the start of a run
 GAP_S = 900             # a hole in the series longer than this splits it
@@ -155,7 +156,7 @@ def _reheat_draws(samples: Sequence[Sample], litres: float) -> list[dict[str, An
         if len(run) == 1:
             top, first, pace = 0, 0, 0.0
             continue
-        if temp <= run[top][1]:
+        if temp <= run[top][1] + FLICKER_K:
             continue
         since, high = run[top][0], run[top][1]
         still = run[top:-1]

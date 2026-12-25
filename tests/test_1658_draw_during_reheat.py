@@ -76,6 +76,11 @@ def test_a_second_shower_soon_after_the_first() -> None:
     assert [round((d["ts"] - T0) / 60) for d in found] == [29, 49]
 
 
+def test_one_step_of_the_sensor_does_not_split_a_shower() -> None:
+    (draw,) = tank._reheat_draws(steady([.3] * 30 + [0] * 8 + [.1] + [0] * 8 + [.3] * 5), 230)
+    assert draw["ts"] == T0 + 29 * 60
+
+
 def test_a_gap_starts_a_new_run() -> None:
     first = steady([.3] * 30)
     later = [(ts + 3600, temp - 2, flags) for ts, temp, flags in first]
