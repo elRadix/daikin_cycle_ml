@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from datetime import datetime, timezone
 
 import pytest
 
@@ -179,3 +180,41 @@ async def test_coordinator_models_ticks_and_sensor(tmp_path):
     finally:
         await db.async_close()
         await asyncio.sleep(0.05)
+
+
+async def test_a_day_saved_without_its_cooling_does_not_show_cooling_as_heating(monkeypatch):
+    """#1663: an update halfway a day that cooled. The older version did not store how much."""
+    now, saved = datetime(2026, 12, 21, 12, tzinfo=timezone.utc).timestamp(), {}
+
+    class Store:
+        async def async_get_model_state(self, key):
+            return saved.get(key)
+
+        async def async_set_model_state(self, key, value):
+            saved[key] = {**value, "totals": dict(value["totals"])}
+
+    def coordinator():
+        c = _coord()
+        c.db, c._expect_models = Store(), _models()
+        return c
+
+    monkeypatch.setattr(c_mod.time, "time", lambda: now)
+    day = c_mod._forecast_day(None, now)
+    old = {"start": day.today, "zone": day.zone_key, "totals": {"el": 4.0, "th": 0.0, "dhw": 1.0}, "hours": {},
+           "from_midnight": True}
+    for cooling, heating in ((3.0, 0.0), (0.0, 3.0), (None, None)):
+        saved["forecast_acc"] = dict(old, totals={**old["totals"], **({} if cooling is None else {"cooling": cooling})})
+        c = coordinator()
+        await c._restore_forecast_acc(now)
+        c._tick_forecast_hours({"Outdoor air temp.(R1T)": 3.0}, 300.0, now)
+        for _ in range(2):                       # also after more cooling and another restart
+            f = c.heat_forecast
+            assert f["heating_so_far_kwh"] == heating
+            assert heating is not None or f["heating_delta_pct"] is None
+            assert f["dhw_so_far_kwh"] == 1.0 and f["actual_so_far_kwh"] is not None
+            c._record_forecast_energy(now, 30.0, "cooling", el=0.2)
+            await c._persist_forecast_acc()
+            c = coordinator()
+            await c._restore_forecast_acc(now)
+    c._record_forecast_energy(now + 86400, 30.0, "cooling", el=0.2)
+    assert c._forecast_totals["cooling"] > 0     # the next day counts everything again

@@ -3905,7 +3905,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         share = min(dt_s, now - day.today) / dt_s
         acc["el"] += el * share
         acc["th"] += th * share
-        if mode in ("dhw", "cooling"):
+        if mode in ("dhw", "cooling") and mode in acc:
             acc[mode] += el * share
         # The weather tick records the hour even when the pump is idle.
         hours = self._forecast_hours
@@ -3941,10 +3941,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not isinstance(totals, dict):
             return
         acc = self._forecast_acc(day)
+        unknown = False
         for key in acc:
             value = _safe_float_opt(totals.get(key))
             if value is not None and math.isfinite(value):
                 acc[key] = value
+            elif key == "cooling":
+                unknown = True          # saved before #1663: that day's cooling is not zero but unknown
+        if unknown:
+            del acc["cooling"]
         self._forecast_hours = _day_forecast.restore_hours(payload.get("hours"))
         self._forecast_from_midnight = payload.get("from_midnight") is True
 
@@ -3966,7 +3971,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             t_in=acc.get("indoor_sum", 0.0) / indoor_s if indoor_s else None,
             sun_h=acc.get("sun_h"), el_so_far=acc.get("el", 0.0),
             weather=self._weather_windows(now, day=day), tomorrow_s=day.after - day.tomorrow,
-            dhw_el_so_far=acc.get("dhw"), cooling_el_so_far=acc.get("cooling", 0.0))
+            dhw_el_so_far=acc.get("dhw"), cooling_el_so_far=acc.get("cooling"))
         complete = same_day and self._forecast_from_midnight
         res["actual_since_midnight"] = complete
         if not complete:
