@@ -184,7 +184,8 @@ another temperature and give the unit its own curve back.
 Daikin room thermostat. It switches space heating off when the room is warm
 enough and on again when it cools. It learns from the last 14 days how fast
 your room cools and warms up, so that it does not stop for a few minutes only.
-A stop now also survives a restart of Home Assistant.
+A stop now also survives a restart of Home Assistant. You can also give it a
+[lower target at night](CONTROL.md#a-lower-target-at-night).
 
 [![Control tab with a colour for each mode, the connection and the reason a function stays on advice](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png)
 

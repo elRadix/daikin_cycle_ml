@@ -18,6 +18,7 @@ from .engine.room_pause import Learned
 from .engine.native_heat_plan import Frame, room_target
 from .engine.p1p2_writes import supports_native
 from .native_actions import Conditions, stop_prefs
+from .native_quiet import local_minute
 from .native_decisions import (
     defrost_delay,
     degraded_signal,
@@ -773,7 +774,7 @@ def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Fram
                   auto.get("defrost"), auto.get("curve_learning"),
                   any(now-change["ts"] <= 1800 for change in tracker.state["changes"]),
                   auto.get("safe_to_adjust") is True and not held, room_setpoint(auto),
-                  room_learned(tracker.coordinator))
+                  room_learned(tracker.coordinator), local_minute(now))
     if item.feature == HOT:
         return water_frame(frame, auto, held)
     if item.feature == ROOM and idle_room(frame, now, (item,), auto, snap, held) is not None:

@@ -134,6 +134,9 @@ def normalize(data: Any) -> dict[str, Any]:
     book = data.get("advise")         # #653 act gate: days in Advise and "done" survive a restart
     if isinstance(book, Mapping):
         out["advise"] = {str(k): dict(v) for k, v in book.items() if isinstance(v, Mapping)}
+    night = data.get("room_night")    # #1642: the night in which heating has been off
+    if isinstance(night, str):
+        out["room_night"] = night
     trial = _trial.normalize(data.get(_trial.STATE_KEY))
     if trial:
         out[_trial.STATE_KEY] = trial

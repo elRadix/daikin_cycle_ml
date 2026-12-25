@@ -1175,6 +1175,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     # Batch 14c-2 class-level defaults (R52)
     indoor_temp_entity: str | None = None
+    room_night: dict[str, Any] | None = None  # #1642: the night of Room start/stop
     _cycle_lwt_sum: float = 0.0
     _cycle_lwt_count: int = 0
     _cycle_indoor_sum: float = 0.0

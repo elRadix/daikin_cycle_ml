@@ -1459,6 +1459,9 @@
       "heat_surplus": {
         "name": "Möglicher Wärmeüberschuss"
       },
+      "night_target": {
+        "name": "Nachtziel aktiv"
+      },
       "dhw_pendulum": {
         "name": "Häufige Warmwassertakte"
       },

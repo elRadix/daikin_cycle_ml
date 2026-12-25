@@ -117,9 +117,9 @@ DURING_HOLD = [
 def audit(hass, entry, held=True):
     report = _entities_registry(hass, entry)
     counts = report["reporting_counts"]
-    assert sum(counts.values()) == report["registered"] == report["listed"] == 86
+    assert sum(counts.values()) == report["registered"] == report["listed"] == 87
     assert counts["missing"] == counts["unavailable"] == 0
-    assert counts["disabled"] == 2, counts
+    assert counts["disabled"] == 3, counts
     states = {}
     for row in report["entries"]:
         key = row["unique_id"].split(entry.entry_id + "_")[-1]
@@ -127,7 +127,7 @@ def audit(hass, entry, held=True):
             assert row["reason_unknown"], key
             assert key in OPTIONAL or (held and key in DURING_HOLD), key
         states[key] = row["state"]
-    assert len(states) == 86
+    assert len(states) == 87
     return states
 
 

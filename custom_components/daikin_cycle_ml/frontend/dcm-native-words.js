@@ -3,6 +3,9 @@
   "use strict";
   const fields = {
     en: {
+      night_hours: "Lower target at night", night_setpoint: "Night target", night_from: "Night from",
+      night_until: "Day target again from",
+      night_help: "DCM steers to the lower of the two targets. Rooms of another system can follow the sensor “Night target active”: it turns on once heating is off.",
       method: "Adjust through", offset_up_k: "Raise the heating water by",
       offset_down_k: "Lower the heating water by", room_up_k: "Raise the room target by",
       room_down_k: "Lower the room target by", follow_room_setpoint: "Follow the room thermostat",
@@ -20,6 +23,9 @@
       dhw_up_k: "Raise the hot-water target by", stop_after_min: "Stop after this long without spare solar",
     },
     pl: {
+      night_hours: "Niższa temperatura w nocy", night_setpoint: "Temperatura nocna", night_from: "Noc od",
+      night_until: "Temperatura dzienna ponownie od",
+      night_help: "DCM kieruje się niższą z obu temperatur. Pokoje innego systemu mogą korzystać z czujnika „Temperatura nocna aktywna”: włącza się, gdy ogrzewanie jest wyłączone.",
       method: "Steruj przez", offset_up_k: "Podnieś temperaturę wody grzewczej o",
       offset_down_k: "Obniż temperaturę wody grzewczej o", room_up_k: "Podnieś temperaturę pokojową o",
       room_down_k: "Obniż temperaturę pokojową o", follow_room_setpoint: "Zgodnie z termostatem pokojowym",
@@ -37,6 +43,9 @@
       dhw_up_k: "Podnieś temperaturę CWU o", stop_after_min: "Zakończ po takim czasie bez nadwyżki słonecznej",
     },
     nl: {
+      night_hours: "’s Nachts een lager doel", night_setpoint: "Nachtdoel", night_from: "Nacht vanaf",
+      night_until: "Dagdoel weer vanaf",
+      night_help: "DCM stuurt naar het laagste van de twee doelen. Kamers van een ander systeem kunnen de sensor ‘Nachtdoel actief’ volgen: die gaat aan zodra de verwarming uit is.",
       method: "Bijsturen via", offset_up_k: "Verwarmingswater verhogen met",
       offset_down_k: "Verwarmingswater verlagen met", room_up_k: "Kamerdoel verhogen met",
       room_down_k: "Kamerdoel verlagen met", follow_room_setpoint: "Volg de kamerthermostaat",
@@ -54,6 +63,9 @@
       stop_after_min: "Stoppen na zo lang zonder zonneoverschot",
     },
     fr: {
+      night_hours: "Consigne plus basse la nuit", night_setpoint: "Consigne de nuit", night_from: "Nuit à partir de",
+      night_until: "Consigne de jour à nouveau à partir de",
+      night_help: "DCM vise la plus basse des deux consignes. Les pièces d’un autre système peuvent suivre le capteur « Consigne de nuit active » : il s’active quand le chauffage est arrêté.",
       method: "Agir via", offset_up_k: "Augmenter l’eau de chauffage de",
       offset_down_k: "Baisser l’eau de chauffage de", room_up_k: "Augmenter la consigne d’ambiance de",
       room_down_k: "Baisser la consigne d’ambiance de", follow_room_setpoint: "Suivre le thermostat d’ambiance",
@@ -73,6 +85,9 @@
       stop_after_min: "Arrêter après cette durée sans surplus solaire",
     },
     it: {
+      night_hours: "Obiettivo più basso di notte", night_setpoint: "Obiettivo notturno", night_from: "Notte dalle",
+      night_until: "Obiettivo diurno di nuovo dalle",
+      night_help: "DCM segue il più basso dei due obiettivi. Le stanze di un altro sistema possono seguire il sensore «Obiettivo notturno attivo»: si accende quando il riscaldamento è spento.",
       method: "Agisci tramite", offset_up_k: "Aumenta l’acqua di mandata di",
       offset_down_k: "Abbassa l’acqua di mandata di", room_up_k: "Aumenta l’obiettivo ambiente di",
       room_down_k: "Abbassa l’obiettivo ambiente di", follow_room_setpoint: "Segui il termostato ambiente",
@@ -90,6 +105,9 @@
       dhw_up_k: "Aumenta l’obiettivo acqua calda di", stop_after_min: "Ferma dopo questo tempo senza surplus solare",
     },
     de: {
+      night_hours: "Nachts ein niedrigeres Ziel", night_setpoint: "Nachtziel", night_from: "Nacht ab",
+      night_until: "Tagesziel wieder ab",
+      night_help: "DCM steuert auf das niedrigere der beiden Ziele. Räume eines anderen Systems können dem Sensor „Nachtziel aktiv“ folgen: Er geht an, sobald die Heizung aus ist.",
       method: "Steuern über", offset_up_k: "Heizwasser anheben um", offset_down_k: "Heizwasser absenken um",
       room_up_k: "Raumziel anheben um", room_down_k: "Raumziel absenken um",
       follow_room_setpoint: "Dem Raumthermostat folgen", min_room_c: "Minimale Raumtemperatur",
@@ -155,6 +173,7 @@
   };
   const codes = {
     en: {
+      night_target: "No warmer water while the night target counts",
       no_opportunity: "Nothing to do now", keep_native: "Nothing to do now", nothing_to_do: "Nothing to do now",
       inside_deadband: "Room is on target", settings_unresolved: "Settings not complete yet",
       room_cold: "Room is too cold", room_warm: "Room is too warm", consider_start: "Room is cold: heating can start",
@@ -213,6 +232,7 @@
       original_disabled: "The older automation is switched off", no_current_proposal: "No proposal right now",
     },
     pl: {
+      night_target: "Bez cieplejszej wody, gdy obowiązuje temperatura nocna",
       no_opportunity: "Teraz nic do zrobienia", keep_native: "Teraz nic do zrobienia", nothing_to_do: "Teraz nic do zrobienia",
       inside_deadband: "Temperatura w pomieszczeniu jest prawidłowa", settings_unresolved: "Ustawienia nie są jeszcze kompletne",
       room_cold: "W pomieszczeniu jest za zimno", room_warm: "W pomieszczeniu jest za ciepło", consider_start: "Zimno w pomieszczeniu: ogrzewanie może się włączyć",
@@ -271,6 +291,7 @@
       original_disabled: "Starsza automatyzacja jest wyłączona", no_current_proposal: "Teraz brak propozycji",
     },
     nl: {
+      night_target: "Geen warmer water zolang het nachtdoel geldt",
       no_opportunity: "Nu niets te doen", keep_native: "Nu niets te doen", nothing_to_do: "Nu niets te doen",
       inside_deadband: "Kamer is op temperatuur", settings_unresolved: "Instellingen nog niet volledig",
       room_cold: "Kamer is te koud", room_warm: "Kamer is te warm",
@@ -330,6 +351,7 @@
       original_disabled: "De oude automatisering staat uit", no_current_proposal: "Nu geen voorstel",
     },
     fr: {
+      night_target: "Pas d’eau plus chaude tant que la consigne de nuit s’applique",
       no_opportunity: "Rien à faire maintenant", keep_native: "Rien à faire maintenant",
       nothing_to_do: "Rien à faire maintenant", inside_deadband: "La pièce est à la consigne",
       settings_unresolved: "Réglages encore incomplets", room_cold: "La pièce est trop froide",
@@ -395,6 +417,7 @@
       no_current_proposal: "Aucune proposition pour l’instant",
     },
     it: {
+      night_target: "Niente acqua più calda finché vale l’obiettivo notturno",
       no_opportunity: "Niente da fare ora", keep_native: "Niente da fare ora", nothing_to_do: "Niente da fare ora",
       inside_deadband: "La stanza è all’obiettivo", settings_unresolved: "Impostazioni non ancora complete",
       room_cold: "La stanza è troppo fredda", room_warm: "La stanza è troppo calda",
@@ -455,6 +478,7 @@
       original_disabled: "La vecchia automazione è disattivata", no_current_proposal: "Nessuna proposta al momento",
     },
     de: {
+      night_target: "Kein wärmeres Wasser, solange das Nachtziel gilt",
       no_opportunity: "Jetzt nichts zu tun", keep_native: "Jetzt nichts zu tun", nothing_to_do: "Jetzt nichts zu tun",
       inside_deadband: "Raum ist auf Zieltemperatur", settings_unresolved: "Einstellungen noch unvollständig",
       room_cold: "Raum ist zu kalt", room_warm: "Raum ist zu warm",

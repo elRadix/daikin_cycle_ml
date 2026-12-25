@@ -164,6 +164,29 @@ there as one more input, and keep your own limits:
   the temperature with
   `{{ state_attr('sensor.daikin_cycle_ml_control', 'native_control').native_advice.room_stop.stop_c }}`.
 
+## A night target for rooms of another system
+
+For *Room start/stop* with **Lower target at night** on. Enable
+`binary_sensor.daikin_cycle_ml_night_target` first. Your rooms keep their day target
+until the heat pump has stopped heating, so no valve closes during a run.
+
+```yaml
+alias: Rooms follow the night of DCM
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.daikin_cycle_ml_night_target
+    to: ["on", "off"]
+actions:
+  - action: climate.set_temperature
+    target:
+      entity_id: [climate.living_room, climate.kitchen]
+    data:
+      temperature: "{{ 20 if trigger.to_state.state == 'on' else 21.5 }}"
+```
+
+`unknown` means that no night target is set, and `unavailable` that Home Assistant is
+starting. This automation then changes nothing.
+
 ## Energy dashboard
 
 The electrical and thermal energy sensors (`..._electrical_energy_heating_today`,

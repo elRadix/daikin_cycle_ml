@@ -13,10 +13,12 @@ from math import isfinite
 from typing import Any
 
 from .backtest_runner import readiness
+from .engine import room_night
 from .engine.readiness import MIN_ADVISE_DAYS, act_allowed
 from .native_journal import Journal, digest, encode
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, TRIM, installation
 from .native_provider import Blocked, require
+from .native_quiet import local_minute
 from .native_routes import room_setpoint
 
 KEY = "native.main.trim.observation.1"
@@ -114,6 +116,8 @@ def _direction(name: str, hour: dict[str, Any], values: dict[str, Any], setpoint
         return 0 if abs(error) <= values["deadband"] else 1 if error > 0 else -1
     if name == ROOM:
         target = setpoint if values.get("follow_room_setpoint") else values["setpoint"]
+        if target is not None:
+            target = room_night.lowered(values, target, local_minute(hour["ts"]))
         mild = not values["only_above_turnover"] or outdoor > values["turnover_fallback"]
         return -1 if target is not None and mild and room > target + values["hysteresis"] else 0
     if name == MILD:

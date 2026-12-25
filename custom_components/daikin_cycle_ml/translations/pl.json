@@ -1459,6 +1459,9 @@
       "heat_surplus": {
         "name": "Możliwa nadwyżka ciepła"
       },
+      "night_target": {
+        "name": "Temperatura nocna aktywna"
+      },
       "dhw_pendulum": {
         "name": "Taktowanie podczas podgrzewania CWU"
       },

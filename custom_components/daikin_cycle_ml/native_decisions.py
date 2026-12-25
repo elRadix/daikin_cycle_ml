@@ -7,6 +7,7 @@ from typing import Any
 
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame, _fresh, curve_difference, stop_review
+from .engine.room_night import lowered
 from .native_quiet import quiet_start
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, TRIM
 
@@ -173,6 +174,8 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
     if TRIM in choices:
         trim = dict(choices[TRIM].inputs)
         target: Any = auto.get("room_setpoint_c") if trim["follow_room_setpoint"] else trim["target_temp"]
+        if finite(target) and ROOM in choices:
+            target = lowered(dict(choices[ROOM].inputs), target, frame.minute)         # one house, one target (#1642)
         if trim["house_settings"] or trim["follow_advice"] or not finite(target) or not 15 <= target <= 26:
             decisions[TRIM] = "settings_unresolved"
         else:

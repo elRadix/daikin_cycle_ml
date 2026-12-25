@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.58.0] - Unreleased
+
+### Added
+
+- Room start/stop has a night target in its settings: a switch, the night target
+  and two times. The Planner row says whether it is day, whether the night target
+  waits until heating is off, or that the night target counts (#1642).
+
 ## [2.57.2] - Unreleased
 
 ### Fixed

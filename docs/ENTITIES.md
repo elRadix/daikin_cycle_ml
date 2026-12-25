@@ -17,7 +17,7 @@ Automations to copy: [Recipes](RECIPES.md).
 | Kind | Count | Notes |
 |---|---|---|
 | Sensors | 60 | 3 only on hybrid installs |
-| Binary sensors | 20 | 2 only on hybrid installs; 3 diagnostic ones are off by default |
+| Binary sensors | 22 | 2 only on hybrid installs; 4 are off by default |
 | Services | 19 | Developer tools → Actions, or in automations |
 | Repair issues | 13 | Settings → System → Repairs |
 
@@ -524,6 +524,7 @@ handling, not these sensors.
 | `dhw_pendulum` | problem | Hot-water cycles per hour at or above the threshold |
 | `setpoint_oscillating` | problem | The water setpoint keeps reversing |
 | `heat_surplus` | problem | *Possible heat surplus*: during heating the leaving water stayed 5 K or more above its target for 10 minutes. The rooms may take less heat than the heat pump makes, for example with too few fan coils or valves open. It is a hint, not proof of the cause. Off below 3 K or when heating stops. Unknown without fresh readings; the 10 minutes then start again. Not judged during hot water, defrost, backup heat or a boiler; a target lowered in the last 30 minutes does not count. Attributes: `above_target_k`, `water_c`, `target_c` (not recorded) and `since` ([recipe](RECIPES.md#fan-coils-and-zone-valves), [#1632](https://github.com/elRadix/daikin_cycle_ml/issues/1632)) |
+| `night_target` | | *Night target active*: the night target of [Room start/stop](CONTROL.md#a-lower-target-at-night) counts and heating has been off, so rooms of another system can go to their night target. Unknown without a night target (off by default) |
 | `cop_physically_impossible` | problem | COP samples above the physical limit were rejected today |
 | `source_stale` | problem | No fresh report for over 120 s. The [critical alert](ALERTS.md) also requires evidence of unavailability. |
 | `missing_attrs` | problem | Required values are missing from the source (id `..._missing_attributes`) |

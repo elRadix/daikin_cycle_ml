@@ -1,32 +1,26 @@
 """A user-selected local schedule for the existing verified quiet selector."""
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from homeassistant.util import dt as dt_util
 
 from .engine.native_heat_plan import Frame
 from .engine.native_trim_preferences import InputSpec
+from .engine.room_night import hours as hours
 
 QUIET = InputSpec("quiet_hours", "text", "off")
-CLOCK = r"([01][0-9]|2[0-3]):([0-5][0-9])"
 
 
-def hours(value: Any) -> tuple[int, int] | None:
-    match = re.fullmatch(CLOCK + "-" + CLOCK, value) if isinstance(value, str) else None
-    if not match:
-        return None
-    sh, sm, eh, em = map(int, match.groups())
-    start, end = sh * 60 + sm, eh * 60 + em
-    return (start, end) if start != end else None
+def local_minute(stamp: float) -> int:
+    local = dt_util.as_local(dt_util.utc_from_timestamp(stamp))
+    return local.hour * 60 + local.minute
 
 
 def inside(window: tuple[int, int], stamp: float) -> bool:
     """Evaluate absolute instants on the HA clock, including repeated local hours."""
-    local = dt_util.as_local(dt_util.utc_from_timestamp(stamp))
     start, end = window
-    return (local.hour * 60 + local.minute - start) % 1440 < (end - start) % 1440
+    return (local_minute(stamp) - start) % 1440 < (end - start) % 1440
 
 
 def quiet_hold(prefs: dict[str, Any], frame: Frame, now: float) -> bool:

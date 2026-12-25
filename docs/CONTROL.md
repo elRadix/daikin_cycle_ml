@@ -281,6 +281,31 @@ follows only your settings. A run right after hot water does not count, because 
 water is still hot then. A slow home, such as one with floor heating, normally stops
 at your own limit.
 
+#### A lower target at night
+
+In the settings of the function you can turn on **Lower target at night**. Fill in
+the night target and two times. It is off by default, and your observation days stay
+when you turn it on. To change it later, stop the automatic control, save, and allow
+it again.
+
+- DCM steers to the lower of the two targets from the first minute of the night. The
+  minimum run and rest times, the turnover limit and the frost limit stay as they are.
+- In the morning the day target counts again from the time you chose. DCM does not
+  start earlier to be warm on time.
+- Comfort trim does not make the water warmer while the night target counts.
+
+Does another system, such as Loxone or KNX, control your rooms? Do not lower those
+rooms by the clock. During a heating run their valves would close while the heat pump
+still makes heat. Use the binary sensor **Night target active** instead. It turns on
+once heating is off, and stays on until the morning. It is disabled at first: enable
+it under the entities of DCM. There is an example in [Recipes](RECIPES.md#a-night-target-for-rooms-of-another-system).
+DCM does not change those rooms or valves itself.
+
+The Planner shows the step under *Room start/stop*: the time at which the night
+target starts, that it waits until heating is off, or that it counts. In cold weather, below the
+turnover limit, DCM does not stop heating. The night target of the other system then
+keeps waiting too.
+
 DCM only ends a stop that it started itself. It never turns on heating that you
 or another system turned off. A stop ends when one of these is true:
 

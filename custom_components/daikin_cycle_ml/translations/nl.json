@@ -1459,6 +1459,9 @@
       "heat_surplus": {
         "name": "Mogelijk warmteoverschot"
       },
+      "night_target": {
+        "name": "Nachtdoel actief"
+      },
       "dhw_pendulum": {
         "name": "SWW pendelen"
       },
