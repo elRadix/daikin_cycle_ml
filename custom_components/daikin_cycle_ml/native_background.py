@@ -8,10 +8,12 @@ from typing import Any, TYPE_CHECKING
 
 from homeassistant.helpers import entity_registry as er
 
-from .native_autonomy import Autonomous, Mandate, scope
+from .native_autonomy import Autonomous, Mandate, disable, scope
 from .native_device import discover_trim, enroll_trim
 from .native_execution import FEATURE
+from .native_fleet import obligations
 from .native_journal import CONSENT_S, Record, digest, encode
+from .native_profiles import HOT
 from . import emhass_loop
 from .native_provider import Blocked, Provider, require
 
@@ -115,7 +117,8 @@ def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]
             require(runtime.native_gate.get("allowed"), "readiness_or_override")
             site.measure()
             from .native_device import verify_trim
-            verify_trim(site)
+            if not site.self_checked:
+                verify_trim(site)
         summary["ticket"] = offer(runtime, digest(encode([row.revision, scope(site), summary,
             runtime.entry.options.get(emhass_loop.LOOP), emhass_loop.identity(site.demand)])))
         if not summary["ticket"]:
@@ -135,7 +138,10 @@ def report(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> dict[
             result.update(state="verifying")
         elif row.phase == "held":
             result.update(state="verified")
-            if mandate.ask is not None and isinstance(runtime.provider, Autonomous):
+            if mandate.ask is not None and mandate.self_checked:
+                result.update(ticket=offer(runtime, digest(row.bytestring())), baseline=mandate.baseline,
+                              unit=json.loads(row.command)["unit"])
+            elif mandate.ask is not None and isinstance(runtime.provider, Autonomous):
                 result.update(ticket=offer(runtime, digest(row.bytestring())), baseline=mandate.baseline,
                               unit=runtime.provider.route.limits.unit.value)
         return result
@@ -189,7 +195,8 @@ def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
     if row.autonomy:
         mandate = Mandate.load(row)
         result.update(feedback=mandate.sensor, stopping=mandate.stopping, baseline=mandate.baseline,
-                      recovery=digest(row.bytestring())[:32])
+                      # DCM puts a self-checked change back itself, so there is nothing to close by hand.
+                      recovery=None if mandate.self_checked else digest(row.bytestring())[:32])
         if mandate.user != user:
             result.pop("ticket", None)
     elif runtime.provider:
@@ -221,6 +228,12 @@ async def choose(runtime: NativeRuntime, row: Record, user: str, msg: dict[str, 
         require(proposal.get("configured") == "ask" and proposal.get("ticket")
                 and proposal["ticket"] == msg.get("ticket"), "stale_proposal")
         runtime.offer = (runtime.offer[0], "", time.monotonic() + CONSENT_S)
+    elif action == "ask_return" and row.autonomy and Mandate.load(row).self_checked:
+        mandate = Mandate.load(row)
+        require(mandate.ask is not None and mandate.user == user and row.phase == "held" and msg.get("ticket")
+                and msg["ticket"] == offer(runtime, digest(row.bytestring())), "stale_proposal")
+        runtime.offer = (runtime.offer[0], "", time.monotonic() + CONSENT_S)
+        await disable(runtime, row)
     elif action == "ask_return":
         site = runtime.provider
         require(isinstance(site, Autonomous) and site.mandate.ask is not None and site.user == user
@@ -237,11 +250,15 @@ async def choose(runtime: NativeRuntime, row: Record, user: str, msg: dict[str, 
                 and action == "select_" + candidate.mode.value, "stale_proposal")
         binding = scope(candidate)
         revision = runtime.entry.options.get(emhass_loop.LOOP)
-        signed = await enroll_trim(candidate, binding)
-        require(not row.native or signed, "waiting_for_independent_report")
+        signed = False if candidate.self_checked else await enroll_trim(candidate, binding)
+        require(not row.native or signed or candidate.self_checked, "waiting_for_independent_report")
+        if candidate.self_checked:
+            phases = await runtime.hass.async_add_executor_job(obligations, runtime.journal)
+            require(phases.get(HOT) not in ("readback_pending", "return_pending", "recovery"), "hot_water_pending")
         mandate = Mandate(user, candidate.route.feedback.entity, binding, view["baseline"], time.time(), signed=signed,
                           feedback_revision=revision, ask_demand=emhass_loop.identity(candidate.demand),
-                          ask=view.get("requested"), automatic=True, generation=runtime.generation)
+                          ask=view.get("requested"), automatic=True, generation=runtime.generation,
+                          self_checked=candidate.self_checked)
         await runtime.journal.advance(row, "shadow", autonomy=mandate.dump(), route="", mode="off")
         runtime.inhibit = False
     runtime.schedule()

@@ -1369,7 +1369,7 @@
       if (check.configured === "ask" && check.ticket && action)
         action += button("decline", words[0]);
       if (check.enrolled && check.configured === "ask" && phase === "blocked") action = button("stop_unattended", t.stop);
-      if (check.stopping) action = check.pending ? button("reconcile_stopped", words[3]) : "";
+      if (check.stopping) action = check.pending && check.recovery !== null ? button("reconcile_stopped", words[3]) : "";
       if (check.reason === "declined" || (check.configured === "ask" && check.ticket === "")) text = words[8];
       if (check.pending && phase === "blocked") text += " " + words[9];
       const adjustment = check.adjustment;

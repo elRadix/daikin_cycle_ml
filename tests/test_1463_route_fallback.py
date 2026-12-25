@@ -177,7 +177,7 @@ async def test_trim_preserves_available_direct_p1p2_over_reviewed_onecta(hass):
     entry.add_to_hass(hass)
     hass.states.async_set("sensor.direct_cycle", "idle", {"controls": {"p1p2": {"lwt_offset": target,
                            "write_budget": budget}, "p1p2_writes": {"lwt_offset": "yes"}}})
-    rt = NS(hass=hass, entry=entry)
+    rt = NS(hass=hass, entry=entry, live=NS(field=NS(pins={}, sources={})))
     cycle = hass.states.get("sensor.direct_cycle")
     _, _, cloud = _onecta(hass)
     hass.states.async_set(cloud["target"], "1", {"device_class": "temperature_delta", "min": -10, "max": 10, "step": 1})

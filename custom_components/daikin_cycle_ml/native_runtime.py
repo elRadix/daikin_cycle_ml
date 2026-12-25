@@ -23,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_action_log, native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_schedule, native_room_night, native_witness
+from . import native_action_log, native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_schedule, native_room_night, native_witness, native_trim_self
 from .native_live import Live, Qualification
 from .native_notification_center import NotificationCenter
 from .native_coordination import water_pair, water_turn, water_priority
@@ -131,6 +131,7 @@ class NativeRuntime:
         self.reserved = False
         self.water_binding = self.water_sensor = self.water_target = ""
         self.water_first = False
+        self.trim_checked = time.time()
         self.enrolled: set[str] = set()
         self.clear_since: float | None = None
         self.anchor = ""
@@ -277,6 +278,8 @@ class NativeRuntime:
                     await asyncio.sleep(LOCK_RETRY_S)
                     continue
                 lost = "functions" not in status
+                if await native_trim_self.rescue(self):
+                    self.dirty = True
                 for name in (*native_self_check.FUNCTIONS, profiles.HOT):
                     if await native_self_check.rescue(self, "lost" if lost else str(status["functions"].get(name)), name):
                         self.dirty = True
