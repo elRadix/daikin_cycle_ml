@@ -138,13 +138,15 @@ class Autonomous(Provider):
         coordinator = self.runtime.tracker.coordinator
         day = getattr(coordinator, "day_plan", None) or {}
         water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
-        prefs = {p.spec.name: p.value for p in self.plan.preferences}
+        target = self.room_target()
         limits = {limit.name: limit.value for limit in self.plan.limits}
+        if target is None:
+            return "settings_unresolved"
         if self.runtime.water_first:
             return "protect_tank_reserve"
         if self.wanted.magnitude > self.before.offset.magnitude and lowers(coordinator) is not None:
             return "night_setback"            # no warmer water while Room start/stop lets the room cool (#1642)
-        return defer(day, water, time.time(), float(prefs["target_temp"]), limits["deadband"],
+        return defer(day, water, time.time(), target, limits["deadband"],
                      limits["cooldown_hours"] * 3600, self.wanted.magnitude - self.before.offset.magnitude)
 
     def select(self) -> Selection | None:
@@ -214,9 +216,8 @@ class Autonomous(Provider):
         self.packet = Feedback(self.binding, self.token, row.sequence + int(sending), self.now(), expected, True, signed_at)
         if not sending:
             self.check_return()
-            prefs = {p.spec.name: p.value for p in self.plan.preferences}
             limits = {limit.name: limit.value for limit in self.plan.limits}
-            error = float(prefs["target_temp"]) - number(self.protections().get("room_c"))
+            room, target = number(self.protections().get("room_c")), self.room_target()
             direction = self.wanted.magnitude - self.before.offset.magnitude
             due = time.monotonic() - self.sent_mono >= limits["cooldown_hours"] * 3600
             self.permit = None
@@ -226,11 +227,11 @@ class Autonomous(Provider):
             # A normal correction must still return on entering the band.
             # Only a step originally approved for preheat may remain inside.
             band = limits["deadband"]
-            target = float(prefs["target_temp"])
-            holding = (preheat(self.before, target, band)
-                       and preheat(replace(self.before, room_c=target-error), target, band))
+            # Without a target nothing is reached yet: the time above still ends it.
+            holding = target is None or (preheat(self.before, target, band)
+                                         and preheat(replace(self.before, room_c=room), target, band))
             release = (requested or self.stopping() or due or settled
-                       or (direction * error <= band and not holding))
+                       or (target is not None and direction * (target - room) <= band and not holding))
             if self.mandate.ask is not None:
                 # Ask leaves the ordinary return to the user. A stop, a revoked
                 # admin or a signed rollback (a stopping mandate) still returns.
@@ -314,7 +315,7 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
         except Blocked as error:
             if str(error) not in ("no_safe_step", "readiness_or_override", "heating_protection",
                                   "predicted_comfort_recovery", "scheduled_reheat_overlap", "protect_tank_reserve",
-                                  "night_setback"):
+                                  "night_setback", "settings_unresolved"):
                 raise
             status["reason"] = str(error)
             if transfer.owns(row):

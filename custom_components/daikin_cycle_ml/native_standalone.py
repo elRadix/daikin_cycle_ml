@@ -12,6 +12,7 @@ from .native_background import feedback
 from .native_coordination import trim_available
 from .native_execution import FEATURE
 from .native_journal import Record, digest, encode
+from .engine.native_trim_advice import room_target
 from .native_observation import KEY, gate, observe, settings, source, trim_details, trim_sample
 from .native_profiles import ORDER, priority
 from .native_provider import Blocked, require, resolve
@@ -172,7 +173,8 @@ async def prepare(runtime: Any, cycle: Any, profile: dict[str, Any], row: Record
     controls = {**controls, backend: {"lwt_target" if absolute else "lwt_offset": target}}
     check = readiness(runtime.hass, tracker.coordinator, controls)[FEATURE]
     runtime.native_gate = dict(
-        gate(tracker.coordinator, FEATURE, check, profile["values"], days, scored, progress), gated=True)
+        gate(tracker.coordinator, FEATURE, check, profile["values"], days, scored, progress,
+             setpoint=room_target(profile["values"], cycle.attributes["automation"])), gated=True)
     progress.update(trim_details(tracker.coordinator, check))
     status["native_trim"] = dict(runtime.native_gate, progress=progress)
     if profile["mode"] in ("ask", "act"):

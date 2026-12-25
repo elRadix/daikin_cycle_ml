@@ -67,8 +67,8 @@ class Transfer:
         endpoint = selected.binding.endpoint
         state = self.hass.states.get(selected.target)
         prefs = {p.spec.name: p.value for p in plan.preferences}
-        return bool(not selected.verified_references and not any(prefs[k] for k in (
-                        "house_settings", "follow_advice", "follow_room_setpoint"))
+        return bool(not selected.verified_references and not any(prefs[k] for k in ("house_settings", "follow_advice"))
+                    and (row.native or not prefs["follow_room_setpoint"])
                     and state and state.state not in ("unknown", "unavailable")
                     and (endpoint.backend, state.domain) in {("p1p2", "climate"), ("onecta", "number"),
                                                             ("espaltherma_v2", "number")}

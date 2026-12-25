@@ -27,7 +27,7 @@ class Home:
     def __init__(self, hass, freezer):
         self.hass, self.freezer, self.curve = hass, freezer, 31.0
 
-    async def build(self, tmp_path, monkeypatch, user, mode):
+    async def build(self, tmp_path, monkeypatch, user, mode, **values):
         hass = self.hass
         self.user, registry, devices = user, er.async_get(hass), dr.async_get(hass)
         self.entry, self.runtime, sensor, publish, self.writes, _ = await pilot(
@@ -66,7 +66,7 @@ class Home:
         self.show()
         self.ready()
         await self.scan()
-        settings = edit(await self.do("read_profiles"), FEATURE, cooldown_hours=.5)
+        settings = edit(await self.do("read_profiles"), FEATURE, cooldown_hours=.5, **values)
         await self.do("save_profile", **dict(settings, mode=mode))
         for n in range(31):
             ts = time.time() - 15 * 86400 + n * 43200
@@ -141,8 +141,8 @@ async def home(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     homes = []
 
-    async def make(mode="act"):
-        homes.append(await Home(hass, freezer).build(tmp_path, monkeypatch, hass_admin_user.id, mode))
+    async def make(mode="act", **values):
+        homes.append(await Home(hass, freezer).build(tmp_path, monkeypatch, hass_admin_user.id, mode, **values))
         return homes[0]
 
     yield make

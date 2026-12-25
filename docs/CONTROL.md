@@ -177,8 +177,8 @@ does not authorize Act. A verified return ends that one adjustment.
 
 | Function | What Act does | What to verify |
 |---|---|---|
-| [Comfort Trim](#automatic-comfort-trim-on-a-new-installation) | Adjusts the heating offset or RAM water target | Fixed room target, limits and return budget |
-| [Room start/stop](#room-startstop-with-your-own-room-sensor) | Stops space heating when the room is warm and starts it again, through the main or backup controller | Main room sensor, fixed or followed setpoint, heating on/off connection and frost limit |
+| [Comfort Trim](#automatic-comfort-trim-on-a-new-installation) | Adjusts the heating offset or RAM water target | Main or own room target, limits and return budget |
+| [Room start/stop](#room-startstop-with-your-own-room-sensor) | Stops space heating when the room is warm and starts it again, through the main or backup controller | Main room sensor, main or own room target, heating on/off connection and frost limit |
 | Mild-weather guard | Holds the heat pump back when it is mild and the room is warm enough. A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on again, with the same limits as Room start/stop | Quiet-mode support, or a *Space heating on/off* connection through Onecta or P1/P2. Use this or Room start/stop, not both |
 | [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
@@ -278,9 +278,9 @@ model or the hot-water setting in DCM.
 ### Room start/stop with your own room sensor
 
 You do not need a Daikin room thermostat. The room temperature can come from
-any sensor you selected in DCM, such as Loxone, KNX or Zigbee. Turn on **Follow
-room thermostat** in the function's settings to use the room setpoint from
-**Configure** instead of a fixed target. DCM does not follow the reference
+any sensor you selected in DCM, such as Loxone, KNX or Zigbee. It aims at your **main room target**, which you set once under
+**Configure → Device**: a thermostat, a helper or a fixed number. Choose **Own
+target** in the function's settings for another temperature. DCM does not follow the reference
 temperature of the home profile: without a real setpoint it changes nothing.
 
 1. Open **Configure → Main and backup controller → Connect a controller**.
@@ -589,7 +589,7 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
 
 ## Automatic Comfort Trim on a new installation
 
-1. Open **Planner → Control → Comfort Trim**. Set a fixed room target, deadband,
+1. Open **Planner → Control → Comfort Trim**. Follow the main room target or set an own target, deadband,
    adjustment limits and cooldown. Start with **Advise**. No blueprint or EMHASS
    installation is required.
 2. Check the room sensor, published heat-loss model and backtest. Allow at least

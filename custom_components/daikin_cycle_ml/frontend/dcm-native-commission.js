@@ -202,53 +202,71 @@
   const trim = "damped_lwt_comfort_trim";
   const friendly = {
     en: ["Comfort trim", "Adjusts leaving water, not your room thermostat.", "Advice mode", "Room comfort",
-      "Settings copied from your older automation", "Follow room thermostat", "Fixed target", "Current room target",
+      "Settings copied from your older automation", "Main room target", "Own target", "Current room target",
       "Comfort margin (deadband)", "Within this margin, no adjustment is needed.", "Advanced",
       "Water correction, temperature limits and wait time", "Minimum water correction", "Maximum water correction",
       "Minimum leaving-water temperature", "Maximum leaving-water temperature", "Wait between adjustments",
       "Example based on the displayed target and saved margin; safeguards may narrow the effective limits.",
       "Room target unavailable", "Save settings", "Effective status", "Nothing to import.",
-      "Configured margin preview", "Default", "Saved preference", "Fixed room target"],
+      "Configured margin preview", "Default", "Saved preference", "Own room target",
+      "You set the main room target once, in Settings → Devices & services → Daikin Cycle ML → Configure → Device.",
+      "There is no main room target yet, so this function does nothing. Set it in Settings → Devices & services → Daikin Cycle ML → Configure → Device, or choose an own target.",
+      "from your DCM settings", "from the Daikin controller"],
     pl: ["Korekta komfortu", "Zmienia temperaturę zasilania, a nie termostat pokojowy.", "Tryb zaleceń", "Komfort w pomieszczeniu",
-      "Ustawienia skopiowane ze starszej automatyzacji", "Zgodnie z termostatem pokojowym", "Stała temperatura", "Obecna temperatura zadana",
+      "Ustawienia skopiowane ze starszej automatyzacji", "Główna temperatura pokojowa", "Własna temperatura", "Obecna temperatura zadana",
       "Margines komfortu (strefa nieczułości)", "W tym zakresie korekta nie jest potrzebna.", "Zaawansowane",
       "Korekta wody, granice temperatury i czas oczekiwania", "Minimalna korekta wody", "Maksymalna korekta wody",
       "Minimalna temperatura zasilania", "Maksymalna temperatura zasilania", "Odstęp między zmianami",
       "Przykład na podstawie wyświetlanej temperatury zadanej i zapisanego marginesu; zabezpieczenia mogą zawęzić rzeczywiste granice.",
       "Temperatura zadana niedostępna", "Zapisz ustawienia", "Rzeczywisty stan", "Nie ma nic do zaimportowania.",
-      "Podgląd ustawionego marginesu", "Domyślnie", "Zapisane ustawienie", "Stała temperatura pokojowa"],
+      "Podgląd ustawionego marginesu", "Domyślnie", "Zapisane ustawienie", "Własna temperatura pokojowa",
+      "Główną temperaturę pokojową ustawiasz raz: Ustawienia → Urządzenia i usługi → Daikin Cycle ML → Konfiguruj → Urządzenie.",
+      "Nie ma jeszcze głównej temperatury pokojowej, więc ta funkcja nic nie robi. Ustaw ją w: Ustawienia → Urządzenia i usługi → Daikin Cycle ML → Konfiguruj → Urządzenie albo wybierz własną temperaturę.",
+      "z ustawień DCM", "ze sterownika Daikin"],
     nl: ["Comfortcorrectie", "Past het aanvoerwater bij, niet je kamerthermostaat.", "Adviesmodus", "Kamercomfort",
-      "Instellingen overgenomen uit je oude automatisering", "Volg kamerthermostaat", "Vast setpunt", "Huidig kamerdoel",
+      "Instellingen overgenomen uit je oude automatisering", "Algemeen kamerdoel", "Eigen doel", "Huidig kamerdoel",
       "Comfortmarge (deadband)", "Binnen deze marge is bijsturen niet nodig.", "Geavanceerd",
       "Correctiegrenzen, aanvoerwater en wachttijd", "Minimale aanvoerwatercorrectie", "Maximale aanvoerwatercorrectie",
       "Ondergrens aanvoerwater", "Bovengrens aanvoerwater", "Wachttijd tussen aanpassingen",
       "Voorbeeld bij het getoonde doel en de ingestelde marge; veiligheidsgrenzen blijven leidend.",
       "Kamerdoel niet beschikbaar", "Instellingen opslaan", "Effectieve status", "Je hoeft niets te importeren.",
-      "Voorbeeld van ingestelde marge", "Standaard", "Opgeslagen voorkeur", "Vast kamerdoel"],
+      "Voorbeeld van ingestelde marge", "Standaard", "Opgeslagen voorkeur", "Eigen kamerdoel",
+      "Het algemene kamerdoel stel je één keer in: Instellingen → Apparaten & diensten → Daikin Cycle ML → Configureren → Apparaat.",
+      "Er is nog geen algemeen kamerdoel, dus deze regeling doet niets. Stel het in bij Instellingen → Apparaten & diensten → Daikin Cycle ML → Configureren → Apparaat, of kies een eigen doel.",
+      "uit je DCM-instellingen", "van de Daikin-regelaar"],
     fr: ["Ajustement confort", "Ajuste l’eau de départ, pas le thermostat d’ambiance.", "Mode de conseil", "Confort ambiant",
-      "Réglages repris de votre ancienne automatisation", "Suivre le thermostat", "Consigne fixe", "Consigne d’ambiance actuelle",
+      "Réglages repris de votre ancienne automatisation", "Consigne principale", "Consigne propre", "Consigne d’ambiance actuelle",
       "Marge de confort (zone neutre)", "Aucun ajustement nécessaire dans cette marge.", "Avancé",
       "Correction, limites de température et délai", "Correction d’eau minimale", "Correction d’eau maximale",
       "Température de départ minimale", "Température de départ maximale", "Délai entre ajustements",
       "Exemple basé sur la consigne et la marge affichées ; les limites de sécurité restent prioritaires.",
       "Consigne indisponible", "Enregistrer les préférences", "État effectif", "Rien à importer.",
-      "Aperçu de la marge configurée", "Par défaut", "Préférence enregistrée", "Consigne d’ambiance fixe"],
+      "Aperçu de la marge configurée", "Par défaut", "Préférence enregistrée", "Consigne d’ambiance propre",
+      "La consigne principale se règle une seule fois : Paramètres → Appareils et services → Daikin Cycle ML → Configurer → Appareil.",
+      "Il n’y a pas encore de consigne principale, donc cette fonction ne fait rien. Réglez-la dans Paramètres → Appareils et services → Daikin Cycle ML → Configurer → Appareil, ou choisissez une consigne propre.",
+      "de vos réglages DCM", "du régulateur Daikin"],
     it: ["Correzione comfort", "Regola l’acqua di mandata, non il termostato ambiente.", "Modalità consiglio", "Comfort ambiente",
-      "Impostazioni copiate dalla vecchia automazione", "Segui il termostato", "Obiettivo fisso", "Obiettivo ambiente attuale",
+      "Impostazioni copiate dalla vecchia automazione", "Obiettivo principale", "Obiettivo proprio", "Obiettivo ambiente attuale",
       "Margine di comfort (banda morta)", "In questo margine non serve correggere.", "Avanzate",
       "Correzione, limiti acqua e attesa", "Correzione acqua minima", "Correzione acqua massima",
       "Temperatura di mandata minima", "Temperatura di mandata massima", "Attesa fra correzioni",
       "Esempio basato su obiettivo e margine mostrati; i limiti di sicurezza hanno priorità.",
       "Obiettivo non disponibile", "Salva preferenze", "Stato effettivo", "Niente da importare.",
-      "Anteprima margine configurato", "Predefinito", "Preferenza salvata", "Obiettivo ambiente fisso"],
+      "Anteprima margine configurato", "Predefinito", "Preferenza salvata", "Obiettivo ambiente proprio",
+      "L’obiettivo principale si imposta una volta sola: Impostazioni → Dispositivi e servizi → Daikin Cycle ML → Configura → Dispositivo.",
+      "Non c’è ancora un obiettivo principale, quindi questa funzione non fa nulla. Impostalo in Impostazioni → Dispositivi e servizi → Daikin Cycle ML → Configura → Dispositivo, oppure scegli un obiettivo proprio.",
+      "dalle impostazioni DCM", "dal regolatore Daikin"],
     de: ["Komfortkorrektur", "Passt das Vorlaufwasser an, nicht den Raumthermostat.", "Empfehlungsmodus", "Raumkomfort",
-      "Einstellungen aus deiner alten Automation übernommen", "Dem Thermostat folgen", "Festes Ziel", "Aktuelles Raumziel",
+      "Einstellungen aus deiner alten Automation übernommen", "Allgemeines Raumziel", "Eigenes Ziel", "Aktuelles Raumziel",
       "Komfortspanne (Totband)", "Innerhalb dieser Spanne ist keine Korrektur nötig.", "Erweitert",
       "Korrektur, Wassergrenzen und Wartezeit", "Minimale Wasserkorrektur", "Maximale Wasserkorrektur",
       "Minimale Vorlauftemperatur", "Maximale Vorlauftemperatur", "Wartezeit zwischen Korrekturen",
       "Beispiel anhand des gezeigten Ziels und der Spanne; Sicherheitsgrenzen haben Vorrang.",
       "Ziel nicht verfügbar", "Einstellungen speichern", "Tatsächlicher Status", "Nichts zu importieren.",
-      "Vorschau der eingestellten Spanne", "Standard", "Einstellung gespeichert", "Festes Raumziel"],
+      "Vorschau der eingestellten Spanne", "Standard", "Einstellung gespeichert", "Eigenes Raumziel",
+      "Das allgemeine Raumziel stellst du einmal ein: Einstellungen → Geräte & Dienste → Daikin Cycle ML → Konfigurieren → Gerät.",
+      "Es gibt noch kein allgemeines Raumziel, darum macht diese Funktion nichts. Stelle es unter Einstellungen → Geräte & Dienste → Daikin Cycle ML → Konfigurieren → Gerät ein oder wähle ein eigenes Ziel.",
+      "aus deinen DCM-Einstellungen", "vom Daikin-Regler"],
   };
   // The same names as the Control tab (tests/test_1576_planner_check.py).
   const names = {
@@ -818,13 +836,13 @@
         }
         if (canRequest) {
           const note = {
-            en: "Use a fixed room target. Choose Ask to approve the adjustment and return separately, or Automatic. Confirm separately in Control after 14 days of advice and verified device feedback.",
-            pl: "Ustaw stałą temperaturę pokojową. Wybierz Pytaj, aby osobno zatwierdzać korektę i powrót, albo Automatycznie. Po 14 dniach zaleceń i sprawdzeniu odpowiedzi urządzenia potwierdź to osobno na karcie Sterowanie.",
-            nl: "Kies een vast kamerdoel. Kies Vragen om de wijziging en het herstel apart goed te keuren, of kies Automatisch. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
-            fr: "Choisissez une consigne fixe. Choisissez Demander pour approuver séparément le réglage et le retour, ou Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
-            it: "Scegli una temperatura fissa. Scegli Chiedi per approvare separatamente la modifica e il ripristino, oppure Automatico. Conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
+            en: "Choose Ask to approve the adjustment and return separately, or Automatic. Confirm separately in Control after 14 days of advice and verified device feedback.",
+            pl: "Wybierz Pytaj, aby osobno zatwierdzać korektę i powrót, albo Automatycznie. Po 14 dniach zaleceń i sprawdzeniu odpowiedzi urządzenia potwierdź to osobno na karcie Sterowanie.",
+            nl: "Kies Vragen om de wijziging en het herstel apart goed te keuren, of kies Automatisch. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
+            fr: "Choisissez Demander pour approuver séparément le réglage et le retour, ou Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
+            it: "Scegli Chiedi per approvare separatamente la modifica e il ripristino, oppure Automatico. Conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
           ,
-            de: "Wähle eine feste Temperatur. Wähle Fragen, um Änderung und Rücksetzung einzeln zu genehmigen, oder Automatisch. Bestätige unter Steuerung nach 14 Tagen Beraten und der Prüfung der Rückmeldung des Geräts."
+            de: "Wähle Fragen, um Änderung und Rücksetzung einzeln zu genehmigen, oder Automatisch. Bestätige unter Steuerung nach 14 Tagen Beraten und der Prüfung der Rückmeldung des Geräts."
           };
           const guide = {
             en: ["Save Ask or Automatic, then refresh to review the paired device and authorize this function. Ask shows each change for your approval.", "Pause new adjustments during learning. Two fresh clear readings allow them to resume."],
@@ -913,14 +931,6 @@
           control.value = row.values[k];
           control.required = control.type !== "checkbox";
         }
-        if (!isTrim && inputs.follow_room_setpoint && inputs.setpoint) {
-          // The fixed target is not used while DCM follows the configured room setpoint.
-          const follow = inputs.follow_room_setpoint, toggle = () => {
-            wrappers.setpoint.style.display = follow.checked ? "none" : "";
-          };
-          follow.onchange = toggle;
-          toggle();
-        }
         if (inputs.night_hours && inputs.night_setpoint) {
           // #1642: the saved value stays one text, "off" or "22:00-06:00". The form shows a switch and two times.
           const saved = inputs.night_hours, word = key => window.DcmNativeWords?.field(language, key) || key;
@@ -958,14 +968,16 @@
           saved.oninput = pull;
           pull();
         }
-        if (isTrim && inputs.follow_room_setpoint && inputs.target_temp && inputs.deadband) {
-          const follow = inputs.follow_room_setpoint, fixed = inputs.target_temp;
+        const ownTarget = isTrim ? "target_temp" : "setpoint";
+        if (inputs.follow_room_setpoint && inputs[ownTarget]) {
+          // #1662: one main room target. An own target only shows after choosing it.
+          const follow = inputs.follow_room_setpoint, fixed = inputs[ownTarget], own = wrappers[ownTarget];
           // Keep the existing Boolean value in the form payload while exposing a clear two-way choice.
           wrappers.follow_room_setpoint.hidden = true;
           wrappers.follow_room_setpoint.style.display = "none";
           const choices = add(basics, "div");
           choices.className = "pf-choices";
-          basics.insertBefore(choices, wrappers.target_temp);
+          basics.insertBefore(choices, own);
           const choosing = [text[5], text[6]].map((label, index) => {
             const b = field("button", label, choices);
             b.type = "button";
@@ -973,13 +985,16 @@
             return b;
           });
           const target = add(basics, "div");
-          basics.insertBefore(target, wrappers.target_temp);
+          basics.insertBefore(target, own);
+          const where = add(basics, "small");
+          where.dataset.roomTarget = "";
+          basics.insertBefore(where, own);
           const range = add(basics, "div");
           range.className = "pf-range";
           range.dataset.comfortRange = "";
           range.setAttribute("aria-label", text[22]);
           const values = [add(range, "span"), add(range, "b"), add(range, "span")];
-          add(basics, "small", text[17]);
+          if (isTrim) add(basics, "small", text[17]);
           const fmt = new Intl.NumberFormat(language, {minimumFractionDigits: 1, maximumFractionDigits: 1});
           const temp = value => fmt.format(value) + " °C";
           const update = () => {
@@ -990,16 +1005,19 @@
               b.style.fontWeight = chosen ? "700" : "400";
               b.style.borderColor = chosen ? "var(--primary-color,#05689d)" : "";
             });
-            wrappers.target_temp.hidden = follow.checked;
-            wrappers.target_temp.style.display = follow.checked ? "none" : "grid";
-            target.hidden = !follow.checked;
+            own.hidden = follow.checked;
+            own.style.display = follow.checked ? "none" : "grid";
+            target.hidden = where.hidden = !follow.checked;
             const state = this.ha.states[this.entity], auto = state?.attributes?.automation;
             const sourceStale = this.ha.states[state?.attributes?.entity_map?.binary_sensor?.source_stale]?.state;
             const live = this.ha.connected !== false && state && sourceStale !== "on"
               && ["entity","controller"].includes(auto?.room_setpoint_source) && !["unknown","unavailable"].includes(state.state)
               ? auto.room_setpoint_c : null;
-            target.textContent = text[7] + " · " + (Number.isFinite(live) ? temp(live) : text[18]);
-            const c = follow.checked ? live : fixed.valueAsNumber, band = inputs.deadband.valueAsNumber;
+            const known = Number.isFinite(live), source = auto?.room_setpoint_source;
+            target.textContent = text[7] + " · " + (known ? temp(live) + " · " + text[source === "entity" ? 28 : 29] : text[18]);
+            // Offline or a stale source says nothing about the setting itself.
+            where.textContent = !known && state && ["profile", null, undefined].includes(source) ? text[27] : text[26];
+            const c = follow.checked ? live : fixed.valueAsNumber, band = isTrim ? inputs.deadband.valueAsNumber : NaN;
             range.hidden = !(Number.isFinite(c) && Number.isFinite(band) && band > 0);
             range.style.display = range.hidden ? "none" : "grid";
             if (!range.hidden) {
@@ -1008,7 +1026,8 @@
               values[2].textContent = "> " + temp(c+band);
             }
           };
-          this.refreshComfortTarget = fixed.oninput = inputs.deadband.oninput = update;
+          this.refreshComfortTarget = fixed.oninput = update;
+          if (isTrim) inputs.deadband.oninput = update;
           update();
         }
         if (more.children.length === (isTrim ? 2 : 1)) more.remove();

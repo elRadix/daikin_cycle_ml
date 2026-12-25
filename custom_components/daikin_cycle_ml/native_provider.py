@@ -16,7 +16,7 @@ from .engine import control_budget as cb
 from .engine import native_control_contracts as nc
 from .engine import native_control_admission_policy as policy
 from .engine.native_heat_plan import Frame
-from .engine.native_trim_advice import TrimSample, offset_advice
+from .engine.native_trim_advice import TrimSample, offset_advice, room_target, with_target
 from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSource, preview_trim, native_preview
 from .native_execution import FEATURE, Feedback, Request, ReturnPermit, Selection
 from .native_feedback import SensorCommission
@@ -248,10 +248,21 @@ class Provider:
         self.demand = emhass_loop.current(self.hass, self.selected.entry_id)
         self.before = self.measure()
         self.initial = self.states()
-        wanted = offset_advice(self.plan, self.before, self.now())
+        wanted = offset_advice(self.current_plan(), self.before, self.now())
         if wanted is None:
             raise Blocked("no_safe_step")
         self.wanted = wanted
+
+    def room_target(self) -> float | None:
+        """Own target or main room target (#1662). An older automation keeps its own meaning."""
+        prefs = {p.spec.name: p.value for p in self.plan.preferences}
+        return room_target(prefs, self.cycle().attributes["automation"] if self.native else {})
+
+    def current_plan(self) -> TrimPreview:
+        target = self.room_target()
+        require(target is not None, "settings_unresolved")
+        assert target is not None
+        return with_target(self.plan, target)
 
     def now(self) -> nc.MonotonicStamp:
         return nc.MonotonicStamp(self.epoch, time.monotonic())
@@ -381,7 +392,7 @@ class Provider:
                 "expired_or_used")
         sample = self.measure()
         now = self.now()
-        wanted = offset_advice(self.plan, sample, now)
+        wanted = offset_advice(self.current_plan(), sample, now)
         if (self.states() != self.initial or wanted is None or wanted != self.wanted
                 or sample.offset != self.before.offset):
             raise Blocked("proposal_changed")
@@ -464,7 +475,7 @@ class Provider:
     def select(self) -> Selection | None:
         sample = self.measure()
         if (self.states() != self.initial or self.undo or sample.offset != self.before.offset
-                or offset_advice(self.plan, sample, self.now()) != self.wanted):
+                or offset_advice(self.current_plan(), sample, self.now()) != self.wanted):
             return None
         return self.approval
 

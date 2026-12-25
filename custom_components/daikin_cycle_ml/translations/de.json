@@ -82,7 +82,7 @@
           "power_sensor_entity": "Leistungsmesser (optional, empfohlen)",
           "fallback_power_threshold_w": "Ersatzschwelle für die Leistung",
           "indoor_temp_sensor": "Raumtemperatursensor",
-          "room_setpoint_entity": "Raumsolltemperatur (optional)",
+          "room_setpoint_entity": "Allgemeines Raumziel (optional)",
           "room_setpoint_c": "Feste Raumsolltemperatur (optional)"
         },
         "data_description": {
@@ -90,7 +90,7 @@
           "power_sensor_entity": "Optional, empfohlen. Elektrische Leistung der Wärmepumpe von einem Messgerät wie einem Shelly (W oder kW, keine kWh). Dieser Wert hat Vorrang bei der Berechnung von Leistung, Energie und allen COP-Werten. Sonst verwendet die Integration den ESPAltherma-Wert oder eine Schätzung. Bei fehlender Verdichterdrehzahl (RPS) erkennt sie am Messwert, ob der Verdichter läuft. Erfasst das Messgerät auch den Heizstab, lass das Feld für dessen Leistungssensor leer. Zum Deaktivieren leer lassen.",
           "fallback_power_threshold_w": "Leistungsschwelle für den Ersatzsensor in W. Standardwert 200. Je niedriger, desto empfindlicher die Erkennung.",
           "indoor_temp_sensor": "Optionaler Sensor für die Raumtemperatur (für das ML-Merkmal indoor_temp_avg).",
-          "room_setpoint_entity": "Optional. Verwende für die gewünschte Raumtemperatur den Sollwert eines Thermostats, eine input_number- oder number-Entität oder einen Sensor. Ohne Angabe gilt der Daikin-Raumsollwert (RT setpoint), ersatzweise die Referenzraumtemperatur des Gebäudeprofils. Gib den Wert an, wenn du über die Vorlauftemperatur regelst und kein Daikin-Raumthermostat hast.",
+          "room_setpoint_entity": "Optional. Verwende für die gewünschte Raumtemperatur den Sollwert eines Thermostats, eine input_number- oder number-Entität oder einen Sensor. Ohne Angabe gilt der Daikin-Raumsollwert (RT setpoint), ersatzweise die Referenzraumtemperatur des Gebäudeprofils. Gib den Wert an, wenn du über die Vorlauftemperatur regelst und kein Daikin-Raumthermostat hast. Start/Stopp nach Raumtemperatur und die Komfortkorrektur folgen ihm, außer du gibst ihnen ein eigenes Ziel.",
           "room_setpoint_c": "Optional. Eine feste Raumtemperatur in °C, zum Beispiel 21. Sie gilt, wenn du keine Entität für die Raumsolltemperatur auswählst."
         }
       },
@@ -435,7 +435,7 @@
               "power_sensor_entity": "Leistungsmesser (optional, empfohlen)",
               "cop_sensor_entity": "COP-Sensor",
               "indoor_temp_sensor": "Raumtemperatursensor",
-              "room_setpoint_entity": "Raumsolltemperatur (optional)",
+              "room_setpoint_entity": "Allgemeines Raumziel (optional)",
               "room_setpoint_c": "Feste Raumsolltemperatur (optional)",
               "buh_power_sensor_entity": "Leistungssensor des Heizstabs"
             },
@@ -443,7 +443,7 @@
               "power_sensor_entity": "Optional, empfohlen. Elektrische Leistung der Wärmepumpe von einem Messgerät wie einem Shelly (W oder kW, keine kWh). Dieser Wert hat Vorrang bei der Berechnung von Leistung, Energie und allen COP-Werten. Sonst verwendet die Integration den ESPAltherma-Wert oder eine Schätzung. Bei fehlender Verdichterdrehzahl (RPS) erkennt sie am Messwert, ob der Verdichter läuft. Erfasst das Messgerät auch den Heizstab, lass das Feld für dessen Leistungssensor leer. Zum Deaktivieren leer lassen.",
               "cop_sensor_entity": "Gesamt-COP-Sensor, z. B. sensor.altherma_global_cop. Wird für cop_samples verwendet.",
               "indoor_temp_sensor": "Optional. Wird für das Merkmal indoor_temp_avg (Dimension 10) verwendet.",
-              "room_setpoint_entity": "Optional. Verwende für die gewünschte Raumtemperatur den Sollwert eines Thermostats, eine input_number- oder number-Entität oder einen Sensor. Ohne Angabe gilt der Daikin-Raumsollwert (RT setpoint), ersatzweise die Referenzraumtemperatur des Gebäudeprofils. Gib den Wert an, wenn du über die Vorlauftemperatur regelst und kein Daikin-Raumthermostat hast.",
+              "room_setpoint_entity": "Optional. Verwende für die gewünschte Raumtemperatur den Sollwert eines Thermostats, eine input_number- oder number-Entität oder einen Sensor. Ohne Angabe gilt der Daikin-Raumsollwert (RT setpoint), ersatzweise die Referenzraumtemperatur des Gebäudeprofils. Gib den Wert an, wenn du über die Vorlauftemperatur regelst und kein Daikin-Raumthermostat hast. Start/Stopp nach Raumtemperatur und die Komfortkorrektur folgen ihm, außer du gibst ihnen ein eigenes Ziel.",
               "room_setpoint_c": "Optional. Eine feste Raumtemperatur in °C, zum Beispiel 21. Sie gilt, wenn du keine Entität für die Raumsolltemperatur auswählst.",
               "buh_power_sensor_entity": "Optional. Leistungsmesser für den Heizstab bei separatem Stromkreis (z. B. sensor.weerstand_power). Für die elektrische Gesamtleistung und den COP wird dieser Wert zum Messwert des Leistungssensors addiert. Die Verdichtererkennung bleibt davon unberührt."
             }
@@ -877,7 +877,7 @@
           "screed_thickness_cm": "Estrichdicke (Fußbodenheizung)",
           "floor_heating_area_m2": "Fläche der Fußbodenheizung",
           "design_temp_c": "Norm-Außentemperatur",
-          "ref_indoor_c": "Referenzraumtemperatur",
+          "ref_indoor_c": "Referenzraumtemperatur (Berechnung)",
           "calc_heat_loss_w": "Berechnete Heizlast (Installateur)",
           "outdoor_sensor_entity": "Außentemperatursensor (optional)",
           "room_source": "Quelle der Raumtemperatur",
@@ -892,7 +892,7 @@
           "screed_thickness_cm": "Estrichdicke über den Rohren zur Schätzung der Wärmespeicherung im Boden. 0 = keine Angabe.",
           "floor_heating_area_m2": "Nur der Boden mit Heizrohren (die beheizte Wohnfläche ist das ganze Haus). 0 = beheizte Wohnfläche x Anteil der Wärmeabgabe.",
           "design_temp_c": "Niedrigste Außentemperatur, für die die Heizung ausgelegt ist. In Belgien und den Niederlanden etwa −7 bis −10 °C. Standardwert −7.",
-          "ref_indoor_c": "Raumtemperatur für die Berechnung der Spitzenlast. Standardwert 20.",
+          "ref_indoor_c": "Nur für die Berechnung der Spitzenlast, kein Raumziel. Die gewünschte Raumtemperatur stellst du unter Konfigurieren → Gerät ein. Standardwert 20.",
           "calc_heat_loss_w": "Heizlast bei Auslegungstemperatur laut Berechnung des Installateurs (W) zum Vergleich mit dem Messwert. 0 = keine Angabe.",
           "outdoor_sensor_entity": "Verwende für die Gebäudewerte einen Außentemperatursensor im Schatten. Sonne und Abtauvorgänge können den Gerätesensor beeinflussen. Bei leerem Feld gilt der Gerätesensor.",
           "room_source": "Raumtemperatur für die Gebäudewerte. Automatisch: Der unter Konfigurieren → Gerät gewählte Raumsensor, sonst der Messwert der Wärmepumpe oder des P1/P2-Thermostats. Mittelwert beider Sensoren: Bei höchstens 3 K Unterschied wird der Durchschnitt verwendet, da zwei Räume das Gebäude besser abbilden.",

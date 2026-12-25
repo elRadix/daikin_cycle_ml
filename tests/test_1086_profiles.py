@@ -14,8 +14,9 @@ from tests.test_1086_nc4_plan import FRAME
 
 def edit(view, name, **values):
     row = view["profiles"][name]
+    own = {"follow_room_setpoint": False} if "follow_room_setpoint" in row["values"] else {}   # an own target (#1662)
     return dict(feature=name, mode="advise", revision=view["revision"], scope=row["scope"],
-                values={**row["values"], **values})
+                values={**row["values"], **own, **values})
 
 
 @blueprint.HASS
@@ -95,6 +96,8 @@ def native(name, **changes):
     source = p.Source("one", "sensor.cycle", "scope", None)
     settings = p.defaults(name, source)
     settings["mode"] = "advise"
+    if name in (p.ROOM, p.TRIM):
+        settings["values"]["follow_room_setpoint"] = False      # these tests use an own target
     settings["values"].update(changes)
     return p.materialize(name, source, settings)
 

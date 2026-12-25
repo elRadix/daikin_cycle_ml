@@ -46,6 +46,7 @@ ORDER = InputSpec("backend_order", "select", ",".join(BACKENDS),
 
 ORDERED = (TRIM, HOT, SUN, PRICE, ROOM)
 # Room start/stop may follow the room setpoint that is configured in DCM (#1535).
+# The default is for a profile saved before this field existed: it keeps its own target.
 FOLLOW = InputSpec("follow_room_setpoint", "boolean", False)
 
 
@@ -241,9 +242,11 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
     if item:
         values.update({k: v for k, v in item.inputs if k in values})
     else:
-        for key in ("house_settings", "follow_room_setpoint", "follow_advice"):
+        for key in ("house_settings", "follow_advice"):
             if key in values:
                 values[key] = False
+        if name == ROOM:
+            values[FOLLOW.name] = True      # a new profile starts with the main room target (#1662)
     if name == SCHEDULE:
         values.update(quiet_hours="22:00-06:00", method="quiet_mode")
     return {"mode": "advise" if item and item.enabled and dict(item.inputs).get("run_mode") == "advise"

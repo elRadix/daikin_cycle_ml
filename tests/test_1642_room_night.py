@@ -217,7 +217,7 @@ def test_signal_messages_and_comfort_trim(monkeypatch):
     assert night.lowered_auto({}, house.coordinator) == {"room_setpoint_c": 20.5}
 
     def veto(step):
-        site = NS(runtime=NS(tracker=NS(coordinator=house.coordinator), water_first=False), wanted=NS(magnitude=step),
+        site = NS(room_target=lambda: 21.5, runtime=NS(tracker=NS(coordinator=house.coordinator), water_first=False), wanted=NS(magnitude=step),
                   before=NS(offset=NS(magnitude=0)), plan=NS(preferences=[NS(spec=NS(name="target_temp"), value=21.5)],
                                                           limits=[NS(name="deadband", value=.3), NS(name="cooldown_hours", value=1)]))
         return Autonomous.veto(site)
