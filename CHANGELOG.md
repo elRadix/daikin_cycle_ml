@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format is based on
 ### Added
 
 - **Comfort trim can work with P1/P2 alone, without a cloud.** DCM reads the heat pump's own answer on the bus and counts a step only when the offset and the heat pump's own water target move together. Your heat pump first has to show this once, up and back; until then Onecta sends and P1/P2 confirms, or the function stays on advice. A return that is not proven stays open and blocks new changes. The bridge must report raw bus messages, see *Comfort trim with P1/P2 alone* in the control guide (#1462).
+- **Onecta control now also works with ESPAltherma 1.x.** DCM reads from the combined sensor (`sensor.althermasensors`) that heating or the hot-water boost really switched, so Room start/stop and an extra hot-water run no longer stay on advice there. Off counts only when the indoor unit mode agrees (#1671).
 
 ### Fixed
 
@@ -15,11 +16,14 @@ All notable changes to this project are documented here. The format is based on
 - **A tank disinfection run no longer reads as a house that uses far too much.** *Electricity today so far* on the Building card, and *Expected so far* on the Efficiency card, compared the total electricity with a normal day's hot water. Heating and hot water are now shown apart: the percentage judges heating only, and hot water stands next to a normal day. The Heat forecast sensor has the extra attributes `heating_so_far_kwh`, `heating_expected_so_far_kwh`, `heating_delta_pct` and `dhw_so_far_kwh`; the existing ones keep their meaning (#1663).
 - **On the day you update, cooling is not shown as heating.** An older version did not store how much of that day was cooling. The heating part then stays empty until midnight; the total and the hot water stay visible (#1663).
 - **The first shower after a full reheat gets its real size.** The tank sensor sits halfway up and stays in hot water until about half the tank is used, so a first shower showed as a hand wash and the next one got the heat of both. After the next full reheat both now get their share, and a short use between them counts as well. The total stays the same. Your stored days are recalculated by themselves (#1668).
+- **The hot-water meter no longer goes back after a restart.** *DHW usage* forgot the highest value of the day, and Home Assistant logged that its state is not strictly increasing (#1671).
+- DCM no longer uses `DeviceEntry.config_entries`, which stops working in Home Assistant 2027.10 (#1671).
 
 ### Tests
 
 - `tests/test_1462_heat_pump_answer.py` with the frames of a field test on an EPRA12EAV3, and `tests/test_1462_local_control.py`: a missing answer, a restart, moving weather and an unproven return (#1462).
 - `tests/test_1668_shower_after_reheat.py`: seven real evenings with two showers, and a period still adds up to the heat of its reheat (#1668).
+- `tests/test_1671_espaltherma_v1.py` with the combined sensor of a live ESPAltherma 1.x install (#1671).
 
 ## [2.0.0-beta.13] - 2026-12-25
 

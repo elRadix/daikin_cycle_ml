@@ -37,7 +37,7 @@ from .native_ownership import shared_device
 from .native_profiles import identity
 from .native_provider import Blocked, require
 from .native_routes import Route, fresh, observe
-from .native_space import SPACE_BIT, is_reading, preferred
+from .native_space import BOOST_LABEL, MODE_LABEL, SPACE_BIT, SPACE_LABEL, has_value, is_combined, is_reading, preferred
 from .native_unit import BOOST, answers, is_heating, space_answers
 
 COMMAND = f"{DOMAIN}/native_pairing"
@@ -77,8 +77,11 @@ def _review(hass: HomeAssistant) -> Review:
     return cast(Review, hass.data[KEY])
 
 
-def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operation: str) -> list[str]:
-    """Only independent siblings with an operation-specific registry identity."""
+def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operation: str, *,
+                chosen: str = "") -> list[str]:
+    """Only independent siblings with an operation-specific registry identity.
+
+    chosen: a connection stays the same while its sensor has no values yet, just after a start."""
     platform, domain, role = _OPERATIONS[backend, operation]
     scope = installation_entity_identity(hass, row.entity_id, platform)
     if not scope or row.domain != domain:
@@ -112,11 +115,16 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
     # Without ESPAltherma the heat pump's own answer on the P1/P2 bus counts (#1561).
     own = space_answers(hass, row) if operation == "space_heating" else answers(hass, BOOST, "Mode", row)
     ids = {r.entity_id for r in own}
+    labels = (SPACE_LABEL, MODE_LABEL) if operation == "space_heating" else (BOOST_LABEL,)
     readings = [r for r in registry.entities.values()
                 if (is_reading(r) if operation == "space_heating"
-                    else r.domain == "binary_sensor" and r.unique_id == _ESP_BITS[operation])
+                    else r.domain == "binary_sensor" and r.unique_id == _ESP_BITS[operation] or is_combined(r))
+                and (not is_combined(r) or (operation == "space_heating" or backend == "onecta")   # the bus answers its own boost
+                     and (r.entity_id == chosen or has_value(hass, r, *labels)))
                 and r.entity_id not in ids and not is_heating(r)
                 and r.device_id != scope[0]]
+    # The separate sensors of ESPAltherma 2.0 come before its combined one.
+    readings = [r for r in readings if not is_combined(r)] or readings
     return [r.entity_id for r in preferred(readings) or own
             if installation_entity_identity(hass, r.entity_id, "mqtt")]
 
@@ -157,7 +165,8 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     destination = installation_entity_identity(hass, target, platform)
     bus = (backend, operation) == ("onecta", "heating_offset") and native_p1p2.is_deviation(
         hass, er.async_get(hass).async_get(sensor))
-    cross = bus or operation == "space_heating" or (sensor.startswith("binary_sensor.") and operation in _ESP_BITS)
+    cross = bus or operation == "space_heating" or operation in _ESP_BITS and (
+        sensor.startswith("binary_sensor.") or is_combined(er.async_get(hass).async_get(sensor)))
     report = installation_entity_identity(hass, sensor, "mqtt" if cross else platform)
     require(origin and destination and origin != destination and report
             and (cross or report == destination), "inconsistent_registry")
@@ -170,7 +179,7 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     row = registry.async_get(target)
     readback = registry.async_get(sensor)
     require(row and row.domain == domain and readback and (is_reading(readback) if operation == "space_heating"
-                      else readback.domain == ("binary_sensor" if cross and not bus else "select"
+                      else is_combined(readback) and operation in _ESP_BITS or readback.domain == ("binary_sensor" if cross and not bus else "select"
                                                if operation == "hot_water_schedule" and sensor.startswith("select.") else "sensor")),
             "unsupported_operation")
     assert row and readback
@@ -204,7 +213,7 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
                       and not any(word in (r.entity_id + " " + r.unique_id).lower()
                                   for word in ("additional", "zone_2", "zone2", "_add_"))]
         require(candidates == [row], "ambiguous_ram_target")
-    require(_candidates(hass, row, backend, operation) == [sensor], "independent_feedback_required")
+    require(_candidates(hass, row, backend, operation, chosen=sensor) == [sensor], "independent_feedback_required")
     # This proves that the requested adapter exposes a distinct live readback, not
     # that the adapter is wired to the same pump or that a subsequent write is safe.
     if live:
@@ -212,7 +221,7 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
         # Onecta reports the schedule choice just before the tank. Judge both from the later one (#1581).
         polled = [latest, hass.states.get(target)] if role == "schedule" else [latest]
         as_of = min(now, max((s.last_reported.timestamp() for s in polled if s), default=now)) if aged else now
-        observe(hass, Route(backend, role, (target,), (sensor,), "", "", bus or operation == "space_heating"), as_of)
+        observe(hass, Route(backend, role, (target,), (sensor,), "", "", cross), as_of)
     fingerprint = digest(encode([entry.entry_id, "main", origin, destination, operation, refs]))
     return {**pick, **details, "zone": "main", "binding": fingerprint, "device": destination[0],
             "origin": list(origin), "status": "needs_physical_confirmation", "can_write": False}

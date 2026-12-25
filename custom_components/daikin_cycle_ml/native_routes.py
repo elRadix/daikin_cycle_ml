@@ -521,9 +521,10 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
             assert row
             require(wanted[state.state] == native_space.heating(hass, row, feedback, now), "feedback_disagrees")
             value = state.state
-        elif sensor.startswith("binary_sensor.") and route.role in ("switch", "performance"):
-            require(feedback.state in ("on", "off"), "invalid_readback")
-            value = {"on": "performance", "off": "heat_pump"}[feedback.state] if route.role == "performance" else feedback.state
+        elif route.role in ("switch", "performance") and (sensor.startswith("binary_sensor.") or native_space.is_combined(row)):
+            value = native_space.bit(feedback, native_space.BOOST_LABEL) if native_space.is_combined(row) else feedback.state
+            require(value in ("on", "off"), "invalid_readback")
+            value = {"on": "performance", "off": "heat_pump"}[value] if route.role == "performance" else value
             require(value == state.state, "feedback_disagrees")
         elif route.role in ("offset", "room", "target", "curve"):
             offset = route.role == "offset" or (route.role == "curve" and target.startswith("climate."))
