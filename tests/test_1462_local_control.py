@@ -222,3 +222,27 @@ async def test_without_proof_p1p2_alone_offers_nothing(home):
     h = await home(proven=False)
     view = await h.do("planner_status")
     assert not view.get("ticket") and view["reason"] == "p1p2_step_needed", view
+
+
+async def test_a_bridge_that_is_gone_does_not_delay_the_return(home):
+    h = await home()
+    before = h.offset
+    await h.allow()
+    await h.later(30, h.sent()[0])
+    assert (await h.row()).phase == "held"
+    h.hass.data[receipts.KEY].clear()
+    await h.do("stop_unattended")
+    await h.scan()
+    assert h.sent()[1:] == [before]
+    row = await h.row()
+    assert row.phase == "returning" and row.command                               # sent, but not confirmed
+
+
+async def test_two_different_answers_in_one_second_count_for_nothing(home):
+    h = await home()
+    assert h.receiver.answers
+    h.curve += 1
+    h.bus()
+    assert not h.receiver.answers
+    await h.later(200)
+    assert h.receiver.answers[-1].water == h.curve + h.offset

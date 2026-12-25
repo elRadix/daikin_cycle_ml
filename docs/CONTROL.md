@@ -599,7 +599,9 @@ only shows the offset proves receipt, not that the heat pump uses it.
 **What you need**
 
 1. The bridge's control function on, and *Heating offset* through P1/P2 connected under
-   **Configure → Main and backup controller**.
+   **Configure → Main and backup controller**. Then leave it on. On an EPRA12EAV3 the heat
+   pump showed warning **U8** within two minutes after the control function was turned off. It
+   kept heating, and the warning went away after a reset.
 2. The bridge has to report the raw bus messages, all the time. Send `J7` to
    `P1P2/W/P1P2MQTT/bridge0` with the action `mqtt.publish` (your bridge may have another
    name). `J2` puts the normal setting back. DCM never changes this for you. It gives
