@@ -55,12 +55,11 @@ container at /workspace/daikin_cycle_ml/DEEPSEEK.md if present.
   = pylint, mypy, coverage with xdist, guard = markdown; per-job change
   filter, PR-only, weekly + dispatch on main), hassfest, hacs, model-compat
   (weekly). No push-on-main runs. Plus CodeQL (default setup).
-- Model compat: v1 definitions pinned to ESPAltherma beta 3548ea2 (#430,
-  was b613d10 since #393; docs/MODEL_ATTRIBUTES.json). v2 catalog names pinned to beta 3548ea2
-  (#413, docs/ESPALTHERMA_V2_CATALOG.json, tools/parse_espaltherma_catalog.py);
+- Model compat: v1 definitions and v2 catalog names pinned to ESPAltherma main
+  d3ac89f = v2.0.0 (#1647; docs/MODEL_ATTRIBUTES.json, docs/ESPALTHERMA_V2_CATALOG.json, tools/parse_espaltherma_catalog.py);
   the PR gate regenerates the snapshot at its pin, the weekly drift issue
   lists removed v2 names (consumed ones first).
-- ESPAltherma checkout for alignment work: git clone --depth 1 --branch beta
+- ESPAltherma checkout for alignment work: git clone --depth 1 --branch main
   https://github.com/raomin/espaltherma (public; definitions/ + data/).
 
 ## Trackers / open issues (2026-11-19 evening)

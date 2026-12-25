@@ -456,7 +456,7 @@
       "options": {"status_summary": "Täglicher Statusbericht", "pendulum_hourly": "Häufiges Takten (stündlich)", "pendulum_daily": "Häufiges Takten (täglich)", "short_run": "Kurze Laufzeit", "short_off": "Kurze Stillstandszeit", "ml_anomaly": "ML-Anomalie", "setpoint_osc": "Sollwert schwankt", "cop_low": "Niedriger Tages-COP", "stooklijn_advies": "Empfehlung zur Heizkurve", "all_alerts": "Alle Warnungen (alles testen)", "short_cycling_pattern": "Wiederholte Kurztakte im Zeitfenster"}
     },
     "source_type": {
-      "options": {"monolithic": "Sammelentität (ESPAltherma v1, sensor.althermasensors)", "individual": "Einzelentitäten (ESPAltherma v2 Beta, sensor.espaltherma_*)", "auto": "Automatische Erkennung (für Neuinstallationen empfohlen)", "p1p2": "P1/P2-MQTT-Bridge (Arnold Niessen, ohne ESPAltherma)"}
+      "options": {"monolithic": "Sammelentität (ESPAltherma v1, sensor.althermasensors)", "individual": "Einzelentitäten (ESPAltherma v2, sensor.espaltherma_*)", "auto": "Automatische Erkennung (für Neuinstallationen empfohlen)", "p1p2": "P1/P2-MQTT-Bridge (Arnold Niessen, ohne ESPAltherma)"}
     },
     "attribute_mode": {"options": {"auto": "Automatisch (ESPAltherma-Standardnamen)", "manual": "Manuell (jedes erforderliche Attribut zuordnen)"} },
     "degree_day_scheme": {

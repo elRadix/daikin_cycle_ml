@@ -15,7 +15,7 @@ entries in ``src/`` and ``include/``.
 
 Usage:
     python3 tools/parse_espaltherma_catalog.py --source /tmp/espaltherma \\
-        --branch beta --out docs/ESPALTHERMA_V2_CATALOG.json
+        --branch main --out docs/ESPALTHERMA_V2_CATALOG.json
     python3 tools/parse_espaltherma_catalog.py --diff OLD.json NEW.json
 """
 from __future__ import annotations
@@ -182,7 +182,7 @@ def consumed_names(repo: Path) -> set[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--source", type=Path)
-    ap.add_argument("--branch", default="beta")
+    ap.add_argument("--branch", default="main")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--diff", nargs=2, type=Path, metavar=("OLD", "NEW"))
     args = ap.parse_args(argv)

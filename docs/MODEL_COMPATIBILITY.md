@@ -301,12 +301,12 @@ upstream spelling; the compat layer handles drift.
 
 When ESPAltherma upstream publishes new definitions:
 
-    git clone --depth 1 --branch beta \
-      https://github.com/raomin/ESPAltherma /tmp/espaltherma-beta
+    git clone --depth 1 --branch main \
+      https://github.com/raomin/ESPAltherma /tmp/espaltherma
 
     python3 tools/parse_espaltherma_defs.py \
-      --source /tmp/espaltherma-beta \
-      --branch beta \
+      --source /tmp/espaltherma \
+      --branch main \
       --out docs/MODEL_ATTRIBUTES.json
 
     pytest tests/test_model_compat.py -q --no-cov
@@ -332,8 +332,8 @@ docs/ESPALTHERMA_V2_CATALOG.json is the pinned snapshot of that file plus
 the firmware-computed values (Stats). Regenerate it with:
 
     python3 tools/parse_espaltherma_catalog.py \
-      --source /tmp/espaltherma-beta \
-      --branch beta \
+      --source /tmp/espaltherma \
+      --branch main \
       --out docs/ESPALTHERMA_V2_CATALOG.json
 
     pytest tests/test_413_v2_catalog.py -q --no-cov
@@ -385,7 +385,7 @@ regen in the PR branch.
 
 Cron: Monday 06:00 UTC.
 
-1. git ls-remote refs/heads/beta -> upstream_sha
+1. git ls-remote refs/heads/main -> upstream_sha
 2. Read _meta.commit from MODEL_ATTRIBUTES.json -> pinned_sha
 3. If equal: exit 0 (silent)
 4. If different: open (or update) issue labeled model-compat
@@ -682,4 +682,4 @@ full reload — which reconfigure handles natively.
 
 ## Sources & attribution
 
-Attribute name mapping and model definitions are derived from upstream [ESPAltherma beta/definitions](https://github.com/raomin/ESPAltherma/tree/beta/definitions) by [@raomin](https://github.com/raomin) (MIT-licensed). Our datasheet COP curves are compiled from official Daikin service manuals and available for reuse with attribution (see `data/datasheets.json` `_meta`).
+Attribute name mapping and model definitions are derived from upstream [ESPAltherma definitions](https://github.com/raomin/ESPAltherma/tree/main/definitions) by [@raomin](https://github.com/raomin) (MIT-licensed). Our datasheet COP curves are compiled from official Daikin service manuals and available for reuse with attribution (see `data/datasheets.json` `_meta`).

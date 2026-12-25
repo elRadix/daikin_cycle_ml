@@ -1660,7 +1660,7 @@
     "source_type": {
       "options": {
         "monolithic": "Monolithic entity (ESPAltherma v1, sensor.althermasensors)",
-        "individual": "Individual entities (ESPAltherma v2 beta, sensor.espaltherma_*)",
+        "individual": "Individual entities (ESPAltherma v2, sensor.espaltherma_*)",
         "auto": "Auto-detect (recommended for new installs)",
         "p1p2": "P1/P2 MQTT bridge (Arnold Niessen, no ESPAltherma)"
       }
