@@ -164,8 +164,10 @@ def _limit(sched: Mapping[str, Any]) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
 
 
-def _fit(days: dict[str, Any], weekday: str, limit: int | None) -> str | None:
-    """Leave out actions that repeat what is in force already, only as many as the day has too many."""
+def _fit(days: dict[str, Any], weekday: str, at_s: int, limit: int | None) -> str | None:
+    """Leave out actions that repeat what is in force already, only as many as the day has too many.
+
+    Never the start that was asked for, also when the night before ended hot (#1626)."""
     acts, most = days[weekday], limit or DAY_ACTIONS
     n = WEEKDAYS.index(weekday)
     earlier = (_day(days[day]) for i in range(1, 8) if isinstance(days.get(day := WEEKDAYS[n - i]), Mapping))
@@ -173,7 +175,7 @@ def _fit(days: dict[str, Any], weekday: str, limit: int | None) -> str | None:
     for _, key, action, _ in _day(acts):
         if len(acts) <= most:
             break
-        if _plain(action) == force:
+        if _plain(action) == force and time_s(key) != at_s:
             acts = {k: v for k, v in acts.items() if k != key}
         force = _plain(action)
     days[weekday] = acts
@@ -195,7 +197,7 @@ def change(schedules: Mapping[str, Any], *, mode: str, sched_id: str, kind: str,
             return None, why
     if kind == "add":
         for weekday in weekdays:
-            if why := _fit(days, weekday, _limit(out[sched_id])):
+            if why := _fit(days, weekday, at_s, _limit(out[sched_id])):
                 return None, why
     if not runs({mode: out}, mode, sched_id):
         return None, "last"

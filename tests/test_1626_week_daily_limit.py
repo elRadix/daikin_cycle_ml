@@ -69,3 +69,36 @@ def test_a_full_day_is_refused() -> None:
     src = _program(4)
     src["heating"][ID]["actions"] = acts
     assert _change(src, "add", ["friday"], 5) == (None, "full")
+
+
+def _hot_night(limit: Any) -> dict[str, Any]:
+    """Thursday ends on Comfort, and Friday has a stop at 21:00 that says nothing new."""
+    src = _program(limit)
+    week = src["heating"][ID]["actions"]
+    del week["thursday"]["15:00:00"]
+    week["friday"] = {"12:00:00": {KEY: "comfort"}, "15:00:00": {KEY: "turn_off"}, "21:00:00": {KEY: "turn_off"}}
+    return src
+
+
+@pytest.mark.parametrize("limit", [None, 4])
+def test_the_new_start_is_never_left_out(limit: Any) -> None:
+    acts, why = _change(_hot_night(limit), "add", ["friday"], 5)
+    assert why is None
+    assert {k: v[KEY] for k, v in acts["friday"].items()} == {
+        "05:00:00": "comfort", "08:00:00": "turn_off", "12:00:00": "comfort", "15:00:00": "turn_off"}
+
+
+def test_a_start_that_cannot_stay_is_refused_for_every_day() -> None:
+    src = _hot_night(3)
+    before = copy.deepcopy(src)
+    assert _change(src, "add", ["wednesday", "friday"], 5) == (None, "full")
+    assert src == before
+
+
+def test_sunday_to_monday() -> None:
+    src = _program(4)
+    week = src["heating"][ID]["actions"]
+    del week["sunday"]["15:00:00"]
+    week["monday"] = _hot_night(4)["heating"][ID]["actions"]["friday"]
+    acts, why = _change(src, "add", ["monday"], 5)
+    assert why is None and list(acts["monday"]) == ["05:00:00", "08:00:00", "12:00:00", "15:00:00"]

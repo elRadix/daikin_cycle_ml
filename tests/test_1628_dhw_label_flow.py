@@ -80,3 +80,39 @@ def test_without_a_valve_reading_or_a_heating_run_nothing_changes() -> None:
     assert on[0] == 300
     on, _ = _play(CycleDetector({}), [(0.0, LABEL)], 60)
     assert on[0] == 0
+
+
+def _ending() -> CycleDetector:
+    det = CycleDetector({})
+    _play(det, [(0.0, HEAT), (300.0, LABEL)], 300)
+    return det
+
+
+@pytest.mark.parametrize("told", [True, False])
+def test_a_gap_in_the_readings_is_no_proof_of_hot_water(told: bool) -> None:
+    det, back = _ending(), 540.0 if told else 660.0
+    if told:
+        det.interrupt_interval()
+        assert det.ramp_down(300) and det.ramp_down(539)        # the last reading is still shown meanwhile
+    on, records = _play(det, [(back, LABEL)], back + RAMP_DOWN_S + 90)
+    assert on[0] == back + RAMP_DOWN_S
+    assert [(r["mode"], r["ended_by"]) for r in records] == [("heating", "split")]
+
+
+def test_a_clock_that_goes_back_starts_the_time_again() -> None:
+    on, _ = _play(_ending(), [(240.0, LABEL)], 240 + RAMP_DOWN_S)
+    assert on == [240 + RAMP_DOWN_S]
+
+
+def test_the_valve_on_the_tank_counts_at_once_after_a_gap() -> None:
+    det = _ending()
+    det.interrupt_interval()
+    on, _ = _play(det, [(540.0, {**LABEL, VALVE: "ON"})], 540)
+    assert on == [540]
+
+
+def test_a_gap_without_the_label_changes_nothing() -> None:
+    det = CycleDetector({})
+    _play(det, [(0.0, HEAT)], 60)
+    det.interrupt_interval()
+    assert not det.ramp_down(60)
