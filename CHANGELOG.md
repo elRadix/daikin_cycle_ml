@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **Find the best time heats enough when there is no hot-water schedule.** With a small use within the hour, the Planner chose a later moment but only counted that small use, and could suggest a temperature below the current one. It now counts all expected use up to that moment, and says so when one reheat cannot cover it (#1684).
+
+### Tests
+
+- `tests/test_1684_best_time.py`: no schedule and a larger use after a small one (#1684).
+
 ## [2.0.0-beta.15] - 2026-12-25
 
 ### Changed

@@ -61,6 +61,11 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
                                    loss_kph * cap / HOUR, draws, horizon)
         # Short within the hour: the best start is now.
         ready = max(now + RUN_S, min(horizon, short[0] if short else horizon))
+        if native_ts is None:
+            # No regular run to rely on: also cover the use up to the later moment.
+            through = ready
+            needed = comfort.BUFFER_KWH + EXTRA_RESERVE_KWH + sum(kwh for ts, kwh in draws if ts <= through)
+            required = stock.target_c(needed)
     if ready - now < RUN_S:
         return later or {"state": "unavailable", "reason": "need_soon", "ready_by_ts": ready}
     # #1548: one reheat cannot always cover the whole need. Offer the best time
