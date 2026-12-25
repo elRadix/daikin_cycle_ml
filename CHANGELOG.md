@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **Room start/stop also stops when the heat pump cycles by itself.** In mild weather the water can get too warm, and the heat pump then turns its compressor off before your minimum run is over. DCM started counting again at each start, so heating stayed on however warm the room was. It now uses the heat pump's own pause to stop, also when the hot-water reserve is low (#1644).
 - **A function that waits no longer shows as Advise.** While Room start/stop, Smart hot water or another function waited, for example for the hot-water reserve, the Planner said Advise although the function was still allowed to act (#1642).
 - The "many defrosts" alert no longer comes for a heat pump that runs all day in mild weather and defrosts by its timer, about once per six running hours. On days of 10 °C or warmer it now needs more than one defrost per five running hours (#1640).
 - **Tank target: the confirmation is seen on every installation.** The card kept waiting for the heat pump, or said that it did not confirm, while the target was active. This happened when the ESPAltherma source sensor belongs to another device in Home Assistant than the tank-target control. DCM now follows the setpoint on the control's own device and in a source sensor that holds every value as an attribute, each with its own reading from before the change. A sensor that says nothing no longer hides the other one, and sensors that disagree confirm nothing (#1623).
@@ -36,6 +37,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1644_pause_stop.py`: replay of a night in which the compressor paused itself after 37 minutes, and the cases in which heating stays on (#1644).
 - `tests/test_1642_room_night.py`: a night with a run that goes on past the start, a restart, the morning, summer time, saved settings that stay as they were, Comfort trim, and the settings and Planner row in all languages (#1642).
 - `tests/test_1639_security_hunts.py`: impossible sensor values, damaged cloud data, removal, limits of reports and maintenance (#1639).
 - `tests/test_1637_security_hunts.py`: markup in every YAML card, readings that are no number, private values in the diagnostics, an entry of another integration and unsafe datasheets (#1637).

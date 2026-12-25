@@ -30,6 +30,7 @@ class Frame:
     target_c: float | None = None
     learned: room_pause.Learned = room_pause.Learned()
     minute: int | None = None        # of the local day, for a night target (#1642)
+    paused: bool = False             # the unit stopped its compressor in a heating run (#1644)
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +143,17 @@ def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> st
             and frame.room_c > guard["target_temp"] + guard["hysteresis"]):
         return "turnover_risk"
     return "keep_native"
+
+
+def pause_stop(frame: Frame, room: dict[str, Any]) -> bool:
+    """Heating is on, but the unit paused its own compressor: a warm room needs no next run (#1644).
+
+    The minimum run does not count here: this cuts no run short."""
+    target = room_target(frame, room)
+    if not frame.paused or target is None or frame.room_c <= target + room["hysteresis"]:
+        return False
+    mild = not room["only_above_turnover"] or frame.outdoor_c > room["turnover_fallback"]
+    return bool(mild and frame.outdoor_c > room["frost_guard"] and not (stop_review(frame, room) or {}).get("wait"))
 
 
 def source_advice(frame: Frame, now: float, *, electricity: float, gas: float, efficiency: float,

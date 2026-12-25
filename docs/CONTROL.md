@@ -310,6 +310,11 @@ target starts, that it waits until heating is off, or that it counts. In cold we
 turnover limit, DCM does not stop heating. The night target of the other system then
 keeps waiting too.
 
+In mild weather the heat pump may turn its own compressor off before the minimum run is
+over, because the water gets too warm. Heating is still on then, and the compressor starts
+again a little later. DCM uses such a pause to stop heating when the room is warm enough.
+That cuts no run short.
+
 DCM only ends a stop that it started itself. It never turns on heating that you
 or another system turned off. A stop ends when one of these is true:
 
