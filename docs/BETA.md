@@ -116,7 +116,8 @@ the tank volume comes from the indoor unit that Onecta names.
 **You need** `Space heating Operation ON/OFF`. In ESPAltherma 1.x it is a value of
 `sensor.althermasensors` (**Developer tools → States**); ESPAltherma 2.x has it as a separate
 sensor. With only `I/U operation mode`, DCM now keeps Room start/stop and the mild-weather guard
-on advice: the mode says what the unit heats, not that heating is switched off
+on advice: the mode says what the unit heats, not that heating is switched off. Almost every model
+has the on/off value: switch it on in ESPAltherma, and DCM connects it by itself
 ([#1671](https://github.com/elRadix/daikin_cycle_ml/issues/1671)).
 
 1. In **Planner → Control**, set **Room start/stop** to **Ask** and give the permission it asks for.

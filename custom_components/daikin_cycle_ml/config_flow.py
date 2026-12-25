@@ -1650,7 +1650,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         lines = []
         for row in rows:
             age = "" if row["age"] is None else f' · {row["age"]:.1f} s'
-            lines.append(f'- `{row["target"]}` → `{row["feedback"] or "—"}`{age} · {labels[row["reason"]]}')
+            reason = row["reason"] + ("_space" if (operation, row["reason"]) == ("space_heating", "missing") else "")
+            lines.append(f'- `{row["target"]}` → `{row["feedback"] or "—"}`{age} · {labels[reason]}')
         fields = {}
         if choices:
             fields[vol.Optional("target")] = selector.EntitySelector(

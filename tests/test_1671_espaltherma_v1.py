@@ -130,6 +130,14 @@ async def test_a_model_without_the_value_stays_on_advice(hass):
     for operation in ("hot_water_boost", "space_heating"):
         row, = np.review_candidates(hass, s.entry, "onecta-" + operation)
         assert (row["feedback"], row["selectable"], row["reason"]) == ("", False, "missing")
+    # The screens name the value to switch on; after that DCM connects heating by itself.
+    assert nc.adapter_status(hass, s.entry, {}, "room", "onecta") == "route_missing_space"
+    flow = options(hass, s.entry)
+    page = await flow.async_step_native_pairing({"route": "onecta-space_heating"})
+    assert "Switch on Space heating Operation ON/OFF in ESPAltherma" in page["description_placeholders"]["preview"]
+    report(hass, s)
+    assert await native_autoconnect.connect(runtime(hass, s))
+    assert "onecta-space_heating" in await saved(hass, s.entry)
 
 
 async def test_the_separate_sensors_of_2_0_come_first(hass):

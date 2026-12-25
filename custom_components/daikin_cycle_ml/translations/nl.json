@@ -13,6 +13,7 @@
     "trim_legacy_mode_ask": "Vragen (ingesteld)",
     "route_no_control": "Geen passende regeling gevonden. Controleer adapter en functie.",
     "route_missing": "Gevonden, maar nog geen sensor bevestigt een wijziging. DCM blijft advies geven.",
+    "route_missing_space": "Gevonden, maar de warmtepomp meldt nog niet of de verwarming aan of uit staat. Zet Space heating Operation ON/OFF aan in ESPAltherma; daarna koppelt DCM het zelf. Tot dan geeft deze functie advies.",
     "route_ambiguous": "Meerdere sensoren passen. Controleer op dubbele apparaten.",
     "route_stale": "Laatste meting is ouder dan 120 s. Je kunt nu koppelen. DCM wacht op een nieuwe meting voordat het iets wijzigt.",
     "route_unavailable": "Meting niet beschikbaar. Controleer de adapterverbinding.",
