@@ -73,13 +73,13 @@ def _number(value: Any) -> float | None:
 
 
 def _row(source: QuoteSource, row: Mapping[str, Any], starts: Sequence[str],
-         values: Sequence[str], rate: Mapping[str, Any]) -> tuple[float, float, float] | None:
+         values: Sequence[str], rate: Mapping[str, Any], scale: float = 1.0) -> tuple[float, float, float] | None:
     if not quote_currency.consistent(row, source.currency):
         return None
     lo = next((_timestamp(row[k]) for k in starts if k in row), None)
     hi = next((_timestamp(row[k]) for k in ("end", "to", "endsAt", "end_time") if k in row), None)
     raw = next((_number(row[k]) for k in values if k in row), None)
-    quote = cl.tariff(rate, raw)
+    quote = cl.tariff(rate, None if raw is None else round(raw * scale, 6))    # as the plan reads it
     if lo is None or hi is None or hi - lo not in (900, 1800, 3600) or quote is None or not math.isfinite(quote):
         return None
     return lo, hi, quote
@@ -108,16 +108,18 @@ def declared(source: QuoteSource, rate: Mapping[str, Any]) -> set[tuple[float, f
     adapter = ed.PRICE_ADAPTERS.get(source.platform)
     if adapter is not None:
         keys, starts, values, scale = adapter
-        # A provider-specific raw scale does not establish a raw quote currency.
-        if scale != 1.0:
-            return set()
         for key in keys:
             period = attrs.get(key)
             if isinstance(period, (list, tuple)):
                 for row in _bounded(source.platform, period, starts[0]):
-                    if not isinstance(row, Mapping) or (quote := _row(source, row, starts, values, rate)) is None:
+                    if not isinstance(row, Mapping) or (quote := _row(source, row, starts, values, rate, scale)) is None:
                         return set()
                     quotes.add(quote)
+        # A raw scale is only trusted when the sensor's own price per kWh, in
+        # its declared unit, is one of the scaled quotes (#1683).
+        now = cl.tariff(rate, _number(source.state.state))
+        if scale != 1.0 and (now is None or not any(math.isclose(q[2], now, abs_tol=2e-6) for q in quotes)):
+            return set()
         # A provider's own contradictory or incomplete list is not replaced
         # by a scalar with invented bounds.
         return quotes
