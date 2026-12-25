@@ -239,6 +239,23 @@ until the water setpoint has moved from there.
 The Control tab shows the last command as *Sent*, then *Confirmed by the heat pump
 after N s*, with the source.
 
+### Without P1/P2: Onecta and ESPAltherma confirm each other
+
+Without a bridge, DCM uses what ESPAltherma reads from the heat pump itself to confirm
+an Onecta command, and the other way round where a reading exists:
+
+| Operation | Main controller | What confirms it |
+| --- | --- | --- |
+| Heating on/off | Onecta | ESPAltherma's space-heating bit |
+| Heating offset | Onecta | ESPAltherma's leaving water setpoint moves along by at least half the step |
+| Heating target | ESPAltherma v2 | ESPAltherma's own reading of that target |
+| Hot-water boost | Onecta | ESPAltherma's powerful hot-water bit |
+| Hot-water schedule | Onecta | The schedule Onecta reads back |
+| Hot-water target | ESPAltherma v2 | The tank setpoint the heat pump reports |
+
+ESPAltherma v2 has no control for heating on/off. With only ESPAltherma, Room start/stop
+needs Onecta or a P1/P2 bridge.
+
 ### Functions your heat pump cannot use
 
 DCM keeps a function off and says why when the model cannot run it:

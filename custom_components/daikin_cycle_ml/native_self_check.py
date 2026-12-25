@@ -30,7 +30,7 @@ from .native_profiles import HOT, MILD, PRICE, ROOM, SUN
 from .native_provider import Blocked, require
 from .native_routes import Route
 from .native_space import is_reading
-from .native_unit import setpoint
+from .native_unit import is_esp_setpoint, setpoint
 from .native_witness import WITNESS
 
 if TYPE_CHECKING:
@@ -60,6 +60,8 @@ def confirms(adapter: Adapter, route: Route | None) -> bool:
             adapter.hass, er.async_get(adapter.hass).async_get(route.targets[0])))
     if name in STOPS:
         return route.role in ("climate", "switch") and is_reading(row)
+    if route.role == "offset" and route.backend == "onecta" and is_esp_setpoint(adapter.hass, row):
+        return True         # ESPAltherma reads the water setpoint the offset moves (#1651)
     if route.role != "offset" or not is_deviation(adapter.hass, row):
         return False
     # The bridge cannot vouch for its own write, so the heat pump has to answer it.
