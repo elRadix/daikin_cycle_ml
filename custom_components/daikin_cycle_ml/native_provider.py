@@ -103,11 +103,7 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
         if pair is not None and target == pair.target:
             require(sensor == pair.feedback, "review_required")
             state = live_offset(hass, pair.target)
-            from .native_trim_self import eligible
-
-            # Without a signing gateway the heat pump's own water setpoint confirms, not the raw messages.
-            require(eligible(runtime, backend, sensor) or
-                    observation(hass, pair.binding, pair.target, pair.feedback, pair.budget, time.time()),
+            require(observation(hass, pair.binding, pair.target, pair.feedback, pair.budget, time.time()),
                     "p1p2_receipt_unavailable")
             readback = trusted_state(hass, pair.feedback)
             require(readback.attributes.get("unit_of_measurement") in ("K", "°C"), "feedback_unit")
@@ -131,7 +127,7 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
             platform = "mqtt" if absolute else "daikin_onecta"
             limits = nc.QuantityLimits(nc.Unit.CELSIUS if absolute else nc.Unit.KELVIN_DELTA,
                                        number(attrs.get("min")), number(attrs.get("max")), number(attrs.get("step")))
-            # Another controller can confirm an Onecta offset. The review checked which one.
+            # P1/P2 can confirm an Onecta offset: it reads the offset itself on the bus.
             from .native_trim_self import eligible
 
             source_platform = "mqtt" if eligible(runtime, backend, sensor) else platform
@@ -311,7 +307,7 @@ class Provider:
         return 0 <= now - reported(self.hass, state, now) <= ALIVE_S
 
     def raw_reading(self) -> Any:
-        if isinstance(self.route, ReviewedRoute) and not self.self_checked:
+        if isinstance(self.route, ReviewedRoute):
             from .native_p1p2_receipts import observation
 
             assert self.route.budget
@@ -325,7 +321,7 @@ class Provider:
         if self.self_checked:
             from .native_trim_self import Line
 
-            link = Line(self.backend, self.target, self.route.feedback.entity)
+            link = Line(self.target, self.route.feedback.entity)
             return nc.Quantity(link.offset(self.hass, time.time()), self.route.limits.unit)
         actuator, sensor = self.states()
         raw = self.raw_reading()
@@ -365,11 +361,7 @@ class Provider:
         # A climate actuator's last_updated also moves on attribute-only updates
         # (current_temperature, hvac_action). Its setpoint change shows in the
         # readback sensor; a number actuator's state is the setpoint itself.
-        from .native_unit import is_esp_setpoint
-
         last = feedback.last_changed.timestamp()
-        if is_esp_setpoint(self.hass, er.async_get(self.hass).async_get(feedback.entity_id)):
-            last = 0.0              # the water setpoint also moves with the weather
         if actuator.domain != "climate":
             last = max(actuator.last_updated.timestamp(), last)
         stamp = self.now()

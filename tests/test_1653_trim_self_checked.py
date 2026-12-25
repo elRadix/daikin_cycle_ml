@@ -1,4 +1,4 @@
-"""Comfort Trim without a signing gateway: the heat pump itself confirms the water offset (#1653)."""
+"""Comfort Trim without a signing gateway: Onecta sends the offset, P1/P2 reads it on the bus (#1653)."""
 import json
 import time
 from dataclasses import replace
@@ -15,74 +15,54 @@ from custom_components.daikin_cycle_ml.native_observation import observe, source
 from custom_components.daikin_cycle_ml.native_pairing import administer
 from custom_components.daikin_cycle_ml.native_standalone import FEATURE
 from tests import loop_clock
-from tests.test_1086_live_provider import P12, blueprint, call, pilot, real_reload  # noqa: F401
+from tests.test_1086_live_provider import blueprint, call, pilot, real_reload  # noqa: F401
 from tests.test_1086_profiles import edit
-from tests.test_native_standalone_act import review_bridge
 
-HOMES = ["onecta_esp", "onecta_bus", "p1p2_only"]
 pytestmark = [blueprint.HASS, pytest.mark.usefixtures("real_reload")]
 
 
 class Home:
-    """One heat pump whose water setpoint follows the offset it really got."""
+    """One heat pump. offset is what it really uses, control what Onecta shows."""
 
-    def __init__(self, hass, freezer, kind):
-        self.hass, self.freezer, self.kind = hass, freezer, kind
-        self.follows, self.curve = True, 31.0
+    def __init__(self, hass, freezer):
+        self.hass, self.freezer, self.curve = hass, freezer, 31.0
 
     async def build(self, tmp_path, monkeypatch, user, mode):
-        hass, kind = self.hass, self.kind
+        hass = self.hass
         self.user, registry, devices = user, er.async_get(hass), dr.async_get(hass)
         self.entry, self.runtime, sensor, publish, self.writes, _ = await pilot(
-            hass, tmp_path, monkeypatch, self.freezer, P12 if kind == "p1p2_only" else "onecta", mode, standalone=True)
+            hass, tmp_path, monkeypatch, self.freezer, "onecta", mode, standalone=True)
         self.offset = float(hass.states.get(sensor).state)
         self.cycle = next(row for row in hass.states.async_all("sensor") if "automation" in row.attributes)
         self.auto = dict(self.cycle.attributes["automation"])
-        if kind == "p1p2_only":
-            self.bridge = await review_bridge(hass, self.entry, self.runtime, sensor, user, monkeypatch, self.freezer)
-            self.target = "climate.bridge0_lwt_deviation_heating"
-            row = registry.async_get(sensor)
-            mqtt = hass.config_entries.async_get_entry(row.config_entry_id)
-            self.water = registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_fixture_S1_LWT_Setpoint_1",
-                                                      config_entry=mqtt, device_id=row.device_id).entity_id
-            # The bridge sends no raw messages here, as on every normal installation.
-            from custom_components.daikin_cycle_ml import native_p1p2_receipts as receipts
-
-            for receiver in hass.data[receipts.KEY].values():
-                monkeypatch.setattr(receiver, "reading", lambda now: (_ for _ in ()).throw(
-                    receipts.Blocked("p1p2_receipt_unavailable")))
-            self.sensor = sensor
-        else:
-            self.target = next(r.entity_id for r in registry.entities.values()
-                               if r.platform == "daikin_onecta" and r.domain == "number")
-            unit = registry.async_get(self.target)
-            mode_sensor = registry.async_get_or_create(
-                "sensor", "daikin_onecta", "mode", device_id=unit.device_id, translation_key="setpointmode",
-                config_entry=hass.config_entries.async_get_entry(unit.config_entry_id)).entity_id
-            hass.states.async_set(mode_sensor, "weather_dependent")
-            registry.async_remove(sensor)
-            mqtt = MockConfigEntry(domain="mqtt")
-            mqtt.add_to_hass(hass)
-            esp = devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "esp")})
-            main = registry.async_get_or_create("sensor", "mqtt", "espaltherma_source", config_entry=mqtt, device_id=esp.id).entity_id
-            coordinator = self.runtime.tracker.coordinator
-            hass.states.async_set(main, "online", coordinator.data.attrs)
-            hass.config_entries.async_update_entry(self.entry, data={**self.entry.data, "source_sensor": main})
-            self.quiet(coordinator)
-            coordinator.source_entity, coordinator.data.source_entity_ids = main, (main,)
-            self.water = registry.async_get_or_create("sensor", "mqtt", "espaltherma_lw_setpoint_main",
-                                                      config_entry=mqtt, device_id=esp.id).entity_id
-            self.sensor = self.water
-            if kind == "onecta_bus":
-                bus = devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "fixture_LWT")},
-                                                  model="P1P2MQTT_bridge")
-                self.sensor = registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_fixture_S0_Deviation_Heating_0",
-                                                           config_entry=mqtt, device_id=bus.id).entity_id
-            self.show()
-            pick = dict(backend="onecta", operation="heating_offset", target=self.target, feedback=self.sensor)
-            token = (await administer(hass, self.entry, user, {"action": "review", **pick}))["review_token"]
-            await administer(hass, self.entry, user, {"action": "confirm", **pick, "review_token": token,
-                                                      "same_physical_pump": True})
+        self.target = next(r.entity_id for r in registry.entities.values()
+                           if r.platform == "daikin_onecta" and r.domain == "number")
+        unit = registry.async_get(self.target)
+        mode_sensor = registry.async_get_or_create(
+            "sensor", "daikin_onecta", "mode", device_id=unit.device_id, translation_key="setpointmode",
+            config_entry=hass.config_entries.async_get_entry(unit.config_entry_id)).entity_id
+        hass.states.async_set(mode_sensor, "weather_dependent")
+        registry.async_remove(sensor)
+        mqtt = MockConfigEntry(domain="mqtt")
+        mqtt.add_to_hass(hass)
+        esp = devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "esp")})
+        main = registry.async_get_or_create("sensor", "mqtt", "espaltherma_source", config_entry=mqtt, device_id=esp.id).entity_id
+        coordinator = self.runtime.tracker.coordinator
+        hass.states.async_set(main, "online", coordinator.data.attrs)
+        hass.config_entries.async_update_entry(self.entry, data={**self.entry.data, "source_sensor": main})
+        self.quiet(coordinator)
+        coordinator.source_entity, coordinator.data.source_entity_ids = main, (main,)
+        self.water = registry.async_get_or_create("sensor", "mqtt", "espaltherma_lw_setpoint_main",
+                                                  config_entry=mqtt, device_id=esp.id).entity_id
+        bus = devices.async_get_or_create(config_entry_id=mqtt.entry_id, identifiers={("mqtt", "fixture_LWT")},
+                                          model="P1P2MQTT_bridge")
+        self.sensor = registry.async_get_or_create("sensor", "mqtt", "P1P2MQTT_fixture_S0_Deviation_Heating_0",
+                                                   config_entry=mqtt, device_id=bus.id).entity_id
+        self.show()
+        pick = dict(backend="onecta", operation="heating_offset", target=self.target, feedback=self.sensor)
+        token = (await administer(hass, self.entry, user, {"action": "review", **pick}))["review_token"]
+        await administer(hass, self.entry, user, {"action": "confirm", **pick, "review_token": token,
+                                                  "same_physical_pump": True})
         self.show()
         self.ready()
         await self.scan()
@@ -117,16 +97,10 @@ class Home:
     def show(self, control=None):
         """Every reading as it is now. control: what the controller shows when that differs."""
         states, value = self.hass.states, self.offset if control is None else control
-        if self.kind == "p1p2_only":
-            self.bridge(value)
-        else:
-            states.async_set(self.target, str(value), dict(min=-10, max=10, step=1, device_class="temperature_delta",
-                                                           unit_of_measurement="K"))
-        if self.sensor != self.water:
-            states.async_set(self.sensor, str(self.offset), {"unit_of_measurement": "°C"})
-        if self.follows:
-            self.shift = self.offset
-        states.async_set(self.water, str(self.curve + self.shift), {"unit_of_measurement": "°C"})
+        states.async_set(self.target, str(value), dict(min=-10, max=10, step=1, device_class="temperature_delta",
+                                                       unit_of_measurement="K"))
+        states.async_set(self.sensor, str(self.offset), {"unit_of_measurement": "°C"})
+        states.async_set(self.water, str(self.curve + self.offset), {"unit_of_measurement": "°C"})
         # DCM's own refresh replaces the pilot's cycle sensor, so it is put back each time.
         states.async_set(self.cycle.entity_id, self.cycle.state, {**self.cycle.attributes, "automation": self.auto})
         data = self.entry.runtime_data.data
@@ -167,8 +141,8 @@ async def home(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     homes = []
 
-    async def make(kind="onecta_esp", mode="act"):
-        homes.append(await Home(hass, freezer, kind).build(tmp_path, monkeypatch, hass_admin_user.id, mode))
+    async def make(mode="act"):
+        homes.append(await Home(hass, freezer).build(tmp_path, monkeypatch, hass_admin_user.id, mode))
         return homes[0]
 
     yield make
@@ -176,9 +150,8 @@ async def home(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
         await hass.config_entries.async_unload(item.entry.entry_id)
 
 
-@pytest.mark.parametrize("kind", HOMES)
-async def test_a_step_is_confirmed_and_goes_back(home, kind):
-    h = await home(kind)
+async def test_a_step_is_confirmed_and_goes_back(home):
+    h = await home()
     before = h.offset
     assert not h.writes                                   # nothing without the user's permission
     await h.allow()
@@ -229,20 +202,50 @@ async def test_a_restart_goes_on_where_it_was(hass, home):
     assert h.sent()[1:] == [before]
 
 
-async def test_a_heat_pump_that_does_not_follow_gets_its_offset_back(home):
+async def test_weather_and_the_controller_alone_confirm_nothing(home):
+    """The heat pump ignored the command, Onecta shows it, and the weather moved the water by the same step."""
     h = await home()
     before = h.offset
     await h.allow()
-    h.follows = False
-    await h.later(60, h.sent()[0])
-    assert (await h.row()).phase == "sending"
-    await h.later(900)
+    wanted = h.sent()[0]
+    h.curve += wanted - before
+    await h.later(60, control=wanted)
+    row = await h.row()
+    assert row.phase == "sending" and "applied_at" not in json.loads(row.command)
+    await h.later(900, control=wanted)
     assert h.sent()[1:] == [before] and Mandate.load(await h.row()).stopping
-    await h.later(30, before)
-    assert (await h.row()).command                        # no answer from the heat pump yet
-    await h.later(1000)
+    await h.later(30)                                     # P1/P2 shows the own offset
     row = await h.row()
     assert row.phase == "restored" and not row.autonomy and len(h.writes) == 2
+
+
+async def test_a_return_stays_open_until_p1p2_shows_it(hass, home):
+    """Onecta shows the own offset again, but the heat pump kept the changed one."""
+    h = await home()
+    before = h.offset
+    await h.allow()
+    wanted = h.sent()[0]
+    await h.later(30, wanted)
+    await h.do("stop_unattended")
+    await h.scan()
+    h.curve -= wanted - before                            # the weather hides it in the water setpoint
+    await h.later(901, control=before)
+    row = await h.row()
+    assert row.phase == "returning" and row.command and h.sent()[1:] == [before, before]
+    notice = hass.data["persistent_notification"][f"dcm_native_{h.entry.entry_id}_trim_stopped"]
+    assert "does not confirm" in notice["message"]
+    await h.later(901, control=before)
+    assert len(h.writes) == 3                             # the next attempt waits twice as long
+    assert await hass.config_entries.async_reload(h.entry.entry_id)
+    h.runtime = h.entry.runtime_data.control.native
+    h.ready()
+    hass.states.async_set(h.sensor, "unavailable")
+    h.freezer.tick(901)
+    await h.scan()
+    assert (await h.row()).command
+    await h.later(30, before)
+    row = await h.row()
+    assert row.phase == "restored" and not row.command and not row.autonomy
 
 
 async def test_an_offset_from_someone_else_stays(home):
@@ -325,9 +328,11 @@ async def test_an_unavailable_controller_keeps_the_way_back(hass, home):
     assert len(h.writes) == 2
 
 
-async def test_a_signing_gateway_keeps_its_own_way(home):
+async def test_only_the_offset_on_the_bus_counts_without_a_gateway(home):
     h = await home()
     assert own.eligible(h.runtime, "onecta", h.sensor)
+    assert not own.eligible(h.runtime, "onecta", h.water)       # ESPAltherma: also moves with the weather
+    assert not own.eligible(h.runtime, "p1p2", h.sensor)        # P1/P2 cannot vouch for its own command
     h.runtime.live.field.sources[FEATURE] = object()
     assert not own.eligible(h.runtime, "onecta", h.sensor)
     del h.runtime.live.field.sources[FEATURE]
@@ -348,7 +353,7 @@ async def test_a_refused_command_is_followed_up(hass, home, caplog, monkeypatch)
     assert "refused a command" in caplog.text and (await h.row()).phase == "sending"
     await h.later(901)                                    # nothing changed: the own offset goes out once more
     assert h.sent()[1:] == [before]
-    await h.later(901)
+    await h.later(30)
     row = await h.row()
     assert not row.command and not row.autonomy and len(h.writes) == 2
 
@@ -358,7 +363,7 @@ async def test_the_return_does_not_wait_for_a_lost_reading(hass, home):
     before = h.offset
     await h.allow()
     await h.later(30, h.sent()[0])
-    hass.states.async_set(h.water, "unavailable", {"unit_of_measurement": "°C"})
+    hass.states.async_set(h.sensor, "unavailable")
     await h.do("stop_unattended")
     await h.scan()
     assert h.sent()[1:] == [before]

@@ -14,7 +14,7 @@ from homeassistant.components.http import KEY_HASS_USER
 
 from custom_components.daikin_cycle_ml import native_controllers as nc
 from custom_components.daikin_cycle_ml import user_language
-from custom_components.daikin_cycle_ml.native_profiles import FIXED, HOT, ROOM, SUN, TRIM, ranked
+from custom_components.daikin_cycle_ml.native_profiles import FIXED, HOT, PRICE, ROOM, SUN, TRIM, ranked
 from custom_components.daikin_cycle_ml.native_routes import rank
 from custom_components.daikin_cycle_ml.user_language import own_language
 from tests.test_1338_native_pairing import _setup
@@ -57,7 +57,9 @@ async def test_only_the_controllers_of_this_home(hass, monkeypatch):
     info, text = page["description_placeholders"], common("en")
     # Opening the screen connected Onecta at once, without waiting for the next check.
     for group in nc.FUNCTIONS:
-        assert info[group] == f'- **{text["controller_main"]}: Onecta** · {text["controller_connected"]}'
+        # Nothing here reads the water offset itself, and the water setpoint is no proof (#1651).
+        state = text["route_missing" if group == "heating" else "controller_connected"]
+        assert info[group] == f'- **{text["controller_main"]}: Onecta** · {state}'
     assert scans == [1]
     # One controller per group: nothing to choose, and no remark about different orders.
     assert page["menu_options"] == ["native_pairing", "controllers_remove"]
@@ -106,8 +108,9 @@ async def test_automatic_shows_what_is_connected_first(hass, monkeypatch, langua
     (HOT, {"strategy": "move"}, ["onecta", "p1p2", "espaltherma_v2"]),
     (HOT, {"strategy": "learned_timing"}, ["onecta", "p1p2", "espaltherma_v2"]),
     (HOT, {"strategy": "extra"}, ["p1p2", "espaltherma_v2", "onecta"]),
-    (SUN, {}, ["p1p2", "onecta", "espaltherma_v2"]),
-    (TRIM, {}, ["p1p2", "onecta", "espaltherma_v2"]),
+    (SUN, {}, ["onecta", "p1p2", "espaltherma_v2"]),        # P1/P2 reads the offset that Onecta sent
+    (PRICE, {}, ["onecta", "p1p2", "espaltherma_v2"]),
+    (TRIM, {}, ["onecta", "p1p2", "espaltherma_v2"]),
 ])
 def test_each_function_has_its_own_best_controller(feature, values, best):
     assert ranked(feature, values) == best

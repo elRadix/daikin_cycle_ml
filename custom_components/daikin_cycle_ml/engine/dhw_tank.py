@@ -12,6 +12,9 @@ fixed step (``STEP_S``). ``flags`` bit 0 = the heat pump heats the tank
   or a reheat starts. Its size is the fall from that reference to the
   lowest value. A fall that levels off for ``LEVEL_S`` and then goes on is
   a second draw (#1530: two showers a quarter of an hour apart).
+- **Draws during a reheat (#1658):** the tank stops rising for ``STALL_S``
+  after it rose at ``RISE_K_MIN`` or more, and then goes on. The size is the
+  rise that did not come. A cold start, a defrost and the end of a run do not count.
 - **Standing loss:** the slope of quiet stretches (no reheat, no draw,
   ``SETTLE_S`` after a reheat) of at least ``QUIET_MIN_S``, as K/h,
   weighted by their length.
@@ -34,6 +37,7 @@ OBSERVED = 4  # live matched tank report, never a recorder hold or legacy row
 UNREPORTED_S = 600    # #1570: longest stretch of a run without a matching tank report
 HOLIDAY = 8  # Onecta holiday active on this local date
 HOURLY = 16  # #1614: rebuilt from an hourly statistic, never a live reading
+DEFROSTING = 32  # the heat pump takes heat from the tank
 ONSET_K = 1.0           # fall below the recent maximum that starts a draw
 MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
 REF_WINDOW_S = 1800     # the reference: highest value of the last 30 min
@@ -43,6 +47,10 @@ LEVEL_K = 0.2           # level = at most this much lower
 SETTLE_S = 1800         # stratification settles after a reheat
 POST_HEAT_S = 600       # no draw starts in the first 10 min after a reheat
 QUIET_MIN_S = 3 * 3600  # shortest stretch used for the standing loss
+STALL_S = 720           # a tank that is heated and does not rise this long: water is used
+FLICKER_K = 0.15        # one step of the sensor is no rise
+PACE_S, PACE_MIN_S = 900, 600   # the rise before it, over 15 min and at least 10
+RISE_K_MIN = 0.15       # slower than this the tank still mixes, as at the start of a run
 GAP_S = 900             # a hole in the series longer than this splits it
 KWH_PER_K_L = 4.186 / 3600.0
 SHOWER_C, MAINS_C = 40.0, 10.0
@@ -129,6 +137,41 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
             cur = {"ts": start, "ref": ref, "low": temp, "low_ts": ts,
                    "points": [p for p in recent if p[0] >= start]}
     close()
+    return sorted([*out, *_reheat_draws(samples, litres)], key=lambda d: d["ts"])
+
+
+def _reheat_draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
+    """The draws while the heat pump heats the tank (#1658)."""
+    out: list[dict[str, Any]] = []
+    run: list[Sample] = []
+    top = first = 0             # index of the highest value, and where the steady rise began
+    pace = 0.0                  # K per minute
+    for row in samples:
+        ts, temp, flags = row
+        if not flags & HEATING or flags & HOURLY or (run and ts - run[-1][0] > GAP_S):
+            run = []
+        if not flags & HEATING or flags & HOURLY:
+            continue
+        run.append(row)
+        if len(run) == 1:
+            top, first, pace = 0, 0, 0.0
+            continue
+        if temp <= run[top][1] + FLICKER_K:
+            continue
+        since, high = run[top][0], run[top][1]
+        still = run[top:-1]
+        begin = next(i for i in range(first, top + 1) if since - run[i][0] <= PACE_S)
+        if since - run[begin][0] >= PACE_MIN_S:
+            pace = (high - run[begin][1]) / (since - run[begin][0]) * 60
+        if ts - since >= STALL_S:
+            if pace >= RISE_K_MIN and not any(f & DEFROSTING for _, _, f in still):
+                k = round(pace * (ts - since) / 60, 1)
+                low_ts = min(still, key=lambda p: p[1])[0]
+                e = kwh(k, litres)
+                out.append({"ts": since, "onset_ts": since, "end_ts": low_ts, "k": k,
+                            "kwh": round(e, 2), "litres_40": round(litres_40(e))})
+            first = len(run) - 1
+        top = len(run) - 1
     return out
 
 

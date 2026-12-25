@@ -236,7 +236,8 @@ within 2 seconds.
 | Operation | What confirms it |
 | --- | --- |
 | Heating on/off | The main-zone valve and the bridge switch agree. A unit without that valve, such as the EVLQ hybrid, uses its heating-active value (`Climate_Active_Q4`) instead. This was measured on an EPRA12EAV3, not yet on a hybrid |
-| Heating offset | The leaving water setpoint moves along by at least half the step |
+| Heating offset sent by Onecta | P1/P2 reads that same offset on the bus |
+| Heating offset sent by P1/P2 | The leaving water setpoint moves along by at least half the step, within 2 minutes. Later it can be the weather, so DCM does not count it and sends your own offset back after 30 minutes |
 | Hot-water boost | The tank mode the heat pump reports |
 
 The starting value is stored with each offset command. After a restart, DCM still waits
@@ -253,7 +254,7 @@ an Onecta command, and the other way round where a reading exists:
 | Operation | Main controller | What confirms it |
 | --- | --- | --- |
 | Heating on/off | Onecta | ESPAltherma's space-heating bit |
-| Heating offset | Onecta | ESPAltherma's leaving water setpoint moves along by at least half the step |
+| Heating offset | Onecta | Nothing. The water setpoint also moves with the weather, so the functions that use the offset stay on advice |
 | Heating target | ESPAltherma v2 | ESPAltherma's own reading of that target |
 | Hot-water boost | Onecta | ESPAltherma's powerful hot-water bit |
 | Hot-water schedule | Onecta | The schedule Onecta reads back |
@@ -389,9 +390,8 @@ made in the app.
 
 **No signed device reports needed** for these functions, because the heat pump confirms
 each change itself: heating on/off by Room start/stop and the Mild-weather guard
-(ESPAltherma or P1/P2), and the water offset of Solar boost, Cheap-hours preheat and
-[Comfort trim](#automatic-comfort-trim-on-a-new-installation) (P1/P2 or ESPAltherma's
-leaving water setpoint). Every other function needs
+(ESPAltherma or P1/P2), the water offset of Solar boost and Cheap-hours preheat (P1/P2),
+and [Comfort trim](#automatic-comfort-trim-on-a-new-installation) with Onecta and P1/P2. Every other function needs
 [independent device reports](roadmap/NC_DEVICE_REPORTS.md): stock Home Assistant entities
 alone cannot authorize those writes.
 For the other functions and connections, leave Automatic requested while DCM
@@ -480,7 +480,7 @@ and the next one when it is not available.
 | Function | Best first | Why |
 |---|---|---|
 | Room start/stop, Mild-weather guard without quiet mode | Onecta, then P1/P2 | Onecta switches space heating only. The bridge switch works without a cloud, but check your unit's hot water |
-| Comfort trim, Solar boost, Cheap-hours preheat | P1/P2, then Onecta | P1/P2 answers within seconds, Onecta after its next poll |
+| Comfort trim, Solar boost, Cheap-hours preheat | Onecta, then P1/P2 | P1/P2 reads the offset that Onecta sent on the bus. An offset that P1/P2 sends itself is only confirmed by the water setpoint |
 | Smart hot water, moving the schedule | Onecta | Only Onecta has the schedule |
 | Smart hot water, extra heat | P1/P2 or ESPAltherma v2 with a tank temperature, then a boost | A boost can use the backup heater |
 
@@ -596,17 +596,13 @@ require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.
    14 days of observations on the same heat pump. Stored measurements count. DCM checks whether a room
    deviation persists 30–60 minutes later. Changed settings and pauses keep the
    days that were already recorded.
-3. Connect one of these. Leave other controllers for the same setting off.
+3. Connect Onecta and P1/P2. Onecta sends the offset, and P1/P2 reads that same offset
+   on the bus. Leave other controllers for the same setting off.
 
-   | You have | DCM sends through | The heat pump confirms with |
-   |---|---|---|
-   | Onecta and ESPAltherma | Onecta | ESPAltherma's leaving water setpoint, which moves with the offset |
-   | Onecta and P1/P2 | Onecta | The offset that P1/P2 reads on the bus |
-   | P1/P2 only | P1/P2 | The leaving water setpoint on the bus |
-
-   Only a temporary ESPAltherma v2 water target still needs a
-   [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) with signed device reports. If you
-   have set up such a gateway, DCM keeps using its reports.
+   With other controllers you need a [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) with
+   signed device reports, or Comfort trim stays on advice. Onecta alone only shows what it
+   was asked, and the water setpoint also moves with the weather. If you have set up such a
+   gateway, DCM keeps using its reports.
 4. Save **Automatic**. This requests Act and keeps the profile in advice mode
    until an administrator confirms in **Control**. Review the exact target and
    current value, then authorize automatic control while you can observe the
@@ -624,6 +620,7 @@ a change.
 |---|---|
 | The heat pump follows | Keeps the change until the room is comfortable again or the cooldown ends, then sends your own offset back |
 | The heat pump does not show the change within 15 minutes | Sends your own offset back, stops Comfort trim and tells you |
+| P1/P2 does not show your own offset again | Tells you, keeps the change open and sends your offset again: after 15 minutes, then with longer and longer pauses of at most 6 hours |
 | Home Assistant restarts | Goes on where it was |
 | DCM cannot check the heat pump for 30 minutes | Sends your own offset back and stops |
 | You choose another offset yourself, for example in the Onecta app | Leaves your choice as it is and stops |
@@ -678,8 +675,8 @@ switching. See [recovery](roadmap/NC_UNATTENDED.md) if either is uncertain.
 |---|---|
 | ESPAltherma v1 | Monitoring only through this connection. |
 | ESPAltherma v2 | Writable RAM target and independent leaving water temperature target in °C. |
-| P1/P2 | Main heating deviation, its reading on the bus and the leaving water setpoint. |
-| Onecta | Weather-dependent offset, confirmed by P1/P2 or by ESPAltherma's leaving water setpoint. A cloud command appearing on screen does not prove the unit applied it. |
+| P1/P2 | Main heating deviation and matching independent feedback in K, through a trusted gateway. |
+| Onecta | Weather-dependent offset, confirmed by the offset P1/P2 reads on the bus. A cloud command appearing on screen does not prove the unit applied it. |
 
 **Using EMHASS?** Start with [Monitor](EMHASS_BRIDGE.md#quick-start).
 [Space heating](EMHASS_BRIDGE.md#optional-closed-loop-heating) and

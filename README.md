@@ -27,7 +27,7 @@ If beta.13 is not listed, use the [beta.12 guide](https://github.com/elRadix/dai
 **New in beta.13** · DCM [connects your controllers and picks the best one](docs/BETA.md#a-let-dcm-choose-the-controllers)
 for each function, and [finds your model](docs/BETA.md#b-check-the-model-dcm-found). Rooms can have a
 [lower target at night](docs/BETA.md#c-lower-the-room-target-at-night), [Comfort trim](docs/BETA.md#d-try-comfort-trim-without-a-gateway)
-works without a signing gateway, and [solar forecasts per roof face](docs/BETA.md#e-add-up-your-roof-faces) add up.
+works with Onecta and P1/P2 without a signing gateway, and [solar forecasts per roof face](docs/BETA.md#e-add-up-your-roof-faces) add up.
 [See the tests](docs/BETA.md#check-in-beta13) and [full changelog](CHANGELOG.md#200-beta13---2026-12-25).
 
 [![Best time for hot water with a measured run on solar power](dashboard/cards/daikin-planner-card/screenshot-best-time.png)](docs/BETA.md#2-let-dcm-find-the-best-hot-water-time)
@@ -48,7 +48,7 @@ Unattended operation and automatic blueprint removal remain outside public testi
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
 [![Version](https://img.shields.io/badge/version-2.0.0--beta.13-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
-[![Tests](https://img.shields.io/badge/tests-17562-brightgreen.svg)](#quality)
+[![Tests](https://img.shields.io/badge/tests-17574-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
 [![Pylint minimum score 8 out of 10](https://img.shields.io/badge/pylint-minimum%208%2F10-blue.svg)](.github/workflows/ci.yml)

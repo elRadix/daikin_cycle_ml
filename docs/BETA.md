@@ -150,9 +150,12 @@ heating when the heat pump pauses by itself in mild weather.
 ### D. Try Comfort trim without a gateway
 
 **What is new:** Comfort trim adjusts the water offset by 1 K when the room stays
-too cool or too warm. It used to need a gateway that signs its reports. Now the heat
-pump itself confirms the change, with Onecta and ESPAltherma, with Onecta and P1/P2,
-or with P1/P2 alone.
+too cool or too warm. It used to need a gateway that signs its reports. With Onecta
+and a P1/P2 bridge it no longer does: Onecta sends the change, and P1/P2 reads the
+offset that the heat pump really uses.
+
+**You need:** Onecta and P1/P2. With other controllers Comfort trim stays on advice,
+because nothing there reads the offset itself.
 
 > [!NOTE]
 > This part was tested on simulated heat pumps only. Be at home for the first
@@ -455,8 +458,8 @@ control the installation together.
    matching number cannot establish that. See the [required evidence](roadmap/NC_DEVICE_REPORTS.md).
 4. Before initial enrollment, a reviewed Onecta offset can be eligible if
    P1/P2 lacks feedback or budget. It needs its own fresh device reading.
-   A copied value or a temporary absolute target cannot verify an Onecta offset.
-   ESPAltherma's own leaving water setpoint can, when it moves with the offset. An enrolled action or pending return
+   A copied value, a temporary absolute target or ESPAltherma's water setpoint cannot
+   verify an Onecta offset: that setpoint also moves with the weather. An enrolled action or pending return
    stays on its original route. Never switch adapters to force recovery.
 
 [![Missing Onecta feedback and the Check connections link](images/control/guide/connections.png)](images/control/guide/connections.png)
@@ -524,6 +527,11 @@ does not authorize NCO to control the pump.
 
 ## Known limitations
 
+- Without a P1/P2 bridge, the water offset of Comfort trim, Solar boost and Cheap-hours
+  preheat stays on advice: no other reading shows the offset itself.
+- With only P1/P2, Solar boost and Cheap-hours preheat accept a water setpoint that moves
+  within 2 minutes of the command. The weather can move it at that moment too, so check the
+  first change on the unit.
 - Comfort trim without a gateway was tested on simulated heat pumps only. A temporary
   water target through ESPAltherma v2 still needs signed device reports.
 - A tank target that you set yourself through ESPAltherma ends when ESPAltherma

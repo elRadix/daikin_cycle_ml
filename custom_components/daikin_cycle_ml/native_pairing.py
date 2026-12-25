@@ -38,7 +38,7 @@ from .native_profiles import identity
 from .native_provider import Blocked, require
 from .native_routes import Route, fresh, observe
 from .native_space import SPACE_BIT, is_reading, preferred
-from .native_unit import BOOST, answers, is_esp_setpoint, is_heating, space_answers
+from .native_unit import BOOST, answers, is_heating, space_answers
 
 COMMAND = f"{DOMAIN}/native_pairing"
 KEY = f"{DOMAIN}.native_pairing"
@@ -99,9 +99,8 @@ def _candidates(hass: HomeAssistant, row: er.RegistryEntry, backend: str, operat
         siblings = []           # only the unit itself can confirm that heating stopped
     if not siblings and (backend, operation) == ("onecta", "heating_offset"):
         # Onecta has no readback of its own. The bridge reads the same offset from the bus (#1553).
-        # Without a bridge, ESPAltherma reads the water setpoint the offset moves (#1651).
-        return ([r.entity_id for r in registry.entities.values() if native_p1p2.is_deviation(hass, r)]
-                or [r.entity_id for r in registry.entities.values() if is_esp_setpoint(hass, r)])
+        # ESPAltherma's water setpoint is no proof: the weather moves it as well (#1651).
+        return [r.entity_id for r in registry.entities.values() if native_p1p2.is_deviation(hass, r)]
     if not siblings and operation == "hot_water_schedule":
         return native_schedule.readback(hass, row)
     if not siblings and (backend, operation) == ("espaltherma_v2", "hot_water_target"):
@@ -156,9 +155,8 @@ def _snapshot(hass: HomeAssistant, entry: Any, pick: dict[str, str], *, live: bo
     platform, domain, role = rule
     origin = installation_source_identity(hass, entry)
     destination = installation_entity_identity(hass, target, platform)
-    reading = er.async_get(hass).async_get(sensor)
-    bus = (backend, operation) == ("onecta", "heating_offset") and (
-        native_p1p2.is_deviation(hass, reading) or is_esp_setpoint(hass, reading))
+    bus = (backend, operation) == ("onecta", "heating_offset") and native_p1p2.is_deviation(
+        hass, er.async_get(hass).async_get(sensor))
     cross = bus or operation == "space_heating" or (sensor.startswith("binary_sensor.") and operation in _ESP_BITS)
     report = installation_entity_identity(hass, sensor, "mqtt" if cross else platform)
     require(origin and destination and origin != destination and report

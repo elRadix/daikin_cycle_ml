@@ -536,17 +536,9 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
             delta_alias = False
             if offset and route.backend in ("p1p2", "onecta") and unit == "°C":
                 from .native_p1p2 import celsius_delta, is_deviation
-                from .native_unit import is_esp_setpoint
 
-                row = er.async_get(hass).async_get(sensor)
-                if route.backend == "onecta" and route.reviewed and is_esp_setpoint(hass, row):
-                    # ESPAltherma reads the water setpoint, not the offset. Whether it moved
-                    # with the offset is checked around each change (Follow, #1651).
-                    require(finite(value) and finite(float(actual)), "feedback_disagrees")
-                    values.append(float(actual))
-                    continue
                 delta_alias = (celsius_delta(hass, target, sensor) if route.backend == "p1p2" else
-                               route.reviewed and is_deviation(hass, row))
+                               route.reviewed and is_deviation(hass, er.async_get(hass).async_get(sensor)))
             require((unit == ("K" if offset else "°C") or delta_alias)
                     and finite(value) and value == float(actual), "feedback_disagrees")
         else:

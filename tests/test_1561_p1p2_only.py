@@ -332,6 +332,21 @@ async def test_a_heat_pump_that_does_not_follow_gets_the_old_offset_back(hass, u
     assert "sent your own setting back (0)" in message
 
 
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_the_weather_is_no_answer(hass, unit):
+    """#1651: the heat pump ignores the command and the weather moves the water by the same step later."""
+    s = unit
+    assert await s.scan(s.up, 31) == "unit_not_following"
+    for _ in range(3):
+        assert await s.scan(s.up, 31 + s.up, tick=200) == "unit_not_following"
+    s.runtime.supervised[SUN] = time.time() - check.LOST_S - 1
+    await s.scan(s.up, 31 + s.up)
+    assert [c.data["temperature"] for c in s.calls] == [s.up, 0]
+    assert await s.scan(0, 31 + s.up) == "unit_not_following"        # open until the water is back too
+    assert await s.scan(0, 31) == "confirmed"
+
+
 async def reload(hass, s):
     """Home Assistant restarts: everything in memory is gone."""
     before = s.runtime
@@ -393,7 +408,7 @@ async def test_the_failsafe_return_needs_an_answer_too(hass, unit):
 async def test_an_offset_sent_back_before_the_answer(hass):
     s = bridge_only(hass)
     follow = Follow()
-    follow.waiting = {SUN: {"from": [s.readback, 0.0, 31.0], "step": (0.0, 1.0)}}
+    follow.waiting = {SUN: {"from": [s.readback, 0.0, 31.0], "step": (0.0, 1.0), "sent": time.time(), "returning": True}}
     hass.states.async_set(s.water, "32", WHOLE)
     with pytest.raises(Blocked, match="unit_not_following"):            # it took the change over after all
         follow.check(hass, SUN, s.readback, 0, time.time())
