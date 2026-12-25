@@ -27,7 +27,9 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
     """Compare equal useful heat without extrapolating stale forecasts.
 
     ``look_ahead`` (display only) offers the first reheat that helps after the
-    expected use, when one before it cannot: a full tank takes no more heat."""
+    expected use, when one before it cannot: a full tank takes no more heat.
+    A tank with room for heat gets a time before it runs short, also with a
+    small use within the hour."""
     # A tap asks for a small additional reserve over the modeled routine.
     # Honor the earliest known draw or a bounded six-hour default.
     ready = min(now + MAX_WAIT_S, min((ts for ts, _ in draws), default=math.inf),
@@ -49,7 +51,16 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
         # of assuming a second run is useful or that the first will finish.
         return {"state": "unavailable", "reason": "native_reheat", "ready_by_ts": ready}
     later = (after_use(now=now, tank_c=tank_c, litres=litres, loss_kph=loss_kph, max_c=max_c, draws=draws,
-                       native_ts=native_ts, cop_at=cop_at, stock=stock, upper_c=upper_c) if look_ahead else None)
+                       native_ts=native_ts, cop_at=cop_at, stock=stock, upper_c=upper_c)
+             if look_ahead and max_c - tank_c < MIN_GAIN_K else None)
+    if look_ahead and ready - now < RUN_S and max_c - tank_c >= MIN_GAIN_K:
+        horizon = min(now + MAX_WAIT_S, math.inf if native_ts is None else native_ts)
+        if horizon - now < RUN_S:
+            return {"state": "unavailable", "reason": "native_reheat", "ready_by_ts": horizon}
+        short = comfort.runs_short(now, stock.usable(tank_c, upper_c) - comfort.BUFFER_KWH,
+                                   loss_kph * cap / HOUR, draws, horizon)
+        # Short within the hour: the best start is now.
+        ready = max(now + RUN_S, min(horizon, short[0] if short else horizon))
     if ready - now < RUN_S:
         return later or {"state": "unavailable", "reason": "need_soon", "ready_by_ts": ready}
     # #1548: one reheat cannot always cover the whole need. Offer the best time
@@ -72,7 +83,11 @@ def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c:
         cop = cop_at(start + RUN_S / 2)
         if cop is None or not 1 <= cop <= 8:
             continue
-        heat = cap * max(0.0, target - tank_c + loss_kph * (start - now) / HOUR)
+        # The bottom is colder than the sensor: the learned share knows what is missing.
+        missing = stock.missing(tank_c, target)
+        heat = ((cap * max(0.0, target - tank_c) if missing is None else missing)
+                + cap * loss_kph * (start - now) / HOUR
+                + sum(kwh for ts, kwh in draws if ts < start))
         electrical = heat / cop
         choice = electrical, start, target, cop
         cop_options.append(choice)

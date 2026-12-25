@@ -28,6 +28,7 @@ All notable changes to this project are documented here. The format is based on
 - **The Planner shows the solar forecast of Forecast.Solar again.** That service adds sunrise and sunset to the second. DCM read those as steps of one second, and no hour was ever complete (#1655).
 - **The Planner shows the hourly prices of Zonneplan.** It said there was no electricity price, although the plan had them. Zonneplan lists raw amounts without an end time, and DCM could not verify a single hour (#1683).
 - **The Advice tab of the Efficiency card no longer says that everything is in order while the badge shows a point to watch.** This happened when the only point was a small one, such as the heat balance. Efficiency card 1.33.4 (#1655).
+- **Find the best time no longer calls a half-empty tank full.** With a small use expected within the hour, the Planner said *The tank is full now* and named a time in the night. A tank with room for heat now gets the best time before the reserve runs short, or now. The estimate also counts the colder water at the bottom of the tank (#1684).
 - **Pulses no longer count as good or bad runs** in *Quality today* and the status report. They were already left out of the score (#1676).
 - **Faster start.** The seasonal COP read a year of measurements three times. The database now works it out in one pass (#1676).
 
@@ -36,6 +37,7 @@ All notable changes to this project are documented here. The format is based on
 - `tests/test_1679_restart_room.py`: a restart during a heating stop, with the readings of the installation where it happened (#1679).
 - `tests/test_1655_sun_times.py`: the sunrise and sunset times of the report, with and without a point at midnight (#1655).
 - `tests/test_1683_zonneplan_prices.py`: the price rows as Zonneplan builds them, also with a gap or a price that does not match (#1683), and the diagnostics of that install in the corpus (#1655).
+- `tests/test_1684_best_time.py`: a tank at 40.6 °C with a setting of 51 °C and a small use within the hour (#1684).
 - `tests/test_1676_v1_measurements.py`, with the two ESPAltherma v1 diagnostics from the corpus (#1676).
 - `tests/test_1675_clear_waiting.py`, a replay of the update day in `tests/test_547_heat_forecast.py`, and two diagnostics files in the corpus (#1675).
 - `tests/test_1671_v1_automatic.py`: Automatic from saving to a confirmed stop, during heating, a pause and hot water (#1671).
