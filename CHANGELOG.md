@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format is based on
 - **Room start/stop: what the lower night target does in your home.** The Planner says when the room is warm again in the morning and estimates the electricity saved, from the speed at which your room cooled and warmed up before. It is advice only: DCM changes no time or target (#1642).
 - **For fan coils and zone valves: a hint when the water stays far above its target.** With too few fans or valves open, the rooms may take less heat than the heat pump makes. The COP then drops and the heat pump often stops soon after. The new binary sensor *Possible heat surplus* turns on after 10 minutes of that. The Performance card (1.12.0) says it too, and the recipes have a notification and tips for your own fan automation. Without fresh readings the sensor is unknown. DCM itself does not drive fans or valves (#1632).
 
+### Changed
+
+- **ESPAltherma 2.0 is released, and DCM follows its main branch.** Nothing changes for your sensors, learned data or settings: all value names are the same as in the last beta that DCM was checked with. The settings no longer call v2 a beta (#1647).
+
 ### Fixed
 
 - **Hot-water week: the new start time always stays.** On a day with too many actions for Daikin, a day after a night that ended on Comfort could lose the start you just added, and keep only its end. DCM now leaves out another action that says nothing new, or refuses the change (#1626).

@@ -2314,7 +2314,7 @@
     "source_type": {
       "options": {
         "monolithic": "Sensore aggregato (ESPAltherma v1 o v2, sensor.althermasensors)",
-        "individual": "Entità individuali (ESPAltherma v2 beta, sensor.espaltherma_*)",
+        "individual": "Entità individuali (ESPAltherma v2, sensor.espaltherma_*)",
         "auto": "Rilevamento automatico (consigliato per nuove installazioni)",
         "p1p2": "Bridge MQTT P1/P2 (Arnold Niessen, senza ESPAltherma)"
       }

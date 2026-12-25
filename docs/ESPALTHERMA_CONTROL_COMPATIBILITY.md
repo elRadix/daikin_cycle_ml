@@ -4,22 +4,22 @@ The [performance datasheets](../custom_components/daikin_cycle_ml/data/datasheet
 do not certify control support. For split units, join the outdoor model to the
 actual indoor unit using Daikin's pairing information, then check the hydro
 board software in ESPAltherma. The
-[board catalogue](https://github.com/raomin/ESPAltherma/blob/31b6acaf141c456791fdd551a8364a5a5d40f7ab/data/as_numbers.json)
-and [firmware control table](https://github.com/raomin/ESPAltherma/blob/31b6acaf141c456791fdd551a8364a5a5d40f7ab/include/control.h#L110-L365)
-below are pinned to the firmware reviewed for #930. Mapped does not mean tested
-on every unit.
+[board catalogue](https://github.com/raomin/ESPAltherma/blob/d3ac89fe3a645a58c79ea2fb9980742c1d5e1ecc/data/as_numbers.json)
+and [firmware control table](https://github.com/raomin/ESPAltherma/blob/d3ac89fe3a645a58c79ea2fb9980742c1d5e1ecc/include/control.h#L113-L402)
+below are pinned to the released ESPAltherma 2.0.0 (#1647). Mapped does not mean tested
+on every unit. Upstream has not written to a 66F2 or 9652 unit yet.
 
 | Hydro software | Main-zone leaving water and DHW targets | Power-cap writes | Active cap readback |
 | --- | --- | --- | --- |
 | 18002904, 17014002, 20002203, 22009C02 | Mapped | Upstream reports a write on hardware | Mapped |
 | 17014006, 17019A04, 20007903, 20007904, 20017701, 20017702, 20017704, 20017705, 76F2 | Mapped | Mapped; do not assume field-tested | Mapped |
 | 20002202, 20007902, 9051 (also displayed as 5190) | Mapped | Mapped | Not mapped |
-| 17014004 | Mapped | Not mapped | Not mapped |
+| 17014004, 66F2, 9652 | Mapped | Not mapped | Not mapped |
 | 19016505, 23015103 | Not mapped; meter/counters only | Not mapped | Not mapped |
 
 Cooling target is mapped for 20002203 and 20017704; additional-zone heating
 target is mapped for 20002203. Temperature target support still depends on the
-zone's weather-dependent mode. See the [firmware control guide](https://github.com/raomin/ESPAltherma/blob/31b6acaf141c456791fdd551a8364a5a5d40f7ab/doc/control.md).
+zone's weather-dependent mode. See the [firmware control guide](https://github.com/raomin/ESPAltherma/blob/d3ac89fe3a645a58c79ea2fb9980742c1d5e1ecc/doc/control.md).
 
 Examples:
 

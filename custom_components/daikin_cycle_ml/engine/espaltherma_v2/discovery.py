@@ -1,4 +1,4 @@
-"""ESPAltherma v2 (beta) entity discovery.
+"""ESPAltherma v2 entity discovery.
 
 Scans hass.states for entities matching the v2 prefix
 (`sensor.espaltherma_` by default) and builds a slug -> entity_id index.

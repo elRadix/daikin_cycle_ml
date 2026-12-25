@@ -102,7 +102,7 @@ jobs:
           git -C /tmp/esp-v2 fetch -q --depth 1 origin "$SHA"
           git -C /tmp/esp-v2 checkout -q FETCH_HEAD
           python tools/parse_espaltherma_catalog.py --source /tmp/esp-v2 \
-            --branch beta --out /tmp/v2-catalog.json
+            --branch main --out /tmp/v2-catalog.json
           diff -u docs/ESPALTHERMA_V2_CATALOG.json /tmp/v2-catalog.json
 
   weekly-drift:
@@ -217,7 +217,7 @@ jobs:
           else
             echo "Creating new tracking issue"
             gh issue create \
-              --title "ESPAltherma upstream moved (beta)" \
+              --title "ESPAltherma upstream moved" \
               --label "model-compat" \
               --body "$BODY"
           fi
