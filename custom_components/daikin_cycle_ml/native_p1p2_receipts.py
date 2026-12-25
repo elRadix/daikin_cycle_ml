@@ -111,6 +111,8 @@ class Step:
     measured: float
     before: int
     wanted: int
+    confirmed: float
+    water: float
 
 
 def steady(answers: Sequence[Answer], now: float) -> Answer | None:
@@ -135,11 +137,12 @@ def proven_step(answers: Sequence[Answer]) -> Step | None:
     if before is None or len(after) < 2:
         return None
     goal = round(before.water + after[0].value - before.value, 1)
-    first = next((a for a in after if round(a.water, 1) == goal), None)
-    if (first is None or first.measured - before.measured > ANSWER_S
-            or any(round(a.water, 1) != goal for a in after[-2:])):
+    first = next((i for i, a in enumerate(after) if round(a.water, 1) == goal), len(after))
+    matching = after[first:]
+    if (len(matching) < 2 or matching[1].measured - before.measured > ANSWER_S
+            or any(round(a.water, 1) != goal for a in matching)):
         return None
-    return Step(after[0].measured, before.value, after[0].value)
+    return Step(after[0].measured, before.value, after[0].value, matching[1].measured, goal)
 
 
 class Receiver:
@@ -156,8 +159,14 @@ class Receiver:
         self.previous: Receipt | None = None
         self.answers: deque[Answer] = deque(maxlen=240)
         self.step: Step | None = None
-        self.still = 0.0      # since when the heat pump answers with this same offset, without a gap
+        self.still = 0.0      # continuous unchanged offset AND water target
         self.unsub: list[Callable[[], None]] = []
+
+    def clear_answers(self) -> None:
+        """Revoke transient proof, not the persisted pair capability."""
+        self.answers.clear()
+        self.step = None
+        self.still = 0.0
 
     @callback
     def connection(self, connected: bool) -> None:
@@ -167,7 +176,7 @@ class Receiver:
         self.connected = connected
         self.floor = time.time()
         self.receipts.clear()
-        self.answers.clear()
+        self.clear_answers()
         self.previous = None
         if changed:
             self.runtime.schedule()
@@ -198,8 +207,9 @@ class Receiver:
                 self.receipts.pop(role, None)
                 if role == "offset":
                     self.previous = None
+                    self.clear_answers()
                 elif role == "answer":
-                    self.answers.clear()
+                    self.clear_answers()
                 self.runtime.schedule()
             return
         self.high[role] = receipt.measured
@@ -214,14 +224,17 @@ class Receiver:
     def answered(self, answer: Answer) -> None:
         last = self.answers[-1] if self.answers else None
         if last is None or answer.measured - last.measured > TTL:
-            self.answers.clear()
-        if not self.answers or last is None or last.value != answer.value:
+            self.clear_answers()
+        if not self.answers or last is None or (last.value, last.water) != (answer.value, answer.water):
             self.still = answer.measured
         self.answers.append(answer)
-        step = proven_step(list(self.answers))
-        if step is None or step == self.step:
+        previous = self.step
+        self.step = step = proven_step(list(self.answers))
+        if step == previous:
             return
-        self.step = step
+        self.runtime.schedule()
+        if step is None:
+            return
         tracker = self.runtime.tracker
         proof = tracker.state.get(PROOF) or {}
         if proof.get("pair") != self.pair.binding:
@@ -230,13 +243,12 @@ class Receiver:
         if way not in proof:
             tracker.state[PROOF] = {**proof, way: step.measured}
             tracker._save()
-        self.runtime.schedule()
 
     def close(self) -> None:
         self.closed = True
         self.connected = False
         self.receipts.clear()
-        self.answers.clear()
+        self.clear_answers()
         self.previous = None
         for unsubscribe in self.unsub:
             unsubscribe()

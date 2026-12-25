@@ -107,12 +107,18 @@ class Line:
         if self.backend != "p1p2":
             return True
         bus = self.receiver(hass)
-        if not bus.answers or bus.answers[-1].value != new or now - bus.answers[-1].measured > TTL:
+        if not bus.answers or bus.answers[-1].value != new or not -SKEW <= now - bus.answers[-1].measured <= TTL:
             return False
-        if returning and bus.still <= command["begun"] and bus.answers[-1].measured - command["sent"] > ANSWER_S:
+        if returning and 0 < bus.still <= command["begun"] and bus.answers[-1].measured - command["sent"] > ANSWER_S:
             return True                 # it never left the own offset, so there is nothing to return
         since = command.get("back", command["sent"]) if returning else command["sent"]
-        return bool(bus.step and bus.step.measured >= since - SKEW and (bus.step.before, bus.step.wanted) == (old, new))
+        # An independently observed later manual return can resolve recovery, but a
+        # late outward step cannot confirm the original automatic command.
+        step = bus.step
+        return bool(step and step.measured >= since - SKEW
+                    and (step.before, step.wanted) == (old, new)
+                    and bus.answers[-1].water == step.water
+                    and (returning or step.confirmed <= since + ANSWER_S + SKEW))
 
     def moving(self, hass: HomeAssistant, now: float) -> bool:
         """A step next to a change by the weather proves nothing, so P1/P2 waits for a still target."""

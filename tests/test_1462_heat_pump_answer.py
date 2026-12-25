@@ -89,3 +89,16 @@ def test_the_field_test_is_proven_both_ways():
     back = recorded("15:36:10", (PLUS_28, 122), (ZERO_28, 2), (ZERO_27, 10))
     assert proves(back, 1, 0)
     assert not proves(back[:62], 1, 0)     # only received
+
+
+def test_both_matching_answers_must_be_within_the_window():
+    baseline = [Answer(t, 0, 27) for t in range(-120, 1, 10)]
+    assert proves(baseline + [Answer(29, 1, 28), Answer(30, 1, 28)], 0, 1)
+    assert not proves(baseline + [Answer(29, 1, 28), Answer(58, 1, 28)], 0, 1)
+
+
+def test_contradiction_cannot_be_repaired_by_two_later_matching_answers():
+    baseline = [Answer(t, 0, 27) for t in range(-120, 1, 10)]
+    step = [Answer(2, 1, 28), Answer(4, 1, 28)]
+    assert proves(baseline + step, 0, 1)
+    assert not proves(baseline + step + [Answer(5, 1, 27), Answer(6, 1, 28), Answer(8, 1, 28)], 0, 1)

@@ -246,3 +246,56 @@ async def test_two_different_answers_in_one_second_count_for_nothing(home):
     assert not h.receiver.answers
     await h.later(200)
     assert h.receiver.answers[-1].water == h.curve + h.offset
+
+
+@pytest.mark.parametrize("returning", [False, True])
+@pytest.mark.parametrize("failure", ["conflict", "disconnect", "gap", "contrary", "reappears"])
+async def test_invalidated_unit_answer_cannot_settle(home, returning, failure):
+    """The bus changes before settlement runs; the journal needs current proof."""
+    h = await home()
+    before = h.offset
+    await h.allow()
+    wanted = h.sent()[0]
+    if returning:
+        await h.later(30, wanted)
+        await h.later(1900)
+        assert (await h.row()).phase == "returning"
+    old, new = (wanted, before) if returning else (before, wanted)
+    initial_phase = "returning" if returning else "sending"
+    proof = dict(h.runtime.tracker.state[receipts.PROOF])
+
+    def feed(seconds):
+        h.freezer.tick(seconds)
+        h.show()
+        h.bus()
+
+    h.offset = new
+    feed(2)
+    feed(2)
+    assert h.receiver.step is not None
+    if failure == "disconnect":
+        h.receiver.connection(False)
+        h.receiver.connection(True)
+    h.curve += old - new
+    feed(0 if failure == "conflict" else 32 if failure == "gap" else 1)
+    feed(1)
+    if failure == "reappears":
+        h.curve -= old - new
+        feed(2)
+        feed(2)
+    assert h.receiver.step is None
+    assert h.runtime.tracker.state[receipts.PROOF] == proof
+    await h.scan()
+    row = await h.row()
+    assert row.phase == initial_phase and row.command
+    assert len(h.writes) == (2 if returning else 1)
+
+
+async def test_late_new_step_is_not_the_original_command(home):
+    h = await home()
+    await h.allow()
+    wanted = h.sent()[0]
+    await h.later(60)  # command still not applied; baseline remains steady
+    await h.later(30, wanted)
+    assert h.receiver.step is not None
+    assert (await h.row()).phase == "sending"
