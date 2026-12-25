@@ -1,5 +1,17 @@
 # Changelog · Planner card (native)
 
+## [2.58.1] - Unreleased
+
+### Added
+
+- Room start/stop, More info: when the room is warm again after the night, and an
+  estimate of the electricity that the lower night target saves (#1642).
+
+### Fixed
+
+- A function that waits, for example for the hot-water reserve, keeps its own mode.
+  Before, the card showed Advise while the function was still in charge (#1642).
+
 ## [2.58.0] - Unreleased
 
 ### Added

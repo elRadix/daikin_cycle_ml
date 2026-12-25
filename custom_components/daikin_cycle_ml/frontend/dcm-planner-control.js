@@ -1702,6 +1702,25 @@
     pl: ["Temperatura nocna {night} °C od {from}.", "Temperatura nocna {night} °C · czeka na wyłączenie ogrzewania.", "Temperatura nocna {night} °C do {until}."],
   };
 
+  /* #1642: a proposal from what this home showed. [warm again, stays warm enough, saving] */
+  const nightAdvice = {
+    en: ["After {until} the room needs about {min} min to get back to {day} °C, so around {ready}. Want it warm sooner? Set “Day target again from” to an earlier time.", "The room stays warm enough at night: it does not need heat right away at {until}.", "Estimated saving: {kwh} kWh of electricity for a night in which heating can stay off."],
+    nl: ["Na {until} heeft de kamer ongeveer {min} min nodig om weer {day} °C te halen, dus tot rond {ready}. Wil je het vroeger warm? Zet ‘Dagdoel weer vanaf’ dan vroeger.", "De kamer blijft ’s nachts warm genoeg: om {until} is niet meteen warmte nodig.", "Geschatte besparing: {kwh} kWh stroom in een nacht waarin de verwarming uit kan blijven."],
+    fr: ["Après {until}, la pièce met environ {min} min à revenir à {day} °C, donc vers {ready}. Vous la voulez chaude plus tôt ? Avancez « Consigne de jour à nouveau à partir de ».", "La pièce reste assez chaude la nuit : elle n’a pas besoin de chaleur dès {until}.", "Économie estimée : {kwh} kWh d’électricité pour une nuit où le chauffage peut rester arrêté."],
+    it: ["Dopo le {until} la stanza impiega circa {min} min per tornare a {day} °C, quindi verso le {ready}. La vuoi calda prima? Anticipa «Obiettivo diurno di nuovo dalle».", "Di notte la stanza resta abbastanza calda: alle {until} non serve subito calore.", "Risparmio stimato: {kwh} kWh di elettricità in una notte in cui il riscaldamento può restare spento."],
+    de: ["Nach {until} Uhr braucht der Raum etwa {min} min, um wieder {day} °C zu erreichen, also bis etwa {ready} Uhr. Soll es früher warm sein? Stelle „Tagesziel wieder ab“ früher ein.", "Der Raum bleibt nachts warm genug: Um {until} Uhr braucht er nicht sofort Wärme.", "Geschätzte Ersparnis: {kwh} kWh Strom in einer Nacht, in der die Heizung aus bleiben kann."],
+    pl: ["Po {until} pokój potrzebuje około {min} min, aby wrócić do {day} °C, czyli do około {ready}. Ma być ciepło wcześniej? Ustaw wcześniejszą godzinę w polu „Temperatura dzienna ponownie od”.", "W nocy pokój pozostaje wystarczająco ciepły: o {until} nie potrzebuje od razu ciepła.", "Szacowana oszczędność: {kwh} kWh prądu w noc, w której ogrzewanie może pozostać wyłączone."],
+  };
+
+  function nightTips(m, state, id) {
+    const w = id === "room_temp_climate_start_stop" ? state?.roomNight : null, a = w?.advice;
+    if (!a) return [];
+    const text = nightAdvice[m.lang] || nightAdvice.en, {fill, fmt} = P.model;
+    return [a.warm_min === 0 ? fill(text[1], {until: w.until}) : a.ready
+      ? fill(text[0], {until: w.until, min: a.warm_min, day: fmt(a.day_c, 1, m.lang), ready: a.ready}) : "",
+    a.saved_kwh > 0 ? fill(text[2], {kwh: fmt(a.saved_kwh, 1, m.lang)}) : ""].filter(Boolean);
+  }
+
   function roomNight(m, state, id) {
     const w = id === "room_temp_climate_start_stop" ? state?.roomNight : null, step = ["day", "waiting", "night"].indexOf(w?.phase);
     return step < 0 || !Number.isFinite(w.night_c) ? "" : P.model.fill((nightText[m.lang] || nightText.en)[step],
@@ -1835,6 +1854,7 @@
         + `<summary>${esc(learning ? guide.learning[0] : h.details)}</summary>`
         + `<small>${esc(guide.hint)}</small>`
         + (learnedRoom.learned ? `<small data-pc-room-learned>${esc(learnedRoom.learned)}</small>` : "")
+        + nightTips(m,state,id).map(line=>`<small data-pc-night-tip>${esc(line)}</small>`).join("")
         + guide.learning.slice(learning ? 1 : 0).map(line=>`<small>${esc(line)}</small>`).join("")
         /* the internal code is for support: the line above already explains it */
         + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "") + "</details>";

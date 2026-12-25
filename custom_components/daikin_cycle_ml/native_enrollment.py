@@ -109,10 +109,16 @@ class NativeAdapter(Adapter):
         return replace(live, rollback=rollback, stopping=stopping, cleanup=False)
 
 
+# In charge, with a reason not to change anything at this moment. It is not back on advice.
+WAITS = frozenset({"protect_tank_reserve", "scheduled_reheat_overlap", "predicted_comfort_recovery", "hot_water_priority",
+                   "heating_schedule", "defrost_rescheduled", "forecast_conflict", "unverified_prediction",
+                   "dhw_reserve_required", "dhw_competing_plan", "dhw_absent"})
+
+
 def mode(row: dict[str, Any], state: str | None) -> str:
     if row["enrolled"] and not row["stopping"] and row["mode"] in ENROLLED and (state in (
             "monitoring", "learning_paused", "idle", "sending", "waiting_readback", "confirmed",
-            "holding", "returning", "already_applied", "ask_pending") or str(state).startswith("ask:")):
+            "holding", "returning", "already_applied", "ask_pending") or state in WAITS or str(state).startswith("ask:")):
         return str(row["mode"])
     return str(row["effective"])
 

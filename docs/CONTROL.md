@@ -291,7 +291,11 @@ it again.
 - DCM steers to the lower of the two targets from the first minute of the night. The
   minimum run and rest times, the turnover limit and the frost limit stay as they are.
 - In the morning the day target counts again from the time you chose. DCM does not
-  start earlier to be warm on time.
+  start earlier to be warm on time. Under **More info** the Planner says how long the
+  warm-up takes in your home, so that you can choose the time. It also estimates how much
+  electricity the lower target saves in a night in which heating can stay off. DCM needs
+  at least three earlier pauses and heating runs for this, and for the saving a heat loss
+  that it could measure. The estimate assumes that warming up needs no hotter water.
 - Comfort trim does not make the water warmer while the night target counts.
 
 Does another system, such as Loxone or KNX, control your rooms? Do not lower those
