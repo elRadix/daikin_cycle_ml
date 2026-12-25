@@ -1260,8 +1260,8 @@ ELECTRICAL_OFFSET_W_V1 = 100.0
 VOLTAGE_NOMINAL_V = 230.0
 V2_STATS_KEY = "Stats: Electrical input estimated (kW)"
 V2_STATS_HEAT_KEY = "Stats: Heat output (kW)"
-# ESPAltherma v2.0 beta introduced a typo in the upstream source code.
-# We check both the correct spelling and the typo to ensure compatibility.
+# Some ESPAltherma v2.0 betas published this key with a typo; 2.0.0 spells it
+# correctly. Both spellings are read, for boards still on such a beta.
 V2_STATS_KEY_TYPO = "Stats: Electricalinput estimated (kW)"
 INV_PRIMARY_CURRENT_KEY = "INV primary current (A)"
 BUH_STEP1_KEY = "BUH Step1"

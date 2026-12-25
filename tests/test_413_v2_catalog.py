@@ -245,7 +245,7 @@ def _fake_source(tmp_path: Path, catalog: str) -> Path:
 def test_build_and_main(tmp_path, capsys):
     src = _fake_source(tmp_path, "[M]\nDefrost Operation\n")
     out = tmp_path / "cat.json"
-    assert tool.main(["--source", str(src), "--branch", "beta", "--out", str(out)]) == 0
+    assert tool.main(["--source", str(src), "--branch", "main", "--out", str(out)]) == 0
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["definitions"] == {"M": ["Defrost Operation"]}
     assert data["extras"] == ["Stats: Defrosts today"]
@@ -255,7 +255,7 @@ def test_build_and_main(tmp_path, capsys):
 
 def test_build_needs_catalog(tmp_path):
     with pytest.raises(SystemExit):
-        tool.build(tmp_path, "beta")
+        tool.build(tmp_path, "main")
 
 
 def test_main_requires_arguments():
