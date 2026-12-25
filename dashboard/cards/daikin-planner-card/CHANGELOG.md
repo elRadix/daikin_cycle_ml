@@ -7,6 +7,11 @@
 - Adapter priority has **Automatic** as its first choice: DCM uses the best controller
   for that function. An order you chose yourself stays (#1653).
 
+### Changed
+
+- The hint for a solar forecast that cannot be used says that one forecast per roof
+  face is fine too (#1655).
+
 ## [2.58.1] - Unreleased
 
 ### Added

@@ -361,10 +361,13 @@ the price sensors and the tank litres, and links to the Energy dashboard
 settings and to this step.
 
 Choose one forecast in the Energy dashboard for each solar production
-meter. It should cover all panels measured by that meter. If several
-forecasts are linked to one meter, a forecast is shared by several
-meters, or only some meters have forecasts, DCM cannot infer which
-panels each forecast represents. It withholds the combined forecast
+meter. It should cover all panels measured by that meter. A roof with two
+faces on one inverter can have one forecast per face, for example two
+Forecast.Solar entries for east and west: DCM adds them when they come from
+the same integration and each has its own direction or tilt. If one meter
+has forecasts from different services or two for the same face, a forecast
+is shared by several meters, or only some meters have forecasts, DCM cannot
+infer which panels each forecast represents. It withholds the combined forecast
 from Planner and forecast-based Solar Boost. Measured solar production
 is unchanged. Solar Boost uses local forecast slots even when the time
 zone is offset by part of an hour. Its historical learning keeps the

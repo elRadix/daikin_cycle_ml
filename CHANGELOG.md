@@ -24,6 +24,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **The solar forecast works with more than one roof face per meter.** With an east and a west roof on one inverter, each with its own Forecast.Solar entry, the Planner used no forecast at all. DCM now adds the forecasts of one meter when they come from the same integration and each has its own direction or tilt. Different services for the same panels are still not added up. *Configure → Energy* also names every solar and grid meter instead of only the first (#1655).
 - **Hot-water week: the new start time always stays.** On a day with too many actions for Daikin, a day after a night that ended on Comfort could lose the start you just added, and keep only its end. DCM now leaves out another action that says nothing new, or refuses the change (#1626).
 - **Hot water no longer shows as active right after a gap in the readings** when a heating run was ending. Time without readings counted as proof (#1628).
 - **Room start/stop also stops when the heat pump cycles by itself.** In mild weather the water can get too warm, and the heat pump then turns its compressor off before your minimum run is over. DCM started counting again at each start, so heating stayed on however warm the room was. It now uses the heat pump's own pause to stop, also when the hot-water reserve is low (#1644).
@@ -50,6 +51,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1655_roof_faces.py` and one more anonymised diagnostics file: two inverters with an east and a west roof, and forecasts that can overlap (#1655).
 - `tests/test_1653_controllers_adapt.py`: homes with one, two or no controllers, and a user whose language differs from Home Assistant (#1653).
 - `tests/test_1626_week_daily_limit.py` and `tests/test_1628_dhw_label_flow.py`: a start after a night that ended hot, and a gap in the readings (#1626, #1628).
 - `tests/test_1644_pause_stop.py`: replay of a night in which the compressor paused itself after 37 minutes, and the cases in which heating stays on (#1644).

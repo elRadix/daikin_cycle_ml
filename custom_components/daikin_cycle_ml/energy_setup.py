@@ -38,6 +38,20 @@ async def async_preferences(hass: HomeAssistant) -> dict[str, Any] | None:
     return dict(manager.data) if manager.data else None
 
 
+def _faces(hass: HomeAssistant, prefs: Mapping[str, Any] | None) -> ed.Faces:
+    """The roof faces of each linked forecast: Home Assistant keeps them in the options or, newer, as planes."""
+    out = {}
+    for eid in ed.from_preferences(prefs)["forecast_entries"]:
+        entry = hass.config_entries.async_get_entry(eid)
+        if entry is None:
+            continue
+        rows = [entry.options, *(sub.data for sub in entry.subentries.values())]
+        out[eid] = (entry.domain, frozenset(
+            (float(row["azimuth"]) % 360, float(row["declination"])) for row in rows
+            if all(isinstance(row.get(key), (int, float)) for key in ("azimuth", "declination"))))
+    return out
+
+
 async def async_detect(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     """Run the detection for one config entry."""
     entry = getattr(coordinator, "entry", None)
@@ -48,7 +62,7 @@ async def async_detect(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     own = [v for k, v in opts.items() if isinstance(v, str) and v.startswith("sensor.")
            and ("power" in k or "energy" in k)]
     res = ed.detect(prefs, ents, model=" ".join(str(opts.get(k) or "") for k in ("model_code", "model")), overrides=opts,
-                    heat_pump_entities=own)
+                    heat_pump_entities=own, faces=_faces(hass, prefs))
     records = fixed_tariff.confirmed_records(opts.get(fixed_tariff.OPTION))
     for direction in fixed_tariff.DIRECTIONS:
         line = res["lines"][f"{direction}_price"]
