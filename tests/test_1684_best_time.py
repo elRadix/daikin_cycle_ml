@@ -37,3 +37,14 @@ def test_a_reserve_that_is_short_at_once_is_heated_now() -> None:
 
 def test_a_full_tank_still_waits_for_the_use() -> None:
     assert _preview(tank_c=50.9, draws=[(0.4 * H, 9.0)])["reason"] == "after_use"
+
+
+def test_without_a_schedule_the_later_use_counts_too() -> None:
+    """The time moved past the first small use, but the heat only covered that one."""
+    over = dict(native_ts=None, loss_kph=0.0, max_c=51.0)
+    out = _preview(draws=[(3240, 1.6), (7200, 6.0)], **over)
+    assert (out["ready_by_ts"], out["target_c"], out["partial"]) == (7200, 51.0, True)
+    small = _preview(draws=[(3240, 1.6), (7200, 4.0)], **over)
+    assert 40.6 < small["target_c"] < 51.0 and small["partial"] is False
+    queued = _preview(draws=[(3240, 1.6), (7200, 6.0)], look_ahead=False, **over)
+    assert (queued["reason"], queued["ready_by_ts"]) == ("need_soon", 3240)
