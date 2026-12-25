@@ -24,11 +24,13 @@ All notable changes to this project are documented here. The format is based on
 - The percentage of the thermal battery in the night picture of the Building card is readable in the light theme (#1675).
 - **A heat pump without a boiler is no longer treated as bivalent.** ESPAltherma v1 sends `Bivalent Operation: OFF` on every heat pump, and DCM only looked whether it was there. Heating-curve tracking and other measurements then stayed empty. Now only `ON` counts (#1676).
 - **A room sensor you set later also corrects the earlier days.** DCM kept the heat pump's own room value, often a fixed 20.0 °C, for those days. It now takes the history of your sensor, for the heat loss and the curve advice (#1676).
+- **A restart no longer switches heating back on in a warm room.** Many heat pumps report a fixed 20.0 °C as their room temperature. DCM used that value until your own room sensor was back, and ended a stop with *room cold*. Control now waits for your own sensor and your own room setpoint (#1679).
 - **Pulses no longer count as good or bad runs** in *Quality today* and the status report. They were already left out of the score (#1676).
 - **Faster start.** The seasonal COP read a year of measurements three times. The database now works it out in one pass (#1676).
 
 ### Tests
 
+- `tests/test_1679_restart_room.py`: a restart during a heating stop, with the readings of the installation where it happened (#1679).
 - `tests/test_1676_v1_measurements.py`, with the two ESPAltherma v1 diagnostics from the corpus (#1676).
 - `tests/test_1675_clear_waiting.py`, a replay of the update day in `tests/test_547_heat_forecast.py`, and two diagnostics files in the corpus (#1675).
 - `tests/test_1671_v1_automatic.py`: Automatic from saving to a confirmed stop, during heating, a pause and hot water (#1671).

@@ -50,7 +50,8 @@ def room_target(values: Mapping[str, Any], auto: Mapping[str, Any]) -> float | N
     The home profile's reference temperature is an assumption, never a target."""
     if not values.get("follow_room_setpoint"):
         return float(values["target_temp"])
-    value = auto.get("room_setpoint_c") if auto.get("room_setpoint_source") in ("entity", "controller") else None
+    chosen = auto.get("room_setpoint_source") in ("entity", "controller") and not auto.get("room_setpoint_lost")
+    value = auto.get("room_setpoint_c") if chosen else None
     return float(value) if value is not None and _bounded_scalar(value) and 15 <= value <= 26 else None
 
 
