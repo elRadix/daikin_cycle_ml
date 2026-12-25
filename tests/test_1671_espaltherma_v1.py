@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.daikin_cycle_ml import dhw_target
@@ -199,6 +200,23 @@ async def test_onecta_names_the_tank(hass):
     coordinator.options = {}
     hass.config_entries.async_update_entry(s.entry, data={**s.entry.data, "model": "epra12eav3"})
     assert du.known_tank_litres(coordinator) is None                        # Onecta shows another heat pump
+
+
+async def test_the_tank_of_another_heat_pump_does_not_count(hass):
+    s = fixed_home(hass)
+    coordinator = NS(hass=hass, entry=s.entry, options={}, energy_setup={}, source_type="monolithic", source_entity=s.esp)
+    report(hass, s, **{"Unit model": "EBVH11S18DJ6V"})                      # DCM's own source reads a 180 L unit
+    assert du.known_tank_litres(coordinator) is None
+    coordinator.options = {"energy_tank": 180}
+    assert du.known_tank_litres(coordinator) == 180
+    coordinator.options = {}
+    report(hass, s, **{"Unit model": "EBVH11S23DJ6V"})
+    assert du.known_tank_litres(coordinator) == 230
+
+    devices = dr.async_get(hass)
+    indoor, = [d for d in devices.devices.values() if ("daikin_onecta", f"{GATEWAY}_indoorUnitHydro") in d.identifiers]
+    devices.async_update_device(indoor.id, new_identifiers={("daikin_onecta", "gateway-b_indoorUnitHydro")})
+    assert du.known_tank_litres(coordinator) is None                        # the indoor unit hangs on another gateway
 
 
 @pytest.mark.parametrize("language", ["en", "nl", "fr", "it", "de", "pl"])
