@@ -182,7 +182,7 @@ def test_signal_messages_and_comfort_trim(monkeypatch):
                                                           limits=[NS(name="deadband", value=.3), NS(name="cooldown_hours", value=1)]))
         return Autonomous.veto(site)
 
-    assert (veto(1), veto(-1)) == ("night_target", None)
+    assert (veto(1), veto(-1)) == ("night_setback", None)
     house.reading = ("off",)
     house.at(stamp, monkeypatch)
     assert signal() is True

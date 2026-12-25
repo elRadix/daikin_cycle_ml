@@ -123,7 +123,7 @@ def test_exception_translations_every_raised_error():
 
 def test_entities_disabled_by_default_are_not_used_by_any_card():
     off = [d["key"] for d in [*SENSOR_DEFS, *BINARY_SENSOR_DEFS] if d.get("enabled_default") is False]
-    assert sorted(off) == ["boiler_dhw_demand", "boiler_operation_demand", "dhw_installed"]
+    assert sorted(off) == ["boiler_dhw_demand", "boiler_operation_demand", "dhw_installed", "night_target"]
     cards = [*(COMP / "frontend").glob("*.js"), *(ROOT / "dashboard").rglob("*.yaml")]
     for key in off:
         for c in cards:

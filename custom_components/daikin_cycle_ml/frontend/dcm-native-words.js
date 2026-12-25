@@ -173,7 +173,7 @@
   };
   const codes = {
     en: {
-      night_target: "No warmer water while the night target counts",
+      night_setback: "No warmer water while the night target counts",
       no_opportunity: "Nothing to do now", keep_native: "Nothing to do now", nothing_to_do: "Nothing to do now",
       inside_deadband: "Room is on target", settings_unresolved: "Settings not complete yet",
       room_cold: "Room is too cold", room_warm: "Room is too warm", consider_start: "Room is cold: heating can start",
@@ -232,7 +232,7 @@
       original_disabled: "The older automation is switched off", no_current_proposal: "No proposal right now",
     },
     pl: {
-      night_target: "Bez cieplejszej wody, gdy obowiązuje temperatura nocna",
+      night_setback: "Bez cieplejszej wody, gdy obowiązuje temperatura nocna",
       no_opportunity: "Teraz nic do zrobienia", keep_native: "Teraz nic do zrobienia", nothing_to_do: "Teraz nic do zrobienia",
       inside_deadband: "Temperatura w pomieszczeniu jest prawidłowa", settings_unresolved: "Ustawienia nie są jeszcze kompletne",
       room_cold: "W pomieszczeniu jest za zimno", room_warm: "W pomieszczeniu jest za ciepło", consider_start: "Zimno w pomieszczeniu: ogrzewanie może się włączyć",
@@ -291,7 +291,7 @@
       original_disabled: "Starsza automatyzacja jest wyłączona", no_current_proposal: "Teraz brak propozycji",
     },
     nl: {
-      night_target: "Geen warmer water zolang het nachtdoel geldt",
+      night_setback: "Geen warmer water zolang het nachtdoel geldt",
       no_opportunity: "Nu niets te doen", keep_native: "Nu niets te doen", nothing_to_do: "Nu niets te doen",
       inside_deadband: "Kamer is op temperatuur", settings_unresolved: "Instellingen nog niet volledig",
       room_cold: "Kamer is te koud", room_warm: "Kamer is te warm",
@@ -351,7 +351,7 @@
       original_disabled: "De oude automatisering staat uit", no_current_proposal: "Nu geen voorstel",
     },
     fr: {
-      night_target: "Pas d’eau plus chaude tant que la consigne de nuit s’applique",
+      night_setback: "Pas d’eau plus chaude tant que la consigne de nuit s’applique",
       no_opportunity: "Rien à faire maintenant", keep_native: "Rien à faire maintenant",
       nothing_to_do: "Rien à faire maintenant", inside_deadband: "La pièce est à la consigne",
       settings_unresolved: "Réglages encore incomplets", room_cold: "La pièce est trop froide",
@@ -417,7 +417,7 @@
       no_current_proposal: "Aucune proposition pour l’instant",
     },
     it: {
-      night_target: "Niente acqua più calda finché vale l’obiettivo notturno",
+      night_setback: "Niente acqua più calda finché vale l’obiettivo notturno",
       no_opportunity: "Niente da fare ora", keep_native: "Niente da fare ora", nothing_to_do: "Niente da fare ora",
       inside_deadband: "La stanza è all’obiettivo", settings_unresolved: "Impostazioni non ancora complete",
       room_cold: "La stanza è troppo fredda", room_warm: "La stanza è troppo calda",
@@ -478,7 +478,7 @@
       original_disabled: "La vecchia automazione è disattivata", no_current_proposal: "Nessuna proposta al momento",
     },
     de: {
-      night_target: "Kein wärmeres Wasser, solange das Nachtziel gilt",
+      night_setback: "Kein wärmeres Wasser, solange das Nachtziel gilt",
       no_opportunity: "Jetzt nichts zu tun", keep_native: "Jetzt nichts zu tun", nothing_to_do: "Jetzt nichts zu tun",
       inside_deadband: "Raum ist auf Zieltemperatur", settings_unresolved: "Einstellungen noch unvollständig",
       room_cold: "Raum ist zu kalt", room_warm: "Raum ist zu warm",

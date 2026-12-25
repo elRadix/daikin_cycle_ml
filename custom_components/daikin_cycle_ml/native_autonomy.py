@@ -140,7 +140,7 @@ class Autonomous(Provider):
         if self.runtime.water_first:
             return "protect_tank_reserve"
         if self.wanted.magnitude > self.before.offset.magnitude and lowers(coordinator) is not None:
-            return "night_target"            # no warmer water while Room start/stop lets the room cool (#1642)
+            return "night_setback"            # no warmer water while Room start/stop lets the room cool (#1642)
         return defer(day, water, time.time(), float(prefs["target_temp"]), limits["deadband"],
                      limits["cooldown_hours"] * 3600, self.wanted.magnitude - self.before.offset.magnitude)
 
@@ -307,7 +307,7 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
         except Blocked as error:
             if str(error) not in ("no_safe_step", "readiness_or_override", "heating_protection",
                                   "predicted_comfort_recovery", "scheduled_reheat_overlap", "protect_tank_reserve",
-                                  "night_target"):
+                                  "night_setback"):
                 raise
             status["reason"] = str(error)
             if transfer.owns(row):
