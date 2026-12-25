@@ -116,14 +116,12 @@ def boiler_active_from_attrs(attrs: dict[str, Any]) -> bool:
 
 
 def bivalent_present_from_attrs(attrs: dict[str, Any]) -> bool:
-    """#288: True when the source publishes 'Bivalent Operation'.
+    """#288: True while the source reports 'Bivalent Operation' as ON.
 
-    The ESPAltherma register is commented out by default; a user only
-    enables it on a bivalent install (HP + external boiler, C-02 != 0).
-    Presence (any non-None value) is the opt-in: absent -> unchanged
-    monovalent behaviour.
+    Presence proves nothing: ESPAltherma v1 publishes it as OFF on
+    heat-pump-only units (ERLA11, EPRA08), which are not bivalent.
     """
-    return attrs.get(ATTR_BIVALENT_OPERATION) is not None
+    return safe_bool(attrs.get(ATTR_BIVALENT_OPERATION))
 
 
 def boiler_signals_trusted(obj: Any) -> bool:

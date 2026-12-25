@@ -424,10 +424,11 @@ others off (Content and language), and turn on quiet hours.
 
 **Boiler signals.** In ESPAltherma enable `Bivalent Operation`,
 `Boiler Operation Demand` and `Boiler DHW Demand` (German firmware:
-`Bivalenter Betrieb`). When the source publishes `Bivalent Operation`,
+`Bivalenter Betrieb`). While `Bivalent Operation` reports `ON`,
 boiler-only periods give no heat-pump COP samples and no short-cycle or
-pendulum alerts, as on an EVLQ hybrid. Without it the boiler values are
-ignored.
+pendulum alerts, as on an EVLQ hybrid. With `OFF`, or without it,
+the boiler values are ignored: ESPAltherma v1 also sends `OFF` on heat pumps
+without a boiler.
 
 | Setup | `dhw_present` |
 |---|---|

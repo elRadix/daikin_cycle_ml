@@ -714,7 +714,7 @@ def score_and_count(
         _LOGGER.warning("score_cycle failed", exc_info=True)
         record["quality_score"] = None
     qs = record.get("quality_score")
-    if isinstance(qs, int):
+    if isinstance(qs, int) and not _is_transient_int(record.get("is_transient")):
         try:
             key = (
                 "good_cycles_today"
@@ -5096,7 +5096,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not ent or self.db is None:
             return 0
         rows = await _room_statistics(getattr(self, "hass", None), ent, _building_query.HEAT_LOSS_DAYS + 1)
-        return await _building_history.fill_room(self.db._require(), _building_history.room_from_statistics(rows))
+        return await _building_history.fill_room(
+            self.db._require(), _building_history.room_from_statistics(rows),
+            replace_unit=(getattr(self, "options", None) or {}).get(CONF_ROOM_SOURCE) != "unit")
 
     async def _maybe_fill_room_statistics(self) -> bool:
         """Room temperature from the statistics for rebuilt days (#495): once,
@@ -6335,24 +6337,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         ytd_start = datetime.datetime(today.year, 1, 1, tzinfo=zone).timestamp()
         rolling_start = now - 365.0 * 86400.0
 
-        async def _mean_since(start_ts: float) -> tuple[float | None, int]:
-            try:
-                rows = await self.db.async_fetch_cop_samples_between(
-                    start_ts, now, include_artifacts=False,
-                )
-            except Exception:
-                return (None, 0)
-            cops = [
-                float(r["cop"]) for r in rows
-                if isinstance(r.get("cop"), (int, float)) and float(r["cop"]) > 0.0
-            ]
-            if not cops:
-                return (None, 0)
-            return (round(sum(cops) / len(cops), 2), len(cops))
-
-        spf_s, n_s = await _mean_since(season_start)
-        spf_y, n_y = await _mean_since(ytd_start)
-        spf_r, n_r = await _mean_since(rolling_start)
+        try:
+            means = await self.db.async_mean_cop_since((season_start, ytd_start, rolling_start), now)
+        except Exception:
+            means = [(None, 0)] * 3
+        (spf_s, n_s), (spf_y, n_y), (spf_r, n_r) = means
 
         self._spf_state_cache = {
             "season_start_month": start_month,

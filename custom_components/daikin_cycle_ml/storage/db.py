@@ -11,7 +11,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -4447,6 +4447,22 @@ class CycleDB:
         ) as cur:
             rows = await cur.fetchall()
         return [dict(r) for r in rows]
+
+    async def async_mean_cop_since(
+        self, starts: Sequence[float], end_ts: float,
+    ) -> list[tuple[float | None, int]]:
+        """(mean COP, samples) from each start to ``end_ts``, without flagged
+        samples. One scan in SQLite: a year of rows never reaches Python."""
+        await self.async_ensure_cop_samples_table()
+        cols = ", ".join("AVG(CASE WHEN ts >= ? THEN cop END), COUNT(CASE WHEN ts >= ? THEN cop END)" for _ in starts)
+        params = [float(s) for s in starts for _ in range(2)]
+        async with self._require().execute(
+            f"SELECT {cols} FROM cop_samples WHERE ts >= ? AND ts <= ? "
+            "AND typeof(cop) IN ('real', 'integer') AND cop > 0 AND COALESCE(is_transition_artifact, 0) = 0",
+            (*params, float(min(starts)), min(float(end_ts), time.time())),
+        ) as cur:
+            row = tuple(await cur.fetchone() or ())
+        return [(None if row[i] is None else round(float(row[i]), 2), int(row[i + 1])) for i in range(0, len(row), 2)]
 
     async def async_avg_cop_between(
         self, start_ts: float, end_ts: float

@@ -19,9 +19,14 @@ All notable changes to this project are documented here. The format is based on
 - **The day you update shows your heating again.** *Electricity today so far* on the Building and Efficiency cards left heating empty until midnight, because an older version did not store the cooling of that day. DCM now takes it from its own day counters (#1675).
 - **Each function says why it waits.** The cards showed *protected or stale* for every wait. Now you read, for example, that heating has just started and that DCM looks again after 15 minutes of steady running (#1675).
 - The percentage of the thermal battery in the night picture of the Building card is readable in the light theme (#1675).
+- **A heat pump without a boiler is no longer treated as bivalent.** ESPAltherma v1 sends `Bivalent Operation: OFF` on every heat pump, and DCM only looked whether it was there. Heating-curve tracking and other measurements then stayed empty. Now only `ON` counts (#1676).
+- **A room sensor you set later also corrects the earlier days.** DCM kept the heat pump's own room value, often a fixed 20.0 °C, for those days. It now takes the history of your sensor, for the heat loss and the curve advice. (#1676).
+- **Pulses no longer count as good or bad runs** in *Quality today* and the status report. They were already left out of the score (#1676).
+- **Faster start.** The seasonal COP read a year of measurements three times. The database now works it out in one pass (#1676).
 
 ### Tests
 
+- `tests/test_1676_v1_measurements.py`, with the two ESPAltherma v1 diagnostics from the corpus (#1676).
 - `tests/test_1675_clear_waiting.py`, a replay of the update day in `tests/test_547_heat_forecast.py`, and two diagnostics files in the corpus (#1675).
 - `tests/test_1671_v1_automatic.py`: Automatic from saving to a confirmed stop, during heating, a pause and hot water (#1671).
 - `tests/test_1671_espaltherma_v1.py`: the same install with a fixed water temperature, and its diagnostics in the corpus (#1671).
