@@ -1,15 +1,15 @@
-# Test Daikin Cycle ML v2.0.0-beta.12
+# Test Daikin Cycle ML v2.0.0-beta.13
 
 **Start with monitoring and advice.** You can test heating plans, hot water,
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta12) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta13) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
-**Check availability first.** Look for **v2.0.0-beta.12** marked **Pre-release**
+**Check availability first.** Look for **v2.0.0-beta.13** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
 If it is missing, stay on your installed version and use its matching guide
-([beta.11](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.11/docs/BETA.md)).
+([beta.12](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.12/docs/BETA.md)).
 
 > [!WARNING]
 > **Before upgrading**, make sure the heat pump's own schedule can maintain
@@ -32,10 +32,10 @@ If it is missing, stay on your installed version and use its matching guide
    **Add from link** with `https://github.com/elRadix/daikin_cycle_ml`.
    On HA before 2026.11 use HACS and add the custom repository as an Integration.
 2. Choose **Download** for a new installation or **⋮ → Redownload** to update.
-   Enable **Show beta versions**, select **v2.0.0-beta.12** and confirm.
+   Enable **Show beta versions**, select **v2.0.0-beta.13** and confirm.
 3. Restart Home Assistant. Hard-refresh your browser with **Ctrl + Shift + R**.
    In the Companion App, use **Settings → Companion App → Troubleshooting → Reset frontend cache**.
-4. Verify the installed version is **2.0.0-beta.12**. If you already have DCM,
+4. Verify the installed version is **2.0.0-beta.13**. If you already have DCM,
    go straight to [Existing installation](#existing-installation).
 
 ## New installation
@@ -96,9 +96,95 @@ pump and allow up to 15 minutes for the first plan.
    with their sources. Check the Home Assistant time zone if midnight looks wrong.
 3. In **Control**, check the mode of each function before you change anything.
 
+## Check in beta.13
+
+These are the new features since beta.12. Coming from an older version? Then also
+do the [nine tests of beta.12](#check-in-beta12) below.
+
+| Test | Where | Can it change the pump? |
+|---|---|---|
+| [A. Controllers that choose themselves](#a-let-dcm-choose-the-controllers) | Configure → Main and backup controller | No |
+| [B. The right model](#b-check-the-model-dcm-found) | Settings → Repairs | No |
+| [C. Lower target at night](#c-lower-the-room-target-at-night) | Planner → Control → Room start/stop | Only with Room start/stop allowed |
+| [D. Comfort trim without a gateway](#d-try-comfort-trim-without-a-gateway) | Planner → Control → Comfort trim | Only when you allow it |
+| [E. More than one roof face](#e-add-up-your-roof-faces) | Configure → Energy | No |
+| [F. Possible heat surplus](#f-fan-coils-and-zone-valves-is-the-heat-taken) | Performance card | No |
+
+**Little time?** Do A and B. They take a few minutes and send nothing to the heat pump.
+
+### A. Let DCM choose the controllers
+
+**What is new:** DCM connects one Daikin Onecta unit, one P1/P2 bridge and one
+ESPAltherma by itself when the match is certain. **Automatic** is the new default:
+each function takes the best controller for its task, and the next one when that is
+not available. The screen shows only the controllers that you have.
+
+1. Open **Configure → Main and backup controller**.
+2. Compare the list with what is in your home.
+3. Leave the choice on **Automatic**, unless you have a reason to change it.
+
+**Tell us:** a controller that is missing or belongs to another heat pump, and which
+integrations you use. [How DCM chooses](CONTROL.md).
+
+### B. Check the model DCM found
+
+**What is new:** Onecta names your outdoor unit and ESPAltherma reads the indoor
+unit. When both agree and DCM is set to another model, **Settings → Repairs** offers
+to take over the right one in one step. Your history is kept.
+
+**Tell us:** a wrong model, with the type plate of both units. Leave out the serial number.
+
+### C. Lower the room target at night
+
+**What is new:** Room start/stop can use a lower target at night. The Planner says when
+the room should be warm again and estimates the electricity saved. It also stops
+heating when the heat pump pauses by itself in mild weather.
+
+1. Open the settings of **Room start/stop** and turn on the night target. Start
+   with 1 °C lower.
+2. Look the next morning at the time when the room was warm again.
+
+**Tell us:** your heat emitter, the night target and how long the morning took.
+[How it works](CONTROL.md#a-lower-target-at-night).
+
+### D. Try Comfort trim without a gateway
+
+**What is new:** Comfort trim adjusts the water offset by 1 K when the room stays
+too cool or too warm. It used to need a gateway that signs its reports. Now the heat
+pump itself confirms the change, with Onecta and ESPAltherma, with Onecta and P1/P2,
+or with P1/P2 alone.
+
+> [!NOTE]
+> This part was tested on simulated heat pumps only. Be at home for the first
+> adjustment, and write down your own offset first.
+
+1. Set the function to **Advise**. It needs 14 days of observations. Stored days count.
+2. Choose **Ask** and approve one adjustment.
+3. Check the offset on the unit or in the Onecta app. Then press the button to
+   restore your own offset, and check that it is back.
+
+**Tell us:** an adjustment that was not confirmed, with your controllers and the
+times. [What DCM does when something goes wrong](CONTROL.md#automatic-comfort-trim-on-a-new-installation).
+
+### E. Add up your roof faces
+
+**What is new:** an east and a west roof on one inverter, each with its own forecast
+of the same integration, now add up. Before, the Planner used no forecast at all.
+
+1. Open **Configure → Energy** and check that every solar meter is listed.
+2. Compare the forecast of tomorrow in the Planner with your solar app.
+
+### F. Fan coils and zone valves: is the heat taken?
+
+**What is new:** the Performance card tells you when the water stays far above its
+target. Often too few fans or valves are open. It is a hint: DCM does not drive fans
+or valves.
+
+**Tell us:** which fans or valves were open when you saw it.
+
 ## Check in beta.12
 
-These are the new features since beta.11. The screenshots come from one real
+These features came with beta.12. The screenshots come from one real
 installation: an all-electric EPRA12EAV3 with a 230 L tank, solar panels, a
 home battery and a fixed tariff. Your own values will differ.
 
@@ -362,14 +448,15 @@ control the installation together.
    → Configure → Main and backup controller**. It shows the main and backup
    controller of your home for heating and for hot water. Under **Connect a controller**,
    submit without a target to refresh. Verify the actual pump and zone or tank.
-3. For P1/P2, check both the offset and bridge budget ages. An installer must
-   verify a trusted gateway that receives fresh bus responses independently
-   of commands. A saved mapping, a retained MQTT value or a matching number
-   cannot establish that. See the [required evidence](roadmap/NC_DEVICE_REPORTS.md).
+3. For P1/P2, check both the offset and bridge budget ages. Functions that the heat
+   pump confirms itself need nothing more ([which ones](CONTROL.md)). For the other
+   functions an installer must verify a trusted gateway that receives fresh bus
+   responses independently of commands. A saved mapping, a retained MQTT value or a
+   matching number cannot establish that. See the [required evidence](roadmap/NC_DEVICE_REPORTS.md).
 4. Before initial enrollment, a reviewed Onecta offset can be eligible if
    P1/P2 lacks feedback or budget. It needs its own fresh device reading.
-   A copied value, an ESPAltherma calculation or a temporary absolute target
-   cannot verify an Onecta offset. An enrolled action or pending return
+   A copied value or a temporary absolute target cannot verify an Onecta offset.
+   ESPAltherma's own leaving water setpoint can, when it moves with the offset. An enrolled action or pending return
    stays on its original route. Never switch adapters to force recovery.
 
 [![Missing Onecta feedback and the Check connections link](images/control/guide/connections.png)](images/control/guide/connections.png)
@@ -383,8 +470,8 @@ main sensor starts again. Your own permission is always needed as well. See the
 
 ### Supervised Comfort Trim example
 
-Only proceed with an administrator, a qualified installation, fresh signed
-device feedback and a verified local recovery method. If any check is missing,
+Only proceed with an administrator, a qualified installation, a reading that confirms
+the change (see [test D](#d-try-comfort-trim-without-a-gateway)) and a way to restore the original value on the pump. If any check is missing,
 stay in Advise. The values in these screenshots are examples.
 
 | 1. Review the change | 2. Verify and return |
@@ -437,6 +524,8 @@ does not authorize NCO to control the pump.
 
 ## Known limitations
 
+- Comfort trim without a gateway was tested on simulated heat pumps only. A temporary
+  water target through ESPAltherma v2 still needs signed device reports.
 - A tank target that you set yourself through ESPAltherma ends when ESPAltherma
   releases it. The setting is on ESPAltherma's own web page. See [test 3](#3-see-and-change-the-tank-target).
 - Smart hot water does not compare the cost when the prices of the coming hours
@@ -471,7 +560,7 @@ does not authorize NCO to control the pump.
 ## Reporting a problem
 
 [Open an issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose)
-with `[2.0.0-beta.12]` in the title. Include your HA version, model, adapter,
+with `[2.0.0-beta.13]` in the title. Include your HA version, model, adapter,
 firmware, previous version, new or migrated setup, effective mode, time zone,
 steps, expected result and actual result. For EMHASS, add the mode and interval.
 Review screenshots and [diagnostics](DIAGNOSTICS.md) before sharing. Remove
