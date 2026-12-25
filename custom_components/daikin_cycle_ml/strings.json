@@ -710,7 +710,18 @@
     },
     "model_mismatch": {
       "title": "Heat pump model does not match your unit",
-      "description": "ESPAltherma reports the unit **{unit_model}**, but Daikin Cycle ML is set up as **{configured}**. The datasheet values (COP, maximum heat, limits) and the advice follow the configured model.\n\nModels that fit your unit: **{candidates}**.\n\nTo correct it: Settings → Devices & services → Daikin Cycle ML → ⋮ → **Reconfigure**, then pick the model. Your history is kept. This message goes away by itself once the model fits."
+      "description": "Your heat pump reports the unit **{unit_model}**, but Daikin Cycle ML is set up as **{configured}**. The datasheet values (COP, maximum heat, limits) and the advice follow the configured model.\n\nModels that fit your unit: **{candidates}**.\n\nTo correct it: Settings → Devices & services → Daikin Cycle ML → ⋮ → **Reconfigure**, then pick the model. Your history is kept. This message goes away by itself once the model fits.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Use the model your heat pump reports",
+            "description": "Daikin Cycle ML is set up as **{configured}**. Your heat pump reports **{model}** (Onecta and ESPAltherma agree). Use **{model}**? Your history is kept; Daikin Cycle ML restarts once."
+          }
+        },
+        "abort": {
+          "entry_gone": "The heat pump is no longer set up in Daikin Cycle ML."
+        }
+      }
     },
     "no_flow_heat_loss": {
       "title": "Heat loss needs a flow measurement",

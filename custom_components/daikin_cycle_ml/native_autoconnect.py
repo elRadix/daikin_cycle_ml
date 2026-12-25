@@ -1,8 +1,9 @@
 """DCM connects its controllers by itself when there is nothing to choose (#1561).
 
 A connection says which control belongs to this heat pump and which reading
-confirms it. DCM only knows that for its own data source and for a controller
-the user confirmed once. From there it adds the other operations of the same
+confirms it. DCM knows that for its own data source, for a controller the user
+confirmed once, and for the only Onecta unit and the only ESPAltherma in Home
+Assistant, with one DCM installation (#1651). From there it adds the other operations of the same
 device, when there is one control and one confirming reading. It is not
 permission: an administrator still allows each function. A user's own choice always wins, and a removed connection stays
 away until the user connects it again.
@@ -62,9 +63,51 @@ def onecta_unit(hass: HomeAssistant) -> str | None:
     return unit
 
 
+def esp_unit(hass: HomeAssistant) -> str | None:
+    """The ESP32 when Home Assistant has exactly one ESPAltherma.
+
+    With one DCM installation that is this heat pump's, also when DCM reads
+    another source. ESPAltherma 2.0 names every entity "<prefix>_<key>"."""
+    devices = {row.device_id for row in er.async_get(hass).entities.values()
+               if row.platform == "mqtt" and row.device_id and not row.disabled_by
+               and row.unique_id.lower().startswith("espaltherma_")}
+    return next(iter(devices)) if len(devices) == 1 else None
+
+
+def onecta_models(hass: HomeAssistant, unit: str) -> set[str]:
+    """The models Onecta reports for a unit: gateway, indoor and outdoor unit (child devices)."""
+    registry = dr.async_get(hass)
+    rows = [registry.async_get(unit), *(row for row in registry.devices.values() if row.via_device_id == unit)]
+    return {str(row.model).casefold() for row in rows if row and row.model}
+
+
+def esp_model(hass: HomeAssistant, device: str) -> str:
+    """The indoor unit model ESPAltherma 2.0 reads from the hydro board ("Unit model"), or ""."""
+    for row in er.async_entries_for_device(er.async_get(hass), device):
+        if row.platform == "mqtt" and row.domain == "sensor" and row.unique_id.lower().endswith("_unit_model"):
+            state = hass.states.get(row.entity_id)
+            if state and state.state not in ("", "unknown", "unavailable"):
+                return state.state.casefold()
+    return ""
+
+
+def model_differs(hass: HomeAssistant, entry: Any, unit: str) -> bool:
+    """Onecta reports the outdoor and indoor model. When neither is the model chosen in DCM,
+    the unit belongs to another heat pump. A model that is not reported proves nothing."""
+    models = onecta_models(hass, unit)
+    chosen = str((getattr(entry, "data", None) or {}).get("model") or "").casefold()
+    return bool(models and chosen and chosen != "custom" and chosen not in models)
+
+
+def indoor_differs(hass: HomeAssistant, unit: str, esp: str) -> bool:
+    """ESPAltherma reads the indoor model from the hydro board; Onecta reports it too."""
+    models, indoor = onecta_models(hass, unit), esp_model(hass, esp)
+    return bool(models and indoor and indoor not in models)
+
+
 def known_devices(hass: HomeAssistant, entry: Any, saved: dict[str, Any]) -> set[str]:
     """Devices that belong to this heat pump: DCM's own source, what the user confirmed,
-    and the only Onecta unit in Home Assistant.
+    and the only Onecta unit and the only ESPAltherma in Home Assistant.
 
     An equal temperature is no proof. Two heat pumps can have the same setpoint."""
     from .blueprint_support import installation_source_identity
@@ -72,8 +115,14 @@ def known_devices(hass: HomeAssistant, entry: Any, saved: dict[str, Any]) -> set
     origin = installation_source_identity(hass, entry)
     if not origin:
         return set()
-    unit = onecta_unit(hass)
-    return {origin[0], *((unit,) if unit else ()),
+    unit, esp = onecta_unit(hass), esp_unit(hass)
+    if unit and model_differs(hass, entry, unit):
+        unit = None             # another heat pump in Onecta: the user chooses
+    if unit and indoor_differs(hass, unit, esp or origin[0]):
+        # Onecta and ESPAltherma name different indoor units: DCM cannot tell which one is this heat pump.
+        unit = None
+        esp = None if esp != origin[0] else esp
+    return {origin[0], *(device for device in (unit, esp) if device),
             *(device for link in saved.values() if not link.get("auto")
               for device in (link["device"], *link.get("devices", ())))}
 

@@ -18,6 +18,7 @@ from custom_components.daikin_cycle_ml.native_routes import Route, observe
 from custom_components.daikin_cycle_ml.native_unit import Follow, is_esp_setpoint, setpoint
 from tests.test_1334_adapter_isolation import _device, _role
 from tests.test_1561_auto_and_model import other_source, runtime, saved
+from tests.test_1561_p1p2_only import bridge_only
 
 
 GATEWAY = "60555ce9-f7e3-417e-90d0-c7626f7a8aee"
@@ -151,3 +152,67 @@ def test_only_the_main_zone_setpoint_of_espaltherma_counts(hass):
     rows = er.async_get(hass)
     assert [is_esp_setpoint(hass, rows.async_get(e)) for e in (*readings, target)] == [True, False, False, False]
     assert setpoint(hass, readings[0]) == readings[0] and setpoint(hass, readings[1]) == ""
+
+
+async def test_the_only_espaltherma_belongs_to_the_heat_pump(hass):
+    s = bridge_only(hass)                                   # DCM reads a P1/P2 bridge here
+    esp = s.device("ESPAltherma", "ESP32")
+    s.role(esp, "number", "espaltherma_dhw_target", "espaltherma_hot_water_target", "48")
+    assert native_autoconnect.esp_unit(hass) == esp.id
+    assert esp.id in native_autoconnect.known_devices(hass, s.entry, {})
+    # A second ESP32: the user chooses.
+    s.role(s.device("second", "ESP32"), "sensor", "espaltherma_lw_setpoint_main", "second_setpoint", "30")
+    assert native_autoconnect.esp_unit(hass) is None
+    assert esp.id not in native_autoconnect.known_devices(hass, s.entry, {})
+
+
+# Onecta reports the outdoor and indoor model, ESPAltherma the indoor model: they have to agree.
+# The models of the live unit: gateway BRP069A78, indoor ETVX12S23EJ6V, outdoor EPRA12EAV3.
+
+def models(hass, unit, indoor="ETVX12S23EJ6V", outdoor="EPRA12EAV3"):
+    config, device = unit
+    devices = dr.async_get(hass)
+    devices.async_update_device(device.id, model="BRP069A78")
+    for part, model in (("indoorUnitHydro", indoor), ("outdoorUnit", outdoor)):
+        devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", f"{GATEWAY}_{part}")},
+                                    via_device=("daikin_onecta", GATEWAY), model=model)
+
+
+def reported(s, model="ETVX12S23EJ6V"):
+    s.role(s.device("ESPAltherma", "ESP32"), "sensor", "espaltherma_unit_model", "espaltherma_unit_model", model)
+
+
+async def test_matching_models_assign_onecta(hass, monkeypatch):
+    s = await site(hass, monkeypatch)
+    config = hass.config_entries.async_get_entry(er.async_get(hass).async_get(s.offset).config_entry_id)
+    models(hass, (config, s.unit))
+    reported(s)
+    assert native_autoconnect.onecta_models(hass, s.unit.id) >= {"brp069a78", "etvx12s23ej6v", "epra12eav3"}
+    assert native_autoconnect.esp_model(hass, s.device("ESPAltherma", "ESP32").id) == "etvx12s23ej6v"
+    assert s.unit.id in native_autoconnect.known_devices(hass, s.entry, {})
+
+
+@pytest.mark.parametrize(("chosen", "indoor", "known"), [
+    ("ehvx08s23e6v", "ETVX12S23EJ6V", False),       # DCM is set to another model
+    ("epra12eav3", "EHBX08EF6V", False),            # ESPAltherma reads another indoor unit
+    ("custom", "unknown", True),                    # nothing to compare
+    ("epra12eav3", "unknown", True),
+])
+async def test_a_different_model_leaves_the_choice_to_the_user(hass, monkeypatch, chosen, indoor, known):
+    s = await site(hass, monkeypatch)
+    config = hass.config_entries.async_get_entry(er.async_get(hass).async_get(s.offset).config_entry_id)
+    models(hass, (config, s.unit))
+    reported(s, indoor)
+    hass.config_entries.async_update_entry(s.entry, data={**s.entry.data, "model": chosen})
+    devices = native_autoconnect.known_devices(hass, s.entry, {})
+    assert (s.unit.id in devices) is known
+    assert s.device("ESPAltherma", "ESP32").id in devices          # DCM's own source stays
+
+
+async def test_another_indoor_unit_drops_an_espaltherma_that_is_not_the_source(hass):
+    s = bridge_only(hass)                                   # DCM reads a P1/P2 bridge here
+    unit, _, _ = onecta(hass)
+    models(hass, unit)
+    reported(s, "EHBX08EF6V")
+    devices = native_autoconnect.known_devices(hass, s.entry, {})
+    assert unit[1].id not in devices and s.device("ESPAltherma", "ESP32").id not in devices

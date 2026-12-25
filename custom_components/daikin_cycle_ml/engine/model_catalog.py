@@ -322,7 +322,38 @@ def detected_unit_model(
         ):
             clean = code.strip()[:64]
             found.setdefault(clean.upper(), clean)
-    return next(iter(found.values())) if len(found) == 1 else ""
+    reported = next(iter(found.values())) if len(found) == 1 else ""
+    outdoor, indoor = onecta_unit_models(hass)
+    # #1651: Onecta names the outdoor unit, which is the model itself. ESPAltherma reads
+    # the indoor unit from the hydro board; when Onecta names another indoor unit, the two
+    # do not describe one heat pump and nothing is detected.
+    if outdoor and resolve_model_text(outdoor).kind in ("exact", "alias"):
+        if reported and reported.upper() not in {outdoor.upper(), indoor.upper()}:
+            return ""
+        return outdoor
+    return reported
+
+
+def onecta_unit_models(hass: Any) -> tuple[str, str]:
+    """The outdoor and indoor model of the only Daikin heat pump in Onecta, or ("", "").
+
+    Daikin Onecta 6.2 registers them as child devices "<gateway>_outdoorUnit" and
+    "<gateway>_indoorUnitHydro" of the unit."""
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers import device_registry as dr
+
+    if not isinstance(hass, HomeAssistant):
+        return "", ""           # a states-only view (diagnostics replay) has no device registry
+    parts: dict[str, list[str]] = {"_outdoorUnit": [], "_indoorUnitHydro": []}
+    for device in dr.async_get(hass).devices.values():
+        for domain, name in device.identifiers:
+            for suffix, models in parts.items():
+                if domain == "daikin_onecta" and name.endswith(suffix) and device.model:
+                    models.append(str(device.model).strip()[:64])
+    outdoor, indoor = parts["_outdoorUnit"], parts["_indoorUnitHydro"]
+    if len(outdoor) != 1 or len(indoor) > 1:
+        return "", ""
+    return outdoor[0], indoor[0] if indoor else ""
 
 
 def model_check(hass: Any, model: str | None, *, coord: Any = None) -> dict[str, Any]:

@@ -1532,7 +1532,18 @@
     },
     "model_mismatch": {
       "title": "Model pompy ciepła nie pasuje do urządzenia",
-      "description": "ESPAltherma zgłasza jednostkę **{unit_model}**, a Daikin Cycle ML jest skonfigurowany dla **{configured}**. Parametry katalogowe (COP, maksymalna moc i limity) oraz zalecenia pochodzą z wybranego modelu.\n\nPasujące modele: **{candidates}**.\n\nAby poprawić wybór, przejdź do Ustawienia → Urządzenia i usługi → Daikin Cycle ML → ⋮ → **Zmień konfigurację** i wybierz model. Historia zostanie zachowana. Zgłoszenie zniknie po dopasowaniu modelu."
+      "description": "Twoja pompa ciepła zgłasza jednostkę **{unit_model}**, a Daikin Cycle ML jest skonfigurowany dla **{configured}**. Parametry katalogowe (COP, maksymalna moc i limity) oraz zalecenia pochodzą z wybranego modelu.\n\nPasujące modele: **{candidates}**.\n\nAby poprawić wybór, przejdź do Ustawienia → Urządzenia i usługi → Daikin Cycle ML → ⋮ → **Zmień konfigurację** i wybierz model. Historia zostanie zachowana. Zgłoszenie zniknie po dopasowaniu modelu.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Użyj modelu zgłaszanego przez pompę ciepła",
+            "description": "Daikin Cycle ML jest skonfigurowany dla **{configured}**. Twoja pompa ciepła zgłasza **{model}** (Onecta i ESPAltherma są zgodne). Użyć **{model}**? Historia zostaje zachowana; Daikin Cycle ML uruchomi się ponownie raz."
+          }
+        },
+        "abort": {
+          "entry_gone": "Pompa ciepła nie jest już skonfigurowana w Daikin Cycle ML."
+        }
+      }
     },
     "no_flow_heat_loss": {
       "title": "Do obliczenia strat ciepła potrzebny jest pomiar przepływu",

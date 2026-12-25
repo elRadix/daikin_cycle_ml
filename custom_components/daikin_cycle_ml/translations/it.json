@@ -1532,7 +1532,18 @@
     },
     "model_mismatch": {
       "title": "Il modello di pompa di calore non corrisponde alla tua unità",
-      "description": "ESPAltherma riporta l'unità **{unit_model}**, ma Daikin Cycle ML è configurato come **{configured}**. I valori di scheda tecnica (COP, potenza termica massima, limiti) e i consigli seguono il modello configurato.\n\nModelli compatibili con la tua unità: **{candidates}**.\n\nPer correggere: Impostazioni → Dispositivi e servizi → Daikin Cycle ML → ⋮ → **Riconfigura**, poi scegli il modello. La cronologia viene mantenuta. Questo messaggio scompare da solo quando il modello corrisponde."
+      "description": "La tua pompa di calore riporta l'unità **{unit_model}**, ma Daikin Cycle ML è configurato come **{configured}**. I valori di scheda tecnica (COP, potenza termica massima, limiti) e i consigli seguono il modello configurato.\n\nModelli compatibili con la tua unità: **{candidates}**.\n\nPer correggere: Impostazioni → Dispositivi e servizi → Daikin Cycle ML → ⋮ → **Riconfigura**, poi scegli il modello. La cronologia viene mantenuta. Questo messaggio scompare da solo quando il modello corrisponde.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Usa il modello della tua pompa di calore",
+            "description": "Daikin Cycle ML è configurato come **{configured}**. La tua pompa di calore riporta **{model}** (Onecta ed ESPAltherma concordano). Usare **{model}**? La cronologia viene mantenuta; Daikin Cycle ML si riavvia una volta."
+          }
+        },
+        "abort": {
+          "entry_gone": "La pompa di calore non è più configurata in Daikin Cycle ML."
+        }
+      }
     },
     "no_flow_heat_loss": {
       "title": "La dispersione termica richiede una misura di portata",

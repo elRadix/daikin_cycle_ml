@@ -206,7 +206,9 @@ DCM saves the connection itself when all of this is true:
 - The controller belongs to the heat pump DCM reads. DCM knows that for its own data
   source, and for a controller you confirmed yourself: once you connect one operation
   of a P1/P2 bridge or an Onecta unit, DCM adds the others. With one Daikin heat pump
-  in Onecta (one unit with its main zone or tank), that unit counts as yours as well.
+  in Onecta (one unit with its main zone or tank), that unit counts as yours as well,
+  and so does the only ESPAltherma. When Onecta names another outdoor model than the one
+  set in DCM, or another indoor unit than ESPAltherma reads, you choose.
   Equal temperatures are no proof, because two heat pumps can have the same setpoint.
 
 Without a P1/P2 bridge this gives, for heating and hot water alike:
