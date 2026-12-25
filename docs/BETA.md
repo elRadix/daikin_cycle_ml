@@ -103,19 +103,26 @@ This is a fix release. Coming from an older version? Then also do the
 
 | Test | Where | Can it change the pump? |
 |---|---|---|
-| [K. Automatic control with ESPAltherma 1.x](#k-automatic-control-with-espaltherma-1x) | Planner → Control | Only when you allow it |
+| [K. Room start/stop with ESPAltherma 1.x](#k-room-startstop-with-espaltherma-1x) | Planner → Control | Only when you allow it |
 | [L. Why a function waits](#l-read-why-a-function-waits) | Planner → Control | No |
 | [M. A room sensor you add later](#m-add-a-room-sensor) | Configure → home profile, Building card | No |
 
-### K. Automatic control with ESPAltherma 1.x
+### K. Room start/stop with ESPAltherma 1.x
 
 **What is new:** *Room start/stop* and *Smart hot water* got stuck on advice. You can now give
 permission at any moment, a stop also counts while the heat pump pauses and names no mode, and
 the tank volume comes from the indoor unit that Onecta names.
 
-1. In **Planner → Control**, set **Room start/stop** to **Ask** and choose **Authorize automatic control**.
-2. Approve one stop, and check on the heat pump that heating stopped.
-3. Look at the time left in the Planner. After this works, you can choose **Automatic**.
+> [!IMPORTANT]
+> Do this test only when your sensor has the value `Space heating Operation ON/OFF`. Look for it
+> in `sensor.althermasensors` under **Developer tools → States**; ESPAltherma 2.x has it as a
+> separate sensor. With only `I/U operation mode`, leave Room start/stop and the mild-weather
+> guard on **Advise**: the mode says what the unit heats, not that heating is switched off. DCM
+> could then confirm a stop too early ([#1671](https://github.com/elRadix/daikin_cycle_ml/issues/1671)).
+
+1. In **Planner → Control**, set **Room start/stop** to **Ask** and give the permission it asks for.
+2. Stay at home, approve one stop, and check on the heat pump that heating stopped.
+3. Look at the time left in the Planner, and check that heating comes back.
 
 A heat pump with a fixed water temperature keeps advice for the water offset, and Onecta cannot
 change every tank target. DCM says so, and the other functions keep working.
@@ -642,8 +649,11 @@ does not authorize NCO to control the pump.
   releases it. The setting is on ESPAltherma's own web page. See [test 3](#3-see-and-change-the-tank-target).
 - Onecta control with ESPAltherma 1.x was tested with the readings of one real installation, but
   not yet with a real stop. Check the first one on the heat pump.
+- With only `I/U operation mode` and no `Space heating Operation ON/OFF`, DCM can confirm a stop
+  that was not carried out. Leave Room start/stop and the mild-weather guard on **Advise** there.
 - Boiler handling for a heat pump with an external boiler now needs `Bivalent Operation` to report
-  `ON`. This was not tested on a real installation with a boiler.
+  `ON`. This was not tested on a real installation with a boiler:
+  leave the functions on **Advise** there.
 - Smart hot water does not compare the cost when the prices of the coming hours
   are unknown. It then uses solar power and COP.
 - **Changed from outside** in the footer can also appear after a change by

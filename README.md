@@ -25,7 +25,7 @@ Check [Releases](https://github.com/elRadix/daikin_cycle_ml/releases) for availa
 If beta.15 is not listed, use the [beta.14 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.14/docs/BETA.md) for beta.14.
 
 **New in beta.15** · Fixes for homes with ESPAltherma 1.x and Onecta:
-[Room start/stop and Smart hot water](docs/BETA.md#k-automatic-control-with-espaltherma-1x) now run through to a confirmed change,
+[Room start/stop](docs/BETA.md#k-room-startstop-with-espaltherma-1x) can be tested with *Ask* when your heat pump reports heating on and off,
 each function [says why it waits](docs/BETA.md#l-read-why-a-function-waits), and a
 [room sensor you add later](docs/BETA.md#m-add-a-room-sensor) also corrects the earlier days.
 [See the tests](docs/BETA.md#check-in-beta15) and [full changelog](CHANGELOG.md#200-beta15---2026-12-25).
