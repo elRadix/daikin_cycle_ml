@@ -6,11 +6,13 @@ import logging
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
-from itertools import pairwise, zip_longest
+from datetime import datetime, timedelta
+from itertools import pairwise
 from typing import Any
 
 import aiosqlite
+from astral import Observer
+from astral.sun import sunrise, sunset
 
 from homeassistant.core import HomeAssistant
 
@@ -22,6 +24,7 @@ CACHE_VERSION = 3
 SCOPE_UNAVAILABLE = {"status": "unavailable", "reason": "forecast_scope_ambiguous"}
 HOUR = 3600.0
 FINEST_S = 300      # no provider sends steps shorter than 5 minutes
+TWILIGHT_S = 120    # the provider's sunrise and sunset can differ this much from ours
 
 
 @dataclass(frozen=True)
@@ -63,7 +66,30 @@ def _finite(v: Any) -> float | None:
     return float(v) if math.isfinite(v) else None
 
 
-def _provider_slots(rows: Mapping[str, Any]) -> list[tuple[float, float, float | None]]:
+def _site(hass: HomeAssistant, entry_id: str) -> Observer:
+    """Where the panels of a forecast entry are; Home Assistant's home when it does not say."""
+    entry = hass.config_entries.async_get_entry(entry_id)
+    lat, lon = (_finite((entry.data if entry else {}).get(k)) for k in ("latitude", "longitude"))
+    if lat is None or lon is None:
+        lat, lon = hass.config.latitude, hass.config.longitude
+    return Observer(lat, lon)
+
+
+def _nights(site: Observer, first: datetime, last: datetime) -> list[tuple[int, int]]:
+    """Each night from the one before ``first`` to the one after ``last``, in absolute time."""
+    out = []
+    for n in range(-1, (last.date() - first.date()).days + 1):
+        day = first.date() + timedelta(days=n)
+        try:
+            dusk = sunset(site, day, tzinfo=first.tzinfo).timestamp()
+            dawn = sunrise(site, day + timedelta(days=1), tzinfo=first.tzinfo).timestamp()
+        except ValueError:      # the sun does not rise or set: nothing is certain
+            continue
+        out.append((int(dusk) - TWILIGHT_S, int(dawn) + TWILIGHT_S))
+    return out
+
+
+def _provider_slots(rows: Mapping[str, Any], site: Observer | None) -> list[tuple[float, float, float | None]]:
     """The period of each point: start, end and energy. None is a point without a valid value."""
     # Include invalid-value timestamps in the grid, but never in coverage.
     points: dict[float, float | None] = {}
@@ -87,29 +113,25 @@ def _provider_slots(rows: Mapping[str, Any]) -> list[tuple[float, float, float |
         return [(ts, ts + cadence, points[ts]) for ts in times]
 
     # Forecast.Solar adds sunrise and sunset to the second and sends no nights (#1655).
-    # A point then lasts until the next one, and the time between two days is dark.
+    # A point then lasts until the next one, at most one step. The time in between is
+    # zero only while the sun is down: a missing part of a day stays unknown (#1686).
     step = min(int(HOUR), sorted(gaps)[len(gaps) // 2])
-    slots: list[tuple[float, float, float | None]] = []
-
-    def midnight(ts: float) -> float:
-        return stamps[ts].replace(hour=0, minute=0, second=0).timestamp()
-
-    slots.append((midnight(times[0]), times[0], 0.0))
-    for ts, after in zip_longest(times, times[1:]):
-        stop = ts + step if after is None else after if points[ts] == 0 else min(ts + step, after)
-        slots.append((ts, stop, points[ts]))
-        if after is None:
-            slots.append((stop, midnight(ts) + 24 * HOUR, 0.0))
-        elif stamps[after].date() != stamps[ts].date():
-            slots.append((stop, after, 0.0))
+    stops = [min(ts + step, after) for ts, after in zip(times, [*times[1:], math.inf], strict=True)]
+    slots = [(ts, stop, points[ts]) for ts, stop in zip(times, stops, strict=True)]
+    if site is not None:
+        nights = _nights(site, stamps[times[0]], stamps[times[-1]])
+        slots += [(max(a, dusk), min(b, dawn), 0.0)
+                  for a, b in zip([-math.inf, *stops], [*times, math.inf], strict=True)
+                  for dusk, dawn in nights if max(a, dusk) < min(b, dawn)]
     return slots
 
 
-def _bucket_between(rows: Mapping[str, Any], first: float, end: float) -> dict[float, float]:
+def _bucket_between(rows: Mapping[str, Any], first: float, end: float,
+                    site: Observer | None = None) -> dict[float, float]:
     # Each provider slot contributes only the share overlapping this hour.
     # A missing slot is never zero, even when the hole crosses a boundary.
     buckets: dict[float, tuple[float, float]] = {}
-    for begin, until, value in _provider_slots(rows):
+    for begin, until, value in _provider_slots(rows, site):
         start, stop = max(begin, first), min(until, end)
         if value is None or start >= stop:
             continue
@@ -123,13 +145,13 @@ def _bucket_between(rows: Mapping[str, Any], first: float, end: float) -> dict[f
     return {start: energy for start, (covered, energy) in buckets.items() if covered == HOUR}
 
 
-def _bucket(rows: Mapping[str, Any], hours: Sequence[float]) -> dict[float, float]:
-    return _bucket_between(rows, hours[0], hours[-1] + HOUR)
+def _bucket(rows: Mapping[str, Any], hours: Sequence[float], site: Observer | None = None) -> dict[float, float]:
+    return _bucket_between(rows, hours[0], hours[-1] + HOUR, site)
 
 
-def _live_grid(raw: Mapping[str, Mapping[str, Any]], ids: Sequence[str],
+def _live_grid(raw: Mapping[str, Mapping[str, Any]], sites: Mapping[str, Observer],
                first: float, end: float) -> dict[float, float]:
-    lines = [_bucket_between(raw.get(eid, {}), first, end) for eid in ids]
+    lines = [_bucket_between(raw.get(eid, {}), first, end, site) for eid, site in sites.items()]
     common = set.intersection(*(set(line) for line in lines))
     return {h: sum(r[h] for r in lines) for h in sorted(common)}
 
@@ -140,8 +162,9 @@ async def async_live_grids(hass: HomeAssistant, ids: Sequence[str], line: Mappin
     if not ids or line.get("forecast_scope_ambiguous"):
         return {}, {}
     raw = await async_solar_forecast_by_entry(hass, list(ids))
-    utc = _live_grid(raw, ids, 0.0, math.inf)
-    local = _live_grid(raw, ids, local_hours[0], local_hours[-1] + HOUR) if local_hours else {}
+    sites = {eid: _site(hass, eid) for eid in ids}
+    utc = _live_grid(raw, sites, 0.0, math.inf)
+    local = _live_grid(raw, sites, local_hours[0], local_hours[-1] + HOUR) if local_hours else {}
     return utc, local
 
 
@@ -235,7 +258,7 @@ async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequ
     fresh = []
     for eid in ids:
         identity = sources.get(eid)
-        values = _bucket(raw.get(eid, {}), hours)
+        values = _bucket(raw.get(eid, {}), hours, _site(hass, eid))
         saved = _stored(previous, eid, identity, hours, now) if identity is not None else {}
         saved.update({h: (value, now) for h, value in values.items()})
         best.append(saved)
@@ -250,7 +273,7 @@ async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequ
     current = _combine(best, fresh, hours, now)
     if not outlook_hours:
         return current
-    outlook = [_bucket(raw.get(eid, {}), outlook_hours) for eid in ids]
+    outlook = [_bucket(raw.get(eid, {}), outlook_hours, _site(hass, eid)) for eid in ids]
     common = set.intersection(*(set(line) for line in outlook))
     return Snapshot(current.watt_hours, current.status,
                     {h: sum(r[h] for r in outlook) for h in sorted(common)}, current.cached)

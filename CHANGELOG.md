@@ -25,7 +25,7 @@ All notable changes to this project are documented here. The format is based on
 - **A heat pump without a boiler is no longer treated as bivalent.** ESPAltherma v1 sends `Bivalent Operation: OFF` on every heat pump, and DCM only looked whether it was there. Heating-curve tracking and other measurements then stayed empty. Now only `ON` counts (#1676).
 - **A room sensor you set later also corrects the earlier days.** DCM kept the heat pump's own room value, often a fixed 20.0 °C, for those days. It now takes the history of your sensor, for the heat loss and the curve advice (#1676).
 - **A restart no longer switches heating back on in a warm room.** Many heat pumps report a fixed 20.0 °C as their room temperature. DCM used that value until your own room sensor was back, and ended a stop with *room cold*. Control now waits for your own sensor and your own room setpoint (#1679).
-- **The Planner shows the solar forecast of Forecast.Solar again.** That service adds sunrise and sunset to the second. DCM read those as steps of one second, and no hour was ever complete (#1655).
+- **The Planner shows the solar forecast of Forecast.Solar again.** That service adds sunrise and sunset to the second. DCM read those as steps of one second, and no hour was ever complete. Only the time between sunset and sunrise at your panels counts as zero; a missing part of a day stays unknown, or comes from the stored forecast (#1655, #1686).
 - **The Planner shows the hourly prices of Zonneplan.** It said there was no electricity price, although the plan had them. Zonneplan lists raw amounts without an end time, and DCM could not verify a single hour (#1683).
 - **The Advice tab of the Efficiency card no longer says that everything is in order while the badge shows a point to watch.** This happened when the only point was a small one, such as the heat balance. Efficiency card 1.33.4 (#1655).
 - **Find the best time no longer calls a half-empty tank full.** With a small use expected within the hour, the Planner said *The tank is full now* and named a time in the night. A tank with room for heat now gets the best time before the reserve runs short, or now. The estimate also counts the colder water at the bottom of the tank (#1684).
@@ -35,7 +35,7 @@ All notable changes to this project are documented here. The format is based on
 ### Tests
 
 - `tests/test_1679_restart_room.py`: a restart during a heating stop, with the readings of the installation where it happened (#1679).
-- `tests/test_1655_sun_times.py`: the sunrise and sunset times of the report, with and without a point at midnight (#1655).
+- `tests/test_1655_sun_times.py`: the sunrise and sunset times of the report, with and without a point at midnight (#1655). A feed that starts late, stops early or misses a day, a clock change, and one roof face without a day (#1686).
 - `tests/test_1683_zonneplan_prices.py`: the price rows as Zonneplan builds them, also with a gap or a price that does not match (#1683), and the diagnostics of that install in the corpus (#1655).
 - `tests/test_1684_best_time.py`: a tank at 40.6 °C with a setting of 51 °C and a small use within the hour (#1684).
 - `tests/test_1676_v1_measurements.py`, with the two ESPAltherma v1 diagnostics from the corpus (#1676).
