@@ -1,4 +1,4 @@
-"""ESPAltherma v2 (beta) slug helpers.
+"""ESPAltherma v2 slug helpers.
 
 Replicates src/homeassistant.cpp::makeJsonKey() from the ESPAltherma
 beta branch (PR #260, 2026 Q4):

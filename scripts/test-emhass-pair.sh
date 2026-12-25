@@ -65,7 +65,7 @@ while read -r project revision; do
   git -C "$target" checkout -q --detach FETCH_HEAD
 done <<'REVISIONS'
 Arnold-n/P1P2MQTT 56fa520da628e480125ab091a955b59ac53c95c3
-raomin/ESPAltherma 8370a461fb41dc92ab72918554c180c334b0de25
+raomin/ESPAltherma d3ac89fe3a645a58c79ea2fb9980742c1d5e1ecc
 jwillemsen/daikin_onecta dc31c53823226a28fa588366d0af4187f7c32e50
 REVISIONS
 docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \

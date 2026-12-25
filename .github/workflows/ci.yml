@@ -248,7 +248,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: raomin/ESPAltherma
-          ref: 8370a461fb41dc92ab72918554c180c334b0de25
+          ref: d3ac89fe3a645a58c79ea2fb9980742c1d5e1ecc
           path: upstream/ESPAltherma
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4

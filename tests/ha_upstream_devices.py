@@ -13,7 +13,7 @@ from homeassistant.helpers.template import Template
 
 PINS = {
     "P1P2MQTT": "56fa520da628e480125ab091a955b59ac53c95c3",
-    "ESPAltherma": "8370a461fb41dc92ab72918554c180c334b0de25",
+    "ESPAltherma": "d3ac89fe3a645a58c79ea2fb9980742c1d5e1ecc",
     "daikin_onecta": "dc31c53823226a28fa588366d0af4187f7c32e50",
 }
 

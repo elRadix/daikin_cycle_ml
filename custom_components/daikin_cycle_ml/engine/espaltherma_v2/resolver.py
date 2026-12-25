@@ -1,4 +1,4 @@
-"""ESPAltherma v2 (beta) attribute resolution — issue #281.
+"""ESPAltherma v2 attribute resolution — issue #281.
 
 Joins discovered v2 entities (sensor.espaltherma_*) back into the canonical
 attribute dict the coordinator consumes. Model-aware in two layers:

@@ -15,7 +15,7 @@ entries in ``src/`` and ``include/``.
 
 Usage:
     python3 tools/parse_espaltherma_catalog.py --source /tmp/espaltherma \\
-        --branch beta --out docs/ESPALTHERMA_V2_CATALOG.json
+        --branch main --out docs/ESPALTHERMA_V2_CATALOG.json
     python3 tools/parse_espaltherma_catalog.py --diff OLD.json NEW.json
 """
 from __future__ import annotations

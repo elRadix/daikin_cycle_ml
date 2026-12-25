@@ -159,7 +159,7 @@ def test_unique_labels_matches_meta():
 def test_meta_invariants():
     meta = _DATA["_meta"]
     assert meta["source"] == "https://github.com/raomin/ESPAltherma"
-    assert meta["branch"] == "beta"
+    assert meta["branch"] == "main"
     assert len(meta["commit"]) == 40
     assert all(c in "0123456789abcdef" for c in meta["commit"])
     assert meta["generated_at"].endswith("+00:00")

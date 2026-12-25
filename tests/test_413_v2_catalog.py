@@ -67,7 +67,7 @@ def _keys(names: list[str]) -> set[str]:
 def test_snapshot_meta_pins_a_commit():
     meta = CATALOG["_meta"]
     assert re.fullmatch(r"[0-9a-f]{40}", meta["commit"])
-    assert meta["branch"] == "beta" and meta["file"] == "data/catalog_names.txt"
+    assert meta["branch"] == "main" and meta["file"] == "data/catalog_names.txt"
     assert len(DEFS) >= 30
     assert "Stats: Compressor run today (min)" in EXTRAS
 
