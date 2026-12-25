@@ -80,11 +80,11 @@ async def test_trim_reports_the_route_it_would_use(monkeypatch):
     monkeypatch.setattr(native_standalone, "source", lambda *_: "source")
     monkeypatch.setattr(native_standalone, "settings", lambda *_: {})
     monkeypatch.setattr(native_standalone, "readiness", lambda *_: {TRIM: {}})
-    monkeypatch.setattr(native_standalone, "gate", lambda *_: {"allowed": True})
+    monkeypatch.setattr(native_standalone, "gate", lambda *_, **__: {"allowed": True})
     monkeypatch.setattr(native_standalone, "trim_details", lambda *_: {})
     runtime = NS(tracker=NS(coordinator=NS(data=NS(last_sample_ts=0))), hass=NS(async_add_executor_job=job), journal=None, trim_backend="p1p2")
     cycle = NS(entity_id="sensor.cycle", attributes={"automation": "native", "controls": {}})
-    profile = {"source": "native", "effective": "advise", "mode": "advise", "scope": "s", "values": {"deadband": 0.3}}
+    profile = {"source": "native", "effective": "advise", "mode": "advise", "scope": "s", "values": {"deadband": 0.3, "target_temp": 21}}
     assert await native_standalone.prepare(runtime, cycle, profile, None, {}) is None
     assert runtime.trim_backend == "onecta" and runtime.anchor == ""      # shown, never armed
     await native_standalone.prepare(runtime, cycle, {**profile, "effective": "off"}, None, {})

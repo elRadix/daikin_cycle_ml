@@ -27,7 +27,7 @@ from . import emhass_loop
 from .blueprint_support import _num
 from .emhass_shared import permits
 from .engine import control_budget as cb
-from .engine.native_trim_advice import preheat
+from .engine.native_trim_advice import preheat, room_target
 from .native_execution import FEATURE
 from .native_fleet import announcer
 from .native_journal import Record, encode
@@ -46,7 +46,7 @@ SETTLE_S = 300.0      # a cloud value can show the previous offset for a poll
 RETRY_S = 6 * 3600.0  # longest wait before an unconfirmed return is sent again
 LOST_S = 1800.0       # without a check for this long, the own offset goes back
 WAITS = ("no_safe_step", "readiness_or_override", "heating_protection", "predicted_comfort_recovery",
-         "scheduled_reheat_overlap", "protect_tank_reserve", "night_setback")
+         "scheduled_reheat_overlap", "protect_tank_reserve", "night_setback", "settings_unresolved")
 
 
 def eligible(runtime: NativeRuntime, backend: str, sensor: str) -> bool:
@@ -134,10 +134,11 @@ def _due(runtime: NativeRuntime, row: Record, mandate: Mandate, command: dict[st
     from .planner_automation import _cycle_states
 
     cycle = _cycle_states(runtime.hass).get(runtime.entry.entry_id)
-    room = _num((cycle.attributes.get("automation") or {}).get("room_c")) if cycle else None
-    if room is None:
+    auto = (cycle.attributes.get("automation") or {}) if cycle else {}
+    room, target = _num(auto.get("room_c")), room_target(prefs, auto)
+    if room is None or target is None:
         return False            # until rescue or the time above ends it
-    target, band = float(prefs["target_temp"]), float(prefs["deadband"])
+    band = float(prefs["deadband"])
     warm: Any = SimpleNamespace(**command["heat"])
     held: Any = SimpleNamespace(**{**command["heat"], "room_c": room})
     if preheat(warm, target, band) and preheat(held, target, band):

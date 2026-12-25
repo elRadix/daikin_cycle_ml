@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.2] - Unreleased
+
+### Fixed
+
+- The card could stay away with *Custom element doesn't exist* when one of its
+  files was the last to load, for example just after an update (#1660).
+
 ## [1.33.1] - Unreleased
 
 ### Added

@@ -14,6 +14,7 @@ from typing import Any
 
 from .backtest_runner import readiness
 from .engine import room_night
+from .engine.native_trim_advice import room_target
 from .engine.readiness import MIN_ADVISE_DAYS, act_allowed
 from .native_journal import Journal, digest, encode
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, TRIM, installation
@@ -112,7 +113,10 @@ def _direction(name: str, hour: dict[str, Any], values: dict[str, Any], setpoint
     """What the function would have proposed in that hour with the settings of today."""
     room, outdoor = hour["room"], hour["t_out"]
     if name == TRIM:
-        error = values["target_temp"] - room
+        wanted = setpoint if values.get("follow_room_setpoint") else values["target_temp"]
+        if wanted is None:
+            return 0
+        error = wanted - room
         return 0 if abs(error) <= values["deadband"] else 1 if error > 0 else -1
     if name == ROOM:
         target = setpoint if values.get("follow_room_setpoint") else values["setpoint"]
@@ -162,7 +166,10 @@ def trim_sample(tracker: Any, auto: dict[str, Any], values: dict[str, Any]) -> t
              and auto.get("heating") is True and auto.get("defrost") is False
              and auto.get("curve_learning") is False and not tracker.state.get("held")
              and not any(time.time()-c["ts"] <= 1800 for c in tracker.state["changes"]))
-    return (values["target_temp"]-room if valid else 0), valid
+    target = room_target(values, auto)
+    if target is None or not valid:
+        return 0, False
+    return target - room, True
 
 
 def trim_details(coordinator: Any, check: dict[str, Any]) -> dict[str, Any]:

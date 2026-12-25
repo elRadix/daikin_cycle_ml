@@ -62,6 +62,7 @@ are not needed for detection.
 | `cop_sensor_entity` | A COP sensor of your own (otherwise COP is computed) |
 | `indoor_temp_sensor` | Room temperature for the curve advice's comfort guard |
 | `room_setpoint_entity` | The room temperature you want: a thermostat (its target), an `input_number`, a `number` or a sensor. Wins over the Daikin room setpoint (*RT setpoint*, which the controller keeps at 20 °C even when it controls on leaving water) and the home profile's reference indoor temperature. Used by the curve advice, the comfort verdicts on the cards, the blueprints and the forecast trim advice (unless the comfort trim reports its own target). When the indoor sensor is an average of rooms (a group or min/max sensor) and the setpoint belongs to one room, this step says so ([#659](https://github.com/elRadix/daikin_cycle_ml/issues/659)) |
+| `room_setpoint_c` | A fixed room temperature in °C, for example 21, for a home without such an entity. Counts only when `room_setpoint_entity` is empty, and then also wins over the Daikin room setpoint ([#1660](https://github.com/elRadix/daikin_cycle_ml/issues/1660)) |
 
 Check the unit: a power sensor in kW or kWh instead of W, or a COP sensor
 that reads 0 between runs, makes samples drop silently.

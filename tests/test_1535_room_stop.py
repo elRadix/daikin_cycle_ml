@@ -56,7 +56,7 @@ def home(hass, *, onecta=True, bridge=True):
 def room(s, **values):
     source = profiles.Source(s.entry.entry_id, s.cycle.entity_id, "scope", None)
     setting = profiles.defaults(ROOM, source)
-    setting.update(mode="act", values={**setting["values"], **values})
+    setting.update(mode="act", values={**setting["values"], "follow_room_setpoint": False, **values})
     item = profiles.materialize(ROOM, source, setting)
     return replace(item, instance="native." + ROOM, zone="main",
                    inputs=tuple((k, "act" if k == "run_mode" else v) for k, v in item.inputs))
@@ -216,7 +216,7 @@ async def test_follow_the_configured_room_setpoint(hass):
     s = home(hass)
     source = profiles.Source(s.entry.entry_id, s.cycle.entity_id, "scope", None)
     row = profiles.present({ROOM: source}, dict(profiles={}, revision=1))[0]["profiles"][ROOM]
-    assert row["values"]["follow_room_setpoint"] is False and row["fields"]["follow_room_setpoint"]["group"] == "boolean"
+    assert row["values"]["follow_room_setpoint"] is True and row["fields"]["follow_room_setpoint"]["group"] == "boolean"
     assert row["values"]["backend_order"] == "p1p2,onecta,espaltherma_v2"
     fixed, follow = replace(room(s), entry="one"), replace(room(s, follow_room_setpoint=True), entry="one")
     assert "follow_room_setpoint" not in dict(fixed.inputs)       # existing profiles keep their digest

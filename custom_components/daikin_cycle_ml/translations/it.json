@@ -82,14 +82,16 @@
           "power_sensor_entity": "Misuratore di potenza (facoltativo, consigliato)",
           "fallback_power_threshold_w": "Soglia di potenza di riserva",
           "indoor_temp_sensor": "Sensore temperatura interna",
-          "room_setpoint_entity": "Setpoint stanza (facoltativo)"
+          "room_setpoint_entity": "Obiettivo principale della stanza (facoltativo)",
+          "room_setpoint_c": "Setpoint stanza fisso (facoltativo)"
         },
         "data_description": {
           "compressor_rps_threshold": "Compressore ACCESO quando RPS >= questo valore. Predefinito 3. Aumenta per ignorare brevi picchi.",
           "power_sensor_entity": "Facoltativo, consigliato. Potenza elettrica della pompa di calore da un misuratore (W o kW, non kWh), per esempio uno Shelly. Se impostato è la prima fonte della potenza elettrica, dell'energia e di ogni COP; senza, si usa il valore di ESPAltherma o una stima. Distingue anche marcia e fermo quando manca la velocità del compressore (RPS). Se il misuratore misura anche la resistenza ausiliaria, lascia vuoto il sensore di potenza della resistenza. Lascia vuoto per disattivare.",
           "fallback_power_threshold_w": "Soglia di potenza (W) per il sensore di riserva. Predefinito 200. Più basso = più sensibile.",
           "indoor_temp_sensor": "Sensore facoltativo per la temperatura interna (usato per la feature ML indoor_temp_avg).",
-          "room_setpoint_entity": "Facoltativo. La temperatura della stanza desiderata: un termostato (il suo obiettivo), un input_number, un number o un sensore. Senza, si usa il setpoint ambiente Daikin (RT setpoint), altrimenti la temperatura interna di riferimento del profilo casa. Impostalo se regoli sull'acqua di mandata senza termostato ambiente Daikin."
+          "room_setpoint_entity": "Facoltativo. La temperatura della stanza desiderata: un termostato (il suo obiettivo), un input_number, un number o un sensore. Senza, si usa il setpoint ambiente Daikin (RT setpoint), altrimenti la temperatura interna di riferimento del profilo casa. Impostalo se regoli sull'acqua di mandata senza termostato ambiente Daikin. Avvio/arresto su temperatura ambiente e Correzione comfort lo seguono, salvo un obiettivo proprio.",
+          "room_setpoint_c": "Facoltativo. Una temperatura fissa della stanza in °C, per esempio 21. Si usa quando non scegli un'entità per il setpoint stanza."
         }
       },
       "pendulum": {
@@ -433,14 +435,16 @@
               "power_sensor_entity": "Misuratore di potenza (facoltativo, consigliato)",
               "cop_sensor_entity": "Sensore COP",
               "indoor_temp_sensor": "Sensore temperatura interna",
-              "room_setpoint_entity": "Setpoint stanza (facoltativo)",
+              "room_setpoint_entity": "Obiettivo principale della stanza (facoltativo)",
+              "room_setpoint_c": "Setpoint stanza fisso (facoltativo)",
               "buh_power_sensor_entity": "Sensore potenza BUH"
             },
             "data_description": {
               "power_sensor_entity": "Facoltativo, consigliato. Potenza elettrica della pompa di calore da un misuratore (W o kW, non kWh), per esempio uno Shelly. Se impostato è la prima fonte della potenza elettrica, dell'energia e di ogni COP; senza, si usa il valore di ESPAltherma o una stima. Distingue anche marcia e fermo quando manca la velocità del compressore (RPS). Se il misuratore misura anche la resistenza ausiliaria, lascia vuoto il sensore di potenza della resistenza. Lascia vuoto per disattivare.",
               "cop_sensor_entity": "Sensore COP globale, es. sensor.altherma_global_cop. Usato per cop_samples.",
               "indoor_temp_sensor": "Facoltativo. Usato per la feature indoor_temp_avg (dim #10).",
-              "room_setpoint_entity": "Facoltativo. La temperatura della stanza desiderata: un termostato (il suo obiettivo), un input_number, un number o un sensore. Senza, si usa il setpoint ambiente Daikin (RT setpoint), altrimenti la temperatura interna di riferimento del profilo casa. Impostalo se regoli sull'acqua di mandata senza termostato ambiente Daikin.",
+              "room_setpoint_entity": "Facoltativo. La temperatura della stanza desiderata: un termostato (il suo obiettivo), un input_number, un number o un sensore. Senza, si usa il setpoint ambiente Daikin (RT setpoint), altrimenti la temperatura interna di riferimento del profilo casa. Impostalo se regoli sull'acqua di mandata senza termostato ambiente Daikin. Avvio/arresto su temperatura ambiente e Correzione comfort lo seguono, salvo un obiettivo proprio.",
+              "room_setpoint_c": "Facoltativo. Una temperatura fissa della stanza in °C, per esempio 21. Si usa quando non scegli un'entità per il setpoint stanza.",
               "buh_power_sensor_entity": "Facoltativo. Misuratore di potenza della resistenza ausiliaria quando è su un circuito dedicato (es. sensor.weerstand_power). Sommato al sensore di potenza per potenza elettrica e COP; non usato per il rilevamento del compressore."
             }
           },
@@ -873,7 +877,7 @@
           "screed_thickness_cm": "Spessore massetto (a pavimento)",
           "floor_heating_area_m2": "Superficie del riscaldamento a pavimento",
           "design_temp_c": "Temperatura esterna di progetto",
-          "ref_indoor_c": "Temperatura interna di riferimento",
+          "ref_indoor_c": "Temperatura interna di riferimento (calcolo)",
           "calc_heat_loss_w": "Dispersione calcolata (installatore)",
           "outdoor_sensor_entity": "Sensore esterno (facoltativo)",
           "room_source": "Temperatura ambiente da",
@@ -888,7 +892,7 @@
           "screed_thickness_cm": "Massetto sopra i tubi, per la stima della batteria termica. 0 = non impostato.",
           "floor_heating_area_m2": "Solo il pavimento con i tubi di riscaldamento (la superficie riscaldata è tutta la casa). 0 = superficie riscaldata x la quota dei terminali.",
           "design_temp_c": "Temperatura esterna più fredda su cui è dimensionato l'impianto. Belgio / Paesi Bassi: circa da -7 a -10 °C. Predefinito -7.",
-          "ref_indoor_c": "Temperatura interna del calcolo del carico di picco. Predefinito 20.",
+          "ref_indoor_c": "Serve solo al calcolo del carico di picco, non è un obiettivo. La temperatura desiderata si imposta in Configura → Dispositivo. Predefinito 20.",
           "calc_heat_loss_w": "Dispersione termica alla temperatura di progetto dal calcolo dell'installatore (W), confrontata con il valore misurato. 0 = non impostato.",
           "outdoor_sensor_entity": "Un sensore di temperatura esterna all'ombra per i valori dell'edificio, al posto del sensore dell'unità (che sole e sbrinamento possono falsare). Vuoto = sensore dell'unità.",
           "room_source": "Quale lettura ambiente usano i valori dell'edificio. Automatico: il sensore ambiente scelto in configurazione (Configura → Dispositivo), altrimenti la lettura della pompa di calore o del termostato P1/P2. Media di entrambi: la media dei due quando distano meno di 3 K (due stanze dicono di più sull'intera casa).",

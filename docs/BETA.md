@@ -174,8 +174,11 @@ times. [What DCM does when something goes wrong](CONTROL.md#automatic-comfort-tr
 **What is new:** an east and a west roof on one inverter, each with its own forecast
 of the same integration, now add up. Before, the Planner used no forecast at all.
 
-1. Open **Configure → Energy** and check that every solar meter is listed.
-2. Compare the forecast of tomorrow in the Planner with your solar app.
+1. Add one Forecast.Solar entry per roof in **Settings → Devices & services → Add integration**.
+   East has azimuth 90 and west 270. Give each entry only the watt peak of that roof.
+2. Open the **Energy dashboard** settings, edit your solar production and tick both forecasts.
+3. Open **Configure → Energy** and check that every solar meter is listed.
+4. Compare the forecast of tomorrow in the Planner with your solar app.
 
 ### F. Fan coils and zone valves: is the heat taken?
 
@@ -413,7 +416,7 @@ the last decision. A learning counter is progress toward a check, never permissi
 
 | Function | What to check in Off or Advise | If the function is blocked or stops |
 |---|---|---|
-| **Comfort trim** | Check a fixed room target, limits and a P1/P2 or Onecta offset in K, or a supported ESPAltherma v2 temporary water target in °C. | Check independent feedback and verify the original offset or water target on return. |
+| **Comfort trim** | Check the main or own room target, limits and a P1/P2 or Onecta offset in K, or a supported ESPAltherma v2 temporary water target in °C. | Check independent feedback and verify the original offset or water target on return. |
 | **Smart Hot Water** | Check reserve, disinfection and the exact schedule or boost. An ESPAltherma v2 RAM target, Onecta schedule move and mode boost have different checks. | Keep the local schedule. P1/P2 and Onecta mode boosts need a verified EMHASS tank interval and signed device limit. Verify the original schedule or target. |
 | **Solar boost** | Check measured surplus, battery priority, peak limit and a single P1/P2 or Onecta heating target. With Onecta and P1/P2 together it needs no signed reports. It stays on advice until DCM has scored one of its own suggestions. | Compare available power with the forecast. Verify the original target when the window ends. |
 | **Heating timing** | Cheap Hours Preheat uses dynamic prices. Efficient Heating Timing uses fixed-rate efficiency evidence. Both use the same P1/P2 or Onecta profile. | Review price coverage or measured COP and heat arrival. Check the target after the window. [Fixed-tariff upgrades](#existing-installation) need separate review. |

@@ -68,6 +68,7 @@ from .const import (
     LWT_TRIM_FORECAST_MODES,
     CONF_ROOM_SOURCE,
     CONF_REF_INDOOR_C,
+    CONF_ROOM_SETPOINT_C,
     CONF_SCREED_CM,
     CONF_FLOOR_HEATING_AREA_M2,
     HEATING_SYSTEMS,
@@ -1136,6 +1137,10 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain=["climate", "input_number", "number", "sensor"])
             ),
+            vol.Optional(
+                CONF_ROOM_SETPOINT_C,
+                description={"suggested_value": self._options.get(CONF_ROOM_SETPOINT_C)},
+            ): _num(5, 35, 0.5, "°C"),
             vol.Required(
                 "fallback_power_threshold_w",
                 default=self._options.get(
@@ -1888,6 +1893,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             for key in ("power_sensor_entity", "buh_power_sensor_entity", "cop_sensor_entity", "indoor_temp_sensor",
                         "room_setpoint_entity"):
                 flat.setdefault(key, None)
+            if CONF_ROOM_SETPOINT_C in (self.config_entry.options or {}):
+                flat.setdefault(CONF_ROOM_SETPOINT_C, None)
         current_options = dict(self.config_entry.options or {})
         merged = {**current_options, **flat}
         # HA auto-reloads for changed options, but source-only edits above
@@ -1973,6 +1980,10 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain=["climate", "input_number", "number", "sensor"])
                 ),
+                vol.Optional(
+                    CONF_ROOM_SETPOINT_C,
+                    description={"suggested_value": c.get(CONF_ROOM_SETPOINT_C)},
+                ): _num(5, 35, 0.5, "°C"),
             })),
             vol.Required("detection"): section(vol.Schema({
                 vol.Required(

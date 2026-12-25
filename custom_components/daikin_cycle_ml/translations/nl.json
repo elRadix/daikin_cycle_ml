@@ -82,14 +82,16 @@
           "power_sensor_entity": "Vermogensmeter (optioneel, aanbevolen)",
           "fallback_power_threshold_w": "Fallback-vermogensdrempel",
           "indoor_temp_sensor": "Binnentemperatuur-sensor",
-          "room_setpoint_entity": "Gewenste kamertemperatuur (optioneel)"
+          "room_setpoint_entity": "Algemeen kamerdoel (optioneel)",
+          "room_setpoint_c": "Vaste kamertemperatuur (optioneel)"
         },
         "data_description": {
           "compressor_rps_threshold": "Compressor AAN wanneer RPS ≥ deze waarde. Standaard 3. Verhoog om korte pieken te negeren.",
           "power_sensor_entity": "Optioneel, aanbevolen. Elektrisch vermogen van de warmtepomp uit een meter (W of kW, geen kWh), bijvoorbeeld een Shelly. Ingesteld is hij de eerste bron voor het elektrisch vermogen, het verbruik en elke COP; zonder meter wordt de ESPAltherma-waarde of een schatting gebruikt. Hij helpt ook draaien en stilstaan te onderscheiden als de compressorsnelheid (RPS) ontbreekt. Meet de meter ook de bijverwarming, laat dan de vermogenssensor van de bijverwarming leeg. Laat leeg om uit te schakelen.",
           "fallback_power_threshold_w": "Vermogensdrempel (W) voor de fallbacksensor. Standaard 200. Lager = gevoeliger.",
           "indoor_temp_sensor": "Optionele sensor voor binnentemperatuur (gebruikt voor ML-feature indoor_temp_avg).",
-          "room_setpoint_entity": "Optioneel. De kamertemperatuur die u wilt: een thermostaat (zijn doel), een input_number, een number of een sensor. Zonder deze wordt het Daikin-kamersetpoint (RT setpoint) gebruikt, anders de referentie-binnentemperatuur van het woningprofiel. Stel hem in als u op aanvoerwater regelt zonder Daikin-kamerthermostaat."
+          "room_setpoint_entity": "Optioneel. De kamertemperatuur die u wilt: een thermostaat (zijn doel), een input_number, een number of een sensor. Zonder deze wordt het Daikin-kamersetpoint (RT setpoint) gebruikt, anders de referentie-binnentemperatuur van het woningprofiel. Stel hem in als u op aanvoerwater regelt zonder Daikin-kamerthermostaat. De Kamerregeling en de Comfortcorrectie volgen het, tenzij u ze een eigen doel geeft.",
+          "room_setpoint_c": "Optioneel. Een vaste kamertemperatuur in °C, bijvoorbeeld 21. Wordt gebruikt als u geen entiteit voor de gewenste kamertemperatuur kiest."
         }
       },
       "pendulum": {
@@ -433,14 +435,16 @@
               "power_sensor_entity": "Vermogensmeter (optioneel, aanbevolen)",
               "cop_sensor_entity": "COP-sensor",
               "indoor_temp_sensor": "Binnentemperatuur sensor",
-              "room_setpoint_entity": "Gewenste kamertemperatuur (optioneel)",
+              "room_setpoint_entity": "Algemeen kamerdoel (optioneel)",
+              "room_setpoint_c": "Vaste kamertemperatuur (optioneel)",
               "buh_power_sensor_entity": "Vermogensensor back-upverwarming (BUH)"
             },
             "data_description": {
               "power_sensor_entity": "Optioneel, aanbevolen. Elektrisch vermogen van de warmtepomp uit een meter (W of kW, geen kWh), bijvoorbeeld een Shelly. Ingesteld is hij de eerste bron voor het elektrisch vermogen, het verbruik en elke COP; zonder meter wordt de ESPAltherma-waarde of een schatting gebruikt. Hij helpt ook draaien en stilstaan te onderscheiden als de compressorsnelheid (RPS) ontbreekt. Meet de meter ook de bijverwarming, laat dan de vermogenssensor van de bijverwarming leeg. Laat leeg om uit te schakelen.",
               "cop_sensor_entity": "Globale COP-sensor, b.v. sensor.altherma_global_cop.",
               "indoor_temp_sensor": "Optioneel. Voor de indoor_temp_avg feature (dim #10).",
-              "room_setpoint_entity": "Optioneel. De kamertemperatuur die u wilt: een thermostaat (zijn doel), een input_number, een number of een sensor. Zonder deze wordt het Daikin-kamersetpoint (RT setpoint) gebruikt, anders de referentie-binnentemperatuur van het woningprofiel. Stel hem in als u op aanvoerwater regelt zonder Daikin-kamerthermostaat.",
+              "room_setpoint_entity": "Optioneel. De kamertemperatuur die u wilt: een thermostaat (zijn doel), een input_number, een number of een sensor. Zonder deze wordt het Daikin-kamersetpoint (RT setpoint) gebruikt, anders de referentie-binnentemperatuur van het woningprofiel. Stel hem in als u op aanvoerwater regelt zonder Daikin-kamerthermostaat. De Kamerregeling en de Comfortcorrectie volgen het, tenzij u ze een eigen doel geeft.",
+              "room_setpoint_c": "Optioneel. Een vaste kamertemperatuur in °C, bijvoorbeeld 21. Wordt gebruikt als u geen entiteit voor de gewenste kamertemperatuur kiest.",
               "buh_power_sensor_entity": "Optioneel. Vermogensmeter van de back-upverwarming als die op een eigen groep zit (bv. sensor.weerstand_power). Wordt opgeteld bij de vermogensensor voor elektrisch vermogen en COP; niet gebruikt voor compressordetectie."
             }
           },
@@ -873,7 +877,7 @@
           "screed_thickness_cm": "Dikte dekvloer (vloerverwarming)",
           "floor_heating_area_m2": "Oppervlak vloerverwarming",
           "design_temp_c": "Ontwerp-buitentemperatuur",
-          "ref_indoor_c": "Referentie-binnentemperatuur",
+          "ref_indoor_c": "Referentie-binnentemperatuur (berekening)",
           "calc_heat_loss_w": "Berekend warmteverlies (installateur)",
           "outdoor_sensor_entity": "Buitensensor (optioneel)",
           "room_source": "Kamertemperatuur van",
@@ -888,7 +892,7 @@
           "screed_thickness_cm": "Dekvloer boven de leidingen, voor de schatting van de vloerbatterij. 0 = niet ingesteld.",
           "floor_heating_area_m2": "Alleen de vloer met verwarmingsleidingen (het verwarmde vloeroppervlak is het hele huis). 0 = verwarmd vloeroppervlak x het aandeel van de afgiftesystemen.",
           "design_temp_c": "Koudste buitentemperatuur waarvoor de verwarming is ontworpen. België / Nederland: ongeveer -7 tot -10 °C. Standaard -7.",
-          "ref_indoor_c": "Binnentemperatuur van de piekvraagberekening. Standaard 20.",
+          "ref_indoor_c": "Alleen voor de berekening van de piekvraag, geen kamerdoel. De gewenste kamertemperatuur stelt u in onder Configureren → Apparaat. Standaard 20.",
           "calc_heat_loss_w": "Warmteverlies bij de ontwerptemperatuur uit de berekening van de installateur (W), vergeleken met de gemeten waarde. 0 = niet ingesteld.",
           "outdoor_sensor_entity": "Een buitentemperatuursensor in de schaduw voor de gebouwwaarden, in plaats van de eigen sensor van het toestel (die zon en ontdooien kunnen beïnvloeden). Leeg = sensor van het toestel.",
           "room_source": "Welke kamermeting de gebouwwaarden gebruiken. Automatisch: de kamersensor uit de setup (Configureren → Toestel), anders de eigen meting van de warmtepomp of P1/P2-thermostaat. Gemiddelde van beide: het gemiddelde van de twee als ze binnen 3 K liggen (twee kamers zeggen meer over de hele woning).",

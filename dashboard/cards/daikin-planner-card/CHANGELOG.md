@@ -1,5 +1,18 @@
 # Changelog · Planner card (native)
 
+## [2.58.3] - Unreleased
+
+### Changed
+
+- Settings of Room start / stop and Comfort trim: choose the main room target or
+  an own target. The form shows the target that counts now, where it comes from
+  and where you set it (#1662).
+
+### Fixed
+
+- The card could stay away with *Custom element doesn't exist* when one of its
+  files was the last to load, for example just after an update (#1660).
+
 ## [2.58.2] - Unreleased
 
 ### Added

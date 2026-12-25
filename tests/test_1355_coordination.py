@@ -33,7 +33,7 @@ def test_semantic_aliases():
     runtime = NS(water_binding="water", water_sensor="sensor.water", reserved=True, live=NS(adapters={HOT: 1}))
     runtime.water_first = True
     runtime.tracker = NS(coordinator=NS())
-    site = NS(runtime=runtime, plan=NS(preferences=[], limits=[]))
+    site = NS(room_target=lambda: 21, runtime=runtime, plan=NS(preferences=[], limits=[]))
     assert Autonomous.veto(site) == "protect_tank_reserve"
     data = dict(inputs=dict(backend=V2), target="number.heat")
     assert trim_available(runtime, cycle, data, "sensor.heat")

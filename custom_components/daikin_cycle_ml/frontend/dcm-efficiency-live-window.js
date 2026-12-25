@@ -199,4 +199,5 @@
   }
 
   P.liveWindow = Object.freeze({ presets, maxSampleGap, maxBridge, drawn, isSelectable, bounds, window: makeWindow, selectRange, goLive, shift, jump, events, slice, segments, smooth, curve });
+  if (globalThis.__dcmEffBoot) globalThis.__dcmEffBoot();
 })();

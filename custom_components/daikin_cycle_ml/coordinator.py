@@ -115,6 +115,7 @@ from .const import (
     CONF_DESIGN_TEMP_C,
     CONF_FLOOR_AREA_M2,
     CONF_REF_INDOOR_C,
+    CONF_ROOM_SETPOINT_C,
     CONF_ROOM_SETPOINT_ENTITY,
     CONF_CALC_HEAT_LOSS_W,
     HOME_PROFILE_KEYS,
@@ -417,12 +418,14 @@ def room_setpoint_from_entity(hass: HomeAssistant | None, entity_id: Any) -> flo
 
 def resolve_room_setpoint(hass: Any, options: Any, controller_sp: Any) -> tuple[float | None, str | None]:
     """#613: the room temperature wanted and where it comes from: the
-    *Room setpoint* option (``entity``), else the Daikin room thermostat's
+    *Room setpoint* option, an entity or a fixed value (``entity``), else the Daikin room thermostat's
     RT setpoint (``controller``), else the home profile's reference indoor
     temperature (``profile``); (None, None) when none is known."""
     opts = options if isinstance(options, Mapping) else {}
-    own = room_setpoint_from_entity(hass, opts.get(CONF_ROOM_SETPOINT_ENTITY))
-    if own is not None:
+    entity = opts.get(CONF_ROOM_SETPOINT_ENTITY)
+    # an unavailable entity never falls back on the fixed value: that could be another target
+    own = room_setpoint_from_entity(hass, entity) if entity else _safe_float_opt(opts.get(CONF_ROOM_SETPOINT_C))
+    if own is not None and 5.0 <= own <= 35.0:
         return own, "entity"
     for value, src in ((controller_sp, "controller"), (opts.get(CONF_REF_INDOOR_C), "profile")):
         v = _safe_float_opt(value)

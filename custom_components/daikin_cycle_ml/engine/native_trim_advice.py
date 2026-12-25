@@ -4,7 +4,9 @@ A candidate is never authority to run. The caller must collect one coherent
 sample, including the last manual or automatic change, on each evaluation.
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from typing import Any
 
 from .native_control_contracts import BindingSnapshot, MonotonicStamp, Quantity, QuantityLimits, Role, binding_matches, sample_fresh
 from .native_control_shapes import _bounded_scalar, valid_quantity
@@ -40,6 +42,23 @@ def preheat(sample: TrimSample, target: float, band: float) -> bool:
             and peak is not None and ceiling is not None and _bounded_scalar(peak)
             and _bounded_scalar(ceiling) and target - band <= peak
             and max(peak, sample.room_c) <= min(target + band, ceiling) - 0.1)
+
+
+def room_target(values: Mapping[str, Any], auto: Mapping[str, Any]) -> float | None:
+    """The own target, or the main room target while the profile follows it (#1662).
+
+    The home profile's reference temperature is an assumption, never a target."""
+    if not values.get("follow_room_setpoint"):
+        return float(values["target_temp"])
+    value = auto.get("room_setpoint_c") if auto.get("room_setpoint_source") in ("entity", "controller") else None
+    return float(value) if value is not None and _bounded_scalar(value) and 15 <= value <= 26 else None
+
+
+def with_target(plan: TrimPreview, target: float) -> TrimPreview:
+    """The same plan with the target of this moment. The stored plan keeps the user's choice."""
+    now = {"target_temp": target, "follow_room_setpoint": False}
+    return replace(plan, preferences=tuple(
+        replace(p, value=now[p.spec.name]) if p.spec.name in now else p for p in plan.preferences))
 
 
 def offset_advice(plan: TrimPreview, sample: TrimSample, now: MonotonicStamp) -> Quantity | None:

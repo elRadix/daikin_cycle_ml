@@ -96,8 +96,8 @@ def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]
     site = Provider(runtime, row, "", sensor, standby=True, passive=True)
     site.verify()
     prefs = {p.spec.name: p.value for p in site.plan.preferences}
-    require(site.plan.version == "1.9.3" and not any(prefs[k] for k in (
-        "house_settings", "follow_advice", "follow_room_setpoint")), "unsupported_preferences")
+    require(site.plan.version == "1.9.3" and not any(prefs[k] for k in ("house_settings", "follow_advice"))
+            and (row.native or not prefs["follow_room_setpoint"]), "unsupported_preferences")
     require(site.selected.automation_id not in runtime.tracker.blocked(), "competing_or_unknown_owner")
     state = site.states()[1]
     require(not state.context.user_id and not state.context.parent_id and not state.attributes.get("retained"),
@@ -206,8 +206,7 @@ def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
         site, _ = check(runtime, row)
         result["feedback"] = site.route.feedback.entity
         if result["configured"] == "ask":
-            prefs = {p.spec.name: p.value for p in site.plan.preferences}
-            result.update(room=site.before.room_c, setpoint=prefs["target_temp"])
+            result.update(room=site.before.room_c, setpoint=site.room_target())
     elif result.get("reason") == "feedback_disagrees_or_stale":
         # The check failed after resolving a unique route. Keep its failure intact.
         try:
