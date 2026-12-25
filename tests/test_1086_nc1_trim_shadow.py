@@ -5,6 +5,7 @@ import sqlite3
 from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -49,6 +50,12 @@ def no_wall_clock(monkeypatch):
     monkeypatch.setattr(time_pattern, "async_track_time_change", lambda *_, **__: lambda: None)
 
 
+def no_timer():
+    """The blueprint also runs every ten minutes. A test at that very second would see a real run."""
+    return patch("homeassistant.components.homeassistant.triggers.time_pattern.async_track_time_change",
+                 return_value=lambda: None)
+
+
 async def prepare(hass, tmp_path, *, standalone=False, source_setup=None, disable_polling=False, **overrides):
     hass.config.config_dir = str(tmp_path)
     mqtt = MockConfigEntry(domain="mqtt")
@@ -87,8 +94,9 @@ async def prepare(hass, tmp_path, *, standalone=False, source_setup=None, disabl
     await hass.async_add_executor_job(install)
     if source_setup:
         await hass.async_add_executor_job(source_setup, tmp_path, row)
-    assert await async_setup_component(hass, "automation", {"automation": [row]})
-    await hass.async_block_till_done(wait_background_tasks=True)
+    with no_timer():
+        assert await async_setup_component(hass, "automation", {"automation": [row]})
+        await hass.async_block_till_done(wait_background_tasks=True)
     return entry, cycle, row
 
 
