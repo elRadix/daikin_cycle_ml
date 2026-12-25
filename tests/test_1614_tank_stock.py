@@ -135,7 +135,8 @@ def test_hourly_statistics_give_the_same_days_as_the_readings() -> None:
     first = real[0][0]
     a, b = per_day(real, first), per_day([s for s in old if s[0] >= first], first)
     assert sum(b.values()) == pytest.approx(sum(a.values()), rel=.04)
-    assert all(abs(a[day] - b.get(day, 0)) < 1.2 for day in a)
+    # #1668: a small use around midnight can land on the other day; the total does not change.
+    assert all(abs(a[day] - b.get(day, 0)) < 2 for day in a)
     whole = per_day(old, T0)
     assert len(whole) > 60          # nine weeks instead of seventeen days
 

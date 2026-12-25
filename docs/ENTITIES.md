@@ -284,7 +284,9 @@ today's values as estimates. A fall that levels off for 10 minutes and
 then goes on counts as two draws. Each draw is
 sized again by the measured heat of the next full reheat, minus the
 standing loss, when the tank volume is known and the period is complete
-(#1530, #1585). Until then it is provisional: `draws_provisional` counts
+(#1530, #1585). The sensor stays in hot water until about half the tank is
+used, so the draws before that share the heat of that half, and the draws
+after it the rest (#1668). Until then it is provisional: `draws_provisional` counts
 those, and a measured draw has `measured: true`. `kwh_drawn` follows the
 corrected sizes; the state is a meter for today and never goes down. The first start fills a week from the recorder
 history of the tank temperature.
