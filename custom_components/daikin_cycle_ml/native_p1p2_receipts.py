@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -29,6 +30,8 @@ TTL = 30
 # over the HA clock as scripts/p1p2_preflight.py; a larger lead is a clock
 # fault and never qualifies (#1464).
 SKEW = 2
+STEADY_S = 120.0  # the water target must stand still this long before a change
+ANSWER_S = 30.0   # measured: two seconds
 _FRAME = re.compile(
     r"R ?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+"
     r"(?:(T)\s+\d+\.\d+:\s*|(P)\s+)([0-9A-Fa-f]+)\s*\Z"
@@ -39,6 +42,13 @@ _FRAME = re.compile(
 class Receipt:
     measured: float
     value: int
+
+
+@dataclass(frozen=True)
+class Answer(Receipt):
+    """Packet 400014: the offset the heat pump received, and the water target it works out itself (#1462)."""
+
+    water: float
 
 
 @dataclass(frozen=True)
@@ -81,9 +91,34 @@ def decode(payload: str, timezone: ZoneInfo, now: float) -> tuple[str, Receipt] 
         raw = frame[11]
         value = -(raw & 15) if raw & 16 else raw & 15
         return ("offset", Receipt(measured, value)) if -10 <= value <= 10 else None
+    if match[2] and frame[:3] == b"\x40\x00\x14" and 21 <= len(frame) <= 24:
+        raw = frame[11]
+        value = -(raw & 15) if raw & 16 else raw & 15
+        whole, tenths = frame[18] - 256 * (frame[18] > 127), frame[19]
+        if -10 <= value <= 10 and tenths < 10 and 5 <= whole <= 80:
+            return "answer", Answer(measured, value, whole + tenths / 10)
+        return None
     if match[3] and frame[:3] == b"\x00\x00\x0f" and len(frame) == 24 and frame[5] <= 100:
         return "budget", Receipt(measured, frame[5])
     return None
+
+
+def proves(answers: Sequence[Answer], sent: float, before: int, wanted: int) -> bool:
+    """Did the heat pump act on this change, by its own answers alone?
+
+    The offset it received proves only receipt. Its water target must take the same step, from a
+    target that stood still before the command, promptly after it, and seen twice. The weather also
+    moves that target, so anything less clear proves nothing."""
+    prior = [a for a in answers if sent - STEADY_S <= a.measured <= sent]
+    after = [a for a in answers if sent < a.measured]
+    if (len(prior) < 2 or len(after) < 2 or before == wanted or sent - prior[-1].measured > TTL
+            or prior[-1].measured - prior[0].measured < STEADY_S / 2
+            or any((a.value, a.water) != (before, prior[0].water) for a in prior)):
+        return False
+    goal = (wanted, round(prior[0].water + wanted - before, 1))
+    first = next((a for a in after if (a.value, round(a.water, 1)) == goal), None)
+    return (first is not None and first.measured - sent <= ANSWER_S
+            and all((a.value, round(a.water, 1)) == goal for a in after[-2:]))
 
 
 class Receiver:
@@ -98,6 +133,7 @@ class Receiver:
         self.receipts: dict[str, Receipt] = {}
         self.high: dict[str, float] = {}
         self.previous: Receipt | None = None
+        self.answers: deque[Answer] = deque(maxlen=240)
         self.unsub: list[Callable[[], None]] = []
 
     @callback
@@ -108,6 +144,7 @@ class Receiver:
         self.connected = connected
         self.floor = time.time()
         self.receipts.clear()
+        self.answers.clear()
         self.previous = None
         if changed:
             self.runtime.schedule()
@@ -138,11 +175,15 @@ class Receiver:
                 self.receipts.pop(role, None)
                 if role == "offset":
                     self.previous = None
+                elif role == "answer":
+                    self.answers.clear()
                 self.runtime.schedule()
             return
         self.high[role] = receipt.measured
         if role == "offset":
             self.previous = old
+        elif isinstance(receipt, Answer):
+            self.answers.append(receipt)
         self.receipts[role] = receipt
         if old is None or old.value != receipt.value:
             self.runtime.schedule()
@@ -151,6 +192,7 @@ class Receiver:
         self.closed = True
         self.connected = False
         self.receipts.clear()
+        self.answers.clear()
         self.previous = None
         for unsubscribe in self.unsub:
             unsubscribe()
