@@ -45,6 +45,7 @@
     "controller_connected": "gekoppeld",
     "controller_found": "gevonden, nog niet gekoppeld",
     "controller_none": "Geen regelaar gevonden. DCM geeft alleen advies.",
+    "controller_fixed": "Alleen advies. Deze warmtepomp werkt met een vaste watertemperatuur, dus er is geen wateroffset om aan te passen. Verwarming aan/uit en warm water werken zonder.",
     "controller_mixed": "De functies gebruiken nu een verschillende volgorde. Bewaren geeft ze allemaal dezelfde.",
     "controller_offline": "De bewaarde volgorde is nog niet beschikbaar. DCM start nog op."
   },
@@ -1088,9 +1089,9 @@
       },
       "controllers": {
         "title": "Hoofd- en reserveregelaar",
-        "description": "**Verwarming**\n{heating}\n\n**Verwarming aan/uit**\n{room}\n\n**Warm water**\n{water}\n\nDCM koppelt regelaars zelf als er maar één mogelijkheid is, en gebruikt de eerste die gekoppeld is en een goede meting geeft. Je keuze hier start geen aansturing. {note}",
+        "description": "**Watertemperatuur**\n{heating}\n\n**Verwarming aan/uit**\n{room}\n\n**Warm water**\n{water}\n\nDCM koppelt regelaars zelf als er maar één mogelijkheid is, en gebruikt de eerste die gekoppeld is en een goede meting geeft. Je keuze hier start geen aansturing. {note}",
         "menu_options": {
-          "controllers_heating": "Verwarming: kies hoofd en reserve",
+          "controllers_heating": "Watertemperatuur: kies hoofd en reserve",
           "controllers_room": "Verwarming aan/uit: kies hoofd en reserve",
           "controllers_water": "Warm water: kies hoofd en reserve",
           "native_pairing": "Regelaar koppelen",
@@ -1105,7 +1106,7 @@
         }
       },
       "controllers_heating": {
-        "title": "Hoofd en reserve voor verwarming",
+        "title": "Hoofd en reserve voor de watertemperatuur",
         "description": "{now}\n\nDCM probeert eerst de hoofdregelaar en daarna de reserve. De overblijvende komt als laatste. Dit geldt voor alle native functies voor verwarming. {note}",
         "data": {
           "main": "Hoofdregelaar",

@@ -63,6 +63,7 @@ from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
 from .engine import dhw_validation as validation
 from .engine import weather_forecast as wf
+from .engine.model_catalog import onecta_unit_models, resolve_model_text
 from .engine.thermal import dhw_tank_temp_from_attrs
 from .engine.timer_health import latest_source_report
 from .model_metadata import cylinder_litres
@@ -124,7 +125,16 @@ def known_tank_litres(coordinator: Any) -> float | None:
             continue
         if 30 <= v <= 1000:
             return v
-    return None
+    return _onecta_litres(getattr(coordinator, "hass", None), data.get("model"))
+
+
+def _onecta_litres(hass: Any, model: Any) -> float | None:
+    """#1671: the outdoor model says nothing about the tank. Onecta names the indoor unit of the same heat pump."""
+    outdoor, indoor = onecta_unit_models(hass)
+    if not model or model not in resolve_model_text(outdoor).candidates or len(hass.config_entries.async_entries(DOMAIN)) != 1:
+        return None
+    litres = cylinder_litres(indoor)
+    return float(litres) if litres else None
 
 
 def litres_of(coordinator: Any) -> float:

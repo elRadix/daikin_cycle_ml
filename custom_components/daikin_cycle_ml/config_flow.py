@@ -1490,7 +1490,10 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                     self.hass, self.config_entry, saved, group, name) != "controller_connected")
             lines = [f'- **{text["controller_" + place]}: {nc.NAMES[backend]}** · '
                      + text[nc.adapter_status(self.hass, self.config_entry, saved, group, backend)]
-                     for place, backend in zip(("main", "backup", "last"), found)] or [f'- {text["controller_none"]}']
+                     for place, backend in zip(("main", "backup", "last"), found)]
+            if not lines:
+                fixed = group == "heating" and nc.fixed_water(self.hass)
+                lines = [f'- {text["controller_fixed" if fixed else "controller_none"]}']
             mixed = mixed and len(found) > 1
             if auto and len(found) > 1:
                 lines.append(f'- {text["controller_auto"]}')
