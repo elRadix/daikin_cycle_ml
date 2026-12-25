@@ -1,14 +1,16 @@
 """Comfort Trim without a signing gateway: the heat pump itself confirms the water offset (#1653)."""
 import json
 import time
+from dataclasses import replace
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import native_trim_self as own
-from custom_components.daikin_cycle_ml.native_autonomy import Mandate
+from custom_components.daikin_cycle_ml.native_autonomy import Autonomous, Mandate
 from custom_components.daikin_cycle_ml.native_observation import observe, source
 from custom_components.daikin_cycle_ml.native_pairing import administer
 from custom_components.daikin_cycle_ml.native_standalone import FEATURE
@@ -330,3 +332,111 @@ async def test_a_signing_gateway_keeps_its_own_way(home):
     assert not own.eligible(h.runtime, "onecta", h.sensor)
     del h.runtime.live.field.sources[FEATURE]
     assert not own.eligible(h.runtime, "espaltherma_v2", h.sensor)
+
+
+async def test_a_refused_command_is_followed_up(hass, home, caplog, monkeypatch):
+    h = await home()
+    before = h.offset
+    monkeypatch.setattr(own, "announcer", lambda runtime: None)
+
+    async def refuse(call):
+        h.writes.append(call)
+        raise HomeAssistantError("cloud is down")
+
+    hass.services.async_register("number", "set_value", refuse)
+    await h.allow()
+    assert "refused a command" in caplog.text and (await h.row()).phase == "sending"
+    await h.later(901)                                    # nothing changed: the own offset goes out once more
+    assert h.sent()[1:] == [before]
+    await h.later(901)
+    row = await h.row()
+    assert not row.command and not row.autonomy and len(h.writes) == 2
+
+
+async def test_the_return_does_not_wait_for_a_lost_reading(hass, home):
+    h = await home()
+    before = h.offset
+    await h.allow()
+    await h.later(30, h.sent()[0])
+    hass.states.async_set(h.water, "unavailable", {"unit_of_measurement": "°C"})
+    await h.do("stop_unattended")
+    await h.scan()
+    assert h.sent()[1:] == [before]
+
+
+async def test_a_new_energy_plan_ends_the_step(home, monkeypatch):
+    h = await home()
+    await h.allow()
+    await h.later(30, h.sent()[0])
+    monkeypatch.setattr(own.emhass_loop, "identity", lambda request: "another plan")
+    await h.later(30)
+    assert len(h.writes) == 2
+
+
+async def test_a_planned_preheat_keeps_its_step(home):
+    h = await home()
+    await h.allow()
+    await h.later(30, h.sent()[0])
+    row = await h.row()
+    prefs, command = json.loads(row.original)["inputs"], json.loads(row.command)
+    target = prefs["target_temp"]
+    command["heat"] = dict(power_step=1, room_c=target - .1, room_peak_c=target - .1, room_ceiling_c=target + 3)
+    await h.runtime.journal.advance(row, "held", command=own.encode(command))
+    h.set_auto(room_c=target - .1)
+    await h.later(30)
+    assert len(h.writes) == 1
+    h.set_auto(room_c=target + .5)
+    await h.later(30)
+    assert len(h.writes) == 2
+
+
+async def test_without_its_administrator_comfort_trim_stops(home, hass_admin_user):
+    h = await home()
+    before = h.offset
+    await h.allow()
+    await h.later(30, h.sent()[0])
+    hass_admin_user.is_active = False
+    await h.later(30)
+    assert h.sent()[1:] == [before] and Mandate.load(await h.row()).stopping
+
+
+async def test_between_two_steps_it_waits_and_can_stop(home, monkeypatch):
+    h = await home()
+    before = h.offset
+    await h.allow()
+    await h.later(30, h.sent()[0])
+    await h.later(1900)
+    await h.later(30, before)
+    assert not (await h.row()).command
+    h.runtime.trim_checked = 0
+    assert not await own.rescue(h.runtime)                # nothing is open
+    monkeypatch.setattr(own, "permits", lambda *args: False)
+    await h.later(1900)
+    assert h.runtime.status["autonomous"] == "idle" and h.runtime.status["reason"] == "no_safe_step"
+    h.set_auto(defrost=True)
+    await h.later(30)
+    assert h.runtime.status["reason"] == "heating_protection" and len(h.writes) == 2
+    await h.do("stop_unattended")
+    await h.scan()
+    row = await h.row()
+    assert row.phase == "restored" and not row.autonomy and len(h.writes) == 2
+
+
+async def test_rescue_leaves_a_signed_change_alone(home):
+    h = await home()
+    await h.allow()
+    await h.later(30, h.sent()[0])
+    row = await h.row()
+    await h.runtime.journal.advance(row, "held", autonomy=replace(Mandate.load(row), self_checked=False).dump())
+    h.runtime.trim_checked = 0
+    assert not await own.rescue(h.runtime) and len(h.writes) == 1
+
+
+async def test_nothing_is_sent_when_the_check_says_no(home, monkeypatch):
+    h = await home()
+    monkeypatch.setattr(Autonomous, "veto", lambda self: "night_setback")
+    await h.allow()
+    assert h.runtime.status["reason"] == "night_setback" and not h.writes
+    monkeypatch.setattr(Autonomous, "veto", lambda self: "unsupported_preferences")
+    await h.later(30)
+    assert h.runtime.status["reason"] == "unsupported_preferences" and not h.writes
