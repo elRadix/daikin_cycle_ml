@@ -1532,7 +1532,21 @@
     },
     "model_mismatch": {
       "title": "Wärmepumpenmodell passt nicht zu deinem Gerät",
-      "description": "ESPAltherma meldet **{unit_model}**, in Daikin Cycle ML ist jedoch **{configured}** eingestellt. Datenblattwerte (COP, maximale Heizleistung, Grenzwerte) und Empfehlungen richten sich nach dem eingestellten Modell.\n\nPassende Modelle: **{candidates}**.\n\nWähle unter Einstellungen → Geräte & Dienste → Daikin Cycle ML → ⋮ → **Neu konfigurieren** das passende Modell aus. Dein Verlauf bleibt erhalten. Der Hinweis verschwindet automatisch, sobald das Modell passt."
+      "description": "Ihre Wärmepumpe meldet **{unit_model}**, in Daikin Cycle ML ist jedoch **{configured}** eingestellt. Datenblattwerte (COP, maximale Heizleistung, Grenzwerte) und Empfehlungen richten sich nach dem eingestellten Modell.\n\nPassende Modelle: **{candidates}**.\n\nWähle unter Einstellungen → Geräte & Dienste → Daikin Cycle ML → ⋮ → **Neu konfigurieren** das passende Modell aus. Dein Verlauf bleibt erhalten. Der Hinweis verschwindet automatisch, sobald das Modell passt."
+    },
+    "model_mismatch_fixable": {
+      "title": "Wärmepumpenmodell passt nicht zu deinem Gerät",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Das Modell Ihrer Wärmepumpe übernehmen",
+            "description": "Daikin Cycle ML ist als **{configured}** eingerichtet. Ihre Wärmepumpe meldet **{model}** (Onecta und ESPAltherma stimmen überein). **{model}** übernehmen? Der Verlauf bleibt erhalten; Daikin Cycle ML startet einmal neu."
+          }
+        },
+        "abort": {
+          "entry_gone": "Die Wärmepumpe ist in Daikin Cycle ML nicht mehr eingerichtet."
+        }
+      }
     },
     "no_flow_heat_loss": {
       "title": "Für den Wärmeverlust ist eine Durchflussmessung erforderlich",

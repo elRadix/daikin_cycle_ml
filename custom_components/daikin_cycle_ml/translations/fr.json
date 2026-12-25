@@ -1532,7 +1532,21 @@
         },
         "model_mismatch": {
             "title": "Le modèle de la pompe à chaleur ne correspond pas à votre unité",
-            "description": "ESPAltherma signale l'unité **{unit_model}**, mais Daikin Cycle ML est configuré en **{configured}**. Les valeurs de la fiche technique (COP, chaleur maximale, limites) et les conseils suivent le modèle configuré.\n\nModèles qui correspondent à votre unité : **{candidates}**.\n\nPour corriger : Paramètres → Appareils et services → Daikin Cycle ML → ⋮ → **Reconfigurer**, puis choisissez le modèle. Votre historique est conservé. Ce message disparaît de lui-même dès que le modèle correspond."
+            "description": "Votre pompe à chaleur signale l'unité **{unit_model}**, mais Daikin Cycle ML est configuré en **{configured}**. Les valeurs de la fiche technique (COP, chaleur maximale, limites) et les conseils suivent le modèle configuré.\n\nModèles qui correspondent à votre unité : **{candidates}**.\n\nPour corriger : Paramètres → Appareils et services → Daikin Cycle ML → ⋮ → **Reconfigurer**, puis choisissez le modèle. Votre historique est conservé. Ce message disparaît de lui-même dès que le modèle correspond."
+        },
+        "model_mismatch_fixable": {
+            "title": "Le modèle de la pompe à chaleur ne correspond pas à votre unité",
+            "fix_flow": {
+                "step": {
+                    "confirm": {
+                        "title": "Utiliser le modèle de votre pompe à chaleur",
+                        "description": "Daikin Cycle ML est configuré en **{configured}**. Votre pompe à chaleur signale **{model}** (Onecta et ESPAltherma concordent). Utiliser **{model}** ? Votre historique est conservé ; Daikin Cycle ML redémarre une fois."
+                    }
+                },
+                "abort": {
+                    "entry_gone": "La pompe à chaleur n'est plus configurée dans Daikin Cycle ML."
+                }
+            }
         },
         "no_flow_heat_loss": {
             "title": "Les déperditions ont besoin d'une mesure de débit",

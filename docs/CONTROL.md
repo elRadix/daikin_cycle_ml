@@ -205,8 +205,18 @@ DCM saves the connection itself when all of this is true:
 - There is one control for the operation, and one reading that confirms it.
 - The controller belongs to the heat pump DCM reads. DCM knows that for its own data
   source, and for a controller you confirmed yourself: once you connect one operation
-  of a P1/P2 bridge or an Onecta unit, DCM adds the others. Equal temperatures are no
-  proof, because two heat pumps can have the same setpoint.
+  of a P1/P2 bridge or an Onecta unit, DCM adds the others. With one Daikin heat pump
+  in Onecta (one unit with its main zone or tank), that unit counts as yours as well,
+  and so does the only ESPAltherma. When Onecta names another outdoor model than the one
+  set in DCM, or another indoor unit than ESPAltherma reads, you choose.
+  Equal temperatures are no proof, because two heat pumps can have the same setpoint.
+
+Without a P1/P2 bridge this gives, for heating and hot water alike:
+
+| Found in Home Assistant | Main controller | Backup |
+| --- | --- | --- |
+| Onecta and ESPAltherma v2 with controls | Onecta | ESPAltherma v2 |
+| Only ESPAltherma v2 with controls | ESPAltherma v2 | none |
 
 DCM uses P1/P2, Onecta and ESPAltherma v2 in the order you can change under
 **Configure → Main and backup controller**. A connection you make yourself is never
@@ -230,6 +240,23 @@ until the water setpoint has moved from there.
 
 The Control tab shows the last command as *Sent*, then *Confirmed by the heat pump
 after N s*, with the source.
+
+### Without P1/P2: Onecta and ESPAltherma confirm each other
+
+Without a bridge, DCM uses what ESPAltherma reads from the heat pump itself to confirm
+an Onecta command, and the other way round where a reading exists:
+
+| Operation | Main controller | What confirms it |
+| --- | --- | --- |
+| Heating on/off | Onecta | ESPAltherma's space-heating bit |
+| Heating offset | Onecta | ESPAltherma's leaving water setpoint moves along by at least half the step |
+| Heating target | ESPAltherma v2 | ESPAltherma's own reading of that target |
+| Hot-water boost | Onecta | ESPAltherma's powerful hot-water bit |
+| Hot-water schedule | Onecta | The schedule Onecta reads back |
+| Hot-water target | ESPAltherma v2 | The tank setpoint the heat pump reports |
+
+ESPAltherma v2 has no control for heating on/off. With only ESPAltherma, Room start/stop
+needs Onecta or a P1/P2 bridge.
 
 ### Functions your heat pump cannot use
 

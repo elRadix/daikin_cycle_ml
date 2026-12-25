@@ -10,6 +10,7 @@ from uuid import uuid4
 from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 
 from .engine.native_feature_inventory import FeatureCopy, validated
 from .engine.native_heat_plan import _fresh
@@ -25,7 +26,7 @@ from .native_coordination import coupled
 from .native_provider import Blocked, require
 from . import native_pause, emhass_loop, native_schedule, native_tank_curve
 from .native_self_check import confirms, proof as self_proof
-from .native_unit import Follow
+from .native_unit import Follow, is_esp_setpoint
 from .native_routes import Route, bind, frame_for, observe, route_budget, window
 
 
@@ -250,7 +251,8 @@ class Adapter:
         values, observed = observe(self.hass, route, now)
         slow = confirms(self, route)
         witness = None
-        if slow and route.backend == "p1p2" and route.role == "offset":
+        if slow and route.role == "offset" and (route.backend == "p1p2" or is_esp_setpoint(
+                self.hass, er.async_get(self.hass).async_get(route.sensors[0]))):
             witness = self.owner.follow.check(self.hass, name, route.sensors[0], float(values[0]), now)
         if slow:
             # Any report of the ESP32 renews the time. One scan keeps its first reading.

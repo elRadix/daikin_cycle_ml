@@ -66,10 +66,29 @@ def space_answers(hass: HomeAssistant, target: er.RegistryEntry) -> list[er.Regi
                      if (match := ACTIVE.fullmatch(row.unique_id)) and match[1] not in taken]
 
 
+# ESPAltherma 2.0 names a reading "<prefix>_<label key>": "LW setpoint (main)" becomes
+# espaltherma_lw_setpoint_main. "LW setpoint (add)" is the second zone, never the offset's.
+_ESP_SETPOINT = re.compile(r"espaltherma.*_lw_setpoint_main\Z", re.IGNORECASE)
+
+
+def is_esp_setpoint(hass: HomeAssistant, row: er.RegistryEntry | None) -> bool:
+    """ESPAltherma's reading of the water temperature the heat pump works towards (#1651).
+
+    It is read from the unit itself, so without P1/P2 it shows whether an Onecta offset arrived."""
+    from .blueprint_support import installation_entity_identity
+
+    return bool(row and row.domain == "sensor" and not row.disabled_by and _ESP_SETPOINT.search(row.unique_id)
+                and installation_entity_identity(hass, row.entity_id, "mqtt"))
+
+
 def setpoint(hass: HomeAssistant, deviation: str) -> str:
-    """The water temperature the heat pump says it works towards, on the same bridge as this offset."""
+    """The water temperature the heat pump says it works towards, on the same bridge as this offset.
+
+    ESPAltherma's own setpoint reading is that temperature itself."""
     registry = er.async_get(hass)
     row = registry.async_get(deviation)
+    if is_esp_setpoint(hass, row):
+        return deviation
     match = _DEVIATION.fullmatch(row.unique_id) if row and row.platform == "mqtt" else None
     entity = registry.async_get_entity_id("sensor", "mqtt", f"P1P2MQTT_{match[1]}_S1_LWT_Setpoint_1") if match else None
     found = registry.async_get(entity) if entity else None

@@ -5,6 +5,8 @@ import logging
 import time
 from typing import Any
 
+from homeassistant import data_entry_flow
+from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
@@ -343,16 +345,68 @@ def _check_model_mismatch(hass: HomeAssistant, entry_id: str, coord: Any) -> Non
     if model == MODEL_CUSTOM or not check["unit_model"] or check["matches"]:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return
+    # #1651: one model fits (Onecta names the outdoor unit): the user can take it over in one step.
+    fix = fixable_model(model, check["candidates"])
     ir.async_create_issue(
         hass,
         DOMAIN,
         issue_id,
-        is_fixable=False,
+        is_fixable=bool(fix),
+        data={"entry_id": entry_id, "model": fix} if fix else None,
         severity=ir.IssueSeverity.WARNING,
-        translation_key=ISSUE_MODEL_MISMATCH,
+        translation_key=f"{ISSUE_MODEL_MISMATCH}_fixable" if fix else ISSUE_MODEL_MISMATCH,
         translation_placeholders={
             "unit_model": check["unit_model"],
             "configured": model_display(model),
             "candidates": ", ".join(model_display(m) for m in check["candidates"]),
         },
     )
+
+
+def fixable_model(configured: str, candidates: list[str]) -> str:
+    """The one model that fits, when taking it over keeps the kind of heat pump (#1651).
+
+    A change between an all-electric unit and a hybrid changes what DCM measures:
+    that stays a reconfigure, where the setup explains it."""
+    from .const import family_for_model
+
+    if len(candidates) != 1:
+        return ""
+    hybrid = family_for_model(configured) == "evlq"
+    return candidates[0] if (family_for_model(candidates[0]) == "evlq") == hybrid else ""
+
+
+class ModelFixFlow(RepairsFlow):
+    """Take over the model that the heat pump reports (#1651)."""
+
+    def __init__(self, entry_id: str, model: str) -> None:
+        self.entry_id, self.model = entry_id, model
+
+    async def async_step_init(self, user_input: dict[str, str] | None = None) -> data_entry_flow.FlowResult:
+        return await self.async_step_confirm()
+
+    async def async_step_confirm(self, user_input: dict[str, str] | None = None) -> data_entry_flow.FlowResult:
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry is None:
+            return self.async_abort(reason="entry_gone")
+        if user_input is not None:
+            from .config_flow import _title_update
+
+            data = {**entry.data, "model": self.model}
+            title = _title_update(entry, data)
+            if title is None:
+                self.hass.config_entries.async_update_entry(entry, data=data)
+            else:
+                self.hass.config_entries.async_update_entry(entry, data=data, title=title)
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            return self.async_create_entry(data={})
+        return self.async_show_form(step_id="confirm", description_placeholders={
+            "configured": model_display(str(entry.data.get("model") or "")), "model": model_display(self.model)})
+
+
+async def async_create_fix_flow(hass: HomeAssistant, issue_id: str,
+                                data: dict[str, str | int | float | None] | None) -> RepairsFlow:
+    """Home Assistant asks the integration how to fix a fixable issue."""
+    if issue_id.startswith(f"{ISSUE_MODEL_MISMATCH}_") and data:
+        return ModelFixFlow(str(data["entry_id"]), str(data["model"]))
+    return ConfirmRepairFlow()

@@ -1532,7 +1532,21 @@
     },
     "model_mismatch": {
       "title": "Model van de warmtepomp past niet bij je unit",
-      "description": "ESPAltherma meldt de unit **{unit_model}**, maar Daikin Cycle ML is ingesteld als **{configured}**. De datasheetwaarden (COP, maximale warmte, grenzen) en het advies volgen het ingestelde model.\n\nModellen die bij je unit passen: **{candidates}**.\n\nCorrigeren: Instellingen → Apparaten en diensten → Daikin Cycle ML → ⋮ → **Opnieuw configureren**, en kies het model. Je geschiedenis blijft bewaard. Deze melding verdwijnt vanzelf zodra het model klopt."
+      "description": "Je warmtepomp meldt de unit **{unit_model}**, maar Daikin Cycle ML is ingesteld als **{configured}**. De datasheetwaarden (COP, maximale warmte, grenzen) en het advies volgen het ingestelde model.\n\nModellen die bij je unit passen: **{candidates}**.\n\nCorrigeren: Instellingen → Apparaten en diensten → Daikin Cycle ML → ⋮ → **Opnieuw configureren**, en kies het model. Je geschiedenis blijft bewaard. Deze melding verdwijnt vanzelf zodra het model klopt."
+    },
+    "model_mismatch_fixable": {
+      "title": "Model van de warmtepomp past niet bij je unit",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Het model van je warmtepomp gebruiken",
+            "description": "Daikin Cycle ML is ingesteld als **{configured}**. Je warmtepomp meldt **{model}** (Onecta en ESPAltherma zijn het eens). **{model}** gebruiken? Je geschiedenis blijft bewaard; Daikin Cycle ML start één keer opnieuw."
+          }
+        },
+        "abort": {
+          "entry_gone": "De warmtepomp is niet meer ingesteld in Daikin Cycle ML."
+        }
+      }
     },
     "no_flow_heat_loss": {
       "title": "Warmteverlies heeft een debietmeting nodig",
