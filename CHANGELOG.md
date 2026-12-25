@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **A fixed room temperature.** No thermostat or helper? Fill in a number, for example 21 °C, in the setup or under *Configure → Device*. It counts when you choose no entity for the room setpoint (#1660).
 - **Comfort trim works without a signing gateway when you have Onecta and P1/P2.** Onecta sends the water offset, P1/P2 reads that same offset on the bus, and Comfort trim can adjust it once you allow that. Before, it stayed on advice. DCM stores your own offset before it sends a change and puts it back when the room is comfortable, when the cooldown ends, when you stop, and when the heat pump does not follow or cannot be checked. The change stays open until P1/P2 shows your own offset again: DCM tells you, sends it again after 15 minutes and then less and less often, also after a restart. When you choose another offset yourself, DCM leaves it and stops. Every other combination stays on advice without signed reports (#1653).
 - **Without P1/P2, Onecta is your main controller and ESPAltherma v2 its backup, without connecting anything.** With one Daikin heat pump in Onecta, DCM connects that unit by itself, for heating and hot water, in the default order P1/P2, Onecta, ESPAltherma v2. With only ESPAltherma v2, that is the main controller. Each connection still needs a reading that confirms it, and you still allow each function yourself. With two Onecta units you choose (#1651).
 - **Without P1/P2 the water offset stays on advice.** Onecta shows the offset it was asked for, and the water setpoint that ESPAltherma reads also moves with the weather, so neither proves that the heat pump took the offset. This counts for Comfort trim, Solar boost and Cheap-hours preheat. Heating on/off and hot water keep their own proof (#1651).
@@ -27,6 +28,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **The Efficiency card always appears.** It could stay away with *Custom element doesn't exist*, for example after an update, when one of its files was the last to load. The Planner card had the same risk (#1660).
 - **The weather no longer confirms an offset that P1/P2 sent.** With only P1/P2, Solar boost and Cheap-hours preheat count a move of the water setpoint only within 2 minutes of the command. A later move can be the weather, so DCM sends your own offset back (#1651).
 - **Hot water used while the tank is heating is recorded.** When the tank is being heated but stops rising for a while, somebody uses hot water. DCM now shows that shower at its own time. Before, its energy ended up at an earlier draw, so DCM learned the wrong hour (#1658).
 - **The solar forecast works with more than one roof face per meter.** With an east and a west roof on one inverter, each with its own Forecast.Solar entry, the Planner used no forecast at all. DCM now adds the forecasts of one meter when they come from the same integration and each has its own direction or tilt. Different services for the same panels are still not added up. *Configure → Energy* also names every solar and grid meter instead of only the first (#1655).
@@ -56,6 +58,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1660_card_load_order.py`: every card with each of its files loaded last, and a fixed room setpoint (#1660).
 - `tests/test_1653_trim_self_checked.py`: a full Comfort trim step and its return, a restart, a command the heat pump ignored while the weather moved the water by the same step, a return that only Onecta shows, a lost return, an offset from someone else, a lost source and Ask (#1653).
 - `tests/test_1658_draw_during_reheat.py`: a real shower during a reheat, twenty real reheats without one, a defrost and a gap in the readings (#1658).
 - `tests/test_1655_roof_faces.py` and one more anonymised diagnostics file: two inverters with an east and a west roof, and forecasts that can overlap (#1655).

@@ -242,4 +242,5 @@
   }
 
   P.curve2 = { T, STYLE, usable, at, legend, graph, table, why, form, click, block, note };
+  if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

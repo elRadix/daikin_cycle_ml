@@ -174,8 +174,11 @@ times. [What DCM does when something goes wrong](CONTROL.md#automatic-comfort-tr
 **What is new:** an east and a west roof on one inverter, each with its own forecast
 of the same integration, now add up. Before, the Planner used no forecast at all.
 
-1. Open **Configure → Energy** and check that every solar meter is listed.
-2. Compare the forecast of tomorrow in the Planner with your solar app.
+1. Add one Forecast.Solar entry per roof in **Settings → Devices & services → Add integration**.
+   East has azimuth 90 and west 270. Give each entry only the watt peak of that roof.
+2. Open the **Energy dashboard** settings, edit your solar production and tick both forecasts.
+3. Open **Configure → Energy** and check that every solar meter is listed.
+4. Compare the forecast of tomorrow in the Planner with your solar app.
 
 ### F. Fan coils and zone valves: is the heat taken?
 

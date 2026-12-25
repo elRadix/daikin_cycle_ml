@@ -48,7 +48,7 @@ Unattended operation and automatic blueprint removal remain outside public testi
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
 [![Version](https://img.shields.io/badge/version-2.0.0--beta.13-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
-[![Tests](https://img.shields.io/badge/tests-17574-brightgreen.svg)](#quality)
+[![Tests](https://img.shields.io/badge/tests-17580-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
 [![Pylint minimum score 8 out of 10](https://img.shields.io/badge/pylint-minimum%208%2F10-blue.svg)](.github/workflows/ci.yml)

@@ -82,14 +82,16 @@
           "power_sensor_entity": "Licznik mocy (opcjonalny, zalecany)",
           "fallback_power_threshold_w": "Zastępczy próg mocy",
           "indoor_temp_sensor": "Czujnik temperatury w pomieszczeniu",
-          "room_setpoint_entity": "Zadana temperatura w pomieszczeniu (opcjonalnie)"
+          "room_setpoint_entity": "Zadana temperatura w pomieszczeniu (opcjonalnie)",
+          "room_setpoint_c": "Stała temperatura w pomieszczeniu (opcjonalnie)"
         },
         "data_description": {
           "compressor_rps_threshold": "Sprężarka jest uznawana za pracującą od tej prędkości (domyślnie 3 obr./s). Podnieś wartość, aby odfiltrować krótkie skoki.",
           "power_sensor_entity": "Opcjonalny, zalecany odczyt mocy elektrycznej pompy ciepła z licznika, np. Shelly (w W lub kW, a nie w kWh). Integracja traktuje go jako główne źródło mocy, energii i COP. Bez licznika używa odczytu ESPAltherma lub wartości szacowanej. Odczyt pozwala też wykryć pracę, gdy brakuje prędkości sprężarki. Jeśli licznik mierzy również grzałkę, pozostaw puste pole oddzielnego czujnika mocy grzałki. Puste pole wyłącza użycie licznika.",
           "fallback_power_threshold_w": "Próg mocy dla czujnika zastępczego (domyślnie 200 W). Niższy próg zwiększa czułość.",
           "indoor_temp_sensor": "Opcjonalny czujnik temperatury w pomieszczeniu. Jego odczyt jest używany w parametrze indoor_temp_avg modelu uczenia maszynowego.",
-          "room_setpoint_entity": "Opcjonalne źródło zadanej temperatury w pomieszczeniu. Wybierz termostat (używana jest jego nastawa) lub encję input_number, number albo sensor. Gdy pole jest puste, integracja używa zadanej temperatury Daikin (RT setpoint), a jeśli jej brakuje, temperatury odniesienia z profilu budynku. Ustaw to pole, jeśli sterujesz temperaturą zasilania i nie masz termostatu Daikin."
+          "room_setpoint_entity": "Opcjonalne źródło zadanej temperatury w pomieszczeniu. Wybierz termostat (używana jest jego nastawa) lub encję input_number, number albo sensor. Gdy pole jest puste, integracja używa zadanej temperatury Daikin (RT setpoint), a jeśli jej brakuje, temperatury odniesienia z profilu budynku. Ustaw to pole, jeśli sterujesz temperaturą zasilania i nie masz termostatu Daikin.",
+          "room_setpoint_c": "Opcjonalnie. Stała temperatura w pomieszczeniu w °C, na przykład 21. Obowiązuje, gdy nie wybierzesz encji zadanej temperatury."
         }
       },
       "pendulum": {
@@ -434,6 +436,7 @@
               "cop_sensor_entity": "Czujnik COP",
               "indoor_temp_sensor": "Czujnik temperatury w pomieszczeniu",
               "room_setpoint_entity": "Zadana temperatura w pomieszczeniu (opcjonalnie)",
+              "room_setpoint_c": "Stała temperatura w pomieszczeniu (opcjonalnie)",
               "buh_power_sensor_entity": "Czujnik mocy grzałki wspomagającej"
             },
             "data_description": {
@@ -441,6 +444,7 @@
               "cop_sensor_entity": "Czujnik ogólnego COP, np. sensor.altherma_global_cop. Dostarcza próbki do cop_samples.",
               "indoor_temp_sensor": "Opcjonalny czujnik pomieszczenia. Jego odczyt jest używany w parametrze indoor_temp_avg modelu uczenia maszynowego (cecha nr 10).",
               "room_setpoint_entity": "Opcjonalne źródło zadanej temperatury w pomieszczeniu. Wybierz termostat (używana jest jego nastawa) lub encję input_number, number albo sensor. Gdy pole jest puste, integracja używa zadanej temperatury Daikin (RT setpoint), a jeśli jej brakuje, temperatury odniesienia z profilu budynku. Ustaw to pole, jeśli sterujesz temperaturą zasilania i nie masz termostatu Daikin.",
+              "room_setpoint_c": "Opcjonalnie. Stała temperatura w pomieszczeniu w °C, na przykład 21. Obowiązuje, gdy nie wybierzesz encji zadanej temperatury.",
               "buh_power_sensor_entity": "Opcjonalny licznik mocy grzałki wspomagającej na osobnym obwodzie (np. sensor.weerstand_power). Jego odczyt jest doliczany do mocy i uwzględniany w COP. Nie służy do wykrywania pracy sprężarki."
             }
           },

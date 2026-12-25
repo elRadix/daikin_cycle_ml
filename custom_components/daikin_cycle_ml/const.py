@@ -950,6 +950,7 @@ CONF_REF_INDOOR_C = "ref_indoor_c"
 # the room temperature wanted (thermostat target, input_number, number or sensor):
 # for leaving-water control without a Daikin room thermostat
 CONF_ROOM_SETPOINT_ENTITY = "room_setpoint_entity"
+CONF_ROOM_SETPOINT_C = "room_setpoint_c"      # a fixed target, for a home without such an entity
 CONF_HOME_TYPE = "home_type"
 CONF_BUILD_PERIOD = "build_period"
 CONF_HEATING_SYSTEM = "heating_system"

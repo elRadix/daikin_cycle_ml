@@ -195,4 +195,5 @@
   }
 
   P.advice = { KEYS, WORDS, word, sentence, before, follow };
+  if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

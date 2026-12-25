@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.58.3] - Unreleased
+
+### Fixed
+
+- The card could stay away with *Custom element doesn't exist* when one of its
+  files was the last to load, for example just after an update (#1660).
+
 ## [2.58.2] - Unreleased
 
 ### Added
