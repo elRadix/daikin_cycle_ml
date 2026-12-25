@@ -7,7 +7,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from itertools import pairwise
+from itertools import pairwise, zip_longest
 from typing import Any
 
 import aiosqlite
@@ -21,6 +21,7 @@ KEY = "planner_pv_forecast_v1"
 CACHE_VERSION = 3
 SCOPE_UNAVAILABLE = {"status": "unavailable", "reason": "forecast_scope_ambiguous"}
 HOUR = 3600.0
+FINEST_S = 300      # no provider sends steps shorter than 5 minutes
 
 
 @dataclass(frozen=True)
@@ -62,10 +63,11 @@ def _finite(v: Any) -> float | None:
     return float(v) if math.isfinite(v) else None
 
 
-def _provider_slots(rows: Mapping[str, Any]) -> tuple[dict[float, float | None], int]:
-    # Provider spacing is independent of the receiving bucket's phase.
+def _provider_slots(rows: Mapping[str, Any]) -> list[tuple[float, float, float | None]]:
+    """The period of each point: start, end and energy. None is a point without a valid value."""
     # Include invalid-value timestamps in the grid, but never in coverage.
     points: dict[float, float | None] = {}
+    stamps: dict[float, datetime] = {}
     for iso, value in rows.items():
         if not isinstance(iso, str):
             continue
@@ -76,29 +78,46 @@ def _provider_slots(rows: Mapping[str, Any]) -> tuple[dict[float, float | None],
         if stamp.tzinfo is None or not (ts := stamp.timestamp()).is_integer():
             continue
         v = _finite(value)
-        points[ts] = v if v is not None and v >= 0 else None
+        points[ts], stamps[ts] = v if v is not None and v >= 0 else None, stamp
 
-    cadence = int(HOUR)
-    for left, right in pairwise(sorted(points)):
-        cadence = math.gcd(cadence, int(right - left))
+    times = sorted(points)
+    gaps = [int(right - left) for left, right in pairwise(times)]
+    cadence = math.gcd(int(HOUR), *gaps)
+    if cadence >= FINEST_S:
+        return [(ts, ts + cadence, points[ts]) for ts in times]
 
-    return points, cadence
+    # Forecast.Solar adds sunrise and sunset to the second and sends no nights (#1655).
+    # A point then lasts until the next one, and the time between two days is dark.
+    step = min(int(HOUR), sorted(gaps)[len(gaps) // 2])
+    slots: list[tuple[float, float, float | None]] = []
+
+    def midnight(ts: float) -> float:
+        return stamps[ts].replace(hour=0, minute=0, second=0).timestamp()
+
+    slots.append((midnight(times[0]), times[0], 0.0))
+    for ts, after in zip_longest(times, times[1:]):
+        stop = ts + step if after is None else after if points[ts] == 0 else min(ts + step, after)
+        slots.append((ts, stop, points[ts]))
+        if after is None:
+            slots.append((stop, midnight(ts) + 24 * HOUR, 0.0))
+        elif stamps[after].date() != stamps[ts].date():
+            slots.append((stop, after, 0.0))
+    return slots
 
 
 def _bucket_between(rows: Mapping[str, Any], first: float, end: float) -> dict[float, float]:
-    points, cadence = _provider_slots(rows)
     # Each provider slot contributes only the share overlapping this hour.
     # A missing slot is never zero, even when the hole crosses a boundary.
     buckets: dict[float, tuple[float, float]] = {}
-    for ts, value in points.items():
-        start, stop = max(ts, first), min(ts + cadence, end)
+    for begin, until, value in _provider_slots(rows):
+        start, stop = max(begin, first), min(until, end)
         if value is None or start >= stop:
             continue
         boundary = first + ((start - first) // HOUR) * HOUR
         while start < stop:
             part = min(stop, boundary + HOUR) - start
             covered, energy = buckets.get(boundary, (0.0, 0.0))
-            buckets[boundary] = covered + part, energy + value * (part / cadence)
+            buckets[boundary] = covered + part, energy + value * (part / (until - begin))
             start += part
             boundary += HOUR
     return {start: energy for start, (covered, energy) in buckets.items() if covered == HOUR}

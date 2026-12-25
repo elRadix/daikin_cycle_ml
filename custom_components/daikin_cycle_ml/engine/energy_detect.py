@@ -40,7 +40,7 @@ PRICE_ADAPTERS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...
     "be_electricity_prices": (("today", "tomorrow"), ("start",), ("all_in",), 1.0),
 }
 # Providers whose documented list is back to back: a row ends where the next starts.
-BACK_TO_BACK = frozenset({"be_electricity_prices"})
+BACK_TO_BACK = frozenset({"be_electricity_prices", "zonneplan_one"})
 GENERIC_TIME = ("start", "from", "time", "datetime", "startsAt", "start_time", "timestamp")
 GENERIC_VALUE = ("value", "price", "total", "electricity_price")
 # P1 quarter-hour peak (Belgian capacity tariff), by platform and object id ending

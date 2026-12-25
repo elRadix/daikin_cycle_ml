@@ -342,6 +342,25 @@
   "generated_at": "2026-12-25T12:50:09.733705+01:00"
  },
  {
+  "file": "erga08eav3_2_0_0-beta_14_5e3fc6b1ef_202612252058.json",
+  "anon_id": "5e3fc6b1ef",
+  "origin": "user",
+  "note": "ESPAltherma v2 monolithic + Onecta, two solar meters with an east and a west Forecast.Solar entry each: entries accepted, still 0 solar hours (#1655)",
+  "model": "erga08eav3",
+  "unit_model": "EHVX08S23EJ9W",
+  "integration_version": "2.0.0-beta.14",
+  "ha_version": "2026.12.3",
+  "source_type": "auto",
+  "source_chosen": "monolithic",
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 114,
+  "cop_samples": 14548,
+  "generated_at": "2026-12-25T20:58:31.058326+01:00"
+ },
+ {
   "file": "erga08evh7_1_24_0_79d6c70b01_202611191934.json",
   "anon_id": "79d6c70b01",
   "origin": "user",

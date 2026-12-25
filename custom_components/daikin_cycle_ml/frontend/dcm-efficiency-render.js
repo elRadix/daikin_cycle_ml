@@ -331,11 +331,12 @@
       + `<div class="da">${esc(f.fill(D[d.id + "_a"], d.p))}${toCtl(d)}</div>`
       + (small ? "" : `<div class="db">${esc(D.dx_because)}</div>`) + `<ul>${list(d.because, d.alt)}</ul></div>`;
     let s = `<div class="todo" id="todo">${sect(D.dx_title, a.actions.length ? String(a.actions.length) : "")}`;
-    if (!dx.head) {
+    if (!dx.head && !dx.rest.length) {
       return s + `<div class="dx good" data-dx="ok"><div class="dh">${LVL_ICON.good} ${esc(D.dx_ok_t)}</div><div class="da">${esc(D.dx_ok_a)}</div></div>`
         + `<div class="vd good"><span class="vi">${LVL_ICON.good}</span><span>${esc(t.todo_none)}</span></div></div>`;
     }
-    s += block(dx.head, false);
+    if (dx.head) s += block(dx.head, false);
+    else return s + `<div class="dx ${dx.rest[0].lvl}" data-dx="rest"><ul>${dx.rest.map((x) => item(x)).join("")}</ul></div></div>`;
     if (dx.more.length || dx.rest.length) {
       s += sect(D.dx_more) + dx.more.map((d) => block(d, true)).join("")
         + (dx.rest.length ? `<ul>${dx.rest.map((x) => item(x)).join("")}</ul>` : "");

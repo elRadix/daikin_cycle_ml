@@ -763,7 +763,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
 
 def room_setpoint(auto: dict[str, Any]) -> float | None:
     """Only a real thermostat or setpoint entity. The home profile's reference is an assumption."""
-    value = auto.get("room_setpoint_c") if auto.get("room_setpoint_source") in ("entity", "controller") else None
+    chosen = auto.get("room_setpoint_source") in ("entity", "controller") and not auto.get("room_setpoint_lost")
+    value = auto.get("room_setpoint_c") if chosen else None
     return value if finite(value) else None
 
 
