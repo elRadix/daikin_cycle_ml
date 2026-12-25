@@ -40,7 +40,8 @@ async def test_planner_sums_distinct_forecasts_without_guessing_shared_scope(mon
     provider = AsyncMock(side_effect=lambda _, eid: {"wh_hours": {
         "2026-12-01T10:00:00+00:00": {"home": 1500, "annex": 700}[eid]}})
     monkeypatch.setattr(websocket_api, "async_get_energy_platforms", AsyncMock(return_value={"pv": provider}))
-    hass = SimpleNamespace(config_entries=SimpleNamespace(async_get_entry=lambda _: SimpleNamespace(domain="pv")))
+    hass = SimpleNamespace(config_entries=SimpleNamespace(async_get_entry=lambda _: SimpleNamespace(
+        domain="pv", data={"latitude": 53.1, "longitude": 6.0})))
     c = SimpleNamespace(energy_setup=ed.detect(_prefs(*groups), []))
     got = await plan_builder.solar(hass, c)
     assert c.energy_setup["lines"]["solar"]["forecast_entries"] == entry_ids
