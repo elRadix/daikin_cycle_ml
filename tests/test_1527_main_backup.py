@@ -80,7 +80,9 @@ async def test_status_per_adapter(hass):
 
 
 @blueprint.HASS
-async def test_choose_main_and_backup(hass, tmp_path):
+async def test_choose_main_and_backup(hass, tmp_path, monkeypatch):
+    # A home with all three adapters; which ones a home has is tested in test_1653.
+    monkeypatch.setattr(nc, "present", lambda *_: list(nc.NAMES))
     entry, _, _ = await prepare(hass, tmp_path, standalone=True)
     flows = hass.config_entries.options
     before = dict(entry.options)
@@ -182,9 +184,11 @@ async def test_overview_without_a_running_controller_and_disconnect(hass, langua
     text = json.loads((root / f"{language}.json").read_text(encoding="utf-8"))
     assert info["note"] == text["common"]["controller_offline"]
     assert f'Onecta** · {text["common"]["controller_connected"]}' in info["heating"]
-    assert f'P1/P2** · {text["common"]["route_no_control"]}' in info["heating"]
+    assert "P1/P2" not in info["heating"]                                            # not in this home (#1653)
+    assert info["water"] == "- " + text["common"]["controller_none"]
     steps = text["options"]["step"]
-    assert set(steps["controllers"]["menu_options"]) == set(page["menu_options"])
+    assert page["menu_options"] == ["native_pairing", "controllers_remove"]          # one controller: no choice
+    assert set(steps["controllers"]["menu_options"]) == {"controllers_" + g for g in nc.FUNCTIONS} | set(page["menu_options"])
     for step in ("controllers", "controllers_heating", "controllers_room", "controllers_water"):
         filled = steps[step]["description"].format(now="", **info)
         assert "{" not in filled

@@ -10,6 +10,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+from . import native_autoconnect
 from .native_pairing import administer, connection_reason, review_candidates
 from .native_profiles import HOT, ORDER, PRICE, ROOM, SUN, TRIM, priority
 from .native_provider import require
@@ -47,6 +48,22 @@ def adapter_status(hass: HomeAssistant, entry: Any, saved: dict[str, str], group
     if any(row["selectable"] for row in rows):
         return "controller_found"
     return "route_" + rows[0]["reason"] if rows else "route_no_control"
+
+
+def present(hass: HomeAssistant, entry: Any, saved: dict[str, str], group: str) -> list[str]:
+    """The adapters this home has for a group: one with a control, or with a saved connection."""
+    return [backend for backend in NAMES
+            if adapter_status(hass, entry, saved, group, backend) != "route_no_control"]
+
+
+async def refresh(entry: Any) -> None:
+    """Connect what is certain now, instead of at the next check (#1653)."""
+    runtime = native(entry)
+    async with runtime.lock:
+        runtime.autoconnect_at = 0.0
+        added = await native_autoconnect.connect(runtime)
+    if added:
+        runtime.schedule()
 
 
 def _functions(view: dict[str, Any], group: str) -> dict[str, dict[str, Any]]:

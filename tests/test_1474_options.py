@@ -119,7 +119,7 @@ async def test_options_manager_rechecks_then_confirms_without_services(hass, fre
             return await flows.async_configure(fid, user_input=fields)
 
         overview = await submit(next_step_id="controllers")
-        assert overview["menu_options"] == ["controllers_heating", "controllers_room", "controllers_water", "native_pairing"]
+        assert overview["menu_options"] == ["native_pairing"]     # one controller: no choice (#1653)
         op = await submit(next_step_id="native_pairing")
         assert op["step_id"] == "native_pairing"
         hass.states.async_set(sensor, "unavailable")
@@ -140,7 +140,7 @@ async def test_options_manager_rechecks_then_confirms_without_services(hass, fre
         backup = reg.async_get(sensor)
         reg.async_update_entity(sensor, device_id=None)
         missing = await submit()
-        assert "No independent sensor" in missing["description_placeholders"]["preview"]
+        assert "no sensor confirms a change yet" in missing["description_placeholders"]["preview"]
         reg.async_update_entity(sensor, device_id=backup.device_id)
         other = reg.async_get_or_create("sensor", "daikin_onecta", "another_offset_feedback",
             config_entry=cloud[0], device_id=backup.device_id, translation_key="leaving_water_offset_feedback")
