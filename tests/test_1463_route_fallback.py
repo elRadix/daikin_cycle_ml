@@ -35,7 +35,8 @@ async def test_offset_fallback_before_enrollment_only(hass, freezer, monkeypatch
     report = attach_receipts(hass, s, monkeypatch, freezer)
     _, mode, cloud = _onecta(hass)
     await review(hass, s, cloud)
-    copy = item(s, feature)
+    assert select(hass, s, item(s, feature)).backend == "onecta"     # automatic: P1/P2 can read what Onecta sent (#1651)
+    copy = item(s, feature, backend_order="p1p2,onecta")
     primary = select(hass, s, copy)
     assert primary.backend == "p1p2"
     # Budget exhaustion occurs before a command: Onecta is a candidate, not a permit.

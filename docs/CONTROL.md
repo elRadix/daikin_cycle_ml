@@ -236,7 +236,8 @@ within 2 seconds.
 | Operation | What confirms it |
 | --- | --- |
 | Heating on/off | The main-zone valve and the bridge switch agree. A unit without that valve, such as the EVLQ hybrid, uses its heating-active value (`Climate_Active_Q4`) instead. This was measured on an EPRA12EAV3, not yet on a hybrid |
-| Heating offset | The leaving water setpoint moves along by at least half the step |
+| Heating offset sent by Onecta | P1/P2 reads that same offset on the bus |
+| Heating offset sent by P1/P2 | The leaving water setpoint moves along by at least half the step, within 2 minutes. Later it can be the weather, so DCM does not count it and sends your own offset back after 30 minutes |
 | Hot-water boost | The tank mode the heat pump reports |
 
 The starting value is stored with each offset command. After a restart, DCM still waits
@@ -479,7 +480,7 @@ and the next one when it is not available.
 | Function | Best first | Why |
 |---|---|---|
 | Room start/stop, Mild-weather guard without quiet mode | Onecta, then P1/P2 | Onecta switches space heating only. The bridge switch works without a cloud, but check your unit's hot water |
-| Comfort trim, Solar boost, Cheap-hours preheat | P1/P2, then Onecta | P1/P2 answers within seconds, Onecta after its next poll |
+| Comfort trim, Solar boost, Cheap-hours preheat | Onecta, then P1/P2 | P1/P2 reads the offset that Onecta sent on the bus. An offset that P1/P2 sends itself is only confirmed by the water setpoint |
 | Smart hot water, moving the schedule | Onecta | Only Onecta has the schedule |
 | Smart hot water, extra heat | P1/P2 or ESPAltherma v2 with a tank temperature, then a boost | A boost can use the backup heater |
 

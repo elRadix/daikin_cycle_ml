@@ -43,5 +43,6 @@ def load(journal: Journal, prefix: str) -> dict[str, dict[str, Any]]:
             if state["pending"] and state["changes"]:
                 start = json.loads(rows.get(WITNESS+name, "null"))
                 change = state["changes"][0]
-                waiting[name] = {"from": start, "step": (change["before"], change["after"])}
+                waiting[name] = {"from": start, "step": (change["before"], change["after"]),
+                                 "sent": state["sent"], "returning": state["returning"]}
     return waiting

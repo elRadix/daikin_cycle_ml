@@ -530,7 +530,8 @@ does not authorize NCO to control the pump.
 - Without a P1/P2 bridge, the water offset of Comfort trim, Solar boost and Cheap-hours
   preheat stays on advice: no other reading shows the offset itself.
 - With only P1/P2, Solar boost and Cheap-hours preheat accept a water setpoint that moves
-  with the offset. The weather can move it too, so check the first change on the unit.
+  within 2 minutes of the command. The weather can move it at that moment too, so check the
+  first change on the unit.
 - Comfort trim without a gateway was tested on simulated heat pumps only. A temporary
   water target through ESPAltherma v2 still needs signed device reports.
 - A tank target that you set yourself through ESPAltherma ends when ESPAltherma

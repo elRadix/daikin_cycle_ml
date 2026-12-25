@@ -29,6 +29,7 @@ VALVE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_Valve_Zone_Main_1\Z")
 # EPRA12EAV3 this bit followed the same two stops and starts as the valve, within two seconds.
 ACTIVE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_Climate_Active_Q4_1\Z")
 BOOST = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_SHC_Tank_1\Z")
+ANSWER_S = 120.0  # measured: within two seconds
 _DEVIATION = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Deviation_Heating_0\Z")
 
 
@@ -91,7 +92,7 @@ class Follow:
     """Did the heat pump's water setpoint move with the offset?
 
     The setpoint also moves with the weather, so only the step around a change
-    counts. While a command waits for its answer, the starting point is the one
+    counts, and only within ANSWER_S of a command. While a command waits for its answer, the starting point is the one
     stored with that command, also after a restart.
     """
 
@@ -108,7 +109,13 @@ class Follow:
             raise Blocked("invalid_readback") from error
         require(math.isfinite(water), "invalid_readback")
         open_command = self.waiting.get(name)
+        prompt = True
         if open_command:
+            state = hass.states.get(entity)
+            assert state
+            # The weather moves the setpoint too, but not just after a command. A return may be seen
+            # late, for example after a restart: this unit has answered the change itself in time.
+            prompt = open_command["returning"] or 0 <= state.last_changed.timestamp() - open_command["sent"] <= ANSWER_S
             start = open_command["from"]
             require(start and start[0] == deviation, "unit_not_following")
             old_offset, old_water = start[1:]
@@ -119,7 +126,7 @@ class Follow:
         else:
             old_offset, old_water = self.base.get(deviation, (offset, water))
         # The bridge shows whole degrees and the curve drifts, so half a step is enough.
-        require(offset == old_offset or (water - old_water) / (offset - old_offset) >= 0.5, "unit_not_following")
+        require(offset == old_offset or prompt and (water - old_water) / (offset - old_offset) >= 0.5, "unit_not_following")
         self.base[deviation] = offset, water
         return deviation, offset, water
 

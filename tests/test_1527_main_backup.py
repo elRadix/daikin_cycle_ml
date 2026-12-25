@@ -97,14 +97,14 @@ async def test_choose_main_and_backup(hass, tmp_path, monkeypatch):
         info = page["description_placeholders"]
         assert page["type"] == "menu" and "controllers_remove" not in page["menu_options"]
         assert [line.split(" · ")[0] for line in info["heating"].splitlines()] == [
-            "- **Main: P1/P2**", "- **Backup: Onecta**", "- **Last: ESPAltherma v2**",
+            "- **Main: Onecta**", "- **Backup: P1/P2**", "- **Last: ESPAltherma v2**",
             "- Automatic: DCM picks the best one for each function, and the next one when it is not available."]
         assert info["note"] == ""
         assert "picks the best one" in info["heating"]                                 # nobody chose yet (#1653)
         assert info["room"].startswith("- **Main: Onecta**")
         with patch.object(type(hass.services), "async_call", wraps=hass.services.async_call) as services:
             form = await submit(next_step_id="controllers_heating")
-            assert form["data_schema"]({}) == {"main": "auto", "backup": "onecta"}
+            assert form["data_schema"]({}) == {"main": "auto", "backup": "p1p2"}
             same = await submit(main="onecta", backup="onecta")
             assert same["errors"] == {"base": "controllers_same"}
             page = await submit(main="onecta", backup="espaltherma_v2")
@@ -170,7 +170,7 @@ async def test_enrolled_imported_or_changed_functions_are_not_changed(hass, tmp_
             with pytest.raises(Blocked, match=error):
                 await nc.choose(entry, "heating", "onecta", "p1p2")
             if "fields" in change:
-                assert (await nc.orders(entry))["heating"] == (list(nc.NAMES), False, True)
+                assert (await nc.orders(entry))["heating"] == (["onecta", "p1p2", "espaltherma_v2"], False, True)
             shown = await options(hass, entry).async_step_controllers_heating({"main": "onecta", "backup": "p1p2"})
             assert shown["errors"]["base"] == {"stop_unattended_first": "controllers_in_use",
                                                "binding_changed": "controllers_failed",

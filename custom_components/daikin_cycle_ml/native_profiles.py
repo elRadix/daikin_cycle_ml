@@ -66,11 +66,13 @@ def ranked(feature: str, values: dict[str, Any]) -> list[str]:
     - Heating on/off: Onecta switches space heating only, whatever the unit does with hot water.
       The bridge switch is the fallback without a cloud.
     - The hot-water schedule exists only in Onecta.
-    - A water offset or a tank temperature: P1/P2 answers within seconds and needs no cloud.
+    - A water offset: Onecta sends, so P1/P2 can read that same offset on the bus. What P1/P2 sends
+      itself is only confirmed by the water setpoint.
+    - A tank temperature: P1/P2 answers within seconds and needs no cloud.
     - A tank temperature without P1/P2: ESPAltherma sets one, Onecta can only boost."""
     if not automatic(values):
         return priority(values)
-    if feature == ROOM or (feature == HOT and values.get("strategy") in ("move", "learned_timing")):
+    if feature in (ROOM, TRIM, SUN, PRICE) or (feature == HOT and values.get("strategy") in ("move", "learned_timing")):
         return ["onecta", "p1p2", "espaltherma_v2"]
     if feature == HOT:
         return ["p1p2", "espaltherma_v2", "onecta"]
