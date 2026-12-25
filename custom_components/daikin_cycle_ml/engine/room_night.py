@@ -7,10 +7,12 @@ until heating is off, and then "night" until the morning."""
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+import statistics
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .native_trim_preferences import InputSpec
+from .room_pause import Learned, Span
 
 HOURS = InputSpec("night_hours", "text", "off")
 SETPOINT = InputSpec("night_setpoint", "number", 20, grid=(15, 26, 0.5), unit="°C")
@@ -50,3 +52,42 @@ def valid(values: Mapping[str, Any]) -> bool:
     low, high, step = SETPOINT.grid
     return (type(night) in (int, float) and low <= night <= high and (night / step).is_integer()
             and (clock == HOURS.default or hours(clock) is not None))
+
+
+MIN_SPANS, MIN_CHANGE = 3, 3        # pauses or runs, and tenths of a degree in each
+LONG_MIN = 360                      # a longer warm-up is no useful answer
+
+
+def _speed(rows: Sequence[Span], *, whole: bool) -> float | None:
+    """K per hour, the middle of what the home showed. ``whole`` counts the full span, also when the change slowed down."""
+    found = [len(spans) / 10 / ((lasted if whole else spans[-1]) / 60) for lasted, spans in rows if len(spans) >= MIN_CHANGE]
+    return statistics.median(found) if len(found) >= MIN_SPANS else None
+
+
+def advice(room: Mapping[str, Any], target: float | None, learned: Learned, *, ua_kw_k: float | None, cop: float | None) -> dict[str, Any] | None:
+    """What this night brings in this home. A proposal: nothing here changes a setting.
+
+    ``warm_min``: how long the room needs in the morning, None while unknown and 0
+    when it stays warm enough. ``saved_kwh``: electricity of a night in which
+    heating can stop. The heat that a cooler house does not lose is the saving;
+    the heat that comes from the walls first is paid back in the morning."""
+    window, night = hours(room.get(HOURS.name)), float(room.get(SETPOINT.name, SETPOINT.default))
+    cooling, warming = _speed(learned.pauses, whole=True), _speed(learned.runs, whole=False)
+    if window is None or target is None or night >= target or cooling is None:
+        return None
+    length, margin = ((window[1] - window[0]) % 1440) / 60, float(room["hysteresis"])
+    drop = min(cooling * length, target - night)                         # around the night target
+    lowest = min(cooling * length, target - night + margin)              # the coldest it may get
+    warm = 0.0 if lowest < margin else lowest / warming if warming else None
+    ready = None
+    if warm is not None and warm * 60 > LONG_MIN:
+        warm = None
+    if warm:
+        ready = (window[1] + round(warm * 60)) % 1440
+    saved = None
+    if ua_kw_k and cop and cop > 1:
+        falling = drop / cooling
+        kelvin_hours = drop * falling / 2 + drop * (length - falling) + drop * (warm or 0) / 2
+        saved = round(ua_kw_k * kelvin_hours / cop, 1)
+    return {"day_c": round(target, 1), "warm_min": None if warm is None else round(warm * 60),
+            "ready": None if ready is None else f"{ready // 60:02d}:{ready % 60:02d}", "saved_kwh": saved}

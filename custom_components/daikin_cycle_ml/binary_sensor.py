@@ -83,7 +83,7 @@ def _is_night_target(c: DaikinCycleMLCoordinator) -> bool | None:
 
 
 def _night_target_attrs(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
-    return {k: v for k, v in (c.room_night or {}).items() if k != "acts"}
+    return {k: v for k, v in (c.room_night or {}).items() if k not in ("acts", "advice")}
 
 
 def _is_short_run(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:

@@ -11,7 +11,7 @@ from .engine import room_night
 from .native_profiles import ROOM
 from .native_provider import Blocked
 from .native_quiet import local_minute
-from .native_routes import observe
+from .native_routes import observe, room_learned, room_setpoint
 
 KEY = "room_night"          # in the control state: the night in which heating has been off
 
@@ -25,7 +25,16 @@ def heating_off(runtime: Any, now: float) -> bool:
         return False
 
 
-def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str]) -> dict[str, Any] | None:
+def measured(coordinator: Any) -> tuple[float | None, float | None]:
+    """Heat loss (kW/K) once DCM publishes it, and the COP of the heating hours it stored."""
+    model = getattr(coordinator, "_heat_loss", None) or {}
+    hours = [h for h in (getattr(coordinator, "observation_history", None) or {}).get("hours", ()) if h["el"] > 0 and h["cop"]]
+    used = sum(h["el"] for h in hours)
+    ua = model.get("ua_w_k") if model.get("published") else None
+    return ua / 1000 if ua else None, sum(h["el"] * h["cop"] for h in hours) / used if used else None
+
+
+def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str], auto: dict[str, Any]) -> dict[str, Any] | None:
     """None without a night target. ``night`` stays until the morning, also when heating starts again."""
     tracker, row, now = runtime.tracker, rows[ROOM], time.time()
     values = row["values"]
@@ -41,6 +50,9 @@ def update(runtime: Any, rows: dict[str, Any], modes: dict[str, str]) -> dict[st
         start, end = values[room_night.HOURS.name].split("-")
         found = {"phase": phase, "night_c": float(values[room_night.SETPOINT.name]), "from": start, "until": end,
                  "acts": modes.get(ROOM) in ("act", "ask")}
+        ua, cop = measured(tracker.coordinator)
+        target = room_setpoint(auto) if values["follow_room_setpoint"] else float(values["setpoint"])
+        found["advice"] = room_night.advice(values, target, room_learned(tracker.coordinator), ua_kw_k=ua, cop=cop)
     tracker.coordinator.room_night = found
     return found
 

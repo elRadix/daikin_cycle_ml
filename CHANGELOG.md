@@ -8,10 +8,13 @@ All notable changes to this project are documented here. The format is based on
 ### Added
 
 - **Room start/stop: a lower target at night.** Turn it on in the settings of the function, with a night target and two times. DCM heats to the lower target at night, within your minimum run and rest times. The Planner shows whether the night target waits or counts. For rooms that another system controls, such as Loxone, the new binary sensor *Night target active* turns on once heating is off, so that no valve closes during a heating run. Off by default; saved settings and observation days stay (#1642).
+- **Room start/stop: what the lower night target does in your home.** The Planner says when the room is warm again in the morning and estimates the electricity saved, from the speed at which your room cooled and warmed up before. It is advice only: DCM changes no time or target (#1642).
 - **For fan coils and zone valves: a hint when the water stays far above its target.** With too few fans or valves open, the rooms may take less heat than the heat pump makes. The COP then drops and the heat pump often stops soon after. The new binary sensor *Possible heat surplus* turns on after 10 minutes of that. The Performance card (1.12.0) says it too, and the recipes have a notification and tips for your own fan automation. Without fresh readings the sensor is unknown. DCM itself does not drive fans or valves (#1632).
 
 ### Fixed
 
+- **Room start/stop also stops when the heat pump cycles by itself.** In mild weather the water can get too warm, and the heat pump then turns its compressor off before your minimum run is over. DCM started counting again at each start, so heating stayed on however warm the room was. It now uses the heat pump's own pause to stop, also when the hot-water reserve is low (#1644).
+- **A function that waits no longer shows as Advise.** While Room start/stop, Smart hot water or another function waited, for example for the hot-water reserve, the Planner said Advise although the function was still allowed to act (#1642).
 - The "many defrosts" alert no longer comes for a heat pump that runs all day in mild weather and defrosts by its timer, about once per six running hours. On days of 10 °C or warmer it now needs more than one defrost per five running hours (#1640).
 - **Tank target: the confirmation is seen on every installation.** The card kept waiting for the heat pump, or said that it did not confirm, while the target was active. This happened when the ESPAltherma source sensor belongs to another device in Home Assistant than the tank-target control. DCM now follows the setpoint on the control's own device and in a source sensor that holds every value as an attribute, each with its own reading from before the change. A sensor that says nothing no longer hides the other one, and sensors that disagree confirm nothing (#1623).
 - **Hot-water week: an extra run fits in Daikin's schedule.** Daikin takes only a few switching times a day, often four. A second run on a day that also starts with "off" made five, and Daikin refused it. DCM now leaves out an "off" that changes nothing. When a day is really full, the card says so and nothing is sent. When Daikin refuses a change, Planner 2.57.2 says that your schedule is as it was, instead of "not yet" (#1626).
@@ -34,6 +37,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Tests
 
+- `tests/test_1644_pause_stop.py`: replay of a night in which the compressor paused itself after 37 minutes, and the cases in which heating stays on (#1644).
 - `tests/test_1642_room_night.py`: a night with a run that goes on past the start, a restart, the morning, summer time, saved settings that stay as they were, Comfort trim, and the settings and Planner row in all languages (#1642).
 - `tests/test_1639_security_hunts.py`: impossible sensor values, damaged cloud data, removal, limits of reports and maintenance (#1639).
 - `tests/test_1637_security_hunts.py`: markup in every YAML card, readings that are no number, private values in the diagnostics, an entry of another integration and unsafe datasheets (#1637).

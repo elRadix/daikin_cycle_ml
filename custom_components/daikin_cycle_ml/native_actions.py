@@ -9,7 +9,7 @@ from homeassistant.core import valid_entity_id
 from .engine import dhw_move
 from .engine.native_feature_advice import Opportunity, comparison, learning_changes
 from .engine.native_feature_inventory import FeatureCopy
-from .engine.native_heat_plan import Frame, _fresh, curve_difference, room_advice
+from .engine.native_heat_plan import Frame, _fresh, curve_difference, pause_stop, room_advice
 from .native_decisions import forecast, finite
 from .native_quiet import quiet_start
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
@@ -91,6 +91,8 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
     p = dict(item.inputs)
     f, name = state.frame, item.feature
     targets, values = state.targets, state.readings
+    if name == ROOM and state.stop_only and f.paused:
+        f = replace(f, protections_clear=True)      # settled heating needs a running compressor (#1644)
     if (state.veto or item.entry != f.entry or f.zone != item.zone or not item.enabled or not targets
             or len(set(targets)) != len(targets) or len(targets) != len(values)
             or not _fresh(replace(f, learning=False) if name == GUARD else f, now)):
@@ -122,6 +124,8 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
     domain = target.split(".")[0]
     if name == ROOM:
         decision = room_advice(f, (item,), now)
+        if decision == "keep_native" and state.stop_only and old in ("heat", "on") and pause_stop(f, p):
+            decision = "consider_stop"
         if decision not in ("consider_start", "consider_stop"):
             return ()
         start = decision == "consider_start"

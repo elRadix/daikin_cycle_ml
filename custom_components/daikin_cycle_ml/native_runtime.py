@@ -509,7 +509,7 @@ class NativeRuntime:
             status["function_modes"] = {k: native_enrollment.mode(row_info, outcomes.get(k))
                                         for k, row_info in rows.items() if k != FEATURE and
                                         (k in self.function_reviews or row_info["effective"] == "advise")}
-            night = native_room_night.update(self, rows, status["function_modes"])
+            night = native_room_night.update(self, rows, status["function_modes"], cycle.attributes["automation"])
             auto = native_room_night.lowered_auto(cycle.attributes["automation"], self.tracker.coordinator)
             status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
             status["function_backends"] = profiles.display_backends(

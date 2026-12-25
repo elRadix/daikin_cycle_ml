@@ -610,11 +610,13 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     if name == ROOM or (name == MILD and c.stop_only):
         prefs = stop_prefs(item)
         target_c = room_target(c.frame, prefs)
-        if c.frame.running:
+        # A heating pause of the unit itself: here too a stop is all that can follow (#1644).
+        stopping = c.frame.running or (name == ROOM and c.stop_only and c.frame.paused and c.readings[0] in ("heat", "on"))
+        if stopping:
             # Stopping space heating takes nothing from a cold tank: the heat pump is free sooner.
             water = {k: v for k, v in water.items() if k != "status"}
         veto = defer(c.day, water, now, prefs["setpoint"] if target_c is None else target_c, prefs["hysteresis"],
-                     60 * prefs["min_on_minutes"], -1 if c.frame.running else 1)
+                     60 * prefs["min_on_minutes"], -1 if stopping else 1)
         return replace(c, veto=veto or "")
     if name not in (HOT, SUN, PRICE):
         return c
@@ -777,6 +779,10 @@ def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Fram
                   room_learned(tracker.coordinator), local_minute(now))
     if item.feature == HOT:
         return water_frame(frame, auto, held)
+    if item.feature == ROOM:
+        # Many units name no mode during their own pause. The last run says that it was heating.
+        known = {**auto, "mode": "idle"} if auto.get("mode") == "unknown" else auto
+        frame = replace(frame, paused=idle_room(frame, now, (item,), known, snap, held) is not None)
     if item.feature == ROOM and idle_room(frame, now, (item,), auto, snap, held) is not None:
         return replace(frame, protections_clear=True, elapsed_minutes=(snap.last_sample_ts-snap.last_record["end_ts"])/60)
     return frame

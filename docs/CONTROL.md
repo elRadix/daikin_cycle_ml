@@ -291,7 +291,11 @@ it again.
 - DCM steers to the lower of the two targets from the first minute of the night. The
   minimum run and rest times, the turnover limit and the frost limit stay as they are.
 - In the morning the day target counts again from the time you chose. DCM does not
-  start earlier to be warm on time.
+  start earlier to be warm on time. Under **More info** the Planner says how long the
+  warm-up takes in your home, so that you can choose the time. It also estimates how much
+  electricity the lower target saves in a night in which heating can stay off. DCM needs
+  at least three earlier pauses and heating runs for this, and for the saving a heat loss
+  that it could measure. The estimate assumes that warming up needs no hotter water.
 - Comfort trim does not make the water warmer while the night target counts.
 
 Does another system, such as Loxone or KNX, control your rooms? Do not lower those
@@ -305,6 +309,11 @@ The Planner shows the step under *Room start/stop*: the time at which the night
 target starts, that it waits until heating is off, or that it counts. In cold weather, below the
 turnover limit, DCM does not stop heating. The night target of the other system then
 keeps waiting too.
+
+In mild weather the heat pump may turn its own compressor off before the minimum run is
+over, because the water gets too warm. Heating is still on then, and the compressor starts
+again a little later. DCM uses such a pause to stop heating when the room is warm enough.
+That cuts no run short.
 
 DCM only ends a stop that it started itself. It never turns on heating that you
 or another system turned off. A stop ends when one of these is true:
