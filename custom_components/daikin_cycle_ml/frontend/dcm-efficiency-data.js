@@ -461,8 +461,8 @@
         shortPattern: isOn("short_cycling_pattern"), highRate: isOn("high_cycle_rate"),
         /* #547: expected so far / today, the delta and tomorrow */
         expect: st("heat_forecast") && num(at("heat_forecast").expected_so_far_kwh) !== null ? {
-          day: val("heat_forecast"), soFar: num(at("heat_forecast").expected_so_far_kwh),
-          act: num(at("heat_forecast").actual_so_far_kwh), pct: num(at("heat_forecast").delta_pct),
+          day: val("heat_forecast"), soFar: num(at("heat_forecast").heating_expected_so_far_kwh),
+          act: num(at("heat_forecast").heating_so_far_kwh), pct: num(at("heat_forecast").heating_delta_pct),
           tm: num(at("heat_forecast").tomorrow_el_kwh), tmCop: num(at("heat_forecast").tomorrow_cop),
           conf: at("heat_forecast").confidence || null,
         } : null,

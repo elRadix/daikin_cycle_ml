@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.3] - Unreleased
+
+### Changed
+
+- A tank disinfection run or a day with many showers no longer reads as heating far above expected: *Expected so far* on the Today tab is heating only, and says so (#1663).
+
 ## [1.33.2] - Unreleased
 
 ### Fixed

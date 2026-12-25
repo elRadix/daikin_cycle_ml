@@ -39,7 +39,8 @@ def _text(h: str) -> str:
 
 
 def _forecast(**kw) -> dict:
-    f = df.forecast(_models(), _hours(12), elapsed_s=12 * 3600, weekday=0, t_in=20.0, sun_h=0.0, el_so_far=23.2, **kw)
+    f = df.forecast(_models(), _hours(12), elapsed_s=12 * 3600, weekday=0, t_in=20.0, sun_h=0.0,
+                    el_so_far=30.2, dhw_el_so_far=8.1, **kw)   # #1663: a disinfection run
     return {"state": str(f["state"]), "attributes": {k: v for k, v in f.items() if k != "state"}}
 
 
@@ -138,8 +139,9 @@ def test_building_today_row_in_every_language():
         c, t = out["cases"][lang], out["T"][lang]
         txt = _text(c["html"])
         assert 'data-pop="today"' in c["html"] and t["t_today"] in txt
-        assert "23,2" in txt or "23.2" in txt                         # used so far
-        assert "+15 %" in txt                                          # 23.2 against 20.2 kWh expected
+        assert t["t_heat"] in txt and ("22,1" in txt or "22.1" in txt)
+        assert "+15 %" in txt                                          # 22.1 against 19.2 kWh expected
+        assert t["t_dhw"] in txt and ("8,1 kWh" in txt or "8.1 kWh" in txt)   # hot water: no verdict
         pop = c["pops"]["today"]
         assert t["src_persistence"] in pop and t["conf_high"] in pop and "{" not in pop
     assert out["T"]["en"]["src_forecast"] in out["cases"]["weather"]["pops"]["today"]
@@ -157,7 +159,7 @@ def test_efficiency_today_tiles_in_every_language():
     for lang in LANGS:
         t, h = out["i18n"][lang], out["cases"][lang]["html"]["today"]
         txt = _text(h)
-        assert t["exp_so_far"] in txt and t["exp_today"] in txt and t["exp_tomorrow"] in txt
+        assert t["heating"] + ": " + t["exp_so_far"] in txt and t["exp_today"] in txt and t["exp_tomorrow"] in txt
         assert t["conf"]["high"] in txt and "+15 %" in txt
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", txt), (lang, txt[:300])
     assert out["i18n"]["en"]["exp_so_far"] not in _text(out["cases"]["none"]["html"]["today"])
