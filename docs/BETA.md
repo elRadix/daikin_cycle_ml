@@ -113,12 +113,11 @@ This is a fix release. Coming from an older version? Then also do the
 permission at any moment, a stop also counts while the heat pump pauses and names no mode, and
 the tank volume comes from the indoor unit that Onecta names.
 
-> [!IMPORTANT]
-> Do this test only when your sensor has the value `Space heating Operation ON/OFF`. Look for it
-> in `sensor.althermasensors` under **Developer tools → States**; ESPAltherma 2.x has it as a
-> separate sensor. With only `I/U operation mode`, leave Room start/stop and the mild-weather
-> guard on **Advise**: the mode says what the unit heats, not that heating is switched off. DCM
-> could then confirm a stop too early ([#1671](https://github.com/elRadix/daikin_cycle_ml/issues/1671)).
+**You need** `Space heating Operation ON/OFF`. In ESPAltherma 1.x it is a value of
+`sensor.althermasensors` (**Developer tools → States**); ESPAltherma 2.x has it as a separate
+sensor. With only `I/U operation mode`, DCM now keeps Room start/stop and the mild-weather guard
+on advice: the mode says what the unit heats, not that heating is switched off
+([#1671](https://github.com/elRadix/daikin_cycle_ml/issues/1671)).
 
 1. In **Planner → Control**, set **Room start/stop** to **Ask** and give the permission it asks for.
 2. Stay at home, approve one stop, and check on the heat pump that heating stopped.
@@ -649,8 +648,8 @@ does not authorize NCO to control the pump.
   releases it. The setting is on ESPAltherma's own web page. See [test 3](#3-see-and-change-the-tank-target).
 - Onecta control with ESPAltherma 1.x was tested with the readings of one real installation, but
   not yet with a real stop. Check the first one on the heat pump.
-- With only `I/U operation mode` and no `Space heating Operation ON/OFF`, DCM can confirm a stop
-  that was not carried out. Leave Room start/stop and the mild-weather guard on **Advise** there.
+- With only `I/U operation mode`, and no `Space heating Operation ON/OFF` or P1/P2, Room start/stop
+  and the mild-weather guard give advice only.
 - Boiler handling for a heat pump with an external boiler now needs `Bivalent Operation` to report
   `ON`. This was not tested on a real installation with a boiler:
   leave the functions on **Advise** there.

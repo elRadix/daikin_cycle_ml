@@ -94,9 +94,8 @@ async def test_heating_has_stopped_only_when_the_unit_says_so(hass):
         seen()
     report(hass, s, **{SPACE: "OFF", MODE: "DHW"})
     assert seen() == ("off",)
-    report(hass, s, **{SPACE: None, MODE: "Stop"})          # a model with only the mode
-    assert seen() == ("off",)
-    for broken in ({SPACE: "Conv 996 not avail."}, {SPACE: None, MODE: "Cooling"}):
+    # a model with only the mode never confirms: the mode says what the unit heats
+    for broken in ({SPACE: "Conv 996 not avail."}, {SPACE: None, MODE: "Stop"}, {SPACE: None, MODE: "DHW"}):
         report(hass, s, **broken)
         with pytest.raises(Blocked, match="invalid_readback"):
             seen()
@@ -127,9 +126,10 @@ async def test_a_p1p2_boost_is_never_judged_by_the_combined_sensor(hass):
 
 async def test_a_model_without_the_value_stays_on_advice(hass):
     s = v1_home(hass)
-    report(hass, s, **{BOOST: None})
-    row, = np.review_candidates(hass, s.entry, "onecta-hot_water_boost")
-    assert (row["feedback"], row["selectable"], row["reason"]) == ("", False, "missing")
+    report(hass, s, **{BOOST: None, SPACE: None})
+    for operation in ("hot_water_boost", "space_heating"):
+        row, = np.review_candidates(hass, s.entry, "onecta-" + operation)
+        assert (row["feedback"], row["selectable"], row["reason"]) == ("", False, "missing")
 
 
 async def test_the_separate_sensors_of_2_0_come_first(hass):

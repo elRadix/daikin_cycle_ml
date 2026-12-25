@@ -199,6 +199,25 @@ async def test_heating_returns_when_the_unit_is_silent(hass, unit):
     assert not await hass.async_add_executor_job(check._held, s.runtime.journal, s.name)
 
 
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_a_mode_without_the_bit_confirms_nothing_and_heating_returns(hass, unit):
+    """#1671: Onecta says off, the unit only reports DHW."""
+    s, registry = unit, er.async_get(hass)
+    row = registry.async_get(s.bit)
+    mode = registry.async_get_or_create("sensor", "mqtt", "espaltherma_iu_operation_mode", device_id=row.device_id,
+                                        config_entry=hass.config_entries.async_get_entry(row.config_entry_id)).entity_id
+    registry.async_remove(s.bit)
+    hass.states.async_remove(s.bit)
+    for value in ("DHW", "Stop"):
+        hass.states.async_set(mode, value)
+        assert await s.scan("off") not in ("confirmed", "holding")
+    assert len(s.calls) == 1
+    s.runtime.supervised[s.name] = time.time() - check.LOST_S - 1
+    await s.scan()
+    assert [c.data["hvac_mode"] for c in s.calls] == ["off", "heat"]
+
+
 async def test_the_failsafe_leaves_everything_else_alone(hass, tmp_path):
     s = await held(hass, tmp_path)
     runtime = NS(hass=hass, journal=s.journal, entry=NS(entry_id="one"), supervised={ROOM: time.time()})
