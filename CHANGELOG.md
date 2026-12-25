@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.13] - 2026-12-25
+
 ### Added
 
 - **Comfort trim works without a signing gateway.** With Onecta and ESPAltherma, with Onecta and P1/P2, or with P1/P2 alone, the heat pump itself confirms each water offset, and Comfort trim can adjust it once you allow that. Before, it stayed on advice. DCM stores your own offset before it sends a change and puts it back when the room is comfortable, when the cooldown ends, when you stop, and when the heat pump does not follow or cannot be checked. When you choose another offset yourself, DCM leaves it and stops. A temporary ESPAltherma v2 water target still needs signed reports (#1653).
