@@ -57,3 +57,30 @@ def test_a_restart_or_a_silent_bus_proves_nothing():
     assert not proves([a for a in good if a.measured > 0], 0, 0, 1)      # nothing seen before the change
     assert not proves([a for a in good if not -40 < a.measured <= 0], 0, 0, 1)
     assert not proves(good[:14], 0, 0, 1)                                # one answer is not enough
+
+
+# Recorded on an EPRA12EAV3, 25 December: +1 K sent at 15:35:42, back to 0 at 15:38:10.
+ZERO_27 = "4000141D000D0019001400000300000000001B002500001E"
+PLUS_28 = "4000141D000D0019001400010300000000001C0025000048"
+ZERO_28 = "4000141D000D0019001400000300000000001C00250000A8"       # received, not yet acted on
+
+
+def recorded(start: str, *frames: tuple[str, int]) -> list[Answer]:
+    """The recorded frames, each repeated on the bus's own two-second cycle for the given seconds."""
+    zone, out = ZoneInfo("Europe/Brussels"), []
+    at = datetime.fromisoformat(f"2026-12-25 {start}").replace(tzinfo=zone).timestamp()
+    for frame, seconds in frames:
+        for _ in range(0, seconds, 2):
+            kind, row = decode(f"R {datetime.fromtimestamp(at, zone):%Y-%m-%d %H:%M:%S} T  0.024: {frame}", zone, at)
+            assert kind == "answer"
+            out.append(row)
+            at += 2
+    return out
+
+
+def test_the_field_test_is_proven_both_ways():
+    there = recorded("15:33:42", (ZERO_27, 122), (PLUS_28, 10))
+    assert proves(there, there[0].measured + 120.5, 0, 1)
+    back = recorded("15:36:10", (PLUS_28, 122), (ZERO_28, 2), (ZERO_27, 10))
+    assert proves(back, back[0].measured + 120.5, 1, 0)
+    assert not proves(back[:62], back[0].measured + 120.5, 1, 0)     # only received
