@@ -133,7 +133,7 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
              elapsed_s: float, weekday: int, t_in: float | None, sun_h: float | None,
              el_so_far: float, day_s: float = DAY_S, tomorrow_s: float = DAY_S,
              weather: Mapping[str, Any] | None = None,
-             dhw_el_so_far: float | None = None, cooling_el_so_far: float = 0.0) -> dict[str, Any]:
+             dhw_el_so_far: float | None = None, cooling_el_so_far: float | None = 0.0) -> dict[str, Any]:
     """Today so far, the rest of today and tomorrow. ``weekday``: 0 = Monday.
 
     ``weather``: the forecast windows ``rest`` (now to midnight) and
@@ -256,7 +256,8 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
         out["source"] = "forecast"
     delta = el_so_far - el_so_far_exp
     # #1663: heating on its own; a disinfection run says nothing about the house
-    heating = max(0.0, el_so_far - dhw_el_so_far - cooling_el_so_far) if dhw_el_so_far is not None else None
+    heating = (max(0.0, el_so_far - dhw_el_so_far - cooling_el_so_far)
+               if dhw_el_so_far is not None and cooling_el_so_far is not None else None)
     out.update(
         state=_r(today_el), reason=None,
         today_el_kwh=_r(today_el), today_heat_kwh=_r(heat_so_far + heat_rest),
