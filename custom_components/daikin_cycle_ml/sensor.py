@@ -1922,8 +1922,9 @@ def _value_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> str | None:
 
 def _attrs_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     out = dict(control_summary(c))
-    out["legacy_state"] = out.pop("state", None)
-    out["readiness_scope"] = "blueprints"
+    if "state" in out:
+        out["legacy_state"] = out.pop("state")
+        out["readiness_scope"] = "blueprints"
     sources = getattr(s, "source_entity_ids", ()) or ()
     if sources and (limit := power_limit_observation(c.hass, sources, time.time())):
         out["espaltherma_power_limit"] = limit
