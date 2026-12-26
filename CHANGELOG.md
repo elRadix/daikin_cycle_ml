@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format is based on
 - Hot-water measurement, savings, solar share, curve advice and the day plan start by themselves after a busy database at the start: DCM tries again every 5 minutes instead of waiting for a restart (#1739).
 - Hybrid systems on automatic source selection keep today's measured activity after the sensors were away for more than 5 minutes (#1742).
 - One sensor without a value no longer resets the preview days of the regulations or the evidence of the COP model test (#1743).
+- A busy database while Home Assistant starts no longer resets today's outdoor, building and heating totals (#1745).
 - Require genuine observation anchors for modern hot-water draw onsets; keep supported event envelopes over short report gaps, preserve explicitly provisional legacy estimates and avoid unsupported extra events (#1668).
 - Building card now shows only space-heating electricity, signed net thermal delivery and heating-only day forecasts. Domestic hot water and cooling stay in appropriate views; incomplete splits or observations remain unavailable. Existing combined attributes are unchanged (#1730).
 

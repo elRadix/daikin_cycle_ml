@@ -170,6 +170,10 @@ async def test_poll_and_save_errors_are_read_only_best_effort(monkeypatch):
                          async_set_model_state=AsyncMock(side_effect=OSError))
     c = _coordinator(hass, db)
     monkeypatch.setattr(coordinator.time, "time", lambda: t + 300)
+    await c._tick_hybrid_activity(resolved, mapping, t - 30)
+    await c._persist_hybrid_activity()
+    db.async_set_model_state.assert_not_awaited()      # #1745: an unread day is not saved over
+    db.async_get_model_state = AsyncMock(return_value=None)
     await c._tick_hybrid_activity(resolved, mapping, t)
     await c._tick_hybrid_activity(resolved, mapping, t + 300)
     db.async_set_model_state.assert_awaited_once()
@@ -343,3 +347,20 @@ async def test_dropout_on_auto_keeps_the_day_of_both_sources(tmp_path):
         assert c._hybrid_others == [] and c._hybrid_activity.compressor_s is None      # a new day starts empty
     finally:
         await db.async_close()
+
+
+async def test_a_busy_database_does_not_empty_the_day():
+    hass = SimpleNamespace(config=SimpleNamespace(time_zone="UTC"))
+    db = SimpleNamespace(async_get_model_state=AsyncMock(side_effect=OSError("busy")), async_set_model_state=AsyncMock())
+    c = _coordinator(hass, db)
+    t = datetime.fromisoformat("2026-02-01T08:00:00+00:00").timestamp()
+    on = {"compressor_hz": 40, "gasboiler_active": "OFF", "defrost": "OFF", "op_heating": "ON"}
+    source = ("esp-individual", "espaltherma")
+    saved = hybrid_activity.Activity("2026-02-01", "UTC", source)
+    for i in range(3):
+        saved.tick(t - 90 + 30 * i, on)
+    await c._record_hybrid_activity(source, on, t, "demand_proxy")
+    assert c._hybrid_activity is None
+    db.async_get_model_state = AsyncMock(return_value=saved.dump())
+    await c._record_hybrid_activity(source, on, t + 30, "demand_proxy")
+    assert c._hybrid_activity.compressor_s == 60

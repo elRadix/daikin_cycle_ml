@@ -3793,6 +3793,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                                 today.today, today.tomorrow)
                 except Exception:
                     _LOGGER.debug("Hybrid activity restore failed", exc_info=True)
+                    self._hybrid_activity = None       # read again next time, before anything is saved
+                    return
         starts_before = acc.compressor_starts
         acc.tick(now, values)
         if (acc.compressor_starts != starts_before
@@ -3988,11 +3990,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     float(existing.get("buh_step1_s") or 0.0)
                     + float(existing.get("buh_step2_s") or 0.0)
                     + float(existing.get("defrost_duration_s") or 0.0)
+                    # Most days have no backup heat and no defrost: the observed
+                    # time then guards the outdoor and building totals.
+                    + float(existing.get("source_fresh_s") or 0.0)
                 )
                 mem_total = (
                     self._buh_step1_s
                     + self._buh_step2_s
                     + self._defrost_duration_s
+                    + self._source_fresh_s
                 )
                 if db_total > mem_total and db_total > 0.0:
                     _LOGGER.warning(
@@ -4556,10 +4562,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _day_forecast.tick_hours(hours, day.local.hour, dt_s=0.0, t_out=None,
                                  el_total=acc["el"], th_total=acc["th"])
 
+    _forecast_unread = False
+
     async def _persist_forecast_acc(self) -> None:
         db = getattr(self, "db", None)
         if db is None or self._forecast_start is None:
             return
+        if self._forecast_unread:              # never save over a day that could not be read yet
+            await self._restore_forecast_acc(time.time())
+            if self._forecast_unread:
+                return
         try:
             await db.async_set_model_state("forecast_acc", {
                 "start": self._forecast_start, "zone": self._forecast_zone, "totals": self._forecast_totals,
@@ -4577,8 +4589,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             payload = await db.async_get_model_state("forecast_acc")
             energy = await db.async_get_model_state(f"energy_acc.{day.local.date().isoformat()}")
         except Exception:
+            self._forecast_unread = True
             _LOGGER.debug("forecast progress not restored", exc_info=True)
             return
+        self._forecast_unread = False
         if not isinstance(payload, dict) or (payload.get("start"), payload.get("zone")) != (day.today, day.zone_key):
             return
         totals = payload.get("totals")
