@@ -48,7 +48,7 @@
       p_pv_input_zero: "Panele dają {pv} kW. Zgłoszony pobór mocy pompy ciepła to {el} kW.",
       p_pv_grid: ", pozostałe {g} kW pochodzi z sieci",
       today: "Dzisiaj",
-      t_today: "Ogrzewanie pomieszczeń · dzisiaj do tej pory", t_heat: "Zużycie prądu / oczekiwane", t_thermal: "Ciepło netto / zapotrzebowanie",
+      t_today: "Ogrzewanie pomieszczeń · dzisiaj do tej pory", t_cov: "Zmierzono {p} %", t_heat: "Zużycie prądu / oczekiwane", t_thermal: "Ciepło netto / zapotrzebowanie",
       heat_line: "Prognoza ciepła: dziś {dayHeat} kWh · jutro {tmHeat} kWh",
       today_line: "Prognoza prądu: dziś {day} kWh · jutro {tm} kWh (COP ogrzewania {cop})",
       p_today: "Prąd (pomiar lub szacunek): odnotowany {act} kWh, prognozowany {exp} kWh. Ciepło netto (szacunek przepływ × ΔT): {th} kWh; zapotrzebowanie modelu {need} kWh, pokrycie pomiarami {coverage} %. Brak wiarygodnego podziału energii lub danych cieplnych oznacza wartość niedostępną. Źródło prognozy dziś: {srcToday}; jutro: {srcTomorrow}.",
@@ -88,7 +88,7 @@
       p_pv_input_zero: "Die PV-Anlage liefert {pv} kW. Für die Wärmepumpe werden {el} kW Leistungsaufnahme angezeigt.",
       p_pv_grid: ", {g} kW kommen aus dem Netz",
       today: "Heute",
-      t_today: "Raumheizung · heute bisher", t_heat: "Stromverbrauch / erwartet", t_thermal: "Nettowärme / Wärmebedarf",
+      t_today: "Raumheizung · heute bisher", t_cov: "{p} % gemessen", t_heat: "Stromverbrauch / erwartet", t_thermal: "Nettowärme / Wärmebedarf",
       heat_line: "Wärmeprognose: heute {dayHeat} kWh · morgen {tmHeat} kWh",
       today_line: "Stromprognose: heute {day} kWh · morgen {tm} kWh (Heiz-COP {cop})",
       p_today: "Strom (gemessen oder geschätzt): erfasst {act} kWh, erwartet {exp} kWh. Nettowärme (Schätzung aus Durchfluss × ΔT): {th} kWh; modellierter Bedarf {need} kWh, Messabdeckung {coverage} %. Ohne verlässliche Energieaufteilung oder Wärmedaten bleibt der Wert unbekannt. Prognosequelle heute: {srcToday}; morgen: {srcTomorrow}.",
@@ -128,7 +128,7 @@
       p_pv_input_zero: "The panels give {pv} kW. The heat pump’s reported electrical draw is {el} kW.",
       p_pv_grid: ", {g} kW comes from the grid",
       today: "Today",
-      t_today: "Space heating · today so far", t_heat: "Electricity used / expected", t_thermal: "Net heat delivered / demand",
+      t_today: "Space heating · today so far", t_cov: "{p} % measured", t_heat: "Electricity used / expected", t_thermal: "Net heat delivered / demand",
       heat_line: "Heat forecast: today {dayHeat} kWh · tomorrow {tmHeat} kWh",
       today_line: "Electricity forecast: today {day} kWh · tomorrow {tm} kWh (heating COP {cop})",
       p_today: "Electricity (metered or inferred) recorded {act} kWh, expected {exp} kWh. Net heat (estimated from flow × ΔT): {th} kWh; modelled demand {need} kWh, observation coverage {coverage} %. Missing reliable energy separation or heat evidence means the value is unavailable. Forecast source today: {srcToday}; tomorrow: {srcTomorrow}.",
@@ -168,7 +168,7 @@
       p_pv_input_zero: "De panelen leveren {pv} kW. Het gerapporteerde stroomverbruik van de warmtepomp is {el} kW.",
       p_pv_grid: ", {g} kW komt van het net",
       today: "Vandaag",
-      t_today: "Ruimteverwarming · vandaag tot nu", t_heat: "Stroom verbruikt / verwacht", t_thermal: "Netto geleverde warmte / warmtevraag",
+      t_today: "Ruimteverwarming · vandaag tot nu", t_cov: "{p} % gemeten", t_heat: "Stroom verbruikt / verwacht", t_thermal: "Netto geleverde warmte / warmtevraag",
       heat_line: "Warmteprognose: vandaag {dayHeat} kWh · morgen {tmHeat} kWh",
       today_line: "Stroomprognose: vandaag {day} kWh · morgen {tm} kWh (verwarmings-COP {cop})",
       p_today: "Stroom (gemeten of afgeleid) geregistreerd {act} kWh, verwacht {exp} kWh. Netto warmte (schatting uit debiet × ΔT): {th} kWh; berekende warmtevraag {need} kWh, meetdekking {coverage} %. Zonder betrouwbare energiesplitsing of warmtegegevens is de waarde onbekend. Prognosebron vandaag: {srcToday}; morgen: {srcTomorrow}.",
@@ -208,7 +208,7 @@
       p_pv_input_zero: "Les panneaux donnent {pv} kW. La puissance électrique indiquée pour la pompe à chaleur est de {el} kW.",
       p_pv_grid: ", {g} kW vient du réseau",
       today: "Aujourd'hui",
-      t_today: "Chauffage des pièces · aujourd’hui jusqu’ici", t_heat: "Électricité consommée / attendue", t_thermal: "Chaleur nette fournie / besoin",
+      t_today: "Chauffage des pièces · aujourd’hui jusqu’ici", t_cov: "{p} % mesuré", t_heat: "Électricité consommée / attendue", t_thermal: "Chaleur nette fournie / besoin",
       heat_line: "Prévision thermique : aujourd’hui {dayHeat} kWh · demain {tmHeat} kWh",
       today_line: "Prévision électrique : aujourd’hui {day} kWh · demain {tm} kWh (COP chauffage {cop})",
       p_today: "Électricité (mesurée ou estimée) enregistrée {act} kWh, attendue {exp} kWh. Chaleur nette (estimation débit × ΔT) : {th} kWh ; besoin modélisé {need} kWh, couverture des observations {coverage} %. Sans ventilation fiable des énergies ou données thermiques, la valeur est indisponible. Source de prévision aujourd’hui : {srcToday} ; demain : {srcTomorrow}.",
@@ -248,7 +248,7 @@
       p_pv_input_zero: "I pannelli danno {pv} kW. La potenza elettrica indicata per la pompa di calore è di {el} kW.",
       p_pv_grid: ", {g} kW arrivano dalla rete",
       today: "Oggi",
-      t_today: "Riscaldamento ambienti · oggi finora", t_heat: "Elettricità consumata / attesa", t_thermal: "Calore netto fornito / fabbisogno",
+      t_today: "Riscaldamento ambienti · oggi finora", t_cov: "{p} % misurato", t_heat: "Elettricità consumata / attesa", t_thermal: "Calore netto fornito / fabbisogno",
       heat_line: "Previsione termica: oggi {dayHeat} kWh · domani {tmHeat} kWh",
       today_line: "Previsione elettrica: oggi {day} kWh · domani {tm} kWh (COP riscaldamento {cop})",
       p_today: "Elettricità (misurata o stimata) registrata {act} kWh, attesa {exp} kWh. Calore netto (stima portata × ΔT): {th} kWh; fabbisogno simulato {need} kWh, copertura osservazioni {coverage} %. Se manca una separazione energetica affidabile o la misura termica, il valore non è disponibile. Fonte previsione oggi: {srcToday}; domani: {srcTomorrow}.",
@@ -305,6 +305,9 @@
       exp: num(fa.heating_expected_so_far_kwh), act: num(fa.building_heating_so_far_kwh), pct: num(fa.building_heating_delta_pct),
       th: num(fa.heating_thermal_so_far_kwh), need: num(fa.heating_expected_so_far_heat_kwh),
       coverage: num(fa.heating_thermal_coverage_pct),
+      /* #1736: the part of the day behind the values shown */
+      measured: [[fa.building_heating_so_far_kwh, fa.heating_electricity_coverage_pct], [fa.heating_thermal_so_far_kwh, fa.heating_thermal_coverage_pct]]
+        .filter(([v, c]) => num(v) !== null && num(c) !== null).reduce((m, [, c]) => Math.min(m, num(c)), 100),
       day: num(fa.heating_today_el_kwh), tm: num(fa.heating_tomorrow_el_kwh), cop: num(fa.tomorrow_cop),
       dayHeat: num(fa.heating_today_heat_kwh), tmHeat: num(fa.heating_tomorrow_heat_kwh),
       srcToday: fa.today_source || "persistence", srcTomorrow: fa.tomorrow_source || "persistence",
@@ -549,7 +552,7 @@
       const top = Math.max(d.day || 0, d.act || 0, d.exp || 0, 0.1);
       const cls = d.pct === null || Math.abs(d.pct) <= 5 ? "n" : d.pct > 0 ? "b" : "g";
       h += `<div class="lvtd hot${L.pop === "today" ? " sel" : ""}" data-pop="today" role="button" tabindex="0">`
-        + `<div class="muted">${E(t.t_today)}</div><div class="lvtdh"><span>${E(t.t_heat)}</span><b>${f(d.act, 1)} / ${f(d.exp, 1)} kWh</b>`
+        + `<div class="muted">${E(t.t_today)}${Math.floor(d.measured) < 100 ? " · " + E(F(t.t_cov, { p: f(Math.floor(d.measured), 0) })) : ""}</div><div class="lvtdh"><span>${E(t.t_heat)}</span><b>${f(d.act, 1)} / ${f(d.exp, 1)} kWh</b>`
         + (d.pct !== null ? `<span class="chg ${cls}">${(d.pct > 0 ? "+" : "") + f(d.pct, 0)} %</span>` : "") + `</div>`
         + (d.act === null || d.exp === null ? "" : `<div class="lvb lvtdb"><i style="width:${(100 * Math.max(0, d.act) / top).toFixed(0)}%;background-color:${HOT}"></i>`
           + `<u style="left:${(100 * Math.max(0, d.exp) / top).toFixed(0)}%"></u></div>`)
