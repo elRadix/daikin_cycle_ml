@@ -30,7 +30,7 @@ from .native_profiles import HOT, MILD, PRICE, ROOM, SUN
 from .native_provider import Blocked, require
 from .native_routes import Route
 from .native_space import is_reading
-from .native_unit import setpoint
+from .native_p1p2_receipts import proven, registered
 from .native_witness import WITNESS
 
 if TYPE_CHECKING:
@@ -62,9 +62,13 @@ def confirms(adapter: Adapter, route: Route | None) -> bool:
         return route.role in ("climate", "switch") and is_reading(row)
     if route.role != "offset" or not is_deviation(adapter.hass, row):
         return False
-    # The bridge cannot vouch for its own write, so the heat pump has to answer it.
-    return route.backend == "onecta" or (route.backend == "p1p2" and not route.receipt_binding
-                                         and bool(setpoint(adapter.hass, route.sensors[0])))
+    if route.backend == "onecta":
+        return True
+    # The weather can move a bare setpoint by the requested step even if the
+    # bridge's command had no effect. Only the reviewed raw S1 answer qualifies.
+    receiver = registered(adapter.hass, route.receipt_binding)
+    return bool(route.backend == "p1p2" and receiver and receiver.runtime is adapter.runtime
+                and proven(adapter.runtime, route.targets[0]))
 
 
 def proof(adapter: Adapter, route: Route, observed: float) -> Qualification:

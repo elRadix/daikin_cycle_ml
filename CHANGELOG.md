@@ -16,6 +16,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- P1/P2 Solar Boost and Cheap Hours require independent raw receiver proof of water-offset changes; coincidental weather changes cannot qualify a command. Cross-device Onecta/ESPAltherma associations remain suggestions until reviewed (#1651, #1653).
+- Hot-water draw learning requires consistently observed tank samples and avoids assigning uncertain reheat energy to earlier draws (#1658).
+- A live tariff verifies a Zonneplan forecast scale only against one unique active interval; matching an expired or future interval is not evidence (#1683).
+- Daily defrost and equipment counters keep one source for the Home Assistant day. A missing or lower reading is shown as unknown instead of switching sources during a reconnect, and ordinary reloads restore that day’s source (#1517).
+- P1/P2 phase diagnostics distinguish an unsupported or different-bridge binding from an eligible canonical binding with no matching live receipt. The rules for verifying phase activity are unchanged (#1138).
+- Use the same sample’s boiler and hydraulic readings when counting Building heat around a boiler start or stop. Unmeasured external boiler heat remains excluded (#1513, #1516).
+
 - Room start/stop waits for live room and target readings after a restart. A restored value cannot trigger a cold-room restart. Frost protection still takes priority (#1690).
 - The Control sensor distinguishes an active DCM change, automatic standby and pending confirmation. The previous classification remains available in `legacy_state`. The blueprint checklist still applies to blueprints only (#1691).
 - A delayed tank write now reports the queued measurement count. A failed commit still reports a storage error (#1692).

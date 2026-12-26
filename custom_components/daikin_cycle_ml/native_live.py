@@ -251,7 +251,7 @@ class Adapter:
         slow = confirms(self, route)
         witness = None
         if slow and route.backend == "p1p2" and route.role == "offset":
-            witness = self.owner.follow.check(self.hass, name, route.sensors[0], float(values[0]), now)
+            witness = self.owner.follow.check(self.hass, name, route.sensors[0], float(values[0]), now, route.receipt_binding)
         if slow:
             # Any report of the ESP32 renews the time. One scan keeps its first reading.
             seen = getattr(self, "seen", None)

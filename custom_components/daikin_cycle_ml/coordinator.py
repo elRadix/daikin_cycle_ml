@@ -3570,7 +3570,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 self.detector.snapshot().get("start_ts") or 0.0
             )
             self._tick_buh_and_defrost(
-                attrs, now, skip_buh_runtime=self._skip_inline_buh_runtime(snap, state),
+                attrs, now, skip_buh_runtime=self._skip_inline_buh_runtime(snap, state), sample=snap,
             )
             point = self._unpaired_endpoint(now, snap, captured_meter, state)
             self._tick_energy(
@@ -3700,9 +3700,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         values: dict[str, Any] = {}
         evidence: dict[str, dict[str, Any]] = {}
         started = getattr(self, "_hybrid_mqtt_started", None)
+        receipt_status: dict[str, str] = {}
         receipts = exact_phase_reports(
             self.hass, mapping, p1.values, now=now, mono_now=time.monotonic(),
-            started=started, ttl=_hybrid_stats.EVIDENCE_TTL_S,
+            started=started, ttl=_hybrid_stats.EVIDENCE_TTL_S, receipt_status=receipt_status,
         ) if started is not None else {}
         for role in (*_hybrid_stats.ROLES, "op_heating", "op_cooling", "threeway_valve"):
             eid = mapping.get(role)
@@ -3729,6 +3730,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             evidence[role] = {"status": status, "last_reported_ts": report or None, "age_s": age}
             if supplemental:
                 evidence[role]["source"] = "exact_mqtt_receipt"
+            elif status in ("stale", "no_report") and role in receipt_status:
+                evidence[role]["receipt_status"] = receipt_status[role]
         if values.get("op_cooling") == "ON" or values.get("threeway_valve") == "ON":
             values["op_heating"] = "OFF"
         compressor, phase = _hybrid_stats.evidence(values)
@@ -4459,13 +4462,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         }
         return res
 
-    def _tick_report_acc(self, attrs: dict[str, Any], dt_s: float, now: float) -> None:
+    def _tick_report_acc(
+        self, attrs: dict[str, Any], dt_s: float, now: float, *, sample: DataSnapshot | None = None,
+    ) -> None:
         """#508: whole-day outdoor mean / min / max and seconds with data."""
         if not attrs:
             return
         self._source_fresh_s += dt_s
         view = build_compat_view(attrs)
-        self._tick_building(view, dt_s, forecast_now=now)  # #495
+        self._tick_building(view, dt_s, forecast_now=now, sample=sample)  # #495
         self._tick_forecast_hours(view, dt_s, now)  # #547
         t_out = _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
         if t_out is None or not -50.0 <= t_out <= 60.0:
@@ -4818,7 +4823,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return True
         return bool((getattr(self, "_source_resolution", None) or {}).get("no_tank"))
 
-    def _tick_building(self, view: Mapping[str, Any], dt_s: float, *, forecast_now: float | None = None) -> None:
+    def _tick_building(
+        self, view: Mapping[str, Any], dt_s: float, *, forecast_now: float | None = None,
+        sample: DataSnapshot | None = None,
+    ) -> None:
         """#495: room, signed space heat and sun for the building's day row,
         from what the integration already reads: the configured room sensor
         (else the indoor unit's own reading), the source values and ``sun.sun``."""
@@ -4830,7 +4838,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         indoor, src = _pick_room(choice, sensor, unit, bool(getattr(self, "indoor_temp_entity", None)))
         sun = hass.states.get("sun.sun") if hass is not None else None
         elev = (getattr(sun, "attributes", None) or {}).get("elevation")
-        snap = getattr(self, "data", None)
+        # Do not qualify this tick's hydraulic readings with the last
+        # published snapshot's boiler state at a transition.
+        snap = sample if sample is not None else getattr(self, "data", None)
         boiler = bool(getattr(snap, "boiler_heat_active", False)) and _boiler_signals_trusted(snap)
         acc = getattr(self, "_building_acc", None)
         if acc is None:
@@ -5225,6 +5235,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     def _tick_buh_and_defrost(
         self, attrs: dict[str, Any], now: float, *, skip_buh_runtime: bool = False,
+        sample: DataSnapshot | None = None,
     ) -> None:
         """Accumulate BUH-runtime + defrost-events for one tick. Never raises."""
         try:
@@ -5249,7 +5260,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     raw_dt, ENERGY_DT_WARN_S, ENERGY_DT_CAP_S,
                 )
             if dt_s > 0.0:
-                self._tick_report_acc(attrs, dt_s, now)  # #508
+                self._tick_report_acc(attrs, dt_s, now, sample=sample)  # #508
             elif raw_dt != 0.0 or not self._prev_defrost or self._defrost_start_ts is not None:
                 return
             # After a restart, the first definite ON or OFF must update a

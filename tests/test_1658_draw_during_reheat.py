@@ -17,7 +17,9 @@ DATA = json.loads((Path(__file__).parent / "fixtures" / "dhw_1658_shower_in_rehe
 T0 = 1_800_000_000.0
 
 
-def reheat(flags: int = tank.HEATING, end: int = DATA["end"]) -> list[tank.Sample]:
+def reheat(flags: int = tank.HEATING | tank.OBSERVED, end: int = DATA["end"]) -> list[tank.Sample]:
+    # Replay captured temperatures as simulated fresh reports; the old
+    # fixture has no independent observation timestamps.
     points, out, temp = dict(map(tuple, DATA["points"])), [], 0.0
     for minute in range(end):
         temp = points.get(minute, temp)
@@ -30,7 +32,7 @@ def steady(minutes: list[float], start: float = 25.0) -> list[tank.Sample]:
     out, temp = [], start
     for i, rise in enumerate(minutes):
         temp += rise
-        out.append((T0 + i * 60, round(temp, 2), tank.HEATING))
+        out.append((T0 + i * 60, round(temp, 2), tank.HEATING | tank.OBSERVED))
     return out
 
 
@@ -44,7 +46,7 @@ def test_a_shower_during_the_reheat_is_recorded() -> None:
 def test_the_heat_of_the_run_sizes_it() -> None:
     """After the reheat its energy no longer lands on the draws of the morning."""
     before = [(T0 - (200 - m) * 60, 50.0 if m < 60 else 21.8, 0) for m in range(200)]
-    after = [(T0 + (DATA["end"] + m) * 60, 44.9 + m * .25, tank.HEATING) for m in range(24)]
+    after = [(T0 + (DATA["end"] + m) * 60, 44.9 + m * .25, tank.HEATING | tank.OBSERVED) for m in range(24)]
     samples = [*before, *reheat(), *after]
     runs = [{"start_ts": T0 - 9000, "end_ts": before[0][0], "kwh": 5.0, "compressor_only": True},
             {"start_ts": T0, "end_ts": after[-1][0], "kwh": 11.0, "compressor_only": True}]
@@ -56,12 +58,12 @@ def test_the_heat_of_the_run_sizes_it() -> None:
 def test_real_reheats_without_a_shower_stay_empty() -> None:
     """Twenty reheats in 17 days, many with a tank that first mixes and falls."""
     for samples in (history.samples(), two_days._samples(two_days.DATA["end"])):
-        assert not tank._reheat_draws(samples, 230)
+        assert not tank._reheat_draws([(ts, v, f | tank.OBSERVED) for ts, v, f in samples], 230)
 
 
 @pytest.mark.parametrize("samples", [
-    reheat(tank.HEATING | tank.DEFROSTING),
-    reheat(tank.HEATING | tank.HOURLY),
+    reheat(tank.HEATING | tank.OBSERVED | tank.DEFROSTING),
+    reheat(tank.HEATING | tank.OBSERVED | tank.HOURLY),
     reheat(0),
     reheat(end=100),                                            # the run ended before the tank rose again
     steady([.05] * 30 + [0] * 20 + [.1] * 5),                   # too slow to tell

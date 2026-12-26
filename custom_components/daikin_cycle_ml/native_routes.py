@@ -36,7 +36,7 @@ from .native_prediction import defer
 from .native_profiles import BACKENDS, CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, automatic, curve_channels, identity, ranked
 from .native_provider import Blocked, require
 from .native_suitability import quiet
-from .native_unit import same_source, setpoint
+from .native_unit import same_source
 
 MOVE_AHEAD_S = 3 * 3600      # a hot-water reheat is moved at most this long before it runs
 
@@ -132,7 +132,7 @@ def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope
     primary: Route | None = None
     failure: Blocked | None = None
     try:
-        primary = by_state(hass, _bind(hass, entry, cycle, item, scope, coordinator, local))
+        primary = _bind(hass, entry, cycle, item, scope, coordinator, local)
     except Blocked as error:
         if pinned and (direct := _direct(hass, entry, cycle, item, scope, coordinator, local, pinned)):
             return direct  # a broken P1/P2 review never moves an existing mandate (#1464)
@@ -235,13 +235,6 @@ def _connectable(hass: HomeAssistant, entry: Any, item: FeatureCopy) -> bool:
                for row in review_candidates(hass, entry, f"{backend}-{operation}"))
 
 
-def by_state(hass: HomeAssistant, route: Route) -> Route:
-    """The raw bus messages serve a signing gateway. Without one, the heat pump's own answer counts (#1561)."""
-    if route.receipt_binding and route.sensors and setpoint(hass, route.sensors[0]):
-        return replace(route, receipt_binding="")
-    return route
-
-
 def scoped_choices(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
                    coordinator: Any, local: set[str]) -> list[Route]:
     prefs = dict(item.inputs)
@@ -300,7 +293,7 @@ def route_options(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCo
     rows = []
     try:
         require(not stops, "missing_target")
-        primary = by_state(hass, _bind(hass, entry, cycle, item, scope, coordinator, local))
+        primary = _bind(hass, entry, cycle, item, scope, coordinator, local)
         rows.append(dict(backend=primary.backend, operation=primary.role, reason=route_reason(hass, primary, item)))
     except Blocked as error:
         rows.append(dict(backend=str(dict(item.inputs).get("backend", "auto")), operation="primary", reason=str(error)))

@@ -1487,8 +1487,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             here = nc.present(self.hass, self.config_entry, saved, group)
             found = [backend for backend in order if backend in here]
             if auto:        # what is connected is what DCM uses
-                found.sort(key=lambda name: nc.adapter_status(
-                    self.hass, self.config_entry, saved, group, name) != "controller_connected")
+                found.sort(key=lambda name: {"controller_connected": 0, "route_review": 1}.get(
+                    nc.adapter_status(self.hass, self.config_entry, saved, group, name), 2))
             lines = [f'- **{text["controller_" + place]}: {nc.NAMES[backend]}** · '
                      + text[nc.adapter_status(self.hass, self.config_entry, saved, group, backend)]
                      for place, backend in zip(("main", "backup", "last"), found)]

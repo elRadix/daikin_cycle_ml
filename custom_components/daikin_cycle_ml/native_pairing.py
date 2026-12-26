@@ -319,8 +319,16 @@ def review_candidates(hass: HomeAssistant, entry: Any, route: str) -> list[dict[
     return sorted(rows, key=lambda item: item["target"])
 
 
+def _confirmed_auto(hass: HomeAssistant, entry: Any, choice: dict[str, Any]) -> bool:
+    from .native_autoconnect import auto_confirmed
+
+    return auto_confirmed(hass, entry, choice, (_review(hass).saved or {}).get(entry.entry_id, {}))
+
+
 def connection_reason(hass: HomeAssistant, entry: Any, choice: dict[str, Any]) -> str:
     """"" for an intact saved connection, else why it needs another review."""
+    if not _confirmed_auto(hass, entry, choice):
+        return "review"
     state = hass.states.get(choice["feedback"])
     age = _age(hass, state)
     try:
@@ -354,7 +362,7 @@ def reviewed_p1p2(hass: HomeAssistant, entry: Any) -> native_p1p2.OffsetPair | N
     if not isinstance(review, Review) or review.saved is None:
         return None
     choice = review.saved.get(entry.entry_id, {}).get("p1p2:heating_offset")
-    if choice is None:
+    if choice is None or not _confirmed_auto(hass, entry, choice):
         return None
     pair = native_p1p2.resolve(hass, entry, choice["target"], choice["feedback"])
     require(choice["binding"] == pair.binding and choice["budget"] == pair.budget, "review_required")
@@ -372,7 +380,7 @@ def reviewed_alternate(hass: HomeAssistant, entry: Any, backend: str,
     if not isinstance(review, Review) or review.saved is None:
         return None
     choice = review.saved.get(entry.entry_id, {}).get(f"{backend}:{operation}")
-    if choice is None:
+    if choice is None or not _confirmed_auto(hass, entry, choice):
         return None
     route = _snapshot(hass, entry, choice, live=live)
     require(choice["binding"] == route["binding"], "review_required")
@@ -421,7 +429,7 @@ async def administer(hass: HomeAssistant, entry: Any, user: str, request: dict[s
             for choice in saved.values():
                 try:
                     current = _snapshot(hass, entry, choice, aged=True)
-                    good = current["binding"] == choice["binding"]
+                    good = current["binding"] == choice["binding"] and _confirmed_auto(hass, entry, choice)
                 except (ValueError, KeyError, TypeError, OverflowError):
                     good = False
                 result = {**choice, "status": "needs_commissioning" if good else "review_required"}

@@ -206,10 +206,10 @@ DCM saves the connection itself when all of this is true:
 - The controller belongs to the heat pump DCM reads. DCM knows that for its own data
   source, and for a controller you confirmed yourself: once you connect one operation
   of a P1/P2 bridge or an Onecta unit, DCM adds the others. With one Daikin heat pump
-  in Onecta (one unit with its main zone or tank), that unit counts as yours as well,
-  and so does the only ESPAltherma. When Onecta names another outdoor model than the one
-  set in DCM, or another indoor unit than ESPAltherma reads, you choose.
-  Equal temperatures are no proof, because two heat pumps can have the same setpoint.
+  in Onecta (one unit with its main zone or tank), DCM suggests it as a candidate,
+  as it does the only ESPAltherma. Confirm that these really connect to the same
+  physical pump. Matching models or temperatures and local uniqueness are not
+  independent proof. Different model reports leave the choice to you.
 
 Without a P1/P2 bridge this gives, for heating and hot water alike:
 
@@ -237,11 +237,13 @@ within 2 seconds.
 | --- | --- |
 | Heating on/off | The main-zone valve and the bridge switch agree. A unit without that valve, such as the EVLQ hybrid, uses its heating-active value (`Climate_Active_Q4`) instead. This was measured on an EPRA12EAV3, not yet on a hybrid |
 | Heating offset sent by Onecta | P1/P2 reads that same offset on the bus |
-| Heating offset sent by P1/P2 | The leaving water setpoint moves along by at least half the step, within 2 minutes. Later it can be the weather, so DCM does not count it and sends your own offset back after 30 minutes |
+| Heating offset sent by P1/P2 | The reviewed raw S1 answer reports the requested offset and two matching water targets after a steady baseline, within 30 seconds; prior evidence of both step directions is required. A coincidental weather change alone is not confirmation |
 | Hot-water boost | The tank mode the heat pump reports |
 
-The starting value is stored with each offset command. After a restart, DCM still waits
-until the water setpoint has moved from there.
+The starting value is stored with each offset command, but a restart discards transient
+raw proof. DCM does not reconstruct missing pre-command evidence from matching state
+values. Unconfirmed commands remain pending, and the original setting is restored
+when supervision is lost for 30 minutes where the setting still belongs to DCM.
 
 The Control tab shows the last command as *Sent*, then *Confirmed by the heat pump
 after N s*, with the source.
@@ -377,8 +379,10 @@ from the heat pump. Connect *Heating offset* through Onecta under **Configure â†
 and backup controller** and select the P1/P2 deviation sensor as feedback. Onecta has
 to be on a weather-dependent setpoint.
 
-- P1/P2 can also change the offset itself. The leaving water setpoint of the heat
-  pump then has to follow.
+- P1/P2 can also change the offset itself once its reviewed raw S1 path has
+  proven both directions. The heat pump must independently report the received
+  offset and promptly follow through on the water target; a weather-driven
+  setpoint alone is insufficient. Without this evidence DCM stays in advice.
 - When P1/P2 cannot confirm the offset for 30 minutes, DCM puts your own setting
   back and tells you. It leaves an offset alone that someone else changed.
 
@@ -482,7 +486,7 @@ and the next one when it is not available.
 |---|---|---|
 | Room start/stop, Mild-weather guard without quiet mode | Onecta, then P1/P2 | Onecta switches space heating only. The bridge switch works without a cloud, but check your unit's hot water |
 | Comfort trim | P1/P2 once [your heat pump has proven it](#comfort-trim-with-p1p2-alone), until then Onecta | Then every step and return is confirmed at home, without a cloud |
-| Solar boost, Cheap-hours preheat | Onecta, then P1/P2 | P1/P2 reads the offset that Onecta sent on the bus. An offset that P1/P2 sends itself is only confirmed by the water setpoint |
+| Solar boost, Cheap-hours preheat | Onecta, then P1/P2 | P1/P2 reads the offset that Onecta sent on the bus. An offset that P1/P2 sends itself needs the reviewed raw S1 answer proof |
 | Smart hot water, moving the schedule | Onecta | Only Onecta has the schedule |
 | Smart hot water, extra heat | P1/P2 or ESPAltherma v2 with a tank temperature, then a boost | A boost can use the backup heater |
 
