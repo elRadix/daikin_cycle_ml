@@ -143,20 +143,44 @@ async def test_a_p1p2_boost_is_never_judged_by_the_combined_sensor(hass):
         np.feedback_for(hass, "p1p2", "hot_water_boost", s.boost)
 
 
-async def test_a_model_without_the_value_stays_on_advice(hass):
+@pytest.mark.parametrize(("language", "model_file", "web_page", "no_upgrade"), [
+    ("en", "model definition file", "web page", "No upgrade is required"),
+    ("nl", "modeldefinitiebestand", "webpagina", "Een upgrade is niet nodig"),
+    ("fr", "fichier de définition du modèle", "page web", "Aucune mise à niveau n’est nécessaire"),
+    ("it", "file di definizione del modello", "pagina web", "Non è necessario aggiornare"),
+    ("de", "Modelldefinitionsdatei", "Webseite", "Ein Upgrade ist nicht erforderlich"),
+    ("pl", "pliku definicji modelu", "stronie internetowej", "Aktualizacja nie jest wymagana"),
+])
+async def test_a_model_without_the_value_stays_on_advice(hass, language, model_file, web_page, no_upgrade):
     s = v1_home(hass)
+    hass.config.language = language
     report(hass, s, **{BOOST: None, SPACE: None})
     for operation in ("hot_water_boost", "space_heating"):
         row, = np.review_candidates(hass, s.entry, "onecta-" + operation)
         assert (row["feedback"], row["selectable"], row["reason"]) == ("", False, "missing")
-    # The screens name the value to switch on; after that DCM suggests a connection.
     assert nc.adapter_status(hass, s.entry, {}, "room", "onecta") == "route_missing_space"
+    with pytest.raises(Blocked):
+        chosen(hass, s, room(s))
     flow = options(hass, s.entry)
+    info = (await flow.async_step_controllers())["description_placeholders"]["room"]
     page = await flow.async_step_native_pairing({"route": "onecta-space_heating"})
-    assert "Switch on Space heating Operation ON/OFF in ESPAltherma" in page["description_placeholders"]["preview"]
+    assert not page["data_schema"].schema
+    preview = page["description_placeholders"]["preview"]
+    for guidance in (info, preview):
+        for phrase in (SPACE, "1.x", model_file, "2.x", web_page, no_upgrade):
+            assert phrase in guidance
+    # Fresh unit feedback makes a proposal available, never automatic authority.
     report(hass, s)
     assert await native_autoconnect.connect(runtime(hass, s))
-    assert "onecta-space_heating" in await saved(hass, s.entry)
+    assert (await saved(hass, s.entry))["onecta-space_heating"]["status"] == "review_required"
+    with pytest.raises(Blocked):
+        chosen(hass, s, room(s))
+    flow = options(hass, s.entry)
+    page = await flow.async_step_native_pairing({"route": "onecta-space_heating"})
+    assert page["data_schema"].schema
+    await review_heating(hass, s)
+    assert (await saved(hass, s.entry))["onecta-space_heating"]["status"] == "needs_commissioning"
+    assert chosen(hass, s, room(s)).sensors == (s.esp,)
 
 
 async def test_the_separate_sensors_of_2_0_come_first(hass):

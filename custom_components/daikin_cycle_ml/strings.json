@@ -13,7 +13,7 @@
     "trim_legacy_mode_ask": "Ask (configured)",
     "route_no_control": "No compatible control found. Check the adapter and operation.",
     "route_missing": "Found, but no sensor confirms a change yet. DCM keeps giving advice.",
-    "route_missing_space": "Found, but the heat pump does not report yet whether heating is on or off. Switch on Space heating Operation ON/OFF in ESPAltherma; DCM then connects it by itself. Still on ESPAltherma 1.x? Upgrade to 2.x: there you simply select the value in the web page. Until then this function gives advice.",
+    "route_missing_space": "Found, but the heat pump does not report yet whether heating is on or off. Switch on Space heating Operation ON/OFF in ESPAltherma. In 1.x, enable the value in your model definition file, then build and upload the firmware again. In 2.x, select the value on the device’s web page. No upgrade is required. Once valid feedback arrives, DCM suggests a connection for review and commissioning. Until then this function gives advice.",
     "route_ambiguous": "Several sensors match. Check for duplicate devices.",
     "route_stale": "Last reading is older than 120 s. You can connect it now. DCM waits for a new reading before it changes anything.",
     "route_unavailable": "Reading unavailable. Check the adapter connection.",

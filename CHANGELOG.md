@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.17] - 2026-12-26
+
 ### Added
 
 - Planner health: ready, stale, partial and learning inputs, selected sources and actionable setup guidance, including first use (#672, #1521).
@@ -15,6 +17,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Clarify ESPAltherma 1.x and 2.x heating-status setup: v1 can expose the supported model-definition status field; v2 can select the supported value in its web interface. Missing independent feedback keeps affected functions in Advise; no upgrade or automatic authority is implied (#1463).
 - Keep modelled plan lifecycle and advice notifications for disabled functions in the audit log; suppress fixed-price Cheap Hours preheat plan/advice alerts while retaining the optional efficiency advice and all actual action, approval and recovery notices (#1725).
 - Mild-weather guard history estimates only avoidable heat loss above the room target, bounded by heating electricity, instead of treating postponed heat as electricity saved. Withhold estimates when evidence is incomplete (#1725).
 - Allow opposite Comfort Trim advice only after two configured cooldown periods, unless the observed target genuinely changed; live native action and protection paths are unchanged (#1725).
