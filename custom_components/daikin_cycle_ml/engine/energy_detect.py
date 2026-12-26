@@ -19,6 +19,7 @@ from datetime import datetime
 from typing import Any
 
 from ..model_metadata import cylinder_litres
+from . import zonneplan
 
 # dynamic price integrations (registry platform -> provider name)
 PRICE_PLATFORMS: dict[str, str] = {
@@ -185,6 +186,8 @@ def hourly_prices(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, 
 
 
 def _price_quotes(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, float | None, float]]:
+    if platform == zonneplan.DOMAIN and (modern := zonneplan.modern_quotes(attrs)) is not None:
+        return [(start, end, value) for start, end, value in modern]
     keys, tkeys, vkeys, scale = PRICE_ADAPTERS.get(platform, ((), GENERIC_TIME, GENERIC_VALUE, 1.0))
     keys = keys or tuple(k for k, v in attrs.items() if isinstance(v, list))
     rows: dict[float, tuple[float | None, float]] = {}

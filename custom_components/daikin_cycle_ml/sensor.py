@@ -2717,7 +2717,9 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "advice_log",                               # control (#652), recent advice history
         "notification_log",                         # control (#1433), private notification history
         "price", "solar", "t_out", "tank", "tank_plan", "tariff_preview", "input_freshness", "outlook",  # plan (#652)
-        "hp_plan", "room_plan", "runs", "actions", "spare", "delayed_heat_advice", "joint_heat_advice",
+        "planner_health",                            # bounded local diagnostic evidence, not history
+        "hp_plan", "room_plan", "house_demand", "forecast_validation", "runs", "actions", "spare", "delayed_heat_advice", "joint_heat_advice",
+        "battery_advice",                            # read-only scenario and forecast receipt
         "today", "week", "month", "season", "year", "meters",   # solar (#641; "days" above)
         "plan", "next_boost",                        # solar (#641 PR 3)
         "tariff",                                    # heat_cost_total (#643 PR 2)

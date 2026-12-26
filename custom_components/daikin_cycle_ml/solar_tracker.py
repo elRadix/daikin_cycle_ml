@@ -25,6 +25,7 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
@@ -60,6 +61,24 @@ def meters(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
             "b_in": ids(batt.get("ins")), "b_out": ids(batt.get("outs"))}
 
 
+def charge_source_receipt(hass: HomeAssistant, m: Mapping[str, Sequence[str]],
+                          battery: Mapping[str, Any]) -> tuple[Any, ...]:
+    """Private complete-load identity including registered source bindings.
+
+    Statistic-only sources still have their explicit statistic id. If an HA
+    entity alias gets rebound to a different registry entry, the receipt must
+    change even if the public name and current numerical state are identical.
+    """
+    ids = {e for members in m.values() for e in members}
+    ids.update(e for e in [battery.get("soc"), *(u.get("soc") for u in battery.get("units") or [])]
+               if isinstance(e, str))
+    registry = er.async_get(hass)
+    identity = tuple((e, reg.id, reg.device_id, reg.config_entry_id, bool(reg.disabled_by))
+                     if (reg := registry.async_get(e)) is not None else (e, None, None, None, False)
+                     for e in sorted(ids))
+    return m, battery, identity
+
+
 def reason(m: Mapping[str, Sequence[str]]) -> str | None:
     return "no_solar" if not m["solar"] else "no_heat_pump_meter" if not m["hp"] else None
 
@@ -85,7 +104,7 @@ def _merge_series(m: Mapping[str, Sequence[str]], stats: Mapping[str, Mapping[fl
 
 
 async def _series(hass: HomeAssistant, m: Mapping[str, Sequence[str]], start: float,
-                  end: float, *, complete_bank: bool = False) -> dict[str, dict[float, float]]:
+                  end: float, *, complete_bank: bool = False, complete_load: bool = False) -> dict[str, dict[float, float]]:
     stats = await _stats(hass, m, start, end)
     series = _merge_series(m, stats)
     if complete_bank:
@@ -99,7 +118,29 @@ async def _series(hass: HomeAssistant, m: Mapping[str, Sequence[str]], start: fl
         )) if meters else set()
         for key in ("b_in", "b_out"):
             series[key] = {h: v for h, v in series[key].items() if h in hours}
+    if complete_load:
+        series["complete_load"] = _complete_base_load(m, stats, series, end)
     return series
+
+
+def _complete_base_load(m: Mapping[str, Sequence[str]], stats: Mapping[str, Mapping[float, float]],
+                        series: Mapping[str, Mapping[float, float]], end: float) -> dict[float, float]:
+    """Household without HP from independently complete AC-side meter hours."""
+    keys = ss.SERIES
+    if not all(m.get(k) for k in keys):
+        return {}
+    members = [meter for k in keys for meter in m[k]]
+    if len(set(members)) != len(members):
+        return {}
+    hours = set.intersection(*({h for h, v in stats.get(meter, {}).items()
+                               if math.isfinite(v) and v >= 0 and h + HOUR_S <= end} for meter in members))
+    result = {}
+    for h in hours:
+        load = series["import"][h] + series["solar"][h] + series["b_out"][h] - series["export"][h] - series["b_in"][h] - series["hp"][h]
+        if load >= 0:
+            result[h] = load
+    return result
+
 
 def _sources(m: Mapping[str, Sequence[str]]) -> dict[str, list[str]]:
     return {k: sorted(set(ids)) for k, ids in m.items()}

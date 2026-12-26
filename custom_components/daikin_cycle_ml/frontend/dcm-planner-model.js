@@ -375,6 +375,7 @@
         past_v: past ? num(r.v) : null};
     }) : raw.price;
     if (!priceSafe || evidence.current_status !== "confirmed") result.price_now = null;
+    if (!priceSafe && raw.house_demand) result.house_demand = {...raw.house_demand, heating_cost: null};
     // The preview has its own currency, freshness and provider checks; it
     // cannot authenticate native plan prices, or override a selected fixed rate.
     if (!priceSafe && kind === "fixed") result.tariff_preview = null;
@@ -391,12 +392,39 @@
     return result;
   }
 
+  /* Settings are installation-scoped, not forecast-scoped. Never open
+     a configuration based only on an unregistered suffix match. */
+  function scopedSettings(hass, ids) {
+    for (const role of ["cycle_state", "plan"]) {
+      const entity = hass.entities?.[ids[role]], device = hass.devices?.[entity?.device_id];
+      const entry = device?.config_entry_id
+        || (device?.config_entries?.length === 1 ? device.config_entries[0] : null);
+      if (entity?.platform === DOMAIN && entity.translation_key === role && typeof entry === "string" && entry
+          && (!entity.config_entry_id || entity.config_entry_id === entry)) return true;
+    }
+    return false;
+  }
+
+  function notReady(m, status, config, ui) {
+    m.status = status;
+    const external = status === "external";
+    if (!m.settingsAvailable) return Object.assign(m, external
+      ? {tab:"emhass", tabs:["emhass"]} : {tab:"today"});
+    m.tabs = ["today", "plan", ...(external ? ["emhass"] : [])];
+    const want = tabOf(ui?.tab || config?.default_tab || (external ? "emhass" : "today"));
+    m.tab = want === "settings" || m.tabs.includes(want) ? want : "today";
+    return m;
+  }
+
   function buildModel(hass, config, ui) {
     const lang = pickLang(hass, config);
     const T = P.i18n[lang] || P.i18n.en;
     const ids = resolveEntities(hass, config);
     const st = ids.plan && hass.states[ids.plan];
-    const m = { lang, T, ids, title: (config && config.title) || T.title, tabs: ["today", "plan"], notes: [] };
+    const m = { lang, T, ids, title: (config && config.title) || T.title, tabs: ["today", "plan"], notes: [], hass };
+    m.settingsAvailable = scopedSettings(hass, ids);
+    m.hhmm = clock(hass, lang);
+    m.cash = money(hass, lang);
     m.waterClock = num(ui && ui.clock) ?? Date.now() / 1000;
     m.waterComfort = P.water ? P.water.comfortAdvice(
       ids.dhw_usage && hass.states[ids.dhw_usage], T.waterComfort, hass, lang, m.waterClock) : null;
@@ -410,9 +438,9 @@
         m.emhassFeedbackExpiry = b.as_of + 120;
       }
     }
-    if (m.emhass && (!st || num(st.attributes?.start)===null || num(st.attributes?.end)===null))
-      return Object.assign(m, {status:"external", tab:"emhass", tabs:["emhass"], hhmm:clock(hass,lang)});
-    if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });
+    const planUnavailable = !st || st.state === "unavailable"
+      || num(st.attributes?.start) === null || num(st.attributes?.end) === null;
+    if (planUnavailable) return notReady(m, m.emhass ? "external" : st ? "waiting" : "no_entity", config, ui);
     const a = planAttributes(st.attributes || {}, hass);
     m.planAttributes = a;
     const control = ids.control && hass.states[ids.control];
@@ -421,7 +449,7 @@
     m.powerLimitBlocked = control?.state !== "unavailable" && control?.state !== "unknown"
       && powerLimit?.blocked === true && (num(powerLimit.valid_until) ?? 0) > m.waterClock
       && num(cap?.state) !== null && cap?.attributes?.blocked === true;
-    if (num(a.start) === null || num(a.end) === null) return Object.assign(m, { status: "waiting", tab: "today" });
+    if (num(a.start) === null || num(a.end) === null) return notReady(m, "waiting", config, ui);
     const hhmm = clock(hass, lang), cash = money(hass, lang);
     const sv = ids.savings && hass.states[ids.savings];
     const rows = savingsRows(sv && sv.attributes, hass);

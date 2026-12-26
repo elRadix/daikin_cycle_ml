@@ -110,7 +110,7 @@
     const ts = M.num(a.ts) ?? snapshotNow;
     const clockNow = M.num(ctx.ui && ctx.ui.clock) ?? Date.now() / 1000;
     const now = Math.max(snapshotNow ?? clockNow, clockNow);
-    const stale = ts === null || clockNow - ts > STALE_S || (M.num(a.end) !== null && now >= M.num(a.end));
+    const stale = m.hass?.connected === false || ts === null || clockNow - ts > STALE_S || (M.num(a.end) !== null && now >= M.num(a.end));
     const valid = (p) => p.planned && p.start !== null && p.end !== null && p.start < p.end && p.end > now;
     const ahead = m.planned.filter((p) => valid(p) && p.start >= now).sort((x, y) => x.start - y.start);
     const nx = ahead[0] || (m.next && valid(m.next) && m.next.start >= now ? m.next : null);
@@ -366,6 +366,28 @@
     return s + "</svg></section>";
   }
 
+  const STEADY = {
+    en: ["Heat storage is still learning. A provisional heat-demand estimate is available for the covered period: {heat} kWh. This is not an optimized plan or a comfort guarantee.", "See estimate and coverage"],
+    nl: ["Warmteopslag wordt nog geleerd. Voor de beschikbare periode is er een voorlopige warmtevraag: {heat} kWh. Dit is geen optimalisatieplan of comfortgarantie.", "Bekijk schatting en dekking"],
+    fr: ["Le stockage thermique est encore en apprentissage. Une estimation provisoire du besoin de chaleur est disponible pour la période couverte : {heat} kWh. Ce n’est ni un plan optimisé ni une garantie de confort.", "Voir l’estimation et la couverture"],
+    it: ["L’accumulo termico è ancora in apprendimento. Per il periodo coperto è disponibile una stima provvisoria del fabbisogno di calore: {heat} kWh. Non è un piano ottimizzato né una garanzia di comfort.", "Vedi stima e copertura"],
+    de: ["Die Wärmespeicherung wird noch gelernt. Für den abgedeckten Zeitraum gibt es eine vorläufige Wärmebedarfsschätzung: {heat} kWh. Dies ist kein optimierter Plan und keine Komfortgarantie.", "Schätzung und Abdeckung ansehen"],
+    pl: ["Magazynowanie ciepła jest nadal uczone. Dla okresu z dostępnymi danymi oszacowano zapotrzebowanie na ciepło: {heat} kWh. Nie jest to zoptymalizowany plan ani gwarancja komfortu.", "Zobacz szacunek i zakres danych"],
+  };
+
+  function steadyNote(m) {
+    const d = m.planAttributes?.house_demand, {esc,fmt,fill} = P.model, w = STEADY[m.lang] || STEADY.en;
+    const weather = m.planAttributes?.input_freshness?.weather;
+    if (m.today?.stale || d?.basis !== "steady_heat_advice_only" || d.solar_gains_included !== false
+      || !Number.isFinite(d.heat_kwh) || d.heat_kwh < 0 || !Number.isFinite(d.start)
+      || !Number.isFinite(d.end) || d.end <= d.start || d.end <= m.waterClock || d.start < m.tl.start || d.end > m.tl.end
+      || weather?.status === "unavailable"
+      || (["cached", "partial"].includes(weather?.status) && (!Number.isFinite(weather.covered_until_ts) || weather.covered_until_ts < d.end))
+      || !Number.isFinite(d.hours) || Math.abs(d.hours-(d.end-d.start)/3600) > .02) return "";
+    return `<div class="note today-house-waiting" data-today-steady-heat>${esc(fill(w[0],{heat:fmt(d.heat_kwh,1,m.lang)}))}
+      <button type="button" class="btn" data-tab="plan" data-plan-day="today">${esc(w[1])}</button></div>`;
+  }
+
   function render(m) {
     const M = P.model, R = P.render, td = m.today, T = m.T, esc = M.esc;
     const native = R.nativePresentation(m);
@@ -397,7 +419,7 @@
         + (waiting ? `<button class="btn" type="button" data-tab="advice">${esc(T.tabs.advice)}</button>` : "") + "</section>";
     }
     const houseWaiting = m.notes.find((n) => n.kind === "house_waiting");
-    if (houseWaiting) h += `<div class="note today-house-waiting">${esc(houseWaiting.text)}</div>`;
+    if (houseWaiting) h += steadyNote(m) || `<div class="note today-house-waiting">${esc(houseWaiting.text)}</div>`;
     h += dailyWeather(m);
     const kpis = (items, flavor) => `<div class="kpis ${flavor}">` + items.map((k) =>
       `<div class="kpi c-${k.c}${k.level ? " lv-" + k.level : ""}"><div class="tk">${esc(k.k)}</div>`
@@ -469,6 +491,6 @@
       + `</section>`;
   }
 
-  P.today = { model, render, priceChart, costBars, comfort, windows };
+  P.today = { STALE_S, model, render, priceChart, costBars, comfort, windows };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

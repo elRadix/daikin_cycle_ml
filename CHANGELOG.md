@@ -5,7 +5,21 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Planner health: ready, stale, partial and learning inputs, selected sources and actionable setup guidance, including first use (#672, #1521).
+- A separate provisional steady heat-demand estimate when qualified heat-loss and forecast evidence is available but thermal storage has not been learned; no new control authority (#1520).
+- Per-interval decision context and separately evaluated recorded forecast outcomes (#1524).
+- Native read-only Battery tonight comparison with a common household/PV/heat/hot-water energy balance, explicit reserve/charge efficiency, and frozen forecast receipts scored against complete metered hours; no battery commands or unverified peak-cost claims (#1294, #1522).
+- First-class Zonneplan One 2026.12.1 read-only source mapping and guidance for scoped electricity, P1, PV, battery, EV and gas inputs; preserve Energy Dashboard selections and independent control evidence (#1719).
+
 ### Fixed
+
+- A registered Planner installation can reach Settings before its first usable plan. Do not promise completion while source data is missing (#1717).
+- Explicitly disabled native functions retain their Off status independently of other active functions; requested/effective state, blockers and learning progress are clearer (#1718).
+- Show the complete selected Planner interval and retain date/offset labels at boundaries (#1720).
+- Expire ordinary Planner snapshots and unsupported interval choices automatically even when Home Assistant sends no new events (#1721).
+- Parse modern Zonneplan hourly and quarter-hour tariff intervals with exact tax-inclusive EUR precision and matching current quotes; preserve legacy feeds, repeated DST hours, missing intervals and verified/estimated export distinctions (#1722).
 
 - Planner & Control shows independently matched past dynamic tariff quotes as historical display evidence, makes unavailable savings consistent, shows reviewed connections and selected automatic tariff sources without granting control, identifies unconfigured weather candidates, explains missing house estimates, and shows dated prior observed hot-water heating when today has none. Localize the Dutch and Italian per-function saving heading (#1712).
 

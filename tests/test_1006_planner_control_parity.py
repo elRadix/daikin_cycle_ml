@@ -222,6 +222,27 @@ for (const lang of D.langs) {
   assert.match(disclosed, /data-pc-feature="smart_hot_water"(?:(?!data-pc-feature).)*?Onecta(?:(?!data-pc-feature).)*?data-native-mode="advise"/s);
   assert.match(disclosed, /data-pc-feature="learning_phase_guard"(?:(?!data-pc-feature).)*?Home Assistant(?:(?!data-pc-feature).)*?data-native-mode="advise"/s);
   assert.doesNotMatch(disclosed,/Onecta-invalid/);
+  const review = copy();
+  Object.assign(status(review), {mode:"ask", phase:"active", function_modes:{smart_hot_water:"advise",learning_phase_guard:"advise"},
+    requested_modes:{smart_hot_water:"act",learning_phase_guard:"advise",solar_boost:"off",p1p2_curve_sync:"act",cheap_hours_preheat:"ask"},
+    functions:{smart_hot_water:"readiness_required"}, unsuitable_functions:{p1p2_curve_sync:"all_electric"},
+    preferences:{deferred:{cheap_hours_preheat:"binding_changed"}},
+    function_progress:{smart_hot_water:{advise_days:2,need_days:7,progress:{ready:false,backtest:true}}}});
+  const detail = render(review, lang);
+  const feature = id => detail.match(new RegExp('data-pc-feature="'+id+'"[^]*?</li>'))?.[0] || "";
+  assert.match(feature("smart_hot_water"), /data-pc-requested="act"/);
+  assert.match(feature("smart_hot_water"), /data-pc-effective="advise"/);
+  assert.match(feature("smart_hot_water"), /data-pc-blocked/);
+  assert.match(feature("smart_hot_water"), /data-pc-learning-progress[^>]*>[^<]*2\/7/);
+  assert.match(feature("learning_phase_guard"), /data-pc-requested="advise"/);
+  assert.match(feature("learning_phase_guard"), /data-pc-effective="advise"/);
+  assert.doesNotMatch(feature("learning_phase_guard"), /data-pc-blocked/);
+  assert.match(feature("solar_boost"), /data-native-mode="off"/);
+  assert.match(feature("p1p2_curve_sync"), /data-pc-requested="act"/);
+  assert.match(feature("p1p2_curve_sync"), /data-pc-effective="off"/);
+  assert.match(feature("p1p2_curve_sync"), /data-pc-blocked/);
+  assert.match(feature("cheap_hours_preheat"), /data-pc-reason="binding_changed"/);
+  assert.doesNotMatch(feature("cheap_hours_preheat"), /data-native-mode="ask"/);
   const own = copy();
   Object.assign(status(own), {mode:"ask", phase:"held", recovery_pending:true,
     qualification:"requires_current_evidence", features:["damped_lwt_comfort_trim", "solar_boost", "constructor"],

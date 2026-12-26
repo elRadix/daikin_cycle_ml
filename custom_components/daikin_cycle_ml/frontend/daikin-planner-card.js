@@ -150,10 +150,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.58.10";
+  const CARD_VERSION = "2.59.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks", "health", "batteryAdvice"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -343,6 +343,7 @@
         this._m.settingsOpen = new Set(Array.from(root.querySelectorAll("details[data-settings-disclosure][open]"),
           (node) => node.getAttribute("data-settings-disclosure")));
         this._m.plannerContextOpen = !!root.querySelector("[data-planner-context][open]");
+        this._m.healthOpen = root.querySelector("[data-planner-health-disclosure]")?.open;
         this._m.planHistoryOpen = !!root.querySelector("[data-plan-history][open]");
         this._m.planMoreOpen = !!root.querySelector("[data-plan-more][open]");
         this._m.costDetailsOpen = !!root.querySelector("[data-plan-cost][open]");
@@ -372,8 +373,22 @@
         const displayDeadlines = this._m.tab === "today"
           ? [this._m.today?.live?.expires, this._m.today?.scalarExpiry, this._m.today?.auto?.rate ? this._m.today?.tariff?.expires : null]
           : this._m.tab === "plan" && this._m.canRoll && rollingStart !== null ? [rollingStart + 1800] : [];
-        // Redraw even when HA sends no new events. The rolling boundary is
-        // inclusive; wait beyond it, without scheduling a loop for expired data.
+        if (this._m.status === "ok" && ["today", "plan"].includes(this._m.tab)) {
+          const attrs = this._m.planAttributes || {};
+          const made = M.num(attrs.ts) ?? M.num(attrs.now);
+          // Ordinary plans, not only rolling plans, become stale without
+          // an HA event. The active price hour can also change in-place.
+          if (made !== null) displayDeadlines.push(made + P.today.STALE_S);
+          displayDeadlines.push(M.num(attrs.end), M.num(attrs.battery_advice?.valid_until), M.num(attrs.house_demand?.end));
+          if (this._m.tab === "today") displayDeadlines.push(P.health?.model(this._m)?.nextExpiry);
+          for (const input of Object.values(attrs.input_freshness || {})) {
+            if (["cached", "partial"].includes(input?.status)) displayDeadlines.push(M.num(input.covered_until_ts));
+          }
+          const current = this._m.tl?.price?.find(r => r.ts <= displayNow && r.ts + 3600 > displayNow);
+          if (current) displayDeadlines.push(current.ts + 3600);
+        }
+        // Redraw even when HA sends no new events. Wait beyond inclusive
+        // boundaries and never schedule a loop for already expired data.
         const upcoming = displayDeadlines.filter((at) => Number.isFinite(at) && at >= displayNow);
         if (this.isConnected && upcoming.length) {
           const delay = Math.min(2147483647, Math.max(50, (Math.min(...upcoming) - displayNow) * 1000 + 50));
@@ -469,7 +484,7 @@
           if (!el || !el.getAttribute) continue;
           const day = el.getAttribute("data-plan-day");
           if (day === "today" || day === "tomorrow" || day === "rolling") {
-            this._set({planDay: day, hour: null});
+            this._set({planDay: day, hour: null, ...(el.getAttribute("data-tab") === "plan" ? {tab:"plan"} : {})});
             this.shadowRoot.querySelector(`[data-plan-day="${day}"]`)?.focus?.({preventScroll: true});
             return;
           }

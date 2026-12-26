@@ -3,6 +3,38 @@
 Use the built-in plan to see what the heat pump did and what to do next.
 You can start without EMHASS and leave equipment control off.
 
+## First use: check what the Planner knows
+
+- Open **Today → Planner health** to see which sources are available,
+  incomplete, stale or still learning. Expand the overview to see each real source
+  and covered period when available; missing data is not zero.
+- **Settings** remains available for a registered installation while the
+  first plan is still being prepared. Connect only the inputs that matter
+  to your installation; PV and EMHASS are optional.
+  For Zonneplan One, see [the integration guide](../../../docs/ZONNEPLAN_INTEGRATION.md)
+  for modern tariff and Energy source selection.
+- A continuously running heat pump may not provide enough natural cooldown
+  observations to learn heat storage. A provisional steady heat-demand
+  estimate is shown only when the measured heat-loss model and forecast
+  qualify. Without qualified electricity or tariff evidence those values
+  remain unknown. This is not a storage model, a comfort guarantee or a
+  schedule that can be executed. Never stop the heat pump to train it.
+- In **Control**, compare the requested and effective mode per function,
+  and read the blocking conditions. Advice is read-only, Ask requires
+  approval and automatic control remains subject to its own safety gates.
+- In **Plan**, select a time slot to inspect the available decision evidence.
+  Forecast validation separates issued predictions from later observations;
+  an estimated cost difference is not a measured saving.
+- **Battery tonight** is a read-only comparison. Configure the bank's
+  reserve and charge efficiency explicitly. A qualified comparison uses
+  complete meter history, fresh capacity/SoC, tariffs, forecast PV and the
+  planned space-heating and hot-water loads on the same intervals. Historic
+  household load includes EV energy, but this is not a future EV schedule
+  or a battery-discharge optimizer. Missing required evidence is explained
+  rather than guessed. DCM never sends a battery command from this section.
+  Any displayed energy-price difference is modeled; an hourly limit is not
+  a prediction of the monthly quarter-hour demand charge.
+
 In **Control → Control readiness**, check the adapter and the verified
 returns for each reported function. Reviewed connections can be visible in
 Advice even when no adapter is authorized to act. Settings lists selected

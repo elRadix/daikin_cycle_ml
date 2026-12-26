@@ -30,6 +30,7 @@ from . import (
     plan_tariff_evidence,
     planner_coast_tracker,
     pv_forecast_cache,
+    steady_room_evidence,
     tariff_preview,
 )
 from .const import (
@@ -52,6 +53,7 @@ from .engine import energy_detect as ed
 from .engine import heat_model as hm
 from .engine import price_shift as ps
 from .engine import weather_forecast as wf
+from .engine import zonneplan
 from .engine.trim_arrival_shadow import Snapshot as TrimArrivalSnapshot
 from .storage import dhw_samples as ds
 
@@ -91,6 +93,12 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
     reg = er.async_get(hass).async_get(ent)
     ahead = (ed.price_intervals(reg.platform, dict(st.attributes))
              if reg is not None and st is not None and st.state not in ("unavailable", "unknown") else [])
+    if reg is not None and reg.platform == zonneplan.DOMAIN and st is not None:
+        modern = zonneplan.modern_quotes(st.attributes)
+        # A modern current quote must agree with the explicit inclusive interval.
+        # Export/EPEX, malformed units and stale current values cannot seed a plan.
+        if modern is not None and not zonneplan.current_matches(modern, st.state, time.time()):
+            ahead = []
     # A known spot provider remains dynamic on a flat day. A generic
     # fixed-contract sensor can advertise a flat list, without implying
     # the quote expires after its last advertised interval.
@@ -154,13 +162,27 @@ def _live_entity_price(hass: HomeAssistant, coordinator: Any, kind: str | None) 
     return rate if rate is not None and math.isfinite(rate) else None
 
 
+def _estimated_zonneplan_export(hass: HomeAssistant, entity: Any) -> bool:
+    """The provider's return compensation is a derived estimate, not a quoted tariff."""
+    reg = er.async_get(hass).async_get(entity) if isinstance(entity, str) else None
+    return bool(reg is not None and reg.platform == zonneplan.DOMAIN and
+                zonneplan.ROLE_KEYS.get(str(reg.translation_key)) in ("export_estimate", "market_only"))
+
+
 def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
     """The feed-in price: the Energy dashboard's number, or a sensor's state
     now (an entity there, or set in Configure -> Energy)."""
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("export_price") or {})
     if isinstance(line.get("number"), (int, float)):
         return float(line["number"])
-    st = hass.states.get(str(line["entity"])) if line.get("entity") else None
+    entity = line.get("entity")
+    if not entity:
+        return None
+    st = hass.states.get(str(entity))
+    # Zonneplan derives estimated VAT-exclusive compensation per quarter;
+    # neither that estimate nor EPEX is a fixed future export rate.
+    if _estimated_zonneplan_export(hass, entity):
+        return None
     return _num(st.state) if st is not None else None
 
 
@@ -396,6 +418,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     export_quote = plan_tariff_evidence.snapshot(hass, (original_prices.get("export_price") or {}).get("entity"))
     pr, kind = await prices(hass, coordinator, hours[0])
     room, target = _room(hass, coordinator)
+    room_evidence = steady_room_evidence.read(hass, coordinator, now)
     fit = getattr(coordinator, "_heat_loss", None) or {}
     house = {"fit": fit, "cooldown": getattr(coordinator, "house_cooldown", None) or {}, "room_c": room,
              "target_c": target, "supply_c": supply_fit(rows), "turnover_c": _num(fit.get("turnover_c")),
@@ -510,7 +533,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
     current = lines.get("import_price") or {}
     feed = lines.get("export_price") or {}
-    export_status = None
+    export_status = "estimated" if _estimated_zonneplan_export(hass, feed.get("entity")) else None
     if inp["export_price"] is not None:
         export_status = "unconfirmed"
         if feed != original_prices.get("export_price"):
@@ -549,12 +572,54 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             else:
                 view["price_evidence"] = {"status": "unconfirmed", "verified_price_ts": [],
                                           "cost_status": "unconfirmed", "current_status": "unconfirmed"}
+    # Advisory demand does not use or become a compressor/room trajectory.
+    from .engine import steady_heat
+
+    bands = (getattr(coordinator, "_expect_models", None) or {}).get("cop") or {}
+    receipt = steady_heat.number(weather.get("ok_ts"))
+    freshness = (weather.get("cache_status") or {}).get("status")
+    fresh_rows = []
+    if receipt is not None and 0 <= now - receipt <= wf.STALE_S and freshness in (None, "fresh", "partial"):
+        fresh_rows = [r for r in wrows if r.get("received_ts", receipt if freshness is None else None) == receipt]
+
+    def steady_forecast(start: float, end: float) -> float | None:
+        span = wf.window(fresh_rows, start, end, min_share=1.0)
+        return float(span["t_mean"]) if span is not None else None
+
+    live_room = steady_room_evidence.read(hass, coordinator, now)
+    if (room_evidence is not None and live_room is not None and live_room.binding == room_evidence.binding
+            and live_room.target_c == room_evidence.target_c):
+        steady_house = {**house, "room_c": live_room.room_c, "target_c": live_room.target_c}
+        for view in (res, rolling):
+            demand = steady_heat.estimate(view, steady_house, bands, pr, now, steady_forecast)
+            if demand is not None:
+                view["house_demand"] = demand
     res["rolling"] = rolling
     res["ts"] = now
+    from . import planner_health  # pylint: disable=import-outside-toplevel
+
+    res["planner_health"] = planner_health.snapshot(
+        hass, coordinator, house=house, weather=weather,
+        source=original_source if original_source == price_source(coordinator) else None, now=now)
+
+    from . import battery_advice_inputs  # pylint: disable=import-outside-toplevel
+
+    charge = battery_advice_inputs.advise(hass, coordinator, rolling, now=now, tz=tz,
+        capacity_limit=cap, export_rate=inp["export_price"], native_reheats=[
+            *inp["dhw"].get("native_reheats", []), *future_water.get("native_reheats", [])])
+    if charge is not None:
+        res["battery_advice"] = charge
     coordinator.day_plan = res
+    if charge is not None:
+        await battery_advice_inputs.async_journal(hass, coordinator, charge, now, tz)
     await planner_coast_tracker.async_update(hass, coordinator, conn, now=now,
                                              forecast_window=complete_forecast, weather=weather,
                                              start=model_start, basis=basis)
+    validation = dict((getattr(coordinator, "_expect_models", None) or {}).get("forecast_validation") or {})
+    if room_score := planner_coast_tracker.diagnostics(coordinator, now):
+        validation["room"] = room_score
+    if validation:
+        res["forecast_validation"] = validation
     from .control import tracker_of  # pylint: disable=import-outside-toplevel
     tracker = tracker_of(coordinator)
     if tracker is not None:          # #884: fixed quotes cannot become dynamic price evidence
@@ -602,6 +667,7 @@ def diagnostics(coordinator: Any) -> dict[str, Any] | None:
                                     "saving_kwh")} | {
         "defrost_outlook": res.get("defrost_outlook"),
         "coast_holdout": planner_coast_tracker.diagnostics(coordinator, time.time()),
+        "house_demand": res.get("house_demand"), "forecast_validation": res.get("forecast_validation"),
         "price_hours": sum(1 for p in res.get("price") or [] if p.get("v") is not None),
         "solar_hours": sum(1 for s in res.get("solar") or [] if s.get("kw") is not None),
         "forecast_hours": sum(1 for t in res.get("t_out") or [] if t.get("src") == "forecast"),

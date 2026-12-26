@@ -24,7 +24,7 @@
   const RELOAD_MS = [700, 1000, 1500, 2000, 3000, 4000, 5000];
   const GROUPS = [
     ["prices", ["energy_import_price", "energy_export_price", "price_factor", "price_adder"]],
-    ["solar", ["solar_share", "battery_target_soc", "battery_target_hour"]],
+    ["solar", ["solar_share", "battery_target_soc", "battery_target_hour", "battery_reserve_soc", "battery_charge_efficiency_pct"]],
     ["grid", ["capacity_limit_kw"]],
     ["water", ["energy_tank"]],
     ["sensors", ["indoor_temp_sensor", "outdoor_sensor_entity", "weather_entity"]],
@@ -344,6 +344,33 @@
       + (v.target !== null ? `<div class="muted">${esc(fill(T.target, { t: fmt(v.target) + " °C" }))}</div>` : "") + `</div>`;
   }
 
+  const ZONNEPLAN = {
+    en: ["Zonneplan sources", "Detected options for linked devices only. Choose your contract and meters in Energy or Source settings. Zonneplan owns its battery and charging schedules. DCM does not control them. Return and EPEX rates are estimates, not verified future feed-in compensation. PV meters are not forecasts.",
+      ["Quarter-hour import","Hourly import","Legacy import","Estimated export","Market price only","Grid import today","Grid export today","PV today","PV total","Battery SoC","Battery delivery","Battery production","Dynamic charging","Battery mode","Powerplay scenario","EV power","EV session energy","Gas meter","Gas price"]],
+    nl: ["Zonneplan-bronnen", "Alleen gevonden opties voor gekoppelde apparaten. Kies je contract en meters in Energie of Broninstellingen. Zonneplan beheert de batterij en laadschema’s; DCM stuurt die niet aan. Teruglever- en EPEX-prijzen zijn schattingen, geen bevestigde toekomstige vergoeding. PV-meters zijn geen voorspelling.",
+      ["Kwartiertarief afname","Uurtarief afname","Oud afnametarief","Geschatte terugleverprijs","Alleen marktprijs","Netafname vandaag","Netlevering vandaag","PV vandaag","PV totaal","Batterijlading","Batterij afname","Batterij productie","Dynamisch laden","Batterijmodus","Powerplay-scenario","EV-vermogen","EV-sessie-energie","Gasmeter","Gasprijs"]],
+    fr: ["Sources Zonneplan","Options détectées des appareils associés uniquement. Choisissez contrat et compteurs dans Énergie ou les réglages des sources. Zonneplan gère sa batterie et les horaires de recharge ; DCM ne les pilote pas. Les prix de retour et EPEX sont des estimations, pas des compensations futures confirmées. Les compteurs PV ne sont pas des prévisions.",
+      ["Achat au quart d’heure","Achat horaire","Ancien tarif d’achat","Injection estimée","Prix de marché seul","Prélèvement réseau aujourd’hui","Injection réseau aujourd’hui","PV aujourd’hui","PV total","Charge batterie","Livraison batterie","Production batterie","Recharge dynamique","Mode batterie","Scénario Powerplay","Puissance VE","Énergie session VE","Compteur gaz","Prix gaz"]],
+    it: ["Fonti Zonneplan","Solo opzioni rilevate per dispositivi collegati. Scegli contratto e contatori in Energia o nelle impostazioni delle fonti. Zonneplan gestisce batteria e orari di ricarica; DCM non li controlla. Prezzi di immissione ed EPEX sono stime, non compensi futuri verificati. I contatori FV non sono previsioni.",
+      ["Acquisto quartorario","Acquisto orario","Vecchia tariffa acquisto","Immissione stimata","Solo prezzo di mercato","Prelievo rete oggi","Immissione rete oggi","FV oggi","FV totale","Carica batteria","Consegna batteria","Produzione batteria","Ricarica dinamica","Modalità batteria","Scenario Powerplay","Potenza EV","Energia sessione EV","Contatore gas","Prezzo gas"]],
+    de: ["Zonneplan-Quellen","Nur erkannte Optionen verknüpfter Geräte. Wähle Vertrag und Zähler im Energie-Dashboard oder in den Quelleneinstellungen. Zonneplan verwaltet Batterie und Ladepläne; DCM steuert diese nicht. Rückspeise- und EPEX-Preise sind Schätzungen, keine bestätigte zukünftige Vergütung. PV-Zähler sind keine Prognosen.",
+      ["Viertelstunden-Bezug","Stunden-Bezug","Alter Bezugstarif","Geschätzte Einspeisung","Nur Marktpreis","Netzbezug heute","Netzeinspeisung heute","PV heute","PV gesamt","Batterieladung","Batteriebezug","Batterieproduktion","Dynamisches Laden","Batteriemodus","Powerplay-Szenario","EV-Leistung","EV-Sitzungsenergie","Gaszähler","Gaspreis"]],
+    pl: ["Źródła Zonneplan","Tylko wykryte opcje powiązanych urządzeń. Wybierz umowę i liczniki w panelu Energia lub ustawieniach źródeł. Zonneplan zarządza baterią i harmonogramami ładowania; DCM nimi nie steruje. Ceny eksportu i EPEX to szacunki, nie potwierdzone przyszłe wynagrodzenie. Liczniki PV nie są prognozami.",
+      ["Zakup kwartalny","Zakup godzinowy","Stara taryfa zakupu","Szacowany eksport","Tylko cena rynkowa","Pobór z sieci dziś","Oddanie do sieci dziś","PV dziś","PV łącznie","Naładowanie baterii","Dostawa baterii","Produkcja baterii","Ładowanie dynamiczne","Tryb baterii","Scenariusz Powerplay","Moc EV","Energia sesji EV","Licznik gazu","Cena gazu"]]
+  };
+  const ZONNEPLAN_ROLES = ["import_quarter","import_hour","import_legacy","export_estimate","market_only","grid_import","grid_export","pv_today","pv_total","battery_soc","battery_delivery","battery_production","battery_dynamic","battery_mode","battery_scenario","ev_power","ev_session","gas_meter","gas_price"];
+  function zonneplanSources(m, data) {
+    const found = data?.rules?.zonneplan_sources, esc = P.model.esc;
+    if (!found || typeof found !== "object") return "";
+    const [title, note, labels] = ZONNEPLAN[m.lang] || ZONNEPLAN.en;
+    const rows = ZONNEPLAN_ROLES.map((role,i) => {
+      const ids = Array.isArray(found[role]) ? found[role].filter(id => typeof id === "string") : [];
+      return ids.length ? `<div data-zonneplan-role="${role}"><dt>${esc(labels[i])}</dt><dd>${ids.map(id=>esc(m.hass?.states?.[id]?.attributes?.friendly_name || id)).join(", ")}</dd></div>` : "";
+    }).join("");
+    return `<details class="tlx" data-settings-disclosure="zonneplan"><summary>${esc(title)}</summary><p class="muted">${esc(note)}</p>${rows ? `<dl class="st-summary">${rows}</dl>` : ""}</details>`;
+  }
+
+
   function render(m) {
     const esc = P.model.esc, v = model(m), T = v.T, st = v.st;
     if (st.error) {
@@ -400,7 +427,7 @@
       + `<h3 class="hv">${esc(T.title)}</h3><div class="hw">${esc(T.intro)}</div></section>`;
     if (!v.admin) h += `<div class="note" role="note">${esc(T.admin)}</div>`;
     if (overview) h += `<section class="sg"><h4>${esc(T.sources)}</h4>${overview}`
-      + fold("sources", T.sources_edit, sourceKeys, sectionFields("prices") + sectionFields("sensors", ["weather_entity"])) + `</section>`;
+      + fold("sources", T.sources_edit, sourceKeys, sectionFields("prices") + sectionFields("sensors", ["weather_entity"])) + zonneplanSources(m, st.data) + `</section>`;
     h += sect("band", bandHtml(v, m.lang) + profiles + `<div class="sfs">${bandFields}</div>`);
     const nw = NOTIFY_WORDS[m.lang] || NOTIFY_WORDS.en;
     if (v.by.native_notifications_enabled) {
@@ -426,7 +453,7 @@
         + `<div class="muted">${esc(T.reset_note)}</div>`;
     }
     const status = P.render.nativePresentation(m);
-    if (P.control?.commissioningGuide) {
+    if (m.status === "ok" && P.control?.commissioningGuide) {
       h += `<section class="sg"><h4>${esc(status.heading)}</h4><div class="planner-today-authority">`
         + `<div><b>${esc(status.label)}</b><small>${esc(status.advice)}</small></div>`
         + `<button type="button" class="btn" data-tab="control">${esc(status.owner)}</button>`

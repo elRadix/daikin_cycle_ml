@@ -363,3 +363,45 @@ async def test_automatic_price_source_visible_without_override(hass, monkeypatch
         assert "weather.fixture" in out["html"][lang]
         assert out["i18n"][lang]["source_detected"] in out["html"][lang]
     assert not out["changes"]["none"]
+
+
+async def test_zonneplan_provider_sources_are_local_and_unselected(hass, monkeypatch):
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(domain="zonneplan_one")
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    devices = dr.async_get(hass)
+    contract = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("zonneplan_one", "fixture_contract")})
+    foreign = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("zonneplan_one", "other_contract")})
+    for key in ("current_quarter_hourly_electricity_tariff", "current_return_price", "state_of_charge", "charge_point_power"):
+        registry.async_get_or_create("sensor", "zonneplan_one", key, translation_key=key,
+                                     device_id=contract.id, config_entry=entry, suggested_object_id="provider_" + key)
+        registry.async_get_or_create("sensor", "zonneplan_one", key + "_other", translation_key=key,
+                                     device_id=foreign.id, config_entry=entry, suggested_object_id="foreign_" + key)
+    setup: dict[str, Any] = {}
+
+    async def hook(c: Any) -> None:
+        # Only the actual configured contract is an authority for disclosure;
+        # the source remains an automatic Energy-dashboard choice, not an override.
+        c.energy_setup["lines"]["import_price"] = {"status": "found", "entity": "sensor.provider_current_quarter_hourly_electricity_tariff"}
+        for lang in card.LANGS:
+            setup[lang] = await hass.services.async_call(
+                DOMAIN, "get_card_setup", {"card": "planner", "language": lang, "entry_id": c.config_entry.entry_id},
+                blocking=True, return_response=True)
+
+    base = await card._states(hass, monkeypatch, hook=hook, before=lambda c: _wire(c, monkeypatch))
+    rules = setup["en"]["rules"]
+    assert rules["zonneplan_sources"]["import_quarter"] == ["sensor.provider_current_quarter_hourly_electricity_tariff"]
+    assert not next(f for f in setup["en"]["fields"] if f["key"] == "energy_import_price")["value"]
+    out = _node(base, setup)
+    for lang in card.LANGS:
+        html = out["html"][lang]
+        assert 'data-settings-disclosure="zonneplan"' in html
+        assert 'data-zonneplan-role="import_quarter"' in html
+        assert 'data-zonneplan-role="export_estimate"' in html
+        assert 'data-zonneplan-role="battery_soc"' in html
+        assert 'data-zonneplan-role="ev_power"' in html
+        assert "sensor.foreign_" not in html
+    assert out["changes"]["none"] == {}

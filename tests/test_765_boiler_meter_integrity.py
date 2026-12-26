@@ -3,6 +3,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from homeassistant.core import HomeAssistant
 
 from custom_components.daikin_cycle_ml import boiler_meter as bm, hybrid_cost_tracker as tracker
 from custom_components.daikin_cycle_ml.const import (
@@ -36,15 +37,15 @@ def test_gas_counter_identity(value, unit, meter, gas):
     assert bg.since([row], 0, 11)["gas_kwh"] == (11 if gas else 0)
 
 
-def test_tariff_unit_unknown_does_not_assume_volume():
+async def test_tariff_unit_unknown_does_not_assume_volume(hass: HomeAssistant):
+    # Provider-specific tariffs now consult the real HA entity registry.
     c = SimpleNamespace(energy_setup={"lines":{"gas":{"meter":"sensor.gas","price":{"number":.11}}}})
-    hass = SimpleNamespace(states={})
     assert tracker.gas_source(hass, c) is None
-    hass.states["sensor.gas"] = SimpleNamespace(attributes={"unit_of_measurement":"kWh"})
+    hass.states.async_set("sensor.gas", "2", {"unit_of_measurement":"kWh"})
     assert tracker.gas_source(hass, c)["number"] == .11
     c.energy_setup["lines"]["gas"]["price"] = {"entity":"sensor.price"}
     assert tracker.gas_source(hass, c)["formula"]["a"] == 1
-    hass.states.clear()
+    hass.states.async_remove("sensor.gas")
     assert tracker.gas_source(hass, c) is None
     c.options = {"gas_price_kwh": .12}
     assert tracker.gas_source(hass, c)["number"] == .12
