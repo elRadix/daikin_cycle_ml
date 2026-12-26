@@ -136,7 +136,8 @@ async def test_the_tank_of_a_confirmed_onecta_unit(hass):
     s = bridge_only(hass)
     devices, entry_id = dr.async_get(hass), s.mqtt.entry_id if hasattr(s, "mqtt") else s.entry.entry_id
     def add(name, parent=None):
-        return devices.async_get_or_create(config_entry_id=entry_id, identifiers={("daikin_onecta", name)}, via_device_id=parent.id if parent else None)
+        device = devices.async_get_or_create(config_entry_id=entry_id, identifiers={("daikin_onecta", name)})
+        return devices.async_update_device(device.id, via_device_id=parent.id) if parent else device
     account = add("account")
     unit = add("unit", account)
     tank = add("tank", unit)
