@@ -96,3 +96,42 @@ async def test_timeline_preserves_gaps_and_folds_on_dst_days(hass, monkeypatch):
         html = results[name]["html"]["water"]
         assert html.count('title="02:30 · 50 °C"') == expected
         assert html.count('title="06:00 · 48 °C"') == 1
+
+
+async def test_last_measured_reheat_prior_day_is_dated_not_promoted(hass, monkeypatch):
+    start, end = NOON - 24 * 3600, NOON - 23 * 3600
+
+    async def hook(c):
+        c.dhw_present = True
+        c.dhw_tank.cache = [(start + i * 60, 40 + i * 8 / 60, HEATING | OBSERVED)
+                            for i in range(61)] + [(NOON, 48, OBSERVED)]
+        c.dhw_tank.refresh(NOON)
+
+    base = await _states(hass, monkeypatch, hook=hook)
+    eid = next(k for k, v in base["entities"].items() if v["translation_key"] == "dhw_usage")
+    pid = next(k for k, v in base["entities"].items() if v["translation_key"] == "plan")
+    attrs = base["states"][eid]["attributes"]
+    assert attrs["reheats_today"] == 0 and attrs["observed_reheats"] == []
+    assert attrs["last_observed_reheat"] == {"first_ts": start, "last_ts": end, "auxiliary": False}
+    base["states"][pid]["attributes"]["runs"] = []
+    today = deepcopy(base)
+    today["states"][eid]["attributes"]["observed_reheats"] = [
+        {"first_ts": NOON - 300, "last_ts": NOON - 240, "auxiliary": False},
+    ]
+    bad = deepcopy(base)
+    bad["states"][eid]["attributes"]["last_observed_reheat"]["last_ts"] = NOON + 3600
+    absent = deepcopy(base)
+    absent["states"][eid]["attributes"].pop("last_observed_reheat")
+    cases = _node({name: {**fixture, "lang": "en", "clock": _clock(base)}
+                   for name, fixture in (("prior", base), ("today", today), ("future", bad), ("absent", absent))})["cases"]
+    prior = cases["prior"]["html"]["water"]
+    dt = datetime.fromtimestamp(start, ZoneInfo("Europe/Brussels"))
+    date = dt.strftime("%Y-%m-%d")
+    summary = prior.split('class="hw-activity-summary"')[1].split("</dl>")[0]
+    assert date in summary and "12:00" in summary and "13:00" in summary
+    assert "Heating observed" in summary
+    assert prior.count('class="hw-observed-bar"') == 0
+    assert cases["prior"]["model"]["planned"] == cases["absent"]["model"]["planned"]
+    assert date not in cases["today"]["html"]["water"].split('class="hw-activity-summary"')[1].split("</dl>")[0]
+    assert cases["today"]["html"]["water"].count('class="hw-observed-bar"') == 1
+    assert date not in cases["future"]["html"]["water"].split('class="hw-activity-summary"')[1].split("</dl>")[0]

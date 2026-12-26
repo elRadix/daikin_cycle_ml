@@ -270,7 +270,7 @@
       s += line(lx, 9, lx, 239, "plan-grid") + label(lx, 254, row.label + (counts.get(row.label) > 1 ? " (" + nth + ")" : ""), "plan-axis");
     }
     s += line(R, 9, R, 239, "plan-grid") + label(R, 254, m.hhmm(tl.end), "plan-axis", "end");
-    const prices = tl.price.filter((r) => r.v !== null);
+    const prices = tl.displayPrice.filter((r) => r.v !== null);
     const rate = (v) => priceValue(m, v);
     const p0 = Math.min(0, ...prices.map((r) => rate(r.v)));
     const p1 = Math.max(0, ...prices.map((r) => rate(r.v)));
@@ -453,8 +453,9 @@
           de:"Ähnliche Takte mit Abtauung"};
         details.push((labelRisk[m.lang] || labelRisk.en) + " · " + fmt(risk*100,0,m) + "%");
       }
-      const p = tl.price[selected.i], pv = tl.solar.find((r) => r.ts === selected.ts);
-      if (p?.v !== null && p?.v !== undefined) details.push(rate(m, p.v) + cache("price"));
+      const p = tl.displayPrice[selected.i], pv = tl.solar.find((r) => r.ts === selected.ts);
+      if (p?.v !== null && p?.v !== undefined) details.push(rate(m, p.v) + (p.historical ? " · " + m.T.td.historical_prices : cache("price")));
+      else if (p && tl.missingHistoricalPrices && p.ts + 3600 <= tl.now) details.push(m.T.td.historical_prices_missing);
       if (pv && pv.kw !== null) details.push(value(m, "pv") + ": " + fmt(pv.kw, 1, m) + " kW" + cache("pv"));
       for (const row of P.model.tankRows(tl, selected.ts, m.T, m.hhmm, m.lang)) details.push(row.join(" · "));
       if (hour?.v !== null && hour?.v !== undefined) details.push(fmt(hour.v, 1, m) + " °C · " + value(m, hour.src === "measured" ? "measured" : "forecast")
@@ -479,7 +480,7 @@
       }).join("") + "</tbody></table>" : `<p class="muted">${label("noActions")}</p>`;
     return `<section class="plan-page${m.narrow ? " plan-narrow" : ""}"><div class="plan-head"><h3>${rolling ? "24 h" : label(tomorrow ? "titleTomorrow" : "titleToday")}</h3><div class="plan-days">${m.canRoll ? btn("rolling","24 h") : ""}${btn("today", "today")}${m.planOutlook ? btn("tomorrow", "tomorrow") : ""}</div></div>`
       + totals + `<div class="plan-tiles">${tiles}</div><div class="plan-daily">${detail(dailyCaption("today", m.tl.start), weatherText(wx?.today))}${detail(dailyCaption("tomorrow", m.tl.end), weatherText(wx?.tomorrow))}</div>`
-      + `<div class="plan-chart">${svg(m, temps, rows)}<div class="plan-legend">${keys.join("")}</div>${tail}${picker}`
+      + `<div class="plan-chart">${svg(m, temps, rows)}<div class="plan-legend">${keys.join("")}</div>${tl.historicalPrices ? '<p class="muted">' + E(m.T.td.historical_prices) + '</p>' : ""}${tl.missingHistoricalPrices ? '<p class="muted">' + E(m.T.td.historical_prices_missing) + '</p>' : ""}${tail}${picker}`
       + (selected ? `<div class="plan-hour"><b>${E(selectedLabel)}</b><span>${E(details.join(" · ") || m.T.none)}</span></div>` : "")
       + (wx ? `<p class="muted">${label("weatherSource")}: ${E(wx.label)}</p>` : "")
       + `</div><div class="plan-table-block"><h4>${label("actions")}</h4>${table}</div>`

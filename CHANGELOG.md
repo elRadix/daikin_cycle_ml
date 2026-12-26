@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Planner & Control shows independently matched past dynamic tariff quotes as historical display evidence, makes unavailable savings consistent, shows reviewed connections and selected automatic tariff sources without granting control, identifies unconfigured weather candidates, explains missing house estimates, and shows dated prior observed hot-water heating when today has none. Localize the Dutch and Italian per-function saving heading (#1712).
+
 - Configure → Energy lists detected inputs and fixed tariff details on real separate lines, without a literal newline escape or trailing empty line (#1710).
 - Connecting the controls of one bridge reads the single owner of a device instead of `DeviceEntry.config_entries`, which Home Assistant removes in 2027.10. The warning in the log disappears (#1713).
 

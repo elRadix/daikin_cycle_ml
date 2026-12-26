@@ -391,6 +391,39 @@ def reviewed_alternate(hass: HomeAssistant, entry: Any, backend: str,
     return route
 
 
+def display_connections(hass: HomeAssistant, entry: Any, rows: dict[str, Any]) -> dict[str, list[str]]:
+    """Describe reviewed connection identities, not readiness or write authority."""
+    from . import native_profiles as profiles
+
+    operations = {profiles.TRIM: {"heating_offset", "heating_target"},
+                  profiles.SUN: {"heating_offset"},
+                  profiles.PRICE: {"heating_offset"},
+                  profiles.ROOM: {"space_heating"},
+                  profiles.HOT: {"hot_water_target", "hot_water_boost"}}
+    result: dict[str, list[str]] = {}
+    # A connection may support several functions. Validate each identity once per scan.
+    reviewed: dict[tuple[str, str], bool] = {}
+    for name, row in rows.items():
+        if name == profiles.GUARD:
+            result[name] = ["ha"]
+            continue
+        supported = operations.get(name, set())
+        if name == profiles.HOT and row["values"].get("strategy") in ("move", "learned_timing"):
+            supported = {"hot_water_schedule"}
+        for backend, operation in _OPERATIONS:
+            if operation not in supported:
+                continue
+            identity_key = backend, operation
+            if identity_key not in reviewed:
+                try:
+                    reviewed[identity_key] = reviewed_alternate(hass, entry, backend, operation, live=False) is not None
+                except Blocked:
+                    reviewed[identity_key] = False
+            if reviewed[identity_key] and backend not in result.get(name, []):
+                result.setdefault(name, []).append(backend)
+    return result
+
+
 def readiness_controls(hass: HomeAssistant, entry: Any, controls: dict[str, Any]) -> dict[str, Any]:
     """NCO-only checklist; never expose reviewed routes to legacy automation discovery."""
     pair = reviewed_p1p2(hass, entry)

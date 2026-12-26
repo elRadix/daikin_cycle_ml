@@ -339,3 +339,27 @@ async def test_settings_tab_in_chromium(hass: HomeAssistant, monkeypatch: pytest
         assert r["panelForm"] == 0 and r["linked"] == "settings" and r["closed"] and r["diagShown"], (name, r)
     assert out["phone"]["bar"] == "Settings" and out["desktop"]["bar"] == "Instellingen"
     assert all(not case["footerSetup"] for case in out.values())
+
+
+async def test_automatic_price_source_visible_without_override(hass, monkeypatch):
+    setup: dict[str, Any] = {}
+
+    async def hook(c: Any) -> None:
+        c.energy_setup["lines"]["weather"] = {"status": "found", "entity": "weather.fixture"}
+        c.energy_setup["lines"]["export_price"] = {"status": "found", "entity": "sensor.fixture_export"}
+        for lang in card.LANGS:
+            setup[lang] = await hass.services.async_call(
+                DOMAIN, "get_card_setup", {"card": "planner", "language": lang, "entry_id": c.config_entry.entry_id},
+                blocking=True, return_response=True)
+
+    base = await card._states(hass, monkeypatch, hook=hook, before=lambda c: _wire(c, monkeypatch))
+    field = next(f for f in setup["en"]["fields"] if f["key"] == "energy_import_price")
+    assert not field["value"]
+    assert field["selected_source"].startswith("sensor.")
+    out = _node(base, setup)
+    for lang in card.LANGS:
+        assert field["selected_source"] in out["html"][lang]
+        assert "sensor.fixture_export" in out["html"][lang]
+        assert "weather.fixture" in out["html"][lang]
+        assert out["i18n"][lang]["source_detected"] in out["html"][lang]
+    assert not out["changes"]["none"]

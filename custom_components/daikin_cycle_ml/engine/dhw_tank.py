@@ -27,6 +27,7 @@ No Home Assistant import (engine rule).
 """
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
@@ -271,6 +272,26 @@ def observed_reheats(samples: Sequence[Sample], day_start: float, now: float) ->
             events[-1]["last_ts"] = ts
         last = ts
     return events[-6:]
+
+
+def last_observed_reheat(samples: Sequence[Sample], since: float, before: float) -> dict[str, float | bool] | None:
+    """Find the last observed heating segment in the earlier, ordered cache.
+
+    Search backwards instead of rebuilding a week's timeline on every publish.
+    Starting at the nearest interruption preserves the existing segmentation
+    rules, including auxiliary-heater changes and unreported tank samples.
+    This is activity evidence, not proof of a completed reheat.
+    """
+    lower = bisect_left(samples, since, key=lambda row: row[0])
+    upper = bisect_left(samples, before, key=lambda row: row[0])
+    for i in range(upper - 1, lower - 1, -1):
+        if samples[i][2] & (HEATING | OBSERVED) != (HEATING | OBSERVED):
+            continue
+        start = i
+        while start > lower and samples[start - 1][2] & HEATING and samples[start][0] - samples[start - 1][0] <= 2 * STEP_S:
+            start -= 1
+        return observed_reheats(samples[start:i + 1], since, samples[i][0])[-1]
+    return None
 
 
 def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_start: float,

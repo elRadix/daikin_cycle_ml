@@ -386,7 +386,7 @@ class NativeRuntime:
         return view
 
     async def scan(self) -> dict[str, Any]:
-        from .native_pairing import load_reviews
+        from .native_pairing import display_connections, load_reviews
         from .planner_automation import _cycle_states, async_trim_inventory
 
         await load_reviews(self.hass)
@@ -549,6 +549,7 @@ class NativeRuntime:
             status["trim_advice"] = rows[FEATURE]["effective"] == "advise"
             status["function_backends"] = profiles.display_backends(
                 rows, self.function_reviews, self.live.routes, self.anchor)
+            status["function_connections"] = display_connections(self.hass, self.entry, rows)
             self.notifications.actions = native_action_log.actions(
                 changes, status["function_feedback"], status["function_backends"], auto, self.tracker.coordinator)
             self.notifications.auto = auto

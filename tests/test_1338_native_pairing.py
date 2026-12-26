@@ -273,3 +273,33 @@ async def test_serial_alias_blocks_pending_pairing_and_invalidates_saved_review(
     saved = await administer(hass, entry, "owner", {"action": "list"})
     assert saved["routes"][0]["status"] == "review_required"
     assert not saved["routes"][0]["can_write"]
+
+
+async def test_advice_connections_are_disclosed_without_authority(hass):
+    from custom_components.daikin_cycle_ml.native_pairing import display_connections
+    from custom_components.daikin_cycle_ml.native_profiles import GUARD, HOT, ROOM, TRIM
+
+    entry, _, _ = _setup(hass)
+    _, _, cloud = _onecta(hass)
+    _, esp = _esp(hass)
+    for pick in (cloud, esp):
+        await administer(hass, entry, "owner", await _choose(hass, entry, pick))
+    rows = {name: {"values": {}, "effective": "advise"} for name in (TRIM, ROOM, HOT, GUARD)}
+    assert display_connections(hass, entry, rows) == {TRIM: ["onecta"], HOT: ["espaltherma_v2"], GUARD: ["ha"]}
+    rows[HOT]["values"]["strategy"] = "move"
+    assert HOT not in display_connections(hass, entry, rows)
+
+
+async def test_space_connection_is_reported_without_claiming_control(hass):
+    from tests.test_1535_room_stop import home
+    from tests.test_1463_route_fallback import review
+    from custom_components.daikin_cycle_ml.native_pairing import display_connections
+    from custom_components.daikin_cycle_ml.native_profiles import ROOM
+
+    s = home(hass)
+    await review(hass, s, s.onecta)
+    await review(hass, s, s.p1p2)
+    rows = {ROOM: {"values": {}, "effective": "advise"}}
+    assert display_connections(hass, s.entry, rows) == {ROOM: ["p1p2", "onecta"]}
+    s.registry.async_remove(s.bit)
+    assert display_connections(hass, s.entry, rows) == {}

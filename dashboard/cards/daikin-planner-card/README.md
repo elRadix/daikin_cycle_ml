@@ -4,7 +4,10 @@ Use the built-in plan to see what the heat pump did and what to do next.
 You can start without EMHASS and leave equipment control off.
 
 In **Control → Control readiness**, check the adapter and the verified
-returns for each reported function. Ask and Act have separate evidence.
+returns for each reported function. Reviewed connections can be visible in
+Advice even when no adapter is authorized to act. Settings lists selected
+automatic tariff sources; detected weather candidates are not treated as
+configured forecast sources. Ask and Act have separate evidence.
 Comfort Trim readiness applies only to Trim. A missing count can indicate
 stale reports or an unresolved change. Check the [gateway evidence](../../../docs/roadmap/NC_DEVICE_REPORTS.md#field-inventory)
 before resuming. Legacy recovery has its own check.
@@ -199,9 +202,13 @@ measurements or permission for NCO to act.
 
 All lanes share one time axis, midnight to midnight (23 or 25 hours on the
 day the clocks change). The dashed **now** line splits the day: before it
-everything is **measured** (solid lines, faded bars); after it the
-**forecast and the plan** (dashed lines, full colour). Lanes without data
-are left out.
+historical data uses solid lines and faded bars; after it the
+**forecast and the plan** use dashed lines and full colour. A historical
+price is a tariff quote, not proof of what electricity was actually bought
+for. Past tariff evidence is for display, not permission for a future
+control action. Matching provider quotes are drawn faded for
+the elapsed hours; missing or unverified past quotes are explicitly
+explained rather than assigned a price. Lanes without data are left out.
 
 | Lane | Shows |
 |---|---|
@@ -273,7 +280,9 @@ in **Settings** or **Configure → Energy**.
 - **Today** starts with the next recommendation or explains why there is no
   current action. An old plan and missing data are not the same as zero
   savings. Below it are room temperature, modelled savings, current price, and
-  solar. A fixed rate is shown as one rate, without a bar chart of identical
+  solar. The Savings tab uses the same estimate-availability distinction.
+  If whole-house cooldown learning is not ready, the missing model-dependent
+  estimates are explained rather than guessed. A fixed rate is shown as one rate, without a bar chart of identical
   prices. Open **Detailed timeline** for measured runs and forecast lanes.
 - **Plan** separates **upcoming recommendations** from **forecast windows**.
   Mild weather or sunny hours are opportunities, not commands. Open an action
@@ -318,7 +327,9 @@ in **Settings** or **Configure → Energy**.
   If the current reading is unavailable, the card can show the **Last tank
   reading**, with its time and the reserve estimate at that reading if known.
   A **Scheduled reheat** can still appear when there is no reliable advice.
-  The timeline distinguishes detected draws, a schedule and advice. Open
+  When there is no observed heating today, the most recent prior observed
+  heating interval can appear with its date. It is not a completed run or
+  today's energy. The timeline distinguishes detected draws, a schedule and advice. Open
   **Schedule, weekly pattern and safety** for the temperature history, energy
   drawn, schedule, and the unit's own disinfection information. Litres mixed
   to 40 °C are estimated from heat drawn, assuming 10 °C cold water, not

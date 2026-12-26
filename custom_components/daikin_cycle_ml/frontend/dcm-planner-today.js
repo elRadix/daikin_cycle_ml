@@ -173,9 +173,10 @@
     ];
     // Keep a useful fourth tile on installations without a tank. Don't
     // substitute a past tank observation for the current measurement.
+    const savingKnown = !stale && saved !== null && (saved !== 0 || ready || !!hero);
     const saving = { c: "saving", k: T.saving_today,
-      v: !stale && saved !== null && (saved !== 0 || ready || hero) ? cash(saved) : T.none,
-      sub: !stale && saved !== null && (saved !== 0 || ready || hero) ? T.basis.modelled : td.saving_unknown };
+      v: savingKnown ? cash(saved) : T.none,
+      sub: savingKnown ? T.basis.modelled : td.saving_unknown };
     kpis.push(m.tabs.includes("water") ? { c: "water", k: waterLabel, v: tank || T.none,
       sub: !tank ? m.waterComfort?.reason || null : null } : saving);
     const detailsKpis = [
@@ -193,19 +194,19 @@
     const upcoming = later.slice(0, UPCOMING).map((p) => ({ kind: p.kind, t: hhmm(p.start) + "–" + hhmm(p.end), name: T.td.kind[p.kind] || p.kind,
       cost: p.cost, saving: p.cost === null || Math.abs(p.cost) < 0.005 ? null : p.cost > 0 ? cash(p.cost) : "+" + cash(-p.cost) }));
     const tlOpen = !!(ctx.ui && ctx.ui.tl);
-    return { hero, scheduled, decision, kpis, detailsKpis, detailLabel, live, nextBlock, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
+    return { hero, scheduled, decision, savingKnown, kpis, detailsKpis, detailLabel, live, nextBlock, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
       scalarExpiry: scalar !== null ? roll.start + 1800 : null,
       selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
-      alt: tl.priceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.priceMin), hi: cash(tl.priceMax),
+      alt: tl.displayPriceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.displayPriceMin), hi: cash(tl.displayPriceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };
   }
 
   /* the day's prices as bars from the zero line (negative prices go below it) */
   function priceChart(m) {
     const M = P.model, tl = m.tl, td = m.today, n = tl.price.length || 24;
-    if (tl.priceMin === null) return `<div class="note warn">${M.esc(m.T[M.noPriceKey(m.planAttributes)])}</div>`;
+    if (tl.displayPriceMin === null) return `<div class="note warn">${M.esc(m.T[M.noPriceKey(m.planAttributes)])}</div>`;
     const W = m.narrow ? 320 : 480, L = 14, R = 14, top = 14, H = 92, base = H - 16, PW = W - L - R, bw = PW / n;
-    const lo = Math.min(0, tl.priceMin), hi = Math.max(0, tl.priceMax), span = hi - lo || 1;
+    const lo = Math.min(0, tl.displayPriceMin), hi = Math.max(0, tl.displayPriceMax), span = hi - lo || 1;
     const Y = (v) => top + (hi - v) / span * (base - top);
     let s = `<svg class="pc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${M.esc(td.alt)}">`;
     for (const k of ["cheap", "expensive"]) {
@@ -216,7 +217,7 @@
         + `<text class="wl" x="${((x0 + x1) / 2).toFixed(1)}" y="11" fill="${C[k]}">${M.esc(m.T.levels[k])}</text>`;
     }
     const nowX = td.nowX;
-    for (const r of tl.price) {
+    for (const r of tl.displayPrice) {
       if (r.v === null) continue;
       const y0 = Y(Math.max(0, r.v)), y1 = Y(Math.min(0, r.v)), past = nowX !== null && (r.i + 1) / n <= nowX + 1e-9;
       s += `<rect x="${(L + r.i * bw + 0.6).toFixed(1)}" y="${y0.toFixed(1)}" width="${Math.max(1, bw - 1.2).toFixed(1)}" height="${Math.max(1.5, y1 - y0).toFixed(1)}"`
@@ -414,7 +415,7 @@
     }
     h += kpis(td.detailsKpis, "today-detail-kpis");
     const savedPrices = savedPriceChart(m);
-    if (td.auto && (m.tl.priceMin === null || savedPrices)) {
+    if (td.auto && !m.tl.historicalPrices && (m.tl.priceMin === null || savedPrices)) {
       h += savedPrices;
       const summary = [td.auto.cheapest, td.auto.through, td.auto.note].filter(Boolean).join(" · ");
       if (summary) h += `<p class="tariff-summary">${esc(summary)}</p>`;

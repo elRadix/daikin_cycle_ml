@@ -822,9 +822,21 @@
       && x.first_ts < axis.end && x.last_ts >= axis.start).sort((a,b) => a.last_ts - b.last_ts).slice(-6);
     const activity = c.activity === true ? L.heating : c.activity === false ? L.inactive : L.activityUnknown;
     const nextConfirmed = railNext ? railNext.time : "—";
-    const lastActivity = historyRows.at(-1);
-    const measuredTime = (x) => `<time datetime="${E(new Date(x.first_ts * 1000).toISOString())}">${E(timeLabel(x.first_ts))}</time>`
-      + (x.last_ts > x.first_ts ? `–<time datetime="${E(new Date(x.last_ts * 1000).toISOString())}">${E(timeLabel(x.last_ts))}</time>` : "");
+    // Previous activity only supplies the dated "Last measured" summary,
+    // never a bar, an event today, an energy reading, or a recommendation.
+    const previous = w?.data?.last_observed_reheat;
+    const validPrevious = previous && Number.isFinite(previous.first_ts) && Number.isFinite(previous.last_ts)
+      && previous.first_ts >= now - 7 * 86400 && previous.first_ts <= previous.last_ts && previous.last_ts < axis.start;
+    const lastActivity = historyRows.at(-1) || (validPrevious ? previous : null);
+    const measuredTime = (x, dated = false) => {
+      const firstDate = dayFormat.format(x.first_ts * 1000), lastDate = dayFormat.format(x.last_ts * 1000);
+      const at = (ts, date) => `<time datetime="${E(new Date(ts * 1000).toISOString())}">${E(date + timeLabel(ts))}</time>`;
+      return at(x.first_ts, dated ? firstDate + " · " : "")
+        + (x.last_ts > x.first_ts ? "–" + at(x.last_ts, dated && firstDate !== lastDate ? lastDate + " · " : "") : "");
+    };
+    const olderActivity = lastActivity && lastActivity.last_ts < axis.start;
+    const lastMeasured = lastActivity ? measuredTime(lastActivity, olderActivity)
+      + (olderActivity ? ` <small>${E(lastActivity.auxiliary === true ? L.auxiliaryObserved : L.reheatObserved)}</small>` : "") : "—";
     const schedule = `<div class="hw-native-schedule"><b>${E(L.scheduleTitle)}</b><div>`
       + (railNext ? `${E(L.nextScheduled)} · <time datetime="${E(new Date(railNext.start * 1000).toISOString())}">${E(nextConfirmed)}</time>`
         + (railNext.target ? ` · ${E(P.model.fill(L.normalTarget, {temp: railNext.target}))}` : "") : E(L.noNextShort))
@@ -838,7 +850,7 @@
     const timeline = `<section class="hw-boiler-activity" aria-label="${E(text[1])}"><div class="hw-card-head"><h3>${E(text[1])}</h3>`
       + `<span class="hw-basis${c.activity === true ? " is-heating" : ""}">${E(activity)}</span></div>`
       + activityTracks(axis, entries, historyRows, L, text, (v) => w?.sch.label(v), timeLabel)
-      + `<dl class="hw-activity-summary"><div><dt>${E(text[3])}</dt><dd>${lastActivity ? measuredTime(lastActivity) : "—"}</dd></div>`
+      + `<dl class="hw-activity-summary"><div><dt>${E(text[3])}</dt><dd>${lastMeasured}</dd></div>`
       + `<div><dt>${E(text[4])}</dt><dd>${E(nextConfirmed)}</dd></div></dl>`
       + `<details class="hw-activity-detail" ${disclosure("activity")}><summary>${E(L.timeline)}</summary>${schedule}${allActivity}<div class="hw-timeline">${rail}</div></details></section>`;
     const chartDetails = curve
