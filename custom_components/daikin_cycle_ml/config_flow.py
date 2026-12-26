@@ -2568,10 +2568,10 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         schema[vol.Optional(_ed.CONF_NOT_USED, default=list(c.get(_ed.CONF_NOT_USED) or []))] = \
             selector.SelectSelector(selector.SelectSelectorConfig(
                 options=list(_ed.OVERRIDABLE), multiple=True, translation_key="energy_line"))
-        details = "\\n".join(f"{d}: {s['statistic_id']} = {s['number']}/kWh"
-                            for d, s in self._fixed_tariff_sources.items() if s)
+        details = [f"{d}: {s['statistic_id']} = {s['number']}/kWh"
+                   for d, s in self._fixed_tariff_sources.items() if s]
         return self.async_show_form(step_id="energy", data_schema=vol.Schema(schema), errors=errors,
-                                    description_placeholders={"found": _ed.summary(found) + "\\n" + details})
+                                    description_placeholders={"found": "\n".join([_ed.summary(found), *details])})
 
     async def async_step_advanced(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
