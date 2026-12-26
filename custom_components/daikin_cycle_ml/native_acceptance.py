@@ -10,11 +10,13 @@ from typing import Any
 from .native_autonomy import Mandate, scope
 from .native_device import SOURCES, refresh, verify_trim
 from .native_execution import FEATURE
-from .native_fleet import Evidence, PREFIX, record
+from .native_fleet import PREFIX, Evidence, record
 from .native_journal import Journal, Record, digest, encode
 from .native_managed import Managed
+from .native_profiles import HOT
 from .native_provider import Provider, require
-from .native_savings import attribute, cycles as saved_cycles
+from .native_savings import attribute
+from .native_savings import cycles as saved_cycles
 
 HISTORY = "native.field.cycles.1"
 DRILLS = ("override", "outage", "restart", "stop", "stale")
@@ -196,7 +198,8 @@ async def review(runtime: Any) -> dict[str, Any]:
                 records = await run(saved_cycles, runtime.journal, name, field.pins[name][1])
                 result[route.backend].setdefault("attribution", {})[name] = attribute(
                     [e for e in records if e["applied_at"] >= since],
-                    list(sample.report.meter_windows), sample.report.measured)
+                    list(sample.report.meter_windows), sample.report.measured,
+                    native_route=(route.binding, sample.report.authority.mode), hot_water=name == HOT)
             except (ValueError, KeyError, TypeError, OSError, sqlite3.Error):
                 pass
         if route.backend not in result or (field.roles.get(name) or ("",))[0].startswith("native."):
