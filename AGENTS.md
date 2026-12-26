@@ -251,6 +251,17 @@ Tweakers feedback "alerts not shown in any card" is now #425.
           head SHA (R386) once mergeable_state is clean; it stays under
           [Unreleased] unless a release is asked for. Then comment the
           solution on the linked issues (closed ones get a follow-up).
+    R404  Every issue and PR description uses this structure, in plain
+          English, with these H2 headings (examples: #1705, #1711, #1713):
+          PR:    🎯 Goal · 🔧 What changed and why (table: Problem, Cause,
+                 Solution, Expected result) · 💡 Before and after (one
+                 concrete example) · ✅ Testing and QA (with evidence) ·
+                 🚦 Limits and safety · 🔗 Related issues
+          Issue: 🎯 Problem and impact · 🧪 How to reproduce (actual and
+                 expected) · 🔧 Root cause and proposed solution ·
+                 💡 Before and after · ✅ Acceptance and verification ·
+                 🚦 Limits and safety · 🔗 Related issues
+          Tick a box only for what was really checked; leave the rest open.
 
 ### Active rules added in v89.0 (2026-11-19)
 
@@ -609,7 +620,8 @@ Release PR = version bump only, ONE commit, nothing else in it.
 3. Verify: pytest tests/test_50d_version_contract.py -v --no-cov (7 passed),
    ruff clean; CI gate is authoritative.
 4. PR title "chore: release vX.Y.Z", labels chore + priority:p2. Body has
-   four H2 sections, in this order:
+   the R404 sections; the list below says what they must contain (its own
+   four H2 headings are VERVALLEN since 2026-12-26):
    - Summary: "Release vX.Y.Z"
    - Changes: version bump A -> X.Y.Z (const.py, manifest.json,
      pyproject.toml); README badges version + tests N; CHANGELOG entries
