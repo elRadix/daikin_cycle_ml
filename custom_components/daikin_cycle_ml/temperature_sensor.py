@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 
@@ -45,3 +45,9 @@ def temperature_to_celsius(raw: Any, unit: Any) -> float | None:
     if not isinstance(unit, str) or unit not in TemperatureConverter.VALID_UNITS:
         return None
     return TemperatureConverter.convert(value, unit, UnitOfTemperature.CELSIUS)
+
+
+def celsius_temperature_action(hass: HomeAssistant, state: State) -> bool:
+    """Decline temperature actions unless both service and state units are Celsius."""
+    unit = hass.config.units.temperature_unit
+    return unit == UnitOfTemperature.CELSIUS and state.attributes.get("temperature_unit", unit) == UnitOfTemperature.CELSIUS

@@ -15,6 +15,7 @@ from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
+from .temperature_sensor import celsius_temperature_action
 from . import native_p1p2
 from .blueprint_support import installation_entity_identity, installation_source_identity
 from .native_pairing import paired_targets
@@ -82,8 +83,9 @@ def _limits(hass: HomeAssistant, route: str, state: State) -> tuple[float, float
     attrs = state.attributes
     keys = ("min", "max", "step") if route == "espaltherma" else ("min_temp", "max_temp", "target_temp_step")
     low, high, step = (_num(attrs.get(k)) for k in keys)
-    unit = attrs.get("unit_of_measurement") if route == "espaltherma" else hass.config.units.temperature_unit
-    if unit != UnitOfTemperature.CELSIUS or low is None or high is None or not 20 <= low < high <= 80:
+    unit_ok = (attrs.get("unit_of_measurement") == UnitOfTemperature.CELSIUS if route == "espaltherma"
+               else celsius_temperature_action(hass, state))
+    if not unit_ok or low is None or high is None or not 20 <= low < high <= 80:
         return None                 # Onecta reports -127 to 127 when the unit works out its own target
     return low, high, max(1.0, step or 1.0)
 

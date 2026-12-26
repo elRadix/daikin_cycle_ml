@@ -135,12 +135,12 @@ async def test_one_confirmation_connects_the_rest_of_that_bridge(hass, monkeypat
 async def test_the_tank_of_a_confirmed_onecta_unit(hass):
     s = bridge_only(hass)
     devices, entry_id = dr.async_get(hass), s.mqtt.entry_id if hasattr(s, "mqtt") else s.entry.entry_id
-    def add(name, via=None):
-        return devices.async_get_or_create(config_entry_id=entry_id, identifiers={("daikin_onecta", name)}, via_device=via)
-    add("account")
-    unit = add("unit", ("daikin_onecta", "account"))
-    tank = add("tank", ("daikin_onecta", "unit"))
-    other = add("other", ("daikin_onecta", "account"))
+    def add(name, parent=None):
+        return devices.async_get_or_create(config_entry_id=entry_id, identifiers={("daikin_onecta", name)}, via_device_id=parent.id if parent else None)
+    account = add("account")
+    unit = add("unit", account)
+    tank = add("tank", unit)
+    other = add("other", account)
     related = native_autoconnect._related
     assert related(hass, tank.id, {unit.id}) and related(hass, unit.id, {tank.id})
     assert not related(hass, other.id, {unit.id}) and not related(hass, None, {unit.id})

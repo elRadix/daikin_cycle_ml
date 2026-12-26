@@ -52,3 +52,26 @@ def test_control_state_does_not_change_permissions(monkeypatch, legacy, phase, m
     assert attrs["legacy_state"] == summary["state"] == legacy
     assert attrs["readiness_scope"] == "blueprints"
     assert not attrs["act_gate"]["example"]["allowed"]
+
+
+def test_control_attributes_take_one_fresh_summary_per_read(monkeypatch):
+    from unittest.mock import Mock
+
+    summary = Mock(side_effect=[
+        {"state": "manual", "native_control": {"functions": {"room": "holding"}}},
+        {"state": "external"},
+        {},
+    ])
+    monkeypatch.setattr(sensor, "control_summary", summary)
+    entity = object.__new__(sensor.DaikinCycleMLLargeSensor)
+    entity._key = "control"
+    entity._attr_fn = sensor._attrs_control
+    entity._value_fn = sensor._value_control
+    entity.coordinator = SimpleNamespace()
+    monkeypatch.setattr(entity, "snapshot", lambda: SimpleNamespace(report_hold=None))
+    first = entity.extra_state_attributes
+    assert summary.call_count == 1
+    assert first["legacy_state"] == "manual" and "reason_unknown" not in first
+    assert entity.extra_state_attributes["legacy_state"] == "external"
+    assert entity.extra_state_attributes["reason_unknown"]
+    assert summary.call_count == 3

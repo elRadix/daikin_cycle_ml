@@ -1,19 +1,19 @@
-name: HA January compatibility
+name: HA forward compatibility
 
 # Optional preventive lane, never a substitute for the required PR workflow.
 # Scheduled runs execute from the default branch and test both code branches.
 on:
   schedule:
-    - cron: "31 5 * * 1"
-    - cron: "31 5 30-31 12 *"
-    - cron: "31 5 1-13 1 *"
+    # HA normally starts its beta week on Wednesday and releases the next
+    # Wednesday. Thursday observes the new channel; Monday catches late builds.
+    - cron: "31 5 * * 1,4"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ha-january-compat
+  group: ha-forward-compat
   cancel-in-progress: false
 
 jobs:
@@ -69,6 +69,7 @@ jobs:
           ref: ${{ matrix.revision }}
           persist-credentials: false
       - name: Record actual checkout and pin official amd64 image
+        id: image
         run: |
           set -euo pipefail
           git rev-parse HEAD | tee compat-revision.txt
@@ -80,8 +81,13 @@ jobs:
           printf '%s\n' "$pinned" | tee compat-image.txt
           observed=$(docker run --rm --platform linux/amd64 --network none --cap-drop ALL --entrypoint python3 "$pinned" -c 'from homeassistant.const import __version__; print(__version__)')
           python3 scripts/ha_compat.py assert-version "$HA_VERSION" "$observed"
+          # Match Python used by the exact official image, allowing HA to
+          # adopt a new Python minor version without editing this workflow.
+          py=$(docker run --rm --platform linux/amd64 --network none --cap-drop ALL --entrypoint python3 "$pinned" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
+          [[ "$py" =~ ^3\.[0-9]+$ ]]
+          echo "python=$py" >> "$GITHUB_OUTPUT"
           echo "DCM_HA_IMAGE=$pinned" >> "$GITHUB_ENV"
-          printf 'Branch: %s\nRevision: %s\nLane: %s\nHA: %s\nImage: %s\n' "$DCM_BRANCH" "$(cat compat-revision.txt)" "$DCM_COMPAT_LANE" "$observed" "$pinned" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Branch: %s\nRevision: %s\nLane: %s\nHA: %s\nPython: %s\nImage: %s\n' "$DCM_BRANCH" "$(cat compat-revision.txt)" "$DCM_COMPAT_LANE" "$observed" "$py" "$pinned" >> "$GITHUB_STEP_SUMMARY"
       - name: Real isolated HA boot, flows, reload and restart
         run: |
           set -euo pipefail
@@ -111,7 +117,7 @@ jobs:
           done
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          python-version: "3.14"
+          python-version: ${{ steps.image.outputs.python }}
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
         with:
           enable-cache: true
@@ -142,6 +148,9 @@ jobs:
           fi
           if [[ -f tests/test_1542_conditional_forms.py ]]; then
             tests+=(tests/test_1542_conditional_forms.py)
+          fi
+          if [[ -f tests/test_2027_forward_contract.py ]]; then
+            tests+=(tests/test_2027_forward_contract.py)
           fi
           if [[ "$DCM_BRANCH" == beta ]]; then
             tests+=(tests/test_1561_p1p2_only.py tests/test_1679_restart_room.py

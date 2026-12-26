@@ -408,9 +408,10 @@ def room_setpoint_from_entity(hass: HomeAssistant | None, entity_id: Any) -> flo
         st = hass.states.get(entity_id)
         if st is None or st.state in (STATE_UNKNOWN, STATE_UNAVAILABLE) or st.attributes.get("restored") is True:
             return None
-        # ClimateEntity publishes its target in HA's display unit, not the
-        # device's native unit; the state has no unit on the target attribute.
-        val = temperature_to_celsius(st.attributes.get("temperature"), hass.config.units.temperature_unit)
+        # Newer HA states explicitly identify the presentation unit. Legacy
+        # states omit it and use the configured display unit.
+        unit = st.attributes.get("temperature_unit", hass.config.units.temperature_unit)
+        val = temperature_to_celsius(st.attributes.get("temperature"), unit) if unit in ("°C", "°F") else None
     else:
         val = read_configured_temperature_c(hass, entity_id)
     return val if val is not None and 5.0 <= val <= 35.0 else None

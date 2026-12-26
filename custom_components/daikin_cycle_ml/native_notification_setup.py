@@ -92,7 +92,7 @@ async def async_schema(hass: HomeAssistant, opts: Mapping[str, Any]) -> vol.Sche
     enabled = {"field": _ENABLE, "value": True}
 
     def field(name: str, prerequisite: str | None = None) -> Any:
-        conditions = [enabled] if prerequisite is None else [enabled, {"field": prerequisite, "operator": "exists"}]
+        conditions: list[dict[str, Any]] = [enabled] if prerequisite is None else [enabled, {"field": prerequisite, "operator": "exists"}]
         return conditional_field(name, visible=conditions, description={"suggested_value": opts.get(name, "")})
 
     return vol.Schema({
