@@ -10,6 +10,7 @@ from typing import Any, cast
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_call_later
 import voluptuous as vol
 
 from .emhass_bridge import CONNECTION, KEY
@@ -37,6 +38,7 @@ from .storage.db import CycleDB
 from .storage.migration import async_migrate_legacy_db
 
 _LOGGER = logging.getLogger(__name__)
+DB_TASK_RETRY_S = 300
 
 PLATFORMS: list[str] = ["sensor", "binary_sensor"]
 
@@ -448,17 +450,17 @@ async def _async_finish_entry_setup(
         _LOGGER.exception('Failed to setup blueprint control tracking')
     await _async_setup_energy(hass, coordinator, entry)  # #658
     from .dhw_usage import async_setup_dhw_usage  # noqa: PLC0415
-    await _async_setup_db_task(entry, async_setup_dhw_usage(hass, coordinator), "hot-water tank measurement")  # #651
+    await _async_setup_db_task(hass, coordinator, entry, async_setup_dhw_usage, "hot-water tank measurement")  # #651
     from .boiler_meter import async_setup_boiler_meter  # noqa: PLC0415
     entry.async_on_unload(await async_setup_boiler_meter(hass, coordinator, entry.entry_id))  # #644
     from .curve_advice import async_setup_curve_advice  # noqa: PLC0415
-    await _async_setup_db_task(entry, async_setup_curve_advice(hass, coordinator), "two-point curve advice")  # #660
+    await _async_setup_db_task(hass, coordinator, entry, async_setup_curve_advice, "two-point curve advice")  # #660
     from .savings_tracker import async_setup_savings  # noqa: PLC0415
-    await _async_setup_db_task(entry, async_setup_savings(hass, coordinator), "savings")  # #639
+    await _async_setup_db_task(hass, coordinator, entry, async_setup_savings, "savings")  # #639
     from .solar_tracker import async_setup_solar  # noqa: PLC0415
-    await _async_setup_db_task(entry, async_setup_solar(hass, coordinator), "green share")  # #641
+    await _async_setup_db_task(hass, coordinator, entry, async_setup_solar, "green share")  # #641
     from .plan_builder import async_setup_plan  # noqa: PLC0415
-    await _async_setup_db_task(entry, async_setup_plan(hass, coordinator), "day plan")  # #652
+    await _async_setup_db_task(hass, coordinator, entry, async_setup_plan, "day plan")  # #652
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     try:
         async_watch_trim(hass, entry)
@@ -495,18 +497,43 @@ async def _async_setup_energy(hass: HomeAssistant, coordinator: Any, entry: Any)
         _LOGGER.warning("energy auto-detect failed: %s", err)
 
 
-async def _async_setup_db_task(entry: Any, setup: Coroutine[Any, Any, Callable[[], None] | None],
+async def _async_setup_db_task(hass: HomeAssistant, coordinator: Any, entry: Any,
+                                setup: Callable[[HomeAssistant, Any], Coroutine[Any, Any, Callable[[], None] | None]],
                                 what: str) -> None:
     """A periodic task on the database (#651 tank, #660 curve, #639 savings):
-    a database error leaves it off, setup goes on."""
+    a database error leaves it off for now, setup goes on and tries it again
+    until it starts (each of them starts its timers last)."""
     from .dhw_usage import DB_ERRORS  # noqa: PLC0415
-    try:
-        stop = await setup
-    except DB_ERRORS as err:
-        _LOGGER.warning("%s not started: %s", what, err)
-        return
-    if stop is not None:
-        entry.async_on_unload(stop)
+    from .storage.db import DatabaseClosed  # noqa: PLC0415
+    stop: Callable[[], None] | None = None
+    failed = unloaded = False
+
+    async def start(_now: Any = None) -> None:
+        nonlocal stop, failed
+        stop = None
+        try:
+            stop = await setup(hass, coordinator)
+        except (*DB_ERRORS, DatabaseClosed) as err:
+            if unloaded:
+                return
+            _LOGGER.log(logging.DEBUG if failed else logging.WARNING,
+                        "%s not started, next try in %s minutes: %s", what, DB_TASK_RETRY_S // 60, err)
+            failed = True
+            stop = async_call_later(hass, DB_TASK_RETRY_S, start)
+            return
+        if unloaded:
+            unload()
+        elif failed:
+            _LOGGER.info("%s started", what)
+
+    def unload() -> None:
+        nonlocal unloaded
+        unloaded = True
+        if stop is not None:
+            stop()
+
+    entry.async_on_unload(unload)
+    await start()
 
 
 def _cancel_coordinator_timers(coordinator: DaikinCycleMLCoordinator) -> None:
