@@ -5,6 +5,9 @@ halfway up, so the first moved it 1 to 2 K and the second 10 to 30 K.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from custom_components.daikin_cycle_ml.engine import dhw_balance as balance
@@ -72,3 +75,25 @@ def test_more_than_half_a_tank_without_a_trace_is_refused() -> None:
     series, both = _site(49.0, 8.0)
     raw = tank.draws(series, LITRES)
     assert balance.reconcile(raw, series, both, LITRES, 0.0) == raw
+
+
+def test_the_reported_afternoon_gets_its_first_shower_back() -> None:
+    """The first shower moved the sensor 0.7 K in half an hour, and was not recorded."""
+    data = json.loads((Path(__file__).parent / "fixtures" / "dhw_1668_four_showers.json").read_text())
+    day = 1_800_000_000.0 // 86400 * 86400
+    series = [(day + m * 60, temp, flags) for first, last, temp, flags in data["points"] for m in range(first, last + 1)]
+    reheats = [{"start_ts": day + a, "end_ts": day + a + n, "kwh": n * kw / 3600, "compressor_only": True} for a, n, kw in data["runs"]]
+    raw = tank.draws(series, LITRES)
+    minutes = [round((d["ts"] - day) / 60) for d in raw]
+    assert len(raw) == 2 and minutes[0] > 16 * 60       # what the sensor alone shows
+    loss_kph = 0.23                                      # as this home measured it
+    sized = balance.reconcile(raw, series, reheats, LITRES, tank.kwh(loss_kph, LITRES) * 24)
+    first, *later = sized
+    assert len(later) == 2 and all(d["measured"] for d in sized)
+    assert 15 * 60 + 20 <= (first["ts"] - day) / 60 and (first["end_ts"] - day) / 60 <= 16 * 60     # done by 16:00
+    assert 15 <= first["litres_40"] <= 60                # its falls alone: 0.4 K, 3 litres
+    top, low = balance.ends(series, reheats)[0][1], balance.ends(series, reheats)[-1][1]
+    assert top is not None and low is not None
+    hours = (reheats[-1]["end_ts"] - reheats[0]["end_ts"]) / 3600
+    measured = reheats[1]["kwh"] + reheats[2]["kwh"] + tank.kwh(top - low - loss_kph * hours, LITRES)
+    assert sum(d["kwh"] for d in sized) == pytest.approx(measured, abs=.05)
