@@ -41,9 +41,9 @@ def restore(raw: Any) -> dict[str, Any]:
             if day in days or not row["issued"] < row["start"] < row["end"]:
                 return empty
             days.add(day)
-            if not 0 <= row["generation"] <= generation or row["status"] not in ("pending", "scored", "missing", "source_changed"):
+            if not 0 <= row["generation"] <= generation or row["status"] not in ("draft", "pending", "scored", "missing", "source_changed", "unpersisted"):
                 return empty
-            if row["status"] == "pending":
+            if row["status"] in ("draft", "pending"):
                 if not all(0 <= m < 1440 and math.isfinite(k) and k >= 0 and 0 <= p <= 1 for m, k, p in row["forecast"]):
                     return empty
             if row["status"] == "scored":
@@ -62,10 +62,23 @@ def observe(state: Mapping[str, Any], source: str | None) -> dict[str, Any]:
         out["source"] = source
         out["generation"] = state["generation"] + 1
         out["rows"] = [
-            {**row, "status": "source_changed", "forecast": []} if row["status"] == "pending" else row
+            {**row, "status": "source_changed", "forecast": []} if row["status"] in ("draft", "pending") else row
             for row in state["rows"]
         ]
     return out
+
+
+def expire_drafts(state: Mapping[str, Any], now: float) -> dict[str, Any]:
+    """An unconfirmed write that crossed its horizon is not prospective evidence."""
+    return {**state, "rows": [
+        {**row, "status": "unpersisted", "forecast": []}
+        if row["status"] == "draft" and now >= row["start"] else row for row in state["rows"]]}
+
+
+def confirm_drafts(state: Mapping[str, Any], now: float) -> dict[str, Any]:
+    """Called only after durable draft write completion was observed."""
+    out = expire_drafts(state, now)
+    return {**out, "rows": [{**row, "status": "pending"} if row["status"] == "draft" else row for row in out["rows"]]}
 
 
 def update(
@@ -114,5 +127,6 @@ def summarize(state: Mapping[str, Any]) -> dict[str, Any]:
         current_epoch=learning.metrics(scores),
         pending=sum(r["status"] == "pending" for r in current),
         missing=sum(r["status"] == "missing" for r in current),
+        unpersisted=sum(r["status"] == "unpersisted" for r in current),
         source_changed=sum(r["status"] == "source_changed" for r in rows),
     )
