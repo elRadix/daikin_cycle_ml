@@ -181,8 +181,12 @@ async def async_discover_trim(
     return InstalledTrim(str(uid), source, inventory, original)
 
 
-def device_belongs_to(device: Any, entry_id: str) -> bool:
+def device_owners(device: Any) -> set[str]:
     """Prefer HA's single owner. Only older registries expose a set without that field."""
     if hasattr(device, "config_entry_id"):
-        return bool(device.config_entry_id == entry_id)
-    return entry_id in device.config_entries
+        return {device.config_entry_id} - {None}
+    return set(device.config_entries)
+
+
+def device_belongs_to(device: Any, entry_id: str) -> bool:
+    return entry_id in device_owners(device)

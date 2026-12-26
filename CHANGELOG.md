@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format is based on
 ### Fixed
 
 - Configure → Energy lists detected inputs and fixed tariff details on real separate lines, without a literal newline escape or trailing empty line (#1710).
+- Connecting the controls of one bridge reads the single owner of a device instead of `DeviceEntry.config_entries`, which Home Assistant removes in 2027.10. The warning in the log disappears (#1713).
 
 ## [2.0.0-beta.16] - 2026-12-26
 

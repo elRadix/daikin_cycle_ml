@@ -147,6 +147,27 @@ async def test_the_tank_of_a_confirmed_onecta_unit(hass):
     assert not related(hass, other.id, {unit.id}) and not related(hass, None, {unit.id})
 
 
+def test_the_same_bridge_reads_only_the_single_owner(monkeypatch):
+    """HA 2027.10 removes DeviceEntry.config_entries (#1713)."""
+    class Device:
+        via_device_id = None
+        config_entries = property(lambda _: pytest.fail("deprecated DeviceEntry.config_entries"))
+
+        def __init__(self, owner):
+            self.config_entry_id = owner
+
+    def older(*owners):
+        return SimpleNamespace(via_device_id=None, config_entries=set(owners))
+
+    rows = {"a": Device("mqtt"), "b": Device("mqtt"), "c": Device("other"), "d": Device(None), "e": Device(None),
+            "f": older("mqtt", "x"), "g": older("mqtt"), "h": older()}
+    monkeypatch.setattr(native_autoconnect.dr, "async_get", lambda _: SimpleNamespace(async_get=rows.get))
+    monkeypatch.setattr(native_autoconnect, "bridge", lambda *_: "P1P2/bridge0")
+    pairs = {("a", "b"): True, ("a", "c"): False, ("d", "e"): False, ("f", "g"): True, ("f", "h"): False}
+    for (one, other), same in pairs.items():
+        assert native_autoconnect._related(None, one, {other}) is same, (one, other)
+
+
 def test_the_card_says_why_a_function_is_off(monkeypatch):
     monkeypatch.setattr(card, "TABS", ("control",))
     reasons = {CURVE: "all_electric", SCHEDULE: "model_unconfirmed", HOT: "no_tank", MILD: "unknown_code"}
