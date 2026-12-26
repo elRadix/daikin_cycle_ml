@@ -90,3 +90,27 @@ service regressions, and totals only the comparable days. It does not claim
 overall savings when a day worsens service, data is missing, or currencies
 differ. A tank diagnostic summary or a count of stored samples is not a
 recording of draw timing and cannot fill those gaps.
+
+### Prospective paired shadow comparison (#1704)
+
+The Planner's recorded next-day comparison now freezes the currently selected
+incumbent and ordered adaptive shadow candidate together, using the same
+learning prefix. The observation cutoff is recorded
+separately from issuance. Future-dated samples or refills cannot qualify at an
+earlier cutoff; an observed source/configuration transition invalidates pending
+predictions. Restart and retry use the first durably saved prediction, not a
+new reconstruction. No historical paired results are invented for earlier
+journal rows.
+
+Each pair is judged only when the observation cutoff reaches the maturity
+window, using the same complete, reconciled inferred draw labels for both
+methods. Holidays, incomplete/crossing-midnight days and unreconciled draws
+are not scored as comparable. A complete day with no detected draw is an
+inferred negative, not proof of no tap use. The retained metrics remain bounded
+and do not include event-level predictions. Counts of pending, missing,
+unreconciled and unpaired days are visible in quality details. Dense histories are withheld
+from the extra ordered shadow solve rather than truncated (at most 32 events
+per day and 512 input events overall); the production predictor is unchanged. This is
+software-only shadow evidence, not tap-meter precision, causal savings, or
+physical commissioning; it grants no authority to alter the live predictor or
+reserve/control gates.

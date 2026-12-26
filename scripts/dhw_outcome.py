@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import json
 import sys
+from collections import Counter
+from datetime import datetime, time, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from scripts.native_outcome import numeric
 
@@ -63,5 +66,98 @@ def compare(data: dict[str, Any]) -> dict[str, Any]:
             "actual_electricity_kwh": actual["electricity_kwh"], "baseline_electricity_kwh": base["electricity_kwh"]}
 
 
+def _windows(pair: Any) -> list[dict[str, Any]]:
+    """Include even invalid meter rows in the overlap fence."""
+    if not isinstance(pair, dict):
+        return []
+    return [row for key in ("actual", "baseline") if isinstance(row := pair.get(key), dict)
+            and numeric(row.get("start"), row.get("end")) and 0 < row["start"] < row["end"]]
+
+
+def _conflict(pair: dict[str, Any], other: Any) -> bool:
+    if isinstance(other, dict) and isinstance(other.get("event"), dict):
+        if pair["event"]["proposal"] == other["event"].get("proposal"):
+            return True
+    # Comparisons must be independent; a baseline cannot be reused and even a
+    # rejected, partially overlapping row can contaminate a matched observation.
+    return any(a["start"] < b["end"] and b["start"] < a["end"]
+               for a in _windows(pair) for b in _windows(other))
+
+
+def _periods(start: float, zone: ZoneInfo) -> tuple[tuple[str, float], tuple[str, float]]:
+    day = datetime.fromtimestamp(start, zone).date()
+    iso = day.isocalendar()
+    week_end = day + timedelta(days=7-day.weekday())
+    month_end = day.replace(day=28) + timedelta(days=4)
+    month_end = month_end.replace(day=1)
+    return ((f"{iso.year}-W{iso.week:02d}", datetime.combine(week_end, time(), zone).timestamp()),
+            (day.strftime("%Y-%m"), datetime.combine(month_end, time(), zone).timestamp()))
+
+
+def _add(period: dict[str, Any], pair: dict[str, Any]) -> None:
+    actual, baseline = pair["actual"], pair["baseline"]
+    period["matched_pairs"] += 1
+    period["sampled_hours"] += (actual["end"]-actual["start"])/3600
+    period["actual_electricity_kwh"] += actual["electricity_kwh"]
+    period["baseline_electricity_kwh"] += baseline["electricity_kwh"]
+
+
+def evaluate(data: dict[str, Any]) -> dict[str, Any]:
+    """Single-pair compatibility or a private batch of independent matched samples.
+
+    Aggregate complete pairs only, never extrapolate a period or imply that
+    unmetered outcomes are zero. The supplied cutoff is the observation cutoff,
+    not proof of when a file was assembled.
+    """
+    if "pairs" not in data:
+        return compare(data)
+    pairs, cutoff, tz = data["pairs"], data.get("as_of"), data.get("timezone")
+    if (not isinstance(pairs, list) or not isinstance(cutoff, (int, float))
+            or not numeric(cutoff) or not 0 < cutoff < 4102444800
+            or not isinstance(tz, str)):
+        return {"excluded": "invalid_period"}
+    try:
+        zone = ZoneInfo(tz)
+    except (ValueError, ZoneInfoNotFoundError):
+        return {"excluded": "invalid_period"}
+    excluded: Counter[str] = Counter()
+    accepted = []
+    for i, pair in enumerate(pairs):
+        result = compare(pair) if isinstance(pair, dict) else {"excluded": "missing_window"}
+        if "excluded" in result:
+            excluded[result["excluded"]] += 1
+        elif pair["actual"]["end"] > cutoff:
+            excluded["not_mature"] += 1
+        elif any(_conflict(pair, other) for j, other in enumerate(pairs) if i != j):
+            excluded["overlapping_windows"] += 1
+        else:
+            accepted.append(pair)
+    # A boundary change invalidates aggregation, even if each pair is individually
+    # comparable. Require a separate batch per installation and exact meter scope.
+    if len({tuple(row["actual"][k] for k in BOUNDARIES) for row in accepted}) > 1:
+        excluded["mixed_boundaries"] += len(accepted)
+        accepted = []
+    reports: dict[str, dict[str, dict[str, Any]]] = {"weekly": {}, "monthly": {}}
+    crossed = dict.fromkeys(reports, 0)
+    for pair in accepted:
+        a = pair["actual"]
+        for kind, (label, end) in zip(reports, _periods(a["start"], zone), strict=True):
+            if a["end"] > end:
+                crossed[kind] += 1
+                continue
+            period = reports[kind].setdefault(label, dict(matched_pairs=0, sampled_hours=0.0,
+                                                          actual_electricity_kwh=0.0, baseline_electricity_kwh=0.0,
+                                                          basis="matched_samples_only"))
+            _add(period, pair)
+    for periods in reports.values():
+        for period in periods.values():
+            period["observed_electricity_difference_kwh"] = round(
+                period["baseline_electricity_kwh"]-period["actual_electricity_kwh"], 5)
+            for key in ("sampled_hours", "actual_electricity_kwh", "baseline_electricity_kwh"):
+                period[key] = round(period[key], 5)
+    return {"basis": "matched_dhw_service_observation", "causal": False, "matched_pairs": len(accepted),
+            "excluded": dict(excluded), "cross_period": crossed, **reports}
+
+
 if __name__ == "__main__":
-    print(json.dumps(compare(json.load(sys.stdin)), allow_nan=False))
+    print(json.dumps(evaluate(json.load(sys.stdin)), allow_nan=False))

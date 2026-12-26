@@ -5,6 +5,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Learn a per-source, per-probe and temperature-band reference for apparent cylinder cooling during comparable quiet live-observation windows. Show reference/current cooling, estimated thermal loss, confidence and progress; optional repeated-deviation health notifications use the general alert destination. No ambient or direct tap-flow assumptions, no control changes (#1730).
+- Persist and compare the selected incumbent and ordered shadow hot-water predictions at the same actual observation cutoff and score against the same mature reconciled inferred labels, with bounded calculation/storage, source epoch and restart protection. The Planner exposes aggregate evidence, not individual records or model promotion (#1704).
+- Private offline weekly/monthly matched-equivalent-DHW-service outcome reports reject incomplete or incompatible evidence and do not infer whole-period or causal savings (#1519, #1524).
+
+### Fixed
+
+- Require genuine observation anchors for modern hot-water draw onsets; keep supported event envelopes over short report gaps, preserve explicitly provisional legacy estimates and avoid unsupported extra events (#1668).
+- Building card now shows only space-heating electricity, signed net thermal delivery and heating-only day forecasts. Domestic hot water and cooling stay in appropriate views; incomplete splits or observations remain unavailable. Existing combined attributes are unchanged (#1730).
+
 ## [2.0.0-beta.17] - 2026-12-26
 
 ### Added

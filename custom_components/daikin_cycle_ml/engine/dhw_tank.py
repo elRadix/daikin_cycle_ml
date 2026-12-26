@@ -95,6 +95,7 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
     cur: dict[str, Any] | None = None
     prev_ts: float | None = None
     last_heat = float("-inf")
+    modern = False
 
     def close() -> None:
         nonlocal cur
@@ -111,15 +112,29 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
         cur = None
 
     for ts, temp, flags in samples:
-        if prev_ts is not None and ts - prev_ts > GAP_S:
+        # Preserve historical estimates before genuine reporting began, but
+        # never let a held/rebuilt point establish or extend a modern draw.
+        observed = bool(flags & OBSERVED and not flags & HOURLY)
+        if observed and not modern:
             close()
             recent = []
-        prev_ts = ts
-        if flags & HEATING:
+            prev_ts = None
+            modern = True
+        if flags & (HEATING | DEFROSTING):
             close()
             recent = []
             last_heat = ts
+            prev_ts = None
             continue
+        if modern and not observed:
+            continue
+        # A modern draw needs a short onset gap; once genuine onset exists,
+        # preserve its envelope across minor outages rather than split one use.
+        max_gap = OBSERVED_GAP_S if modern and cur is None else GAP_S
+        if prev_ts is not None and ts - prev_ts > max_gap:
+            close()
+            recent = []
+        prev_ts = ts
         if cur is not None:
             cur["points"].append((ts, temp))
             if temp < cur["low"]:

@@ -24,6 +24,7 @@ def test_prospective_aggregate_is_separate_and_localised_for_all_languages():
         const render = () => P.water.render(P.model.buildModel(hass,{device_id:"hp"},{}));
         const pending = render();
         future.current_epoch={days:3,predictions:5,draws:5,hits:4,precision:.8,recall:.8,mae:1.32};
+        future.paired={basis:"prospective_reconciled_inferred_draws",days:3,incumbent:{...future.current_epoch,mae:2.12},candidate:{...future.current_epoch,mae:0.72},pending:2,missing:1,unreconciled:4,unpaired:8};
         const mature = render();
         delete v.prospective;
         result[language] = [pending,mature,render()];
@@ -49,5 +50,8 @@ def test_prospective_aggregate_is_separate_and_localised_for_all_languages():
         assert headings[language] in pending and headings[language] in mature
         assert 'class="hw-prospective"' in pending and 'class="hw-prospective"' in mature
         assert "80%" not in pending and "80%" in mature
+        assert 'class="hw-prospective-paired"' not in pending and 'class="hw-prospective-paired"' in mature
+        assert "0.72" in mature or "0,72" in mature
+        assert "2.12" in mature or "2,12" in mature
         assert 'class="muted hw-learning-policy"' in pending and 'class="muted hw-learning-models"' in mature
         assert "undefined" not in pending and 'class="hw-prospective"' not in old

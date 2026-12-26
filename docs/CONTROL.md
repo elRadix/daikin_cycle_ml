@@ -480,6 +480,16 @@ the new block stay away from a disinfection, up to their real end. If your sched
 back in time, for example because Daikin is offline, DCM keeps trying and
 tells you in a notification.
 
+This is a temporary **native** schedule move, not a permanent replacement
+weekly programme. Use the existing Smart hot water profile's Advice, Ask or
+Act mode; review the controller and complete commissioning separately. Onecta
+is the only supported ordinary schedule-edit route. P1/P2 or ESPAltherma v2
+may provide a qualified temporary boost or target route, not a schedule writer.
+A cloud outage or an unverified return can still leave a moved ordinary block;
+check the recovery notice and actual device schedule. Do not disable Daikin's
+autonomous disinfection to optimize timing. The software simulations verify
+readback, return and refusal behavior, not physical equipment qualification.
+
 ### Choose adapters for heating and hot water
 
 Open **Planner → Control**, edit a native function and select **Adapter priority**.

@@ -35,6 +35,13 @@ def _live(lang: str = "en", running: bool = True, pv: float | None = None, hybri
     else:
         cid = next(k for k, v in c["entities"].items() if v["translation_key"] == "compressor_running")
         c["states"][cid] = dict(c["states"][cid], state="off")
+    # This fixture represents either confirmed space heating or confirmed idle.
+    # Compressor-off alone is not evidence that circulation has stopped.
+    hid = next((k for k, v in c["entities"].items() if v["translation_key"] == "heating_active"),
+               "binary_sensor.daikin_cycle_ml_heating_active")
+    c["entities"][hid] = {"platform": "daikin_cycle_ml", "translation_key": "heating_active",
+                         "device_id": c["entities"][hb]["device_id"]}
+    c["states"][hid] = {"state": "on" if running else "off", "attributes": {}}
     if pv is not None:
         c["states"]["sensor.pv_power"] = {"entity_id": "sensor.pv_power", "state": str(pv), "attributes": {"unit_of_measurement": "W"}}
         cfg["pv_entity"] = "sensor.pv_power"

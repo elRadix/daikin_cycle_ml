@@ -524,3 +524,7 @@ normal tank setting, and disinfection are not changed.
 | No sun lane | In the Energy dashboard, link one forecast covering the panels measured by each solar meter. DCM leaves ambiguous links and incomplete forecast hours blank. |
 | Only the hot-water action, no pre-heat | The house plan needs the measured heat loss (14 steady days) and the heat storage learned from 3 nights (a room sensor). |
 | No outdoor forecast | Set a weather entity in Configure → Home profile. |
+
+### Cylinder cooling comparison (#1730)
+
+The Hot water tab shows the locally learned temperature-band reference, recent quiet window, estimated 24-hour heat equivalent and evidence coverage. Repeated faster cooling is a check prompt, not a component fault or measured energy loss. Optional alerts use general alert delivery and quiet hours; no equipment setting changes. See the [standing-loss guide](../../../docs/DHW_STANDING_LOSS.md).

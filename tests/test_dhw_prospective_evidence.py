@@ -262,6 +262,11 @@ async def test_actual_ha_learning_records_forecast_without_controlling_heat_pump
     saved = await c.db.async_get_model_state(v.KEY)
     assert len(saved["rows"]) == 1 and saved["rows"][0]["day"] == (today+dt.timedelta(days=1)).isoformat()
     assert saved["rows"][0]["issued"] >= now and saved["rows"][0]["status"] == "pending"
+    assert saved["rows"][0]["observation_cutoff"] == now
+    pair = saved["rows"][0]["pair_forecasts"]
+    assert set(pair) == {"incumbent", "candidate"}
+    assert pair == {key: [list(row) for row in values] for key, values in tank.learner.replay.next_pair.items()}
+    assert pair["incumbent"] == saved["rows"][0]["forecast"]
     assert tank.forecast_evidence.summary()["pending"] == 1
     await tank.async_learn(now)
     assert await c.db.async_get_model_state(v.KEY) == saved
@@ -348,10 +353,186 @@ def test_prospective_retention_stays_bounded_over_repeated_days_and_restart():
     state = v.restore(None)
     for offset in range(v.KEEP_DAYS * 2):
         day = DAY + dt.timedelta(days=offset)
-        state = save(state, now=stamp(day), fitted=report(day), actual={})
+        state = save(state, now=stamp(day), fitted=_paired_report(day), actual={})
         restored = v.restore(json.loads(json.dumps(state)))
         assert restored == state
         assert len(state["rows"]) <= v.KEEP_DAYS + 2
         assert len({r["day"] for r in state["rows"]}) == len(state["rows"])
-        assert all(not r["forecast"] for r in state["rows"] if r["status"] == "missing")
+        assert all(not r["forecast"] and "pair_forecasts" not in r for r in state["rows"] if r["status"] == "missing")
         assert save(restored, now=stamp(day, 18), fitted=report(day, [(600, 4., 1.)]), actual={}) == state
+
+
+def _paired_report(day=DAY, **extra):
+    return {**report(day), "observation_cutoff": stamp(day, 11),
+            "adaptive": False, "prospective_pair": {"incumbent": [(420, 2., .8)], "candidate": [(430, 3., .9)]}, **extra}
+
+
+def test_paired_forecasts_freeze_same_day_and_mature_on_same_reference_only():
+    s = save(fitted=_paired_report())
+    r = s["rows"][0]
+    actual_day = DAY + dt.timedelta(days=1)
+    due = r["end"] + v.balance.MAX_PERIOD_S
+    assert r["observation_cutoff"] == stamp(hour=11) and r["issued"] == stamp()
+    assert r["pair_forecasts"] == {"incumbent": [[420, 2., .8]], "candidate": [[430, 3., .9]]}
+    restored = v.restore(json.loads(json.dumps(s)))
+    assert save(restored, now=stamp(hour=18), fitted=_paired_report(prospective_pair={"incumbent": [], "candidate": []})) == s
+    actual = {actual_day: [(430, 3.)]}
+    # The learning pass began before maturity even if its completion crosses it.
+    assert save(s, now=due, actual=actual, fitted={"observation_cutoff": due-1, "pair_labels": [str(actual_day)]}) == s
+    mature = save(s, now=due, actual=actual, fitted={"observation_cutoff": due, "pair_labels": [str(actual_day)]})
+    scored = mature["rows"][0]
+    assert "pair_forecasts" not in scored and scored["pair_scores"] == {"incumbent": [1,1,1,1.], "candidate": [1,1,1,0.]}
+    paired = v.summarize(mature)["paired"]
+    assert paired["days"] == paired["incumbent"]["days"] == paired["candidate"]["days"] == 1
+    assert paired["incumbent"]["mae"] == 1 and paired["candidate"]["mae"] == 0
+    assert v.restore(json.loads(json.dumps(mature))) == mature
+    corrupt = json.loads(json.dumps(mature))
+    corrupt["rows"][0]["pair_scores"]["candidate"][1] = 2
+    assert v.restore(corrupt) == v.restore(None)
+    assert save(mature, now=due+3600, actual={actual_day: [(500, 7.)]}, fitted={}) == mature
+    assert v.summarize(v.observe(mature, OTHER))["paired"]["days"] == 0
+    assert v.summarize(save(s, now=due, actual=actual, fitted={}))["paired"]["unreconciled"] == 1
+    assert v.summarize(save(s, now=due, fitted={}))["paired"]["missing"] == 1
+    assert v.summarize(save(save(), now=due, actual=actual, fitted={}))["paired"]["unpaired"] == 1
+    assert "pair_forecasts" not in v.observe(s, OTHER)["rows"][0]
+    assert "pair_forecasts" not in v.expire_drafts({**s, "rows": [{**r, "status": "draft"}]}, r["start"])["rows"][0]
+    assert not save(fitted=_paired_report(observation_cutoff=stamp()+1))["rows"]
+    assert not save(fitted=_paired_report(observation_cutoff=-1e30))["rows"]
+    assert not save(fitted=_paired_report(observation_cutoff=10**400))["rows"]
+    too_many = [(0,1.,1.)] * (v.MAX_PAIR_EVENTS+1)
+    assert "pair_forecasts" not in save(fitted=_paired_report(prospective_pair={"incumbent": [], "candidate": too_many}))["rows"][0]
+
+
+def test_paired_label_eligibility_distinguishes_complete_quiet_and_unreconciled():
+    days = {DAY: [(420, 2.)], DAY+dt.timedelta(days=1): [], DAY-dt.timedelta(days=1): [(420, 2.)]}
+    old = DAY-dt.timedelta(days=1)
+    draws = [{"onset_ts": stamp(DAY,7), "end_ts": stamp(DAY,8), "measured": True, "reconciled_at": stamp(DAY,9)},
+             {"onset_ts": stamp(old,7), "end_ts": stamp(old,8), "measured": False}]
+    assert v.eligible_labels(days, draws, stamp(DAY,12), UTC) == [str(DAY), str(DAY+dt.timedelta(days=1))]
+    draws[0]["reconciled_at"] = stamp(DAY,13)
+    assert v.eligible_labels(days, draws, stamp(DAY,12), UTC) == [str(DAY+dt.timedelta(days=1))]
+
+
+@pytest.mark.parametrize("modify", [
+    lambda r: r.update(observation_cutoff=r["issued"]+1),
+    lambda r: r.update(pair_forecasts={"incumbent": [], "candidate": [[1440,1.,1.]]}),
+    lambda r: r.update(pair_status="scored"),
+])
+def test_malformed_paired_evidence_is_not_restored(modify):
+    s = save(fitted=_paired_report())
+    modify(s["rows"][0])
+    assert v.restore(s) == v.restore(None)
+
+
+async def test_paired_draft_failure_after_horizon_is_not_prospective():
+    db = Store()
+    e = ForecastEvidence()
+    db.fail = True
+    await e.record(db, SOURCE, stamp(), UTC, _paired_report(), {})
+    assert not e.summary()
+    r = e.state["rows"][0]
+    assert r["status"] == "draft" and "pair_forecasts" in r
+    db.fail = False
+    await e.record(db, SOURCE, r["start"], UTC, {}, {})
+    persisted = db.saved["rows"][0]
+    assert persisted["status"] == "unpersisted" and "pair_forecasts" not in persisted
+    assert e.summary()["paired"]["days"] == 0
+
+
+@pytest.mark.parametrize(("day", "length"), [(dt.date(2026,3,28), 0), (dt.date(2026,10,24), 1)])
+def test_paired_dst_forecasts_use_same_civil_horizon(day, length):
+    zone = ZoneInfo("Europe/Brussels")
+    event = [(150, 2., 1.)]
+    fitted = _paired_report(day, observation_cutoff=stamp(day,11,zone), week=[[],event], prospective_pair={"incumbent": event,"candidate": event})
+    state = save(now=stamp(day,zone=zone), zone=zone, fitted=fitted)
+    assert all(len(value) == length for value in state["rows"][0]["pair_forecasts"].values())
+
+
+async def test_learning_discards_pair_after_observed_source_round_trip(hass, monkeypatch):
+    await hass.config.async_set_time_zone("UTC")
+    entry = await _setup(hass, options={"energy_tank": 230})
+    c = entry.runtime_data
+    tank = c.dhw_tank
+    source = "sensor.source_a"
+    monkeypatch.setattr(tank, "tank_entity", lambda: source)
+    now = time.time()
+    today = dt.datetime.fromtimestamp(now,UTC).date()
+    midnight = stamp(today,0)
+    rows = [(ts,temp,f|v.learning.tank.OBSERVED) for i in range(14,0,-1)
+            for ts,temp,f in _day(midnight-i*86400, [(7.,4.), (19.,3.)])]
+    await ds.insert(tank._conn(), rows)
+    original = tank.week.async_learn
+    async def switched(*args):
+        await tank._observe_forecast_source(time.time(), "sensor.source_b")
+        await tank._observe_forecast_source(time.time(), source)
+        await original(*args)
+    monkeypatch.setattr(tank.week, "async_learn", switched)
+    await tank.async_learn(now)
+    assert tank.learner.report["days"] >= 7
+    saved = await c.db.async_get_model_state(v.KEY)
+    assert not saved["rows"]
+
+
+@pytest.mark.parametrize("day", [dt.date(2026,3,28), dt.date(2026,10,24), DAY])
+def test_pair_issuance_cannot_move_a_forecast_into_next_day_after_slow_learning(day):
+    zone = ZoneInfo("Europe/Brussels")
+    cutoff = stamp(day,23,zone)
+    completion = stamp(day+dt.timedelta(days=1),0,zone)
+    late = _paired_report(day, observation_cutoff=cutoff)
+    assert not save(now=completion, zone=zone, fitted=late)["rows"]
+    # Even a corrupted report-date cannot relabel a pre-midnight prefix.
+    assert not save(now=completion, zone=zone, fitted={**late,"date": str(day+dt.timedelta(days=1))})["rows"]
+
+
+def test_bad_or_inconsistent_private_pair_is_not_claimed():
+    for candidate in (None, [[0, "bad", 1]], [[0, 1, None]], [[False, 1, 1]], [[0, 10**400, 1]]):
+        fitted = _paired_report(prospective_pair={"incumbent": [(420,2.,.8)],"candidate": candidate})
+        assert "pair_forecasts" not in save(fitted=fitted)["rows"][0]
+    inconsistent = _paired_report(week=[[],[(480,2.,.8)]])
+    assert "pair_forecasts" not in save(fitted=inconsistent)["rows"][0]
+
+
+async def test_queued_report_cannot_roll_back_newer_source_epoch():
+    import asyncio
+
+    db = Store()
+    e = ForecastEvidence()
+    await e.record(db, SOURCE, stamp(), UTC)
+    binding = (SOURCE, e.state["generation"])
+    async with e.lock:
+        changed = asyncio.create_task(e.record(db, OTHER, stamp(), UTC))
+        await asyncio.sleep(0)
+        stale = asyncio.create_task(e.record(db, SOURCE, stamp(), UTC, _paired_report(), {}, expected_binding=binding))
+        await asyncio.sleep(0)
+    await asyncio.gather(changed, stale)
+    assert db.saved["source"] == OTHER and db.saved["generation"] == binding[1]+1
+    assert db.saved["rows"] == [] and e.summary()["paired"]["days"] == 0
+
+
+def test_frozen_shadow_is_ordered_not_selected_runtime_predictor():
+    from custom_components.daikin_cycle_ml.engine import dhw_learning as learning
+    from tests.test_dhw_ordered_forecast import train
+
+    history = train("mixed")
+    learner = learning.Learner()
+    r = learner.update(history, DAY, UTC, 230.)
+    expected = learning.civil_forecast(learning.adaptive(DAY+learning.ONE, learner.replay.prior, ordered_matching=True)[0], DAY+learning.ONE, UTC)
+    assert learner.replay.next_pair == {"incumbent": r["week"][1], "candidate": expected}
+    # The consecutive-use fixture exercises different candidate predictions.
+    assert learner.replay.next_pair["incumbent"] != learner.replay.next_pair["candidate"]
+
+
+@pytest.mark.parametrize("dense", ["one_day", "many_days"])
+def test_bound_extra_ordered_shadow_without_truncating_live_history(dense):
+    from custom_components.daikin_cycle_ml.engine import dhw_learning as learning
+    from tests.test_dhw_ordered_forecast import train
+
+    history = train("fixed")
+    if dense == "one_day":
+        history[DAY-learning.ONE] = [(i*20, .1) for i in range(learning.SHADOW_MAX_DAY_EVENTS+1)]
+    else:
+        history = {d: [(i*20, .1) for i in range(20)] for d in history}
+    replay = learning.Replay()
+    r = learning.learn(history, DAY, replay)
+    assert r["days"] >= 7 and len(r["week"]) == 7
+    assert replay.next_pair is None

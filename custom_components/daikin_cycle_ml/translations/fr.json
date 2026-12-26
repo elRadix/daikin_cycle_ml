@@ -709,6 +709,7 @@
                 "title": "Contenu et langue des alertes",
                 "description": "Langue et activation par groupe d'alertes.",
                 "data": {
+                    "standing_loss_alerts_enabled": "Alertes de refroidissement du ballon",
                     "notification_language": "Langue des notifications",
                     "alert_group_pendulum": "Alerte : cycles trop fréquents",
                     "alert_group_short_cycle": "Alerte : cycles courts",
@@ -719,6 +720,7 @@
                     "alert_group_data_quality": "Alerte : qualité des données"
                 },
                 "data_description": {
+                    "standing_loss_alerts_enabled": "Alerte facultative après des refroidissements répétés plus rapides et étayés. Utilise Configurer > Notifications > Diffusion (alertes générales, pas la destination des messages de régulation) et les heures silencieuses ; aucun réglage modifié.",
                     "notification_language": "Langue des messages d'alerte et des libellés (cartes du tableau de bord comprises). Anglais par défaut.",
                     "alert_group_pendulum": "Alertes de cycles trop fréquents (heure / jour).",
                     "alert_group_short_cycle": "Alertes de marche courte et d'arrêt court.",

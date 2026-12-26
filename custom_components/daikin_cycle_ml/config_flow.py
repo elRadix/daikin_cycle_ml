@@ -2241,6 +2241,9 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             vol.Required("notification_language",
                 default=c.get("notification_language", DEFAULT_NOTIFICATION_LANGUAGE)
             ): _build_language_selector(),
+            vol.Required("standing_loss_alerts_enabled",
+                default=c.get("standing_loss_alerts_enabled", False)
+            ): bool,
             vol.Required("alert_group_pendulum",
                 default=c.get("alert_group_pendulum", True)
             ): bool,

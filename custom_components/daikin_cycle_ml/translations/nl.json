@@ -709,6 +709,7 @@
         "title": "Alert-inhoud en taal",
         "description": "Taal en per-groep alert-schakelaars.",
         "data": {
+          "standing_loss_alerts_enabled": "Meldingen snellere afkoeling warmwatervat",
           "notification_language": "Melding-taal",
           "alert_group_pendulum": "Alert: pendelen",
           "alert_group_short_cycle": "Alert: korte cyclus",
@@ -719,6 +720,7 @@
           "alert_group_data_quality": "Alert: datakwaliteit"
         },
         "data_description": {
+          "standing_loss_alerts_enabled": "Optionele gezondheidsmelding na herhaaldelijk aangetoonde snellere afkoeling. Gebruikt Configureren > Meldingen > Bezorging (algemene waarschuwingen, niet de bestemming van regelmeldingen) en stille uren; past geen instellingen aan.",
           "notification_language": "Taal voor alert-berichten. Standaard Engels.",
           "alert_group_pendulum": "Uurlijkse/dagelijkse pendelmeldingen.",
           "alert_group_short_cycle": "Korte-run en korte-off meldingen.",

@@ -105,16 +105,27 @@ integration's own sensors:
 - **Chimney** only with a gas boiler: a hybrid unit, or `boiler: on`.
 - **Night**: a dark sky with the moon and stars after sunset, the window lit.
 
-- **Electricity today so far** (with the Heat forecast sensor): what heating
-  used against what the house and the weather called for by now (bar and
-  mark, the difference in %). Hot water stands apart, next to a normal day:
-  a tank disinfection does not count in the percentage. Below it, the
-  expected total with hot water for today and tomorrow. Tap it
-  for how it is computed, the source (today's weather or the weather
-  service) and the confidence.
+- **Space heating today so far** (with the Heat forecast sensor): recorded
+  or inferred space-heating electricity versus the expectation (bar, mark,
+  percentage), plus net building heat estimated from water flow × ΔT versus
+  modelled heat demand. Incomplete energy separation or incomplete observation
+  coverage leaves the corresponding value unavailable rather than zero.
+  Today's and tomorrow's heating-only electricity and thermal forecasts use
+  their own weather horizons. Tap for evidence and coverage details.
+  Hot-water and cooling activity do not enter this heating comparison. Their
+  energy remains available in the Efficiency and Reports views; the public
+  combined heat-forecast sensor and existing combined attributes are unchanged.
   Without a weather forecast a note asks for one (free:
   [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local),
   Configure → Home profile → *Weather forecast*).
+
+The following examples use synthetic observations, not a customer's readings.
+The room-heating example records 22.1 kWh of electricity and 65.0 kWh of
+net heat. A separate tank run is excluded; the forecast for each heating
+horizon remains independent.
+
+[Mobile view (Dutch)](../../../docs/images/building/heating-only-mobile-nl.png) ·
+[Desktop view (Dutch)](../../../docs/images/building/heating-only-desktop-nl.png)
 
 Every part of the house, every tile and every bar is a button: tap (or press
 Enter) to read what it shows with your numbers; tap again or ✕ to close. The

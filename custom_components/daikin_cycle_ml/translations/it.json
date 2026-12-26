@@ -709,6 +709,7 @@
         "title": "Contenuto avvisi e lingua",
         "description": "Lingua e attivazione per gruppo di avvisi.",
         "data": {
+          "standing_loss_alerts_enabled": "Avvisi di raffreddamento del serbatoio",
           "notification_language": "Lingua notifiche",
           "alert_group_pendulum": "Avviso: pendolamento",
           "alert_group_short_cycle": "Avviso: ciclo breve",
@@ -719,6 +720,7 @@
           "alert_group_data_quality": "Avviso: qualità dati"
         },
         "data_description": {
+          "standing_loss_alerts_enabled": "Avviso facoltativo dopo ripetuti raffreddamenti più rapidi con dati validi. Usa Configura > Notifiche > Consegna (avvisi generali, non il destinatario dei messaggi di regolazione) e le fasce silenziose; non modifica impostazioni.",
           "notification_language": "Lingua per i messaggi di avviso. Predefinito Inglese.",
           "alert_group_pendulum": "Avvisi di pendolamento orari/giornalieri.",
           "alert_group_short_cycle": "Avvisi di ciclo breve e pausa breve.",

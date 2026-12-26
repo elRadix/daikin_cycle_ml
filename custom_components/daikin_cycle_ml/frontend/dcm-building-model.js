@@ -31,12 +31,14 @@
     compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo", "verdichter_lauft", "sprezarka_pracuje"],
     defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo", "abtauung_aktiv", "trwa_odszranianie"],
     dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo", "warmwasserbereitung_aktiv", "podgrzewanie_cwu"],
+    heating_active: ["heating_active", "verwarming_actief", "chauffage_en_cours", "riscaldamento_attivo", "heizbetrieb_aktiv", "aktywne_ogrzewanie"],
+    cooling_active: ["cooling_active", "koeling_actief", "rafraichissement_en_cours", "raffrescamento_attivo", "kuhlbetrieb_aktiv", "aktywne_chlodzenie"],
     buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo", "heizstab_aktiv", "grzalka_pracuje"],
     hybrid_mode: ["hybrid_mode", "mode_hybride", "modalita_ibrida", "hybridbetrieb", "tryb_hybrydowy"],
     /* #547: today's expected electricity and the progress so far */
     heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento", "warmebedarfsprognose", "prognoza_zapotrzebowania_na_cieplo"],
   };
-  const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
+  const BINARY = ["compressor_running", "defrost_active", "dhw_active", "heating_active", "cooling_active", "buh_active"];
   /* #571: the fields of Configure → Home profile, in its order, grouped */
   const PROFILE = ["floor_area_m2", "home_type", "build_period", "heating_system", "screed_thickness_cm",
     "floor_heating_area_m2", "design_temp_c", "ref_indoor_c", "calc_heat_loss_w", "outdoor_sensor_entity", "room_source", "weather_entity"];

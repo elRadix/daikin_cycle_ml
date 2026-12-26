@@ -709,6 +709,7 @@
         "title": "Treść i język powiadomień",
         "description": "Wybierz język powiadomień i włącz lub wyłącz poszczególne grupy alertów.",
         "data": {
+          "standing_loss_alerts_enabled": "Alarmy szybszego stygnięcia zasobnika",
           "notification_language": "Język powiadomień",
           "alert_group_pendulum": "Alerty o taktowaniu",
           "alert_group_short_cycle": "Alerty o krótkich cyklach",
@@ -719,6 +720,7 @@
           "alert_group_data_quality": "Alerty o jakości danych"
         },
         "data_description": {
+          "standing_loss_alerts_enabled": "Opcjonalne ostrzeżenie po powtarzającym się szybszym stygnięciu potwierdzonym danymi. Używa Konfiguruj > Powiadomienia > Dostarczanie (ogólne alerty, nie odbiorca wiadomości regulacji) i godzin ciszy; nie zmienia ustawień.",
           "notification_language": "Język alertów. Domyślnie angielski.",
           "alert_group_pendulum": "Alerty o taktowaniu w ostatniej godzinie lub dobie.",
           "alert_group_short_cycle": "Alerty o krótkich cyklach i krótkich postojach.",

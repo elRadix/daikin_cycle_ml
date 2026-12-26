@@ -33,6 +33,7 @@ from . import dhw_best_inputs as best_in
 from . import dhw_target
 from .const import (
     ATTR_3WAY_VALVE,
+    ATTR_BOILER_DHW_DEMAND,
     ATTR_BUH_STEP1,
     ATTR_BUH_STEP2,
     ATTR_DEFROST_OPERATION,
@@ -47,6 +48,8 @@ from .dhw_one_off import DhwOneOff
 from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, reported_v2_model
 from .dhw_room_tracker import DhwRoom
 from .dhw_sources import RunSources
+from .dhw_standing_loss import StandingLoss
+from .dhw_standing_loss import identity as loss_identity
 from .dhw_target_set import TargetChange
 from .dhw_target_set import _sources as _tank_setpoint_sources
 from .dhw_week import HotWaterWeek
@@ -299,6 +302,7 @@ class DhwUsage:
         self.repair = HistoryRepair(self)
         self.prefill = HistoryPrefill(self)             # #1614
         self.sources = RunSources(self)                 # #1616
+        self.standing_loss = StandingLoss(hass, coordinator)  # diagnostic only
         self.target_change = TargetChange(hass, self._publish_target)
         self.week = HotWaterWeek(self)
         self.stock: dict[str, Any] | None = None
@@ -376,12 +380,22 @@ class DhwUsage:
         got = sample_of(getattr(self.coordinator, "data", None))
         if got is None:
             await self._observe_forecast_source(now, self.tank_entity())
+            await self.standing_loss.observe(source=None, litres=None, now=now, report=None, temp=None, quiet=False)
             self.refresh(now)
             return False
         flags = got[1]
         if self._holiday(date.fromisoformat(_day_of(now)[0])):
             flags |= dt_.HOLIDAY
         temp, latest, tank_entity = self._tank_observation()
+        volume = known_tank_litres(self.coordinator) if tank_entity and isinstance(self.hass, HomeAssistant) else None
+        loss_source = loss_identity(self.hass, self.coordinator, tank_entity, volume)
+        snap = getattr(self.coordinator, "data", None)
+        attrs = getattr(snap, "attrs", None) or {}
+        quiet = (getattr(snap, "state", None) == "idle"
+                 or (getattr(snap, "state", None) == "running" and getattr(snap, "mode", None) == "heating"))
+        quiet = quiet and not any(tolerant_on(attrs.get(k)) for k in (
+            ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION,
+            ATTR_BOILER_DHW_DEMAND, "BSH"))
         await self._observe_forecast_source(now, tank_entity)
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
@@ -415,17 +429,35 @@ class DhwUsage:
             await self.coordinator.db.async_set_model_state(COUNTER_KEY, dict(zip(("day", "kwh"), self._counter, strict=True)))
             self._counter_saved = self._counter
         await self._record_temperature_validation(now, temp, latest, tank_entity)
+        # Recheck the source after persistence; an old observation cannot
+        # seed the reference for a replacement probe or changed tank.
+        current_entity = self.tank_entity()
+        current_litres = known_tank_litres(self.coordinator) if current_entity and isinstance(self.hass, HomeAssistant) else None
+        if loss_source != loss_identity(self.hass, self.coordinator, current_entity, current_litres):
+            loss_source = None
+        usage = getattr(self.coordinator, "dhw_usage", None)
+        draw_ts = _num((usage or {}).get("last_draw_ts"))
+        no_recent_draw = draw_ts is None or now - draw_ts > dt_.QUIET_MIN_S
+        await self.standing_loss.observe(source=loss_source, litres=volume, now=now, report=latest, temp=temp,
+                                         quiet=quiet and flags == dt_.OBSERVED and no_recent_draw)
+        if usage is not None:
+            usage["standing_loss_learning"] = self.standing_loss.public()
         return True
+
+    def _forecast_source(self, tank_entity: str | None) -> str | None:
+        c = self.coordinator
+        chosen = (getattr(c, "_source_resolution", None) or {}).get("chosen", "")
+        return forecast_evidence.fingerprint(tank_entity, known_tank_litres(c), dt_util.get_default_time_zone(), str(chosen))
 
     async def _observe_forecast_source(
         self, now: float, tank_entity: str | None, report: Mapping[str, Any] | None = None,
-        observations: learning.History | None = None,
+        observations: learning.History | None = None, *, expected_binding: tuple[str | None, int] | None = None,
     ) -> None:
         c = self.coordinator
         zone = dt_util.get_default_time_zone()
-        chosen = (getattr(c, "_source_resolution", None) or {}).get("chosen", "")
-        source = forecast_evidence.fingerprint(tank_entity, known_tank_litres(c), zone, str(chosen))
-        await self.forecast_evidence.record(getattr(c, "db", None), source, now, zone, report, observations)
+        source = self._forecast_source(tank_entity)
+        await self.forecast_evidence.record(getattr(c, "db", None), source, now, zone, report, observations,
+                                            expected_binding=expected_binding)
 
     async def _record_temperature_validation(
         self, now: float, temp: float | None, latest: float | None, tank_entity: str | None,
@@ -691,6 +723,7 @@ class DhwUsage:
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
                                       "last_observed_reheat": prior_reheat,
                                       "room_recovery": self.room.result,                            # #1570
+                                      "standing_loss_learning": self.standing_loss.public(),
                                       "solar_runs": self.sources.result,                            # #1616
                                       "tank_target": self.target(),                                # #1614
                                       "week_plan": self.week.public(),                             # #1619
@@ -782,6 +815,12 @@ class DhwUsage:
         """#651 phase 2: the weekly pattern from the last ``WEEKS`` weeks."""
         now = time.time() if now is None else now
         self.profile_ts = now
+        entity_at_cutoff = self.tank_entity()
+        source_at_cutoff = self._forecast_source(entity_at_cutoff)
+        # Load the journal's epoch before awaiting history; an observed A→B→A
+        # transition during learning must not masquerade as an unchanged source.
+        await self._observe_forecast_source(time.time(), entity_at_cutoff)
+        epoch_at_cutoff = (self.forecast_evidence.state or {}).get("generation")
         # A clock rollback or a queued future-dated sample must not make a
         # later refill/calibration available at this learning cutoff.
         samples = await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S, until=now)
@@ -821,7 +860,17 @@ class DhwUsage:
             observations = await self.hass.async_add_executor_job(learning.facts, samples, draws, today_d, zone)
             report = self.learner.update(observations, today_d, zone, volume_known)
             # Timestamp at actual completion; never backdate a replay into a forecast.
-            await self._observe_forecast_source(time.time(), self.tank_entity(), report, observations)
+            entity = self.tank_entity()
+            source_now = self._forecast_source(entity)
+            epoch_now = (self.forecast_evidence.state or {}).get("generation")
+            if source_at_cutoff == source_now and epoch_at_cutoff is not None and epoch_at_cutoff == epoch_now:
+                evidence_report = {**report, "observation_cutoff": now,
+                                   "prospective_pair": self.learner.replay.next_pair,
+                                   "pair_labels": forecast_evidence.eligible_labels(observations, draws, now, zone)}
+                await self._observe_forecast_source(time.time(), entity, evidence_report, observations,
+                                                    expected_binding=(source_at_cutoff, epoch_at_cutoff))
+            else:
+                await self._observe_forecast_source(time.time(), entity)
             if report["adaptive"]:
                 self.profile["adaptive_reserve_kwh"] = report["reserve_kwh"]
             bounds = [dprof._day_bounds(today_d - timedelta(days=i), zone)[0] for i in (14, 7, 0)]

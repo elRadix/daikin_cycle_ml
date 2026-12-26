@@ -183,13 +183,16 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
     el_heat_so_far = 0.0
     cum_exp = cum_el = 0.0
     floored = False
+    heating_el_known = True
     for row in rows:
         heat_h = row.pop("heat_exp") * scale
         fl = floor_kwh(models, row["t_out"], hours[str(row["h"])]["out_s"])
         if fl > heat_h:
             heat_so_far += fl - heat_h
             heat_h, floored = fl, True
-        e = _el(models, heat_h, row["t_out"]) or 0.0
+        expected_el = _el(models, heat_h, row["t_out"])
+        heating_el_known = heating_el_known and expected_el is not None
+        e = expected_el or 0.0
         e_dhw = dhw_day * (hours[str(row["h"])]["out_s"] / day_s)
         el_heat_so_far += e
         cum_exp += e + e_dhw
@@ -202,6 +205,7 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
     heat_missing, el_missing, floor_missing = _floored(
         models, imputed_heat, _el(models, imputed_heat, t_mean), t_mean, missing)
     heat_so_far += heat_missing - imputed_heat
+    heating_el_known = heating_el_known and el_missing is not None
     el_heat_so_far += el_missing or 0.0
     floored = floored or floor_missing
     # #605: hot water runs at its own hours, not spread over the day. What
@@ -256,16 +260,28 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
         out["source"] = "forecast"
     delta = el_so_far - el_so_far_exp
     # #1663: heating on its own; a disinfection run says nothing about the house
-    heating = (max(0.0, el_so_far - dhw_el_so_far - cooling_el_so_far)
-               if dhw_el_so_far is not None and cooling_el_so_far is not None else None)
+    split = [_num(v) for v in (el_so_far, dhw_el_so_far, cooling_el_so_far)]
+    heating = None
+    if all(v is not None and v >= 0.0 for v in split):
+        total, dhw, cooling = split
+        assert total is not None and dhw is not None and cooling is not None
+        remainder = total - dhw - cooling
+        if remainder >= -1e-8:     # arithmetic round-off, not conflicting meters
+            heating = max(0.0, remainder)
     out.update(
         state=_r(today_el), reason=None,
         today_el_kwh=_r(today_el), today_heat_kwh=_r(heat_so_far + heat_rest),
         expected_so_far_kwh=_r(el_so_far_exp), delta_kwh=_r(delta),
         delta_pct=round(100.0 * delta / el_so_far_exp, 1) if el_so_far_exp >= de.MIN_NEED_KWH else None,
-        heating_so_far_kwh=_r(heating), heating_expected_so_far_kwh=_r(el_heat_so_far),
+        heating_so_far_kwh=_r(heating),
+        heating_expected_so_far_kwh=_r(el_heat_so_far) if heating_el_known else None,
+        heating_expected_so_far_heat_kwh=_r(heat_so_far),
+        heating_today_el_kwh=_r(el_heat_so_far + el_rest_heat)
+        if heating_el_known and el_rest_heat is not None else None,
+        heating_today_heat_kwh=_r(heat_so_far + heat_rest),
+        heating_tomorrow_el_kwh=_r(el_tm_heat), heating_tomorrow_heat_kwh=_r(heat_tm),
         heating_delta_pct=round(100.0 * (heating - el_heat_so_far) / el_heat_so_far, 1)
-        if heating is not None and el_heat_so_far >= de.MIN_NEED_KWH else None,
+        if heating is not None and heating_el_known and el_heat_so_far >= de.MIN_NEED_KWH else None,
         dhw_so_far_kwh=_r(dhw_el_so_far),
         dhw_kwh=_r(dhw_day), t_out_so_far=_r(t_mean, 1), t_out_now=_r(t_now, 1),
         cop_expected=_r(de.cop_at(models.get("cop") or {}, t_now)),
