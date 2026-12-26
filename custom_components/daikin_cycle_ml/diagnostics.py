@@ -567,7 +567,7 @@ def _alerts_snapshot(coord: Any) -> dict[str, Any]:  # # DIAG-V1224
 
 
 def _defrost_snapshot(coord: Any) -> dict[str, Any]:  # # DIAG-V1224
-    return {
+    result = {
         "count_today": getattr(coord, "_defrost_count_today", None),
         "start_ts": getattr(coord, "_defrost_start_ts", None),
         "duration_s": getattr(coord, "_defrost_duration_s", None),
@@ -575,6 +575,11 @@ def _defrost_snapshot(coord: Any) -> dict[str, Any]:  # # DIAG-V1224
         # #463: events, running hours and the weather-aware limit (7 days)
         "limit_7d": getattr(coord, "_defrost_7d", None),
     }
+    from .defrost_learning_view import live  # pylint: disable=import-outside-toplevel
+
+    if (learning := live(coord, time.time())) is not None:
+        result["learning"] = learning
+    return result
 
 
 def _on(v: Any) -> bool:

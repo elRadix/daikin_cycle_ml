@@ -1,6 +1,10 @@
 # Changelog · Planner card (native)
 
 
+## [2.61.0] - Unreleased
+
+- Show learned reversal/icing evidence, measured event energy and recovery, validation status and advisory timing review where available without adding entities (#1523).
+
 ## [2.60.0] - Unreleased
 
 - Learn a source-specific cylinder cooling reference from genuine quiet tank reports; show comparable temperature-band coverage, repeated faster cooling and optional health alerts without changing the hot-water schedule or control authority (#1730).

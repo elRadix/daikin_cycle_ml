@@ -357,3 +357,42 @@ element covers 53 to 60 °C in two steps, the heat pump stays off above
 53 °C. Known limit (as in EMHASS): a coast that ends between two grid
 points is rounded up with paid heat of at most one grid cell per step.
 
+
+## Defrost and reversal learning (beta, #1523)
+
+DCM reuses its native observation/learning path. It does not add a separate
+sample loop, require extra physical sensors, or create more Home Assistant
+entities. The existing Daily Summary and Efficiency Today cards disclose the
+learning history and evidence; Planner shows optional timing review only.
+
+| Already available evidence | What it can support |
+| --- | --- |
+| ESPAltherma 1.x / 2.x defrost and compressor state | Observed event and qualified running exposure; mixed monolithic/individual sources must match the configured source identity. |
+| ESPAltherma oil operation flag, when available | Reported oil operation; an OFF flag does not exclude internal oil management. |
+| P1/P2 qualified defrost phase and compressor evidence | Observed reversal; shifted or short phase pulses and gaps are not additional independently proven events. An isolated phase receipt is shown separately, and does not become a negative heating example. |
+| Verified outdoor-coil temperature and ambient temperature | Frost evidence; an indoor, water or liquid-refrigerant thermistor is not a substitute. Warm ambient air alone cannot exclude ice on the outdoor coil. |
+| Existing qualified humidity/weather evidence, when available | Stronger weather evidence for icing. Humidity is not required for every installation, and a temperature-only model must validate independently. |
+| Existing coherent electrical and thermal measurements | Event electricity, heat removed and subsequent recovery. Unmeasured components remain unknown; these are not estimated savings. |
+
+Periodic reversal, probable icing, explicit oil operation, mixed and unknown
+cause are shown separately. Periodicity is not proof of oil return. The
+learned interval is accumulated compressor-running time, not elapsed calendar
+time, and is specific to the installation. Learning and held-out validation
+must succeed before a numeric prediction is useful; gaps, stale evidence,
+unsupported sources or disagreement can withhold it. The icing probability
+refers to a comparable qualified 30-minute heating exposure, not a guarantee
+of frost or an hourly countdown. The model learns from qualified observations,
+not unobserved periods counted as zero events.
+
+The Planner may draw attention to a preheat or hot-water proposal that may
+coincide with an interruption. Periodic overlap review considers the earliest
+possible instant under continuous compressor operation; a later interruption
+remains possible, particularly after an idle period. No identified overlap in
+available evidence is not an all-clear. This is display-only, and does not change the
+plan, actuation requests, confidence gates or control authority. Existing
+Daikin defrost, oil management and all built-in equipment safety protections
+remain in charge. A physical benefit cannot be asserted without measured
+field validation. The historical event ledger is bounded; its observations are
+not the lifetime or daily count. Existing daily event counts and COP authority
+retain their meaning. Energy and recovery figures are shown only for measured
+components, with coverage counts.

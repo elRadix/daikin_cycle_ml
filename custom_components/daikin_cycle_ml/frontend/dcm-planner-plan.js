@@ -132,6 +132,8 @@
     const day = ui?.planDay === "rolling" && m.canRoll ? "rolling" : ui?.planDay === "tomorrow" && available
       ? "tomorrow" : "today";
     m.planForecastDay = day;
+    m.defrostLearning = day === "rolling" ? roll?.defrost_learning : attrs.defrost_learning;
+    m.defrostReview = day === "rolling" ? roll?.defrost_review : day === "today" ? attrs.defrost_review : null;
     m.defrostOutlook = day === "today" && Array.isArray(attrs.defrost_outlook) ? attrs.defrost_outlook : [];
     m.estimates = day === "today" ? attrs.estimates : null;
     m.planComfort = day === "today" ? attrs.house : null;
@@ -647,6 +649,8 @@
       + (selected ? `<div class="plan-hour"><b>${E(selectedLabel)}</b><span>${E(details.join(" · ") || m.T.none)}</span></div>` + decisionDetails(m, selected, active, selectedEvidence) : `<p class="muted">${E(words(m)[37])}</p>`)
       + (wx ? `<p class="muted">${label("weatherSource")}: ${E(wx.label)}</p>` : "")
       + `</div><div class="plan-table-block"><h4>${label("actions")}</h4>${table}</div>`
+      + (window.DcmDefrostLearning?.review(m.defrostLearning?.status === "stale" || m.waterClock - m.defrostLearning?.as_of > 1800 ? {status:"unavailable"} : m.defrostReview, m.lang, m.waterClock, wallTime, selected?.ts, end => sourceExpired(m,"weather",end)) || "")
+      + (window.DcmDefrostLearning?.render(m.defrostLearning,m.lang,m.waterClock,m.hass.config?.time_zone) || "")
       + (P.batteryAdvice?.render(m) || "") + forecastOutcomes(m)
       + (tomorrow || rolling ? "" : `<details class="tlx plan-legacy" data-plan-more${m.planMoreOpen ? " open" : ""}><summary>${label("more")}</summary>${P.views.renderPlan(m)}</details>`)
       + "</section>";

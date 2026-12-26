@@ -201,6 +201,7 @@
     }
     if (T.wx) more += `<div class="note">${P.data.esc(T.wx.k === "none" ? t.wx_none : t.wx_err.replace("{e}", T.wx.e))}</div>`;
     s += U.todayEnergyModes(T.modes, t, f, ui);
+    s += window.DcmDefrostLearning?.render(T.defrostLearning, m.lang, m.now, m.timeZone) || "";
     s += U.sec(ui, "today-context", W.operating, "", lv(a, "cycles", "events"),
       more + verdict(a, "cycles", V, t, f) + verdict(a, "events", V, t, f) + (a.events.k === "ev_none" ? "" : eventCoverage(a, V)));
     return s;

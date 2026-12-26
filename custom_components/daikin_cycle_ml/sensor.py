@@ -34,6 +34,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
 from .blueprint_support import automation_attrs
+from .defrost_learning_view import plan_attributes
 from .const import (
     ATTR_IU_OPERATION_MODE,
     ATTR_OPERATION_MODE,
@@ -1118,6 +1119,8 @@ class _DailyMeterRestoreData(ExtraStoredData):
 class DaikinCycleMLDailyMeterSensor(DaikinCycleMLSensor, RestoreEntity):
     """Do not present a source change or same-day decrease as a meter reset."""
 
+    _unrecorded_attributes = frozenset({"defrost_learning"})
+
     _meter_day: date | None = None
     _meter_source: str | None = None
     _meter_floor: int | None = None
@@ -1811,7 +1814,7 @@ def _attrs_defrost_count_today(
     computed_count = _computed_defrost_count(c)
     dur = float(_snap.get("defrost_duration_s", 0.0) or 0.0)
     native_count = read_native_defrost_count(attrs)
-    return {
+    result: dict[str, Any] = {
         "native_daily": native_daily,
         "source": "native" if native_count is not None else "computed",
         "native_count": int(native_count) if native_count is not None else None,
@@ -1820,6 +1823,11 @@ def _attrs_defrost_count_today(
         "avg_duration_source": "computed",
         "last_defrost_ts": _snap.get("last_defrost_ts") or None,
     }
+    from .defrost_learning_view import live  # pylint: disable=import-outside-toplevel
+
+    if (learning := live(c, _now())) is not None:
+        result["defrost_learning"] = learning
+    return result
 
 
 def _attrs_defrost_duration_today_s(
@@ -2351,7 +2359,7 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "key": "plan", "name": "Plan",
         "value_fn": lambda s, c: ((getattr(c, "day_plan", None) or {}).get("next") or {}).get("kind")
         if getattr(c, "day_plan", None) else None,
-        "attr_fn": lambda s, c: dict(getattr(c, "day_plan", None) or {}),
+        "attr_fn": lambda s, c: plan_attributes(c, _now()),
     },
     # #646 §9: running totals for long-term statistics / the Energy dashboard
     {
@@ -2678,7 +2686,7 @@ async def async_setup_entry(
 # drops all their attributes and logs a warning on every update. The cards
 # read the current state only, so these attributes stay out of the recorder.
 LARGE_ATTR_SENSORS = frozenset({
-    "daily_summary_recent", "cop_curve_recent", "alerts_today",
+    "daily_summary_recent", "cop_curve_recent", "alerts_today", "defrost_count_today",
     "hp_specs", "heating_curve_advice",
     "cycle_state",                                   # #574: entity_map, controls
     "control",                                       # #574: controllers, changes
@@ -2717,6 +2725,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "advice_log",                               # control (#652), recent advice history
         "notification_log",                         # control (#1433), private notification history
         "price", "solar", "t_out", "tank", "tank_plan", "tariff_preview", "input_freshness", "outlook",  # plan (#652)
+        "rolling", "defrost_learning", "defrost_review",  # bounded current learning/review
         "planner_health",                            # bounded local diagnostic evidence, not history
         "hp_plan", "room_plan", "house_demand", "forecast_validation", "runs", "actions", "spare", "delayed_heat_advice", "joint_heat_advice",
         "battery_advice",                            # read-only scenario and forecast receipt

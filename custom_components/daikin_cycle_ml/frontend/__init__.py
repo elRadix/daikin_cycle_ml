@@ -29,6 +29,7 @@ URL_BASE = f"/{DOMAIN}_frontend"
 CARD_FILES = (
     # #588: the Setup tab shared by every native card (first: the cards mount it)
     "dcm-setup.js",
+    "dcm-defrost-learning.js",  # read-only learning projection shared across cards
     "daikin-daily-summary-card.js",
     # efficiency card: the parts register themselves, the element is
     # defined once all of them are loaded (any order)

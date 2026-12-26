@@ -454,6 +454,7 @@
         buhOut: num(at("runtime_buh_today").outside_defrost_s) !== null ? num(at("runtime_buh_today").outside_defrost_s) : durationSeconds(st("runtime_buh_today")),
         buhDefrost: num(at("runtime_buh_today").defrost_s),
         starts: val("compressor_starts_today"), startsHour: num(at("compressor_starts_today").starts_last_hour),
+        defrostLearning: st("defrost_count_today")?.attributes?.defrost_learning,
         defrosts: val("defrost_count_today"), defrost_s: durationSeconds(st("defrost_duration_today")),
         duty: val("duty_cycle_today"), dutyBand: at("duty_cycle_today").band || null,
         cycles: val("cycles_today"), shortRuns: num(at("cycles_today").short_runs),

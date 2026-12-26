@@ -25,6 +25,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import (
+    defrost_learning_view,
     onecta_heating,
     plan_input_watch,
     plan_tariff_evidence,
@@ -612,6 +613,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             *inp["dhw"].get("native_reheats", []), *future_water.get("native_reheats", [])])
     if charge is not None:
         res["battery_advice"] = charge
+    await defrost_learning_view.async_apply(hass, coordinator, res, rolling, weather, now)
     coordinator.day_plan = res
     if charge is not None:
         await battery_advice_inputs.async_journal(hass, coordinator, charge, now, tz)
