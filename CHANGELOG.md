@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Configure → Energy lists detected inputs and fixed tariff details on real separate lines, without a literal newline escape or trailing empty line (#1710).
+
 ## [2.0.0-beta.16] - 2026-12-26
 
 ### Added

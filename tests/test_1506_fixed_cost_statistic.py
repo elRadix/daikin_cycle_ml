@@ -68,6 +68,12 @@ async def test_real_options_statistic_switch_invalidates_only_that_direction(
     options = hass.config_entries.options
     flow = await options.async_init(entry.entry_id)
     form = await options.async_configure(flow["flow_id"], {"next_step_id": "energy"})
+    # #1707: fixed import/export must be separate real lines in the form.
+    found = form["description_placeholders"]["found"]
+    assert found.splitlines()[-3:] == [
+        "– heat_pump_meter", "import: sensor.grid_import = 0.25/kWh",
+        "export: sensor.grid_export = 0.05/kWh",
+    ]
     result = await options.async_configure(form["flow_id"], {
         "fixed_import_currency": "EUR", "fixed_export_currency": "EUR",
     })

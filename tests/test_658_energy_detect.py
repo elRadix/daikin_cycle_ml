@@ -213,6 +213,10 @@ async def test_configure_energy_step(hass: HomeAssistant, monkeypatch: pytest.Mo
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     res = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "energy"})
     assert res["step_id"] == "energy" and "! solar" in res["description_placeholders"]["found"]
+    # #1707: no fixed tariff must not append a literal escape or a blank line.
+    found = res["description_placeholders"]["found"]
+    assert found == ed.summary(entry.runtime_data.energy_setup)
+    assert found.splitlines()[-1] == "– heat_pump_meter"
     res = await hass.config_entries.options.async_configure(res["flow_id"], {
         "energy_tank": 180, "energy_weather": "weather.home", "energy_not_used": ["gas"]})
     assert res["type"] == "create_entry"
