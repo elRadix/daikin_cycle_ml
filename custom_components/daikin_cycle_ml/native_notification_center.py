@@ -16,6 +16,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .blueprint_support import _quiet_now
+from .control_ledger import price_source
 from . import native_action_log as action_log
 from . import native_advice_notice
 from . import native_notification_link
@@ -179,6 +180,26 @@ def _plan_slots(day: dict[str, Any], now: float) -> dict[str, tuple[float, float
         if kind in FEATURES and start is not None and end is not None and start < end and end > now:
             result[kind] = min((start, end), result.get(kind, (start, end)))
     return result
+
+
+def _fixed_price(day: dict[str, Any], coordinator: Any) -> bool:
+    """The selected tariff wins over a possibly stale plan snapshot."""
+    source = price_source(coordinator)
+    return (source["kind"] == "fixed" and isfinite(source["number"])
+            if source is not None else day.get("price_kind") == "fixed")
+
+
+def _plan_notification_allowed(status: dict[str, Any], feature: str, fixed: bool) -> bool:
+    """A plan is still logged; send only when the function has opted in.
+
+    No rule here applies to actual commands, approval or recovery notices.
+    """
+    requested = (status.get("requested_modes") or {}).get(feature)
+    effective = (status.get("function_modes") or {}).get(feature)
+    active = ("advise", "ask", "act")
+    return (requested != "off" and effective != "off"
+            and (requested in active or effective in active)
+            and not (fixed and feature == FEATURES["preheat"]))
 
 
 class NotificationCenter:
@@ -549,6 +570,7 @@ class NotificationCenter:
             else:
                 self.emit(entry)
         self.outcomes = dict(results)
+        fixed = _fixed_price(day, coordinator)
         choices = (status.get("native_advice") or {}).get("decisions") or {}
         modes = status.get("requested_modes") or {}
         advice = dict(choices)
@@ -560,7 +582,8 @@ class NotificationCenter:
                     continue
                 state, prior = native_advice_notice.history(self.log, feature, what)
                 notice = Entry("advise", state, now, feature=feature, reason=choice, command="not_sent", **what, **prior)
-                if native_advice_notice.told_today(self.log, feature, what, now):
+                if (not _plan_notification_allowed(status, feature, fixed)
+                        or native_advice_notice.told_today(self.log, feature, what, now)):
                     self.record(notice)         # for example after a hot-water run: the log says so, the phone stays quiet
                 else:
                     self.emit(notice)
@@ -568,7 +591,11 @@ class NotificationCenter:
         generated = _ts(day.get("ts"))
         if generated is None or not 0 <= now - generated <= 1800:
             if self.plan and not self.stale_plan:
-                self.emit(Entry("plan", "deferred", now, reason="missing_inputs", command="not_sent"))
+                notice = Entry("plan", "deferred", now, reason="missing_inputs", command="not_sent")
+                if any(_plan_notification_allowed(status, FEATURES[kind], fixed) for kind in self.plan if kind in FEATURES):
+                    self.emit(notice)
+                else:
+                    self.record(notice)
             self.stale_plan = True
             return
         self.stale_plan = False
@@ -581,9 +608,10 @@ class NotificationCenter:
                     max(previous_slot[0], start) <= now or abs(previous_slot[0] - start) < 300):
                 slots[kind] = previous_slot
                 continue
-            self.emit(Entry("plan", "rescheduled" if previous_slot else "proposed", now, feature=FEATURES[kind],
-                            start=start, end=end, prior_start=previous_slot[0] if previous_slot else None, source="proposal",
-                            command="not_sent", **native_advice_notice.planned(kind, FEATURES[kind], self.auto, coordinator)))
+            notice = Entry("plan", "rescheduled" if previous_slot else "proposed", now, feature=FEATURES[kind],
+                           start=start, end=end, prior_start=previous_slot[0] if previous_slot else None, source="proposal",
+                           command="not_sent", **native_advice_notice.planned(kind, FEATURES[kind], self.auto, coordinator))
+            self._plan_notice(notice, status, fixed)
         for kind, (start, end) in self.plan.items():
             if kind in slots:
                 self.missing.pop(kind, None)
@@ -594,11 +622,17 @@ class NotificationCenter:
                 continue
             self.missing.pop(kind, None)
             if end > now:
-                self.emit(Entry("plan", "cancelled", now, feature=FEATURES[kind], start=start, end=end,
-                                source="proposal", command="not_sent", proposal=f"plan_{kind}"))
+                self._plan_notice(Entry("plan", "cancelled", now, feature=FEATURES[kind], start=start, end=end,
+                                        source="proposal", command="not_sent", proposal=f"plan_{kind}"), status, fixed)
         self.plan = slots
 
-    def observe_schedule(self, day: dict[str, Any], now: float) -> None:
+    def _plan_notice(self, notice: Entry, status: dict[str, Any], fixed: bool) -> None:
+        if _plan_notification_allowed(status, notice.feature or "", fixed):
+            self.emit(notice)
+        else:
+            self.record(notice)
+
+    def observe_schedule(self, day: dict[str, Any], now: float, status: dict[str, Any] | None = None) -> None:
         from .plan_builder import dhw_inputs
 
         if "plan" not in self.settings.modes:
@@ -617,7 +651,8 @@ class NotificationCenter:
         if real != self.hot_water_schedule:
             for start in real:
                 if start not in self.hot_water_schedule:
-                    self.emit(Entry("plan", "scheduled", now, feature="smart_hot_water", start=start, source="daikin"))
+                    self._plan_notice(Entry("plan", "scheduled", now, feature="smart_hot_water", start=start,
+                                            source="daikin"), status or {}, False)
             self.hot_water_schedule = real
 
     async def refresh(self, status: dict[str, Any], day: dict[str, Any]) -> None:
@@ -628,7 +663,7 @@ class NotificationCenter:
             if self.runtime.current():
                 now = time.time()
                 self.observe(status, day, now)
-                self.observe_schedule(day, now)
+                self.observe_schedule(day, now, status)
                 if self.saved != self._seen():
                     self.saved = self._seen()
                     self._save()

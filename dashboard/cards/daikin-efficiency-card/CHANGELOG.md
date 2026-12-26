@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.5] - Unreleased
+
+### Fixed
+
+- Mild-weather guard's historical estimate counts only possible avoidable excess heat loss; missing qualified measurements withhold the figure rather than reporting deferred heat as saved (#1725).
+
 ## [1.33.4] - Unreleased
 
 ### Fixed

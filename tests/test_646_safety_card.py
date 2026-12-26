@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+from html import unescape
 from typing import Any
 
 import pytest
@@ -294,3 +295,39 @@ async def test_readiness_and_backtest_per_blueprint(hass: HomeAssistant, monkeyp
                           "shots": str(SHOTS)})
     for name in ("en_control", "ready_it_dark"):
         assert br_[name]["errors"] == [] and br_[name]["tab"] == "control" and br_[name]["width"], (name, br_[name])
+
+
+async def test_mild_guard_backtest_evidence_and_theoretical_potential_in_six_languages(
+    hass: HomeAssistant,
+) -> None:
+    ctl = await _held_state(hass)
+    role = "mild_weather_turnover_guard"
+    ctl["attributes"]["blueprints"]["automation.room_start_stop"]["blueprint"] = role
+    messages = {
+        "en": ("heating electricity", "COP", "Not measured savings", "deferred heat"),
+        "nl": ("elektriciteitsverbruik voor verwarming", "COP", "Geen gemeten besparing", "uitgestelde warmte"),
+        "fr": ("électricité du chauffage", "COP", "Pas d'économie mesurée", "chaleur reportée"),
+        "it": ("elettricità per il riscaldamento", "COP", "Non è un risparmio misurato", "calore rinviato"),
+        "de": ("Heizstromverbrauch", "COP", "Keine gemessene Einsparung", "verschobene Wärme"),
+        "pl": ("zużyciu prądu na ogrzewanie", "COP", "Nie jest to zmierzona oszczędność", "odłożone ciepło"),
+    }
+    cases = {}
+    for lang in LANGS:
+        for reason in ("no_energy", "no_cop", "ok"):
+            state = json.loads(json.dumps(ctl))
+            bt = {"reason": reason} if reason != "ok" else {
+                "reason": None, "days": 30, "kwh_saved": 0.12, "pct": 4.0, "writes_per_day": 1.0,
+                "cold_hours": 1, "savings_basis": "estimated_overshoot_heat_loss",
+            }
+            state["attributes"]["backtest"] = {"blueprints": {role: bt}}
+            cases[f"{lang}_{reason}"] = _case(lang, state)
+    out = _run(cases)["cases"]
+    for lang, (electricity, cop, theoretical, deferred) in messages.items():
+        for reason, expected in (("no_energy", electricity), ("no_cop", cop)):
+            html = out[f"{lang}_{reason}"]["html"]["control"]
+            assert f'data-backtest="{reason}"' in html
+            txt = unescape(_text(html))
+            assert expected in txt and reason not in txt
+        ok = unescape(_text(out[f"{lang}_ok"]["html"]["control"]))
+        assert theoretical in ok and deferred in ok
+        assert ("0.12" in ok or "0,12" in ok) and "estimated_overshoot_heat_loss" not in ok

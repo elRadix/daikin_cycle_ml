@@ -167,7 +167,7 @@ def _matches(prices: Sequence[tuple[float, float | None]],
 
 def evidence(source: QuoteSource, rate: Mapping[str, Any], currency: str,
              prices: Sequence[tuple[float, float | None]], view: Mapping[str, Any], now: float,
-             export_status: str | None = None) -> dict[str, Any]:
+             export_status: str | None = None, *, dynamic: bool = False) -> dict[str, Any]:
     """The numerical model stays intact; expose the qualified display subset."""
     proof: dict[str, Any] = {"status": "confirmed" if source.currency == currency else "currency_mismatch",
                             "currency": source.currency, "unit": f"{source.currency}/kWh",
@@ -198,7 +198,16 @@ def evidence(source: QuoteSource, rate: Mapping[str, Any], currency: str,
         proof["cost_status"] = "confirmed"
     current = _number(view.get("price_now"))
     quote = cl.tariff(rate, _number(source.state.state))
-    if current is not None and quote is not None and current == quote:
+    if dynamic:
+        # Do not infer the live tariff from an hourly model mean. The selected
+        # entity's scalar must independently agree with one active provider
+        # interval, including its half-open real-time bounds across DST.
+        active = [q for q in quotes if q[0] <= now < q[1]]
+        if quote is not None and len(active) == 1 and math.isclose(active[0][2], quote, rel_tol=0.0, abs_tol=2e-6):
+            lo, hi, value = active[0]
+            proof.update(current_status="confirmed", current_valid_from=lo,
+                         current_valid_until=hi, current_rate=value)
+    elif current is not None and quote is not None and current == quote:
         proof["current_status"] = "confirmed"
     return proof
 

@@ -140,11 +140,17 @@ control permission.
 The Zonneplan entity state is the currently active contract interval.
 The Planner normally displays **complete hourly planning slots**, using
 a time-weighted average of the published intervals that cover each hour.
-As a result, the **Price now** (Prijs nu) tile in Today also shows the
-verified *current hour's* average when that slot is available. It is not
-necessarily the active quarter's exact rate. Check the selected Zonneplan
-entity in Developer Tools for the active quarter's value. This misleading
-label is tracked in [#1726](https://github.com/elRadix/daikin_cycle_ml/issues/1726).
+The **Price now** (Prijs nu) tile in Today is separate: it shows the
+verified active interval from the selected provider, with the time when
+that quote ends. At that boundary the old quote becomes unavailable until
+a new matching provider observation is incorporated. It never substitutes
+the hourly mean for the current quarter.
+
+[![Actual Dutch Today price detail with provider expiry](images/zonneplan/zonneplan-planner-today-price-detail-nl.png)](images/zonneplan/zonneplan-planner-today-price-detail-nl.png)
+
+*Actual beta card rendered with synthetic Zonneplan data: €0.15/kWh active
+until 12:15; the 12:00–13:00 planning bar remains €0.2275/kWh. The savings
+shown in the example are modelled, not observed.*
 
 For example, consider these illustrative prices for a quarter-hour contract:
 
@@ -265,7 +271,7 @@ per-function consent and safety gates.
 | What you see | What to check |
 | --- | --- |
 | No tariff bars, although an active provider price appears | Select the correct import entity, confirm EUR/kWh, Home Assistant currency EUR, and explicit published interval coverage. A current value cannot prove a complete forecast slot. |
-| Price now differs from Zonneplan | Compare the active provider quarter with the complete Planner hour as described [above](#why-the-quarter-and-hour-prices-differ). Also check the price factor and adder. |
+| Price now differs from Zonneplan | Today shows the active verified interval; the Plan graph shows complete hourly averages. If Today is unavailable, check the selected current tariff sensor, currency, interval bounds and update time. Also check the price factor and adder. |
 | Only some hours, or no tomorrow prices | Check the selected entity's published start/end intervals. Missing or unverified prices stay blank; a missing earlier quote does not invalidate later verified rates. |
 | Detected candidates from a contract, but no solar/battery/EV entities | Link the appropriate devices/statistics for the same home in Energy. DCM intentionally does not expose unrelated addresses or unlinked assets just because they share an account. |
 | No PV forecast | Check the Energy solar forecast mapping rather than adding the yield meter as a forecast. |

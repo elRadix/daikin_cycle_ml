@@ -765,7 +765,7 @@ class DhwUsage:
             return None
         return cylinder_litres(model)
 
-    async def _measured_draws(self, samples: list[ds.Sample]) -> list[dict[str, Any]]:
+    async def _measured_draws(self, samples: list[ds.Sample], *, until: float | None = None) -> list[dict[str, Any]]:
         """#1530: the draws, sized by the heat of the reheats when the volume is known."""
         litres = known_tank_litres(self.coordinator)
         self.stock = None
@@ -773,7 +773,7 @@ class DhwUsage:
         loss = dt_.standing_loss(samples, found)
         if litres is None or loss is None or not samples:
             return found
-        runs = await ds.dhw_cycles(self._conn(), samples[0][0], all_runs=True)
+        runs = await ds.dhw_cycles(self._conn(), samples[0][0], all_runs=True, until=until)
         if (learned := dhw_stock.learn(samples, runs, litres)) is not None:
             self.stock = {**learned, "litres": litres}
         return balance.reconcile(found, samples, runs, litres, dt_.kwh(loss["k_per_h"], litres) * 24)
@@ -782,10 +782,12 @@ class DhwUsage:
         """#651 phase 2: the weekly pattern from the last ``WEEKS`` weeks."""
         now = time.time() if now is None else now
         self.profile_ts = now
-        samples = await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S)
+        # A clock rollback or a queued future-dated sample must not make a
+        # later refill/calibration available at this learning cutoff.
+        samples = await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S, until=now)
         today = _day_of(now)[0]
         today_d = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
-        draws = await self._measured_draws(samples)
+        draws = await self._measured_draws(samples, until=now)
         await self.week.async_learn(samples, draws, now)
         zone = dt_util.get_default_time_zone()
         covered = dprof.days_of(samples, _day_of, dt_.STEP_S, zone=zone)

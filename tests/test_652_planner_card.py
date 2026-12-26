@@ -176,6 +176,7 @@ async def test_planner_card_without_savings_or_price(hass: HomeAssistant, monkey
     pid = next(k for k, v in base["entities"].items() if v["translation_key"] == "plan")
     a = base["states"][pid]["attributes"]
     a["price"] = [dict(p, v=None, level=None) for p in a["price"]]
+    a["rolling"]["price_now"] = None
     a["house"] = None
     out = _node({"bare": {**base, "lang": "en", "cfg": {"default_tab": "savings"}}})
     m = out["cases"]["bare"]["model"]

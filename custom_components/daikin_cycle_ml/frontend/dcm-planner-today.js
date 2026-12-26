@@ -132,14 +132,13 @@
     const planRoom = stale ? null : M.num(house.room_c), planTarget = stale ? null : M.num(house.target_c);
     const room = live.room ?? planRoom, target = live.target ?? planTarget;
     const band = Array.isArray(house.band_k) ? house.band_k.map(M.num) : null;
-    // A matching hour in an old timeline is still only a previous observation.
-    const cur = stale ? null : tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
-    // A verified current scalar is not a forecast slot. The rolling snapshot
-    // carries it independently, and only while that same snapshot is fresh.
-    const roll = a.rolling;
-    const scalar = !stale && roll?.start === snapshotNow && roll.end - roll.start === 86400
-      && clockNow >= roll.start && clockNow - roll.start <= 1800 ? M.num(roll.price_now) : null;
+    // A modelled hour is never the active dynamic interval. A verified scalar
+    // expires at the actual provider boundary even before the next plan refresh.
+    const cur = stale || a.price_kind !== "fixed" ? null : tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
+    const scalar = stale ? null : M.currentPrice(a, clockNow);
     const auto = autoTariff(a.tariff_preview, now, stale, lang, ctx.timeZone);
+    const quote = scalar ? M.priceAmount(m.hass, lang, scalar) + "/kWh" : null;
+    const fallback = !a.price_kind ? auto?.rate : null;
     const sun = tl.solar.find((r) => now !== null && r.ts <= now && now < r.ts + 3600);
     const peak = tl.solar.filter((r) => r.kw !== null && (now === null || r.ts + 3600 > now)).sort((x, y) => y.kw - x.kw)[0];
     const saved = M.num(a.saving_cost);
@@ -180,9 +179,10 @@
     kpis.push(m.tabs.includes("water") ? { c: "water", k: waterLabel, v: tank || T.none,
       sub: !tank ? m.waterComfort?.reason || null : null } : saving);
     const detailsKpis = [
-      { c: "price", k: T.price_now, v: stale ? T.none : cur && cur.v !== null ? cash(cur.v) + "/kWh" : scalar !== null ? cash(scalar) + "/kWh" : auto?.rate || T.none,
-        sub: stale ? td.price_stale : cur && cur.level ? T.levels[cur.level]
-          : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : scalar !== null ? td.price_rate : auto?.label || td.no_price,
+      { c: "price", k: T.price_now, v: stale ? T.none : quote || (cur && cur.v !== null ? cash(cur.v) + "/kWh" : fallback || T.none),
+        sub: stale ? td.price_stale : scalar?.until ? M.fill(td.price_until, { until: M.priceUntil(hhmm, scalar.until) })
+          : scalar ? td.price_rate : cur && cur.level ? T.levels[cur.level]
+            : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : (!a.price_kind && auto?.label) || td.no_price,
         level: cur && cur.level },
     ];
     if (m.tabs.includes("water")) detailsKpis.push(saving);
@@ -195,7 +195,7 @@
       cost: p.cost, saving: p.cost === null || Math.abs(p.cost) < 0.005 ? null : p.cost > 0 ? cash(p.cost) : "+" + cash(-p.cost) }));
     const tlOpen = !!(ctx.ui && ctx.ui.tl);
     return { hero, scheduled, decision, savingKnown, kpis, detailsKpis, detailLabel, live, nextBlock, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
-      scalarExpiry: scalar !== null ? roll.start + 1800 : null,
+      scalarExpiry: scalar ? Math.min(a.rolling.start + 1800, scalar.until ?? Infinity) : null,
       selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
       alt: tl.displayPriceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.displayPriceMin), hi: cash(tl.displayPriceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };

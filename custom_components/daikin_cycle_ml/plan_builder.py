@@ -568,7 +568,10 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                     and original_source == price_source(coordinator)
                     and plan_tariff_evidence.unchanged(hass, import_quote)):
                 view["price_evidence"] = plan_tariff_evidence.evidence(
-                    import_quote, original_source, hass.config.currency, pr, view, now, export_status)
+                    import_quote, original_source, hass.config.currency, pr, view, now, export_status,
+                    dynamic=kind == "dynamic" and view is not res["outlook"])
+                if kind == "dynamic" and view is not res["outlook"]:
+                    view["price_now"] = view["price_evidence"].get("current_rate")
             else:
                 view["price_evidence"] = {"status": "unconfirmed", "verified_price_ts": [],
                                           "cost_status": "unconfirmed", "current_status": "unconfirmed"}

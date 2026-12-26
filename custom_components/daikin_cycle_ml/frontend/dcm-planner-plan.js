@@ -149,7 +149,7 @@
         m.inputFreshness = P.model.inputFreshness(roll.input_freshness, m.hass, m.lang, m.waterClock);
       }
       const estimateEnd = number(roll.heating_estimate_end);
-      m.rollingDisplay = {priceKind: roll.price_kind, current: number(roll.price_now),
+      m.rollingDisplay = {priceKind: roll.price_kind, current: P.model.currentPrice(attrs, m.waterClock, m.hass.connected !== false)?.value ?? null,
         estimateEnd: estimateEnd !== null && estimateEnd > roll.start && estimateEnd <= roll.end ? estimateEnd : null};
       m.defrostOutlook = roll.defrost_outlook || [];
       m.estimates = roll.estimates;

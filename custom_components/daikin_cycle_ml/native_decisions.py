@@ -5,12 +5,14 @@ from dataclasses import replace
 from math import isfinite
 from typing import Any
 
+from .engine.native_advice_words import advised
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame, _fresh, curve_difference, stop_review
 from .engine.native_trim_advice import room_target as trim_target
 from .engine.room_night import lowered
-from .native_quiet import quiet_start
+from .engine.trim_advice_cooldown import Advice, wait_until
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, TRIM
+from .native_quiet import quiet_start
 
 
 def finite(*values: Any) -> bool:
@@ -83,7 +85,8 @@ def water_frame(frame: Frame, auto: dict[str, Any], held: bool) -> Frame:
 
 def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: frozenset[str],
            advice: dict[str, Any], auto: dict[str, Any], day: dict[str, Any], water: dict[str, Any],
-           hybrid: dict[str, Any], curve: tuple[float, ...], joint_reason: str, held: bool = False) -> dict[str, Any]:
+           hybrid: dict[str, Any], curve: tuple[float, ...], joint_reason: str, held: bool = False, *,
+           trim_scope: str | None = None, previous_trim: Advice | None = None) -> dict[str, Any]:
     """Explain suppression and resolve overlapping proposals before publishing any preference."""
     choices = {i.feature: i for i in items}
     decisions = dict.fromkeys(choices, "no_opportunity")
@@ -128,7 +131,7 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             return out
         # #1610: a low tank has no draw profile to wait for. That is the reason, not missing data.
         short = joint_reason == "draw_profile_unverified" and water.get("status") == "low"
-        if joint_reason != "joint_model_unverified" and not short or hot["peak_limit_kw"]:
+        if (joint_reason != "joint_model_unverified" and not short) or hot["peak_limit_kw"]:
             decisions[HOT] = "tank_or_schedule_guard"
         elif water.get("status") == "low" and (water.get("next") or {}).get("reason") == "after_use":
             decisions[HOT] = "wait_for_use"
@@ -187,8 +190,18 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
                            "min_lwt_c": trim["min_lwt"], "max_lwt_c": trim["max_lwt"]}
             decisions[TRIM] = "inside_deadband"
             if abs(error) > trim["deadband"]:
-                decisions[TRIM] = "room_cold" if error > 0 else "room_warm"
-                candidates.append(TRIM)
+                direction = "room_cold" if error > 0 else "room_warm"
+                until = (wait_until(previous_trim, trim_scope, target, direction,
+                                    trim["cooldown_hours"], now, frame.observed)
+                         if advised(direction, out["trim"], auto) == direction else None)
+                if until is None:
+                    decisions[TRIM] = direction
+                    candidates.append(TRIM)
+                else:
+                    decisions[TRIM] = "trim_reverse_wait"
+                    # Nothing new is proposed during the response window.
+                    out["trim"].pop("step_k")
+                    out["trim"]["reverse_until"] = until
     for name in (SUN, PRICE):
         if name not in choices:
             continue

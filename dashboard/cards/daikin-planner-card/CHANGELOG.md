@@ -1,6 +1,11 @@
 # Changelog · Planner card (native)
 
 
+## [2.59.1] - Unreleased
+
+- Today displays the actual verified active tariff with its real expiry separately from the hourly Planner chart (#1726).
+- Explain fixed-price Cheap Hours preheat and waiting before opposite Comfort Trim advice without changing control authority (#1725).
+
 ## [2.59.0] - Unreleased
 
 - Planner health: source coverage, missing or stale data and measured learning progress in a compact, localized overview (#672, #1521).

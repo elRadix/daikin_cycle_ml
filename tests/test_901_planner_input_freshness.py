@@ -183,6 +183,12 @@ def _price_snapshot(kind: str, lang: str = "en") -> dict[str, Any]:
         a["price_evidence"] = {"status": "confirmed", "currency": "EUR",
                                "verified_price_ts": [r["ts"] for r in a["price"]],
                                "cost_status": "confirmed"}
+    if kind == "dynamic":
+        # The verified active provider quote is not the hourly chart mean.
+        a["rolling"] = {"start": NOW, "end": NOW + 86400, "price_kind": "dynamic", "price_now": .18,
+                        "price_evidence": {"status": "confirmed", "currency": "EUR", "verified_price_ts": [],
+                                           "cost_status": "unconfirmed", "current_status": "confirmed",
+                                           "current_rate": .18, "current_valid_from": NOW, "current_valid_until": NOW + 900}}
     return case
 
 
@@ -190,7 +196,11 @@ def test_today_price_tile_does_not_promote_a_stale_plan_slot() -> None:
     cases = {kind: _price_snapshot(kind) for kind in ("stale", "fixed", "dynamic", "missing")}
     cases.update({lang: _price_snapshot("stale", lang) for lang in ("nl", "fr", "it")})
     cases["dynamic_unverified"] = _price_snapshot("dynamic")
-    del cases["dynamic_unverified"]["states"][PLAN]["attributes"]["price_evidence"]
+    unverified = cases["dynamic_unverified"]["states"][PLAN]["attributes"]
+    del unverified["price_evidence"]
+    del unverified["rolling"]["price_evidence"]
+    cases["dynamic_hour_only"] = _price_snapshot("dynamic")
+    del cases["dynamic_hour_only"]["states"][PLAN]["attributes"]["rolling"]
     for age in (3600, 3601):
         case = cases[f"age_{age}"] = _price_snapshot("fixed")
         case["states"][PLAN]["attributes"]["ts"] = NOW - age
@@ -202,7 +212,8 @@ def test_today_price_tile_does_not_promote_a_stale_plan_slot() -> None:
     assert "—" in tiles["stale"] and "/kWh" not in tiles["stale"]
     assert "fixed price" not in tiles["stale"]
     assert "€0.25/kWh" in tiles["fixed"] and "fixed price" in tiles["fixed"]
-    assert "€0.12/kWh" in tiles["dynamic"]
+    assert "€0.18/kWh" in tiles["dynamic"] and "€0.12/kWh" not in tiles["dynamic"]
+    assert "—" in tiles["dynamic_hour_only"] and "/kWh" not in tiles["dynamic_hour_only"]
     assert "—" in tiles["dynamic_unverified"] and "/kWh" not in tiles["dynamic_unverified"]
     assert "—" in tiles["missing"] and "/kWh" not in tiles["missing"]
     assert tiles["age_3600"] == tiles["fixed"]

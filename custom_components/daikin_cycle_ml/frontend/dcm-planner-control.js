@@ -54,7 +54,7 @@
       mode: {"off": "Off", "advise": "Advise", "ask": "Ask", "act": "Automatic", "enabled": "Enabled"},
       version: {"missing": "Not installed", "current": "Current", "update_available": "Update available", "newer": "Newer local version", "unverified": "Unverified", "unavailable": "Unavailable"},
       names: {"room_temp_climate_start_stop": "Room start / stop", "damped_lwt_comfort_trim": "Comfort trim", "mild_weather_turnover_guard": "Mild-weather guard", "cheap_hours_preheat": "Efficient Heating Timing", "smart_hot_water": "Smart hot water", "solar_boost": "Solar boost", "learning_phase_guard": "Learning-phase guard", "p1p2_curve_sync": "Heating-curve sync", "quiet_hours": "Quiet Hours"},
-      fixedHint: "Plan around better heat-pump efficiency, not a cheaper tariff.",
+      fixedHint: "A fixed tariff has no cheaper hours. Only a small efficiency gain may be possible. Advice and plan changes stay in the log without notifications.",
     },
     pl: {
       trim: {
@@ -105,7 +105,7 @@
       mode: {"off": "Wyłączone", "advise": "Zalecenia", "ask": "Pytaj", "act": "Automatycznie", "enabled": "Włączona"},
       version: {"missing": "Nie zainstalowano", "current": "Aktualna", "update_available": "Dostępna aktualizacja", "newer": "Nowsza wersja lokalna", "unverified": "Niezweryfikowana", "unavailable": "Niedostępna"},
       names: {"room_temp_climate_start_stop": "Start / stop według pomieszczenia", "damped_lwt_comfort_trim": "Korekta komfortu", "mild_weather_turnover_guard": "Ochrona przy łagodnej pogodzie", "cheap_hours_preheat": "Ogrzewanie w najlepszym czasie", "smart_hot_water": "Inteligentna CWU", "solar_boost": "Doładowanie słoneczne", "learning_phase_guard": "Ochrona etapu uczenia", "p1p2_curve_sync": "Synchronizacja krzywej grzewczej", "quiet_hours": "Godziny ciszy"},
-      fixedHint: "Planuj według lepszej sprawności pompy ciepła, a nie tańszej taryfy.",
+      fixedHint: "Przy stałej taryfie nie ma tańszych godzin. Możliwa jest jedynie niewielka poprawa sprawności. Zalecenia i zmiany planu trafiają tylko do dziennika, bez powiadomień.",
     },
     nl: {
       trim: {
@@ -156,7 +156,7 @@
       mode: {"off": "Uit", "advise": "Advies", "ask": "Vragen", "act": "Automatisch", "enabled": "Ingeschakeld"},
       version: {"missing": "Niet geïnstalleerd", "current": "Actueel", "update_available": "Update beschikbaar", "newer": "Nieuwere lokale versie", "unverified": "Niet geverifieerd", "unavailable": "Niet beschikbaar"},
       names: {"room_temp_climate_start_stop": "Kamerregeling", "damped_lwt_comfort_trim": "Comfortcorrectie", "mild_weather_turnover_guard": "Bewaking bij zacht weer", "cheap_hours_preheat": "Slim verwarmen op het juiste uur", "smart_hot_water": "Slim warm water", "solar_boost": "Zonneboost", "learning_phase_guard": "Bewaking leerfase", "p1p2_curve_sync": "Stooklijn synchroniseren", "quiet_hours": "Stille uren"},
-      fixedHint: "Plan op rendement, niet op een goedkoper tarief.",
+      fixedHint: "Bij een vast tarief zijn er geen goedkopere uren. Alleen een kleine rendementswinst is mogelijk. Advies en planwijzigingen staan in het logboek, zonder meldingen.",
     },
     fr: {
       trim: {
@@ -207,7 +207,7 @@
       mode: {"off": "Désactivé", "advise": "Conseil", "ask": "Demander", "act": "Automatique", "enabled": "Activé"},
       version: {"missing": "Non installé", "current": "À jour", "update_available": "Mise à jour disponible", "newer": "Version locale plus récente", "unverified": "Non vérifié", "unavailable": "Indisponible"},
       names: {"room_temp_climate_start_stop": "Démarrage / arrêt sur la température ambiante", "damped_lwt_comfort_trim": "Ajustement confort", "mild_weather_turnover_guard": "Protection par temps doux", "cheap_hours_preheat": "Chauffer au bon moment", "smart_hot_water": "Eau chaude intelligente", "solar_boost": "Boost solaire", "learning_phase_guard": "Protection de l’apprentissage", "p1p2_curve_sync": "Synchronisation de la courbe de chauffe", "quiet_hours": "Heures silencieuses"},
-      fixedHint: "Planifiez selon le rendement, pas selon un tarif moins cher.",
+      fixedHint: "Un tarif fixe n’a pas d’heures moins chères. Seul un faible gain de rendement est possible. Les conseils et modifications du plan restent dans le journal, sans notification.",
     },
     it: {
       trim: {
@@ -258,7 +258,7 @@
       mode: {"off": "Disattivato", "advise": "Consiglio", "ask": "Chiedi", "act": "Automatico", "enabled": "Attivo"},
       version: {"missing": "Non installato", "current": "Aggiornato", "update_available": "Aggiornamento disponibile", "newer": "Versione locale più recente", "unverified": "Non verificato", "unavailable": "Non disponibile"},
       names: {"room_temp_climate_start_stop": "Avvio / arresto su temperatura ambiente", "damped_lwt_comfort_trim": "Correzione comfort", "mild_weather_turnover_guard": "Protezione per clima mite", "cheap_hours_preheat": "Riscaldamento al momento giusto", "smart_hot_water": "Acqua calda intelligente", "solar_boost": "Boost solare", "learning_phase_guard": "Protezione fase di apprendimento", "p1p2_curve_sync": "Sincronizzazione curva climatica", "quiet_hours": "Ore silenziose"},
-      fixedHint: "Pianifica in base al rendimento, non a una tariffa più economica.",
+      fixedHint: "Con una tariffa fissa non ci sono ore più economiche. È possibile solo un piccolo guadagno di efficienza. Consigli e modifiche del piano restano nel registro, senza notifiche.",
     },
     de: {
       trim: {
@@ -309,7 +309,7 @@
       mode: {"off": "Aus", "advise": "Beraten", "ask": "Fragen", "act": "Automatisch", "enabled": "Aktiv"},
       version: {"missing": "Nicht installiert", "current": "Aktuell", "update_available": "Aktualisierung verfügbar", "newer": "Neuere lokale Version", "unverified": "Nicht geprüft", "unavailable": "Nicht verfügbar"},
       names: {"room_temp_climate_start_stop": "Start / Stopp nach Raumtemperatur", "damped_lwt_comfort_trim": "Komfortkorrektur", "mild_weather_turnover_guard": "Schutz bei mildem Wetter", "cheap_hours_preheat": "Zum richtigen Zeitpunkt heizen", "smart_hot_water": "Intelligentes Warmwasser", "solar_boost": "Solar-Boost", "learning_phase_guard": "Schutz der Lernphase", "p1p2_curve_sync": "Abgleich der Heizkurve", "quiet_hours": "Ruhezeiten"},
-      fixedHint: "Plant nach Effizienz, nicht nach einem günstigeren Tarif.",
+      fixedHint: "Bei einem Festtarif gibt es keine günstigeren Stunden. Nur ein kleiner Effizienzgewinn ist möglich. Empfehlungen und Planänderungen bleiben ohne Benachrichtigung im Protokoll.",
     },
   };
   const parity = {
@@ -1853,6 +1853,8 @@
       const active = confirmed && !state?.stopping.includes(id) && !state?.recovery && !state?.starting;
       const device = adapterLabel(m.lang, state, id, active);
       const requested = get(state?.requests, id);
+      const fixedNote = id === "cheap_hours_preheat" && m.priceKind === "fixed"
+        ? `<small data-pc-fixed-tariff>${esc(t.fixedHint)}</small>` : "";
       const deferredReason = get(state?.preferences?.deferred, id);
       const effective = ownMode || (confirmed ? state.mode : deferredReason || requested === "off" || state?.mode === "off" ? "off" : "unknown");
       const phase = get(state?.migration,id), result = get(state?.outcomes,id) || deferredReason || get(state?.advice,id);
@@ -1860,7 +1862,7 @@
       const no = unsuitableText[m.lang] || unsuitableText.en, code = get(state?.unsuitable,id), unfit = get(no,code);
       if (unfit && !confirmed && !state.stopping.includes(id))
         return `<li data-pc-feature="${id}" data-row-mode="off">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>`
-          + profileModeText(m.lang,t,requested,"off",id,requested && requested !== "off")
+          + profileModeText(m.lang,t,requested,"off",id,requested && requested !== "off") + fixedNote
           + `<small data-pc-unsuitable>${esc(unfit)}</small></div><span class="pc-chip" data-native-mode="off">${esc(no.chip)}</span></li>`;
       // Comfort trim keeps its observation in its own gate; every function explains itself the same way.
       const seen = get(state?.progress,id) || (id === TRIM ? state?.trimGate : null);
@@ -1895,7 +1897,7 @@
         /* the internal code is for support: the line above already explains it */
         + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "") + "</details>";
       return `<li data-pc-feature="${id}" data-row-mode="${effective}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
-        + saved + learningStatus + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last)
+        + saved + fixedNote + learningStatus + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last)
         + (["ask", "act", "advise"].includes(effective) && learnedRoom.wait ? `<small data-pc-room-wait>${esc(learnedRoom.wait)}</small>` : "")
         + (night ? `<small data-pc-room-night="${esc(state.roomNight.phase)}">${esc(night)}</small>` : "") + paused + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}" data-pc-reason="${esc(typeof (deferredReason || result) === "string" && /^[a-z0-9_]+$/.test(deferredReason || result) ? deferredReason || result : "")}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}${extra ? `<div class="pc-foot">${extra}</div>` : ""}</li>`;

@@ -123,10 +123,13 @@ async def _execute_live_insert(conn: aiosqlite.Connection, row: tuple[float, flo
     await cur.close()
 
 
-async def fetch(conn: Any, since: float) -> list[tuple[float, float, int]]:
-    async with conn.execute(
-        "SELECT ts, temp, flags FROM dhw_tank_samples WHERE ts >= ? ORDER BY ts", (int(since),)
-    ) as cur:
+async def fetch(conn: Any, since: float, *, until: float | None = None) -> list[tuple[float, float, int]]:
+    """Ordered tank history, optionally bounded by the observation cutoff."""
+    sql = "SELECT ts, temp, flags FROM dhw_tank_samples WHERE ts >= ?"
+    args = (int(since),) if until is None else (int(since), until)
+    if until is not None:
+        sql += " AND ts <= ?"  # indexed range, never scan later observations
+    async with conn.execute(sql + " ORDER BY ts", args) as cur:
         return [(float(r[0]), float(r[1]), int(r[2])) for r in await cur.fetchall()]
 
 
@@ -214,13 +217,16 @@ async def dhw_runs(conn: Any, since: float) -> list[tuple[float, float, bool]]:
         return [(float(r[0]), float(r[1]), bool(r[2])) for r in await cur.fetchall()]
 
 
-async def dhw_cycles(conn: Any, since: float, *, all_runs: bool = False) -> list[dict[str, Any]]:
+async def dhw_cycles(conn: Any, since: float, *, all_runs: bool = False,
+                     until: float | None = None) -> list[dict[str, Any]]:
     """#642: hot-water runs with heat (kWh), COP and outdoor temperature.
-    ``all_runs`` adds the short transient ones: their heat is in the tank too."""
+    ``all_runs`` adds the short transient ones: their heat is in the tank too.
+    ``until`` excludes a cycle whose recorded or calculated end is still future."""
     async with conn.execute(
         "SELECT start_ts, duration_s, thermal_kw_avg, cop_avg, outdoor_temp, buh_used FROM cycles "
         "WHERE mode = 'dhw' AND end_ts IS NOT NULL AND start_ts >= ? AND (? OR COALESCE(is_transient, 0) = 0) "
-        "ORDER BY start_ts", (since, all_runs)
+        "AND (? IS NULL OR (end_ts <= ? AND start_ts + COALESCE(duration_s, 0) <= ?)) "
+        "ORDER BY start_ts", (since, all_runs, until, until, until)
     ) as cur:
         rows = await cur.fetchall()
     return [{"start_ts": float(r[0]), "end_ts": float(r[0]) + float(r[1] or 0),

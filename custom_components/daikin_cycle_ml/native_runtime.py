@@ -38,6 +38,7 @@ from . import (
     native_witness,
 )
 from . import native_profiles as profiles
+from .engine import trim_advice_cooldown
 from .engine.native_feature_advice import Opportunity, comparison, learning_changes
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
@@ -170,6 +171,10 @@ class NativeRuntime:
         self.ownership = "unclaimed"
         self.stopped = self.dirty = self.inhibit = False
         self.notifications = NotificationCenter(self)
+        # The advice log lacks a durable profile binding. Do not recover a hold
+        # from a previous HA load or another installation/clock generation.
+        self._trim_advice: trim_advice_cooldown.Advice | None = None
+        self._trim_advice_pending: trim_advice_cooldown.Advice | None = None
 
     @callback
     def field_report(self, name: str, report: Report, owner: ConfigurationOwner | None = None) -> None:
@@ -316,6 +321,8 @@ class NativeRuntime:
                             status.get("function_modes", {}).pop(name, None)
                 if error_name is not None and self.status["phase"] != "recovery_required":
                     _LOGGER.warning("Native control paused for recovery (%s)", error_name)
+                if not lost and status.get("settings_status") != "recovery":
+                    self._trim_advice = self._trim_advice_pending
                 self.status = status
                 self.ownership = native_notice.report(self.hass, self.entry.entry_id, self.ownership, status)
                 # The logbook keeps every action. The settings only decide what is delivered.
@@ -382,10 +389,12 @@ class NativeRuntime:
         view["versions"] = {item.feature: item.version for item in items}
         view["functionAct"] = 1
         view["ownership"] = native_notice.ownership(self.status)
-        view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}
+        view["review"] = self.evaluate(cycles, cycle, enabled, native=True,
+                                       trim_scope=trim_advice_cooldown.advice_scope(profile))["advisory"] if enabled else {}
         return view
 
     async def scan(self) -> dict[str, Any]:
+        self._trim_advice_pending = self._trim_advice
         from .native_pairing import display_connections, load_reviews
         from .planner_automation import _cycle_states, async_trim_inventory
 
@@ -569,8 +578,13 @@ class NativeRuntime:
             imported = sum(v["source"] == "imported" for v in rows.values())
             state = "deferred" if deferred else "imported" if imported else "ready"
             status["preferences"] = {"revision": view["revision"], "imported": imported, "deferred": deferred}
+            trim_scope = trim_advice_cooldown.advice_scope(rows[FEATURE])
+            if not trim_scope:
+                self._trim_advice_pending = None
             if enabled:
-                status["native_advice"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"]["coordination"]
+                status["native_advice"] = self.evaluate(
+                    cycles, cycle, enabled, native=True, trim_scope=trim_scope,
+                    capture_trim=True)["advisory"]["coordination"]
                 status["native_advice"]["room_night"] = night
                 if rows[profiles.PRICE]["effective"] == "advise":
                     result = status["native_advice"]
@@ -592,7 +606,8 @@ class NativeRuntime:
         self.migration = status["settings_status"] = state
         return status
 
-    def evaluate(self, cycles: dict[str, Any], cycle: Any, items: tuple[FeatureCopy, ...], *, native: bool = False) -> dict[str, Any]:
+    def evaluate(self, cycles: dict[str, Any], cycle: Any, items: tuple[FeatureCopy, ...], *,
+                 native: bool = False, trim_scope: str | None = None, capture_trim: bool = False) -> dict[str, Any]:
         from .plan_builder import _joint_heat_reason
 
         now = time.time()
@@ -624,7 +639,7 @@ class NativeRuntime:
             curve = profiles.curve_values(self.hass, cycle, cycles, now)
             result["coordination"] = native_decisions.review(
                 frame, now, items, blocked, result, auto, day, water, hybrid, curve, reason,
-                bool(self.tracker.state.get("held")))
+                bool(self.tracker.state.get("held")), trim_scope=trim_scope, previous_trim=self._trim_advice)
             coordinated = result["coordination"]
             coordinated["room_stop"] = native_decisions.room_stop(frame, items, auto)
             if profiles.ROOM in coordinated["decisions"] and not blocked:
@@ -634,6 +649,9 @@ class NativeRuntime:
                     coordinated["decisions"][profiles.ROOM] = demand
                     if demand == "consider_start":
                         coordinated["priority"] = profiles.ROOM
+            if capture_trim:
+                self._trim_advice_pending = trim_advice_cooldown.remember(
+                    self._trim_advice, trim_scope, now, frame.observed, coordinated, auto)
         return {"advisory": result, "blocked": sum(i.instance in blocked for i in items)}
 
 
