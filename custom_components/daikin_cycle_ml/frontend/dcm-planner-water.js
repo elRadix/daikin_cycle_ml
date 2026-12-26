@@ -387,6 +387,13 @@
     const comparison = v.baseline && v.candidate ? `<p class="muted hw-learning-models">${E(t.modelComparison)}</p>`
       + `<table>${columns}<tbody>${metric(14,v.baseline,t.weekly)}${metric(14,v.candidate,t.adaptive)}</tbody></table>`
       + evidence(t.weekly,v.baseline) + evidence(t.adaptive,v.candidate) : "";
+    const q = v.prospective, pt = w.T.prospectiveEvidence;
+    const prospective = q?.basis === "prospective_inferred_draws" && pt && Number.isFinite(q.current_epoch?.days)
+      ? `<section class="hw-prospective"><h5>${E(pt.title)}</h5><p class="muted">${E(pt.explain)}</p>`
+        + `<dl>${line(pt.maturation,value(q.maturation_days,"",0))}${line(pt.pending,value(q.pending,"",0))}`
+        + `${line(pt.missing,value(q.missing,"",0))}${Number.isFinite(q.unpersisted) ? line(pt.unpersisted,value(q.unpersisted,"",0)) : ""}${line(pt.changed,value(q.source_changed,"",0))}</dl>`
+        + `<table>${columns}<tbody>${metric(q.retention_days,q.current_epoch)}</tbody></table>`
+        + evidence(pt.title,q.current_epoch) + `</section>` : "";
     const savings = w.data.setpoint_advice?.advice?.kwh_week;
     return head + (v.changed ? `<p class="note">${E(t.shift)}</p>` : "")
       + (live ? '<dl>' + (c.nextDraw ? line(t.next, c.nextDraw) + line(t.freq, percent(v.next.frequency)) : "")
@@ -398,7 +405,7 @@
       + `<details ${disclosure("quality")}><summary>${E(t.quality)} · ±30 min</summary>`
       + `<p class="muted hw-learning-policy">${E(t.historicPolicy)}</p>`
       + `<table>${columns}<tbody>${metric(7,v.seven)}${metric(30,v.thirty)}</tbody></table>`
-      + evidence(7,v.seven) + evidence(30,v.thirty) + comparison
+      + evidence(7,v.seven) + evidence(30,v.thirty) + comparison + prospective
       + "<dl>" + line(t.saving,kwh(savings)) + line(t.meter,Number.isFinite(v.meter_change) ? kwh(v.meter_change) : t.missing)
       + `</dl><p class="muted">${E(t.caution)}</p></details></section>`;
   }
