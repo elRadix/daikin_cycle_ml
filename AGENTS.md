@@ -262,6 +262,14 @@ Tweakers feedback "alerts not shown in any card" is now #425.
                  💡 Before and after · ✅ Acceptance and verification ·
                  🚦 Limits and safety · 🔗 Related issues
           Tick a box only for what was really checked; leave the rest open.
+    R405  Always use the SpannerCG MCP connector first for source research,
+          debugging, bug hunts, architecture, implementation and reviews.
+          Name the ref (@main, @beta, @pr:N), use short exact queries, and
+          check the indexed commit against Git (@status). Read Git itself
+          only to confirm a finding or to edit. Check caller counts in Git:
+          they can be wrong or incomplete. Report the ref and commit used
+          and any fallback; say so first when the connector is missing.
+          Never invent token savings.
 
 ### Active rules added in v89.0 (2026-11-19)
 
