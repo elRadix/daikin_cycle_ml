@@ -351,6 +351,33 @@
     });
   }
 
+  // A scalar is a separate, denomination-checked observation. Dynamic quotes
+  // must be bounded by the actual provider interval, not a model hour.
+  function currentPrice(a, clockNow, connected = true) {
+    const roll = a?.rolling, start = num(roll?.start), snapshot = num(a?.now);
+    if (!a?.price_kind || !connected || start === null || start !== snapshot || roll.end - start !== 86400
+        || clockNow < start || clockNow - start > 1800) return null;
+    const value = num(roll.price_now), proof = roll.price_evidence;
+    if (value === null || proof?.status !== "confirmed" || proof.current_status !== "confirmed"
+        || (roll.price_kind && roll.price_kind !== a.price_kind)) return null;
+    if (a.price_kind !== "dynamic") return { value, until: null };
+    const lo = num(proof.current_valid_from), hi = num(proof.current_valid_until);
+    return lo !== null && hi !== null && [900, 1800, 3600].includes(hi - lo)
+      && lo <= start && start < hi && clockNow < hi && num(proof.current_rate) === value
+      ? { value, until: hi } : null;
+  }
+
+  function priceAmount(hass, lang, quote) {
+    const digits = quote.until && Math.abs(quote.value * 100 - Math.round(quote.value * 100)) > 1e-8 ? 4 : 2;
+    return money(hass, lang, digits)(quote.value);
+  }
+
+  function priceUntil(hhmm, ts) {
+    const time = hhmm(ts);
+    // Disambiguate the two occurrences of a repeated civil hour.
+    return hhmm(ts - 3600) === time || hhmm(ts + 3600) === time ? time + " " + hhmm.offset(ts) : time;
+  }
+
   // Monetary fields belong to the snapshot's denomination, not the current HA
   // display setting. Keep non-monetary observations and proposals independent.
   function planAttributes(raw, hass, inheritedKind = null) {
@@ -498,17 +525,19 @@
     m.bands = acts.filter((ac) => BANDS.includes(ac.kind));
     const next = a.next ? actionView(a.next, T, hhmm, cash, now, lang, band, a.price_kind, tl.price) : null;
     m.next = next;
-    const cur = tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
+    const livePrice = currentPrice(a, m.waterClock, hass.connected !== false);
+    const cur = a.price_kind === "fixed" && hass.connected !== false && m.waterClock >= now && m.waterClock < now + 3600
+      ? tl.price.find((r) => r.ts <= m.waterClock && m.waterClock < r.ts + 3600) : null;
     const cheap = m.bands.filter((b) => b.kind === "cheap" && !b.past).map((b) => hhmm(b.start) + "–" + hhmm(b.end));
     const saved = num(a.saving_cost);
     m.tiles = [
       { k: T.next, v: next ? next.title : T.nothing_next, sub: next && next.saving ? next.saving : null, wide: true },
       { k: T.saving_today, v: saved !== null && saved >= 0.005 ? cash(saved) : T.none,
         sub: saved !== null && saved >= 0.005 ? T.basis.modelled : null },
-      { k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) : T.none, sub: cur && cur.level ? T.levels[cur.level] : null, level: cur && cur.level },
+      { k: T.price_now, v: livePrice ? priceAmount(hass, lang, livePrice) : cur && cur.v !== null ? cash(cur.v) : T.none, sub: livePrice?.until ? fill(T.td.price_until, { until: priceUntil(hhmm, livePrice.until) }) : cur?.level ? T.levels[cur.level] : null, level: cur?.level },
       { k: T.cheapest, v: cheap.length ? cheap.slice(0, 2).join(", ") : T.none, sub: null },
     ];
-    if (tl.priceMin === null) m.notes.push({ cls: "warn", text: T[noPriceKey(a)] });
+    if (tl.priceMin === null) m.notes.push({ cls: "warn", text: T[livePrice === null ? "no_price" : "no_hours"] });
     if (a.solar_plan_reason === "battery_unverified") m.notes.push({ cls: "warn", text: T.solar_battery_unknown });
     if (a.solar_plan_reason === "native_dhw_overlap") m.notes.push({ cls: "warn", text: T.solar_dhw_overlap });
     const house = a.house || null;
@@ -535,7 +564,7 @@
     return m;
   }
 
-  P.model = { noPriceKey, DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
+  P.model = { currentPrice, priceAmount, priceUntil, noPriceKey, DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
     savingsRows, currencyMatches, buildModel, clock, money, costView, measuredTariff, hasMeasuredPeriod, inputFreshness };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

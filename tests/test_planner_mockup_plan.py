@@ -250,6 +250,7 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
         scheduled_reheat:{start_ts:now-19*60,as_of:now,...(confirmed?{end_ts:now+41*60}:{})}};
       const estimate = {cop:6.15,heating_cost:1.57,heat_kwh:37.9};
       t.input_freshness = {pv:{status:"unavailable",reason:"forecast_scope_ambiguous"}};
+      t.price_kind="entity";
       t.rolling={start:now,now,end:now+86400,price:hours(now,24),price_kind:"entity",price_now:.2547,
         price_evidence:{status:"confirmed",currency:"EUR",current_status:"confirmed",
           cost_status:"unconfirmed",verified_price_ts:[]},
@@ -270,7 +271,7 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
           cost_status:values.length?"confirmed":"unconfirmed",
           verified_price_ts:change.price.filter(r=>Number.isFinite(r.v)).map(r=>r.ts)};
         el.hass={...el.hass,language:lang,states:{...el.hass.states,[pid]:{...old,last_updated:mode+lang,
-          attributes:{...old.attributes,rolling:change}}}};
+          attributes:{...old.attributes,price_kind:mode,rolling:change}}}};
       };
     },d);
     const el = p.locator("daikin-planner-card");

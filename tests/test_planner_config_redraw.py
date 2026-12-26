@@ -70,8 +70,9 @@ const parts = ["model","i18n","render","water","styles","today","views","setting
       const hs = el.hass, row = hs.states[id], ar = row.attributes;
       el.hass = {...hs, states:{...hs.states, [id]:{...row,last_updated:"current scalar only",attributes:{
         ...ar, price_evidence:{status:"confirmed",currency:"GBP",verified_price_ts:[],cost_status:"unconfirmed"},
-        rolling:{start:ar.now,end:ar.now+86400,price_now:0,price_evidence:{status:"confirmed",currency:"GBP",
-          verified_price_ts:[],cost_status:"unconfirmed",current_status:"confirmed"}}
+        rolling:{start:ar.now,end:ar.now+86400,price_kind:"dynamic",price_now:0,price_evidence:{status:"confirmed",currency:"GBP",
+          verified_price_ts:[],cost_status:"unconfirmed",current_status:"confirmed",current_rate:0,
+          current_valid_from:ar.now,current_valid_until:ar.now+900}}
       }}}};
       const scalar = snapshot();
       const scalarChart = el._m.tl.priceMin;
@@ -90,7 +91,8 @@ const parts = ["model","i18n","render","water","styles","today","views","setting
     assert.equal(snapshots.verified.builds, 3);
     assert.doesNotMatch(snapshots.legacy.prices, /£0\.25|€0\.25/);
     assert.doesNotMatch(snapshots.partial.prices, /£0\.25|€0\.25/);
-    assert.match(snapshots.dynamic.prices, /£0\.25\/kWh/);
+    // A verified planning hour is not a verified active provider interval.
+    assert.doesNotMatch(snapshots.dynamic.prices, /£0\.25|€0\.25/);
     assert.match(snapshots.scalar.prices, /£0\.00\/kWh/);
     assert.equal(snapshots.scalarChart, null);
     assert.deepEqual(errors, []);

@@ -265,3 +265,93 @@ async def test_actual_ha_learning_records_forecast_without_controlling_heat_pump
     assert tank.forecast_evidence.summary()["pending"] == 1
     await tank.async_learn(now)
     assert await c.db.async_get_model_state(v.KEY) == saved
+
+
+async def test_learning_cutoff_ignores_future_dated_reheat_and_samples(hass, monkeypatch, freezer):
+    """Clock rollback / queued telemetry cannot make a future reheat available early."""
+    from custom_components.daikin_cycle_ml.engine import dhw_balance as balance
+    from custom_components.daikin_cycle_ml.engine import dhw_learning as learning
+    from custom_components.daikin_cycle_ml.engine import dhw_tank as tank_engine
+    from tests.test_1668_shower_after_reheat import _site
+
+    await hass.config.async_set_time_zone("UTC")
+    entry = await _setup(hass, options={"energy_tank": 230})
+    c = entry.runtime_data
+    tank = c.dhw_tank
+    monkeypatch.setattr(tank, "tank_entity", lambda: "sensor.tank_test")
+    now = stamp(DAY, 0)
+    freezer.move_to(dt.datetime.fromtimestamp(now, UTC))
+    # Full historical days plus a late-day pair and its *later* refill.
+    rows = [(ts, temp, f | tank_engine.OBSERVED) for i in range(28, 1, -1)
+            for ts, temp, f in _day(now-i*86400, [(7.,4.), (19.,3.)])]
+    series, runs = _site(20., 9.)
+    offset = now-5*3600-series[0][0]
+    series = [(ts+offset, temp, f|tank_engine.OBSERVED) for ts,temp,f in series]
+    runs = [{**r, "start_ts": r["start_ts"]+offset, "end_ts": r["end_ts"]+offset} for r in runs]
+    rows += [(ts,temp,f|tank_engine.OBSERVED) for ts,temp,f in _day(now-86400, [(7.,4.)], cover=19/24)]
+    prefix = rows + [s for s in series if s[0] <= now]
+    future = [s for s in series if s[0] > now]
+    assert future and runs[-1]["end_ts"] > now
+    # Positive control: the historical evaluation of the same trace after
+    # the refill is entitled to revise the earlier inferred use.
+    inferred = tank_engine.draws(prefix, 230.)
+    reconciled = balance.reconcile(tank_engine.draws(prefix + future, 230.), prefix + future, runs, 230., 0.)
+    assert any(d.get("reconciled_at", 0) > now and d["onset_ts"] < now for d in reconciled)
+    assert sum(d["kwh"] for d in inferred) != sum(d["kwh"] for d in reconciled)
+    conn = tank._conn()
+    await ds.insert(conn, prefix)
+    async def insert_run(run):
+        length = run["end_ts"]-run["start_ts"]
+        await conn.execute("INSERT INTO cycles (start_ts,end_ts,duration_s,mode,thermal_kw_avg,buh_used) VALUES (?,?,?,'dhw',?,0)",
+                           (run["start_ts"],run["end_ts"],length,run["kwh"]*3600/length))
+        await conn.commit()
+    await insert_run(runs[0])
+    observed = []
+    real_facts = learning.facts
+    def capture(samples, draws, today, zone):
+        facts = real_facts(samples, draws, today, zone)
+        observed.append(facts)
+        return facts
+    monkeypatch.setattr(learning, "facts", capture)
+    await tank.async_learn(now)
+    first = await c.db.async_get_model_state(v.KEY)
+    original_report = json.loads(json.dumps(tank.learner.report))
+    original_profile = json.loads(json.dumps(tank.profile))
+    assert first["rows"][0]["status"] == "pending"
+    # Simulate arrival of future-dated telemetry before the clock is corrected.
+    await ds.insert(conn, future)
+    await insert_run(runs[1])
+    # A second future calibration with a different end temperature/loss
+    # must also be excluded, not just the first future run.
+    extra, extra_runs = _site(40., 4.)
+    shift = now+6*3600-extra[0][0]
+    await ds.insert(conn, [(ts+shift, temp-2., flags|tank_engine.OBSERVED) for ts,temp,flags in extra])
+    for run in extra_runs:
+        await insert_run({**run, "start_ts": run["start_ts"]+shift, "end_ts": run["end_ts"]+shift})
+    tank.learner = learning.Learner()
+    tank.forecast_evidence = ForecastEvidence(time.time)
+    await tank.async_learn(now)
+    assert observed[0] == observed[1]  # red: a future refill revised yesterday
+    assert json.loads(json.dumps(tank.learner.report)) == original_report
+    assert json.loads(json.dumps(tank.profile)) == original_profile
+    assert await c.db.async_get_model_state(v.KEY) == first
+    # Once the observations really are in the past, learning may revise the
+    # mature references. The forecast chosen and saved before them stays fixed.
+    later = now+12*3600
+    freezer.move_to(dt.datetime.fromtimestamp(later, UTC))
+    await tank.async_learn(later)
+    assert observed[2] != observed[0]
+    assert await c.db.async_get_model_state(v.KEY) == first
+
+
+def test_prospective_retention_stays_bounded_over_repeated_days_and_restart():
+    state = v.restore(None)
+    for offset in range(v.KEEP_DAYS * 2):
+        day = DAY + dt.timedelta(days=offset)
+        state = save(state, now=stamp(day), fitted=report(day), actual={})
+        restored = v.restore(json.loads(json.dumps(state)))
+        assert restored == state
+        assert len(state["rows"]) <= v.KEEP_DAYS + 2
+        assert len({r["day"] for r in state["rows"]}) == len(state["rows"])
+        assert all(not r["forecast"] for r in state["rows"] if r["status"] == "missing")
+        assert save(restored, now=stamp(day, 18), fitted=report(day, [(600, 4., 1.)]), actual={}) == state

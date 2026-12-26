@@ -64,7 +64,7 @@ class HotWaterWeek:
         if not samples:
             self.learned = None
             return
-        runs = await ds.dhw_cycles(usage._conn(), samples[0][0], all_runs=True)
+        runs = await ds.dhw_cycles(usage._conn(), samples[0][0], all_runs=True, until=now)
         litres, loss = known_tank_litres(usage.coordinator), dt_.standing_loss(samples, draws)
         tank = usage.tank_entity()
         top = companion_entity(usage.hass, tank) if tank and documented_layout(usage.hass, tank) else None
@@ -82,7 +82,7 @@ class HotWaterWeek:
             return None, {}, None, None, "no_schedule"
         cloud = usage.hass.data.get(cloud_schedule.KEY, {}).get(found[0])
         why = ("smart" if usage._original_raw(usage.schedule_raw) is not usage.schedule_raw
-               or cloud is not None and (cloud.held or cloud.sent) else
+               or (cloud is not None and (cloud.held or cloud.sent)) else
                "off" if now.get("enabled") is not True or not usage.schedule_current() else None)
         return found[0], found[1], now.get("mode"), now.get("id"), why
 

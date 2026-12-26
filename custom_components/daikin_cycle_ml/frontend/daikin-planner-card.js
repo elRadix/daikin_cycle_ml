@@ -150,7 +150,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.59.0";
+  const CARD_VERSION = "2.59.1";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks", "health", "batteryAdvice"];
@@ -379,7 +379,8 @@
           // Ordinary plans, not only rolling plans, become stale without
           // an HA event. The active price hour can also change in-place.
           if (made !== null) displayDeadlines.push(made + P.today.STALE_S);
-          displayDeadlines.push(M.num(attrs.end), M.num(attrs.battery_advice?.valid_until), M.num(attrs.house_demand?.end));
+          displayDeadlines.push(M.num(attrs.end), M.num(attrs.battery_advice?.valid_until), M.num(attrs.house_demand?.end),
+            M.num(attrs.rolling?.price_evidence?.current_valid_until));
           if (this._m.tab === "today") displayDeadlines.push(P.health?.model(this._m)?.nextExpiry);
           for (const input of Object.values(attrs.input_freshness || {})) {
             if (["cached", "partial"].includes(input?.status)) displayDeadlines.push(M.num(input.covered_until_ts));

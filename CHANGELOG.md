@@ -15,6 +15,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Keep modelled plan lifecycle and advice notifications for disabled functions in the audit log; suppress fixed-price Cheap Hours preheat plan/advice alerts while retaining the optional efficiency advice and all actual action, approval and recovery notices (#1725).
+- Mild-weather guard history estimates only avoidable heat loss above the room target, bounded by heating electricity, instead of treating postponed heat as electricity saved. Withhold estimates when evidence is incomplete (#1725).
+- Allow opposite Comfort Trim advice only after two configured cooldown periods, unless the observed target genuinely changed; live native action and protection paths are unchanged (#1725).
+- Show the verified active provider tariff (including quarter-hour Zonneplan quotes) separately from the hourly planning average; expire it at its actual interval end and withhold unverified prices (#1726).
+- Bound the DHW learner's tank history and completed reheat observations to the learning cutoff, preserving the as-issued forecast and allowing later evidence to update only mature reference labels (#1704).
+
 - A registered Planner installation can reach Settings before its first usable plan. Do not promise completion while source data is missing (#1717).
 - Explicitly disabled native functions retain their Off status independently of other active functions; requested/effective state, blockers and learning progress are clearer (#1718).
 - Show the complete selected Planner interval and retain date/offset labels at boundaries (#1720).

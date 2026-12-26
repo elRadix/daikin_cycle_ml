@@ -41,7 +41,8 @@ async def _wire(hass: HomeAssistant, c: Any, now: float, monkeypatch: pytest.Mon
     hass.config.currency = "EUR"
     raw = [{"start": dt_util.utc_from_timestamp(h).isoformat(),
             "end": dt_util.utc_from_timestamp(h + H).isoformat(), "value": _price(i)} for i, h in enumerate(hours)]
-    hass.states.async_set(PRICE, "0.24", {"unit_of_measurement": "EUR/kWh", "raw_today": raw, "raw_tomorrow": []})
+    hass.states.async_set(PRICE, str(_price(next(i for i, h in enumerate(hours) if h <= now < h + H))),
+                          {"unit_of_measurement": "EUR/kWh", "raw_today": raw, "raw_tomorrow": []})
     export = er.async_get(hass).async_get_or_create("sensor", "mqtt", "fixture_feed", suggested_object_id="fixture_feed")
     hass.states.async_set(export.entity_id, "0.05", {"unit_of_measurement": "EUR/kWh"})
     # the energy auto-detect from Energy dashboard preferences (production code, R397)
