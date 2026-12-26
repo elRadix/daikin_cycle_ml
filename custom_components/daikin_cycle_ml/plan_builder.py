@@ -598,7 +598,7 @@ def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     res = getattr(coordinator, "day_plan", None)
     if not isinstance(res, dict):
         return None
-    return {k: res.get(k) for k in ("day", "ts", "hours", "price_kind", "house", "next", "saving_cost",
+    return {k: res.get(k) for k in ("day", "ts", "hours", "price_kind", "house", "house_waiting", "next", "saving_cost",
                                     "saving_kwh")} | {
         "defrost_outlook": res.get("defrost_outlook"),
         "coast_holdout": planner_coast_tracker.diagnostics(coordinator, time.time()),
