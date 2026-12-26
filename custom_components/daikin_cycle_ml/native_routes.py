@@ -643,7 +643,7 @@ def _native_mode_boost(item: FeatureCopy, c: Conditions, auto: dict[str, Any], n
     desired: Any = slot.get("target_c")
     cap: Any = usage.get("hp_max_tank_c")
     temp: Any = (usage.get("comfort_plan") or {}).get("tank_c")
-    setpoint, source = tank.setpoint()
+    setpoint, source = tank.fresh_setpoint(now)
     if (not finite(start, end, reheat, desired, cap, temp, setpoint) or source not in ("espaltherma", "onecta")
             or not start <= now < end <= min(start + 3600, reheat)
             or not 0 <= temp < desired - dhw_boost.HOT_MARGIN_K
