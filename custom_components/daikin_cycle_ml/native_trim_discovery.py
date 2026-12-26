@@ -184,7 +184,7 @@ async def async_discover_trim(
 def device_owners(device: Any) -> set[str]:
     """Prefer HA's single owner. Only older registries expose a set without that field."""
     if hasattr(device, "config_entry_id"):
-        return {device.config_entry_id}
+        return {device.config_entry_id} - {None}
     return set(device.config_entries)
 
 
