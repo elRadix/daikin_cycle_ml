@@ -1,5 +1,9 @@
 # Changelog · Planner card (native)
 
+## [2.58.8] - Unreleased
+
+- Native Extra hot-water requests show waiting for readback, running, automatic return, recovery, cancellation and profile-change expiry; no blueprint or EMHASS needed (#1703).
+
 ## [2.58.7] - Unreleased
 
 - Clearly distinguish retrospective forecast scoring from prospective evidence; show recorded next-day forecasts, pending/mature and missing evidence separately (#1704).
