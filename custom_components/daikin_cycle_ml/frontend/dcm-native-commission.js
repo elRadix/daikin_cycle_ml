@@ -505,6 +505,17 @@
       if (Number.isFinite(offer.expires))
         make("small", words[6] + " " + this.clock(offer.expires, language),
              span + ";color:var(--secondary-text-color,#5f6b76)");
+      if (feature === "smart_hot_water" && !offer.returning) {
+        const boundedReturn = {
+          "en": "For a bounded native hot-water boost, approval includes the safe return to your own setting, without another reply.",
+          "nl": "Bij een begrensde native warmwaterboost omvat je goedkeuring ook de veilige terugkeer naar je eigen instelling, zonder nieuw antwoord.",
+          "fr": "Pour une relance native d’eau chaude limitée, votre accord comprend le retour sécurisé à votre réglage, sans autre réponse.",
+          "it": "Per un aumento nativo limitato dell’acqua calda, l’approvazione comprende il ripristino sicuro della tua impostazione, senza un’altra risposta.",
+          "de": "Bei einer zeitlich begrenzten nativen Warmwasseranhebung umfasst die Genehmigung auch die sichere Rückkehr zur eigenen Einstellung, ohne weitere Antwort.",
+          "pl": "Przy ograniczonym czasowo natywnym dogrzaniu wody zgoda obejmuje również bezpieczny powrót do własnego ustawienia, bez kolejnej odpowiedzi."
+        };
+        make("small", boundedReturn[language] || boundedReturn.en, span);
+      }
       for (const [index, action] of [[1, "function_approve"], [2, "function_decline"]]) {
         const b = make("button", words[index], "box-sizing:border-box;min-width:0;padding:10px;border:1px solid var(--divider-color,#aaa);"
           + "border-radius:8px;font:inherit;font-weight:600;cursor:pointer;"

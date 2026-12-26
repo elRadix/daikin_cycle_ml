@@ -661,8 +661,65 @@ def _native_mode_boost(item: FeatureCopy, c: Conditions, auto: dict[str, Any], n
     return replace(c, slot=opportunity, tank_request=request)
 
 
+def _native_manual_window(item: FeatureCopy, c: Conditions, target: State, now: float, budget: int,
+                          coordinator: Any, auto: dict[str, Any], peak: bool,
+                          manual: dict[str, Any], connection: tuple[str, str, int | None],
+                          dhw_revision: str | None) -> Conditions:
+    """The queued request is a plan only; all native transport gates still apply."""
+    from .native_dhw_queue import request_key
+
+    blocked = replace(c, veto="dhw_demand_unverified", reserve_clear=False, slot=None)
+    prefs = dict(item.inputs)
+    if (item.instance != "native." + HOT or prefs.get("strategy") != "extra" or prefs.get("learned_water")
+            or dhw_revision is not None or (auto.get("dhw_move") or {}).get("active")
+            or (manual.get("route_binding"), manual.get("scope"), manual.get("profile_revision")) != connection
+            or manual.get("mode") != prefs.get("run_mode") or manual.get("method") != c.role
+            or tuple(c.targets) != (manual.get("entity"),)):
+        return replace(blocked, veto="dhw_competing_plan")
+    if not c.reserve_clear or not c.disinfection_clear:
+        return replace(blocked, veto="dhw_reserve_required")
+    if (manual.get("want") is not True or not c.frame.protections_clear
+            or (manual.get("state") == "scheduled" and c.frame.running)):
+        return blocked
+    start, end, desired, temp = (manual[k] for k in ("start_ts", "end_ts", "target_c", "tank_c"))
+    usage = getattr(coordinator, "dhw_usage", None) or {}
+    cap: Any = usage.get("hp_max_tank_c")
+    tank = getattr(coordinator, "dhw_tank", None)
+    schedule = getattr(coordinator, "dhw_schedule", None) or {}
+    if (not tank or schedule.get("source") != "schedule" or (schedule.get("current") or {}).get("enabled") is not True
+            or not tank.schedule_current() or not finite(schedule.get("ts"))
+            or not 0 <= now-schedule["ts"] <= dhw_comfort.SCHEDULE_FRESH_S):
+        return replace(blocked, veto="dhw_schedule_unverified")
+    setpoint, source = tank.fresh_setpoint(now)
+    if (not finite(start,end,desired,temp,cap,setpoint) or source not in ("espaltherma", "onecta")
+            or not start <= now < end <= start+3600 or not 0 <= temp < desired <= min(60,cap,setpoint)
+            or desired < 45):
+        return blocked
+    if c.role == "target":
+        low, high, step = tank_grid(target)
+        current = c.readings[0] if c.tank_own_c is None else c.tank_own_c
+        if c.tank_own_c is not None and finite(high):
+            high = min(high, native_tank_curve.ceiling_c(target))
+        # A manual request cannot exceed the existing profile's adjustment bound.
+        if (not finite(low,high,step,current) or not .1 <= step <= 5 or not low <= desired <= high
+                or abs(round((desired-low)/step)*step+low-desired) > 1e-6
+                or (manual["state"] == "scheduled" and not 0 < desired-current <= prefs["boost_k"])):
+            return blocked
+    elif c.role in ("switch", "performance"):
+        if c.boost_limit_c != desired or (c.backend == "p1p2" and not 0 <= budget <= 100):
+            return blocked
+        current, low = desired, 30
+    else:
+        return blocked
+    key = request_key(manual)
+    chance = Opportunity(c.backend,c.role,current,low,desired,start,end,"boost",True,peak,
+                         tank_c=temp,ram_only=c.role == "target",bridge_budget=budget)
+    return replace(c, slot=chance, tank_request=key)
+
+
 def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State, now: float,
-           budget: int, coordinator: Any, dhw_revision: str | None = None) -> Conditions:
+           budget: int, coordinator: Any, dhw_revision: str | None = None, *,
+           manual: dict[str, Any] | None = None, connection: tuple[str, str, int | None] = ("", "", None)) -> Conditions:
     name = item.feature
     water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
     peak = not (c.day.get("house") or {}).get("cap")
@@ -687,6 +744,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
                     and 0 <= now - sample <= 120)
         mode_boost = c.role in ("switch", "performance")
+        if manual is not None:
+            return _native_manual_window(item,c,target,now,budget,coordinator,auto,peak,manual,connection,dhw_revision)
         if dict(item.inputs).get("learned_timing"):
             if dhw_revision is not None:
                 return replace(c, veto="dhw_competing_plan", reserve_clear=False, restore_schedule=True)

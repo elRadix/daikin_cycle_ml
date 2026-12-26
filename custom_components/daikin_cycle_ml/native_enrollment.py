@@ -7,21 +7,22 @@ from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
+from . import native_schedule
 from .backtest_runner import readiness
 from .blueprint_support import installation_source_identity
 from .const import DOMAIN
 from .engine.native_feature_inventory import FeatureCopy
-from . import native_schedule
 from .native_actions import ORDER, plan
+from .native_coordination import coupled
 from .native_decisions import finite, forecast
 from .native_fleet import Evidence, Port, Services, announcer, holding
-from .native_journal import CONSENT_S, encode, digest
+from .native_journal import CONSENT_S, digest, encode
 from .native_live import Adapter, Editor
-from .native_coordination import coupled
+from .native_observation import gate as verdict
+from .native_observation import key_for, observe, settings, source
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, Source, materialize
 from .native_provider import Blocked, require
 from .native_self_check import STOPS, confirms
-from .native_observation import gate as verdict, key_for, observe, settings, source
 
 # Modes an administrator enrolls separately. Ask needs no unattended mandate per change,
 # but the route, reports and readiness are the same as for Act.
@@ -69,6 +70,7 @@ class NativeAdapter(Adapter):
         self.permit = saved.get("permit")
         self.route_scope = digest(encode([self.scope, self.item.digest, self.item.inputs]))
         self.admitted = False
+        self.profile_revision: int | None = None
         # Set while the journal still owns a change: only the return path stays open.
         self.holding = False
         self.forced = False
@@ -194,7 +196,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         require((same and eligible and (gate["allowed"] or latched)) or live.rollback or (adapter.permit and adapter.permit["stopping"]),
                 "readiness_required")
     # Permission to stop heating may be given at any moment. The stop still waits for a safe one (#1671).
-    require((live.permitted or name in STOPS) and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0))
+    require(((live.permitted or name in STOPS) and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0)))
             or adapter.permit, "not_ready" if not live.slow or c.role != "schedule"
             else "quota_unknown" if native_schedule.left(adapter.hass, c.targets[0], c.frame.observed) is None else "write_reserve")
 
@@ -204,6 +206,7 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
     """Stage verified routes. Never expose a preference alone as an executable port."""
     previous = runtime.function_reviews.copy()
     runtime.function_reviews.clear()
+    runtime.native_water_candidate = None
     rows = view["profiles"]
     runtime.enrolled = {name for name in ORDER if (archive.get(name) or {}).get("permit")}
     try:
@@ -229,6 +232,7 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                 require(not busy and name not in ports, "competing_owner")
                 require(not held.get(name, False) or permit, "recovery_required")
                 adapter = NativeAdapter(runtime, cycle, name, saved)
+                adapter.profile_revision = view["revision"]
                 adapter.holding = retain
                 # This checklist is informational. A diagnostic failure cannot change admission.
                 from .native_routes import route_options
@@ -262,6 +266,15 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                                     announcer(runtime))
                     runtime.live.adapters[name] = port
                     ports[name] = port
+                    if (name == HOT and not retain and not adapter.forced and not live.rollback
+                            and route.role in ("target", "switch", "performance")
+                            and dict(adapter.item.inputs).get("strategy") == "extra"
+                            and not dict(adapter.item.inputs).get("learned_water")):
+                        runtime.native_water_candidate = dict(source="native", automation=adapter.item.instance,
+                            entity=route.targets[0], method=route.role, route_binding=route.binding,
+                            scope=adapter.scope, profile_revision=view["revision"], mode=live.mode)
+                        if route.role in ("switch", "performance"):
+                            runtime.native_water_candidate["boost_limit_c"] = live.conditions.boost_limit_c
                     continue
                 require(not live.rollback and not runtime.inhibit, "protected")
                 errors[name] = "awaiting_consent"

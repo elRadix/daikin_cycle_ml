@@ -8,7 +8,7 @@ from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
 
 def coupled(left: str, right: str) -> bool:
     """Distinct entity IDs can still adjust the same main-zone heating demand."""
-    return (left != right and {left, right} <= {ROOM, MILD, SCHEDULE}
+    return ((left != right and {left, right} <= {ROOM, MILD, SCHEDULE})
             or (left != right and {left, right} <= {CURVE, PRICE, SUN, TRIM}))
 
 
@@ -49,7 +49,8 @@ def water_turn(row: Any, binding: str, manual: dict[str, Any], ports: dict[str, 
                 and row.phase in ("active", "shadow") and not manual and set(ports) <= {HOT})
 
 
-def water_priority(phase: str, auto: dict[str, Any]) -> bool:
+def water_priority(phase: str, auto: dict[str, Any], manual: dict[str, Any] | None = None) -> bool:
     """Give the tank priority until return confirmation. Only veto new Trim steps."""
     return phase in ("readback_pending", "return_pending", "recovery") or (
-        (auto.get("dhw_boost") or {}).get("want") is True or (auto.get("dhw_move") or {}).get("active") is True)
+        (auto.get("dhw_boost") or {}).get("want") is True or (auto.get("dhw_move") or {}).get("active") is True
+        or bool(manual and (manual.get("want") or manual.get("state") != "scheduled")))

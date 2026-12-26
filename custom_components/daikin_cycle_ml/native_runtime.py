@@ -14,33 +14,50 @@ from uuid import uuid4
 
 from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.core import HomeAssistant, callback
 from homeassistant.const import EVENT_CALL_SERVICE
-from homeassistant.helpers.event import async_track_state_change_event, async_track_state_report_event
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_state_report_event,
+)
 from homeassistant.helpers.start import async_at_started
 
+from . import (
+    native_action_log,
+    native_autoconnect,
+    native_background,
+    native_decisions,
+    native_enrollment,
+    native_notice,
+    native_observation,
+    native_room_night,
+    native_schedule,
+    native_self_check,
+    native_standalone,
+    native_trim_self,
+    native_witness,
+)
+from . import native_profiles as profiles
 from .engine.native_feature_advice import Opportunity, comparison, learning_changes
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
-from .native_execution import FEATURE
-from . import native_action_log, native_enrollment, native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background, native_observation, native_self_check, native_autoconnect, native_schedule, native_room_night, native_witness, native_trim_self
-from .native_live import Live, Qualification
-from .native_notification_center import NotificationCenter
-from .native_coordination import water_pair, water_turn, water_priority
-from .native_field import Report
-from .native_managed import ConfigurationOwner
-from .native_fleet import Port, obligations, sweep, PREFIX
-from .native_journal import Journal, Record, encode
-from .native_planning import horizon, opportunities
-from .native_feedback import SensorCommission
-from .native_provider import Blocked, Provider
 from .native_autonomy import Autonomous, drive
+from .native_coordination import water_pair, water_priority, water_turn
+from .native_execution import FEATURE
+from .native_feedback import SensorCommission
+from .native_field import Report
+from .native_fleet import PREFIX, Port, obligations, sweep
+from .native_journal import Journal, Record, encode
+from .native_live import Live, Qualification
+from .native_managed import ConfigurationOwner
+from .native_migration import Editor, Transfer
+from .native_notification_center import NotificationCenter
+from .native_planning import horizon, opportunities
+from .native_provider import Blocked, Provider
 from .native_quiet import local_minute
 from .native_routes import room_learned, room_setpoint
-from .native_migration import Editor, Transfer
 from .native_trim_discovery import InstalledTrim
 from .storage.migration import _per_entry_db_path
-
 
 _LOGGER = logging.getLogger(__name__)
 LOCK_RETRY_S = 2.0
@@ -133,6 +150,7 @@ class NativeRuntime:
         self.water_first = False
         self.trim_checked = time.time()
         self.enrolled: set[str] = set()
+        self.native_water_candidate: dict[str, Any] | None = None
         self.clear_since: float | None = None
         self.anchor = ""
         self.native_gate: dict[str, Any] = {}
@@ -230,6 +248,7 @@ class NativeRuntime:
     @callback
     def stop(self) -> None:
         self.stopped = True
+        self.native_water_candidate = None
         from .native_p1p2_receipts import close
 
         close(self)
@@ -284,6 +303,7 @@ class NativeRuntime:
                     if await native_self_check.rescue(self, "lost" if lost else str(status["functions"].get(name)), name):
                         self.dirty = True
                 if lost or status.get("settings_status") == "recovery":
+                    self.native_water_candidate = None
                     # An interrupted scan cannot carry approval into another pass.
                     # Preserve declines and durable obligations for reconciliation.
                     self.live.finish({})
@@ -366,8 +386,8 @@ class NativeRuntime:
         return view
 
     async def scan(self) -> dict[str, Any]:
-        from .planner_automation import _cycle_states, async_trim_inventory
         from .native_pairing import load_reviews
+        from .planner_automation import _cycle_states, async_trim_inventory
 
         await load_reviews(self.hass)
         from .native_p1p2_receipts import synchronize
@@ -407,7 +427,10 @@ class NativeRuntime:
                 self.water_target = stored[profiles.HOT]["permit"].get("tank_target", "")
                 self.water_sensor = stored[profiles.HOT]["permit"]["feedback"]
                 phases = await self.hass.async_add_executor_job(obligations, self.journal)
-                self.water_first = water_priority(phases.get(profiles.HOT, ""), cycle.attributes["automation"])
+                from .dhw_one_off import DhwOneOff
+                queue = getattr(getattr(self.tracker.coordinator, "dhw_tank", None), "one_off", None)
+                manual_water = queue.native_signal(time.time()) if isinstance(queue, DhwOneOff) else None
+                self.water_first = water_priority(phases.get(profiles.HOT, ""), cycle.attributes["automation"], manual_water)
             if stored.get(profiles.GUARD, {}).get("permit"):
                 native_enrollment.review_guard(self, cycle, stored[profiles.GUARD])
             profile = snapshot["profiles"][FEATURE]
@@ -495,9 +518,18 @@ class NativeRuntime:
             paired = water_turn(row, self.water_binding, manual, ports)
             busy = bool(self.transfer or (row and row.autonomy) or manual)
             await native_enrollment.prepare(self, cycle, archive, view, ports, errors, busy and not paired)
-            outcomes = await sweep(self.journal, rows, ports, time.time(),
+            async def run_fleet() -> dict[str, str]:
+                return await sweep(self.journal, rows, ports, time.time(),
                                    lambda: self.current() and self.function_ports == manual and not self.inhibit
                                    and ((not self.transfer and not (row and row.autonomy)) or (paired and set(ports) <= {profiles.HOT})))
+
+            from .dhw_one_off import DhwOneOff
+            queue = getattr(getattr(self.tracker.coordinator, "dhw_tank", None), "one_off", None)
+            if isinstance(queue, DhwOneOff) and (queue.row.get("source") == "native" or (
+                    profiles.HOT in ports and rows[profiles.HOT]["source"] == "native")):
+                outcomes = await queue.native_sweep(self.journal, run_fleet)
+            else:
+                outcomes = await run_fleet()
             outcomes.update(errors)
             native_schedule.after(self, outcomes.get(profiles.HOT, ""))
             if any(rows[k]["stopping"] and value == "confirmed" for k, value in outcomes.items()):

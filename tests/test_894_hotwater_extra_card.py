@@ -103,6 +103,12 @@ for (const lang of ["en","nl","fr","it"]) {
   assert.ok(queuedHtml.includes(labels.states.scheduled));
   assert.match(queuedHtml, /data-hw-boost="cancel"/);
   assert.doesNotMatch(queuedHtml, /data-hw-boost="(?:request|preview)"/);
+  for (const state of ["ask_pending", "waiting_readback", "return_pending", "recovery"]) {
+    const v=P.water.extraBoost(attrs({...scheduled,state}),labels,hass,lang,now);
+    assert.ok(draw(v).includes(labels.states[state]));
+    assert.doesNotMatch(draw(v), /data-hw-boost="(?:request|preview)"/);
+    assert.match(draw(v), /data-hw-boost="cancel"/);
+  }
   assert.doesNotMatch(draw(P.water.extraBoost(attrs({...scheduled,request_id:null}),labels,hass,lang,now)),
     /data-hw-boost="cancel"/);
   assert.equal(P.water.extraBoost(attrs(scheduled),labels,hass,lang,now+7200).state,"awaiting");

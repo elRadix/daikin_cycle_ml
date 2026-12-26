@@ -82,6 +82,7 @@ def observe(hass: HomeAssistant, target: str, sensor: str, now: float) -> tuple[
     """The held target once the unit follows it, OWN once it has its curve back, or UNSURE."""
     state = hass.states.get(target)
     require(state and state.state not in ("unknown", "unavailable"), "target_offline")
+    state, _ = current(hass, target, now)
     attrs = _values(state)
     unit, seen = current(hass, sensor, now)
     require(unit.attributes.get("unit_of_measurement") == "°C", "feedback_disagrees")

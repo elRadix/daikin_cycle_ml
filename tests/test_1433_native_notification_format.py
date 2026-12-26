@@ -100,3 +100,12 @@ def test_unknown_and_malformed_values_are_not_reflected():
     assert "secret123" not in body and "Proposed value: 0" in body
     assert "Confirmed value" not in body and "Reply by" not in body
     assert "Time window" not in body
+
+
+@pytest.mark.parametrize("language", _COPY)
+def test_bounded_native_hot_water_ask_includes_return(language):
+    from custom_components.daikin_cycle_ml.engine.native_notification_format import _BOUNDED_RETURN
+    message = _BOUNDED_RETURN[language]
+    assert message in render(language=language, feature="smart_hot_water")[1]
+    assert message not in render(language=language, feature="smart_hot_water", category="act")[1]
+    assert message not in render(language=language)[1]

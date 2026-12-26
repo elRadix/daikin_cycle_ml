@@ -10,9 +10,9 @@ from .engine import dhw_move
 from .engine.native_feature_advice import Opportunity, comparison, learning_changes
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame, _fresh, curve_difference, pause_stop, room_advice
-from .native_decisions import forecast, finite
-from .native_quiet import quiet_start
+from .native_decisions import finite, forecast
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
+from .native_quiet import quiet_start
 
 LEGACY_ORDER = (GUARD, HOT, ROOM, MILD, SUN, PRICE, CURVE)
 ORDER = (*LEGACY_ORDER, SCHEDULE)
@@ -43,6 +43,7 @@ class Conditions:
     boost_limit_c: float | None = None
     restore_schedule: bool = False
     tank_own_c: float | None = None  # what the unit aims for while DCM may hold a target over its curve
+    tank_held_c: float | None = None  # the bridge's trusted actual RAM intent, separately from unit confirmation
     stop_only: bool = False  # reviewed room route: DCM ends its own stops, never someone else's
 
 
@@ -114,7 +115,7 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
         points = tuple(Change(targets[i], values[i], p[CURVE_FIELDS[i]], "number.set_value", "value")
                      for i in order if CURVE_FIELDS[i] in differences)
         if p["reset_offset"] and values[4] != 0:
-            return points + (Change(targets[4], values[4], 0, "climate.set_temperature", "temperature"),)
+            return (*points, Change(targets[4], values[4], 0, "climate.set_temperature", "temperature"))
         return points
     if len(targets) != 1:
         return ()
@@ -169,6 +170,16 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
                 if domain == "climate":
                     return (Change(target, old, chance.maximum, "climate.set_temperature", "temperature"),)
                 return (Change(target, old, chance.maximum, "number.set_value", "value"),)
+        if state.tank_request.startswith("tank:oneoff:") and state.role == "target":
+            chance = state.slot
+            if (not supported(item, state) or not chance or not chance.ram_only or not chance.verified
+                    or not chance.peak_clear or chance.current != aims or not chance.start <= now <= chance.end-60
+                    or not 0 < chance.maximum-aims <= p["boost_k"] or not 45 <= chance.maximum <= 60
+                    or chance.tank_c is None or not 0 <= chance.tank_c < chance.maximum):
+                return ()
+            if state.tank_own_c is not None:
+                return (tank_change(target, chance.maximum),)
+            return (Change(target, old, chance.maximum, "number.set_value", "value"),)
         if state.role in ("switch", "performance"):
             chance = state.slot
             if (not supported(item, state) or not state.tank_request or not chance
