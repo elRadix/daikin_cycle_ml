@@ -16,7 +16,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
-- Native Extra hot-water mode can follow the independent, qualified native Planner without EMHASS; manual queuing remains preview-only until its native transaction and restoration are qualified (#1703).
+- Native Extra hot-water mode can follow the independent, qualified native Planner without EMHASS. Manual requests use the native fleet transaction to prevent duplicate execution and to restore the previous confirmed setting after a temporary boost, without requiring a second Ask approval. Changed unclaimed request profiles expire instead of blocking normal planning (#1703).
 - Historical hot-water forecasts are explicitly retrospective; persist prospective next-day forecasts and score mature inferred draw labels only after reconciliation. Ordered matching is evaluated offline only, without changing the existing live predictor (#1704).
 - Hot-water measured outcomes require equivalent delivered service, independent metering and verified native action evidence; room-temperature savings cannot stand in for tank performance (#1519, #1524).
 
