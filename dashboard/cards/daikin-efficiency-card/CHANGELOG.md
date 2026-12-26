@@ -1,5 +1,9 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.6] - Unreleased
+
+- Show learned reversal/icing evidence, measured event energy and recovery, validation status and advisory timing review where available without adding entities (#1523).
+
 ## [1.33.5] - Unreleased
 
 ### Fixed

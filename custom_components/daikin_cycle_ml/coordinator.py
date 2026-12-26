@@ -154,6 +154,7 @@ from .const import (
     tolerant_on,
 )
 from .control import control_alerts
+from . import defrost_capture
 from .engine import energy_evidence as _energy_evidence
 from .engine import unpaired_energy
 from .engine.action_engine import generate_advice
@@ -3185,6 +3186,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         await self._frozen_source_snapshot(snap, sample_present=sample_present)
         # #1632: a split source without a new report is normal, anything else ends the evidence
         self.heat_uptake_now().hold(now, lost=snap.report_hold not in ("repeated_report", "mixed_reports"))
+        defrost_capture.hold(self, now, lost=snap.report_hold not in ("repeated_report", "mixed_reports"))
         if getattr(self, "entry", None) is None:
             # Accumulator recovery can run before entry-scoped reporting is ready.
             return snap
@@ -3323,6 +3325,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             attrs: dict[str, Any] = {}
             p1p2_run_signal_lost = False
             individual: Mapping[str, str] = {}
+            p1_values: Mapping[str, Any] = {}
             composite: _AutoSourceChoice | None = None
 
             if self.source_type == SOURCE_TYPE_AUTO:
@@ -3379,6 +3382,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             elif self.source_type == SOURCE_TYPE_P1P2:
                 # #512: P1/P2 MQTT bridge entities, translated per role
                 p1 = self._read_p1p2(now)
+                p1_values = p1.values
                 # Use actual reports from resolved bridge entities rather
                 # than restamping cached MQTT state whenever the poll runs.
                 mapping = self._source_resolution.get("mapping") or {}
@@ -3582,6 +3586,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 **self._energy_observation_flags(now, snap),
                 unpaired_point=point,
             )
+            await defrost_capture.observe(self, snap, state, individual, captured_meter, p1_values)
             self._tick_mark("accumulate")
             await self._persist_accumulators_bounded(now)
             self._tick_mark("persist_acc")
@@ -3646,6 +3651,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._errors_total += 1
             snap.errors_total = self._errors_total
             self.heat_uptake_now().hold(now, lost=True)
+            defrost_capture.hold(self, now, lost=True)
             _LOGGER.exception("Coordinator update failed: %s", err)
         return snap
 

@@ -56,7 +56,11 @@ def parse(response: Any, entity_id: str, *, temperature_unit: str = "°C") -> li
         if not -50.0 <= t <= 60.0:
             continue
         cloud = _num(it.get("cloud_coverage"))
-        rows.append({"ts": ts, "t": t, "cloud": max(0.0, min(100.0, cloud)) if cloud is not None else None})
+        row = {"ts": ts, "t": t, "cloud": max(0.0, min(100.0, cloud)) if cloud is not None else None}
+        rh = _num(it.get("humidity"))
+        if rh is not None and 0.0 <= rh <= 100.0:
+            row["rh_pct"] = rh
+        rows.append(row)
     rows.sort(key=lambda r: float(r["ts"] or 0.0))
     return rows
 
@@ -180,6 +184,9 @@ def merge_day_rows(previous: Any, fresh: Any, *, start: float, end: float,
             merged[ts] = {"ts": ts, "t": temp,
                           "cloud": cloud if cloud is not None and 0.0 <= cloud <= 100.0 else None,
                           "received_ts": stamp}
+            rh = _num(row.get("rh_pct"))
+            if rh is not None and 0.0 <= rh <= 100.0:
+                merged[ts]["rh_pct"] = rh
     return [row for _, row in sorted(merged.items())]
 
 

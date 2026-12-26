@@ -156,7 +156,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.3";
+  const CARD_VERSION = "1.9.4";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -1120,6 +1120,7 @@
         cop: num(st("cop_combined_today") && st("cop_combined_today").state),
         buh_s: durationSeconds(st("runtime_buh_today")),
         defrosts: defrostCounts(st("defrost_count_today")),
+        defrostLearning: at("defrost_count_today").defrost_learning,
         last_cycle_known: num(st("last_cycle") && st("last_cycle").state) !== null,
         alerts: Array.isArray(alertsA.alerts) ? alertsA.alerts : [],
         sv: svToday(at("savings")),
@@ -1518,6 +1519,7 @@
       + renderDefrostTile(td.defrosts, t, f)
       + `</div>`;
     s += dailyFindings(m, t, f);
+    s += window.DcmDefrostLearning?.render(td.defrostLearning, m.lang, m.now / 1000, m.timeZone) || "";
     if (td.sv) s += svLine(td.sv, t, f, m.now, m.lang, m.timeZone);
     s += `<div class="sect">${esc(t.alerts_today)}${td.alerts.length ? ` · ${td.alerts.length}` : ""}</div>`;
     if (!td.alerts.length) {

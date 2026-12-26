@@ -1,5 +1,9 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.9.4] - Unreleased
+
+- Show learned reversal/icing evidence, measured event energy and recovery, validation status and advisory timing review where available without adding entities (#1523).
+
 ## [1.9.3] - Unreleased
 
 ### Added
