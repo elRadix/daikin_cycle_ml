@@ -10,16 +10,14 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .temperature_sensor import celsius_temperature_action
 from . import emhass_loop, native_schedule, native_space, native_tank_curve
-from .engine import dhw_advice, dhw_boost, dhw_move
+from .engine import dhw_advice, dhw_boost, dhw_comfort, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
-from .engine.room_pause import Learned
 from .engine.native_heat_plan import Frame, room_target
 from .engine.p1p2_writes import supports_native
+from .engine.room_pause import Learned
 from .native_actions import Conditions, stop_prefs
-from .native_quiet import local_minute
 from .native_decisions import (
     defrost_delay,
     degraded_signal,
@@ -33,10 +31,26 @@ from .native_journal import digest, encode
 from .native_liveness import current
 from .native_ownership import shared_device
 from .native_prediction import defer
-from .native_profiles import BACKENDS, CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, automatic, curve_channels, identity, ranked
+from .native_profiles import (
+    BACKENDS,
+    CURVE,
+    GUARD,
+    HOT,
+    MILD,
+    PRICE,
+    ROOM,
+    SCHEDULE,
+    SUN,
+    automatic,
+    curve_channels,
+    identity,
+    ranked,
+)
 from .native_provider import Blocked, require
+from .native_quiet import local_minute
 from .native_suitability import quiet
 from .native_unit import same_source
+from .temperature_sensor import celsius_temperature_action
 
 MOVE_AHEAD_S = 3 * 3600      # a hot-water reheat is moved at most this long before it runs
 
@@ -603,6 +617,50 @@ def _learned_window(item: FeatureCopy, c: Conditions, target: State, now: float,
                    reserve_clear=c.reserve_clear and not slot.get("hold_only"))
 
 
+def _native_mode_boost(item: FeatureCopy, c: Conditions, auto: dict[str, Any], now: float,
+                       budget: int, coordinator: Any, usage: dict[str, Any], peak: bool) -> Conditions:
+    """Native Extra: a mode switch cannot encode a target, so require exact unit proof."""
+    blocked = replace(c, veto="dhw_demand_unverified", reserve_clear=False, slot=None)
+    if ((auto.get("dhw_move") or {}).get("active") or
+            (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active")):
+        return replace(blocked, veto="dhw_competing_plan")
+    if not c.reserve_clear or not c.disinfection_clear:
+        return replace(blocked, veto="dhw_reserve_required")
+    schedule = getattr(coordinator, "dhw_schedule", None) or {}
+    tank = getattr(coordinator, "dhw_tank", None)
+    if (tank is None or schedule.get("source") != "schedule"
+            or (schedule.get("current") or {}).get("enabled") is not True or not tank.schedule_current()
+            or not finite(schedule.get("ts")) or not 0 <= now - schedule["ts"] <= dhw_comfort.SCHEDULE_FRESH_S):
+        return replace(blocked, veto="dhw_schedule_unverified")
+    signal = auto.get("dhw_boost") or {}
+    slot = signal.get("boost") or {}
+    if (signal.get("want") is not True or slot != (schedule.get("boost_plan") or {}).get("boost")
+            or slot.get("kind") != "boost"):
+        return blocked
+    start: Any = slot.get("start_ts")
+    end: Any = slot.get("end_ts")
+    reheat: Any = slot.get("reheat_ts")
+    desired: Any = slot.get("target_c")
+    cap: Any = usage.get("hp_max_tank_c")
+    temp: Any = (usage.get("comfort_plan") or {}).get("tank_c")
+    setpoint, source = tank.fresh_setpoint(now)
+    if (not finite(start, end, reheat, desired, cap, temp, setpoint) or source not in ("espaltherma", "onecta")
+            or not start <= now < end <= min(start + 3600, reheat)
+            or not 0 <= temp < desired - dhw_boost.HOT_MARGIN_K
+            or desired > min(60, cap, setpoint + dict(item.inputs)["boost_k"])
+            or desired < max(45, setpoint) or c.boost_limit_c != desired
+            or (c.backend == "p1p2" and not 0 <= budget <= 100)):
+        return blocked
+    if (usage.get("profile") or {}).get("ready"):
+        learned = dhw_advice.boost_ceiling(usage, schedule, slot, now)
+        if learned is None or desired > learned:
+            return blocked
+    request = f"tank:extra:{reheat}:{start}:{end}:{desired}"
+    opportunity = Opportunity(c.backend, c.role, desired, 30, desired, start, end,
+                              "boost", True, peak, tank_c=temp, bridge_budget=budget)
+    return replace(c, slot=opportunity, tank_request=request)
+
+
 def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State, now: float,
            budget: int, coordinator: Any, dhw_revision: str | None = None) -> Conditions:
     name = item.feature
@@ -640,13 +698,17 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         if c.role == "schedule" or dict(item.inputs).get("learned_water") or learned_extra:
             if c.role == "schedule" and current_schedule.get("read_only"):
                 return replace(c, veto="schedule_locked", reserve_clear=False)
-            if (c.role == "schedule" and current_schedule.get("enabled") is not True
-                    or tank is not None and not tank.schedule_current()):
+            if ((c.role == "schedule" and current_schedule.get("enabled") is not True)
+                    or (tank is not None and not tank.schedule_current())):
                 return replace(c, veto="dhw_schedule_unverified", reserve_clear=False)
         if dict(item.inputs).get("learned_water"):
             if dhw_revision is not None or (auto.get("dhw_move") or {}).get("active"):
                 return replace(c, veto="dhw_competing_plan", reserve_clear=False)
             return _learned_window(item, c, target, now, budget, usage, peak)
+        # A fresh native Extra profile can follow the native planner instead of
+        # requiring EMHASS. Imported mode writers keep their original contract.
+        if mode_boost and dhw_revision is None and item.instance == "native." + HOT:
+            return _native_mode_boost(item, c, auto, now, budget, coordinator, usage, peak)
         if dhw_revision is not None or mode_boost:
             tank_slot = emhass_loop.tank_window(coordinator, item.entry, dhw_revision or "", now)
             temp = water.get("tank_c")
@@ -696,7 +758,7 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                 boost = None        # the forecast still changes: decide shortly before the run
             elif boost and peak and finite(sample) and 0 <= now - sample <= 120 and (
                     boost["start_ts"] < boost["reheat_ts"]          # heating earlier cannot leave the tank short
-                    or water.get("status") == "low" and sched["move_plan"].get("quiet") is True):    # #1612: nobody needs it
+                    or (water.get("status") == "low" and sched["move_plan"].get("quiet") is True)):    # #1612: nobody needs it
                 c = replace(c, reserve_clear=True)
             day = None
             if boost:

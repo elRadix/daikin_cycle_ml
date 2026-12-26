@@ -74,6 +74,11 @@ for (const lang of ["en","nl","fr","it"]) {
   assert.match(draw(idle), /data-hw-boost="preview"/);
   assert.match(draw(idle,null), /data-hw-boost="preview" disabled/);
   assert.doesNotMatch(draw(idle), /data-hw-boost="request"/);
+  const blockedCaps={state:"idle",can_preview:true,can_request:false,act_blocked:"native_queue_unavailable"};
+  const blocked=P.water.extraBoost(attrs(blockedCaps),labels,hass,lang,now,preview);
+  assert.ok(draw(blocked).includes(labels.reasons.native_queue_unavailable));
+  assert.match(draw(blocked), /data-hw-boost="preview"/);
+  assert.doesNotMatch(draw(blocked), /data-hw-boost="request"/);
   assert.doesNotMatch(draw(null), /data-hw-boost/);
   assert.equal(P.water.extraBoost({...live,state:"unavailable"},labels,hass,lang,now),null);
   const planned=P.water.extraBoost(live,labels,hass,lang,now,preview);

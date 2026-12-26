@@ -515,6 +515,7 @@ async def test_real_hot_water_advice_reaches_the_card(hass: HomeAssistant, monke
     base = await _states(hass, monkeypatch, savings=False, hook=hook)
     did = next(k for k, v in base["entities"].items() if v["translation_key"] == "dhw_usage")
     p = base["states"][did]["attributes"]["comfort_plan"]
+    assert base["states"][did]["attributes"]["weak_use_candidates"] == []
     assert p["status"] == "enough" and p["heating"] is True and p["estimated"] is True
     assert p["coverage"]["draw_count"] == 2 and p["next"]["reason"] == "schedule"
     result = _node({"real": {**base, "lang": "en", "clock": NOON + 60}})["cases"]["real"]

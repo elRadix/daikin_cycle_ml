@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.58.7] - Unreleased
+
+- Clearly distinguish retrospective forecast scoring from prospective evidence; show recorded next-day forecasts, pending/mature and missing evidence separately (#1704).
+- Explain when a native extra-hot-water request is preview-only, without suggesting a blueprint is required (#1703).
+
 ## [2.58.6] - Unreleased
 
 - Hot-water forecast quality separates historical selected-policy metrics from the current model comparison (#1519).

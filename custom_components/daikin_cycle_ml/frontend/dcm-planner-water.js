@@ -387,6 +387,13 @@
     const comparison = v.baseline && v.candidate ? `<p class="muted hw-learning-models">${E(t.modelComparison)}</p>`
       + `<table>${columns}<tbody>${metric(14,v.baseline,t.weekly)}${metric(14,v.candidate,t.adaptive)}</tbody></table>`
       + evidence(t.weekly,v.baseline) + evidence(t.adaptive,v.candidate) : "";
+    const q = v.prospective, pt = w.T.prospectiveEvidence;
+    const prospective = q?.basis === "prospective_inferred_draws" && pt && Number.isFinite(q.current_epoch?.days)
+      ? `<section class="hw-prospective"><h5>${E(pt.title)}</h5><p class="muted">${E(pt.explain)}</p>`
+        + `<dl>${line(pt.maturation,value(q.maturation_days,"",0))}${line(pt.pending,value(q.pending,"",0))}`
+        + `${line(pt.missing,value(q.missing,"",0))}${Number.isFinite(q.unpersisted) ? line(pt.unpersisted,value(q.unpersisted,"",0)) : ""}${line(pt.changed,value(q.source_changed,"",0))}</dl>`
+        + `<table>${columns}<tbody>${metric(q.retention_days,q.current_epoch)}</tbody></table>`
+        + evidence(pt.title,q.current_epoch) + `</section>` : "";
     const savings = w.data.setpoint_advice?.advice?.kwh_week;
     return head + (v.changed ? `<p class="note">${E(t.shift)}</p>` : "")
       + (live ? '<dl>' + (c.nextDraw ? line(t.next, c.nextDraw) + line(t.freq, percent(v.next.frequency)) : "")
@@ -398,7 +405,7 @@
       + `<details ${disclosure("quality")}><summary>${E(t.quality)} · ±30 min</summary>`
       + `<p class="muted hw-learning-policy">${E(t.historicPolicy)}</p>`
       + `<table>${columns}<tbody>${metric(7,v.seven)}${metric(30,v.thirty)}</tbody></table>`
-      + evidence(7,v.seven) + evidence(30,v.thirty) + comparison
+      + evidence(7,v.seven) + evidence(30,v.thirty) + comparison + prospective
       + "<dl>" + line(t.saving,kwh(savings)) + line(t.meter,Number.isFinite(v.meter_change) ? kwh(v.meter_change) : t.missing)
       + `</dl><p class="muted">${E(t.caution)}</p></details></section>`;
   }
@@ -539,6 +546,8 @@
       start: planShown && !expired ? time(plan.start_ts) : null,
       ready: planShown && !expired ? time(plan.ready_by_ts) : null,
       reason: !expired && Object.hasOwn(labels.reasons, plan.reason) ? labels.reasons[plan.reason] : null,
+      blocker: !isPending && caps.can_request !== true && caps.act_blocked === "native_queue_unavailable"
+        && plan.reason !== caps.act_blocked ? labels.reasons[caps.act_blocked] : null,
       partial: state === "preview" && !expired && plan.partial === true,
       expires: (state === "preview" || state === "scheduled") && !expired ? deadline : null,
       queueSupported: typeof caps.can_request === "boolean" || typeof caps.can_cancel === "boolean",
@@ -559,7 +568,7 @@
     const help = b.canRequest ? L.queueHelp : b.queueSupported && !b.canPreview ? L.requestHelp : L.previewHelp;
     return `<section class="hw-extra" aria-label="${E(L.title)}" aria-busy="${busy}"><div><h4>${E(L.title)}</h4><p>${E(help)}</p>`
       + `<div role="status" class="hw-extra-status">${E(message)}</div>`
-      + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason, b.partial && L.partial]
+      + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason, b.blocker, b.partial && L.partial]
         .filter(Boolean).map((text) => `<div class="muted">${E(text)}</div>`).join("")
       + `</div><div class="hw-extra-action">`
       + (b.canRequest ? button("request", true) : "")

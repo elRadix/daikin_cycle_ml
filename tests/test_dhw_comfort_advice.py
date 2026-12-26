@@ -90,6 +90,7 @@ async def test_real_monitor_refresh_never_restamps_a_replayed_tank_value(hass):
         monitor.refresh(NOW)
         assert c.dhw_usage["comfort_plan"]["status"] == "enough"
         assert c.dhw_usage["comfort_plan"]["heating"] is True
+        assert c.dhw_usage["weak_use_candidates"] == []
         assert c.dhw_usage["comfort_plan"]["tank_c"] == 59.0
         snap.last_sample_ts = NOW+301
         monitor.advice = {"setpoint_c": 52.0, "setpoint_source": "onecta"}
@@ -266,6 +267,7 @@ async def test_unexpected_draw_and_sensor_silence_do_not_leak_across_tanks(hass,
             await item.async_sample(NOW)
             assert put.await_args.args[1][2] & dhw_tank.OBSERVED
             assert item.coordinator.dhw_usage["comfort_plan"]["status"] == "enough"
+            assert item.coordinator.dhw_usage["weak_use_candidates"] == []
         now = NOW+301
         for item in (ma,mb):
             item.coordinator.data.last_sample_ts = now

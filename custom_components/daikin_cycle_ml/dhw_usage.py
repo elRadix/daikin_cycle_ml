@@ -40,6 +40,7 @@ from .const import (
     MODE_DHW,
     tolerant_on,
 )
+from .dhw_forecast_evidence import ForecastEvidence
 from .dhw_history_prefill import HistoryPrefill
 from .dhw_history_repair import HistoryRepair
 from .dhw_one_off import DhwOneOff
@@ -47,6 +48,7 @@ from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, r
 from .dhw_room_tracker import DhwRoom
 from .dhw_sources import RunSources
 from .dhw_target_set import TargetChange
+from .dhw_target_set import _sources as _tank_setpoint_sources
 from .dhw_week import HotWaterWeek
 from .engine import dhw_advice as dadv
 from .engine import dhw_balance as balance
@@ -54,6 +56,7 @@ from .engine import dhw_best_time as best
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
 from .engine import dhw_extra as extra
+from .engine import dhw_forecast_evidence as forecast_evidence
 from .engine import dhw_learned, dhw_stock
 from .engine import dhw_learning as learning
 from .engine import dhw_move as dmove
@@ -70,6 +73,7 @@ from .model_metadata import cylinder_litres
 from .storage import dhw_cop_repair
 from .storage import dhw_samples as ds
 from .storage.db import DatabaseClosed
+from .temperature_sensor import temperature_to_celsius
 
 _LOGGER = logging.getLogger(__name__)
 WEEK_S = 7 * 86400
@@ -285,6 +289,7 @@ class DhwUsage:
         self._advised_with: tuple[Any, ...] | None = None
         self._judged_without_forecast = False
         self.learner = learning.Learner()
+        self.forecast_evidence = ForecastEvidence(time.time)
         self.meter_change: float | None = None
         self.profile_ts = 0.0
         self._selection: str | None = None
@@ -370,12 +375,14 @@ class DhwUsage:
         now = time.time() if now is None else now
         got = sample_of(getattr(self.coordinator, "data", None))
         if got is None:
+            await self._observe_forecast_source(now, self.tank_entity())
             self.refresh(now)
             return False
         flags = got[1]
         if self._holiday(date.fromisoformat(_day_of(now)[0])):
             flags |= dt_.HOLIDAY
         temp, latest, tank_entity = self._tank_observation()
+        await self._observe_forecast_source(now, tank_entity)
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
         row = (float(int(now) // dt_.STEP_S * dt_.STEP_S), got[0], flags)
@@ -409,6 +416,16 @@ class DhwUsage:
             self._counter_saved = self._counter
         await self._record_temperature_validation(now, temp, latest, tank_entity)
         return True
+
+    async def _observe_forecast_source(
+        self, now: float, tank_entity: str | None, report: Mapping[str, Any] | None = None,
+        observations: learning.History | None = None,
+    ) -> None:
+        c = self.coordinator
+        zone = dt_util.get_default_time_zone()
+        chosen = (getattr(c, "_source_resolution", None) or {}).get("chosen", "")
+        source = forecast_evidence.fingerprint(tank_entity, known_tank_litres(c), zone, str(chosen))
+        await self.forecast_evidence.record(getattr(c, "db", None), source, now, zone, report, observations)
 
     async def _record_temperature_validation(
         self, now: float, temp: float | None, latest: float | None, tank_entity: str | None,
@@ -656,6 +673,11 @@ class DhwUsage:
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S,
                         size=measured if volume and self._runs else None)
         counter = self._count(day_start, res)
+        # Independent diagnostic only, never included in the observed draws,
+        # energy counter, adaptive history, or planned reserve.
+        draws = res.get("draws")
+        res["weak_use_candidates"] = (balance.weak_use_candidates(
+            self.cache, draws, res.get("standing_loss_k_per_h"), day_start) if isinstance(draws, list) else [])
         res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(self.cache, self._runs, self.stock.get("reference_c"))}
                         if self.stock and self.stock["litres"] == volume else None)
         res["pause_reason"] = ("holiday" if self.cache[-1][2] & dt_.HOLIDAY else
@@ -681,7 +703,8 @@ class DhwUsage:
         if self.learner.key[1:3] == (zone, volume):
             summary = learning.live(self.learner.report, usage, usage["comfort_plan"], now,
                                     zone, volume, _num(schedule.get("learned_kw")))
-            usage["learning_v2"] = {**summary, "meter_change": self.meter_change} if summary else {}
+            usage["learning_v2"] = {**summary, "meter_change": self.meter_change,
+                                    "prospective": self.forecast_evidence.summary()} if summary else {}
         else:
             usage.pop("learning_v2", None)
 
@@ -790,6 +813,8 @@ class DhwUsage:
         if volume_known:
             observations = await self.hass.async_add_executor_job(learning.facts, samples, draws, today_d, zone)
             report = self.learner.update(observations, today_d, zone, volume_known)
+            # Timestamp at actual completion; never backdate a replay into a forecast.
+            await self._observe_forecast_source(time.time(), self.tank_entity(), report, observations)
             if report["adaptive"]:
                 self.profile["adaptive_reserve_kwh"] = report["reserve_kwh"]
             bounds = [dprof._day_bounds(today_d - timedelta(days=i), zone)[0] for i in (14, 7, 0)]
@@ -802,6 +827,7 @@ class DhwUsage:
                     _LOGGER.debug("DHW meter comparison unavailable: %s", err)
         else:
             self.learner = learning.Learner()
+            await self._observe_forecast_source(time.time(), None)
             self.meter_change = None
         self.advice = await self.async_advise(now, samples)
         return self.profile
@@ -820,6 +846,51 @@ class DhwUsage:
             return v, "onecta"
         v = _num((getattr(self.coordinator, "dhw_usage", None) or {}).get("hp_max_tank_c"))
         return (v, "observed") if v is not None else (None, None)
+
+    def fresh_setpoint(self, now: float) -> tuple[float | None, str | None]:
+        """Current independently read normal target for native mode boosts only.
+
+        Cached canonical attributes and the highest observed reheat cannot prove
+        the current normal target. Prefer the selected local pump report, then
+        a discrete unit reading bound to its tank, then the bound Onecta tank.
+        """
+        c = self.coordinator
+        snap = getattr(c, "data", None)
+        ids = getattr(snap, "source_entity_ids", ()) or ()
+        sampled = _num(getattr(snap, "last_sample_ts", None))
+
+        def current(entity: str | None) -> State | None:
+            state = self.hass.states.get(entity) if entity else None
+            if (state is None or state.state in ("unknown", "unavailable")
+                    or any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored"))):
+                return None
+            reported = latest_source_report(self.hass.states, (state.entity_id,))
+            return state if reported > 0 and 0 <= now - reported <= END_SAMPLE_MAX_AGE_S else None
+
+        source = getattr(c, "source_entity", None)
+        if source and ids == (source,) and sampled is not None and 0 <= now - sampled <= END_SAMPLE_MAX_AGE_S:
+            state = current(source)
+            if state is not None and (value := _num(state.attributes.get(ATTR_DHW_SETPOINT))) is not None:
+                return value, "espaltherma"
+
+        # A registered, unique ESPAltherma v2 unit sensor on the selected
+        # tank device can represent the normal target even if the snapshot's
+        # canonical attribute was missing or supplemented from an older source.
+        tank = self.tank_entity()
+        for entity, attribute in (_tank_setpoint_sources(self.hass, tank, tank) if tank else {}).items():
+            if attribute is not None or (state := current(entity)) is None:
+                continue
+            value = temperature_to_celsius(state.state, state.attributes.get("unit_of_measurement"))
+            if value is not None:
+                return value, "espaltherma"
+
+        state = current(self._onecta_entity())
+        if state is not None:
+            unit = state.attributes.get("temperature_unit", self.hass.config.units.temperature_unit)
+            value = temperature_to_celsius(state.attributes.get("temperature"), unit)
+            if value is not None:
+                return value, "onecta"
+        return None, None
 
     def boost_now(self, now: float, attrs: Mapping[str, Any], defrost: bool) -> dict[str, Any]:
         """#642 PR 2: is the planned boost due now (live, for the blueprint)."""

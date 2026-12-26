@@ -109,7 +109,7 @@ def last_full(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]],
 
 def learn(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]], litres: float) -> dict[str, Any] | None:
     """The share of the tank that was still hot at the start of the reheats."""
-    samples = _measured(samples)
+    samples = balance.calibration_samples(_measured(samples))
     ends = balance.ends(samples, runs)
     known = sorted(t for _, t in ends if t is not None)
     if not known:

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from typing import Any
 
 from . import dhw_tank as tank
@@ -39,6 +40,17 @@ SMALL_K = 0.25                 # a fall per half hour on top of the standing los
 FRONT_K = 8.0                  # this far below a full tank the cold layer has reached the sensor
 HOT_K = 2.0                    # a larger fall before that is the layer coming near, not more water
 END_AGE_S = 2 * tank.STEP_S
+
+
+def first_observation(samples: Sequence[tank.Sample]) -> float:
+    """Provenance boundary: preserve historic estimates before observed capture began."""
+    return next((ts for ts, _, f in samples if f & tank.OBSERVED and not f & tank.HOURLY), float("inf"))
+
+
+def calibration_samples(samples: Sequence[tank.Sample]) -> list[tank.Sample]:
+    """Use genuine modern rows; retain older, explicitly historical estimates."""
+    since = first_observation(samples)
+    return [s for s in samples if s[0] < since or (s[2] & tank.OBSERVED and not s[2] & tank.HOURLY)]
 
 
 def ends(
@@ -60,7 +72,7 @@ def _covered(samples: Sequence[tank.Sample], start: float, end: float) -> bool:
     b = bisect_right(samples, end, key=lambda s: s[0])
     window = samples[a:b]
     times = [start, *(s[0] for s in window), end]
-    if not all(y - x <= tank.GAP_S for x, y in zip(times, times[1:], strict=False)):
+    if not all(y - x <= tank.GAP_S for x, y in pairwise(times)):
         return False
     # Missing or held observations around a possible stall are not evidence
     # of a draw, nor proof that all the heat went into earlier draws. Block
@@ -74,7 +86,7 @@ def _covered(samples: Sequence[tank.Sample], start: float, end: float) -> bool:
             continue
         reports = [(ts, temp) for ts, temp, f in run if f & tank.OBSERVED and not f & tank.HOURLY]
         if any(t2 - t1 >= tank.STALL_S and (v2 - v1) / (t2 - t1) * 60 < tank.RISE_K_MIN
-               for (t1, v1), (t2, v2) in zip(reports, reports[1:], strict=False)):
+               for (t1, v1), (t2, v2) in pairwise(reports)):
             return False
         run = []
     return True
@@ -84,21 +96,63 @@ def _small(samples: Sequence[tank.Sample], start: float, end: float, draws: Sequ
            loss_kph: float, litres: float) -> list[dict[str, Any]]:
     """The half hours outside the draws in which the tank fell faster than by standing."""
     busy = [(d["ts"] - tank.STEP_S, d["end_ts"] + tank.STEP_S) for d in draws]
+    since = first_observation(samples)
     slots: dict[int, list[float]] = {}
     prev: tank.Sample | None = None
     a = bisect_right(samples, start + tank.SETTLE_S, key=lambda s: s[0])
     for row in samples[a:bisect_right(samples, end, key=lambda s: s[0])]:
         ts, temp, flags = row
-        if flags & tank.HEATING or any(x <= ts <= y for x, y in busy):
+        if (flags & tank.HEATING or any(x <= ts <= y for x, y in busy)
+                or (ts >= since and (not flags & tank.OBSERVED or flags & tank.HOURLY))):
             prev = None
             continue
-        if prev is not None and ts - prev[0] <= tank.GAP_S:
+        if prev is not None and ts - prev[0] <= (tank.OBSERVED_GAP_S if ts >= since else tank.GAP_S):
             fall = prev[1] - temp - loss_kph * (ts - prev[0]) / 3600
             slot = slots.setdefault(int(ts // SLOT_S), [prev[0], ts, 0.0])
             slot[1], slot[2] = ts, slot[2] + fall
         prev = row
     return [{"ts": first, "onset_ts": first, "end_ts": last, "k": round(k, 1), "kwh": tank.kwh(k, litres), "small": True}
             for first, last, k in slots.values() if k >= SMALL_K]
+
+
+def weak_use_candidates(samples: Sequence[tank.Sample], draws: Sequence[Mapping[str, Any]],
+                        loss_kph: float | None, day_start: float) -> list[dict[str, float]]:
+    """Diagnostic-only windows of a weak, unusually fast high-temperature fall.
+
+    No quantity or shower count follows from this: stratification, mixing and
+    sensor steps can mimic small uses. These windows must never enter learning
+    or reserve calculations. Only continuous direct observations qualify.
+    """
+    if loss_kph is None:
+        return []
+    out: list[dict[str, float]] = []
+    busy = [(d["ts"] - tank.STEP_S, d["end_ts"] + tank.LAG_S) for d in draws]
+    window: list[tuple[float, float]] = []
+    last_heat = float("-inf")
+    for ts, temp, flags in samples:
+        if flags & tank.HEATING:
+            last_heat = ts
+        if (ts < day_start or not flags & tank.OBSERVED or flags & (tank.HOURLY | tank.HEATING | tank.DEFROSTING)
+                or temp < 45.0 or ts - last_heat < tank.SETTLE_S or not 0 <= ts - last_heat <= 86400
+                or any(a <= ts <= b for a, b in busy)):
+            window = []
+            continue
+        if window and ts - window[-1][0] > tank.OBSERVED_GAP_S:
+            window = []
+        window = [(a, v) for a, v in window if ts - a <= SLOT_S]
+        window.append((ts, temp))
+        start, top = window[0]
+        duration = ts - start
+        fall = top - temp
+        if (duration < 900 or not max(0.35, 3 * loss_kph * duration / 3600) <= fall < tank.MIN_DRAW_K
+                or sum(a[1] > b[1] for a, b in pairwise(window)) < 2):
+            continue
+        if out and start <= out[-1]["end_ts"]:
+            out[-1]["end_ts"] = ts
+            out[-1]["fall_k"] = max(out[-1]["fall_k"], round(fall, 2))
+        else:
+            out.append({"start_ts": start, "end_ts": ts, "fall_k": round(fall, 2)})
+    return out[-48:]  # bounded diagnostic for the selected local day
 
 
 def _shares(mine: Sequence[Mapping[str, Any]], samples: Sequence[tank.Sample], start: float, top: float,
@@ -119,14 +173,14 @@ def reconcile(draws: Sequence[dict[str, Any]], samples: Sequence[tank.Sample], r
     out = [dict(d) for d in draws]
     if loss_kwh_day is None:
         return out
-    found = ends(samples, runs)
+    found = ends(calibration_samples(samples), runs)
     known = [t for _, t in found if t is not None]
     if not known:
         return out
     # A disinfection run is hotter than an ordinary one: compare with the median.
     usual = sorted(known)[len(known) // 2]
     full = [i for i, (_, t) in enumerate(found) if t is not None and t >= usual - FULL_WITHIN_K]
-    for a, b in zip(full, full[1:], strict=False):
+    for a, b in pairwise(full):
         first, second = float(found[a][0]["end_ts"]), float(found[b][0]["end_ts"])
         heat = [found[i][0].get("kwh") for i in range(a + 1, b + 1)]
         plain = all(found[i][0].get("compressor_only") for i in range(a + 1, b + 1))
@@ -156,6 +210,10 @@ def reconcile(draws: Sequence[dict[str, Any]], samples: Sequence[tank.Sample], r
         for d, (above, below) in zip(mine, shares, strict=True):
             energy = (half * above / hot + (drawn - half) * below / cold if split
                       else drawn * (above + below) / (hot + cold))
-            d.update(kwh=round(energy, 2), litres_40=round(tank.litres_40(energy)), measured=True)
+            # The later reheat is new evidence, not information available at
+            # the original draw time. Preserve its provisional estimate for an
+            # as-of replay. A recovered small use was not previously detected.
+            d.update(reconciled_at=second, inferred_kwh=None if d.get("small") else d["kwh"],
+                     kwh=round(energy, 2), litres_40=round(tank.litres_40(energy)), measured=True)
         out += small
     return sorted(out, key=lambda d: d["ts"])

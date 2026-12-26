@@ -1,15 +1,14 @@
 """Held-out demand, physical evidence and Planner integration for #1453."""
 
+import sqlite3
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
-
-import sqlite3
 
 import aiosqlite
 import pytest
 
-from custom_components.daikin_cycle_ml.engine import dhw_learning as v
 from custom_components.daikin_cycle_ml.engine import dhw_learned as planner
+from custom_components.daikin_cycle_ml.engine import dhw_learning as v
 from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
 from tests.test_574_blueprint_support import _setup
 from tests.test_651_dhw_profile import MON, _day

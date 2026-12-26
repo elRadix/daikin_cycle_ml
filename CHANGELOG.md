@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Native Extra hot-water mode can follow the independent, qualified native Planner without EMHASS; manual queuing remains preview-only until its native transaction and restoration are qualified (#1703).
+- Historical hot-water forecasts are explicitly retrospective; persist prospective next-day forecasts and score mature inferred draw labels only after reconciliation. Ordered matching is evaluated offline only, without changing the existing live predictor (#1704).
+- Hot-water measured outcomes require equivalent delivered service, independent metering and verified native action evidence; room-temperature savings cannot stand in for tank performance (#1519, #1524).
+
+- Hot-water balance and stock calibration no longer trust held contemporary reheat endpoints; recovery of small uses requires contiguous genuine modern observations while preserving older historical estimates. Weak observed temperature falls are exposed only as ambiguous diagnostic windows, not counted showers. Corrected events retain the original estimate and later reheat evidence timestamp (#1519, #1668).
 - Hot-water stock no longer treats a lower partial reheat or missing latest endpoint as full; a stale, unknown-layout or invalid upper probe cannot inflate estimated shower equivalents. Forecast quality separates historical selection from recent model comparisons; closely matching comparable-day timing is pooled only for jittery routines (#1519, #1668).
 
 - P1/P2 Solar Boost and Cheap Hours require independent raw receiver proof of water-offset changes; coincidental weather changes cannot qualify a command. Cross-device Onecta/ESPAltherma associations remain suggestions until reviewed (#1651, #1653).
