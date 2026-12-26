@@ -6,7 +6,8 @@ import asyncio
 import datetime as dt
 import logging
 import sqlite3
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from .engine import dhw_forecast_evidence as evidence
@@ -19,7 +20,8 @@ _LOGGER = logging.getLogger(__name__)
 class ForecastEvidence:
     """Best-effort local journal, independent of all equipment decisions."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Callable[[], float] | None = None) -> None:
+        self.clock = clock
         self.state: dict[str, Any] | None = None
         self.dirty = False
         self.lock = asyncio.Lock()
@@ -32,17 +34,41 @@ class ForecastEvidence:
         persist = getattr(db, "async_set_model_state", None)
         if not callable(load) or not callable(persist):
             return
+        begun = time.monotonic()
+
+        def current() -> float:
+            # Include lock/IO waiting time; the production clock also rejects
+            # a delayed caller-supplied sample timestamp or a clock advance.
+            return max(now + time.monotonic() - begun, self.clock() if self.clock else now)
+
         async with self.lock:
             try:
                 if self.state is None:
                     self.state = evidence.restore(await load(evidence.KEY))
                 old = self.state
-                self.state = (evidence.observe(old, source) if report is None or observations is None
-                              else evidence.update(old, now=now, zone=zone, source=source,
+                self.state = evidence.expire_drafts(old, current())
+                self.state = (evidence.observe(self.state, source) if report is None or observations is None
+                              else evidence.update(self.state, now=now, zone=zone, source=source,
                                                    report=report, observations=observations))
+                # New forecasts are first written as drafts, so a failed or
+                # cancelled write cannot masquerade as pre-day durable proof.
+                days = {row["day"] for row in old["rows"]}
+                self.state = {**self.state, "rows": [
+                    {**row, "status": "draft"} if row["day"] not in days and row["status"] == "pending" else row
+                    for row in self.state["rows"]]}
+                self.state = evidence.expire_drafts(self.state, current())
                 self.dirty |= self.state != old
-                if self.dirty:
+                drafts = any(row["status"] == "draft" for row in self.state["rows"])
+                if self.dirty or drafts:
+                    self.dirty = True
                     await persist(evidence.KEY, self.state)
+                    if drafts:
+                        # Only a successful first commit observed before the
+                        # forecast horizon allows promotion. A restart may
+                        # retry a persisted draft before its start, not after.
+                        self.state = evidence.confirm_drafts(self.state, current())
+                        self.dirty = True
+                        await persist(evidence.KEY, self.state)
                     self.dirty = False
             except (DatabaseClosed, OSError, sqlite3.Error, ValueError, TypeError, KeyError) as err:
                 _LOGGER.debug("Prospective DHW evidence not retained: %s", type(err).__name__)
