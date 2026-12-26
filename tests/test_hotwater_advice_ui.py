@@ -1,9 +1,9 @@
 """Shared Planner Hot Water advice projection, independently of final layout."""
-from html import unescape
 import json
 import re
 import shutil
 import subprocess
+from html import unescape
 
 import pytest
 
@@ -469,7 +469,9 @@ const assert = require("node:assert/strict");
     await outlook.locator("summary").click();
     const report = card.locator(".hw-learning");
     await report.locator("summary").click();
-    assert.equal(await report.locator("tbody tr").count(),2);
+    assert.equal(await report.locator("tbody tr").count(),4);
+    assert.equal(await report.locator(".hw-learning-policy").count(),1);
+    assert.equal(await report.locator(".hw-learning-models").count(),1);
     assert.match(await report.innerText(), /±30 min/);
     assert.doesNotMatch(await report.innerText(),/undefined|NaN|Infinity/);
     assert.ok(await report.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));

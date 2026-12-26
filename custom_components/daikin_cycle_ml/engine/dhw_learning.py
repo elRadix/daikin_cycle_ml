@@ -142,9 +142,17 @@ def adaptive(day: Day, history: History) -> tuple[Forecast, bool]:
         changed |= shift
         hits = [cluster[d] for d in pool if d in cluster]
         if len(hits) >= max(2, len(pool) * 0.5):
+            minutes = [t for t, _ in hits]
+            center = median(minutes)
+            pooled = median(t for t, _ in cluster.values())
+            # With a jittery weekday, pool timing from comparable days only
+            # if they agree within the scoring tolerance. Preserve distinct
+            # weekday routines and confirmed shifts, occurrence and energy.
+            if not shift and max(minutes) - min(minutes) >= 20 and abs(center - pooled) <= 30:
+                center = pooled
             result.append(
                 (
-                    int(median(t for t, _ in hits)),
+                    int(center),
                     median(e for _, e in hits),
                     round(len(hits) / len(pool), 2),
                 )
@@ -343,6 +351,7 @@ def live(
     probe = plan.get("second_probe_display") or {}
     upper = comfort._num(probe.get("temp_c"))
     stamp = comfort._num(probe.get("reported_ts"))
+    trusted_upper = None
     if (
         plan.get("tank_layout_r8t_upper")
         and upper is not None
@@ -351,12 +360,13 @@ def live(
         and 0 <= upper <= 90
     ):
         result["gradient_k"] = round(upper - temp, 1)
+        trusted_upper = upper
         # Bound usable volume by the colder reading. Display only.
         temp = min(temp, upper)
     capacity = tank.kwh(1, litres)
     # A learned stock already knows what a colder lower half leaves (#1614).
     stock = dhw_stock.of(litres, usage.get("stock"))
-    usable = stock.usable(float(plan["tank_c"]), upper) if stock.share is not None else stock.usable(temp)
+    usable = stock.usable(temp, trusted_upper)
     loss = usage.get("standing_loss_k_per_h")
     if loss is not None:
         usable = max(0.0, usable - capacity * loss)

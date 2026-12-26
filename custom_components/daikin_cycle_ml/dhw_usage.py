@@ -656,7 +656,7 @@ class DhwUsage:
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S,
                         size=measured if volume and self._runs else None)
         counter = self._count(day_start, res)
-        res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(self.cache, self._runs)}
+        res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(self.cache, self._runs, self.stock.get("reference_c"))}
                         if self.stock and self.stock["litres"] == volume else None)
         res["pause_reason"] = ("holiday" if self.cache[-1][2] & dt_.HOLIDAY else
                                "away" if dprof.absent(self.cache, res.get("last_draw_ts"), now) else None)

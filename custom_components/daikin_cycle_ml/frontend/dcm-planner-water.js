@@ -380,9 +380,13 @@
       + (v.days < 7 ? `<progress max="7" value="${v.days}" aria-label="${E(t.days)}"></progress>`
         : `<strong>${E(v.adaptive ? t.adaptive : t.weekly)}</strong>`) + "</div>";
     if (v.days < 7 || !v.seven || !v.thirty) return head + "</section>";
-    const metric = (n, row) => `<tr><th scope="row">${E(row.days)} / ${n}</th><td>${E(percent(row.precision))}</td>`
+    const metric = (n, row, name = "") => `<tr><th scope="row">${name ? E(name) + " · " : ""}${E(row.days)} / ${n}</th><td>${E(percent(row.precision))}</td>`
       + `<td>${E(percent(row.recall))}</td><td>${E(value(row.mae))}</td></tr>`;
-    const evidence = (n, row) => `<p class="muted">${n} · ${E(t.predictions)} ${E(row.predictions)} · ${E(t.draws)} ${E(row.draws)} · ${E(t.matched)} ${E(row.hits)}</p>`;
+    const evidence = (n, row) => `<p class="muted">${E(n)} · ${E(t.predictions)} ${E(row.predictions)} · ${E(t.draws)} ${E(row.draws)} · ${E(t.matched)} ${E(row.hits)}</p>`;
+    const columns = `<thead><tr><th>${E(t.period)}</th><th>${E(t.precision)}</th><th>${E(t.recall)}</th><th>${E(t.error)} (kWh)</th></tr></thead>`;
+    const comparison = v.baseline && v.candidate ? `<p class="muted hw-learning-models">${E(t.modelComparison)}</p>`
+      + `<table>${columns}<tbody>${metric(14,v.baseline,t.weekly)}${metric(14,v.candidate,t.adaptive)}</tbody></table>`
+      + evidence(t.weekly,v.baseline) + evidence(t.adaptive,v.candidate) : "";
     const savings = w.data.setpoint_advice?.advice?.kwh_week;
     return head + (v.changed ? `<p class="note">${E(t.shift)}</p>` : "")
       + (live ? '<dl>' + (c.nextDraw ? line(t.next, c.nextDraw) + line(t.freq, percent(v.next.frequency)) : "")
@@ -392,9 +396,9 @@
         + (Number.isFinite(v.gradient_k) ? line("R8T − R5T",value(v.gradient_k," K",1)) : "")
         + (v.minutes > 0 ? line(t.duration, value(v.minutes, " min", 0)) : "") + "</dl>" : "")
       + `<details ${disclosure("quality")}><summary>${E(t.quality)} · ±30 min</summary>`
-      + `<table><thead><tr><th>${E(t.period)}</th><th>${E(t.precision)}</th><th>${E(t.recall)}</th><th>${E(t.error)} (kWh)</th></tr></thead>`
-      + `<tbody>${metric(7,v.seven)}${metric(30,v.thirty)}</tbody></table>`
-      + evidence(7,v.seven) + evidence(30,v.thirty)
+      + `<p class="muted hw-learning-policy">${E(t.historicPolicy)}</p>`
+      + `<table>${columns}<tbody>${metric(7,v.seven)}${metric(30,v.thirty)}</tbody></table>`
+      + evidence(7,v.seven) + evidence(30,v.thirty) + comparison
       + "<dl>" + line(t.saving,kwh(savings)) + line(t.meter,Number.isFinite(v.meter_change) ? kwh(v.meter_change) : t.missing)
       + `</dl><p class="muted">${E(t.caution)}</p></details></section>`;
   }
