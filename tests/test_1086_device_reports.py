@@ -149,6 +149,9 @@ async def test_denials(hass, tmp_path, freezer):
     # it the same opt-out notification center as a fresh real installation.
     s.runtime.entry.options = {}
     s.runtime.notifications = NotificationCenter(s.runtime)
+    # NativeRuntime.__init__ creates empty per-load discretionary Advice history.
+    s.runtime._trim_advice = None
+    s.runtime._trim_advice_pending = None
     await NativeRuntime.scan(s.runtime)
     assert not s.runtime.notifications.settings.enabled
     assert not s.runtime.notifications.view()
