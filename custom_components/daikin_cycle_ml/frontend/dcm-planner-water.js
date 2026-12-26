@@ -539,6 +539,8 @@
       start: planShown && !expired ? time(plan.start_ts) : null,
       ready: planShown && !expired ? time(plan.ready_by_ts) : null,
       reason: !expired && Object.hasOwn(labels.reasons, plan.reason) ? labels.reasons[plan.reason] : null,
+      blocker: !isPending && caps.can_request !== true && caps.act_blocked === "native_queue_unavailable"
+        && plan.reason !== caps.act_blocked ? labels.reasons[caps.act_blocked] : null,
       partial: state === "preview" && !expired && plan.partial === true,
       expires: (state === "preview" || state === "scheduled") && !expired ? deadline : null,
       queueSupported: typeof caps.can_request === "boolean" || typeof caps.can_cancel === "boolean",
@@ -559,7 +561,7 @@
     const help = b.canRequest ? L.queueHelp : b.queueSupported && !b.canPreview ? L.requestHelp : L.previewHelp;
     return `<section class="hw-extra" aria-label="${E(L.title)}" aria-busy="${busy}"><div><h4>${E(L.title)}</h4><p>${E(help)}</p>`
       + `<div role="status" class="hw-extra-status">${E(message)}</div>`
-      + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason, b.partial && L.partial]
+      + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason, b.blocker, b.partial && L.partial]
         .filter(Boolean).map((text) => `<div class="muted">${E(text)}</div>`).join("")
       + `</div><div class="hw-extra-action">`
       + (b.canRequest ? button("request", true) : "")
