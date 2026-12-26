@@ -23,6 +23,7 @@ from custom_components.daikin_cycle_ml.native_profiles import ROOM
 from custom_components.daikin_cycle_ml.native_provider import Blocked
 from custom_components.daikin_cycle_ml.native_routes import Route, observe
 from tests.test_1334_adapter_isolation import _role
+from tests.test_1463_route_fallback import review
 from tests.test_1474_options import options
 from tests.test_1535_room_stop import chosen, room
 from tests.test_1561_auto_and_model import runtime, saved
@@ -55,12 +56,23 @@ def report(hass, s, **values):
     hass.states.async_set(s.esp, "Online", {k: v for k, v in attrs.items() if v is not None})
 
 
-async def test_heating_and_hot_water_are_connected_by_themselves(hass):
+async def review_heating(hass, s):
+    await review(hass, s, dict(backend="onecta", operation="space_heating", target=s.climate, feedback=s.esp))
+
+
+async def test_heating_and_hot_water_are_suggested_until_reviewed(hass):
     s = v1_home(hass)
     assert await native_autoconnect.connect(runtime(hass, s))
     links = await saved(hass, s.entry)
     assert {key: (link["target"], link["feedback"]) for key, link in links.items()} == {
         "onecta-space_heating": (s.climate, s.esp), "onecta-hot_water_boost": (s.tank, s.esp)}
+    assert all(link["status"] == "review_required" for link in links.values())
+    with pytest.raises(Blocked):
+        chosen(hass, s, room(s))
+    assert np.reviewed_alternate(hass, s.entry, "onecta", "hot_water_boost") is None
+    await review_heating(hass, s)
+    assert all(link["status"] == "needs_commissioning" for link in (await saved(hass, s.entry)).values())
+    assert np.reviewed_alternate(hass, s.entry, "onecta", "hot_water_boost") is not None
     route = chosen(hass, s, room(s))
     assert (route.backend, route.role, route.sensors) == ("onecta", "climate", (s.esp,))
     assert check.confirms(NS(name=ROOM, standalone=True, hass=hass, owner=NS(field=NS(sources={}, pins={}))), route)
@@ -69,7 +81,14 @@ async def test_heating_and_hot_water_are_connected_by_themselves(hass):
 async def test_a_connection_survives_a_restart(hass):
     s = v1_home(hass)
     await native_autoconnect.connect(runtime(hass, s))
+    # A proposal survives a reload but cannot become a reviewed route by itself.
+    hass.data.pop(np.KEY)
+    await np.load_reviews(hass)
+    assert np.reviewed_alternate(hass, s.entry, "onecta", "space_heating") is None
+    await review_heating(hass, s)
     link = (await saved(hass, s.entry))["onecta-space_heating"]
+    hass.data.pop(np.KEY)
+    await np.load_reviews(hass)
     hass.states.async_set(s.esp, "Online")                  # the retained state comes before the first values
     assert np._snapshot(hass, s.entry, link, live=False)["binding"] == link["binding"]
     with pytest.raises(Blocked):
@@ -130,7 +149,7 @@ async def test_a_model_without_the_value_stays_on_advice(hass):
     for operation in ("hot_water_boost", "space_heating"):
         row, = np.review_candidates(hass, s.entry, "onecta-" + operation)
         assert (row["feedback"], row["selectable"], row["reason"]) == ("", False, "missing")
-    # The screens name the value to switch on; after that DCM connects heating by itself.
+    # The screens name the value to switch on; after that DCM suggests a connection.
     assert nc.adapter_status(hass, s.entry, {}, "room", "onecta") == "route_missing_space"
     flow = options(hass, s.entry)
     page = await flow.async_step_native_pairing({"route": "onecta-space_heating"})
@@ -189,6 +208,9 @@ async def test_only_the_tank_target_is_missing_and_the_rest_works(hass):
     links = await saved(hass, s.entry)
     assert {key: link["feedback"] for key, link in links.items()} == {
         "onecta-space_heating": s.esp, "onecta-hot_water_schedule": s.select, "onecta-hot_water_boost": s.esp}
+    assert all(link["status"] == "review_required" for link in links.values())
+    await review_heating(hass, s)
+    assert all(link["status"] == "needs_commissioning" for link in (await saved(hass, s.entry)).values())
     assert chosen(hass, s, room(s)).backend == "onecta"
 
     coordinator = NS(entry=s.entry, control=None)
@@ -222,7 +244,9 @@ async def test_the_tank_of_another_heat_pump_does_not_count(hass):
     assert du.known_tank_litres(coordinator) == 230
 
     devices = dr.async_get(hass)
-    indoor, = [d for d in devices.devices.values() if ("daikin_onecta", f"{GATEWAY}_indoorUnitHydro") in d.identifiers]
+    tank_entry = er.async_get(hass).async_get(s.tank)
+    indoor, = [d for d in dr.async_entries_for_config_entry(devices, tank_entry.config_entry_id)
+               if ("daikin_onecta", f"{GATEWAY}_indoorUnitHydro") in d.identifiers]
     devices.async_update_device(indoor.id, new_identifiers={("daikin_onecta", "gateway-b_indoorUnitHydro")})
     assert du.known_tank_litres(coordinator) is None                        # the indoor unit hangs on another gateway
 
@@ -234,6 +258,10 @@ async def test_a_fixed_water_temperature_is_explained(hass, language):
     await native_autoconnect.connect(runtime(hass, s))
     folder = Path(nc.__file__).parent / "translations"
     text = json.loads((folder / f"{language}.json").read_text(encoding="utf-8"))["common"]
+    info = (await options(hass, s.entry).async_step_controllers())["description_placeholders"]
+    assert info["heating"] == "- " + text["controller_fixed"]
+    assert text["route_review"] in info["room"] and text["route_review"] in info["water"]
+    await review_heating(hass, s)
     info = (await options(hass, s.entry).async_step_controllers())["description_placeholders"]
     assert info["heating"] == "- " + text["controller_fixed"]
     assert text["controller_connected"] in info["room"] and text["controller_connected"] in info["water"]
