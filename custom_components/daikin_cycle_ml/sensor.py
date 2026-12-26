@@ -1092,7 +1092,11 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
             return None
         try:
             attrs = self._attr_fn(snap, self.coordinator)
-            if self.native_value in (None, "unknown") and not (attrs or {}).get("reason_unknown"):
+            # The control attributes already include this summary's state.
+            # Native projection only maps a known "manual" to another known
+            # value. Avoid a second full readiness pass just to test for unknown.
+            value = (attrs or {}).get("legacy_state") if self._key == "control" else self.native_value
+            if value in (None, "unknown") and not (attrs or {}).get("reason_unknown"):
                 details = dict(attrs or {})
                 details["reason_unknown"] = _unknown_reason(self._key, snap, details)
                 return details
