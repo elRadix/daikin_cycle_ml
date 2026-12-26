@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Room start/stop waits for live room and target readings after a restart. A restored value cannot trigger a cold-room restart. Frost protection still takes priority (#1690).
+- The Control sensor distinguishes an active DCM change, automatic standby and pending confirmation. The previous classification remains available in `legacy_state`. The blueprint checklist still applies to blueprints only (#1691).
+- A delayed tank write now reports the queued measurement count. A failed commit still reports a storage error (#1692).
+
 - **Find the best time heats enough when there is no hot-water schedule.** With a small use within the hour, the Planner chose a later moment but only counted that small use, and could suggest a temperature below the current one. It now counts all expected use up to that moment, and says so when one reheat cannot cover it (#1684).
 
 ### Tests

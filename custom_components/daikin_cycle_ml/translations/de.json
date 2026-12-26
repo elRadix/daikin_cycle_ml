@@ -1387,7 +1387,10 @@
           "manual": "Manuell",
           "blueprint": "Blueprint",
           "external": "Extern",
-          "mixed": "Blueprint und manueller Eingriff"
+          "mixed": "Blueprint und manueller Eingriff",
+          "native": "Von DCM gesteuert",
+          "native_ready": "DCM-Automatik an",
+          "native_wait": "DCM wartet auf Bestätigung"
         }
       },
       "dhw_usage": {

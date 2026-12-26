@@ -1904,13 +1904,27 @@ def _attrs_electrical_power_estimated(
 
 
 def _value_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> str | None:
-    """#574: who controls the heat pump (manual / blueprint / external / mixed)."""
-    return control_summary(c).get("state")
+    """Display native activity without changing the tracker or granting control."""
+    summary = control_summary(c)
+    state: str | None = summary.get("state")
+    if state != "manual":
+        return state
+    native = summary.get("native_control") or {}
+    outcomes = set((native.get("functions") or {}).values())
+    if outcomes.intersection({"sending", "sent", "waiting_readback", "readback_timeout", "returning"}):
+        return "native_wait"
+    if outcomes.intersection({"holding", "confirmed"}):
+        return "native"
+    if native.get("mode") == "act" or "act" in (native.get("function_modes") or {}).values():
+        return "native_ready"
+    return state
 
 
 def _attrs_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     out = dict(control_summary(c))
-    out.pop("state", None)
+    if "state" in out:
+        out["legacy_state"] = out.pop("state")
+        out["readiness_scope"] = "blueprints"
     sources = getattr(s, "source_entity_ids", ()) or ()
     if sources and (limit := power_limit_observation(c.hass, sources, time.time())):
         out["espaltherma_power_limit"] = limit
@@ -1930,7 +1944,7 @@ SENSOR_DEFS: list[dict[str, Any]] = [
     {
         "key": "control", "name": "Control",
         "device_class": SensorDeviceClass.ENUM,
-        "options": ["manual", "blueprint", "external", "mixed"],
+        "options": ["manual", "blueprint", "external", "mixed", "native", "native_ready", "native_wait"],
         "value_fn": _value_control,
         "attr_fn": _attrs_control,
     },

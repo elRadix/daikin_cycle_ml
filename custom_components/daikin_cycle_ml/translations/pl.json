@@ -1387,7 +1387,10 @@
           "manual": "Ręczne",
           "blueprint": "Automatyzacja z szablonu",
           "external": "Zewnętrzne",
-          "mixed": "Automatyzacja i zmiany ręczne"
+          "mixed": "Automatyzacja i zmiany ręczne",
+          "native": "Sterowanie przez DCM",
+          "native_ready": "Tryb automatyczny DCM włączony",
+          "native_wait": "DCM czeka na potwierdzenie"
         }
       },
       "dhw_usage": {

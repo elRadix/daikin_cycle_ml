@@ -22,6 +22,9 @@ def read_configured_temperature_c(hass: HomeAssistant | None, entity_id: Any) ->
     if state is None:
         return None
     attributes = getattr(state, "attributes", None)
+    # During HA startup a restored placeholder can carry a numeric old value.
+    if isinstance(attributes, Mapping) and attributes.get("restored") is True:
+        return None
     unit = attributes.get(ATTR_UNIT_OF_MEASUREMENT) if isinstance(attributes, Mapping) else None
     return temperature_to_celsius(state.state, unit)
 

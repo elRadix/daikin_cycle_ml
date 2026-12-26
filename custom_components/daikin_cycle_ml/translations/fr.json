@@ -1387,7 +1387,10 @@
                     "manual": "Manuel",
                     "blueprint": "Blueprint",
                     "external": "Externe",
-                    "mixed": "Blueprint + manuel"
+                    "mixed": "Blueprint + manuel",
+                    "native": "Piloté par DCM",
+                    "native_ready": "Mode automatique DCM activé",
+                    "native_wait": "DCM attend la confirmation"
                 }
             },
             "dhw_usage": {

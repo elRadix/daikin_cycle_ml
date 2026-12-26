@@ -406,7 +406,7 @@ def room_setpoint_from_entity(hass: HomeAssistant | None, entity_id: Any) -> flo
         return None
     if entity_id.startswith("climate."):
         st = hass.states.get(entity_id)
-        if st is None or st.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        if st is None or st.state in (STATE_UNKNOWN, STATE_UNAVAILABLE) or st.attributes.get("restored") is True:
             return None
         # ClimateEntity publishes its target in HA's display unit, not the
         # device's native unit; the state has no unit on the target attribute.
