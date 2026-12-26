@@ -11,8 +11,9 @@ You can start without EMHASS and leave equipment control off.
 - **Settings** remains available for a registered installation while the
   first plan is still being prepared. Connect only the inputs that matter
   to your installation; PV and EMHASS are optional.
-  For Zonneplan One, see [the integration guide](../../../docs/ZONNEPLAN_INTEGRATION.md)
-  for modern tariff and Energy source selection.
+  For Zonneplan One, follow [the step-by-step integration guide](../../../docs/ZONNEPLAN_INTEGRATION.md)
+  to select your contract, understand quarter-hour versus Planner hourly
+  rates, and check detected PV, battery, EV and gas inputs.
 - A continuously running heat pump may not provide enough natural cooldown
   observations to learn heat storage. A provisional steady heat-demand
   estimate is shown only when the measured heat-loss model and forecast
