@@ -4,7 +4,7 @@
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta16) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta16) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
 **Check availability first.** Look for **v2.0.0-beta.16** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
@@ -98,6 +98,39 @@ pump and allow up to 15 minutes for the first plan.
 2. In **Plan**, select an hour. Compare the price, weather and solar forecast
    with their sources. Check the Home Assistant time zone if midnight looks wrong.
 3. In **Control**, check the mode of each function before you change anything.
+
+## Connect Zonneplan One
+
+The current beta branch adds the modern Zonneplan One hourly and
+quarter-hourly import tariffs and a detected source overview. This section
+describes that branch, not an additional release of beta.16.
+
+1. Install Zonneplan One separately in Home Assistant, then select your own
+   electricity contract and matching **Current quarter hourly electricity
+   tariff** or **Current hourly electricity tariff** in
+   **Settings → Dashboards → Energy**.
+2. In **Planner & Control → Settings → Energy sources → Source settings**,
+   verify **Import price**. Leave the factor at 1 and adder at 0 for the
+   already tax-inclusive Zonneplan tariff. Expand **Zonneplan sources**
+   (**Zonneplan-bronnen** in Dutch) to inspect the detected optional
+   meter, PV, battery, EV and gas sources for your linked devices.
+3. In **Today**, expand **Planner health check**. In **Plan**, tap an hour
+   to inspect its verified hourly tariff, weather and PV data if available.
+   Quarter-hour forecasts are averaged over complete hourly planning slots;
+   the current hour's Planner rate may differ from the live quarter's
+   rate in the Zonneplan source. Missing slots stay blank. Do not change
+   a controller or overwrite a tariff to make the graph complete.
+4. If you use batteries, open **Plan → Today → Battery tonight**. Its comparison
+   is read-only and requires complete source evidence and configured
+   reserve/efficiency. Zonneplan Powerplay and EV schedules stay in
+   Zonneplan; EMHASS is optional.
+
+Read [the step-by-step Zonneplan One guide](ZONNEPLAN_INTEGRATION.md)
+for the exact source names in English and Dutch, practical examples,
+hybrid gas requirements, and troubleshooting. See the [actual Dutch Planner
+example](images/zonneplan/zonneplan-planner-plan-nl.png) and
+[Zonneplan source settings](images/zonneplan/zonneplan-planner-settings-nl.png)
+(synthetic data, no equipment commands).
 
 ## Check in beta.16
 
