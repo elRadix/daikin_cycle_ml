@@ -1,15 +1,15 @@
-# Test Daikin Cycle ML v2.0.0-beta.15
+# Test Daikin Cycle ML v2.0.0-beta.16
 
 **Start with monitoring and advice.** You can test heating plans, hot water,
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta15) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta16) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
-**Check availability first.** Look for **v2.0.0-beta.15** marked **Pre-release**
+**Check availability first.** Look for **v2.0.0-beta.16** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
 If it is missing, stay on your installed version and use its matching guide
-([beta.14](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.14/docs/BETA.md)).
+([beta.15](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.15/docs/BETA.md)).
 
 > [!WARNING]
 > **Before upgrading**, make sure the heat pump's own schedule can maintain
@@ -32,13 +32,13 @@ If it is missing, stay on your installed version and use its matching guide
    **Add from link** with `https://github.com/elRadix/daikin_cycle_ml`.
    On HA before 2026.11 use HACS and add the custom repository as an Integration.
 2. In Marketplace, choose **⋮ → Install another version**, select
-   **v2.0.0-beta.15** and confirm. **Include pre-releases** is optional for future
+   **v2.0.0-beta.16** and confirm. **Include pre-releases** is optional for future
    beta updates. For HA 2026.9–2026.10 use HACS **Download** or **Redownload**
    with **Show beta versions**. Marketplace catalog generation every four hours
    and the six-hour HA catalog check can delay new releases.
 3. Restart Home Assistant. Hard-refresh your browser with **Ctrl + Shift + R**.
    In the Companion App, use **Settings → Companion App → Troubleshooting → Reset frontend cache**.
-4. Verify the installed version is **2.0.0-beta.15**. If you already have DCM,
+4. Verify the installed version is **2.0.0-beta.16**. If you already have DCM,
    go straight to [Existing installation](#existing-installation).
 
 ## New installation
@@ -98,6 +98,62 @@ pump and allow up to 15 minutes for the first plan.
 2. In **Plan**, select an hour. Compare the price, weather and solar forecast
    with their sources. Check the Home Assistant time zone if midnight looks wrong.
 3. In **Control**, check the mode of each function before you change anything.
+
+## Check in beta.16
+
+The new tests below are read-only unless you explicitly authorize a qualified
+native function. All earlier [beta.15 tests](#check-in-beta15) still apply.
+
+| Test | Where | Can it change the pump? |
+|---|---|---|
+| [N. Room readings and learning](#n-room-readings-and-learning) | Planner → Today | No |
+| [O. Multiple home batteries](#o-multiple-home-batteries) | Configure → Energy, Planner | No |
+| [P. Extra hot water and learning](#p-extra-hot-water-and-learning) | Planner → Hot water, Control | Only with qualified control and permission |
+| [Q. Onecta offset feedback](#q-onecta-offset-feedback) | Configure → Main and backup controller | No when inspecting |
+
+### N. Room readings and learning
+
+Compare Today → Now with Price, weather and heat-pump details. Both use the
+same validated room reading and target. If the rest-of-day COP, cost or heat
+estimate is blank, read the learning reason. The house model needs valid inputs
+and three suitable compressor-off nights; a continuously running heat pump may
+need longer. Do not stop a healthy heat pump to train the model.
+
+### O. Multiple home batteries
+
+In Home Assistant Energy, list each distinct battery once, with its own
+charge/discharge statistics and verified capacity. In DCM Configure → Energy,
+remove an existing single-battery SoC override so automatic pairing can use
+fresh percent readings for the whole bank. A genuine whole-bank override is
+still supported. For example, 4 kWh at 25% plus 8 kWh at 75% results in 12 kWh
+at 58.3%, requiring 5 kWh to reach full. Missing capacity, incomplete history
+or ambiguous inputs withhold battery-dependent solar allocation. DCM does
+not charge or discharge home batteries.
+
+### P. Extra hot water and learning
+
+Native planning works without EMHASS or blueprints. Review the inferred warm
+water use after normal showers and reheats; a temperature dip is not a measured
+shower volume. Compare the next-day estimate with subsequent usage; historical
+replays are retrospective, not proof of forecast accuracy.
+
+With the Extra hot water function independently qualified, begin in Ask and
+supervise a normal temporary request only when you need hot water. Confirm
+the device change and its return in Planner → Logbook and on the pump. The
+request uses the native transaction, and the previous confirmed setting is
+restored automatically when eligible; it does not need a second Ask approval.
+A rejected, expired, changed, or ambiguous request must not overwrite an
+external setting. If a return remains pending, check the device locally.
+Keep Daikin's built-in disinfection and schedules enabled.
+
+### Q. Onecta offset feedback
+
+The linking dialog now distinguishes a real independent offset in K from an
+absolute weather-dependent water setpoint. For this route a qualified
+same-device offset reading or reviewed same-pump P1/P2 deviation is required.
+Without it, stay in Advise; observation days can accrue and other functions
+can qualify independently. Repeated changes to the weather-dependent target
+are not a substitute for independent feedback.
 
 ## Check in beta.15
 
@@ -653,8 +709,9 @@ does not authorize NCO to control the pump.
 
 ## Known limitations
 
-- Without a P1/P2 bridge, the water offset of Comfort trim, Solar boost and Cheap-hours
-  preheat stays on advice: no other reading shows the offset itself.
+- Offset-based Comfort trim, Solar boost and Cheap-hours preheat require qualified independent offset feedback.
+  An Onecta absolute weather-dependent water setpoint alone is insufficient; an eligible same-device
+  actual-offset sensor or reviewed same-pump P1/P2 deviation may qualify the respective route.
 - With only P1/P2, Solar boost and Cheap-hours preheat need a reviewed raw bus
   connection and proof of offset changes in both directions. The heat pump must
   independently confirm every step and return; its absolute water target alone
@@ -704,7 +761,7 @@ does not authorize NCO to control the pump.
 ## Reporting a problem
 
 [Open an issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose)
-with `[2.0.0-beta.15]` in the title. Include your HA version, model, adapter,
+with `[2.0.0-beta.16]` in the title. Include your HA version, model, adapter,
 firmware, previous version, new or migrated setup, effective mode, time zone,
 steps, expected result and actual result. For EMHASS, add the mode and interval.
 Review screenshots and [diagnostics](DIAGNOSTICS.md) before sharing. Remove
