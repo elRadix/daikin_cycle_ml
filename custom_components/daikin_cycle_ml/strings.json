@@ -933,6 +933,7 @@
           "alert_group_pendulum": "Alert: pendulum",
           "alert_group_setpoint": "Alert: setpoint oscillation",
           "alert_group_short_cycle": "Alert: short cycle",
+          "standing_loss_alerts_enabled": "Repeated cylinder cooling alerts",
           "notification_language": "Notification language"
         },
         "data_description": {
@@ -943,6 +944,7 @@
           "alert_group_pendulum": "Hourly/daily pendulum alerts.",
           "alert_group_setpoint": "LWT setpoint oscillation alerts.",
           "alert_group_short_cycle": "Short-run and short-off alerts.",
+          "standing_loss_alerts_enabled": "Optional health alert after repeated qualified faster cooling. Uses Configure > Notifications > Delivery (general alerts, not the native message target) and quiet hours; no settings changed.",
           "notification_language": "Language for alert messages. Default English."
         },
         "description": "Language and per-group alert toggles.",

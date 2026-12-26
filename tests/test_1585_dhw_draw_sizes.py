@@ -7,12 +7,12 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from homeassistant.core import HomeAssistant
-from homeassistant.util import dt as dt_util
 
 from custom_components.daikin_cycle_ml import dhw_usage as du
 from custom_components.daikin_cycle_ml.engine import dhw_balance as balance
 from custom_components.daikin_cycle_ml.engine import dhw_tank as tank
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from tests.test_651_dhw_tank import _coord, _setup
 
 DATA = json.loads((Path(__file__).parent / "fixtures" / "dhw_1585_two_days.json").read_text())
@@ -48,12 +48,16 @@ def _usage(until: int) -> dict[str, Any]:
 def test_the_reheat_sizes_what_was_drawn_before_it() -> None:
     raw = tank.usage(_samples(DATA["end"]), 230, DAY, week_start=T0)
     got = _usage(DATA["end"])
-    assert raw["draws_today"] == got["draws_today"] == 4 and raw["draws_provisional"] == 0
+    # The mixed capture contains a fourth fall entirely in held rows after
+    # genuine reporting began. It cannot establish a modern draw; explicitly
+    # verified synthetic observation of the same fall can still qualify.
+    assert raw["draws_today"] == 3 and got["draws_today"] == 4 and raw["draws_provisional"] == 0
     assert [d.get("measured", False) for d in got["draws"]] == [True, True, True, False]
     # The evening shower came after the reheat of 11:00: seen, not yet measured.
     assert got["draws"][-1]["litres_40"] == raw["draws"][-1]["litres_40"] and got["draws_provisional"] == 1
     # #1668: the tank was already cold at the sensor, so most of the heat went to the draws of the day before.
-    assert 0.7 * raw["kwh_drawn"] < got["kwh_drawn"] < raw["kwh_drawn"]
+    verified_raw = tank.usage(_verified_samples(DATA["end"]), 230, DAY, week_start=T0)
+    assert 0.7 * verified_raw["kwh_drawn"] < got["kwh_drawn"] < verified_raw["kwh_drawn"]
     assert got["kwh_drawn"] == pytest.approx(sum(d["kwh"] for d in got["draws"]), abs=0.02)
 
 

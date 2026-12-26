@@ -709,6 +709,7 @@
         "title": "Inhalt und Sprache der Warnungen",
         "description": "Sprache und Warnungen je Gruppe einstellen.",
         "data": {
+          "standing_loss_alerts_enabled": "Meldungen bei schnellerer Speicherabkühlung",
           "notification_language": "Sprache der Benachrichtigungen",
           "alert_group_pendulum": "Warnung: häufiges Takten",
           "alert_group_short_cycle": "Warnung: kurzer Takt",
@@ -719,6 +720,7 @@
           "alert_group_data_quality": "Warnung: Datenqualität"
         },
         "data_description": {
+          "standing_loss_alerts_enabled": "Optionaler Hinweis nach wiederholt belegter schnellerer Abkühlung. Nutzt Konfigurieren > Benachrichtigungen > Zustellung (allgemeine Warnungen, nicht das Ziel der Regelmeldungen) und Ruhezeiten; keine Einstellungen werden geändert.",
           "notification_language": "Sprache der Warnmeldungen. Standardsprache ist Englisch.",
           "alert_group_pendulum": "Warnungen bei häufigem Takten pro Stunde oder Tag.",
           "alert_group_short_cycle": "Warnungen bei kurzen Lauf- und Stillstandszeiten.",

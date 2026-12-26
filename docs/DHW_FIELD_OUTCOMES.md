@@ -57,3 +57,23 @@ hygiene and fallback schedules. Only existing qualified native routes can be
 supervised under their own permissions. The evaluation never sends commands,
 changes readiness, or enables any route. Missing independent hot-water service
 measurements correctly means there is no equivalent-comfort result yet.
+
+## Weekly and monthly matched-service observation report (#1524)
+
+The same private command accepts a batch of independent pairs instead of one
+pair: a JSON object with `pairs` (a list of the objects described above),
+`timezone` (an IANA name such as `Europe/Brussels`) and `as_of` (the observation
+cutoff in epoch seconds). Keep the input private; this command neither uploads
+it nor imports results into the control journal.
+
+The report lists the number of eligible pairs, exclusion reasons, and weekly
+(ISO civil week) / monthly results in the chosen timezone. Each period contains
+only matched samples: actual and reference electricity, reference minus actual
+electricity (including negative results), the number of pairs and total elapsed
+hours observed. These are **not full-period energy totals or causal savings**.
+Samples ending beyond the cutoff, reused proposals or overlapping meter windows
+(including invalid competing rows), and mixed metering/installations are
+excluded. A service window crossing a calendar boundary is not prorated or
+counted in that granularity. An empty set of matches yields an empty period
+report, not zero savings. Compare complete independently measured equivalent
+service only; the command checks supplied evidence, not its authenticity.

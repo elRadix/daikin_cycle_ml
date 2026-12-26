@@ -29,6 +29,7 @@ class ForecastEvidence:
     async def record(
         self, db: Any, source: str | None, now: float, zone: dt.tzinfo,
         report: Mapping[str, Any] | None = None, observations: learning.History | None = None,
+        *, expected_binding: tuple[str | None, int] | None = None,
     ) -> None:
         load = getattr(db, "async_get_model_state", None)
         persist = getattr(db, "async_set_model_state", None)
@@ -46,6 +47,12 @@ class ForecastEvidence:
                 if self.state is None:
                     self.state = evidence.restore(await load(evidence.KEY))
                 old = self.state
+                # The caller captured the learning source/epoch before awaiting
+                # history. An intervening observation must win under this lock;
+                # a queued obsolete report cannot roll the source back to A.
+                if expected_binding is not None and (expected_binding != (old["source"], old["generation"])
+                        or expected_binding[0] != source):
+                    return
                 self.state = evidence.expire_drafts(old, current())
                 self.state = (evidence.observe(self.state, source) if report is None or observations is None
                               else evidence.update(self.state, now=now, zone=zone, source=source,

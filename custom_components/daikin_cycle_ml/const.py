@@ -1030,6 +1030,7 @@ ALERT_GROUP_MAP = {
     "cop_degradation": ALERT_GROUP_COP_STOOKLIJN,
     "defrost_excessive": ALERT_GROUP_COMPONENT_HEALTH,
     "buh_excessive": ALERT_GROUP_COMPONENT_HEALTH,
+    "dhw_standing_loss": ALERT_GROUP_COMPONENT_HEALTH,
     "source_stale": ALERT_GROUP_DATA_QUALITY,
     "cop_physically_impossible": ALERT_GROUP_DATA_QUALITY,
     # v1.19.9 #645: 3 pre-existing alerts had BINARY_ALERT_MAP entry

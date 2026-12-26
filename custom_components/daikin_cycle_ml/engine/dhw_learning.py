@@ -20,6 +20,9 @@ Forecast = list[tuple[int, float, float]]  # minute, kWh on hit, frequency
 History = dict[Day, list[Event]]
 Score = tuple[int, int, int, float]  # predictions, draws, matches, signed shortage
 ONE = dt.timedelta(days=1)
+# Bound the extra DP shadow evaluation; leave the production predictor intact.
+SHADOW_MAX_DAY_EVENTS = 32
+SHADOW_MAX_INPUT_EVENTS = 512
 
 
 def facts(
@@ -261,6 +264,7 @@ class Replay:
         self.old: list[Score] = []
         self.new: list[Score] = []
         self.scores: dict[Day, Score] = {}
+        self.next_pair: dict[str, Forecast] | None = None
 
     def extend(self, history: History, today: Day) -> None:
         dates = sorted(d for d in history if d < today)
@@ -297,13 +301,20 @@ def learn(history: History, today: Day, replay: Replay | None = None) -> dict[st
     use = better(old[-14:], new[-14:])
     week = []
     changed = False
+    state.next_pair = None
     if days >= profile.MIN_DAYS:
         for i in range(7):
             day = today + ONE * i
             candidate, shift = adaptive(day, prior)
             if i == 0:
                 changed = shift
-            week.append(civil_forecast(candidate if use else baseline(day, prior), day, state.zone))
+            selected = civil_forecast(candidate if use else baseline(day, prior), day, state.zone)
+            if (i == 1 and sum(map(len, prior.values())) <= SHADOW_MAX_INPUT_EVENTS
+                    and all(len(rows) <= SHADOW_MAX_DAY_EVENTS for rows in prior.values())):
+                # Freeze both predictors from the identical current prefix.
+                shadow, _ = adaptive(day, prior, ordered_matching=True)
+                state.next_pair = {"incumbent": selected, "candidate": civil_forecast(shadow, day, state.zone)}
+            week.append(selected)
     last = [v for d, v in scores.items() if (today - d).days <= 30]
     # #1533: the reserve covers what the forecast in use missed. A day it had too
     # little history to predict says nothing about its error: all of that day's

@@ -388,12 +388,20 @@
       + `<table>${columns}<tbody>${metric(14,v.baseline,t.weekly)}${metric(14,v.candidate,t.adaptive)}</tbody></table>`
       + evidence(t.weekly,v.baseline) + evidence(t.adaptive,v.candidate) : "";
     const q = v.prospective, pt = w.T.prospectiveEvidence;
+    const pair = q?.paired;
+    const paired = pair?.basis === "prospective_reconciled_inferred_draws" && pt && Number.isFinite(pair.days)
+      && pair.incumbent?.days === pair.days && pair.candidate?.days === pair.days
+      ? `<section class="hw-prospective-paired"><h5>${E(pt.pairTitle)}</h5><p class="muted">${E(pt.pairExplain)}</p>`
+        + `<dl>${line(pt.pairDays,value(pair.days,"",0))}${line(pt.pending,value(pair.pending,"",0))}`
+        + `${line(pt.pairUnreconciled,value(pair.unreconciled,"",0))}${line(pt.missing,value(pair.missing,"",0))}${line(pt.pairUnpaired,value(pair.unpaired,"",0))}</dl>`
+        + `<table>${columns}<tbody>${metric(q.retention_days,pair.incumbent,pt.pairIncumbent)}${metric(q.retention_days,pair.candidate,pt.pairCandidate)}</tbody></table>`
+        + evidence(pt.pairIncumbent,pair.incumbent) + evidence(pt.pairCandidate,pair.candidate) + `</section>` : "";
     const prospective = q?.basis === "prospective_inferred_draws" && pt && Number.isFinite(q.current_epoch?.days)
       ? `<section class="hw-prospective"><h5>${E(pt.title)}</h5><p class="muted">${E(pt.explain)}</p>`
         + `<dl>${line(pt.maturation,value(q.maturation_days,"",0))}${line(pt.pending,value(q.pending,"",0))}`
         + `${line(pt.missing,value(q.missing,"",0))}${Number.isFinite(q.unpersisted) ? line(pt.unpersisted,value(q.unpersisted,"",0)) : ""}${line(pt.changed,value(q.source_changed,"",0))}</dl>`
         + `<table>${columns}<tbody>${metric(q.retention_days,q.current_epoch)}</tbody></table>`
-        + evidence(pt.title,q.current_epoch) + `</section>` : "";
+        + evidence(pt.title,q.current_epoch) + paired + `</section>` : "";
     const savings = w.data.setpoint_advice?.advice?.kwh_week;
     return head + (v.changed ? `<p class="note">${E(t.shift)}</p>` : "")
       + (live ? '<dl>' + (c.nextDraw ? line(t.next, c.nextDraw) + line(t.freq, percent(v.next.frequency)) : "")
@@ -658,7 +666,21 @@
     .hw-design.hw-narrow .hw-status,.hw-design.hw-narrow .hw-reason{font-size:.86em}
     .hw-design.hw-narrow .hw-rail{grid-template-columns:1fr;gap:7px}
     .hw-design.hw-narrow .hw-stop{grid-template-rows:auto;justify-items:start;text-align:start}
-    .hw-design.hw-narrow .hw-rail::before,.hw-design.hw-narrow .hw-rail::after,.hw-design.hw-narrow .hw-stop-marker{display:none}`;
+    .hw-design.hw-narrow .hw-rail::before,.hw-design.hw-narrow .hw-rail::after,.hw-design.hw-narrow .hw-stop-marker{display:none}
+    /* This is not the horizontal tank summary: a dedicated full-width,
+       vertical panel keeps translated evidence readable on phones. */
+    .hw-standing-loss{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:7px;box-sizing:border-box;min-width:0;width:100%;max-width:100%;margin:10px 0;padding:12px;border:1px solid var(--divider-color);border-radius:13px;background:var(--card-background-color,var(--primary-background-color,#fff));overflow-wrap:anywhere}
+    .hw-standing-loss[data-standing-loss="watch"],.hw-standing-loss[data-standing-loss="elevated"]{border-inline-start:4px solid var(--warning-color,#ed9b27)}
+    .hw-standing-loss>h3{margin:0;font-size:1.04em;line-height:1.25}
+    .hw-standing-loss>p{margin:0;min-width:0;font-size:.88em;line-height:1.4}
+    .hw-standing-loss>.hw-stats{margin:0;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:8px}
+    .hw-standing-loss>.hw-stats>div{box-sizing:border-box;padding:8px;min-width:0}
+    .hw-standing-loss>.hw-stats dd{margin:3px 0;font-size:1.05em;line-height:1.3}
+    .hw-standing-loss>.hw-stats small{display:block;line-height:1.3}
+    .hw-standing-loss>.hw-loss-detail{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0;font-size:.82em;line-height:1.35}
+    .hw-standing-loss>.hw-loss-detail>p{margin:0}
+    .hw-standing-loss>.hw-loss-note{border-top:1px solid var(--divider-color);padding-top:7px;font-size:.78em;line-height:1.4}
+`;
 
   let lastDay;
   function dayAxis(now, dayFormat) {
@@ -711,6 +733,170 @@
       + `<div class="hw-track-label">${E(text[2])}</div><div class="hw-track" data-water-lane="observed">${guides}${logged}</div><span class="hw-track-spacer"></span>`
       + `<div class="hw-track-ticks">${ticks.map((t) => `<span style="left:${axis.x(t.at)}%">${E(t.label)}</span>`).join("")}</div></div>`
       + (entries.length ? `<small class="hw-track-note">${E(text[6])}</small>` : "");
+  }
+
+  const STANDING_LOSS_COPY = {
+  "en": [
+    "Cylinder cooling comparison",
+    "Learning: {d} of {n} qualified days in this temperature band.",
+    "Reference learned; waiting for a later comparable observation.",
+    "Cooling is within the learned range.",
+    "Faster cooling observed; waiting for repeated evidence.",
+    "Repeated faster cooling: check hot-water use, circulation, pipe insulation and tank-room temperature.",
+    "No recent comparable quiet reading.",
+    "No verified tank probe and volume.",
+    "Learning storage unavailable.",
+    "Reference",
+    "Recent quiet window",
+    "Tank band: {lo}–{hi} °C",
+    "Approximate 24 h heat equivalent, not measured energy. Ambient temperature was not measured; a change is not proof of a fault.",
+    "Qualified observation",
+    "Earlier increase; the latest window is no longer elevated. Waiting for recovery confirmation.",
+    "The probe indicates no detected draw or reheat, not proof that none occurred. Unreported booster use or a change in tank-room temperature can affect the comparison.",
+    "Reference coverage: {d} days · {h} h",
+    "Recent window: {h} h",
+    "Change: {k} K/h{pct}"
+  ],
+  "nl": [
+    "Afkoeling warmwatervat",
+    "Aan het leren: {d} van {n} geschikte dagen in deze temperatuurband.",
+    "Referentie geleerd; wacht op een latere vergelijkbare meting.",
+    "Afkoeling ligt binnen het geleerde bereik.",
+    "Snellere afkoeling gezien; wacht op herhaald bewijs.",
+    "Herhaaldelijk snellere afkoeling: controleer warmwaterverbruik, circulatie, leidingisolatie en de temperatuur rond het vat.",
+    "Geen recente vergelijkbare rustige meting.",
+    "Geen geverifieerde vatsensor en inhoud.",
+    "Opslag voor het leren niet beschikbaar.",
+    "Referentie",
+    "Recent rustig meetvenster",
+    "Vatband: {lo}–{hi} °C",
+    "Geschat warmte-equivalent over 24 uur, geen gemeten energie. Omgevingstemperatuur is niet gemeten; een afwijking bewijst geen defect.",
+    "Geschikte meting",
+    "Eerdere stijging; het laatste meetvenster is niet meer verhoogd. Wacht op bevestiging van herstel.",
+    "Geen afname of opwarming gedetecteerd betekent niet dat er zeker geen was. Ongemelde bijverwarming of een verandering van de temperatuur rond het vat kan de vergelijking beïnvloeden.",
+    "Referentiedekking: {d} dagen · {h} u",
+    "Recent venster: {h} u",
+    "Verschil: {k} K/h{pct}"
+  ],
+  "fr": [
+    "Comparaison du refroidissement du ballon",
+    "Apprentissage : {d} jours valides sur {n} dans cette plage.",
+    "Référence apprise ; attente d'une observation comparable ultérieure.",
+    "Refroidissement dans la plage apprise.",
+    "Refroidissement plus rapide ; attente de confirmations.",
+    "Refroidissement répété plus rapide : vérifiez puisages, circulation, isolation des tuyaux et température du local.",
+    "Pas de mesure calme comparable récente.",
+    "Sonde et volume du ballon non vérifiés.",
+    "Stockage d'apprentissage indisponible.",
+    "Référence",
+    "Mesure calme récente",
+    "Plage du ballon : {lo}–{hi} °C",
+    "Équivalent thermique estimé sur 24 h, pas une énergie mesurée. Température ambiante non mesurée ; un écart ne prouve pas une panne.",
+    "Observation valide",
+    "Hausse antérieure ; la dernière fenêtre n'est plus élevée. Attente de confirmation du retour à la normale.",
+    "Aucun puisage ou réchauffage détecté ne garantit leur absence. Un appoint non signalé ou une variation de température du local peut influencer la comparaison.",
+    "Couverture de référence : {d} jours · {h} h",
+    "Fenêtre récente : {h} h",
+    "Écart : {k} K/h{pct}"
+  ],
+  "it": [
+    "Confronto del raffreddamento del serbatoio",
+    "Apprendimento: {d} giorni validi su {n} in questa fascia.",
+    "Riferimento appreso; in attesa di un'osservazione comparabile successiva.",
+    "Raffreddamento nell'intervallo appreso.",
+    "Raffreddamento più rapido; in attesa di conferme.",
+    "Raffreddamento ripetutamente più rapido: controlla prelievi, circolazione, isolamento dei tubi e temperatura del locale.",
+    "Nessuna misura tranquilla comparabile recente.",
+    "Sonda e volume del serbatoio non verificati.",
+    "Memoria di apprendimento non disponibile.",
+    "Riferimento",
+    "Misura tranquilla recente",
+    "Fascia del serbatoio: {lo}–{hi} °C",
+    "Equivalente termico stimato su 24 h, non energia misurata. Temperatura ambiente non misurata; una deviazione non prova un guasto.",
+    "Osservazione valida",
+    "Aumento precedente; l'ultima finestra non è più elevata. In attesa della conferma del ripristino.",
+    "Nessun prelievo o riscaldamento rilevato non ne prova l'assenza. Un booster non segnalato o una variazione della temperatura del locale può influire sul confronto.",
+    "Copertura di riferimento: {d} giorni · {h} h",
+    "Finestra recente: {h} h",
+    "Variazione: {k} K/h{pct}"
+  ],
+  "de": [
+    "Speicherabkühlung im Vergleich",
+    "Lernen: {d} von {n} geeigneten Tagen in diesem Temperaturbereich.",
+    "Referenz gelernt; warte auf spätere vergleichbare Messung.",
+    "Abkühlung im gelernten Bereich.",
+    "Schnellere Abkühlung beobachtet; warte auf Bestätigung.",
+    "Wiederholt schnellere Abkühlung: Entnahme, Zirkulation, Rohrisolierung und Umgebungstemperatur am Speicher prüfen.",
+    "Keine aktuelle vergleichbare Ruhemessung.",
+    "Speicherfühler und Volumen nicht verifiziert.",
+    "Lernspeicher nicht verfügbar.",
+    "Referenz",
+    "Letzte Ruhemessung",
+    "Speicherbereich: {lo}–{hi} °C",
+    "Geschätztes Wärmeäquivalent für 24 h, keine gemessene Energie. Umgebungstemperatur nicht gemessen; eine Abweichung beweist keinen Defekt.",
+    "Geeignete Messung",
+    "Frühere Erhöhung; das letzte Fenster ist nicht mehr erhöht. Warte auf Bestätigung der Erholung.",
+    "Keine erkannte Entnahme oder Aufheizung beweist nicht deren Abwesenheit. Nicht gemeldete Zusatzheizung oder eine geänderte Umgebungstemperatur kann den Vergleich beeinflussen.",
+    "Referenzabdeckung: {d} Tage · {h} h",
+    "Letztes Fenster: {h} h",
+    "Änderung: {k} K/h{pct}"
+  ],
+  "pl": [
+    "Porównanie stygnięcia zasobnika",
+    "Uczenie: {d} z {n} odpowiednich dni w tym zakresie temperatur.",
+    "Wzorzec wyuczony; oczekiwanie na późniejszą porównywalną obserwację.",
+    "Stygnięcie w wyuczonym zakresie.",
+    "Zaobserwowano szybsze stygnięcie; oczekiwanie na potwierdzenia.",
+    "Powtarzające się szybsze stygnięcie: sprawdź pobory, cyrkulację, izolację rur i temperaturę pomieszczenia.",
+    "Brak niedawnego porównywalnego pomiaru bez poboru.",
+    "Niezweryfikowany czujnik lub pojemność zasobnika.",
+    "Pamięć uczenia niedostępna.",
+    "Wzorzec",
+    "Ostatni spokojny pomiar",
+    "Zakres zasobnika: {lo}–{hi} °C",
+    "Szacowany ekwiwalent ciepła w 24 h, nie zmierzona energia. Nie zmierzono temperatury otoczenia; odchylenie nie dowodzi usterki.",
+    "Odpowiednia obserwacja",
+    "Wcześniejszy wzrost; ostatnie okno nie jest już podwyższone. Oczekiwanie na potwierdzenie powrotu do normy.",
+    "Brak wykrytego poboru lub dogrzewania nie dowodzi ich braku. Niezgłoszona grzałka lub zmiana temperatury pomieszczenia mogą wpływać na porównanie.",
+    "Pokrycie wzorca: {d} dni · {h} godz.",
+    "Ostatnie okno: {h} godz.",
+    "Zmiana: {k} K/h{pct}"
+  ]
+};
+
+  function standingLoss(m, w) {
+    const row = w?.data?.standing_loss_learning;
+    if (!row) return "";
+    const T = STANDING_LOSS_COPY[m.lang] || STANDING_LOSS_COPY.en, E = P.model.esc;
+    const now = m.waterClock ?? Date.now() / 1000;
+    const fresh = Number.isFinite(row.observed_at) && row.observed_at <= now && now - row.observed_at <= 72 * 3600;
+    const status = m.hass?.connected === false || (row.observed_at !== undefined && !fresh) ? "stale" : row.status;
+    const code = {learning: 1, ready: 2, normal: 3, watch: 4, elevated: 5, stale: 6, unavailable: 7, storage_unavailable: 8, recovering: 14};
+    const message = status === "learning" ? P.model.fill(T[1], {d: row.days || 0, n: row.need_days || 7}) : T[code[status] || 7];
+    const band = fresh && Number.isFinite(row.band_low_c) && Number.isFinite(row.band_high_c)
+      ? P.model.fill(T[11], {lo: row.band_low_c, hi: row.band_high_c}) : null;
+    const compared = fresh && m.hass?.connected !== false && ["normal", "watch", "elevated", "recovering", "ready"].includes(status);
+    const tile = (label, rate, energy) => "<div><dt>" + E(label) + "</dt><dd>"
+      + (Number.isFinite(rate) ? E(w.fmt(rate, 2)) + " K/h" : "—") + "</dd>"
+      + (Number.isFinite(rate) && Number.isFinite(energy) ? "<small>" + E(w.fmt(energy, 2)) + " kWh/24 h</small>" : "") + "</div>";
+    const rows = compared ? '<dl class="hw-stats">' + tile(T[9], row.baseline_k_per_h, row.baseline_kwh_day)
+      + (status !== "ready" ? tile(T[10], row.current_k_per_h, row.current_kwh_day) : "") + "</dl>" : "";
+    const coverage = Number.isFinite(row.baseline_hours) ? P.model.fill(T[16], {d: row.days, h: w.fmt(row.baseline_hours, 1)}) : null;
+    const window = fresh && Number.isFinite(row.window_hours) ? P.model.fill(T[17], {h: w.fmt(row.window_hours, 1)}) : null;
+    const diff = compared && status !== "ready" && Number.isFinite(row.difference_k_per_h)
+      ? P.model.fill(T[18], {k: (row.difference_k_per_h > 0 ? "+" : "") + w.fmt(row.difference_k_per_h, 2),
+        pct: Number.isFinite(row.difference_pct) ? " (" + (row.difference_pct > 0 ? "+" : "") + w.fmt(row.difference_pct, 1) + "%)" : ""}) : null;
+    let stamp = null;
+    if (fresh) {
+      const dt = new Date(row.observed_at * 1000);
+      try { stamp = dt.toLocaleString(m.lang, {timeZone: m.hass?.config?.time_zone, dateStyle: "medium", timeStyle: "short"}); }
+      catch (_) { stamp = dt.toISOString(); }
+    }
+    return '<section class="hw-standing-loss" data-standing-loss="' + E(status || "unavailable") + '"><h3>' + E(T[0]) + "</h3><p>" + E(message) + "</p>"
+      + (band ? '<p class="muted">' + E(band) + "</p>" : "") + rows
+      + '<div class="hw-loss-detail muted">'
+      + [coverage, window, diff, stamp ? T[13] + ": " + stamp : null].filter(Boolean).map(line => "<p>" + E(line) + "</p>").join("") + "</div>"
+      + '<p class="hw-loss-note muted">' + E(T[12] + " " + T[15]) + "</p></section>";
   }
 
   function render(m) {
@@ -868,8 +1054,8 @@
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>` + (P.target ? P.target.render(m, disclosure) : "");
     const plan7 = P.week ? P.week.render({ ...m, waterWeek: w?.hm }) : "";              /* #1619 */
-    if (!m.waterComfort && w) return overview + w.bestTime(m.narrow) + plan7 + boostPanel(m) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
-    return overview + (w ? w.bestTime(m.narrow) : "") + plan7 + boostPanel(m) + stats + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
+    if (!m.waterComfort && w) return overview + w.bestTime(m.narrow) + plan7 + boostPanel(m) + standingLoss(m, w) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
+    return overview + (w ? w.bestTime(m.narrow) : "") + plan7 + boostPanel(m) + stats + standingLoss(m, w) + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }

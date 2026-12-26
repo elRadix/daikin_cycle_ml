@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.12.9] - Unreleased
+
+### Changed
+
+- Space-heating-only day view: separate electricity, net heat and expected heat demand, independent heating-only today/tomorrow forecasts, no domestic hot-water or cooling totals in the building view. Unknown split or incomplete day coverage is withheld. The live building animation no longer shows tank or cooling flow as room heat (#1730).
+
 ## [1.12.8] - Unreleased
 
 ### Fixed

@@ -4487,7 +4487,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._forecast_zone = day.zone_key
             self._forecast_from_midnight = False
             self._forecast_hours = _day_forecast.new_hours()
-            self._forecast_totals = dict.fromkeys(("el", "th", "dhw", "cooling", "indoor_sum", "indoor_s", "sun_h"), 0.0)
+            self._forecast_totals = dict.fromkeys(("el", "th", "dhw", "cooling", "indoor_sum", "indoor_s", "sun_h",
+                                                     "heat_sh_kwh", "heat_sh_s", "heat_el_s"), 0.0)
         return self._forecast_totals
 
     def _tick_forecast_hours(self, view: Mapping[str, Any], dt_s: float, now: float) -> None:
@@ -4502,12 +4503,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             t_out=t_out if t_out is not None and -50.0 <= t_out <= 60.0 else None,
             el_total=acc["el"], th_total=acc["th"])
 
-    def _record_forecast_energy(self, now: float, dt_s: float, mode: str, *, el: float, th: float = 0.0) -> None:
+    def _record_forecast_energy(self, now: float, dt_s: float, mode: str, *, el: float, th: float = 0.0,
+                                el_known: bool = True) -> None:
         day = _forecast_day(getattr(self, "hass", None), now)
         acc = self._forecast_acc(day)
         share = min(dt_s, now - day.today) / dt_s
         acc["el"] += el * share
         acc["th"] += th * share
+        if mode == "heating" and el_known and math.isfinite(el) and el >= 0.0 and "heat_el_s" in acc:
+            acc["heat_el_s"] += dt_s * share
         if mode in ("dhw", "cooling") and mode in acc:
             acc[mode] += el * share
         # The weather tick records the hour even when the pump is idle.
@@ -4546,12 +4550,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         acc = self._forecast_acc(day)
         unknown = False
-        for key in acc:
+        for key in tuple(acc):
             value = _safe_float_opt(totals.get(key))
             if value is not None and math.isfinite(value):
                 acc[key] = value
             elif key == "cooling":
                 unknown = True          # saved before #1663: that day's cooling is not zero but unknown
+            elif key in ("heat_sh_kwh", "heat_sh_s", "heat_el_s"):
+                del acc[key]           # older payload cannot reconstruct this day's building heat
         if unknown:
             # the day's energy counters did split it already
             cooling = _safe_float_opt(energy.get("cooling_el_kwh")) if isinstance(energy, dict) else None
@@ -4584,6 +4590,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             dhw_el_so_far=acc.get("dhw"), cooling_el_so_far=acc.get("cooling"))
         complete = same_day and self._forecast_from_midnight
         res["actual_since_midnight"] = complete
+        # Same hydraulic building evidence as the UA/floor model; never the
+        # whole-unit monotonic thermal counter. Report net delivered heat
+        # only with full-day evidence (allow one current sampling interval).
+        elapsed = now - day.today
+        observed = acc.get("heat_sh_kwh")
+        coverage = acc.get("heat_sh_s")
+        res["heating_thermal_coverage_pct"] = (round(100.0 * min(1.0, coverage / elapsed), 1)
+                                                if complete and coverage is not None and elapsed > 0 else None)
+        res["heating_thermal_so_far_kwh"] = (round(observed, 2)
+            if complete and observed is not None and coverage is not None and coverage > 0
+            and elapsed - UPDATE_INTERVAL_SECONDS <= coverage <= elapsed + 1e-6 else None)
         if not complete:
             # Partial observed usage must not look like a daily total, nor
             # produce a savings verdict or a misleading cumulative chart.
@@ -4592,6 +4609,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 res[key] = None
             for row in res.get("hourly", ()):
                 row["el"] = row["cum_el"] = None
+        # Building electricity is recorded/inferred, not automatically a
+        # metered total. A missing heating observation cannot become zero.
+        el_coverage = acc.get("heat_el_s")
+        el_complete = (complete and el_coverage is not None and el_coverage > 0
+                       and elapsed - UPDATE_INTERVAL_SECONDS <= el_coverage <= elapsed + 1e-6)
+        res["building_heating_so_far_kwh"] = res.get("heating_so_far_kwh") if el_complete else None
+        res["building_heating_delta_pct"] = res.get("heating_delta_pct") if el_complete else None
+        res["heating_electricity_coverage_pct"] = (round(100.0 * min(1.0, el_coverage / elapsed), 1)
+                                                  if complete and el_coverage is not None and elapsed > 0 else None)
         w = getattr(self, "_weather", None) or {}
         res["weather_entity"] = w.get("entity")
         res["weather_error"] = w.get("error")
@@ -4846,7 +4872,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if acc is None:
             acc = self._building_acc = _building_day.new_acc()
         outdoor = self._building_outdoor(view)
-        forecast_fields = ("indoor_sum", "indoor_s", "sun_h")
+        forecast_fields = ("indoor_sum", "indoor_s", "sun_h", "heat_sh_kwh", "heat_sh_s")
         before = {key: acc[key] for key in forecast_fields}
         sample_ts = time.time() if forecast_now is None else forecast_now
         local_hour = datetime.datetime.fromtimestamp(sample_ts, self._report_zone()).hour
@@ -4864,7 +4890,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 for key in ("indoor_sum", "indoor_s"):
                     totals[key] = before[key] = 0.0
             for key in forecast_fields:
-                totals[key] += (acc[key] - before[key]) * share
+                if key in totals:
+                    totals[key] += (acc[key] - before[key]) * share
+            # Cooling is explicitly not room heating. Count the known zero
+            # only in the Building card's forecast coverage, not the UA fit.
+            if ("heat_sh_s" in totals and not boiler and classify_mode(view) == "cooling"
+                    and acc["heat_sh_s"] == before["heat_sh_s"]):
+                totals["heat_sh_s"] += dt_s * share
         self._tick_battery(view, dt_s, indoor, outdoor)
 
     def _building_outdoor(self, view: Mapping[str, Any]) -> float | None:
@@ -5600,10 +5632,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 return
             day = _forecast_day(getattr(self, "hass", None), now)
             observed_day = day
-            self._forecast_acc(day)
+            forecast_acc = self._forecast_acc(day)
             if now - dt_s <= day.today:
                 self._forecast_from_midnight = True
+            # Known non-space modes contribute zero room-heating electricity.
+            if mode in ("dhw", "cooling") and "heat_el_s" in forecast_acc:
+                forecast_acc["heat_el_s"] += min(dt_s, now - day.today)
             if mode not in ("heating", "dhw", "cooling"):
+                if (getattr(getattr(self, "detector", None), "state", None) == "idle"
+                        and not (tolerant_on(attrs.get(ATTR_BUH_STEP1)) or tolerant_on(attrs.get(ATTR_BUH_STEP2)))
+                        and _building_day.heat_known_off(attrs) and "heat_el_s" in forecast_acc):
+                    forecast_acc["heat_el_s"] += min(dt_s, now - day.today)
                 return
             try:
                 compressor_on = self.detector.state == "running"
@@ -5613,6 +5652,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # alone (compressor off) was never booked
             buh_on = tolerant_on(attrs.get(ATTR_BUH_STEP1)) or tolerant_on(attrs.get(ATTR_BUH_STEP2))
             if not (compressor_on or buh_on):
+                if (mode == "heating" and "heat_el_s" in forecast_acc
+                        and getattr(getattr(self, "detector", None), "state", None) == "idle"):
+                    forecast_acc["heat_el_s"] += min(dt_s, now - day.today)
                 return
             m = mode
             active_heating = m == "heating"
@@ -5687,7 +5729,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             acc = self._ensure_energy_acc()
             th = kw_th * dt_s / 3600.0
             el = kw_el * dt_s / 3600.0 if kw_el is not None else 0.0
-            self._record_forecast_energy(now, dt_s, m, el=el, th=th)
+            self._record_forecast_energy(now, dt_s, m, el=el, th=th, el_known=kw_el is not None and kw_el > 0)
             acc[m]["th"] += th
             if acc[m]["th"] > self._energy_hwm[m]["th"]:
                 self._energy_hwm[m]["th"] = acc[m]["th"]

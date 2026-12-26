@@ -709,6 +709,7 @@
         "title": "Alert content and language",
         "description": "Language and per-group alert toggles.",
         "data": {
+          "standing_loss_alerts_enabled": "Repeated cylinder cooling alerts",
           "notification_language": "Notification language",
           "alert_group_pendulum": "Alert: pendulum",
           "alert_group_short_cycle": "Alert: short cycle",
@@ -719,6 +720,7 @@
           "alert_group_data_quality": "Alert: data quality"
         },
         "data_description": {
+          "standing_loss_alerts_enabled": "Optional health alert after repeated qualified faster cooling. Uses Configure > Notifications > Delivery (general alerts, not the native message target) and quiet hours; no settings changed.",
           "notification_language": "Language for alert messages. Default English.",
           "alert_group_pendulum": "Hourly/daily pendulum alerts.",
           "alert_group_short_cycle": "Short-run and short-off alerts.",
