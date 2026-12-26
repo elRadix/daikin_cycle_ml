@@ -294,7 +294,9 @@ temperature of the home profile: without a real setpoint it changes nothing.
 
 With ESPAltherma, it has to report *Space heating Operation ON/OFF*. The *I/U operation mode* alone is
 not enough: it says what the unit heats, not whether heating is switched on. Almost every model has
-the on/off value: switch it on in ESPAltherma, and DCM connects it by itself. When both are there,
+the on/off value: in ESPAltherma 1.x enable it in your model definition file and build and upload
+the firmware again; in 2.x select it on the device’s web page. An upgrade is not required. Once valid
+feedback arrives, DCM suggests a connection to review and commission. When both are there,
 heating counts as stopped only when neither says it is on. DCM uses it to check that heating really stopped, because it reads the heat pump itself. This
 value is only sent when it changes. DCM accepts an older value while the same
 ESP32 still sends other measurements, and refuses it when the ESP32 is silent.

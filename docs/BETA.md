@@ -1,15 +1,15 @@
-# Test Daikin Cycle ML v2.0.0-beta.16
+# Test Daikin Cycle ML v2.0.0-beta.17
 
 **Start with monitoring and advice.** You can test heating plans, hot water,
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta16) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta17) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
-**Check availability first.** Look for **v2.0.0-beta.16** marked **Pre-release**
+**Check availability first.** Look for **v2.0.0-beta.17** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
 If it is missing, stay on your installed version and use its matching guide
-([beta.15](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.15/docs/BETA.md)).
+([beta.16](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.16/docs/BETA.md)).
 
 > [!WARNING]
 > **Before upgrading**, make sure the heat pump's own schedule can maintain
@@ -32,13 +32,13 @@ If it is missing, stay on your installed version and use its matching guide
    **Add from link** with `https://github.com/elRadix/daikin_cycle_ml`.
    On HA before 2026.11 use HACS and add the custom repository as an Integration.
 2. In Marketplace, choose **⋮ → Install another version**, select
-   **v2.0.0-beta.16** and confirm. **Include pre-releases** is optional for future
+   **v2.0.0-beta.17** and confirm. **Include pre-releases** is optional for future
    beta updates. For HA 2026.9–2026.10 use HACS **Download** or **Redownload**
    with **Show beta versions**. Marketplace catalog generation every four hours
    and the six-hour HA catalog check can delay new releases.
 3. Restart Home Assistant. Hard-refresh your browser with **Ctrl + Shift + R**.
    In the Companion App, use **Settings → Companion App → Troubleshooting → Reset frontend cache**.
-4. Verify the installed version is **2.0.0-beta.16**. If you already have DCM,
+4. Verify the installed version is **2.0.0-beta.17**. If you already have DCM,
    go straight to [Existing installation](#existing-installation).
 
 ## New installation
@@ -101,9 +101,9 @@ pump and allow up to 15 minutes for the first plan.
 
 ## Connect Zonneplan One
 
-The current beta branch adds the modern Zonneplan One hourly and
-quarter-hourly import tariffs and a detected source overview. This section
-describes that branch, not an additional release of beta.16.
+Beta.17 adds modern Zonneplan One hourly and quarter-hourly import tariffs
+and a detected source overview. Verify it is installed before following this
+section. The integration is read-only for Zonneplan equipment.
 
 1. Install Zonneplan One separately in Home Assistant, then select your own
    electricity contract and matching **Current quarter hourly electricity
@@ -117,8 +117,9 @@ describes that branch, not an additional release of beta.16.
 3. In **Today**, expand **Planner health check**. In **Plan**, tap an hour
    to inspect its verified hourly tariff, weather and PV data if available.
    Quarter-hour forecasts are averaged over complete hourly planning slots;
-   the current hour's Planner rate may differ from the live quarter's
-   rate in the Zonneplan source. Missing slots stay blank. Do not change
+   the current hour's planning average may differ from Today's verified active
+   quarter price. Today shows the active interval and expires the quote at
+   its end. Missing or unverified slots stay blank. Do not change
    a controller or overwrite a tariff to make the graph complete.
 4. If you use batteries, open **Plan → Today → Battery tonight**. Its comparison
    is read-only and requires complete source evidence and configured
@@ -131,6 +132,68 @@ hybrid gas requirements, and troubleshooting. See the [actual Dutch Planner
 example](images/zonneplan/zonneplan-planner-plan-nl.png) and
 [Zonneplan source settings](images/zonneplan/zonneplan-planner-settings-nl.png)
 (synthetic data, no equipment commands).
+
+## Check in beta.17
+
+Keep native functions in **Off** or **Advise** while checking these new
+features. The [beta.16 checks](#check-in-beta16) still apply.
+
+| Test | Where | Can it change the pump? |
+|---|---|---|
+| [R. Planner readiness](#r-planner-readiness) | Planner → Today, Settings | No |
+| [S. Zonneplan prices and sources](#s-zonneplan-prices-and-sources) | Today, Plan, Settings | No |
+| [T. Battery tonight](#t-battery-tonight) | Planner → Today | No |
+| [U. Advice and notifications](#u-advice-and-notifications) | Control, Logbook, Efficiency | No |
+| [V. Hot water and connection evidence](#v-hot-water-and-connection-evidence) | Hot water, Configure | No when inspecting |
+
+### R. Planner readiness
+
+Open Settings even before the first complete plan. Inspect Planner health for
+missing, stale and partial inputs. A qualified heat-loss estimate can support
+a provisional steady demand without a learned thermal-storage model; this does
+not imply a learned capacity or grant control. A continuously running pump need
+not be stopped to train the model. Compare a selected hour with weather, solar,
+price and comfort evidence. Missing data remains unknown, not zero.
+
+### S. Zonneplan prices and sources
+
+Follow [Connect Zonneplan One](#connect-zonneplan-one). Compare the active source
+quote with Today and the time-weighted average in Plan for your actual contract.
+Wait for the next natural tariff boundary; an expired quote must not stay current.
+Check the selected meter, PV, battery, EV and gas sources without adding duplicate
+meters. Forecast gaps should be visible rather than fabricated. For PV planning,
+configure a separate forecast source; Zonneplan measured PV is not a forecast.
+
+[![Today with a verified active quarter price](images/zonneplan/zonneplan-planner-today-price-detail-nl.png)](images/zonneplan/zonneplan-planner-today-price-detail-nl.png)
+
+### T. Battery tonight
+
+Compare the read-only overnight options with the observed capacity, reserve,
+round-trip losses and household energy inputs. Both choices use the same end
+stock; no battery or EV service is called. If required evidence is missing,
+DCM explains why the comparison is unavailable. A verified price is not proof
+of a future invoice or monthly demand charge.
+
+### U. Advice and notifications
+
+An Off function should not send proposed, moved or cancelled plan alerts;
+actual action, approval, failure and restoration notices remain meaningful.
+A fixed tariff does not have cheaper hours: optional efficiency advice can
+remain but should not send cheap-hours plan notifications. In Efficiency,
+mild-weather history estimates only avoidable excess heat above the room target;
+postponed heat is not measured savings. Opposite Comfort trim advice waits two
+configured cooldown periods unless the actual target changes; the advice-only
+history resets on restart. Actual Ask, Automatic and protections are unchanged.
+
+### V. Hot water and connection evidence
+
+Compare recorded prospective hot-water forecasts with later observed outcomes;
+future refills may refine mature inferred labels but must not revise an earlier
+forecast. Inferred draw sizes are not direct tap measurements. ESPAltherma 1.x
+with Onecta can supply the actual heating on/off field through a supported model
+definition; 2.x can select a supported value through its web interface. Check
+fresh independent feedback before granting any control; without it the affected
+functions remain in Advise. No upgrade or physical test is required to view advice.
 
 ## Check in beta.16
 
@@ -209,13 +272,14 @@ the tank volume comes from the indoor unit that Onecta names.
 `sensor.althermasensors` (**Developer tools → States**); ESPAltherma 2.x has it as a separate
 sensor. With only `I/U operation mode`, DCM now keeps Room start/stop and the mild-weather guard
 on advice: the mode says what the unit heats, not that heating is switched off. Almost every model
-has the on/off value: switch it on in ESPAltherma, and DCM connects it by itself
+has the on/off value: switch it on in ESPAltherma, and DCM suggests a connection
+for review and commissioning
 ([#1671](https://github.com/elRadix/daikin_cycle_ml/issues/1671)).
 
-**Still on ESPAltherma 1.x? We recommend [upgrading to 2.x](https://github.com/raomin/ESPAltherma#coming-from-espaltherma-1x).** You install it from your
-browser and select the values on its web page, without editing or building anything. Stay on 1.x with
-an ESP8266 board, because 2.x needs an ESP32. In 1.x you switch the value on in the definition file of
-your model, and then build and upload the firmware again.
+**ESPAltherma 1.x does not need an upgrade.** Enable the value in your model definition file,
+then build and upload the firmware again. In ESPAltherma 2.x, select it on the device’s web page.
+If you choose to [upgrade to 2.x](https://github.com/raomin/ESPAltherma#coming-from-espaltherma-1x),
+its browser installation requires an ESP32; ESP8266 boards must stay on 1.x.
 
 Set a room sensor and the room temperature you want. Room start/stop needs 3 observation days; stored
 days count. Switch off an automation from the *Room temperature start / stop* blueprint first: only one of the two may
@@ -794,7 +858,7 @@ does not authorize NCO to control the pump.
 ## Reporting a problem
 
 [Open an issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose)
-with `[2.0.0-beta.16]` in the title. Include your HA version, model, adapter,
+with `[2.0.0-beta.17]` in the title. Include your HA version, model, adapter,
 firmware, previous version, new or migrated setup, effective mode, time zone,
 steps, expected result and actual result. For EMHASS, add the mode and interval.
 Review screenshots and [diagnostics](DIAGNOSTICS.md) before sharing. Remove

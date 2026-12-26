@@ -13,7 +13,7 @@
     "trim_legacy_mode_ask": "Demander (configuré)",
     "route_no_control": "Aucune commande compatible. Vérifiez l’adaptateur et la fonction.",
     "route_missing": "Trouvé, mais aucun capteur ne confirme encore un changement. DCM continue à donner des conseils.",
-    "route_missing_space": "Trouvé, mais la pompe à chaleur n’indique pas encore si le chauffage est allumé ou éteint. Activez Space heating Operation ON/OFF dans ESPAltherma ; DCM le connecte ensuite tout seul. Encore ESPAltherma 1.x ? Passez à la version 2.x : il suffit d’y cocher la valeur dans la page web. D’ici là, cette fonction donne des conseils.",
+    "route_missing_space": "Trouvé, mais la pompe à chaleur n’indique pas encore si le chauffage est allumé ou éteint. Activez Space heating Operation ON/OFF dans ESPAltherma. En 1.x, activez cette valeur dans le fichier de définition du modèle, puis reconstruisez et téléversez le micrologiciel. En 2.x, sélectionnez cette valeur sur la page web de l’appareil. Aucune mise à niveau n’est nécessaire. Dès que le retour d’état est valide, DCM propose une connexion à vérifier et à mettre en service. D’ici là, cette fonction donne des conseils.",
     "route_ambiguous": "Plusieurs capteurs possibles. Vérifiez les appareils en double.",
     "route_stale": "La dernière mesure date de plus de 120 s. Vous pouvez associer dès maintenant. DCM attend une nouvelle mesure avant toute modification.",
     "route_unavailable": "Mesure indisponible. Vérifiez la connexion de l’adaptateur.",

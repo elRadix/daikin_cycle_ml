@@ -13,7 +13,7 @@
     "trim_legacy_mode_ask": "Pytaj (ustawione)",
     "route_no_control": "Nie znaleziono zgodnego sterowania. Sprawdź połączenie i rodzaj działania.",
     "route_missing": "Znaleziono, ale żaden czujnik nie potwierdza jeszcze zmiany. DCM nadal podaje zalecenia.",
-    "route_missing_space": "Znaleziono, ale pompa ciepła nie podaje jeszcze, czy ogrzewanie jest włączone. Włącz Space heating Operation ON/OFF w ESPAltherma; DCM połączy je wtedy samodzielnie. Nadal ESPAltherma 1.x? Przejdź na 2.x: tam wystarczy wybrać tę wartość na stronie internetowej urządzenia. Do tego czasu ta funkcja podaje zalecenia.",
+    "route_missing_space": "Znaleziono, ale pompa ciepła nie podaje jeszcze, czy ogrzewanie jest włączone. Włącz Space heating Operation ON/OFF w ESPAltherma. W 1.x włącz tę wartość w pliku definicji modelu, a następnie ponownie skompiluj i wgraj oprogramowanie układowe. W 2.x wybierz wartość na stronie internetowej urządzenia. Aktualizacja nie jest wymagana. Po otrzymaniu prawidłowej informacji zwrotnej DCM proponuje połączenie do sprawdzenia i uruchomienia. Do tego czasu ta funkcja podaje zalecenia.",
     "route_ambiguous": "Pasuje kilka czujników. Sprawdź, czy urządzenia się nie powtarzają.",
     "route_stale": "Ostatni odczyt ma ponad 120 s. Możesz już połączyć. Przed każdą zmianą DCM czeka na nowy odczyt.",
     "route_unavailable": "Odczyt niedostępny. Sprawdź połączenie.",
