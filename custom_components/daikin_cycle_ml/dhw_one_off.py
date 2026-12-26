@@ -110,6 +110,13 @@ class DhwOneOff:
     def _candidate(self) -> tuple[dict[str, str] | None, str]:
         if not self._loaded:
             return None, "storage_unavailable"
+        # The existing queue dispatcher belongs to the legacy automation. Never
+        # acquire its ownership while native control has a profile in Ask/Act.
+        native = getattr(getattr(self.coordinator, "control", None), "native", None)
+        status = getattr(native, "status", None) or {}
+        if ("smart_hot_water" in getattr(native, "enrolled", ())
+                or (status.get("requested_modes") or {}).get("smart_hot_water") in ("ask", "act")):
+            return None, "native_queue_unavailable"
         if not self.hass.services.has_service(DOMAIN, CONTROL_SERVICE):
             return None, "ownership_unavailable"
         entry = getattr(self.coordinator, "entry", None)
