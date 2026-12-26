@@ -239,13 +239,16 @@ async def observe(c: Any, snap: Any, raw: Any, individual: Mapping[str, str], me
         return
     collector = getattr(c, "_defrost_capture", None)
     if not isinstance(collector, DefrostEvidence):
-        collector = c._defrost_capture = DefrostEvidence()
+        collector = DefrostEvidence()
         db = getattr(c, "db", None)
         if db is not None:
             try:
                 collector.restore(sample.source, await db.async_get_model_state(KEY))
             except (sqlite3.Error, RuntimeError):
+                # Starting empty here would overwrite the stored history. Read it again next tick.
                 _LOGGER.debug("Defrost evidence history unavailable", exc_info=True)
+                return
+        c._defrost_capture = collector
     collector.observe(sample)
     c._defrost_evidence = collector.snapshot()
     if collector.dirty:

@@ -687,6 +687,12 @@ class DhwUsage:
         result["text"] = dadv.text(result, str(self.hass.config.language or "en")[:2])
         return result
 
+    def _small_uses(self, res: Mapping[str, Any], now: float) -> bool:
+        """#1735: a day of only washbasins draws too little for a detected draw, but someone is home."""
+        # shortcut: one fall can be the tank settling after a reheat, so two are needed; a flow meter would settle it.
+        return len(balance.weak_use_candidates(self.cache, res.get("draws") or [],
+                                               res.get("standing_loss_k_per_h"), now - 86400)) >= 2
+
     def refresh(self, now: float) -> None:
         local_date = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
         day_start = dt_util.start_of_local_day(local_date).timestamp()
@@ -713,7 +719,8 @@ class DhwUsage:
         res["stock"] = ({**self.stock, "full_c": dhw_stock.last_full(self.cache, self._runs, self.stock.get("reference_c"))}
                         if self.stock and self.stock["litres"] == volume else None)
         res["pause_reason"] = ("holiday" if self.cache[-1][2] & dt_.HOLIDAY else
-                               "away" if dprof.absent(self.cache, res.get("last_draw_ts"), now) else None)
+                               "away" if dprof.absent(self.cache, res.get("last_draw_ts"), now)
+                               and not self._small_uses(res, now) else None)
         # #1712: retain the latest genuinely observed earlier activity for
         # presentation only. Never include a previous day in today's runs,
         # energy accounting, forecast, or control evidence.

@@ -45,9 +45,8 @@ def _rows(evidence: Mapping[str, Any], kind: str, now: float, limit: int) -> lis
     if not isinstance(values, list) or source is None:
         return []
     candidates: list[Row] = []
-    for row in values[-limit:]:
-        if not isinstance(row, dict) or row.get("source") != source:
-            continue
+    # Rows of another source stay stored; they may not use up this source's limit.
+    for row in [r for r in values if isinstance(r, dict) and r.get("source") == source][-limit:]:
         start = _number(row.get("start"), now - AGE_S, now)
         end = _number(row.get("end"), now - AGE_S, now)
         if start is None or end is None or end <= start:

@@ -1669,24 +1669,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def async_setup_baseline_persistence(self) -> None:
         """Restore baseline from model_state, schedule 6h save."""
         if self.db is not None:
-            try:
-                data = await self.db.async_get_model_state("baseline_state")
-                if data:
-                    self.baseline = BehaviourBaseline.from_dict(data)
-                    if getattr(self.baseline, "_migrated_from_dim", None) is not None:
-                        # #443: v1 state (12-dim MultiBaseline); the ML v2
-                        # relearn below replays the cycles table into it.
-                        _LOGGER.info(
-                            "Baseline state is v1 (dim=%s): ML v2 relearn",
-                            self.baseline._migrated_from_dim,
-                        )
-                    _LOGGER.info(
-                        "Baseline restored: modes=%s samples=%s",
-                        self.baseline.modes(),
-                        self.baseline.total_samples(),
-                    )
-            except Exception:
-                _LOGGER.exception("Baseline restore failed")
+            await self._load_baseline_state()
             await self.async_load_adaptive_state()
             try:
                 async with self._model_state_lock():
@@ -2070,8 +2053,42 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "policy": policy,
         }
 
+    _baseline_unread = _adaptive_unread = False
+
+    async def _load_baseline_state(self) -> None:
+        if self.db is None:  # pragma: no cover
+            return
+        self._baseline_unread = True
+        try:
+            data = await self.db.async_get_model_state("baseline_state")
+            self._baseline_unread = False
+            if data:
+                self.baseline = BehaviourBaseline.from_dict(data)
+                if getattr(self.baseline, "_migrated_from_dim", None) is not None:
+                    # #443: v1 state (12-dim MultiBaseline); the ML v2
+                    # relearn replays the cycles table into it.
+                    _LOGGER.info(
+                        "Baseline state is v1 (dim=%s): ML v2 relearn",
+                        self.baseline._migrated_from_dim,
+                    )
+                _LOGGER.info(
+                    "Baseline restored: modes=%s samples=%s",
+                    self.baseline.modes(),
+                    self.baseline.total_samples(),
+                )
+        except Exception:
+            _LOGGER.exception("Baseline restore failed")
+
     async def _drain_cycle_learning(self, through: int | None = None) -> AnomalyResult | None:
         """Caller holds the model lock; staged models never leak before commit."""
+        # #1738: every save passes here. Models that could not be read yet are
+        # empty in memory and may not replace the stored ones: read them first.
+        if self._baseline_unread:
+            await self._load_baseline_state()
+        if self._adaptive_unread:
+            await self.async_load_adaptive_state()
+        if self._baseline_unread or self._adaptive_unread:
+            raise RuntimeError("stored learning not read yet")
         db = self._learning_db()
         if db is None:
             return None
@@ -4597,8 +4614,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         complete = same_day and self._forecast_from_midnight
         res["actual_since_midnight"] = complete
         # Same hydraulic building evidence as the UA/floor model; never the
-        # whole-unit monotonic thermal counter. Report net delivered heat
-        # only with full-day evidence (allow one current sampling interval).
+        # whole-unit monotonic thermal counter. A restart or a missed report
+        # leaves a hole on nearly every day: show what was measured from
+        # MIN_HEAT_COVERAGE on, with its coverage (#1736). A verdict needs it all.
         elapsed = now - day.today
         observed = acc.get("heat_sh_kwh")
         coverage = acc.get("heat_sh_s")
@@ -4606,7 +4624,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                                                 if complete and coverage is not None and elapsed > 0 else None)
         res["heating_thermal_so_far_kwh"] = (round(observed, 2)
             if complete and observed is not None and coverage is not None and coverage > 0
-            and elapsed - UPDATE_INTERVAL_SECONDS <= coverage <= elapsed + 1e-6 else None)
+            and _heat_loss_engine.MIN_HEAT_COVERAGE * elapsed <= coverage <= elapsed + 1e-6 else None)
         if not complete:
             # Partial observed usage must not look like a daily total, nor
             # produce a savings verdict or a misleading cumulative chart.
@@ -4618,9 +4636,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # Building electricity is recorded/inferred, not automatically a
         # metered total. A missing heating observation cannot become zero.
         el_coverage = acc.get("heat_el_s")
-        el_complete = (complete and el_coverage is not None and el_coverage > 0
-                       and elapsed - UPDATE_INTERVAL_SECONDS <= el_coverage <= elapsed + 1e-6)
-        res["building_heating_so_far_kwh"] = res.get("heating_so_far_kwh") if el_complete else None
+        el_shown = (complete and el_coverage is not None and el_coverage > 0
+                    and _heat_loss_engine.MIN_HEAT_COVERAGE * elapsed <= el_coverage <= elapsed + 1e-6)
+        el_complete = el_shown and el_coverage is not None and elapsed - UPDATE_INTERVAL_SECONDS <= el_coverage
+        res["building_heating_so_far_kwh"] = res.get("heating_so_far_kwh") if el_shown else None
         res["building_heating_delta_pct"] = res.get("heating_delta_pct") if el_complete else None
         res["heating_electricity_coverage_pct"] = (round(100.0 * min(1.0, el_coverage / elapsed), 1)
                                                   if complete and el_coverage is not None and elapsed > 0 else None)
@@ -7808,7 +7827,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         try:
             from .const import MODEL_STATE_ADAPTIVE
+            self._adaptive_unread = True
             data = await self.db.async_get_model_state(MODEL_STATE_ADAPTIVE)
+            self._adaptive_unread = False
             if data:
                 # Restore observations, not the policy saved alongside them.
                 # Older databases may have a different or omitted minimum.

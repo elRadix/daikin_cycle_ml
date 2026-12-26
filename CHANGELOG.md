@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Smart hot water no longer pauses as if nobody is home on a day with only small uses, such as washbasins; the Planner shows the possible small uses (#1735).
+- Building card: today's measured heating electricity and heat stay visible after a restart or a missed report, from 90 % measured on and with that percentage (#1736).
+- Learned defrosts and the tank cooling reference survive a temporary switch between data sources, and a busy database at the start no longer empties the learned defrosts (#1738).
+- A busy database while Home Assistant starts can no longer overwrite the learned normal behaviour of the heat pump with an empty one: DCM reads it again before it saves (#1738).
+- The COP model test keeps its evidence when the COP source changes for a short time (#1738).
 - Require genuine observation anchors for modern hot-water draw onsets; keep supported event envelopes over short report gaps, preserve explicitly provisional legacy estimates and avoid unsupported extra events (#1668).
 - Building card now shows only space-heating electricity, signed net thermal delivery and heating-only day forecasts. Domestic hot water and cooling stay in appropriate views; incomplete splits or observations remain unavailable. Existing combined attributes are unchanged (#1730).
 

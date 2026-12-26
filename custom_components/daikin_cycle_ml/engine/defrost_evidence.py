@@ -84,22 +84,22 @@ class DefrostEvidence:
             self.break_continuity()
 
     def restore(self, source: str, payload: Any) -> None:
-        """Restore only closed history; downtime cannot be counted as runtime."""
+        """Restore closed history of every source; downtime cannot be counted as runtime."""
         self.source = source
-        if not isinstance(payload, dict) or payload.get("source") != source:
+        if not isinstance(payload, dict):
             return
-        self.events = self._rows(payload.get("events"), source, MAX_EVENTS)
-        self.windows = self._rows(payload.get("windows"), source, MAX_WINDOWS)
+        self.events = self._rows(payload.get("events"), MAX_EVENTS)
+        self.windows = self._rows(payload.get("windows"), MAX_WINDOWS)
         partial = payload.get("partial_receipts")
         if isinstance(partial, list):
-            self.partial_receipts = [r for r in partial[-MAX_PARTIAL:] if isinstance(r, dict) and r.get("source") == source
+            self.partial_receipts = [r for r in partial[-MAX_PARTIAL:] if isinstance(r, dict) and isinstance(r.get("source"), str)
                                      and type(r.get("start")) in (int, float) and math.isfinite(r["start"])]
 
     @staticmethod
-    def _rows(rows: Any, source: str, limit: int) -> list[dict[str, Any]]:
+    def _rows(rows: Any, limit: int) -> list[dict[str, Any]]:
         if not isinstance(rows, list):
             return []
-        return [r for r in rows[-limit:] if isinstance(r, dict) and r.get("source") == source
+        return [r for r in rows[-limit:] if isinstance(r, dict) and isinstance(r.get("source"), str)
                 and type(r.get("start")) in (int, float) and type(r.get("end")) in (int, float)
                 and math.isfinite(r["start"]) and math.isfinite(r["end"]) and r["start"] < r["end"]]
 
@@ -258,12 +258,10 @@ class DefrostEvidence:
     def observe(self, sample: Observation) -> None:
         """Accept only new coherent source reports; ignore duplicate coordinator ticks."""
         if self.source != sample.source:
+            # Every row carries its source, so a temporary route change keeps
+            # the learned history. Only the running interval ends here.
             self.break_continuity()
             self.source = sample.source
-            self.events = []
-            self.windows = []
-            self.partial_receipts = []
-            self.dirty = True
         p = self.previous
         if p is not None and sample.ts <= p.ts:
             return

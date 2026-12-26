@@ -124,6 +124,16 @@ def test_restore_fail_closed(bad) -> None:
     assert loss.restore(bad, "x") == loss.blank("x")
 
 
+def test_restore_keeps_one_other_source() -> None:
+    """#1738: a source that has learned nothing yet does not push out the learned one."""
+    learned = elevated()
+    other = loss.restore(learned, "y")
+    assert other["bands"] == {} and other["previous"] == learned
+    third = loss.restore(other, "z")
+    assert third["source"] == "z" and third["previous"] == learned
+    assert loss.restore(third, learned["source"]) == learned
+
+
 class Store:
     def __init__(self) -> None:
         self.state = None
@@ -167,7 +177,8 @@ async def test_entry_persistence_opt_in_quiet_hours_and_restart(hass, monkeypatc
     await restored.observe(source="y", litres=230, now=NOW + 9 * DAY + 240, report=NOW, temp=47, quiet=True)
     assert db.state["source"] == "y" and restored.public()["days"] == 0
     await restored.observe(source="x", litres=230, now=NOW + 9 * DAY + 300, report=NOW, temp=47, quiet=True)
-    assert restored.public()["days"] == 0
+    assert restored.public()["days"] == 7       # a temporary route change keeps the learned days (#1738)
+    assert "previous" not in db.state
     await restored.observe(source=None, litres=None, now=NOW, report=None, temp=None, quiet=False)
     assert restored.public()["status"] == "unavailable"
     db.fail = True
