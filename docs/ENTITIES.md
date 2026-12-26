@@ -73,6 +73,8 @@ Entity ids are shown for an English install
 | `thermal_energy_heating_today` | kWh | Heat delivered for heating |
 | `thermal_energy_cooling_today` | kWh | Cooling delivered |
 
+For today's defrost count, compressor starts, compressor runtime and backup-heater runtime, the first valid equipment reading (including zero) or positive calculated reading selects the source for that Home Assistant day. A missing equipment reading or a decrease is unknown, not a reset. After an ordinary reload or a Home Assistant restart with saved restore data, the same source remains selected for the same day. Separately observed values may still be available as named attributes. This does not correct historical Recorder totals.
+
 The energy sensors are `total_increasing` and reset at midnight: the
 Energy dashboard reads them directly.
 

@@ -177,3 +177,40 @@ def test_days_with_the_heating_off(cap):
         row = {"outdoor_mean": out, "indoor_mean": room, "indoor_drift": drift, "heat_sh_signed_kwh": heat,
                "heat_sh_s": seconds, "heat_off_s": seconds if heat is None else seconds - 60}
         assert hl.day_point(row, cap) == (None, "no_heat")
+
+
+@pytest.mark.parametrize(("previous_on", "now_on", "hybrid", "covered"), [
+    (False, True, False, False),  # newly active external boiler is outside the measurement
+    (True, False, False, True),  # next space-heating observation must not inherit the boiler flag
+    (False, True, True, True),  # the integral hybrid does have its own post-boiler reading
+])
+def test_building_uses_this_tick_boiler_layout(previous_on, now_on, hybrid, covered):
+    from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
+    c = _bare()
+    c.hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: None))
+    c._last_runtime_tick_ts = 1797000000.
+    c._source_fresh_s = c._outdoor_s = c._outdoor_sum = 0.
+    c._outdoor_min = c._outdoor_max = None
+    read = _bridge(**(BOILER if now_on else RUN))
+    c._source_resolution = {"no_tank": read.no_tank}
+    c.data = DataSnapshot(is_hybrid=hybrid, is_bivalent=not hybrid, boiler_heat_active=previous_on)
+    snap = DataSnapshot(is_hybrid=hybrid, is_bivalent=not hybrid, boiler_heat_active=now_on)
+    c._tick_buh_and_defrost(read.attrs, 1797000030., sample=snap)
+    fields = bd.day_fields({"building": c._building_acc})
+    assert fields["heat_sh_s"] == (30 if covered else 0)
+    assert fields["heat_lost_s"]["boiler"] == (0 if covered else 30)
+    assert (fields["heat_sh_signed_kwh"] is not None) is covered
+    assert c.data.boiler_heat_active is previous_on
+
+
+async def test_live_tick_passes_current_boiler_snapshot(monkeypatch):
+    from tests.test_v1172_hybrid_gate import _bare as update_fixture
+
+    c = update_fixture()
+    c._last_observed_mode = "heating"
+    read = _bridge(**BOILER)
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.read", lambda *a, **k: read.attrs)
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.coordinator.missing_required", lambda _attrs: [])
+    out = await c._async_update_data()
+    assert out.boiler_heat_active is True
+    assert c._tick_buh_and_defrost.call_args.kwargs["sample"].boiler_heat_active is True
