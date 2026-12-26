@@ -579,10 +579,14 @@ control the installation together.
    responses independently of commands. A saved mapping, a retained MQTT value or a
    matching number cannot establish that. See the [required evidence](roadmap/NC_DEVICE_REPORTS.md).
 4. Before initial enrollment, a reviewed Onecta offset can be eligible if
-   P1/P2 lacks feedback or budget. It needs its own fresh device reading.
+   the P1/P2 command route lacks budget or is unsupported, but its main-zone
+   deviation reading still independently confirms the Onecta change. Alternatively,
+   use a separate actual offset reading in K from the same registered Onecta device.
    A copied value, a temporary absolute target or ESPAltherma's water setpoint cannot
-   verify an Onecta offset: that setpoint also moves with the weather. An enrolled action or pending return
-   stays on its original route. Never switch adapters to force recovery.
+   verify an Onecta offset: that setpoint also moves with the weather. Without independent
+   feedback, advice and valid observation-day counting remain available, but not control.
+   An enrolled action or pending return stays on its original route. Never switch
+   adapters to force recovery.
 
 [![Missing Onecta feedback and the Check connections link](images/control/guide/connections.png)](images/control/guide/connections.png)
 
