@@ -11,22 +11,23 @@ from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 
-from .engine.native_feature_inventory import FeatureCopy, validated
+from . import emhass_loop, native_pause, native_schedule, native_tank_curve
+from .engine.native_feature_inventory import validated
 from .engine.native_heat_plan import _fresh
 from .loaded_blueprint import original_inputs
-from .native_actions import Change, Conditions, ORDER, supported
+from .native_actions import ORDER, Change, Conditions, supported
 from .native_ask_intent import NoticeIntent, NoticeIntents
+from .native_coordination import coupled
 from .native_field import FieldProvider
-from .native_managed import Managed
 from .native_fleet import Evidence, Port, Services, announcer
 from .native_journal import CONSENT_S, encode
+from .native_managed import Managed
 from .native_profiles import GUARD, HOT, MILD, PRICE, ROOM, SUN
-from .native_coordination import coupled
 from .native_provider import Blocked, require
-from . import native_pause, emhass_loop, native_schedule, native_tank_curve
-from .native_self_check import confirms, proof as self_proof
-from .native_unit import Follow
 from .native_routes import Route, bind, frame_for, observe, route_budget, window
+from .native_self_check import confirms
+from .native_self_check import proof as self_proof
+from .native_unit import Follow
 
 
 class Editor(Protocol):
@@ -314,14 +315,21 @@ class Adapter:
         assert target
         held = native_tank_curve.holds(self.hass, route)
         if held:
-            c = replace(c, tank_own_c=native_tank_curve.own_c(target))
+            c = replace(c, tank_own_c=native_tank_curve.own_c(target), tank_held_c=float(target.attributes["held"]))
         else:
             require(route.role != "target" or target.attributes.get("ram_only") is not False, "ram_target_unverified")
         options = getattr(runtime.entry, "options", {})
         dhw_revision = options.get(emhass_loop.DHW)
         if dhw_revision is not None and not (dhw_revision == options.get("emhass_link") == options.get("emhass_trim_revision")):
             dhw_revision = ""
-        c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator, dhw_revision)
+        manual = None
+        if self.standalone and name == HOT:
+            from .dhw_one_off import DhwOneOff
+            queue = getattr(getattr(coordinator, "dhw_tank", None), "one_off", None)
+            if isinstance(queue, DhwOneOff):
+                manual = queue.native_signal(now)
+        c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator, dhw_revision,
+                   manual=manual, connection=(route.binding, self.scope, getattr(self, "profile_revision", None)))
         if slow and c.role == "schedule" and c.move and (
                 why := native_schedule.refusal(self.hass, route.targets[0], coordinator, c.move, now)):
             c = replace(c, veto=why)
