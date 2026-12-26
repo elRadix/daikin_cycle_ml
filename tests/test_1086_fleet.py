@@ -404,6 +404,7 @@ async def test_a_command_the_unit_never_took(hass, tmp_path, tank, pending, read
     now = s.now + 1000
     live = replace(s.live, slow=True, generation=2, conditions=replace(
         c, role="schedule" if tank is None else "target", readings=(reads,), tank_own_c=tank,
+        tank_held_c=58 if tank is not None else None,
         frame=replace(c.frame, observed=now)))
 
     class Port:
@@ -454,3 +455,45 @@ async def test_partial_learning_pause_unwinds_on_settle(hass, tmp_path):
     c = s.live.conditions
     assert await s.run(conditions=replace(c, settled=True, frame=replace(c.frame, learning=False))) == "returning"
     assert s.calls[-1] == ("automation.turn_on", {"entity_id": "automation.one"})
+
+
+@pytest.mark.parametrize(("pending", "held", "expected"), [
+    (0, 58., "returning"),
+    (0, 56., "manual_takeover"),
+    (0, None, "manual_takeover"),
+    (0, -1., "manual_takeover"),
+    (1, 58., "returning"),
+    (1, 56., "manual_takeover"),
+    (1, None, "readback_timeout"),
+    (1, -1., "readback_timeout"),
+    (-1, 56., "manual_takeover"),
+])
+async def test_ask_ram_return_never_substitutes_another_held_intent(hass, tmp_path, pending, held, expected):
+    from dataclasses import asdict
+    from custom_components.daikin_cycle_ml.native_actions import tank_change
+    from custom_components.daikin_cycle_ml.native_fleet import State, execute
+    from custom_components.daikin_cycle_ml.native_profiles import HOT
+
+    s = await make(hass, tmp_path, HOT, mode="ask")
+    now = s.now + 1000
+    c = s.live.conditions
+    change = tank_change(c.targets[0], 58)
+    state = State("b", phase="standalone", changes=[asdict(change)], count=int(pending <= 0),
+                  pending=pending, sent=s.now, generation=1, returning=pending < 0,
+                  last="tank:oneoff:authorized", until=s.now+900, held_since=s.now)
+    live = replace(s.live, legacy="standalone", slow=True, generation=2, return_due=True,
+                   conditions=replace(c, role="target", readings=(0.,), tank_own_c=53., tank_held_c=held,
+                                      frame=replace(c.frame, observed=now)))
+    calls = []
+
+    class Port:
+        async def send(self, service, payload):
+            calls.append(service)
+
+    async def persist():
+        return None
+
+    assert await execute(live, s.item, state, Port(), now, persist) == expected
+    assert calls == (["native.restore_curve"] if expected == "returning" else [])
+    if expected != "returning":
+        assert state.phase == "recovery"
