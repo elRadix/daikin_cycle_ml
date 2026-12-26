@@ -26,6 +26,7 @@
       p_hp: "Pompa dostarcza teraz {heat} kW ciepła. Przepływ wody: {flow} l/min, różnica temperatur ΔT: {dt} K.", p_buh: " Pracę wspomaga grzałka.",
       p_off: "Sprężarka jest wyłączona.", p_keeps: " Podłoga będzie oddawać ciepło przez około {d}.",
       p_defrost: "Trwa odszranianie. Urządzenie przez kilka minut pobiera część ciepła z wody w obiegu. Wpływ na temperaturę w pomieszczeniu jest niewielki.",
+      p_water_unknown: "Brak potwierdzenia bieżącego przepływu lub przekazywania ciepła w obiegu ogrzewania pomieszczeń.",
       p_unknown_scope: "Nie można potwierdzić bieżącego ogrzewania pomieszczeń.",
       p_non_space: "Ogrzewanie pomieszczeń nie przekazuje teraz ciepła do budynku.",
       p_sup: "Woda o temperaturze {lwt} °C (nastawa {sp} °C) płynie do {to} z przepływem {flow} l/min. Im szybszy puls na wskaźniku, tym większy przepływ.",
@@ -41,8 +42,10 @@
       p_walls: "Straty ciepła wynoszą {ua} W na stopień różnicy temperatur (± {sig}). Przy {out} °C na zewnątrz odpowiada to teraz {loss} kW. Dla temperatury obliczeniowej {design} °C budynek potrzebuje {peak} kW.",
       p_out: "Na zewnątrz jest {out} °C. Powyżej {limit} °C budynek może obyć się bez ogrzewania. Powyżej {turn} °C minimalna moc pompy przekracza zapotrzebowanie, więc urządzenie zaczyna taktować. Dzisiejsze stopniodni: {dd}.",
       p_pv_none: "Brak bieżącego odczytu mocy fotowoltaiki.", p_pv_dark: "Panele nie wytwarzają teraz prądu.",
-      p_pv_off: "Panele wytwarzają {pv} kW. Ogrzewanie pomieszczeń nie pracuje; udział fotowoltaiki w ogrzewaniu nie jest szacowany.",
+      p_pv_off: "Panele wytwarzają {pv} kW. Sprężarka i grzałka ogrzewania nie pracują; brak oszacowania udziału fotowoltaiki.",
       p_pv: "Panele wytwarzają {pv} kW, a pompa pobiera {el} kW. Fotowoltaika może pokryć do {share} % tego poboru{grid}. Obliczenie pomija inne urządzenia w budynku.",
+      p_pv_input_none: "Panele dają {pv} kW. Pobór mocy pompy ciepła jest niedostępny.",
+      p_pv_input_zero: "Panele dają {pv} kW. Zgłoszony pobór mocy pompy ciepła to {el} kW.",
       p_pv_grid: ", pozostałe {g} kW pochodzi z sieci",
       today: "Dzisiaj",
       t_today: "Ogrzewanie pomieszczeń · dzisiaj do tej pory", t_heat: "Zużycie prądu / oczekiwane", t_thermal: "Ciepło netto / zapotrzebowanie",
@@ -63,6 +66,7 @@
       p_hp: "Aktuelle Wärmeleistung {heat} kW bei {flow} l/min Durchfluss und {dt} K Spreizung.", p_buh: " Der Heizstab unterstützt den Betrieb.",
       p_off: "Verdichter aus.", p_keeps: " Der Boden hält den Raum noch etwa {d} warm.",
       p_defrost: "Beim Abtauen entzieht das Gerät dem Wasser kurzzeitig etwas Wärme. Im Haus ist das kaum spürbar.",
+      p_water_unknown: "Der aktuelle Durchfluss oder Wärmeübergang im Heizkreis ist nicht bestätigt.",
       p_unknown_scope: "Die aktuelle Raumheizung ist nicht verifiziert.",
       p_non_space: "Die Raumheizung liefert derzeit keine Wärme an das Gebäude.",
       p_sup: "Vorlauf {lwt} °C (Soll {sp} °C) mit {flow} l/min. Ziel: {to}. Je schneller der Impuls, desto höher der Durchfluss.",
@@ -78,8 +82,10 @@
       p_walls: "Dein Haus verliert {ua} W pro °C (± {sig}). Bei {out} °C außen sind das derzeit {loss} kW. Am kältesten Tag ({design} °C) benötigt es {peak} kW.",
       p_out: "Außen {out} °C. Über {limit} °C entfällt der Heizbedarf. Über {turn} °C liefert selbst die niedrigste Verdichterdrehzahl zu viel Wärme und das Gerät taktet. Gradtage heute: {dd}.",
       p_pv_none: "Der PV-Leistungssensor liefert derzeit keinen Wert.", p_pv_dark: "Die PV-Anlage liefert derzeit keinen Strom.",
-      p_pv_off: "Die PV-Anlage liefert {pv} kW. Die Raumheizung ist nicht aktiv; ein PV-Anteil für die Heizung wird nicht geschätzt.",
+      p_pv_off: "Die PV-Anlage liefert {pv} kW. Verdichter und Heizstab der Raumheizung sind nicht aktiv; kein geschätzter PV-Anteil.",
       p_pv: "Die PV-Anlage liefert {pv} kW, die Wärmepumpe benötigt {el} kW. Solarstrom kann bis zu {share} % davon decken{grid}. Andere Verbraucher im Haus bleiben unberücksichtigt.",
+      p_pv_input_none: "Die PV-Anlage liefert {pv} kW. Die Leistungsaufnahme der Wärmepumpe ist derzeit unbekannt.",
+      p_pv_input_zero: "Die PV-Anlage liefert {pv} kW. Für die Wärmepumpe werden {el} kW Leistungsaufnahme angezeigt.",
       p_pv_grid: ", {g} kW kommen aus dem Netz",
       today: "Heute",
       t_today: "Raumheizung · heute bisher", t_heat: "Stromverbrauch / erwartet", t_thermal: "Nettowärme / Wärmebedarf",
@@ -100,6 +106,7 @@
       p_hp: "Delivers {heat} kW of heat now: water flow {flow} l/min × ΔT {dt} K.", p_buh: " The backup heater helps.",
       p_off: "Compressor off.", p_keeps: " The floor keeps the room warm for about {d}.",
       p_defrost: "Defrost: the unit takes a little heat back from the water for a few minutes. The house hardly notices.",
+      p_water_unknown: "Current space-heating water flow or heat transfer is not confirmed.",
       p_unknown_scope: "Current space heating is not verified.",
       p_non_space: "Space heating is not delivering heat to the building now.",
       p_sup: "{lwt} °C (target {sp} °C) goes to {to} at {flow} l/min. The faster the pulse, the higher the flow.",
@@ -115,8 +122,10 @@
       p_walls: "Your house loses {ua} W per °C (± {sig}). At {out} °C outside that is {loss} kW now; on the coldest day ({design} °C) it needs {peak} kW.",
       p_out: "Outside {out} °C. Above {limit} °C the house needs no heat; above {turn} °C even the lowest compressor speed gives too much and the unit starts and stops. Degree days today: {dd}.",
       p_pv_none: "The solar power sensor has no value now.", p_pv_dark: "The panels give no power now.",
-      p_pv_off: "The panels give {pv} kW. Space heating is not active; no solar share is estimated for heating.",
+      p_pv_off: "The panels give {pv} kW. No heating compressor or backup heater is active; no solar share is estimated.",
       p_pv: "The panels give {pv} kW, the heat pump uses {el} kW: the sun can cover up to {share} % of it{grid}. Other loads in the house are not counted.",
+      p_pv_input_none: "The panels give {pv} kW. The heat pump’s electrical draw is unavailable.",
+      p_pv_input_zero: "The panels give {pv} kW. The heat pump’s reported electrical draw is {el} kW.",
       p_pv_grid: ", {g} kW comes from the grid",
       today: "Today",
       t_today: "Space heating · today so far", t_heat: "Electricity used / expected", t_thermal: "Net heat delivered / demand",
@@ -137,6 +146,7 @@
       p_hp: "Levert nu {heat} kW warmte: debiet {flow} l/min × ΔT {dt} K.", p_buh: " De bijverwarming helpt mee.",
       p_off: "Compressor uit.", p_keeps: " De vloer houdt de kamer nog ongeveer {d} warm.",
       p_defrost: "Ontdooien: de unit haalt een paar minuten wat warmte terug uit het water. De woning merkt het nauwelijks.",
+      p_water_unknown: "Actuele watercirculatie of warmteafgifte in het verwarmingscircuit is niet bevestigd.",
       p_unknown_scope: "Ruimteverwarming is nu niet bevestigd.",
       p_non_space: "Ruimteverwarming levert nu geen warmte aan de woning.",
       p_sup: "{lwt} °C (doel {sp} °C) stroomt met {flow} l/min naar {to}. Hoe sneller de puls, hoe hoger het debiet.",
@@ -152,8 +162,10 @@
       p_walls: "Je woning verliest {ua} W per °C (± {sig}). Bij {out} °C buiten is dat nu {loss} kW; op de koudste dag ({design} °C) is {peak} kW nodig.",
       p_out: "Buiten {out} °C. Boven {limit} °C heeft de woning geen warmte nodig; boven {turn} °C geeft zelfs het laagste toerental te veel en gaat de unit pendelen. Graaddagen vandaag: {dd}.",
       p_pv_none: "De zonnesensor heeft nu geen waarde.", p_pv_dark: "De panelen leveren nu niets.",
-      p_pv_off: "De panelen leveren {pv} kW. Ruimteverwarming is niet actief; het aandeel zonnestroom voor verwarming wordt niet geschat.",
+      p_pv_off: "De panelen leveren {pv} kW. Compressor en bijverwarming voor ruimteverwarming zijn niet actief; geen geschat aandeel zonnestroom.",
       p_pv: "De panelen leveren {pv} kW, de warmtepomp verbruikt {el} kW: de zon kan tot {share} % daarvan dekken{grid}. Ander verbruik in huis telt niet mee.",
+      p_pv_input_none: "De panelen leveren {pv} kW. Het stroomverbruik van de warmtepomp is nu onbekend.",
+      p_pv_input_zero: "De panelen leveren {pv} kW. Het gerapporteerde stroomverbruik van de warmtepomp is {el} kW.",
       p_pv_grid: ", {g} kW komt van het net",
       today: "Vandaag",
       t_today: "Ruimteverwarming · vandaag tot nu", t_heat: "Stroom verbruikt / verwacht", t_thermal: "Netto geleverde warmte / warmtevraag",
@@ -174,6 +186,7 @@
       p_hp: "Fournit {heat} kW de chaleur : débit {flow} l/min × ΔT {dt} K.", p_buh: " L'appoint électrique aide.",
       p_off: "Compresseur à l'arrêt.", p_keeps: " Le sol garde la pièce au chaud encore environ {d}.",
       p_defrost: "Dégivrage : l'unité reprend un peu de chaleur à l'eau pendant quelques minutes. Le logement le remarque à peine.",
+      p_water_unknown: "La circulation ou le transfert de chaleur dans le circuit de chauffage n’est pas confirmé.",
       p_unknown_scope: "Le chauffage actuel des pièces n’est pas confirmé.",
       p_non_space: "Le chauffage des pièces ne fournit actuellement aucune chaleur au bâtiment.",
       p_sup: "{lwt} °C (consigne {sp} °C) va vers {to} à {flow} l/min. Plus l'impulsion est rapide, plus le débit est élevé.",
@@ -189,8 +202,10 @@
       p_walls: "Votre logement perd {ua} W par °C (± {sig}). À {out} °C dehors cela fait {loss} kW ; le jour le plus froid ({design} °C) il faut {peak} kW.",
       p_out: "Dehors {out} °C. Au-dessus de {limit} °C le logement n'a pas besoin de chauffage ; au-dessus de {turn} °C même la vitesse minimale du compresseur donne trop et l'unité fait des cycles. Degrés-jours aujourd'hui : {dd}.",
       p_pv_none: "Le capteur solaire n'a pas de valeur.", p_pv_dark: "Les panneaux ne produisent rien.",
-      p_pv_off: "Les panneaux produisent {pv} kW. Le chauffage des pièces est inactif ; aucune part solaire du chauffage n’est estimée.",
+      p_pv_off: "Les panneaux produisent {pv} kW. Le compresseur et l’appoint du chauffage sont inactifs ; aucune part solaire n’est estimée.",
       p_pv: "Les panneaux donnent {pv} kW, la pompe à chaleur consomme {el} kW : le soleil peut en couvrir jusqu'à {share} %{grid}. Les autres consommations ne sont pas comptées.",
+      p_pv_input_none: "Les panneaux donnent {pv} kW. La puissance électrique de la pompe à chaleur est indisponible.",
+      p_pv_input_zero: "Les panneaux donnent {pv} kW. La puissance électrique indiquée pour la pompe à chaleur est de {el} kW.",
       p_pv_grid: ", {g} kW vient du réseau",
       today: "Aujourd'hui",
       t_today: "Chauffage des pièces · aujourd’hui jusqu’ici", t_heat: "Électricité consommée / attendue", t_thermal: "Chaleur nette fournie / besoin",
@@ -211,6 +226,7 @@
       p_hp: "Fornisce {heat} kW di calore: portata {flow} l/min × ΔT {dt} K.", p_buh: " La resistenza ausiliaria aiuta.",
       p_off: "Compressore spento.", p_keeps: " Il pavimento mantiene la stanza calda ancora per circa {d}.",
       p_defrost: "Sbrinamento: l'unità riprende un po' di calore dall'acqua per qualche minuto. La casa quasi non se ne accorge.",
+      p_water_unknown: "La circolazione o il trasferimento di calore nel circuito di riscaldamento non è confermato.",
       p_unknown_scope: "Il riscaldamento attuale degli ambienti non è confermato.",
       p_non_space: "Il riscaldamento degli ambienti non fornisce attualmente calore all’edificio.",
       p_sup: "{lwt} °C (obiettivo {sp} °C) va verso {to} a {flow} l/min. Più veloce è l'impulso, più alta è la portata.",
@@ -226,8 +242,10 @@
       p_walls: "La tua casa perde {ua} W per °C (± {sig}). Con {out} °C fuori sono {loss} kW ora; nel giorno più freddo ({design} °C) servono {peak} kW.",
       p_out: "Esterna {out} °C. Sopra {limit} °C la casa non ha bisogno di calore; sopra {turn} °C anche la velocità minima del compressore dà troppo e l'unità si accende e spegne. Gradi giorno oggi: {dd}.",
       p_pv_none: "Il sensore solare non ha un valore ora.", p_pv_dark: "I pannelli non producono ora.",
-      p_pv_off: "I pannelli producono {pv} kW. Il riscaldamento degli ambienti non è attivo; la quota solare del riscaldamento non è stimata.",
+      p_pv_off: "I pannelli producono {pv} kW. Compressore e resistenza del riscaldamento non sono attivi; nessuna quota solare è stimata.",
       p_pv: "I pannelli danno {pv} kW, la pompa di calore usa {el} kW: il sole può coprirne fino al {share} %{grid}. Gli altri consumi della casa non sono contati.",
+      p_pv_input_none: "I pannelli danno {pv} kW. La potenza elettrica della pompa di calore non è disponibile.",
+      p_pv_input_zero: "I pannelli danno {pv} kW. La potenza elettrica indicata per la pompa di calore è di {el} kW.",
       p_pv_grid: ", {g} kW arrivano dalla rete",
       today: "Oggi",
       t_today: "Riscaldamento ambienti · oggi finora", t_heat: "Elettricità consumata / attesa", t_thermal: "Calore netto fornito / fabbisogno",
@@ -250,23 +268,36 @@
   function model(hass, config, ids, m) {
     const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
     const on = (role) => !!st(role) && st(role).state === "on";
-    const tp = (st("thermal_power_live") || {}).attributes || {};
+    const livePower = st("thermal_power_live");
+    const tp = livePower?.state === "unavailable" ? {} : livePower?.attributes || {};
     const b = m.battery, cfg = config || {};
     const nonSpace = on("dhw_active") || on("cooling_active") || b.mode === "hot_water";
-    const spaceKnown = !nonSpace && (on("heating_active") || on("defrost_active") || ["charging", "discharging", "full"].includes(b.mode));
-    const unknownScope = !nonSpace && !spaceKnown && st("compressor_running")?.state !== "off";
-    const hideWater = nonSpace || unknownScope;
-    const run = on("compressor_running") && spaceKnown, defrost = on("defrost_active") && spaceKnown;
-    if (nonSpace) {
+    const compressorOn = on("compressor_running"), backupOn = on("buh_active");
+    // Floor storage can discharge passively. Only a current heating/defrost
+    // signal, or operating equipment with independently delivered space heat,
+    // qualifies water temperatures as part of the room-heating circuit.
+    const spaceKnown = !nonSpace && (on("heating_active") || on("defrost_active")
+      || ((compressorOn || backupOn) && ["charging", "discharging", "full"].includes(b.mode) && b.heat > 0));
+    const modeUncertain = ["heating_active", "defrost_active", "dhw_active", "cooling_active", "buh_active"]
+      .some(role => st(role) && !["on", "off"].includes(st(role).state));
+    const unknownScope = !nonSpace && !spaceKnown && (st("compressor_running")?.state !== "off" || backupOn || modeUncertain);
+    const hideWater = !spaceKnown;
+    const run = compressorOn && spaceKnown, buh = backupOn && spaceKnown;
+    const electricActive = run || buh, defrost = on("defrost_active") && spaceKnown;
+    if (nonSpace || (!spaceKnown && !unknownScope)) {
       b.heat = 0;
       b.balance = b.loss === null ? null : -b.loss;
       b.flow = b.loss === null ? null : b.loss > 0.2 ? "discharging" : "steady";
+    } else if (unknownScope) {
+      b.heat = null;
+      b.balance = null;
+      if (b.flow === "charging") b.flow = null;
     }
     const flow = hideWater ? null : num(tp.input_flow_lmin), lwt = hideWater ? null : num(tp.lwt_c), ret = hideWater ? null : num(tp.return_c);
     let dt = hideWater ? null : num(tp.input_dt_k);
     if (dt === null && lwt !== null && ret !== null) dt = lwt - ret;
-    let heat = unknownScope ? null : b.heat;
-    if (heat === null && spaceKnown) heat = num((st("thermal_power_live") || {}).state);
+    let heat = unknownScope ? null : !spaceKnown ? 0 : b.heat;
+    if (spaceKnown && (heat === null || (buh && !run && heat === 0))) heat = num((st("thermal_power_live") || {}).state);
     /* #547: today so far against expected, from the heat forecast sensor */
     const hf = st("heat_forecast"), fa = (hf && hf.attributes) || {};
     const today = hf && hf.state !== "unavailable" && [fa.heating_expected_so_far_kwh, fa.building_heating_so_far_kwh,
@@ -299,22 +330,24 @@
       const raw = num(pvSt.state), u = String((pvSt.attributes || {}).unit_of_measurement || "W").toLowerCase();
       if (raw !== null) pv = Math.max(0, u === "kw" ? raw : u === "mw" ? raw * 1000 : raw / 1000);
     }
-    const el = unknownScope ? null : nonSpace || !run ? 0 : num(tp.input_power_w) === null ? null : num(tp.input_power_w) / 1000;
+    const watts = num(tp.input_power_w);
+    const el = unknownScope ? null : !electricActive ? 0 : watts !== null && watts >= 0 ? watts / 1000 : null;
     const sunny = pv !== null && pv > 0.05;
     const sun = hass.states["sun.sun"];
     const night = cfg.night === "on" || (cfg.night !== "off" && !!sun && sun.state === "below_horizon");
-    const flowing = run && flow !== null && flow > 0;
+    const flowing = spaceKnown && flow !== null && flow > 0;
+    const delivering = electricActive || flowing;
     return {
       today,
       wx,
-      run, defrost, nonSpace, unknownScope, buh: !hideWater && on("buh_active"), flowing, flow, lwt, ret, dt, heat, rps: hideWater ? null : num(tp.input_rps),
+      run, defrost, nonSpace, unknownScope, spaceKnown, buh, electricActive, delivering, flowing, flow, lwt, ret, dt, heat, rps: hideWater ? null : num(tp.input_rps),
       sp: hideWater ? null : num(tp.lw_setpoint_c), room: b.indoor !== null ? b.indoor : num(tp.room_c), roomSp: num(tp.room_setpoint_c),
       out: b.outdoor !== null ? b.outdoor : num(tp.outdoor_c),
       /* seconds per pulse along the loops: faster at a higher flow */
       dur: flowing ? Math.max(0.6, Math.min(4, 24 / flow)) : 0,
       floor, rad, fc, ground, up, boiler, hasPv: !!cfg.pv_entity, pv, sunny, el,
       /* the sun covers the heat pump: the outdoor unit turns green */
-      solarCovers: sunny && run && el > 0 && pv >= el,
+      solarCovers: sunny && electricActive && el > 0 && pv >= el,
       share: sunny && el > 0 ? Math.min(100, pv / el * 100) : null,
       grid: el > 0 ? Math.max(0, el - (pv || 0)) : null,
       night, pop: m.ui && m.ui.pop ? m.ui.pop : null,
@@ -401,7 +434,7 @@
       const xs = [];
       for (let x = 148; x <= 314; x += 14) xs.push(x);
       xs.forEach((x, i) => {
-        const c = L.run ? mix(hot, COLD, i / (xs.length - 1)) : "#90A4AE";
+        const c = L.flowing ? mix(hot, COLD, i / (xs.length - 1)) : "#90A4AE";
         o += `<circle cx="${x}" cy="${cy}" r="${r}" fill="${c}" class="loop"/>`;
         if (L.flowing) o += `<circle cx="${x}" cy="${cy}" r="${r}" class="pring" stroke="${c}" style="animation-duration:${(L.dur * 2).toFixed(2)}s;animation-delay:${(i * L.dur * 2 / xs.length).toFixed(2)}s"/>`;
       });
@@ -442,7 +475,7 @@
       + `<g class="${fanS ? "fan" : ""}" style="transform-origin:33px 191px${fanS ? ";animation-duration:" + fanS.toFixed(2) + "s" : ""}"><path d="M33,191 L33,180 M33,191 L42.5,196.5 M33,191 L23.5,196.5" class="oblade"/></g>`
       + `<text x="66" y="192" text-anchor="middle" class="rps">${L.run && L.rps !== null ? f(L.rps, 0) : "—"}</text><text x="66" y="202" text-anchor="middle" class="ou-s">rps</text>`
       + (L.defrost ? `<text x="62" y="210" class="frost">❄</text>` : "")
-      + `<text x="8" y="229" class="sm b">${E(m.model || t.hp)}${L.run ? " · " + f(L.heat, 1) + " kW" : ""}</text>`
+      + `<text x="8" y="229" class="sm b">${E(m.model || t.hp)}${L.delivering ? " · " + f(L.heat, 1) + " kW" : ""}</text>`
       + `<text x="8" y="243" class="sm">ΔT ${L.dt === null ? "—" : f(L.dt, 1) + " K"}${L.flow === null ? "" : " · " + f(L.flow, 1) + " l/min"}</text>`);
     /* pipes with the flow, drawn in its direction */
     const pipe = (arr, col, cls, extra) => arr.map((d) => `<path d="${d}" class="${cls}" stroke="${col}"${extra}/>`).join("");
@@ -462,17 +495,17 @@
         if (L.unknownScope) return t.p_unknown_scope;
         if (L.nonSpace) return t.p_non_space;
         if (L.defrost) return t.p_defrost;
-        if (!L.run) return t.p_off + (b.keeps ? F(t.p_keeps, { d: hrs(b.keeps) }) : "");
-        return F(t.p_hp, { heat: f(L.heat, 1), flow: f(L.flow, 1), dt: f(L.dt, 1) }) + (L.buh ? t.p_buh : "");
-      case "sup": return L.unknownScope ? t.p_unknown_scope : L.nonSpace ? t.p_non_space : F(t.p_sup, { lwt: f(L.lwt, 1), sp: f(L.sp, 1), to, flow: f(L.flow, 1) });
-      case "ret": return L.unknownScope ? t.p_unknown_scope : L.nonSpace ? t.p_non_space : F(t.p_ret, { ret: f(L.ret, 1), dt: f(L.dt, 1) });
+        if (!L.delivering) return t.p_off + (b.keeps ? F(t.p_keeps, { d: hrs(b.keeps) }) : "");
+        return (!L.run ? t.p_off + " " : "") + F(t.p_hp, { heat: f(L.heat, 1), flow: f(L.flow, 1), dt: f(L.dt, 1) }) + (L.buh ? t.p_buh : "");
+      case "sup": return L.unknownScope ? t.p_unknown_scope : !L.spaceKnown ? t.p_non_space : (!L.flowing) ? t.p_water_unknown : F(t.p_sup, { lwt: f(L.lwt, 1), sp: f(L.sp, 1), to, flow: f(L.flow, 1) });
+      case "ret": return L.unknownScope ? t.p_unknown_scope : !L.spaceKnown ? t.p_non_space : (!L.flowing || L.dt === null || L.dt <= 0) ? t.p_water_unknown : F(t.p_ret, { ret: f(L.ret, 1), dt: f(L.dt, 1) });
       case "floor":
         if (!L.floor) return t.p_floor_none;
         if (b.level === null) return t.p_floor_set;
         return F(t.p_floor, { stored: f(b.stored, 1), cap: f(b.capacity, 1), lvl: f(b.level, 0) })
           + (b.balance === null ? "" : b.balance > 0 ? t.p_floor_c : t.p_floor_d) + (b.keeps ? F(t.p_keeps, { d: hrs(b.keeps) }) : "");
-      case "rad": return L.unknownScope ? t.p_unknown_scope : L.nonSpace ? t.p_non_space : F(t.p_rad, { lwt: f(L.lwt, 1), ret: f(L.ret, 1) });
-      case "fc": return L.unknownScope ? t.p_unknown_scope : L.nonSpace ? t.p_non_space : F(t.p_fc, { lwt: f(L.lwt, 1) });
+      case "rad": return L.unknownScope ? t.p_unknown_scope : !L.spaceKnown ? t.p_non_space : (!L.flowing || L.dt === null || L.dt <= 0) ? t.p_water_unknown : F(t.p_rad, { lwt: f(L.lwt, 1), ret: f(L.ret, 1) });
+      case "fc": return L.unknownScope ? t.p_unknown_scope : !L.spaceKnown ? t.p_non_space : (!L.flowing) ? t.p_water_unknown : F(t.p_fc, { lwt: f(L.lwt, 1) });
       case "room": return F(t.p_room, { room: f(L.room, 1), sp: f(L.roomSp, 1), gains: f(m.fit.gains, 0), solar: f(m.fit.solar, 0) });
       case "walls":
         if (!m.published) return F(t.p_walls_learn, { n: m.validDays, min: m.minDays });
@@ -484,7 +517,9 @@
         if (L.pv === null) return t.p_pv_none;
         if (!L.sunny) return t.p_pv_dark;
         if (L.unknownScope) return t.p_unknown_scope;
-        if (!L.run) return F(t.p_pv_off, { pv: f(L.pv, 2) });
+        if (!L.electricActive) return F(t.p_pv_off, { pv: f(L.pv, 2) });
+        if (L.el === null) return F(t.p_pv_input_none, { pv: f(L.pv, 2) });
+        if (L.el === 0) return F(t.p_pv_input_zero, { pv: f(L.pv, 2), el: f(L.el, 2) });
         return F(t.p_pv, { pv: f(L.pv, 2), el: f(L.el, 2), share: f(L.share, 0), grid: L.grid > 0 ? F(t.p_pv_grid, { g: f(L.grid, 2) }) : "" });
       case "today": {
         const d = L.today;
@@ -505,7 +540,7 @@
     const max = Math.max(L.heat || 0, b.loss || 0, 0.1);
     const bar = (k, lab, v, col, live, dec) => `<div class="lvr hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0"><span>${E(lab)}</span><div class="lvb"><i class="${live ? "live" : ""}" style="width:${(100 * Math.max(0, v || 0) / max).toFixed(0)}%;background-color:${col}"></i></div><b>${f(v, dec)} kW</b></div>`;
     const bl = b.balance, bt = bl === null ? "" : bl > 0.2 ? (L.floor ? t.bal_c : t.bal_cw) : bl < -0.2 ? (L.floor ? t.bal_d : t.bal_dw) : t.bal_s;
-    h += `<div class="lvbal">` + bar("hp", t.in_, L.unknownScope ? null : L.run ? L.heat : 0, HOT, L.run, 1) + bar("walls", t.loses, b.loss, "#FB8C00", false, 1)
+    h += `<div class="lvbal">` + bar("hp", t.in_, L.unknownScope ? null : L.delivering ? L.heat : 0, HOT, L.delivering, 1) + bar("walls", t.loses, b.loss, "#FB8C00", false, 1)
       + (L.hasPv ? bar("pv", "☀ " + t.solar, L.pv, "#FBC02D", L.sunny, 2) : "")
       + `<div class="muted">${E(bt)}${bl === null ? "" : " · " + (bl > 0 ? "+" : "") + f(bl, 1) + " kW"}${L.share !== null ? " · " + E(F(t.share, { p: f(L.share, 0) })) : ""}</div></div>`;
     /* #547: today so far against what the house and the weather called for */
