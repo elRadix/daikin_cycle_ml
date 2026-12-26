@@ -14,11 +14,11 @@ heat pump's model code (tank volume).
 from __future__ import annotations
 
 import math
-from ..model_metadata import cylinder_litres
-
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
+
+from ..model_metadata import cylinder_litres
 
 # dynamic price integrations (registry platform -> provider name)
 PRICE_PLATFORMS: dict[str, str] = {
@@ -228,6 +228,44 @@ def battery_soc(entities: Sequence[Mapping[str, Any]], battery_meters: Sequence[
     return None
 
 
+def _battery_capacity(value: Any) -> float | None:
+    """Energy dashboard capacities are numeric kWh, never an assumed other unit."""
+    number = _num(value) if type(value) in (float, int) else None
+    return number if number is not None and number > 0 else None
+
+
+def _battery_devices(entities: Sequence[Mapping[str, Any]], meters: Sequence[str]) -> set[str]:
+    return {str(e["device_id"]) for e in entities if e.get("entity_id") in meters and e.get("device_id")}
+
+
+def _multi_battery(batteries: Sequence[Mapping[str, Any]], entities: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Pair every source separately. Never borrow another battery's state of charge."""
+    units: list[dict[str, Any]] = []
+    for battery in batteries:
+        charge, discharge = (m if isinstance(m, str) and m else None for m in (battery.get("in"), battery.get("out")))
+        meters = [m for m in (charge, discharge) if m]
+        devices = _battery_devices(entities, meters)
+        candidates = {str(e["entity_id"]) for e in entities
+                      if e.get("device_id") in devices and e.get("device_class") == "battery"
+                      and str(e.get("entity_id", "")).startswith("sensor.")}
+        explicit = battery.get("soc")
+        soc = (explicit if isinstance(explicit, str) and explicit.startswith("sensor.")
+               else next(iter(candidates)) if explicit is None and len(devices) == len(candidates) == 1 else None)
+        units.append({"in": charge, "out": discharge, "soc": soc, "capacity_kwh": _battery_capacity(battery.get("capacity_kwh"))})
+    ins = [u["in"] for u in units if u["in"]]
+    outs = [u["out"] for u in units if u["out"]]
+    meters = ins + outs
+    valid_meters = len(meters) == 2 * len(units) and len(set(meters)) == len(meters)
+    capacity = sum(u["capacity_kwh"] or 0.0 for u in units)
+    total = capacity if valid_meters and all(u["capacity_kwh"] is not None for u in units) and math.isfinite(capacity) else None
+    socs = [u["soc"] for u in units]
+    weighted = total is not None and all(socs) and len(set(socs)) == len(units)
+    return _line("found", "energy_dashboard", meters=list(dict.fromkeys(meters)),
+                 ins=list(dict.fromkeys(ins)), outs=list(dict.fromkeys(outs)),
+                 units=units, capacity_kwh=total, entities=socs if weighted else None,
+                 soc_aggregation="capacity_weighted" if weighted else "unverified")
+
+
 def p1_peak(entities: Sequence[Mapping[str, Any]]) -> str | None:
     """The P1 meter's quarter-hour average demand (DSMR, HomeWizard)."""
     for e in _by_platform(entities, PEAK_KEYS):
@@ -271,7 +309,9 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
     ep = g["export_price"]
     lines["export_price"] = (_line("found", ed, kind="fixed" if "number" in ep else "entity", **ep)
                              if ep else _line("missing" if g["export"] or p["solar"] else "not_used"))
-    if p["battery"]:
+    if len(p["battery"]) > 1:
+        lines["battery"] = _multi_battery(p["battery"], entities)
+    elif p["battery"]:
         b = p["battery"][0]
         meters = [m for x in p["battery"] for m in (x["in"], x["out"]) if m]
         soc = b.get("soc") or battery_soc(entities, meters)
@@ -309,6 +349,15 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
             # Override the charge-level sensor, not the dashboard's energy meters.
             lines[key] = {**lines[key], "status": "override", "from": "user",
                           "entity": val, "soc": val, "soc_from": "user"}
+            if "units" in lines[key]:
+                # A known member's sensor cannot describe the whole bank.
+                members = {u["soc"] for u in lines[key]["units"]}
+                override_devices = _battery_devices(entities, [val])
+                matched = sum(bool(override_devices & _battery_devices(entities, [u["in"], u["out"]]))
+                              for u in lines[key]["units"])
+                lines[key]["soc_aggregation"] = (
+                    "user" if lines[key].get("capacity_kwh") is not None and val not in members
+                    and matched != 1 else "unverified")
         elif val not in (None, "", 0):
             lines[key] = _line("override", "user", **({"litres": val} if key == "tank" else {"entity": val}))
     missing = [k for k in LINES if lines[k]["status"] == "missing"]
