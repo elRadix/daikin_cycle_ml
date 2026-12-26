@@ -229,6 +229,41 @@ async def test_actual_dhw_sample_feeds_only_observed_registered_quiet_probe(hass
     assert c.dhw_usage["standing_loss_learning"]["status"] == "learning"
 
 
+
+async def test_probe_rebound_during_persistence_cannot_seed_standing_loss(hass, monkeypatch) -> None:
+    from custom_components.daikin_cycle_ml.const import ATTR_DHW_TANK_TEMP
+    from tests.test_651_dhw_tank import _setup
+
+    entry = await _setup(hass)
+    c = entry.runtime_data
+    usage = c.dhw_tank
+    registry = er.async_get(hass)
+    original = registry.async_get_or_create("sensor", "mqtt", "tank-before-rebind")
+    replacement = registry.async_get_or_create("sensor", "mqtt", "tank-after-rebind")
+    c.options = {**c.options, "energy_tank": 230}
+    c.data.attrs[ATTR_DHW_TANK_TEMP] = 48
+    c.data.state = "idle"
+    monkeypatch.setattr(usage, "_tank_observation", lambda: (48.0, NOW, original.entity_id))
+    current = original.entity_id
+    monkeypatch.setattr(usage, "tank_entity", lambda: current)
+    record = usage._record_temperature_validation
+
+    async def rebind_after_record(*args):
+        nonlocal current
+        await record(*args)
+        current = replacement.entity_id
+
+    monkeypatch.setattr(usage, "_record_temperature_validation", rebind_after_record)
+    spy = AsyncMock(wraps=usage.standing_loss.observe)
+    monkeypatch.setattr(usage.standing_loss, "observe", spy)
+    assert monitor.identity(hass, c, original.entity_id, 230) is not None
+    assert monitor.identity(hass, c, original.entity_id, 230) != monitor.identity(hass, c, replacement.entity_id, 230)
+    assert await usage.async_sample(NOW)
+    assert current == replacement.entity_id
+    assert spy.await_args.kwargs["source"] is None
+    assert c.dhw_usage["standing_loss_learning"]["status"] == "unavailable"
+    assert not usage.standing_loss.window.points
+
 def test_window_break_after_two_duplicate_minutes_and_invalid_fit() -> None:
     q = loss.QuietWindow()
     for i in range(32):
