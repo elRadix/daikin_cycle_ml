@@ -25,6 +25,7 @@ from .engine.quality_scorer import score_cycle as _score_cycle
 from .frontend import async_register_frontend
 from .repairs import (
     clear_datasheet_load_failed,
+    clear_entry_repairs,
     raise_datasheet_load_failed,
 )
 from .services import async_register_services
@@ -469,6 +470,7 @@ async def async_remove_entry(
 
     Never raises. Log-and-continue on OSError.
     """
+    clear_entry_repairs(hass, entry.entry_id)
     try:
         from .storage.migration import _per_entry_db_path
 

@@ -49,6 +49,15 @@ TO_REDACT: set[str] = {  # # DIAG-V1224
     "installer_calc_w", "installer_diff_pct",
 }
 
+# HA 2027.1 also includes its own persistent repair issue payload in diagnostics.
+# The ordinary DCM redactor does not cover that framework-owned payload.
+# All current issue IDs are fixed kinds plus the opaque HA config-entry ID,
+# never a device name, path, error text or notification target.
+ISSUE_KEYS_TO_REDACT: set[str] = TO_REDACT | {
+    "target", "error", "first", "found", "reason", "assigned_title", "legacy_path",
+    "labels", "unit_model", "entry_id",
+}
+
 _NOTIFY_SERVICE_RE = re.compile(r"\bnotify\.[A-Za-z0-9_]+\b")  # # DIAG-V1224
 _URL_CREDS_RE = re.compile(r"(?P<scheme>https?://)[^/\s:@]+:[^/\s@]+@")
 
@@ -737,10 +746,11 @@ def _detector_transitions(coord: Any) -> list[dict[str, Any]]:  # DIAG-V1224B
         return []
 
 
-def _repairs_snapshot(hass: HomeAssistant) -> dict[str, Any]:  # DIAG-V1224B
+def _repairs_snapshot(hass: HomeAssistant, entry_id: str | None = None) -> dict[str, Any]:  # DIAG-V1224B
     from homeassistant.helpers import issue_registry as ir
 
     from .const import DOMAIN
+    from .repairs import legacy_issue_owner
     try:
         registry = ir.async_get(hass)
         issues = getattr(registry, "issues", {}) or {}
@@ -751,6 +761,10 @@ def _repairs_snapshot(hass: HomeAssistant) -> dict[str, Any]:  # DIAG-V1224B
             else:
                 dom, iid = None, str(k)
             if dom == DOMAIN:
+                if entry_id is not None:
+                    owner = getattr(v, "config_entry_id", None) or legacy_issue_owner(str(iid))
+                    if owner not in (None, entry_id):
+                        continue
                 active.append({
                     "issue_id": str(iid),
                     "severity": str(getattr(v, "severity", "")),
@@ -965,7 +979,7 @@ async def async_get_config_entry_diagnostics(
         "notify_health": _notify_health_snapshot(coord),
         "coordinator_timing": _coordinator_timing(coord),
         "transitions": _detector_transitions(coord),
-        "repairs": _repairs_snapshot(hass),
+        "repairs": _repairs_snapshot(hass, entry.entry_id),
         "lwt_trim_forecast": _lwt_trim_snapshot(coord),
     }
     # #570: redact the keys everywhere, not only in the entry: the home

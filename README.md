@@ -28,6 +28,8 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=elRadix&repository=daikin_cycle_ml&category=integration)
 
 <!-- ha-marketplace:exclude-end -->
+[Interactive dashboard demo and installation guide](docs/DEMO.md)
+
 **Setup guide:**
 [![English](https://img.shields.io/badge/%F0%9F%87%AC%F0%9F%87%A7_English-Setup-0097E0?style=for-the-badge)](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/GETTING_STARTED.md)
 [![Nederlands](https://img.shields.io/badge/%F0%9F%87%B3%F0%9F%87%B1_Nederlands-Installatie-0097E0?style=for-the-badge)](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/setup/nl.md)

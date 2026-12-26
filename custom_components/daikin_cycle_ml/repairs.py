@@ -1,6 +1,7 @@
 """Repairs support for Daikin Cycle ML (Batch 6b-3b). Never raises."""
 from __future__ import annotations
 
+import inspect
 import logging
 import time
 from typing import Any
@@ -34,6 +35,50 @@ ISSUE_NO_FLOW_HEAT_LOSS = "no_flow_heat_loss"
 MODEL_CHECK_INTERVAL_S = 3600.0
 
 
+# HA 2026.11 adds config_entry_id. Feature detection also accommodates vendor
+# backports, without swallowing TypeError from the registry or retrying a write.
+_ENTRY_OWNED_REPAIRS = "config_entry_id" in inspect.signature(ir.async_create_issue).parameters
+_ENTRY_ISSUES = (
+    ISSUE_SOURCE_STALE, ISSUE_MISSING_ATTRS, ISSUE_DB_CORRUPT, ISSUE_NOTIFY_FAILED,
+    ISSUE_MIGRATION_FAILED, ISSUE_DATASHEET_IMPORT_INVALID, ISSUE_DATASHEET_SCHEMA_UNKNOWN,
+    ISSUE_DATASHEET_LOAD_FAILED, ISSUE_LEGACY_DB_MULTI_ENTRY, ISSUE_V2_MISSING_ATTRS,
+    ISSUE_DHW_MISSING_SUSPECT, ISSUE_MODEL_MISMATCH, ISSUE_NO_FLOW_HEAT_LOSS,
+)
+
+
+def _create_entry_issue(hass: HomeAssistant, entry_id: str, issue_id: str, **kwargs: Any) -> None:
+    """Keep the same unique ID and ignored state while attaching an HA owner."""
+    if _ENTRY_OWNED_REPAIRS:
+        if hass.config_entries.async_get_entry(entry_id) is None:
+            # A late callback for a removed entry must not re-create an orphan.
+            return
+        kwargs["config_entry_id"] = entry_id
+    ir.async_create_issue(hass, DOMAIN, issue_id, **kwargs)
+
+
+def legacy_issue_owner(issue_id: str) -> str | None:
+    """Resolve only the known legacy DCM issue ID format, else global."""
+    for issue_type in _ENTRY_ISSUES:
+        prefix = f"{issue_type}_"
+        if issue_id.startswith(prefix):
+            return issue_id[len(prefix):]
+    return None
+
+
+def clear_entry_repairs(hass: HomeAssistant, entry_id: str) -> None:
+    """Clean exact legacy IDs on removal, never on reload or disable.
+
+    HA handles owned issues automatically; this also handles older Core and
+    pre-ownership rows which have not yet been recreated. Do not regex-match,
+    sweep other entries, or use a refresh around partially observed snapshots.
+    """
+    for issue_type in _ENTRY_ISSUES:
+        try:
+            ir.async_delete_issue(hass, DOMAIN, f"{issue_type}_{entry_id}")
+        except Exception:
+            _LOGGER.exception("Failed to clear removed entry repair %s", issue_type)
+
+
 async def _check_dhw_missing_suspect(
     hass: HomeAssistant, entry_id: str, coord: Any
 ) -> None:
@@ -44,9 +89,9 @@ async def _check_dhw_missing_suspect(
         return
     count = await coord.db.async_get_dhw_cycle_count()
     if count > 0:
-        ir.async_create_issue(
+        _create_entry_issue(
             hass,
-            DOMAIN,
+            entry_id,
             issue_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
@@ -83,9 +128,9 @@ def _check_no_flow_heat_loss(hass: HomeAssistant, entry_id: str, coord: Any) -> 
     issue_id = f"{ISSUE_NO_FLOW_HEAT_LOSS}_{entry_id}"
     res = getattr(coord, "_heat_loss", None) or {}
     if res.get("reason") == "no_flow_measurement" and not _heat_measured_now(coord):
-        ir.async_create_issue(
+        _create_entry_issue(
             hass,
-            DOMAIN,
+            entry_id,
             issue_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
@@ -113,11 +158,14 @@ def _check_stale(hass: HomeAssistant, entry_id: str, snap: Any) -> None:
     if source_ids:
         last = latest_source_report(hass.states, source_ids) or last
     now = time.time()
-    stale = last > 0 and (now - last) > STALE_FACTOR * UPDATE_INTERVAL_SECONDS
+    if last <= 0:
+        # No observation yet: do not infer that a previously stale source recovered.
+        return
+    stale = (now - last) > STALE_FACTOR * UPDATE_INTERVAL_SECONDS
     if stale:
-        ir.async_create_issue(
+        _create_entry_issue(
             hass,
-            DOMAIN,
+            entry_id,
             issue_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
@@ -139,9 +187,9 @@ def _check_missing_attrs(
         return
     missing = list(getattr(snap, "missing_attrs", []) or [])
     if missing:
-        ir.async_create_issue(
+        _create_entry_issue(
             hass,
-            DOMAIN,
+            entry_id,
             issue_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
@@ -165,9 +213,9 @@ def _check_v2_missing_attrs(
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return
     labels = ", ".join(missing[:8])
-    ir.async_create_issue(
+    _create_entry_issue(
         hass,
-        DOMAIN,
+        entry_id,
         issue_id,
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
@@ -185,9 +233,9 @@ def _check_db_corrupt(hass: HomeAssistant, entry_id: str, coord: Any) -> None:
     if ok:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return
-    ir.async_create_issue(
+    _create_entry_issue(
         hass,
-        DOMAIN,
+        entry_id,
         issue_id,
         is_fixable=False,
         severity=ir.IssueSeverity.ERROR,
@@ -202,9 +250,9 @@ def _check_notify_failed(hass: HomeAssistant, entry_id: str, coord: Any) -> None
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return
     target = str(getattr(coord, "_notify_fail_target", "") or "")
-    ir.async_create_issue(
+    _create_entry_issue(
         hass,
-        DOMAIN,
+        entry_id,
         issue_id,
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
@@ -219,9 +267,9 @@ def _check_migration_failed(hass: HomeAssistant, entry_id: str, coord: Any) -> N
     if not err:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return
-    ir.async_create_issue(
+    _create_entry_issue(
         hass,
-        DOMAIN,
+        entry_id,
         issue_id,
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
@@ -235,9 +283,9 @@ def raise_datasheet_import_invalid(
 ) -> None:
     """Create import_invalid issue with error summary as placeholder."""
     issue_id = f"{ISSUE_DATASHEET_IMPORT_INVALID}_{entry_id}"
-    ir.async_create_issue(
+    _create_entry_issue(
         hass,
-        DOMAIN,
+        entry_id,
         issue_id,
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
@@ -256,9 +304,9 @@ def raise_datasheet_schema_unknown(
     hass: HomeAssistant, entry_id: str, found: object
 ) -> None:
     issue_id = f"{ISSUE_DATASHEET_SCHEMA_UNKNOWN}_{entry_id}"
-    ir.async_create_issue(
+    _create_entry_issue(
         hass,
-        DOMAIN,
+        entry_id,
         issue_id,
         is_fixable=False,
         severity=ir.IssueSeverity.ERROR,
@@ -277,9 +325,9 @@ def raise_datasheet_load_failed(
     hass: HomeAssistant, entry_id: str, reason: str
 ) -> None:
     issue_id = f"{ISSUE_DATASHEET_LOAD_FAILED}_{entry_id}"
-    ir.async_create_issue(
+    _create_entry_issue(
         hass,
-        DOMAIN,
+        entry_id,
         issue_id,
         is_fixable=False,
         severity=ir.IssueSeverity.ERROR,
@@ -304,9 +352,9 @@ def raise_legacy_db_multi_entry(
 ) -> None:
     """Create legacy_db_multi_entry issue (is_fixable=False in v1.10.0)."""
     issue_id = f"{ISSUE_LEGACY_DB_MULTI_ENTRY}_{entry_id}"
-    ir.async_create_issue(
+    _create_entry_issue(
         hass,
-        DOMAIN,
+        entry_id,
         issue_id,
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
@@ -340,12 +388,15 @@ def _check_model_mismatch(hass: HomeAssistant, entry_id: str, coord: Any) -> Non
     entry = getattr(coord, "entry", None)
     model = str((getattr(entry, "data", None) or {}).get("model") or "")
     check = model_check(hass, model, coord=coord)
-    if model == MODEL_CUSTOM or not check["unit_model"] or check["matches"]:
+    if model != MODEL_CUSTOM and not check["unit_model"]:
+        # An absent source report cannot prove a previously detected mismatch resolved.
+        return
+    if model == MODEL_CUSTOM or check["matches"]:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return
-    ir.async_create_issue(
+    _create_entry_issue(
         hass,
-        DOMAIN,
+        entry_id,
         issue_id,
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,

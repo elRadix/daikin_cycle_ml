@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Optional scheduled and manual Home Assistant compatibility CI for main and beta, pinning the actual official release image and exact DCM revisions. The 2027.1 prerelease remains pending until published; existing required checks are unchanged (#1540).
+- Prepare entry-owned Home Assistant Repairs and redact sensitive persistent issue fields on HA versions that support it; preserve older releases and independent heat-pump entries (#1541).
+- Simplify eligible configuration and report action fields on newer Home Assistant versions while keeping legacy schemas and server-side validation (#1542).
+- Add separate version-pinned stable and beta interactive card demos with synthetic data, no live control and a single Adoption Observatory Pages artifact (#1543). Hosted browser verification is required before publication.
+
 ### Changed
 
 - **ESPAltherma 2.0 is released, and DCM follows its main branch.** Nothing changes for your sensors, learned data or settings: all value names are the same as in the last beta that DCM was checked with. The settings no longer call v2 a beta (#1647).

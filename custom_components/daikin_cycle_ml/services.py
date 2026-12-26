@@ -38,7 +38,7 @@ from .repairs import (
     raise_datasheet_schema_unknown,
 )
 from .services_building import async_register_building_services
-from .services_reports import async_register_report_services
+from .services_reports import async_register_conditional_report_description, async_register_report_services
 from .storage.sqlite_files import (
     database_destination_exists as _database_destination_exists,
 )
@@ -823,6 +823,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         supports_response=SupportsResponse.ONLY,
     )
     async_register_report_services(hass)  # #508
+    await async_register_conditional_report_description(hass)  # #1542
     async_register_building_services(hass)  # #495
     async_register_card_setup_services(hass)  # #588
     async_register_blueprint_services(hass)  # #574
