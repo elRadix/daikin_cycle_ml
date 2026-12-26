@@ -6,12 +6,17 @@ const t = Date.now()/1000;
 const a = { report_hold:"mixed_reports", hydraulics_source_unavailable:true, input_cop:99,
   display_readings:{reported_heat_kw:[2.96,t-7],input_rps:[16,t-20], input_power_w:[529.08,t-30], lwt_c:[28.5,t-7],
     return_c:[26,t-7],outdoor_c:[8.1,t-68],lw_setpoint_c:[30.9,t-127],input_flow_lmin:[17,t-7],input_cop:[9,t]} };
-const id="sensor.daikin_cycle_ml_thermal_power_live", ids={thermal_power_live:id,compressor_running:"binary_sensor.daikin_cycle_ml_compressor_running"};
+const id="sensor.daikin_cycle_ml_thermal_power_live", ids={thermal_power_live:id,compressor_running:"binary_sensor.daikin_cycle_ml_compressor_running",heating_active:"binary_sensor.daikin_cycle_ml_heating_active"};
 const tp={state:"unknown",attributes:a,last_updated:new Date(t*1000).toISOString()};
-const h={states:{[id]:tp,"binary_sensor.daikin_cycle_ml_compressor_running":{state:"on",attributes:{}}}};
+// Fresh staggered readings belong to the space-heating circuit only when its mode is confirmed.
+const h={states:{[id]:tp,[ids.compressor_running]:{state:"on",attributes:{}},[ids.heating_active]:{state:"on",attributes:{}}}};
 const perf=window.DaikinPerformanceCardParts.model, eff=window.DaikinEfficiencyCardParts.data;
 const b=window.DaikinBuildingCardParts.live.model(h,{},ids,{battery:{heat:null,indoor:null,outdoor:null},profile:[]});
 assert.deepEqual([b.lwt,b.ret,b.dt,b.flow,b.el],[28.5,26,null,17,0.52908]);
+const withoutMode={states:{[id]:tp,[ids.compressor_running]:h.states[ids.compressor_running]}};
+const unknownBuilding=window.DaikinBuildingCardParts.live.model(withoutMode,{},ids,{battery:{heat:null,indoor:null,outdoor:null},profile:[]});
+assert.equal(unknownBuilding.unknownScope,true);
+assert.deepEqual([unknownBuilding.lwt,unknownBuilding.ret,unknownBuilding.dt,unknownBuilding.flow,unknownBuilding.el,unknownBuilding.reportedHeat],[null,null,null,null,null,null]);
 const m=perf.buildModel(h,{},t);
 assert.equal(m.key,"data_missing");
 assert.deepEqual([m.live.rps,m.live.power,m.live.heat,m.live.cop,m.live.target],[16,529.08,null,null,null]);
