@@ -22,6 +22,7 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 
+from .conditional_fields import conditional_field
 from .const import DEFAULT_DAILY_SUMMARY_LIVE_ENABLED
 from .engine.espaltherma_v2.resolver import resolve_attrs
 
@@ -1269,14 +1270,14 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                     "quiet_hours_enabled", DEFAULT_QUIET_HOURS_ENABLED
                 ),
             ): bool,
-            vol.Optional(
-                "quiet_hours_start",
+            conditional_field(
+                "quiet_hours_start", visible={"field": "quiet_hours_enabled", "value": True},
                 default=self._options.get(
                     "quiet_hours_start", DEFAULT_QUIET_HOURS_START
                 ),
             ): str,
-            vol.Optional(
-                "quiet_hours_end",
+            conditional_field(
+                "quiet_hours_end", visible={"field": "quiet_hours_enabled", "value": True},
                 default=self._options.get(
                     "quiet_hours_end", DEFAULT_QUIET_HOURS_END
                 ),
@@ -1928,8 +1929,9 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                         SOURCE_TYPE_AUTO,
                     ]
                 ),
-                vol.Optional(
-                    "individual_prefix",
+                conditional_field(
+                    "individual_prefix", visible={"field": "source_type", "operator": "in",
+                        "value": [SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_AUTO]},
                     default=d.get(
                         CONF_INDIVIDUAL_PREFIX, DEFAULT_INDIVIDUAL_PREFIX
                     ),
@@ -2129,7 +2131,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                     default=c.get("adaptive_thresholds_enabled",
                         DEFAULT_ADAPTIVE_THRESHOLDS_ENABLED),
                 ): bool,
-                vol.Required("adaptive_min_samples",
+                conditional_field("adaptive_min_samples", required=True,
+                    visible={"field": "adaptive_thresholds_enabled", "value": True},
                     default=c.get("adaptive_min_samples", DEFAULT_ADAPTIVE_MIN_SAMPLES)
                 ): _num(5, 500, 1),
             })),
@@ -2188,6 +2191,11 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         if user_input is not None:
             clean, error = await async_validate(self.hass, user_input)
             if error is None:
+                if not clean["native_notifications_enabled"]:
+                    # Disabled notification fields are hidden by HA 2026.11+.
+                    # Omitted fields are not an instruction to erase destinations.
+                    clean = {key: value for key, value in clean.items()
+                             if key in user_input or key == "native_notifications_enabled"}
                 return self._save(clean)
             errors["base"] = error
         return self.async_show_form(step_id="notifications_native",
@@ -2201,10 +2209,10 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             vol.Required("quiet_hours_enabled",
                 default=c.get("quiet_hours_enabled", DEFAULT_QUIET_HOURS_ENABLED)
             ): bool,
-            vol.Optional("quiet_hours_start",
+            conditional_field("quiet_hours_start", visible={"field": "quiet_hours_enabled", "value": True},
                 default=c.get("quiet_hours_start", DEFAULT_QUIET_HOURS_START)
             ): str,
-            vol.Optional("quiet_hours_end",
+            conditional_field("quiet_hours_end", visible={"field": "quiet_hours_enabled", "value": True},
                 default=c.get("quiet_hours_end", DEFAULT_QUIET_HOURS_END)
             ): str,
             vol.Required("alert_aggregation_minutes",
@@ -2213,7 +2221,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             vol.Required("status_update_enabled",
                 default=c.get("status_update_enabled", DEFAULT_STATUS_UPDATE_ENABLED)
             ): bool,
-            vol.Required("status_update_interval_hours",
+            conditional_field("status_update_interval_hours", required=True,
+                visible={"field": "status_update_enabled", "value": True},
                 default=c.get("status_update_interval_hours",
                     DEFAULT_STATUS_UPDATE_INTERVAL_HOURS),
             ): _num(1, 168, 1, "h"),

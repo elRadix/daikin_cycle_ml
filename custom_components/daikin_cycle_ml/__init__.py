@@ -27,6 +27,7 @@ from .engine.quality_scorer import score_cycle as _score_cycle
 from .frontend import async_register_frontend
 from .repairs import (
     clear_datasheet_load_failed,
+    clear_entry_repairs,
     raise_datasheet_load_failed,
 )
 from .planner_automation import async_register_planner_automation, async_watch_trim
@@ -567,6 +568,7 @@ async def async_remove_entry(
 
     #646 §1: first puts back every value a blueprint held on the heat pump.
     """
+    clear_entry_repairs(hass, entry.entry_id)
     from .control import async_release_removed_entry
     released = await async_release_removed_entry(hass, entry.entry_id)
     from .entry_files import async_remove_stores, remove_database

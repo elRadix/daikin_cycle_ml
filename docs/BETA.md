@@ -31,8 +31,11 @@ If it is missing, stay on your installed version and use its matching guide
 1. In **Settings → Marketplace**, find **Daikin Cycle ML**. If missing, use
    **Add from link** with `https://github.com/elRadix/daikin_cycle_ml`.
    On HA before 2026.11 use HACS and add the custom repository as an Integration.
-2. Choose **Download** for a new installation or **⋮ → Redownload** to update.
-   Enable **Show beta versions**, select **v2.0.0-beta.15** and confirm.
+2. In Marketplace, choose **⋮ → Install another version**, select
+   **v2.0.0-beta.15** and confirm. **Include pre-releases** is optional for future
+   beta updates. For HA 2026.9–2026.10 use HACS **Download** or **Redownload**
+   with **Show beta versions**. Marketplace catalog generation every four hours
+   and the six-hour HA catalog check can delay new releases.
 3. Restart Home Assistant. Hard-refresh your browser with **Ctrl + Shift + R**.
    In the Companion App, use **Settings → Companion App → Troubleshooting → Reset frontend cache**.
 4. Verify the installed version is **2.0.0-beta.15**. If you already have DCM,

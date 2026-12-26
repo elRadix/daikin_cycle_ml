@@ -27,8 +27,8 @@ def onecta(hass, gateway=GATEWAY):
     the unit with its main-zone entities, the tank as a child device of the unit."""
     config, unit = _device(hass, "daikin_onecta", gateway)
     devices = dr.async_get(hass)
-    tank = devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", f"{gateway}_domesticHotWaterTank")},
-                                       via_device=("daikin_onecta", gateway))
+    tank = devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", f"{gateway}_domesticHotWaterTank")})
+    tank = devices.async_update_device(tank.id, via_device_id=unit.id)
     zone = f"{gateway}_climateControlMainZone"
     climate = _role(hass, (config, unit), "climate", f"{zone}_leavingWaterOffset", "leaving_water_offset", state="heat")
     return (config, unit), climate, tank
@@ -148,8 +148,8 @@ def models(hass, unit, indoor="ETVX12S23EJ6V", outdoor="EPRA12EAV3"):
     devices = dr.async_get(hass)
     devices.async_update_device(device.id, model="BRP069A78")
     for part, model in (("indoorUnitHydro", indoor), ("outdoorUnit", outdoor)):
-        devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", f"{GATEWAY}_{part}")},
-                                    via_device=("daikin_onecta", GATEWAY), model=model)
+        child = devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", f"{GATEWAY}_{part}")}, model=model)
+        devices.async_update_device(child.id, via_device_id=device.id)
 
 
 def reported(s, model="ETVX12S23EJ6V"):

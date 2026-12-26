@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://demo.home-assistant.io; script-src 'self' https://demo.home-assistant.io; style-src 'self' 'unsafe-inline' https://demo.home-assistant.io; img-src 'self' data: https://demo.home-assistant.io; connect-src 'self' https://demo.home-assistant.io; worker-src 'self' blob:; font-src 'self' data: https://demo.home-assistant.io; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Daikin Cycle ML · Simulated dashboard</title><link rel="stylesheet" href="../style.css"></head>
+<body><main><nav><a href="../">Demo overview</a> · <a href="../../adoption/">Adoption</a> · <a href="../stable/">Stable</a> · <a href="../beta/">Beta</a></nav>
+<p class="eyebrow">Interactive simulation · No equipment connected</p><h1 id="title">Daikin Cycle ML</h1><p id="version"></p>
+<p class="note">All readings, predictions, reports, controls and notifications are synthetic. Selecting a mode changes the example only. No HA connection, commands or actual savings.</p>
+<div class="controls"><label>Heat pump <select id="scenario"><option value="heating">Heating</option><option value="idle">Idle</option><option value="dhw">Hot water</option><option value="defrost">Defrost</option></select></label>
+<label>Language <select id="language"><option value="en">English</option><option value="nl">Nederlands</option><option value="fr">Français</option><option value="it">Italiano</option><option value="de">Deutsch</option><option value="pl">Polski</option></select></label>
+<label>Theme <select id="theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<label id="mode-label" hidden>Illustrative native mode <select id="mode"><option value="off">Off</option><option value="advise" selected>Advice</option><option value="ask">Ask</option><option value="act">Auto</option></select></label>
+<label id="price-label" hidden><input type="checkbox" id="tariff" checked> Tariff available</label><label id="emhass-label" hidden><input type="checkbox" id="emhass"> Example EMHASS plan</label></div>
+<p id="status" role="status">Loading version-pinned dashboard modules…</p><div id="cards"></div>
+<noscript>Enable JavaScript to view the interactive demo.</noscript>
+</main><script type="module" src="demo.js"></script></body></html>

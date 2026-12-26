@@ -10,6 +10,7 @@ from uuid import uuid4
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
+from .temperature_sensor import celsius_temperature_action
 from . import emhass_loop
 from .blueprint_support import _num, _setpoint_of, installation_source_identity, paired_esp_controls
 from .engine import control_budget as cb
@@ -163,7 +164,7 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
                 and sensor == f"sensor.{prefix}lwt_deviation_heating"
                 and roles.get("write_budget") == f"number.{prefix}bridge_write_budget"
                 and (controls.get("p1p2_writes") or {}).get("lwt_offset") == "yes"
-                and attrs.get("temperature_unit", hass.config.units.temperature_unit) == "°C", "bridge_mapping")
+                and celsius_temperature_action(hass, state), "bridge_mapping")
         if roles.get("setpoint_mode"):
             mode_channel = channel(hass, roles["setpoint_mode"], platform)
             require((mode_channel.device, mode_channel.config) == (dest.device, dest.config),

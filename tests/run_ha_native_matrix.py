@@ -1,6 +1,7 @@
 """Run in a dedicated Python 3.14 environment. See NC_DEVICE_REPORTS.md."""
 
 import json
+import os
 import sys
 from importlib.metadata import version
 from pathlib import Path
@@ -33,7 +34,7 @@ class Collector:
 def main():
     report = Path(sys.argv[1])
     ha = version("homeassistant")
-    assert ha == "2026.12.2" and version("daikin-onecta") == "0.7.11"
+    assert ha == os.environ.get("DCM_EXPECTED_HA", "2026.12.2") and version("daikin-onecta") == "0.7.11"
     collector = Collector()
     code = pytest.main(["--no-cov", "--tb=short", "tests/ha_native_matrix.py"], plugins=[collector])
     if code:

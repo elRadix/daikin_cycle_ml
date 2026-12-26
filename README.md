@@ -9,7 +9,7 @@ learns how your home heats up, tracks electricity use and recommends when to hea
 rooms or water. Open **Planner & Control** to see the plan and decide how much
 control to give DCM.
 
-[Get started](docs/GETTING_STARTED.md) · [Native control (NCO)](#native-control) · [Add Planner](dashboard/cards/daikin-planner-card/README.md#installation) · [Find a guide](docs/README.md)
+[Get started](docs/GETTING_STARTED.md) · [Native control (NCO)](#native-control) · [Add Planner](dashboard/cards/daikin-planner-card/README.md#installation) · [Find a guide](docs/README.md) · [Interactive dashboard demo and installation guide](docs/DEMO.md)
 
 > **Data source**, one of:
 > - [ESPAltherma](https://github.com/raomin/ESPAltherma) by [@raomin](https://github.com/raomin): reads the Daikin Altherma X10A port with an ESP32;

@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Scheduled and manual Home Assistant compatibility CI for main and beta follows every monthly official stable release and any newer official prerelease, pinning the exact image and DCM revisions. Run twice weekly or manually; unavailable prereleases are explicitly pending. Existing required checks are unchanged (#1540).
+- Future HA registry, entity rename, Recorder continuity, temperature-unit and deprecation regression checks preserve existing device identity. Beta rejects mismatched or unsupported temperature-action units rather than guessing (#1540).
+- Prepare entry-owned Home Assistant Repairs and redact sensitive persistent issue fields on HA versions that support it; preserve older releases and independent heat-pump entries (#1541).
+- Simplify eligible configuration and report action fields on newer Home Assistant versions while keeping legacy schemas and server-side validation (#1542).
+- Add separate version-pinned stable and beta interactive card demos with synthetic data, no live control and a single Adoption Observatory Pages artifact (#1543). Hosted browser verification is required before publication.
+- Clarify Marketplace one-time prerelease selection and optional ongoing prerelease updates (#1543).
+
 ### Fixed
 
 - Room start/stop waits for live room and target readings after a restart. A restored value cannot trigger a cold-room restart. Frost protection still takes priority (#1690).

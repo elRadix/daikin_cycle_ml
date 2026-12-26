@@ -8,20 +8,24 @@ from __future__ import annotations
 
 import datetime as dt
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.service import async_set_service_schema
+from homeassistant.util.yaml import load_yaml_dict
 
 from .access import admin_if_user
 from .const import DOMAIN
 from .engine import period_reports as pr
 from .engine import solar_share
 from .storage import report_query as rq
-from .storage.reports import report_zone
 from .storage.report_query import HISTORY_DEFAULT
+from .storage.reports import report_zone
 
 SERVICE_GET_REPORT = "get_report"
 SERVICE_EXPORT_REPORTS = "export_reports"
@@ -42,7 +46,19 @@ def _real_day(value: str) -> str:
 
 _DAY = vol.All(vol.Match(r"^\d{4}-\d{2}-\d{2}\Z"), _real_day)
 
-SCHEMA_GET_REPORT = vol.Schema({
+def _validate_report_fields(data: dict[str, Any]) -> dict[str, Any]:
+    """A named period and explicit date range are mutually exclusive."""
+    if data["period_type"] == rq.RANGE:
+        if "period" in data:
+            raise vol.Invalid("A date range cannot include a named period")
+        if "start" not in data or "end" not in data:
+            raise vol.Invalid("A date range requires both start and end")
+    elif "start" in data or "end" in data:
+        raise vol.Invalid("Start/end require period_type range")
+    return data
+
+
+SCHEMA_GET_REPORT = vol.All(vol.Schema({
     vol.Optional("entry_id"): str,
     vol.Optional("period_type", default="month"): vol.In([*pr.PERIOD_TYPES, rq.RANGE]),
     # year, ISO week, month, season, or a day (#542: the Day period's key)
@@ -54,7 +70,7 @@ SCHEMA_GET_REPORT = vol.Schema({
     # period_type "range": any dates, from start to end (both included)
     vol.Optional("start"): _DAY,
     vol.Optional("end"): _DAY,
-})
+}), _validate_report_fields)
 
 SCHEMA_EXPORT_REPORTS = vol.Schema({
     vol.Optional("entry_id"): str,
@@ -187,3 +203,25 @@ def async_register_report_services(hass: HomeAssistant) -> None:
             supports_response=(SupportsResponse.ONLY if name in (SERVICE_GET_REPORT, SERVICE_EXPORT_REPORTS)
                                else SupportsResponse.OPTIONAL),
         )
+
+
+async def async_register_conditional_report_description(hass: HomeAssistant) -> None:
+    """Expose range fields only for range calls on HA 2027.1 and later.
+
+    Keep older services.yaml/Hassfest fully compatible. HA's public dynamic
+    schema API accepts the same fields as its normal static descriptions.
+    Other service metadata and existing translations are unchanged.
+    """
+    if (MAJOR_VERSION, MINOR_VERSION) < (2027, 1):
+        return
+    descriptions = await hass.async_add_executor_job(
+        load_yaml_dict, str(Path(__file__).with_name("services.yaml")),
+    )
+    description = descriptions[SERVICE_GET_REPORT]
+    fields = description["fields"]
+    for key in ("start", "end"):
+        fields[key]["visible"] = {"field": "period_type", "value": rq.RANGE}
+        fields[key]["required"] = True
+    for key in ("period", "history"):
+        fields[key]["visible"] = {"field": "period_type", "operator": "not_eq", "value": rq.RANGE}
+    async_set_service_schema(hass, DOMAIN, SERVICE_GET_REPORT, description)

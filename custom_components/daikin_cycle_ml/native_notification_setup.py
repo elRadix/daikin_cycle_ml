@@ -7,8 +7,12 @@ from dataclasses import dataclass
 from typing import Any
 
 import voluptuous as vol
+
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er, selector
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import selector
+
+from .conditional_fields import conditional_field
 
 OFF_LABELS = {
     "en": ["Advice", "Ask", "Automatic", "Off / Stop", "Planner"],
@@ -85,21 +89,25 @@ async def async_schema(hass: HomeAssistant, opts: Mapping[str, Any]) -> vol.Sche
         return selector.SelectSelector(selector.SelectSelectorConfig(
             options=[selector.SelectOptionDict(value="", label="—"), *values],
             mode=selector.SelectSelectorMode.DROPDOWN))
-    def field(name: str) -> vol.Optional:
-        return vol.Optional(name, description={"suggested_value": opts.get(name, "")})
+    enabled = {"field": _ENABLE, "value": True}
+
+    def field(name: str, prerequisite: str | None = None) -> Any:
+        conditions: list[dict[str, Any]] = [enabled] if prerequisite is None else [enabled, {"field": prerequisite, "operator": "exists"}]
+        return conditional_field(name, visible=conditions, description={"suggested_value": opts.get(name, "")})
 
     return vol.Schema({
         vol.Required(_ENABLE, default=opts.get(_ENABLE, False)): bool,
-        vol.Required("native_notify_modes", default=opts.get("native_notify_modes", list(MODES))):
+        conditional_field("native_notify_modes", required=True, visible=enabled,
+                          default=opts.get("native_notify_modes", list(MODES))):
             selector.SelectSelector(selector.SelectSelectorConfig(multiple=True,
                 options=[selector.SelectOptionDict(value=mode, label=label) for mode, label in zip(MODES, labels, strict=True)])),
         field("native_notify_admin"): choices([selector.SelectOptionDict(value=u.id, label=u.name or "—") for u in admins]),
         field("native_notify_mobile"): choices([selector.SelectOptionDict(value=item, label=item) for item in mobile]),
-        field("native_notify_mobile_entry"): choices([selector.SelectOptionDict(value=entry.entry_id, label=entry.title) for entry in apps]),
+        field("native_notify_mobile_entry", "native_notify_mobile"): choices([selector.SelectOptionDict(value=entry.entry_id, label=entry.title) for entry in apps]),
         field("native_notify_telegram_event"): choices([selector.SelectOptionDict(value=e, label=e) for e in events]),
-        field("native_notify_telegram_chat"): selector.TextSelector(),
+        field("native_notify_telegram_chat", "native_notify_telegram_event"): selector.TextSelector(),
         field("native_notify_target"): selector.TextSelector(),
-        vol.Optional("native_notify_path", default=opts.get("native_notify_path", DEFAULT_PATH)): selector.TextSelector(),
+        conditional_field("native_notify_path", visible=enabled, default=opts.get("native_notify_path", DEFAULT_PATH)): selector.TextSelector(),
     })
 
 

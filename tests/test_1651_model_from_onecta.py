@@ -21,11 +21,11 @@ def onecta(hass, outdoor="EPRA12EAV3", indoor="ETVX12S23EJ6V", gateway=GATEWAY):
     config = MockConfigEntry(domain="daikin_onecta")
     config.add_to_hass(hass)
     devices = dr.async_get(hass)
-    devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", gateway)}, model="BRP069A78")
+    gateway_device = devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", gateway)}, model="BRP069A78")
     for part, model in (("outdoorUnit", outdoor), ("indoorUnitHydro", indoor)):
         if model:
-            devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", f"{gateway}_{part}")},
-                                        via_device=("daikin_onecta", gateway), model=model)
+            child = devices.async_get_or_create(config_entry_id=config.entry_id, identifiers={("daikin_onecta", f"{gateway}_{part}")}, model=model)
+            devices.async_update_device(child.id, via_device_id=gateway_device.id)
 
 
 async def test_onecta_names_the_outdoor_unit(hass):

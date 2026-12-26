@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .temperature_sensor import celsius_temperature_action
 from . import emhass_loop, native_schedule, native_space, native_tank_curve
 from .engine import dhw_advice, dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
@@ -504,7 +505,7 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
         if route.backend == "p1p2" and route.role == "target":
             require(state.state == "heat" and state.attributes.get("target_temp_step") == 1
                     and state.attributes.get("ram_only") is not False
-                    and state.attributes.get("temperature_unit", hass.config.units.temperature_unit) == "°C"
+                    and celsius_temperature_action(hass, state)
                     and not state.attributes.get("assumed_state"), "unsupported_operation")
         if route.role == "performance":
             modes = state.attributes.get("operation_list")

@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from .temperature_sensor import celsius_temperature_action
 from .blueprint_support import installation_entity_identity, installation_source_identity
 from .const import DOMAIN, MODEL_CHOICES, MODEL_BASISPROFIEL, MODEL_CUSTOM, resolve_model_key
 from .native_journal import digest, encode
@@ -198,7 +199,7 @@ def space_pair(hass: HomeAssistant, entry: Any, target: str, feedback: str) -> O
 def live_offset(hass: HomeAssistant, target: str) -> State:
     """The upstream deviation climate denotes the weather-dependent heating channel."""
     state = live(hass, target)
-    require(state.state == "heat" and state.attributes.get("temperature_unit", hass.config.units.temperature_unit) == "°C",
+    require(state.state == "heat" and celsius_temperature_action(hass, state),
             "bridge_mapping")
     return state
 

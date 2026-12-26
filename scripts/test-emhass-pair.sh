@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Real solver and HA Core, isolated from the host and the LAN.
 set -euo pipefail
-HA=ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
+# Compatibility workflow supplies an independently version-checked official digest.
+# Existing release CI still uses its original pinned image.
+HA=${DCM_HA_IMAGE:-ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d}
 PAIR_DIR=$(mktemp -d)
 server=
 cleanup() {
@@ -32,6 +34,10 @@ docker run --rm -e PUMP_REPLAY=/result/plan.json -v "$PAIR_DIR/replay:/result" -
 docker rm -f "$server" >/dev/null
 server=
 done
+
+# The optional compatibility run tests the real solver pair on the selected
+# image; the unchanged mandatory CI also runs the pinned replay/acceptance suite.
+[[ "${DCM_HA_PAIR_ONLY:-0}" == 1 ]] && exit 0
 
 # Replay the real optimization against registered HA entities and mock drivers.
 docker build -t dcm-nco-replay -f - tests <<'DOCKER'
