@@ -232,6 +232,16 @@ def feature_name(language: str, feature: str | None) -> str:
     return str(_COPY.get(language, _COPY["en"])[2].get(feature or "") or "DCM")
 
 
+_BOUNDED_RETURN = {
+    "en": "For a bounded native hot-water boost, approval includes the safe return to your own setting, without another reply.",
+    "nl": "Bij een begrensde native warmwaterboost omvat je goedkeuring ook de veilige terugkeer naar je eigen instelling, zonder nieuw antwoord.",
+    "fr": "Pour une relance native d'eau chaude limitée, votre accord comprend le retour sécurisé à votre réglage, sans autre réponse.",
+    "it": "Per un aumento nativo limitato dell'acqua calda, l'approvazione comprende il ripristino sicuro della tua impostazione, senza un'altra risposta.",
+    "de": "Bei einer zeitlich begrenzten nativen Warmwasseranhebung umfasst die Genehmigung auch die sichere Rückkehr zur eigenen Einstellung, ohne weitere Antwort.",
+    "pl": "Przy ograniczonym czasowo natywnym dogrzaniu wody zgoda obejmuje również bezpieczny powrót do własnego ustawienia, bez kolejnej odpowiedzi.",
+}
+
+
 def render_notification(
     *,
     language: str,
@@ -326,5 +336,7 @@ def render_notification(
         line.append(advice["unchanged"])
     elif command_sent is False and status in {"declined", "blocked", "expired", "unauthorized", "superseded"}:
         line.append(labels["no_write"])
+    if category == "ask" and status in {"proposed", "pending"} and feature == "smart_hot_water":
+        line.append(_BOUNDED_RETURN[language])
     line.append(labels["open"])
     return title, "\n".join(line)

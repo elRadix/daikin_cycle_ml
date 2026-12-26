@@ -96,7 +96,7 @@ async def test_native_mode_boost_without_emhass(hass, tmp_path, backend, role, m
     assert site.live.conditions.readings != base.readings
     # Loss of the native plan releases the same durable command; no fallback writer.
     current = replace(site.live.conditions, slot=None, tank_request="", veto="dhw_demand_unverified")
-    assert await approved(await site.run(conditions=current, return_due=True)) == "returning"
+    assert await site.run(conditions=current, return_due=True, approved="", approved_at=0) == "returning"
     site.observe()
     assert await site.run() == "confirmed"
     assert site.live.conditions.readings == base.readings

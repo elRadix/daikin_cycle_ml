@@ -129,8 +129,8 @@ async def test_window_readback_and_restore(hass, tmp_path, role, backend, mode):
     slot["as_of"] = now
     site.live = replace(site.live, conditions=actual)
     for returning in (False, True):
-        reply = await site.run(return_due=returning)
-        if mode == "ask":
+        reply = await site.run(return_due=returning, approved="", approved_at=0)
+        if mode == "ask" and not returning:
             assert reply.startswith("ask:")
             reply = await site.run(approved=reply[4:], approved_at=site.now)
         assert reply == ("returning" if returning else "sending")

@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.script_variables import ScriptVariables
 from homeassistant.util import dt as dt_util
 
+from . import native_dhw_queue
 from .const import (
     ATTR_BUH_STEP1,
     ATTR_BUH_STEP2,
@@ -37,7 +38,7 @@ STORE_KEY = "dhw_one_off_v1"
 PROTOCOL = 1
 CONTROL_SERVICE = "write_dhw_control"
 BACKEND_ERRORS = (OSError, ValueError, sqlite3.Error)
-PENDING = frozenset({"scheduled", "dispatched", "active"})
+PENDING = frozenset({"scheduled", "dispatched", "active", "return_pending", "recovery"})
 FINISHED = frozenset({"satisfied", "cancelled", "expired", "unavailable"})
 ACK_WAIT_S = 6 * 60  # a sent command is not evidence that the tank is heating
 PERMIT_S = 150  # re-check recent tank data and today's plan before a timed blueprint start
@@ -69,8 +70,17 @@ def _safe_record(raw: Any) -> dict[str, Any]:
     if (created is None or start is None or deadline is None or target is None
             or not 0 < created <= start <= deadline <= created + extra.MAX_WAIT_S
             or not comfort.MIN_USE_C <= target <= 60
-            or (raw.get("state") in {"dispatched", "active"} and numbers["claimed_ts"] is None)):
+            or (raw.get("state") in {"dispatched", "active", "return_pending", "recovery"} and numbers["claimed_ts"] is None)):
         return {}
+    if raw.get("source") == "native":
+        if (not all(isinstance(raw.get(k), str) and raw[k] for k in ("route_binding", "scope"))
+                or raw.get("mode") not in ("ask", "act") or raw.get("method") not in ("target", "switch", "performance")
+                or type(raw.get("profile_revision")) is not int):
+            return {}
+        try:
+            native_dhw_queue.request_key(dict(raw))
+        except (ValueError, KeyError, TypeError):
+            return {}
     return {**raw, **numbers}
 
 
@@ -107,7 +117,36 @@ class DhwOneOff:
         self.row = row
         return True
 
-    def _candidate(self) -> tuple[dict[str, str] | None, str]:
+    async def native_sweep(self, journal: Any, run: Callable[[], Awaitable[dict[str, str]]]) -> dict[str, str]:
+        """The journal claims native requests in its own transaction before dispatch."""
+        async with self._lock:
+            try:
+                return await run()
+            finally:
+                if self.row.get("source") == "native":
+                    try:
+                        current = await self.hass.async_add_executor_job(native_dhw_queue.persisted, journal)
+                        self.row = _safe_record(current)
+                        self._loaded = bool(self.row)
+                    except BACKEND_ERRORS:
+                        self._loaded = False
+                    if not self._loaded:
+                        self._checked = None
+
+    def native_signal(self, now: float) -> dict[str, Any] | None:
+        """Keep the old writer out. The native adapter rechecks all equipment facts."""
+        row = self.row
+        if row.get("source") != "native" or row.get("state") not in PENDING:
+            return None
+        state = row["state"]
+        temp = self._tank(now)
+        ready = bool(self._loaded and state == "scheduled" and self._checked is not None
+                     and 0 <= now-self._checked <= 120 and row["start_ts"] <= now <= row["end_ts"]-60)
+        holding = bool(self._loaded and not row.get("native_returned") and not row.get("native_recovery") and state in ("dispatched", "active") and now < row["end_ts"]
+                       and temp is not None and temp < row["target_c"])
+        return {**row, "want": ready or holding, "tank_c": temp}
+
+    def _candidate(self) -> tuple[dict[str, Any] | None, str]:
         if not self._loaded:
             return None, "storage_unavailable"
         # The existing queue dispatcher belongs to the legacy automation. Never
@@ -115,7 +154,13 @@ class DhwOneOff:
         native = getattr(getattr(self.coordinator, "control", None), "native", None)
         status = getattr(native, "status", None) or {}
         if ("smart_hot_water" in getattr(native, "enrolled", ())
-                or (status.get("requested_modes") or {}).get("smart_hot_water") in ("ask", "act")):
+                or "smart_hot_water" in (status.get("requested_modes") or {})):
+            from .emhass_loop import DHW
+            if DHW in (getattr(getattr(native, "entry", None), "options", None) or {}):
+                return None, "native_queue_emhass"
+            candidate = getattr(native, "native_water_candidate", None)
+            if native is not None and isinstance(candidate, dict) and candidate.get("source") == "native" and native.current():
+                return dict(candidate), ""
             return None, "native_queue_unavailable"
         if not self.hass.services.has_service(DOMAIN, CONTROL_SERVICE):
             return None, "ownership_unavailable"
@@ -182,7 +227,11 @@ class DhwOneOff:
         candidate, blocker = self._candidate()
         # A dispatched actuator becomes visibly active only with observed
         # operation and readback. A command/report alone isn't heating.
-        state = "scheduled" if row.get("state") == "dispatched" else row.get("state", "idle")
+        state = ("waiting_readback" if row.get("source") == "native" else "scheduled") if row.get("state") == "dispatched" else row.get("state", "idle")
+        native = getattr(getattr(self.coordinator, "control", None), "native", None)
+        functions = (getattr(native, "status", None) or {}).get("functions", {})
+        if row.get("source") == "native" and state == "scheduled" and functions.get("smart_hot_water") == "ask_pending":
+            state = "ask_pending"
         allowed = candidate is not None and not live and not self._own_hold()
         status = {"state": state, "can_preview": True, "can_request": allowed, "can_cancel": live and self._loaded}
         if blocker:
@@ -190,10 +239,10 @@ class DhwOneOff:
         for key in ("request_id", "reason", "start_ts", "ready_by_ts", "target_c"):
             if key in row:
                 status[key] = row[key]
-        if row.get("method") == "switch" and "target_c" in status:
+        if row.get("method") in ("switch", "performance") and row.get("source") != "native" and "target_c" in status:
             status.pop("target_c")
             status["boost_mode"] = "switch"
-        if live and now >= row["ready_by_ts"]:
+        if live and now >= row["ready_by_ts"] and (row.get("source") != "native" or row.get("state") == "scheduled"):
             status.update(state="expired", reason="deadline_passed", can_request=False, can_cancel=False)
         return status
 
@@ -250,20 +299,22 @@ class DhwOneOff:
         live = self.hass.states.get(str(row.get("entity")))
         if live is None or live.state in {"unknown", "unavailable"}:
             return "unsupported_actuator"
-        if row.get("method") == "switch":
-            return None if live.state == "off" else "equipment_busy"
+        if row.get("method") in ("switch", "performance"):
+            return None if live.state == ("off" if row["method"] == "switch" else "heat_pump") else "equipment_busy"
         try:
             original = float(live.state)
         except ValueError:
             return "unsupported_actuator"
         hi = comfort._num(live.attributes.get("max"))
-        safe_setpoint, src = self.usage.setpoint()
+        safe_setpoint, src = (self.usage.fresh_setpoint(now) if row.get("source") == "native" else self.usage.setpoint())
         target = row["target_c"]
         return (None if hi is not None and safe_setpoint is not None and src != "observed"
                 and original < target <= min(hi, safe_setpoint, 60) else "unsupported_actuator")
 
     def _own_hold(self) -> Mapping[str, Any]:
         row = self.row
+        if row.get("source") == "native":
+            return row if row.get("native_request") and not row.get("native_returned") else {}
         control = getattr(self.coordinator, "control", None)
         held = ((getattr(control, "state", None) or {}).get("held") or {}).get(row.get("entity")) or {}
         return held if row.get("request_id") and held.get("dhw_request_id") == row["request_id"] else {}
@@ -274,6 +325,8 @@ class DhwOneOff:
 
     def _readback(self) -> bool:
         held = self._own_hold()
+        if self.row.get("source") == "native":
+            return bool(held and held.get("native_applied") and not held.get("native_recovery"))
         if not held or held.get("dhw_dispatched") is not True:
             return False
         state = self.hass.states.get(self.row["entity"])
@@ -292,10 +345,18 @@ class DhwOneOff:
             plan = self.usage.extra_boost_preview(now)
             if plan.get("state") != "preview":
                 return {**plan, **{k: self.public(now)[k] for k in ("can_request", "can_cancel", "can_preview")}}
-            row = _safe_record({
-                **candidate, "request_id": uuid4().hex, "state": "scheduled", "created_ts": now,
-                **{k: plan.get(k) for k in ("start_ts", "ready_by_ts", "target_c", "reason")},
-            })
+            if (candidate.get("source") == "native" and candidate.get("method") in ("switch", "performance")
+                    and (comfort._num(candidate.get("boost_limit_c")) is None
+                         or candidate["boost_limit_c"] != plan.get("target_c"))):
+                return {**self.public(now), "state": "unavailable", "reason": "target_limit", "can_request": False}
+            raw = {**candidate, "request_id": uuid4().hex, "state": "scheduled", "created_ts": now,
+                   **{k: plan.get(k) for k in ("start_ts", "ready_by_ts", "target_c", "reason")}}
+            if candidate.get("source") == "native":
+                start = comfort._num(raw.get("start_ts"))
+                deadline = comfort._num(raw.get("ready_by_ts"))
+                if start is not None and deadline is not None:
+                    raw["end_ts"] = min(start+extra.RUN_S, deadline)
+            row = _safe_record(raw)
             if not row:
                 return {**self.public(now), "state": "unavailable", "reason": "plan_unavailable"}
             if not await self._save(row):
@@ -309,7 +370,11 @@ class DhwOneOff:
             if self.row.get("request_id") != request_id or self.row.get("state") not in PENDING:
                 return self.public(now)
             self._checked = None
-            if not await self._save({**self.row, "state": "cancelled", "reason": "cancelled"}):
+            held = self.row.get("source") == "native" and bool(self._own_hold())
+            cancelled = {**self.row, "state": "return_pending" if held else "cancelled", "reason": "cancelled"}
+            if held:
+                cancelled["finish_state"] = "cancelled"
+            if not await self._save(cancelled):
                 return {**self.public(now), "state": "unavailable", "reason": "storage_unavailable"}
             self._publish(now)
             return self.public(now)
@@ -324,6 +389,20 @@ class DhwOneOff:
                 return
             state = row["state"]
             tank = self._tank(now)
+            if row.get("source") == "native" and state != "scheduled":
+                await self._advance_native(now, tank, row)
+                self._publish(now)
+                return
+            if row.get("source") == "native":
+                candidate, _ = self._candidate()
+                # A known different profile cannot claim this request. Keep
+                # temporary missing route evidence distinct from a new identity,
+                # and never let this unclaimed row shadow its successor's plan.
+                if candidate is not None and any(candidate.get(k) != row.get(k) for k in candidate):
+                    self._checked = None
+                    await self._save({**row, "state": "expired", "reason": "profile_changed"})
+                    self._publish(now)
+                    return
             if tank is not None and tank >= row["target_c"]:
                 await self._save({**row, "state": "satisfied", "reason": "enough_reserve"})
             elif now >= row["ready_by_ts"] or (state != "scheduled" and now >= row["start_ts"] + extra.RUN_S):
@@ -343,9 +422,7 @@ class DhwOneOff:
                 # An unconfirmed proposal is not permission. Re-evaluate the
                 # same need in the original window; paused or busy means wait.
                 candidate, _ = self._candidate()
-                if not candidate or (candidate["automation"], candidate["entity"], candidate["method"]) != (
-                    row["automation"], row["entity"], row["method"]
-                ) or self._may_start(now, row) is not None:
+                if not candidate or any(candidate.get(k) != row.get(k) for k in candidate) or self._may_start(now, row) is not None:
                     self._checked = None
                 else:
                     plan = self.usage.extra_boost_preview(now, deadline=row["ready_by_ts"])
@@ -360,13 +437,49 @@ class DhwOneOff:
                             if start > now + SLOT_TOLERANCE_S:
                                 self._checked = None
                                 if not row.get("replanned"):
-                                    await self._save({**row, "start_ts": start, "target_c": target,
-                                                      "reason": plan.get("reason"), "replanned": True})
+                                    revised = {**row, "start_ts": start, "target_c": target,
+                                               "reason": plan.get("reason"), "replanned": True}
+                                    if row.get("source") == "native":
+                                        revised["end_ts"] = min(start+extra.RUN_S, row["ready_by_ts"])
+                                    await self._save(revised)
                             else:
                                 revised = {**row, "target_c": target, "reason": plan.get("reason")}
+                                if row.get("source") == "native":
+                                    revised["checked_ts"] = now
+                                    if _safe_record(revised) == {}:
+                                        self._checked = None
+                                        self._publish(now)
+                                        return
                                 if self._may_start(now, revised) is None and (revised == row or await self._save(revised)):
                                     self._checked = now
             self._publish(now)
+
+    async def _advance_native(self, now: float, tank: float | None, row: dict[str, Any]) -> None:
+        """Status is derived from the durable native transaction, never a service echo."""
+        if row.get("native_returned") is True:
+            final = row.get("finish_state") or ("satisfied" if tank is not None and tank >= row["target_c"] else "unavailable")
+            await self._save({**row, "state": final,
+                              "reason": row.get("reason") if row.get("finish_state") else
+                              "enough_reserve" if final == "satisfied" else "start_unconfirmed"})
+            return
+        if row.get("native_recovery") is True:
+            if row["state"] != "recovery":
+                await self._save({**row, "state": "recovery", "reason": "recovery_required"})
+            return
+        if row["state"] in ("return_pending", "recovery"):
+            return
+        if (tank is not None and tank >= row["target_c"]) or now >= row["end_ts"]:
+            satisfied = tank is not None and tank >= row["target_c"]
+            await self._save({**row, "state": "return_pending", "finish_state": "satisfied" if satisfied else "expired",
+                              "reason": "enough_reserve" if satisfied else "deadline_passed"})
+        elif self._readback() and tank is not None and self._tank_running():
+            snap = getattr(self.coordinator, "data", None)
+            stamp = comfort._num(getattr(snap, "last_success_ts", None))
+            if (row["state"] != "active" and stamp is not None and row["claimed_ts"] <= stamp <= now
+                    and now-stamp <= comfort.FRESH_S):
+                await self._save({**row, "state": "active", "reason": "operating"})
+        elif row["state"] == "dispatched" and now-row["claimed_ts"] >= ACK_WAIT_S:
+            await self._save({**row, "state": "return_pending", "finish_state": "unavailable", "reason": "start_unconfirmed"})
 
     def _ready(self, now: float) -> bool:
         row = self.row
@@ -381,7 +494,7 @@ class DhwOneOff:
         """Consume once under the state mutex just before the arbiter starts."""
         async with self._lock:
             row = self.row
-            if (request_id != row.get("request_id") or automation != row.get("automation")
+            if (row.get("source") == "native" or request_id != row.get("request_id") or automation != row.get("automation")
                     or entity != row.get("entity") or not self._ready(now)):
                 return False
             self._checked = None
@@ -390,7 +503,7 @@ class DhwOneOff:
     def permits_dispatch(self, request_id: str, method: str, value: Any, now: float) -> bool:
         """Recheck the claim after persistence and before entering the device service."""
         row = self.row
-        return bool(row.get("request_id") == request_id and row.get("state") == "dispatched"
+        return bool(row.get("source") != "native" and row.get("request_id") == request_id and row.get("state") == "dispatched"
                     and row.get("method") == method and now < row["ready_by_ts"]
                     and (method == "switch" or _same_number(value, str(row["target_c"])))
                     and self._may_start(now, row) is None)
@@ -399,6 +512,8 @@ class DhwOneOff:
         """Requested plan, consumed only by the upgraded Smart Hot Water YAML."""
         row = self.row
         state = row.get("state")
+        if row.get("source") == "native":
+            return None
         held = self._own_hold()
         if state not in PENDING and not held:
             return None

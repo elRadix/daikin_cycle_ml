@@ -4,16 +4,27 @@ import time
 from types import SimpleNamespace as NS
 
 import pytest
-from tests import loop_clock
-from homeassistant.helpers import entity_registry as er
 
 from custom_components.daikin_cycle_ml.native_autonomy import Autonomous
 from custom_components.daikin_cycle_ml.native_coordination import (
-    coupled, trim_available, water_pair, water_priority, water_turn,
+    coupled,
+    trim_available,
+    water_pair,
+    water_priority,
+    water_turn,
 )
-from custom_components.daikin_cycle_ml.native_journal import digest
-from custom_components.daikin_cycle_ml.native_profiles import CURVE, HOT, MILD, PRICE, ROOM, SUN, TRIM
 from custom_components.daikin_cycle_ml.native_observation import observe, source
+from custom_components.daikin_cycle_ml.native_profiles import (
+    CURVE,
+    HOT,
+    MILD,
+    PRICE,
+    ROOM,
+    SUN,
+    TRIM,
+)
+from homeassistant.helpers import entity_registry as er
+from tests import loop_clock
 from tests.test_1086_device_reports import wire
 from tests.test_1086_live_provider import V2, blueprint, call, pilot, real_reload  # noqa: F401
 from tests.test_1086_profiles import edit
@@ -47,6 +58,9 @@ def test_semantic_aliases():
     assert water_priority("recovery", {})
     assert water_priority("", {"dhw_move": {"active": True}})
     assert not water_priority("standalone", {})
+    assert water_priority("standalone", {}, {"want":True,"state":"scheduled"})
+    assert water_priority("standalone", {}, {"want":False,"state":"return_pending"})
+    assert not water_priority("standalone", {}, {"want":False,"state":"scheduled"})
 
 
 @blueprint.HASS

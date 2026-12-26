@@ -9,8 +9,8 @@ import asyncio
 import json
 import sqlite3
 import time
-from contextlib import closing
 from collections.abc import Awaitable, Callable
+from contextlib import closing
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Protocol
 
@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import _fresh, room_advice, room_release
-from .native_actions import Change, Conditions, ORDER, RESTORE, plan, supported, stop_prefs
+from .native_actions import ORDER, RESTORE, Change, Conditions, plan, stop_prefs, supported
 from .native_archive import recover
 from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
@@ -271,6 +271,20 @@ def save(journal: Journal, name: str, previous: str, state: State, live: Evidenc
                        (key+".audit."+str(state.revision), encode([digest(audit), audit]), time.time()))
         db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                    (key, encode([digest(payload), payload]), time.time()))
+        if name == HOT:
+            from . import native_dhw_queue
+            if (state.pending == 1 and state.count == 0 and state.last.startswith(native_dhw_queue.PREFIX)
+                    and not json.loads(previous)["pending"]):
+                from .native_profiles import _profile_snapshot
+                settings = _profile_snapshot(db, journal.entry)
+                profile = settings["profiles"][HOT]
+                require(profile.get("permit") and not profile["permit"]["stopping"]
+                        and profile["permit"]["binding"] == live.device, "native_request_changed")
+                native_dhw_queue.claim(db, pending=asdict(state), binding=live.device, scope=live.scope,
+                                       profile_revision=settings["revision"], mode=live.mode,
+                                       role=live.conditions.role, entity=live.conditions.targets[0],
+                                       limit=live.conditions.boost_limit_c, now=state.sent)
+            native_dhw_queue.note(db, json.loads(previous), asdict(state), time.time())
         from .native_witness import note
         note(db, name, json.loads(previous), state, live.witness, time.time())
         from .native_savings import confirmation
@@ -401,6 +415,14 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     prefs = dict(item.inputs)
     stopped = (name in (ROOM, MILD) and bool(state.changes) and state.changes[0]["after"] == "off"
                and state.changes[0]["entity"].partition(".")[0] in ("climate", "switch"))
+    own_tank_intent = c.tank_own_c is not None and bool(state.changes) and c.tank_held_c == state.changes[0]["after"]
+    # Independent unit feedback can be UNSURE while a new *external* RAM
+    # intent is being applied. Never mistake that target for our old command.
+    if (c.tank_own_c is not None and state.changes and c.tank_held_c is not None
+            and c.tank_held_c >= 0 and not own_tank_intent):
+        state.phase = "recovery"
+        await persist()
+        return "manual_takeover"
     if state.pending:
         limit = CLOUD_S if c.role == "schedule" and live.slow else SLOW_S if live.slow else 120
         if live.generation <= state.generation or c.frame.observed <= state.sent:
@@ -415,7 +437,11 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
             if now - state.sent <= limit:
                 return "waiting_readback"
             if c.tank_own_c is not None and state.pending > 0:
-                # The unit did not follow the target: give its own curve back at once.
+                # The unit did not follow our verified RAM intent: give its own curve back.
+                if not own_tank_intent:
+                    state.phase = "recovery"
+                    await persist()
+                    return "readback_timeout"
                 state.count, state.pending, state.returning, state.sent = 1, -1, True, now
                 state.generation, state.last = live.generation, f"refused:{now}"
                 await persist()
@@ -449,7 +475,12 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         await persist()
         return "idle"
     if c.tank_own_c is not None and state.count and c.readings == (UNSURE,):
-        # A restart of the heat pump loses the target for a moment. ESPAltherma still holds it.
+        # The unit may restart without losing ESPAltherma's own exact intent.
+        # Neither an unverified nor an absent RAM hold proves we still own it.
+        if not own_tank_intent:
+            state.phase = "recovery"
+            await persist()
+            return "manual_takeover"
         values[c.targets[0]] = state.changes[0]["after"]
     if not matches(values, state):
         state.phase = "recovery"
@@ -543,8 +574,18 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
                             c.backend, c.role, state.until, c.curve_request, c.tank_request,
                             (c.slot.kind, c.slot.start, c.slot.end) if c.slot else None]))
     approved = (live.approved in (ticket, intent) or live.approved_intent == intent) and 0 <= now - live.approved_at <= 30
+    # A bounded native DHW approval includes returning its exact independently
+    # confirmed change. The durable journal, not a new proposal or approval,
+    # proves ownership; the checks above still require matching live values,
+    # the pinned binding, return reserve and the applicable safety gates.
+    own_tank_return = (name == HOT and live.legacy == "standalone"
+                       and state.returning and state.count == len(state.changes) == 1
+                       and state.held_since > 0 and state.until > 0
+                       and state.last.startswith(("tank:oneoff:", "tank:extra:", "tank:learned:"))
+                       and c.role in ("target", "switch", "performance"))
     # An administrator's Stop is the answer for the return. Forward changes always ask.
-    if live.mode == "ask" and not ((live.stopping or live.paused) and state.returning) and not urgent and not approved:
+    if (live.mode == "ask" and not ((live.stopping or live.paused) and state.returning)
+            and not own_tank_return and not urgent and not approved):
         # The request stays the same while only the measurements refresh.
         port.offer(intent, command, state.returning)
         if isinstance(port, Services) and port.notice_offer is not None:

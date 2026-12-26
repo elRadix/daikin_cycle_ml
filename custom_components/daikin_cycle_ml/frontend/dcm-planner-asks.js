@@ -14,32 +14,32 @@
   const SEEN_MS = 4000;
   const PLAN_KIND = { smart_hot_water: ["dhw_reheat"], solar_boost: ["solar_boost"], cheap_hours_preheat: ["preheat", "coast"] };
   const WORDS = {
-    en: { title: "Waiting for your answer", none: "Nothing is waiting for your answer.", approve: "Approve", decline: "Decline", back: "Back to your own setting",
+    en: { boundedReturn: "For a bounded native hot-water boost, approval includes the safe return to your own setting, without another reply.", title: "Waiting for your answer", none: "Nothing is waiting for your answer.", approve: "Approve", decline: "Decline", back: "Back to your own setting",
       left: "{t} left", loading: "Loading the request…", admin: "Only an administrator can answer.",
       approved: "Approved. DCM checks everything once more and then sends the command.", declined: "Declined. Nothing changes.",
       failed: "The answer did not arrive. The request is being read again.", unavailable: "The request cannot be read right now.",
       on: "On", off: "Off", note: "Without an answer nothing changes." },
-    nl: { title: "Wacht op je antwoord", none: "Er wacht niets op je antwoord.", approve: "Goedkeuren", decline: "Weigeren", back: "Terug naar je eigen instelling",
+    nl: { boundedReturn: "Bij een begrensde native warmwaterboost omvat je goedkeuring ook de veilige terugkeer naar je eigen instelling, zonder nieuw antwoord.", title: "Wacht op je antwoord", none: "Er wacht niets op je antwoord.", approve: "Goedkeuren", decline: "Weigeren", back: "Terug naar je eigen instelling",
       left: "Nog {t}", loading: "De vraag wordt geladen…", admin: "Alleen een beheerder kan antwoorden.",
       approved: "Goedgekeurd. DCM controleert alles nog een keer en stuurt dan de opdracht.", declined: "Geweigerd. Er verandert niets.",
       failed: "Het antwoord is niet aangekomen. De vraag wordt opnieuw gelezen.", unavailable: "De vraag is nu niet te lezen.",
       on: "Aan", off: "Uit", note: "Zonder antwoord verandert er niets." },
-    fr: { title: "En attente de votre réponse", none: "Rien n’attend votre réponse.", approve: "Approuver", decline: "Refuser", back: "Retour à votre propre réglage",
+    fr: { boundedReturn: "Pour une relance native d’eau chaude limitée, votre accord comprend le retour sécurisé à votre réglage, sans autre réponse.", title: "En attente de votre réponse", none: "Rien n’attend votre réponse.", approve: "Approuver", decline: "Refuser", back: "Retour à votre propre réglage",
       left: "Encore {t}", loading: "Chargement de la demande…", admin: "Seul un administrateur peut répondre.",
       approved: "Approuvé. DCM vérifie tout une dernière fois, puis envoie la commande.", declined: "Refusé. Rien ne change.",
       failed: "La réponse n’est pas arrivée. La demande est relue.", unavailable: "La demande est illisible pour le moment.",
       on: "Marche", off: "Arrêt", note: "Sans réponse, rien ne change." },
-    it: { title: "In attesa della tua risposta", none: "Niente è in attesa della tua risposta.", approve: "Approva", decline: "Rifiuta", back: "Ritorno alla tua impostazione",
+    it: { boundedReturn: "Per un aumento nativo limitato dell’acqua calda, l’approvazione comprende il ripristino sicuro della tua impostazione, senza un’altra risposta.", title: "In attesa della tua risposta", none: "Niente è in attesa della tua risposta.", approve: "Approva", decline: "Rifiuta", back: "Ritorno alla tua impostazione",
       left: "Ancora {t}", loading: "Caricamento della richiesta…", admin: "Solo un amministratore può rispondere.",
       approved: "Approvato. DCM ricontrolla tutto e poi invia il comando.", declined: "Rifiutato. Non cambia nulla.",
       failed: "La risposta non è arrivata. La richiesta viene riletta.", unavailable: "La richiesta non è leggibile in questo momento.",
       on: "Acceso", off: "Spento", note: "Senza risposta non cambia nulla." },
-    de: { title: "Wartet auf deine Antwort", none: "Nichts wartet auf deine Antwort.", approve: "Genehmigen", decline: "Ablehnen", back: "Zurück zu deiner eigenen Einstellung",
+    de: { boundedReturn: "Bei einer zeitlich begrenzten nativen Warmwasseranhebung umfasst die Genehmigung auch die sichere Rückkehr zur eigenen Einstellung, ohne weitere Antwort.", title: "Wartet auf deine Antwort", none: "Nichts wartet auf deine Antwort.", approve: "Genehmigen", decline: "Ablehnen", back: "Zurück zu deiner eigenen Einstellung",
       left: "Noch {t}", loading: "Anfrage wird geladen…", admin: "Nur ein Administrator kann antworten.",
       approved: "Genehmigt. DCM prüft alles noch einmal und sendet dann den Befehl.", declined: "Abgelehnt. Es ändert sich nichts.",
       failed: "Die Antwort ist nicht angekommen. Die Anfrage wird neu gelesen.", unavailable: "Die Anfrage ist gerade nicht lesbar.",
       on: "Ein", off: "Aus", note: "Ohne Antwort ändert sich nichts." },
-    pl: { title: "Czeka na Twoją odpowiedź", none: "Nic nie czeka na Twoją odpowiedź.", approve: "Zatwierdź", decline: "Odrzuć", back: "Powrót do własnego ustawienia",
+    pl: { boundedReturn: "Przy ograniczonym czasowo natywnym dogrzaniu wody zgoda obejmuje również bezpieczny powrót do własnego ustawienia, bez kolejnej odpowiedzi.", title: "Czeka na Twoją odpowiedź", none: "Nic nie czeka na Twoją odpowiedź.", approve: "Zatwierdź", decline: "Odrzuć", back: "Powrót do własnego ustawienia",
       left: "Pozostało {t}", loading: "Wczytywanie prośby…", admin: "Odpowiedzieć może tylko administrator.",
       approved: "Zatwierdzono. DCM sprawdzi wszystko jeszcze raz i wyśle polecenie.", declined: "Odrzucono. Nic się nie zmieni.",
       failed: "Odpowiedź nie dotarła. Prośba jest wczytywana ponownie.", unavailable: "Prośby nie można teraz odczytać.",
@@ -145,6 +145,7 @@
       + (offer.returning ? `<p>${E(L.back)}</p>` : "") + (c.label ? `<p class="ask-note">${E(c.label)}</p>` : "")
       + (c.after ? `<p class="ask-change">${c.before ? `${E(c.before)} <span aria-hidden="true">→</span> ` : ""}<b>${E(c.after)}</b></p>` : "")
       + (c.when ? `<p>${E(c.when)}</p>` : "")
+      + (name === "smart_hot_water" && !offer.returning ? say(L.boundedReturn) : "")
       + `<div class="ask-buttons"><button type="button" class="btn pri" data-ask-answer="approve"${r.sending ? " disabled" : ""}>${E(L.approve)}</button>`
       + `<button type="button" class="btn" data-ask-answer="decline"${r.sending ? " disabled" : ""}>${E(L.decline)}</button></div>`
       + (r.failed ? say(L.failed) : ""));

@@ -10,15 +10,15 @@ import time
 from types import SimpleNamespace as NS
 
 import pytest
-from homeassistant.helpers import entity_registry as er
-from homeassistant.util import dt as dt_util
 
 from custom_components.daikin_cycle_ml import native_pairing as np
-from custom_components.daikin_cycle_ml import sensor
 from custom_components.daikin_cycle_ml import native_self_check as check
 from custom_components.daikin_cycle_ml import native_tank_curve as tc
+from custom_components.daikin_cycle_ml import sensor
 from custom_components.daikin_cycle_ml.native_profiles import HOT
 from custom_components.daikin_cycle_ml.native_provider import Blocked
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from tests import loop_clock
 from tests.test_1086_live_provider import V2, blueprint, call, pilot, real_reload  # noqa: F401
 from tests.test_1086_profiles import edit
@@ -88,7 +88,7 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     boost = dict(start_ts=time.time() + 60, end_ts=time.time() + 7200)
     auto = dict(cycle.attributes["automation"], room_c=20, outdoor_c=8, running=True, run_min=90, defrost=False,
                 curve_learning=False, safe_to_adjust=True)
-    s = NS(entry=entry, runtime=runtime, esp=esp, coordinator=coordinator, boost=boost, want=True, tank=48., hygiene="ok")
+    s = NS(entry=entry, runtime=runtime, esp=esp, coordinator=coordinator, boost=boost, want=True, tank=48., hygiene="ok", manual_queue=False)
 
     # The integration also publishes this sensor by itself: let it say the same as the test.
     real = sensor.automation_attrs
@@ -101,6 +101,13 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
         coordinator.day_plan = {"now": time.time()}
         coordinator.dhw_schedule = {"legionella": {"status": s.hygiene}}
         coordinator.dhw_usage = {"comfort_plan": dict(status="enough", tank_c=s.tank, tank_sample_ts=time.time())}
+        if s.manual_queue:
+            wall = dt_util.as_local(dt_util.utc_from_timestamp(time.time()))
+            coordinator.dhw_schedule.update(source="schedule", current={"enabled": True}, ts=time.time(), reheats=[])
+            coordinator.dhw_schedule["legionella"]["scheduled"] = {"enabled": 1, "start_hour": (wall.hour+12)%24, "duration_min": 30}
+            coordinator.dhw_usage["hp_max_tank_c"] = 60
+            coordinator.data.state = "idle"
+            auto["running"] = False
         coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
         if poll:
             esp.report()
@@ -299,3 +306,78 @@ async def test_learned_and_solver_windows_start_from_what_the_unit_aims_for(hass
     auto = {"dhw_boost": {"want": True, "boost": dict(start_ts=now, end_ts=now + 900)}}
     slot = nr.window(solver, state, auto, number, now, 100, NS(dhw_usage=usage, dhw_schedule={}, dhw_tank=None), None).slot
     assert (slot.current, slot.maximum) == (53, 55)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_manual_queue_uses_real_native_runtime_and_ram_restore(hass, unit, monkeypatch, hass_admin_user):
+    from custom_components.daikin_cycle_ml.const import DOMAIN
+    from custom_components.daikin_cycle_ml.control import discover_instances
+    from homeassistant.core import Context
+
+    s, e = unit, unit.esp
+    s.want = False
+    s.manual_queue = True
+    usage = s.coordinator.dhw_tank
+    monkeypatch.setattr(usage, "_tank_measurement", lambda: (s.tank, time.time()))
+    monkeypatch.setattr(usage, "setpoint", lambda: (56, "espaltherma"))
+    monkeypatch.setattr(usage, "fresh_setpoint", lambda _now: (56, "espaltherma"), raising=False)
+    monkeypatch.setattr(usage, "schedule_current", lambda: True)
+    start = time.time() + 30
+    deadline = start + 7200
+    monkeypatch.setattr(usage, "extra_boost_preview", lambda now, **_: dict(state="preview", reason="cop",
+                     start_ts=max(now,start), ready_by_ts=deadline, target_c=55))
+    await s.allow()
+    await s.scan()
+    assert not discover_instances(hass) and s.runtime.native_water_candidate
+    response = await hass.services.async_call(DOMAIN, "request_dhw_boost",
+                     {"entry_id": s.entry.entry_id,"mode":"queue"}, blocking=True, return_response=True,
+                     context=Context(user_id=hass_admin_user.id))
+    assert response["state"] == "scheduled" and not e.writes and not e.restores
+    for _ in range(10):
+        await s.scan(tick=10)
+        await usage.one_off.async_tick(time.time())
+        if e.writes:
+            break
+    assert e.writes == [55], (s.runtime.status, usage.one_off.row)
+    await until(s, ("confirmed", "holding"))
+    assert usage.one_off.row.get("native_applied") is True
+    cancelled = await hass.services.async_call(DOMAIN, "cancel_dhw_boost",
+                     {"entry_id": s.entry.entry_id,"request_id":response["request_id"]}, blocking=True,
+                     return_response=True, context=Context(user_id=hass_admin_user.id))
+    # A coordinator refresh can withdraw the request and verify its return
+    # before the cancellation service runs. Both orders must leave no effect.
+    assert cancelled["state"] == "return_pending" or (cancelled["state"] == "cancelled" and e.restores == 1)
+    await until(s, ("confirmed", "idle"))
+    await usage.one_off.async_tick(time.time())
+    assert e.restores == 1 and e.held == -1 and e.curve == CURVE and e.writes == [55]
+    assert usage.one_off.row["state"] == "cancelled"
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_external_held_target_disagrees_during_readback_and_cannot_be_restored(hass, unit):
+    s, e = unit, unit.esp
+    await s.allow()
+    await until(s, ("holding",))
+    # A user starts another target while the unit still follows its old aim.
+    # The independent sensor therefore reports UNSURE, not a confirmed number.
+    e.held, e.follows = 56, False
+    s.want = False
+    assert await s.scan() == "manual_takeover"
+    assert e.held == 56 and e.restores == 0
+    assert await s.scan() == "recovery_required"
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_live_native_route_can_read_without_a_queue_object(hass, unit, monkeypatch):
+    s, e = unit, unit.esp
+    s.want = False
+    await s.allow()
+    await s.scan()
+    port = s.runtime.live.adapters[HOT]
+    with monkeypatch.context() as patch:
+        patch.setattr(s.coordinator.dhw_tank, "one_off", None)
+        assert port.read().conditions.slot is None
+    assert not e.writes and not e.restores
