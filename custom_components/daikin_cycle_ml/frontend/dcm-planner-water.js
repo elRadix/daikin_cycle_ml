@@ -516,7 +516,7 @@
   function extraBoost(sensor, labels, hass, lang, now, preview, mutation) {
     const caps = sensor && !["unknown", "unavailable"].includes(sensor.state) && sensor.attributes?.extra_boost;
     if (!caps || !labels) return null;
-    const pending = ["scheduled", "active"].includes(caps.state);
+    const pending = ["scheduled", "ask_pending", "waiting_readback", "active", "return_pending", "recovery"].includes(caps.state);
     const plan = mutation || (!pending && preview && ["preview", "unavailable", "satisfied"].includes(preview.state) ? preview : caps);
     const state = Object.hasOwn(labels.states, plan.state) ? plan.state : "unavailable";
     const time = (ts) => {
@@ -529,24 +529,24 @@
         return new Intl.DateTimeFormat(lang, options).format(new Date(ts * 1000));
       }
     };
-    const isPending = state === "scheduled" || state === "active";
+    const isPending = ["scheduled", "ask_pending", "waiting_readback", "active", "return_pending", "recovery"].includes(state);
     const planShown = state === "preview" || isPending;
     const timeLimit = plan.expires_ts ?? plan.ready_by_ts;
     const deadline = typeof timeLimit === "number" && Number.isFinite(timeLimit) && timeLimit > 0 && timeLimit <= 8.64e12 ? timeLimit : null;
     const requestId = typeof plan.request_id === "string" && plan.request_id.trim() ? plan.request_id : null;
     // Do not infer completion of an active run from a clock; only backend
     // status can confirm a stop, cancellation, or satisfied reserve.
-    const expired = (state === "preview" || state === "scheduled") && deadline !== null && deadline <= now;
+    const expired = (state === "preview" || state === "scheduled" || state === "ask_pending") && deadline !== null && deadline <= now;
     const C = plan.target_c;
     const F = hass.config?.unit_system?.temperature === "°F";
     const target = planShown && !expired && typeof C === "number" && Number.isFinite(C) && C >= 0 && C <= 90
       ? new Intl.NumberFormat(lang, {maximumFractionDigits: 1}).format(F ? C * 1.8 + 32 : C) + (F ? " °F" : " °C") : null;
     return {
-      state: expired ? (state === "scheduled" ? "awaiting" : "expired") : state, target, requestId,
+      state: expired ? (["scheduled", "ask_pending"].includes(state) ? "awaiting" : "expired") : state, target, requestId,
       start: planShown && !expired ? time(plan.start_ts) : null,
       ready: planShown && !expired ? time(plan.ready_by_ts) : null,
       reason: !expired && Object.hasOwn(labels.reasons, plan.reason) ? labels.reasons[plan.reason] : null,
-      blocker: !isPending && caps.can_request !== true && caps.act_blocked === "native_queue_unavailable"
+      blocker: !isPending && caps.can_request !== true && ["native_queue_unavailable", "native_queue_emhass"].includes(caps.act_blocked)
         && plan.reason !== caps.act_blocked ? labels.reasons[caps.act_blocked] : null,
       partial: state === "preview" && !expired && plan.partial === true,
       expires: (state === "preview" || state === "scheduled") && !expired ? deadline : null,
