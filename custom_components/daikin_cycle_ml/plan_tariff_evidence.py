@@ -1,8 +1,9 @@
 """Source-scoped tariff denomination for live Planner presentation only.
 
 Recorder points still participate in the existing model, but cannot prove a
-currency. A current quote with explicit endpoints may independently attest a
-whole forecast slot; no historical currency is inferred from today's state.
+currency. A provider quote with explicit endpoints may independently attest a
+whole slot, including a past published quote; no historical currency is inferred
+from today's state.
 """
 from __future__ import annotations
 
@@ -159,7 +160,7 @@ def evidence(source: QuoteSource, rate: Mapping[str, Any], currency: str,
     """The numerical model stays intact; expose the qualified display subset."""
     proof: dict[str, Any] = {"status": "confirmed" if source.currency == currency else "currency_mismatch",
                             "currency": source.currency, "unit": f"{source.currency}/kWh",
-                            "verified_price_ts": [], "cost_status": "unconfirmed", "current_status": "unconfirmed"}
+                            "verified_price_ts": [], "verified_history_ts": [], "cost_status": "unconfirmed", "current_status": "unconfirmed"}
     if export_status is not None:
         proof["export_status"] = export_status
     # A configured fixed adder has no independently declared denomination.
@@ -169,14 +170,19 @@ def evidence(source: QuoteSource, rate: Mapping[str, Any], currency: str,
     if source.currency != currency:
         return proof
     quotes = declared(source, rate, now)
-    needed = [row for row in view.get("price") or [] if isinstance(row, Mapping)
-              and (ts := _number(row.get("ts"))) is not None and ts + dp.H > now
-              and _number(row.get("v")) is not None]
-    verified = [row["ts"] for row in needed
+    rows = [row for row in view.get("price") or [] if isinstance(row, Mapping)
+            and isinstance(row.get("ts"), (int, float))
+            and _number(row["ts"]) is not None and _number(row.get("v")) is not None]
+    needed = [row for row in rows if row["ts"] + dp.H > now]
+    # Historical provider quotes are display-only: they must satisfy the same
+    # per-slot evidence, but must never become prospective cost authority.
+    matched = [row["ts"] for row in rows
                 if (mean := dp.step_mean(prices, row["ts"], row["ts"] + dp.H, complete=True)) is not None
                 and round(round(mean, 6), 4) == row["v"]
                 and _matches(prices, quotes, row["ts"], row["ts"] + dp.H)]
+    verified = [ts for ts in matched if ts + dp.H > now]
     proof["verified_price_ts"] = verified
+    proof["verified_history_ts"] = [ts for ts in matched if ts + dp.H <= now]
     if needed and len(needed) == len(verified) and export_status in (None, "confirmed"):
         proof["cost_status"] = "confirmed"
     current = _number(view.get("price_now"))

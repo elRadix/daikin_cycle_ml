@@ -315,3 +315,23 @@ async def test_bound_budget_and_room(hass, tmp_path):
         assert "write_budget_entity" not in p.references(hass, entry, other)
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_learning_guard_advice_saved_and_published(hass, tmp_path):
+    entry, _, _ = await prepare(hass, tmp_path)
+    try:
+        view = await call(hass, entry, "read_profiles")
+        assert view["profiles"][p.GUARD]["mode"] == "off"
+        saved = await call(hass, entry, "save_profile", **edit(view, p.GUARD))
+        assert saved["profiles"][p.GUARD]["mode"] == "advise"
+        await hass.async_block_till_done(wait_background_tasks=True)
+        runtime = entry.runtime_data.control.native
+        assert runtime.status["requested_modes"][p.GUARD] == "advise"
+        assert runtime.status["function_modes"][p.GUARD] == "advise"
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert (await call(hass, entry, "read_profiles"))["profiles"][p.GUARD]["mode"] == "advise"
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)

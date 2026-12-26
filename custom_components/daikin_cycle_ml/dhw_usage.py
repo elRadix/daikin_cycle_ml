@@ -682,9 +682,14 @@ class DhwUsage:
                         if self.stock and self.stock["litres"] == volume else None)
         res["pause_reason"] = ("holiday" if self.cache[-1][2] & dt_.HOLIDAY else
                                "away" if dprof.absent(self.cache, res.get("last_draw_ts"), now) else None)
+        # #1712: retain the latest genuinely observed earlier activity for
+        # presentation only. Never include a previous day in today's runs,
+        # energy accounting, forecast, or control evidence.
+        prior_reheat = dt_.last_observed_reheat(self.cache, now - WEEK_S, day_start)
         self.coordinator.dhw_usage = {"state": counter, **res, "profile": self.profile,
                                       "setpoint_advice": self._published_advice(res), "comfort_plan": self._comfort(now, res),
                                       "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
+                                      "last_observed_reheat": prior_reheat,
                                       "room_recovery": self.room.result,                            # #1570
                                       "solar_runs": self.sources.result,                            # #1616
                                       "tank_target": self.target(),                                # #1614

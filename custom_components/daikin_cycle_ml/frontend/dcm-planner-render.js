@@ -80,15 +80,15 @@
     let s = `<text class="ln" x="4" y="${y0 + 11}">${P.model.esc(T.lanes[ln.key])}</text>`;
     const scale = (txt) => `<text class="sc" x="4" y="${y0 + 23}">${P.model.esc(txt)}</text>`;
     s += `<rect class="bg" x="${L}" y="${y0}" width="${PW}" height="${h}" rx="3"/>`;
-    if (ln.key === "price" && tl.priceMax !== null) {
-      const lo = Math.min(0, tl.priceMin), span = tl.priceMax - lo || 1;
-      for (const r of tl.price) {
+    if (ln.key === "price" && tl.displayPriceMax !== null) {
+      const lo = Math.min(0, tl.displayPriceMin), span = Math.max(0, tl.displayPriceMax) - lo || 1;
+      for (const r of tl.displayPrice) {
         if (r.v === null) continue;
         const bh = Math.max(2, ((r.v - lo) / span) * (h - 4));
         s += `<rect x="${(L + r.i * bw + 0.8).toFixed(1)}" y="${(y0 + h - bh).toFixed(1)}" width="${Math.max(1, bw - 1.6).toFixed(1)}" height="${bh.toFixed(1)}" `
           + `rx="1.5" fill="${C[r.level || "none"]}" opacity="${past(r.i) ? 0.45 : 1}"/>`;
       }
-      s += scale(m.cash(tl.priceMin) + "–" + m.cash(tl.priceMax));
+      s += scale(m.cash(tl.displayPriceMin) + "–" + m.cash(tl.displayPriceMax));
     } else if (ln.key === "price") {
       s += `<text class="sc" x="${L + 6}" y="${y0 + h / 2 + 3}">${P.model.esc(T.none)}</text>`;
     } else if (ln.key === "solar") {
@@ -166,7 +166,9 @@
     for (const md of modes) parts.push(it("", C[md], T[md] || md));
     if (tl.runs.some((r) => r.defrost)) parts.push(it("", C.defrost, T.defrost));
     for (const k of [...new Set(tl.plan.map((p) => p.kind))]) parts.push(it("", C[k], T[k]));
-    return `<div class="lg">${[...new Set(parts)].join("")}</div>`;
+    return `<div class="lg">${[...new Set(parts)].join("")}</div>`
+      + [tl.historicalPrices && m.T.td.historical_prices, tl.missingHistoricalPrices && m.T.td.historical_prices_missing]
+        .filter(Boolean).map((text) => `<p class="muted">${P.model.esc(text)}</p>`).join("");
   }
 
   function tiles(m) {

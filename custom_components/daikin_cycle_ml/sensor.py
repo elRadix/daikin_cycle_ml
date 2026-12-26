@@ -2709,7 +2709,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "controllers", "changes", "controlled_entities",  # control (#574)
         "tuned", "blueprint_catalog",                # control (#625)
         "draws", "schedule", "profile", "setpoint_advice", "comfort_plan",   # dhw_usage (#651, #642)
-        "blueprint_changes", "extra_boost", "volume_training", "observed_reheats", "learning_v2", "room_recovery", "stock", "tank_target", "solar_runs", "week_plan", "weak_use_candidates",        # dhw_usage (beta.2 / #894)
+        "blueprint_changes", "extra_boost", "volume_training", "observed_reheats", "last_observed_reheat", "learning_v2", "room_recovery", "stock", "tank_target", "solar_runs", "week_plan", "weak_use_candidates",        # dhw_usage (beta.2 / #894)
         "last_runs",                                 # boiler_gas_efficiency (#644)
         "curve_2pt",                                 # heating_curve_advice (#660)
         "periods", "by_control",                     # savings (#639; "days" above)

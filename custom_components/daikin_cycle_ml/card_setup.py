@@ -328,6 +328,19 @@ async def get_setup(hass: HomeAssistant, coord: Any, card: str, language: str) -
             item.update(kind="select", options=list(f["opts"]))
         else:
             item.update(kind="entity", domain=f["entity"])
+        if card == "planner" and not item["value"]:
+            lines = (getattr(coord, "energy_setup", None) or {}).get("lines") or {}
+            key = {"energy_import_price": "import_price", "energy_export_price": "export_price",
+                   "weather_entity": "weather"}.get(k, "")
+            line = lines.get(key) or {}
+            # A detected weather source is not necessarily configured for forecasting.
+            # The coordinator's current weather options are the actual selection.
+            selected = ((getattr(coord, "options", None) or {}).get(k) if k == "weather_entity"
+                        else line.get("entity") if line.get("status") == "found" else None)
+            if isinstance(selected, str) and selected:
+                item["selected_source"] = selected
+            elif k == "weather_entity" and line.get("status") == "found" and isinstance(line.get("entity"), str):
+                item["detected_source"] = line["entity"]
         fields.append(item)
     return {"card": card, "entry_id": coord.entry.entry_id, "version": VERSION,
             "model": coord.entry.data.get("model"), "title": coord.entry.title,

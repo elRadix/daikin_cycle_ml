@@ -218,6 +218,14 @@
     const x = (ts) => Math.max(0, Math.min(1, (ts - start) / span));
     const idx = (rows) => (Array.isArray(rows) ? rows : []).map((r, i) => Object.assign({ i }, r));
     const price = idx(a.price).map((r) => ({ i: r.i, ts: r.ts, v: num(r.v), level: r.level || null }));
+    const displayPrice = price.map((r, i) => {
+      const pastValue = num(a.price[i].past_v);
+      return { ...r, v: r.v ?? pastValue, historical: r.v === null && pastValue !== null };
+    });
+    const displayValues = displayPrice.map((r) => r.v).filter((v) => v !== null);
+    const historicalPrices = displayPrice.some((r) => r.historical);
+    const missingHistoricalPrices = a.price_kind === "dynamic" && now !== null
+      && displayPrice.some((r) => r.ts + 3600 <= now && r.v === null);
     const pv = price.map((r) => r.v).filter((v) => v !== null);
     /* #641: the spare solar of the solar plan, on the hours of the sun lane */
     const spareAt = {};
@@ -237,6 +245,9 @@
     const tv = tank.concat(tankPlan).map((p) => p.v);
     return {
       start, end, now, freshness: a.input_freshness, nowX: now === null ? null : x(now), n: price.length || t_out.length, x,
+      displayPrice, historicalPrices, missingHistoricalPrices,
+      displayPriceMin: displayValues.length ? Math.min(...displayValues) : null,
+      displayPriceMax: displayValues.length ? Math.max(...displayValues) : null,
       price, priceMin: pv.length ? Math.min(...pv) : null, priceMax: pv.length ? Math.max(...pv) : null,
       solar, solarMax: Math.max(0, ...solar.map((r) => r.kw || 0)),
       t_out, tMin: temps.length ? Math.min(...temps) : null, tMax: temps.length ? Math.max(...temps) : null,
@@ -302,11 +313,12 @@
 
   /* the selected hour's values (the tap row under the timeline) */
   function hourView(tl, i, a, T, hhmm, cash, lang) {
-    const p = tl.price[i], ts = p?.ts ?? tl.t_out[i]?.ts;
+    const p = tl.displayPrice[i], ts = p?.ts ?? tl.t_out[i]?.ts;
     if (ts === undefined || ts === null) return null;
     const s = tl.solar.find(r => r.ts === ts), t = tl.t_out.find(r => r.ts === ts);
     const end = ts + 3600, rows = [];
-    if (p && p.v !== null) rows.push([T.hv.price, cash(p.v) + "/kWh" + (p.level ? " · " + T.levels[p.level] : "") + cacheNote(tl, ts, "price", T)]);
+    if (p && p.v !== null) rows.push([T.hv.price, cash(p.v) + "/kWh" + (p.level ? " · " + T.levels[p.level] : "") + (p.historical ? " · " + T.td.historical_prices : cacheNote(tl, ts, "price", T))]);
+    else if (p && a.price_kind === "dynamic" && tl.now !== null && end <= tl.now) rows.push([T.hv.price, T.td.historical_prices_missing]);
     if (s && s.kw !== null) rows.push([T.inputFreshness.sources.pv, fmt(s.kw, 1, lang) + " kW" + cacheNote(tl, ts, "pv", T)]);
     if (s && s.spare) rows.push([T.hv.spare, fmt(s.spare, 1, lang) + " kW"]);
     if (t && t.v !== null) rows.push([T.hv.t_out, fmt(t.v, 1, lang) + " °C" + (T.src[t.src] ? " · " + T.src[t.src] : "")
@@ -350,12 +362,18 @@
     const confirmed = evidence?.status === "confirmed" && /^[A-Z]{3}$/.test(evidence.currency || "")
       && evidence.currency === currency;
     const verifiedSlots = new Set(Array.isArray(evidence?.verified_price_ts) ? evidence.verified_price_ts : []);
+    const historicalSlots = new Set(Array.isArray(evidence?.verified_history_ts) ? evidence.verified_history_ts : []);
     const priceSafe = confirmed;
     const costSafe = priceSafe && evidence.cost_status === "confirmed";
     const action = ac => costSafe || !ac ? ac : {...ac, saving_cost: null};
     const result = {...raw};
-    result.price = Array.isArray(raw.price) ? raw.price.map(r => priceSafe && verifiedSlots.has(r.ts)
-      ? r : {...r, v: null, level: null}) : raw.price;
+    result.price = Array.isArray(raw.price) ? raw.price.map(r => {
+      const trusted = priceSafe && verifiedSlots.has(r.ts);
+      const past = priceSafe && kind === "dynamic" && num(raw.now) !== null
+        && Number.isFinite(r.ts) && r.ts + 3600 <= raw.now && historicalSlots.has(r.ts);
+      return {...r, v: trusted ? r.v : null, level: trusted ? r.level : null,
+        past_v: past ? num(r.v) : null};
+    }) : raw.price;
     if (!priceSafe || evidence.current_status !== "confirmed") result.price_now = null;
     // The preview has its own currency, freshness and provider checks; it
     // cannot authenticate native plan prices, or override a selected fixed rate.

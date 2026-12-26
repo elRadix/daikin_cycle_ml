@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.58.10] - Unreleased
+
+- Show historical dynamic-tariff hours when the provider quote independently matches the planned slot. Historical bars are faded and explicitly display-only; unverified historical prices remain unavailable (#1712).
+- Align the Today and Savings estimate-availability explanation; a missing estimate is not a zero saving (#1712).
+- Show reviewed controller connections in Advice without granting write authority. Display automatically selected import/export sources and distinguish a detected but unconfigured weather source (#1712).
+- Explain why the house forecast cannot yet show COP, heat, electricity or cost without learned capacity. Show the previous genuinely observed hot-water heating interval with its date when today has none; historical activity does not become today's measured run (#1712).
+- Localize the per-function savings heading in Dutch and Italian (#1712).
+
 ## [2.58.9] - Unreleased
 
 - Today shows validated live room/target values even before heat-storage learning completes; the reason for unavailable estimates is visible above the collapsed details (#1707).

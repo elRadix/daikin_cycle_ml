@@ -32,7 +32,7 @@
 
   const I18N = {
     en: {
-      eyebrow: "Installation and diagnostics", title: "Settings", sources: "Energy sources", sources_edit: "Source settings", water_storage: "Hot water and storage", advanced: "Advanced settings and diagnostics", weather: "Weather source", source_auto: "Automatic selection", forecast_available: "Forecast available",
+      eyebrow: "Installation and diagnostics", title: "Settings", sources: "Energy sources", sources_edit: "Source settings", water_storage: "Hot water and storage", advanced: "Advanced settings and diagnostics", weather: "Weather source", source_auto: "Automatic selection", source_detected: "Detected, not configured", forecast_available: "Forecast available",
       intro: "What the planner may assume when it plans your day. Saved in the integration (Configure → Energy); nothing here switches the heat pump.",
       g: { band: "Comfort or savings", prices: "Electricity price", solar: "Solar and battery", grid: "Grid peak", water: "Hot water", sensors: "Sensors" },
       prof: { comfort: ["Maximum comfort", "The room stays close to the target: a little pre-heat, no coasting."],
@@ -51,7 +51,7 @@
       more: "Review checks, documentation and download diagnostics at the end of this tab.",
     },
     pl: {
-      eyebrow: "Instalacja i diagnostyka", title: "Ustawienia", sources: "Źródła energii", sources_edit: "Ustawienia źródeł", water_storage: "Ciepła woda i magazynowanie", advanced: "Ustawienia zaawansowane i diagnostyka", weather: "Źródło pogody", source_auto: "Wybór automatyczny", forecast_available: "Prognoza dostępna",
+      eyebrow: "Instalacja i diagnostyka", title: "Ustawienia", sources: "Źródła energii", sources_edit: "Ustawienia źródeł", water_storage: "Ciepła woda i magazynowanie", advanced: "Ustawienia zaawansowane i diagnostyka", weather: "Źródło pogody", source_auto: "Wybór automatyczny", source_detected: "Wykryto, nie skonfigurowano", forecast_available: "Prognoza dostępna",
       intro: "Co planer może przyjąć, planując Twój dzień. Zapisywane w integracji (Konfiguruj → Energia); nic tutaj nie przełącza pompy ciepła.",
       g: { band: "Komfort lub oszczędność", prices: "Cena prądu", solar: "Słońce i bateria", grid: "Szczyt poboru z sieci", water: "Ciepła woda", sensors: "Czujniki" },
       prof: { comfort: ["Maksymalny komfort", "Temperatura pozostaje blisko zadanej: niewielkie grzanie na zapas, bez obniżania."],
@@ -70,7 +70,7 @@
       more: "Sprawdzenia, dokumentację i pobieranie diagnostyki znajdziesz na końcu tej karty.",
     },
     nl: {
-      eyebrow: "Installatie en diagnose", title: "Instellingen", sources: "Energiebronnen", sources_edit: "Broninstellingen", water_storage: "Warm water en opslag", advanced: "Geavanceerde instellingen en diagnose", weather: "Weerbron", source_auto: "Automatische selectie", forecast_available: "Voorspelling beschikbaar",
+      eyebrow: "Installatie en diagnose", title: "Instellingen", sources: "Energiebronnen", sources_edit: "Broninstellingen", water_storage: "Warm water en opslag", advanced: "Geavanceerde instellingen en diagnose", weather: "Weerbron", source_auto: "Automatische selectie", source_detected: "Gedetecteerd, niet ingesteld", forecast_available: "Voorspelling beschikbaar",
       intro: "Wat de planner mag aannemen bij het plannen van je dag. Opgeslagen in de integratie (Configureren → Energie); hier wordt niets aan de warmtepomp geschakeld.",
       g: { band: "Comfort of besparing", prices: "Stroomprijs", solar: "Zon en batterij", grid: "Netpiek", water: "Warm water", sensors: "Sensoren" },
       prof: { comfort: ["Maximaal comfort", "De kamer blijft dicht bij het doel: weinig voorstoken, niet uitrollen."],
@@ -89,7 +89,7 @@
       more: "Controles, documentatie en diagnose downloaden staan onderaan dit tabblad.",
     },
     fr: {
-      eyebrow: "Installation et diagnostic", title: "Réglages", sources: "Sources d’énergie", sources_edit: "Réglages des sources", water_storage: "Eau chaude et stockage", advanced: "Réglages avancés et diagnostic", weather: "Source météo", source_auto: "Sélection automatique", forecast_available: "Prévision disponible",
+      eyebrow: "Installation et diagnostic", title: "Réglages", sources: "Sources d’énergie", sources_edit: "Réglages des sources", water_storage: "Eau chaude et stockage", advanced: "Réglages avancés et diagnostic", weather: "Source météo", source_auto: "Sélection automatique", source_detected: "Détectée, non configurée", forecast_available: "Prévision disponible",
       intro: "Ce que le planificateur peut supposer pour planifier votre journée. Enregistré dans l'intégration (Configurer → Énergie) ; rien ici ne pilote la pompe à chaleur.",
       g: { band: "Confort ou économies", prices: "Prix de l'électricité", solar: "Soleil et batterie", grid: "Pointe réseau", water: "Eau chaude", sensors: "Capteurs" },
       prof: { comfort: ["Confort maximal", "La pièce reste proche de la consigne : un peu de préchauffe, pas de roue libre."],
@@ -108,7 +108,7 @@
       more: "Les vérifications, la documentation et le téléchargement du diagnostic se trouvent en bas de cet onglet.",
     },
     it: {
-      eyebrow: "Installazione e diagnostica", title: "Impostazioni", sources: "Fonti di energia", sources_edit: "Impostazioni delle fonti", water_storage: "Acqua calda e accumulo", advanced: "Impostazioni avanzate e diagnostica", weather: "Fonte meteo", source_auto: "Selezione automatica", forecast_available: "Previsione disponibile",
+      eyebrow: "Installazione e diagnostica", title: "Impostazioni", sources: "Fonti di energia", sources_edit: "Impostazioni delle fonti", water_storage: "Acqua calda e accumulo", advanced: "Impostazioni avanzate e diagnostica", weather: "Fonte meteo", source_auto: "Selezione automatica", source_detected: "Rilevata, non configurata", forecast_available: "Previsione disponibile",
       intro: "Cosa può supporre il pianificatore quando pianifica la giornata. Salvato nell'integrazione (Configura → Energia); qui nulla comanda la pompa di calore.",
       g: { band: "Comfort o risparmio", prices: "Prezzo dell'elettricità", solar: "Sole e batteria", grid: "Picco di rete", water: "Acqua calda", sensors: "Sensori" },
       prof: { comfort: ["Massimo comfort", "La stanza resta vicina all'obiettivo: poco preriscaldamento, niente inerzia."],
@@ -127,7 +127,7 @@
       more: "Controlli, documentazione e download della diagnostica sono in fondo a questa scheda.",
     },
     de: {
-      eyebrow: "Installation und Diagnose", title: "Einstellungen", sources: "Energiequellen", sources_edit: "Einstellungen der Quellen", water_storage: "Warmwasser und Speicher", advanced: "Erweiterte Einstellungen und Diagnose", weather: "Wetterquelle", source_auto: "Automatische Auswahl", forecast_available: "Vorhersage verfügbar",
+      eyebrow: "Installation und Diagnose", title: "Einstellungen", sources: "Energiequellen", sources_edit: "Einstellungen der Quellen", water_storage: "Warmwasser und Speicher", advanced: "Erweiterte Einstellungen und Diagnose", weather: "Wetterquelle", source_auto: "Automatische Auswahl", source_detected: "Erkannt, nicht eingerichtet", forecast_available: "Vorhersage verfügbar",
       intro: "Was der Planer bei der Tagesplanung annehmen darf. Gespeichert in der Integration (Konfigurieren → Energie); hier steuert nichts die Wärmepumpe.",
       g: { band: "Komfort oder Sparen", prices: "Strompreis", solar: "Sonne und Batterie", grid: "Netzspitze", water: "Warmwasser", sensors: "Sensoren" },
       prof: { comfort: ["Maximaler Komfort", "Der Raum bleibt nah am Ziel: wenig Vorheizen, kein Ausnutzen der Trägheit."],
@@ -323,9 +323,10 @@
     } else {
       input = `<input id="${id}" type="text" list="stl-${esc(f.domain)}" data-sf="${esc(f.key)}" value="${esc(val)}" placeholder="${esc(f.key.startsWith("energy_") ? T.auto : "—")}" autocomplete="off"${dis}>`;
     }
+    const source = !val && (f.selected_source || f.detected_source) ? `<small data-settings-auto-source>${esc(f.selected_source ? T.source_auto : T.source_detected)}: ${esc(f.selected_source || f.detected_source)}</small>` : "";
     const dflt = f.kind === "number" && f.default != null && f.set ? `<small>${esc(fill(T.dflt, { v: Number(f.default).toLocaleString(lang) + (f.unit ? " " + f.unit : "") }))}</small>` : "";
     return `<label class="sf${v.draft && f.key in v.draft ? " ch" : ""}${err ? " bad" : ""}" for="${id}"><span>${esc(f.label || f.key)}</span>${input}`
-      + `${err ? `<small class="fe" id="${id}-e" role="alert">${esc(err)}</small>` : ""}${f.help ? `<small>${esc(f.help)}</small>` : ""}${dflt}</label>`;
+      + `${err ? `<small class="fe" id="${id}-e" role="alert">${esc(err)}</small>` : ""}${f.help ? `<small>${esc(f.help)}</small>` : ""}${source}${dflt}</label>`;
   }
 
   /* the band preview: a scale of ±3 K around the target with the band now and after */
@@ -371,8 +372,9 @@
     };
     const stateOf = (k) => v.by[k]?.value || "";
     const sourceName = (k) => {
-      const id = stateOf(k);
-      return (id && (m.hass?.states?.[id]?.attributes?.friendly_name || id)) || T.source_auto;
+      const id = stateOf(k) || v.by[k]?.selected_source;
+      const candidate = v.by[k]?.detected_source;
+      return (id && (m.hass?.states?.[id]?.attributes?.friendly_name || id)) || (candidate ? T.source_detected + ": " + candidate : T.source_auto);
     };
     const inputs = m.T?.inputFreshness;
     const sourceStatus = (kind) => {
@@ -384,7 +386,8 @@
       : sourceName("energy_import_price");
     const solar = !m.today?.stale && m.tl?.solar?.some((r) => Number.isFinite(r.kw));
     const rows = [
-      ...(v.by.energy_import_price ? [[T.g.prices, sourceStatus("price") || price]] : []),
+      ...(v.by.energy_import_price ? [[T.g.prices, price, sourceStatus("price")]] : []),
+      ...(v.by.energy_export_price?.selected_source || v.by.energy_export_price?.value ? [[v.by.energy_export_price.label, sourceName("energy_export_price")]] : []),
       ...(inputs ? [[inputs.sources.pv, sourceStatus("pv") || (solar ? T.forecast_available : "—")]] : []),
       ...(v.by.weather_entity ? [[T.weather, sourceName("weather_entity"), sourceStatus("weather")]] : []),
     ];

@@ -215,6 +215,13 @@ const render = (c, lang) => {
 };
 const match = (html, mode) => assert.match(html, new RegExp(`<h3 data-native-mode="${mode}">`));
 for (const lang of D.langs) {
+  const linked = copy();
+  Object.assign(status(linked), {mode:"off", phase:"monitoring", function_modes:{smart_hot_water:"advise",learning_phase_guard:"advise"},
+    function_connections:{smart_hot_water:["Onecta-invalid","onecta"], learning_phase_guard:["ha"]}});
+  const disclosed = render(linked, lang);
+  assert.match(disclosed, /data-pc-feature="smart_hot_water"(?:(?!data-pc-feature).)*?Onecta(?:(?!data-pc-feature).)*?data-native-mode="advise"/s);
+  assert.match(disclosed, /data-pc-feature="learning_phase_guard"(?:(?!data-pc-feature).)*?Home Assistant(?:(?!data-pc-feature).)*?data-native-mode="advise"/s);
+  assert.doesNotMatch(disclosed,/Onecta-invalid/);
   const own = copy();
   Object.assign(status(own), {mode:"ask", phase:"held", recovery_pending:true,
     qualification:"requires_current_evidence", features:["damped_lwt_comfort_trim", "solar_boost", "constructor"],

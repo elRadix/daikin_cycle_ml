@@ -96,6 +96,8 @@ async def test_today_live_room_without_house_plan(hass: HomeAssistant, monkeypat
         for value in ("22.2", "21.0") if lang == "en" else ("22,2", "21,0"):
             assert rendered.count(value + " °C") == 2, (lang, rendered)
         assert rendered.count(locale["house_waiting"]["cooldown_learning"]) == 1
+        # #1712: explicitly tell the user why the remaining-day COP is absent.
+        assert "COP" in locale["house_waiting"]["cooldown_learning"]
         assert html.index("today-house-waiting") < html.index('<details class="tlx"')
         assert locale["td"]["no_room"] not in rendered
     rendered = card._text(out["cases"]["stale"]["html"]["today"])

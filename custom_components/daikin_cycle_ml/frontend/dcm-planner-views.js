@@ -629,7 +629,7 @@
     const shifts = m.planned.some((p) => ["preheat", "coast"].includes(p.kind));
     if (!stale && hs !== null && (shifts || hs < 0) && Math.abs(hs) >= 0.005) modelled.push({ kind: "house", label: T.m_house, delta: hs });
     if (!stale && Math.abs(dhw) >= 0.005) modelled.push({ kind: "dhw", label: T.m_dhw, delta: dhw });
-    return { periods: PERIODS, sp, measured, modelled, stale, currencyExcluded: M.num(per?.days_unpriced_currency) || 0, total: M.num(a.saving_cost) };
+    return { periods: PERIODS, sp, measured, modelled, stale, savingKnown: m.today?.savingKnown === true, currencyExcluded: M.num(per?.days_unpriced_currency) || 0, total: M.num(a.saving_cost) };
   }
 
   function controllerLabel(m, key) {
@@ -670,7 +670,7 @@
     h += sv.stale ? `<div class="note">${esc(S.stale_plan)}</div>` : sv.modelled.length ? sv.modelled.map(({kind, label, delta}) =>
       `<div class="note savings-opportunity${delta < 0 ? " more" : ""}"><strong>${esc(delta < 0 && kind === "house" ? S.keep_heat : label)}</strong>`
       + `<div class="muted">${esc(M.fill(delta < 0 ? S.estimate_extra : S.estimate_less, { v: m.cash(Math.abs(delta)) }))}</div></div>`).join("")
-      : `<div class="note">${esc(S.modelled_none)}</div>`;
+      : `<div class="note">${esc(sv.savingKnown ? S.modelled_none : T.td.saving_unknown)}</div>`;
     h += `<div class="muted">${esc(S.modelled_basis)}</div><p class="summary-caption">${esc((SUMMARY[m.lang] || SUMMARY.en)[6])}</p></section>`;
     const ledger = sv.sp !== "year" ? m.savings.filter((row) => row[sv.sp].cost !== null || row[sv.sp].kwh !== null) : [];
     h += `<section class="sect"><div class="sh"><h4>${esc(T.sv_head)}</h4><span class="bs">${esc(T.basis.modelled)}</span></div>`;

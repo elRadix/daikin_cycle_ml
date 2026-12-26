@@ -539,8 +539,11 @@
   };
   function adapterLabel(lang, state, id, active) {
     const [via, inactive] = deviceNames[lang] || deviceNames.en;
-    const name = get({onecta:"Onecta",p1p2:"P1/P2",espaltherma_v2:"ESPAltherma v2",ha:"Home Assistant"},get(state?.backends,id));
-    return name ? (active ? via+name : name+" · "+inactive) : "";
+    const names = {onecta:"Onecta",p1p2:"P1/P2",espaltherma_v2:"ESPAltherma v2",ha:"Home Assistant"};
+    const name = get(names,get(state?.backends,id));
+    const links = get(state?.connections,id);
+    const connected = Array.isArray(links) ? links.map(key=>get(names,key)).filter(Boolean).join(" / ") : "";
+    return name ? (active ? via+name : name+" · "+inactive) : connected ? connected+" · "+inactive : "";
   }
   const manager = () => window.DCMBlueprintManager;
 
@@ -1445,6 +1448,7 @@
       functions: {...(raw.function_modes || {}),
         ...(raw.trim_advice === true && raw.mode === "off" ? {[TRIM]:"advise"} : {})},
       backends: raw.function_backends || {},
+      connections: raw.function_connections || {},
       requests: raw.requested_modes || {},
       outcomes: raw.functions || {},
       progress: raw.function_progress || {},
