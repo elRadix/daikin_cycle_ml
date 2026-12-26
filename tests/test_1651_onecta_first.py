@@ -67,7 +67,7 @@ async def site(hass, monkeypatch):
     return s
 
 
-async def test_the_only_onecta_unit_is_connected_by_itself(hass, monkeypatch):
+async def test_the_only_onecta_unit_is_suggested_not_authorized(hass, monkeypatch):
     s = await site(hass, monkeypatch)
     assert native_autoconnect.onecta_unit(hass) == s.unit.id
     assert s.unit.id in native_autoconnect.known_devices(hass, s.entry, {})
@@ -76,7 +76,16 @@ async def test_the_only_onecta_unit_is_connected_by_itself(hass, monkeypatch):
     # Heating on/off and hot water, each with ESPAltherma's reading of the unit.
     expected = {"onecta-space_heating": (s.climate, s.bit), "onecta-hot_water_boost": (s.tank, s.powerful)}
     assert {key: (links[key]["target"], links[key]["feedback"]) for key in expected} == expected
-    assert all(links[key]["auto"] for key in expected)
+    assert all(links[key]["auto"] and links[key]["status"] == "review_required" for key in expected)
+    for operation in ("space_heating", "hot_water_boost"):
+        assert np.reviewed_alternate(hass, s.entry, "onecta", operation) is None
+    target, feedback = expected["onecta-space_heating"]
+    pick = dict(backend="onecta", operation="space_heating", target=target, feedback=feedback)
+    review = await np.administer(hass, s.entry, "admin", {"action": "review", **pick})
+    await np.administer(hass, s.entry, "admin", {"action": "confirm", **pick, "same_physical_pump": True,
+                                               "review_token": review["review_token"]})
+    assert np.reviewed_alternate(hass, s.entry, "onecta", "space_heating", live=False)
+    assert np.reviewed_alternate(hass, s.entry, "onecta", "hot_water_boost", live=False)
     assert "onecta-heating_offset" not in links              # nothing reads the offset itself
 
 

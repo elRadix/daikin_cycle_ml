@@ -9,14 +9,17 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from itertools import pairwise
 from typing import Any
 
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
-from . import control_ledger as cl, quote_currency
-from .engine import day_plan as dp, energy_detect as ed
+from . import control_ledger as cl
+from . import quote_currency
+from .engine import day_plan as dp
+from .engine import energy_detect as ed
 
 
 @dataclass(frozen=True)
@@ -92,14 +95,14 @@ def _bounded(platform: str, rows: Sequence[Any], start_key: str) -> list[Any]:
         return list(rows)
     starts = [_timestamp(row.get(start_key)) if isinstance(row, Mapping) else None for row in rows]
     known = [t for t in starts if t is not None]
-    steps = {b - a for a, b in zip(known, known[1:])}
+    steps = {b - a for a, b in pairwise(known)}
     if len(known) != len(rows) or len(steps) != 1:
         return list(rows)
     step = steps.pop()
-    return [{"end": datetime.fromtimestamp(t + step, timezone.utc), **row} for t, row in zip(known, rows)]
+    return [{"end": datetime.fromtimestamp(t + step, UTC), **row} for t, row in zip(known, rows)]
 
 
-def declared(source: QuoteSource, rate: Mapping[str, Any]) -> set[tuple[float, float, float]]:
+def declared(source: QuoteSource, rate: Mapping[str, Any], now: float | None = None) -> set[tuple[float, float, float]]:
     """Only explicit bounds in the same declared unit; no inferred cadence."""
     attrs = source.state.attributes
     if not _observation_ok(source.platform, attrs, source.currency):
@@ -116,10 +119,13 @@ def declared(source: QuoteSource, rate: Mapping[str, Any]) -> set[tuple[float, f
                         return set()
                     quotes.add(quote)
         # A raw scale is only trusted when the sensor's own price per kWh, in
-        # its declared unit, is one of the scaled quotes (#1683).
-        now = cl.tariff(rate, _number(source.state.state))
-        if scale != 1.0 and (now is None or not any(math.isclose(q[2], now, abs_tol=2e-6) for q in quotes)):
-            return set()
+        # its declared unit, matches the current interval (#1683). A prior or
+        # future price cannot attest the current observation.
+        if scale != 1.0:
+            current = cl.tariff(rate, _number(source.state.state))
+            active = [q[2] for q in quotes if now is not None and q[0] <= now < q[1]]
+            if current is None or len(active) != 1 or not math.isclose(active[0], current, abs_tol=2e-6):
+                return set()
         # A provider's own contradictory or incomplete list is not replaced
         # by a scalar with invented bounds.
         return quotes
@@ -139,7 +145,7 @@ def _matches(prices: Sequence[tuple[float, float | None]],
         if start != cursor:
             return False
         boundaries = [start, *(t for t, _ in prices if start < t < end), end]
-        for a, b in zip(boundaries, boundaries[1:]):
+        for a, b in pairwise(boundaries):
             paid = dp.step_mean(prices, a, b, complete=True)
             if paid is None or not math.isclose(paid, rate, rel_tol=0.0, abs_tol=1e-8):
                 return False
@@ -162,7 +168,7 @@ def evidence(source: QuoteSource, rate: Mapping[str, Any], currency: str,
         return proof
     if source.currency != currency:
         return proof
-    quotes = declared(source, rate)
+    quotes = declared(source, rate, now)
     needed = [row for row in view.get("price") or [] if isinstance(row, Mapping)
               and (ts := _number(row.get("ts"))) is not None and ts + dp.H > now
               and _number(row.get("v")) is not None]

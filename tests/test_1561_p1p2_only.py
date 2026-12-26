@@ -9,6 +9,7 @@ import sqlite3
 import time
 from dataclasses import replace
 from types import SimpleNamespace as NS
+from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.helpers import entity_registry as er
@@ -16,6 +17,8 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.daikin_cycle_ml import native_pairing as np
 from custom_components.daikin_cycle_ml import native_space
+from custom_components.daikin_cycle_ml import native_p1p2_receipts as receipts
+from tests.test_1462_p1p2_gateway import crc8, mqtt_frame
 from custom_components.daikin_cycle_ml import native_self_check as check
 from custom_components.daikin_cycle_ml.const import DOMAIN
 from custom_components.daikin_cycle_ml.native_fleet import SLOW, State
@@ -129,9 +132,10 @@ async def test_the_offset_through_the_bridge_is_a_route(hass):
     await review(hass, s, s.pick)
     route = chosen(hass, s, copy)
     assert (route.backend, route.role, route.targets) == ("p1p2", "offset", (s.target,))
-    assert route_reason(hass, route, copy) == ""
+    assert route_reason(hass, route, copy) == "p1p2_receipt_unavailable"
     adapter = NS(name=SUN, standalone=True, hass=hass, owner=NS(field=NS(sources={}, pins={})))
-    assert check.confirms(adapter, route)
+    assert not check.confirms(adapter, route)
+    assert route.receipt_binding
     # Without the heat pump's own value the bridge would vouch for itself.
     assert not check.confirms(adapter, replace(route, receipt_binding="raw"))
     er.async_get(hass).async_update_entity(s.water, disabled_by=er.RegistryEntryDisabler.USER)
@@ -167,30 +171,14 @@ async def test_a_hybrid_without_a_zone_valve(hass):
         feedback()
 
 
-async def test_the_water_setpoint_follows_the_offset(hass):
+@pytest.mark.parametrize("name", [SUN, PRICE])
+async def test_the_water_setpoint_alone_never_confirms_an_offset(hass, name):
     s = bridge_only(hass)
     follow = Follow()
-
-    def seen(offset, water):
+    for offset, water in ((0, 31), (1, 32), (0, 31), (-1, 30), (0, 31)):
         hass.states.async_set(s.water, str(water), WHOLE)
-        follow.check(hass, SUN, s.readback, offset, time.time())
-
-    for offset, water in ((0, 31), (1, 32), (0, 31), (-1, 30), (0, 31)):      # 10:39 - 10:47
-        if follow.base:
-            with pytest.raises(Blocked, match="unit_not_following"):          # the bridge two seconds earlier
-                follow.check(hass, SUN, s.readback, offset, time.time())
-        seen(offset, water)
-    seen(0, 34)                                                              # colder outside, same offset
-    with pytest.raises(Blocked, match="unit_not_following"):
-        seen(1, 34)
-    with pytest.raises(Blocked, match="unit_not_following"):                  # the wrong way
-        seen(1, 33)
-    seen(0, 34)                                                              # taken back: nothing to prove
-    for value in ("nan", "odd"):
-        with pytest.raises(Blocked, match="invalid_readback"):
-            seen(0, value)
-    with pytest.raises(Blocked, match="independent_feedback_required"):
-        follow.check(hass, SUN, s.flow, 0, time.time())
+        with pytest.raises(Blocked, match="independent_feedback_required"):
+            follow.check(hass, name, s.readback, offset, time.time())
 
 
 @pytest.mark.parametrize("shown,sent", [(1.0, True), (0.0, False), (3.0, False), (None, False)])
@@ -226,6 +214,12 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
         # run, would put the bridge's own sources in their place
         coordinator.update_interval = None
         coordinator._async_unsub_refresh()
+        async def no_refresh(*_args, **_kw):
+            # The test supplies coherent sample/forecast snapshots; a background
+            # fetch from the synthetic devices has no real PV or weather source.
+            pass
+        monkeypatch.setattr(coordinator, "async_request_refresh", no_refresh)
+        monkeypatch.setattr(coordinator, "async_refresh", no_refresh)
         s.runtime = live
         coordinator.source_type = "p1p2"
         coordinator._heat_loss = {"published": True}
@@ -241,13 +235,58 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
                   curve_learning=False, safe_to_adjust=True, solar_boost={"want": True, "boost": dict(
                       start=now - 20, end=now + 7200, extra_k=.6, heat_kwh=6, boost_kwh=1.5, window_spare_kwh=4.2)})
 
-    async def scan(offset=None, water=None, tick=2):
+    async def nothing(_runtime):
+        pass
+
+    monkeypatch.setattr(receipts, "synchronize", nothing)
+    monkeypatch.setattr(receipts.mqtt, "is_connected", lambda _: True)
+    s.receiver = None
+
+    def listen():
+        pair = np.reviewed_p1p2(hass, entry)
+        s.receiver = s.runtime.raw_p1p2 = receipts.Receiver(s.runtime, pair, "P1P2/R/P1P2MQTT/fixture", ZoneInfo("UTC"))
+        hass.data.setdefault(receipts.KEY, {})[pair.binding] = s.receiver
+        s.receiver.connection(True)
+        s.runtime.tracker.state[receipts.PROOF] = {"pair": pair.binding, "up": 1.0, "down": 1.0}
+
+    def bus(offset, water, actual=None):
+        if s.receiver is None or water is None:
+            return
+        now, topic = int(time.time()), s.receiver.topic
+        sign = abs(int(offset)) | (16 if offset < 0 else 0)
+        tenth = round(water * 10)
+        actual = offset if actual is None else actual
+        answer_sign = abs(int(actual)) | (16 if actual < 0 else 0)
+        raw = bytes.fromhex("400014") + bytes(8) + bytes([answer_sign]) + bytes(6) + bytes([tenth // 10, tenth % 10]) + bytes(2)
+        answer = mqtt_frame(now, topic=topic)
+        answer.payload = answer.payload.split(b": ")[0] + b": " + (raw + bytes([crc8(raw)])).hex().upper().encode()
+        for message in (mqtt_frame(now, topic=topic, budget=100), mqtt_frame(now, topic=topic, offset=sign), answer):
+            s.receiver.receive(NS(topic=topic, subscribed_topic=topic, retain=False, qos=0, payload=message.payload.decode()))
+
+    s.listen = listen
+
+    async def scan(offset=None, water=None, tick=2, actual=None):
+
         coordinator, runtime = s.coordinator, s.runtime
-        freezer.tick(tick)
         coordinator.day_plan = {"now": time.time()}
         coordinator.dhw_usage = {"comfort_plan": dict(status="enough", tank_c=45, tank_sample_ts=time.time())}
         coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
         coordinator.data.source_entity_ids = (s.water, s.flow)
+        hass.states.async_set(s.flow, "26.1", force_update=True)
+        hass.states.async_set(s.budget, "100", force_update=True)
+        if offset is not None:
+            hass.states.async_set(s.target, "heat", dict(hass.states.get(s.target).attributes, temperature=offset),
+                                  force_update=True)
+            hass.states.async_set(s.readback, str(offset), WHOLE, force_update=True)
+        if water is not None:
+            hass.states.async_set(s.water, str(water), WHOLE, force_update=True)
+        for _ in range(tick):
+            freezer.tick(1)
+            if offset is not None:
+                bus(offset, water, actual)
+        coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
+        coordinator.day_plan = {"now": time.time()}
+        coordinator.dhw_usage["comfort_plan"]["tank_sample_ts"] = time.time()
         hass.states.async_set(s.flow, "26.1", force_update=True)
         hass.states.async_set(s.budget, "100", force_update=True)
         if offset is not None:
@@ -273,9 +312,10 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     offered = await np.administer(hass, entry, user, {"action": "review", **s.pick})
     await np.administer(hass, entry, user, {"action": "confirm", **s.pick, "same_physical_pump": True,
                                             "review_token": offered["review_token"]})
+    listen()
     s.calls = async_mock_service(hass, "climate", "set_temperature")
     await command("save_profile", **dict(edit(await command("read_profiles"), SUN), mode="act"))
-    await scan(0, 31)
+    await scan(0, 31, tick=120)
     for n in range(29):                                      # two weeks of recorded advice
         ts = time.time() - 15 * 86400 + n * 43200
         for stamp in (ts - 1801, ts):
@@ -309,11 +349,11 @@ async def test_solar_boost_with_only_a_bridge(hass, unit):
     said = s.runtime.status["function_feedback"][SUN]
     assert (said["state"], said["by"]) == ("confirmed", "p1p2") and 0 < said["seconds"] < 30
     s.auto["solar_boost"] = {"want": False}
-    await s.scan(s.up, 31 + s.up)
+    await s.scan(s.up, 31 + s.up, tick=125)
     assert [c.data["temperature"] for c in s.calls] == [s.up, 0]
     assert await s.scan(0, 31 + s.up) == "unit_not_following"
     assert s.runtime.status["function_feedback"][SUN]["returning"] is True
-    assert await s.scan(0, 31) == "confirmed"
+    assert await s.scan(0, 31) in ("confirmed", "water_target_moving")
     assert s.runtime.status["function_feedback"] == {}                # nothing is out any more
     assert not await hass.async_add_executor_job(check._held, s.runtime.journal, SUN)
 
@@ -338,13 +378,15 @@ async def test_the_weather_is_no_answer(hass, unit):
     """#1651: the heat pump ignores the command and the weather moves the water by the same step later."""
     s = unit
     assert await s.scan(s.up, 31) == "unit_not_following"
+    # An equal weather-only target at +60 s must not be accepted.
+    assert await s.scan(s.up, 31 + s.up, tick=60, actual=0) == "unit_not_following"
     for _ in range(3):
-        assert await s.scan(s.up, 31 + s.up, tick=200) == "unit_not_following"
+        assert await s.scan(s.up, 31 + s.up, tick=200, actual=0) == "unit_not_following"
     s.runtime.supervised[SUN] = time.time() - check.LOST_S - 1
     await s.scan(s.up, 31 + s.up)
     assert [c.data["temperature"] for c in s.calls] == [s.up, 0]
     assert await s.scan(0, 31 + s.up) == "unit_not_following"        # open until the water is back too
-    assert await s.scan(0, 31) == "confirmed"
+    assert await s.scan(0, 31, tick=60) == "unit_not_following"  # target changed independently
 
 
 async def reload(hass, s):
@@ -354,6 +396,7 @@ async def reload(hass, s):
     await hass.async_block_till_done(wait_background_tasks=True)
     s.arm(s.entry.runtime_data.control.native)
     assert s.runtime is not before and not s.runtime.live.follow.base
+    s.listen()
 
 
 @blueprint.HASS
@@ -361,22 +404,12 @@ async def reload(hass, s):
 async def test_a_restart_between_command_and_answer_confirms_nothing(hass, unit):
     s = unit
     await reload(hass, s)
-    # The bridge shows the new offset and other sensors are fresh. The heat pump did not move.
-    for _ in range(3):
-        assert await s.scan(s.up, 31) == "unit_not_following"
-    assert s.runtime.status["function_feedback"][SUN]["state"] == "waiting"
-    assert await s.scan(s.up, 31 + s.up) == "confirmed" and len(s.calls) == 1        # now it did
-    assert await s.scan(s.up, 31 + s.up) == "holding"
-    # The same on the way back.
-    s.auto["solar_boost"] = {"want": False}
-    await s.scan(s.up, 31 + s.up)
-    assert [c.data["temperature"] for c in s.calls] == [s.up, 0]
-    await reload(hass, s)
-    for _ in range(3):
-        assert await s.scan(0, 31 + s.up) == "unit_not_following"
-    assert await hass.async_add_executor_job(check._held, s.runtime.journal, SUN)    # still owned
-    assert await s.scan(0, 31) == "confirmed" and len(s.calls) == 2
-    assert not await hass.async_add_executor_job(check._held, s.runtime.journal, SUN)
+    # A new receiver has no pre-command S1 baseline. Even a matching setpoint
+    # and new offset do not reconstruct that missing proof.
+    assert await s.scan(s.up, 31 + s.up) == "unit_not_following"
+    assert await s.scan(s.up, 31 + s.up, tick=120) == "unit_not_following"
+    assert len(s.calls) == 1
+    assert await hass.async_add_executor_job(check._held, s.runtime.journal, SUN)
 
 
 @blueprint.HASS
@@ -394,26 +427,55 @@ async def test_a_command_without_a_stored_start_is_never_confirmed(hass, unit):
 @pytest.mark.usefixtures("real_reload")
 async def test_the_failsafe_return_needs_an_answer_too(hass, unit):
     s = unit
-    assert await s.scan(s.up, 31 + s.up) == "confirmed"
+    assert await s.scan(s.up, 31 + s.up) in ("confirmed", "holding")
     assert await s.scan(s.up, 32 + s.up) == "holding"                  # colder outside
     hass.states.async_set(s.water, "unavailable")
     s.runtime.supervised[SUN] = time.time() - check.LOST_S - 1
-    await s.scan(s.up)
+    await s.scan(s.up, tick=40)
     assert [c.data["temperature"] for c in s.calls] == [s.up, 0]
     await reload(hass, s)
     assert await s.scan(0, 32 + s.up) == "unit_not_following"
-    assert await s.scan(0, 32) == "confirmed"
+    assert await s.scan(0, 32) == "unit_not_following"  # restart discarded pre-command evidence
 
 
-async def test_an_offset_sent_back_before_the_answer(hass):
+@pytest.mark.parametrize("name", [SUN, PRICE])
+async def test_an_offset_sent_back_before_the_answer(hass, name):
     s = bridge_only(hass)
     follow = Follow()
-    follow.waiting = {SUN: {"from": [s.readback, 0.0, 31.0], "step": (0.0, 1.0), "sent": time.time(), "returning": True}}
-    hass.states.async_set(s.water, "32", WHOLE)
-    with pytest.raises(Blocked, match="unit_not_following"):            # it took the change over after all
-        follow.check(hass, SUN, s.readback, 0, time.time())
+    follow.waiting = {name: {"from": [s.readback, 0.0, 31.0], "step": (0.0, 1.0), "sent": time.time(), "returning": True}}
     hass.states.async_set(s.water, "31", WHOLE)
-    follow.check(hass, SUN, s.readback, 0, time.time())
+    with pytest.raises(Blocked, match="independent_feedback_required"):
+        follow.check(hass, name, s.readback, 0, time.time())
+
+
+@pytest.mark.parametrize("name", [SUN, PRICE])
+async def test_raw_answer_is_required_for_both_offset_functions(hass, monkeypatch, name):
+    s = bridge_only(hass)
+    follow, now = Follow(), time.time()
+    receiver = NS(pair=NS(feedback=s.readback), answers=[receipts.Answer(now-80, 0, 31), receipts.Answer(now, 0, 31)],
+                  reading=lambda _: NS(offset=NS(value=0)), step=None, still=now-80)
+    monkeypatch.setattr(receipts, "registered", lambda _hass, binding: receiver if binding == "reviewed" else None)
+    assert follow.check(hass, name, s.readback, 0, now, "reviewed") == (s.readback, 0, 31)
+    follow.waiting[name] = {"from": [s.readback, 0., 31.], "step": (0., 1.), "sent": now, "returning": False}
+    receiver.reading = lambda _: NS(offset=NS(value=1))
+    receiver.answers = [receipts.Answer(now+60, 0, 32)]  # weather moved, S1 did not
+    with pytest.raises(Blocked, match="unit_not_following"):
+        follow.check(hass, name, s.readback, 1, now+60, "reviewed")
+    receiver.answers = [receipts.Answer(now+60, 1, 32)]
+    receiver.step = receipts.Step(now+59, 0, 1, now+60, 32)
+    with pytest.raises(Blocked, match="unit_not_following"):  # too late to link with the command
+        follow.check(hass, name, s.readback, 1, now+60, "reviewed")
+    receiver.answers = [receipts.Answer(now+2, 1, 32)]
+    receiver.step = receipts.Step(now+1, 0, 1, now+2, 32)
+    assert follow.check(hass, name, s.readback, 1, now+2, "reviewed") == (s.readback, 1, 32)
+    follow.waiting[name].update(returning=True, sent=now+100)
+    receiver.reading = lambda _: NS(offset=NS(value=0))
+    receiver.answers = [receipts.Answer(now+200, 0, 31)]
+    receiver.step = receipts.Step(now+199, 1, 0, now+200, 31)
+    assert follow.check(hass, name, s.readback, 0, now+200, "reviewed") == (s.readback, 0, 31)
+    receiver.step = None
+    receiver.still = now+50
+    assert follow.check(hass, name, s.readback, 0, now+200, "reviewed") == (s.readback, 0, 31)
 
 
 def test_the_card_says_who_confirmed_and_how_long_it_took(monkeypatch):

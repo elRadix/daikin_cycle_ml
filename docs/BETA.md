@@ -651,9 +651,11 @@ does not authorize NCO to control the pump.
 
 - Without a P1/P2 bridge, the water offset of Comfort trim, Solar boost and Cheap-hours
   preheat stays on advice: no other reading shows the offset itself.
-- With only P1/P2, Solar boost and Cheap-hours preheat accept a water setpoint that moves
-  within 2 minutes of the command. The weather can move it at that moment too, so leave
-  these two on **Advise** for now ([#1651](https://github.com/elRadix/daikin_cycle_ml/issues/1651)).
+- With only P1/P2, Solar boost and Cheap-hours preheat need a reviewed raw bus
+  connection and proof of offset changes in both directions. The heat pump must
+  independently confirm every step and return; its absolute water target alone
+  cannot establish that. Without that proof they stay on **Advise**. These paths
+  still need field validation per installation ([#1651](https://github.com/elRadix/daikin_cycle_ml/issues/1651)).
 - Comfort trim without a gateway was tested on simulated heat pumps only. With P1/P2 alone, one
   step of 1 K and back was measured on a real EPRA12EAV3, not a complete run. A temporary
   water target through ESPAltherma v2 still needs signed device reports.

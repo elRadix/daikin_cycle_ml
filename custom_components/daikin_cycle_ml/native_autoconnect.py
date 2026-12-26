@@ -1,12 +1,10 @@
-"""DCM connects its controllers by itself when there is nothing to choose (#1561).
+"""Discover candidate controllers and extend reviewed physical connections.
 
-A connection says which control belongs to this heat pump and which reading
-confirms it. DCM knows that for its own data source, for a controller the user
-confirmed once, and for the only Onecta unit and the only ESPAltherma in Home
-Assistant, with one DCM installation (#1651). From there it adds the other operations of the same
-device, when there is one control and one confirming reading. It is not
-permission: an administrator still allows each function. A user's own choice always wins, and a removed connection stays
-away until the user connects it again.
+A unique Onecta or ESPAltherma device suggests a candidate, but a model match
+does not establish the same physical pump. An administrator must review that
+cross-device connection first. Same-source bridge groups and registry children
+of an already reviewed controller may be connected automatically. Per-function
+permission and qualification remain independent.
 """
 from __future__ import annotations
 
@@ -35,10 +33,14 @@ def _related(hass: HomeAssistant, device: str | None, known: set[str]) -> bool:
     """The same device, the same bridge, or a part of the same Onecta unit (its hot-water tank)."""
     if not device:
         return False
-    if device in known or (name := bridge(hass, device)) and name in {bridge(hass, other) for other in known}:
+    if device in known:
         return True
     registry = dr.async_get(hass)
     row = registry.async_get(device)
+    if row and (name := bridge(hass, device)) and any(
+            bridge(hass, other) == name and (peer := registry.async_get(other))
+            and row.config_entries & peer.config_entries for other in known):
+        return True
     return getattr(row, "via_device_id", None) in known or any(
         getattr(registry.async_get(other), "via_device_id", None) == device for other in known)
 
@@ -46,7 +48,7 @@ def _related(hass: HomeAssistant, device: str | None, known: set[str]) -> bool:
 def onecta_unit(hass: HomeAssistant) -> str | None:
     """The Onecta unit when Home Assistant has exactly one Daikin heat pump in Onecta.
 
-    With one DCM installation that unit is this heat pump: Onecta then comes
+    With one DCM installation that unit is a suggested candidate: Onecta then comes
     first and ESPAltherma v2 is its backup, by the default order. With two
     units, or a control on a device outside the unit, the user chooses."""
     from .native_pairing import _matches
@@ -66,7 +68,7 @@ def onecta_unit(hass: HomeAssistant) -> str | None:
 def esp_unit(hass: HomeAssistant) -> str | None:
     """The ESP32 when Home Assistant has exactly one ESPAltherma.
 
-    With one DCM installation that is this heat pump's, also when DCM reads
+    With one DCM installation this is a candidate, also when DCM reads
     another source. ESPAltherma 2.0 names every entity "<prefix>_<key>", 1.x has one: "espaltherma"."""
     devices = {row.device_id for row in er.async_get(hass).entities.values()
                if row.platform == "mqtt" and row.device_id and not row.disabled_by
@@ -110,9 +112,8 @@ def indoor_differs(hass: HomeAssistant, unit: str, esp: str) -> bool:
     return bool(models and indoor and indoor not in models)
 
 
-def known_devices(hass: HomeAssistant, entry: Any, saved: dict[str, Any]) -> set[str]:
-    """Devices that belong to this heat pump: DCM's own source, what the user confirmed,
-    and the only Onecta unit and the only ESPAltherma in Home Assistant.
+def known_devices(hass: HomeAssistant, entry: Any, saved: dict[str, Any], *, candidates: bool = True) -> set[str]:
+    """Known devices and, optionally, unconfirmed unique controller suggestions.
 
     An equal temperature is no proof. Two heat pumps can have the same setpoint."""
     from .blueprint_support import installation_source_identity
@@ -120,7 +121,7 @@ def known_devices(hass: HomeAssistant, entry: Any, saved: dict[str, Any]) -> set
     origin = installation_source_identity(hass, entry)
     if not origin:
         return set()
-    unit, esp = onecta_unit(hass), esp_unit(hass)
+    unit, esp = (onecta_unit(hass), esp_unit(hass)) if candidates else (None, None)
     if unit and model_differs(hass, entry, unit):
         unit = None             # another heat pump in Onecta: the user chooses
     if unit and indoor_differs(hass, unit, esp or origin[0]):
@@ -130,6 +131,21 @@ def known_devices(hass: HomeAssistant, entry: Any, saved: dict[str, Any]) -> set
     return {origin[0], *(device for device in (unit, esp) if device),
             *(device for link in saved.values() if not link.get("auto")
               for device in (link["device"], *link.get("devices", ())))}
+
+
+def auto_confirmed(hass: HomeAssistant, entry: Any, link: dict[str, Any], saved: dict[str, Any]) -> bool:
+    """An automatic cross-device suggestion is not proof of the same heat pump.
+
+    Only DCM's source or a manually reviewed physical link (including its
+    registry children and groups on the same bridge) may extend automatically.
+    A model match and local uniqueness are useful for discovery, not authority.
+    """
+    if not link.get("auto"):
+        return True
+    known = known_devices(hass, entry, saved, candidates=False)
+    registry = er.async_get(hass)
+    return all((row := registry.async_get(link[key])) is not None
+               and _related(hass, row.device_id, known) for key in ("target", "feedback"))
 
 
 def _only(hass: HomeAssistant, entry: Any, route: str, known: set[str]) -> dict[str, str] | None:
@@ -151,7 +167,7 @@ def _only(hass: HomeAssistant, entry: Any, route: str, known: set[str]) -> dict[
 
 
 async def connect(runtime: Any) -> bool:
-    """Save what is certain. Runs before the scan chooses its routes."""
+    """Save candidates or extend confirmed devices before the scan chooses its routes."""
     from .native_pairing import CHOICES, _check_owner, _in_use, _review, _snapshot
 
     hass, entry, now = runtime.hass, runtime.entry, time.monotonic()
@@ -181,7 +197,9 @@ async def connect(runtime: Any) -> bool:
             except (Blocked, ValueError, KeyError, TypeError, OverflowError):
                 continue
             link.pop("diagnostic", None)
-            saved[key] = {**link, "status": "needs_commissioning", "auto": True}
+            link["auto"] = True
+            saved[key] = {**link, "status": "needs_commissioning" if auto_confirmed(hass, entry, link, saved)
+                          else "needs_physical_confirmation"}
             added = True
         if added:
             updated = {**data, entry.entry_id: saved}

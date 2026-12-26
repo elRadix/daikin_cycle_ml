@@ -52,6 +52,7 @@ FLICKER_K = 0.15        # one step of the sensor is no rise
 PACE_S, PACE_MIN_S = 900, 600   # the rise before it, over 15 min and at least 10
 RISE_K_MIN = 0.15       # slower than this the tank still mixes, as at the start of a run
 GAP_S = 900             # a hole in the series longer than this splits it
+OBSERVED_GAP_S = 2 * STEP_S  # consecutive genuine tank reports, not a held value
 KWH_PER_K_L = 4.186 / 3600.0
 SHOWER_C, MAINS_C = 40.0, 10.0
 DEFAULT_LITRES = 180
@@ -148,9 +149,11 @@ def _reheat_draws(samples: Sequence[Sample], litres: float) -> list[dict[str, An
     pace = 0.0                  # K per minute
     for row in samples:
         ts, temp, flags = row
-        if not flags & HEATING or flags & HOURLY or (run and ts - run[-1][0] > GAP_S):
+        # A low-variation minute is evidence only if the tank actually
+        # reported it. Missing/held samples cannot lengthen a stall.
+        if not flags & HEATING or flags & (HOURLY | DEFROSTING) or (run and ts - run[-1][0] > OBSERVED_GAP_S):
             run = []
-        if not flags & HEATING or flags & HOURLY:
+        if not flags & HEATING or flags & (HOURLY | DEFROSTING) or not flags & OBSERVED:
             continue
         run.append(row)
         if len(run) == 1:
@@ -164,7 +167,7 @@ def _reheat_draws(samples: Sequence[Sample], litres: float) -> list[dict[str, An
         if since - run[begin][0] >= PACE_MIN_S:
             pace = (high - run[begin][1]) / (since - run[begin][0]) * 60
         if ts - since >= STALL_S:
-            if pace >= RISE_K_MIN and not any(f & DEFROSTING for _, _, f in still):
+            if pace >= RISE_K_MIN:
                 k = round(pace * (ts - since) / 60, 1)
                 low_ts = min(still, key=lambda p: p[1])[0]
                 e = kwh(k, litres)

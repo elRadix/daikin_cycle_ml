@@ -31,7 +31,7 @@ def note(db: sqlite3.Connection, name: str, before: dict[str, Any], state: Any, 
 
 
 def load(journal: Journal, prefix: str) -> dict[str, dict[str, Any]]:
-    """Offsets of the bridge that wait for an answer. "from" is None when the starting point is unknown."""
+    """Offsets waiting for an answer or held after verified confirmation."""
     waiting = {}
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True)) as db:
         for name in (SUN, PRICE):
@@ -40,9 +40,10 @@ def load(journal: Journal, prefix: str) -> dict[str, dict[str, Any]]:
             if prefix+name not in rows:
                 continue
             state = json.loads(json.loads(rows[prefix+name])[1])
-            if state["pending"] and state["changes"]:
+            if state["changes"] and (state["pending"] or state["count"]):
                 start = json.loads(rows.get(WITNESS+name, "null"))
                 change = state["changes"][0]
                 waiting[name] = {"from": start, "step": (change["before"], change["after"]),
-                                 "sent": state["sent"], "returning": state["returning"]}
+                                 "sent": state["sent"], "returning": state["returning"],
+                                 "held": not state["pending"]}
     return waiting

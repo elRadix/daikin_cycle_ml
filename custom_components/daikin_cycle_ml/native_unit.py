@@ -9,11 +9,11 @@ EPRA12EAV3, the heat pump answered every change within two seconds:
 - hot-water boost: SHC_Tank went on and off
 - offset +1, 0, -1, 0: LWT_Setpoint went 31, 32, 31, 30, 31
 
-So P1/P2 is enough. An installation needs no ESPAltherma to confirm a change.
+P1/P2 can independently confirm changes without ESPAltherma when its exact
+reviewed raw S1 answer proves a step. An absolute water target alone is not proof.
 """
 from __future__ import annotations
 
-import math
 import re
 from typing import Any
 
@@ -21,15 +21,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .native_liveness import current
-from .native_provider import Blocked, require
+from .native_provider import require
 
 VALVE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_Valve_Zone_Main_1\Z")
 # Units without a zone valve, such as the EVLQ hybrid, do not report Valve_Zone_Main. On the
 # EPRA12EAV3 this bit followed the same two stops and starts as the valve, within two seconds.
 ACTIVE = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_Climate_Active_Q4_1\Z")
 BOOST = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S1_SHC_Tank_1\Z")
-ANSWER_S = 120.0  # measured: within two seconds
 _DEVIATION = re.compile(r"P1P2MQTT_([A-Za-z0-9_-]+)_S0_Deviation_Heating_0\Z")
 
 
@@ -89,46 +87,62 @@ def heating(hass: HomeAssistant, row: er.RegistryEntry, value: str) -> str:
 
 
 class Follow:
-    """Did the heat pump's water setpoint move with the offset?
+    """Setpoint movement alone never proves an offset, in either direction.
 
-    The setpoint also moves with the weather, so only the step around a change
-    counts, and only within ANSWER_S of a command. While a command waits for its answer, the starting point is the one
-    stored with that command, also after a restart.
+    Use the same reviewed receive-only bus proof as Comfort Trim: a current S1
+    answer gives the offset the pump received and its own water target. A
+    command is only witnessed by two matching answers from a previously steady
+    target; the controller's echo plus a coincident weather change is not proof.
     """
 
     def __init__(self) -> None:
         self.base: dict[str, tuple[float, float]] = {}
         self.waiting: dict[str, dict[str, Any]] = {}
 
-    def check(self, hass: HomeAssistant, name: str, deviation: str, offset: float, now: float) -> tuple[str, float, float]:
-        entity = setpoint(hass, deviation)
-        require(entity, "independent_feedback_required")
-        try:
-            water = float(current(hass, entity, now)[0].state)
-        except ValueError as error:
-            raise Blocked("invalid_readback") from error
-        require(math.isfinite(water), "invalid_readback")
-        open_command = self.waiting.get(name)
-        prompt = True
-        if open_command:
-            state = hass.states.get(entity)
-            assert state
-            # The weather moves the setpoint too, but not just after a command. A return may be seen
-            # late, for example after a restart: this unit has answered the change itself in time.
-            prompt = open_command["returning"] or 0 <= state.last_changed.timestamp() - open_command["sent"] <= ANSWER_S
-            start = open_command["from"]
+    def check(self, hass: HomeAssistant, name: str, deviation: str, offset: float, now: float,
+              receipt_binding: str = "") -> tuple[str, float, float]:
+        from .native_p1p2_receipts import ANSWER_S, SKEW, TTL, registered, steady
+
+        receiver = registered(hass, receipt_binding)
+        require(receiver and receiver.pair.feedback == deviation, "independent_feedback_required")
+        assert receiver
+        require(receiver.reading(now).offset.value == offset, "unit_not_following")
+        latest = receiver.answers[-1] if receiver.answers else None
+        require(latest and latest.value == offset and -SKEW <= now - latest.measured <= TTL,
+                "unit_not_following")
+        assert latest
+        command = self.waiting.get(name)
+        if command:
+            start = command["from"]
             require(start and start[0] == deviation, "unit_not_following")
-            old_offset, old_water = start[1:]
-            before, after = (float(value) for value in open_command["step"])
-            if offset == old_offset == before:
-                # Sent back before the heat pump ever answered: it may not show the changed value now.
-                require((water - old_water) / (after - before) < 0.5, "unit_not_following")
+            before, after = (float(value) for value in command["step"])
+            returning, sent = command["returning"], command["sent"]
+            old, wanted = (after, before) if returning else (before, after)
+            if command.get("held"):
+                # The outward step has already been confirmed. Weather may
+                # change the water target while the same offset remains held;
+                # that is not authority for another outward step.
+                require(offset == after, "unit_not_following")
+                self.base[deviation] = offset, latest.water
+                return deviation, offset, latest.water
+            step = receiver.step
+            # A return can be independently seen later (e.g. by the user), but
+            # an outward step must be bound to the command's short window.
+            changed = bool(step and step.measured >= sent - SKEW
+                           and (step.before, step.wanted) == (old, wanted)
+                           and latest.water == step.water and step.confirmed > sent
+                           and (returning or step.confirmed <= sent + ANSWER_S + SKEW))
+            # If no outward change ever reached the pump, a contiguous S1
+            # answer at the original baseline can prove there is nothing to undo.
+            never_left = (returning and start[1] == before and latest.value == before
+                          and latest.water == start[2] and 0 < receiver.still <= sent
+                          and latest.measured - sent > ANSWER_S)
+            require(offset == wanted and (changed or never_left), "unit_not_following")
         else:
-            old_offset, old_water = self.base.get(deviation, (offset, water))
-        # The bridge shows whole degrees and the curve drifts, so half a step is enough.
-        require(offset == old_offset or prompt and (water - old_water) / (offset - old_offset) >= 0.5, "unit_not_following")
-        self.base[deviation] = offset, water
-        return deviation, offset, water
+            # No new offset while the water target is changing with weather.
+            require(steady(list(receiver.answers), now) is not None, "water_target_moving")
+        self.base[deviation] = offset, latest.water
+        return deviation, offset, latest.water
 
 
 def bridge(hass: HomeAssistant, device_id: str) -> str:

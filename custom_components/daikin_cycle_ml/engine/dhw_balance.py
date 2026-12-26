@@ -58,8 +58,26 @@ def _covered(samples: Sequence[tank.Sample], start: float, end: float) -> bool:
     """No hole in which a draw could have been missed."""
     a = bisect_right(samples, start, key=lambda s: s[0])
     b = bisect_right(samples, end, key=lambda s: s[0])
-    times = [start, *(s[0] for s in samples[a:b]), end]
-    return all(y - x <= tank.GAP_S for x, y in zip(times, times[1:], strict=False))
+    window = samples[a:b]
+    times = [start, *(s[0] for s in window), end]
+    if not all(y - x <= tank.GAP_S for x, y in zip(times, times[1:], strict=False)):
+        return False
+    # Missing or held observations around a possible stall are not evidence
+    # of a draw, nor proof that all the heat went into earlier draws. Block
+    # attribution when two genuine reports bracket a long, slow-rise gap.
+    # A sparse but steadily rising trace still supports the historical heat
+    # balance; the during-reheat detector independently requires continuity.
+    run: list[tank.Sample] = []
+    for row in [*window, (0.0, 0.0, 0)]:
+        if row[2] & tank.HEATING:
+            run.append(row)
+            continue
+        reports = [(ts, temp) for ts, temp, f in run if f & tank.OBSERVED and not f & tank.HOURLY]
+        if any(t2 - t1 >= tank.STALL_S and (v2 - v1) / (t2 - t1) * 60 < tank.RISE_K_MIN
+               for (t1, v1), (t2, v2) in zip(reports, reports[1:], strict=False)):
+            return False
+        run = []
+    return True
 
 
 def _small(samples: Sequence[tank.Sample], start: float, end: float, draws: Sequence[Mapping[str, Any]],

@@ -210,3 +210,66 @@ async def test_numeric_same_bridge_corroboration(hass, canonical, kind, hz, expe
     reports = _reports(hass, {**mapping, "compressor_hz": eid}, values)
     assert ("compressor_hz" in reports) is expected
     assert ("gasboiler_active" in reports) is (kind not in ("foreign", "unit", "template"))
+
+
+@pytest.mark.parametrize(("scenario", "expected"), [
+    ("canonical_no_new_receipt", "no_matching_live_receipt"),
+    ("unsupported_template", "unsupported_binding"),
+    ("foreign_device", "different_bridge"),
+    ("fresh_same_source_receipt", None),
+])
+async def test_stale_phase_role_reports_receipt_eligibility_without_changing_freshness(
+    hass, canonical, scenario, expected,
+):
+    mapping, infos, _, _ = canonical
+    role, eid = "gasboiler_active", mapping["gasboiler_active"]
+    info = infos[eid]
+    if scenario == "canonical_no_new_receipt":
+        next(iter(info["subscriptions"].values()))["messages"].clear()
+    elif scenario == "unsupported_template":
+        info["discovery_data"]["discovery_payload"]["value_template"] = "{{ value }}"
+    elif scenario == "foreign_device":
+        _, device = _device(hass, "foreign-source")
+        er.async_get(hass).async_update_entity(eid, device_id=device.id)
+    c = _coordinator(hass)
+    c._hybrid_mqtt_started = 1000.0
+    values = {r: ("ON" if r in ("compressor_on", "op_heating") else "OFF") for r in mapping}
+    for r, e in mapping.items():
+        hass.states.async_set(e, values[r].lower(), timestamp=NOW - 120 if r == role else NOW)
+    with patch("custom_components.daikin_cycle_ml.coordinator.time.monotonic", return_value=MONO):
+        await c._tick_hybrid_activity(Resolved(values=values), mapping, NOW)
+    evidence = c._source_resolution["hybrid_phase_evidence"]
+    witness = evidence["roles"][role]
+    assert "P1P2/" not in str(evidence) and "Demo_A" not in str(evidence)
+    assert witness.get("receipt_status") == expected
+    if expected is None:
+        assert witness["status"] == "fresh" and witness["source"] == "exact_mqtt_receipt"
+        assert evidence["phase"] == "heat_pump_only_s"
+    else:
+        assert witness["status"] == "stale" and "source" not in witness
+        assert evidence["phase"] == "unknown_s"
+
+
+@pytest.mark.parametrize("registered", [False, True])
+async def test_numeric_receipt_diagnoses_foreign_bridge_name_even_on_same_registry_device(
+    hass, canonical, registered,
+):
+    mapping, infos, config, device = canonical
+    role, uid, topic = "compressor_hz", "Demo_B_M1_Compressor_RPM_1", "P1P2/P/Demo/B/M/1/Compressor_RPM"
+    eid = er.async_get(hass).async_get_or_create(
+        "sensor", "mqtt", uid, config_entry=config, device_id=device.id,
+    ).entity_id if registered else "sensor.not_registered"
+    infos[eid] = {"discovery_data": {"discovery_payload": {
+        "unique_id": uid, "state_topic": topic, "unit_of_measurement": "Hz",
+        "device": {"manufacturer": "Home-CliCK", "model": "P1P2MQTT_bridge"},
+    }}}
+    reasons = {}
+    values = {r: ("ON" if r in ("compressor_on", "op_heating") else "OFF") for r in mapping}
+    reports = exact_phase_reports(
+        hass, {**mapping, role: eid}, {**values, role: 20},
+        now=NOW, mono_now=MONO, started=1000, ttl=90, receipt_status=reasons,
+    )
+    assert role not in reports
+    assert reasons[role] == ("different_bridge" if registered else "unsupported_binding")
+    # Keep the older independent binary receipt decision unchanged.
+    assert (reports.get("compressor_on") == NOW - 5) is registered
