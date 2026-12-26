@@ -3,28 +3,31 @@
 from __future__ import annotations
 
 import asyncio
-import sqlite3
 import json
+import sqlite3
 import time
 from collections.abc import Mapping
 from typing import Any, cast
 from uuid import uuid4
 
 import aiohttp
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import device_registry as dr, entity_registry as er, selector as sel
-from homeassistant.helpers.storage import Store
 import voluptuous as vol
 
-from . import emhass_loop as loop
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import selector as sel
+from homeassistant.helpers.storage import Store
+
 from . import emhass_bridge as api
-from .const import DOMAIN
-from . import emhass_validation as check
-from .engine.emhass_plan_packet import _utc_epoch
+from . import emhass_loop as loop
 from . import emhass_shared as shared
-from .engine.emhass_plan_packet import SCHEMA, VERSION, plan_slots
+from . import emhass_validation as check
+from .conditional_fields import conditional_field
+from .const import DOMAIN
 from .emhass_history import history_store
+from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_slots
 
 LINK = "emhass_link"
 BLOCKED = ("daikin_cycle_ml", "integration", "utility_meter", "template")
@@ -226,14 +229,14 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
                     "legacy": "Thermal battery",
                 }
             ),
-            vol.Optional("legacy_index"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1023)),
-            vol.Optional("profile", default=False): bool,
-            vol.Optional("dhw", default=False): bool,
-            vol.Optional("nco", default=False): bool,
-            vol.Optional("closed_loop", default=False): bool,
-            vol.Optional("proactive", default=False): bool,
-            vol.Optional("execute_dhw", default=False): bool,
-            vol.Optional("power"): sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power")),
+            conditional_field("legacy_index", visible={"field": "mode", "value": "legacy"}): vol.All(vol.Coerce(int), vol.Range(min=0, max=1023)),
+            conditional_field("profile", default=False, visible={"field": "dhw", "value": True}): bool,
+            conditional_field("dhw", default=False, visible={"field": "mode", "value": "enrich"}): bool,
+            conditional_field("nco", default=False, visible={"field": "mode", "operator": "not_eq", "value": "monitor"}): bool,
+            conditional_field("closed_loop", default=False, visible={"field": "nco", "value": True}): bool,
+            conditional_field("proactive", default=False, visible={"field": "closed_loop", "value": True}): bool,
+            conditional_field("execute_dhw", default=False, visible=[{"field": "dhw", "value": True}, {"field": "nco", "value": True}, {"field": "mode", "value": "enrich"}]): bool,
+            conditional_field("power", visible={"field": "closed_loop", "value": True}): sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power")),
         }
     )
 
@@ -257,7 +260,7 @@ async def review(
     hass: HomeAssistant, entry: ConfigEntry, data: dict[str, Any]
 ) -> tuple[dict[str, Any], str]:
     raw = dict(data)
-    mode, nco, dhw = raw.pop("mode"), raw.pop("nco"), raw.pop("dhw")
+    mode, nco, dhw = raw.pop("mode"), raw.pop("nco", False), raw.pop("dhw", False)
     feedback = raw.pop("closed_loop", False)
     proactive = raw.pop("proactive", False)
     execute_dhw = raw.pop("execute_dhw", False)

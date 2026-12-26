@@ -82,7 +82,7 @@ older one. If you must:
    `export_cop_hourly` services write JSON or CSV
    ([Entities §5](ENTITIES.md#5-services)).
 2. Note your options (screenshots of Configure).
-3. **Settings → Marketplace → Daikin Cycle ML → ⋮ → Redownload** and pick the older version,
+3. **Settings → Marketplace → Daikin Cycle ML → ⋮ → Install another version** and pick the older version (HACS: Redownload),
    then restart.
 4. If the integration does not load: remove it, delete
    `/config/.storage/daikin_cycle_ml_<entry>.db`, restart and add it again.

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -159,7 +160,7 @@ async def run(folder: str, phase: int):
         assert all(indoor[k]["paired_slots"] == 8 for k in room.SUPPORTED_EMITTERS)
         drift = comparison()
         assert drift["recorded_real_home_metrics"] is None
-        assert __version__ == "2026.12.2"
+        assert __version__ == os.environ.get("DCM_EXPECTED_HA", "2026.12.2")
         return {"emhass": emhass, "recorder": evidence, "ha": __version__, "boot": phase, "synthetic_devices": True, "service_calls": len(calls),
                 "cop": report, "tank_pairs": phase - 1,
                 "recorded_archive": archive, "recorded_forward": forward,
