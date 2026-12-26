@@ -48,7 +48,7 @@ def prod_clock(monkeypatch):
     )
     monkeypatch.setattr(
         "custom_components.daikin_cycle_ml.sensor._local_midnight",
-        lambda _: MIDNIGHT_CET,
+        lambda _now, _coord=None: MIDNIGHT_CET,
     )
 
 

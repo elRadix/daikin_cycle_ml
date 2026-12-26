@@ -85,6 +85,7 @@ def _receipt(
 def exact_phase_reports(
     hass: HomeAssistant, mapping: Mapping[str, str], values: Mapping[str, Any], *,
     now: float, mono_now: float, started: float, ttl: float,
+    receipt_status: dict[str, str] | None = None,
 ) -> dict[str, float]:
     """Supplement HA reports only for currently selected known phase routes.
 
@@ -92,6 +93,11 @@ def exact_phase_reports(
     versions, discovery formats, or ambiguous roles fail closed. No payload or
     topic is persisted, exposed in diagnostics, or used to change a role value.
     """
+    status = receipt_status if receipt_status is not None else {}
+    for role in (*_KEYS, _FREQUENCY):
+        if mapping.get(role):
+            status[role] = "receipt_route_unavailable"
+
     anchor_role = "compressor_on" if mapping.get("compressor_on") else _FREQUENCY
     if not mapping.get(anchor_role) or "mqtt" not in getattr(hass.config, "components", ()):
         return {}
@@ -106,35 +112,55 @@ def exact_phase_reports(
     registry = er.async_get(hass)
     anchor = _binding(registry, infos, mapping[anchor_role], anchor_role)
     if anchor is None:
+        status[anchor_role] = "unsupported_binding"
         return {}
     config = hass.config_entries.async_get_entry(anchor[0][0])
     if config is None or config.domain != "mqtt":
         return {}
     if eid := mapping.get(_FREQUENCY):
         row = registry.async_get(eid)
-        if (row is None or row.platform != "mqtt" or row.disabled_by is not None
-                or (row.config_entry_id, row.device_id) != anchor[0][:2]):
+        if row is None or row.platform != "mqtt" or row.disabled_by is not None:
+            status[_FREQUENCY] = "unsupported_binding"
             return {}
-    reports = {}
+        if (row.config_entry_id, row.device_id) != anchor[0][:2]:
+            status[_FREQUENCY] = "different_bridge"
+            return {}
+    bindings: dict[str, str] = {}
     for role in _KEYS:
         eid = mapping.get(role)
         if not eid:
             continue
         bound = _binding(registry, infos, eid, role)
-        if bound is None or bound[0] != anchor[0]:
+        if bound is None:
+            status[role] = "unsupported_binding"
             return {}
+        if bound[0] != anchor[0]:
+            status[role] = "different_bridge"
+            return {}
+        bindings[role] = bound[1]
+
+    reports = {}
+    for role, topic in bindings.items():
         state = values.get(role)
+        status[role] = "no_matching_live_receipt"
         if state in ("ON", "OFF"):
-            age = _receipt(infos[eid], bound[1], "1" if state == "ON" else "0", mono_now, started, ttl)
+            age = _receipt(infos[mapping[role]], topic, "1" if state == "ON" else "0", mono_now, started, ttl)
             if age is not None:
+                status[role] = "verified_matching_receipt"
                 reports[role] = now - age
     if eid := mapping.get(_FREQUENCY):
         bound = _binding(registry, infos, eid, _FREQUENCY)
         hz = values.get(_FREQUENCY)
         # Upstream Compressor_RPM is plain integer Hz despite the key name.
-        if (bound is not None and bound[0] == anchor[0] and (type(hz) is int or type(hz) is float)
-                and 0 <= hz <= 32767 and hz == int(hz)):
-            age = _receipt(infos[eid], bound[1], str(int(hz)), mono_now, started, ttl)
-            if age is not None:
-                reports[_FREQUENCY] = now - age
+        if bound is None:
+            status[_FREQUENCY] = "unsupported_binding"
+        elif bound[0] != anchor[0]:
+            status[_FREQUENCY] = "different_bridge"
+        else:
+            status[_FREQUENCY] = "no_matching_live_receipt"
+            if (type(hz) is int or type(hz) is float) and 0 <= hz <= 32767 and hz == int(hz):
+                age = _receipt(infos[eid], bound[1], str(int(hz)), mono_now, started, ttl)
+                if age is not None:
+                    status[_FREQUENCY] = "verified_matching_receipt"
+                    reports[_FREQUENCY] = now - age
     return reports

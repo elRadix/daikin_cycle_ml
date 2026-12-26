@@ -154,7 +154,7 @@ def test_tick_marks_defrost_and_backup_heater_hours():
     c._buh_total_s = 0.0
     c._defrost_prior_s = 0.0
     c._buh_meter_kwh = 0.0
-    c._tick_report_acc = lambda attrs, dt, now: None
+    c._tick_report_acc = lambda attrs, dt, now, **_kw: None
     t = 3600.0 * 1000 + 60.0
     c._tick_buh_and_defrost({"BUH Step1": "OFF", "BUH Step2": "OFF", "Defrost Operation": "OFF"}, t)
     c._tick_buh_and_defrost({"BUH Step1": "OFF", "BUH Step2": "OFF", "Defrost Operation": "ON"}, t + 30)

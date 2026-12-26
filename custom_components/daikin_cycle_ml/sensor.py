@@ -17,6 +17,8 @@ import logging
 import math
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -29,6 +31,7 @@ from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
 from .blueprint_support import automation_attrs
 from .const import (
@@ -78,6 +81,7 @@ from .engine.thermal import (
     safe_float as _safe_float,
 )
 from .engine.timer_health import is_stale
+from .ha_clock import ha_timezone
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
 from .storage.store import _is_transient_int
 from .engine.cycle_events import SPLIT_GAP_S, continues
@@ -987,6 +991,171 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
             return None
 
 
+_DAILY_METER_READERS = {
+    "compressor_starts_today": read_native_compressor_starts,
+    "defrost_count_today": read_native_defrost_count,
+    "runtime_compressor_today": read_native_compressor_minutes,
+    "runtime_buh_today": read_native_buh_minutes,
+}
+_RUNTIME_METERS = frozenset({"runtime_compressor_today", "runtime_buh_today"})
+
+
+@dataclass(frozen=True, slots=True)
+class _DailyMeterRestoreData(ExtraStoredData):
+    """Persist the counter authority and last numeric floor for one local day."""
+
+    unique_id: str | None
+    day: date
+    source: str
+    floor: int | None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"unique_id": self.unique_id, "day": self.day.isoformat(),
+                "source": self.source, "floor": self.floor}
+
+
+class DaikinCycleMLDailyMeterSensor(DaikinCycleMLSensor, RestoreEntity):
+    """Do not present a source change or same-day decrease as a meter reset."""
+
+    _meter_day: date | None = None
+    _meter_source: str | None = None
+    _meter_floor: int | None = None
+    _meter_reason: str | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Restore today's authority before publishing to Recorder."""
+        today = datetime.fromtimestamp(_now(), ha_timezone(self.hass)).date()
+        if (stored := await self.async_get_last_extra_data()) is not None:
+            data = stored.as_dict()
+            if data.get("unique_id") == self.unique_id:
+                source, floor = data.get("source"), data.get("floor")
+                if data.get("day") == today.isoformat() and source in ("native", "computed"):
+                    self._meter_day = today
+                    self._meter_source = source
+                    if type(floor) is int and floor >= 0:
+                        self._meter_floor = floor
+                elif self._key == "defrost_count_today" and data.get("native_day") == today.isoformat():
+                    self._meter_day = today
+                    self._meter_source = "native"
+        if self._meter_source is not None and self._meter_floor is None:
+            # Legacy defrost snapshots stored only native authority, not its floor.
+            # Require confirmed identity and day from extra data before using
+            # the last numeric state: an entity ID can be reused by an entry.
+            last = await self.async_get_last_state()
+            if last is not None and last.last_updated.astimezone(ha_timezone(self.hass)).date() == today:
+                last_source = last.attributes.get("source")
+                if (last_source in ("native", "computed")
+                        and self._meter_source == last_source
+                        and last.state.isascii() and last.state.isdecimal()):
+                    value = int(last.state)
+                    if last_source == "native" or value > 0:
+                        self._meter_day = today
+                        self._meter_source = last_source
+                        self._meter_floor = value
+        await super().async_added_to_hass()
+
+    @property
+    def extra_restore_state_data(self) -> ExtraStoredData | None:
+        if self._meter_day is None or self._meter_source is None:
+            return None
+        return _DailyMeterRestoreData(self.unique_id, self._meter_day, self._meter_source, self._meter_floor)
+
+    def _native_counter(self, snap: DataSnapshot, now: float, today: date) -> float | None:
+        """Never borrow a missing meter from an earlier source snapshot."""
+        stamp = snap.last_success_ts
+        zone = ha_timezone(getattr(self.coordinator, "hass", None))
+        raw = snap.attrs
+        if not isinstance(raw, dict) or snap.hydraulics_source_unavailable or (
+            stamp > 0 and datetime.fromtimestamp(stamp, zone).date() != today
+        ):
+            return None
+        minutes = (now - _local_midnight(now, self.coordinator)) / 60.0
+        return _DAILY_METER_READERS[self._key](daily_attrs(raw, minutes))
+
+    def _computed_counter(self, snap: DataSnapshot) -> int:
+        c = self.coordinator
+        if self._key == "defrost_count_today":
+            return _computed_defrost_count(c)
+        if self._key == "compressor_starts_today":
+            return len(_starts_today(snap, c))
+        if self._key == "runtime_buh_today":
+            return _computed_runtime_buh_today_s(c)
+        return _computed_runtime_compressor_today_s(snap, c)
+
+    @property
+    def native_value(self) -> int | None:
+        snap = self.snapshot()
+        self._meter_reason = None
+        if snap is None:
+            return None
+        now = _now()
+        zone = ha_timezone(getattr(self.coordinator, "hass", None))
+        today = datetime.fromtimestamp(now, zone).date()
+        if snap.last_sample_ts > 0 and datetime.fromtimestamp(snap.last_sample_ts, zone).date() != today:
+            self._meter_reason = "daily_meter_previous_day"
+            return None
+        if self._meter_day != today:
+            self._meter_day, self._meter_source, self._meter_floor = today, None, None
+        native = self._native_counter(snap, now, today)
+        if self._meter_source is None:
+            if native is not None:
+                self._meter_source = "native"
+            elif self._key != "defrost_count_today" and snap.report_hold in ("partial_source", "missing_source"):
+                self._meter_reason = "daily_meter_source_incomplete"
+                return None
+            else:
+                computed = self._computed_counter(snap)
+                if computed > 0:
+                    self._meter_source = "computed"
+                    self._meter_floor = computed
+                return max(0, computed)
+        if self._meter_source == "native":
+            if native is None:
+                self._meter_reason = ("native_defrost_counter_missing" if self._key == "defrost_count_today"
+                                      else "native_daily_meter_missing")
+                return None
+            value = int(round(native * 60)) if self._key in _RUNTIME_METERS else int(native)
+        else:
+            value = self._computed_counter(snap)
+        if self._meter_floor is not None and value < self._meter_floor:
+            self._meter_reason = ("defrost_counter_regressed" if self._key == "defrost_count_today"
+                                  else "daily_meter_regressed")
+            return None
+        self._meter_floor = value
+        return value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        snap = self.snapshot()
+        attrs = super().extra_state_attributes
+        if snap is None or attrs is None:
+            return attrs
+        value = self.native_value
+        source = self._meter_source or "computed"
+        if self._meter_reason in ("native_defrost_counter_missing", "native_daily_meter_missing"):
+            source = "native_missing"
+        attrs["source"] = source
+        if self._meter_reason is not None:
+            attrs["reason_unknown"] = self._meter_reason
+        if source != "native":
+            if self._key == "runtime_compressor_today":
+                derived = _attrs_runtime_compressor_today_s(snap, self.coordinator, allow_native=False)
+                for key in ("heating_s", "dhw_s", "cooling_s"):
+                    attrs[key] = derived[key]
+            if self._key == "runtime_buh_today":
+                attrs["total_s"] = value
+                if value is None:
+                    attrs["defrost_s"] = attrs["outside_defrost_s"] = None
+                else:
+                    derived = _attrs_runtime_buh_today_s(snap, self.coordinator, allow_native=False)
+                    attrs.update({key: derived[key] for key in ("defrost_s", "outside_defrost_s")})
+            if source == "native_missing":
+                attrs["native_min" if self._key in _RUNTIME_METERS else "native_count"] = None
+        elif value is None and self._key == "runtime_buh_today":
+            attrs["total_s"] = attrs["defrost_s"] = attrs["outside_defrost_s"] = None
+        return attrs
+
+
 def _value_cop_degradation_status(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> Any:
@@ -1106,18 +1275,18 @@ def _today_attrs(
     """#466: attributes for the today sensors, without the native ESPAltherma
     today counters when they do not reset at midnight (no clock on the ESP)."""
     now = _now()
-    return daily_attrs(_resolve_attrs(s, c), (now - _local_midnight(now)) / 60.0)
+    return daily_attrs(_resolve_attrs(s, c), (now - _local_midnight(now, c)) / 60.0)
 
 
 def _native_daily(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:
     """#466: False when the ESP's today counters do not reset at midnight."""
     now = _now()
-    return native_today_is_daily(_resolve_attrs(s, c), (now - _local_midnight(now)) / 60.0)
+    return native_today_is_daily(_resolve_attrs(s, c), (now - _local_midnight(now, c)) / 60.0)
 
 
-def _local_midnight(now: float) -> float:
-    lt = time.localtime(float(now))
-    return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+def _local_midnight(now: float, c: DaikinCycleMLCoordinator | None = None) -> float:
+    local = datetime.fromtimestamp(now, ha_timezone(getattr(c, "hass", None)))
+    return local.replace(hour=0, minute=0, second=0, microsecond=0, fold=0).timestamp()
 
 
 def _value_runtime_compressor_today_s(
@@ -1137,8 +1306,12 @@ def _value_runtime_compressor_today_s(
     native_min = read_native_compressor_minutes(attrs)
     if native_min is not None:
         return int(round(native_min * 60.0))
+    return _computed_runtime_compressor_today_s(s, c)
+
+
+def _computed_runtime_compressor_today_s(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> int:
     now = _now()
-    midnight = _local_midnight(now)
+    midnight = _local_midnight(now, c)
     total = 0.0
     try:  # v1.22.8 D5: iterate defensively (store may raise, return None, or yield garbage)
         for cy in (c.store.cycles_intersecting(midnight, now) or ()):
@@ -1161,14 +1334,18 @@ def _value_runtime_compressor_today_s(
 def _value_runtime_buh_today_s(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> int:
-    snap = c.runtime_snapshot
     attrs = _today_attrs(s, c)
     native_min = read_native_buh_minutes(attrs)
     if native_min is not None:
         return int(round(native_min * 60.0))
-    _snap = snap if isinstance(snap, dict) else {}
-    return int(_snap.get("buh_total_s", max(
-        _snap.get("buh_step1_s", 0.0), _snap.get("buh_step2_s", 0.0)
+    return _computed_runtime_buh_today_s(c)
+
+
+def _computed_runtime_buh_today_s(c: DaikinCycleMLCoordinator) -> int:
+    snap = c.runtime_snapshot
+    totals = snap if isinstance(snap, dict) else {}
+    return int(totals.get("buh_total_s", max(
+        totals.get("buh_step1_s", 0.0), totals.get("buh_step2_s", 0.0)
     )))
 
 
@@ -1200,12 +1377,13 @@ def _starts_today(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> list[tuple[fl
                 cy, prev, cap_s=MAX_CYCLE_DURATION_S):
             out.append((float(cy.get("start_ts") or 0.0), str(cy.get("mode") or "unknown")))
         prev = cy
+    zone = ha_timezone(getattr(c, "hass", None))
     start = float(getattr(s, "cycle_start_ts", 0.0) or 0.0)
     det = getattr(c, "detector", None)
     if (getattr(s, "state", None) == "running" and start > 0
             and getattr(det, "_continued", False) is not True
-            and time.strftime("%Y-%m-%d", time.localtime(start))
-            == time.strftime("%Y-%m-%d", time.localtime(_now()))):
+            and start <= _now() + 60.0
+            and datetime.fromtimestamp(start, zone).date() == datetime.fromtimestamp(_now(), zone).date()):
         out.append((start, str(getattr(s, "mode", None) or "unknown")))
     return out
 
@@ -1222,15 +1400,18 @@ def _value_compressor_starts_today(
 def _value_defrost_count_today(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> int:
-    attrs = _today_attrs(s, c)
+    value, _src = defrost_count_today(_today_attrs(s, c), _computed_defrost_count(c))
+    return value
+
+
+def _computed_defrost_count(c: DaikinCycleMLCoordinator) -> int:
     snap = c.runtime_snapshot
     _snap = snap if isinstance(snap, dict) else {}
     try:
         computed = int(_snap.get("defrost_count", 0) or 0)
     except (TypeError, ValueError):
         computed = 0
-    value, _src = defrost_count_today(attrs, computed)
-    return value
+    return computed
 
 
 def _value_defrost_duration_today_s(
@@ -1244,7 +1425,7 @@ def _value_duty_cycle_today_pct(
 ) -> float:
     now = _now()
     runtime = _value_runtime_compressor_today_s(s, c)
-    elapsed = max(1.0, now - _local_midnight(now))
+    elapsed = max(1.0, now - _local_midnight(now, c))
     raw = 100.0 * runtime / elapsed
     return round(max(0.0, min(100.0, raw)), 2)
 
@@ -1314,7 +1495,7 @@ def _attrs_energy_snapshot(
 
 
 def _attrs_runtime_compressor_today_s(
-    s: DataSnapshot, c: DaikinCycleMLCoordinator
+    s: DataSnapshot, c: DaikinCycleMLCoordinator, *, allow_native: bool = True,
 ) -> dict[str, Any]:
     """v1.22.8: per-mode attribution with cross-midnight overlap + native source.
 
@@ -1325,9 +1506,9 @@ def _attrs_runtime_compressor_today_s(
     (mirrors rollup attribution rule in async_rollup_day).
     """
     attrs = _today_attrs(s, c)
-    native_min = read_native_compressor_minutes(attrs)
+    native_min = read_native_compressor_minutes(attrs) if allow_native else None
     now = _now()
-    midnight = _local_midnight(now)
+    midnight = _local_midnight(now, c)
     by_mode: dict[str, float] = {"heating": 0.0, "dhw": 0.0, "cooling": 0.0}
     cycle_count = 0
     try:  # v1.22.8 D5: iterate defensively
@@ -1365,11 +1546,11 @@ def _attrs_runtime_compressor_today_s(
 
 
 def _attrs_runtime_buh_today_s(
-    s: DataSnapshot, c: DaikinCycleMLCoordinator
+    s: DataSnapshot, c: DaikinCycleMLCoordinator, *, allow_native: bool = True,
 ) -> dict[str, Any]:
     snap = c.runtime_snapshot
     attrs = _today_attrs(s, c)
-    native_min = read_native_buh_minutes(attrs)
+    native_min = read_native_buh_minutes(attrs) if allow_native else None
     _snap = snap if isinstance(snap, dict) else {}
     s1 = float(_snap.get("buh_step1_s", 0.0) or 0.0)
     s2 = float(_snap.get("buh_step2_s", 0.0) or 0.0)
@@ -1490,7 +1671,7 @@ def _attrs_duty_cycle_today_pct(
 ) -> dict[str, Any]:
     now = _now()
     runtime = _value_runtime_compressor_today_s(s, c)
-    elapsed = max(1.0, now - _local_midnight(now))
+    elapsed = max(1.0, now - _local_midnight(now, c))
     pct = 100.0 * runtime / elapsed
     if pct < 15.0:
         band = "low"
@@ -2156,7 +2337,11 @@ async def async_setup_entry(
         hk = frozenset(d["key"] for d in SENSOR_DEFS if d.get("requires_hybrid"))
         async_remove_stale_entities(hass, entry.entry_id, hk)
     entities = [
-        (DaikinCycleMLLargeSensor if spec["key"] in LARGE_ATTR_SENSORS else DaikinCycleMLSensor)(
+        (
+            DaikinCycleMLDailyMeterSensor if spec["key"] in _DAILY_METER_READERS
+            else DaikinCycleMLLargeSensor if spec["key"] in LARGE_ATTR_SENSORS
+            else DaikinCycleMLSensor
+        )(
             coord,
             key=spec["key"],
             name=spec["name"],

@@ -61,7 +61,7 @@ def _snap(attrs: dict) -> DataSnapshot:
 @pytest.fixture(autouse=True)
 def _clock(monkeypatch):
     monkeypatch.setattr(S, "_now", lambda: NOW)
-    monkeypatch.setattr(S, "_local_midnight", lambda _: MIDNIGHT)
+    monkeypatch.setattr(S, "_local_midnight", lambda _now, _coord=None: MIDNIGHT)
 
 
 def test_reported_counters_are_not_used() -> None:

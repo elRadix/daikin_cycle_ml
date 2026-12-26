@@ -19,6 +19,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Daily defrost and equipment counters keep one source for the Home Assistant day. A missing or lower reading is shown as unknown instead of switching sources during a reconnect, and ordinary reloads restore that day’s source (#1517).
+- P1/P2 phase diagnostics distinguish an unsupported or different-bridge binding from an eligible canonical binding with no matching live receipt. The rules for verifying phase activity are unchanged (#1138).
+- Stable computed compressor runtime and first-time cycle-quality rescoring use the Home Assistant calendar. Existing finalized summaries and completion markers are not rewritten (#1517).
+- Use the same sample’s boiler and hydraulic readings when counting Building heat around a boiler start or stop. Unmeasured external boiler heat remains excluded (#1513, #1516).
+
 - **A missing configured room sensor no longer looks like a cold room.** The stable Room Start/Stop blueprint waits for that sensor rather than using the heat pump’s own room value; frost and outdoor turnover protection remain active (#1681).
 - **A tank disinfection run no longer reads as a house that uses far too much.** *Electricity today so far* on the Building card, and *Expected so far* on the Efficiency card, compared the total electricity with a normal day's hot water. Heating and hot water are now shown apart: the percentage judges heating only, and hot water stands next to a normal day. The Heat forecast sensor has the extra attributes `heating_so_far_kwh`, `heating_expected_so_far_kwh`, `heating_delta_pct` and `dhw_so_far_kwh`; the existing ones keep their meaning (#1663).
 - **On the day you update, cooling is not shown as heating.** An older version did not store how much of that day was cooling. The heating part then stays empty until midnight; the total and the hot water stay visible (#1663).

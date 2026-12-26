@@ -287,7 +287,7 @@ def test_attrs_duty_cycle_nominal_band(monkeypatch):
     # v1.22.8: deterministic + exact assertion; pct=30% → "nominal" (15<=pct<60)
     fake = 100000.0
     monkeypatch.setattr(s_mod, "_now", lambda: fake)
-    monkeypatch.setattr(s_mod, "_local_midnight", lambda _: fake - 100.0)
+    monkeypatch.setattr(s_mod, "_local_midnight", lambda _now, _coord=None: fake - 100.0)
     c = _mk_coord(
         intersecting=[
             {"start_ts": fake - 100.0, "end_ts": fake - 70.0,
@@ -378,7 +378,7 @@ def test_attrs_duty_cycle_high_band(monkeypatch):
     # v1.22.8: intersect contract needs start_ts + end_ts
     fake = 100000.0
     monkeypatch.setattr(s_mod, "_now", lambda: fake)
-    monkeypatch.setattr(s_mod, "_local_midnight", lambda _: fake - 100.0)
+    monkeypatch.setattr(s_mod, "_local_midnight", lambda _now, _coord=None: fake - 100.0)
     c = _mk_coord(
         intersecting=[
             {"start_ts": fake - 100.0, "end_ts": fake - 30.0,
@@ -394,7 +394,7 @@ def test_attrs_duty_cycle_saturated_band(monkeypatch):
     # v1.22.8: intersect contract needs start_ts + end_ts
     fake = 100000.0
     monkeypatch.setattr(s_mod, "_now", lambda: fake)
-    monkeypatch.setattr(s_mod, "_local_midnight", lambda _: fake - 100.0)
+    monkeypatch.setattr(s_mod, "_local_midnight", lambda _now, _coord=None: fake - 100.0)
     c = _mk_coord(
         intersecting=[
             {"start_ts": fake - 100.0, "end_ts": fake - 10.0,

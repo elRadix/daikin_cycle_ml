@@ -16,6 +16,7 @@ import asyncio
 import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -178,6 +179,7 @@ def test_starts_today_count_starts_not_records(monkeypatch: pytest.MonkeyPatch) 
     now = 1796544389.0                                          # 09:06
     monkeypatch.setattr(S, "_now", lambda: now)
     c = MagicMock()
+    c.hass.config.time_zone = "Europe/Brussels"  # captured installation calendar
     c.store.cycles_today.return_value = [dict(DHW)]            # the 03:02 split segment
     c.detector = SimpleNamespace(_continued=False)
     c.last_attrs = {}
@@ -248,9 +250,10 @@ def test_starts_today_after_a_restart_rows_from_the_database(monkeypatch: pytest
     now = 1796544389.0
     monkeypatch.setattr(S, "_now", lambda: now)
     rows = [{k: v for k, v in r.items() if k not in ("continued", "ended_by", "off_s")} for r in (HEATING, DHW)]
-    st = CycleStore()
+    st = CycleStore(report_tz=ZoneInfo("Europe/Brussels"))
     st.hydrate_from_rows(rows)
-    c = SimpleNamespace(store=st, detector=SimpleNamespace(_continued=False), last_attrs={})
+    c = SimpleNamespace(store=st, detector=SimpleNamespace(_continued=False), last_attrs={},
+                        hass=SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Brussels")))
     s = DataSnapshot(state="running", mode="heating", cycle_start_ts=1796531723.4)
     assert S._attrs_compressor_starts_today(s, c)["computed_count"] == 1     # was 2
 
