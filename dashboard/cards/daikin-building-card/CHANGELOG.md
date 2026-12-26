@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.12.10] - Unreleased
+
+### Fixed
+
+- *Space heating · today so far*: the measured electricity and heat no longer disappear for the rest of the day after one missed report. They show from 90 % measured on, with that percentage (#1736).
+
 ## [1.12.9] - Unreleased
 
 ### Changed

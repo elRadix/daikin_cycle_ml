@@ -1,6 +1,10 @@
 # Changelog · Planner card (native)
 
 
+## [2.61.1] - Unreleased
+
+- *Hot water*: a day with only small uses, such as washbasins, shows the number of possible small uses instead of "No draw observed" (#1735).
+
 ## [2.61.0] - Unreleased
 
 - Show learned reversal/icing evidence, measured event energy and recovery, validation status and advisory timing review where available without adding entities (#1523).

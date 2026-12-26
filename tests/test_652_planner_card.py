@@ -526,7 +526,15 @@ async def test_real_hot_water_advice_reaches_the_card(hass: HomeAssistant, monke
     rendered = _text(result["html"]["water"])
     assert "Enough hot water" in rendered and "Heating hot water now" in rendered
     assert "Advice only" in rendered and "The card does not start a reheat or change your schedule." in rendered
-
+    assert "No draw observed" in rendered
+    # #1735: washbasins only
+    base["states"][did]["attributes"]["weak_use_candidates"] = [{"start_ts": NOON - 7200, "end_ts": NOON - 3600, "fall_k": .7}] * 2
+    small = _node({lang: {**base, "lang": lang, "clock": NOON + 60} for lang in LANGS})["cases"]
+    words = {"en": "Possible small uses: 2", "nl": "Mogelijk klein gebruik: 2×", "fr": "Petits puisages possibles : 2",
+             "it": "Possibili piccoli prelievi: 2", "de": "Mögliche kleine Entnahmen: 2", "pl": "Możliwe małe pobory: 2"}
+    for lang, word in words.items():
+        assert _text(small[lang]["html"]["water"]).count(word) == 2, lang
+    base["states"][did]["attributes"]["weak_use_candidates"] = []
 
     # The Today overview uses the same fresh measurement, not reserve or a
     # last-known historical value. A complete hourly PV forecast gets kWh.

@@ -8,7 +8,7 @@ The Extra hot water preview and Smart Hot Water need seven observed days. A week
 
 When a learned plan is available, the draws it covers show the same temperature as the next reheat. Other rows show the weekly estimate. Check the tank volume and R5T reading first. A single probe can lag or miss small draws because of stratification. The kWh estimate comes from the temperature drop. The temperature column estimates the reheat needed to cover cumulative draws, 20% reserve and modeled losses. A dash means the heat pump capacity is unknown or insufficient. Savings are estimates.
 
-Onecta holiday dates on the bound tank or its gateway exclude observed holiday days from learning, even after restart. A full day without draws pauses native smart boosts only with sustained live readings. A small undetected draw can cause a false pause. Normal Daikin heating and disinfection remain in charge.
+Onecta holiday dates on the bound tank or its gateway exclude observed holiday days from learning, even after restart. A full day without draws pauses native smart boosts only with sustained live readings. Two or more possible small uses in that day, such as washbasins, prevent the pause; a single one can still be missed (#1735). Normal Daikin heating and disinfection remain in charge.
 
 With Native Control already enabled for an ESPAltherma v2 RAM target in Extra mode, the learned limit can reduce or skip an authorized boost. It requires a matching Onecta schedule, at least three observed occurrences of the weekday, at least 60% frequency, recent capacity and loss evidence, and the existing safety checks. It cannot lower the permanent setpoint or edit the schedule. An undersized reserve may leave too little hot water. Verify comfort in Advice mode before opting in.
 

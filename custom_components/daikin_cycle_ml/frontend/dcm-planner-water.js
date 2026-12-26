@@ -977,6 +977,9 @@
     const showProjection = !!(w && alignedPlan && w.tankPlan.length > 1);
     const curve = w ? tankSvg({ ...w, tank: visibleTank, tankPlan: showProjection ? w.tankPlan : [] }, labels, m.narrow, true) : "";
     const lastDraw = todayDraws.at(-1);
+    /* #1735: a washbasin moves the sensor too little to count as a draw */
+    const small = w && Array.isArray(w.data.weak_use_candidates) ? w.data.weak_use_candidates.length : 0;
+    const smallUse = small ? P.model.fill(L.smallUse, { n: small }) : "";
     const timeLabel = (t) => m.hhmm ? m.hhmm(t) : "—";
     // Three chronological stops, not a proportional time axis. Each has its
     // own text column, so close events and translated lines cannot collide.
@@ -985,7 +988,7 @@
       + `<div class="hw-stop-label">${E(label)}</div><div class="hw-stop-basis">${E(name)}</div></li>`;
     const railNext = c.normal;
     const rail = `<ol class="hw-rail${railNext ? " has-next" : ""}">`
-      + stop(lastDraw ? "actual" : "unknown", lastDraw ? lastDraw.time : "—", lastDraw ? L.drawEvent : L.noDraw, lastDraw ? L.observed : "", lastDraw && lastDraw.ts)
+      + stop(lastDraw ? "actual" : "unknown", lastDraw ? lastDraw.time : "—", lastDraw ? L.drawEvent : smallUse || L.noDraw, lastDraw ? L.observed : "", lastDraw && lastDraw.ts)
       + stop("now", timeLabel(now), L.now, "", now)
       + stop(railNext ? "next" : "unknown", railNext ? railNext.time : "—", L.nextScheduled,
         railNext ? L.schedule : L.noNextShort, railNext && railNext.start)
@@ -1046,7 +1049,7 @@
       ? `<section class="hw-event-details"><h4>${E(L.timeline)}</h4><ol>${events.join("")}</ol></section>` : "";
     const a = w && w.data;
     const stats = a ? `<dl class="hw-stats">` + [
-      [L.drawCount, w.fmt(a.draws_today, 0), L.observed],
+      [L.drawCount, w.fmt(a.draws_today, 0), smallUse || L.observed],
       [L.drawEnergy, w.drawEnergy === null ? m.T.none : w.fmt(w.drawEnergy, 2) + " kWh", L.estimated],
       [w.T.loss, w.fmt(a.standing_loss_kwh_day, 1) === m.T.none ? m.T.none : P.model.fill(w.T.per_day, { kwh: w.fmt(a.standing_loss_kwh_day, 1) }), L.estimated],
     ].map(([label, value, basis]) => `<div><dt>${E(label)}</dt><dd>${E(value)}</dd><small>${E(basis)}</small></div>`).join("") + "</dl>" : "";
