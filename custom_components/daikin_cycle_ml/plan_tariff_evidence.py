@@ -21,6 +21,7 @@ from . import control_ledger as cl
 from . import quote_currency
 from .engine import day_plan as dp
 from .engine import energy_detect as ed
+from .engine import zonneplan
 
 
 @dataclass(frozen=True)
@@ -109,6 +110,16 @@ def declared(source: QuoteSource, rate: Mapping[str, Any], now: float | None = N
     if not _observation_ok(source.platform, attrs, source.currency):
         return set()
     quotes: set[tuple[float, float, float]] = set()
+    if source.platform == zonneplan.DOMAIN and (modern := zonneplan.modern_quotes(attrs)) is not None:
+        if (now is None or not zonneplan.current_matches(modern, source.state.state, now)
+                or any(a[1] != b[0] for a, b in pairwise(modern))):
+            return set()
+        for start, end, value in modern:
+            converted = cl.tariff(rate, value)
+            if converted is None or not math.isfinite(converted):
+                return set()
+            quotes.add((start, end, converted))
+        return quotes
     adapter = ed.PRICE_ADAPTERS.get(source.platform)
     if adapter is not None:
         keys, starts, values, scale = adapter

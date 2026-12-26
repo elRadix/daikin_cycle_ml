@@ -231,7 +231,7 @@
       && Number.isFinite(r.slot_ts) && r.slot_ts >= Math.max(m.waterClock, m.planTimeline.start)
       && r.slot_ts < m.planTimeline.end && Number.isFinite(r.expires_ts) && r.expires_ts > m.waterClock)
       .map((r) => ({ kind: "ask", status: "ask", start: r.slot_ts, end: null, action: r.action, why: r.why }));
-    return rows.concat(extra, pending).sort((a, b) => a.start - b.start);
+    return rows.concat(extra, pending).map(r => ({...r, inputsExpired: actionInputsExpired(m,r)})).sort((a, b) => a.start - b.start);
   }
 
   function tempRows(m) {
@@ -332,7 +332,7 @@
       if (!(row.end > row.start)) continue;
       const ww = x(row.end) - xx;
       if (ww <= 0) continue;
-      s += rect(xx, yy, ww, 11, row.kind === "scheduled" ? "plan-action plan-schedule-window" : "plan-action", KIND[row.kind] || KIND.preheat);
+      s += rect(xx, yy, ww, 11, row.kind === "scheduled" ? "plan-action plan-schedule-window" : "plan-action" + (row.inputsExpired ? " earlier" : ""), KIND[row.kind] || KIND.preheat);
       if (ww > 105) s += label(xx + ww / 2, yy + 8, row.kind === "scheduled" ? value(m, "schedule") : m.T.td.kind[row.kind], "plan-bar-label", "middle");
     }
     if (tl.now !== null && tl.now >= tl.start && tl.now < tl.end) {
@@ -348,8 +348,160 @@
   function priceValue(m, v) { return m.hass.config?.currency === "EUR" ? v * 100 : v; }
   function rate(m, v) { return v === null ? "—" : fmt(priceValue(m, v), 2, m) + " " + priceUnit(m); }
 
+  // Read-only explanations use the exact accepted solver intervals. No tariff
+  // reranking, guessed COP, or historical outcome reconstruction in the card.
+  const EXPLAIN = {
+    en: ["Why this interval?", "Data unavailable", "Expected heating COP", "Modeled compressor power", "Alternative: hold the room target", "Expected room at interval end", "Comfort band", "Spare PV forecast", "No change proposed in this interval.", "The current data do not establish a heating decision for this interval.", "Past interval: this view does not prove which proposal was executed.", "No command is implied; estimates describe a model, not measured outcomes.", "No reason recorded", "Forecast accuracy", "Saved before the target day; evaluated against mature inferred hot-water draws, not tap measurements.", "Scored days", "Matched draws / detected draws", "Predicted draws", "Daily absolute energy error", "Pending days", "Missing days", "Prior source changes", "Not durably saved", "No matching prospective forecast and observation yet.", "No comparable recorded heating COP, electricity, cost or room-temperature forecast/outcome pair is available here yet.", "Steady heating estimate · advice only", "Estimated to maintain the room target using learned heat loss. Not a heat-storage model; solar gains are not included.", "Coverage", "Full remaining period", "Partial period", "Learned heat loss", "Assumed room target", "Measured-COP model", "Theoretical-COP model", "Native schedule takes priority; room comfort or the available heat may limit savings.", "Hot water takes priority over discretionary heating.", "Solar heating takes priority over another adjustment.", "Select an interval to see the reasons and alternatives."],
+    nl: ["Waarom dit tijdvak?", "Geen gegevens", "Verwachte verwarmings-COP", "Berekend compressorvermogen", "Alternatief: kamertemperatuur aanhouden", "Verwachte kamer aan einde tijdvak", "Comfortbereik", "Verwachte vrije PV", "Geen wijziging voorgesteld in dit tijdvak.", "Met deze gegevens kan geen verwarmingsbeslissing voor dit tijdvak worden onderbouwd.", "Verstreken tijdvak: deze weergave bewijst niet welk voorstel is uitgevoerd.", "Geen commando: de ramingen komen uit een model en zijn geen gemeten resultaten.", "Geen reden vastgelegd", "Nauwkeurigheid voorspellingen", "Opgeslagen vóór de doeldag; getoetst aan uitgerijpte afgeleide warmwaterafnames, niet aan tapmetingen.", "Beoordeelde dagen", "Overeenkomende / gedetecteerde afnames", "Voorspelde afnames", "Absolute dagelijkse energiefout", "Dagen in afwachting", "Dagen met ontbrekende gegevens", "Eerdere bronwijzigingen", "Niet blijvend opgeslagen", "Nog geen bijpassende vooraf vastgelegde voorspelling en observatie.", "Nog geen vergelijkbaar vastgelegd prognose- en meetpaar voor verwarmings-COP, stroom, kosten of kamertemperatuur beschikbaar.", "Stationaire verwarmingsraming · alleen advies", "Raming om de kamer op doeltemperatuur te houden op basis van geleerd warmteverlies. Geen warmteopslagmodel; zonnewinst is niet meegerekend.", "Dekking", "Volledige resterende periode", "Gedeeltelijke periode", "Geleerd warmteverlies", "Aangenomen kamerdoel", "Model op basis van gemeten COP", "Theoretisch COP-model", "Het eigen schema heeft voorrang; comfort of beschikbaar warmtevermogen kan besparing beperken.", "Warm water heeft voorrang op extra ruimteverwarming.", "Solarverwarming heeft voorrang op een andere correctie.", "Selecteer een tijdvak voor de redenen en alternatieven."],
+    fr: ["Pourquoi ce créneau ?", "Données indisponibles", "COP de chauffage prévu", "Puissance compresseur modélisée", "Alternative : maintenir la consigne", "Température intérieure prévue en fin de créneau", "Plage de confort", "Surplus PV prévu", "Aucun changement proposé sur ce créneau.", "Les données ne permettent pas de justifier une décision de chauffage sur ce créneau.", "Créneau passé : cette vue ne prouve pas quelle proposition a été exécutée.", "Aucune commande implicite : ces estimations sont modélisées, pas des résultats mesurés.", "Motif non enregistré", "Précision des prévisions", "Enregistrées avant le jour cible ; évaluées sur les puisages d’eau chaude déduits arrivés à maturité, non mesurés au robinet.", "Jours évalués", "Puisages correspondants / détectés", "Puisages prévus", "Erreur énergétique quotidienne absolue", "Jours en attente", "Jours sans données", "Anciens changements de source", "Non enregistrés durablement", "Pas encore de prévision enregistrée et d’observation correspondantes.", "Aucune paire comparable prévision/mesure enregistrée pour le COP de chauffage, l’électricité, les coûts ou la température intérieure n’est encore disponible ici.", "Estimation stationnaire du chauffage · conseil seulement", "Estimation pour maintenir la consigne d’après les déperditions apprises. Sans modèle de stockage thermique ni gains solaires.", "Couverture", "Période restante complète", "Période partielle", "Déperditions apprises", "Consigne intérieure supposée", "Modèle de COP mesuré", "Modèle de COP théorique", "Le programme natif est prioritaire ; le confort ou la chaleur disponible peuvent limiter les économies.", "L’eau chaude est prioritaire sur le chauffage facultatif.", "Le chauffage solaire est prioritaire sur une autre correction.", "Sélectionnez un créneau pour voir les motifs et alternatives."],
+    it: ["Perché questo intervallo?", "Dati non disponibili", "COP riscaldamento previsto", "Potenza compressore modellata", "Alternativa: mantenere la temperatura obiettivo", "Temperatura interna prevista a fine intervallo", "Intervallo comfort", "Surplus FV previsto", "Nessuna modifica proposta in questo intervallo.", "I dati non consentono di giustificare una decisione di riscaldamento in questo intervallo.", "Intervallo passato: questa vista non prova quale proposta sia stata eseguita.", "Nessun comando implicito: le stime sono del modello, non risultati misurati.", "Motivo non registrato", "Precisione delle previsioni", "Salvate prima del giorno obiettivo; valutate su prelievi ACS dedotti maturi, non misurati al rubinetto.", "Giorni valutati", "Prelievi abbinati / rilevati", "Prelievi previsti", "Errore energetico giornaliero assoluto", "Giorni in attesa", "Giorni con dati mancanti", "Precedenti cambi di fonte", "Non salvati in modo persistente", "Non c’è ancora una previsione registrata con osservazione corrispondente.", "Non sono ancora disponibili qui coppie comparabili di previsioni e misure per COP riscaldamento, elettricità, costi o temperatura interna.", "Stima stazionaria del riscaldamento · solo consiglio", "Stima per mantenere l’obiettivo interno con la dispersione appresa. Senza modello di accumulo termico né apporti solari.", "Copertura", "Intero periodo restante", "Periodo parziale", "Dispersione termica appresa", "Obiettivo interno ipotizzato", "Modello da COP misurato", "Modello COP teorico", "Il programma nativo ha priorità; il comfort o la potenza termica disponibile possono limitare il risparmio.", "L’acqua calda ha priorità sul riscaldamento facoltativo.", "Il riscaldamento solare ha priorità su un’altra correzione.", "Seleziona un intervallo per vedere motivi e alternative."],
+    de: ["Warum dieses Zeitfenster?", "Daten nicht verfügbar", "Erwarteter Heiz-COP", "Modellierte Verdichterleistung", "Alternative: Raumsollwert halten", "Erwartete Raumtemperatur am Ende", "Komfortbereich", "Erwarteter PV-Überschuss", "Keine Änderung für dieses Zeitfenster vorgeschlagen.", "Mit diesen Daten lässt sich keine Heizentscheidung für dieses Zeitfenster begründen.", "Vergangenes Zeitfenster: Diese Ansicht belegt nicht, welcher Vorschlag ausgeführt wurde.", "Kein Steuerbefehl: Die Schätzungen stammen aus einem Modell, nicht aus gemessenen Ergebnissen.", "Kein Grund hinterlegt", "Vorhersagegenauigkeit", "Vor dem Zieltag gespeichert; anhand ausgereifter abgeleiteter Warmwasserentnahmen bewertet, nicht anhand von Zapfmessungen.", "Bewertete Tage", "Zugeordnete / erkannte Entnahmen", "Vorhergesagte Entnahmen", "Absoluter täglicher Energiefehler", "Ausstehende Tage", "Tage ohne Daten", "Frühere Quellenwechsel", "Nicht dauerhaft gespeichert", "Noch keine passende gespeicherte Vorhersage und Beobachtung.", "Hier liegen noch keine vergleichbaren aufgezeichneten Vorhersage- und Messpaare für Heiz-COP, Strom, Kosten oder Raumtemperatur vor.", "Stationäre Heizschätzung · nur Empfehlung", "Schätzung zum Halten des Raumsollwerts anhand des erlernten Wärmeverlusts. Kein Wärmespeichermodell; solare Gewinne sind nicht enthalten.", "Abdeckung", "Gesamter verbleibender Zeitraum", "Teilzeitraum", "Erlernter Wärmeverlust", "Angenommener Raumsollwert", "Modell aus gemessenem COP", "Theoretisches COP-Modell", "Der native Zeitplan hat Vorrang; Komfort oder verfügbare Wärmeleistung können Einsparungen begrenzen.", "Warmwasser hat Vorrang vor zusätzlicher Raumheizung.", "Solarheizung hat Vorrang vor einer anderen Korrektur.", "Zeitfenster für Gründe und Alternativen auswählen."],
+    pl: ["Dlaczego ten przedział?", "Brak danych", "Przewidywany COP ogrzewania", "Modelowana moc sprężarki", "Alternatywa: utrzymać temperaturę zadaną", "Temperatura pokojowa na koniec przedziału", "Zakres komfortu", "Prognozowana nadwyżka PV", "Brak propozycji zmiany w tym przedziale.", "Dane nie uzasadniają decyzji o ogrzewaniu w tym przedziale.", "Miniony przedział: ten widok nie potwierdza wykonania propozycji.", "Brak polecenia sterującego: szacunki pochodzą z modelu, nie z pomiarów.", "Brak zapisanego powodu", "Dokładność prognoz", "Zapisane przed dniem docelowym; ocenione względem dojrzałych wywnioskowanych poborów CWU, a nie pomiarów przy kranie.", "Ocenione dni", "Dopasowane / wykryte pobory", "Przewidziane pobory", "Bezwzględny dzienny błąd energii", "Dni oczekujące", "Dni bez danych", "Wcześniejsze zmiany źródła", "Niezapisane trwale", "Brak pasującej zapisanej prognozy i obserwacji.", "Nie ma jeszcze porównywalnych zapisanych par prognozy i pomiaru COP ogrzewania, prądu, kosztu lub temperatury pokojowej.", "Szacunek ogrzewania stacjonarnego · tylko zalecenie", "Szacunek utrzymania temperatury zadanej z wyuczonych strat ciepła. Bez modelu magazynowania ciepła i zysków słonecznych.", "Pokrycie", "Cały pozostały okres", "Część okresu", "Wyuczone straty ciepła", "Założona temperatura zadana", "Model z mierzonego COP", "Teoretyczny model COP", "Harmonogram urządzenia ma pierwszeństwo; komfort lub dostępna moc mogą ograniczać oszczędności.", "CWU ma pierwszeństwo przed dodatkowym ogrzewaniem.", "Ogrzewanie słoneczne ma pierwszeństwo przed inną korektą.", "Wybierz przedział, aby zobaczyć powody i alternatywy."],
+  };
+  const words = m => EXPLAIN[m.lang] || EXPLAIN.en;
+  const asValue = (m, n, digits, unit = "") => Number.isFinite(n) ? (fmt(n, digits, m) + " " + unit).trim() : words(m)[1];
+  const finite = value => typeof value === "number" && Number.isFinite(value);
+  const validCount = n => Number.isInteger(n) && n >= 0;
+  const row = (label, text) => `<div><dt>${P.model.esc(label)}</dt><dd>${P.model.esc(text)}</dd></div>`;
+  const chosenView = m => m.planForecastDay === "rolling" ? m.planAttributes?.rolling
+    : m.planForecastDay === "tomorrow" ? m.planAttributes?.outlook : m.planAttributes;
+
+  const EVIDENCE_COPY = {
+    en: ["Inputs for this interval are missing or expired; an earlier proposal is not current advice.", "The model uses saved or partial forecasts; it is not a live meter reading."],
+    nl: ["Gegevens voor dit tijdvak ontbreken of zijn verlopen; een eerder voorstel is geen actueel advies.", "Het model gebruikt opgeslagen of gedeeltelijke voorspellingen; het is geen live meting."],
+    fr: ["Les données de ce créneau sont manquantes ou expirées ; une ancienne proposition n’est pas un conseil actuel.", "Le modèle utilise des prévisions enregistrées ou partielles ; ce n’est pas une mesure en direct."],
+    it: ["I dati di questo intervallo mancano o sono scaduti; una proposta precedente non è un consiglio attuale.", "Il modello usa previsioni salvate o parziali; non è una misura in tempo reale."],
+    de: ["Eingaben für dieses Zeitfenster fehlen oder sind abgelaufen; ein früherer Vorschlag ist keine aktuelle Empfehlung.", "Das Modell nutzt gespeicherte oder unvollständige Vorhersagen; es ist keine Live-Messung."],
+    pl: ["Dane tego przedziału są niedostępne lub wygasły; wcześniejsza propozycja nie jest aktualnym zaleceniem.", "Model korzysta z zapisanych lub częściowych prognoz; to nie jest pomiar na żywo."],
+  };
+  const evidenceWords = m => EVIDENCE_COPY[m.lang] || EVIDENCE_COPY.en;
+
+  function sourceExpired(m, kind, end) {
+    const source = m.planTimeline.freshness?.[kind];
+    if (!source || end <= m.waterClock) return false; // Historical quotes are not live inputs.
+    const through = source.covered_until_ts;
+    return ["unavailable", "stale"].includes(source.status)
+      || (finite(through) && (through <= m.waterClock || through < end));
+  }
+
+  function actionInputsExpired(m, action) {
+    if (["scheduled","ask"].includes(action.kind) || !finite(action.end) || action.end <= m.waterClock) return false;
+    const needsPV = action.kind === "solar_boost" || m.planTimeline.solar.some(r => r.spare > 0 && r.ts < action.end && r.ts + 3600 > action.start);
+    return sourceExpired(m,"weather",action.end) || sourceExpired(m,"price",action.end)
+      || (needsPV && sourceExpired(m,"pv",action.end));
+  }
+
+  function intervalEvidence(m, selected, active) {
+    const tl = m.planTimeline, ts = selected.ts, end = ts + 3600;
+    const view = chosenView(m) || {}, house = m.planComfort;
+    const past = end <= m.waterClock;
+    const heatRows = (Array.isArray(view.hp_plan) ? view.hp_plan : []).filter(r => r?.ts === ts);
+    const price = tl.displayPrice[selected.i], pv = tl.solar.find(r => r.ts === ts);
+    const proposal = active.some(r => r.status === "proposal" || r.status === "forecast");
+    const oldPrice = sourceExpired(m,"price",end), oldWeather = sourceExpired(m,"weather",end), oldPV = sourceExpired(m,"pv",end);
+    const requiresPV = (finite(pv?.spare) && pv.spare > 0) || active.some(r => r.kind === "solar_boost");
+    const blocked = !past && (active.some(r => r.inputsExpired) || oldPrice || oldWeather || (oldPV && requiresPV)
+      || ((heatRows.length || proposal) && !finite(price?.v)));
+    const retained = !past && !blocked && ["price","weather","pv"].some(kind => ["cached","partial"].includes(tl.freshness?.[kind]?.status));
+    // Do not display a stale or dropped heating trajectory as an available
+    // alternative; its power, COP and temperature share the same horizon.
+    const heat = !past && !blocked && house?.ok === true && heatRows.length === 1 ? heatRows[0] : null;
+    return {past, blocked, retained, oldPrice, oldWeather, oldPV, heat, price, pv};
+  }
+
+  function decisionDetails(m, selected, active, evidence) {
+    const w = words(m), E = P.model.esc, tl = m.planTimeline, ts = selected.ts, view = chosenView(m) || {};
+    const {past, blocked, retained, oldPrice, oldPV, heat, price: rateRow, pv} = evidence;
+    const warnings = evidenceWords(m), house = m.planComfort;
+    const roomRows = tl.room.filter(r => r.ts === ts + 3600);
+    const room = heat && roomRows.length === 1 ? roomRows[0].v : null;
+    const band = !past && !blocked && Number.isFinite(house?.target_c) && Array.isArray(house.band_k)
+      && house.band_k.length === 2 && house.band_k.every(x => Number.isFinite(x) && x >= 0)
+      ? `${fmt(house.target_c-house.band_k[0],1,m)}–${fmt(house.target_c+house.band_k[1],1,m)} °C` : w[1];
+    const reason = past ? w[10] : blocked ? warnings[0] : house?.reason === "heating_schedule" ? w[34]
+      : house?.reason === "hot_water_priority" ? w[35] : house?.reason === "solar_priority" ? w[36]
+      : house?.reason === "infeasible" ? m.T.infeasible : !house && Object.hasOwn(m.T.house_waiting,view.house_waiting) ? m.T.house_waiting[view.house_waiting]
+      : active.length ? "" : heat && finite(rateRow?.v) ? w[8] : w[9];
+    const action = r => r.kind === "scheduled" ? value(m,"schedule") : r.kind === "ask" ? value(m,"ask") + ": " + r.action : m.T.td.kind[r.kind];
+    const earlier = r => (past || blocked) && !["scheduled","ask"].includes(r.kind);
+    const actionWhy = active.map(r => `<li><strong>${E((earlier(r) ? value(m,"earlier") + ": " : "") + action(r))}</strong> · ${E(r.kind === "scheduled" ? w[34] : r.status === "forecast" || past || blocked ? w[12] : r.why || w[12])}</li>`).join("");
+    return `<section class="plan-decision" aria-live="polite" data-plan-decision><h4>${E(w[0])}</h4>`
+      + (reason ? `<p>${E(reason)}</p>` : "") + (retained ? `<p class="muted">${E(warnings[1])}</p>` : "") + (actionWhy ? `<ul>${actionWhy}</ul>` : "")
+      + `<dl>${row(value(m,"price"), !oldPrice && finite(rateRow?.v) ? rate(m,rateRow.v) + (rateRow.historical ? " · " + m.T.td.historical_prices : P.model.cacheNote(tl,ts,"price",m.T)) : w[1])}`
+      + row(value(m,"pv"), asValue(m,oldPV ? null : pv?.kw,1,"kW") + (!oldPV && finite(pv?.kw) ? P.model.cacheNote(tl,ts,"pv",m.T) : "")) + row(w[7],asValue(m,oldPV ? null : pv?.spare,1,"kW"))
+      + row(w[2], finite(heat?.cop) && heat.cop > 0 ? fmt(heat.cop,2,m) + (house.cop === "measured" ? " · " + w[32] : house.cop === "carnot" ? " · " + w[33] : "") : w[1])
+      + row(w[3],asValue(m,heat?.kw,2,"kW")) + row(w[4],asValue(m,heat?.flat_kw,2,"kW"))
+      + row(w[5],asValue(m,room,1,"°C")) + row(w[6],band) + `</dl><p class="muted">${E(w[11])}</p></section>`;
+  }
+
+  const QUALITY = {
+    en: ["Space heat · recorded day-ahead forecast", "Total heat-pump electricity · recorded day-ahead forecast", "Matched days", "Predicted total", "Recorded total", "Mean absolute error", "Bias (recorded minus predicted)", "Room cooling · conditional zero measured heat", "Scored intervals", "Prediction horizon", "Immediate model error", "Delayed model error", "These are comparable intervals without measured heat; active-heating prediction is not yet validated.", "Recorded totals use DCM energy accounting and may contain estimates, not independently metered actuals. A daily error is not proof of savings or control performance.", "Waiting for matching recorded COP, cost and active-heating temperature forecasts and outcomes.", "Waiting for comparable space heat and electricity days."],
+    nl: ["Ruimteverwarming · vooraf vastgelegde dagprognose", "Totale warmtepompstroom · vooraf vastgelegde dagprognose", "Vergelijkbare dagen", "Voorspeld totaal", "Vastgelegd totaal", "Gemiddelde absolute fout", "Afwijking (vastgelegd min voorspeld)", "Afkoeling kamer · voorwaardelijk zonder gemeten warmte", "Beoordeelde tijdvakken", "Voorspelhorizon", "Fout direct model", "Fout vertraagd model", "Dit zijn vergelijkbare tijdvakken zonder gemeten warmte; voorspellingen tijdens actief verwarmen zijn nog niet gevalideerd.", "Vastgelegde totalen komen uit de DCM-energieberekening en kunnen schattingen bevatten, geen gegarandeerde onafhankelijke metingen. Een dagfout bewijst geen besparing of regelprestatie.", "Wacht op vergelijkbare vastgelegde prognoses van COP, kosten en binnentemperatuur tijdens actieve verwarming.", "Wacht op vergelijkbare dagen voor ruimteverwarming en stroom."],
+    fr: ["Chauffage des pièces · prévision enregistrée la veille", "Électricité totale de la pompe · prévision enregistrée la veille", "Jours comparables", "Total prévu", "Total enregistré", "Erreur absolue moyenne", "Biais (enregistré moins prévu)", "Refroidissement de la pièce · condition sans chaleur mesurée", "Créneaux évalués", "Horizon de prévision", "Erreur du modèle immédiat", "Erreur du modèle retardé", "Ces créneaux comparables sont sans chaleur mesurée ; la prévision pendant le chauffage actif n’est pas encore validée.", "Les totaux enregistrés proviennent du bilan énergétique DCM et peuvent inclure des estimations, pas nécessairement des mesures indépendantes. L’erreur journalière ne prouve ni économie ni performance de pilotage.", "En attente de prévisions de COP, coûts et températures en chauffage actif enregistrées avec leurs mesures correspondantes.", "En attente de journées comparables en chaleur et électricité."],
+    it: ["Riscaldamento ambienti · previsione salvata il giorno prima", "Elettricità totale della pompa · previsione salvata il giorno prima", "Giorni confrontabili", "Totale previsto", "Totale registrato", "Errore assoluto medio", "Bias (registrato meno previsto)", "Raffreddamento interno · condizione senza calore misurato", "Intervalli valutati", "Orizzonte di previsione", "Errore del modello immediato", "Errore del modello ritardato", "Questi intervalli confrontabili non hanno calore misurato; la previsione durante il riscaldamento attivo non è ancora validata.", "I totali registrati derivano dalla contabilità energetica DCM e possono includere stime, non necessariamente misure indipendenti. L’errore giornaliero non dimostra risparmio o prestazioni del controllo.", "In attesa di previsioni registrate di COP, costi e temperatura durante il riscaldamento attivo con misure corrispondenti.", "In attesa di giorni confrontabili per calore ed elettricità."],
+    de: ["Raumwärme · am Vortag gespeicherte Vorhersage", "Gesamtstrom der Wärmepumpe · am Vortag gespeicherte Vorhersage", "Vergleichbare Tage", "Vorhergesagter Gesamtwert", "Aufgezeichneter Gesamtwert", "Mittlerer absoluter Fehler", "Abweichung (aufgezeichnet minus vorhergesagt)", "Raumabkühlung · bei keiner gemessenen Wärme", "Bewertete Zeitfenster", "Vorhersagehorizont", "Fehler des unmittelbaren Modells", "Fehler des verzögerten Modells", "Diese vergleichbaren Zeitfenster haben keine gemessene Wärme; die Vorhersage bei aktiver Heizung ist noch nicht validiert.", "Die aufgezeichneten Gesamtwerte stammen aus der DCM-Energiebilanz und können Schätzungen enthalten, nicht zwingend unabhängige Messungen. Ein Tagesfehler belegt weder Einsparungen noch Steuerungsleistung.", "Wartet auf vergleichbare gespeicherte COP-, Kosten- und Raumtemperaturvorhersagen bei aktiver Heizung und passende Messungen.", "Wartet auf vergleichbare Tage für Raumwärme und Strom."],
+    pl: ["Ogrzewanie pomieszczeń · prognoza zapisana dzień wcześniej", "Całkowity prąd pompy · prognoza zapisana dzień wcześniej", "Porównywalne dni", "Przewidziana suma", "Zarejestrowana suma", "Średni błąd bezwzględny", "Odchylenie (zarejestrowane minus przewidziane)", "Chłodzenie pokoju · warunek braku zmierzonego ciepła", "Ocenione przedziały", "Horyzont prognozy", "Błąd modelu natychmiastowego", "Błąd modelu opóźnionego", "Te porównywalne przedziały nie mają zmierzonego ciepła; prognoza aktywnego ogrzewania nie jest jeszcze zweryfikowana.", "Zarejestrowane sumy pochodzą z bilansu energii DCM i mogą zawierać szacunki, niekoniecznie niezależne pomiary. Błąd dzienny nie dowodzi oszczędności ani skuteczności sterowania.", "Oczekiwanie na porównywalne zapisane prognozy COP, kosztu i temperatury podczas aktywnego ogrzewania oraz pomiary.", "Oczekiwanie na porównywalne dni ciepła i prądu."],
+  };
+  function recordedQuality(m) {
+    const w = QUALITY[m.lang] || QUALITY.en, E = P.model.esc, data = m.planAttributes?.forecast_validation || {};
+    const groups = [[data.heat,"recorded_day_ahead_space_heat",w[0]], [data.electricity,"recorded_day_ahead_total_electricity",w[1]]];
+    const qualified = (d,b) => d?.basis === b && validCount(d.days) && d.days > 0;
+    const energy = groups.map(([d,b,label]) => `<h5>${E(label)}</h5>` + (qualified(d,b) ? `<dl>${row(w[2],d.days.toLocaleString(m.lang))}`
+      + row(w[3],asValue(m,d.predicted_kwh,2,"kWh")) + row(w[4],asValue(m,d.actual_kwh,2,"kWh"))
+      + row(w[5],asValue(m,finite(d.mae_kwh) && d.mae_kwh >= 0 ? d.mae_kwh : null,2,"kWh")) + row(w[6],asValue(m,d.bias_kwh,2,"kWh")) + `</dl>` : `<p>${E(words(m)[23])}</p>`)).join("");
+    const room = data.room;
+    const scored = room?.basis === "conditional_zero_measured_heat" && room.active_delivery === "withheld_no_verified_intervals"
+      && validCount(room.scored) && room.scored > 0;
+    const roomEvidence = scored ? `<h5>${E(w[7])}</h5><dl>${row(w[8],room.scored.toLocaleString(m.lang))}`
+      + row(w[9],asValue(m,finite(room.horizon_s) && room.horizon_s > 0 ? room.horizon_s/60 : null,0,"min"))
+      + row(w[10],asValue(m,room.immediate_mae_k,2,"K")) + row(w[11],asValue(m,room.delayed_mae_k,2,"K"))
+      + `</dl><p>${E(w[12])}</p>` : "";
+    return energy + roomEvidence + (groups.some(([d,b]) => qualified(d,b)) || roomEvidence ? `<p class="muted">${E(w[13])}</p>` : "")
+      + `<p class="muted">${E(w[14])}</p>`;
+  }
+
+  function steadyEstimate(m, names, detail, energy, wallTime, estimate) {
+    const view = chosenView(m) || {}, tl = m.planTimeline, d = view.house_demand, w = words(m), E = P.model.esc;
+    if (m.planForecastDay === "tomorrow" || d?.basis !== "steady_heat_advice_only" || d.solar_gains_included !== false
+        || !finite(d.heat_kwh) || d.heat_kwh < 0 || !finite(d.hours) || d.hours <= 0
+        || !finite(d.start) || !finite(d.end) || d.start < tl.start || d.end > tl.end || d.end <= d.start
+        || d.end <= m.waterClock || sourceExpired(m,"weather",d.end)
+        || Math.abs(d.hours-(d.end-d.start)/3600) > .02) return "";
+    // The backend verifies each contributing tariff interval independently;
+    // a changed display currency still invalidates monetary values here.
+    const proof = view.price_evidence, money = proof?.status === "confirmed" && /^[A-Z]{3}$/.test(proof.currency || "") && proof.currency === m.hass.config?.currency && !sourceExpired(m,"price",d.end);
+    const period = wallTime(d.start) + "–" + wallTime(d.end, d.start) + " · " + (d.complete === true && d.end === tl.end ? w[28] : w[29]);
+    return `<section class="plan-estimates" data-steady-heat><h4>${E(w[25])}</h4><p class="muted">${E(w[26])}</p>`
+      + `<div class="plan-daily">${detail("COP",[estimate(d.cop,"",2)])}${detail(names[1],[estimate(money ? d.heating_cost : null,m.hass.config?.currency || "",2)])}`
+      + `${detail(names[2],energy(d.heating_el_kwh,d.heat_kwh))}${detail(w[27],[period])}${detail(w[30],[estimate(d.heat_loss_w_k,"W/K",0)])}`
+      + `${detail(w[31],[estimate(d.representative_room_c,"°C",1)])}</div></section>`;
+  }
+
+  function forecastOutcomes(m) {
+    const w = words(m), E = P.model.esc, dhw = m.hw;
+    const q = dhw && !["unknown","unavailable"].includes(dhw.state) ? dhw.attributes?.learning_v2?.prospective : null;
+    const score = q?.current_epoch;
+    // A prior saved forecast is evidence only when the journal has evaluated
+    // it after its maturation window; no retrospective statistics substituted.
+    const comparable = q?.basis === "prospective_inferred_draws" && score && validCount(score.days)
+      && validCount(score.hits) && validCount(score.draws) && validCount(score.predictions)
+      && score.hits <= Math.min(score.draws, score.predictions);
+    const scored = comparable && score.days > 0;
+    const count = v => validCount(v) ? v.toLocaleString(m.lang) : w[1];
+    const journal = comparable ? `<p>${E(w[14])}</p><dl>${row(w[15],count(score.days))}${scored ? row(w[16],count(score.hits)+"/"+count(score.draws))
+      + row(w[17],count(score.predictions)) + row(w[18],finite(score.mae) && score.mae >= 0 ? asValue(m,score.mae,2,"kWh") : w[1]) : ""}`
+      + row(w[19],count(q.pending)) + row(w[20],count(q.missing)) + row(w[21],count(q.source_changed)) + row(w[22],count(q.unpersisted)) + `</dl>` : "";
+    const hasTank = dhw && dhw.attributes?.reason !== "no_tank";
+    return `<section class="plan-decision" data-forecast-outcomes><h4>${E(w[13])}</h4>`
+      + (hasTank ? `<h5>${E(value(m,"hotWater"))}</h5>${journal}` + (scored ? "" : `<p>${E(w[23])}</p>`) : "")
+      + recordedQuality(m) + `</section>`;
+  }
+
   function render(m) {
     if (!m.planHours?.length || m.today?.stale) return P.views.renderPlan(m);
+    if (m.hass.connected === false || m.hass.states?.[m.ids.plan]?.state === "unavailable") {
+      return P.views.renderPlan({...m,today:{...m.today,stale:true}});
+    }
     const E = P.model.esc, tl = m.planTimeline, wx = m.planWeather, labels = P.views.labelsFor(m);
     const rows = slots(m), temps = tempRows(m), selected = m.planHour, hour = selected && temps[selected.i];
     const rolling = m.planForecastDay === "rolling";
@@ -390,7 +542,7 @@
       ].join(" · ");
       return `<section class="plan-compact"><b>${E(title)}</b>${shown !== null ? `<span>${E(rate(m, shown))}</span>` : ""}<small>${E(note)}</small></section>`;
     })();
-    const next = rows.find((r) => r.status === "proposal" && !r.past);
+    const next = rows.find((r) => r.status === "proposal" && !r.past && !r.inputsExpired);
     const weatherHour = temps.find((q) => q.src === "forecast" && q.provider && q.ts >= (tomorrow ? tl.start : tl.now));
     const label = (i) => E(value(m, i));
     const names = ({
@@ -406,18 +558,27 @@
     // Electricity first: it is what the meter counts and what is paid for.
     const energy = (el, heat) => [estimate(el, "kWh", 1),
       ...(Number.isFinite(heat) ? [estimate(heat, "kWh", 1) + " " + names[5]] : [])];
-    const a = m.estimates || {}, comfort = m.planComfort;
+    const acceptedPower = tl.hp.filter(r => finite(r.ts));
+    const modeledEnd = acceptedPower.length ? Math.max(...acceptedPower.map(r => r.ts + 3600)) : null;
+    const needsPV = modeledEnd !== null && tl.solar.some(r => r.spare > 0 && acceptedPower.some(p => p.ts === r.ts));
+    const expiredHeating = modeledEnd !== null && (modeledEnd <= m.waterClock || sourceExpired(m,"weather",modeledEnd)
+      || sourceExpired(m,"price",modeledEnd) || (needsPV && sourceExpired(m,"pv",modeledEnd)));
+    const expiredWater = rows.some(r => r.kind === "dhw_reheat" && r.inputsExpired);
+    const a = {...m.estimates}, comfort = m.planComfort;
+    if (expiredHeating) Object.assign(a,{heat_kwh:null,heating_el_kwh:null,cop:null,heating_cost:null});
+    if (expiredWater) Object.assign(a,{dhw_kwh:null,dhw_el_kwh:null});
     const range = Number.isFinite(comfort?.target_c) && Array.isArray(comfort.band_k)
       && comfort.band_k.length === 2 && comfort.band_k.every(Number.isFinite)
       ? " · " + names[4] + " " + fmt(comfort.target_c-comfort.band_k[0],1,m) + "–"
         + fmt(comfort.target_c+comfort.band_k[1],1,m) + " °C" : "";
     const estimateEnd = tariff?.estimateEnd;
-    const estimateLine = !tariff ? "" : estimateEnd != null ? rollingCopy[6] + " " + wallTime(estimateEnd)
+    const estimateLine = expiredHeating || expiredWater ? evidenceWords(m)[0] : !tariff ? "" : estimateEnd != null ? rollingCopy[6] + " " + wallTime(estimateEnd)
       : tl.price[0]?.v === null && tl.t_out[0]?.v !== null && tl.t_out[0]?.v !== undefined ? rollingCopy[7] : rollingCopy[8];
+    const steady = !finite(a.heat_kwh) ? steadyEstimate(m,names,detail,energy,wallTime,estimate) : "";
     const totals = tomorrow ? "" : `<section class="plan-estimates"><h4>${E(names[0]+range)}</h4>`
-      + (estimateLine ? `<p class="muted plan-coverage">${E(estimateLine)}</p>` : "") + `<div class="plan-daily">`
-      + detail("COP",[estimate(a.cop,"",2)]) + detail(names[1],[estimate(a.heating_cost,m.hass.config?.currency || "",2)])
-      + detail(names[2],energy(a.heating_el_kwh,a.heat_kwh)) + detail(names[3],energy(a.dhw_el_kwh,a.dhw_kwh)) + "</div></section>";
+      + (estimateLine && !steady ? `<p class="muted plan-coverage">${E(estimateLine)}</p>` : "") + `<div class="plan-daily">`
+      + (steady ? "" : detail("COP",[estimate(a.cop,"",2)]) + detail(names[1],[estimate(a.heating_cost,m.hass.config?.currency || "",2)])
+      + detail(names[2],energy(a.heating_el_kwh,a.heat_kwh))) + detail(names[3],energy(a.dhw_el_kwh,a.dhw_kwh)) + "</div></section>" + steady;
     const completeThrough = m.planHours.at(-1).ts + 3600;
     const tail = !rolling && tl.end > completeThrough && tl.end - completeThrough < 3600
       ? '<p class="muted plan-partial">' + E((PARTIAL_COPY[m.lang] || PARTIAL_COPY.en)
@@ -438,15 +599,17 @@
     if (temps.some((q) => q.src === "measured")) keys.push(legend("outside measured", value(m, "measured")));
     for (const kind of new Set(rows.filter((r) => r.kind !== "ask").map((r) => r.kind))) keys.push(legend("action", kind === "scheduled" ? value(m, "schedule") : m.T.td.kind[kind], KIND[kind]));
     const details = [];
-    let selectedLabel;
+    let selectedLabel, active = [], selectedEvidence;
     if (selected) {
       const window = P.model.hourWindow(selected.ts, m.hhmm);
-      selectedLabel = window.from === selected.label ? selected.label : P.model.fill(m.T.hour_title, window);
+      selectedLabel = (rolling && date && date.format(selected.ts * 1000) !== date.format(tl.start * 1000)
+        ? date.format(selected.ts * 1000) + " · " : "") + P.model.fill(m.T.hour_title, window);
       const cache = kind => P.model.cacheNote(tl, selected.ts, kind, m.T);
-      const active = rows.filter((r) => r.start < selected.ts + 3600 && (r.end ?? r.start + 1) > selected.ts);
-      for (const r of active) details.push(r.kind === "scheduled" ? value(m, "schedule") : r.kind === "ask" ? value(m, "ask") + ": " + r.action : m.T.td.kind[r.kind]);
+      active = rows.filter((r) => r.start < selected.ts + 3600 && (r.end ?? r.start + 1) > selected.ts);
+      selectedEvidence = intervalEvidence(m,selected,active);
+      for (const r of active) details.push(r.kind === "scheduled" ? value(m, "schedule") : r.kind === "ask" ? value(m, "ask") + ": " + r.action : ((selectedEvidence.blocked || selectedEvidence.past ? value(m,"earlier") + ": " : "") + m.T.td.kind[r.kind]));
       const risk = m.defrostOutlook.find(row => row?.ts === selected.ts)?.cycle_fraction;
-      if (Number.isFinite(risk) && risk >= 0 && risk <= 1) {
+      if (!selectedEvidence.oldWeather && Number.isFinite(risk) && risk >= 0 && risk <= 1) {
         const labelRisk = {en:"Comparable cycles with defrost",
         pl:"Porównywalne cykle z odszranianiem",nl:"Vergelijkbare cycli met ontdooiing",
           fr:"Cycles comparables avec dégivrage",it:"Cicli simili con sbrinamento",
@@ -454,13 +617,13 @@
         details.push((labelRisk[m.lang] || labelRisk.en) + " · " + fmt(risk*100,0,m) + "%");
       }
       const p = tl.displayPrice[selected.i], pv = tl.solar.find((r) => r.ts === selected.ts);
-      if (p?.v !== null && p?.v !== undefined) details.push(rate(m, p.v) + (p.historical ? " · " + m.T.td.historical_prices : cache("price")));
+      if (!selectedEvidence.oldPrice && p?.v !== null && p?.v !== undefined) details.push(rate(m, p.v) + (p.historical ? " · " + m.T.td.historical_prices : cache("price")));
       else if (p && tl.missingHistoricalPrices && p.ts + 3600 <= tl.now) details.push(m.T.td.historical_prices_missing);
-      if (pv && pv.kw !== null) details.push(value(m, "pv") + ": " + fmt(pv.kw, 1, m) + " kW" + cache("pv"));
+      if (!selectedEvidence.oldPV && pv && pv.kw !== null) details.push(value(m, "pv") + ": " + fmt(pv.kw, 1, m) + " kW" + cache("pv"));
       for (const row of P.model.tankRows(tl, selected.ts, m.T, m.hhmm, m.lang)) details.push(row.join(" · "));
-      if (hour?.v !== null && hour?.v !== undefined) details.push(fmt(hour.v, 1, m) + " °C · " + value(m, hour.src === "measured" ? "measured" : "forecast")
+      if ((hour?.src === "measured" || !selectedEvidence.oldWeather) && hour?.v !== null && hour?.v !== undefined) details.push(fmt(hour.v, 1, m) + " °C · " + value(m, hour.src === "measured" ? "measured" : "forecast")
         + (hour.src === "forecast" && hour.provider?.temperature == null ? cache("weather") : ""));
-      if (hour?.provider) {
+      if (hour?.provider && !selectedEvidence.oldWeather) {
         const w = hour.provider, c = conditionName(m, w.condition), forecast = [];
         if (c) forecast.push(c);
         if (w.rain !== null) forecast.push(value(m, "rain") + " " + w.rain + "%");
@@ -474,16 +637,17 @@
         const active = selected && r.start < selected.ts + 3600 && (r.end ?? r.start + 1) > selected.ts;
         const slot = m.planHours.find((q) => q.ts <= r.start && q.ts + 3600 > r.start);
         const title = r.kind === "scheduled" ? value(m, "hotWater") : r.kind === "ask" ? r.action : m.T.td.kind[r.kind];
-        const bonus = r.status === "scheduled" ? value(m, "schedule") : r.status === "ask" ? value(m, "ask") : r.status === "forecast" ? labels.forecast : r.past ? value(m, "earlier") : value(m, "proposal");
+        const bonus = r.status === "scheduled" ? value(m, "schedule") : r.status === "ask" ? value(m, "ask") : r.status === "forecast" ? labels.forecast : r.past || r.inputsExpired ? value(m, "earlier") : value(m, "proposal");
         return `<tr role="row"${active ? ' class="selected"' : ""}><td role="cell">${slot ? `<button type="button" data-plan-slot="${slot.i}">${E(when)}</button>` : E(when)}</td>`
-          + `<td role="cell"><b>${E(title)}</b></td><td role="cell">${E(r.status === "forecast" ? "" : r.why || "—")}</td><td role="cell"><span class="plan-status ${r.status}">${E(bonus)}</span></td></tr>`;
+          + `<td role="cell"><b>${E(title)}</b></td><td role="cell">${E(r.inputsExpired ? evidenceWords(m)[0] : r.status === "forecast" ? "" : r.why || "—")}</td><td role="cell"><span class="plan-status ${r.status}">${E(bonus)}</span></td></tr>`;
       }).join("") + "</tbody></table>" : `<p class="muted">${label("noActions")}</p>`;
     return `<section class="plan-page${m.narrow ? " plan-narrow" : ""}"><div class="plan-head"><h3>${rolling ? "24 h" : label(tomorrow ? "titleTomorrow" : "titleToday")}</h3><div class="plan-days">${m.canRoll ? btn("rolling","24 h") : ""}${btn("today", "today")}${m.planOutlook ? btn("tomorrow", "tomorrow") : ""}</div></div>`
       + totals + `<div class="plan-tiles">${tiles}</div><div class="plan-daily">${detail(dailyCaption("today", m.tl.start), weatherText(wx?.today))}${detail(dailyCaption("tomorrow", m.tl.end), weatherText(wx?.tomorrow))}</div>`
       + `<div class="plan-chart">${svg(m, temps, rows)}<div class="plan-legend">${keys.join("")}</div>${tl.historicalPrices ? '<p class="muted">' + E(m.T.td.historical_prices) + '</p>' : ""}${tl.missingHistoricalPrices ? '<p class="muted">' + E(m.T.td.historical_prices_missing) + '</p>' : ""}${tail}${picker}`
-      + (selected ? `<div class="plan-hour"><b>${E(selectedLabel)}</b><span>${E(details.join(" · ") || m.T.none)}</span></div>` : "")
+      + (selected ? `<div class="plan-hour"><b>${E(selectedLabel)}</b><span>${E(details.join(" · ") || m.T.none)}</span></div>` + decisionDetails(m, selected, active, selectedEvidence) : `<p class="muted">${E(words(m)[37])}</p>`)
       + (wx ? `<p class="muted">${label("weatherSource")}: ${E(wx.label)}</p>` : "")
       + `</div><div class="plan-table-block"><h4>${label("actions")}</h4>${table}</div>`
+      + (P.batteryAdvice?.render(m) || "") + forecastOutcomes(m)
       + (tomorrow || rolling ? "" : `<details class="tlx plan-legacy" data-plan-more${m.planMoreOpen ? " open" : ""}><summary>${label("more")}</summary>${P.views.renderPlan(m)}</details>`)
       + "</section>";
   }
@@ -512,7 +676,7 @@
     .plan-plot .plan-unit,.plan-plot .plan-scale,.plan-plot .plan-bar-label{font-size:9px}
     .plan-lane{fill:color-mix(in srgb,var(--primary-color,#0097e0) 7%,var(--card-background-color,#fff))}
     .plan-picked{fill:var(--primary-color,#0c78aa);opacity:.14}.plan-grid{stroke:var(--divider-color,#dae5ec);stroke-dasharray:3 3}
-    .plan-rate{fill:#8bbadd}.plan-rate.earlier{opacity:.55}.plan-pv{stroke:#28805a;fill:#28805a}
+    .plan-rate{fill:#8bbadd}.plan-rate.earlier,.plan-action.earlier{opacity:.55}.plan-pv{stroke:#28805a;fill:#28805a}
     .plan-temperature{stroke:#5463aa;fill:#5463aa}.plan-pv-fill{fill:#399b67;fill-opacity:.16}
     line.plan-pv,line.plan-temperature{stroke-width:1.7}.plan-plot .forecast{stroke-dasharray:3 2}
     .plan-now,.plan-marker{stroke:var(--primary-color,#0c78aa);stroke-width:1.4}.plan-marker{stroke-dasharray:3 3}
@@ -522,6 +686,11 @@
     .plan-legend :is(.pv,.outside){height:0;border-top:2px dashed #28805a;background:none;border-radius:0}
     .plan-legend .outside{border-color:#5463aa}.plan-legend .measured{border-top-style:solid}
     .plan-hour{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:7px;margin-top:6px;border-radius:6px;background:color-mix(in srgb,var(--primary-color,#0097e0) 9%,var(--card-background-color,#fff));font-size:12px}
+    .plan-decision{margin-top:9px;padding:8px;border:1px solid var(--divider-color,#dce7f0);border-radius:8px;font-size:12px;overflow-wrap:anywhere}
+    .plan-decision h5{font-size:13px;margin:9px 0 2px;color:var(--primary-text-color)}
+    .plan-decision p,.plan-decision ul{margin:6px 0}
+    .plan-decision ul{padding-inline-start:18px}.plan-decision dl{margin:6px 0}.plan-decision dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:3px 0;border-bottom:1px solid var(--divider-color,#dce7f0)}
+    .plan-decision dl div:last-child{border-bottom:0}.plan-decision dd{margin:0;text-align:end;font-weight:600}.plan-decision dt{color:var(--secondary-text-color);min-width:0}
     .plan-chart p{margin:5px 0 0}.plan-table-block,.plan-legacy{margin-top:12px}
     .plan-table{width:100%;padding:0;border-spacing:0;border-collapse:separate;overflow:hidden;font-size:12px;margin-top:6px}
     .plan-table :is(th,td){text-align:left;padding:7px;border-bottom:1px solid var(--divider-color,#dce7f0);vertical-align:middle}

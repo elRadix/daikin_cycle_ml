@@ -2510,6 +2510,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             data["solar_share"] = user_input.get("solar_share", "proportional")   # #641
             data["battery_target_soc"] = user_input.get("battery_target_soc", 100)   # #641: solar plan
             data["battery_target_hour"] = user_input.get("battery_target_hour")
+            data["battery_reserve_soc"] = user_input.get("battery_reserve_soc")
+            data["battery_charge_efficiency_pct"] = user_input.get("battery_charge_efficiency_pct")
             data["capacity_limit_kw"] = user_input.get("capacity_limit_kw")   # #643: capacity tariff
             data["price_factor"] = user_input.get("price_factor", 1.0)   # #643: tariff formula
             data["price_adder"] = user_input.get("price_adder", 0.0)
@@ -2563,6 +2565,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         schema[vol.Required("battery_target_soc", default=c.get("battery_target_soc", 100))] = _num(10, 100, 5, "%")
         schema[vol.Optional("battery_target_hour", description={"suggested_value": c.get("battery_target_hour")})] = \
             _num(0, 23, 1, "h")
+        schema[vol.Optional("battery_reserve_soc", description={"suggested_value": c.get("battery_reserve_soc")})] = _num(0, 100, 1, "%")
+        schema[vol.Optional("battery_charge_efficiency_pct", description={"suggested_value": c.get("battery_charge_efficiency_pct")})] = _num(1, 100, 1, "%")
         schema[vol.Optional("capacity_limit_kw", description={"suggested_value": c.get("capacity_limit_kw")})] = \
             _num(1, 25, 0.1, "kW")   # #643
         schema[vol.Optional(_ed.CONF_NOT_USED, default=list(c.get(_ed.CONF_NOT_USED) or []))] = \

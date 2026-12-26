@@ -11,7 +11,8 @@ forecast and the plan:
 - ``t_out``: measured outdoor temperature, then the (aligned) forecast;
 - ``tank``: measured tank temperature, then the planned curve (standing
   loss until the planned reheat, then the reheat's usual top);
-- ``hp_plan``: planned heat-pump power when the house plan runs;
+- ``hp_plan``: planned heat-pump power, modeled COP and the alternative power
+  for holding the room target flat on the same intervals;
 - ``runs``: today's compressor runs (heating / hot water / defrost).
 
 Actions (each with a start, an end, the expected saving in kWh and money
@@ -290,7 +291,8 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
         "compressor_heat_kwh": round(heat, 2), "compressor_el_kwh": round(electric, 2),
         "planned_cop": round(heat / electric, 2) if electric > 0 else None,
         "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
-        "hp_plan": [{"ts": hours[k], "kw": round(v, 2)} for k, v in zip(ks, plan["hp_kw"], strict=True)],
+        "hp_plan": [{"ts": hours[k], "kw": round(v, 2), "cop": round(cop, 2), "flat_kw": round(baseline, 2)}
+                    for k, v, cop, baseline in zip(ks, plan["hp_kw"], plan["cop"], flat["hp_kw"], strict=True)],
         "room_plan": [{"ts": hours[k] + H, "v": round(v, 2)} for k, v in zip(ks, plan["trajectory"][1:], strict=True)],
         "flat_cost": round(flat["cost"], 3), "plan_cost": round(plan["cost"], 3), "actions": [],
         "hp_max_kw": round(hp_max_kw, 2), "solar_hours": sum(1 for k in ks if (sp.get(hours[k]) or 0.0) > 0),

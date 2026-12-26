@@ -27,6 +27,7 @@ import datetime as dt
 import math
 import time
 from collections.abc import Callable, Mapping
+from copy import deepcopy
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -255,6 +256,11 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     m = solar_tracker.meters(hass, coordinator)
     batt_line = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery") or {}
     complete_bank = "units" in batt_line
+    options = getattr(coordinator, "options", None) or {}
+    charge_advice = options.get("battery_reserve_soc") is not None and options.get("battery_charge_efficiency_pct") is not None
+    charge_sources = deepcopy(solar_tracker.charge_source_receipt(hass, m, batt_line)) if charge_advice else None
+    coordinator._charge_advice_sources = None  # pylint: disable=protected-access
+    coordinator._charge_advice_observed = {}  # pylint: disable=protected-access
     out: dict[str, Any] = {"ts": round(now), "reason": solar_tracker.reason(m) or (None if has_forecast else "no_forecast")}
     if not has_forecast and not m["solar"]:
         # nothing to remember or learn: no database work (a house without solar)
@@ -266,7 +272,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     series: dict[str, dict[float, float]] = {}
     if m["solar"]:
         series = await solar_tracker._series(hass, m, now - HISTORY_DAYS * 86400.0, now,  # pylint: disable=protected-access
-                                              complete_bank=complete_bank)
+                                              complete_bank=complete_bank, complete_load=charge_advice)
         learned = sp.learn(state, series["solar"], now, slot_of)
     out["learning"] = {"skill": sp.skill(state), "slots": sum(1 for s in state["slots"].values()
                                                               if s["n"] >= sp.MIN_SAMPLES),
@@ -284,6 +290,17 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     await coordinator.db.async_set_model_state(STATE_KEY, state)
     if out["reason"] is None:
         base = sp.base_load(rows, key_of) if series.get("import") else None
+        if charge_advice and charge_sources == solar_tracker.charge_source_receipt(
+                hass, solar_tracker.meters(hass, coordinator),
+                ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery") or {}):
+            # Keep the new scenario's strict complete-meter profile separate
+            # from the existing permissive Solar Boost learner.
+            out["charge_base_load"] = sp.base_load(
+                [{"ts": h, "house": v, "hp": 0.0} for h, v in series.get("complete_load", {}).items()], key_of)
+            coordinator._charge_advice_sources = charge_sources  # pylint: disable=protected-access
+            coordinator._charge_advice_observed = {  # pylint: disable=protected-access
+                h: {"load": v + series["hp"][h], "pv": series["solar"][h]}
+                for h, v in series.get("complete_load", {}).items()}
         soc_history, soc_now = await _battery_observations(hass, batt_line, now)
         batt = sp.battery_model(series["b_in"], series["b_out"], soc_history,
                                 batt_line.get("capacity_kwh")) if m["b_in"] else None
@@ -337,7 +354,7 @@ def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     if not isinstance(res, dict):
         return None
     p = res.get("plan") or {}
-    return {k: v for k, v in res.items() if k not in ("plan", "base_load", "boosts")} | {
+    return {k: v for k, v in res.items() if k not in ("plan", "base_load", "boosts", "charge_base_load")} | {
         "boosts": len(res.get("boosts") or []),
         "plan": {k: v for k, v in p.items() if k != "rows"} | {"hours": len(p.get("rows") or [])} if p else None,
         "base_hours": sum(1 for k in ("workday", "weekend") for v in (res.get("base_load") or {}).get(k) or []

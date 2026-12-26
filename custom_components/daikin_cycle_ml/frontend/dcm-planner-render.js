@@ -258,7 +258,7 @@
     return `<div class="head control-head"><div class="ic" aria-hidden="true">${topIcon("calendar")}</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
       + `<div class="hs">${esc(sub.join(" · "))}${td?.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
       + (m.status === "ok" ? `<span class="advo planner-native-mode" data-planner-native-mode="${native.mode}">${esc(native.label)}</span>` : "")
-      + (m.status === "ok" ? `<button type="button" class="planner-gear" data-planner-settings data-card-settings aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}" aria-expanded="${m.tab === "settings"}">${topIcon("settings")}</button>` : "") + "</div>";
+      + (m.status === "ok" || m.settingsAvailable ? `<button type="button" class="planner-gear" data-planner-settings data-card-settings aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}" aria-expanded="${m.tab === "settings"}">${topIcon("settings")}</button>` : "") + "</div>";
   }
 
   const connectionBroken = b => b?.status === "unavailable" && b.shared_status !== "changed" && b.api_connected !== true;
@@ -450,13 +450,18 @@
   function render(m) {
     const T = m.T, esc = P.model.esc;
     let h = header(m);
-    if (m.status === "external") return h + emhassView(m);
-    if (m.status === "no_entity") return h + `<div class="body"><div class="note warn">${esc(T.no_entity)}</div></div>`;
-    if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
+    if (m.status !== "ok") {
+      const note = m.status === "no_entity" ? T.no_entity : T.waiting;
+      const body = m.tab === "emhass" && m.emhass ? emhassView(m)
+        : m.tab === "settings" && m.settingsAvailable ? P.settings.render(m)
+        : `<div class="note${m.status === "no_entity" ? " warn" : ""}" role="status">${esc(note)}</div>` + (P.health?.render(m) || "");
+      if (!m.settingsAvailable) return m.tab === "emhass" ? h + body + (P.health?.render(m) || "") : h + `<div class="body">${body}</div>`;
+      return h + tabBar(m) + `<div class="body" id="planner-tabpanel" role="tabpanel" aria-labelledby="planner-tab-${m.tab}">${body}</div>`;
+    }
     // The slot stays mounted so an asynchronous invitation cannot replace a focused tab panel.
     h += tabBar(m) + `<div class="dcm-tour-slot">${P.tour?.render(m) || ""}</div><div class="body" id="planner-tabpanel" role="tabpanel" aria-labelledby="planner-tab-${m.tab}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
     if (m.tab === "water") h += inputFreshness(m);
-    if (m.tab === "today") h += (P.asks?.render(m) || "") + (m.today ? P.today.render(m) : tiles(m));
+    if (m.tab === "today") h += (P.asks?.render(m) || "") + (P.health?.render(m) || "") + (m.today ? P.today.render(m) : tiles(m));
     else if (m.tab === "plan") h += m.plan ? (P.plan?.render(m) ?? P.views.renderPlan(m)) : actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);
     else if (m.tab === "emhass") h += emhassView(m);

@@ -84,6 +84,8 @@ CARD_FILES = (
     "dcm-planner-target.js",
     "dcm-planner-week.js",
     "dcm-planner-asks.js",
+    "dcm-planner-health.js",
+    "dcm-planner-battery.js",
     "daikin-planner-card.js",
     "dcm-native-words.js",
     "dcm-native-commission.js",

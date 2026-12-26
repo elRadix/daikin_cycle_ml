@@ -1501,6 +1501,26 @@
     de: ["Gewählt", "Aktuell", "Warte auf einen unabhängigen Messwert. Wiederhole den Befehl nicht.", "Prüfe den Ausgangswert und bestätige die Wiederherstellung.", "Prüfe das Gerät und manuelle Eingriffe, bevor du fortfährst.", "Ein anderer Befehl könnte auf dasselbe Ziel wirken. Prüfe die Verknüpfung.", "Warte auf die Prüfung der ursprünglichen Steuerung.", "Vergleichbare Messzeiträume", "Geschätzte Einsparung", "Keine vergleichbare Messung", "Wiederherstellung bestätigt", "Warte auf passende Vorhersagen und aktuelle Daten.", "Warmwasser hat Vorrang. Prüfe Reserve und Zeitplan.", "Solares Heizen hat Vorrang vor dem Tarif.", "Warte auf das Ende der Lernphase und stabile Messungen.", "Prüfe, ob Modell und Adapter diese Aktion unterstützen.", "Prüfe den Heizzeitplan und den Abwesenheitsmodus."]
   };
 
+  // Mode describes what DCM is permitted to do, never that a command was sent.
+  const modeDetails = {
+    en: {requested:"Requested", effective:"Effective", blocked:"Requested mode is not active yet.", off:"No new actions.", advise:"Recommendations only. No new device changes.", ask:"New device changes require your approval.", act:"May act automatically, only while safety checks pass.", unknown:"No verified effective mode.", guard:"Internal protection only, no device command.", consent:"Review the connection and authorize in this function’s settings.", waiting:"Waiting for the conditions required by this function."},
+    nl: {requested:"Gevraagd", effective:"Actief", blocked:"Gevraagde stand is nog niet actief.", off:"Geen nieuwe acties.", advise:"Alleen advies. Geen nieuwe toestelwijzigingen.", ask:"Nieuwe toestelwijzigingen vereisen je toestemming.", act:"Kan automatisch sturen, alleen als de veiligheidscontroles slagen.", unknown:"Geen bevestigde actieve stand.", guard:"Alleen interne beveiliging, geen toestelopdracht.", consent:"Controleer de koppeling en geef toestemming in de instellingen van deze functie.", waiting:"Wacht op de voorwaarden voor deze functie."},
+    fr: {requested:"Demandé", effective:"Effectif", blocked:"Le mode demandé n’est pas encore actif.", off:"Aucune nouvelle action.", advise:"Conseils uniquement. Aucune nouvelle modification de l’appareil.", ask:"Toute nouvelle modification nécessite votre accord.", act:"Peut agir automatiquement, uniquement si les contrôles de sécurité réussissent.", unknown:"Aucun mode effectif confirmé.", guard:"Protection interne uniquement, aucune commande de l’appareil.", consent:"Vérifiez la liaison et autorisez le pilotage dans les réglages de cette fonction.", waiting:"Attente des conditions requises par cette fonction."},
+    it: {requested:"Richiesto", effective:"Effettivo", blocked:"La modalità richiesta non è ancora attiva.", off:"Nessuna nuova azione.", advise:"Solo consigli. Nessuna nuova modifica al dispositivo.", ask:"Le nuove modifiche richiedono la tua approvazione.", act:"Può agire automaticamente, solo se i controlli di sicurezza sono superati.", unknown:"Nessuna modalità effettiva verificata.", guard:"Solo protezione interna, nessun comando al dispositivo.", consent:"Verifica il collegamento e autorizza il controllo nelle impostazioni della funzione.", waiting:"In attesa delle condizioni richieste dalla funzione."},
+    de: {requested:"Gewünscht", effective:"Wirksam", blocked:"Der gewünschte Modus ist noch nicht aktiv.", off:"Keine neuen Aktionen.", advise:"Nur Empfehlungen. Keine neuen Geräteänderungen.", ask:"Neue Geräteänderungen benötigen deine Freigabe.", act:"Kann automatisch steuern, nur wenn die Sicherheitsprüfungen erfolgreich sind.", unknown:"Kein bestätigter wirksamer Modus.", guard:"Nur interner Schutz, kein Gerätebefehl.", consent:"Prüfe die Verknüpfung und erteile die Freigabe in den Einstellungen dieser Funktion.", waiting:"Warte auf die erforderlichen Bedingungen dieser Funktion."},
+    pl: {requested:"Żądany", effective:"Efektywny", blocked:"Żądany tryb nie jest jeszcze aktywny.", off:"Brak nowych działań.", advise:"Tylko zalecenia. Bez nowych zmian urządzenia.", ask:"Nowe zmiany urządzenia wymagają Twojej zgody.", act:"Może działać automatycznie tylko po pomyślnych kontrolach bezpieczeństwa.", unknown:"Brak potwierdzonego trybu efektywnego.", guard:"Tylko ochrona wewnętrzna, bez polecenia do urządzenia.", consent:"Sprawdź połączenie i udziel zgody w ustawieniach tej funkcji.", waiting:"Oczekiwanie na warunki wymagane przez tę funkcję."}
+  };
+
+  function profileModeText(lang, t, requested, effective, id, blocked) {
+    const {esc} = P.model, w = modeDetails[lang] || modeDetails.en, n = nativeText[lang] || nativeText.en;
+    const valid = ["off","advise","ask","act"].includes(requested);
+    const reason = id === "learning_phase_guard" && effective === "act" ? w.guard : w[effective] || w.unknown;
+    return (valid ? `<small data-pc-requested="${requested}">${esc(w.requested)}: ${esc(t.mode[requested])}</small>` : "")
+      + `<small data-pc-effective="${effective}">${esc(w.effective)}: ${esc(t.mode[effective] || n.unknown)} · ${esc(reason)}</small>`
+      + (blocked ? `<small data-pc-blocked>${esc(w.blocked)}</small>` : "");
+  }
+
+
   function nextCheck(phase, result) {
     if (phase === "recovery" || ["manual_takeover","recovery_required","readback_timeout"].includes(result)) return 4;
     if (["competing_owner","resource_in_use","conflicting_owner","owner_lost"].includes(result)) return 5;
@@ -1595,8 +1615,8 @@
       return_reserve:"budget", authority_changed:"changed", binding_changed:"changed", missing_identity:"unverified",
       waiting_readback:"waiting", sending:"waiting", returning:"recovery"},result) || get(problems,result);
     const g = gate?.progress, met = g && g.ready !== false && g.backtest === true && gate.advise_days >= gate.need_days;
-    const held = result === "readiness_required" && g ? h[met && g.scored === false ? "judging" : "requirements"] : "";
-    const next = stopping ? h.recovery : why ? actions[why] : reason ? h[reason] : held;
+    const held = result === "readiness_required" ? h[met && g.scored === false ? "judging" : "requirements"] : "";
+    const next = stopping ? h.recovery : why ? actions[why] : reason ? h[reason] : result === "awaiting_consent" ? (modeDetails[lang] || modeDetails.en).consent : held;
     const hint = (guidance[lang] || guidance.en)[FUNCTIONS.indexOf(id)] || h.unverified;
     const p = gate?.progress, learning = [];
     if (p && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)) {
@@ -1804,7 +1824,6 @@
   function renderNative(m, t, installed) {
     const n = nativeText[m.lang] || nativeText.en, {esc, fill} = P.model, state = nativeStatus(m);
     const u = setupText[m.lang] || setupText.en, pc = m.pc;
-    const help = followUp[m.lang] || followUp.en;
     const mode = overallMode(state);
     const perFunction = state?.mode === "off" && mode !== "off";
     const guidance = ({
@@ -1831,13 +1850,15 @@
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
       const active = confirmed && !state?.stopping.includes(id) && !state?.recovery && !state?.starting;
       const device = adapterLabel(m.lang, state, id, active);
-      const effective = ownMode || (confirmed ? state.mode : state?.mode === "off" ? "off" : "unknown");
       const requested = get(state?.requests, id);
-      const phase = get(state?.migration,id), result = get(state?.outcomes,id) || get(state?.advice,id);
+      const deferredReason = get(state?.preferences?.deferred, id);
+      const effective = ownMode || (confirmed ? state.mode : deferredReason || requested === "off" || state?.mode === "off" ? "off" : "unknown");
+      const phase = get(state?.migration,id), result = get(state?.outcomes,id) || deferredReason || get(state?.advice,id);
       const why = nextCheck(phase,result);
       const no = unsuitableText[m.lang] || unsuitableText.en, code = get(state?.unsuitable,id), unfit = get(no,code);
       if (unfit && !confirmed && !state.stopping.includes(id))
         return `<li data-pc-feature="${id}" data-row-mode="off">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>`
+          + profileModeText(m.lang,t,requested,"off",id,requested && requested !== "off")
           + `<small data-pc-unsuitable>${esc(unfit)}</small></div><span class="pc-chip" data-native-mode="off">${esc(no.chip)}</span></li>`;
       // Comfort trim keeps its observation in its own gate; every function explains itself the same way.
       const seen = get(state?.progress,id) || (id === TRIM ? state?.trimGate : null);
@@ -1845,15 +1866,18 @@
       const decisions = advancedText[m.lang] || advancedText.en;
       const decision = get({ask_pending:2,confirmed:3,restored:4},get(state?.outcomes,id));
       const last = decision ? `<small>${esc(decisions[1])} · ${esc(decisions[decision])}</small>` : "";
-      const saved = ["ask","act","advise"].includes(requested) && requested !== effective
-        ? `<small data-pc-requested>${esc(help[0])}: ${esc(t.mode[requested])} · ${esc(help[1])}: ${esc(t.mode[effective] || n.unknown)}</small>` : "";
+      const mismatched = ["off","ask","act","advise"].includes(requested) && requested !== effective;
+      const saved = profileModeText(m.lang,t,requested,effective,id,mismatched);
+      const learningStatus = guide.learning.length ? `<small data-pc-learning-progress>${esc(guide.learning[0])}</small>` : "";
       const h = routes[m.lang] || routes.en, key = "why-"+id;
       // Off needs no to-do line; the setup text stays under More info.
       const sent = feedbackLine(m,state,id), told = get(state?.feedback,id)?.state;
       // Waiting has its own line. A confirmed change that DCM still holds needs no action.
       const settled = !!sent && (told === "waiting" || (!state.stopping.includes(id) && ["holding","confirmed"].includes(result)));
       const paused = pausedLine(m,state,id);
-      const featureNote = paused !== "" || (effective === "off" && !requested && !why) || settled ? "" : guide.next;
+      const w = modeDetails[m.lang] || modeDetails.en;
+      const featureNote = paused !== "" || (effective === "off" && (!requested || requested === "off") && !why && !deferredReason) || settled ? ""
+        : guide.next || (mismatched ? w.waiting : "");
       const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
       const action = canEdit ? `<button class="pc-gear" type="button" data-pc-profile="${id}" title="${esc(title)}" aria-label="${esc(title + " · " + t.names[id])}">${P.render.topIcon("settings")}</button>` : "";
       const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
@@ -1869,9 +1893,9 @@
         /* the internal code is for support: the line above already explains it */
         + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "") + "</details>";
       return `<li data-pc-feature="${id}" data-row-mode="${effective}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
-        + saved + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last)
+        + saved + learningStatus + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last)
         + (["ask", "act", "advise"].includes(effective) && learnedRoom.wait ? `<small data-pc-room-wait>${esc(learnedRoom.wait)}</small>` : "")
-        + (night ? `<small data-pc-room-night="${esc(state.roomNight.phase)}">${esc(night)}</small>` : "") + paused + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + (night ? `<small data-pc-room-night="${esc(state.roomNight.phase)}">${esc(night)}</small>` : "") + paused + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}" data-pc-reason="${esc(typeof (deferredReason || result) === "string" && /^[a-z0-9_]+$/.test(deferredReason || result) ? deferredReason || result : "")}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}${extra ? `<div class="pc-foot">${extra}</div>` : ""}</li>`;
     };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);

@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js", "dcm-planner-water.js", "dcm-planner-styles.js",
          "dcm-planner-today.js", "dcm-planner-views.js", "dcm-planner-settings.js", "dcm-planner-control.js",
-         "dcm-planner-tour.js", "dcm-planner-plan.js", "dcm-planner-besttime.js", "dcm-planner-advice.js", "dcm-planner-target.js", "dcm-planner-week.js", "dcm-planner-asks.js", "daikin-planner-card.js"]
+         "dcm-planner-tour.js", "dcm-planner-plan.js", "dcm-planner-besttime.js", "dcm-planner-advice.js", "dcm-planner-target.js", "dcm-planner-week.js", "dcm-planner-asks.js", "dcm-planner-health.js", "dcm-planner-battery.js", "daikin-planner-card.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-planner-shots"
 LANGS = ("en", "nl", "fr", "it", "de", "pl")
 TABS = ["today", "plan", "water", "savings", "advice", "control"]   # #672: "actions" is now "plan" (legacy YAML still maps)
@@ -115,7 +115,7 @@ for (const [name, c] of Object.entries(D.cases)) {
   const m = M.buildModel(hass, c.cfg || {}, { tab: 'today', hour: 13, clock });
   res.hourHtml = P.render.render(m);
   res.model = { tabs: m.tabs, status: m.status, ids: m.ids, hour: m.hour, tiles: m.tiles, notes: m.notes, planned: m.planned,
-    bands: m.bands.length, n: m.hours ? m.hours.length : 0, lanes: m.tl ? P.render.lanes(m).list.map((l) => l.key) : [] };
+    bands: m.bands?.length ?? 0, n: m.hours ? m.hours.length : 0, lanes: m.tl ? P.render.lanes(m).list.map((l) => l.key) : [] };
   out.cases[name] = res;
 }
 out.empty = P.render.render(M.buildModel({ states: {}, entities: {} }, { title: '<b>x</b>' }, {}));

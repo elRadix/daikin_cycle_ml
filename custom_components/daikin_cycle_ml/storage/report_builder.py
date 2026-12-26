@@ -19,6 +19,7 @@ from ..engine import day_expect as de
 from ..engine import day_forecast as df
 from ..engine import heat_loss as hl
 from ..engine import period_reports as pr
+from ..engine import steady_heat
 from . import building_history as bh
 from . import report_repairs as repairs
 from . import reports as store
@@ -399,13 +400,15 @@ async def expect_models(conn: Any, today: str, tz: dt.tzinfo | None = None) -> d
     since = _shift(today, -ERROR_WINDOW_D)
     recent = [e for d in sorted(by_day) if d >= since
               if isinstance(e := ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("expect"), dict)]
+    score = steady_heat.prospective_score({d: modes for d, modes in by_day.items() if d >= since},
+                                          await _forecast_logs(conn, since, _shift(today, -1)), tz or dt.UTC)
     yday = ((by_day.get(_shift(today, -1)) or {}).get(pr.ALL) or {}).get("data") or {}
     suns = [float(v) for d in sorted(by_day) if d >= since
             if isinstance(v := (((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("sun_h")), (int, float))]
     # #570: the unit hardly stopped on the last days (forecast floor)
     duty = [float(v) for d in sorted(by_day)[-7:]
             if isinstance(v := (((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("duty_pct")), (int, float))]
-    return {"fit": fit, "cop": cop_m, "dhw": dhw_m, "recent": de.aggregate(recent),
+    return {"fit": fit, "cop": cop_m, "dhw": dhw_m, "recent": de.aggregate(recent), "forecast_validation": score,
             "continuous": len(duty) >= 3 and sum(duty) / len(duty) >= df.CONTINUOUS_DUTY_PCT,
             # the sunniest of the last 14 days stands in for a clear day (#547 PR 4)
             "sun_clear_h": max(suns) if suns else None,

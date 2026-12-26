@@ -50,6 +50,7 @@ from .dhw_usage import litres_of
 from .engine import dhw_tank as _dhw_tank
 from .engine import heat_loss as _heat_loss
 from .engine.period_reports import DD_SCHEMES
+from .engine import zonneplan, energy_detect
 from .native_notification_setup import MODES as NOTIFY_MODES, Settings as NotifySettings
 
 # field -> kind, Configure's range or choices, default, where Configure keeps
@@ -88,6 +89,8 @@ FIELDS: dict[str, dict[str, Any]] = {
     "price_adder": {"num": (-0.5, 1, 0.001), "unit": "/kWh", "default": 0.0, "t": "energy"},
     "battery_target_soc": {"num": (10, 100, 5), "unit": "%", "default": 100, "t": "energy"},   # #641 solar plan
     "battery_target_hour": {"num": (0, 23, 1), "unit": "h", "default": None, "t": "energy"},
+    "battery_reserve_soc": {"num": (0, 100, 1), "unit": "%", "default": None, "t": "energy"},
+    "battery_charge_efficiency_pct": {"num": (1, 100, 1), "unit": "%", "default": None, "t": "energy"},
     "capacity_limit_kw": {"num": (1, 25, 0.1), "unit": "kW", "default": None, "t": "energy"},   # #643
     "plan_preheat_k": {"num": (0, 3, 0.5), "unit": "K", "default": 1.0, "t": "energy"},   # #672
     "plan_coast_k": {"num": (0, 2, 0.5), "unit": "K", "default": 0.5, "t": "energy"},     # #672
@@ -129,7 +132,7 @@ CARDS: dict[str, dict[str, list[str]]] = {
     "planner": {                                     # #652: today's timeline
         "fields": ["energy_import_price", "energy_export_price", "energy_tank", "price_factor", "price_adder", "solar_share",
                    "battery_target_soc",
-                   "battery_target_hour", "capacity_limit_kw", "plan_preheat_k", "plan_coast_k", "weather_entity",
+                   "battery_target_hour", "battery_reserve_soc", "battery_charge_efficiency_pct", "capacity_limit_kw", "plan_preheat_k", "plan_coast_k", "weather_entity",
                    "indoor_temp_sensor", "outdoor_sensor_entity", "native_notifications_enabled", "native_notify_target",
                    "native_notify_modes", "notification_language", "quiet_hours_enabled"],
         "checks": ["source", "import_price", "export_price", "solar", "tank", "outdoor", "room", "weather",
@@ -342,10 +345,19 @@ async def get_setup(hass: HomeAssistant, coord: Any, card: str, language: str) -
             elif k == "weather_entity" and line.get("status") == "found" and isinstance(line.get("entity"), str):
                 item["detected_source"] = line["entity"]
         fields.append(item)
+    rule_data = rules(coord, card, report_state)
+    if card == "planner":
+        from .energy_setup import _entities, async_preferences  # pylint: disable=import-outside-toplevel
+        entities = _entities(hass)
+        if zonneplan.candidates(entities):
+            choices = energy_detect.from_preferences(await async_preferences(hass))
+            lines = (getattr(coord, "energy_setup", None) or {}).get("lines") or {}
+            selected = zonneplan.selected_ids(lines, choices["devices"])
+            rule_data["zonneplan_sources"] = zonneplan.scoped_candidates(entities, selected)
     return {"card": card, "entry_id": coord.entry.entry_id, "version": VERSION,
             "model": coord.entry.data.get("model"), "title": coord.entry.title,
             "fields": fields, "checks": checks(hass, coord, spec["checks"], report_state),
-            "rules": rules(coord, card, report_state)}
+            "rules": rule_data}
 
 
 async def _report_state(coord: Any) -> dict[str, Any]:

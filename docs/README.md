@@ -22,6 +22,7 @@ Choose the matching guide below. The built-in Planner works on its own. You can 
 | See the next recommendation, prices and hot water | [Add Planner & Control](../dashboard/cards/daikin-planner-card/README.md#installation) · [Read the timeline](../dashboard/cards/daikin-planner-card/README.md#reading-the-timeline) |
 | Check who controls the pump, approve a change or stop automatic control | [Native control with screenshots](CONTROL.md) |
 | Find out why a feature is missing in my release | [Beta versions](BETA.md) |
+| Use Zonneplan One tariffs and energy sources | [Zonneplan One](ZONNEPLAN_INTEGRATION.md) |
 | Connect EMHASS 0.20.0, select a mode and verify the heating plan | [Optional EMHASS bridge (beta)](EMHASS_BRIDGE.md) |
 | A quick answer | [FAQ](FAQ.md) |
 | Fix something that does not work | [Troubleshooting](TROUBLESHOOTING.md) |

@@ -1,5 +1,16 @@
 # Changelog · Planner card (native)
 
+
+## [2.59.0] - Unreleased
+
+- Planner health: source coverage, missing or stale data and measured learning progress in a compact, localized overview (#672, #1521).
+- Keep installation-scoped Settings reachable before the first usable plan; explain missing data rather than promising a fixed completion time (#1717).
+- Make requested and effective native modes, blockers and next steps explicit; a disabled function no longer appears as Unknown merely because a different function is active (#1718).
+- Distinguish provisional steady heat demand from a qualified house plan; show independently evidenced forecast outcomes and selected-hour decision context (#1520, #1524).
+- Show start and end of the selected interval, and expire stale snapshots and unsupported choices automatically even on a quiet HA stream (#1720, #1721).
+- Add read-only Battery tonight advice and a frozen nightly PV/load forecast receipt with later independently metered scoring. Require qualified grid/PV/heat/battery evidence; do not model dispatch or monthly peak-charge savings (#1294, #1522).
+- Show Zonneplan One source candidates for the selected installation and accept verified modern hourly/quarter-hour retail quotes; external battery/EV/inverter ownership is preserved (#1719, #1722).
+
 ## [2.58.10] - Unreleased
 
 - Show historical dynamic-tariff hours when the provider quote independently matches the planned slot. Historical bars are faded and explicitly display-only; unverified historical prices remain unavailable (#1712).

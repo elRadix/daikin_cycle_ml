@@ -51,6 +51,16 @@ def _tracked_entities(hass: HomeAssistant, coordinator: Any) -> set[str]:
                     and (reg.translation_key in _PV_FORECAST_KEYS
                          or any(reg.unique_id.endswith("_" + key) for key in _PV_FORECAST_KEYS))):
                 tracked.add(reg.entity_id)
+    options = getattr(coordinator, "options", None) or {}
+    if options.get("battery_reserve_soc") is not None and options.get("battery_charge_efficiency_pct") is not None:
+        from .battery_advice_inputs import soc_entities  # pylint: disable=import-outside-toplevel
+
+        battery = lines.get("battery") or {}
+        if battery.get("status") != "not_used":
+            for entity in soc_entities(battery):
+                info = registry.async_get(entity)
+                if info is None or (info.platform != DOMAIN and info.disabled_by is None):
+                    tracked.add(entity)
     if zone := onecta_heating.zone(hass, coordinator):
         tracked.update((zone.climate, zone.selector))
     return tracked

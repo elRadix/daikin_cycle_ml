@@ -33,6 +33,7 @@ from .fixed_tariff import valid_currency
 from .engine import boiler_gas as bg
 from .engine import day_expect as de
 from .engine import hybrid_cost as hc
+from .engine import zonneplan
 from .engine import period_reports as pr
 from .price_cost_tracker import (PERIODS, RECENT_DAYS, _hour_prices, _shift, _start,
                                  _confirmed_fixed_currency, _fixed_evidence, _verified_day_currencies)
@@ -78,7 +79,24 @@ def gas_source(hass: HomeAssistant, coordinator: Any) -> dict[str, Any] | None:
         v = hc.gas_per_kwh(float(price["number"]), unit, cv)
         return {"kind": "fixed", "number": v, "from": "energy_dashboard"} if v is not None else None
     if isinstance(price.get("entity"), str):
-        per = bg.to_kwh(1.0, unit, cv)
+        price_entity = price["entity"]
+        per: float | None
+        registered = er.async_get(hass).async_get(price_entity)
+        if (registered is not None and registered.platform == zonneplan.DOMAIN
+                and registered.translation_key == "current_gas_tariff"):
+            # Zonneplan quotes EUR/m³ regardless of the selected meter's unit.
+            # A configured conversion, actual active provider quote and matching
+            # currency are required. No default heating value or stale tariff.
+            rate = hass.states.get(price_entity)
+            configured_cv = _num((getattr(coordinator, "options", None) or {}).get("gas_calorific_kwh_m3"))
+            if rate is None or configured_cv is None or not 8 <= configured_cv <= 14 or hass.config.currency != "EUR":
+                return None
+            quotes = zonneplan.gas_quotes(rate.attributes)
+            if not quotes or not zonneplan.current_matches(quotes, rate.state, dt.datetime.now(dt.UTC).timestamp()):
+                return None
+            per = configured_cv
+        else:
+            per = bg.to_kwh(1.0, unit, cv)
         if per:
             return {"kind": "entity", "entity": price["entity"], "formula": {"a": 1.0 / per, "b": 0.0},
                     "from": "energy_dashboard"}
