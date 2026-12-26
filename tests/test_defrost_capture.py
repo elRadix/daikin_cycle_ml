@@ -127,11 +127,13 @@ def test_p1p2_exact_receipts_and_independent_param15(monkeypatch):
     coord._hybrid_mqtt_started = 1.0
     mapping = {"defrost": "binary_sensor.bridge_mode_defrost_active", "compressor_hz": "sensor.bridge_mode_compressor_rpm",
                "op_heating": "binary_sensor.bridge_mode_climate_heating"}
-    phase = "binary_sensor.bridge_15_param_defrost_active_param15"
+    phase = "binary_sensor.bridge_15_param_defrost_active"
     coord._source_resolution = {"mapping": mapping}
     coord.hass.states = {eid: _state(300, eid, "ON", {}) for eid in mapping.values()}
     coord.hass.states[phase] = _state(490, phase, "on", {})
     rows = _registry(monkeypatch, coord, coord.hass.states)
+    rows[phase].device_id = "phase-subdevice"
+    monkeypatch.setattr(c, "verified_param15_entity", lambda *a: phase)
     monkeypatch.setattr(c, "exact_phase_reports", lambda *a, **k: {"defrost": 498, "compressor_hz": 499, "op_heating": 497})
     obs = c._observe(coord, snap, None, {}, meter, {})
     assert obs and obs.mode_ts == 498 and obs.phase_ts == 490 and obs.phase is True
@@ -152,6 +154,9 @@ def test_p1p2_exact_receipts_and_independent_param15(monkeypatch):
         coord.hass.states[eid].last_reported = raw.last_reported
     obs = c._observe(coord, snap, None, {}, meter, {})
     assert obs and obs.mode_ts == 500
+    monkeypatch.setattr(c, "verified_param15_entity", lambda *a: None)
+    obs = c._observe(coord, snap, None, {}, meter, {})
+    assert obs and obs.phase is None and obs.phase_ts is None
     mapping["defrost"] = "binary_sensor.unrelated"
     assert c._observe(coord, snap, None, {}, meter, {}) is None
     coord.source_type = "unknown"

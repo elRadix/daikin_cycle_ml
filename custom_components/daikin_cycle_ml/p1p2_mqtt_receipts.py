@@ -7,6 +7,7 @@ from math import isfinite
 from typing import Any, cast
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 _KEYS = {
@@ -19,6 +20,7 @@ _KEYS = {
 
 
 _FREQUENCY = "compressor_hz"
+_PARAM15 = "Defrost_Active_param15"
 
 
 def _binding(
@@ -37,7 +39,8 @@ def _binding(
             or "value_template" in payload or "off_delay" in payload):
         return None
     numeric = role == _FREQUENCY
-    category, key = ("M", "Compressor_RPM") if numeric else ("S", _KEYS[role])
+    category, key = (("M", "Compressor_RPM") if numeric else
+                     ("T", _PARAM15) if role == _PARAM15 else ("S", _KEYS[role]))
     domain = "sensor" if numeric else "binary_sensor"
     parts = topic.split("/")
     if (row.domain != domain or len(parts) != 7 or parts[:2] != ["P1P2", "P"]
@@ -57,6 +60,63 @@ def _binding(
     elif type(on) is not int or on != 1 or type(off) is not int or off != 0:
         return None
     return (row.config_entry_id, row.device_id, unit, bridge), topic
+
+
+def _subdevice_stem(
+    hass: HomeAssistant, infos: Mapping[str, Any], eid: str, config: str, device_id: str, suffix: str,
+) -> str | None:
+    """Check firmware-generated discovery identity against the actual HA device."""
+    identifiers = infos[eid]["discovery_data"]["discovery_payload"]["device"].get("identifiers")
+    if not isinstance(identifiers, list) or len(identifiers) != 1:
+        return None
+    token = identifiers[0]
+    if not isinstance(token, str) or not token.endswith(suffix) or len(token) <= len(suffix):
+        return None
+    device = dr.async_get(hass).async_get(device_id)
+    if (device is None or config not in device.config_entries
+            or ("mqtt", token) not in device.identifiers):
+        return None
+    return token.removesuffix(suffix)
+
+
+def verified_param15_entity(hass: HomeAssistant, wide_eid: str) -> str | None:
+    """Resolve the separate Param15 phase using exact canonical MQTT discovery.
+
+    Firmware assigns the Mode and 15_param roles to distinct HA subdevices.
+    The entity object ID may be renamed or have the suffix stripped by HA.
+    Accept only the same registered MQTT entry, unit, bridge and source 1,
+    plus actual matching discovery subdevice identifiers. Failure is unknown.
+    """
+    if "mqtt" not in getattr(getattr(hass, "config", None), "components", ()):
+        return None
+    try:
+        from homeassistant.components.mqtt.models import DATA_MQTT
+    except ImportError:
+        return None
+    infos = getattr(hass.data.get(DATA_MQTT), "debug_info_entities", None)
+    if not isinstance(infos, Mapping):
+        return None
+    registry = er.async_get(hass)
+    anchor = _binding(registry, infos, wide_eid, "defrost")
+    if anchor is None:
+        return None
+    config_id, wide_device, unit, bridge = anchor[0]
+    config = hass.config_entries.async_get_entry(config_id)
+    if config is None or config.domain != "mqtt":
+        return None
+    phase_id = registry.async_get_entity_id("binary_sensor", "mqtt", f"{unit}_{bridge}_T1_{_PARAM15}_1")
+    if not phase_id:
+        return None
+    bound = _binding(registry, infos, phase_id, _PARAM15)
+    if bound is None:
+        return None
+    phase_config, phase_device, phase_unit, phase_bridge = bound[0]
+    if ((phase_config, phase_unit, phase_bridge) != (config_id, unit, bridge)
+            or phase_device == wide_device):
+        return None
+    wide_stem = _subdevice_stem(hass, infos, wide_eid, config_id, wide_device, "_Mode")
+    phase_stem = _subdevice_stem(hass, infos, phase_id, config_id, phase_device, "_15_param")
+    return phase_id if wide_stem is not None and wide_stem == phase_stem else None
 
 
 def _receipt(

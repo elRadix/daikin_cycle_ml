@@ -32,7 +32,7 @@ from .const import (
 from .engine import p1p2
 from .engine.cycle_detector import classify_mode
 from .engine.defrost_evidence import GAP_S, DefrostEvidence, Observation
-from .p1p2_mqtt_receipts import exact_phase_reports
+from .p1p2_mqtt_receipts import exact_phase_reports, verified_param15_entity
 
 KEY = "defrost_evidence_v1"
 _LOGGER = logging.getLogger(__name__)
@@ -145,8 +145,10 @@ def _observe(c: Any, snap: Any, raw: Any, individual: Mapping[str, str], meter: 
             return None
         role_map = {r.label: mapping[r.key] for r in p1p2.ROLES if r.label and r.key in mapping}
         binding = "p1p2:" + eid
-        phase_id = "binary_sensor." + prefix + "15_param_defrost_active_param15"
-        phase_state = states.get(phase_id) if related(phase_id, eid) else None
+        # Firmware creates this optional phase on its own 15_param subdevice;
+        # names and the wide Mode device alone cannot prove its identity.
+        phase_id = verified_param15_entity(c.hass, eid)
+        phase_state = states.get(phase_id) if phase_id is not None else None
         started = getattr(c, "_hybrid_mqtt_started", None)
         if isinstance(started, (float, int)) and isinstance(c.hass, HomeAssistant):
             extra = exact_phase_reports(c.hass, mapping, p1_values, now=now, mono_now=time.monotonic(),
