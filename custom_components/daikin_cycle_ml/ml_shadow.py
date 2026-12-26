@@ -120,6 +120,20 @@ async def _crosses_dhw_meter_gap(coord: Any, previous: float, now: float) -> boo
         return await cur.fetchone() is not None
 
 
+def _scoped(saved: Any, scope: str) -> dict[str, Any]:
+    """The evidence of this source. One other source's is kept for its return (#1738)."""
+    if not isinstance(saved, dict):
+        return {"scope": scope}
+    if saved.get("scope") == scope:
+        return saved
+    other = saved.pop("previous", None)
+    ledger: dict[str, Any] = other if isinstance(other, dict) and other.get("scope") == scope else {"scope": scope}
+    for mode in MODES:
+        if mode in ledger:
+            ledger[mode]["pending"] = None
+    return {**ledger, "previous": saved}
+
+
 async def collect(coord: Any, snap: Any, row: dict[str, Any]) -> None:
     """An accepted COP observation is a sampled proxy, never a meter interval."""
     try:
@@ -139,7 +153,7 @@ async def collect(coord: Any, snap: Any, row: dict[str, Any]) -> None:
             and 0 <= now-latest_source_report(coord.hass.states, (entity,)) <= 90 for entity in required))
         quality = _quality(row, snap.power_w, fresh)
         saved = await coord.db.async_get_model_state(KEY)
-        ledger: dict[str, Any] = saved if isinstance(saved, dict) and saved.get("scope") == scope else {"scope": scope}
+        ledger = _scoped(saved, scope)
         ledger["cop_source"] = snap.cop_source if snap.cop_source in COP_TAGS else "unknown"
         current = ledger.get(mode, {})
         backup = getattr(coord, "buh_power_sensor", None)

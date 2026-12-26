@@ -80,8 +80,15 @@ async def test_real_store_frozen_splits_fallback_and_source_switch(tmp_path):
         await tick(225)
         assert coord._ml_shadow["heating"]["requests"] == 1
         assert "dhw" not in coord._ml_shadow
-        coord.db = SimpleNamespace(async_get_model_state=AsyncMock(side_effect=RuntimeError))
+        snap.source_entity_ids = ("sensor.private",)      # #1738: a short switch keeps the evidence
         await tick(226)
+        back = await db.async_get_model_state(shadow.KEY)
+        assert back["heating"]["train"] == frozen["heating"]["train"]
+        assert back["heating"]["rows"][-1]["reason"] == "reported"
+        assert coord._ml_shadow["heating"]["requests"] == shadow.KEEP
+        assert len(json.dumps(back)) < 50000
+        coord.db = SimpleNamespace(async_get_model_state=AsyncMock(side_effect=RuntimeError))
+        await tick(227)
     finally:
         await db.async_close()
 

@@ -1669,24 +1669,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def async_setup_baseline_persistence(self) -> None:
         """Restore baseline from model_state, schedule 6h save."""
         if self.db is not None:
-            try:
-                data = await self.db.async_get_model_state("baseline_state")
-                if data:
-                    self.baseline = BehaviourBaseline.from_dict(data)
-                    if getattr(self.baseline, "_migrated_from_dim", None) is not None:
-                        # #443: v1 state (12-dim MultiBaseline); the ML v2
-                        # relearn below replays the cycles table into it.
-                        _LOGGER.info(
-                            "Baseline state is v1 (dim=%s): ML v2 relearn",
-                            self.baseline._migrated_from_dim,
-                        )
-                    _LOGGER.info(
-                        "Baseline restored: modes=%s samples=%s",
-                        self.baseline.modes(),
-                        self.baseline.total_samples(),
-                    )
-            except Exception:
-                _LOGGER.exception("Baseline restore failed")
+            await self._load_baseline_state()
             await self.async_load_adaptive_state()
             try:
                 async with self._model_state_lock():
@@ -2070,8 +2053,42 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "policy": policy,
         }
 
+    _baseline_unread = _adaptive_unread = False
+
+    async def _load_baseline_state(self) -> None:
+        if self.db is None:  # pragma: no cover
+            return
+        self._baseline_unread = True
+        try:
+            data = await self.db.async_get_model_state("baseline_state")
+            self._baseline_unread = False
+            if data:
+                self.baseline = BehaviourBaseline.from_dict(data)
+                if getattr(self.baseline, "_migrated_from_dim", None) is not None:
+                    # #443: v1 state (12-dim MultiBaseline); the ML v2
+                    # relearn replays the cycles table into it.
+                    _LOGGER.info(
+                        "Baseline state is v1 (dim=%s): ML v2 relearn",
+                        self.baseline._migrated_from_dim,
+                    )
+                _LOGGER.info(
+                    "Baseline restored: modes=%s samples=%s",
+                    self.baseline.modes(),
+                    self.baseline.total_samples(),
+                )
+        except Exception:
+            _LOGGER.exception("Baseline restore failed")
+
     async def _drain_cycle_learning(self, through: int | None = None) -> AnomalyResult | None:
         """Caller holds the model lock; staged models never leak before commit."""
+        # #1738: every save passes here. Models that could not be read yet are
+        # empty in memory and may not replace the stored ones: read them first.
+        if self._baseline_unread:
+            await self._load_baseline_state()
+        if self._adaptive_unread:
+            await self.async_load_adaptive_state()
+        if self._baseline_unread or self._adaptive_unread:
+            raise RuntimeError("stored learning not read yet")
         db = self._learning_db()
         if db is None:
             return None
@@ -7810,7 +7827,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         try:
             from .const import MODEL_STATE_ADAPTIVE
+            self._adaptive_unread = True
             data = await self.db.async_get_model_state(MODEL_STATE_ADAPTIVE)
+            self._adaptive_unread = False
             if data:
                 # Restore observations, not the policy saved alongside them.
                 # Older databases may have a different or omitted minimum.
