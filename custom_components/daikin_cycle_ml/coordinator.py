@@ -14,7 +14,7 @@ import sqlite3
 import time
 import traceback
 from collections import deque
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 import datetime
@@ -3765,6 +3765,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         }
         await self._record_hybrid_activity(source, values, now, "bridge_status")
 
+    _hybrid_others: Sequence[Mapping[str, Any]] = ()
+
     async def _record_hybrid_activity(
         self, source: tuple[str, ...], values: Mapping[str, Any], now: float, boiler_evidence: str,
     ) -> None:
@@ -3772,12 +3774,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         day = today.local.date().isoformat()
         acc = getattr(self, "_hybrid_activity", None)
         if acc is None or (acc.day, acc.zone, acc.source) != (day, today.zone_key, source):
+            if acc is not None:
+                await self._persist_hybrid_activity(now)     # up to 5 minutes were not saved yet
             acc = _hybrid_stats.Activity(day, today.zone_key, source, boiler_evidence=boiler_evidence)
             self._hybrid_activity = acc
+            self._hybrid_others = ()
             self._hybrid_activity_saved_ts = now
             if self.db is not None:
                 try:
-                    acc.restore(await self.db.async_get_model_state("hybrid_activity_v1"),
+                    saved = await self.db.async_get_model_state("hybrid_activity_v1")
+                    rows = ([saved, *(saved.get("others") or ())] if isinstance(saved, dict) else [])
+                    # #1742: a dropout can move AUTO to its other source. Keep the day of both.
+                    self._hybrid_others = [
+                        {k: v for k, v in row.items() if k != "others"} for row in rows
+                        if row.get("source") != list(source) and (row.get("day"), row.get("zone")) == (day, today.zone_key)
+                    ][:_hybrid_stats.MAX_OTHERS]
+                    acc.restore(next((row for row in rows if row.get("source") == list(source)), None),
                                 today.today, today.tomorrow)
                 except Exception:
                     _LOGGER.debug("Hybrid activity restore failed", exc_info=True)
@@ -3793,7 +3805,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         self._hybrid_activity_saved_ts = time.time() if now is None else now
         try:
-            await self.db.async_set_model_state("hybrid_activity_v1", activity.dump())
+            await self.db.async_set_model_state(
+                "hybrid_activity_v1", {**activity.dump(), "others": self._hybrid_others})
         except Exception:
             _LOGGER.debug("Hybrid activity save failed", exc_info=True)
 
