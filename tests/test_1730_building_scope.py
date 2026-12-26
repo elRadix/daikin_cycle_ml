@@ -65,6 +65,13 @@ async def test_heating_observations_require_complete_local_day_and_survive_resta
         assert result["heating_so_far_kwh"] == 6.
         assert result["building_heating_so_far_kwh"] == (None if old else 6.)
         assert result["heating_thermal_so_far_kwh"] == (None if old else 12.4)
+    # #1736: a restart leaves a hole; the measured part stays visible, a verdict does not
+    c._forecast_totals.update(heat_el_s=elapsed * .91, heat_sh_s=elapsed * .95)
+    holed = c.heat_forecast
+    assert holed["building_heating_so_far_kwh"] == 6. and holed["heating_thermal_so_far_kwh"] == 12.4
+    assert holed["heating_electricity_coverage_pct"] == 91. and holed["building_heating_delta_pct"] is None
+    c._forecast_totals.update(heat_el_s=elapsed * .89, heat_sh_s=elapsed * .89)
+    assert c.heat_forecast["building_heating_so_far_kwh"] is c.heat_forecast["heating_thermal_so_far_kwh"] is None
     c._forecast_totals.update(heat_el_s=elapsed / 2, heat_sh_s=0.)
     partial = c.heat_forecast
     assert partial["building_heating_so_far_kwh"] is partial["building_heating_delta_pct"] is None

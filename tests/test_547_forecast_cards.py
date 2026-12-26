@@ -44,6 +44,7 @@ def _forecast(**kw) -> dict:
     # Synthetic fixture has complete heating electricity observations.
     f["building_heating_so_far_kwh"] = f["heating_so_far_kwh"]
     f["building_heating_delta_pct"] = f["heating_delta_pct"]
+    f["heating_electricity_coverage_pct"] = 93.7   # #1736: a restart left a hole
     return {"state": str(f["state"]), "attributes": {k: v for k, v in f.items() if k != "state"}}
 
 
@@ -143,6 +144,7 @@ def test_building_today_row_in_every_language():
         txt = _text(c["html"])
         assert 'data-pop="today"' in c["html"] and t["t_today"] in txt
         assert t["t_heat"] in txt and ("22,1" in txt or "22.1" in txt)
+        assert t["t_cov"].replace("{p}", "93") in txt
         assert "+15 %" in txt                                          # 22.1 against 19.2 kWh expected
         assert t["t_thermal"] in txt and "8,1 kWh" not in txt and "8.1 kWh" not in txt
         pop = c["pops"]["today"]
