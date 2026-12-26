@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import sqlite3
 import time
+from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -139,6 +140,8 @@ async def test_persistence_adapter_idempotency_and_retry_after_failed_save():
     e = ForecastEvidence()
     assert e.summary() == {}
     await e.record(None, SOURCE, stamp(), UTC)
+    await e.record(SimpleNamespace(async_get_model_state=db.async_get_model_state), SOURCE, stamp(), UTC)
+    assert e.summary() == {}
     await e.record(db, SOURCE, stamp(), UTC, report(), {})
     assert db.writes == 1 and e.summary()["pending"] == 1
     again = ForecastEvidence()
