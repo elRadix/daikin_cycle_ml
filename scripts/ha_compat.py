@@ -10,10 +10,12 @@ from typing import Any
 from urllib.request import urlopen
 
 CHANNELS = "https://raw.githubusercontent.com/home-assistant/version/master"
-BASELINE = "2026.12.3"
 MACHINE = "generic-x86-64"
-TARGET_BETA = re.compile(r"2027\.1\.0b[0-9]+\Z")
-TARGET_STABLE = re.compile(r"2027\.1\.[0-9]+\Z")
+# Core calendar releases: YYYY.M.P and YYYY.M.PbN, independent of month/year.
+# A .dev nightly, alias, or an OS-style release candidate is never a Core beta.
+_RELEASE = r"([1-9][0-9]{3})\.([1-9]|1[0-2])\.(0|[1-9][0-9]*)"
+STABLE = re.compile(_RELEASE + r"\Z")
+PRERELEASE = re.compile(_RELEASE + r"b(0|[1-9][0-9]*)\Z")
 IMAGE = "ghcr.io/home-assistant/home-assistant"
 
 
@@ -27,19 +29,32 @@ def channel_version(document: dict[str, Any], channel: str) -> str:
     return version
 
 
+def _stable_release(stable: str) -> tuple[int, int, int]:
+    """Require the official stable channel to name an exact final release."""
+    match = STABLE.fullmatch(stable)
+    if match is None:
+        raise ValueError(f"Stable channel did not publish an exact release: {stable}")
+    year, month, patch = (int(part) for part in match.groups())
+    return year, month, patch
+
+
 def select(beta: str, stable: str) -> tuple[str | None, str]:
-    """Prefer actual stable January release, otherwise an actual January beta."""
-    if TARGET_STABLE.fullmatch(stable):
-        return stable, "2027.1-stable"
-    if TARGET_BETA.fullmatch(beta):
-        return beta, "2027.1-prerelease"
-    return None, "pending: official 2027.1 prerelease/stable not published"
+    """Select a genuinely newer official beta; stable remains a separate lane."""
+    released = _stable_release(stable)
+    match = PRERELEASE.fullmatch(beta)
+    if match is None:
+        return None, "pending: official beta channel does not publish a prerelease"
+    year, month, patch, _ = (int(part) for part in match.groups())
+    if (year, month, patch) <= released:
+        return None, "pending: official beta channel is not newer than stable"
+    return beta, f"{year}.{month}-prerelease"
 
 
 def matrix(beta: str, stable: str) -> list[dict[str, str]]:
-    """One baseline for each branch plus a real January version when available."""
+    """Current stable for both branches, plus the newer beta when available."""
+    year, month, _ = _stable_release(stable)
     target, lane = select(beta, stable)
-    releases = [(BASELINE, "2026.12.3-stable")]
+    releases = [(stable, f"{year}.{month}-stable")]
     if target is not None:
         releases.append((target, lane))
     return [
@@ -49,14 +64,21 @@ def matrix(beta: str, stable: str) -> list[dict[str, str]]:
     ]
 
 
+def _validate_exact_version(version: str) -> None:
+    if STABLE.fullmatch(version) is None and PRERELEASE.fullmatch(version) is None:
+        raise ValueError(f"Not an exact Core stable or beta version: {version}")
+
+
 def verified_version(expected: str, observed: str) -> None:
     """Fail instead of allowing an image/package mismatch to report success."""
+    _validate_exact_version(expected)
     if expected != observed:
         raise ValueError(f"Expected Home Assistant {expected}, observed {observed}")
 
 
 def pinned_image(version: str, repo_digest: str) -> str:
     """Accept only a digest from the expected official repository."""
+    _validate_exact_version(version)
     prefix = IMAGE + "@"
     if not repo_digest.startswith(prefix) or not re.fullmatch(
         r"sha256:[0-9a-f]{64}", repo_digest.removeprefix(prefix)
@@ -102,7 +124,8 @@ def main() -> None:
             print("ready=" + ("true" if rows else "false"), file=stream)
         summary = (
             f"Official beta: {beta}; stable: {stable}.\n\n"
-            f"January target: {target or 'not available'} ({lane}).\n\n"
+            f"Stable target: {stable}.\n\n"
+            f"Prerelease target: {target or 'not available'} ({lane}).\n\n"
             f"Branches awaiting compatibility harness merge: {', '.join(pending) or 'none'}.\n\n"
             "Only matrix rows that execute against the exact selected version and DCM commit count."
         )
