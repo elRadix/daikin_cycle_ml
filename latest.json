@@ -75,13 +75,13 @@
   "forks_30d": null,
   "latest": {
    "assets": {},
-   "closed_issues": 603,
+   "closed_issues": 607,
    "contributors": 4,
    "date": "2026-12-26",
    "downloads": 0,
    "forks": 6,
-   "open_issues": 58,
-   "releases": 147,
+   "open_issues": 57,
+   "releases": 148,
    "stars": 32
   },
   "stars_30d": null,
@@ -1882,20 +1882,32 @@
    "prerelease": true,
    "published": "2026-12-25",
    "version": "2.0.0-beta.15"
+  },
+  {
+   "before_history": false,
+   "days_to": {
+    "10": null,
+    "25": null,
+    "50": null
+   },
+   "latest_count": 0,
+   "prerelease": true,
+   "published": "2026-12-26",
+   "version": "2.0.0-beta.16"
   }
  ],
  "rolling_mean_7d": 42.3,
  "status": {
   "consecutive_failures": 0,
   "ha_etag": "W/\"e63dcbe844f5e0658dbcfd23b2759605-ssl\"",
-  "last_attempt_utc": "2026-12-26T01:25:06Z",
-  "last_success_utc": "2026-12-26T01:25:06Z",
+  "last_attempt_utc": "2026-12-26T11:48:30Z",
+  "last_success_utc": "2026-12-26T11:48:30Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 2
+  "unchanged_runs": 3
  },
  "traffic": null,
  "unusual": [],
@@ -1904,7 +1916,7 @@
    "count": 0,
    "denominator": 3,
    "pct": 0.0,
-   "version": "2.0.0-beta.15"
+   "version": "2.0.0-beta.16"
   },
   "stable": {
    "count": 3,
