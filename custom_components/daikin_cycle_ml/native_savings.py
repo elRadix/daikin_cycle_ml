@@ -89,8 +89,15 @@ def cost(row: dict[str, Any]) -> float:
                  + row["solar_kwh"]*row["export_rate"] + row["gas_kwh"]*row["gas_rate"])
 
 
-def attribute(events: list[dict[str, Any]], windows: list[dict[str, Any]], now: float) -> dict[str, Any]:
+def attribute(events: list[dict[str, Any]], windows: list[dict[str, Any]], now: float, *,
+              native_route: tuple[str, str] | None = None, hot_water: bool = False) -> dict[str, Any]:
     """Select the most recent comparable baseline without ranking by savings."""
+    # Indoor comfort and space-heat output cannot establish equivalent hot-water
+    # service. Keep the existing room comparison out of DHW reviews until a
+    # separately metered DHW outcome is available.
+    if hot_water:
+        return {"basis": "dhw_comfort_evidence_required", "matched": 0,
+                "comparisons": [], "estimated_cost_saved": None}
     # Do not silently drop an overridden or incomplete duplicate and
     # then treat the remaining version of the same window as clean.
     rows = [r for r in windows if valid(r, now) and sum(
@@ -101,6 +108,11 @@ def attribute(events: list[dict[str, Any]], windows: list[dict[str, Any]], now: 
     for event in events:
         start, end = event.get("applied_at"), event.get("measured")
         if not start or not end or start >= end or not event.get("proposal"):
+            continue
+        # Keep rejected events in the overlap checks below; a partial change
+        # can still contaminate an otherwise valid meter window.
+        if native_route is not None and (event.get("complete") is not True
+                or (event.get("binding"), event.get("mode")) != native_route):
             continue
         actual = [r for r in rows if r.get("uncontrolled") is False and r["start"] == start and r["end"] >= end]
         if len(actual) != 1:
