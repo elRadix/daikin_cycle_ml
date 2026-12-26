@@ -40,7 +40,7 @@ class Stock(NamedTuple):
 
     litres: float
     share: float | None = None
-    full_c: float | None = None     # the temperature the last reheat ended with
+    full_c: float | None = None     # a comparable full reheat endpoint, not a partial run
     typical: float | None = None    # the middle of the measured shares, for the length of a run
 
     @property
@@ -88,10 +88,23 @@ def _measured(samples: Sequence[tank.Sample]) -> list[tank.Sample]:
     return [s for s in samples if not s[2] & tank.HOURLY]
 
 
-def last_full(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]]) -> float | None:
-    """The temperature of the last real reheat with a reading at its end."""
-    whole = [r for r in runs if float(r["end_ts"]) - float(r["start_ts"]) >= MIN_RUN_S]
-    return next((t for _, t in reversed(balance.ends(_measured(samples), whole)) if t is not None), None)
+def last_full(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]],
+              reference_c: float | None = None) -> float | None:
+    """Only a comparable, measured end of the latest run can imply a full tank.
+
+    A lower setpoint or interrupted reheat may leave the lower half cold. A
+    previous full run cannot establish current stock after a later partial one.
+    """
+    if not runs:
+        return None
+    recent = runs[-1]  # dhw_cycles orders by start timestamp, including transient runs.
+    if float(recent["end_ts"]) - float(recent["start_ts"]) < MIN_RUN_S:
+        return None
+    observed = [s for s in samples if s[2] & tank.OBSERVED and not s[2] & tank.HOURLY]
+    end_c = balance.ends(observed, [recent])[0][1]
+    if end_c is None or (reference_c is not None and end_c < reference_c - balance.FULL_WITHIN_K):
+        return None
+    return end_c
 
 
 def learn(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]], litres: float) -> dict[str, Any] | None:
@@ -119,4 +132,5 @@ def learn(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]], lit
         return None
     shares.sort()
     low = shares[math.floor((len(shares) - 1) / 4)]
-    return {"share": round(min(USABLE_SHARE, low), 3), "typical": round(shares[len(shares) // 2], 3), "runs": len(shares)}
+    return {"share": round(min(USABLE_SHARE, low), 3), "typical": round(shares[len(shares) // 2], 3),
+            "runs": len(shares), "reference_c": usual}

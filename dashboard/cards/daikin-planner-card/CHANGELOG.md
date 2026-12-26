@@ -1,5 +1,9 @@
 # Changelog · Planner card (native)
 
+## [2.58.6] - Unreleased
+
+- Hot-water forecast quality separates historical selected-policy metrics from the current model comparison (#1519).
+
 ## [2.58.5] - Unreleased
 
 ### Fixed

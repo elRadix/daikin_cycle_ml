@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hot-water stock no longer treats a lower partial reheat or missing latest endpoint as full; a stale, unknown-layout or invalid upper probe cannot inflate estimated shower equivalents. Forecast quality separates historical selection from recent model comparisons; closely matching comparable-day timing is pooled only for jittery routines (#1519, #1668).
+
 - P1/P2 Solar Boost and Cheap Hours require independent raw receiver proof of water-offset changes; coincidental weather changes cannot qualify a command. Cross-device Onecta/ESPAltherma associations remain suggestions until reviewed (#1651, #1653).
 - Hot-water draw learning requires consistently observed tank samples and avoids assigning uncertain reheat energy to earlier draws (#1658).
 - A live tariff verifies a Zonneplan forecast scale only against one unique active interval; matching an expired or future interval is not evidence (#1683).
