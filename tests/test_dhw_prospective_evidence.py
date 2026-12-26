@@ -143,16 +143,107 @@ async def test_persistence_adapter_idempotency_and_retry_after_failed_save():
     await e.record(SimpleNamespace(async_get_model_state=db.async_get_model_state), SOURCE, stamp(), UTC)
     assert e.summary() == {}
     await e.record(db, SOURCE, stamp(), UTC, report(), {})
-    assert db.writes == 1 and e.summary()["pending"] == 1
+    assert db.writes == 2 and e.summary()["pending"] == 1
     again = ForecastEvidence()
     await again.record(db, SOURCE, stamp(hour=18), UTC, report(forecast=[]), {})
-    assert db.writes == 1 and again.summary()["pending"] == 1
+    assert db.writes == 2 and again.summary()["pending"] == 1
     db.fail = True
     await again.record(db, OTHER, stamp(), UTC)
     assert again.summary() == {}
     db.fail = False
     await again.record(db, OTHER, stamp(), UTC)
-    assert db.writes == 2 and again.summary()["source_changed"] == 1
+    assert db.writes == 3 and again.summary()["source_changed"] == 1
+
+
+async def test_first_failed_write_cannot_be_scored_after_horizon():
+    db = Store()
+    e = ForecastEvidence()
+    db.fail = True
+    await e.record(db, SOURCE, stamp(), UTC, report(), {})
+    assert db.saved is None and e.state["rows"][0]["status"] == "draft" and e.summary() == {}
+    target = DAY + dt.timedelta(days=1)
+    due = e.state["rows"][0]["end"] + v.balance.MAX_PERIOD_S
+    db.fail = False
+    await e.record(db, SOURCE, due, UTC, {}, {target: [(420, 2.)]})
+    row = db.saved["rows"][0]
+    assert row["status"] == "unpersisted" and row["forecast"] == [] and "score" not in row
+    assert e.summary()["unpersisted"] == 1 and e.summary()["current_epoch"]["days"] == 0
+    assert v.restore(db.saved) == db.saved
+
+
+async def test_before_start_failed_write_retry_is_valid_and_source_change_invalidates_draft():
+    db = Store()
+    e = ForecastEvidence()
+    db.fail = True
+    await e.record(db, SOURCE, stamp(), UTC, report(), {})
+    draft = e.state
+    assert v.observe(draft, OTHER)["rows"][0]["status"] == "source_changed"
+    db.fail = False
+    await e.record(db, SOURCE, stamp(hour=18), UTC)
+    assert db.saved["rows"][0]["status"] == "pending" and db.writes == 2
+    due = db.saved["rows"][0]["end"] + v.balance.MAX_PERIOD_S
+    await e.record(db, SOURCE, due, UTC, {}, {DAY + dt.timedelta(days=1): [(420, 2.)]})
+    assert db.saved["rows"][0]["status"] == "scored" and db.writes == 3
+
+
+async def test_durable_commit_completing_after_start_is_not_prospective():
+    next_day = DAY + dt.timedelta(days=1)
+    start = stamp(next_day, 0)
+    clock = [start - 1]
+
+    class SlowStore(Store):
+        async def async_set_model_state(self, key, value):
+            await super().async_set_model_state(key, value)
+            if self.writes == 1:
+                assert self.saved["rows"][0]["status"] == "draft"
+                clock[0] = start + 1
+
+    db = SlowStore()
+    e = ForecastEvidence(lambda: clock[0])
+    await e.record(db, SOURCE, clock[0], UTC, report(), {})
+    assert db.writes == 2 and db.saved["rows"][0]["status"] == "unpersisted"
+
+
+async def test_restart_after_draft_commit_can_retry_only_before_start():
+    initial = save()
+    initial["rows"][0]["status"] = "draft"
+    start = initial["rows"][0]["start"]
+    assert v.restore(initial) == initial
+    early = Store()
+    early.saved = json.loads(json.dumps(initial))
+    new = ForecastEvidence()
+    await new.record(early, SOURCE, start - 60, UTC)
+    assert early.saved["rows"][0]["status"] == "pending"
+    late = Store()
+    late.saved = json.loads(json.dumps(initial))
+    await ForecastEvidence().record(late, SOURCE, start, UTC)
+    assert late.saved["rows"][0]["status"] == "unpersisted"
+
+
+async def test_second_write_failure_keeps_verified_original_confirmation_in_memory():
+    class FailPromotion(Store):
+        async def async_set_model_state(self, key, value):
+            if self.writes == 1 and self.fail:
+                raise sqlite3.OperationalError("promotion unavailable")
+            await super().async_set_model_state(key, value)
+
+    db = FailPromotion()
+    e = ForecastEvidence()
+    # First commit succeeds; second commit fails.
+    original = db.async_set_model_state
+
+    async def write(key, value):
+        await original(key, value)
+        db.fail = db.writes == 1
+
+    db.async_set_model_state = write
+    await e.record(db, SOURCE, stamp(), UTC, report(), {})
+    assert db.saved["rows"][0]["status"] == "draft" and e.summary() == {}
+    assert e.state["rows"][0]["status"] == "pending"
+    due = e.state["rows"][0]["end"] + v.balance.MAX_PERIOD_S
+    db.fail = False
+    await e.record(db, SOURCE, due, UTC, {}, {DAY + dt.timedelta(days=1): [(420, 2.)]})
+    assert db.saved["rows"][0]["status"] == "scored"
 
 
 async def test_actual_ha_learning_records_forecast_without_controlling_heat_pump(hass, monkeypatch):
