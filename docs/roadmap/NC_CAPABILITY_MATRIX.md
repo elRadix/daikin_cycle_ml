@@ -30,8 +30,9 @@ profiles require a supported route for Ask or Act. Ask requires approval of the
 specific step. Act permits bounded adjustments and verified restoration. Saving a
 preference alone does not grant either permission.
 
-- **Hot water** — P1/P2 switch and Onecta performance mode need an authorized EMHASS
-  tank interval and an independent device-enforced maximum. An Onecta schedule change
+- **Hot water** — eligible P1/P2 switch and Onecta performance mode use a fresh verified
+  native plan or an authorized EMHASS tank interval on the optional EMHASS route. Both
+  need an independent device-enforced maximum and readback. An Onecta schedule change
   must match the current schedule. ESP working memory must be explicitly confirmed.
 - **Heating timing** — distinguish energy efficiency from price differences. A flat
   quote cannot demonstrate a cheaper hour. Review the effective mode and evidence

@@ -184,7 +184,7 @@ does not authorize Act. A verified return ends that one adjustment.
 | Mild-weather guard | Holds the heat pump back when it is mild and the room is warm enough. A hybrid on P1/P2 uses quiet mode. On other models DCM turns space heating off and on again, with the same limits as Room start/stop | Quiet-mode support, or a *Space heating on/off* connection through Onecta or P1/P2. Use this or Room start/stop, not both |
 | [Quiet Hours](images/control/guide/en-quiet-hours.png) | Selects quiet operation inside a local time window and restores the original option | Verified P1/P2 hybrid, room comfort, outdoor threshold and time for a complete hold |
 | Learning guard | Pauses new native adjustments during curve learning | Two separate fresh readings outside learning allow adjustments again. It sends no equipment commands. |
-| Smart hot water | Moves the Onecta hot-water block to the best hour of the day, or runs a bounded boost | **Move** needs Daikin Onecta 6.2 or newer with its refresh button enabled ([how it works](#hot-water-at-the-best-hour)). Choose **Extra** for a boost. P1/P2 and Onecta mode boosts need an authorized EMHASS tank interval and signed device limit. Check reserve and disinfection clearance. |
+| Smart hot water | Moves the Onecta hot-water block to the best hour of the day, or runs a bounded boost | **Move** needs Daikin Onecta 6.2 or newer with its refresh button enabled ([how it works](#hot-water-at-the-best-hour)). Choose **Extra** for a boost. P1/P2 and Onecta mode boosts can use a fresh verified native plan with an independent equipment-enforced limit and readback; the optional EMHASS path still needs an authorized tank interval. Check reserve and disinfection clearance. |
 | Solar boost | Raises the selected heating target during verified surplus | PV forecast, battery priority, peak limit and a single eligible heating target |
 | Cheap-hours preheat | Shifts heating within an eligible window and returns at its end | Dynamic prices or a separately qualified fixed-rate efficiency window, measured house plan and comfort checks |
 | Heating curve sync | Writes changed curve points in a safe order, confirming each before continuing | Supported P1/P2 hybrid, explicit gateway request, four independent readings, seven-day interval and sufficient budget. The native profile leaves the offset untouched. |
@@ -591,9 +591,11 @@ adjustments and permits a controlled return. Wait for fresh confirmation
 before handing control back.
 
 The built-in planner can run without EMHASS. A supported ESPAltherma v2
-temporary tank target can use local demand. An EMHASS tank interval
-is required for the P1/P2 and Onecta mode boosts. These routes also
-require independent limits. See the [route matrix](roadmap/NC_CAPABILITY_MATRIX.md).
+temporary tank target can use local demand. Native Extra hot water can also
+use eligible P1/P2 and Onecta mode boosts with a fresh verified plan and an
+independently confirmed equipment-enforced limit and readback. Only the
+EMHASS route requires its authorized tank interval. See the
+[route matrix](roadmap/NC_CAPABILITY_MATRIX.md).
 
 ## Comfort trim with P1/P2 alone
 

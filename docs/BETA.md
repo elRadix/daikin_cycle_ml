@@ -75,10 +75,10 @@ If you still use the optional beta.4 LWT fine-tuning YAML, [update that card](..
    testing changes and check the pump locally. Follow [migration and recovery](CONTROL.md#existing-installations).
    If you run a device reporter, [update its field checks](roadmap/NC_DEVICE_REPORTS.md#field-inventory).
 
-**Fixed tariff?** An imported Efficient Heating Timing blueprint remains
-advice-only on a fixed tariff. It cannot grant native automatic control.
-A separate eligible native profile needs its own authorization, measured
-COP and heat-arrival evidence. Do not remove a working original to force setup.
+**Fixed tariff?** Use the native profile; no blueprint import is needed. A flat tariff
+does not show a cheaper hour. A separately eligible fixed-rate efficiency window
+needs its own authorization, measured COP and heat-arrival evidence. If an old
+automation is present, prevent competing writes and confirm a safe local fallback.
 
 ## Check that it works
 
@@ -592,7 +592,7 @@ the last decision. A learning counter is progress toward a check, never permissi
 | Function | What to check in Off or Advise | If the function is blocked or stops |
 |---|---|---|
 | **Comfort trim** | Check the main or own room target, limits and a P1/P2 or Onecta offset in K, or a supported ESPAltherma v2 temporary water target in °C. | Check independent feedback and verify the original offset or water target on return. |
-| **Smart Hot Water** | Check reserve, disinfection and the exact schedule or boost. An ESPAltherma v2 RAM target, Onecta schedule move and mode boost have different checks. | Keep the local schedule. P1/P2 and Onecta mode boosts need a verified EMHASS tank interval and signed device limit. Verify the original schedule or target. |
+| **Smart Hot Water** | Check reserve, disinfection and the exact schedule or boost. An ESPAltherma v2 RAM target, Onecta schedule move and mode boost have different checks. | Keep the local schedule. P1/P2 and Onecta mode boosts can use a fresh verified native plan, without EMHASS, with an independent equipment-enforced limit and readback. The EMHASS path still needs its verified tank interval. Verify the original schedule or target. |
 | **Solar boost** | Check measured surplus, battery priority, peak limit and a single P1/P2 or Onecta heating target. With Onecta and P1/P2 together it needs no signed reports. It stays on advice until DCM has scored one of its own suggestions. | Compare available power with the forecast. Verify the original target when the window ends. |
 | **Heating timing** | Cheap Hours Preheat uses dynamic prices. Efficient Heating Timing uses fixed-rate efficiency evidence. Both use the same P1/P2 or Onecta profile. | Review price coverage or measured COP and heat arrival. Check the target after the window. [Fixed-tariff upgrades](#existing-installation) need separate review. |
 | **Room start/stop** | Check the room sensor, the *Space heating on/off* connection, minimum run and rest times and the frost limit. It works through Onecta or P1/P2 and needs no signed reports. | Check local heating demand and the original state before changing owner. |
