@@ -354,3 +354,72 @@ async def test_unclaimed_native_request_expires_on_known_identity_change(hass, m
     await q.async_tick(996)
     assert q.row["state"] == "expired" and q.row["reason"] == "profile_changed"
     assert q.native_signal(996) is None
+
+
+async def test_manual_native_queue_rejects_bad_deadline_and_defers_only_once(hass, monkeypatch, hass_admin_user):
+    from types import SimpleNamespace
+
+    from custom_components.daikin_cycle_ml.engine import dhw_extra
+    from tests.test_894_dhw_one_off import _Rig
+
+    r = _Rig(hass, hass_admin_user)
+    q = r.usage.one_off
+    candidate = dict(source="native", automation="native.smart_hot_water", entity="switch.boost",
+                     method="switch", route_binding="route", scope="scope", profile_revision=3,
+                     mode="ask", boost_limit_c=r.goal)
+    r.coord.control.native = SimpleNamespace(enrolled={"smart_hot_water"}, native_water_candidate=candidate,
+                                            current=lambda: True)
+    hass.states.async_set(candidate["entity"], "off")
+    await q.async_load()
+    with monkeypatch.context() as patch:
+        patch.setattr(r.usage, "extra_boost_preview",
+                      lambda *_args, **_kw: dict(r._preview(r.now), ready_by_ts=None))
+        assert (await q.async_request(r.now))["reason"] == "plan_unavailable"
+    assert (await q.async_request(r.now))["state"] == "scheduled"
+    initial, deadline = q.row["start_ts"], q.row["ready_by_ts"]
+    r.advance(initial)
+    r.start += 600
+    await q.async_tick(r.now)
+    assert q.row["start_ts"] == r.start and q.row["replanned"]
+    assert q.row["end_ts"] == min(r.start+dhw_extra.RUN_S, deadline)
+    assert q.row["ready_by_ts"] == deadline and not q.native_signal(r.now)["want"]
+    postponed = r.start
+    r.advance(postponed)
+    r.start += 600
+    await q.async_tick(r.now)
+    assert q.row["start_ts"] == postponed and q.row["ready_by_ts"] == deadline
+    assert not q.native_signal(r.now)["want"] and not r.writes
+
+
+@pytest.mark.parametrize("role,backend", [("switch","p1p2"),("performance","onecta")])
+async def test_admitted_native_mode_candidate_carries_the_exact_signed_limit(hass, tmp_path, monkeypatch, hass_admin_user, role, backend):
+    from dataclasses import replace
+    from types import SimpleNamespace as NS
+
+    from custom_components.daikin_cycle_ml import native_enrollment, native_routes
+    from tests.test_1355_routes import HOT, route_conditions, standalone_site
+
+    site = await standalone_site(hass, tmp_path, HOT, role, "ask")
+    conditions = replace(route_conditions(site, HOT, backend, role), boost_limit_c=54.)
+    live = replace(site.live, conditions=conditions)
+    route = NS(role=role, targets=conditions.targets, sensors=("sensor.independent",), binding="scope:exact")
+    adapter = NS(item=site.item, scope=live.scope, route_scope="route", local=None,
+                 forced=False, read=lambda: live, edit=None, offer=None, notice_offer=None)
+    runtime = NS(hass=hass, journal=site.journal, function_reviews={}, native_water_candidate=None,
+                 entry=None, tracker=NS(coordinator=None),
+                 live=NS(routes={HOT:route}, adapters={}, field=NS(sources={})))
+    monkeypatch.setattr(native_enrollment, "NativeAdapter", lambda *_: adapter)
+    monkeypatch.setattr(native_enrollment.Adapter, "read", lambda _: live)
+    monkeypatch.setattr(native_routes, "route_options", lambda *_, **_kw: [])
+    async def qualify(*_):
+        return None
+    monkeypatch.setattr(native_enrollment, "qualify", qualify)
+    archive = {HOT: dict(original=None, current={"mode":"ask"}, scope=site.live.scope,
+                         permit={"stopping":False,"user":hass_admin_user.id})}
+    view = {"revision":3,"profiles":{HOT:{"reason":"","scope":site.live.scope,"values":{}}}}
+    ports, errors = {}, {}
+    await native_enrollment.prepare(runtime, None, archive, view, ports, errors, False)
+    assert HOT in ports and not errors
+    assert runtime.native_water_candidate == dict(source="native", automation=site.item.instance,
+        entity=conditions.targets[0], method=role, route_binding=route.binding, scope=site.live.scope,
+        profile_revision=3, mode="ask", boost_limit_c=54.)
