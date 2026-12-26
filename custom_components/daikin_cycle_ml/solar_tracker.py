@@ -18,6 +18,7 @@ sensor says why (``reason``).
 from __future__ import annotations
 
 import datetime as dt
+import math
 import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import timedelta
@@ -84,8 +85,21 @@ def _merge_series(m: Mapping[str, Sequence[str]], stats: Mapping[str, Mapping[fl
 
 
 async def _series(hass: HomeAssistant, m: Mapping[str, Sequence[str]], start: float,
-                  end: float) -> dict[str, dict[float, float]]:
-    return _merge_series(m, await _stats(hass, m, start, end))
+                  end: float, *, complete_bank: bool = False) -> dict[str, dict[float, float]]:
+    stats = await _stats(hass, m, start, end)
+    series = _merge_series(m, stats)
+    if complete_bank:
+        # A missing member is unknown, not zero charging/discharging. Keep
+        # only hours with independent valid observations from every bank
+        # meter. Other series (especially measured PV) remain independent.
+        meters = set(m["b_in"]) | set(m["b_out"])
+        hours = set.intersection(*(
+            {h for h, v in stats.get(meter, {}).items() if math.isfinite(v) and v >= 0}
+            for meter in meters
+        )) if meters else set()
+        for key in ("b_in", "b_out"):
+            series[key] = {h: v for h, v in series[key].items() if h in hours}
+    return series
 
 def _sources(m: Mapping[str, Sequence[str]]) -> dict[str, list[str]]:
     return {k: sorted(set(ids)) for k, ids in m.items()}
