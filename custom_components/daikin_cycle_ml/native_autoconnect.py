@@ -17,6 +17,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .native_provider import Blocked
+from .native_trim_discovery import device_owners
 from .native_unit import bridge
 
 EVERY_S = 300
@@ -39,7 +40,7 @@ def _related(hass: HomeAssistant, device: str | None, known: set[str]) -> bool:
     row = registry.async_get(device)
     if row and (name := bridge(hass, device)) and any(
             bridge(hass, other) == name and (peer := registry.async_get(other))
-            and row.config_entries & peer.config_entries for other in known):
+            and device_owners(row) & device_owners(peer) for other in known):
         return True
     return getattr(row, "via_device_id", None) in known or any(
         getattr(registry.async_get(other), "via_device_id", None) == device for other in known)
