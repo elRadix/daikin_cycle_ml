@@ -55,6 +55,20 @@ def test_only_fresh_known_upper_probe_can_explain_remaining_showers(layout, age,
     assert colder < learning.live(r, usage, plan, now, UTC, 230., None)["showers"]
 
 
+def test_only_genuine_recent_endpoint_can_certify_full_stock():
+    start = 1_800_000_000.
+    end = start + 3600
+    runs = [dict(start_ts=start - 7200, end_ts=start - 3600), dict(start_ts=start, end_ts=end)]
+    earlier = [(start - 3600, 54., tank.OBSERVED)]
+    held = [*earlier, (end - 180, 54., tank.OBSERVED), (end - 120, 54., tank.HEATING),
+            (end, 54., 0)]
+    assert stock.last_full(held, runs, 54.) is None
+    rebuilt = [*held, (end, 54., tank.OBSERVED | tank.HOURLY)]
+    assert stock.last_full(rebuilt, runs, 54.) is None
+    actual = [*held[:-1], (end - 60, 53., tank.OBSERVED | tank.HEATING), (end, 54., 0)]
+    assert stock.last_full(actual, runs, 54.) == 53.
+
+
 def test_subthreshold_draw_followed_by_partial_reheat_is_not_certified():
     # No tap-flow observations: a small fall could be a shower, cooling or
     # mixing. A later lower endpoint cannot identify its time or energy.

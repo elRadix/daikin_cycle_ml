@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -67,7 +68,11 @@ def test_the_stock_follows_what_the_reheats_measured() -> None:
     assert old.usable(43.3) < 1 and old.usable(39.2) == 0         # before #1614: "almost empty"
     assert model.usable(31.8, 38.8) == model.usable(39.0) == 0    # nothing above 40 °C comes out
     assert model.usable(53.5) == pytest.approx(tank.kwh(43.5, LITRES) * stock.USABLE_SHARE)
-    assert stock.last_full(series, runs()) == 58.0
+    # Legacy capture predates OBSERVED; it can calibrate shares, not certify
+    # current full stock. A genuine fresh endpoint is separately demonstrated.
+    assert stock.last_full(series, runs()) is None
+    end = runs()[-1]["end_ts"]
+    assert stock.last_full([*series[:1], (end, 58., tank.OBSERVED)], runs()) == 58.0
 
 
 def test_too_little_evidence_keeps_the_old_rule() -> None:
@@ -114,7 +119,7 @@ def test_days_with_only_small_uses_count_in_full() -> None:
     assert small and all(d["measured"] and d["litres_40"] >= 0 for d in small)
     assert sized == sorted(sized, key=lambda d: d["ts"])
     ends = [r["end_ts"] for r, t in balance.ends(series, runs()) if t is not None]
-    whole = [sum(d["kwh"] for d in sized if a <= d["onset_ts"] < b) for a, b in zip(ends, ends[1:], strict=False)]
+    whole = [sum(d["kwh"] for d in sized if a <= d["onset_ts"] < b) for a, b in pairwise(ends)]
     assert sum(k >= 5 for k in whole) >= 16 and len(whole) == 18
 
 

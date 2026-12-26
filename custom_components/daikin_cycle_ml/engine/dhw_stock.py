@@ -97,10 +97,11 @@ def last_full(samples: Sequence[tank.Sample], runs: Sequence[Mapping[str, Any]],
     """
     if not runs:
         return None
-    recent = runs[-1]
+    recent = runs[-1]  # dhw_cycles orders by start timestamp, including transient runs.
     if float(recent["end_ts"]) - float(recent["start_ts"]) < MIN_RUN_S:
         return None
-    end_c = balance.ends(_measured(samples), [recent])[0][1]
+    observed = [s for s in samples if s[2] & tank.OBSERVED and not s[2] & tank.HOURLY]
+    end_c = balance.ends(observed, [recent])[0][1]
     if end_c is None or (reference_c is not None and end_c < reference_c - balance.FULL_WITHIN_K):
         return None
     return end_c
