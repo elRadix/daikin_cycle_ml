@@ -28,20 +28,20 @@
  "ecosystem": {
   "cohort": {
    "airzoneclouddaikin": 16,
-   "daikin": 23,
+   "daikin": 24,
    "daikin_airbase_hotwater": 2,
    "daikin_altherma": 229,
    "daikin_br": 128,
    "daikin_control": 7,
    "daikin_cycle_ml": 44,
    "daikin_d3net": 11,
-   "daikin_ha_ekrhh_modbus": 103,
-   "daikin_madoka": 60,
-   "daikin_onecta": 8686,
+   "daikin_ha_ekrhh_modbus": 104,
+   "daikin_madoka": 61,
+   "daikin_onecta": 8703,
    "daikin_residential": 5,
    "daikinone": 266,
-   "godaikin": 81,
-   "ha_daikin_altherma4_modbus": 84,
+   "godaikin": 84,
+   "ha_daikin_altherma4_modbus": 85,
    "local_daikin": 69
   },
   "date": "2026-12-26",
@@ -56,8 +56,8 @@
   }
  },
  "fragmentation": {
-  "newest": "2.0.0-beta.12",
-  "top_share": 70.5,
+  "newest": "2.0.0-beta.15",
+  "top_share": 65.9,
   "versions": 9
  },
  "github": {
@@ -75,13 +75,13 @@
   "forks_30d": null,
   "latest": {
    "assets": {},
-   "closed_issues": 607,
+   "closed_issues": 618,
    "contributors": 4,
    "date": "2026-12-26",
    "downloads": 0,
    "forks": 6,
-   "open_issues": 57,
-   "releases": 148,
+   "open_issues": 58,
+   "releases": 149,
    "stars": 32
   },
   "stars_30d": null,
@@ -1602,7 +1602,7 @@
     "25": null,
     "50": null
    },
-   "latest_count": 1,
+   "latest_count": 0,
    "prerelease": false,
    "published": "2026-12-07",
    "version": "1.40.1"
@@ -1614,7 +1614,7 @@
     "25": null,
     "50": null
    },
-   "latest_count": 0,
+   "latest_count": 1,
    "prerelease": false,
    "published": "2026-12-12",
    "version": "1.40.2"
@@ -1806,7 +1806,7 @@
     "25": 2,
     "50": 2
    },
-   "latest_count": 31,
+   "latest_count": 29,
    "prerelease": false,
    "published": "2026-12-20",
    "version": "1.42.1"
@@ -1826,11 +1826,11 @@
   {
    "before_history": false,
    "days_to": {
-    "10": null,
+    "10": 2,
     "25": null,
     "50": null
    },
-   "latest_count": 3,
+   "latest_count": 5,
    "prerelease": false,
    "published": "2026-12-24",
    "version": "1.43.0"
@@ -1842,7 +1842,7 @@
     "25": null,
     "50": null
    },
-   "latest_count": 3,
+   "latest_count": 0,
    "prerelease": true,
    "published": "2026-12-24",
    "version": "2.0.0-beta.12"
@@ -1878,7 +1878,7 @@
     "25": null,
     "50": null
    },
-   "latest_count": 0,
+   "latest_count": 3,
    "prerelease": true,
    "published": "2026-12-25",
    "version": "2.0.0-beta.15"
@@ -1894,20 +1894,32 @@
    "prerelease": true,
    "published": "2026-12-26",
    "version": "2.0.0-beta.16"
+  },
+  {
+   "before_history": false,
+   "days_to": {
+    "10": null,
+    "25": null,
+    "50": null
+   },
+   "latest_count": 0,
+   "prerelease": true,
+   "published": "2026-12-26",
+   "version": "2.0.0-beta.17"
   }
  ],
  "rolling_mean_7d": 42.3,
  "status": {
   "consecutive_failures": 0,
-  "ha_etag": "W/\"e63dcbe844f5e0658dbcfd23b2759605-ssl\"",
-  "last_attempt_utc": "2026-12-26T11:48:30Z",
-  "last_success_utc": "2026-12-26T11:48:30Z",
+  "ha_etag": "W/\"1dbff323756e8bf0176f3a5aad0e426a-ssl\"",
+  "last_attempt_utc": "2026-12-26T18:14:09Z",
+  "last_success_utc": "2026-12-26T18:14:09Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 3
+  "unchanged_runs": 0
  },
  "traffic": null,
  "unusual": [],
@@ -1916,12 +1928,12 @@
    "count": 0,
    "denominator": 3,
    "pct": 0.0,
-   "version": "2.0.0-beta.16"
+   "version": "2.0.0-beta.17"
   },
   "stable": {
-   "count": 3,
+   "count": 5,
    "denominator": 41,
-   "pct": 7.3,
+   "pct": 12.2,
    "version": "1.43.0"
   }
  }
