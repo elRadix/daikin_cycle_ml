@@ -861,7 +861,8 @@ class DhwUsage:
 
         def current(entity: str | None) -> State | None:
             state = self.hass.states.get(entity) if entity else None
-            if state is None or state.state in ("unknown", "unavailable") or state.attributes.get("restored"):
+            if (state is None or state.state in ("unknown", "unavailable")
+                    or any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored"))):
                 return None
             reported = latest_source_report(self.hass.states, (state.entity_id,))
             return state if reported > 0 and 0 <= now - reported <= END_SAMPLE_MAX_AGE_S else None
