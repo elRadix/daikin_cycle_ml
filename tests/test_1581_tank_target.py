@@ -367,3 +367,17 @@ async def test_external_held_target_disagrees_during_readback_and_cannot_be_rest
     assert await s.scan() == "manual_takeover"
     assert e.held == 56 and e.restores == 0
     assert await s.scan() == "recovery_required"
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_live_native_route_can_read_without_a_queue_object(hass, unit, monkeypatch):
+    s, e = unit, unit.esp
+    s.want = False
+    await s.allow()
+    await s.scan()
+    port = s.runtime.live.adapters[HOT]
+    with monkeypatch.context() as patch:
+        patch.setattr(s.coordinator.dhw_tank, "one_off", None)
+        assert port.read().conditions.slot is None
+    assert not e.writes and not e.restores
