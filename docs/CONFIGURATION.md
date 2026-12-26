@@ -282,6 +282,41 @@ in this order:
 The scan runs at start-up, whenever the Energy dashboard changes and after
 this step is saved. Diagnostics show it under `energy_setup`.
 
+**More than one home battery (beta).** In the Home Assistant Energy
+dashboard, list each physical battery once, with its own charge and
+discharge statistics. Where your Home Assistant version offers them,
+enter each battery's usable capacity in kWh and select its own charge
+percentage sensor. If the percentage sensor is not chosen there, DCM
+can find it when exactly one battery-class sensor belongs to that
+battery's meter device. Do not mix a combined bank meter with its
+individual member meters.
+
+In **Configure → Energy**, clear a previously chosen individual
+`energy_battery` sensor to enable automatic aggregation. DCM sums the
+verified configured capacities and weights the separate charge
+percentages by capacity. For example, 4 kWh at 25% plus 8 kWh at 75%
+means 12 kWh at 58.3%, requiring 5 kWh to reach 100%. The Planner reserves
+that demand before allocating solar to the heat pump.
+
+If you already have a genuine whole-bank charge percentage sensor, you
+may keep it as an explicit override. It still needs the complete,
+known capacities and distinct meters of the bank; a known individual
+battery's sensor cannot be treated as the entire bank. When a capacity
+is not provided by the installed Home Assistant version, or a required
+charge reading is missing, stale (over 15 minutes), ambiguous or not in
+percent, DCM leaves the bank's charge/required energy unverified rather
+than assuming one battery, equal capacities, or zero. The solar plan
+withholds unverified spare energy. For a bank, its historical charge
+rate and house base-load learning also use only hours with valid
+charge and discharge statistics from every battery; a missing member
+is not treated as zero. If no such charging history exists, DCM still
+shows the verified charge and energy needed, but cannot allocate
+spare solar. Distinct aliases of the same physical meter cannot be
+identified reliably by their entity names; configure each source only
+once. Existing meter totals and single battery setups retain their
+previous behavior. DCM does not control
+the batteries.
+
 **Fixed tariffs and currency (beta).** Home Assistant Energy records fixed
 rates as numbers without their currency. In **Configure → Energy**, the
 fixed import/feed-in currency fields appear only for a uniquely identified
