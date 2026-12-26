@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.16] - 2026-12-26
+
 ### Added
 
 - Scheduled and manual Home Assistant compatibility CI for main and beta follows every monthly official stable release and any newer official prerelease, pinning the exact image and DCM revisions. Run twice weekly or manually; unavailable prereleases are explicitly pending. Existing required checks are unchanged (#1540).
@@ -8311,7 +8313,11 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.12...beta
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.16...beta
+[2.0.0-beta.16]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.15...v2.0.0-beta.16
+[2.0.0-beta.15]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.14...v2.0.0-beta.15
+[2.0.0-beta.14]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.13...v2.0.0-beta.14
+[2.0.0-beta.13]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.12...v2.0.0-beta.13
 [2.0.0-beta.12]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.11...v2.0.0-beta.12
 [2.0.0-beta.11]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.10...v2.0.0-beta.11
 [2.0.0-beta.10]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.9...v2.0.0-beta.10

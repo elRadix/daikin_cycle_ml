@@ -17,18 +17,17 @@ control to give DCM.
 
 Monitoring and planning run locally without a cloud account. Onecta uses the Daikin cloud.
 
-## Public testing · v2.0.0-beta.15
+## Public testing · v2.0.0-beta.16
 
-**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.15.md)
+**[Start with the illustrated beta guide](docs/BETA.md)** · [Release notes](docs/releases/v2.0.0-beta.16.md)
 
 Check [Releases](https://github.com/elRadix/daikin_cycle_ml/releases) for availability.
-If beta.15 is not listed, use the [beta.14 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.14/docs/BETA.md) for beta.14.
+If beta.16 is not listed, use the [beta.15 guide](https://github.com/elRadix/daikin_cycle_ml/blob/v2.0.0-beta.15/docs/BETA.md) for beta.15.
 
-**New in beta.15** · Fixes for homes with ESPAltherma 1.x and Onecta:
-[Room start/stop](docs/BETA.md#k-room-startstop-with-espaltherma-1x) can be tested with *Ask* when your heat pump reports heating on and off,
-each function [says why it waits](docs/BETA.md#l-read-why-a-function-waits), and a
-[room sensor you add later](docs/BETA.md#m-add-a-room-sensor) also corrects the earlier days.
-[See the tests](docs/BETA.md#check-in-beta15) and [full changelog](CHANGELOG.md#200-beta15---2026-12-25).
+**New in beta.16** · Better hot-water learning and native Extra hot water without EMHASS,
+clearer room readings and house learning, multiple-battery reserve calculations,
+and accurate Onecta offset setup guidance. Control still requires independent feedback.
+[See the beta tests](docs/BETA.md#check-in-beta16) and [full changelog](CHANGELOG.md#200-beta16---2026-12-26).
 
 [![Best time for hot water with a measured run on solar power](dashboard/cards/daikin-planner-card/screenshot-best-time.png)](docs/BETA.md#2-let-dcm-find-the-best-hot-water-time)
 
@@ -47,8 +46,8 @@ Unattended operation and automatic blueprint removal remain outside public testi
 
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
-[![Version](https://img.shields.io/badge/version-2.0.0--beta.15-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
-[![Tests](https://img.shields.io/badge/tests-17718-brightgreen.svg)](#quality)
+[![Version](https://img.shields.io/badge/version-2.0.0--beta.16-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases)
+[![Tests](https://img.shields.io/badge/tests-17958-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
 [![Ruff](https://img.shields.io/badge/ruff-clean-brightgreen.svg)](https://github.com/astral-sh/ruff)
 [![Pylint minimum score 8 out of 10](https://img.shields.io/badge/pylint-minimum%208%2F10-blue.svg)](.github/workflows/ci.yml)
