@@ -127,7 +127,10 @@
     const hero = decision === "advice" ? { kind: nx.kind, when: hhmm(nx.start) + "–" + hhmm(nx.end),
       title: nx.title, why: classification === "forecast" ? null : nx.why, saving: nx.saving, evidence,
       basis: nx.basis, comfort: comfort(nx.kind, nr, house, T, lang) } : null;
-    const room = M.num(house.room_c), target = M.num(house.target_c);
+    // Both Today displays use the same validated live observation. A recent
+    // plan snapshot is a separate, explicitly labelled fallback, not a sensor.
+    const planRoom = stale ? null : M.num(house.room_c), planTarget = stale ? null : M.num(house.target_c);
+    const room = live.room ?? planRoom, target = live.target ?? planTarget;
     const band = Array.isArray(house.band_k) ? house.band_k.map(M.num) : null;
     // A matching hour in an old timeline is still only a previous observation.
     const cur = stale ? null : tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
@@ -158,10 +161,11 @@
       && tl.solar.every((r, i) => r.ts === tl.start + i * 3600 && r.kw !== null && r.kw >= 0);
     const tank = m.waterComfort?.tankTemperature;
     const kpis = [
-      { c: "comfort", k: td.k_room, v: room !== null ? M.fmt(room, 1, lang) + " °C" : T.none, sub: room === null ? td.no_room : null },
+      { c: "comfort", k: td.k_room, v: room !== null ? M.fmt(room, 1, lang) + " °C" : T.none, sub: room === null ? td.no_room : live.room === null ? td.plan_snapshot : null },
       { c: "target", k: targetLabel, v: target !== null ? M.fmt(target, 1, lang) + " °C" : T.none,
-        sub: band && target !== null && band[0] !== null && band[1] !== null
-          ? M.fill(td.band, { lo: M.fmt(target - band[0], 1, lang), hi: M.fmt(target + band[1], 1, lang) }) : null },
+        sub: [target !== null && live.target === null ? td.plan_snapshot : null,
+          !stale && band && planTarget !== null && band[0] !== null && band[1] !== null
+            ? M.fill(td.band, { lo: M.fmt(planTarget - band[0], 1, lang), hi: M.fmt(planTarget + band[1], 1, lang) }) : null].filter(Boolean).join(" · ") || null },
       fullSolar ? { c: "solar", k: solarLabel, v: M.fmt(tl.solar.reduce((sum, r) => sum + r.kw, 0), 2, lang) + " kWh", sub: T.src.forecast }
         : { c: "solar", k: td.k_solar, v: !stale && sun && sun.kw !== null ? M.fmt(sun.kw, 1, lang) + " kW" : T.none,
           sub: !stale && peak && peak.kw > 0 ? M.fill(td.peak, { kw: M.fmt(peak.kw, 1, lang), t: hhmm(peak.ts) }) + " · " + T.src.forecast
@@ -391,6 +395,8 @@
         + `<h4 class="hv">${esc(title)}</h4>` + (why ? `<div class="hw">${esc(why)}</div>` : "")
         + (waiting ? `<button class="btn" type="button" data-tab="advice">${esc(T.tabs.advice)}</button>` : "") + "</section>";
     }
+    const houseWaiting = m.notes.find((n) => n.kind === "house_waiting");
+    if (houseWaiting) h += `<div class="note today-house-waiting">${esc(houseWaiting.text)}</div>`;
     h += dailyWeather(m);
     const kpis = (items, flavor) => `<div class="kpis ${flavor}">` + items.map((k) =>
       `<div class="kpi c-${k.c}${k.level ? " lv-" + k.level : ""}"><div class="tk">${esc(k.k)}</div>`
@@ -419,7 +425,7 @@
         + td.caps.map((c) => `<div class="muted">${esc(c)}</div>`).join("") + `</section>`;
     h += `<h4>${esc(T.td.tl_head)}</h4><div class="chart">${R.timelineSvg(m)}</div>${R.legend(m)}${hourPicker(m)}${R.hourBox(m)}`;
     h += costBars(m);
-    h += R.notes({ ...m, notes: warning && !m.powerLimitBlocked ? m.notes.filter((n) => n !== warning) : m.notes });
+    h += R.notes({ ...m, notes: m.notes.filter((n) => n !== houseWaiting && (n !== warning || m.powerLimitBlocked)) });
     if (m.tabs.includes("control")) h += `<button class="btn" type="button" data-tab="control">${esc(native.owner)}</button>`;
     h += "</div></details>";
     if (td.arrival && !td.stale) {
