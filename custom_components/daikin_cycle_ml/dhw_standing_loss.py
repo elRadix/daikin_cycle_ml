@@ -96,9 +96,9 @@ class StandingLoss:
                     self.window.reset(now)
                 elif self.state["source"] != source:
                     self.window.reset(now)
-                    # Persist the change before any new observation. Switching
-                    # back cannot revive the old reference on restart.
-                    state = loss.blank(source)
+                    # Persist the change before any new observation. The same
+                    # probe, route and volume get their own reference back.
+                    state = loss.restore(self.state, source)
                     await put(loss.KEY, state)
                     self.state = state
                 state = self.state

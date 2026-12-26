@@ -2,6 +2,7 @@
 from dataclasses import replace
 
 from custom_components.daikin_cycle_ml.engine.defrost_evidence import DefrostEvidence, Observation
+from custom_components.daikin_cycle_ml.engine.reversal_learning import project
 
 
 def s(t: float, **kw: object) -> Observation:
@@ -51,8 +52,15 @@ def test_exposure_gap_restart_and_phase_pulse() -> None:
     restored = DefrostEvidence()
     restored.restore("pump", e.snapshot())
     assert len(restored.events) == 1 and restored.exposure_s is None
+    # #1738: a temporary route change keeps the learned rows, also over a restart.
     restored.observe(s(1000, source="different"))
-    assert not restored.events
+    assert len(restored.events) == 1 and restored.exposure_s is None and not restored.dirty
+    again = DefrostEvidence()
+    again.restore("different", restored.snapshot())
+    assert again.events == restored.events
+    assert project(again.snapshot(), [], 1000)[0]["events"] == []
+    again.observe(s(1060))
+    assert len(project(again.snapshot(), [], 1060)[0]["events"]) == 1
 
 
 def test_oil_disappearance_is_not_completion() -> None:

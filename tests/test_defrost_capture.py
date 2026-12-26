@@ -194,6 +194,17 @@ async def test_storage_errors_deferred_and_missing_sources():
     await c.observe(coord, snap, None, {}, None, {})
     coord.db = SimpleNamespace(async_get_model_state=AsyncMock(side_effect=RuntimeError("busy")),
                               async_set_model_state=AsyncMock(side_effect=RuntimeError("busy")))
+    # #1738: a failed read may not become an empty history that overwrites the stored one.
+    await c.observe(coord, snap, raw, {}, meter, {})
+    assert getattr(coord, "_defrost_capture", None) is None
+    coord.db.async_set_model_state.assert_not_awaited()
+    source = c._observe(coord, snap, raw, {}, meter, {}).source
+    row = {"source": source, "start": 100, "end": 200}
+    coord.db.async_get_model_state = AsyncMock(return_value={"source": source, "events": [row], "windows": [],
+                                                             "partial_receipts": []})
+    await c.observe(coord, snap, raw, {}, meter, {})
+    assert coord._defrost_evidence["events"] == [row]
+    coord._defrost_capture.dirty = True
     await c.observe(coord, snap, raw, {}, meter, {})
     assert coord._defrost_capture.dirty
     coord.db.async_set_model_state.side_effect = None

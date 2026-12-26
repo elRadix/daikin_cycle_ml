@@ -129,6 +129,18 @@ def blank(source: str) -> dict[str, Any]:
 
 
 def restore(raw: Any, source: str) -> dict[str, Any]:
+    """The reference of this source. A temporary route change keeps the last other one."""
+    if not isinstance(raw, dict) or raw.get("source") == source:
+        return _checked(raw, source)
+    previous = raw.get("previous")
+    kept = ({k: v for k, v in raw.items() if k != "previous"} if raw.get("bands") else previous)
+    state = _checked(previous, source)
+    if isinstance(kept, dict) and kept.get("bands") and kept.get("source") != source:
+        return {**state, "previous": kept}
+    return state
+
+
+def _checked(raw: Any, source: str) -> dict[str, Any]:
     """Fail closed on mismatched or malformed state, without borrowing history."""
     if not isinstance(raw, dict) or raw.get("version") != 1 or raw.get("source") != source:
         return blank(source)
