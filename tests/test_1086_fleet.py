@@ -470,6 +470,7 @@ async def test_partial_learning_pause_unwinds_on_settle(hass, tmp_path):
 ])
 async def test_ask_ram_return_never_substitutes_another_held_intent(hass, tmp_path, pending, held, expected):
     from dataclasses import asdict
+
     from custom_components.daikin_cycle_ml.native_actions import tank_change
     from custom_components.daikin_cycle_ml.native_fleet import State, execute
     from custom_components.daikin_cycle_ml.native_profiles import HOT
