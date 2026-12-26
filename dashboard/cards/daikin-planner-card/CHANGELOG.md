@@ -1,6 +1,10 @@
 # Changelog · Planner card (native)
 
 
+## [2.60.0] - Unreleased
+
+- Learn a source-specific cylinder cooling reference from genuine quiet tank reports; show comparable temperature-band coverage, repeated faster cooling and optional health alerts without changing the hot-water schedule or control authority (#1730).
+
 ## [2.59.1] - Unreleased
 
 - Today displays the actual verified active tariff with its real expiry separately from the hourly Planner chart (#1726).

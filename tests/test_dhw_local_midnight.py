@@ -24,9 +24,11 @@ async def test_dhw_today_and_tomorrow_follow_local_date(hass, monkeypatch, month
         usage = du.DhwUsage(hass, c)
         usage.cache = [
             (prev.replace(hour=10).timestamp(), 50.0, dt.HEATING | dt.OBSERVED),
-            (prev.replace(hour=11, minute=37).timestamp(), 50.0, 0),
-            (prev.replace(hour=11, minute=38).timestamp(), 46.0, 0),
-            (prev.replace(hour=11, minute=59).timestamp(), 46.0, 0),
+            # Exercise the civil-day boundary with an actual observed draw,
+            # not held snapshots rejected by the modern onset provenance gate.
+            (prev.replace(hour=11, minute=37).timestamp(), 50.0, dt.OBSERVED),
+            (prev.replace(hour=11, minute=38).timestamp(), 46.0, dt.OBSERVED),
+            (prev.replace(hour=11, minute=59).timestamp(), 46.0, dt.OBSERVED),
             (now.timestamp(), 46.0, 0),
         ]
         monkeypatch.setattr(usage, "_comfort", lambda *_: {})

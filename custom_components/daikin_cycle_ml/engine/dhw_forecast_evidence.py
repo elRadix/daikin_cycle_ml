@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from . import dhw_balance as balance
@@ -15,6 +15,8 @@ from . import dhw_profile as profile
 KEY = "dhw_prospective_forecasts_v1"
 KEEP_DAYS = 56
 VERSION = 1
+PAIR_MODELS = ("incumbent", "candidate")
+MAX_PAIR_EVENTS = 256  # bounded shadow storage; never truncate a comparison
 
 
 def fingerprint(entity: str | None, litres: float | None, zone: dt.tzinfo, mode: str) -> str | None:
@@ -22,6 +24,42 @@ def fingerprint(entity: str | None, litres: float | None, zone: dt.tzinfo, mode:
     if not entity or litres is None or not math.isfinite(litres) or litres <= 0:
         return None
     return hashlib.sha256(f"{VERSION}\0{entity}\0{litres}\0{zone}\0{mode}".encode()).hexdigest()
+
+
+def _valid_prediction(raw: Any) -> bool:
+    if not isinstance(raw, (list, tuple)) or len(raw) > MAX_PAIR_EVENTS:
+        return False
+    try:
+        return all(isinstance(row, (tuple, list)) and len(row) == 3 and type(row[0]) is int
+                   and 0 <= row[0] < 1440 and type(row[1]) in (int, float) and math.isfinite(row[1]) and row[1] >= 0
+                   and type(row[2]) in (int, float) and 0 <= row[2] <= 1 for row in raw)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def _valid_score(raw: Any) -> bool:
+    n, m, hit, error = raw
+    return 0 <= hit <= min(n, m) and math.isfinite(error)
+
+
+def _valid_pair(raw: Any, validator: Any) -> bool:
+    return isinstance(raw, Mapping) and set(raw) == set(PAIR_MODELS) and all(validator(raw[k]) for k in PAIR_MODELS)
+
+
+def eligible_labels(observations: learning.History, draws: Sequence[Mapping[str, Any]],
+                    cutoff: float, zone: dt.tzinfo) -> list[str]:
+    """Paired shadow evaluation needs complete days and reconciled inferred draws.
+
+    Complete no-detection days are eligible negative labels, not direct tap
+    measurements. Missing, holiday and crossing-midnight days are absent from facts.
+    """
+    eligible = set(observations)
+    for draw in draws:
+        day = dt.datetime.fromtimestamp(draw["onset_ts"], zone).date()
+        if day in eligible and (draw.get("measured") is not True or not isinstance(draw.get("reconciled_at"), (int, float))
+                                or not draw["end_ts"] <= draw["reconciled_at"] <= cutoff):
+            eligible.discard(day)
+    return sorted(day.isoformat() for day in eligible)
 
 
 def restore(raw: Any) -> dict[str, Any]:
@@ -46,10 +84,19 @@ def restore(raw: Any) -> dict[str, Any]:
             if row["status"] in ("draft", "pending"):
                 if not all(0 <= m < 1440 and math.isfinite(k) and k >= 0 and 0 <= p <= 1 for m, k, p in row["forecast"]):
                     return empty
-            if row["status"] == "scored":
-                n, m, hit, error = row["score"]
-                if not (0 <= hit <= min(n, m) and math.isfinite(error)):
-                    return empty
+            if row["status"] == "scored" and not _valid_score(row["score"]):
+                return empty
+            if "observation_cutoff" in row and not (math.isfinite(row["observation_cutoff"]) and row["observation_cutoff"] <= row["issued"]):
+                return empty
+            if "pair_forecasts" in row and not (row["status"] in ("pending", "draft")
+                    and "observation_cutoff" in row and _valid_pair(row["pair_forecasts"], _valid_prediction)):
+                return empty
+            if ("pair_scores" in row) != (row.get("pair_status") == "scored"):
+                return empty
+            if "pair_scores" in row and not (row["status"] == "scored"
+                    and _valid_pair(row["pair_scores"], _valid_score)
+                    and row["pair_scores"]["incumbent"][1] == row["pair_scores"]["candidate"][1] == row["score"][1]):
+                return empty
         return dict(version=VERSION, source=source, generation=generation, rows=[dict(row) for row in rows])
     except (KeyError, TypeError, ValueError, OverflowError):
         return empty
@@ -62,7 +109,8 @@ def observe(state: Mapping[str, Any], source: str | None) -> dict[str, Any]:
         out["source"] = source
         out["generation"] = state["generation"] + 1
         out["rows"] = [
-            {**row, "status": "source_changed", "forecast": []} if row["status"] in ("draft", "pending") else row
+            {k: v for k, v in {**row, "status": "source_changed", "forecast": []}.items() if k != "pair_forecasts"}
+            if row["status"] in ("draft", "pending") else row
             for row in state["rows"]
         ]
     return out
@@ -71,7 +119,7 @@ def observe(state: Mapping[str, Any], source: str | None) -> dict[str, Any]:
 def expire_drafts(state: Mapping[str, Any], now: float) -> dict[str, Any]:
     """An unconfirmed write that crossed its horizon is not prospective evidence."""
     return {**state, "rows": [
-        {**row, "status": "unpersisted", "forecast": []}
+        {k: v for k, v in {**row, "status": "unpersisted", "forecast": []}.items() if k != "pair_forecasts"}
         if row["status"] == "draft" and now >= row["start"] else row for row in state["rows"]]}
 
 
@@ -88,10 +136,17 @@ def update(
     """Freeze tomorrow once, then score only matured complete days at actual evaluation time."""
     out = observe(state, source)
     today = dt.datetime.fromtimestamp(now, zone).date()
+    observed_until = report.get("observation_cutoff", now)
+    try:
+        if type(observed_until) not in (int, float) or not math.isfinite(observed_until) or observed_until > now:
+            return out
+        observed_day = dt.datetime.fromtimestamp(observed_until, zone).date()
+    except (OverflowError, OSError, ValueError):
+        return out
     cutoff = (today - dt.timedelta(days=KEEP_DAYS)).isoformat()
     rows = [dict(row) for row in out["rows"] if row["day"] >= cutoff]
     for row in rows:
-        if row["status"] != "pending" or now < row["end"] + balance.MAX_PERIOD_S:
+        if row["status"] != "pending" or observed_until < row["end"] + balance.MAX_PERIOD_S:
             continue
         actual = observations.get(dt.date.fromisoformat(row["day"]))
         if actual is None:
@@ -99,19 +154,32 @@ def update(
         else:
             row["score"] = list(learning.match([tuple(r) for r in row["forecast"]], actual)[0])
             row["status"] = "scored"
+        if (pair := row.pop("pair_forecasts", None)) is not None:
+            if actual is None:
+                row["pair_status"] = "missing"
+            elif not isinstance(report.get("pair_labels"), list) or row["day"] not in report["pair_labels"]:
+                row["pair_status"] = "unreconciled"
+            else:
+                row["pair_scores"] = {key: list(learning.match([tuple(r) for r in pair[key]], actual)[0]) for key in PAIR_MODELS}
+                row["pair_status"] = "scored"
         row["forecast"] = []  # Mature evidence needs only the aggregate score.
     tomorrow = today + learning.ONE
     week = report.get("week") or []
-    if (source is not None and report.get("date") == today.isoformat()
+    if (source is not None and observed_day == today and report.get("date") == today.isoformat()
             and report.get("days", 0) >= profile.MIN_DAYS and len(week) > 1
             and all(row["day"] != tomorrow.isoformat() for row in rows)):
         start, end = profile._day_bounds(tomorrow, zone)
-        rows.append(dict(
-            day=tomorrow.isoformat(), issued=now, start=start, end=end,
+        row = dict(
+            day=tomorrow.isoformat(), issued=now, start=start, end=end, observation_cutoff=observed_until,
             generation=out["generation"], adaptive=bool(report.get("adaptive")),
             reserve_kwh=report.get("reserve_kwh"), status="pending",
             forecast=[list(row) for row in learning.civil_forecast(week[1], tomorrow, zone)],
-        ))
+        )
+        if "observation_cutoff" in report and (pair := report.get("prospective_pair")) is not None and _valid_pair(pair, _valid_prediction):
+            bounded = {key: [list(event) for event in learning.civil_forecast(pair[key], tomorrow, zone)] for key in PAIR_MODELS}
+            if _valid_pair(bounded, _valid_prediction) and bounded["incumbent"] == row["forecast"]:
+                row["pair_forecasts"] = bounded
+        rows.append(row)
     out["rows"] = rows
     return out
 
@@ -121,7 +189,14 @@ def summarize(state: Mapping[str, Any]) -> dict[str, Any]:
     rows = state["rows"]
     current = [r for r in rows if r["generation"] == state["generation"]]
     scores = [tuple(r["score"]) for r in current if r["status"] == "scored"]
+    paired = [r["pair_scores"] for r in current if r.get("pair_status") == "scored"]
     return dict(
+        paired={"basis": "prospective_reconciled_inferred_draws", "days": len(paired),
+                **{key: learning.metrics([tuple(row[key]) for row in paired]) for key in PAIR_MODELS},
+                "pending": sum("pair_forecasts" in r for r in current if r["status"] == "pending"),
+                "unreconciled": sum(r.get("pair_status") == "unreconciled" for r in current),
+                "missing": sum(r.get("pair_status") == "missing" for r in current),
+                "unpaired": sum(r["status"] == "scored" and "pair_status" not in r for r in current)},
         basis="prospective_inferred_draws", retention_days=KEEP_DAYS,
         maturation_days=balance.MAX_PERIOD_S // 86400,
         current_epoch=learning.metrics(scores),
