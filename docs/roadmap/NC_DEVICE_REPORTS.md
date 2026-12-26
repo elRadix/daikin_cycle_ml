@@ -98,7 +98,7 @@ measurement time even if HA receives its feedback later.
 | `sequence`, `measured` | Strictly increasing positive integer per feature and increasing UTC Unix seconds, at most 120 seconds old |
 | `cached` | Must be false. Exclude retained messages and command acknowledgements upstream. |
 | `rows` | One pair per target in scope order. Use `["K", 0.5]` for offsets, `["°C", 51]` for absolute targets, or `["state", value]` for modes and schedule objects. |
-| `boost_limit_c` | For EMHASS Smart Hot Water Extra on P1/P2 and Onecta only. Signed numeric device-enforced boost ceiling in °C. Omit if unknown to block new boosts. |
+| `boost_limit_c` | For Smart Hot Water Extra and Learned on P1/P2 and Onecta only. Signed numeric device-enforced boost ceiling in °C. The native Extra planner requires an exact match to the independently observed ceiling, a current verified schedule and known setpoint/capacity; EMHASS remains optional. Omit if unknown to block new boosts. |
 | `exclusive`, `permitted`, `reserve` | Actual exclusive ownership, current permission and remaining integer write capacity |
 | `disinfection_clear`, `settled` | Current protection and settling checks, false if unknown |
 | `release`, `rollback` | Explicit release and recovery signals, normally false |
