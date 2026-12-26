@@ -117,6 +117,17 @@ async def test_fresh_home_assistant_install_starts_read_only_before_import(hass,
         await tracker._on_interval()
         assert tracker.state[trial.STATE_KEY][BP]["seen"] > initial
         assert _attrs_control(c.data, c)["act_gate"] == {}
+        # A sensor that answers or not is no other configuration: the days stay.
+        row = tracker.state[trial.STATE_KEY][BP]
+        days = {"2026-12-10": [int(row["start"] // trial.SLOT_S)], **row["days"]}
+        row["days"] = dict(days)
+        freezer.tick(1800)
+        hass.states.async_set(entity, "heating", attrs)
+        hass.states.async_set("sensor.extra", "1")
+        await c.async_refresh()
+        tracker._sample_blueprint_trial(replace(c.data, source_entity_ids=(entity, "sensor.extra")))
+        row = tracker.state[trial.STATE_KEY][BP]
+        assert row["seen"] > initial and "2026-12-10" in row["days"]
         seen = tracker.state[trial.STATE_KEY][BP]["seen"]
         tracker._sample_blueprint_trial(replace(c.data, missing_attrs=["outdoor"]))
         with monkeypatch.context() as m:
@@ -146,3 +157,12 @@ def test_day_storage_prunes_old_dates_without_resetting_a_fresh_fingerprint():
     scoped = state[trial.STATE_KEY][BP]
     assert list(scoped["days"]) == ["2026-04-05"]
     assert scoped["start"] == first.timestamp()
+
+
+def test_days_saved_with_the_answering_sensors_in_the_key_are_kept():
+    state = {}
+    _fill(state, days=2)
+    t = (START + timedelta(days=3)).timestamp()
+    assert trial.observe(state, BP, "n" * 64, t, ZONE, _key())
+    row = state[trial.STATE_KEY][BP]
+    assert row["key"] == "n" * 64 and len(row["days"]) == 3

@@ -66,7 +66,7 @@ async def test_live_dhw_shadow_gap_survives_writer_failure(case: str) -> None:
                 s.mode = "heating"
                 c._resolve_cop_sample_mode.return_value = s.mode
             if case == "binding_failed":
-                s.source_entity_ids = ("sensor.replacement_source",)
+                s.source_entity_ids = (c.source_entity,) = ("sensor.replacement_source",)
             # Backward wall-clock reseeding accepts a real COP endpoint here.
             # The persistent Shadow write alone fails, leaving the old DHW point.
             statements = []

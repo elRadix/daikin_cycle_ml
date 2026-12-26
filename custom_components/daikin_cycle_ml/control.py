@@ -717,7 +717,6 @@ class ControlTracker:
         zone = self._trial_zone()
         context = {
             "entry": self.entry_id, "zone": str(zone), "model": entry.data.get("model"),
-            "source": sorted(set(getattr(snap, "source_entity_ids", ()))),
             "source_type": getattr(c, "source_type", None), "room": room,
             "source_binding": {k: entry.data.get(k) for k in (
                 "source_sensor", "individual_prefix", "p1p2_map", "p1p2_prefix", "custom_attribute_map", "attribute_map",
@@ -726,11 +725,14 @@ class ControlTracker:
             "options": opts, "settings": ct.suggestions(opts, hl.get("turnover_c")),
             "controls": {k: controls.get(k) for k in ("onecta", "p1p2", "espaltherma_v2", "unit_control")},
         }
+        # Days saved before the sensors that happen to answer were left out of the key.
+        old = {**context, "source": sorted(set(getattr(snap, "source_entity_ids", ())))}
         changed = False
         for blueprint in _replay.SAVING_ROLES:
             if _trial.usable(live, blueprint):
-                key = _trial.fingerprint({**context, "role": blueprint, "version": bt.BLUEPRINT_VERSIONS[blueprint]})
-                changed = _trial.observe(self.state, blueprint, key, now, zone) or changed
+                role = {"role": blueprint, "version": bt.BLUEPRINT_VERSIONS[blueprint]}
+                changed = _trial.observe(self.state, blueprint, _trial.fingerprint({**context, **role}), now, zone,
+                                         _trial.fingerprint({**old, **role})) or changed
         if changed:
             self._save()
 

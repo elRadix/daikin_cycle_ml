@@ -1,4 +1,5 @@
 """Chronological replay through the same diagnostic-only COP collector as HA."""
+import hashlib
 import json
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -76,7 +77,7 @@ async def test_real_store_frozen_splits_fallback_and_source_switch(tmp_path):
         await tick(223, mode="dhw")
         assert (await db.async_get_model_state(shadow.KEY))["heating"]["pending"] is None
         await tick(224, mode="unknown")
-        snap.source_entity_ids = ("sensor.new",)
+        snap.source_entity_ids = (coord.source_entity,) = ("sensor.new",)      # the composite sensor takes over
         await tick(225)
         assert coord._ml_shadow["heating"]["requests"] == 1
         assert "dhw" not in coord._ml_shadow
@@ -137,3 +138,31 @@ def test_steady_weather_recovers_before_calibration():
     assert state["train"] == frozen
     assert len(state["calibration"]) == 16
     assert any(r["reason"] == "paired" for r in state["rows"])
+
+
+async def test_a_sensor_without_a_reading_is_not_another_source():
+    """Two different short dropouts used to push the real evidence out of the ledger."""
+    db = CycleDB(":memory:")
+    await db.async_initialize()
+    try:
+        full = ("sensor.v2_flow", "sensor.v2_pressure", "sensor.v2_fan")
+        coord = SimpleNamespace(
+            hass=SimpleNamespace(states=SimpleNamespace(get=lambda _id: None)), db=db, power_sensor="sensor.power",
+            source_type="individual", source_entity="sensor.althermasensors",
+            entry=SimpleNamespace(entry_id="one", data={"individual_prefix": "sensor.v2_"}))
+        snap = SimpleNamespace(cop_source="p_electric", source_entity_ids=full, power_w=1000)
+        old = hashlib.sha256(repr(("one", full, "sensor.power", "p_electric", None)).encode()).hexdigest()
+        await db.async_set_model_state(shadow.KEY, {"scope": old, "heating": {
+            "at": T, "train": [[[1, 2, 3], 4]], "calibration": [], "pending": None, "rows": []}})
+        for i, ids in enumerate((full, full[:2], full[1:], full), 1):
+            snap.source_entity_ids = ids
+            await shadow.collect(coord, snap, dict(ROW, ts=T + 300 * i))
+        saved = await db.async_get_model_state(shadow.KEY)
+        assert saved["heating"]["train"] == [[[1, 2, 3], 4]] and len(saved["heating"]["rows"]) == 4
+        assert "previous" not in saved
+        snap.source_entity_ids = ("sensor.althermasensors",)              # really the other source
+        await shadow.collect(coord, snap, dict(ROW, ts=T + 1500))
+        saved = await db.async_get_model_state(shadow.KEY)
+        assert saved["heating"]["train"] == [] and saved["previous"]["heating"]["train"]
+    finally:
+        await db.async_close()
