@@ -33,7 +33,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import plan_builder, solar_tracker
-from .const import CONF_FLOOR_AREA_M2, CONF_FLOOR_HEATING_AREA_M2, CONF_HEATING_SYSTEM, CONF_SCREED_CM
+from .const import (
+    CONF_FLOOR_AREA_M2,
+    CONF_FLOOR_HEATING_AREA_M2,
+    CONF_HEATING_SYSTEM,
+    CONF_SCREED_CM,
+)
 from .engine import day_plan as dp
 from .engine import solar_boost as sb
 from .engine import solar_plan as sp
@@ -51,6 +56,7 @@ TARGET_SOC = 100.0
 CONF_BATTERY_TARGET_SOC = "battery_target_soc"     # Configure -> Energy: the charge the plan leaves for the battery
 CONF_BATTERY_TARGET_HOUR = "battery_target_hour"   # ... reached by this local hour (empty: as early as possible)
 BATTERY_UNVERIFIED = "battery_unverified"
+BATTERY_SOC_FRESH_S = 15 * 60  # a bank can materially charge/discharge during an old report
 
 
 def _num(v: Any) -> float | None:
@@ -79,6 +85,45 @@ async def _soc(hass: HomeAssistant, entity: Any) -> dict[float, float]:
     from .coordinator import _room_statistics  # pylint: disable=import-outside-toplevel
     return {float(r["start"]): float(r["mean"]) for r in await _room_statistics(hass, entity, HISTORY_DAYS)
             if isinstance(r.get("mean"), (int, float))}
+
+
+def _fleet_soc_sample(hass: HomeAssistant, entity: str, now: float) -> float | None:
+    """A bank member needs a recent, explicitly percent-valued observation."""
+    state = hass.states.get(entity)
+    if (state is None or state.attributes.get("unit_of_measurement") != "%"
+            or any(state.attributes.get(k) for k in ("restored", "retained", "assumed_state"))
+            or not 0 <= now - state.last_reported.timestamp() <= BATTERY_SOC_FRESH_S):
+        return None
+    value = _num(state.state)
+    return value if value is not None and 0 <= value <= 100 else None
+
+
+async def _battery_observations(hass: HomeAssistant, line: Mapping[str, Any], now: float
+                                ) -> tuple[dict[float, float], float | None]:
+    """The bank's capacity-weighted SoC, including only complete matched hours."""
+    if "units" not in line:
+        # Keep the existing single-battery/manual sensor contract.
+        entity = line.get("soc")
+        current = hass.states.get(entity) if isinstance(entity, str) else None
+        return await _soc(hass, entity), _num(current.state) if current is not None else None
+    mode = line.get("soc_aggregation")
+    if mode == "user":
+        entity = line["soc"]
+        value = _fleet_soc_sample(hass, entity, now)
+        return (await _soc(hass, entity), value) if value is not None else ({}, None)
+    if mode != "capacity_weighted":
+        return {}, None
+    units = line["units"]
+    values = [_fleet_soc_sample(hass, unit["soc"], now) for unit in units]
+    if any(v is None for v in values):
+        return {}, None
+    weights = [unit["capacity_kwh"] / line["capacity_kwh"] for unit in units]
+    current_soc = sum(weight * (value or 0.) for weight, value in zip(weights, values, strict=True))
+    histories = [await _soc(hass, unit["soc"]) for unit in units]
+    hours = set.intersection(*(set(series) for series in histories))
+    hourly = {hour: sum(weight * series[hour] for weight, series in zip(weights, histories, strict=True))
+              for hour in hours if all(0 <= series[hour] <= 100 for series in histories)}
+    return hourly, current_soc
 
 
 async def _ramp(conn: Any, now: float) -> float | None:
@@ -208,6 +253,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     forecast = {ts: wh / 1000.0 for ts, wh in utc.items()}
     has_forecast = bool(forecast or local)
     m = solar_tracker.meters(hass, coordinator)
+    batt_line = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery") or {}
+    complete_bank = "units" in batt_line
     out: dict[str, Any] = {"ts": round(now), "reason": solar_tracker.reason(m) or (None if has_forecast else "no_forecast")}
     if not has_forecast and not m["solar"]:
         # nothing to remember or learn: no database work (a house without solar)
@@ -218,7 +265,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     learned = 0
     series: dict[str, dict[float, float]] = {}
     if m["solar"]:
-        series = await solar_tracker._series(hass, m, now - HISTORY_DAYS * 86400.0, now)  # pylint: disable=protected-access
+        series = await solar_tracker._series(hass, m, now - HISTORY_DAYS * 86400.0, now,  # pylint: disable=protected-access
+                                              complete_bank=complete_bank)
         learned = sp.learn(state, series["solar"], now, slot_of)
     out["learning"] = {"skill": sp.skill(state), "slots": sum(1 for s in state["slots"].values()
                                                               if s["n"] >= sp.MIN_SAMPLES),
@@ -226,17 +274,19 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     rows: list[dict[str, float]] = []
     if solar_tracker.reason(m) is None:
         hours = sorted({h for s in series.values() for h in s})
+        if complete_bank:
+            # Base-load reconstruction also uses battery flows; don't let
+            # missing member hours appear as zero charge or discharge.
+            hours = [h for h in hours if h in series["b_in"] and h in series["b_out"]]
         rows, _ = ss.allocate(hours, series, mode="proportional")
         out["size_factor"] = score_boosts(coordinator, state, rows, series, now, tz)
         out["boosts"] = state.get("boosts", [])[-5:]
     await coordinator.db.async_set_model_state(STATE_KEY, state)
     if out["reason"] is None:
         base = sp.base_load(rows, key_of) if series.get("import") else None
-        batt_line = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery") or {}
-        batt = sp.battery_model(series["b_in"], series["b_out"], await _soc(hass, batt_line.get("soc")),
+        soc_history, soc_now = await _battery_observations(hass, batt_line, now)
+        batt = sp.battery_model(series["b_in"], series["b_out"], soc_history,
                                 batt_line.get("capacity_kwh")) if m["b_in"] else None
-        soc_st = hass.states.get(batt_line["soc"]) if isinstance(batt_line.get("soc"), str) else None
-        soc_now = _num(soc_st.state) if soc_st is not None else None
         target, by = battery_target(coordinator, now, tz)
         if soc_now is not None and not 0 <= soc_now <= 100:
             soc_now = None
