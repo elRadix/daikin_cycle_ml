@@ -1,4 +1,4 @@
-"""#1453. Walk-forward DHW forecasts from complete local days, with live feedback."""
+"""#1453. Retrospective DHW forecasting simulations and live feedback."""
 
 from __future__ import annotations
 
@@ -80,7 +80,36 @@ def baseline(day: Day, history: History) -> Forecast:
     return result
 
 
-def adaptive(day: Day, history: History) -> tuple[Forecast, bool]:
+def _assign_draws(centers: Sequence[float], daily: Sequence[Event]) -> dict[int, int]:
+    """Maximise chronological one-to-one assignments, then minimise timing error.
+
+    On days with an occasional additional draw (or one missing draw), a
+    nearest-first assignment can give a delayed first draw to the second
+    cluster and incorrectly create a new cluster for the second draw.
+    Compare the entire day against the existing ordered cluster centers
+    instead. Only established, nearby clusters are eligible; an unmatched
+    day event can still establish a new cluster.
+    """
+    # Each cell stores the number matched, negative absolute timing error
+    # and the ordered pairs. Lexicographic maximisation breaks exact ties
+    # deterministically without changing the 60-minute admission rule.
+    Assignment = tuple[int, float, tuple[tuple[int, int], ...]]
+    empty: Assignment = (0, 0.0, ())
+    previous = [empty] * (len(daily) + 1)
+    for i, center in enumerate(centers):
+        current = [empty]
+        for j, event in enumerate(daily):
+            best = max(previous[j + 1], current[j])
+            distance = abs(event[0] - center)
+            if distance <= 60:
+                count, cost, pairs = previous[j]
+                best = max(best, (count + 1, cost - distance, (*pairs, (j, i))))
+            current.append(best)
+        previous = current
+    return dict(previous[-1][2])
+
+
+def adaptive(day: Day, history: History, *, ordered_matching: bool = False) -> tuple[Forecast, bool]:
     """Separate weekday/weekend routines. Never combine two draws on the same day."""
     group = [d for d in sorted(history) if (d.weekday() < 5) == (day.weekday() < 5)]
     peers = [d for d in group if d.weekday() == day.weekday()]
@@ -102,6 +131,18 @@ def adaptive(day: Day, history: History) -> tuple[Forecast, bool]:
         ):
             for event, cluster in zip(daily, ordered):
                 cluster[date] = event
+            continue
+        # Ordered matching is an offline comparison only. The incumbent
+        # remains the production candidate until independent past-only score
+        # comparisons qualify a replacement without weakening reserves.
+        if ordered_matching:
+            centers = [median(e[0] for e in cluster.values()) for cluster in ordered]
+            assignments = _assign_draws(centers, daily)
+            for index, event in enumerate(daily):
+                if index in assignments:
+                    ordered[assignments[index]][date] = event
+                else:
+                    clusters.append({date: event})
             continue
         for event in daily:
             near = [
@@ -243,7 +284,12 @@ class Replay:
 
 
 def learn(history: History, today: Day, replay: Replay | None = None) -> dict[str, Any]:
-    """Each test forecast, including model selection, precedes that day's observations."""
+    """Replay earlier event dates, not the original as-of sensor snapshots.
+
+    Callers can supply retrospectively reconciled draws: later refills may
+    resize earlier inferred events. Scores describe a reconstructed policy,
+    not actual forecasts persisted before the scored day.
+    """
     state = replay or Replay()
     state.extend(history, today)
     prior, old, new, scores = state.prior, state.old, state.new, state.scores
@@ -270,6 +316,7 @@ def learn(history: History, today: Day, replay: Replay | None = None) -> dict[st
     return dict(
         days=days,
         date=today.isoformat(),
+        evaluation_basis="retrospective_inferred_draws",
         adaptive=use,
         changed=changed,
         week=week,
