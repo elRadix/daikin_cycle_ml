@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.58.9] - Unreleased
+
+- Today shows validated live room/target values even before heat-storage learning completes; the reason for unavailable estimates is visible above the collapsed details (#1707).
+- Align Onecta curve-offset pairing guidance with independent feedback requirements; an absolute leaving-water setpoint is not proof (#1707).
+
 ## [2.58.8] - Unreleased
 
 - Native Extra hot-water requests show waiting for readback, running, automatic return, recovery, cancellation and profile-change expiry; no blueprint or EMHASS needed (#1703).
