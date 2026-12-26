@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Building card now shows only space-heating electricity, net thermal delivery and heating-only day forecasts; domestic hot water and cooling stay in their own views. Incomplete splits or observations remain unavailable; whole-unit attributes used elsewhere are unchanged (#1730).
 - Daily defrost and equipment counters keep one source for the Home Assistant day. A missing or lower reading is shown as unknown instead of switching sources during a reconnect, and ordinary reloads restore that day’s source (#1517).
 - P1/P2 phase diagnostics distinguish an unsupported or different-bridge binding from an eligible canonical binding with no matching live receipt. The rules for verifying phase activity are unchanged (#1138).
 - Stable computed compressor runtime and first-time cycle-quality rescoring use the Home Assistant calendar. Existing finalized summaries and completion markers are not rewritten (#1517).
