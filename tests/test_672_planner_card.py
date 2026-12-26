@@ -45,7 +45,7 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
     assert "Advice only" in t and "updated 12:00" in t and "not updated" not in t       # fresh plan
     assert "Next recommendation · 13:00–14:00 Hot water at 13:00 instead of 19:00" in t
     assert "saves €0.21 · modelled" in t and "No effect on the room" in t
-    assert "Room 20.4 °C Room target 20.5 °C plan 20.0–21.5 °C" in t                      # room_c + band from the plan
+    assert "Room 20.4 °C At plan time Room target 20.5 °C At plan time · plan 20.0–21.5 °C" in t                      # room_c + band from the plan
     assert "Saving today €0.36 modelled" in t and "Price now €0.17/kWh cheap" in t
     assert "Solar now — peak 3.0 kW at 13:00" in t                                       # no forecast for the hour itself
     assert "Cheapest ahead: 12:00–16:00 · €0.17/kWh" in t and "Dearest ahead: 17:00–21:00 · €0.31/kWh" in t
@@ -59,6 +59,48 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
                         ("it", ("Prossimo consiglio", "Solo consigli", "Più economico in arrivo", "Prossime azioni"))):
         h = card._text(out["cases"][lang]["html"]["today"])
         assert all(w in h for w in words), (lang, h[:300])
+
+
+async def test_today_live_room_without_house_plan(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real HA entry point has room data despite a cold-start house model.
+
+    The fixed timestamp makes the serialized live snapshot fresh relative to
+    the replay clock; no actual user measurements or physical writes.
+    """
+    async def hook(c: Any) -> None:
+        c.house_cooldown = {"room_sensor": True, "nights": 0, "published": False, "capacity_kwh_k": None}
+        hass.states.async_set(c.indoor_temp_entity, "22.2")
+        c.options = {**c.options, "room_setpoint_c": 21.0}
+
+    base = await card._states(hass, monkeypatch, hook=hook)
+    pid = _plan_id(base)
+    attrs = base["states"][pid]["attributes"]
+    assert attrs["house"] is None and attrs["house_waiting"] == "cooldown_learning"
+    assert attrs["hp_plan"] == [] and attrs["estimates"]["heat_kwh"] is None
+    cid = next(k for k, v in base["entities"].items() if v["translation_key"] == "cycle_state")
+    cycle = base["states"][cid]
+    assert cycle["attributes"]["automation"]["room_c"] == 22.2
+    assert cycle["attributes"]["automation"]["room_setpoint_c"] == 21.0
+    import datetime as dt
+    cycle["last_reported"] = dt.datetime.fromtimestamp(attrs["ts"], dt.UTC).isoformat()
+    cycle["state"] = "running"
+    cycle["attributes"]["automation"].update(running=True, mode="heating", defrost=False)
+    stale = _copy(base)
+    stale["states"][cid]["last_reported"] = dt.datetime.fromtimestamp(attrs["ts"] - 600, dt.UTC).isoformat()
+    cases = {lang: {**base, "lang": lang} for lang in card.LANGS}
+    out = card._node({**cases, "stale": {**stale, "lang": "en"}})
+    for lang in card.LANGS:
+        html = out["cases"][lang]["html"]["today"]
+        rendered = card._text(html)
+        locale = out["i18n"][lang]
+        for value in ("22.2", "21.0") if lang == "en" else ("22,2", "21,0"):
+            assert rendered.count(value + " °C") == 2, (lang, rendered)
+        assert rendered.count(locale["house_waiting"]["cooldown_learning"]) == 1
+        assert html.index("today-house-waiting") < html.index('<details class="tlx"')
+        assert locale["td"]["no_room"] not in rendered
+    rendered = card._text(out["cases"]["stale"]["html"]["today"])
+    assert "22.2 °C" not in rendered and "21.0 °C" not in rendered
+    assert "Room temperature unavailable" in rendered
 
 
 async def test_today_edge_cases(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -114,7 +156,7 @@ async def test_today_edge_cases(hass: HomeAssistant, monkeypatch: pytest.MonkeyP
     assert "Earlier recommendations (1)" in out["cases"]["expired"]["html"]["plan"]
     c = card._text(out["cases"]["calm"]["html"]["today"])
     assert "No current recommendation" in c and "Missing data is not zero savings" in c
-    assert "Room — No room sensor" in c and "Saving today — Estimate unavailable" in c
+    assert "Room — Room temperature unavailable" in c and "Saving today — Estimate unavailable" in c
     assert "house plan needs the measured heat loss" in c
 
 

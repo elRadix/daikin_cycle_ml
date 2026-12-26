@@ -375,6 +375,23 @@ def info_bands(hours: Sequence[float], price: Sequence[dict[str, Any]], solar: S
     return out
 
 
+def _house_waiting(house: Mapping[str, Any]) -> str:
+    """Explain a missing solve without making its incomplete inputs a plan."""
+    if house.get("room_c") is None or house.get("target_c") is None:
+        return "room_missing"
+    fit = house.get("fit") or {}
+    if not fit.get("published") or not fit.get("ua_w_k"):
+        return "heat_loss_learning"
+    cooldown = house.get("cooldown") or {}
+    if cooldown.get("room_sensor") is False:
+        return "room_history_missing"
+    if not cooldown.get("published"):
+        return "cooldown_learning"
+    if not cooldown.get("capacity_kwh_k"):
+        return "capacity_unknown"
+    return "forecast_missing"
+
+
 def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) -> dict[str, Any]:
     """The timeline of ``day``; ``inp`` holds the inputs the runner found
     (every key optional): prices, price_kind, export_price, solar_wh,
@@ -465,6 +482,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
                       "dhw_kwh": water_heat,
                       "heating_el_kwh": (hp or {}).get("compressor_el_kwh"), "dhw_el_kwh": water_el},
         "hp_plan": (hp or {}).get("hp_plan") or [], "room_plan": (hp or {}).get("room_plan") or [],
+        "house_waiting": _house_waiting(house) if hp is None and house and now < end else None,
         "house": None if hp is None else {k: hp.get(k) for k in ("ok", "reason", "saving_cost", "saving_kwh",
                                                                   "flat_cost", "plan_cost", "hp_max_kw", "solar_hours",
                                                                   "band_k", "target_c")}

@@ -112,6 +112,32 @@ def test_plan_without_inputs() -> None:
     assert not any(a["kind"] == "dhw_reheat" for a in after["actions"])
 
 
+
+@pytest.mark.parametrize(("change", "reason"), [
+    ({"room_c": None}, "room_missing"),
+    ({"target_c": None}, "room_missing"),
+    ({"fit": {}}, "heat_loss_learning"),
+    ({"fit": {"published": True}}, "heat_loss_learning"),
+    ({"cooldown": {"room_sensor": False}}, "room_history_missing"),
+    ({"cooldown": {"room_sensor": True, "nights": 0, "published": False}}, "cooldown_learning"),
+    ({"cooldown": {"published": True, "capacity_kwh_k": None}}, "capacity_unknown"),
+])
+def test_house_waiting_is_not_a_plan(change: dict[str, Any], reason: str) -> None:
+    inp = _inp(dhw={})
+    inp["house"].update(change)
+    result = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp=inp)
+    assert result["house"] is None and result["house_waiting"] == reason
+    assert result["hp_plan"] == [] and result["room_plan"] == []
+    assert result["estimates"]["heat_kwh"] is None
+    assert all(a["kind"] not in ("preheat", "coast") for a in result["actions"])
+
+
+def test_house_waiting_forecast_is_not_a_plan() -> None:
+    result = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp=_inp(forecast_t=lambda _: None))
+    assert result["house"] is None and result["house_waiting"] == "forecast_missing"
+    ready = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp=_inp())
+    assert ready["house"]["ok"] and ready["house_waiting"] is None
+
 def test_mild_band_and_solar_band() -> None:
     r = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp=_inp(forecast_t=lambda ts: 16.0, house={"turnover_c": 15.0}))
     mild = [a for a in r["actions"] if a["kind"] == "mild"]

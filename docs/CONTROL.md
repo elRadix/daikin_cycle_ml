@@ -34,8 +34,10 @@ the card has no confirmed route to show.
    reading and age. Submit without a target to recheck. Confirm a connection
    only if it belongs to that physical pump. Authorization is separate.
 2. **Can ESPAltherma check my Onecta offset?** A calculated difference,
-   feedback from a different adapter or a copied value cannot qualify
-   Onecta. [See the offline comparison](roadmap/NC_COMMISSIONING.md#can-espaltherma-verify-the-onecta-offset).
+   an absolute water setpoint or a copied value cannot qualify Onecta. A reviewed
+   P1/P2 bridge on the same heat pump can supply the actual main-zone deviation.
+   A separate registered offset reading in K from the Onecta device is also eligible;
+   the writable number is not evidence. [See the offline comparison](roadmap/NC_COMMISSIONING.md#can-espaltherma-verify-the-onecta-offset).
    A supported ESPAltherma v2 RAM target has its own independent checks.
 3. **Have the observation days started?** Look for a start date and a last valid
    observation. The first valid measurement starts the counter of every
@@ -256,7 +258,7 @@ an Onecta command, and the other way round where a reading exists:
 | Operation | Main controller | What confirms it |
 | --- | --- | --- |
 | Heating on/off | Onecta | ESPAltherma's space-heating bit |
-| Heating offset | Onecta | Nothing. The water setpoint also moves with the weather, so the functions that use the offset stay on advice |
+| Heating offset | Onecta | A separate actual offset reading in K from the same registered Onecta device, if present. ESPAltherma’s main-zone water setpoint also moves with the weather and cannot confirm the offset. Without that independent reading, the offset functions stay on advice |
 | Heating target | ESPAltherma v2 | ESPAltherma's own reading of that target |
 | Hot-water boost | Onecta | ESPAltherma's powerful hot-water bit |
 | Hot-water schedule | Onecta | The schedule Onecta reads back |

@@ -466,7 +466,10 @@
     if (a.solar_plan_reason === "battery_unverified") m.notes.push({ cls: "warn", text: T.solar_battery_unknown });
     if (a.solar_plan_reason === "native_dhw_overlap") m.notes.push({ cls: "warn", text: T.solar_dhw_overlap });
     const house = a.house || null;
-    if (!house) m.notes.push({ cls: "", text: T.no_house });
+    if (!house) {
+      const waiting = T.house_waiting[a.house_waiting];
+      m.notes.push({ cls: "", text: waiting || T.no_house, ...(waiting ? { kind: "house_waiting" } : {}) });
+    }
     else if (house.ok === false && house.reason !== "heating_schedule") m.notes.push({ cls: "warn", text: T.infeasible });
     else if (num(house.flat_cost) !== null && num(house.plan_cost) !== null && m.planned.some((p) => p.kind !== "dhw_reheat")) {
       m.notes.push({ cls: "", text: fill(T.flat_vs_plan, { flat: cash(num(house.flat_cost)), plan: cash(num(house.plan_cost)) }) });

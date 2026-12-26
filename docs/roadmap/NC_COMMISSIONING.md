@@ -20,7 +20,9 @@ approval. Off and Advise never issue native equipment commands. DCM blocks new l
 external controllers separately.
 
 A separate sensor must provide recurring measurements on the same
-integration entry and device as the actuator. P1/P2 uses the matching
+integration entry and device as the actuator, except for a reviewed
+cross-adapter route on the same physical pump. For example, Onecta may use
+the P1/P2 main-zone deviation reading. P1/P2 uses the matching
 main heating deviation sensor in K. ESPAltherma v2 requires a RAM target
 and LWT target feedback in °C. Onecta requires weather-dependent offset
 feedback in K. For these last two backends DCM accepts a unique sensor
@@ -197,10 +199,10 @@ you cannot verify any of these conditions.
 | --- | --- | --- |
 | P1/P2 | Registered main heating deviation climate in heat mode, paired setpoint mapping and bridge budget. Two writes must remain above the configured minimum. | The corresponding deviation sensor on that MQTT device, in K. The supplied EPRA capture has an unavailable climate control. |
 | ESPAltherma v2 | Paired MQTT LWT target number in °C with verified working-memory-only behavior. The proposed absolute value is constrained by the installed curve. | Separate target readback in °C. Water temperature or a copied command does not prove a RAM target. The supplied capture alone lacks the required writable role. |
-| Onecta | One registered weather-dependent leaving-water offset number with delta-temperature metadata. Check the account allowance and local budget. | Separate measured offset in K from the same registered device. The captured number alone is insufficient. |
+| Onecta | One registered weather-dependent leaving-water offset number with delta-temperature metadata. Check the account allowance and local budget. | Separate measured offset in K from the same registered device, or the exact main-zone deviation reading of a reviewed P1/P2 bridge on the same physical pump. The captured number alone is insufficient. |
 
-The feedback sensor must be distinct, on the same backend device and
-configuration entry, current and independently sourced. An administrator
+The feedback sensor must be distinct, current and independently sourced,
+with a verified same-device registration or explicitly reviewed cross-adapter route. An administrator
 must verify the physical association and data path. A template mirroring a
 command, optimistic state or copied diagnostic file cannot establish this.
 The recorded fixtures are never read by the running integration. If a
@@ -294,6 +296,13 @@ produces an **observation-only estimate**. A setpoint rounded to a whole
 degree may hide a change. The controller may also use a different outdoor
 average, an updated curve, a setpoint limit or an override. Never select
 a derived sensor, a template or a command echo as independent feedback.
+A supervised bidirectional experiment observing only the absolute water setpoint
+may demonstrate correlation, but it does not identify the offset independently of
+weather, curve limits, overrides or timing. It is not a commissioning path and does
+not grant Ask or Automatic authority. A reviewed main-zone deviation reading from
+P1/P2 on the same heat pump, or a separate actual offset reading in K from the same
+registered Onecta device, remains the supported independent feedback. Valid
+observation days may accrue without a paired offset route; they are not permission.
 
 [Offline comparison](../../tools/assess_esp_offset.py) uses a clamped
 two-point heating curve in °C and compares the difference in K against
