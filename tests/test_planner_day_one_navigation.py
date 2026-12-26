@@ -14,15 +14,21 @@ _RUN = """
 const fs = require('fs'), vm = require('vm');
 const d = JSON.parse(fs.readFileSync(0, 'utf8'));
 const w = {};
-const ctx = vm.createContext({window:w, Intl, Date, console:{info(){}},
+const ctx = vm.createContext({window:w, Intl, Date, clearTimeout, console:{info(){}},
   HTMLElement:class {}, customElements:{get(){},define(){}}});
 for(const f of d.files) vm.runInContext(fs.readFileSync(f,'utf8'),ctx);
 const p = w.DaikinPlannerCardParts;
 const out = {};
 for(const lang of d.langs) {
-  for (const [k,hass] of Object.entries(d.cases)) {
+  for (const [k,base] of Object.entries(d.cases)) {
+    let calls=0;
+    const hass={...base,user:{id:'fixture',is_admin:true},callWS(){calls++;throw Error('Unexpected native request');}};
     const m = p.model.buildModel(hass,{language:lang},{tab:'settings',clock:d.clock});
-    out[lang+k] = {tab:m.tab,status:m.status,html:p.render.render(m)};
+    const card={_hass:hass,_m:m,shadowRoot:{querySelector(){return null;}}};
+    const entry=hass.states[m.ids.cycle_state]?.attributes?.configured_entry_id;
+    p.control.sync(card,m,entry);
+    p.control.mount(card);
+    out[lang+k] = {tab:m.tab,status:m.status,html:p.render.render(m),calls};
   }
 }
 process.stdout.write(JSON.stringify(out));
@@ -57,6 +63,7 @@ async def test_settings_access_during_plan_initialization(
             assert 'data-tab="settings"' in row["html"]
             assert 'id="planner-tabpanel"' in row["html"]
             assert 'data-native-action' not in row["html"]
+            assert row["calls"] == 0
         row = rows[lang + "unrelated"]
         assert row["tab"] == "today"
         assert 'data-tab="settings"' not in row["html"]

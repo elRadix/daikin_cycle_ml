@@ -86,4 +86,5 @@
     return h + `<div class="muted">${esc(T[10])}</div>` + receipt(m, a) + "</section>";
   }
   P.batteryAdvice = {render};
+  if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

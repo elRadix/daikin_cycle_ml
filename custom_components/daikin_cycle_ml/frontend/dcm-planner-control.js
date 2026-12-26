@@ -1207,7 +1207,10 @@
 
   function mount(card) {
     const m = card._m, pc = m.pc;
-    const valid = pc.admin && pc.entry && nativeStatus(m) && card._hass.connected !== false;
+    const native = m.control?.attributes?.native_control;
+    // The first-use Settings view can be scoped to a real installation
+    // before a usable plan exists. It must not mount native controls yet.
+    const valid = pc.admin && pc.entry && native && nativeStatus(m) && card._hass.connected !== false;
     if (!valid && pc.held && card._nativePanel) {
       card._nativePanel.offline?.(true);
       card.shadowRoot.querySelector("#root .planner-footer")?.remove();
@@ -1219,7 +1222,6 @@
       card._nativeKey = key;
     }
     if (!valid) return;
-    const native = m.control.attributes.native_control;
     if ((m.tab === "control" || (m.tab === "settings" && native.commissioning)) && native.planner_api === 1
         && !pc.pendingNative && !card._nativeRead && !card._nativeTimer) {
       const token = card._nativeRead = {};
