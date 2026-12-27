@@ -636,6 +636,7 @@
       + `<div class="plan-chart">${svg(m, temps, rows)}<div class="plan-legend">${keys.join("")}</div>${tl.historicalPrices ? '<p class="muted">' + E(m.T.td.historical_prices) + '</p>' : ""}${tl.missingHistoricalPrices ? '<p class="muted">' + E(m.T.td.historical_prices_missing) + '</p>' : ""}${tail}${picker}`
       + (selected ? `<div class="plan-hour"><b>${E(selectedLabel)}</b><span>${E(details.join(" · ") || m.T.none)}</span></div>` + decisionDetails(m, selected, active, selectedEvidence) : `<p class="muted">${E(words(m)[37])}</p>`)
       + (wx ? `<p class="muted">${label("weatherSource")}: ${E(wx.label)}</p>` : "")
+      + (chosenView(m)?.price_evidence?.attribution ? `<p class="muted">${E(chosenView(m).price_evidence.attribution)}</p>` : "")
       + `</div><div class="plan-table-block"><h4>${label("actions")}</h4>${table}</div>`
       + (window.DcmDefrostLearning?.review(m.defrostLearning?.status === "stale" || m.waterClock - m.defrostLearning?.as_of > 1800 ? {status:"unavailable"} : m.defrostReview, m.lang, m.waterClock, wallTime, selected?.ts, end => sourceExpired(m,"weather",end)) || "")
       + (window.DcmDefrostLearning?.render(m.defrostLearning,m.lang,m.waterClock,m.hass.config?.time_zone) || "")

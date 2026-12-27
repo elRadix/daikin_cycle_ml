@@ -10,8 +10,6 @@ reloads the integration, as saving Configure does (#571).
 """
 from __future__ import annotations
 
-from .model_metadata import effective_supply_phases
-
 import math
 import re
 from functools import partial
@@ -47,11 +45,13 @@ from .const import (
     VERSION,
 )
 from .dhw_usage import litres_of
+from .engine import be_price_sources, energy_detect, zonneplan
 from .engine import dhw_tank as _dhw_tank
 from .engine import heat_loss as _heat_loss
 from .engine.period_reports import DD_SCHEMES
-from .engine import zonneplan, energy_detect
-from .native_notification_setup import MODES as NOTIFY_MODES, Settings as NotifySettings
+from .model_metadata import effective_supply_phases
+from .native_notification_setup import MODES as NOTIFY_MODES
+from .native_notification_setup import Settings as NotifySettings
 
 # field -> kind, Configure's range or choices, default, where Configure keeps
 # its label (options.step.<path>.data.<field>)
@@ -350,6 +350,17 @@ async def get_setup(hass: HomeAssistant, coord: Any, card: str, language: str) -
     if card == "planner":
         from .energy_setup import _entities, async_preferences  # pylint: disable=import-outside-toplevel
         entities = _entities(hass)
+        belgian = be_price_sources.contracts(entities)
+        if belgian:
+            rule_data["be_price_contracts"] = belgian
+            # A previous Belgian export can have been disabled or be unmatched.
+            # Recognize its identity so switching contracts does not leave it selected.
+            from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
+            export_field = next(f for f in fields if f["key"] == "energy_export_price")
+            export_id = export_field.get("value") or export_field.get("selected_source")
+            old = er.async_get(hass).async_get(export_id) if export_id else None
+            if old and old.platform == be_price_sources.DOMAIN:
+                rule_data["be_price_previous_export"] = export_id
         if zonneplan.candidates(entities):
             choices = energy_detect.from_preferences(await async_preferences(hass))
             lines = (getattr(coord, "energy_setup", None) or {}).get("lines") or {}

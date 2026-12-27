@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Belgian Electricity Prices: choose or switch installed supplier/contracts in Planner Settings; read verified all-in hourly/quarter-hour tariffs, without adding existing surcharge twice. Missing or stale quotes stay unavailable; injection is used as a scalar only for a verified constant horizon. See the [setup guide](docs/BELGIAN_ELECTRICITY_PRICES.md) (#1840).
+
 - Planner & Control has a new, simpler look: one clear answer per tab and the details behind a line. *Today* and *Plan* are
   one page, *Control* shows what DCM regulates and where it only advises, and the *Logbook* has one line per change.
   New buttons **Undo** and **Pause DCM** put the original settings back and let the functions wait a few

@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 from typing import Any
 
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import plan_builder as pb
 from custom_components.daikin_cycle_ml import plan_tariff_evidence as pe
@@ -35,9 +36,16 @@ def _rows(day: float, rates: list[float]) -> list[dict[str, Any]]:
 
 
 def _contract(hass: HomeAssistant, today: list[float], tomorrow: list[float], midnight: float = MIDNIGHT) -> str:
-    eid = er.async_get(hass).async_get_or_create("sensor", "be_electricity_prices", "current").entity_id
+    hass.config.currency = "EUR"
+    entry = next(iter(hass.config_entries.async_entries("be_electricity_prices")), None)
+    if entry is None:
+        entry = MockConfigEntry(domain="be_electricity_prices", entry_id="test_be_contract")
+        entry.add_to_hass(hass)
+    eid = er.async_get(hass).async_get_or_create(
+        "sensor", "be_electricity_prices", f"{entry.entry_id}_current_price",
+        config_entry=entry, translation_key="current_price").entity_id
     hass.states.async_set(eid, str(today[0]), {
-        "unit_of_measurement": "EUR/kWh", "cheapest_4h_today": [], "today": _rows(midnight, today),
+        "unit_of_measurement": "EUR/kWh", "snapshot_stale": False, "cheapest_4h_today": [], "today": _rows(midnight, today),
         "tomorrow": _rows(midnight + 24 * H, tomorrow)})
     return eid
 

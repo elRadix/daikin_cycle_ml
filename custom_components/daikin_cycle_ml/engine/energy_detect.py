@@ -19,13 +19,15 @@ from datetime import datetime
 from typing import Any
 
 from ..model_metadata import cylinder_litres
-from . import zonneplan
+from . import be_electricity_prices as be_prices
+from . import be_price_sources, zonneplan
 
 # dynamic price integrations (registry platform -> provider name)
 PRICE_PLATFORMS: dict[str, str] = {
     "nordpool": "Nord Pool", "tibber": "Tibber", "entsoe": "ENTSO-e",
     "easyenergy": "EasyEnergy", "frank_energie": "Frank Energie",
     "zonneplan_one": "Zonneplan", "energyzero": "EnergyZero",
+    be_prices.DOMAIN: "BE Electricity Prices",
 }
 # the price-list attribute of each provider: (attribute names, time key, value key, scale)
 # TE VERIFIEREN per provider against a real install (#658): shapes from their docs.
@@ -37,8 +39,8 @@ PRICE_ADAPTERS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...
     "tibber": (("today", "tomorrow", "prices"), ("startsAt", "start"), ("total", "price"), 1.0),
     "easyenergy": (("prices",), ("timestamp", "start"), ("price",), 1.0),
     "energyzero": (("prices",), ("timestamp", "start"), ("price",), 1.0),
-    # the Belgian contract sensor (HA): what is paid, network and taxes included
-    "be_electricity_prices": (("today", "tomorrow"), ("start",), ("all_in",), 1.0),
+    # Metadata also used by quote_currency; parsed only by the strict adapter.
+    be_prices.DOMAIN: (("today", "tomorrow"), ("start",), ("all_in",), 1.0),
 }
 # Providers whose documented list is back to back: a row ends where the next starts.
 BACK_TO_BACK = frozenset({"be_electricity_prices", "zonneplan_one"})
@@ -186,6 +188,8 @@ def hourly_prices(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, 
 
 
 def _price_quotes(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, float | None, float]]:
+    if platform == be_prices.DOMAIN:
+        return [(start, end, value) for start, end, value in be_prices.import_quotes(attrs)]
     if platform == zonneplan.DOMAIN and (modern := zonneplan.modern_quotes(attrs)) is not None:
         return [(start, end, value) for start, end, value in modern]
     keys, tkeys, vkeys, scale = PRICE_ADAPTERS.get(platform, ((), GENERIC_TIME, GENERIC_VALUE, 1.0))
@@ -206,8 +210,10 @@ def _price_quotes(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, 
     return [(start, end, price) for start, (end, price) in sorted(rows.items())]
 
 
-def price_intervals(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, float, float]]:
+def price_intervals(platform: str, attrs: Mapping[str, Any], *, export: bool = False) -> list[tuple[float, float, float]]:
     """Bound each quote; never stretch a quote across missing provider rows."""
+    if platform == be_prices.DOMAIN and export:
+        return be_prices.export_quotes(attrs)
     quotes = _price_quotes(platform, attrs)
     cadence = min((b[0] - a[0] for a, b in zip(quotes, quotes[1:])
                    if b[0] - a[0] in (900, 1800, 3600)), default=900.0)
@@ -363,6 +369,7 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
                     and matched != 1 else "unverified")
         elif val not in (None, "", 0):
             lines[key] = _line("override", "user", **({"litres": val} if key == "tank" else {"entity": val}))
+    be_price_sources.resolve(lines, entities)
     missing = [k for k in LINES if lines[k]["status"] == "missing"]
     return {"lines": lines, "missing": missing,
             "found": sum(1 for v in lines.values() if v["status"] in ("found", "override"))}

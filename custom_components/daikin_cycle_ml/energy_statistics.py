@@ -189,6 +189,11 @@ def _finite(x: Any) -> float | None:
 def _avoidance_scope(
     hass: HomeAssistant, src: Mapping[str, Any], day: str, tz: dt.tzinfo,
 ) -> dict[str, Any] | None:
+    # A Belgian contract can be switched within the same upstream entry;
+    # selection today cannot establish which contract was actually billed
+    # on a past day. Leave historical money unverified rather than rewrite it.
+    if src.get("all_in") is True:
+        return None
     entity_id = src["entity"]
     bounds = _green_day_bounds(day, tz)
     entry = er.async_get(hass).async_get(entity_id)

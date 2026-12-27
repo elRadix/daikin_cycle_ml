@@ -133,6 +133,13 @@ example](images/zonneplan/zonneplan-planner-plan-nl.png) and
 [Zonneplan source settings](images/zonneplan/zonneplan-planner-settings-nl.png)
 (synthetic data, no equipment commands).
 
+## Belgian Electricity Prices
+
+Choose your installed Belgian supplier or contract directly in Planner Settings.
+See the [Belgian Electricity Prices guide](BELGIAN_ELECTRICITY_PRICES.md).
+All-in rates need no extra factor or surcharge, and DCM never changes your actual energy contract.
+Missing or stale published slots remain unknown.
+
 ## Check in beta.17
 
 Keep native functions in **Off** or **Advise** while checking these new

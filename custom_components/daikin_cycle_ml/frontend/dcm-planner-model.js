@@ -387,8 +387,8 @@
     const value = num(roll.price_now), proof = roll.price_evidence;
     if (value === null || proof?.status !== "confirmed" || proof.current_status !== "confirmed"
         || (roll.price_kind && roll.price_kind !== a.price_kind)) return null;
-    if (a.price_kind !== "dynamic") return { value, until: null };
     const lo = num(proof.current_valid_from), hi = num(proof.current_valid_until);
+    if (a.price_kind !== "dynamic" && lo === null && hi === null) return { value, until: null };
     return lo !== null && hi !== null && [900, 1800, 3600].includes(hi - lo)
       && lo <= start && start < hi && clockNow < hi && num(proof.current_rate) === value
       ? { value, until: hi } : null;
