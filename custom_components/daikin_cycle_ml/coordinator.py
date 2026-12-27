@@ -14,7 +14,7 @@ import sqlite3
 import time
 import traceback
 from collections import deque
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 import datetime
@@ -3765,6 +3765,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         }
         await self._record_hybrid_activity(source, values, now, "bridge_status")
 
+    _hybrid_others: Sequence[Mapping[str, Any]] = ()
+
     async def _record_hybrid_activity(
         self, source: tuple[str, ...], values: Mapping[str, Any], now: float, boiler_evidence: str,
     ) -> None:
@@ -3772,15 +3774,27 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         day = today.local.date().isoformat()
         acc = getattr(self, "_hybrid_activity", None)
         if acc is None or (acc.day, acc.zone, acc.source) != (day, today.zone_key, source):
+            if acc is not None:
+                await self._persist_hybrid_activity(now)     # up to 5 minutes were not saved yet
             acc = _hybrid_stats.Activity(day, today.zone_key, source, boiler_evidence=boiler_evidence)
             self._hybrid_activity = acc
+            self._hybrid_others = ()
             self._hybrid_activity_saved_ts = now
             if self.db is not None:
                 try:
-                    acc.restore(await self.db.async_get_model_state("hybrid_activity_v1"),
+                    saved = await self.db.async_get_model_state("hybrid_activity_v1")
+                    rows = ([saved, *(saved.get("others") or ())] if isinstance(saved, dict) else [])
+                    # #1742: a dropout can move AUTO to its other source. Keep the day of both.
+                    self._hybrid_others = [
+                        {k: v for k, v in row.items() if k != "others"} for row in rows
+                        if row.get("source") != list(source) and (row.get("day"), row.get("zone")) == (day, today.zone_key)
+                    ][:_hybrid_stats.MAX_OTHERS]
+                    acc.restore(next((row for row in rows if row.get("source") == list(source)), None),
                                 today.today, today.tomorrow)
                 except Exception:
                     _LOGGER.debug("Hybrid activity restore failed", exc_info=True)
+                    self._hybrid_activity = None       # read again next time, before anything is saved
+                    return
         starts_before = acc.compressor_starts
         acc.tick(now, values)
         if (acc.compressor_starts != starts_before
@@ -3793,7 +3807,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         self._hybrid_activity_saved_ts = time.time() if now is None else now
         try:
-            await self.db.async_set_model_state("hybrid_activity_v1", activity.dump())
+            await self.db.async_set_model_state(
+                "hybrid_activity_v1", {**activity.dump(), "others": self._hybrid_others})
         except Exception:
             _LOGGER.debug("Hybrid activity save failed", exc_info=True)
 
@@ -3975,11 +3990,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     float(existing.get("buh_step1_s") or 0.0)
                     + float(existing.get("buh_step2_s") or 0.0)
                     + float(existing.get("defrost_duration_s") or 0.0)
+                    # Most days have no backup heat and no defrost: the observed
+                    # time then guards the outdoor and building totals.
+                    + float(existing.get("source_fresh_s") or 0.0)
                 )
                 mem_total = (
                     self._buh_step1_s
                     + self._buh_step2_s
                     + self._defrost_duration_s
+                    + self._source_fresh_s
                 )
                 if db_total > mem_total and db_total > 0.0:
                     _LOGGER.warning(
@@ -4543,10 +4562,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _day_forecast.tick_hours(hours, day.local.hour, dt_s=0.0, t_out=None,
                                  el_total=acc["el"], th_total=acc["th"])
 
+    _forecast_unread = False
+
     async def _persist_forecast_acc(self) -> None:
         db = getattr(self, "db", None)
         if db is None or self._forecast_start is None:
             return
+        if self._forecast_unread:              # never save over a day that could not be read yet
+            await self._restore_forecast_acc(time.time())
+            if self._forecast_unread:
+                return
         try:
             await db.async_set_model_state("forecast_acc", {
                 "start": self._forecast_start, "zone": self._forecast_zone, "totals": self._forecast_totals,
@@ -4564,8 +4589,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             payload = await db.async_get_model_state("forecast_acc")
             energy = await db.async_get_model_state(f"energy_acc.{day.local.date().isoformat()}")
         except Exception:
+            self._forecast_unread = True
             _LOGGER.debug("forecast progress not restored", exc_info=True)
             return
+        self._forecast_unread = False
         if not isinstance(payload, dict) or (payload.get("start"), payload.get("zone")) != (day.today, day.zone_key):
             return
         totals = payload.get("totals")

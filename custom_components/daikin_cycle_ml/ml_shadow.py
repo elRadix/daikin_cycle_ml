@@ -120,10 +120,25 @@ async def _crosses_dhw_meter_gap(coord: Any, previous: float, now: float) -> boo
         return await cur.fetchone() is not None
 
 
-def _scoped(saved: Any, scope: str) -> dict[str, Any]:
+def _source(coord: Any, sources: tuple[str, ...]) -> tuple[object, ...]:
+    """The configured source: one sensor without a reading does not make it another source."""
+    if sources == (getattr(coord, "source_entity", None),):
+        return sources
+    data = getattr(coord.entry, "data", None) or {}
+    return (getattr(coord, "source_type", None), data.get("individual_prefix"), data.get("p1p2_prefix"),
+            sorted((data.get("p1p2_map") or {}).items()))
+
+
+def _scoped(saved: Any, scope: str, old: str | None = None) -> dict[str, Any]:
     """The evidence of this source. One other source's is kept for its return (#1738)."""
     if not isinstance(saved, dict):
         return {"scope": scope}
+    if saved.get("scope") == scope:
+        return saved
+    for known in (saved, saved.get("previous")):
+        if isinstance(known, dict) and known.get("scope") == old:
+            known["scope"] = scope                  # saved when the scope still held every answering sensor
+            break
     if saved.get("scope") == scope:
         return saved
     other = saved.pop("previous", None)
@@ -143,8 +158,8 @@ async def collect(coord: Any, snap: Any, row: dict[str, Any]) -> None:
         power_id = getattr(coord, "power_sensor", None)
         sources = snap.source_entity_ids or ()
         external = getattr(coord, "cop_sensor_entity", None) if snap.cop_source == "cop_sensor" else None
-        identity = (coord.entry.entry_id, sources, power_id, snap.cop_source, external)
-        scope = hashlib.sha256(repr(identity).encode()).hexdigest()
+        scope, old = (hashlib.sha256(repr((coord.entry.entry_id, ids, power_id, snap.cop_source, external)).encode()
+                                     ).hexdigest() for ids in (_source(coord, sources), sources))
         now = row["ts"]
         report = latest_source_report(coord.hass.states, (power_id,)) if power_id else 0
         required = (*sources, power_id, external) if snap.cop_source == "cop_sensor" else (*sources, power_id)
@@ -153,7 +168,7 @@ async def collect(coord: Any, snap: Any, row: dict[str, Any]) -> None:
             and 0 <= now-latest_source_report(coord.hass.states, (entity,)) <= 90 for entity in required))
         quality = _quality(row, snap.power_w, fresh)
         saved = await coord.db.async_get_model_state(KEY)
-        ledger = _scoped(saved, scope)
+        ledger = _scoped(saved, scope, old)
         ledger["cop_source"] = snap.cop_source if snap.cop_source in COP_TAGS else "unknown"
         current = ledger.get(mode, {})
         backup = getattr(coord, "buh_power_sensor", None)

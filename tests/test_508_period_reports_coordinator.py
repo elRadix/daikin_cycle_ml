@@ -62,6 +62,37 @@ def test_day_reset_clears_report_accumulators():
                                        "battery": coord_mod._thermal_battery.new_state()}  # #495 PR 7
 
 
+async def test_day_totals_survive_a_database_that_was_busy_at_the_start(tmp_path, monkeypatch):
+    """No backup heat and no defrost that day: only the observed time shows which totals are older."""
+    db = await _mk_db(tmp_path)
+    try:
+        c = _coord(db)
+        c._runtime_day_key = _today()
+        c._outdoor_sum, c._outdoor_s, c._source_fresh_s = 80000.0, 20000.0, 20000.0
+        await c._persist_runtime_acc()
+        day = coord_mod._forecast_day(None, time.time())
+        c._forecast_acc(day)["heating"] = 7.5
+        await c._persist_forecast_acc()
+
+        late, now = _coord(db), time.time()
+        with monkeypatch.context() as m:
+            m.setattr(db, "async_get_model_state", AsyncMock(side_effect=OSError("busy")))
+            assert await late._restore_runtime_acc() is False
+            await late._restore_forecast_acc(now)
+            late._maybe_reset_daily_accumulators(now)
+            late._source_fresh_s = 300.0
+            late._forecast_acc(day)["heating"] = 0.1
+            await late._persist_forecast_acc()                 # still busy: nothing is saved
+        await late._persist_runtime_acc()
+        await late._persist_forecast_acc()
+        assert (late._outdoor_s, late._source_fresh_s) == (20000.0, 20000.0)
+        assert late._forecast_acc(day)["heating"] == 7.5
+        assert (await db.async_get_model_state(f"runtime_acc.{_today()}"))["outdoor_s"] == 20000.0
+        assert (await db.async_get_model_state("forecast_acc"))["totals"]["heating"] == 7.5
+    finally:
+        await db.async_close()
+
+
 async def test_persist_and_restore_report_accumulators(tmp_path):
     db = await _mk_db(tmp_path)
     try:

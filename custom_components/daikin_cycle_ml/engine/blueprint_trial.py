@@ -73,13 +73,16 @@ def _floor(today: date) -> date:
     return today - timedelta(days=MAX_AGE_DAYS - 1)
 
 
-def observe(state: dict[str, Any], blueprint: str, key: str, now: float, zone: tzinfo) -> bool:
+def observe(state: dict[str, Any], blueprint: str, key: str, now: float, zone: tzinfo,
+            old_key: str | None = None) -> bool:
     """Observe one slot, not the clock elapsed between observations."""
     day = datetime.fromtimestamp(now, zone).date()
     book = state.setdefault(STATE_KEY, {})
     row = book.get(blueprint)
     if row and now < row["seen"]:  # Never backdate after a clock rollback.
         return False
+    if row and row["key"] == old_key:
+        row["key"] = key
     if row is None or row["key"] != key or now - row["seen"] > MAX_AGE_DAYS * 86400:
         row = book[blueprint] = {"key": key, "start": now, "seen": now, "days": {}}
     days = row["days"]
