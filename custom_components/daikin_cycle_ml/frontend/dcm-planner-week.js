@@ -156,7 +156,7 @@
       html += "</div>";
     });
     const tips = d.days.map((r) => r.advice?.kind);
-    html += `<p class="hw-plan7-key muted"><span><i class="run"></i>${E(L.run)}</span>${d.days.some((r) => r.eco?.length) ? `<span><i class="run is-eco"></i>${E(L.eco)}</span>` : ""}${tips.some((k) => k !== "watch") ? `<span><i class="run is-tip"></i>${E(L.tip)}</span>` : ""}${m.waterWeek ? `<span><i class="use"></i>${E(L.use)}</span>` : ""}</p>`;
+    html += `<p class="hw-plan7-key muted"><span><i class="run"></i>${E(L.run)}</span>${d.days.some((r) => r.eco?.length) ? `<span><i class="run is-eco"></i>${E(L.eco)}</span>` : ""}${tips.some((k) => k && k !== "watch") ? `<span><i class="run is-tip"></i>${E(L.tip)}</span>` : ""}${m.waterWeek ? `<span><i class="use"></i>${E(L.use)}</span>` : ""}</p>`;
     if (!tips.some(Boolean)) html += `<p class="muted">${E(L.fine)}</p>`;
     return html + "</section>";
   }
