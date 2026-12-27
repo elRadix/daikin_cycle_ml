@@ -805,7 +805,7 @@
       },
       "notifications_enabled": {
         "title": "Meldingen per alert",
-        "description": "Schakel individuele meldingen in of uit. Uitgeschakelde meldingen respecteren nog steeds groep- en stille-uren filters.",
+        "description": "Schakel individuele meldingen in of uit. Ingeschakelde meldingen blijven onderworpen aan de regels voor groepen en stille uren.",
         "data": {
           "alert_enabled_cop_degradation": "COP-degradatie melding inschakelen",
           "alert_enabled_defrost_excessive": "Overmatig ontdooien melding inschakelen",
@@ -823,7 +823,7 @@
           "alert_enabled_cop_degradation": "Meldt wanneer de week-op-week COP onder -15% zakt.",
           "alert_enabled_defrost_excessive": "Meldt wanneer het 7d-ontdooiaantal de drempel overschrijdt.",
           "alert_enabled_buh_excessive": "Meldt wanneer de 7d backup heater-cyclusratio de drempel overschrijdt.",
-          "alert_enabled_source_stale": "Kritieke melding als de gekozen bron langer dan twee minuten niet beschikbaar is. Ongewijzigde waarden alleen veroorzaken geen melding.",
+          "alert_enabled_source_stale": "Kritieke melding en bijbehorende Home Assistant-reparatie als de eerder werkende bron langer dan twee minuten niet beschikbaar is. Uitschakelen verandert niets aan de bewaking van de actualiteit of de veiligheidscontroles van de regeling.",
           "alert_enabled_missing_attributes": "Meldt wanneer vereiste bronattributen ontbreken.",
           "alert_enabled_dhw_pendulum": "Meldt wanneer SWW-cycli per uur het doel bereiken.",
           "alert_enabled_high_cycle_rate": "Meldt wanneer de cyclusfrequentie 1,5× het uurlijkse doel overschrijdt.",
@@ -1538,8 +1538,8 @@
   },
   "issues": {
     "source_stale": {
-      "title": "Bronsensor is verouderd",
-      "description": "Home Assistant heeft geen recente bronmetingen. De waarden kunnen gelijk zijn gebleven. Controleer de gekozen entiteiten en MQTT-berichten."
+      "title": "Bron niet beschikbaar in Home Assistant",
+      "description": "De eerder werkende bron is meer dan twee minuten niet beschikbaar in Home Assistant. Controleer de gekozen entiteiten en MQTT-berichten."
     },
     "missing_attrs": {
       "title": "Vereiste attributen ontbreken",

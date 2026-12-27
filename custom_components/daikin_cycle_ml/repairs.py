@@ -4,6 +4,7 @@ from __future__ import annotations
 import inspect
 import logging
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant import data_entry_flow
@@ -14,6 +15,7 @@ from homeassistant.helpers import issue_registry as ir
 from .const import DOMAIN, MODEL_CUSTOM, UPDATE_INTERVAL_SECONDS, model_display
 from .engine.attribute_compat import build_compat_view
 from .engine.model_catalog import model_check
+from .engine.notification_engine import SEV_CRITICAL, passes_filters
 from .engine.thermal import flow_from_attrs
 from .engine.timer_health import latest_source_report
 
@@ -111,7 +113,8 @@ async def async_check_repairs(
 ) -> None:
     """Create/delete repair issues based on snapshot health."""
     try:
-        _check_stale(hass, entry_id, snap)
+        if coordinator is None:
+            _check_stale(hass, entry_id, snap)
         _check_missing_attrs(hass, entry_id, snap, coordinator)
         if coordinator is not None:
             _check_v2_missing_attrs(hass, entry_id, snap, coordinator)
@@ -154,7 +157,6 @@ def _heat_measured_now(coord: Any) -> bool:
 
 
 def _check_stale(hass: HomeAssistant, entry_id: str, snap: Any) -> None:
-    issue_id = f"{ISSUE_SOURCE_STALE}_{entry_id}"
     last = float(getattr(snap, "last_success_ts", 0.0) or 0.0)
     source_ids = getattr(snap, "source_entity_ids", None)
     if source_ids:
@@ -164,7 +166,31 @@ def _check_stale(hass: HomeAssistant, entry_id: str, snap: Any) -> None:
         # No observation yet: do not infer that a previously stale source recovered.
         return
     stale = (now - last) > STALE_FACTOR * UPDATE_INTERVAL_SECONDS
-    if stale:
+    _set_source_stale_repair(hass, entry_id, stale)
+
+
+def sync_source_stale_repair(
+    hass: HomeAssistant, entry_id: str, *, outage: bool,
+    has_observation: bool, options: Mapping[str, Any],
+) -> None:
+    """Use exactly the evaluated outage and explicit notification preferences.
+
+    This is also called on frozen ticks. A silent but available MQTT source
+    may still have stale measurements; it does not prove a source outage.
+    """
+    try:
+        enabled = passes_filters(ISSUE_SOURCE_STALE, SEV_CRITICAL, options, time.time())
+        if enabled and not has_observation and not outage:
+            # Cold start is not proof of recovery from a known repair.
+            return
+        _set_source_stale_repair(hass, entry_id, enabled and outage)
+    except Exception:
+        _LOGGER.exception("Source stale repair check failed for %s", entry_id)
+
+
+def _set_source_stale_repair(hass: HomeAssistant, entry_id: str, active: bool) -> None:
+    issue_id = f"{ISSUE_SOURCE_STALE}_{entry_id}"
+    if active:
         _create_entry_issue(
             hass,
             entry_id,

@@ -805,7 +805,7 @@
       },
       "notifications_enabled": {
         "title": "Einzelne Warnungen aktivieren",
-        "description": "Schalte einzelne Warnungen ein oder aus. Die Einstellungen für Warngruppen und Ruhezeit gelten weiterhin.",
+        "description": "Schalte einzelne Warnungen ein oder aus. Für eingeschaltete Warnungen gelten weiterhin die Einstellungen für Warngruppen und Ruhezeit.",
         "data": {
           "alert_enabled_cop_degradation": "Bei sinkendem COP warnen",
           "alert_enabled_defrost_excessive": "Bei zu häufigem Abtauen warnen",
@@ -823,7 +823,7 @@
           "alert_enabled_cop_degradation": "Warnt, wenn der COP gegenüber der Vorwoche um mehr als 15 % sinkt.",
           "alert_enabled_defrost_excessive": "Warnt, wenn die Anzahl der Abtauvorgänge in 7 Tagen den Schwellenwert überschreitet.",
           "alert_enabled_buh_excessive": "Warnt, wenn der Anteil der Takte mit Heizstab in 7 Tagen den Schwellenwert überschreitet.",
-          "alert_enabled_source_stale": "Kritische Warnung, wenn die gewählte Quelle länger als zwei Minuten nicht verfügbar ist. Unveränderte Messwerte allein lösen sie nicht aus.",
+          "alert_enabled_source_stale": "Kritische Warnung und zugehörige Home-Assistant-Reparatur, wenn die zuvor funktionierende Quelle länger als zwei Minuten nicht verfügbar ist. Das Abschalten ändert nichts an der Prüfung aktueller Messwerte oder den Sicherheitsprüfungen der Regelung.",
           "alert_enabled_missing_attributes": "Warnt, wenn erforderliche Attribute der Quelle fehlen.",
           "alert_enabled_dhw_pendulum": "Warnt, wenn die Warmwassertakte pro Stunde den Grenzwert erreichen.",
           "alert_enabled_high_cycle_rate": "Warnt, wenn die Taktfrequenz das 1,5-Fache des Stundenziels überschreitet.",
@@ -1538,8 +1538,8 @@
   },
   "issues": {
     "source_stale": {
-      "title": "Quellsensor liefert veraltete Daten",
-      "description": "Home Assistant hat keine aktuellen Messwerte der Quelle. Die Werte können unverändert sein. Prüfe die gewählten Entitäten und die MQTT-Nachrichten."
+      "title": "Quelle in Home Assistant nicht verfügbar",
+      "description": "Die zuvor funktionierende Quelle ist in Home Assistant seit mehr als zwei Minuten nicht verfügbar. Prüfe die ausgewählten Entitäten und die MQTT-Nachrichten."
     },
     "missing_attrs": {
       "title": "Erforderliche Attribute fehlen",

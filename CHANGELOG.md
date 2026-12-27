@@ -29,6 +29,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Notifications respect each individual alert switch, including source outages and pending delivery retries. The source
+  Repair shares the confirmed-outage and mute checks without disabling freshness monitoring or control safety (#1831).
+
 - Reports → *Savings* counts days on which a Planner function was on Automatic as controlled, also in the past, and
   calls the other days "without control" instead of "manual". The hot-water part of the savings reference uses the
   average of the same weekday again: after a restart it silently fell back to the overall average, so daily savings

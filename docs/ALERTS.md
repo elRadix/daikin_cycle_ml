@@ -140,9 +140,11 @@ report unavailable. Check the selected entities and the bridge or broker
 logs around the time of the alert.
 
 MQTT can keep receiving identical readings without Home Assistant reporting
-a new value. The freshness sensor and Repair can still flag old readings.
-Those checks protect calculations and control even when there is too little
-evidence to send an outage notification.
+a new value. The freshness sensor can still flag old readings to protect
+calculations and control. The Repair uses the same confirmed outage evidence
+as the alert, not the measurement age alone. Switching off `source_stale`
+or its `data_quality` group also removes the associated Repair; the
+freshness sensor and source-safety checks remain active.
 
 **`missing_attributes`.** Lists the missing values. Enable them in the
 ESPAltherma definition ([Getting started §1](GETTING_STARTED.md#1-before-you-start)).
@@ -193,7 +195,8 @@ Two levels, both under Configure → Notifications:
   `kmeans_retrain_stale`, `db_retention_warning`, `source_stale`,
   `missing_attributes`.
 
-An alert notifies only when its group and its own switch are on. Too many
+An alert notifies only when its group and its own switch are on (including
+critical alerts that bypass quiet hours). Too many
 cycling alerts? Raise the thresholds first (Configure → Pendulum) rather
 than switching them off.
 
