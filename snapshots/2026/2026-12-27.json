@@ -3,14 +3,14 @@
  "first_retrieved_utc": "2026-12-27T00:57:21Z",
  "github": {
   "assets": {},
-  "closed_issues": 686,
+  "closed_issues": 687,
   "contributors": {
    "bots": 0,
    "humans": 5
   },
   "errors": {},
   "forks": 7,
-  "open_issues": 65,
+  "open_issues": 69,
   "release_count": 150,
   "stars": 32,
   "status": "ok",
@@ -56,16 +56,16 @@
   },
   "domains_in_source": 7981,
   "freshness": {
-   "age": "316",
+   "age": "382",
    "cache-control": "public,max-age=0,must-revalidate",
-   "date": "Sun, 27 Dec 2026 16:23:45 GMT",
+   "date": "Sun, 27 Dec 2026 21:29:38 GMT",
    "etag": "W/\"e6f2984ac2cd2c7bc209f82a2cce4151-ssl\""
   },
   "source": "https://analytics.home-assistant.io/custom_integrations.json",
   "status": "ok"
  },
  "provenance": "automated",
- "retrieved_utc": "2026-12-27T16:23:45Z",
- "revisions": 3,
+ "retrieved_utc": "2026-12-27T21:29:38Z",
+ "revisions": 4,
  "schema": 1
 }
