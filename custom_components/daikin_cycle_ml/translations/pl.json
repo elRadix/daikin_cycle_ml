@@ -684,7 +684,7 @@
       },
       "notifications_enabled": {
         "title": "Poszczególne alerty",
-        "description": "Włącz lub wyłącz poszczególne alerty. Ustawienia grup i godziny ciszy nadal wpływają na wysyłanie powiadomień.",
+        "description": "Włącz lub wyłącz poszczególne alerty. Włączone alerty nadal podlegają zasadom grup i godzin ciszy.",
         "data": {
           "alert_enabled_cop_degradation": "Alert o spadku COP",
           "alert_enabled_defrost_excessive": "Alert o częstym odszranianiu",
@@ -702,7 +702,7 @@
           "alert_enabled_cop_degradation": "Wyzwalany, gdy zmiana COP względem poprzedniego tygodnia spada poniżej −15 %.",
           "alert_enabled_defrost_excessive": "Wyzwalany, gdy liczba odszraniań w ostatnich 7 dniach przekroczy próg.",
           "alert_enabled_buh_excessive": "Alert pojawia się, gdy udział cykli z grzałką wspomagającą w ostatnich 7 dniach przekroczy próg.",
-          "alert_enabled_source_stale": "Alert krytyczny wyzwalany, gdy czujnik źródłowy przestanie się aktualizować.",
+          "alert_enabled_source_stale": "Alert krytyczny i powiązana naprawa w Home Assistant, gdy poprzednio działające źródło jest niedostępne przez ponad dwie minuty. Wyłączenie nie zmienia monitorowania aktualności pomiarów ani zabezpieczeń sterowania.",
           "alert_enabled_missing_attributes": "Wyzwalany, gdy brakuje wymaganych atrybutów źródłowych.",
           "alert_enabled_dhw_pendulum": "Wyzwalany, gdy liczba cykli CWU na godzinę osiągnie próg alertu.",
           "alert_enabled_high_cycle_rate": "Wyzwalany, gdy częstotliwość cykli przekroczy 1,5-krotność docelowej liczby na godzinę.",
@@ -1055,8 +1055,8 @@
   },
   "issues": {
     "source_stale": {
-      "title": "Brak aktualnych odczytów czujnika",
-      "description": "Czujnik źródłowy ESPAltherma nie przesyła aktualnych danych. Sprawdź urządzenie ESP i połączenie Wi-Fi."
+      "title": "Źródło niedostępne w Home Assistant",
+      "description": "Poprzednio działające źródło jest niedostępne w Home Assistant od ponad dwóch minut. Sprawdź wybrane encje i wiadomości MQTT."
     },
     "missing_attrs": {
       "title": "Brak wymaganych atrybutów",

@@ -133,8 +133,11 @@ the rest points at an undersized heat pump, very cold weather below its
 range, or a backup heater that switches on too early.
 
 **`source_stale`.** Without data nothing else works, so this alert passes
-quiet hours. Check the ESP board, Wi-Fi and MQTT; a short reboot clears
-it by itself.
+quiet hours, but not the individual or group opt-out. A quiet but
+available MQTT source may still show stale measurements; the alert and
+Home Assistant Repair require a confirmed outage. The Repair is cleared
+after recovery or opt-out. Check the source, Wi-Fi and MQTT if the outage
+persists.
 
 **`missing_attributes`.** Lists the missing values. Enable them in the
 ESPAltherma definition ([Getting started §1](GETTING_STARTED.md#1-before-you-start)).
@@ -185,8 +188,10 @@ Two levels, both under Configure → Notifications:
   `kmeans_retrain_stale`, `db_retention_warning`, `source_stale`,
   `missing_attributes`.
 
-An alert notifies only when its group and its own switch are on. Too many
-cycling alerts? Raise the thresholds first (Configure → Pendulum) rather
+An alert notifies only when its group and its own switch are on,
+including retries. The source-stale switch also silences its corresponding
+Home Assistant Repair; measurement freshness and safety checks remain active.
+Too many cycling alerts? Raise the thresholds first (Configure → Pendulum) rather
 than switching them off.
 
 ## 6. Testing

@@ -301,13 +301,16 @@ def passes_filters(
     *,
     zone: tzinfo | None = None,
 ) -> bool:
-    """Shared alert gate: group gating + quiet hours.
+    """Shared alert gate: per-alert preferences, groups and quiet hours.
 
     Extracted from evaluate_alerts so standalone emitters
     (cop_low, stooklijn_advies) apply the same filtering rules.
-    Critical severity bypasses quiet hours; group gating applies to all.
+    Critical severity bypasses quiet hours only; opt-outs apply to all.
     """
     options = options or {}
+    if options.get(f"alert_enabled_{alert_type}", True) is False:
+        _LOGGER.debug("individual alert disabled: %s", alert_type)
+        return False
     group = ALERT_GROUP_MAP.get(alert_type)
     if group and options.get(f"alert_group_{group}", True) is False:
         _LOGGER.debug("group disabled: %s (%s)", alert_type, group)

@@ -255,7 +255,7 @@ from .ml.adaptive_thresholds import AdaptiveThresholds
 from .ml import kmeans_v2
 from .ml.behaviour_baseline import ML_VERSION, BehaviourBaseline, behaviour_values
 from .ml.features import extract_feature_vector
-from .repairs import async_check_repairs
+from .repairs import async_check_repairs, update_source_stale_repair
 from .storage.db import VACUUM_MIN_FREE_RATIO
 from .storage.store import CycleStore, _is_transient_int
 from .temperature_sensor import read_configured_temperature_c, temperature_to_celsius
@@ -8228,14 +8228,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             opts["quiet_hours_enabled"] = False
             opts["alert_aggregation_minutes"] = 0
             for k in list(opts.keys()):
-                if k.startswith("alert_group_"):
+                if k.startswith(("alert_group_", "alert_enabled_")):
                     opts[k] = True
 
         now = _t.time()
         persistent = bool(opts.get("persistent_enabled", True))
         filtered = (
             "[filtered] No alert produced. Use the ignore-filters "
-            "toggle or check alert_group_* / quiet_hours / "
+            "toggle or check alert_enabled_* / alert_group_* / quiet_hours / "
             "aggregation options."
         )
 
@@ -8330,7 +8330,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             opts["quiet_hours_enabled"] = False
             opts["alert_aggregation_minutes"] = 0
             for k in list(opts.keys()):
-                if k.startswith("alert_group_"):
+                if k.startswith(("alert_group_", "alert_enabled_")):
                     opts[k] = True
         persistent = bool(opts.get("persistent_enabled", True))
         emoji = bool(opts.get("notify_emoji_enabled", True))
@@ -8420,6 +8420,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     await self._bounded_refresh("rollups_7d", self._refresh_7d_rollups())
                 states = self._alert_binary_states(snap)
                 ctx = self._build_alert_context(snap)
+            # Reuse the same debounced outage result on normal and frozen ticks.
+            # A quiet but available source can still be stale for analytics,
+            # without a user-visible Repair or a control-authority change.
+            update_source_stale_repair(
+                self.hass, self.entry.entry_id, self.options,
+                outage=bool(states.get("source_stale", False)),
+            )
             skip = await self._retry_alerts(states, now, source_only)
             alerts = evaluate_alerts(
                 states, self.options, now, self._last_alert_sent,
