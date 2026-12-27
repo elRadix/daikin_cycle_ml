@@ -16,7 +16,7 @@ from .engine.native_feature_inventory import validated
 from .engine.native_heat_plan import _fresh
 from .loaded_blueprint import original_inputs
 from .native_actions import ORDER, Change, Conditions, supported
-from .native_ask_intent import NoticeIntent, NoticeIntents
+from .native_ask_intent import NoticeIntent, NoticeIntents, ask_until
 from .native_coordination import coupled
 from .native_field import FieldProvider
 from .native_fleet import Evidence, Port, Services, announcer
@@ -121,13 +121,16 @@ class Live:
                                                      notification_id=f"dcm_native_{entry}_{name}")
                 self.notified[name] = phase
 
-    def offer(self, name: str, key: str, change: Change, returning: bool) -> None:
+    def offer(self, name: str, key: str, change: Change, returning: bool,
+              until: float | None = None) -> None:
         old = self.offers.get(name)
         now = time.time()
-        rejected, until = self.declined.get(name, ("", 0.))
-        require(rejected != key or now >= until, "declined")
+        rejected, closed = self.declined.get(name, ("", 0.))
+        require(rejected != key or now >= closed, "declined")
+        expires = now + CONSENT_S if until is None else until
+        require(now < expires, "idle")      # too little of the plan is left for the heat pump to use
         if not old or old.key != key or old.expires <= now:
-            self.offers[name] = Offer(key, uuid4().hex, change, returning, now+CONSENT_S)
+            self.offers[name] = Offer(key, uuid4().hex, change, returning, expires)
 
     def answer(self, msg: dict[str, Any]) -> dict[str, Any]:
         name, now = msg["feature"], time.time()
@@ -196,6 +199,7 @@ class Live:
 
 class Adapter:
     standalone = False
+    asked: Conditions | None = None     # what the current request is about
 
     def __init__(self, owner: Live, runtime: Any, cycle: State, name: str, saved: dict[str, Any],
                  profile: dict[str, Any], local: set[str]) -> None:
@@ -338,6 +342,7 @@ class Adapter:
         if name != GUARD and getattr(runtime, "guard_pause", False) is True:
             # An enrolled learning guard pauses every writer, imported or native. Returns still run.
             c = replace(c, veto="learning_paused")
+        self.asked = c
         key, approved = self.owner.answers.get(name, ("", 0.))
         intent, notice_approved = self.owner.notice_asks.answers.get(name, ("", 0.))
         if intent:
@@ -362,8 +367,11 @@ class Adapter:
                         proven=route.role != "schedule" or not slow or native_schedule.proven(self.hass, route.targets[0], now),
                         cleanup=proof.retire and self.editor is not None and not reason)
 
+    def until(self, returning: bool) -> float | None:
+        return ask_until(self.asked, returning, time.time()) if self.asked else None
+
     def offer(self, key: str, change: Change, returning: bool) -> None:
-        self.owner.offer(self.name, key, change, returning)
+        self.owner.offer(self.name, key, change, returning, self.until(returning))
 
     def notice_offer(self, basis: str, change: Change, returning: bool) -> None:
         route = self.owner.routes.get(self.name)
@@ -372,7 +380,7 @@ class Adapter:
             if self.owner.notice_asks.declined(self.name, basis):
                 self.owner.offers.pop(self.name, None)
                 raise Blocked("declined")
-            self.owner.notice_asks.offer(self.name, basis, route.binding, change, returning, time.time())
+            self.owner.notice_asks.offer(self.name, basis, route.binding, change, returning, time.time(), offer.expires)
 
     async def edit(self, operation: str, archive: dict[str, Any]) -> None:
         require(self.editor and archive["scope"] == self.scope, "managed_editor_required")

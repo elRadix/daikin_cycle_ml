@@ -568,8 +568,9 @@ stopped and started, and the room temperature at both moments.
 
 ### 5. Answer a request
 
-**What is new:** requests are at the top of **Today**, with a timer. You have
-30 minutes. Without an answer nothing changes. An answered request leaves the
+**What is new:** requests are at the top of **Today**, with a timer. A
+request from the plan stays open while the plan is still useful, any other
+request for 30 minutes. Without an answer nothing changes. An answered request leaves the
 list and stays in the Logbook.
 
 [![A request to switch heating off with 28 minutes left and the buttons Approve and Decline](../dashboard/cards/daikin-planner-card/screenshot-requests.png)](../dashboard/cards/daikin-planner-card/screenshot-requests.png)

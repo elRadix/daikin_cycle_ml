@@ -15,32 +15,32 @@
   const PLAN_KIND = { smart_hot_water: ["dhw_reheat"], solar_boost: ["solar_boost"], cheap_hours_preheat: ["preheat", "coast"] };
   const WORDS = {
     en: { boundedReturn: "For a bounded native hot-water boost, approval includes the safe return to your own setting, without another reply.", title: "Waiting for your answer", approve: "Approve", decline: "Decline", back: "Back to your own setting",
-      left: "{t} left", loading: "Loading the request…", admin: "Only an administrator can answer.",
+      until: "Answer by {u}", left: "{t} left", loading: "Loading the request…", admin: "Only an administrator can answer.",
       approved: "Approved. DCM checks everything once more and then sends the command.", declined: "Declined. Nothing changes.",
       failed: "The answer did not arrive. The request is being read again.", unavailable: "The request cannot be read right now.",
       on: "On", off: "Off", note: "Without an answer nothing changes." },
     nl: { boundedReturn: "Bij een begrensde native warmwaterboost omvat je goedkeuring ook de veilige terugkeer naar je eigen instelling, zonder nieuw antwoord.", title: "Wacht op je antwoord", approve: "Goedkeuren", decline: "Weigeren", back: "Terug naar je eigen instelling",
-      left: "Nog {t}", loading: "De vraag wordt geladen…", admin: "Alleen een beheerder kan antwoorden.",
+      until: "Antwoord vóór {u}", left: "Nog {t}", loading: "De vraag wordt geladen…", admin: "Alleen een beheerder kan antwoorden.",
       approved: "Goedgekeurd. DCM controleert alles nog een keer en stuurt dan de opdracht.", declined: "Geweigerd. Er verandert niets.",
       failed: "Het antwoord is niet aangekomen. De vraag wordt opnieuw gelezen.", unavailable: "De vraag is nu niet te lezen.",
       on: "Aan", off: "Uit", note: "Zonder antwoord verandert er niets." },
     fr: { boundedReturn: "Pour une relance native d’eau chaude limitée, votre accord comprend le retour sécurisé à votre réglage, sans autre réponse.", title: "En attente de votre réponse", approve: "Approuver", decline: "Refuser", back: "Retour à votre propre réglage",
-      left: "Encore {t}", loading: "Chargement de la demande…", admin: "Seul un administrateur peut répondre.",
+      until: "Répondez avant {u}", left: "Encore {t}", loading: "Chargement de la demande…", admin: "Seul un administrateur peut répondre.",
       approved: "Approuvé. DCM vérifie tout une dernière fois, puis envoie la commande.", declined: "Refusé. Rien ne change.",
       failed: "La réponse n’est pas arrivée. La demande est relue.", unavailable: "La demande est illisible pour le moment.",
       on: "Marche", off: "Arrêt", note: "Sans réponse, rien ne change." },
     it: { boundedReturn: "Per un aumento nativo limitato dell’acqua calda, l’approvazione comprende il ripristino sicuro della tua impostazione, senza un’altra risposta.", title: "In attesa della tua risposta", approve: "Approva", decline: "Rifiuta", back: "Ritorno alla tua impostazione",
-      left: "Ancora {t}", loading: "Caricamento della richiesta…", admin: "Solo un amministratore può rispondere.",
+      until: "Rispondi entro {u}", left: "Ancora {t}", loading: "Caricamento della richiesta…", admin: "Solo un amministratore può rispondere.",
       approved: "Approvato. DCM ricontrolla tutto e poi invia il comando.", declined: "Rifiutato. Non cambia nulla.",
       failed: "La risposta non è arrivata. La richiesta viene riletta.", unavailable: "La richiesta non è leggibile in questo momento.",
       on: "Acceso", off: "Spento", note: "Senza risposta non cambia nulla." },
     de: { boundedReturn: "Bei einer zeitlich begrenzten nativen Warmwasseranhebung umfasst die Genehmigung auch die sichere Rückkehr zur eigenen Einstellung, ohne weitere Antwort.", title: "Wartet auf deine Antwort", approve: "Genehmigen", decline: "Ablehnen", back: "Zurück zu deiner eigenen Einstellung",
-      left: "Noch {t}", loading: "Anfrage wird geladen…", admin: "Nur ein Administrator kann antworten.",
+      until: "Antworte bis {u}", left: "Noch {t}", loading: "Anfrage wird geladen…", admin: "Nur ein Administrator kann antworten.",
       approved: "Genehmigt. DCM prüft alles noch einmal und sendet dann den Befehl.", declined: "Abgelehnt. Es ändert sich nichts.",
       failed: "Die Antwort ist nicht angekommen. Die Anfrage wird neu gelesen.", unavailable: "Die Anfrage ist gerade nicht lesbar.",
       on: "Ein", off: "Aus", note: "Ohne Antwort ändert sich nichts." },
     pl: { boundedReturn: "Przy ograniczonym czasowo natywnym dogrzaniu wody zgoda obejmuje również bezpieczny powrót do własnego ustawienia, bez kolejnej odpowiedzi.", title: "Czeka na Twoją odpowiedź", approve: "Zatwierdź", decline: "Odrzuć", back: "Powrót do własnego ustawienia",
-      left: "Pozostało {t}", loading: "Wczytywanie prośby…", admin: "Odpowiedzieć może tylko administrator.",
+      until: "Odpowiedz do {u}", left: "Pozostało {t}", loading: "Wczytywanie prośby…", admin: "Odpowiedzieć może tylko administrator.",
       approved: "Zatwierdzono. DCM sprawdzi wszystko jeszcze raz i wyśle polecenie.", declined: "Odrzucono. Nic się nie zmieni.",
       failed: "Odpowiedź nie dotarła. Prośba jest wczytywana ponownie.", unavailable: "Prośby nie można teraz odczytać.",
       on: "Włączone", off: "Wyłączone", note: "Bez odpowiedzi nic się nie zmieni." },
@@ -70,7 +70,8 @@
 
   const clock = (seconds) => {
     const left = Math.max(0, Math.ceil(seconds));
-    return Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    const two = (value) => String(value).padStart(2, "0"), minutes = Math.floor(left / 60);
+    return (minutes < 60 ? minutes : Math.floor(minutes / 60) + ":" + two(minutes % 60)) + ":" + two(left % 60);
   };
 
   function tick(card) {
@@ -126,7 +127,7 @@
     const before = shown(offer.before ?? (climate ? state?.attributes?.temperature : state?.state));
     const label = state?.attributes?.friendly_name || "";
     const slot = (m.planAttributes?.actions || []).find((a) => (PLAN_KIND[name] || []).includes(a.kind) && a.end > Date.now() / 1000);
-    return { label, before, after, when: !offer.returning && slot ? m.hhmm(slot.start) + "–" + m.hhmm(slot.end) : "" };
+    return { label, before, after, when: !offer.returning && slot ? [m.hhmm(slot.start) + "–" + m.hhmm(slot.end), P.day.planEnds(m, slot)].filter(Boolean).join(" · ") : "" };
   }
 
   function row(m, name) {
@@ -142,7 +143,7 @@
     const left = offer.expires - Date.now() / 1000;
     if (!(left > 0)) return "";        // lapsed; a new request follows when it is still useful
     const c = change(m, name, offer, L);
-    return wrap(head(`<span class="ask-left" role="timer" data-ask-until="${offer.expires}">${E(P.model.fill(L.left, { t: clock(left) }))}</span>`)
+    return wrap(head() + `<p class="ask-time">${E(P.model.fill(L.until, { u: m.hhmm(offer.expires) }))}<span class="ask-left" role="timer" data-ask-until="${offer.expires}">${E(P.model.fill(L.left, { t: clock(left) }))}</span></p>`
       + (offer.returning ? `<p>${E(L.back)}</p>` : "") + (c.label ? `<p class="ask-note">${E(c.label)}</p>` : "")
       + (c.after ? `<p class="ask-change">${c.before ? `${E(c.before)} <span aria-hidden="true">→</span> ` : ""}<b>${E(c.after)}</b></p>` : "")
       + (c.when ? `<p>${E(c.when)}</p>` : "")
@@ -205,7 +206,8 @@
     .asks{border:2px solid var(--warning-color,#E65100)}
     .ask-row{padding:.6rem 0;border-top:1px solid var(--divider-color)} .ask-row p{margin:.25rem 0}
     .ask-head{display:flex;flex-wrap:wrap;gap:.2rem .6rem;justify-content:space-between;align-items:baseline}
-    .ask-left{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+    .ask-row .ask-time{display:flex;flex-wrap:wrap;gap:.1rem .6rem;justify-content:space-between;align-items:baseline;margin:.4rem 0;padding:.4rem .6rem;border-radius:.6rem;background:var(--secondary-background-color,#f2f4f6)}
+    .ask-left{font-size:1.15rem;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
     .ask-note{color:var(--secondary-text-color);font-size:.86rem;overflow-wrap:anywhere} .ask-change{font-size:1.25rem}
     .ask-buttons{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem} .ask-buttons .btn:not(.pri){border-color:var(--secondary-text-color,#5f6b76)}`;
 

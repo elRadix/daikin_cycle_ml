@@ -1,5 +1,14 @@
 # Changelog · Planner card (native)
 
+## [2.63.0] - Unreleased
+
+### Added
+
+- *Today*: every suggestion, and the plan behind a request for your answer, says when it expires and how long that still
+  is, for example *expires at 16:00 (1 h 20 min left)*. A hot-water suggestion expires at its start (#1845).
+- *Waiting for your answer*: a clear line with until when you can answer and a running timer. For a plan that is as long
+  as the plan is still useful, instead of always 30 minutes (#1845).
+
 ## [2.62.1] - Unreleased
 
 ### Fixed
