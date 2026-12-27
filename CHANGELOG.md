@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+- Add an opt-in, read-only Onecta/ESPAltherma curve-residual observation. Correlation is not feedback, commissioning, or permission to write; all existing control gates remain unchanged (#1439, #1651).
+
 ### Added
 
 - P1/P2 as a reserve for *Room start/stop* and the mild-weather guard when Onecta does not answer. Off by default, with
