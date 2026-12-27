@@ -4,6 +4,7 @@ from __future__ import annotations
 import inspect
 import logging
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -12,6 +13,7 @@ from homeassistant.helpers import issue_registry as ir
 from .const import DOMAIN, MODEL_CUSTOM, UPDATE_INTERVAL_SECONDS, model_display
 from .engine.attribute_compat import build_compat_view
 from .engine.model_catalog import model_check
+from .engine.notification_engine import SEV_CRITICAL, passes_filters
 from .engine.thermal import flow_from_attrs
 from .engine.timer_health import latest_source_report
 
@@ -109,7 +111,8 @@ async def async_check_repairs(
 ) -> None:
     """Create/delete repair issues based on snapshot health."""
     try:
-        _check_stale(hass, entry_id, snap)
+        if coordinator is None:
+            _check_stale(hass, entry_id, snap)
         _check_missing_attrs(hass, entry_id, snap, coordinator)
         if coordinator is not None:
             _check_v2_missing_attrs(hass, entry_id, snap, coordinator)
@@ -149,6 +152,23 @@ def _heat_measured_now(coord: Any) -> bool:
     attrs = getattr(getattr(coord, "data", None), "attrs", None) or {}
     flow = flow_from_attrs(build_compat_view(attrs)) if attrs else None
     return flow is not None and flow > 0
+
+
+def update_source_stale_repair(
+    hass: HomeAssistant, entry_id: str, options: Mapping[str, Any], *, outage: bool,
+) -> None:
+    """Use the already evaluated source outage, not age alone. Never raises."""
+    issue_id = f"{ISSUE_SOURCE_STALE}_{entry_id}"
+    try:
+        if outage and passes_filters(ISSUE_SOURCE_STALE, SEV_CRITICAL, options, time.time()):
+            _create_entry_issue(
+                hass, entry_id, issue_id, is_fixable=False,
+                severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_SOURCE_STALE,
+            )
+        else:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+    except Exception:
+        _LOGGER.exception("Source stale repair update failed for %s", entry_id)
 
 
 def _check_stale(hass: HomeAssistant, entry_id: str, snap: Any) -> None:

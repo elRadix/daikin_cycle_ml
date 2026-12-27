@@ -19,6 +19,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Notifications respect each individual alert switch, including source outages and pending delivery retries. The source
+  Repair shares the confirmed-outage and mute checks without disabling freshness monitoring or control safety (#1831).
+
 - Request Celsius for Recorder temperature histories without changing other statistic units (#1809).
 
 - Compare completed, disjoint hourly COP degradation and reference windows (#1807).
