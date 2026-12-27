@@ -80,6 +80,17 @@ def allocate(hours: Sequence[float], series: Mapping[str, Mapping[float, float]]
     return rows, st
 
 
+def value_of(green: float, direct: float, import_price: Any, export_price: Any) -> float | None:
+    """What the green kWh saved: not bought, minus what the direct part would have earned."""
+    ip, ep = _num(import_price), _num(export_price)
+    return green * ip - direct * (ep or 0.0) if ip is not None else None
+
+
+def priced_in(currency: str) -> dict[str, str]:
+    """The evidence a card needs before it shows ``value`` as money."""
+    return {"currency": currency, "currency_status": "confirmed"}
+
+
 def day_block(rows: Iterable[Mapping[str, float]], *, mode: str, has_import: bool,
               import_price: Any = None, export_price: Any = None) -> dict[str, Any]:
     """One day from its hour rows (the heat pump's hours must be known)."""
@@ -88,8 +99,7 @@ def day_block(rows: Iterable[Mapping[str, float]], *, mode: str, has_import: boo
     def s(k: str) -> float:
         return sum(float(r.get(k) or 0.0) for r in rows)
     hp, green, direct = s("hp"), s("hp_green"), s("hp_direct")
-    ip, ep = _num(import_price), _num(export_price)
-    value = green * ip - direct * (ep or 0.0) if ip is not None else None
+    value = value_of(green, direct, import_price, export_price)
     return {"v": SOLAR_VERSION, "method": mode if has_import else "hp_first",
             "hp_kwh": round(hp, 3), "green_kwh": round(green, 3), "direct_kwh": round(direct, 3),
             "battery_kwh": round(green - direct, 3), "solar_kwh": round(s("solar"), 3),
@@ -124,6 +134,11 @@ def aggregate(blocks: Iterable[Mapping[str, Any]], *, expected_days: int = 0) ->
     hp, green = out["hp_kwh"] or 0.0, out["green_kwh"] or 0.0
     out["green_pct"] = round(100.0 * green / hp, 1) if hp >= MIN_HP_KWH else None
     out["days"] = len(blocks)
+    # Money of proven days only, and only in one currency; without proof the plain sum stays unlabelled.
+    proven = [b for b in blocks if b.get("currency_status") == "confirmed" and _num(b.get("value")) is not None]
+    if len(currencies := {b["currency"] for b in proven}) == 1:
+        out.update(priced_in(currencies.pop()), value=round(sum(float(b["value"]) for b in proven), 2),
+                   days_unpriced_currency=sum(bool(_num(b.get("value"))) for b in blocks if b not in proven))
     best = max(blocks, key=lambda b: _num(b.get("green_kwh")) or 0.0)
     out["best_day"] = best.get("day") if (_num(best.get("green_kwh")) or 0.0) > 0 else None
     return out

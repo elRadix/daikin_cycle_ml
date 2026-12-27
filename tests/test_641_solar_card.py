@@ -112,7 +112,7 @@ async def test_solar_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
     # A confirmed matching currency can be displayed, but a legacy value is
     # never silently re-denominated. Preserve the observed solar share.
     cases = {}
-    for currency, evidence in (("matching", {"currency":"EUR","currency_status":"confirmed"}),
+    for currency, evidence in (("matching", {"currency":"EUR","currency_status":"confirmed","days_unpriced_currency":3}),
                                ("mismatch", {"currency":"GBP","currency_status":"confirmed"}),
                                ("legacy", {}), ("unknown", {"currency":"EUR"})):
         resp = {**r["month"], "data": {**r["month"]["data"],
@@ -120,6 +120,7 @@ async def test_solar_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
         cases[currency] = {**_case("en", r, resp), "ha_config":{"currency":"EUR"}}
     monetary = _node(cases)["cases"]
     assert "€10.50" in _text(monetary["matching"]["solar"])
+    assert "3 days excluded because the currency is unknown" in _text(monetary["matching"]["solar"])
     for key in ("mismatch", "legacy", "unknown"):
         assert "Currency unknown or different" in _text(monetary[key]["solar"])
         assert "€10.50" not in _text(monetary[key]["solar"])

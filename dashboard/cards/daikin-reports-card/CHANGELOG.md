@@ -1,5 +1,12 @@
 # Changelog · Reports card (native)
 
+## [1.9.14] - Unreleased
+
+### Fixed
+
+- *Solar*: "Saved on electricity" shows the amount again for days whose import and export prices were recorded in your
+  currency, and names the number of days left out (#1814).
+
 ## [1.9.13] - Unreleased
 
 ### Added

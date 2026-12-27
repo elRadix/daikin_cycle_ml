@@ -29,7 +29,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import control_ledger, energy_statistics
+from . import control_ledger, energy_statistics, price_cost_tracker
 from .engine import period_reports as pr
 from .engine import solar_share as ss
 from .storage import report_builder as rb
@@ -146,14 +146,68 @@ def _sources(m: Mapping[str, Sequence[str]]) -> dict[str, list[str]]:
     return {k: sorted(set(ids)) for k, ids in m.items()}
 
 
+def _export_source(coordinator: Any) -> dict[str, Any] | None:
+    line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("export_price") or {})
+    return ({"kind": "fixed", "number": float(line["number"])} if isinstance(line.get("number"), (int, float))
+            else {"kind": "entity", "entity": line["entity"]} if isinstance(line.get("entity"), str) else None)
+
+
 async def _prices(hass: HomeAssistant, coordinator: Any, days: Sequence[str],
                   tz: dt.tzinfo) -> tuple[dict[str, float | None], dict[str, float | None]]:
     imp = await control_ledger.day_prices(hass, control_ledger.price_source(coordinator), days, tz)
-    line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("export_price") or {})
-    src = ({"kind": "fixed", "number": float(line["number"])} if isinstance(line.get("number"), (int, float))
-           else {"kind": "entity", "entity": line["entity"]} if isinstance(line.get("entity"), str) else None)
-    exp = await control_ledger.day_prices(hass, src, days, tz)
+    exp = await control_ledger.day_prices(hass, _export_source(coordinator), days, tz)
     return imp, exp
+
+
+async def _recorded_currency_days(hass: HomeAssistant, src: Mapping[str, Any], days: Sequence[str],
+                                  tz: dt.tzinfo) -> set[str]:
+    """Days on which every recorded price, the one carried into the day included, had the currency's unit."""
+    scopes = {d: scope for d in days
+              if (scope := energy_statistics._avoidance_scope(hass, src, d, tz)) is not None}  # pylint: disable=protected-access
+    if not scopes or (src.get("formula") or {}).get("b") or "recorder" not in hass.config.components:
+        return set()
+    from homeassistant.components.recorder.history import get_significant_states  # pylint: disable=import-outside-toplevel
+    from homeassistant.helpers.recorder import get_instance  # pylint: disable=import-outside-toplevel
+    lo = min(s["bounds"][0] for s in scopes.values())
+    hi = max(s["bounds"][1] for s in scopes.values())
+
+    def read() -> set[str]:
+        rows = [(s.last_updated.timestamp(), s) for s in get_significant_states(
+            hass, dt_util.utc_from_timestamp(lo), dt_util.utc_from_timestamp(hi), entity_ids=[src["entity"]],
+            include_start_time_state=True, significant_changes_only=False).get(src["entity"], [])
+            if not isinstance(s, dict)]
+        out = set()
+        for day, scope in scopes.items():
+            a, b = scope["bounds"]
+            seen = [s for ts, s in rows if ts <= a][-1:] + [s for ts, s in rows if a < ts < b]
+            typed = [s for s in seen if s.state not in ("unavailable", "unknown")]
+            if typed and all(s.attributes.get("unit_of_measurement") == scope["unit"]
+                             and energy_statistics._declared_quotes(  # pylint: disable=protected-access
+                                 scope["platform"], s.state, s.attributes) is not None for s in typed):
+                out.add(day)
+        return out
+    return set(await get_instance(hass).async_add_executor_job(read))
+
+
+async def _currencies(hass: HomeAssistant, coordinator: Any, days: Sequence[str],
+                      tz: dt.tzinfo) -> dict[str, str]:
+    """The currency of each day whose import and export prices are both proven."""
+    currency = hass.config.currency
+    sources = {"import": control_ledger.price_source(coordinator), "export": _export_source(coordinator)}
+    if sources["import"] is None:
+        return {}
+    proven = set(days)
+    for direction, src in sources.items():
+        if src is None or not proven:
+            continue                                   # no export price: the value has none in it
+        if src["kind"] == "fixed":
+            evidence = price_cost_tracker._fixed_evidence(coordinator, direction)  # pylint: disable=protected-access
+            fixed = price_cost_tracker._confirmed_fixed_currency  # pylint: disable=protected-access
+            proven = {d for d in proven if fixed(evidence, currency, _start(d, tz))}
+        else:
+            proven = await _recorded_currency_days(hass, src, sorted(proven), tz)
+    same = sources == {"import": control_ledger.price_source(coordinator), "export": _export_source(coordinator)}
+    return dict.fromkeys(proven, currency) if same and hass.config.currency == currency else {}
 
 
 async def blocks_for(hass: HomeAssistant, coordinator: Any, days: Sequence[str], tz: dt.tzinfo,
@@ -187,7 +241,23 @@ async def blocks_for(hass: HomeAssistant, coordinator: Any, days: Sequence[str],
         else:
             out[d] = ss.day_block((r for r in rows if a <= r["ts"] < b), mode=mode,
                                  has_import=bool(m["import"]), import_price=imp[d], export_price=exp[d])
+    valued = [d for d in days if (out[d] or {}).get("value") is not None]
+    for d, currency in (await _currencies(hass, coordinator, valued, tz) if valued else {}).items():
+        out[d] = {**(out[d] or {}), **ss.priced_in(currency)}
     return out
+
+
+async def _prove_values(hass: HomeAssistant, coordinator: Any, old: Mapping[str, Any],
+                        tz: dt.tzinfo) -> dict[str, dict[str, Any]]:
+    """Add the currency to recent stored values the recorder can still prove; the value itself never changes."""
+    todo = [d for d in sorted(old)[-RECENT_DAYS:] if old[d].get("value") and not old[d].get("currency")]
+    if not todo:
+        return {}
+    proven = await _currencies(hass, coordinator, todo, tz)
+    imp, exp = await _prices(hass, coordinator, todo, tz) if proven else ({}, {})
+    return {d: {**old[d], **ss.priced_in(currency)} for d, currency in proven.items()
+            if (value := ss.value_of(old[d]["green_kwh"], old[d]["direct_kwh"], imp[d], exp[d])) is not None
+            and math.isclose(value, old[d]["value"], abs_tol=0.011)}
 
 
 async def day_blocks(hass: HomeAssistant, coordinator: Any, *, final: Sequence[str],
@@ -200,14 +270,15 @@ async def day_blocks(hass: HomeAssistant, coordinator: Any, *, final: Sequence[s
     old = {d: ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("solar") for d in final}
     todo = [d for d, blk in old.items() if not isinstance(blk, dict)
             or not ss.complete(blk) or blk.get("mode") != mode or blk.get("sources") != sources]
+    proven = await _prove_values(hass, coordinator, {d: b for d, b in old.items() if d not in todo}, tz)
     if not todo:
-        return {}
+        return proven
     res = await blocks_for(hass, coordinator, todo, tz)
     # A legacy, unverifiable day must not fall through to its old false zero.
     # An unchanged pending marker retries without rewriting the report.
     updates = {d: {**(b or ss.unknown()), "mode": mode, "sources": sources}
                for d, b in res.items() if b is not None or old[d] is not None}
-    return {d: blk for d, blk in updates.items() if old[d] != blk}
+    return proven | {d: blk for d, blk in updates.items() if old[d] != blk}
 
 def _has_boost(coordinator: Any) -> bool:
     """A Solar boost blueprint reports to the control tracker."""
@@ -255,7 +326,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             a, b = pr.period_bounds(p, pr.period_key(p, t, ssm), ssm)
             out[p] = ss.aggregate(({**v, "day": d} for d, v in stored.items() if a <= d <= b),
                                   expected_days=sum(a <= d <= b for d in recorded))
-        out["days"] = [{"day": d, **{k: v.get(k) for k in ("green_kwh", "hp_kwh", "green_pct", "value")}}
+        out["days"] = [{"day": d, **{k: v.get(k) for k in ("green_kwh", "hp_kwh", "green_pct", "value",
+                                                              "currency", "currency_status")}}
                        for d, v in sorted(stored.items())[-RECENT_DAYS:]]
         out["state"] = (out["month"] or {}).get("green_pct")
         if not _has_boost(coordinator):        # #641 PR 5: advice without the blueprint

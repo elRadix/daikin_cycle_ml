@@ -1513,6 +1513,13 @@
     pl: {requested:"Żądany", effective:"Efektywny", blocked:"Żądany tryb nie jest jeszcze aktywny.", off:"Brak nowych działań.", advise:"Tylko zalecenia. Bez nowych zmian urządzenia.", ask:"Nowe zmiany urządzenia wymagają Twojej zgody.", act:"Może działać automatycznie tylko po pomyślnych kontrolach bezpieczeństwa.", unknown:"Brak potwierdzonego trybu efektywnego.", guard:"Tylko ochrona wewnętrzna, bez polecenia do urządzenia.", consent:"Sprawdź połączenie i udziel zgody w ustawieniach tej funkcji.", waiting:"Oczekiwanie na warunki wymagane przez tę funkcję."}
   };
 
+  /* Ask or Automatic of one function in the card's language; null while it only advises, is off or is unknown. */
+  function actingMode(m, id) {
+    const mode = nativeStatus(m)?.functions?.[id];
+    return ["ask", "act"].includes(mode)
+      ? {mode, label: (T[m.lang] || T.en).mode[mode], text: (modeDetails[m.lang] || modeDetails.en)[mode]} : null;
+  }
+
   function profileModeText(lang, t, requested, effective, id, blocked) {
     const {esc} = P.model, w = modeDetails[lang] || modeDetails.en, n = nativeText[lang] || nativeText.en;
     const valid = ["off","advise","ask","act"].includes(requested);
@@ -2458,6 +2465,6 @@
     });
     return true;
   }
-  P.control = {routes, functionHelp, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, attributionCost, commissioningGuide: COMMISSIONING_GUIDE};
+  P.control = {routes, functionHelp, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, actingMode, attributionCost, commissioningGuide: COMMISSIONING_GUIDE};
   window.__dcmPlannerBoot?.();
 })();

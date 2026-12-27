@@ -906,7 +906,8 @@
       status: "unavailable", title: L.status.unavailable, badge: L.advice,
       explanation: L.explanation, noNext: L.noNext,
     };
-    const controlLink = `<aside class="hw-blueprint"><p>${E(L.enableHint)}</p>`
+    const acting = P.control?.actingMode(m, "smart_hot_water") || null;
+    const controlLink = `<aside class="hw-blueprint">${acting ? "" : `<p>${E(L.enableHint)}</p>`}`
       + `<button type="button" class="pc-action" style="min-height:44px" data-tab="control">${E(L.openControl)}</button></aside>`;
     const disclosure = (key) => `data-hw-disclosure="${E(key)}"${m.hwOpen && m.hwOpen.has(key) ? " open" : ""}`;
     const level = c.reserveLevel || (c.history && c.history.reserveLevel) || "unknown";
@@ -1055,12 +1056,12 @@
       [w.T.loss, w.fmt(a.standing_loss_kwh_day, 1) === m.T.none ? m.T.none : P.model.fill(w.T.per_day, { kwh: w.fmt(a.standing_loss_kwh_day, 1) }), L.estimated],
     ].map(([label, value, basis]) => `<div><dt>${E(label)}</dt><dd>${E(value)}</dd><small>${E(basis)}</small></div>`).join("") + "</dl>" : "";
     const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
-      + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
+      + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker" data-hw-mode="${acting ? acting.mode : "advice"}">${E(acting ? acting.label : c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>` + (P.target ? P.target.render(m, disclosure) : "");
     const plan7 = P.week ? P.week.render({ ...m, waterWeek: w?.hm }) : "";              /* #1619 */
     if (!m.waterComfort && w) return overview + w.bestTime(m.narrow) + plan7 + boostPanel(m) + standingLoss(m, w) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
     return overview + (w ? w.bestTime(m.narrow) : "") + plan7 + boostPanel(m) + stats + standingLoss(m, w) + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
-      + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
+      + `<p class="muted hw-explain">${E(acting ? acting.text : c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }
 
