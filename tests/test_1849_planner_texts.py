@@ -64,6 +64,13 @@ def test_texts_follow_the_data():
     more = copy.deepcopy(clear)
     more["states"][SAVED]["attributes"]["periods"]["month"]["saved_kwh"] = -31.6
     assert "About 32 kWh more electricity" in _texts(more)["en.savings"]
+    # #1855: the electricity of the whole period, and the days the cost covers
+    part = copy.deepcopy(fixture)
+    part["states"][COST]["attributes"]["tariff"]["periods"]["month"].update(kwh_all=408.9, days_all=25)
+    said = _texts(part)["nl.savings"].replace("\xa0", " ")
+    assert "409 kWh" in said and "Kosten bekend voor 15 van 25 dagen: € 55 (215 kWh)" in said
+    part["states"][COST]["attributes"]["tariff"]["periods"]["month"].update(kwh_all=215.4, days_all=15)
+    assert "Kosten bekend" not in _texts(part)["nl.savings"]
     none = copy.deepcopy(fixture)
     none["states"][SAVED]["attributes"]["periods"] = {}
     assert "No comparable days available" in _texts(none)["en.savings"]

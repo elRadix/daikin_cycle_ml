@@ -167,7 +167,10 @@ async def test_unverified_price_adder_preserves_ledger_but_not_money_display(has
     assert c.price_cost["price"]["formula"] == {"a": 1.0, "b": 0.1}
     assert raw["cost"] == pytest.approx(1.95)
     assert projected["currency_status"] == "unverified"
-    assert "cost" not in projected and c.price_cost["periods"]["month"]["cost"] is None
+    month = c.price_cost["periods"]["month"]
+    assert "cost" not in projected and month["cost"] is None
+    # #1855: the electricity does not depend on a proven currency
+    assert month["days"] == 0 and month["days_all"] >= 1 and month["kwh_all"] > 0
 
 
 async def test_without_price_meter_or_days(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -258,7 +258,11 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         for ptype in PERIODS:
             key = pr.period_key(ptype, last, ssm)
             lo_d, hi_d = pr.period_bounds(ptype, key, ssm)
-            periods[ptype] = {"key": key, **_published_period([v for d, v in days.items() if lo_d <= d <= hi_d], hass.config.currency)}
+            # The electricity of every finished day: a day without a proven cost still used it.
+            used = [float(kwh) for d in final if lo_d <= d <= hi_d
+                    and (kwh := (((by_day.get(d) or {}).get(pr.ALL) or {}).get("data") or {}).get("el_kwh")) is not None]
+            periods[ptype] = {"key": key, **_published_period([v for d, v in days.items() if lo_d <= d <= hi_d], hass.config.currency),
+                              "kwh_all": round(sum(used), 2), "days_all": len(used)}
     months = {key: _published_period([v for d, v in days.items() if d[:7] == key], hass.config.currency)
               for key in sorted({d[:7] for d in days})[-MONTHS:]}
     out = {"reason": None, "price": src, "currency": hass.config.currency, "currency_status": "confirmed",

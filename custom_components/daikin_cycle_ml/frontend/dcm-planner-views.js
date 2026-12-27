@@ -628,7 +628,8 @@
     if (known(per)) {
       const cost = M.num(per.cost), normal = M.num(per.normal_cost), saved = M.num(per.saved);
       measured = { cost, normal, saved, days: M.num(per.days), partial: M.num(per.days_partial) || 0,
-        compared: M.num(per.days_saved) || 0, key: per.key || "", kwh: M.num(per.kwh), paid: M.num(per.price_paid) };
+        compared: M.num(per.days_saved) || 0, key: per.key || "", kwh: M.num(per.kwh), paid: M.num(per.price_paid),
+        kwhAll: M.num(per.kwh_all), daysAll: M.num(per.days_all) };
     }
     const house = a.house || {};
     const hs = house.ok ? M.num(house.saving_cost) : null;
