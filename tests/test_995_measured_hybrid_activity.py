@@ -364,3 +364,40 @@ async def test_a_busy_database_does_not_empty_the_day():
     db.async_get_model_state = AsyncMock(return_value=saved.dump())
     await c._record_hybrid_activity(source, on, t + 30, "demand_proxy")
     assert c._hybrid_activity.compressor_s == 60
+
+
+@pytest.mark.parametrize("failure", ["write", "read", "no_db"])
+async def test_live_hybrid_source_switch_retains_already_collected_data(tmp_path, monkeypatch, failure):
+    """A transient DB error at source handover must not discard in-memory observations."""
+    db = CycleDB(tmp_path / "hybrid.db")
+    await db.async_initialize()
+    hass = SimpleNamespace(config=SimpleNamespace(time_zone="UTC"))
+    c = _coordinator(hass, None if failure == "no_db" else db)
+    t = datetime.fromisoformat("2026-02-01T08:00:00+00:00").timestamp()
+    v2, fallback = ("esp-individual", "espaltherma"), ("esp-monolithic", "sensor.althermasensors")
+    on = {"compressor_hz": 40, "gasboiler_active": "OFF", "defrost": "OFF", "op_heating": "ON"}
+    try:
+        for i in range(9):
+            await c._record_hybrid_activity(v2, on, t + i * 30, "demand_proxy")
+        assert c._hybrid_activity.compressor_s == 240
+        with monkeypatch.context() as m:
+            if failure == "write":
+                m.setattr(db, "async_set_model_state", AsyncMock(side_effect=OSError("busy")))
+            elif failure == "read":
+                m.setattr(db, "async_get_model_state", AsyncMock(side_effect=OSError("busy")))
+            await c._record_hybrid_activity(fallback, {}, t + 270, "demand_proxy")
+        assert c._hybrid_activity is not None
+        assert c._hybrid_activity.compressor_s is None
+        await c._record_hybrid_activity(fallback, {}, t + 300, "demand_proxy")
+        await c._record_hybrid_activity(v2, on, t + 330, "demand_proxy")
+        assert c._hybrid_activity.compressor_s == 240
+        assert c._hybrid_activity.phases["unknown_s"] == 90
+        assert c._hybrid_activity.observed_s == 240
+        if failure != "no_db":
+            await c._persist_hybrid_activity(t + 330)
+            restarted = _coordinator(hass, db)
+            await restarted._record_hybrid_activity(v2, on, t + 360, "demand_proxy")
+            assert restarted._hybrid_activity.compressor_s == 240
+            assert restarted._hybrid_activity.phases["unknown_s"] == 120
+    finally:
+        await db.async_close()

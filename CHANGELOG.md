@@ -22,6 +22,7 @@ All notable changes to this project are documented here. The format is based on
 - The COP model test keeps its evidence when the COP source changes for a short time (#1738).
 - Hot-water measurement, savings, solar share, curve advice and the day plan start by themselves after a busy database at the start: DCM tries again every 5 minutes instead of waiting for a restart (#1739).
 - Hybrid systems on automatic source selection keep today's measured activity after the sensors were away for more than 5 minutes (#1742).
+- Preserve hybrid daily measurements in memory when the database is temporarily unavailable at a source handover; source histories stay separate (#1749).
 - One sensor without a value no longer resets the preview days of the regulations or the evidence of the COP model test (#1743).
 - A busy database while Home Assistant starts no longer resets today's outdoor, building and heating totals (#1745).
 - Require genuine observation anchors for modern hot-water draw onsets; keep supported event envelopes over short report gaps, preserve explicitly provisional legacy estimates and avoid unsupported extra events (#1668).
