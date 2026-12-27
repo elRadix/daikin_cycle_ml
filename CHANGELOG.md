@@ -29,6 +29,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- *Solar boost* can earn **Automatic** on the same sunny day. An advice whose window had just started was never kept to
+  be judged; now it is, and it counts as soon as enough unused solar was measured instead of after the window (#1837).
+
 - Notifications respect each individual alert switch, including source outages and pending delivery retries. The source
   Repair shares the confirmed-outage and mute checks without disabling freshness monitoring or control safety (#1831).
 

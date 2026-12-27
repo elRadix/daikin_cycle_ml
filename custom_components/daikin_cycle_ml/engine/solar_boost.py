@@ -147,10 +147,10 @@ def advice_outcome(rec: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str
 
 
 def follow_advice(state: dict[str, Any], plan: Mapping[str, Any], now: float) -> bool:
-    """#1766: freeze the advice of the next hour. A later plan cannot change what is scored.
+    """#1766: freeze the advice of the next hour, or of a window that starts now. A later plan cannot change it.
 
     The solar the plan kept for the battery in that window has to be there as well."""
-    if state.get("advice") or not plan.get("ok") or not now < plan["start"] <= now + H:
+    if state.get("advice") or not plan.get("ok") or not now <= plan["start"] <= now + H:
         return False
     battery = sum(r["battery"] for r in plan["rows"] if plan["start"] - H < r["ts"] < plan["end"])
     state["advice"] = {"slot_ts": plan["start"], "check_ts": plan["end"], "expected": {"kwh": plan["boost_kwh"] + battery}}
@@ -158,13 +158,19 @@ def follow_advice(state: dict[str, Any], plan: Mapping[str, Any], now: float) ->
 
 
 def check_advice(state: dict[str, Any], series: Mapping[str, Mapping[float, float]], now: float) -> bool:
-    """Was one advice borne out by measured solar the house did not use: exported or charged. No heating run needed."""
+    """Was one advice borne out by measured solar the house did not use: exported or charged. No heating run needed.
+
+    Right as soon as enough was measured, so the rest of the sun is still of use; wrong only after the last hour."""
     rec = state.get("advice")
-    if rec and now >= rec["check_ts"]:
+    if rec:
         export, charge = series.get("export") or {}, series.get("b_in") or {}
-        out = advice_outcome(rec, {"solar_export": [(h, v + charge.get(h, 0.0)) for h, v in export.items()]})
-        if out and out["right"]:
+        # Of the hour in which the window starts, only the part inside it counts.
+        rows = [(h, (v + charge.get(h, 0.0)) * min(1.0, (h + H - rec["slot_ts"]) / H)) for h, v in export.items()]
+        measured = min(rec["check_ts"], max(export, default=0.0) + H)
+        out = advice_outcome({**rec, "check_ts": measured}, {"solar_export": rows})
+        right = bool(out and out["right"])
+        if right:
             state["advice_right"] = True
-        if out or now - rec["check_ts"] > 24 * H:
+        if right or (out and measured == rec["check_ts"]) or now - rec["check_ts"] > 24 * H:
             del state["advice"]
     return state.get("advice_right") is True
