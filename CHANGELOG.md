@@ -35,6 +35,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Planner: the last measured cost shows its own date instead of *Yesterday*, Settings lists the connections your functions
+  use, and *Savings* compares in kWh when a fixed price leaves nothing to compare in money (#1849).
+
 - *Heating at the right hour* no longer waits for the last hour of a plan of several hours when a heat model is used (#1847).
 - The Planner's heating plan with a fixed price or a price sensor (#1839):
   - It looks to the end of tomorrow instead of only to midnight, so cold weather tomorrow already counts this evening. The
