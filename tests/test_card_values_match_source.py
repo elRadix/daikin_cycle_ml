@@ -138,10 +138,10 @@ async def test_the_plans_room_reading_stays_current_until_the_next_plan(hass: Ho
         case = _case("en")
         attrs = next(iter(case["states"].values()))["attributes"]
         attrs["planner_health"]["room"] = {**room, "reported_ts": attrs["ts"], "expires_ts": attrs["ts"] + room["expires_ts"] - at}
-        case["states"]["sensor.room"] = {"state": live, "attributes": {}}
+        case["states"]["sensor.room"] = {"state": live, "attributes": {"unit_of_measurement": "°C"}}
         cases[key] = {**case, "clock": case["clock"] + age}
     got = {k: v["healthModel"]["rows"][3]["status"] for k, v in _run(cases)["cases"].items()}
-    assert got == {"seen": "available", "late": "stale", "gone": "missing"}
+    assert got == {"seen": "available", "late": "unconfirmed", "gone": "missing"}
 
 
 WATER = r"""

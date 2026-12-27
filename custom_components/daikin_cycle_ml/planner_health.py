@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_REF_INDOOR_C,
@@ -17,7 +18,7 @@ from .const import (
 from .engine.cooldown import MIN_NIGHTS
 from .heat_arrival_tracker import SOURCE_MAX_AGE_S
 from .plan_builder import EVERY
-from .steady_room_evidence import observation
+from .steady_room_evidence import temperature_snapshot
 
 
 def _entity(value: Any) -> str | None:
@@ -42,20 +43,39 @@ def _input(hass: HomeAssistant, entity: str | None, expected: Any, now: float, *
     """Qualify a source observation independently of the legacy plan's scalar."""
     if entity is None:
         return {"entity": None, "status": "missing", "reported_ts": None, "expires_ts": None}
-    status, actual, reported = observation(hass, entity, now, target=target)
+    status, actual, reported = temperature_snapshot(hass, entity, target=target)
     reason = "invalid_temperature" if status == "invalid" else None
-    if status == "fresh":
-        # The source can change between plan construction and publication.
-        # A legacy Fahrenheit scalar also cannot be called a qualified Celsius input.
-        status = "available" if _finite(expected) and actual == expected else "partial"
-        if status == "partial":
-            reason = "snapshot_mismatch"
+    stamp = reported if reported is not None and 0 < reported <= now else None
+    static = False
+    if status == "valid":
+        # Only a local, registered input_number is an explicit user setting
+        # that need not refresh periodically. A number, climate or sensor from
+        # another adapter is still a live input; a name alone is not evidence.
+        row = er.async_get(hass).async_get(entity) if target and entity.startswith("input_number.") else None
+        static = bool(row and row.platform == "input_number" and row.disabled_by is None)
+        # A value can change during plan construction. An old value that is
+        # different from the snapshot is still a mismatch, not a quiet source.
+        if not _finite(expected) or actual != expected:
+            status, reason = "partial", "snapshot_mismatch"
+        elif stamp is None:
+            status = "unknown"
+        elif static or now - stamp <= SOURCE_MAX_AGE_S:
+            status = "available"
+        else:
+            # Unchanged MQTT values may not get a new HA report. This is not
+            # proof of a failure, freshness, or permission to consume as live
+            # control/steady-demand evidence. Never refresh from a peer entity.
+            status = "unconfirmed"
     elif status == "invalid":
         status = "missing"
-    stamp = reported if reported is not None and 0 < reported <= now else None
     # The reading stays the plan's input until the next plan replaces it.
-    return {"entity": entity, "status": status, "reason": reason, "reported_ts": stamp,
-            "expires_ts": stamp + EVERY.total_seconds() + SOURCE_MAX_AGE_S if status == "available" and stamp is not None else None}
+    result = {"entity": entity, "status": status, "reason": reason, "reported_ts": stamp,
+              "expires_ts": stamp + EVERY.total_seconds() + SOURCE_MAX_AGE_S
+              if status == "available" and not static and stamp is not None else None}
+    if static and status == "available":
+        result.update(static=True, static_value_c=actual)
+    return result
+
 
 
 def _target(hass: HomeAssistant, opts: Mapping[str, Any], expected: Any, now: float) -> dict[str, Any]:

@@ -8,6 +8,12 @@ You can start without EMHASS and leave equipment control off.
 - Open **Today → Planner health** to see which sources are available,
   incomplete, stale or still learning. Expand the overview to see each real source
   and covered period when available; missing data is not zero.
+  A registered local `input_number` with a valid temperature unit and value is
+  a setting, not a sensor requiring periodic reports. For live room and target
+  entities, *Not recently confirmed* means that the last reported temperature
+  matches the plan but no recent own report proves freshness; no other entity's
+  heartbeat refreshes it. Missing, invalid and mismatching readings are separate.
+  This display does not grant control or qualify a live steady-demand estimate.
 - **Settings** remains available for a registered installation while the
   first plan is still being prepared. Connect only the inputs that matter
   to your installation; PV and EMHASS are optional.
