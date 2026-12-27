@@ -139,6 +139,9 @@ proposal or approve the displayed values for the selected installation.
 A declined return leaves the adjustment in place. Monitor the device
 until the original value and controller are confirmed.
 
+Room start/stop and the mild-weather guard can use
+[P1/P2 as reserve](../../../docs/CONTROL.md#p1p2-as-reserve-when-onecta-does-not-answer) when Onecta does not answer.
+
 If verification fails, stop new adjustments, inspect the unit and
 resolve outstanding commands locally. Only use **Verify local recovery**
 after restoring the original reading. DCM checks fresh feedback before

@@ -23,7 +23,7 @@ from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
 
 COMMAND = f"{DOMAIN}/native_commission"
-PROFILE_ACTIONS = ("authorize_function", "stop_function", "read_profiles", "save_profile", "undo_profile", "reset_profile")
+PROFILE_ACTIONS = ("authorize_function", "stop_function", "authorize_reserve", "stop_reserve", "read_profiles", "save_profile", "undo_profile", "reset_profile")
 PLANNER = ("decline", "select_act", "select_ask", "ask_return")
 FUNCTIONS = ("function_status", "function_approve", "function_decline")
 ACTIONS = ("field_status", "resume_function", *FUNCTIONS, "planner_status", *PROFILE_ACTIONS, *PLANNER, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
@@ -69,6 +69,9 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                     # start must not take it in the meantime.
                     runtime.reserved = True
                 return result
+            if action == "authorize_reserve":
+                from .native_reserve import grant as second
+                msg = dict(msg, _grant=second(runtime, msg))
             result = await runtime.preferences(msg)
             if action == "stop_function":
                 native_pause.chosen(runtime, msg["feature"])
@@ -178,6 +181,7 @@ def _measured(value: Any) -> float:
     vol.Optional("ticket"): vol.All(str, vol.Length(min=32, max=32)),
     vol.Optional("verified_pairing_and_limits"): bool,
     vol.Optional("authorize_unattended"): bool,
+    vol.Optional("same_physical_pump"): bool,
     vol.Optional("verified_independent_reports"): bool,
     vol.Optional("verified_local_restore"): bool,
     vol.Optional("measured"): _measured,

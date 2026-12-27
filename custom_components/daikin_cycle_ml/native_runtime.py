@@ -145,6 +145,8 @@ class NativeRuntime:
         # No HA setting, blueprint input or dashboard request can populate this map.
         self.function_reviews: dict[str, dict[str, Any]] = {}
         self.guard_pause = False
+        self.reserve_clock: dict[str, dict[str, float]] = {}
+        self.reserve_offers: dict[str, dict[str, Any]] = {}
         self.rest_proposals: dict[str, str] = {}
         self.supervised = dict.fromkeys(native_self_check.FUNCTIONS, time.time())
         self.reserved = False

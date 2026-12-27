@@ -9,6 +9,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- P1/P2 as a reserve for *Room start/stop* and the mild-weather guard when Onecta does not answer. Off by default, with
+  its own permission in the function's settings. After 10 minutes without Onecta, DCM moves the permission and an open
+  change to P1/P2 in one step, so heating that was switched off through Onecta comes back on in time. It returns to
+  Onecta after 30 stable minutes, never during a change. The logbook and a notification say so (#1823).
+
 - Learn source-qualified defrost/reversal observations and compressor-runtime cadence, with weather-conditioned icing propensity, measured energy and recovery evidence, and unusual-event indication. Existing cards and Planner display optional timing review only; the original counters, COP/energy accounting and all control/safety paths remain authoritative. No new entities or mandatory inputs (#1523).
 
 - Learn a per-source, per-probe and temperature-band reference for apparent cylinder cooling during comparable quiet live-observation windows. Show reference/current cooling, estimated thermal loss, confidence and progress; optional repeated-deviation health notifications use the general alert destination. No ambient or direct tap-flow assumptions, no control changes (#1730).
