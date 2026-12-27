@@ -185,3 +185,159 @@ async def test_maintenance_callback_builds_reports():
     c.async_build_reports = AsyncMock(return_value={"days": 1})
     await c._async_maintenance_callback(None)
     c.async_build_reports.assert_awaited_once_with()
+
+
+@pytest.mark.parametrize("old_s,new_s", [(600.0, 400.0), (120.0, 300.0)])
+async def test_busy_start_does_not_replace_unread_runtime_day_when_backup_time_is_higher(tmp_path, monkeypatch, old_s, new_s):
+    """Independent counter totals are not a measure of which day snapshot was loaded."""
+    db = await _mk_db(tmp_path)
+    try:
+        first = _coord(db)
+        first._runtime_day_key = _today()
+        first._outdoor_sum, first._outdoor_s, first._source_fresh_s = old_s * 4, old_s, old_s
+        await first._persist_runtime_acc()
+        late, now = _coord(db), time.time()
+        with monkeypatch.context() as m:
+            m.setattr(db, "async_get_model_state", AsyncMock(side_effect=OSError("busy")))
+            assert await late._restore_runtime_acc() is False
+            late._maybe_reset_daily_accumulators(now)
+            # Both heater stages can overlap with the observed source time.
+            late._source_fresh_s = late._outdoor_s = late._buh_step1_s = late._buh_step2_s = new_s
+            late._outdoor_sum = new_s * 8
+            await late._persist_runtime_acc()    # still unread: do not overwrite
+        await late._persist_runtime_acc()
+        saved = await db.async_get_model_state(f"runtime_acc.{_today()}")
+        assert saved["source_fresh_s"] == old_s
+        assert (late._source_fresh_s, late._outdoor_s, late._outdoor_sum) == (old_s, old_s, old_s * 4)
+        assert late._buh_step1_s == 0.0
+        # A new local day remains independent; recovery must not resurrect
+        # yesterday's measurements into today's counters.
+        late._maybe_reset_daily_accumulators(now + 86400)
+        late._source_fresh_s = 60.0
+        await late._persist_runtime_acc()
+        assert (await db.async_get_model_state(f"runtime_acc.{late._runtime_day_key}"))["source_fresh_s"] == 60.0
+        assert (await db.async_get_model_state(f"runtime_acc.{_today()}"))["source_fresh_s"] == old_s
+    finally:
+        await db.async_close()
+
+
+async def test_runtime_independent_defrost_count_protected_before_any_duration(tmp_path):
+    db = await _mk_db(tmp_path)
+    try:
+        first = _coord(db)
+        first._runtime_day_key = _today()
+        first._defrost_count_today = 1  # immediately after a genuine start, duration is still zero
+        await first._persist_runtime_acc()
+        late = _coord(db)
+        late._runtime_day_key = _today()
+        await late._persist_runtime_acc()
+        assert late._defrost_count_today == 1
+        assert (await db.async_get_model_state(f"runtime_acc.{_today()}"))["defrost_count"] == 1
+    finally:
+        await db.async_close()
+
+
+async def test_busy_first_read_with_no_stored_runtime_day_does_not_discard_new_observations(tmp_path, monkeypatch):
+    db = await _mk_db(tmp_path)
+    try:
+        late = _coord(db)
+        with monkeypatch.context() as m:
+            m.setattr(db, "async_get_model_state", AsyncMock(side_effect=OSError("busy")))
+            assert await late._restore_runtime_acc() is False
+            late._maybe_reset_daily_accumulators(time.time())
+            late._source_fresh_s = 300.0
+            await late._persist_runtime_acc()
+        await late._persist_runtime_acc()
+        assert (await db.async_get_model_state(f"runtime_acc.{_today()}"))["source_fresh_s"] == 300.0
+    finally:
+        await db.async_close()
+
+
+@pytest.mark.parametrize("new_mode", ["dhw", "heating"])
+async def test_busy_start_does_not_replace_unread_energy_day(tmp_path, monkeypatch, new_mode):
+    db = await _mk_db(tmp_path)
+    try:
+        first = _coord(db)
+        first._energy_day_key = _today()
+        first._ensure_energy_acc()["heating"] = {"th": 5.0, "el": 1.0}
+        await first._persist_energy_acc()
+        late = _coord(db)
+        with monkeypatch.context() as m:
+            m.setattr(db, "async_get_model_state", AsyncMock(side_effect=OSError("busy")))
+            assert await late._restore_energy_acc() is False
+            late._maybe_reset_daily_accumulators(time.time())
+            late._ensure_energy_acc()[new_mode] = {"th": 8.0, "el": 2.0}
+            late._energy_hwm[new_mode] = {"th": 8.0, "el": 2.0}
+            await late._persist_energy_acc()
+        await late._persist_energy_acc()
+        saved = await db.async_get_model_state(f"energy_acc.{_today()}")
+        assert (saved["heating_th_kwh"], saved["heating_el_kwh"]) == (5.0, 1.0)
+        assert late._energy_acc["heating"] == {"th": 5.0, "el": 1.0}
+        assert late._energy_acc["dhw"] == {"th": 0.0, "el": 0.0}
+        # Preserve a high-water level already emitted by this process.
+        assert late._energy_hwm[new_mode]["th"] == 8.0
+        assert late._energy_hwm[new_mode]["el"] == 2.0
+    finally:
+        await db.async_close()
+
+
+async def test_energy_persist_independent_mode_totals_and_high_water_marks(tmp_path):
+    db = await _mk_db(tmp_path)
+    try:
+        first = _coord(db)
+        first._energy_day_key = _today()
+        first._ensure_energy_acc()["heating"] = {"th": 4.0, "el": 1.0}
+        first._energy_hwm["heating"] = {"th": 5.0, "el": 2.0}
+        await first._persist_energy_acc()
+        late = _coord(db)
+        late._energy_day_key = _today()
+        late._ensure_energy_acc()["dhw"] = {"th": 10.0, "el": 3.0}
+        await late._persist_energy_acc()
+        assert late._energy_acc["heating"] == {"th": 4.0, "el": 1.0}
+        # Same raw totals but an older/lower in-memory HWM must not replace the
+        # higher stored one, even when the ordinary persistence path is used.
+        late._energy_hwm["heating"] = {"th": 4.0, "el": 1.0}
+        await late._persist_energy_acc()
+        saved = await db.async_get_model_state(f"energy_acc.{_today()}")
+        assert saved["heating_th_hwm_kwh"] == 5.0 and saved["heating_el_hwm_kwh"] == 2.0
+    finally:
+        await db.async_close()
+
+
+async def test_busy_first_read_with_no_stored_energy_day_saves_new_observations(tmp_path, monkeypatch):
+    db = await _mk_db(tmp_path)
+    try:
+        late = _coord(db)
+        with monkeypatch.context() as m:
+            m.setattr(db, "async_get_model_state", AsyncMock(side_effect=OSError("busy")))
+            assert await late._restore_energy_acc() is False
+            late._maybe_reset_daily_accumulators(time.time())
+            late._ensure_energy_acc()["heating"] = {"th": 1.0, "el": .3}
+            await late._persist_energy_acc()
+        await late._persist_energy_acc()
+        assert (await db.async_get_model_state(f"energy_acc.{_today()}"))["heating_th_kwh"] == 1.0
+    finally:
+        await db.async_close()
+
+
+async def test_busy_read_then_explicit_same_day_energy_restore_keeps_stored_raw(
+    tmp_path, monkeypatch
+):
+    db = await _mk_db(tmp_path)
+    try:
+        first = _coord(db)
+        first._energy_day_key = _today()
+        first._ensure_energy_acc()["heating"] = {"th": 5.0, "el": 1.0}
+        await first._persist_energy_acc()
+        late = _coord(db)
+        with monkeypatch.context() as m:
+            m.setattr(db, "async_get_model_state", AsyncMock(side_effect=OSError("busy")))
+            assert await late._restore_energy_acc() is False
+            late._maybe_reset_daily_accumulators(time.time())
+            late._ensure_energy_acc()["heating"] = {"th": 8.0, "el": 2.0}
+            late._energy_hwm["heating"] = {"th": 8.0, "el": 2.0}
+        assert await late._restore_energy_acc() is True
+        assert late._energy_acc["heating"] == {"th": 5.0, "el": 1.0}
+        assert late._energy_hwm["heating"] == {"th": 8.0, "el": 2.0}
+    finally:
+        await db.async_close()

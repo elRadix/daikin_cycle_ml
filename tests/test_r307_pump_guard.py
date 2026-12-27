@@ -80,3 +80,20 @@ def test_running_pump_off_then_pump_on_resets_counter() -> None:
     assert d._pump_off_count == 2
     d.update(_attrs(True, 20.0), now=1090.0)
     assert d._pump_off_count == 0
+
+
+def test_pump_off_observation_gap_clears_consecutive_evidence() -> None:
+    from custom_components.daikin_cycle_ml.engine.cycle_detector import MAX_TICK_GAP_S
+
+    d = CycleDetector()
+    d.update(_attrs(True, 20.0), now=1000.0)
+    for i in range(1, PUMP_OFF_MAX_SAMPLES):
+        assert d.update(_attrs(False, 20.0), now=1000.0 + 30.0 * i) is None
+    again = 1000.0 + 30.0 * (PUMP_OFF_MAX_SAMPLES - 1) + MAX_TICK_GAP_S + 1
+    assert d.update(_attrs(False, 20.0), now=again) is None
+    assert d.state == STATE_RUNNING
+    assert d._pump_off_count == 1
+    for i in range(1, PUMP_OFF_MAX_SAMPLES - 1):
+        assert d.update(_attrs(False, 20.0), now=again + 30.0 * i) is None
+    assert d.update(_attrs(False, 20.0), now=again + 30.0 * (PUMP_OFF_MAX_SAMPLES - 1))
+    assert d.state == STATE_IDLE

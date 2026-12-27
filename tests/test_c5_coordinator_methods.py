@@ -537,3 +537,30 @@ def test_tick_energy_zero_power_and_zero_cop_no_el():
     )
     assert c._energy_acc["heating"]["th"] > 0.0
     assert c._energy_acc["heating"]["el"] == 0.0
+
+
+def test_reverse_delta_with_missing_flow_never_infers_positive_heat_from_speed():
+    c = _bare()
+    c._last_energy_tick_ts = 1000.0
+    c._energy_acc = _zero_acc()
+    attrs = {
+        ATTR_INV_FREQUENCY_RPS: 40,
+        ATTR_DEFROST_OPERATION: "ON",
+        "Leaving water temp. before BUH (R1T)": 25.0,
+        "Inlet water temp.(R4T)": 30.0,
+    }
+    # The source supplies a known reverse direction and measured electrical
+    # draw but no absolute flow or valid COP during the defrost.
+    c._tick_energy(attrs, 1030.0, mode="heating", power_w=1000.0, cop=None)
+    assert c._energy_acc["heating"]["th"] == 0.0
+    assert c._energy_acc["heating"]["el"] == pytest.approx(30 / 3600)
+
+
+def test_unknown_delta_with_missing_flow_keeps_nonreversed_speed_estimate():
+    c = _bare()
+    c._last_energy_tick_ts = 1000.0
+    c._energy_acc = _zero_acc()
+    c._tick_energy({ATTR_INV_FREQUENCY_RPS: 40}, 1030.0, mode="heating",
+                   power_w=1000.0, cop=None)
+    assert c._energy_acc["heating"]["th"] == pytest.approx(8 * 30 / 3600)
+    assert c._energy_acc["heating"]["el"] == pytest.approx(30 / 3600)
