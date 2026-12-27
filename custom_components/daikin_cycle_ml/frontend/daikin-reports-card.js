@@ -156,7 +156,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.16";
+  const CARD_VERSION = "1.9.17";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
   const PARTS = ["model", "i18n", "render", "charts"];
@@ -271,6 +271,7 @@
         this._ui = {};
         this._pickAvailable = false;
         this._resp = null;
+        this._responseSelection = null;
         this._request = null;
         this._reportScope = null;
         this._sig = null;
@@ -303,6 +304,7 @@
           this._reportScope = scope;
           this._request = null;
           this._resp = null;
+          this._responseSelection = null;
           this._pickAvailable = false;
           this._ui = {};
           this._sig = null;
@@ -320,7 +322,7 @@
         const st = this._hass.states[ids.last_month_report];
         const key = JSON.stringify(data) + "@" + ((st && st.last_updated) || "");
         if (this._request && key === this._request.key) return;
-        const request = this._request = { key };
+        const request = this._request = { key, data };
         this._fetch(data, request);
       }
 
@@ -344,6 +346,7 @@
           }
           this._resp = response;
           if (!this._ui.key && this._resp.key) this._ui.key = this._resp.key;
+          this._responseSelection = JSON.stringify(M.request(data.entry_id, this._config, this._ui, this._hass));
         } catch (err) {
           if (request !== this._request) return;
           this._ui.error = (err && (err.message || (err.body && err.body.message))) || String(err);
@@ -366,13 +369,17 @@
           if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
           this.shadowRoot.addEventListener("change", (ev) => this._onChange(ev));
+          this.shadowRoot.addEventListener("keydown", (ev) => this._onTabKey(ev));
         }
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
         const tz = this._hass.config?.time_zone || "";
         const sig = JSON.stringify(this._ui) + "#" + lang + "#" + tz + "#" + (this._hass.config?.currency || "") + "#" + (this._hass.connected === false) + "#" + (this._resp ? this._resp.key + this._resp.mode + this._resp.against : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
-        this._m = M.buildModel(this._hass, this._config, this._ui, this._resp);
+        const ids = M.resolveEntities(this._hass, this._config);
+        const entryId = M.entryOf(this._hass, { last_month_report: ids.last_month_report });
+        const selection = JSON.stringify(M.request(entryId, this._config, this._ui, this._hass));
+        this._m = M.buildModel(this._hass, this._config, this._ui, selection === this._responseSelection ? this._resp : null);
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
         dcmPatch(root, R.render(this._m, this._config));
@@ -395,6 +402,21 @@
         Object.assign(this._ui, patch);
         this._maybeFetch();
         this._draw(true);
+      }
+
+      _onTabKey(ev) {
+        const current = ev.composedPath()[0];
+        if (!current?.matches?.('[role="tab"]') || ev.altKey || ev.ctrlKey || ev.metaKey
+            || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key)) return;
+        const tabs = Array.from(current.closest('[role="tablist"]').querySelectorAll('[role="tab"]'));
+        const direction = getComputedStyle(current).direction === "rtl" ? -1 : 1;
+        const offset = (ev.key === "ArrowRight" ? 1 : -1) * direction;
+        const index = ev.key === "Home" ? 0 : ev.key === "End" ? tabs.length - 1
+          : (tabs.indexOf(current) + offset + tabs.length) % tabs.length;
+        const tab = tabs[index].dataset.tab;
+        ev.preventDefault();
+        tabs[index].click();
+        this.shadowRoot.getElementById("reports-tab-" + tab)?.focus();
       }
 
       _onClick(ev) {

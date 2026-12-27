@@ -141,9 +141,9 @@ async def last_at_or_above(conn: Any, temp: float) -> float | None:
 
 
 async def unobserved_span(conn: Any) -> tuple[float, float] | None:
-    """First and last minute without the OBSERVED flag (4): imported rows, and
+    """First and last minute without a genuine OBSERVED flag (4, not HOURLY 16): imported rows, and
     live rows from before that flag existed."""
-    async with conn.execute("SELECT MIN(ts), MAX(ts) FROM dhw_tank_samples WHERE flags & 4 = 0") as cur:
+    async with conn.execute("SELECT MIN(ts), MAX(ts) FROM dhw_tank_samples WHERE flags & 20 != 4") as cur:
         first, last = await cur.fetchone()
     return None if first is None else (float(first), float(last))
 
@@ -154,9 +154,9 @@ async def drop_frozen(conn: Any, stuck_s: float) -> int:
     cur = await conn.execute(
         # Group the full ordered history before dropping observed rows.
         # An observation or missing interval breaks the frozen stretch.
-        "WITH ordered AS (SELECT ts, temp, flags & 4 AS observed, "
+        "WITH ordered AS (SELECT ts, temp, (flags & 20 = 4) AS observed, "
         "LAG(ts) OVER w AS prior_ts, LAG(temp) OVER w AS prior_temp, "
-        "LAG(flags & 4) OVER w AS prior_observed "
+        "LAG(flags & 20 = 4) OVER w AS prior_observed "
         "FROM dhw_tank_samples WINDOW w AS (ORDER BY ts)), "
         "g AS (SELECT ts, temp, observed, SUM(CASE WHEN prior_ts IS NULL OR "
         "ts - prior_ts > 120 OR temp != prior_temp OR observed != prior_observed "
@@ -174,12 +174,13 @@ async def drop_frozen(conn: Any, stuck_s: float) -> int:
 
 async def restore_history(conn: Any, rows: Iterable[Sample]) -> int:
     """Recorder readings into the table; a live observed row always wins, and
-    an existing row keeps its own reheat and holiday flags."""
+    an existing row keeps its own reheat and holiday flags. Replace the old
+    hourly/observed provenance with that of the recorder reading."""
     data = [(int(ts), float(t), int(f)) for ts, t, f in rows]
     cur = await conn.executemany(
         "INSERT INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?) ON CONFLICT(ts) DO UPDATE "
-        "SET temp = excluded.temp, flags = dhw_tank_samples.flags | (excluded.flags & 4) "
-        "WHERE dhw_tank_samples.flags & 4 = 0", data)
+        "SET temp = excluded.temp, flags = (dhw_tank_samples.flags & ~20) | (excluded.flags & 20) "
+        "WHERE dhw_tank_samples.flags & 20 != 4", data)
     await cur.close()
     await conn.commit()
     return len(data)

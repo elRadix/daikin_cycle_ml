@@ -52,7 +52,8 @@ def _peers(hass: HomeAssistant, row: er.RegistryEntry) -> Iterator[float]:
         for peer in er.async_entries_for_device(registry, device):
             state = hass.states.get(peer.entity_id)
             if (peer.config_entry_id == row.config_entry_id and peer.domain in ("sensor", "binary_sensor")
-                    and not _HEALTH.search(peer.unique_id) and _trusted(state)):
+                    and not _HEALTH.search(peer.unique_id) and _trusted(state)
+                    and state is not None and not state.context.user_id and not state.context.parent_id):
                 assert state
                 yield state.last_reported.timestamp()
 

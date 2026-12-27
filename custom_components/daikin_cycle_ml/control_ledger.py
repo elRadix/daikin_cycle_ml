@@ -75,10 +75,14 @@ def price_source(coordinator: Any) -> dict[str, Any] | None:
 
 def tariff(src: Mapping[str, Any] | None, v: float | None) -> float | None:
     """A price sensor's value as the price you pay (the formula of ``src``)."""
+    value = fixed_number(v)
     f = (src or {}).get("formula")
-    if v is None or not f:
-        return v
-    return round(float(v) * float(f["a"]) + float(f["b"]), 6)
+    if value is None or not f:
+        return value
+    if not isinstance(f, Mapping):
+        return None
+    a, b = fixed_number(f.get("a")), fixed_number(f.get("b"))
+    return fixed_number(round(value * a + b, 6)) if a is not None and b is not None else None
 
 
 mean_over = dp.step_mean           # time-weighted mean of a step series (the engine's)

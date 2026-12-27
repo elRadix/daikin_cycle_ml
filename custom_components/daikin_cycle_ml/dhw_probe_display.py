@@ -23,7 +23,7 @@ DOCUMENTED_LAYOUT_MODEL = "ETVX12S23EJ6V"
 def reported_v2_model(hass: HomeAssistant, primary: str) -> str:
     """Read the indoor code from the selected bridge's v2 diagnostic."""
     st = hass.states.get(primary)
-    if st is None or st.state in UNAVAILABLE:
+    if st is None or st.state in UNAVAILABLE or st.attributes.get("restored") is True:
         return ""
     if V2_MODEL_ATTRIBUTE in st.attributes:
         model = st.attributes[V2_MODEL_ATTRIBUTE]
@@ -39,11 +39,11 @@ def reported_v2_model(hass: HomeAssistant, primary: str) -> str:
         if device != peer_device:
             return ""
         if peer is not None and (peer.disabled_by is not None or (
-            entry is not None and entry.platform != peer.platform
+            entry is not None and (entry.platform != peer.platform or entry.config_entry_id != peer.config_entry_id)
         )):
             return ""
         source = hass.states.get(sibling)
-        model = source.state if source is not None else None
+        model = source.state if source is not None and source.attributes.get("restored") is not True else None
     else:
         return ""
     return model.strip().upper() if isinstance(model, str) else ""
@@ -56,6 +56,8 @@ def documented_layout(hass: HomeAssistant, primary: str) -> bool:
 
 
 def _reading(hass: HomeAssistant, state: State, value: Any, unit: str) -> dict[str, float | None]:
+    if state.attributes.get("restored") is True:
+        return {"temp_c": None, "reported_ts": None}
     temp: float | None = None
     if state.state not in UNAVAILABLE and not isinstance(value, bool):
         try:
@@ -79,14 +81,16 @@ def companion_entity(hass: HomeAssistant, primary: str) -> str | None:
     entry = registry.async_get(primary)
     if entry is not None and entry.device_id:
         matches = [peer.entity_id for peer in er.async_entries_for_device(registry, entry.device_id)
-                   if peer.platform == entry.platform and peer.entity_id.startswith("sensor.")
+                   if peer.platform == entry.platform and peer.config_entry_id == entry.config_entry_id and peer.entity_id.startswith("sensor.")
                    and peer.entity_id.endswith(SECOND_SUFFIX) and peer.disabled_by is None]
         return matches[0] if len(matches) == 1 else None
     if not primary.endswith(PRIMARY_SUFFIX):
         return None
     sibling = primary.removesuffix(PRIMARY_SUFFIX) + SECOND_SUFFIX
     peer = registry.async_get(sibling)
-    return None if peer is not None and (peer.device_id or peer.disabled_by is not None) else sibling
+    return None if peer is not None and (peer.device_id or peer.disabled_by is not None
+                    or (entry is not None and (entry.platform != peer.platform
+                                                or entry.config_entry_id != peer.config_entry_id))) else sibling
 
 
 def companion(hass: HomeAssistant, primary: str | None) -> dict[str, float | None] | None:

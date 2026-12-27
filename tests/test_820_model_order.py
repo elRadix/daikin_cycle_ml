@@ -91,3 +91,38 @@ async def test_cancelled_relearn_releases_ordering_and_allows_next_cycle(db, mon
     assert first_entry.baseline.total_samples() == first_entry.adaptive.total_samples() == 2
     assert (await db.async_get_model_state(MODEL_STATE_ADAPTIVE)) == first_entry.adaptive.to_dict()
     assert second_entry.baseline.total_samples() == 1
+
+
+async def test_live_cycle_cannot_escape_the_new_kmeans_generation(db, monkeypatch):
+    import time
+
+    c = _live(db)
+    del c._assign_cluster  # use the real classifier, initially without a trained model
+    c._kmeans_v2 = {}
+    now = time.time()
+    for i in range(12):
+        await db.async_insert_cycle(_rec(now - 86400 - i * 7200, 40 + i))
+    publish = db.async_publish_kmeans
+    entered, resume = asyncio.Event(), asyncio.Event()
+
+    async def hold(state, pairs):
+        entered.set()  # new generation's assignment snapshot is complete
+        await resume.wait()
+        return await publish(state, pairs)
+
+    monkeypatch.setattr(db, "async_publish_kmeans", hold)
+    training = asyncio.create_task(c.async_run_kmeans(days=28))
+    live = None
+    try:
+        await asyncio.wait_for(entered.wait(), 2)
+        fresh_start = now - 7200
+        live = asyncio.create_task(c._process_new_cycle(_rec(fresh_start), _FakeSnap()))
+        await asyncio.wait({live}, timeout=0.1)
+    finally:
+        resume.set()
+        result = await training
+        if live is not None:
+            await live
+    assert result["ok"]
+    row = await db.async_get_cycle_by_start_ts(fresh_start)
+    assert row is not None and row["cluster_id"] is not None

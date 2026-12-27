@@ -343,7 +343,7 @@
     if (!m.ok) return head + `<div class="body"><div class="note">${esc(t.not_found)}</div></div>`;
     const cond = { out: f.n0(l.outdoor), lwt: f.n0(l.lwt) };
     const sub = {
-      thermal: L.thMax !== null ? `${f.n1(l.heat)} / ${f.n1(L.thMax)} kW` : `${f.n1(l.heat)} kW`,
+      thermal: L.thMax !== null && !(l.heat < 0) ? `${f.n1(l.heat)} / ${f.n1(L.thMax)} kW` : `${f.n1(l.heat)} kW`,
       electrical: L.elMax !== null ? `${f.n2(l.power === null ? null : l.power / 1000)} / ${f.n2(L.elMax)} kW` : `${f.n2(l.power === null ? null : l.power / 1000)} kW`,
       compressor: L.fmin !== null && L.fmax !== null ? `${f.n0(l.rps)} rps · ${f.n0(L.fmin)}–${f.n0(L.fmax)}` : `${f.n0(l.rps)} rps`,
     };
@@ -361,20 +361,20 @@
     const copW = m.copPct === null ? 0 : Math.max(0, Math.min(100, m.copPct - 50));
     const hz = m.atLimit ? "bad" : m.loads.thermal !== null && m.loads.thermal >= M.WATCH ? "watch" : "good";
     const incomplete = m.key === "data_missing" || m.key === "speed_unconfirmed";
-    const showReserve = !incomplete && m.key !== "defrost";
+    const showReserve = !incomplete && m.key !== "defrost" && !(l.heat < 0);
     const room = L.thSeen ? f.fill(t.room_seen, { kw: f.n1(L.thMax) })
       : m.headroom !== null ? f.fill(t.room, { kw: f.n1(m.headroom), out: cond.out, lwt: cond.lwt }) : t.room_none;
     const cluster = `<div class="cluster"><div class="dials">${dials}</div><div class="strip">`
       + `<div class="boost"><div class="row"><span class="k">${esc(t.cop_spec)}</span><span class="n">${f.n2(l.cop)} · ${m.copPct === null ? "—" : f.n0(m.copPct) + " %"}</span></div>`
       + `<div class="bar"><i style="width:${copW.toFixed(1)}%"></i><b></b></div><div class="scale"><span>50 %</span><span>${esc(t.spec)} ${f.n2(L.copSpec)}</span><span>150 %</span></div></div>`
       + `<div class="cond"><div><div class="k">${esc(t.outdoor)}</div><div class="v">${cond.out} °C</div></div><div><div class="k">${esc(t.water)}</div><div class="v">${cond.lwt} °C</div></div>`
-      + `<div><div class="k">${esc(t.heat)}</div><div class="v">${l.heat === null && l.reportedHeat != null ? "≈" + f.n1(l.reportedHeat) : f.n1(l.heat)} kW</div></div><div><div class="k">${esc(t.backup)}</div><div class="v">${m.ids.buh_active ? esc(l.buh ? t.on : t.off) : "—"}</div></div></div></div>`
+      + `<div><div class="k">${esc(t.heat)}</div><div class="v">${l.heat === null && l.reportedHeat != null ? "≈" + f.n1(l.reportedHeat) : f.n1(l.heat)} kW</div></div><div><div class="k">${esc(t.backup)}</div><div class="v">${l.backupStatus === null ? "—" : esc(l.backupStatus ? t.on : t.off)}</div></div></div></div>`
       + (!showReserve ? "" : `<div class="room"><span class="pill" style="background:${C[hz]}">${esc(hz === "bad" ? t.none : hz === "watch" ? t.little : t.headroom)}</span><span>${esc(room)}</span></div>`) + "</div>";
     const verdict = `<div class="vd ${m.lvl}"><span>${m.lvl === "good" ? "✅" : m.lvl === "watch" ? "⚠️" : m.lvl === "bad" ? "⛔" : "ℹ️"}</span><span>${esc(t["v_" + m.key])}${incomplete && l.buh ? " " + esc(t.buh_reported) : ""}</span></div>`;
     const guidance = compare[m.lang] || compare.en;
     const why = `<details class="hint" data-perf-why><summary>${esc(guidance[0])}</summary>${esc(guidance[1])}</details>`;
     const prof = `<button type="button" class="more" data-act="prof" aria-expanded="${ui.prof ? "true" : "false"}">${ui.prof ? "▾" : "▸"} ${esc(t.profile)}</button>` + (ui.prof ? profile(m, t, f, ui) : "");
-    const hs = m.house && m.key !== "defrost" ? `<div class="house">🏠 ${esc(f.fill(m.key === "dhw" ? t.house_dhw : t.house, { need: f.n1(m.house.needKw), out: cond.out, ua: f.n0(m.house.ua), heat: f.n1(l.heat) }))}</div>` : "";
+    const hs = m.house && m.key !== "defrost" && !(l.heat < 0) ? `<div class="house">🏠 ${esc(f.fill(m.key === "dhw" ? t.house_dhw : t.house, { need: f.n1(m.house.needKw), out: cond.out, ua: f.n0(m.house.ua), heat: f.n1(l.heat) }))}</div>` : "";
     const c = m.cold, short = c ? c.need - c.can : 0;
     const cd = c ? `<div class="house">❄️ ${esc(f.fill(t.cold, { out: f.n0(c.out), need: f.n1(c.need), can: f.n1(c.can) }))}${short >= 0.5 ? " " + esc(f.fill(t.cold_short, { kw: f.n1(short) })) : ""}</div>` : "";
     return head + `<div class="body"><div class="hs">${esc([t.sub, m.meta].filter(Boolean).join(" · "))}</div>${cluster}${verdict}${hs}${cd}${why}${prof}</div>`;

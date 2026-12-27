@@ -47,10 +47,15 @@ def _parse(data: Any, key: str, now: float, bounds: tuple[float, float]) -> list
     rows: list[SavedQuote] = []
     for row in raw[:MAX_QUOTES]:
         if not isinstance(row, (list, tuple)) or len(row) != 4 or not all(
-            type(v) in (int, float) and math.isfinite(v) for v in row
+            type(v) in (int, float) for v in row
         ):
             continue
-        start, end, value, updated = map(float, row)
+        try:
+            start, end, value, updated = map(float, row)
+        except OverflowError:
+            continue
+        if not all(math.isfinite(v) for v in (start, end, value, updated)):
+            continue
         if (bounds[0] <= start < end <= bounds[1] and end - start in (900, 1800, 3600)
                 and 0 <= now - updated <= MAX_AGE_S):
             rows.append((start, end, value, updated))

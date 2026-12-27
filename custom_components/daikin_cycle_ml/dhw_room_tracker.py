@@ -15,7 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .const import MODE_DHW
 from .engine import dhw_room, room_pause
 from .storage import dhw_samples as ds
-from .temperature_sensor import read_configured_temperature_c, temperature_to_celsius
+from .temperature_sensor import read_configured_temperature_c
 
 _LOGGER = logging.getLogger(__name__)
 DAYS = 14
@@ -46,11 +46,9 @@ class DhwRoom:
 
     async def _load(self, entity: str, now: float) -> None:
         """The room's history, read again when another sensor is chosen."""
-        state = self.hass.states.get(entity)
-        unit = state.attributes.get("unit_of_measurement") if state is not None else None
+        # The shared recorder reader already returned Celsius per historical state.
         rows = await self._reader(self.hass, entity, False, now - HISTORY_S)
-        self.points = [(ts, temperature_to_celsius(value, unit) if value is not None else None)
-                       for ts, value in rows if ts <= now]
+        self.points = [(ts, value) for ts, value in rows if ts <= now]
         self.entity = entity
 
     async def async_update(self, conn: Any, now: float) -> None:

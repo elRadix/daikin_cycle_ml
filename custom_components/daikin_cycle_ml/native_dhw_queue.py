@@ -99,7 +99,9 @@ def reconcile(row: dict[str, Any], journal: str | None) -> str:
         if state["count"] == len(state["changes"]) == 1 and state["held_since"] > 0:
             return "application_confirmed"  # a verified setting is not a running compressor
         if state["count"] == 0 and not state["changes"]:
-            return "return_confirmed"
+            # An explicitly voided pre-send claim also leaves an empty journal.
+            # Keep its recorded uncertainty, not a fictional verified return.
+            return "recovery" if row.get("native_recovery") is True else "return_confirmed"
     except (ValueError, KeyError, TypeError):
         pass
     return "recovery"

@@ -244,11 +244,13 @@
     const compressor = st("compressor_running");
     const compressorState = String(compressor && compressor.state).toLowerCase();
     const running = on(compressorState) ? true : ["off", "false", "0", "no"].includes(compressorState) ? false : null;
+    const buhState = String(st("buh_active")?.state).toLowerCase();
+    const backupStatus = on(buhState) ? true : ["off", "false", "0", "no"].includes(buhState) ? false : null;
     const live = {
       reportedHeat: num(a.reported_heat_kw),
       heat, power, cop, rps: num(a.input_rps),
       lwt: num(a.lwt_c), outdoor: num(a.outdoor_c), target: num(a.lw_setpoint_c),
-      running, defrost: isOn("defrost_active"), dhw: isOn("dhw_active"), buh: isOn("buh_active"),
+      running, defrost: isOn("defrost_active"), dhw: isOn("dhw_active"), buh: isOn("buh_active"), backupStatus,
     };
     /* the unit runs the backup heater during a defrost and while the water
        recovers: part of the defrost, not a capacity or settings problem */
@@ -264,7 +266,7 @@
     }
     const pct = (x, max) => (x !== null && max ? (x / max) * 100 : null);
     const loads = {
-      thermal: pct(live.heat, L.thMax),
+      thermal: live.heat !== null && live.heat < 0 ? null : pct(live.heat, L.thMax),
       electrical: live.power !== null && L.elMax ? (live.power / 1000 / L.elMax) * 100 : null,
       /* Tweakers: the dial starts at 0 rps, so a compressor running below
          the profile minimum (8 rps under a learned 10) never reads 0 % */
@@ -272,7 +274,7 @@
         ? Math.max(0, (live.rps / L.fmax) * 100) : null,
     };
     const copPct = live.cop !== null && L.copSpec ? (live.cop / L.copSpec) * 100 : null;
-    const headroom = L.thMax !== null && live.heat !== null ? Math.max(0, L.thMax - live.heat) : null;
+    const headroom = L.thMax !== null && live.heat !== null && live.heat >= 0 ? Math.max(0, L.thMax - live.heat) : null;
     /* #478 (Daikin engineer review): "at its limit" only when the water
        stays below its target and the compressor is at a confirmed top speed
        (without one: at the estimated maximum heat). The backup heater is

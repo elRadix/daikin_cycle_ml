@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfEnergy
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util.unit_conversion import EnergyConverter
 
@@ -56,9 +56,8 @@ class RunSources:
         unit = self._unit(entity)
         if unit not in EnergyConverter.VALID_UNITS:
             return [], False
-        factor = EnergyConverter.convert(1.0, unit, UnitOfEnergy.KILO_WATT_HOUR)
-        points = await _recorder_points(self.usage.hass, entity, False, start - LEAD_S, until)
-        return [(a, b, kwh * factor) for a, b, kwh in sources.steps(points)], sources.covers(points, start, end)
+        points = await _recorder_points(self.usage.hass, entity, False, start - LEAD_S, until, energy_unit=unit)
+        return sources.steps(points), sources.covers(points, start, end)
 
     async def _row(self, start: float, end: float, live: bool, now: float) -> dict[str, Any] | None:
         """One run. It is kept once every meter has told all it can, so a late reading still counts."""

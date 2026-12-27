@@ -310,6 +310,7 @@
     const hideWater = !spaceKnown;
     const run = compressorOn && spaceKnown, buh = backupOn && spaceKnown;
     const electricActive = run || buh, defrost = on("defrost_active") && spaceKnown;
+    const actuationUnknown = spaceKnown && !electricActive && ["compressor_running", "buh_active"].some(role => !["on", "off"].includes(st(role)?.state));
     if (nonSpace || (!spaceKnown && !unknownScope)) {
       b.heat = 0;
       b.balance = b.loss === null ? null : -b.loss;
@@ -364,11 +365,11 @@
     const pvSt = cfg.pv_entity ? hass.states[cfg.pv_entity] : null;
     let pv = null;
     if (pvSt) {
-      const raw = num(pvSt.state), u = String((pvSt.attributes || {}).unit_of_measurement || "W").toLowerCase();
-      if (raw !== null) pv = Math.max(0, u === "kw" ? raw : u === "mw" ? raw * 1000 : raw / 1000);
+      const raw = thermalKw(pvSt.state, pvSt.attributes?.unit_of_measurement ?? "W");
+      if (raw !== null) pv = Math.max(0, raw);
     }
     const watts = num(tp.input_power_w);
-    const el = unknownScope ? null : !electricActive ? 0 : split ? (total !== null && total >= 0 ? total / 1000 : null)
+    const el = unknownScope || actuationUnknown ? null : !electricActive ? 0 : split ? (total !== null && total >= 0 ? total / 1000 : null)
       : watts !== null && watts >= 0 ? watts / 1000 : null;
     const sunny = pv !== null && pv > 0.05;
     const sun = hass.states["sun.sun"];

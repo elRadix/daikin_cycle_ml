@@ -146,7 +146,7 @@ def _returning(journal: Journal, previous: str, state: State, now: float, name: 
 def _ours(name: str, target: Any, change: Change) -> bool:
     """An offset that someone changed since then is not DCM's to put back."""
     if name in STOPS:
-        return bool(target.state != change.before)
+        return bool(target.state == change.after and target.state != change.before)
     if change.undo:
         return bool(target.attributes.get("held") == change.after)
     # The bridge shows its offset as the temperature of a thermostat.

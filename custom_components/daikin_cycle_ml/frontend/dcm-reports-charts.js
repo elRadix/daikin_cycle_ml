@@ -20,7 +20,7 @@
     const v = vals.filter(ok);
     if (!v.length) return null;
     let lo = Math.min(...v), hi = Math.max(...v);
-    if (zero) lo = Math.min(0, lo);
+    if (zero) { lo = Math.min(0, lo); hi = Math.max(0, hi); }
     if (hi === lo) { hi += 1; lo = zero || lo >= 0 ? Math.max(0, lo - 1) : lo - 1; }
     const raw = (hi - lo) / 2, mag = Math.pow(10, Math.floor(Math.log10(raw)));
     const step = [1, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => x >= raw) || raw;

@@ -35,11 +35,13 @@ def mark_reported(rows: Sequence[ds.Sample], points: Sequence[tuple[float, float
         return dt_util.as_local(dt_util.utc_from_timestamp(ts)).date()
 
     drawn = {day(d["onset_ts"]) for d in dt_.draws(rows, litres)}
-    times = [ts for ts, value in points if value is not None]
+    # The same report can be held for several resampled points; only the
+    # minute that actually follows that report is independently observed.
+    times = sorted(ts for ts, value in points if value is not None)
     out = []
     for ts, temp, flags in rows:
         i = bisect_right(times, ts) - 1
-        if i >= 0 and ts - times[i] <= 2 * dt_.STEP_S and day(ts) in drawn:
+        if i >= 0 and ts - times[i] < dt_.STEP_S and day(ts) in drawn:
             flags |= dt_.OBSERVED
         out.append((ts, temp, flags))
     return out

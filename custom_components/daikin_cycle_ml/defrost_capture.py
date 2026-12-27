@@ -58,7 +58,7 @@ def _binary(value: Any) -> bool | None:
 
 def _stamp(state: Any, now: float) -> float | None:
     reported = getattr(state, "last_reported", None)
-    if not isinstance(reported, datetime) or getattr(state, "state", None) in ("unknown", "unavailable"):
+    if not isinstance(reported, datetime) or getattr(state, "state", None) in ("unknown", "unavailable") or getattr(state, "attributes", {}).get("restored") is True:
         return None
     stamp = reported.timestamp()
     return stamp if 0 <= now - stamp <= GAP_S else None
@@ -218,22 +218,22 @@ def _observe(c: Any, snap: Any, raw: Any, individual: Mapping[str, str], meter: 
     hydro_role = ATTR_LEAVING_WATER_BEFORE_BUH
     leaving = _temperature(number(hydro_role))
     if leaving is None and all(
-        (stamp := report(role)) is not None and abs(ts - stamp) <= 60 and _binary(attrs.get(role)) is False
+        (stamp := report(role)) is not None and 0 <= ts - stamp <= 60 and _binary(attrs.get(role)) is False
         for role in (ATTR_BUH_STEP1, ATTR_BUH_STEP2)
     ):
         hydro_role = ATTR_LEAVING_WATER_AFTER_BUH
         leaving = _temperature(number(hydro_role))
     thermal = None
     hydro_stamps = [report(role) for role in (ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T, hydro_role)]
-    coherent = all(stamp is not None and abs(ts - stamp) <= 60 for stamp in hydro_stamps)
+    coherent = all(stamp is not None and 0 <= ts - stamp <= 60 for stamp in hydro_stamps)
     if coherent and not snap.is_bivalent and not snap.boiler_active and flow is not None and 0 < flow <= 100 and inlet is not None and leaving is not None and abs(leaving - inlet) <= 35:
         thermal = flow * (leaving - inlet) * 4.186 / 60
     buh_entity = getattr(c, "buh_power_sensor", None)
     buh_state = states.get(buh_entity) if buh_entity and buh_entity != getattr(c, "power_sensor", None) else None
     buh_ts = _stamp(buh_state, now)
-    buh = _watts(buh_state, now) if buh_ts is not None and abs(ts - buh_ts) <= 60 else None
+    buh = _watts(buh_state, now) if buh_ts is not None and 0 <= ts - buh_ts <= 60 else None
     meter_ts = _stamp(meter, now)
-    electric = _watts(meter, now) if meter_ts is not None and abs(ts - meter_ts) <= 60 else None
+    electric = _watts(meter, now) if meter_ts is not None and 0 <= ts - meter_ts <= 60 else None
     return Observation(ts, source, compressor, mode, d, oil, phase, coil, outdoor, rh,
                        electric, thermal, buh, dts, phase_ts, coil_ts)
 

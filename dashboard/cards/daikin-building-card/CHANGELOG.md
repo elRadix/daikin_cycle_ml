@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.12.12] - Unreleased
+
+### Fixed
+
+- PV power uses the stated unit; unknown equipment status is not zero consumption. Keyboard tabs expose focus and linked panels.
+
 ## [1.12.11] - Unreleased
 
 ### Fixed

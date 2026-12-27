@@ -1,5 +1,11 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.9] - Unreleased
+
+### Fixed
+
+- Carry unchanged compressed thermostat attributes until unavailable, withholding historical temperature until fresh data returns.
+
 ## [1.33.8] - Unreleased
 
 ### Fixed

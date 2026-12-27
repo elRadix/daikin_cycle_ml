@@ -108,5 +108,9 @@ def restore_call(hass: HomeAssistant, target: str) -> dict[str, Any]:
     registry = er.async_get(hass)
     row = registry.async_get(target)
     button = registry.async_get_entity_id("button", row.platform, row.unique_id + "_restore") if row else None
-    require(button and hass.states.get(button), "restore_unavailable")
+    restore = registry.async_get(button) if button else None
+    state = hass.states.get(button) if button else None
+    require(row and row.device_id and row.config_entry_id and restore and not restore.disabled_by
+            and (restore.device_id, restore.config_entry_id) == (row.device_id, row.config_entry_id)
+            and state and state.state != "unavailable", "restore_unavailable")
     return {"entity_id": button}

@@ -18,15 +18,31 @@ from homeassistant.helpers.recorder import async_initialize_recorder, get_instan
 from homeassistant.setup import async_setup_component
 
 from custom_components.daikin_cycle_ml import energy_statistics, ml_shadow, savings_tracker, solar_tracker
+from custom_components.daikin_cycle_ml.const import ATTR_DHW_TANK_TEMP
 from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator, DataSnapshot
 from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
 from custom_components.daikin_cycle_ml.engine import dhw_validation
+from custom_components.daikin_cycle_ml.engine.timer_health import latest_source_report
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
 from tools import replay_cop_evidence as replay
 from tools import replay_space_heating_v3 as room
 from tools.replay_healthy_reference import comparison
 
 SOURCE, POWER = "sensor.test_heat", "sensor.test_power"
+TANK = "sensor.test_tank"
+
+
+async def record_paired_probe(hass, tracker, phase):
+    """Use a synthetic combined report with the actual matching HA receipt."""
+    tick = phase * 1800.0
+    primary = 39 + phase
+    hass.states.async_set(TANK, "online", {
+        "Unit model": "ETVX12S23EJ6V", ATTR_DHW_TANK_TEMP: primary,
+        "2nd Domestic hot water temperature": 46,
+    }, timestamp=tick)
+    receipt = latest_source_report(hass.states, (TANK,))
+    assert receipt == tick
+    await tracker._record_temperature_validation(tick, primary, receipt, TANK)
 
 
 def recorded():
@@ -140,16 +156,19 @@ async def run(folder: str, phase: int):
                                 cop_source="computed_power_meter", power_w=coord._read_power_w())
             await coord._maybe_collect_cop_sample(now, snap)
             assert coord._last_cop_sample_ts == now
-            await tracker._record_temperature_validation(1800, 40, 1800, SOURCE)
         else:
             assert await db.async_get_max_cop_sample_ts(at_or_before=now)
-            await tracker._record_temperature_validation(3600, 41, 3600, SOURCE)
+        await record_paired_probe(hass, tracker, phase)
         saved = await db.async_get_model_state(ml_shadow.KEY)
         report = ml_shadow.summary(saved)
         assert report["heating"]["reasons"] == {"reported": 1}, report
         assert report["promotion"] == "withheld"
         tank = await db.async_get_model_state(dhw_validation.KEY)
-        assert len(tank["paired_probe"].get("rows", [])) == phase - 1
+        paired = tank["paired_probe"]
+        assert len(paired.get("rows", [])) == phase - 1
+        assert paired["pending"]["due"] == (phase + 1) * 1800
+        if phase == 2:
+            assert paired["rows"] == [{"at": 3600.0, "delta": 1.0, "group": 1}]
         archive, forward = await hass.async_add_executor_job(recorded)
         restarted = await check_hourly_restart(db, phase)
         await hass.async_block_till_done()

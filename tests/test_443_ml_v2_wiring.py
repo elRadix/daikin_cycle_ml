@@ -339,11 +339,11 @@ async def test_retrain_reassign_fetch_failure_preserves_generation(db, monkeypat
     real = db.async_fetch_cycles_for_relearn
     calls = []
 
-    async def flaky(days=90):
+    async def flaky(days=90, **kwargs):
         calls.append(days)
         if len(calls) > 1:
             raise RuntimeError("locked")
-        return await real(days=days)
+        return await real(days=days, **kwargs)
 
     monkeypatch.setattr(db, "async_fetch_cycles_for_relearn", flaky)
     c = _coord(db)
@@ -524,3 +524,20 @@ async def test_bad_persisted_baseline_band_does_not_hide_valid_diagnostics(db):
     assert summary["modes"]["heating"]["bands"] == {4: 30}
     assert summary["modes"]["dhw"]["bands"] == {-4: 30}
     assert c.baseline.to_dict()["groups"]["heating"]["cop_avg"] == [30, 4.0, 0.1]
+
+
+async def test_manual_relearn_never_trains_on_future_or_open_cycles(db):
+    now = time.time()
+    for i in range(12):
+        await db.async_insert_cycle(_rec(now - 7200 * (i + 1)))
+    await db.async_insert_cycle(_rec(now + 3600, cop_avg=1.1))
+    await db.async_insert_cycle(_rec(now - 120, cop_avg=1.2))  # started, but end still future
+    await db.async_insert_cycle(_rec(now - 3600, end_ts=None, cop_avg=1.3))
+    c = _coord(db)
+    result = await _do_recompute_baseline(c, days=7)
+    assert result["computed"] is True
+    assert result["cycles"] == result["samples"] == result["adaptive_runs"] == 12
+    assert result["kmeans"]["n"] == 12
+    assert c.baseline._groups["heating"]["cop_avg"].mean == pytest.approx(4.0)
+    # Raw history and historical assignment input are not deleted.
+    assert len(await db.async_fetch_cycles_for_relearn()) == 15
