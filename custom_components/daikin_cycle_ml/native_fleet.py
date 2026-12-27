@@ -21,6 +21,7 @@ from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import _fresh, room_advice, room_release
 from .native_actions import ORDER, RESTORE, Change, Conditions, plan, stop_prefs, supported
 from .native_archive import recover
+from .native_ask_intent import APPROVED, starts
 from .native_coordination import coupled
 from .native_journal import Journal, digest, encode
 from .native_pause import PAUSED
@@ -73,6 +74,7 @@ class Evidence:
     meter_at: float = 0
     editor_revision: str = ""
     approved_intent: str = ""
+    held_intent: str = ""          # approved before the start of its plan (#1847)
     slow: bool = False
     witness: tuple[str, float, float] | None = None
     # False when a cloud schedule must be read again before DCM may change it.
@@ -579,6 +581,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
                             c.backend, c.role, state.until, c.curve_request, c.tank_request,
                             (c.slot.kind, c.slot.start, c.slot.end) if c.slot else None]))
     approved = (live.approved in (ticket, intent) or live.approved_intent == intent) and 0 <= now - live.approved_at <= 30
+    approved = approved or live.held_intent == intent
     # A bounded native DHW approval includes returning its exact independently
     # confirmed change. The durable journal, not a new proposal or approval,
     # proves ownership; the checks above still require matching live values,
@@ -596,6 +599,8 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         if isinstance(port, Services) and port.notice_offer is not None:
             port.notice_offer(intent, command, state.returning)
         return "ask:" + intent
+    if not state.returning and now < starts(c, name):
+        return APPROVED if live.mode == "ask" else "idle"
     # The user may have changed the schedule in the Onecta app since the last read.
     require(live.proven, "cloud_check")
     if name == CURVE and not state.returning:

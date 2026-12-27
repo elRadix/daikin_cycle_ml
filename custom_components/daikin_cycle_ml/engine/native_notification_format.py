@@ -232,6 +232,14 @@ def feature_name(language: str, feature: str | None) -> str:
     return str(_COPY.get(language, _COPY["en"])[2].get(feature or "") or "DCM")
 
 
+_BY_ITSELF = {     # #1847
+    "en": "DCM checks again and sends the command by itself, at the earliest 5 minutes before the start.",
+    "pl": "DCM sprawdzi ponownie i samo wyśle polecenie, najwcześniej 5 minut przed początkiem.",
+    "nl": "DCM controleert opnieuw en stuurt de opdracht vanzelf, ten vroegste 5 minuten voor de start.",
+    "fr": "DCM vérifie à nouveau et envoie la commande seul, au plus tôt 5 minutes avant le début.",
+    "it": "DCM ricontrolla e invia il comando da solo, al più presto 5 minuti prima dell'inizio.",
+    "de": "DCM prüft erneut und sendet den Befehl von selbst, frühestens 5 Minuten vor Beginn.",
+}
 _BOUNDED_RETURN = {
     "en": "For a bounded native hot-water boost, approval includes the safe return to your own setting, without another reply.",
     "nl": "Bij een begrensde native warmwaterboost omvat je goedkeuring ook de veilige terugkeer naar je eigen instelling, zonder nieuw antwoord.",
@@ -332,6 +340,8 @@ def render_notification(
         line.append(labels["sent_only"])
     elif status in {"approved", "queued"}:
         line.append(labels["approved_only"])
+        if first and status == "approved" and feature in {"cheap_hours_preheat", "solar_boost"}:
+            line.append(_BY_ITSELF[language])
     elif category == "advice" and command_sent is False:
         line.append(advice["unchanged"])
     elif command_sent is False and status in {"declined", "blocked", "expired", "unauthorized", "superseded"}:

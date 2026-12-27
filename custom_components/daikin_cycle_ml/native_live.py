@@ -16,7 +16,7 @@ from .engine.native_feature_inventory import validated
 from .engine.native_heat_plan import _fresh
 from .loaded_blueprint import original_inputs
 from .native_actions import ORDER, Change, Conditions, supported
-from .native_ask_intent import NoticeIntent, NoticeIntents, ask_until
+from .native_ask_intent import KEEPS, NoticeIntent, NoticeIntents, ask_until, starts
 from .native_coordination import coupled
 from .native_field import FieldProvider
 from .native_fleet import Evidence, Port, Services, announcer
@@ -68,6 +68,7 @@ class Offer:
     change: Change
     returning: bool
     expires: float
+    starts: float = 0.0
 
 
 class Live:
@@ -80,6 +81,7 @@ class Live:
         self.notified: dict[str, str] = {}
         self.offers: dict[str, Offer] = {}
         self.answers: dict[str, tuple[str, float]] = {}
+        self.held: dict[str, tuple[str, float]] = {}    # approved before the start: the exact request, valid until
         self.routes: dict[str, Route] = {}
         self.notice_asks = NoticeIntents()
         self.follow = Follow()
@@ -100,6 +102,8 @@ class Live:
         if result["status"] in ("approved", "declined"):
             offer = self.offers.pop(feature, None)
             self.answers.pop(feature, None)
+            if result["status"] == "approved" and offer is not None:
+                self.hold(feature, offer)
             if result["status"] == "declined" and offer is not None:
                 self.declined[feature] = offer.key, offer.expires
         return result
@@ -122,7 +126,7 @@ class Live:
                 self.notified[name] = phase
 
     def offer(self, name: str, key: str, change: Change, returning: bool,
-              until: float | None = None) -> None:
+              until: float | None = None, begin: float = 0.0) -> None:
         old = self.offers.get(name)
         now = time.time()
         rejected, closed = self.declined.get(name, ("", 0.))
@@ -130,7 +134,12 @@ class Live:
         expires = now + CONSENT_S if until is None else until
         require(now < expires, "idle")      # too little of the plan is left for the heat pump to use
         if not old or old.key != key or old.expires <= now:
-            self.offers[name] = Offer(key, uuid4().hex, change, returning, expires)
+            self.offers[name] = Offer(key, uuid4().hex, change, returning, expires, begin)
+
+    def hold(self, name: str, offer: Offer) -> None:
+        """An answer before the start waits for it. fleet still compares the exact request and checks everything again."""
+        if not offer.returning and time.time() < offer.starts:
+            self.held[name] = offer.key, offer.expires
 
     def answer(self, msg: dict[str, Any]) -> dict[str, Any]:
         name, now = msg["feature"], time.time()
@@ -146,6 +155,7 @@ class Live:
         self.notice_asks.local_decision(name, approve)
         if approve:
             self.answers[name] = (proposal.key, now)
+            self.hold(name, proposal)
         else:
             self.answers.pop(name, None)
             self.declined[name] = proposal.key, proposal.expires
@@ -190,7 +200,9 @@ class Live:
         return errors
 
     def finish(self, results: dict[str, str]) -> None:
-        self.notice_asks.finish(results)
+        now = time.time()
+        self.held = {name: row for name, row in self.held.items() if results.get(name) in KEEPS and now < row[1]}
+        self.notice_asks.finish(results, self.held)
         for name in list(self.offers):
             if not results.get(name, "").startswith("ask:"):
                 del self.offers[name]
@@ -359,6 +371,7 @@ class Adapter:
                         continuity=proof.continuity, exclusive=proof.exclusive, independent=proof.independent,
                         drained=True, permitted=proof.permitted is True and ready and not protected, reserve=reserve,
                         generation=int(observed*1000000), approved=key, approved_at=approved, approved_intent=intent,
+                        held_intent=self.owner.held.get(name, ("", 0.))[0],
                         return_due=proof.release or cancelled, rollback=proof.rollback,
                         paused=native_pause.paused(runtime, name, now),
                         editor_revision=revision, cleanup_reason=reason,
@@ -371,7 +384,8 @@ class Adapter:
         return ask_until(self.asked, returning, time.time()) if self.asked else None
 
     def offer(self, key: str, change: Change, returning: bool) -> None:
-        self.owner.offer(self.name, key, change, returning, self.until(returning))
+        self.owner.offer(self.name, key, change, returning, self.until(returning),
+                         starts(self.asked, self.name) if self.asked else 0.0)
 
     def notice_offer(self, basis: str, change: Change, returning: bool) -> None:
         route = self.owner.routes.get(self.name)

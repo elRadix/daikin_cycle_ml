@@ -60,6 +60,11 @@
     return F(L.plan_ends, { t: m.hhmm(end), d: F(left < 60 ? L.only_min : L.hours_min, { h: Math.floor(left / 60), m: left < 60 ? left : left % 60 }) });
   }
 
+  /* Approved before the start: DCM sends the command 5 minutes early (#1847). */
+  const FEATURE = { preheat: "cheap_hours_preheat", coast: "cheap_hours_preheat", solar_boost: "solar_boost" };
+  const approved = (m, slot, rows) => m.control?.attributes?.native_control?.functions?.[FEATURE[slot.kind]] === "approved_waiting"
+    && slot === rows.find((r) => FEATURE[r.kind] === FEATURE[slot.kind] && r.start > m.waterClock);
+
   /* Everything still to come, in the order of the clock. */
   function events(m, slots, all) {
     const L = P.words(m.lang), native = P.control.nativeStatus(m), night = native?.roomNight, start = m.planTimeline.start, end = m.planTimeline.end;
@@ -69,7 +74,7 @@
       const target = m.waterComfort?.normal?.start === r.start ? m.waterComfort.normal.short : null;
       return { ts: r.start, icon, color, title: r.kind === "ask" ? r.action : water ? L.water : m.T.td.kind[r.kind] || r.kind,
         sub: r.kind === "scheduled" ? (target ? F(L.schedule_to, { t: target }) : L.schedule) : all && r.why ? r.why
-          : r.status === "ask" ? m.today.live.labels[12] : r.status === "forecast" ? "" : [L.proposal, tomorrow ? "" : planEnds(m, r)].filter(Boolean).join(" · "),
+          : r.status === "ask" ? m.today.live.labels[12] : r.status === "forecast" ? "" : approved(m, r, slots) ? F(L.approved_at, { t: m.hhmm(r.start - 300) }) : [L.proposal, tomorrow ? "" : planEnds(m, r)].filter(Boolean).join(" · "),
         why: r.kind === "scheduled" ? L.schedule : r.status === "forecast" ? "" : r.why };
     });
     if (night?.acts && /^\d\d:\d\d$/.test(night.from || "") && /^\d\d:\d\d$/.test(night.until || "")) {
@@ -126,7 +131,7 @@
     if (fin(a.heating_el_kwh)) rows.push([L.expected_heat, kwh(a.heating_el_kwh) + (fin(a.heating_cost) ? " · " + m.cash(a.heating_cost) : "")]);
     if (fin(a.dhw_el_kwh)) rows.push([L.expected_water, kwh(a.dhw_el_kwh)]);
     if (fin(a.cop)) rows.push([L.cop, P.model.fmt(a.cop, 1, m.lang)]);
-    const sub = fin(y?.cost) && fin(y?.kwh) ? F(L.f_cost_y, { c: m.cash(y.cost), k: kwh(y.kwh) })
+    const sub = fin(y?.cost) && fin(y?.kwh) ? F(L.f_cost_y, { d: new Date(y.day + "T12:00:00Z").toLocaleDateString(m.lang, { day: "numeric", month: "long", timeZone: "UTC" }), c: m.cash(y.cost), k: kwh(y.kwh) })
       : el.length ? F(L.f_cost_e, { k: kwh(el.reduce((x, v) => x + v, 0)) }) : L.f_cost_none;
     return K.fold(m, "cost", L.f_cost, sub, (K.table(rows) + K.old(P.today.costBars(m))) || `<p>${E(L.f_cost_none)}</p>`, true);
   }

@@ -1,5 +1,19 @@
 # Changelog · Planner card (native)
 
+## [2.64.1] - Unreleased
+
+### Fixed
+
+- *Today*, cost and use: the last measured cost shows its own date instead of *Yesterday* (#1849).
+- *Settings*, Connections: lists the connections your functions use instead of *Readings only* (#1849).
+- *Savings*: without cheaper hours to compare with, for example with a fixed price, the card shows the comparison in kWh (#1849).
+
+## [2.64.0] - Unreleased
+
+### Added
+
+- *Today* and *Control* show a plan you approved before its start: *Approved · starts by itself at about 12:55* (#1847).
+
 ## [2.63.0] - Unreleased
 
 ### Added

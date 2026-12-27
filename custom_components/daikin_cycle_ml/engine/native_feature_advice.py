@@ -38,17 +38,19 @@ def _finite(*values: float) -> bool:
 
 
 def comparison(frame: Frame, item: FeatureCopy, slot: Opportunity, now: float,
-               target: str = "") -> float | None:
+               target: str = "", at: float | None = None) -> float | None:
     """Return a hypothetical number for comparison with the installed YAML.
 
     An imported original may name its actuator as control_entity. Execution passes the
     verified route target, so that reference is accepted only when it is that target.
+    ``at``: the moment to judge, when a plan is prepared before it starts (#1847).
     """
+    at = now if at is None else at
     prefs = _selected(frame, (item,), now).get(item.feature)
     if (not prefs or item.feature not in ("smart_hot_water", "solar_boost", "cheap_hours_preheat")
             or slot.verified is not True or slot.peak_clear is not True
             or not _finite(slot.start, slot.end, slot.current, slot.minimum, slot.maximum)
-            or not 0 <= slot.start <= now < slot.end <= 253402300799 or not slot.minimum <= slot.current <= slot.maximum
+            or not 0 <= slot.start <= at < slot.end <= 253402300799 or not slot.minimum <= slot.current <= slot.maximum
             or prefs.get("method") not in ("auto", slot.role) or prefs.get("peak_limit_kw")
             or any(key != "dcm_sensor" and not (target and (key, ref) == ("control_entity", target))
                    for key, ref in item.references)):
@@ -76,12 +78,12 @@ def comparison(frame: Frame, item: FeatureCopy, slot: Opportunity, now: float,
             return None
         solar = solar_boost.decide(dict(ok=True, start=slot.start, end=slot.end, extra_k=slot.extra_k,
                                       boost_kwh=slot.demand_kwh, heat_kwh=slot.heat_kwh, window_spare_kwh=slot.spare_kwh),
-                                 now=now, defrost=frame.defrost)
+                                 now=at, defrost=frame.defrost)
         if not solar["want"] or solar["boost"]["boost_kwh"] <= 0:
             return None
     else:
         plan = {"house": {"ok": True}, "actions": [{"start": slot.start, "end": slot.end, "kind": slot.kind}]}
-        shift = price_shift.decide(plan, now=now, defrost=frame.defrost, solar_want=slot.solar_active)
+        shift = price_shift.decide(plan, now=at, defrost=frame.defrost, solar_want=slot.solar_active)
         if shift["want"] == "coast" and frame.room_c > prefs["min_room_c"]:
             delta = float(prefs["room_down_k" if room else "offset_down_k"])
             lower = max(slot.current - delta, slot.minimum, float(prefs["min_room_c"]) if room else slot.minimum)

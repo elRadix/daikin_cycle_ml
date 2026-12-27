@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Container
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from uuid import uuid4
@@ -9,8 +10,25 @@ from uuid import uuid4
 from .engine.dhw_move import WRITE_BEFORE_S
 from .native_actions import Change, Conditions
 from .native_journal import CONSENT_S
+from .native_profiles import PRICE, SUN
 
+LEAD_S = 300.0      # a planned command leaves this long before the start: the compressor needs about 5 min
 REACT_S = 2700.0    # left of a plan after an answer: about 5 min to start and 40 min to warm the water
+
+APPROVED = "approved_waiting"
+# In charge, with a reason not to change anything at this moment. It is not back on advice.
+WAITS = frozenset({"protect_tank_reserve", "scheduled_reheat_overlap", "predicted_comfort_recovery", "hot_water_priority",
+                   "heating_schedule", "defrost_rescheduled", "forecast_conflict", "unverified_prediction",
+                   "dhw_reserve_required", "dhw_competing_plan", "dhw_absent", "peak_limit", APPROVED})
+# An approval given before the start survives only these results: DCM waits, or a reading is briefly missing (#1847).
+# The exact request and every check are compared again before the command.
+KEEPS = WAITS | {"idle", "protected", "readiness_required", "incomplete_evidence", "fresh_reports_required",
+                 "waiting_for_independent_report", "cycle_changed", "cloud_check"}
+
+
+def starts(c: Conditions, name: str) -> float:
+    """When the command of a planned window may leave. 0: at once."""
+    return c.slot.start - LEAD_S if c.slot and name in (SUN, PRICE) else 0.0
 
 
 def ask_until(c: Conditions, returning: bool, now: float) -> float:
@@ -127,7 +145,7 @@ class NoticeIntents:
         if item is not None and item.status == "pending":
             self.current[feature] = self.record(item, "approved" if approve else "declined")
 
-    def finish(self, results: dict[str, str]) -> None:
+    def finish(self, results: dict[str, str], held: Container[str] = ()) -> None:
         now = time.time()
         for feature, raw in list(self.current.items()):
             item = self.expire(raw, now)
@@ -135,6 +153,8 @@ class NoticeIntents:
             if (result.startswith("ask:") and item.status != "approved"
                     or result == "declined" and item.status == "declined" and not item.expired(now)):
                 continue
+            if item.status == "approved" and feature in held:
+                continue                    # approved before the start of the plan: nothing has happened yet
             if item.status == "pending":
                 self.record(item, "superseded", result)
             elif item.status == "approved":
