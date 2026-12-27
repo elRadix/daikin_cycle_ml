@@ -99,7 +99,7 @@ async def test_builder_marks_the_flat_sensor_and_looks_to_the_end_of_tomorrow(
 
     async def entity(*_: Any) -> tuple[list[tuple[float, float]], str]:
         return [(start, 0.25)], "entity"
-    listed = [(start + k * H, 0.25) for k in range(48)] + [(start + 48 * H, None)]
+    listed = [(start + k * H, 0.25) for k in range(60)] + [(start + 60 * H, None)]
     monkeypatch.setattr(pb, "prices", entity)
     monkeypatch.setattr(pb, "published_prices", lambda *_: listed)
     monkeypatch.setattr(pb, "_live_entity_price", lambda *_: 0.25)
@@ -110,6 +110,10 @@ async def test_builder_marks_the_flat_sensor_and_looks_to_the_end_of_tomorrow(
         ahead = kw["ahead"]
         assert ahead and ahead[0][0] == kw["hours"][-1] + H and ahead[-1][0] + H <= res["outlook"]["end"]
         assert all(b[0] - a[0] == H for a, b in zip(ahead, ahead[1:]))
+    seen.clear()                                                   # weather for both days: the whole of tomorrow counts
+    c._weather["rows"] = [{"ts": start + k * H, "t": 3.0, "cloud": 50.0} for k in range(72)]
+    res = await pb.async_refresh(hass, c, now=NOON)
+    assert seen[0]["ahead"][-1][0] + H == res["outlook"]["end"]
     seen.clear()
     monkeypatch.setattr(pb, "published_prices", lambda *_: [])     # only a rate for now: nothing is known ahead
     res = await pb.async_refresh(hass, c, now=NOON)
