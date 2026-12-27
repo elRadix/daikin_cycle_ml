@@ -95,6 +95,13 @@ def _is_locked(err: BaseException) -> bool:
 
 
 
+def _runtime_duration(value: Any) -> float | None:
+    """Reject malformed persisted durations before numeric conversion."""
+    if type(value) not in (int, float) or not 0 <= value <= 2**53 - 1:
+        return None
+    return float(value)
+
+
 def _safe_float_or_none(
     v: Any, *, lo: float | None = None, hi: float | None = None
 ) -> float | None:
@@ -3212,23 +3219,19 @@ class CycleDB:
                 continue
             if not isinstance(v, dict):
                 continue
-            buh_s = v.get("buh_total_s")
-            if not isinstance(buh_s, (int, float)):
-                s1, s2 = v.get("buh_step1_s"), v.get("buh_step2_s")
-                vals = [x for x in (s1, s2) if isinstance(x, (int, float))]
-                buh_s = max(vals) if vals else 0.0
+            buh_s = _runtime_duration(v.get("buh_total_s"))
+            if buh_s is None:
+                buh_s = max(
+                    _runtime_duration(v.get("buh_step1_s")) or 0.0,
+                    _runtime_duration(v.get("buh_step2_s")) or 0.0,
+                )
             dfr = v.get("defrost_count")
-            if preserve_unknown_defrost:
-                count = dfr if type(dfr) is int and 0 <= dfr <= 2**53 - 1 else None
-            else:
-                count = int(dfr) if isinstance(dfr, (int, float)) else 0
-            bd = v.get("buh_defrost_s")
+            count = dfr if type(dfr) is int and 0 <= dfr <= 2**53 - 1 else None
+            bd = _runtime_duration(v.get("buh_defrost_s"))
             out[day] = {
-                "buh_min": round(float(buh_s) / 60.0, 1),
-                # BUH during a defrost and its recovery (absent before it was kept)
-                "buh_defrost_min": round(min(float(bd), float(buh_s)) / 60.0, 1)
-                if isinstance(bd, (int, float)) else 0.0,
-                "defrost_events": count,
+                "buh_min": round(buh_s / 60.0, 1),
+                "buh_defrost_min": round(min(bd or 0.0, buh_s) / 60.0, 1),
+                "defrost_events": count if preserve_unknown_defrost else (count or 0),
             }
         return out
 

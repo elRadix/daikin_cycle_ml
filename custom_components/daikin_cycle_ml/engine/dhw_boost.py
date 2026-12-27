@@ -18,11 +18,12 @@ The weekly disinfection is never touched: a boost only adds heat.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
 import math
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime, tzinfo
 from typing import Any
 
-from .dhw_schedule import MIN_GAIN_COP, MIN_GAIN_KWH, SLOT_S, WINDOW, cop_at, hhmm
+from .dhw_schedule import MIN_GAIN_COP, MIN_GAIN_KWH, SLOT_S, WINDOW, civil_stamp, cop_at, hhmm
 
 BOOST_MIN = 60              # default boost length
 MOVE_LEAD_S = 900.0         # a moved reheat is planned at least 15 min ahead (the schedule write)
@@ -51,13 +52,15 @@ MOVE_TEXTS = {
 
 
 def _reheats_ahead(items: Sequence[Mapping[str, Any]], days: Sequence[tuple[float, str]],
-                   now: float) -> list[float]:
+                   now: float, zone: tzinfo | None = None) -> list[float]:
     """Start times of the reheats in (now, now + 24 h]."""
     out: set[float] = set()
     for day_start, weekday in days:
         for it in items:
             if it.get("weekday") in (weekday, "daily"):
-                ts = day_start + float(it["time_s"])
+                ts = civil_stamp(day_start, float(it["time_s"]), zone)
+                if ts is None:
+                    return []  # unknown switching instant: do not optimise around it
                 if now < ts <= now + HORIZON_S:
                     out.add(ts)
     return sorted(out)
@@ -67,7 +70,7 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
          t_at: Callable[[float], float | None], model: Mapping[str, Any] | None,
          kwh_heat: float, window: tuple[int, int] = WINDOW, boost_min: int = BOOST_MIN,
          lang: str = "en", setpoint_c: float | None = None, loss_k_per_h: float | None = None,
-         max_c: float | None = None, move: bool = False) -> dict[str, Any]:
+         max_c: float | None = None, move: bool = False, zone: tzinfo | None = None) -> dict[str, Any]:
     """The next boost worth doing, or a reason why none is; with the next
     reheat in the coming 24 h (#652 Hot water tab).
 
@@ -80,8 +83,8 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
     coming on top of it, so it may also be later the same day (before the
     next reheat); the slot must be at least ``MOVE_LEAD_S`` ahead so the
     moved schedule can be written first."""
-    ahead = _reheats_ahead(items, days, now)
-    nxt = {"ts": ahead[0], "time": hhmm(_sod(ahead[0], days))} if ahead else None
+    ahead = _reheats_ahead(items, days, now, zone)
+    nxt = {"ts": ahead[0], "time": hhmm(_sod(ahead[0], days, zone))} if ahead else None
     if model is None:
         return {"boost": None, "reason": "few_runs", "next_reheat": nxt}
     if not ahead:
@@ -95,11 +98,13 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
         prev = ahead[i - 1] if i else now - SLOT_S
         nxt_r = ahead[i + 1] if i + 1 < len(ahead) else None
         best: tuple[float, float, float] | None = None
-        for day_start, _ in days:
-            if move and not day_start <= reheat < day_start + 86400.0:
+        for day_start, day_name in days:
+            if move and day_name != _weekday(reheat, days):
                 continue                      # a move stays on the reheat's own day
             for slot in range(window[0], window[1] + 1, SLOT_S):
-                ts = day_start + slot
+                ts = civil_stamp(day_start, slot, zone)
+                if ts is None:
+                    continue
                 if move:
                     # ahead enough to write the schedule, between the reheats around it
                     if ts == reheat or ts <= prev or ts < now + MOVE_LEAD_S or (nxt_r is not None and ts >= nxt_r):
@@ -115,8 +120,8 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
         save = kwh_heat / cop_r - kwh_heat / best[2]
         if save < MIN_GAIN_KWH or best[2] - cop_r < MIN_GAIN_COP:
             continue
-        boost = {"start_ts": best[0], "end_ts": best[0] + length, "start": hhmm(_sod(best[0], days)),
-                 "reheat_ts": reheat, "reheat": hhmm(_sod(reheat, days)),
+        boost = {"start_ts": best[0], "end_ts": best[0] + length, "start": hhmm(_sod(best[0], days, zone)),
+                 "reheat_ts": reheat, "reheat": hhmm(_sod(reheat, days, zone)),
                  "t_out": round(best[1], 1), "cop": round(best[2], 2),
                  "reheat_t_out": round(t_r, 1), "reheat_cop": round(cop_r, 2),
                  "saving_kwh": round(save, 2), "minutes": boost_min, "kind": "move" if move else "boost",
@@ -146,8 +151,11 @@ def _weekday(ts: float, days: Sequence[tuple[float, str]]) -> str:
     return max(((d, w) for d, w in days if d <= ts), default=days[0])[1]
 
 
-def _sod(ts: float, days: Sequence[tuple[float, str]]) -> float:
+def _sod(ts: float, days: Sequence[tuple[float, str]], zone: tzinfo | None = None) -> float:
     """Seconds of the local day of ``ts`` (the day starts passed in)."""
+    if zone is not None:
+        local = datetime.fromtimestamp(ts, zone)
+        return local.hour * 3600 + local.minute * 60 + local.second + local.microsecond / 1e6
     start = max((d for d, _ in days if d <= ts), default=days[0][0])
     return ts - start
 

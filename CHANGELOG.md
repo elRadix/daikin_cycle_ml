@@ -15,6 +15,27 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Pump-off debounce starts fresh after a telemetry interruption rather than treating disconnected observations as consecutive (#1779).
+
+- Hot-water energy-source attribution leaves a meter unknown when its entire short run was unobserved, rather than fabricating a zero solar reading (#1778).
+- A known reversed water-temperature delta can no longer produce positive speed-estimated heat when flow and COP are unavailable (#1775).
+- A malformed retained runtime day no longer prevents reading valid defrost and backup-heater history or exposes invalid counts (#1773).
+- Daily summary rebuilds the intermediate dates after a long compressor cycle closes, even if the live rollup was missed (#1771).
+- Daily energy recovery protects independently measured heating, cooling and hot-water totals after a busy database, and keeps previously recorded high-water marks (#1769).
+
+- Planner keeps manual tank-target and settings drafts scoped to the current account and entry, aligns the weekly hot-water schedule and forecast with the home civil timezone, rejects partial weekday edits and conflicting EMHASS entry mappings (#1767, #1768, #1770, #1772, #1774, #1777).
+
+- Preserve hybrid daily measurements in memory when the database is temporarily unavailable at a source handover; source histories stay separate (#1749).
+- Planner Today no longer recommends an interval whose required weather, price or PV coverage has expired; unsupported modeled savings are withheld consistently in Today and Savings (#1748).
+- Planner Today hourly price bars retain their actual interval geometry and leave partial civil-day tails unpriced on half-hour daylight-saving days (#1750).
+- Defrost learning now selects only independently qualified operating-mode reports at the observation cutoff, and checks the actual fallback water temperature and heater-off report timestamps before calculating thermal removal (#1755, #1756).
+- Bind the native undo/resume notification to the exact offered change so a delayed or replayed button cannot consume a newer occurrence or resume offer (#1754).
+- Retry native notification-store restoration before control evaluation after a startup read failure; keep saved user pauses and history intact (#1757).
+- Planner: an older Ask response cannot hide a new approval ticket or cross user/entry contexts; Extra hot water accurately shows pending approval, readback, return and recovery instead of an erroneous failure (#1761, #1762).
+- Daily runtime recovery never replaces an unread stored day based on overlapping duration totals. Independent runtime, defrost-count and observation-coverage accumulators are protected after database errors (#1765).
+- Tank standing-loss learning uses actual probe report timestamps for quiet-settle qualification, observation gaps, and cooling-rate estimation, rather than treating regular coordinator polls as measurements (#1763).
+- The hourly COP shadow no longer scores partially observed hours or pending forecasts across real source changes; prior trained evidence remains available for the source that returns (#1760).
+
 - Smart hot water no longer pauses as if nobody is home on a day with only small uses, such as washbasins; the Planner shows the possible small uses (#1735).
 - Building card: today's measured heating electricity and heat stay visible after a restart or a missed report, from 90 % measured on and with that percentage (#1736).
 - Learned defrosts and the tank cooling reference survive a temporary switch between data sources, and a busy database at the start no longer empties the learned defrosts (#1738).

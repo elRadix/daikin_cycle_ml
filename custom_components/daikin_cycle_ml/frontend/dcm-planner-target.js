@@ -63,6 +63,12 @@
 
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const facts = (m) => m.hw?.attributes?.tank_target || null;
+  const scope = (m) => {
+    const d = facts(m);
+    return JSON.stringify([m.hwEntry, m.hass?.user?.id, m.hass?.user?.is_admin, d?.entity, d?.route]);
+  };
+  const canEdit = (m) => !!m.hwEntry && m.hass?.connected !== false && !!m.hass?.user;
+  const local = (m, ui) => ui?.scope === scope(m) ? ui : null;
   const deg = (v, lang) => Number(v).toLocaleString(lang, { maximumFractionDigits: 1 }) + " °C";
 
   /* The value the buttons work on: what the user chose, else what the unit has now. */
@@ -82,7 +88,7 @@
   }
 
   function render(m, disclosure = () => "") {
-    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = m.tankTarget;
+    const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = local(m, m.tankTarget);
     if (!d || (num(d.target_c) === null && !d.entity)) return "";
     const t = (v) => deg(v, m.lang), curve = Array.isArray(d.curve) && d.curve.every((v) => num(v) !== null) ? d.curve : null;
     const by = d.by === "curve" ? (curve ? fill(L.by.curve, { warm: t(curve[0]), cold: t(curve[1]) }) : L.by.curve_plain) : L.by[d.by];
@@ -92,6 +98,7 @@
     const said = { t: num(r.value) === null ? "—" : t(r.value), from: hour(r.confirmed), to: hour(r.released) };
     const status = state ? `<p class="hw-goal-status is-${state}" role="status">${E(fill(L[state], said))}</p>` : "";
     if (d.reason || !d.entity) return html + `<p class="muted">${E(L.why[d.reason] || L.why.no_control)}</p>${status}</section>`;
+    if (!canEdit(m)) return html + `${status}</section>`;
     const value = draft(d, ui), off = ui?.busy ? " disabled" : "";
     const advice = num(m.hw.attributes.setpoint_advice?.advice?.setpoint_c);
     const button = (act, label, extra = "", cls = "") => `<button type="button" class="btn${cls}" data-hw-target="${act}" data-entry="${E(m.hwEntry || "")}"${extra}${off}>${E(label)}</button>`;
@@ -116,19 +123,31 @@
   function click(card, el) {
     const act = el.getAttribute("data-hw-target");
     if (!act) return false;
-    const d = card._m && facts(card._m), ui = card._ui.tankTarget;
-    if (el.disabled || !d || d.reason || !d.entity || ui?.busy) return true;
-    const value = draft(d, ui), keep = (patch) => { card._ui.tankTarget = { entity: d.entity, value, ...patch }; card._draw(true); };
+    const m = card._m, d = m && facts(m), ui = m && local(m, card._ui.tankTarget);
+    if (el.disabled || !d || d.reason || !d.entity || ui?.busy || !canEdit(m)) return true;
+    const key = scope(m), value = draft(d, ui);
+    const current = () => card.isConnected && card._m && scope(card._m) === key && canEdit(card._m)
+      && card._hass?.connected !== false && !!card._hass?.user && card._hass.user.id === m.hass?.user?.id
+      && card._hass.user.is_admin === m.hass?.user?.is_admin;
+    const keep = (patch) => { const next = { scope: key, entity: d.entity, value, ...patch }; card._ui.tankTarget = next; card._draw(true); return next; };
     if (act === "less" || act === "more") keep({ value: Math.min(d.max, Math.max(d.min, value + (act === "more" ? d.step : -d.step))) });
     else if (act === "advice") keep({ value: Number(el.getAttribute("data-value")) });
     else if (act === "set" || act === "restore") {
       /* What the user saw goes along: DCM refuses when another control, owner or way back applies by now. */
       const after = num(d.request?.at) ?? 0, seen = { type: COMMAND, entry_id: el.getAttribute("data-entry"), route: d.route, entity: d.entity, by: d.by };
-      if (!seen.entry_id || (act === "restore" && !d.restore)) return true;
-      keep({ busy: true });
-      Promise.resolve().then(() => card._hass.callWS({ ...seen, ...(act === "restore" ? { restore: d.restore } : { value }) }))
-        .then((r) => keep({ sent: num(r?.at) ?? 0 }),
-          (e) => keep({ after, error: { changed: "changed", unauthorized: "denied" }[e?.code] || "failed" }));
+      if (seen.entry_id !== m.hwEntry || (act === "restore" && !d.restore)) return true;
+      const pending = keep({ busy: true });
+      const matching = () => current() && card._ui.tankTarget === pending;
+      Promise.resolve().then(async () => {
+        if (!matching()) return;
+        const live = facts(card._m);
+        if (live.reason || live.by !== d.by || (act === "restore" && live.restore !== d.restore)) {
+          keep({ after, error: "changed" }); return;
+        }
+        const r = await card._hass.callWS({ ...seen, ...(act === "restore" ? { restore: d.restore } : { value }) });
+        if (matching()) keep({ sent: num(r?.at) ?? 0 });
+      }).catch((e) => { if (matching()) keep({ after, error: { changed: "changed", unauthorized: "denied" }[e?.code] || "failed" }); })
+        .finally(() => { if (card._ui.tankTarget === pending) { card._ui.tankTarget = null; card._draw(true); } });
     }
     return true;
   }

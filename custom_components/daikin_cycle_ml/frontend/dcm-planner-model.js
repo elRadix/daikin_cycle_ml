@@ -85,6 +85,16 @@
     if (!bridge || !["captured", "unavailable"].includes(bridge.status)
         || entity.attributes.bridge_configured === false
         || entity.attributes.restored || hass.entities?.[id]?.disabled_by) return null;
+    // A reused registry entity can briefly carry the previous entry's bridge
+    // snapshot. An explicit mapping conflict must not expose that plan.
+    const registry = hass.entities?.[id], plan = hass.entities?.[ids.plan];
+    const owner = reg => {
+      const device = hass.devices?.[reg?.device_id];
+      return reg?.config_entry_id || device?.config_entry_id || (device?.config_entries?.length === 1 ? device.config_entries[0] : null);
+    };
+    const entry = owner(registry), planEntry = owner(plan), mapped = bridge.mapping?.entry_id;
+    if ((entry && planEntry && entry !== planEntry) || (registry?.device_id && plan?.device_id && registry.device_id !== plan.device_id)
+        || (mapped && ((entry && mapped !== entry) || (planEntry && mapped !== planEntry)))) return null;
     return ["unknown", "unavailable"].includes(entity.state) ? { status: "unavailable" } : bridge;
   }
 
@@ -254,6 +264,23 @@
       tank, tankPlan, tankMin: tv.length ? Math.min(...tv) : null, tankMax: tv.length ? Math.max(...tv) : null,
       hp, hpMax: Math.max(0, ...hp.map((r) => r.kw)), room, runs, plan,
     };
+  }
+
+  // A proposal can outlive the input coverage even before the whole plan
+  // expires. Today and Plan must apply the same display-only evidence rule.
+  function sourceExpired(tl, kind, end, now) {
+    const source = tl.freshness?.[kind];
+    if (!source || end <= now) return false; // Historical quotes are not live inputs.
+    const through = source.covered_until_ts;
+    return ["unavailable", "stale"].includes(source.status)
+      || (Number.isFinite(through) && (through <= now || through < end));
+  }
+
+  function actionInputsExpired(tl, action, now) {
+    if (["scheduled", "ask"].includes(action.kind) || !Number.isFinite(action.end) || action.end <= now) return false;
+    const needsPV = action.kind === "solar_boost" || tl.solar.some(r => r.spare > 0 && r.ts < action.end && r.ts + 3600 > action.start);
+    return sourceExpired(tl, "weather", action.end, now) || sourceExpired(tl, "price", action.end, now)
+      || (needsPV && sourceExpired(tl, "pv", action.end, now));
   }
 
   function actionView(ac, T, hhmm, cash, now, lang, band, priceKind, rates) {
@@ -564,7 +591,7 @@
     return m;
   }
 
-  P.model = { currentPrice, priceAmount, priceUntil, noPriceKey, DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
+  P.model = { currentPrice, priceAmount, priceUntil, noPriceKey, DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, sourceExpired, actionInputsExpired, actionView, hourView, hourWindow, tankRows, cacheNote,
     savingsRows, currencyMatches, buildModel, clock, money, costView, measuredTariff, hasMeasuredPeriod, inputFreshness };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

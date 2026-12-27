@@ -236,3 +236,102 @@ def test_source_expiry_and_offline_snapshot_do_not_justify_current_choice(monkey
         assert 'data-plan-decision' not in out[key]['html']['plan']
         text = card._text(out[key]['html']['plan'])
         assert 'Plan needs an update' in text or (key == 'unavailable' and 'No usable plan yet' in text)
+
+
+def test_today_withholds_expired_input_proposals_and_savings(monkeypatch):
+    import copy
+    case = _details_case()
+    plan_id = 'sensor.daikin_cycle_ml_plan'
+    a = case['states'][plan_id]['attributes']
+    t = a['price'][15]['ts']
+    a['house']['saving_cost'] = 1.23
+    a['saving_cost'] = 1.23
+    a['actions'][0]['saving_cost'] = 1.23
+    a['input_freshness'] = {'weather': {'status': 'cached', 'covered_until_ts': t - 60}}
+    valid = copy.deepcopy(case)
+    valid['states'][plan_id]['attributes']['input_freshness']['weather']['covered_until_ts'] = t + H
+    pv = copy.deepcopy(valid)
+    pv['states'][plan_id]['attributes']['input_freshness']['pv'] = {'status': 'partial', 'covered_until_ts': t + H - 60}
+    price = copy.deepcopy(valid)
+    price['states'][plan_id]['attributes']['input_freshness']['price'] = {'status': 'stale'}
+    pv_irrelevant = copy.deepcopy(pv)
+    pv_irrelevant['states'][plan_id]['attributes']['spare'] = []
+    mixed = copy.deepcopy(case)
+    ma = mixed['states'][plan_id]['attributes']
+    ma['input_freshness']['weather']['covered_until_ts'] = t
+    ma['actions'].insert(0, {'kind': 'coast', 'start': t-H, 'end': t, 'basis': 'modelled'})
+    next_only = copy.deepcopy(case)
+    na = next_only['states'][plan_id]['attributes']
+    na['next'] = na['actions'].pop()
+    locales = {lang: {**copy.deepcopy(case), 'lang': lang} for lang in card.LANGS}
+    result = _render(monkeypatch, {**locales, 'valid': valid, 'pv_expired': pv, 'price_expired': price,
+                                 'pv_irrelevant': pv_irrelevant, 'mixed': mixed, 'next_only': next_only})
+    for key in (*card.LANGS, 'pv_expired', 'price_expired', 'next_only'):
+        h = result[key]['html']
+        assert 'today-summary decision-uncertain' in h['today']
+        assert 'savings-opportunity' not in h['savings']
+    assert 'No current recommendation' in card._text(result['en']['html']['today'])
+    assert '€1.23' not in card._text(result['en']['html']['today'])
+    assert '€1.23' not in card._text(result['en']['html']['savings'])
+    for key in ('valid', 'pv_irrelevant'):
+        assert 'today-summary k-preheat' in result[key]['html']['today']
+        assert '€1.23' in card._text(result[key]['html']['savings'])
+    assert 'today-summary k-coast' in result['mixed']['html']['today']
+    assert 'today-up' not in result['mixed']['html']['today']
+    assert 'savings-opportunity' not in result['mixed']['html']['savings']
+
+
+def test_today_retires_expired_proposal_in_mounted_card(tmp_path):
+    import json
+    import subprocess
+
+    import pytest
+
+    from tests.test_native_cards_responsive import _playwright
+
+    if not _playwright():
+        pytest.skip('Playwright unavailable')
+    fixture = _details_case()
+    a = fixture['states']['sensor.daikin_cycle_ml_plan']['attributes']
+    a['input_freshness'] = {'weather': {'status': 'cached', 'covered_until_ts': a['actions'][0]['end']}}
+    script = r"""
+const assert = require('node:assert/strict'), fs = require('node:fs');
+const { chromium } = require('playwright');
+const { files, fixture, shot } = JSON.parse(fs.readFileSync(0,'utf-8'));
+(async()=> {
+  const b = await chromium.launch({args:['--no-sandbox']});
+  try {
+    const p = await b.newPage({viewport:{width:390,height:900}});
+    await p.clock.install({time:new Date(fixture.clock*1000)});
+    const errors=[]; p.on('pageerror', e => errors.push(e.message));
+    for (const f of files) await p.addScriptTag({path:f});
+    await p.evaluate(f => {
+      window.writes=[];
+      const el = document.createElement('daikin-planner-card');
+      el.setConfig({default_tab:'today'}); document.body.append(el);
+      el.hass={...f,language:'en',locale:{language:'en'}, user:{id:'readonly',is_admin:false}, callService:(...a)=>window.writes.push(a)};
+    },fixture);
+    const el = p.locator('daikin-planner-card');
+    await el.locator('.today-summary.k-preheat').waitFor();
+    await p.evaluate(() => {
+      const el=document.querySelector('daikin-planner-card'), h=el.hass, id='sensor.daikin_cycle_ml_plan', old=h.states[id];
+      const a=old.attributes;
+      const attributes={...a,input_freshness:{weather:{status:'cached',covered_until_ts:a.actions[0].start-60}}};
+      el.hass={...h, states:{...h.states,[id]:{...old,attributes,last_updated:'changed'}}};
+    });
+    await el.locator('.today-summary.decision-uncertain').waitFor();
+    assert.match(await el.locator('.today-summary').innerText(),/No current recommendation/i);
+    await p.screenshot({path:shot,fullPage:true});
+    await el.locator('[data-tab="plan"]').first().click();
+    await el.locator('[data-plan-hour]').first().selectOption('15');
+    assert.match(await el.locator('[data-plan-decision]').innerText(),/earlier proposal is not current advice/);
+    assert.deepEqual(await p.evaluate(()=>window.writes),[]);
+    assert.deepEqual(errors,[]);
+  } finally { await b.close(); }
+})().catch(err=>{console.error(err);process.exit(1)});
+"""
+    result = subprocess.run(['node', '-e', script],
+        input=json.dumps({'fixture': fixture, 'files': [str(card.FRONT / f) for f in card.FILES],
+                          'shot': str(tmp_path / 'today-expired.png')}),
+        capture_output=True, text=True, timeout=60, check=False)
+    assert result.returncode == 0, result.stderr

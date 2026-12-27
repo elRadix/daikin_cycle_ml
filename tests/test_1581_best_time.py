@@ -5,13 +5,16 @@ House, tank and COP numbers are those of Prod 1 on 23 December: 11.3 kWh of heat
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from types import SimpleNamespace as NS
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from custom_components.daikin_cycle_ml import dhw_best_inputs as inputs
 from custom_components.daikin_cycle_ml.engine import dhw_best_time as best
-from custom_components.daikin_cycle_ml.engine import dhw_move
+from custom_components.daikin_cycle_ml.engine import dhw_boost as boost
+from custom_components.daikin_cycle_ml.engine import dhw_move, dhw_schedule
 from tests.test_beta2_dhw_move import RAW, SID
 
 H, DAY = 3600.0, 86400.0
@@ -140,3 +143,38 @@ def test_it_is_compared_again_when_the_sun_or_price_is_known(hass):
     compare["solar_known"] = True
     assert not inputs.due(hass, c, 0, 400) and inputs.due(hass, c, 0, 3700)       # then every hour
     assert not inputs.due(hass, home(), 0) and not inputs.due(hass, home(dhw_schedule=c.dhw_schedule, solar_plan=None), 0, 3700)
+
+
+@pytest.mark.parametrize(("month", "day"), [(3, 29), (10, 25)])
+def test_hot_water_schedule_uses_civil_times_on_dst_change(month, day):
+    tz = ZoneInfo("Europe/Brussels")
+    midnight = datetime(2026, month, day, tzinfo=tz)
+    following = midnight + timedelta(days=1)
+    days = [(midnight.timestamp(), "sunday"), (following.timestamp(), "monday")]
+    expected = midnight.replace(hour=11).timestamp()
+    items = [{"weekday": "sunday", "time_s": 11 * 3600}]
+    # The forecast is only available at 11 in the actual home timezone.
+    args = dict(days=days, now=midnight.timestamp(), t_at=lambda ts: 6.0 if ts == expected else None,
+                model=FLAT, kwh_heat=2, zone=tz)
+    assert boost.plan(items, **args)["next_reheat"]["ts"] == expected
+    got = best.plan(items, **args)
+    assert got["next_reheat"] == {"ts": expected, "time": "11:00"}
+    assert got["compare"]["usual"] == "11:00"
+    assert dhw_schedule.judge(items, day_start=midnight.timestamp(), t_at=args["t_at"], model=FLAT, kwh_heat=2, zone=tz)[0]["time"] == "11:00"
+    ambiguous = [{"weekday": "sunday", "time_s": 2.5 * 3600}]
+    assert best.plan(ambiguous, **args)["boost"] is None
+    assert boost.plan(ambiguous, **args)["next_reheat"] is None
+    assert dhw_schedule.judge(ambiguous, day_start=midnight.timestamp(), t_at=lambda _: 6.0, model=FLAT, kwh_heat=2, zone=tz) == []
+    # An ambiguous candidate is skipped even when the real reheat is well defined.
+    skip = {**args, "window": (9000, 9000)}
+    assert boost.plan(items, **skip)["boost"] is None
+    assert best.plan(items, **skip)["boost"] is None
+    assert dhw_schedule.judge(items, day_start=midnight.timestamp(), t_at=args["t_at"], model=FLAT, kwh_heat=2, zone=tz, window=(9000, 9000))[0]["best_time"] == "11:00"
+    noon = midnight.replace(hour=12).timestamp()
+    choices = []
+    proposed = best.plan(items, **{**args, "t_at": lambda ts: 6.0 if ts in (expected, noon) else None,
+        "price": lambda ts: .1 if ts == noon else .5, "window": (11*3600, 12*3600),
+        "fits": lambda weekday, old, new: choices.append((weekday, old, new)) or True})
+    assert proposed["boost"]["start_ts"] == noon
+    assert proposed["boost"]["start"] == "12:00" and proposed["boost"]["reheat"] == "11:00"
+    assert choices == [("sunday", 11*3600, 12*3600)]

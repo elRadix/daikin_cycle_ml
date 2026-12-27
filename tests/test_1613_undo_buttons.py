@@ -75,7 +75,8 @@ async def test_the_message_carries_the_button_and_the_answer_is_kept(hass, monke
     await center.send(change, "", False)
     sent = center.channels.async_send.await_args.args[1]
     assert sent.eligible and sent.key == "change:" + HOT and sent.labels == ("Houd mijn eigen tijd", "Open Home Assistant")
-    stranger = ChannelAction(sent.key, True, "someone-else", "telegram")
+    assert sent.audit == change.audit
+    stranger = ChannelAction(sent.key, True, "someone-else", "telegram", sent.audit)
     assert "Daikin Cycle ML" in await center.answer(stranger) and not center.pauses.until
     assert center.view()[0]["status"] == "unauthorized"
     answer = replace(stranger, user_id=USER)
@@ -89,11 +90,14 @@ async def test_the_message_carries_the_button_and_the_answer_is_kept(hass, monke
     back = _change(HOT, "return_confirmed", "schedule_restored")
     center.emit(back)
     await center.send(back, "", False)
-    assert center.channels.async_send.await_args.args[1].labels[0] == "Laat DCM weer regelen"
+    resume = center.channels.async_send.await_args.args[1]
+    assert resume.labels[0] == "Laat DCM weer regelen" and resume.audit == back.audit
     later = _change(HOT, "return_confirmed", "schedule_restored")
     await center.send(later, "", False)                          # another message than the one with the button
     assert not center.channels.async_send.await_args.args[1].eligible
-    assert await center.answer(answer) == "Je antwoord is bewaard. DCM mag weer regelen."
+    assert "geldt niet meer" in await center.answer(answer)  # old undo cannot resume the later offer
+    assert center.pauses.until and center.pauses.buttons[HOT].audit == back.audit
+    assert await center.answer(replace(answer, audit=resume.audit)) == "Je antwoord is bewaard. DCM mag weer regelen."
     assert not center.pauses.until and center.view()[0]["status"] == "resumed"
     for status in ("paused", "resumed"):
         assert "NIET BESCHIKBAAR" not in center.render(Entry("act", status, NOW, feature=HOT))[0]
@@ -134,7 +138,7 @@ async def test_keep_my_own_time_from_message_to_heat_pump(unit):  # noqa: F811
     await until(s, ("holding",))
     assert o.monday() != monday and not center.pauses.buttons[HOT].resume
     center.settings = replace(center.settings, enabled=True, admin="me")
-    await center.answer(ChannelAction("change:" + HOT, True, "me", "telegram"))
+    await center.answer(ChannelAction("change:" + HOT, True, "me", "telegram", center.pauses.buttons[HOT].audit))
     await until(s, (np.PAUSED,))
     assert o.cloud == ORIGINAL and len(o.writes) == 2
     assert center.pauses.buttons[HOT].resume and list(s.runtime.status["paused_functions"]) == [HOT]
@@ -150,3 +154,42 @@ async def test_keep_my_own_time_from_message_to_heat_pump(unit):  # noqa: F811
     view = await s.command("read_profiles")
     await s.command("stop_function", feature=HOT, scope=view["profiles"][HOT]["scope"], revision=view["revision"])
     assert not center.pauses.until                               # a new choice in Planner ends the pause
+
+
+async def test_old_undo_cannot_consume_new_occurrence(hass, monkeypatch):
+    center, runtime = _runtime(hass, monkeypatch, notification_language="nl")
+    old = _change()
+    center.emit(old)
+    await center.send(old, "", False)
+    sent = center.channels.async_send.await_args.args[1]
+    answer = ChannelAction(sent.key, True, USER, "mobile_app", sent.audit)
+    # The next change is recorded before its async notification has arrived.
+    current = _change()
+    center.emit(current)
+    assert center.pauses.buttons[ROOM].audit == current.audit != old.audit
+    text = await center.answer(answer)
+    assert "geldt niet meer" in text
+    assert center.pauses.buttons[ROOM].audit == current.audit
+    assert not center.pauses.until
+    runtime.schedule.assert_not_called()
+    # Missing identities, wrong feature, and a negative action for this
+    # single-button offer all fail closed without consuming anything.
+    for wrong in (replace(answer, audit=None), replace(answer, audit="unknown"),
+                  replace(answer, key="change:" + HOT, audit=current.audit),
+                  replace(answer, approve=False, audit=current.audit)):
+        assert "geldt niet meer" in await center.answer(wrong)
+        assert center.pauses.buttons[ROOM].audit == current.audit
+    other = _change(HOT, action="schedule_moved")
+    center.emit(other)
+    assert "geldt niet meer" in await center.answer(replace(answer, key="change:" + HOT, audit=current.audit))
+    assert center.pauses.buttons[HOT].audit == other.audit
+    latest = replace(answer, audit=current.audit)
+    assert "Je antwoord is bewaard" in await center.answer(latest)
+    assert ROOM in center.pauses.until and HOT not in center.pauses.until
+    assert "geldt niet meer" in await center.answer(latest)
+    runtime.schedule.assert_called_once()
+    # An expired current offer is rejected and does not schedule another scan.
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_notification_center.time.time", lambda: NOW + 25 * 3600)
+    assert "geldt niet meer" in await center.answer(replace(answer, key="change:" + HOT, audit=other.audit))
+    assert HOT not in center.pauses.until
+    runtime.schedule.assert_called_once()

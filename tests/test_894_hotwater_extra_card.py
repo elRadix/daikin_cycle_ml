@@ -174,6 +174,19 @@ for (const lang of ["en","nl","fr","it"]) {
   resolve({response:scheduled});
   await old;
   assert.equal(card._boostMutation,null);
+  card._m.extraBoostEntry="entry-A";
+  for(const state of ["ask_pending", "waiting_readback", "return_pending", "recovery"]) {
+    const status={...scheduled,state};
+    const action=state === "return_pending" ? "cancel" : "request";
+    card._m.extraBoost={canRequest:true,canCancel:true,requestId:"id-one"};
+    card._hass.callWS=async()=>({response:status});
+    await card._extraHotWater(action);
+    assert.equal(card._boostFeedback,null,`valid backend state ${state} must not report failure`);
+    assert.equal(card._boostMutation.answer.state,state);
+  }
+  card._hass.callWS=async()=>({response:{state:"bogus"}});
+  await card._extraHotWater("request");
+  assert.equal(card._boostFeedback.state,"error");
 })().catch(err=>{console.error(err);process.exitCode=1;});
 """
 
@@ -213,6 +226,7 @@ const D = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
         scheduled: {state:"scheduled", can_cancel:true, can_request:false, can_preview:false, request_id:"request-1",
           reason:"solar", start_ts:now+3600, ready_by_ts:now+7200, target_c:49.5},
         cancelled: {state:"cancelled", can_cancel:false, can_request:true, can_preview:true},
+        return_pending: {state:"return_pending", can_cancel:true, can_request:false, can_preview:true, request_id:"request-1"},
         satisfied: {state:"satisfied", can_cancel:false, can_request:false, can_preview:true},
         expired: {state:"expired", can_cancel:false, can_request:false, can_preview:true, reason:"deadline_passed"},
       };
@@ -239,7 +253,7 @@ const D = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
       card.hass = {states,entities,config,user:{is_admin:true},language:"en",callWS:async req=>{
         messages.push(req);
         if (req.service === "request_dhw_boost") return {response:statuses.scheduled};
-        if (req.service === "cancel_dhw_boost") return {response:statuses.cancelled};
+        if (req.service === "cancel_dhw_boost") return {response:statuses.return_pending};
         throw new Error("Unexpected service");
       }};
       document.body.append(card);
@@ -268,7 +282,10 @@ const D = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
     }
     await button("cancel").focus();
     await p.keyboard.press("Space");
-    await p.waitForFunction(()=>document.querySelector("daikin-planner-card").shadowRoot.querySelector(".hw-extra-status").textContent === "Request cancelled.");
+    await p.waitForFunction(()=>document.querySelector("daikin-planner-card").shadowRoot.querySelector(".hw-extra-status").textContent === window.DaikinPlannerCard.parts.i18n.en.waterComfort.extraBoost.states.return_pending);
+    assert.equal(await button("request").count(),0);
+    await p.evaluate(()=>window.setStatus("cancelled"));
+    assert.match(await extra.innerText(), /Request cancelled/);
     await p.evaluate(()=>window.setStatus("satisfied"));
     assert.match(await extra.innerText(), /Hot-water need covered/);
     await p.evaluate(()=>window.setStatus("expired"));

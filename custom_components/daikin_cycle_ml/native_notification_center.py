@@ -234,7 +234,6 @@ class NotificationCenter:
     async def load(self) -> None:
         if self.init_done:
             return
-        self.init_done = True
         raw = await self.store.async_load() or {}
         self.log = [row for row in (raw.get("history") or ()) if isinstance(row, dict)
                     and (ts := _ts(row.get("ts"))) is not None and time.time() - _AGE <= ts <= time.time() + 60][-_MAX_LOG:]
@@ -245,6 +244,9 @@ class NotificationCenter:
         self.hot_water_schedule = tuple(seen.get("schedule") or ())
         self.pauses.load(seen.get("paused"), time.time())
         self.saved = self._seen()
+        # An unread store must not be mistaken for an empty one: the next
+        # recovery/scan retries restoration before evaluating controls.
+        self.init_done = True
 
     def _seen(self) -> dict[str, Any]:
         return {"outcomes": self.outcomes, "withheld": dict(self.withheld), "advice": self.advice,
@@ -339,6 +341,7 @@ class NotificationCenter:
             eligible=button is not None or notice.status == "pending" and self.pending.get(key) is notice,
             labels=(native_pause.label(lang, notice, button), labels[2]) if button else labels,
             expired=expired, handled=handled, superseded=superseded, failed=failed,
+            audit=button.audit if button else None,
         )
         sender = self.channels.async_replace if replace_card else self.channels.async_send
         if settings.mobile:
@@ -430,7 +433,12 @@ class NotificationCenter:
                 if not self.closed:
                     self.record(denied)
                 return self.render(denied)[0]
-            answer = self.pauses.press(feature, now)
+            button = self.pauses.buttons.get(feature)
+            # The replacement key identifies a function, not an occurrence.
+            # A delayed/replayed receipt must not consume a later undo or
+            # resume offer, even before its new notification has been sent.
+            answer = (self.pauses.press(feature, now)
+                      if action.approve and button is not None and action.audit == button.audit else None)
             if answer is not None:
                 self._answered(feature, now)
         until = dt_util.as_local(dt_util.utc_from_timestamp(self.pauses.until.get(feature, now)))

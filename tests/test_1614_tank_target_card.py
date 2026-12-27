@@ -159,3 +159,32 @@ def test_every_language_has_every_text() -> None:
     assert set(words) == set(LANGS)
     for lang in LANGS:
         assert set(words[lang]) == set(words["en"]) and set(words[lang]["by"]) == set(words["en"]["by"]) and set(words[lang]["why"]) == set(words["en"]["why"])
+
+
+def test_pending_tank_target_does_not_cross_authenticated_context():
+    script = r"""
+const assert=require('node:assert/strict'); global.window=global; require(process.argv[1]);
+const P=global.DaikinPlannerCardParts;const make=(id,entry='a',admin=true)=>({hwEntry:entry,hass:{connected:true,user:{id,is_admin:admin}},hw:{attributes:{tank_target:{entity:'number.target',route:'espaltherma',by:'set',target_c:50,min:40,max:60,step:1}}}});
+const button=act=>({disabled:false,getAttribute:key=>key==='data-hw-target'?act:'a'});
+(async()=> {
+  const calls=[];let resolve;
+  const card={_m:make('one'),_ui:{},isConnected:true,_draw(){},_hass:{connected:true,user:{id:'one',is_admin:true},callWS:m=>{calls.push(m);return new Promise(r=>resolve=r)}}};
+  P.target.click(card,button('more'));P.target.click(card,button('set'));
+  await new Promise(r=>setImmediate(r));assert.equal(calls.length,1);
+  card._m=make('two','b');card._hass={...card._hass,user:{id:'two',is_admin:true}};
+  P.target.click(card,button('more')); // the other entry may edit its own draft
+  assert.equal(card._ui.tankTarget.value,51);
+  resolve({at:100});await new Promise(r=>setImmediate(r));
+  assert.equal(card._ui.tankTarget.sent,undefined,'old request must not overwrite the new context');
+  card._m=make('guest','a',false);card._hass={...card._hass,user:{id:'guest',is_admin:false},callWS:async m=>{calls.push(m);throw {code:'unauthorized'}}};
+  P.target.click(card,button('set'));await new Promise(r=>setImmediate(r));assert.equal(calls.length,2,'backend entity permission remains authoritative');
+  assert.equal(card._ui.tankTarget.error,'denied');
+  card._m=make('one');card._hass={...card._hass,user:{id:'one',is_admin:true}};
+  P.target.click(card,button('set'));card._hass={...card._hass,connected:false};
+  await new Promise(r=>setImmediate(r));assert.equal(calls.length,2,'queued command must not dispatch offline');
+  assert.equal(card._ui.tankTarget,null,'a dropped command must not leave the draft busy');
+})().catch(err=>{console.error(err);process.exit(1)});
+"""
+    run = subprocess.run(["node", "-e", script, str(FRONT / "dcm-planner-target.js")],
+                         capture_output=True, text=True, timeout=30, check=False)
+    assert run.returncode == 0, run.stderr

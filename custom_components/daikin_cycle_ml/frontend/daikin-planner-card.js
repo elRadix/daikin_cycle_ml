@@ -150,7 +150,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.61.1";
+  const CARD_VERSION = "2.61.2";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks", "health", "batteryAdvice"];
@@ -466,7 +466,8 @@
               action === "cancel" ? {entry_id: entry, request_id: boost.requestId} : {entry_id: entry}, return_response: true});
           const answer = result?.response;
           const states = action === "preview" ? ["preview", "unavailable", "satisfied"]
-            : ["scheduled", "active", "satisfied", "cancelled", "expired", "unavailable", "idle"];
+            : ["scheduled", "ask_pending", "waiting_readback", "active", "return_pending", "recovery",
+              "satisfied", "cancelled", "expired", "unavailable", "idle"];
           if (!states.includes(answer?.state)) throw new Error("Missing hot-water request status");
           if (this._boostFeedback === pending) {
             if (action === "preview") this._boostResult = {entry, entity, scope, answer};

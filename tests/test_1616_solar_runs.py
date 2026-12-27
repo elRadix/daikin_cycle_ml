@@ -330,3 +330,24 @@ def test_every_language_has_every_text() -> None:
             "process.stdout.write(JSON.stringify(window.DaikinPlannerCardParts.besttime.WORDS))")
     words = json.loads(subprocess.run(["node", "-e", code, str(FRONT / "dcm-planner-besttime.js")], capture_output=True, text=True, check=True).stdout)
     assert set(words) == set(LANGS) and all(set(words[k]["measured"]) == set(words["en"]["measured"]) for k in LANGS)
+
+
+@pytest.mark.parametrize("outage", [[], [(START - 1, None)]])
+async def test_short_run_with_no_solar_reading_remains_unknown(usage: Any, outage) -> None:
+    usage.units["sensor.pv"] = ("kWh", outage)
+    await _cycle(usage, START, START + 600)
+    await usage.sources.async_update(START + 2400, DAY)
+    row = usage.sources.result["runs"][0]
+    assert row["kwh"]["hp"] == pytest.approx(.25, abs=.01)
+    assert row["kwh"]["solar"] is None
+    assert row["kwh"]["direct"] is None and row["kwh"]["grid"] is None
+    assert not usage.sources.done
+
+
+def test_short_meter_interval_requires_any_positive_duration_of_valid_coverage() -> None:
+    assert not src.covers([], 100, 700)
+    assert not src.covers([(700, 1.0)], 100, 700)
+    assert not src.covers([(0, 1.0), (100, None)], 100, 700)
+    assert src.covers([(0, 1.0)], 100, 700)
+    assert src.covers([(0, 1.0), (200, None), (400, 1.2)], 100, 700)
+    assert not src.covers([(0, 1.0)], 700, 700)

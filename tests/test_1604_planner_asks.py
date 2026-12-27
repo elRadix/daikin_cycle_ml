@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 
 import pytest
@@ -100,3 +101,91 @@ async def test_answer_on_the_today_tab(hass, monkeypatch) -> None:
         assert "0 K → 1 K" in got["trim"] and approve in got["trim"]
         assert (got["trimSent"]["action"], got["trimSent"]["ticket"]) == ("select_ask", "t")
         assert not got["timer"]
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+@pytest.mark.parametrize("switch_user", [False, True])
+async def test_delayed_answer_does_not_hide_new_ask(hass, monkeypatch, tmp_path, switch_user):
+    base, _ = await _base(hass, monkeypatch)
+    ids = {row["translation_key"]: eid for eid, row in base["entities"].items()}
+    script = r"""
+const assert=require('node:assert/strict'),fs=require('fs'),{chromium}=require('playwright');
+const D=JSON.parse(fs.readFileSync(0,'utf8'));
+(async()=> {
+  const b=await chromium.launch();
+  try {
+    const p=await b.newPage({viewport:{width:390,height:900}});
+    await p.clock.install({time:new Date(D.clock*1000)});
+    const errors=[];p.on('pageerror', e=>errors.push(e.message));
+    for(const f of D.files)await p.addScriptTag({path:f});
+    await p.evaluate(D=>{
+      const el=window.el=document.createElement('daikin-planner-card');el.setConfig({});document.body.append(el);
+      window.calls=[];let version=0;const name='room_temp_climate_start_stop';
+      window.push=(user,ticket)=>{
+        const c=D.base.states[D.control], native=c.attributes.native_control||{};
+        const states={...D.base.states,'climate.fixture':{state:'heat',attributes:{friendly_name:'Fixture heating'}}};
+        states[D.control]={...c,last_updated:'v'+(++version),attributes:{...c.attributes,native_control:{...native,
+          functions:{[name]:'ask_pending'},requested_modes:{[name]:'ask'}}}};
+        el.hass={...D.base,states,language:'en',locale:{language:'en'},connected:true,user:{id:user,is_admin:true},
+          callWS:async m=>{calls.push(m);if(m.action==='function_status')return {ticket,service:'climate.set_hvac_mode',
+            payload:{entity_id:'climate.fixture',hvac_mode:'off'},returning:false,expires:D.clock+1800};
+            if(m.action==='function_approve'&&m.ticket==='first')return new Promise(resolve=>window.finishOld=resolve);
+            return {ok:true};}};
+      };
+      push('a','first');
+    },D);
+    const el=p.locator('daikin-planner-card');
+    const approve=el.locator('[data-ask-answer="approve"]');
+    await approve.waitFor();await approve.click();
+    await p.waitForFunction(()=>typeof window.finishOld==='function');
+    await p.evaluate(switchUser=>push(switchUser?'b':'a','second'),D.switch_user);
+    await p.waitForFunction(()=>Object.values(el._asks.rows)[0]?.offer?.ticket==='second');
+    await p.evaluate(()=>finishOld({ok:true}));
+    await p.clock.runFor(100);
+    assert.equal(await approve.count(),1,'new ticket must not inherit the old answer');
+    assert.doesNotMatch(await el.locator('[data-asks]').innerText(),/Approved\. DCM/);
+    await p.screenshot({path:D.shot,fullPage:true});
+    await approve.click();
+    await p.waitForFunction(()=>calls.some(c=>c.action==='function_approve'&&c.ticket==='second'));
+    assert.deepEqual(await p.evaluate(()=>calls.filter(c=>c.action==='function_approve').map(c=>c.ticket)),['first','second']);
+    assert.deepEqual(errors,[]);
+  }finally{await b.close();}
+})().catch(err=>{console.error(err);process.exit(1)});
+"""
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=60, check=False,
+        input=json.dumps({"files": [str(card.FRONT / f) for f in card.FILES], "base": base, "control": ids["control"],
+                          "clock": card._clock(base), "switch_user": switch_user, "shot": str(tmp_path / "ask-race.png")}))
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_ask_click_drops_stale_queued_dispatch():
+    script = r"""
+const assert=require('node:assert/strict'); global.window=global; require(process.argv[1]);
+const P=global.DaikinPlannerCardParts, name='room_temp_climate_start_stop';
+let now=100000; Date.now=()=>now*1000; global.setTimeout=()=>0;
+const el={getAttribute:()=> 'approve',closest:()=>({getAttribute:()=>name})};
+(async()=> {
+  for(const reason of ['entry','ticket','removed','offline','user','expired','detached','same']) {
+    now=100000;const calls=[], offer={ticket:'one',expires:now+30};
+    const ctx={rows:{[name]:{offer}}},pc={admin:true,entry:'first',user:'u'};
+    const card={_pc:pc,_asks:ctx,isConnected:true,_hass:{connected:true,user:{id:'u',is_admin:true},
+      callWS:async m=>calls.push(m)},_draw(){}};
+    assert.equal(P.asks.click(card,el),true);
+    if(reason==='entry')card._pc={...pc,entry:'second'};
+    if(reason==='ticket')ctx.rows[name]={offer:{...offer,ticket:'two'}};
+    if(reason==='removed')delete ctx.rows[name];
+    if(reason==='offline')card._hass.connected=false;
+    if(reason==='user')card._hass.user={id:'v',is_admin:true};
+    if(reason==='expired')now+=30;
+    if(reason==='detached')card.isConnected=false;
+    if(reason==='same')ctx.rows[name]={offer,sending:true};
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(calls.length,reason==='same'?1:0,reason);
+    if(reason==='same')assert.equal(ctx.rows[name].answered,'one');
+  }
+})().catch(err=>{console.error(err);process.exit(1)});
+"""
+    result = subprocess.run(["node", "-e", script, str(card.FRONT / "dcm-planner-asks.js")],
+                            capture_output=True, text=True, timeout=30, check=False)
+    assert result.returncode == 0, result.stderr

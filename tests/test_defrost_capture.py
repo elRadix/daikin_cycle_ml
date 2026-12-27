@@ -213,3 +213,79 @@ async def test_storage_errors_deferred_and_missing_sources():
     coord, snap, raw, meter = _inputs()
     await c.observe(coord, snap, raw, {}, meter, {})
     assert not coord._defrost_capture.dirty
+
+
+def test_esp_individual_mode_uses_only_reports_known_at_operation_cutoff(monkeypatch):
+    from custom_components.daikin_cycle_ml.const import ATTR_IU_OPERATION_MODE
+
+    coord, snap, raw, meter = _inputs()
+    coord.individual_prefix = "sensor.espaltherma_"
+    snap.attrs[ATTR_IU_OPERATION_MODE] = "DHW"
+    roles = {label: f"sensor.espaltherma_role_{i}" for i, label in enumerate(snap.attrs)}
+    coord.hass.states = {eid: _state(480, eid, snap.attrs[label], {}) for label, eid in roles.items()}
+    rows = _registry(monkeypatch, coord, coord.hass.states)
+    iu = coord.hass.states[roles[ATTR_IU_OPERATION_MODE]]
+    # The preferred I/U report is stale, then newer than the actual operation cutoff.
+    for stamp in (350, 500):
+        iu.last_reported = datetime.fromtimestamp(stamp, UTC)
+        obs = c._observe(coord, snap, None, roles, meter, {})
+        assert obs and obs.ts == 480 and obs.mode == "heating"
+    iu.last_reported = datetime.fromtimestamp(480, UTC)
+    assert c._observe(coord, snap, None, roles, meter, {}).mode == "dhw"
+    rows[roles[ATTR_IU_OPERATION_MODE]].device_id = "other"
+    assert c._observe(coord, snap, None, roles, meter, {}).mode == "heating"
+
+
+def test_invalid_before_buh_does_not_certify_an_old_fallback_water_temperature(monkeypatch):
+    from custom_components.daikin_cycle_ml.const import ATTR_LEAVING_WATER_AFTER_BUH
+
+    coord, snap, raw, meter = _inputs()
+    coord.individual_prefix = "sensor.espaltherma_"
+    snap.attrs[ATTR_LEAVING_WATER_BEFORE_BUH] = 999  # numeric, but rejected as a temperature
+    snap.attrs[ATTR_LEAVING_WATER_AFTER_BUH] = 23
+    roles = {label: f"sensor.espaltherma_role_{i}" for i, label in enumerate(snap.attrs)}
+    coord.hass.states = {eid: _state(500, eid, snap.attrs[label], {}) for label, eid in roles.items()}
+    _registry(monkeypatch, coord, coord.hass.states)
+    after = coord.hass.states[roles[ATTR_LEAVING_WATER_AFTER_BUH]]
+    after.last_reported = datetime.fromtimestamp(420, UTC)
+    obs = c._observe(coord, snap, None, roles, meter, {})
+    assert obs and obs.thermal_kw is None
+    after.last_reported = datetime.fromtimestamp(480, UTC)
+    obs = c._observe(coord, snap, None, roles, meter, {})
+    assert obs and obs.thermal_kw is not None and obs.thermal_kw < 0
+    # A fallback after the heater also needs contemporaneous proof that both stages were off.
+    coord.hass.states[roles[ATTR_BUH_STEP2]].last_reported = datetime.fromtimestamp(420, UTC)
+    obs = c._observe(coord, snap, None, roles, meter, {})
+    assert obs and obs.thermal_kw is None
+
+
+async def test_mono_and_split_sources_keep_distinct_qualified_epochs(monkeypatch):
+    coord, snap, raw, meter = _inputs()
+    rows = _registry(monkeypatch, coord, [raw.entity_id])
+    first = c._observe(coord, snap, raw, {}, meter, {})
+    assert first and first.mode == "heating"
+    await c.observe(coord, snap, raw, {}, meter, {})
+    # Complete a genuine monolithic event even without storage; only observed
+    # intervals enter the history and each retained row has its source epoch.
+    for t, flag in ((530, "ON"), (560, "OFF")):
+        snap.last_sample_ts = t
+        snap.attrs[ATTR_DEFROST_OPERATION] = flag
+        raw.last_reported = datetime.fromtimestamp(t, UTC)
+        await c.observe(coord, snap, raw, {}, meter, {})
+    assert coord._defrost_evidence["events"][0]["source"] == first.source
+    rows[raw.entity_id].device_id = "replacement"
+    changed = c._observe(coord, snap, raw, {}, meter, {})
+    assert changed and changed.source != first.source
+
+    coord.individual_prefix = "sensor.espaltherma_"
+    roles = {label: f"sensor.espaltherma_role_{i}" for i, label in enumerate(snap.attrs)}
+    coord.hass.states = {eid: _state(560, eid, snap.attrs[label], {}) for label, eid in roles.items()}
+    rows = _registry(monkeypatch, coord, coord.hass.states)
+    split = c._observe(coord, snap, None, roles, meter, {})
+    assert split and split.source not in (first.source, changed.source)
+    rows[roles[ATTR_DEFROST_OPERATION]].device_id = "different_device"
+    assert c._observe(coord, snap, None, roles, meter, {}) is None
+    for row in rows.values():
+        row.device_id = "different_device"
+    replacement = c._observe(coord, snap, None, roles, meter, {})
+    assert replacement and replacement.source != split.source

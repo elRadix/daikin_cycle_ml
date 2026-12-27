@@ -196,8 +196,11 @@ def _observe(c: Any, snap: Any, raw: Any, individual: Mapping[str, str], meter: 
         return stamp is not None and 0 <= ts - stamp <= GAP_S
 
     mode = classify_mode(attrs)
-    if raw is None and individual and all(not known_at_cutoff(report(role)) for role in (ATTR_OPERATION_MODE, ATTR_IU_OPERATION_MODE)):
-        mode = "unknown"
+    if raw is None and individual:
+        # Qualify each mode independently: a stale or newer preferred I/U
+        # mode must not replace the other mode observed at this cutoff.
+        mode = classify_mode({role: attrs.get(role) for role in (ATTR_OPERATION_MODE, ATTR_IU_OPERATION_MODE)
+                              if known_at_cutoff(report(role))})
     if not individual and raw is None:
         heating_entity = mapping.get("op_heating", "")
         heating_ts = _stamp(states.get(heating_entity), now) if related(heating_entity, role_map.get(ATTR_DEFROST_OPERATION, "")) else None
@@ -212,11 +215,15 @@ def _observe(c: Any, snap: Any, raw: Any, individual: Mapping[str, str], meter: 
         rh = None
     flow = number(ATTR_FLOW_SENSOR)
     inlet = _temperature(number(ATTR_INLET_WATER_R4T))
-    leaving = _temperature(number(ATTR_LEAVING_WATER_BEFORE_BUH))
-    if leaving is None and all(report(role) is not None and _binary(attrs.get(role)) is False for role in (ATTR_BUH_STEP1, ATTR_BUH_STEP2)):
-        leaving = _temperature(number(ATTR_LEAVING_WATER_AFTER_BUH))
+    hydro_role = ATTR_LEAVING_WATER_BEFORE_BUH
+    leaving = _temperature(number(hydro_role))
+    if leaving is None and all(
+        (stamp := report(role)) is not None and abs(ts - stamp) <= 60 and _binary(attrs.get(role)) is False
+        for role in (ATTR_BUH_STEP1, ATTR_BUH_STEP2)
+    ):
+        hydro_role = ATTR_LEAVING_WATER_AFTER_BUH
+        leaving = _temperature(number(hydro_role))
     thermal = None
-    hydro_role = ATTR_LEAVING_WATER_BEFORE_BUH if number(ATTR_LEAVING_WATER_BEFORE_BUH) is not None else ATTR_LEAVING_WATER_AFTER_BUH
     hydro_stamps = [report(role) for role in (ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T, hydro_role)]
     coherent = all(stamp is not None and abs(ts - stamp) <= 60 for stamp in hydro_stamps)
     if coherent and not snap.is_bivalent and not snap.boiler_active and flow is not None and 0 < flow <= 100 and inlet is not None and leaving is not None and abs(leaving - inlet) <= 35:

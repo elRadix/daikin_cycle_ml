@@ -708,6 +708,7 @@ class CycleDetector:
         self._tick_dt = gap if 0.0 < gap <= MAX_TICK_GAP_S else 0.0
         broken = prev_seen is None or gap < 0 or gap > MAX_TICK_GAP_S
         if broken:
+            self._pump_off_count = 0
             self._pending_mode = None
             self._pending_mode_since = 0.0
         self._now = now

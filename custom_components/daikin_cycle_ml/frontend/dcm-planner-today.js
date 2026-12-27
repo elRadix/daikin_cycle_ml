@@ -112,13 +112,15 @@
     const now = Math.max(snapshotNow ?? clockNow, clockNow);
     const stale = m.hass?.connected === false || ts === null || clockNow - ts > STALE_S || (M.num(a.end) !== null && now >= M.num(a.end));
     const valid = (p) => p.planned && p.start !== null && p.end !== null && p.start < p.end && p.end > now;
-    const ahead = m.planned.filter((p) => valid(p) && p.start >= now).sort((x, y) => x.start - y.start);
-    const nx = ahead[0] || (m.next && valid(m.next) && m.next.start >= now ? m.next : null);
+    const expired = p => M.actionInputsExpired(tl, p, now);
+    const inputsExpired = m.planned.some(p => valid(p) && expired(p)) || !!(m.next && valid(m.next) && expired(m.next));
+    const ahead = m.planned.filter((p) => valid(p) && p.start >= now && !expired(p)).sort((x, y) => x.start - y.start);
+    const nx = ahead[0] || (m.next && valid(m.next) && m.next.start >= now && !expired(m.next) ? m.next : null);
     const nr = nx && (Array.isArray(a.actions) ? a.actions : []).find((r) => r.kind === nx.kind && M.num(r.start) === nx.start)
       || a.next || null;
     const win = windows(m, a.price_kind, M.num(a.hours), now);
     const ready = house.ok === true && tl.price.some((r) => r.v !== null && r.ts + 3600 > now);
-    const decision = stale ? "stale" : nx ? "advice" : win.flat !== null || ready ? "quiet" : "uncertain";
+    const decision = stale ? "stale" : nx ? "advice" : !inputsExpired && (win.flat !== null || ready) ? "quiet" : "uncertain";
     const classification = nx ? P.views?.planStatus(m, nx, nr) : null;
     const live = liveSummary(m, clockNow);
     const labels = live.labels;
@@ -172,7 +174,7 @@
     ];
     // Keep a useful fourth tile on installations without a tank. Don't
     // substitute a past tank observation for the current measurement.
-    const savingKnown = !stale && saved !== null && (saved !== 0 || ready || !!hero);
+    const savingKnown = !stale && !inputsExpired && saved !== null && (saved !== 0 || ready || !!hero);
     const saving = { c: "saving", k: T.saving_today,
       v: savingKnown ? cash(saved) : T.none,
       sub: savingKnown ? T.basis.modelled : td.saving_unknown };
@@ -194,7 +196,7 @@
     const upcoming = later.slice(0, UPCOMING).map((p) => ({ kind: p.kind, t: hhmm(p.start) + "–" + hhmm(p.end), name: T.td.kind[p.kind] || p.kind,
       cost: p.cost, saving: p.cost === null || Math.abs(p.cost) < 0.005 ? null : p.cost > 0 ? cash(p.cost) : "+" + cash(-p.cost) }));
     const tlOpen = !!(ctx.ui && ctx.ui.tl);
-    return { hero, scheduled, decision, savingKnown, kpis, detailsKpis, detailLabel, live, nextBlock, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
+    return { hero, scheduled, decision, inputsExpired, savingKnown, kpis, detailsKpis, detailLabel, live, nextBlock, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
       scalarExpiry: scalar ? Math.min(a.rolling.start + 1800, scalar.until ?? Infinity) : null,
       selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
       alt: tl.displayPriceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.displayPriceMin), hi: cash(tl.displayPriceMax),
@@ -203,9 +205,10 @@
 
   /* the day's prices as bars from the zero line (negative prices go below it) */
   function priceChart(m) {
-    const M = P.model, tl = m.tl, td = m.today, n = tl.price.length || 24;
+    const M = P.model, tl = m.tl, td = m.today;
     if (tl.displayPriceMin === null) return `<div class="note warn">${M.esc(m.T[M.noPriceKey(m.planAttributes)])}</div>`;
-    const W = m.narrow ? 320 : 480, L = 14, R = 14, top = 14, H = 92, base = H - 16, PW = W - L - R, bw = PW / n;
+    const W = m.narrow ? 320 : 480, L = 14, R = 14, top = 14, H = 92, base = H - 16, PW = W - L - R;
+    const X = (ts) => L + PW * tl.x(ts);
     const lo = Math.min(0, tl.displayPriceMin), hi = Math.max(0, tl.displayPriceMax), span = hi - lo || 1;
     const Y = (v) => top + (hi - v) / span * (base - top);
     let s = `<svg class="pc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${M.esc(td.alt)}">`;
@@ -218,14 +221,18 @@
     }
     const nowX = td.nowX;
     for (const r of tl.displayPrice) {
-      if (r.v === null) continue;
-      const y0 = Y(Math.max(0, r.v)), y1 = Y(Math.min(0, r.v)), past = nowX !== null && (r.i + 1) / n <= nowX + 1e-9;
-      s += `<rect x="${(L + r.i * bw + 0.6).toFixed(1)}" y="${y0.toFixed(1)}" width="${Math.max(1, bw - 1.2).toFixed(1)}" height="${Math.max(1.5, y1 - y0).toFixed(1)}"`
+      if (r.v === null || !Number.isFinite(r.ts)) continue;
+      const y0 = Y(Math.max(0, r.v)), y1 = Y(Math.min(0, r.v)), past = nowX !== null && tl.x(r.ts + 3600) <= nowX + 1e-9;
+      const x0 = X(r.ts), x1 = X(r.ts + 3600);
+      s += `<rect x="${(x0 + 0.6).toFixed(1)}" y="${y0.toFixed(1)}" width="${Math.max(1, x1 - x0 - 1.2).toFixed(1)}" height="${Math.max(1.5, y1 - y0).toFixed(1)}"`
         + ` rx="1.5" fill="${C[r.level || "none"]}" opacity="${past ? 0.35 : 1}"/>`;
     }
     s += `<line class="z" x1="${L}" x2="${W - R}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}"/>`;
     const step = m.narrow ? 6 : 3;
-    for (let i = 0; i < n; i += step) if (m.hours[i]) s += `<text class="ax" x="${(L + i * bw + bw / 2).toFixed(1)}" y="${H - 3}">${M.esc(m.hours[i].label)}</text>`;
+    for (let i = 0; i < m.hours.length; i += step) {
+      const hour = m.hours[i];
+      if (Number.isFinite(hour.ts)) s += `<text class="ax" x="${X(hour.ts + 1800).toFixed(1)}" y="${H - 3}">${M.esc(hour.label)}</text>`;
+    }
     if (nowX !== null && nowX > 0 && nowX < 1) {
       const x = (L + nowX * PW).toFixed(1);
       s += `<line class="now" x1="${x}" x2="${x}" y1="12" y2="${base}"/>`;
@@ -412,8 +419,8 @@
       const schedule = next?.kind === "schedule" ? next.value : null;
       const title = waiting ? m.hhmm(waiting.slot_ts) + " · " + waiting.action : schedule?.title
         || (td.stale ? T.td.stale_title : td.decision === "uncertain" ? T.td.unknown_title : T.nothing_next);
-      const why = waiting ? waiting.why : schedule?.why || (td.stale ? T.td.stale_explain : td.win.flat !== null ? T.td.flat_explain
-        : td.decision === "uncertain" ? T.td.unknown_explain : T.td.quiet_explain);
+      const why = waiting ? waiting.why : schedule?.why || (td.stale ? T.td.stale_explain : td.decision === "uncertain" ? T.td.unknown_explain
+        : td.win.flat !== null ? T.td.flat_explain : T.td.quiet_explain);
       h += `<section class="summary-panel hero today-summary decision-${td.decision}">${nextHeading}<div class="hk">${esc(waiting ? labels[12] : schedule?.label || T.td.next_head)}</div>`
         + `<h4 class="hv">${esc(title)}</h4>` + (why ? `<div class="hw">${esc(why)}</div>` : "")
         + (waiting ? `<button class="btn" type="button" data-tab="advice">${esc(T.tabs.advice)}</button>` : "") + "</section>";

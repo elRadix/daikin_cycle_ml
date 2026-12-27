@@ -108,14 +108,17 @@ class QuietWindow:
             # Never count the same source report a second time.
             return None
         self.last_report = report
-        if now < self.ready_at:
+        # A regular poll cadence is not proof of regular observations. Use
+        # the source timestamp for settling, gap detection and the fitted
+        # cooling rate; never turn delayed telemetry into a fresh sample.
+        if report < self.ready_at:
             return None
-        if self.points and now - self.points[-1][0] > MAX_GAP_S:
+        if self.points and report - self.points[-1][0] > MAX_GAP_S:
             self.reset(now)
             return None
         assert temp is not None
-        self.points.append((now, float(temp)))
-        if now - self.points[0][0] < WINDOW_S:
+        self.points.append((report, float(temp)))
+        if report - self.points[0][0] < WINDOW_S:
             return None
         points, self.points = self.points, []
         result = estimate(points)

@@ -93,8 +93,8 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
       ]));
       el.hass = {...h, entities, devices: {b: {config_entry_id: "b"}}};
     });
-    assert.equal(await details.count(), 2);
-    assert.equal(await card.locator("details[open][data-emhass-disclosure]").count(), 0);
+    assert.equal(await card.locator('.em-section').count(),0,"old mapping must not show for reassigned entry");
+    assert.equal(await card.locator('[role="tab"][data-tab="emhass"]').count(),0);
     const patch = async data => card.evaluate((el, data) => {
       const h = el.hass, key = "sensor.dcm_emhass", old = h.states[key];
       const bridge = {...old.attributes.bridge, ...data};
@@ -106,8 +106,10 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
       control:{proactive:true,execute_dhw:true}, feedback:{power:"sensor.hp_watts",watts:500,step:1},
       forecast_cost:{original:4.32, proposed:4.16}, planned_paired_kwh:1.1, observed_paired_kwh:1.13,
       paired_slots:2, planned_slots:3, setup:{other_loads:[3], tank:true, profile:false, restricted:true},
-      mapping:{load_index:2, meter:"sensor.<img src=x>", step_seconds:900},
+      mapping:{entry_id:"b",load_index:2, meter:"sensor.<img src=x>", step_seconds:900},
       plan:[{start_utc:t-900,end_utc:t,watts:999}, {start_utc:t,end_utc:t+900,watts:900,heating_watts:700}]});
+    await card.locator('[role="tab"][data-tab="emhass"]').click();
+    assert.equal(await card.locator("details[open][data-emhass-disclosure]").count(),0);
     assert.equal(await card.locator(".em-strip i").count(), 1);
     assert.match(await card.locator("[data-em-effect]").innerText(), /Fresh power request/);
     assert.match(await card.locator(".em-feedback").innerText(), /500 W[\s\S]*Increase requested/);

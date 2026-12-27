@@ -1192,6 +1192,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     # ---------- v1.6.0-C5/C6: class-level defaults for __new__ tests ----------
     _runtime_day_key: str = ""
+    _runtime_unread_day: str | None = None
     _buh_step1_s: float = 0.0
     _buh_meter_kwh: float = 0.0  # #515
     _buh_step2_s: float = 0.0
@@ -1242,6 +1243,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _forecast_totals: dict[str, float] | None = None
     _weather: dict[str, Any] | None = None  # #547 A PR 4: last hourly weather forecast
     _energy_day_key: str = ""
+    _energy_unread_day: str | None = None
     _last_energy_tick_ts: float = 0.0
     _last_quality_live_ts: float = 0.0
     # #435: last live score + run length, carried into every snapshot
@@ -3774,27 +3776,32 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         day = today.local.date().isoformat()
         acc = getattr(self, "_hybrid_activity", None)
         if acc is None or (acc.day, acc.zone, acc.source) != (day, today.zone_key, source):
-            if acc is not None:
-                await self._persist_hybrid_activity(now)     # up to 5 minutes were not saved yet
-            acc = _hybrid_stats.Activity(day, today.zone_key, source, boiler_evidence=boiler_evidence)
-            self._hybrid_activity = acc
-            self._hybrid_others = ()
-            self._hybrid_activity_saved_ts = now
-            if self.db is not None:
-                try:
+            try:
+                rows: list[Mapping[str, Any]] = []
+                if acc is not None:
+                    # The live snapshot already contains more recent observations than
+                    # disk. Never replace it with an older row after a failed write.
+                    rows = [acc.dump(), *self._hybrid_others]
+                    await self._persist_hybrid_activity(now)
+                elif self.db is not None:
                     saved = await self.db.async_get_model_state("hybrid_activity_v1")
-                    rows = ([saved, *(saved.get("others") or ())] if isinstance(saved, dict) else [])
-                    # #1742: a dropout can move AUTO to its other source. Keep the day of both.
-                    self._hybrid_others = [
-                        {k: v for k, v in row.items() if k != "others"} for row in rows
-                        if row.get("source") != list(source) and (row.get("day"), row.get("zone")) == (day, today.zone_key)
-                    ][:_hybrid_stats.MAX_OTHERS]
-                    acc.restore(next((row for row in rows if row.get("source") == list(source)), None),
-                                today.today, today.tomorrow)
-                except Exception:
-                    _LOGGER.debug("Hybrid activity restore failed", exc_info=True)
-                    self._hybrid_activity = None       # read again next time, before anything is saved
-                    return
+                    if isinstance(saved, dict):
+                        rows = [saved, *(saved.get("others") or ())]
+                acc = _hybrid_stats.Activity(day, today.zone_key, source, boiler_evidence=boiler_evidence)
+                # #1742: a dropout can move AUTO to its other source. Keep the day of both.
+                others = [
+                    {k: v for k, v in row.items() if k != "others"} for row in rows
+                    if row.get("source") != list(source) and (row.get("day"), row.get("zone")) == (day, today.zone_key)
+                ][:_hybrid_stats.MAX_OTHERS]
+                acc.restore(next((row for row in rows if row.get("source") == list(source)), None),
+                            today.today, today.tomorrow)
+            except Exception:
+                _LOGGER.debug("Hybrid activity restore failed", exc_info=True)
+                self._hybrid_activity = None       # read again next time, before anything is saved
+                return
+            self._hybrid_activity = acc
+            self._hybrid_others = others
+            self._hybrid_activity_saved_ts = now
         starts_before = acc.compressor_starts
         acc.tick(now, values)
         if (acc.compressor_starts != starts_before
@@ -3982,29 +3989,29 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             existing = await self.db.async_get_model_state(
                 f"runtime_acc.{self._runtime_day_key}"
             )
+            unread = self._runtime_unread_day == self._runtime_day_key
+            if unread:
+                self._runtime_unread_day = None  # the previous row was read, even if it is absent
             if (
                 isinstance(existing, dict)
                 and existing.get("day") == self._runtime_day_key
             ):
-                db_total = (
-                    float(existing.get("buh_step1_s") or 0.0)
-                    + float(existing.get("buh_step2_s") or 0.0)
-                    + float(existing.get("defrost_duration_s") or 0.0)
-                    # Most days have no backup heat and no defrost: the observed
-                    # time then guards the outdoor and building totals.
-                    + float(existing.get("source_fresh_s") or 0.0)
-                )
-                mem_total = (
-                    self._buh_step1_s
-                    + self._buh_step2_s
-                    + self._defrost_duration_s
-                    + self._source_fresh_s
-                )
-                if db_total > mem_total and db_total > 0.0:
-                    _LOGGER.warning(
-                        "runtime_acc: refusing overwrite (db=%.1fs > mem=%.1fs); restoring from DB",
-                        db_total, mem_total,
-                    )
+                # Durations overlap and a new process may run for longer than
+                # the stored portion of an unread day. A summed duration is
+                # not proof that the stored history was already restored.
+                memory = {
+                    "buh_step1_s": self._buh_step1_s,
+                    "buh_step2_s": self._buh_step2_s,
+                    "buh_total_s": self._buh_total_s,
+                    "buh_defrost_s": self._buh_defrost_s,
+                    "buh_meter_kwh": self._buh_meter_kwh,
+                    "defrost_count": self._defrost_count_today,
+                    "defrost_duration_s": self._defrost_duration_s,
+                    "outdoor_s": self._outdoor_s,
+                    "source_fresh_s": self._source_fresh_s,
+                }
+                if unread or any(float(existing.get(key) or 0.0) > value for key, value in memory.items()):
+                    _LOGGER.warning("runtime_acc: refusing overwrite of unread or ahead day; restoring from DB")
                     self._buh_step1_s = float(existing.get("buh_step1_s", 0.0))
                     self._buh_step2_s = float(existing.get("buh_step2_s", 0.0))
                     # v1.22.7: backfill for pre-v1.22.7 payloads (no buh_total_s key)
@@ -4061,26 +4068,24 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             existing = await self.db.async_get_model_state(
                 f"energy_acc.{self._energy_day_key}"
             )
+            unread = self._energy_unread_day == self._energy_day_key
+            if unread:
+                self._energy_unread_day = None
             if (
                 isinstance(existing, dict)
                 and existing.get("day") == self._energy_day_key
             ):
                 self._restore_unattributed_heat_modes(existing)
-                db_total = sum(
-                    float(existing.get(f"{m}_{k}_kwh") or 0.0)
+                # Heating, DHW, cooling and electrical/thermal totals are
+                # independent. A larger new DHW total is not evidence that
+                # the previous heating total was restored.
+                restore = unread or any(
+                    float(existing.get(f"{m}_{k}_kwh") or 0.0) > self._energy_acc[m][k]
                     for m in ("heating", "dhw", "cooling")
                     for k in ("th", "el")
                 )
-                mem_total = sum(
-                    self._energy_acc[m][k]
-                    for m in ("heating", "dhw", "cooling")
-                    for k in ("th", "el")
-                )
-                if db_total > mem_total and db_total > 0.0:
-                    _LOGGER.warning(
-                        "energy_acc: refusing overwrite (db=%.4f > mem=%.4f); restoring from DB",
-                        db_total, mem_total,
-                    )
+                if restore:
+                    _LOGGER.warning("energy_acc: refusing overwrite of unread or ahead day; restoring from DB")
                     self._energy_acc = {
                         m: {
                             "th": float(existing.get(f"{m}_th_kwh") or 0.0),
@@ -4088,16 +4093,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                         }
                         for m in ("heating", "dhw", "cooling")
                     }
-                    for m in ("heating", "dhw", "cooling"):
-                        for k in ("th", "el"):
-                            loaded_hwm = float(
-                                existing.get(f"{m}_{k}_hwm_kwh") or 0.0
-                            )
-                            self._energy_hwm[m][k] = max(
-                                self._energy_hwm[m][k],
-                                loaded_hwm,
-                                self._energy_acc[m][k],
-                            )
+                for m in ("heating", "dhw", "cooling"):
+                    for k in ("th", "el"):
+                        loaded_hwm = float(
+                            existing.get(f"{m}_{k}_hwm_kwh") or 0.0
+                        )
+                        self._energy_hwm[m][k] = max(
+                            self._energy_hwm[m][k],
+                            loaded_hwm,
+                            self._energy_acc[m][k],
+                        )
+                if restore:
                     self._energy_evidence = _energy_evidence.load(existing.get(_energy_evidence.KEY))
                     self._energy_evidence_previous = None
                     new_markers = {
@@ -4133,9 +4139,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         try:
             now = time.time()
             today = self._report_day(now)
+            self._runtime_unread_day = today
             payload = await self.db.async_get_model_state(
                 f"runtime_acc.{today}"
             )
+            self._runtime_unread_day = None
             # A restart just after midnight may have no row for today.
             # Only recover the previous day's edge, never its totals. A
             # current row (including an observed OFF) takes precedence.
@@ -4235,9 +4243,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # _ensure_energy_acc for _energy_acc itself.
             self._ensure_energy_acc()
             today = self._report_day(time.time())
+            unread = self._energy_unread_day == today
+            self._energy_unread_day = today
             payload = await self.db.async_get_model_state(
                 f"energy_acc.{today}"
             )
+            self._energy_unread_day = None
             if not isinstance(payload, dict):
                 _LOGGER.warning(
                     "energy_acc restore: payload not dict (type=%s)",
@@ -4265,7 +4276,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 },
             }
             same_day = (self._energy_day_key == today)
-            if not same_day or self._energy_evidence is None:
+            if not same_day or unread or self._energy_evidence is None:
                 self._energy_evidence = _energy_evidence.load(payload.get(_energy_evidence.KEY))
                 self._energy_evidence_previous = None
             if not same_day:
@@ -4273,7 +4284,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._restore_unattributed_heat_modes(payload)
             for m in ("heating", "dhw", "cooling"):
                 for k in ("th", "el"):
-                    if same_day:
+                    if same_day and not unread:
                         # v1.11.3: merge, never lower. DB is up to 300s stale.
                         self._energy_acc[m][k] = max(
                             self._energy_acc[m][k], loaded[m][k]
@@ -6194,13 +6205,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             tz = _report_sources.report_zone(getattr(self, "hass", None))
             end_day = _report_sources.local_day(float(end_ts), tz)
             await self.db.async_rollup_day(end_day)
-            # v1.19.7 #260: cross-midnight — rollup start_day too so the
-            # pro-rata attribution applies to both source and target day.
+            # A run can span three local dates even within the 48 h
+            # limit. Rebuild middle dates too if live rollups were missed.
             start_ts = record.get("start_ts")
             if isinstance(start_ts, (int, float)):
-                start_day = _report_sources.local_day(float(start_ts), tz)
-                if start_day != end_day:
-                    await self.db.async_rollup_day(start_day)
+                for day in _days_covered({"start_ts": start_ts}, float(end_ts), tz):
+                    if day != end_day:
+                        await self.db.async_rollup_day(day)
         except Exception:
             _LOGGER.exception("live daily rollup failed")
             return

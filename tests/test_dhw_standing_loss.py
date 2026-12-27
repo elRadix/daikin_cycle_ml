@@ -438,3 +438,44 @@ def test_qualified_hours_and_change_percentage_zero_reference() -> None:
     info = loss.summary(state, NOW + 7 * DAY, 230)
     assert info["difference_pct"] is None and info["difference_k_per_h"] == .3
     assert loss.summary(elevated(), NOW + 9 * DAY, 230)["difference_pct"] == 150
+
+
+def test_quiet_window_rejects_source_report_gap_hidden_by_regular_polling() -> None:
+    q = loss.QuietWindow()
+    results = []
+    for i in range(215):
+        now = NOW + i * 60
+        # All coordinator polls are 60 seconds apart. The source jumps from
+        # a 90-second delayed report to a current report: 150 seconds unknown.
+        report = now - (90 if i < 100 else 0)
+        value = 48 - .2 * (report - NOW) / 3600
+        result = q.observe(now, report, value, True)
+        if result is not None:
+            results.append(result)
+    assert not results
+
+
+def test_quiet_window_uses_actual_report_start_after_settling() -> None:
+    q = loss.QuietWindow()
+    results = []
+    for i in range(215):
+        now = NOW + i * 60
+        report = now - 90
+        result = q.observe(now, report, 48 - .2 * (report - NOW) / 3600, True)
+        if result is not None:
+            results.append(result)
+    assert len(results) == 1
+    assert results[0]["start"] == NOW + loss.SETTLE_S + 30
+    assert results[0]["end"] - results[0]["start"] == loss.WINDOW_S
+    assert results[0]["k_per_h"] == pytest.approx(.2)
+
+
+def test_faster_polling_does_not_inflate_unique_report_density() -> None:
+    q = loss.QuietWindow()
+    for i in range(430):
+        now = NOW + i * 30
+        report = NOW + i // 3 * 90
+        temp = 48 - .2 * (report - NOW) / 3600
+        # 30-second polls do not turn a 90-second probe into a sufficiently
+        # dense 3-hour reference (121 genuine observations, not 361 polls).
+        assert q.observe(now, report, temp, True) is None
