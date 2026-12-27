@@ -188,5 +188,5 @@ def device_owners(device: Any) -> set[str]:
     return set(device.config_entries)
 
 
-def device_belongs_to(device: Any, entry_id: str) -> bool:
+def device_belongs_to(device: Any, entry_id: str | None) -> bool:
     return entry_id in device_owners(device)

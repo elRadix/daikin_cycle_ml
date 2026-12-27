@@ -11,6 +11,7 @@ def test_the_owner_comes_from_the_new_field() -> None:
     device = SimpleNamespace(config_entry_id="a")
     assert discovery.device_belongs_to(device, "a")
     assert not discovery.device_belongs_to(device, "b")
+    assert not discovery.device_belongs_to(SimpleNamespace(config_entry_id=None), None)
 
 
 def test_only_the_helper_reads_the_old_field() -> None:
