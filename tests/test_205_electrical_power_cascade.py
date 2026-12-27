@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.core import State
 
 from custom_components.daikin_cycle_ml.const import (
     BUH_STEP1_KEY,
@@ -26,9 +27,8 @@ def _coord(options=None, power_sensor=None, cop_sensor=None):
 
 
 def _state(value):
-    s = MagicMock()
-    s.state = str(value)
-    return s
+    # Real HA states expose an empty attribute mapping for unitless meters.
+    return State("sensor.pm", str(value))
 
 
 def test_power_from_meter_returns_float():
