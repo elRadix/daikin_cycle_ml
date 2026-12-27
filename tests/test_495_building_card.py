@@ -252,7 +252,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const el = document.createElement('daikin-building-card'); el.setConfig({});
       document.getElementById('c').appendChild(el);
       el._savedCalls = [];
-      el.hass = { states: c.states, entities: c.entities, devices: c.devices, language: D.lang, locale: { language: D.lang },
+      el.hass = { states: c.states, entities: c.entities, devices: c.devices, user: {id:"fixture", is_admin:true}, language: D.lang, locale: { language: D.lang },
         callService: async (d, sv, data) => { el._savedCalls.push([d, sv, data]); } };
       await wait(50);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);

@@ -121,18 +121,44 @@
      entry of every source read at the last load (the room sensor too). */
   function scopeKey(hass, config, ids) {
     const user = (hass || {}).user || {}, ents = (hass || {}).entities || {};
-    const bind = (id) => { const e = id && ents[id]; return (id || "") + "@" + (e ? (e.device_id || "") + "/" + (e.config_entry_id || "") : "-"); };
-    const room = typeof config.room_entity === "string" ? config.room_entity : null;
-    const roles = P.data.HISTORY_ROLES.map((r) => bind(ids && ids[r])).join("|");
-    return [user.id || "", user.is_admin ? "admin" : "user", config.device_id || "", room ? bind(room) : "", roles].join("#");
+    const bind = id => {
+      const e = id && ents[id], dev = hass?.devices?.[e?.device_id];
+      return [id, e?.device_id, e?.config_entry_id, e?.unique_id, dev?.config_entry_id,
+        Array.isArray(dev?.config_entries) ? [...dev.config_entries].sort() : null];
+    };
+    return JSON.stringify([user.id, user.is_admin === true, config.device_id, bind(config.room_entity),
+      bind(config.climate_entity), ...P.data.HISTORY_ROLES.map(r => bind(ids && ids[r]))]);
   }
-  /* Another scope: the local history goes; a reply still on its way is dropped (card._gen). */
+  /* Another scope: no prior history or write feedback may leak; retire in-flight replies. */
   function resetScope(card) {
     card._gen = (card._gen || 0) + 1;
     card._histAsked = false; card._ids = null; card._scope = null;
     card._buf = { samples: [], spans: {} }; card._ui.historyFailed = false; card._sig = null;
+    card._ui.lwtRequest = null; card._ui.fcBusy = false; card._ui.fcMsg = null;
   }
 
-  Object.assign(P, { ui: { sec, isOpen, onToggle, loadOpen, saveOpen, status, stats, summarize, STYLE, KEY, scopeKey, resetScope } });
+  /* Manual requests use Home Assistant's entity permissions; service completion is not
+     independent proof of a physical write. Do not retry an uncertain request. */
+  function sendLwt(card, el) {
+    const raw = el.getAttribute("data-v"), dir = el.getAttribute("data-lwt-direction");
+    const m = card._lastModel, c = m?.control, id = card._config.climate_entity, ui = card._ui, hass = card._hass;
+    if (el.disabled || ui.lwtRequest?.state === "pending" || hass.connected === false || raw === null || raw === "" || !c || c.id !== id
+        || c.value === null || c.off || !P.render.controlDomain(c) || P.control.curveOwner(m)) return;
+    const v = Number(raw), dom = c.domain;
+    if (!Number.isFinite(v) || v === c.value || (dir !== null && P.render.manualTarget(c, Number(dir)) !== v)) return;
+    const request = {state: "pending"};
+    ui.lwtRequest = request; card._draw();
+    const finish = state => {
+      if (card._ui !== ui || ui.lwtRequest !== request) return;
+      ui.lwtRequest = {state}; card._draw();
+    };
+    try {
+      Promise.resolve(hass.callService(...(dom === "number" || dom === "input_number"
+        ? [dom, "set_value", { entity_id: id, value: v }] : ["climate", "set_temperature", { entity_id: id, temperature: v }])))
+        .then(() => finish("sent"), () => finish("uncertain"));
+    } catch { finish("uncertain"); }
+  }
+
+  Object.assign(P, { ui: { sec, isOpen, onToggle, loadOpen, saveOpen, status, stats, summarize, STYLE, KEY, scopeKey, resetScope, sendLwt } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

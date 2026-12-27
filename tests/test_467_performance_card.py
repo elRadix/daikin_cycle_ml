@@ -302,7 +302,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const el = document.createElement('daikin-performance-card');
       el.setConfig({});
       document.getElementById('c').appendChild(el);
-      el.hass = { states: c.states, entities: c.entities, language: 'en', locale: { language: 'en' },
+      el.hass = { states: c.states, entities: Object.fromEntries(Object.entries(c.entities).map(([id,e]) => [id, {...e, device_id:'dev1'}])), devices:{dev1:{config_entry_id:'entry_1'}}, user:{id:'fixture',is_admin:true}, language: 'en', locale: { language: 'en' },
         callService: async (d, s, data) => { res.calls.push([d, s, data]); if (data.fields && data.fields.rps_max === 999) throw new Error('rps_max=999 out of range'); } };
       await new Promise((r) => setTimeout(r, 30));
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
@@ -357,6 +357,135 @@ def _playwright() -> bool:
     return subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, check=False).returncode == 0
 
 
+PROFILE_RACE = r"""
+const assert = require("node:assert/strict"), fs = require("node:fs");
+const { chromium } = require("playwright");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch();
+  try {
+    const p = await b.newPage({viewport: {width: 390, height: 900}});
+    const errors = [];
+    p.on("pageerror", e => errors.push(e.message));
+    await p.setContent("<main></main>");
+    for (const f of D.files) await p.addScriptTag({content: fs.readFileSync(f, "utf8")});
+    const result = await p.evaluate(async c => {
+      const el = document.createElement("daikin-performance-card");
+      const requests = [], rejected = [];
+      window.addEventListener("unhandledrejection", ev => rejected.push(String(ev.reason)));
+      const entities = {}, states = {};
+      for (const [id, e] of Object.entries(c.entities)) {
+        for (const d of ["a", "b"]) {
+          const key = id.replace(".", "." + d + "_");
+          entities[key] = {...e, device_id: d};
+          states[key] = {...c.states[id], entity_id: key};
+        }
+      }
+      const devices = {a: {config_entries: ["entry_a"]}, b: {config_entries: ["entry_b"]}};
+      el.setConfig({device_id: "a"});
+      document.querySelector("main").append(el);
+      el.hass = {entities, states, devices, language: "en", user:{id:"alice",is_admin:true}, locale: {language: "en"},
+        callService: (domain, service, data) => new Promise((resolve, reject) =>
+          requests.push({domain, service, data, resolve, reject}))};
+      const root = el.shadowRoot, q = s => root.querySelector(s), ids = ["new-t","new-w","new-hc","new-cop"];
+      const toggle = () => q('[data-act="prof"]').click(), submit = () => q('[data-act="add-point"]').click();
+      const fill = values => ids.forEach((id, i) => {
+        const input = q("#" + id);
+        input.value = values[i];
+        input.dispatchEvent(new Event("input", {bubbles: true, composed: true}));
+      });
+      const values = () => ids.map(id => q("#" + id).value);
+      const msg = () => q(".pmsg")?.textContent || "";
+      const tick = () => new Promise(r => setTimeout(r, 10));
+      const first = ["2", "45", "10.1", ""], next = ["3", "46", "", "2.5"];
+      toggle(); fill(first); submit(); toggle();
+      requests[0].resolve(); await tick();
+      const closed = !q(".prof");
+      toggle(); fill(first); submit(); toggle(); toggle(); fill(first);
+      requests[1].resolve(); await tick();
+      const reopened = [values(), msg()];
+      fill(first); submit(); fill(next); fill(first);
+      requests[2].resolve(); await tick();
+      const editedBack = [values(), msg()];
+      fill(first); submit(); el.setConfig({device_id: "b"}); fill(next); submit();
+      requests[3].resolve(); await tick();
+      const otherEntry = [values(), msg()];
+      requests[4].reject(new Error("deliberate save failure")); await tick();
+      const failed = [values(), msg()];
+      el.setConfig({device_id: "a"}); fill(first); submit(); submit();
+      requests[5].resolve(); await tick();
+      const older = [values(), msg()];
+      requests[6].resolve(); await tick();
+      const saved = [values(), msg()];
+      fill(first); submit(); fill(next);
+      // The service may publish its new point before the frontend receives the reply.
+      const specsId = Object.keys(entities).find(id => entities[id].device_id === "a"
+        && entities[id].translation_key === "hp_specs");
+      const specs = states[specsId];
+      el.hass = {...el.hass, states: {...states, [specsId]: {...specs,
+        last_updated: "2026-11-19T13:00:01Z",
+        attributes: {...specs.attributes, points: [...specs.attributes.points, {t_out:2,t_lwc:45,hmax:10.1}]}}}};
+      const afterStatePush = values();
+      requests[7].resolve(); await tick();
+      const afterStateReply = values();
+      fill(first); submit();
+      el.hass = {...el.hass,user:{id:"bob",is_admin:true}};
+      const actorDraft = values();
+      requests[8].resolve(); await tick();
+      const actorReply = msg();
+      el.hass = {...el.hass,user:{id:"bob",is_admin:false}};
+      const disabled = q('[data-act="add-point"]').matches(":disabled");
+      await el._save({fields:{rps_min:22}});
+      el.hass = {...el.hass,user:{id:"bob"}};
+      const missingRole = q('[data-act="add-point"]').matches(":disabled");
+      await el._save({fields:{rps_min:22}});
+      el.hass = {...el.hass,user:{id:"bob",is_admin:true},connected:false};
+      const offline = q('[data-act="add-point"]').matches(":disabled");
+      await el._save({fields:{rps_min:22}});
+      el.hass = {...el.hass,connected:true,devices:{}};
+      const missingEntry = q('[data-act="add-point"]').matches(":disabled");
+      await el._save({fields:{rps_min:22}});
+      return {actorDraft,actorReply,disabled,missingRole,offline,missingEntry,closed, reopened, editedBack, otherEntry, failed, older, saved, rejected, afterStatePush, afterStateReply,
+        requests: requests.map(({domain, service, data}) => [domain, service, data])};
+    }, D.c);
+    const first = ["2","45","10.1",""], next = ["3","46","","2.5"];
+    assert.deepEqual(errors, []);
+    assert.deepEqual(result.rejected, []);
+    assert.equal(result.closed, true);
+    assert.deepEqual(result.reopened, [first, ""]);
+    assert.deepEqual(result.editedBack[0], first);
+    assert.deepEqual(result.otherEntry, [next, ""]);
+    assert.deepEqual(result.failed[0], next);
+    assert.match(result.failed[1], /deliberate save failure/);
+    assert.deepEqual(result.older, [first, ""]);
+    assert.deepEqual(result.saved[0], ["","","",""]);
+    assert.match(result.saved[1], /Saved/);
+    assert.deepEqual(result.afterStatePush, next, "a published saved point must not replace the new draft row");
+    assert.deepEqual(result.afterStateReply, next, "the older reply must not clear the new draft");
+    assert.deepEqual(result.actorDraft, ["","","",""], "previous admin's measurement draft retired");
+    assert.equal(result.actorReply, "", "previous admin's success not shown");
+    assert.equal(result.disabled,true,"nonadmin form cannot be submitted");
+    assert.equal(result.missingRole,true);
+    assert.equal(result.offline,true);
+    assert.equal(result.missingEntry,true);
+    assert.deepEqual(result.requests.map(r => [r[0], r[1], r[2].entry_id]), [...Array(9)].map((_, i) =>
+      ["daikin_cycle_ml", "set_model_profile", i === 4 ? "entry_b" : "entry_a"]));
+    assert.deepEqual(result.requests[0][2].points, [{t_out:2,t_lwc:45,hmax:10.1}]);
+    assert.deepEqual(result.requests[4][2].points, [{t_out:3,t_lwc:46,cop:2.5}]);
+  } finally { await b.close(); }
+})().catch(err => { console.error(err); process.exit(1); });
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_pending_add_point_cannot_clear_a_different_profile_draft() -> None:
+    proc = subprocess.run(
+        ["node", "-e", PROFILE_RACE], capture_output=True, text=True, timeout=40, check=False,
+        input=json.dumps({"files": [str(FRONT / f) for f in FILES], "c": _with_profile(_case("en"))}),
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
 def test_card_on_phone_tablet_and_desktop():
     SHOTS.mkdir(exist_ok=True)
@@ -371,9 +500,9 @@ def test_card_on_phone_tablet_and_desktop():
         assert r["dials"] == 3 and r["profOpen"] and r["profClosed"] and r["stable"]
         calls = [call[2] for call in r["calls"]]
         assert all(call[0] == "daikin_cycle_ml" and call[1] == "set_model_profile" for call in r["calls"])
-        assert {"fields": {"rps_max": 92}} in calls
+        assert {"entry_id": "entry_1", "fields": {"rps_max": 92}} in calls
         assert any(c.get("points") and c["points"][0].get("hmax") == 11.5 for c in calls)
-        assert {"points": [{"t_out": 2, "t_lwc": 45, "hmax": 10.1}]} in calls
+        assert {"entry_id": "entry_1", "points": [{"t_out": 2, "t_lwc": 45, "hmax": 10.1}]} in calls
         assert any(c.get("points") and c["points"][0].get("hmax") is None and c["points"][0].get("cop") is None for c in calls)
         assert any(c.get("fields") and list(c["fields"].values()) == [None] for c in calls)
         assert "Saved" in r["msg"] and "rps_max=999" in r["err"]

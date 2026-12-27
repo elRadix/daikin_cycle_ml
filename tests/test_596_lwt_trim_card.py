@@ -57,7 +57,7 @@ async def _states(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
 
 
 def _with(lang: str, trim: dict[str, Any] | None, ctl: dict[str, Any] | None, **extra: Any) -> dict[str, Any]:
-    case = _case(lang, **extra)
+    case = _case(lang, user={"is_admin": True}, **extra)
     for key, st in (("recommended_lwt_trim", trim), ("control", ctl)):
         if st is None:
             continue
@@ -157,7 +157,7 @@ async def test_forecast_advice_on_the_control_tab(hass: HomeAssistant) -> None:
     # ---------- Node: EN / NL / FR / IT ----------
     cases = {lang: _with(lang, v, st["control"]) for lang in LANGS}
     cases["waiting"] = _with("en", st["waiting"], st["control"])
-    cases["off"] = _case("en")                                    # the fixture: option off, no blueprint
+    cases["off"] = _case("en", user={"is_admin": True})                                    # the fixture: option off, no blueprint
     cases["busy"] = _with("en", v, st["control"], ui={"fcBusy": True, "fcMsg": "Not changed: boom"})
     cases["held"] = _with("en", {**v, "state": "0", "attributes": {**v["attributes"], "held_by": "dhw", "confidence": None,
                                                                    "drivers": {}}}, None)

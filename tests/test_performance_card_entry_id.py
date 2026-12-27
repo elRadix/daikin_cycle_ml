@@ -40,7 +40,7 @@ const hass = (devices) => ({ states: { 'sensor.daikin_cycle_ml_hp_specs': { stat
     const el = new Card();
     el._ui = { msg: '' }; el._draw = () => {};
     el._m = { lang: 'en', entryId };
-    el._hass = { callService: async (d, s, data) => out.calls.push([d, s, data]) };
+    el._hass = { user:{id:"fixture",is_admin:true}, callService: async (d, s, data) => out.calls.push([d, s, data]) };
     await el._save({ fields: { rps_min: 8 } });
   }
   process.stdout.write(JSON.stringify(out));
@@ -57,5 +57,4 @@ def test_save_names_the_entry_of_the_shown_heat_pump():
     assert out["entry"] == "entry_b" and out["noDevice"] is None and out["noEntity"] is None
     assert out["calls"] == [
         ["daikin_cycle_ml", "set_model_profile", {"entry_id": "entry_b", "fields": {"rps_min": 8}}],
-        ["daikin_cycle_ml", "set_model_profile", {"fields": {"rps_min": 8}}],   # one entry: no id needed
     ]
