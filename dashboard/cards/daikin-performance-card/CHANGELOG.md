@@ -1,5 +1,11 @@
 # Changelog · Performance card (native)
 
+## [1.12.2] - Unreleased
+
+### Fixed
+
+- Show unknown backup-heater state as unknown; withhold heating-capacity comparisons during negative thermal output.
+
 ## [1.12.1] - Unreleased
 
 ### Fixed

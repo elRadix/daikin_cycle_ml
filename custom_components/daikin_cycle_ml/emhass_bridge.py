@@ -165,13 +165,21 @@ class Bridge:
                 pass
         return "unverified"
 
-    async def capture(self, topology: Any, config: Any=None) -> None:
-        cfg = self.cfg
-        before = await request(self.hass, cfg, RUN)
-        started = time.time()
-        sync = cfg["sync"] and topology is not None and started >= self.next_sync
+    def _require_open(self) -> None:
         if self.closed:
             raise ValueError("unloaded")
+
+    async def _request_live(self, path: str, *args: Any) -> dict[str, Any]:
+        self._require_open()
+        result = await request(self.hass, self.cfg, path, *args)
+        self._require_open()
+        return result
+
+    async def capture(self, topology: Any, config: Any=None) -> None:
+        cfg = self.cfg
+        before = await self._request_live(RUN)
+        started = time.time()
+        sync = cfg["sync"] and topology is not None and started >= self.next_sync
         if sync:
             if (
                 before.get("emhass_version") != VERSION
@@ -180,9 +188,7 @@ class Bridge:
             ):
                 raise ValueError("wrong server version")
             self.next_sync = started + self.step
-            await request(
-                self.hass,
-                cfg,
+            await self._request_live(
                 SOLVE,
                 {
                     "heat_topology": topology,
@@ -191,8 +197,8 @@ class Bridge:
                     "continual_publish": False,
                 },
             )
-        packet = await request(self.hass, cfg, PLAN)
-        run = await request(self.hass, cfg, RUN)
+        packet = await self._request_live(PLAN)
+        run = await self._request_live(RUN)
         now = time.time()
         # A reachable API can legitimately have no usable plan yet.
         self.api_connected = (run.get("emhass_version") == VERSION
@@ -232,6 +238,7 @@ class Bridge:
                 self.validation="monitored"
             else:
                 proof=await check.store(self.hass,self.scope.entry).async_load() or {}
+                self._require_open()
                 state=self.hass.data.get(check.STATE,{}).get(self.scope.entry,"pending")
                 self.validation=state
                 if state!="pending" or not check.matches(proof,cfg,run,packet["plan"]):
@@ -333,6 +340,7 @@ class Bridge:
         if (
             state is None
             or record is None
+            or record.disabled
             or record.unique_id != self.cfg["counter_id"]
             or record.platform in ("daikin_cycle_ml", "integration", "utility_meter")
             or state.attributes.get("state_class") != "total_increasing"
@@ -526,7 +534,7 @@ class Bridge:
                 async with asyncio.timeout(45):
                     if "shared" in self.cfg:
                         shared_status = "unavailable"
-                        config = await request(self.hass,self.cfg,shared.CONFIG)
+                        config = await self._request_live(shared.CONFIG)
                         if shared.fingerprint(config) != self.cfg["shared"]["digest"]:
                             shared_status = "changed"
                             self.frozen.clear()

@@ -66,7 +66,7 @@
 
   function tabs(m) {
     const E = P.model.esc;
-    return `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === m.ui.tab}" class="tab${t === m.ui.tab ? " on" : ""}">${E(m.T.tabs[t])}</button>`).join("") + `</div>`;
+    return `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button type="button" role="tab" id="reports-tab-${t}" tabindex="${t === m.ui.tab ? 0 : -1}" aria-controls="reports-panel" data-tab="${t}" aria-selected="${t === m.ui.tab}" class="tab${t === m.ui.tab ? " on" : ""}">${E(m.T.tabs[t])}</button>`).join("") + `</div>`;
   }
 
   /* ---------- charts: dcm-reports-charts.js ---------- */
@@ -496,13 +496,13 @@
     h += `<div class="body">` + controls(m);
     if (m.offline) return h + `<div class="note" role="status">${E(T.offline)}</div></div>`;
     if (m.error) return h + `<div class="note err">${E(P.model.fill(T.error, { msg: m.error }))}</div></div>`;
-    if (!m.resp) return h + `<div class="note">${E(T.loading)}</div></div>`;
+    if (!m.resp) return h + `<div class="note" role="status">${E(T.loading)}</div></div>`;
     if (!m.found) return h + `<div class="note">${E(m.available.length ? T.not_found : T.none)}</div></div>`;
     h += why(m, f) + tabs(m);
     if (m.loading) h += `<div class="muted" role="status">${E(T.loading)}</div>`;
     if (!m.finalised && !(m.running && m.overall === "incomplete")) h += `<div class="note">${E(T.open)}</div>`;
     if (m.partial && m.overall !== "incomplete") h += `<div class="note">${E(m.comparisonNote)}</div>`;
-    h += `<div class="panel" role="tabpanel">${PANELS[m.ui.tab](m, f)}</div>`;
+    h += `<div class="panel" role="tabpanel" id="reports-panel" aria-labelledby="reports-tab-${m.ui.tab}">${PANELS[m.ui.tab](m, f)}</div>`;
     return h + `</div>`;
   }
 

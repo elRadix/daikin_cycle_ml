@@ -294,13 +294,13 @@
       + `<div class="hs">${E(["Daikin Cycle ML", m.model].filter(Boolean).join(" · "))}</div></div>`
       + (m.published ? `<span class="badge" style="background:${COL.good}">${E(fmt(m.lang)(m.ua, 0))} W/K</span>` : "") + headGear(m, E) + `</div>`;
     if (!m.ok) return head + `<div class="body">${note(T.no_entity, COL.act)}</div>`;
-    const tabs = `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === m.tab}" class="tab${t === m.tab ? " on" : ""}">${E(T.tabs[t])}</button>`).join("") + `</div>`;
+    const tabs = `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button type="button" role="tab" id="building-tab-${t}" tabindex="${t === m.tab ? 0 : -1}" aria-controls="building-panel" data-tab="${t}" aria-selected="${t === m.tab}" class="tab${t === m.tab ? " on" : ""}">${E(T.tabs[t])}</button>`).join("") + `</div>`;
     const body = { live: P.live.render, overview, battery, heat_loss: heatLoss, degree_days: degreeDays, profile: profileTab }[m.tab](m);
     /* the guide behind every number (docs/BUILDING.md), one anchor per tab */
     const anchor = { live: "7-the-thermal-battery-heat-balance-and-turnover-point", overview: "1-what-you-get", battery: "7-the-thermal-battery-heat-balance-and-turnover-point",
       heat_loss: "4-how-the-heat-loss-ua-is-measured", degree_days: "8-degree-days", profile: "3-setup" }[m.tab];
     const doc = `<div class="doc"><a href="${DOC_URL}#${anchor}" target="_blank" rel="noopener">${E(T.doc)}</a></div>`;
-    return head + `<div class="body">${tabs}<div class="panel">${body}</div>${doc}</div>`;
+    return head + `<div class="body">${tabs}<div class="panel" role="tabpanel" id="building-panel" aria-labelledby="building-tab-${m.tab}">${body}</div>${doc}</div>`;
   }
 
   P.render = { DOC_URL, CLS_COL, render, fmt, overview, battery, scene, duration, heatLoss, degreeDays, profileTab, svgChart };

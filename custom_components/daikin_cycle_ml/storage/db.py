@@ -3898,9 +3898,12 @@ class CycleDB:
             return False
 
     async def async_fetch_cycles_for_relearn(
-        self, days: int = 90,
+        self, days: int = 90, *, closed_by: float | None = None,
     ) -> list[dict[str, Any]]:
         """#443: cycles of the last N days + the LWT mean of their features.
+
+        ``closed_by`` restricts learning to already completed cycles; omitted
+        for the historical cluster reassignment pass.
 
         ``lwt_avg`` lives only in the features vector (index of
         ``lwt_avg`` in FEATURE_NAMES); it is None when it was not measured.
@@ -3909,12 +3912,14 @@ class CycleDB:
 
         lwt_i = FEATURE_NAMES.index("lwt_avg")
         conn = self._require()
-        cutoff = time.time() - float(days) * 86400.0
+        cutoff = (time.time() if closed_by is None else closed_by) - float(days) * 86400.0
         async with conn.execute(
             "SELECT c.*, f.vector_json AS _vec FROM cycles c "
             "LEFT JOIN features f ON f.cycle_id = c.id "
-            "WHERE c.start_ts >= ? ORDER BY c.start_ts ASC",
-            (cutoff,),
+            "WHERE c.start_ts >= ? AND (? IS NULL OR "
+            "(c.start_ts <= ? AND c.end_ts IS NOT NULL AND c.end_ts <= ? "
+            "AND c.end_ts >= c.start_ts)) ORDER BY c.start_ts ASC",
+            (cutoff, closed_by, closed_by, closed_by),
         ) as cur:
             rows = await cur.fetchall()
         out: list[dict[str, Any]] = []
@@ -4454,14 +4459,15 @@ class CycleDB:
     async def async_mean_cop_since(
         self, starts: Sequence[float], end_ts: float,
     ) -> list[tuple[float | None, int]]:
-        """(mean COP, samples) from each start to ``end_ts``, without flagged
+        """(mean pure-HP COP, samples) to ``end_ts``, without flagged or co-fire
         samples. One scan in SQLite: a year of rows never reaches Python."""
         await self.async_ensure_cop_samples_table()
         cols = ", ".join("AVG(CASE WHEN ts >= ? THEN cop END), COUNT(CASE WHEN ts >= ? THEN cop END)" for _ in starts)
         params = [float(s) for s in starts for _ in range(2)]
         async with self._require().execute(
             f"SELECT {cols} FROM cop_samples WHERE ts >= ? AND ts <= ? "
-            "AND typeof(cop) IN ('real', 'integer') AND cop > 0 AND COALESCE(is_transition_artifact, 0) = 0",
+            "AND typeof(cop) IN ('real', 'integer') AND cop > 0 "
+            "AND COALESCE(is_transition_artifact, 0) = 0 AND COALESCE(boiler_active, 0) = 0",
             (*params, float(min(starts)), min(float(end_ts), time.time())),
         ) as cur:
             row = tuple(await cur.fetchone() or ())

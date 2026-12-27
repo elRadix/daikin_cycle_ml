@@ -31,7 +31,7 @@ from .engine import dhw_move
 from .engine.control_budget import ACCOUNT_KEEP
 from .engine.dhw_comfort import hygiene_clear
 from .native_journal import Journal, digest, encode
-from .native_liveness import is_current
+from .native_liveness import current, is_current
 from .native_profiles import HOT
 from .native_provider import Blocked, require
 
@@ -101,10 +101,10 @@ def left(hass: HomeAssistant, target: str, now: float) -> int | None:
     rows = [row.entity_id for row in er.async_entries_for_config_entry(er.async_get(hass), account)
             if row.domain == "sensor" and row.platform == ONECTA and row.translation_key == "ratelimitremainingday"
             and not row.disabled_by] if account else []
-    state = hass.states.get(rows[0]) if len(rows) == 1 else None
-    if state is None or not is_current(hass, state, now):
+    if len(rows) != 1:
         return None
     try:
+        state, _ = current(hass, rows[0], now)
         value = int(float(state.state))
     except (ValueError, OverflowError):
         return None

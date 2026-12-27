@@ -470,3 +470,23 @@ def test_runtime_optionsflow_season_schema_rejects_nonnumeric():
     )
     with _pytest.raises(vol.MultipleInvalid):
         schema({"season_start_month": "October"})
+
+
+async def test_seasonal_cop_excludes_confirmed_boiler_cofire(tmp_path):
+    from custom_components.daikin_cycle_ml.storage.db import CycleDB
+
+    db = CycleDB(tmp_path / "spf.db")
+    await db.async_initialize()
+    try:
+        now = time.time()
+        for age, cop, assisted in ((180, 4.0, False), (120, 4.0, False), (60, 9.0, True)):
+            assert await db.async_insert_cop_sample({"ts": now - age, "cop": cop, "boiler_active": assisted})
+        c = _mk_coord()
+        c.db = db
+        await c._refresh_spf_state(now)
+        assert c._spf_state_cache["spf_season"] == 4.0
+        assert c._spf_state_cache["spf_season_n"] == 2
+        assert c._spf_state_cache["spf_ytd"] == 4.0
+        assert c._spf_state_cache["scop_365d"] == 4.0
+    finally:
+        await db.async_close()

@@ -2237,10 +2237,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         Re-assigns ``cycles.cluster_id`` of every stored cycle so stored
         ids always match the current model (None where no model applies).
         """
+        # A cycle completing between the reassignment snapshot and publication
+        # would otherwise use the previous in-memory model, and miss the new
+        # persisted generation. Serialize with the live cycle learner.
+        async with self._model_state_lock():
+            return await self._run_kmeans_locked(days)
+
+    async def _run_kmeans_locked(self, days: int) -> dict[str, Any]:
         if self.db is None:
             return {"ok": False, "reason": "no_db"}
         try:
-            cycles = await self.db.async_fetch_cycles_for_relearn(days=days)
+            cycles = await self.db.async_fetch_cycles_for_relearn(days=days, closed_by=time.time())
         except Exception:
             _LOGGER.exception("kmeans fetch failed")
             await self._persist_kmeans_attempt(ok=False, reason="fetch_failed")
@@ -7843,7 +7850,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def _relearn_cycle_models(self, days: int) -> dict[str, Any]:
         if self.db is None:
             return {"samples": 0}
-        cycles = await self.db.async_fetch_cycles_for_relearn(days=days)
+        cycles = await self.db.async_fetch_cycles_for_relearn(days=days, closed_by=time.time())
         fresh = BehaviourBaseline()
         replay_adaptive = AdaptiveThresholds(_configured_adaptive_min_samples(self.options))
         runs: dict[str, list[float]] = {}

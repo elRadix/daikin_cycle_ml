@@ -113,3 +113,23 @@ def test_high_cycle_rate_ignores_future_cycles():
     cyc = [_cycle(now + 3600 + 60 * i, mode="heating") for i in range(10)]
     coord = _FakeCoord(cyc, {"pendulum_cycles_per_hour": 4})
     assert _is_high_cycle_rate(_snap(), coord) is False
+
+
+
+def test_hydrated_today_quality_matches_the_visible_closed_cycles(freezer):
+    from types import SimpleNamespace
+
+    from custom_components.daikin_cycle_ml.sensor import _attrs_quality_today
+
+    freezer.move_to("2026-12-27T12:00:00+00:00")
+    now = time.time()
+    c = _FakeCoord([])
+    c.detector = SimpleNamespace(state="idle")
+    c.store.hydrate_from_rows([
+        {**_cycle(now - 3600), "quality_score": 95},
+        {**_cycle(now + 3600), "quality_score": 20},
+    ])
+    attrs = _attrs_quality_today(_snap(), c)
+    assert len(c.store.cycles_today(now)) == c.store.get("cycles_today") == 1
+    assert attrs["good_cycles"] == 1 and attrs["bad_cycles"] == 0
+    assert attrs["good_ratio_pct"] == 100

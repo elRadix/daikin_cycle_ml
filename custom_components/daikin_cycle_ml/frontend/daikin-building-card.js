@@ -158,7 +158,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.12.11";
+  const CARD_VERSION = "1.12.12";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render", "live"];
@@ -378,6 +378,7 @@
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
           /* Enter / Space on a focused part of the Live tab opens it, like a tap */
           this.shadowRoot.addEventListener("keydown", (ev) => {
+            this._onTabKey(ev);
             if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.hasAttribute && ev.target.hasAttribute("data-pop")) {
               ev.preventDefault();
               this._onClick(ev);
@@ -433,6 +434,21 @@
         if (this._ui.form !== pending) return;
         this._ui.form = reply;
         this._draw();
+      }
+
+      _onTabKey(ev) {
+        const current = ev.composedPath()[0];
+        if (!current?.matches?.('[role="tab"]') || ev.altKey || ev.ctrlKey || ev.metaKey
+            || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key)) return;
+        const tabs = Array.from(current.closest('[role="tablist"]').querySelectorAll('[role="tab"]'));
+        const direction = getComputedStyle(current).direction === "rtl" ? -1 : 1;
+        const offset = (ev.key === "ArrowRight" ? 1 : -1) * direction;
+        const index = ev.key === "Home" ? 0 : ev.key === "End" ? tabs.length - 1
+          : (tabs.indexOf(current) + offset + tabs.length) % tabs.length;
+        const tab = tabs[index].dataset.tab;
+        ev.preventDefault();
+        tabs[index].click();
+        this.shadowRoot.getElementById("building-tab-" + tab)?.focus();
       }
 
       _onClick(ev) {

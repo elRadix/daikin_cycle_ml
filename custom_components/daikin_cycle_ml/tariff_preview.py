@@ -61,7 +61,7 @@ def _feeds(hass: HomeAssistant) -> list[Feed]:
         for state in hass.states.async_all("sensor"):
             entity = registry.async_get(state.entity_id)
             a = state.attributes
-            if (entity is not None and entity.platform == "octopus_energy"
+            if (entity is not None and not entity.disabled and entity.platform == "octopus_energy"
                     and a.get("is_export") is False
                     and a.get("mpan") and a.get("serial_number")
                     and entity.unique_id == _octopus_key(a) + "_current_rate"
@@ -103,10 +103,16 @@ def _intervals(value: Any, *, start_key: str = "start", rate_key: str = "price",
             continue
         start = _ts(row.get(start_key))
         end = _ts(row.get("end")) if seconds is None else None if start is None else start + seconds
-        price = row.get(rate_key)
+        raw_price = row.get(rate_key)
+        if not isinstance(raw_price, (int, float)) or isinstance(raw_price, bool):
+            continue
+        try:
+            price = float(raw_price) * scale
+        except OverflowError:
+            continue
         if (start is not None and end is not None and end - start in (900, 1800, 3600)
-                and isinstance(price, (int, float)) and not isinstance(price, bool) and math.isfinite(price)):
-            out.append((start, end, round(price * scale, 7)))
+                and math.isfinite(price)):
+            out.append((start, end, round(price, 7)))
     return sorted(set(out))
 
 def _energyzero_intervals(
@@ -234,15 +240,28 @@ def _registered(hass: HomeAssistant, feed: Feed) -> bool:
         reg = er.async_get(hass)
         entity_id = reg.async_get_entity_id("sensor", feed.provider, feed.key)
         entity = reg.async_get(entity_id) if entity_id else None
+        if entity is None or entity.disabled:
+            return False
         state = hass.states.get(entity_id) if entity_id else None
-        code = state.attributes.get("tariff") if state is not None else None
-        return entity is not None and not entity.disabled and (code is None or code == feed.contract)
+        attrs = state.attributes if state is not None else {}
+        mpan, serial = feed.meter or (None, None)
+        return (attrs.get("tariff") in (None, feed.contract)
+                and attrs.get("is_export") in (None, False)
+                and (attrs.get("mpan") is None or str(attrs["mpan"]) == mpan)
+                and (attrs.get("serial_number") is None or str(attrs["serial_number"]) == serial))
     return any(e.entry_id == feed.key and _entry_contract(e) == feed.contract for e in hass.config_entries.async_entries(
         feed.provider, include_ignore=False, include_disabled=False))
 
 
+def _preview_signature(hass: HomeAssistant, coordinator: Any) -> tuple[Any, ...]:
+    lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines", {})
+    return (hass.config.country, hass.config.currency, lines.get("import_price", {}).get("status"),
+            tuple(lines.get("grid", {}).get("imports") or ()))
+
+
 async def async_preview(hass: HomeAssistant, coordinator: Any, now: float) -> dict[str, Any]:
     """Select a single compatible source; do not switch on a data outage."""
+    signature = _preview_signature(hass, coordinator)
     lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines", {})
     line = lines.get("import_price", {})
     if line.get("status") != "missing":
@@ -278,10 +297,14 @@ async def async_preview(hass: HomeAssistant, coordinator: Any, now: float) -> di
         rows = [] if gone else await _rows(hass, selected, now)
     except vol.Invalid:
         rows = []
+    if signature != _preview_signature(hass, coordinator) or not _registered(hass, selected):
+        return {}
     if tc.overlaps(rows):
         return data | {"reason": "overlap"}
     rows, freshness = await tc.merge(store, key=_cache_key(selected, data["currency"]), now=now,
                                      bounds=tc.day_bounds(now, market_zone), live=rows)
+    if signature != _preview_signature(hass, coordinator) or not _registered(hass, selected):
+        return {}
     if freshness is not None:
         data["freshness"] = freshness
         if freshness["status"] in ("cached", "partial"):
@@ -349,10 +372,19 @@ async def async_configured_preview(hass: HomeAssistant, coordinator: Any, now: f
                        if (p := tariff(source, v)) is not None and math.isfinite(p)})
     if tc.overlaps(rows):
         return {}
-    key = hashlib.sha256(repr((_entry_contract(entry), reg.config_entry_id, reg.unique_id, country, source.get("formula"), "EUR")).encode()).hexdigest()
+    contract = _entry_contract(entry)
+    key = hashlib.sha256(repr((contract, reg.config_entry_id, reg.unique_id, country, source.get("formula"), "EUR")).encode()).hexdigest()
     zone = ZoneInfo("Europe/Brussels")
     merged, freshness = await tc.merge(tc.cache_store(hass, coordinator, "selected"), key=key, now=now,
                                         bounds=tc.day_bounds(now, zone), live=rows)
+    current = er.async_get(hass).async_get(eid)
+    current_entry = hass.config_entries.async_get_entry(reg.config_entry_id)
+    if (price_source(coordinator) != source or hass.config.country != country or hass.config.currency != "EUR"
+            or current is None or current.disabled or current.platform != "nordpool"
+            or (current.config_entry_id, current.unique_id) != (reg.config_entry_id, reg.unique_id)
+            or current_entry is None or current_entry.disabled_by is not None
+            or _entry_contract(current_entry) != contract):
+        return {}
     if freshness is None:
         return {}
     result: dict[str, Any] = {"freshness": freshness}

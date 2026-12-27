@@ -54,7 +54,9 @@ async def test_combined_v2_reports_persist_and_only_export_counts(hass, monkeypa
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
-    from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
+    from custom_components.daikin_cycle_ml import dhw_usage
+
+    DhwUsage = dhw_usage.DhwUsage
 
     db = SimpleNamespace(async_get_model_state=AsyncMock(return_value={}), async_set_model_state=AsyncMock())
     tracker = DhwUsage(hass, SimpleNamespace(db=db))
@@ -70,7 +72,9 @@ async def test_combined_v2_reports_persist_and_only_export_counts(hass, monkeypa
     assert "paired_probe" not in await tracker.validation_summary()
     hass.states.async_set(src, "online", {**model, label: 49})
     assert (await tracker.validation_summary())["paired_probe"]["training_pairs"] == 0
+    monkeypatch.setattr(dhw_usage, "latest_source_report", lambda *_: 0.0)
     await tracker._record_temperature_validation(0.0, 40.0, 0.0, src)
+    monkeypatch.setattr(dhw_usage, "latest_source_report", lambda *_: 1800.0)
     await tracker._record_temperature_validation(1800.0, 43.0, 1800.0, src)
     saved = db.async_set_model_state.call_args.args[1]
     db.async_get_model_state.return_value = saved

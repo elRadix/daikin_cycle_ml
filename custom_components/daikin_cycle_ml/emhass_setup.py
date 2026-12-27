@@ -79,6 +79,7 @@ def meters(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, str]:
         row = registry.async_get(state.entity_id)
         if (
             row
+            and not row.disabled
             and row.platform not in BLOCKED
             and row.unique_id
             and state.attributes.get("device_class") == "energy"

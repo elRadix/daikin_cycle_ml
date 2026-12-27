@@ -159,7 +159,7 @@ def resample(points: Sequence[tuple[float, float | None]], runs: list[tuple[floa
     out: list[tuple[float, float, int]] = []
     pts = sorted(points, key=lambda p: p[0])
     i, val, last_seen = 0, None, float("-inf")
-    ts = float(int(start) // dt_.STEP_S * dt_.STEP_S)
+    ts = float(math.ceil(start / dt_.STEP_S) * dt_.STEP_S)
     while ts < end:
         while i < len(pts) and pts[i][0] <= ts:
             last_seen, val = pts[i]
@@ -232,7 +232,7 @@ def _attribute_points(hass: HomeAssistant, entity: str, start: float, end: float
             hass, dt_util.utc_from_timestamp(since), dt_util.utc_from_timestamp(until), [entity],
             include_start_time_state=since == start, significant_changes_only=False)
         for st in cast("list[State]", res.get(entity, [])):
-            temp = None if st.state in ("unknown", "unavailable") else dhw_tank_temp_from_attrs(dict(st.attributes))
+            temp = None if st.state in ("unknown", "unavailable") or st.attributes.get("restored") is True else dhw_tank_temp_from_attrs(dict(st.attributes))
             out.append((st.last_updated.timestamp(), temp))
         since = until
     return out
@@ -251,13 +251,11 @@ async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: 
         return points
     res = await instance.async_add_executor_job(
         lambda: history.state_changes_during_period(
-            hass, dt_util.utc_from_timestamp(start), None if end is None else dt_util.utc_from_timestamp(end), entity, True, False, None, True))
+            hass, dt_util.utc_from_timestamp(start), None if end is None else dt_util.utc_from_timestamp(end), entity, False, False, None, True))
     out: list[tuple[float, float | None]] = []
     for st in res.get(entity, []):
-        try:
-            v = float(st.state)
-        except ValueError:
-            v = None
+        attrs = getattr(st, "attributes", {})
+        v = None if attrs.get("restored") is True else temperature_to_celsius(st.state, attrs.get("unit_of_measurement"))
         if v is not None and v < -20.0:
             v = None
         out.append((st.last_updated.timestamp(), v if v is not None and math.isfinite(v) else None))
@@ -501,6 +499,11 @@ class DhwUsage:
         supported, secondary = self._paired_probe_value(tank_entity)
         if not supported:
             return None
+        # The secondary probe comes from the current combined state, whereas
+        # the primary snapshot can be older. Never backdate a new secondary.
+        receipt = latest_source_report(self.hass.states, (str(tank_entity),))
+        if receipt != latest:
+            secondary = None
         return probe_validation.advance(
             state.get("paired_probe") or {}, now=now, source=source,
             primary=temp, secondary=secondary, observed_at=latest,
@@ -546,9 +549,10 @@ class DhwUsage:
         temp = dhw_tank_temp_from_attrs(dict(attrs))
         state = self.hass.states.get(tank_entity) if tank_entity else None
         report = (latest_source_report(self.hass.states, (tank_entity,))
-                  if state is not None and state.state not in ("unknown", "unavailable") else 0.0)
+                  if state is not None and state.state not in ("unknown", "unavailable")
+                  and state.attributes.get("restored") is not True else 0.0)
         live_temp = (dhw_tank_temp_from_attrs(dict(state.attributes)) if tank_entity == source and state is not None
-                     else _num(getattr(state, "state", None)))
+                     else temperature_to_celsius(getattr(state, "state", None), state.attributes.get("unit_of_measurement") if state is not None else None))
         if live_temp != temp and not (
                 live_temp is not None and temp is not None and abs(live_temp - temp) <= TANK_STEP_K):
             report = 0.0                       # #1570: a tank that heats up reports again within a tick

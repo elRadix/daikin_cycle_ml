@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.17] - Unreleased
+
+### Fixed
+
+- Keep completed reports bound to their requested filters; expose loading while selecting another period. Negative-only graphs include zero and tabs support keyboard navigation.
+
 ## [1.9.16] - Unreleased
 
 ### Fixed

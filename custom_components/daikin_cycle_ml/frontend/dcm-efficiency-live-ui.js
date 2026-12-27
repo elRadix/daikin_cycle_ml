@@ -40,10 +40,13 @@
     const rr = roomId && hist[roomId];
     if (Array.isArray(rr)) {
       const th = roomId.startsWith("climate.");
-      let unit = th ? haTempUnit : undefined;
+      let unit = th ? haTempUnit : undefined, roomAttrs = {};
       out.room = rr.filter(Boolean).map((r) => {
-        if (r.a) unit = th ? r.a.temperature_unit ?? haTempUnit : r.a.unit_of_measurement;
-        return { t: num(r.lu !== undefined ? r.lu : r.lc), room: ["unknown", "unavailable"].includes(r.s) ? null : roomC(th ? r.a?.current_temperature : r.s, unit) };
+        const unavailable = ["unknown", "unavailable"].includes(r.s);
+        if (unavailable) roomAttrs = {};
+        else if (r.a) roomAttrs = r.a;
+        if (r.a && !unavailable) unit = th ? r.a.temperature_unit ?? haTempUnit : r.a.unit_of_measurement;
+        return { t: num(r.lu !== undefined ? r.lu : r.lc), room: unavailable ? null : roomC(th ? roomAttrs.current_temperature : r.s, unit) };
       }).filter((r) => r.t !== null);
     }
     const tp = ids.thermal_power_live && hist[ids.thermal_power_live];

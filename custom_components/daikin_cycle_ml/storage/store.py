@@ -196,7 +196,8 @@ class CycleStore:
             self._cycles.append(dict(r))
         while len(self._cycles) > self.maxlen:
             self._cycles.popleft()
-        today = self.day_at(time.time())
+        now = time.time()
+        today = self.day_at(now)
         self._counters["cycles_total"] = len(self._cycles)
         for _m in ("heating", "dhw", "cooling"):
             self._counters[f"cycles_{_m}"] = sum(
@@ -213,7 +214,8 @@ class CycleStore:
             ts = c.get("start_ts")
             if not isinstance(ts, (int, float)) or isinstance(ts, bool):
                 continue
-            if self.day_at(float(ts)) != today:
+            # Apply the same 60 s clock-skew policy as the visible day rows.
+            if ts > now + 60.0 or self.day_at(float(ts)) != today:
                 continue
             cycles_today += 1
             if _is_transient_int(c.get("is_transient")):
