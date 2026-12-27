@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Reports → *Solar* shows the money saved on electricity again: DCM now records the currency of each day from the
+  recorded import and export prices, adds it to recent days without changing their value, and says how many days
+  could not be proven. Planner: a room reading no longer turns "Stale" while the plan that uses it is still current,
+  and *Hot water* shows Ask or Automatic instead of always "Advice only" (#1814, #1815, #1816).
+
 - Use the actual local day duration to calculate measured average heating-curve power (#1811).
 
 - Request Celsius for Recorder temperature histories without changing other statistic units (#1809).

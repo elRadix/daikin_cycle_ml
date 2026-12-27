@@ -207,7 +207,7 @@ async def test_health_qualified_temperature_source_and_static_target(hass: HomeA
     # Legacy plan's uncompensated room scalar cannot be certified by the Celsius observation.
     assert data["room"]["status"] == "partial" and data["room"]["reason"] == "snapshot_mismatch"
     assert data["target"]["status"] == "available"
-    assert data["target"]["expires_ts"] == hass.states.get(goal).last_reported.timestamp() + 180
+    assert data["target"]["expires_ts"] == hass.states.get(goal).last_reported.timestamp() + 900 + 180  # until the next plan
     house["room_c"] = 20.
     assert health()["room"]["status"] == "available"
     assert health(now + 181)["room"]["status"] == "stale"

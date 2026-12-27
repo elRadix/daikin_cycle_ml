@@ -16,6 +16,7 @@ from .const import (
 )
 from .engine.cooldown import MIN_NIGHTS
 from .heat_arrival_tracker import SOURCE_MAX_AGE_S
+from .plan_builder import EVERY
 from .steady_room_evidence import observation
 
 
@@ -52,8 +53,9 @@ def _input(hass: HomeAssistant, entity: str | None, expected: Any, now: float, *
     elif status == "invalid":
         status = "missing"
     stamp = reported if reported is not None and 0 < reported <= now else None
+    # The reading stays the plan's input until the next plan replaces it.
     return {"entity": entity, "status": status, "reason": reason, "reported_ts": stamp,
-            "expires_ts": stamp + SOURCE_MAX_AGE_S if status == "available" and stamp is not None else None}
+            "expires_ts": stamp + EVERY.total_seconds() + SOURCE_MAX_AGE_S if status == "available" and stamp is not None else None}
 
 
 def _target(hass: HomeAssistant, opts: Mapping[str, Any], expected: Any, now: float) -> dict[str, Any]:

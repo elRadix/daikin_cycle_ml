@@ -76,8 +76,8 @@ def shifted_days(coordinator: Any, tz: dt.tzinfo) -> set[str]:
             for a in c.get("actions") or [] if a.get("kind") in ("hold", "step") and a.get("ts")}
 
 
-def _fixed_evidence(coordinator: Any) -> dict[str, Any]:
-    line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("import_price") or {})
+def _fixed_evidence(coordinator: Any, direction: str = "import") -> dict[str, Any]:
+    line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get(f"{direction}_price") or {})
     evidence = line.get("price_evidence")
     return dict(evidence) if isinstance(evidence, Mapping) else {}
 

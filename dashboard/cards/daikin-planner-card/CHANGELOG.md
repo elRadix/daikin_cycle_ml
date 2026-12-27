@@ -1,6 +1,12 @@
 # Changelog · Planner card (native)
 
 
+## [2.61.3] - Unreleased
+
+- *Today* → health check: the room temperature and its target stay "Available" until the next plan is due, instead of
+  turning "Stale" after three minutes; a sensor that is unavailable now shows "Missing" at once (#1815).
+- *Hot water*: the label and the closing text follow Smart hot water (Ask, Automatic) instead of always "Advice only" (#1816).
+
 ## [2.61.2] - Unreleased
 
 - Planner keeps manual tank-target and settings drafts scoped to the current account and entry, aligns the weekly hot-water schedule and forecast with the home civil timezone, rejects partial weekday edits and conflicting EMHASS entry mappings (#1767, #1768, #1770, #1772, #1774, #1777).

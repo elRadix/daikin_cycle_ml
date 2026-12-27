@@ -154,6 +154,7 @@
       if (status === "available" && (selected || kind === "room")) {
         if (report === null || expires === null || expires <= report) status = "unknown";
         else if (now >= expires) status = "stale";
+        else if (["unavailable", "unknown"].includes(m.hass?.states?.[selected]?.state)) status = "missing";
       }
       return { kind, status, selected, report, expires: status === "available" && selected ? expires : null, reason: rec.reason };
     };
