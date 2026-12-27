@@ -88,12 +88,17 @@ const d = JSON.parse(fs.readFileSync(0, 'utf8'));
       await new Promise(resolve => setTimeout(resolve, 100));
       // The curve navigation link also uses .ctl. Select the manual step itself.
       const direction = c.direction === 0 ? -1 : 1;
-      const button = el.shadowRoot.querySelector(`[data-act="set-lwt"][data-lwt-direction="${direction}"]`);
+      const findButton = () => el.shadowRoot.querySelector(`[data-act="set-lwt"][data-lwt-direction="${direction}"]`);
+      const button = findButton(), disabled = button.disabled;
       if (c.staleValue !== undefined) button.setAttribute('data-v', c.staleValue);
       // A stale event must not bypass an unavailable/disabled or off-grid target.
       if (button.disabled) button.dispatchEvent(new Event('click', { bubbles: true }));
       else button.click();
-      return { calls, disabled: button.disabled };
+      // #1788: a valid dispatch disables further steps until the service settles.
+      // Availability before the click and the pending guard are distinct states.
+      const pending = findButton().disabled;
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return { calls, disabled, pending, settled: findButton().disabled };
     }, c));
     await p.close();
   }
@@ -131,3 +136,5 @@ def test_manual_curve_buttons_dispatch_only_a_valid_directional_step() -> None:
         expected = case["expected"]
         calls = [] if expected is None else [[entity.split(".")[0], "set_value", {"entity_id": entity, "value": expected}]]
         assert result["calls"] == calls, case["label"]
+        assert result["pending"] is (case["disabled"] or expected is not None), case["label"]
+        assert result["settled"] is case["disabled"], case["label"]
