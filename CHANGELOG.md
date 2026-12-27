@@ -19,6 +19,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Preserve hybrid daily measurements across automatic reporting-source switches and database read/write failures. Failed initial reads are retried without overwriting stored history, and source histories remain separate (#1742, #1749).
+
 - Building card: today's measured heating electricity and heat stay visible after a restart or a missed report, from 90 % measured on and with that percentage (#1736).
 - Building card now shows only space-heating electricity, net thermal delivery and heating-only day forecasts; domestic hot water and cooling stay in their own views. Incomplete splits or observations remain unavailable; whole-unit attributes used elsewhere are unchanged (#1730).
 - Daily defrost and equipment counters keep one source for the Home Assistant day. A missing or lower reading is shown as unknown instead of switching sources during a reconnect, and ordinary reloads restore that day’s source (#1517).
