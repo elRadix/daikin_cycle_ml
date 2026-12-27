@@ -4,7 +4,7 @@
 ## [2.61.4] - Unreleased
 
 - *Control*: Smart hot water and Solar boost say it when they wait because the heat pump and the house together could
-  go over your power limit, instead of "Monitoring" (#1818).
+  go over your power limit. Before, no reason was shown (#1818).
 
 ## [2.61.3] - Unreleased
 

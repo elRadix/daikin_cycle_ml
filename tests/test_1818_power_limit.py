@@ -1,7 +1,8 @@
 """A power limit blocks a schedule move or Solar boost only when the run does not fit in it (#1818)."""
 from __future__ import annotations
 
-from pathlib import Path
+import json
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -85,5 +86,17 @@ def test_extra_heating_stays_blocked_by_any_limit():
 
 
 def test_the_card_names_the_limit_in_every_language():
-    words = Path("custom_components/daikin_cycle_ml/frontend/dcm-native-words.js").read_text(encoding="utf-8")
-    assert words.count("peak_limit:") == words.count("schedule_locked:") == 6
+    script = """
+    const run = require("node:vm").runInThisContext, read = f => require("fs").readFileSync(f, "utf8");
+    globalThis.window = globalThis;
+    window.DaikinPlannerCardParts = { model: { esc: String }, render: {} };
+    run(read(process.argv[1]));
+    const help = window.DaikinPlannerCardParts.control.functionHelp;
+    console.log(JSON.stringify(["en","nl","fr","it","de","pl"].map(l => help(l, "solar_boost", "peak_limit").next)));
+    """
+    card = "custom_components/daikin_cycle_ml/frontend/dcm-planner-control.js"
+    result = subprocess.run(["node", "-e", script, card], text=True, capture_output=True, timeout=60, check=False)
+    assert result.returncode == 0, result.stderr[-800:]
+    told = json.loads(result.stdout)
+    words = ("power limit", "piekgrens", "limite de puissance", "limite di potenza", "Leistungsgrenze", "limit mocy")
+    assert all(word in line for word, line in zip(words, told, strict=True)), told
