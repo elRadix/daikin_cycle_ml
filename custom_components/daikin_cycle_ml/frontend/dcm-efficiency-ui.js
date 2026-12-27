@@ -116,6 +116,23 @@
     @media (prefers-reduced-motion: reduce) { details.sec > summary::after { transition: none; } }
   `;
 
-  Object.assign(P, { ui: { sec, isOpen, onToggle, loadOpen, saveOpen, status, stats, summarize, STYLE, KEY } });
+  /* #1784: the history of one signed-in user and one set of registry bindings.
+     Key: user id and role, the heat pump picked, and device / config entry / registry
+     entry of every source read at the last load (the room sensor too). */
+  function scopeKey(hass, config, ids) {
+    const user = (hass || {}).user || {}, ents = (hass || {}).entities || {};
+    const bind = (id) => { const e = id && ents[id]; return (id || "") + "@" + (e ? (e.device_id || "") + "/" + (e.config_entry_id || "") : "-"); };
+    const room = typeof config.room_entity === "string" ? config.room_entity : null;
+    const roles = P.data.HISTORY_ROLES.map((r) => bind(ids && ids[r])).join("|");
+    return [user.id || "", user.is_admin ? "admin" : "user", config.device_id || "", room ? bind(room) : "", roles].join("#");
+  }
+  /* Another scope: the local history goes; a reply still on its way is dropped (card._gen). */
+  function resetScope(card) {
+    card._gen = (card._gen || 0) + 1;
+    card._histAsked = false; card._ids = null; card._scope = null;
+    card._buf = { samples: [], spans: {} }; card._ui.historyFailed = false; card._sig = null;
+  }
+
+  Object.assign(P, { ui: { sec, isOpen, onToggle, loadOpen, saveOpen, status, stats, summarize, STYLE, KEY, scopeKey, resetScope } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

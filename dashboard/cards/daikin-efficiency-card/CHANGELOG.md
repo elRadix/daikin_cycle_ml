@@ -2,6 +2,10 @@
 
 ## [1.17.12] - Unreleased
 
+### Fixed
+
+- History is asked again when the signed-in user or the entity registry binding of a heat pump source changes. The card drops the history it held and shows only what Home Assistant's Recorder gives the current user (#1784).
+
 ### Changed
 
 - A tank disinfection run or a day with many showers no longer reads as heating far above expected: *Expected so far* on the Today tab is heating only, and says so (#1663).

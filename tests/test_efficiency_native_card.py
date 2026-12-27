@@ -535,3 +535,77 @@ def test_card_in_chromium():
                            "climate_entity", "room_entity"]   # #491
     assert r["formHelp"] is True
     assert r["changed"] == {"range": "24h", "min_flow": 12}
+
+
+# #1784: the history belongs to the signed-in user and the registry binding of the source
+
+SCOPE_BROWSER = r"""
+const { chromium } = require('playwright'); const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 420, height: 900 } });
+  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  await p.setContent('<html><body><div id="c"></div></body></html>');
+  await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement {});"
+    + "customElements.define('ha-form', class extends HTMLElement { set data(v){ this._d = v; } get data(){ return this._d; } });" });
+  for (const f of D.files) await p.addScriptTag({ content: fs.readFileSync(f, 'utf8') });
+  const res = await p.evaluate(async ({ c, tp }) => {
+    const N = Date.parse(c.now); Date.now = () => N;
+    const out = { calls: [] };
+    const flush = () => new Promise((r) => setTimeout(r, 50));
+    let next = null, releaseC = null;   /* the reply the next Recorder call gets */
+    const entsReg = JSON.parse(JSON.stringify(c.entities)); entsReg[tp].config_entry_id = 'entry-2';   /* registry re-bound */
+    const hassFor = (user, entities) => ({ states: c.states, entities, language: 'en', locale: { language: 'en' }, user,
+      callWS: (msg) => { out.calls.push({ user: user.id, ids: msg.entity_ids.slice().sort() }); return next(msg); } });
+    const el = document.createElement('daikin-efficiency-card');
+    el.setConfig({ range: '24h' });
+    document.getElementById('c').appendChild(el);
+    /* 1. user A: the history is loaded */
+    next = () => Promise.resolve(c.history);
+    el.hass = hassFor({ id: 'user-a', is_admin: true }, c.entities); await flush();
+    out.before = el._buf.samples.length;
+    /* 2. user B (same entities): Recorder gives B nothing; A's samples must be gone */
+    next = () => Promise.resolve({});
+    el.hass = hassFor({ id: 'user-b', is_admin: false }, c.entities); await flush();
+    out.afterB = el._buf.samples.length;
+    /* 3. same user B, the thermal power entity moved to another config entry */
+    next = () => Promise.resolve(c.history);
+    el.hass = hassFor({ id: 'user-b', is_admin: false }, entsReg); await flush();
+    out.afterReg = el._buf.samples.length;
+    /* 4. user C asks; before C's reply comes, user D takes over and gets nothing */
+    next = () => new Promise((r) => { releaseC = () => r(c.history); });
+    el.hass = hassFor({ id: 'user-c', is_admin: false }, entsReg); await flush();
+    next = () => Promise.resolve({});
+    el.hass = hassFor({ id: 'user-d', is_admin: false }, entsReg); await flush();
+    out.afterD = el._buf.samples.length;
+    if (releaseC) releaseC();   /* C's late reply */
+    await flush();
+    out.afterStale = el._buf.samples.length;
+    return out;
+  }, { c: D.case, tp: D.tp });
+  res.pageErrors = errors;
+  process.stdout.write(JSON.stringify(res)); await b.close();
+})().catch((e) => { process.stderr.write(String(e)); process.exit(1); });
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_history_refetched_for_new_user_scope():
+    case = _case()
+    tp = next(k for k, v in case["entities"].items() if v["translation_key"] == "thermal_power_live")
+    proc = subprocess.run(
+        ["node", "-e", SCOPE_BROWSER], capture_output=True, text=True, timeout=180, check=False,
+        input=json.dumps({"files": [str(FRONT / f) for f in ORDER], "case": case, "tp": tp}),
+    )
+    assert proc.returncode == 0, proc.stderr
+    r = json.loads(proc.stdout)
+    assert r["pageErrors"] == []
+    # every scope change asks Recorder again with the current user (A, B, B after the registry move, C, D)
+    assert [c["user"] for c in r["calls"]] == ["user-a", "user-b", "user-b", "user-c", "user-d"]
+    assert r["calls"][1]["ids"] == r["calls"][0]["ids"]
+    # the previous user's samples are dropped when B takes over
+    assert r["before"] > 0 and r["afterB"] < r["before"]
+    # the new binding gets its own history
+    assert r["afterReg"] > r["afterB"]
+    # the late reply of user C does not come back after D took over
+    assert r["afterStale"] == r["afterD"]
