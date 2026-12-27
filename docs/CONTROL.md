@@ -645,7 +645,7 @@ require deleting the integration or disabling monitoring.
 
 The administrator's enrollment review and each proposed change in Ask
 stay valid for 30 minutes and then expire. A change from the plan stays open
-until 15 minutes before the plan ends, or 5 minutes before a hot-water run
+until 45 minutes before the plan ends, or 5 minutes before a hot-water run
 that is moved. Reopen the
 proposal after expiry. Declining a request leaves the equipment unchanged.
 For curve sync, verify each point separately. Stop cancels further
@@ -895,7 +895,7 @@ The Control tab shows until when a function is paused, with a button to let DCM
 continue. A pause survives a restart and ends by itself. The button works for 24 hours, and only while that change is in force. After a
 restart of Home Assistant the buttons of older messages no longer respond.
 
-A request from the plan can be answered until 15 minutes before the plan ends;
+A request from the plan can be answered until 45 minutes before the plan ends;
 every other request for 30 minutes. This is no guarantee that a proposal stays
 suitable that long. DCM checks the route,
 fingerprint, timing, ownership and current readback before dispatch. Existing

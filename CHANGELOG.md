@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format is based on
 ### Added
 
 - Planner: every suggestion shows when it expires and how long that still is. A request from the plan can be answered
-  until 15 minutes before the plan ends (a moved hot-water run: until 5 minutes before it), with a clear timer. The
+  until 45 minutes before the plan ends (a moved hot-water run: until 5 minutes before it), with a clear timer. The
   message names the time window too. Other requests still lapse after 30 minutes (#1845).
 - Planner & Control has a new, simpler look: one clear answer per tab and the details behind a line. *Today* and *Plan* are
   one page, *Control* shows what DCM regulates and where it only advises, and the *Logbook* has one line per change.

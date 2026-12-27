@@ -39,7 +39,7 @@ def test_a_three_hour_plan_can_still_be_approved_after_two_hours(freezer, via):
     live, adapter = _adapter(_conditions(now, 3))
     _ask(adapter)
     notice, = live.notification_intents()
-    assert live.offers[PRICE].expires == notice.expires == now + 3 * HOUR - 900
+    assert live.offers[PRICE].expires == notice.expires == now + 3 * HOUR - 2700
     freezer.tick(2 * HOUR)
     _ask(adapter)
     assert live.notification_intents() == (notice,)      # still the same request, no second message
@@ -53,7 +53,7 @@ def test_a_three_hour_plan_can_still_be_approved_after_two_hours(freezer, via):
 def test_near_the_end_of_the_plan_nothing_is_asked(freezer):
     live, adapter = _adapter(_conditions(time.time(), 3))
     _ask(adapter)
-    freezer.tick(3 * HOUR - 900)
+    freezer.tick(3 * HOUR - 2700)
     with pytest.raises(Blocked, match="idle"):
         _ask(adapter)
     assert live.notification_intents() == ()

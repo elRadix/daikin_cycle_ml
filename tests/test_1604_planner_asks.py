@@ -38,7 +38,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
           callWS: async (m) => { calls.push(m); if (window.fail && m.action === 'function_approve') throw new Error('no_current_proposal');
             if (m.action === 'planner_status') return { state: 'ready', configured: 'ask', ticket: 't', baseline: 0, requested: 1, unit: 'kelvin_delta', expires: D.clock + 9000 };
             return m.action === 'function_status' ? { ticket: window.ticket, service: 'climate.set_hvac_mode',
-              payload: { entity_id: 'climate.fixture', hvac_mode: 'off' }, returning: false, expires: D.clock + (m.feature === 'cheap_hours_preheat' ? 13500 : 1800), feature: m.feature } : { ok: true }; } };
+              payload: { entity_id: 'climate.fixture', hvac_mode: 'off' }, returning: false, expires: D.clock + (m.feature === 'cheap_hours_preheat' ? 11700 : 1800), feature: m.feature } : { ok: true }; } };
       };
       window.box = () => { const n = el.shadowRoot.querySelector('[data-asks]'); return n ? n.innerText : null; };
       window.hit = (what) => el.shadowRoot.querySelector(`[data-ask-answer="${what}"]`).click();
@@ -100,7 +100,7 @@ async def test_answer_on_the_today_tab(hass, monkeypatch) -> None:
         assert got["done"] == got["still"] == got["none"]           # answered: it leaves the list and stays away
         assert approve in got["fresh"] and approve + "\n" not in got["declined"]
         assert got["lapsed"] == got["none"]    # half an hour has passed
-        assert "3:45:00" in got["plan"] and "13:00–16:00 · " in got["plan"], got["plan"]      # #1845
+        assert "3:15:00" in got["plan"] and "13:00–16:00 · " in got["plan"], got["plan"]      # #1845
         assert "0 K → 1 K" in got["trim"] and approve in got["trim"]
         assert (got["trimSent"]["action"], got["trimSent"]["ticket"]) == ("select_ask", "t")
         assert not got["timer"]

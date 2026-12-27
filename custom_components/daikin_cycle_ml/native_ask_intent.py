@@ -10,7 +10,7 @@ from .engine.dhw_move import WRITE_BEFORE_S
 from .native_actions import Change, Conditions
 from .native_journal import CONSENT_S
 
-REACT_S = 900.0     # what must be left of a plan after an answer, so the heat pump can still use it
+REACT_S = 2700.0    # left of a plan after an answer: about 5 min to start and 40 min to warm the water
 
 
 def ask_until(c: Conditions, returning: bool, now: float) -> float:
