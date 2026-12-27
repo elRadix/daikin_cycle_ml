@@ -105,15 +105,22 @@ def test_measured_surplus_proves_solar_boost_only():
 async def test_functions_without_connection_are_judged_with_the_heating_off(hass, installed):  # noqa: F811
     s = installed
     coordinator = s.entry.runtime_data
+    # This test supplies each independent observation itself. The actual poll
+    # becomes due when the freezer advances and would replace that synthetic
+    # room/heating sample with the pilot's unrelated device readings.
+    coordinator.update_interval = None
+    coordinator._async_unsub_refresh()
     cycle = next(state for state in hass.states.async_all("sensor") if "automation" in state.attributes)
     auto = dict(cycle.attributes["automation"], **OFF, room_c=25, outdoor_c=16, defrost=False, curve_learning=False,
                 room_setpoint_c=21, room_setpoint_source="entity")
-    for _ in range(3):
+    for n in range(3):
         coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
         hass.states.async_set(cycle.entity_id, cycle.state, dict(cycle.attributes, controls={}, automation=dict(auto)))
         s.runtime.schedule()
         await hass.async_block_till_done(wait_background_tasks=True)
-        s.freezer.tick(1000)
+        assert s.runtime.status["function_progress"][ROOM]["progress"]["last"] == coordinator.data.last_sample_ts
+        if n < 2:
+            s.freezer.tick(1000)
     status = s.runtime.status
     for name in (ROOM, MILD):
         assert status["function_progress"][name]["progress"]["scored"], name

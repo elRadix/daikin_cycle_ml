@@ -43,14 +43,14 @@ END_AGE_S = 2 * tank.STEP_S
 
 
 def first_observation(samples: Sequence[tank.Sample]) -> float:
-    """Provenance boundary: preserve historic estimates before observed capture began."""
-    return next((ts for ts, _, f in samples if f & tank.OBSERVED and not f & tank.HOURLY), float("inf"))
+    """Before the first modern marker, preserve explicitly historical estimates."""
+    return next((ts for ts, _, f in samples if f & tank.OBSERVED), float("inf"))
 
 
 def calibration_samples(samples: Sequence[tank.Sample]) -> list[tank.Sample]:
     """Use genuine modern rows; retain older, explicitly historical estimates."""
     since = first_observation(samples)
-    return [s for s in samples if s[0] < since or (s[2] & tank.OBSERVED and not s[2] & tank.HOURLY)]
+    return [s for s in samples if s[0] < since or tank.observed(s[2])]
 
 
 def ends(
@@ -99,11 +99,14 @@ def _small(samples: Sequence[tank.Sample], start: float, end: float, draws: Sequ
     since = first_observation(samples)
     slots: dict[int, list[float]] = {}
     prev: tank.Sample | None = None
-    a = bisect_right(samples, start + tank.SETTLE_S, key=lambda s: s[0])
+    a = bisect_right(samples, start, key=lambda s: s[0])
+    last_defrost = float("-inf")
     for row in samples[a:bisect_right(samples, end, key=lambda s: s[0])]:
         ts, temp, flags = row
-        if (flags & tank.HEATING or any(x <= ts <= y for x, y in busy)
-                or (ts >= since and (not flags & tank.OBSERVED or flags & tank.HOURLY))):
+        if flags & tank.DEFROSTING:
+            last_defrost = ts
+        if (ts - start <= tank.SETTLE_S or flags & tank.HEATING or ts - last_defrost < tank.SETTLE_S
+                or any(x <= ts <= y for x, y in busy) or (ts >= since and not tank.observed(flags))):
             prev = None
             continue
         if prev is not None and ts - prev[0] <= (tank.OBSERVED_GAP_S if ts >= since else tank.GAP_S):
@@ -129,12 +132,14 @@ def weak_use_candidates(samples: Sequence[tank.Sample], draws: Sequence[Mapping[
     out: list[dict[str, float]] = []
     busy = [(d["ts"] - tank.STEP_S, d["end_ts"] + tank.LAG_S) for d in draws]
     window: list[tuple[float, float]] = []
-    last_heat = float("-inf")
+    last_heat = last_defrost = float("-inf")
     for ts, temp, flags in samples:
-        if flags & tank.HEATING:
+        if flags & tank.HEATING and not flags & tank.DEFROSTING:
             last_heat = ts
-        if (ts < day_start or not flags & tank.OBSERVED or flags & (tank.HOURLY | tank.HEATING | tank.DEFROSTING)
-                or temp < 45.0 or ts - last_heat < tank.SETTLE_S or not 0 <= ts - last_heat <= 86400
+        if flags & tank.DEFROSTING:
+            last_defrost = ts
+        if (ts < day_start or not tank.observed(flags) or flags & tank.HEATING
+                or temp < 45.0 or ts - max(last_heat, last_defrost) < tank.SETTLE_S or not 0 <= ts - last_heat <= 86400
                 or any(a <= ts <= b for a, b in busy)):
             window = []
             continue

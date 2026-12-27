@@ -59,5 +59,12 @@ async def link(hass: HomeAssistant, entry_id: str, path: str, page: str, at: flo
     if path == DEFAULT_PATH:
         path = await find(hass, entry_id) or path
     several = len(hass.config_entries.async_entries(DOMAIN)) > 1
-    return (f"{path}{'&' if '?' in path else '?'}dcm_tab={page}&dcm_at={int(at)}"        # the time: a second message opens it again
-            + (f"&dcm_entry={entry_id}" if several else ""))
+    base, _, query = path.partition("?")
+    # A saved link can itself come from an earlier notification. Keep unrelated
+    # dashboard parameters, but never let old DCM parameters override this one.
+    parts = [part for part in query.split("&") if part and
+             part.partition("=")[0] not in ("dcm_tab", "dcm_at", "dcm_entry")]
+    parts.extend((f"dcm_tab={page}", f"dcm_at={int(at)}"))
+    if several:
+        parts.append(f"dcm_entry={entry_id}")
+    return base + "?" + "&".join(parts)

@@ -336,6 +336,8 @@ class NotificationCenter:
         title, text = self.render(notice)
         path = await native_notification_link.link(self.hass, self.entry.entry_id, settings.path,
                                                    native_notification_link.tab(notice.mode, notice.status, notice.feature), notice.ts)
+        if self.closed or not self.runtime.current():
+            return
         lang = resolve_language(self.entry.options, self.hass.config.language)
         expired, handled, superseded, failed = _REPLY_COPY.get(lang, _REPLY_COPY["en"])
         labels = _BUTTONS.get(lang, _BUTTONS["en"])
@@ -368,6 +370,8 @@ class NotificationCenter:
                     pass
                 else:
                     ok = True
+                if self.closed or not self.runtime.current():
+                    return
             notice.channels["mobile"] = "sent" if ok else "failed"
         if settings.telegram_event and settings.telegram_chat is not None:
             telegram = TelegramBinding(settings.admin, settings.telegram_entry, settings.telegram_event,

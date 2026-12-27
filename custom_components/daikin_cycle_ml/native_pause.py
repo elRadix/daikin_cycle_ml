@@ -58,8 +58,12 @@ class Pauses:
 
     def load(self, saved: Any, now: float) -> None:
         if isinstance(saved, Mapping):
-            self.until = {name: float(end) for name, end in saved.items() if name in HOURS and type(end) in (int, float)
-                          and isfinite(end) and now < end <= now + HOURS[name] * HOUR_S}
+            # A backward wall-clock adjustment can make a genuine saved pause
+            # appear longer than its original duration. Never silently resume;
+            # cap it at the configured maximum instead.
+            self.until = {name: min(float(end), now + HOURS[name] * HOUR_S)
+                          for name, end in saved.items() if name in HOURS and type(end) in (int, float)
+                          and isfinite(end) and now < end}
 
     def active(self, now: float) -> dict[str, float]:
         self.until = {name: end for name, end in self.until.items() if end > now}

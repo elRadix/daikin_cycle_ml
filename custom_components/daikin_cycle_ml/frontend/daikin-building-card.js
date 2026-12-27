@@ -76,13 +76,16 @@
   };
   const DCM_DIAG_DROP = ["custom_components", "integration_manifest", "setup_times"];
   function dcmDiagEntry(hass, ids) {
+    const found = new Set();
     for (const id of Object.values(ids || {})) {
       const e = id && hass && hass.entities && hass.entities[id];
-      const d = e && e.device_id && hass.devices && hass.devices[e.device_id];
-      if (d && typeof d.config_entry_id === "string" && d.config_entry_id) return d.config_entry_id;   /* HA 2026.8+ (config_entries removed in 2027.8) */
-      if (d && Array.isArray(d.config_entries) && d.config_entries.length) return d.config_entries[0];
+      if (!e || (e.platform && e.platform !== "daikin_cycle_ml")) continue;
+      const d = e.device_id && hass.devices && hass.devices[e.device_id];
+      const entry = e.config_entry_id || d?.config_entry_id
+        || (Array.isArray(d?.config_entries) && d.config_entries.length === 1 ? d.config_entries[0] : null);
+      if (typeof entry === "string" && entry) found.add(entry);
     }
-    return null;
+    return found.size === 1 ? [...found][0] : null;
   }
   const dcmDiagText = (raw) => JSON.stringify(Object.fromEntries(Object.entries(raw).filter(([k]) => !DCM_DIAG_DROP.includes(k))), null, 2);
   const dcmDiagName = (ms, d = new Date(ms), p = (n) => String(n).padStart(2, "0")) =>
@@ -155,7 +158,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.12.10";
+  const CARD_VERSION = "1.12.11";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render", "live"];
@@ -382,7 +385,7 @@
           });
         }
         const ids = M.resolveEntities(this._hass, this._config);
-        const scope = JSON.stringify([M.entryOf(this._hass, ids), this._config.device_id, ids.building_heat_loss, this._hass.user?.id, this._hass.user?.is_admin === true]);
+        const scope = JSON.stringify([M.entryOf(this._hass, ids), this._config.device_id, ids.building_heat_loss, ids.building_peak_load, this._hass.user?.id, this._hass.user?.is_admin === true, this._hass.connected === false]);
         const root = this.shadowRoot.getElementById("root");
         if (scope !== this._profileScope) {
           this._profileScope = scope;

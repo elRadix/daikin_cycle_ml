@@ -61,6 +61,11 @@ DEFAULT_LITRES = 180
 Sample = tuple[float, float, int]
 
 
+def observed(flags: int) -> bool:
+    """A direct tank report, never a reconstructed hourly value."""
+    return bool(flags & OBSERVED and not flags & HOURLY)
+
+
 def kwh(k: float, litres: float) -> float:
     return k * litres * KWH_PER_K_L
 
@@ -114,8 +119,8 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
     for ts, temp, flags in samples:
         # Preserve historical estimates before genuine reporting began, but
         # never let a held/rebuilt point establish or extend a modern draw.
-        observed = bool(flags & OBSERVED and not flags & HOURLY)
-        if observed and not modern:
+        actual = observed(flags)
+        if flags & OBSERVED and not modern:
             close()
             recent = []
             prev_ts = None
@@ -126,7 +131,7 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
             last_heat = ts
             prev_ts = None
             continue
-        if modern and not observed:
+        if modern and not actual:
             continue
         # A modern draw needs a short onset gap; once genuine onset exists,
         # preserve its envelope across minor outages rather than split one use.
@@ -209,18 +214,28 @@ def quiet_stretches(samples: Sequence[Sample], found: Iterable[dict[str, Any]]) 
     run: list[tuple[float, float]] = []
     last_heat: float | None = None
     prev_ts: float | None = None
+    modern = False
     for ts, temp, flags in samples:
-        split = prev_ts is not None and ts - prev_ts > GAP_S
-        prev_ts = ts
-        if flags & HEATING:
+        new_mode = bool(flags & OBSERVED) and not modern
+        modern |= bool(flags & OBSERVED)
+        # Reheats and reversals invalidate the thermal cooling reference,
+        # even when the tank report itself is missing.
+        heating = bool(flags & (HEATING | DEFROSTING))
+        if heating:
             last_heat = ts
-        if split or flags & HEATING or any(a <= ts <= b for a, b in busy) \
-                or (last_heat is not None and ts - last_heat < SETTLE_S):
+        actual = not modern or observed(flags)
+        split = new_mode or (prev_ts is not None and ts - prev_ts > (OBSERVED_GAP_S if modern else GAP_S))
+        if actual:
+            prev_ts = ts
+        blocked = heating or any(a <= ts <= b for a, b in busy) or (last_heat is not None and ts - last_heat < SETTLE_S)
+        if split or blocked:
             if run:
                 out.append(run)
             run = []
-            continue
-        run.append((ts, temp))
+        # Historical holds preceding direct observations retain the old
+        # estimator; a modern hold may never establish a cooling slope.
+        if actual and not blocked and (modern or not split):
+            run.append((ts, temp))
     if run:
         out.append(run)
     return [r for r in out if r[-1][0] - r[0][0] >= QUIET_MIN_S]
@@ -274,7 +289,7 @@ def observed_reheats(samples: Sequence[Sample], day_start: float, now: float) ->
         if not flags & HEATING:
             last = None
             continue
-        if not flags & OBSERVED:
+        if not observed(flags) or flags & DEFROSTING:
             if last is not None and ts - last <= 2 * STEP_S and ts - events[-1]["last_ts"] <= UNREPORTED_S:
                 last = ts
             else:
@@ -300,7 +315,7 @@ def last_observed_reheat(samples: Sequence[Sample], since: float, before: float)
     lower = bisect_left(samples, since, key=lambda row: row[0])
     upper = bisect_left(samples, before, key=lambda row: row[0])
     for i in range(upper - 1, lower - 1, -1):
-        if samples[i][2] & (HEATING | OBSERVED) != (HEATING | OBSERVED):
+        if not observed(samples[i][2]) or samples[i][2] & (HEATING | DEFROSTING) != HEATING:
             continue
         start = i
         while start > lower and samples[start - 1][2] & HEATING and samples[start][0] - samples[start - 1][0] <= 2 * STEP_S:

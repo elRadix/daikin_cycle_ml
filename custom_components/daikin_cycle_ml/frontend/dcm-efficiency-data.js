@@ -403,7 +403,7 @@
     };
     const pts = bucketPoints(adv.buckets);
     return {
-      ids, ok, lang, now, range, control, roomEntity: !!roomE, timeZone: hass.config && hass.config.time_zone,
+      ids, ok, lang, now, range, control, offline: hass.connected === false, roomEntity: !!roomE, timeZone: hass.config && hass.config.time_zone,
       ctl: P.control ? P.control.model(hass, st("control"), st("savings")) : null,
       missed: (st("solar") && (st("solar").attributes || {}).missed) || null,   /* #641: only without a Solar boost blueprint */
       admin: hass?.user?.is_admin === true,   /* #645 PR2: Dismiss only for an administrator */

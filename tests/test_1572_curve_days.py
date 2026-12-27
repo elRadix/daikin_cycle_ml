@@ -373,7 +373,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     const N = Date.parse(c.now); Date.now = () => N; window.calls = []; window.fail = false;
     const el = window.el = document.createElement('daikin-efficiency-card');
     el.setConfig({ default_tab: 'curve' }); document.getElementById('c').appendChild(el);
-    el.hass = { states: c.states, entities: c.entities, language: 'en', locale: { language: 'en' }, callWS: async () => ({}),
+    el.hass = { states: c.states, entities: c.entities, user:{id:'fixture',is_admin:true}, language: 'en', locale: { language: 'en' }, callWS: async () => ({}),
       callService: async (...a) => { window.calls.push(a); if (window.fail) throw new Error('no <b>'); } };
   }, D.case);
   const box = (k) => p.locator('#uc-' + k), msg = () => p.locator('.uc-m').innerText(), save = p.locator('[data-act="uc-save"]');

@@ -93,8 +93,10 @@ def _grid(src: Mapping[str, Any]) -> dict[str, Any]:
 def _price(entity: Any, number: Any) -> dict[str, Any] | None:
     if isinstance(entity, str) and entity:
         return {"entity": entity}
-    if isinstance(number, (int, float)):
-        return {"number": float(number)}
+    if not isinstance(number, bool) and isinstance(number, (int, float)):
+        value = _num(number)
+        if value is not None:
+            return {"number": value}
     return None
 
 

@@ -6,6 +6,7 @@
 
 - *Savings*: the electricity counts every finished day. When the cost of some days is unknown, the card says how many
   days the amount covers instead of showing their kWh as the whole period (#1855).
+- Bind settings and diagnostics to the selected DCM installation; do not guess when device membership is ambiguous.
 
 ## [2.64.2] - Unreleased
 

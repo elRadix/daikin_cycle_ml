@@ -188,23 +188,28 @@
   }
 
   /* the user's own curve, only when no bridge reads it from the unit */
-  function form(two, lang, st) {
+  function form(two, lang, st, writable) {
     if (two.current_source === "p1p2") return "";
     const esc = P.data.esc, L = tx(lang), cur = usable(two.current_curve) ? two.current_curve : null, ui = (st && st.uc) || {};
     const open = st && st.open && st.open["unit-curve"] !== undefined ? st.open["unit-curve"] : !cur;
     const box = (k, name, code, lo, hi) => `<label><span>${esc(name)} <small>[${code}]</small></span><span class="uc-i"><input id="uc-${k}" type="number" inputmode="decimal" min="${lo}" max="${hi}" step="0.5" value="${cur ? cur[k] : ""}"> °C</span></label>`;
-    const side = (k, name, oc, wc) => `<fieldset><legend>${esc(name)}</legend>${box(k + "_ambient_c", L.out, oc, -40, 35)}${box(k + "_lwt_c", L.water, wc, 15, 80)}</fieldset>`;
+    const side = (k, name, oc, wc) => `<fieldset${writable ? "" : " disabled"}><legend>${esc(name)}</legend>${box(k + "_ambient_c", L.out, oc, -40, 35)}${box(k + "_lwt_c", L.water, wc, 15, 80)}</fieldset>`;
     const msg = ui.k ? fill(L["f_" + ui.k], { msg: ui.msg }) : "";
     return `<details class="uc" data-sec="unit-curve"${open ? " open" : ""}><summary>${esc(cur ? L.f_edit : L.f_open)}</summary><p>${esc(L.f_note)}</p>`
       + `<div class="uc-g">${side("low", L.cold, "1-00", "1-02")}${side("high", L.mild, "1-01", "1-03")}</div>`
-      + `<div class="uc-b"><button type="button" class="uc-s" data-act="uc-save"${ui.k === "busy" ? " disabled" : ""}>${esc(L.f_save)}</button>`
-      + (cur ? `<button type="button" data-act="uc-remove"${ui.k === "busy" ? " disabled" : ""}>${esc(L.f_del)}</button>` : "") + `</div></details>`
+      + `<div class="uc-b"><button type="button" class="uc-s" data-act="uc-save"${ui.k === "busy" || !writable ? " disabled" : ""}>${esc(L.f_save)}</button>`
+      + (cur ? `<button type="button" data-act="uc-remove"${ui.k === "busy" || !writable ? " disabled" : ""}>${esc(L.f_del)}</button>` : "") + `</div></details>`
       + `<p role="status" class="uc-m${ui.k === "bad" || ui.k === "err" ? " bad" : ""}">${esc(msg)}</p>`;
   }
 
   async function click(card, act, entry) {
-    if (card._ui.uc && card._ui.uc.k === "busy") return;
-    const show = (uc) => { card._ui.uc = uc; card._sig = null; card._draw(); };
+    if (card._hass?.user?.is_admin !== true || card._hass.connected === false
+        || !["uc-save", "uc-remove"].includes(act) || card._ui.uc?.k === "busy") return;
+    const ui = card._ui;
+    const show = (uc) => {
+      if (card._ui !== ui) return;
+      ui.uc = uc; card._sig = null; card._draw();
+    };
     const data = act === "uc-remove" ? { remove: true } : {};
     if (act === "uc-save") {
       for (const k of KEYS) {
@@ -217,16 +222,17 @@
     show({ k: "busy" });
     try {
       await card._hass.callService(P.data.DOMAIN, "set_unit_curve", data);
-      card._ui.open = Object.assign({}, card._ui.open, { "unit-curve": act === "uc-remove" });   /* saved: the form folds away */
-      P.ui.saveOpen(card._ui.open);
+      if (card._ui !== ui) return;
+      ui.open = Object.assign({}, ui.open, { "unit-curve": act === "uc-remove" });   /* saved: the form folds away */
+      P.ui.saveOpen(ui.open);
       show({ k: act === "uc-remove" ? "gone" : "ok" });
     } catch (err) { show({ k: "err", msg: (err && err.message) || String(err) }); }
   }
 
   /* the whole block; "" when the integration has no curve data */
-  function block(two, live, f, lang, st) {
+  function block(two, live, f, lang, st, writable = false) {
     if (!two) return "";
-    const esc = P.data.esc, L = tx(lang), some = usable(two) || usable(two.current_curve), ask = form(two, lang, st);
+    const esc = P.data.esc, L = tx(lang), some = usable(two) || usable(two.current_curve), ask = form(two, lang, st, writable);
     if (!some && !ask) return "";
     return P.ui.frame(L.title, L.note, (some ? graph(two, live, f, lang) + table(two, f, lang) : "") + why(two, f, lang).map((s) => `<p>${esc(s)}</p>`).join("")
       + ask + (some ? `<ul class="mmi-l">${L.how.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""));

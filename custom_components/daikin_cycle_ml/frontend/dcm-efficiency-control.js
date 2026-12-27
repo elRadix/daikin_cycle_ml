@@ -241,7 +241,7 @@
       s += `<div class="muted">${esc(!sh || !sh.steps ? x.nocmp : mode === "follow" ? f.fill(x.fcmp, { f: sh.followed || 0, n: sh.steps })
         : f.fill(x.cmp, { a: sh.agree, n: sh.steps, d: sh.disagree }))}</div>`;
     }
-    const btn = (act, txt) => `<button class="go" data-act="${act}">${esc(txt)}</button>`;
+    const btn = (act, txt) => `<button class="go" data-act="${act}"${m.offline ? " disabled" : ""}>${esc(txt)}</button>`;
     s += `<div class="bpb">${m.admin !== true ? `<span class="muted">${esc(x.admin)}</span>`
       : ui.fcBusy ? `<span class="muted">${esc(t.busy)}</span>`
       : mode === "off" ? btn("fc-on", x.turn_on)
@@ -353,6 +353,7 @@
   /* #596: fc-on (advise) / fc-follow / fc-off: the option through set_card_settings (an administrator; the integration reloads) */
   function fcClick(card, act, t) {
     const ui = card._ui;
+    if (card._hass.connected === false || ui.fcBusy || !["fc-on", "fc-follow", "fc-off"].includes(act)) return;
     ui.fcBusy = true; ui.fcMsg = null;
     card._draw();
     const mode = { "fc-on": "advise", "fc-follow": "follow" }[act] || "off";

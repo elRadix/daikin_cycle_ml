@@ -82,7 +82,10 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
       await p.waitForFunction(()=>typeof window.finishDiag==="function");
       await p.evaluate(()=>{
         const h=window.el._hass;
-        window.el.hass={...h,devices:{...h.devices,chosen:{...h.devices.chosen,config_entry_id:"fixture_other"}}};
+        // Exact entity ownership is authoritative; switch the registry's
+        // entity entry too, not only unrelated device-level metadata.
+        const entities=Object.fromEntries(Object.entries(h.entities).map(([k,v])=>[k,{...v,config_entry_id:"fixture_other"}]));
+        window.el.hass={...h,entities,devices:{...h.devices,chosen:{...h.devices.chosen,config_entry_id:"fixture_other",config_entries:["fixture_other"]}}};
         window.deferDiag=false;
         window.finishDiag({data:{source:{fixture:"late first device"}}});
       });
@@ -99,7 +102,8 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
       await p.waitForFunction(()=>typeof window.finishDiag==="function");
       await p.evaluate(()=>{
         const h=window.el._hass;
-        window.el.hass={...h,devices:{...h.devices,chosen:{...h.devices.chosen,config_entry_id:"fixture_selected"}}};
+        const entities=Object.fromEntries(Object.entries(h.entities).map(([k,v])=>[k,{...v,config_entry_id:"fixture_selected"}]));
+        window.el.hass={...h,entities,devices:{...h.devices,chosen:{...h.devices.chosen,config_entry_id:"fixture_selected",config_entries:["fixture_selected"]}}};
         window.el.hass=h;
         window.deferDiag=false;
         window.finishDiag({data:{source:{fixture:"old second request"}}});

@@ -1,5 +1,13 @@
 # Changelog · Performance card (native)
 
+## [1.12.1] - Unreleased
+
+### Fixed
+
+- Model-profile writes require a resolved entry and explicit administrator; old connection feedback cannot overwrite the current draft. Unknown model data-source labels remain escaped text instead of raw HTML attributes.
+
+- Bind settings and diagnostics to the selected DCM installation; do not guess when device membership is ambiguous.
+
 ## [1.12.0] - Unreleased
 
 ### Added

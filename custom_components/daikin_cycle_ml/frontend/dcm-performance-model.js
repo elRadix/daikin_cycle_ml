@@ -201,11 +201,12 @@
   /* config entry of the shown heat pump (entity -> device -> config entry), so
      set_model_profile reaches the right one when several are set up */
   function entryOf(hass, entityId) {
-    const e = entityId && hass && hass.entities && hass.entities[entityId];
-    const d = e && e.device_id && hass.devices && hass.devices[e.device_id];
-    if (d && typeof d.config_entry_id === "string" && d.config_entry_id) return d.config_entry_id;   /* HA 2026.8+ */
-    const list = (d && d.config_entries) || [];
-    return list.length ? list[0] : null;
+    const e = entityId && hass?.entities?.[entityId];
+    const d = e?.device_id && hass?.devices?.[e.device_id];
+    const idOf = e?.config_entry_id || d?.config_entry_id;
+    if (typeof idOf === "string" && idOf) return idOf;
+    const list = d?.config_entries;
+    return Array.isArray(list) && list.length === 1 && typeof list[0] === "string" && list[0] ? list[0] : null;
   }
 
   // Only an explicit display payload can cross a measurement hold. Never

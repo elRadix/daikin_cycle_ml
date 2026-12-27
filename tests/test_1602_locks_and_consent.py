@@ -188,7 +188,7 @@ async def test_every_request_and_its_answer_are_in_the_logbook(hass, monkeypatch
     center, runtime = _runtime(hass, monkeypatch, native_notifications_enabled=False)
     live = runtime.live = Live()
     live.configure_notification_ask(True)
-    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_live.time", NS(time=lambda: NOW))
+    monkeypatch.setattr("custom_components.daikin_cycle_ml.native_live.time", NS(time=lambda: NOW, monotonic=lambda: 0.0))
     monkeypatch.setattr("custom_components.daikin_cycle_ml.native_ask_intent.time", NS(time=lambda: NOW, monotonic=lambda: 0.0))
     for number, (action, result, said) in enumerate([
             ("function_approve", "sending", "approved"), ("function_decline", "declined", "declined"),

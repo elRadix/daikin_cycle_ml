@@ -36,6 +36,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Planner rejects nonfinite/boolean tariffs at configuration and runtime, excludes invalid historical battery SoC from learning, and refreshes on selected feed-in tariff updates (#1853).
+- Building and ML: missing heat-up inputs stay unknown, local-day heat and room history/reconstruction respect the HA timezone, and incompatible learned floor-storage state is withheld. Diagnostics only inspect the selected installation's database (#1853).
+- Hot-water and reversal evidence no longer treats reconstructed/held samples or reverse-cycle mixing as genuine water use or reheat, cross-midnight draws cannot validate a false quiet day, and incomplete oil-overlap closure stays unconfirmed (#1853).
+- Native control: stopped runtimes cannot send a stale notification, links discard stale entry/tab/time parameters, elapsed approval and reserve timing survive wall-clock changes, and a user pause remains in force after rollback (#1853).
+- Native cards: exact registry-bound installation selection, fail-closed ambiguous targets, connection/actor-bound pending requests and drafts, safe provenance badges, immediate period/timezone redraw, and accurate offline state. All six cards' diagnostics/settings target the right installation or decline (#1853).
+
 - Energy sources and the P1/P2 message check no longer read a device field that Home Assistant removes in 2027.10, and
   the button for the P1/P2 reserve looks like the other buttons (#1851).
 - The guides show the current Planner & Control in every picture, and describe where to find each part now (#1851).

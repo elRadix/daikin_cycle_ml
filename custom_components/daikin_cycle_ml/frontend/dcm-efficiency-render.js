@@ -280,7 +280,7 @@
           ...(line ? [{ c: P.charts.INK, l: t.fit_extrap, s: "dotted" }] : []),
           { c: C.out, l: t.now, s: "dot" }, { c: P.charts.RING, l: t.recent_pts, s: "ring" }, { c: C.defrost, l: t.defrost_zone }]
           .concat(K.legend(Cv.two, t))));
-    s += K.block(Cv.two, L, f, m.lang, ui) + measures(tile(t.tile_now, unit(L.lwt, f.n1, "°C")) + tile(t.tile_save, unit(m.advice.saving, f.n1, "%")));
+    s += K.block(Cv.two, L, f, m.lang, ui, m.admin === true && !m.offline) + measures(tile(t.tile_now, unit(L.lwt, f.n1, "°C")) + tile(t.tile_save, unit(m.advice.saving, f.n1, "%")));
     s += P.ui.sec(ui, "curve-24h", t.strip24, "", "", P.charts.strip24(m.day, t, (ms) => f.time(ms)));
     const cop = L.cop10 !== null ? L.cop10 : L.cop, car = P.data.carnot(L.lwt, L.out);
     const hpRunning = L.running && !L.compressorOffWithoutAux;
@@ -395,7 +395,7 @@
     const esc = P.data.esc, c = m.control;
     if (!c) return `<div class="note">🎛️ ${esc(t.ctl_need)}</div>`;
     const btn = (v, label, cls, dir) => `<button type="button" class="ctl ${cls || ""}" data-act="set-lwt" data-v="${v ?? ""}"`
-      + `${dir ? ` data-lwt-direction="${dir}"` : ""}${v === null || ui.lwtRequest?.state === "pending" ? " disabled" : ""}>${esc(label)}</button>`;
+      + `${dir ? ` data-lwt-direction="${dir}"` : ""}${v === null || m.offline || ui.lwtRequest?.state === "pending" ? " disabled" : ""}>${esc(label)}</button>`;
     const A = m.advice, d = !/^ad_(lower|raise)/.test(x.k) ? null : A.delta ? A.delta : (x.k === "ad_lower" ? -A.step : A.step) || null;
     const knownUnit = ["°C", "°F", "K"].includes(c.unit);
     // Advice is a temperature difference, so Fahrenheit needs no +32 offset.

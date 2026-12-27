@@ -39,7 +39,7 @@ def test_an_early_approval_waits_and_is_used_once(freezer: Any, via: str) -> Non
     for result in (APPROVED, "incomplete_evidence", "idle", APPROVED):       # a missing reading takes nothing away
         freezer.tick(600)
         live.finish({PRICE: result})
-        assert live.held[PRICE][0] == "basis"
+        assert live.held[PRICE].key == "basis"
     assert live.notice_asks.current[PRICE].status == "approved"
     live.finish({PRICE: "sending"})
     assert not live.held and live.notification_intents() == ()

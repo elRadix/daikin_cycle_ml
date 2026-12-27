@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.8] - Unreleased
+
+### Fixed
+
+- Recorder requests and running-phase evidence stop while disconnected; reconnect fetches fresh history. Water controls do not offer writes offline, curve and forecast edits are scoped to the current session, and timezone changes redraw the card immediately.
+
+- Bind settings and diagnostics to the selected DCM installation; do not guess when device membership is ambiguous.
+
 ## [1.33.7] - Unreleased
 
 ### Fixed

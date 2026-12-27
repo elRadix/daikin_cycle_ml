@@ -85,7 +85,8 @@ async def _soc(hass: HomeAssistant, entity: Any) -> dict[float, float]:
         return {}
     from .coordinator import _room_statistics  # pylint: disable=import-outside-toplevel
     return {float(r["start"]): float(r["mean"]) for r in await _room_statistics(hass, entity, HISTORY_DAYS)
-            if isinstance(r.get("mean"), (int, float))}
+            if isinstance(r.get("mean"), (int, float)) and not isinstance(r["mean"], bool)
+            and 0 <= r["mean"] <= 100}
 
 
 def _fleet_soc_sample(hass: HomeAssistant, entity: str, now: float) -> float | None:

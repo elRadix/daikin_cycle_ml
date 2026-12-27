@@ -180,3 +180,13 @@ async def test_recorder_temperature_history_is_celsius_but_soc_stays_percent(rec
     soc = await co._room_statistics(hass, "sensor.battery_soc", 1)
     assert room[0]["mean"] == pytest.approx(20.0)
     assert soc[0]["mean"] == pytest.approx(60.0)
+
+
+def test_fractional_local_midnight_only_keeps_full_hour_buckets():
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Asia/Kolkata")
+    start = dt.datetime(2026, 11, 4, tzinfo=tz).timestamp()
+    rows = [{"start": start - 1800 + h * 3600, "mean": 21.0} for h in range(25)]
+    result = bh.room_from_statistics(rows, tz)
+    assert result == {"2026-11-04": {"sum": 21.0 * 23 * 3600, "s": 23 * 3600}}

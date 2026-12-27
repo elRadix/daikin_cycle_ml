@@ -419,7 +419,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const el = document.createElement('daikin-performance-card');
       el.setConfig({});
       document.getElementById('c').appendChild(el);
-      el.hass = { states: c.states, entities: c.entities, language: 'en', user:{id:'admin',is_admin:true}, locale: { language: 'en' },
+      el.hass = { states: c.states, entities: Object.fromEntries(Object.entries(c.entities).map(([id,e]) => [id, {...e, device_id:'dev1'}])), devices:{dev1:{config_entry_id:'entry_1'}}, language: 'en', user:{id:'admin',is_admin:true}, locale: { language: 'en' },
         callService: async (d, s, data) => { res.calls.push([d, s, data]); if (data.fields && data.fields.rps_max === 999) throw new Error('rps_max=999 out of range'); } };
       await new Promise((r) => setTimeout(r, 30));
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
@@ -621,9 +621,9 @@ def test_card_on_phone_tablet_and_desktop():
         assert "Waiting for compressor speed" in r["paired"][2][0]
         calls = [call[2] for call in r["calls"]]
         assert all(call[0] == "daikin_cycle_ml" and call[1] == "set_model_profile" for call in r["calls"])
-        assert {"fields": {"rps_max": 92}} in calls
+        assert {"entry_id": "entry_1", "fields": {"rps_max": 92}} in calls
         assert any(c.get("points") and c["points"][0].get("hmax") == 11.5 for c in calls)
-        assert {"points": [{"t_out": 2, "t_lwc": 45, "hmax": 10.1}]} in calls
+        assert {"entry_id": "entry_1", "points": [{"t_out": 2, "t_lwc": 45, "hmax": 10.1}]} in calls
         assert any(c.get("points") and c["points"][0].get("hmax") is None and c["points"][0].get("cop") is None for c in calls)
         assert any(c.get("fields") and list(c["fields"].values()) == [None] for c in calls)
         assert "Saved" in r["msg"] and "rps_max=999" in r["err"]

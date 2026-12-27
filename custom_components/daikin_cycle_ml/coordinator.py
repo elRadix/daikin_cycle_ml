@@ -5128,7 +5128,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 comfort_max_c=_safe_float_opt(self.options.get("comfort_max_c", DEFAULT_COMFORT_MAX_C)))
             models = await _report_builder.expect_models(self.db._require(), today, self._report_zone())  # #547
             rps_min = _safe_float_opt((getattr(self, "_rps_learned", None) or {}).get("rps_min"))
-            pmin = await _building_query.pmin(self.db._require(), today, rps_min)
+            pmin = await _building_query.pmin(self.db._require(), today, rps_min, tz=self._report_zone())
             self._heat_loss["pmin"] = pmin
             models["pmin"] = pmin  # #570: the forecast's floor
             self._expect_models = models
@@ -5191,7 +5191,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if self.db is None:
             return None
         try:
-            stats = await _building_history.rebuild(self.db._require())
+            stats = await _building_history.rebuild(self.db._require(), tz=self._report_zone())
             await self.db.async_set_model_state(BUILDING_REBUILD_MARKER, {"completed": True, **stats})
             stats["room_days"] = await self._fill_room_statistics()
         except Exception:
@@ -5214,7 +5214,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return 0
         rows = await _room_statistics(getattr(self, "hass", None), ent, _building_query.HEAT_LOSS_DAYS + 1)
         return await _building_history.fill_room(
-            self.db._require(), _building_history.room_from_statistics(rows),
+            self.db._require(), _building_history.room_from_statistics(rows, self._report_zone()),
             replace_unit=(getattr(self, "options", None) or {}).get(CONF_ROOM_SOURCE) != "unit")
 
     async def _maybe_fill_room_statistics(self) -> bool:
@@ -5252,7 +5252,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if not isinstance(rebuilt, dict) or not rebuilt.get("completed") or rebuilt.get("midnight_split"):
                 return  # the initial reconstruction already splits at midnight
             stats = await _building_history.repair_midnight_heat(
-                self.db._require(), _report_builder.REPORTS_STATE_KEY)
+                self.db._require(), _report_builder.REPORTS_STATE_KEY, tz=self._report_zone())
         except Exception:
             _LOGGER.exception("historical midnight heat repair failed")
             return
@@ -5267,7 +5267,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             rebuilt = await self.db.async_get_model_state(BUILDING_REBUILD_MARKER)
             if not isinstance(rebuilt, dict) or not rebuilt.get("completed"):
                 return  # the reconstruction notes the gaps itself
-            stats = await _building_history.add_heat_gaps(self.db._require(), _report_builder.REPORTS_STATE_KEY)
+            stats = await _building_history.add_heat_gaps(self.db._require(), _report_builder.REPORTS_STATE_KEY, tz=self._report_zone())
         except Exception:
             _LOGGER.exception("sample gaps of rebuilt days failed")
             return
@@ -5287,7 +5287,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if asyncio.iscoroutine(conn):  # a mocked database (tests)
                 conn.close()
                 return False
-            stats = await _building_history.rebuild(conn)
+            stats = await _building_history.rebuild(conn, tz=self._report_zone())
             await self.db.async_set_model_state(
                 BUILDING_REBUILD_MARKER, {"completed": True, "midnight_split": True, **stats})
             if stats.get("days"):
