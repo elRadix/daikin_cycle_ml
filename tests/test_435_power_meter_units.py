@@ -48,6 +48,22 @@ def test_kilowatts_converted():
     assert c._power_from_meter() == pytest.approx(850.0)
 
 
+@pytest.mark.parametrize("value, unit, expected", [
+    (850000, "mW", 850.0), (0.00085, "MW", 850.0), (300, "V", None),
+    (float("nan"), "W", None), (float("inf"), "W", None), (1e308, "MW", None),
+])
+def test_power_meter_requires_finite_power_units(value, unit, expected):
+    c = _coord(_st(value, unit))
+    assert c._power_from_meter() == expected
+
+
+def test_power_meter_cannot_count_same_entity_as_backup_twice():
+    c = _coord(_st(850, "W", "power"))
+    c.buh_power_sensor = c.power_sensor
+    assert c._power_from_meter() == 850
+    assert c._power_from_buh_meter() is None
+
+
 @pytest.mark.parametrize("unit, dc", [("kWh", None), ("Wh", "energy"), (None, "energy")])
 def test_energy_meter_skipped_and_logged_once(unit, dc, caplog):
     c = _coord(_st(3200.0, unit, dc))
