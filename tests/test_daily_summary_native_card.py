@@ -249,9 +249,9 @@ def test_first_run_note(out):
 def test_1799_unknown_current_cycle_is_not_compressor_off():
     # #1799: unavailable / unknown / missing current_cycle is not a confirmed idle compressor.
     langs = ("en", "nl", "fr", "it", "de", "pl")
-    cid = "sensor.daikin_cycle_ml_current_cycle"
     cases = {}
     for lang in langs:
+        cid = next(k for k, v in _fixture(lang)["entities"].items() if v["translation_key"] == "current_cycle")
         for name, state in (("unavailable", "unavailable"), ("unknown", "unknown"), ("idle", "idle"), ("heating", "heating")):
             case = _fixture(lang)
             case["states"][cid] = {**case["states"][cid], "state": state}
