@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Defrost learning now selects only independently qualified operating-mode reports at the observation cutoff, and checks the actual fallback water temperature and heater-off report timestamps before calculating thermal removal (#1755, #1756).
+
 - Smart hot water no longer pauses as if nobody is home on a day with only small uses, such as washbasins; the Planner shows the possible small uses (#1735).
 - Building card: today's measured heating electricity and heat stay visible after a restart or a missed report, from 90 % measured on and with that percentage (#1736).
 - Learned defrosts and the tank cooling reference survive a temporary switch between data sources, and a busy database at the start no longer empties the learned defrosts (#1738).
