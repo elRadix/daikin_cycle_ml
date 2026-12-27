@@ -335,6 +335,8 @@ async def test_savings_distinguishes_measured_cost_from_unverified_savings(
     period = {"key": "2026-12", "cost": 54.38, "kwh": 172.7, "price_paid": 0.315,
               "days": 12, "days_saved": 0, "normal_cost": None, "saved": None}
     base["states"][cost_id]["attributes"]["tariff"]["periods"]["month"] = period
+    saved_id = next(k for k, v in base["entities"].items() if v["translation_key"] == "savings")
+    base["states"][saved_id]["attributes"]["periods"] = {}      # no comparison in kWh either (#1849)
     attrs = base["states"][plan]["attributes"]
     attrs["house"]["saving_cost"] = -0.10
     attrs.update(actions=[], next=None)
