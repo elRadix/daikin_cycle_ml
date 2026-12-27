@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.61.6] - Unreleased
+
+### Added
+
+- Settings of *Room start/stop* and the mild-weather guard: allow or stop **P1/P2 as reserve**, and see when it is in
+  use. *Log* shows when another connection took over and when DCM went back (#1823).
+
 ## [2.61.5] - Unreleased
 
 ### Fixed

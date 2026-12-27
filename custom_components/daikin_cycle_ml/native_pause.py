@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from math import isfinite
 from typing import TYPE_CHECKING, Any
 
+from .engine.native_action_words import CONNECTION
 from .native_profiles import HOT, MILD, PRICE, ROOM, SCHEDULE, SUN
 
 if TYPE_CHECKING:
@@ -67,6 +68,8 @@ class Pauses:
     def offer(self, entry: Entry, now: float) -> None:
         """The one button under a message about an automatic change. A later message replaces it."""
         name = entry.feature or ""
+        if entry.action in CONNECTION:
+            return
         self.buttons.pop(name, None)
         if name not in HOURS or not entry.action or entry.mode not in ("act", "ask"):
             return

@@ -279,7 +279,7 @@ class NotificationCenter:
 
     def emit(self, notice: Entry, key: str = "", *, replace_card: bool = False) -> None:
         self.record(notice)
-        if notice.action and notice.status in {"confirmed", "return_confirmed"}:
+        if notice.action and notice.status in {"confirmed", "return_confirmed", "updated"}:
             action_log.to_logbook(self.hass, self.entry.entry_id,
                                   resolve_language(self.entry.options, self.hass.config.language), notice)
         if notice.action or notice.status in {"stopped", "return_pending", "uncertain", "return_failed", "manual_takeover"}:
@@ -289,6 +289,10 @@ class NotificationCenter:
         if notice.mode not in self.settings.modes and notice.status not in {"return_failed", "uncertain"}:
             return
         self.entry.async_create_background_task(self.hass, self.send(notice, key, replace_card), "DCM native notification")
+
+    def connection(self, feature: str, action: str, via: str, now: float) -> None:
+        """Another connection carries this function from now on. The heat pump itself was not changed."""
+        self.emit(Entry("act", "updated", now, feature=feature, action=action, via=via, command="not_sent"))
 
     def answered(self, feature: str, *, declined: bool, returning: bool) -> None:
         """An answer given in Planner to a request that is not one of the function requests."""
