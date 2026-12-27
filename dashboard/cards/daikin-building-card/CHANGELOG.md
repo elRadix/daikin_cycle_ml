@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.12.11] - Unreleased
+
+### Fixed
+
+- The home-profile editor uses the entity's verified entry rather than the first device entry, withholds ambiguous saves, and retires drafts and pending messages on a disconnected session.
+
+- Bind settings and diagnostics to the selected DCM installation; do not guess when device membership is ambiguous.
+
 ## [1.12.10] - Unreleased
 
 ### Fixed

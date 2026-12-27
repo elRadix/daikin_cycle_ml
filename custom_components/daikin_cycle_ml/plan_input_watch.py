@@ -45,6 +45,11 @@ def _tracked_entities(hass: HomeAssistant, coordinator: Any) -> set[str]:
                     info = registry.async_get(entity_id)
                     if info is not None and info.disabled_by is None:
                         tracked.add(entity_id)
+    export = (lines.get("export_price") or {}).get("entity")
+    if isinstance(export, str) and export.startswith("sensor."):
+        info = registry.async_get(export)
+        if info is None or (info.platform != DOMAIN and info.disabled_by is None):
+            tracked.add(export)
     for entry_id in set((lines.get("solar") or {}).get("forecast_entries") or ()):
         for reg in er.async_entries_for_config_entry(registry, entry_id):
             if (reg.domain == "sensor" and reg.platform in _PV_FORECAST_PLATFORMS and reg.disabled_by is None

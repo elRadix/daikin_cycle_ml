@@ -125,3 +125,18 @@ def test_floor_heating_area_655():
     assert tb.capacity_kwh("radiators", 130, 5, 6)["floor_m2"] == 6.0
     assert tb.capacity_kwh("radiators", 130, 5, 0) is None
     assert tb.capacity_kwh_per_k("radiators", 130, 5) is None
+
+
+def test_restored_battery_larger_than_corrected_floor_does_not_claim_impossible_energy():
+    c = _coord()
+    c.options = {**PROFILE, "floor_area_m2": 60}
+    c._heat_loss = FIT
+    c.detector = SimpleNamespace(state="idle")
+    c._battery_state = tb.restore({"stored_kwh": 14.0, "settled": True})
+    c._tick_battery({**HEAT, ATTR_OUTDOOR_AIR_R1T: 5.0}, 0, 21.0)
+    v = c.thermal_battery
+    assert v["capacity_kwh"] == 7.0
+    assert v["stored_kwh"] is None and v["level_pct"] is None and not v["settled"]
+    assert v["keeps_warm_min"] is None
+    c._tick_battery({**HEAT, ATTR_OUTDOOR_AIR_R1T: 5.0}, 60, 21.0)
+    assert 0 < c.thermal_battery["stored_kwh"] < 7.0 and not c.thermal_battery["settled"]

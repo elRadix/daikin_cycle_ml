@@ -211,13 +211,18 @@
   }
 
   function entryOf(hass, ids) {
+    const entries = new Set();
     for (const id of Object.values(ids || {})) {
-      const e = id && hass && hass.entities && hass.entities[id];
-      const d = e && e.device_id && hass.devices && hass.devices[e.device_id];
-      if (d && typeof d.config_entry_id === "string" && d.config_entry_id) return d.config_entry_id;   /* HA 2026.8+ (config_entries removed in 2027.8) */
-      if (d && Array.isArray(d.config_entries) && d.config_entries.length) return d.config_entries[0];
+      const e = id && hass?.entities?.[id];
+      const d = e?.device_id && hass?.devices?.[e.device_id];
+      // A shared device may have config entries from several integrations.
+      // Use the owning entity's entry; a device fallback must be unambiguous.
+      const idOf = e?.config_entry_id || d?.config_entry_id;
+      if (typeof idOf === "string" && idOf) entries.add(idOf);
+      else if (Array.isArray(d?.config_entries) && d.config_entries.length === 1
+          && typeof d.config_entries[0] === "string" && d.config_entries[0]) entries.add(d.config_entries[0]);
     }
-    return null;
+    return entries.size === 1 ? [...entries][0] : null;
   }
 
   /* service data for set_home_profile from the form's raw values: an empty

@@ -125,7 +125,7 @@ class DefrostEvidence:
                        "prior_mode": prev.mode, "coil_min_c": min(coil, default=None),
                        "outdoor_c": prev.outdoor_c, "rh_pct": prev.rh_pct, "dew_point_c": None,
                        "operation": "unknown", "mode_start": None, "mode_end": None,
-                       "phase_start": None, "phase_end": None, "oil_seen": False, "overlap_seen": False,
+                       "phase_start": None, "phase_end": None, "oil_seen": False, "overlap_seen": False, "_oil_open": False,
                        "_recovery_baseline_kw": sum(preheat) / len(preheat) if len(preheat) >= 3 else None,
                        "electric_kwh": 0.0, "heat_removed_kwh": 0.0, "buh_electric_kwh": 0.0,
                        "recovery_s": None, "recovery_electric_kwh": None}
@@ -140,6 +140,8 @@ class DefrostEvidence:
                 row["mode_start"] = sample.mode_ts or sample.ts
         elif prev.defrost:
             row["mode_end"] = sample.mode_ts or sample.ts
+        if sample.oil is not None:
+            row["_oil_open"] = sample.oil
         if sample.oil is True:
             row["oil_seen"] = True
             if sample.defrost:
@@ -154,7 +156,7 @@ class DefrostEvidence:
             row["heat_removed_kwh"] = _sum_interval(row["heat_removed_kwh"], _removed(prev.thermal_kw), _removed(sample.thermal_kw), dt, 3600)
         if not sample.active:
             # Oil disappearance is not an observed end when oil was active.
-            if prev.oil is True and sample.oil is None:
+            if row["_oil_open"]:
                 self.break_continuity()
                 return
             row["end"] = sample.ts

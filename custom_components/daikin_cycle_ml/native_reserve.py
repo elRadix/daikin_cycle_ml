@@ -151,7 +151,7 @@ async def follow(adapter: NativeAdapter, revision: int) -> bool:
     links = permit.get("reserve")
     if not links:
         return False
-    now, spare = time.time(), active(permit)
+    now, tick, spare = time.time(), time.monotonic(), active(permit)
     used, other = (links["spare"], links["main"]) if spare else (links["main"], links["spare"])
     since = clock.setdefault(name, {})
 
@@ -159,7 +159,7 @@ async def follow(adapter: NativeAdapter, revision: int) -> bool:
         if not true:
             since.pop(what, None)
             return 0
-        return float(now - since.setdefault(what, now))
+        return float(tick - since.setdefault(what, tick))
 
     state = adapter.hass.states.get(used["target"])
     gone = lasted("gone", state is None or state.state in ("unavailable", "unknown")) >= OFFLINE_S

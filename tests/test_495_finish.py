@@ -354,3 +354,30 @@ async def test_pmin_never_learns_from_future_timestamped_samples(tmp_path):
         assert result["a_kw"] == pytest.approx(2.5)
     finally:
         await db.async_close()
+
+
+async def test_pmin_learning_cutoff_uses_ha_local_day(tmp_path, monkeypatch):
+    from zoneinfo import ZoneInfo
+
+    with monkeypatch.context() as mp:
+        mp.setenv("TZ", "UTC")
+        time.tzset()
+        db = await _mk_db(tmp_path)
+        try:
+            zone = ZoneInfo("Europe/Brussels")
+            c = _coord(db)
+            c.hass = SimpleNamespace(config=SimpleNamespace(time_zone=str(zone)))
+            c._rps_learned = {"rps_min": 18.0}
+            today = dt.datetime.fromtimestamp(time.time(), zone).date()
+            cutoff = dt.datetime.combine(today - dt.timedelta(days=bq.HEAT_LOSS_DAYS), dt.time(), zone).timestamp()
+            # The first half-hour of the HA-local learning window falls on
+            # the prior UTC day, and must not disappear from the house model.
+            await _samples(db._require(), [
+                (cutoff + 30 * i, float(i % 12), 2.5, 18.0, "heating") for i in range(30)
+            ])
+            await c.async_refresh_report_summary()
+            assert c._heat_loss["pmin"]["samples"] == 30
+            assert c._heat_loss["pmin"]["a_kw"] == pytest.approx(2.5)
+        finally:
+            await db.async_close()
+    time.tzset()

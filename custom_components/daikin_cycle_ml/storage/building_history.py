@@ -22,13 +22,18 @@ set. Days that already have live values are left alone.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import time
 from collections import defaultdict
 from collections.abc import Iterator
 from typing import Any
 
-from ..const import BUILDING_HEAT_GAPS_MARKER, BUILDING_MIDNIGHT_REPAIR_MARKER, COP_SAMPLE_INTERVAL_S
+from ..const import (
+    BUILDING_HEAT_GAPS_MARKER,
+    BUILDING_MIDNIGHT_REPAIR_MARKER,
+    COP_SAMPLE_INTERVAL_S,
+)
 from ..engine.building_day import INDOOR_RANGE, MAX_FLOW_LMIN, MAX_WATER_DT_K
 from ..engine.thermal import _flow_dt_kw
 from ..ml.features import FEATURE_NAMES
@@ -68,18 +73,18 @@ def _sample_heat(rows: list[Any]) -> Iterator[tuple[float, float, float, bool]]:
         yield start, duration, _flow_dt_kw(float(flow), float(lwt) - float(rwt)), has_next and gap <= SAMPLE_CAP_S
 
 
-def _heat_totals(rows: list[Any], *, split: bool) -> dict[str, dict[str, float]]:
+def _heat_totals(rows: list[Any], *, split: bool, tz: dt.tzinfo | None = None) -> dict[str, dict[str, float]]:
     out: dict[str, dict[str, float]] = defaultdict(lambda: {"kwh": 0.0, "s": 0.0})
     for start, duration, power, _ in _sample_heat(rows):
         end = start + duration
         if not split:
-            day = _local_day(start)
+            day = _local_day(start, tz)
             out[day]["kwh"] += power * duration / 3600.0
             out[day]["s"] += duration
             continue
         while start < end:
-            day = _local_day(start)
-            boundary = min(end, day_start_ts(day) + day_length_s(day))
+            day = _local_day(start, tz)
+            boundary = min(end, day_start_ts(day, tz) + day_length_s(day, tz))
             if boundary <= start:  # pragma: no cover - guard against a clock edge
                 break
             seconds = boundary - start
@@ -89,7 +94,7 @@ def _heat_totals(rows: list[Any], *, split: bool) -> dict[str, dict[str, float]]
     return out
 
 
-def _heat_gaps(rows: list[Any]) -> dict[str, dict[str, float]]:
+def _heat_gaps(rows: list[Any], tz: dt.tzinfo | None = None) -> dict[str, dict[str, float]]:
     """#1566: per day the seconds and heat credited inside a gap between two
     heating samples (after the normal step, up to the cap): the only heat a
     defrost can have been counted as."""
@@ -105,8 +110,8 @@ def _heat_gaps(rows: list[Any]) -> dict[str, dict[str, float]]:
             continue
         t0, end = start + SAMPLE_STEP_S, start + duration
         while t0 < end:
-            day = _local_day(t0)
-            boundary = min(end, day_start_ts(day) + day_length_s(day))
+            day = _local_day(t0, tz)
+            boundary = min(end, day_start_ts(day, tz) + day_length_s(day, tz))
             if boundary <= t0:  # pragma: no cover - guard against a clock edge
                 break
             out[day]["kwh"] += power * (boundary - t0) / 3600.0
@@ -128,7 +133,7 @@ def _same_samples(row: dict[str, Any], heat: dict[str, float] | None) -> bool:
             and abs(row["heat_sh_signed_kwh"] - kwh) <= apart / 3600.0 * MAX_EDGE_KW + 0.002)
 
 
-async def add_heat_gaps(conn: Any, reports_state_key: str) -> dict[str, int]:
+async def add_heat_gaps(conn: Any, reports_state_key: str, *, tz: dt.tzinfo | None = None) -> dict[str, int]:
     """#1566: once, note the gaps on days rebuilt before they were kept. Only
     where the samples kept still give the stored heat; other days stay as
     written (the heat loss leaves them out when they had much defrost). The
@@ -141,7 +146,7 @@ async def add_heat_gaps(conn: Any, reports_state_key: str) -> dict[str, int]:
     todo = {d: v for d, v in days.items()
             if v.get("building_reconstructed") and v.get("heat_sh_s") and "heat_gap_s" not in v}
     raw = await _heat_samples(conn) if todo else []
-    totals, gaps = _heat_totals(raw, split=True), _heat_gaps(raw)
+    totals, gaps = _heat_totals(raw, split=True, tz=tz), _heat_gaps(raw, tz)
     updates = [(json.dumps({**v, **_gap_fields(gaps.get(d))}, separators=(",", ":")), time.time(), d)
                for d, v in todo.items() if _same_samples(v, totals.get(d))]
     stats = {"days": len(updates), "unproven": len(todo) - len(updates)}
@@ -160,7 +165,7 @@ def _stored_heat(heat: dict[str, float] | None) -> tuple[float | None, int]:
     return (round(heat["kwh"], 3), int(heat["s"])) if heat else (None, 0)
 
 
-async def repair_midnight_heat(conn: Any, reports_state_key: str) -> dict[str, int]:
+async def repair_midnight_heat(conn: Any, reports_state_key: str, *, tz: dt.tzinfo | None = None) -> dict[str, int]:
     """#698: transfer only verified midnight heat between reconstructed days.
 
     Each transfer needs raw data bracketing both days, an observed next
@@ -175,19 +180,19 @@ async def repair_midnight_heat(conn: Any, reports_state_key: str) -> dict[str, i
     raw = await _heat_samples(conn)
     transfers: list[tuple[str, str, float, float]] = []
     for start, duration, power, observed in _sample_heat(raw):
-        day = _local_day(start)
-        midnight = day_start_ts(day) + day_length_s(day)
+        day = _local_day(start, tz)
+        midnight = day_start_ts(day, tz) + day_length_s(day, tz)
         after = start + duration - midnight
         if not observed or after <= 0.0:
             continue
-        following = _local_day(midnight)
-        if raw[0]["ts"] >= day_start_ts(day) or raw[-1]["ts"] <= midnight + day_length_s(following):
+        following = _local_day(midnight, tz)
+        if raw[0]["ts"] >= day_start_ts(day, tz) or raw[-1]["ts"] <= midnight + day_length_s(following, tz):
             continue
         transfers.append((day, following, after, power * after / 3600.0))
 
     updates: list[tuple[str, float, str]] = []
     if transfers:
-        old = _heat_totals(raw, split=False)
+        old = _heat_totals(raw, split=False, tz=tz)
         async with conn.execute(
             "SELECT day, data_json FROM daily_stats WHERE mode = 'all' AND finalised = 1"
         ) as cur:
@@ -242,7 +247,7 @@ async def repair_midnight_heat(conn: Any, reports_state_key: str) -> dict[str, i
     return stats
 
 
-async def _room(conn: Any) -> dict[str, dict[str, float]]:
+async def _room(conn: Any, tz: dt.tzinfo | None = None) -> dict[str, dict[str, float]]:
     out: dict[str, dict[str, float]] = defaultdict(lambda: {"sum": 0.0, "s": 0.0})
     async with conn.execute(
         "SELECT c.start_ts, c.end_ts, f.vector_json FROM cycles c "
@@ -259,8 +264,8 @@ async def _room(conn: Any) -> dict[str, dict[str, float]]:
             continue
         t0, t1 = float(r["start_ts"]), float(r["end_ts"])
         while t0 < t1:  # spread the run over the days it covers
-            day = _local_day(t0)
-            end = min(t1, day_start_ts(day) + day_length_s(day))
+            day = _local_day(t0, tz)
+            end = min(t1, day_start_ts(day, tz) + day_length_s(day, tz))
             if end <= t0:  # pragma: no cover - guard against a clock edge
                 break
             out[day]["sum"] += t_in * (end - t0)
@@ -269,10 +274,10 @@ async def _room(conn: Any) -> dict[str, dict[str, float]]:
     return out
 
 
-async def rebuild(conn: Any) -> dict[str, int]:
+async def rebuild(conn: Any, *, tz: dt.tzinfo | None = None) -> dict[str, int]:
     """Merge rebuilt fields into the "all" day rows that have none yet."""
     raw = await _heat_samples(conn)
-    heat, gaps, room = _heat_totals(raw, split=True), _heat_gaps(raw), await _room(conn)
+    heat, gaps, room = _heat_totals(raw, split=True, tz=tz), _heat_gaps(raw, tz), await _room(conn, tz)
     async with conn.execute("SELECT day, data_json FROM daily_stats WHERE mode = 'all'") as cur:
         rows = await cur.fetchall()
     updates: list[tuple[str, float, str]] = []
@@ -302,7 +307,7 @@ async def rebuild(conn: Any) -> dict[str, int]:
     return {"days": len(updates), "heat_days": len(heat), "room_days": len(room)}
 
 
-def room_from_statistics(rows: Any) -> dict[str, dict[str, float]]:
+def room_from_statistics(rows: Any, tz: dt.tzinfo | None = None) -> dict[str, dict[str, float]]:
     """Day means (time-weighted sum, seconds) from hourly statistics rows
     ({"start": ts or datetime, "mean": value}); days with fewer than
     ``ROOM_STATS_MIN_H`` hours are left out."""
@@ -314,7 +319,12 @@ def room_from_statistics(rows: Any) -> dict[str, dict[str, float]]:
             continue
         if not INDOOR_RANGE[0] < float(mean) <= INDOOR_RANGE[1]:
             continue
-        d = out[_local_day(float(ts))]
+        day = _local_day(float(ts), tz)
+        # An hourly mean spanning a fractional local midnight cannot certify
+        # either half-hour. Retain only complete local-day buckets.
+        if float(ts) + 3600.0 > day_start_ts(day, tz) + day_length_s(day, tz):
+            continue
+        d = out[day]
         d["sum"] += float(mean) * 3600.0
         d["s"] += 3600.0
     return {k: v for k, v in out.items() if v["s"] >= ROOM_STATS_MIN_H * 3600.0}

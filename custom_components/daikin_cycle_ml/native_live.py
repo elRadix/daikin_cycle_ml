@@ -68,7 +68,12 @@ class Offer:
     change: Change
     returning: bool
     expires: float
-    starts: float = 0.0
+    starts: float
+    created: float
+    deadline: float
+
+    def valid(self, now: float) -> bool:
+        return self.created <= now < self.expires and time.monotonic() < self.deadline
 
 
 class Live:
@@ -81,7 +86,7 @@ class Live:
         self.notified: dict[str, str] = {}
         self.offers: dict[str, Offer] = {}
         self.answers: dict[str, tuple[str, float]] = {}
-        self.held: dict[str, tuple[str, float]] = {}    # approved before the start: the exact request, valid until
+        self.held: dict[str, Offer] = {}    # approved before the start: the exact request, valid until
         self.routes: dict[str, Route] = {}
         self.notice_asks = NoticeIntents()
         self.follow = Follow()
@@ -133,18 +138,25 @@ class Live:
         require(rejected != key or now >= closed, "declined")
         expires = now + CONSENT_S if until is None else until
         require(now < expires, "idle")      # too little of the plan is left for the heat pump to use
-        if not old or old.key != key or old.expires <= now:
-            self.offers[name] = Offer(key, uuid4().hex, change, returning, expires, begin)
+        if not old or old.key != key or not old.valid(now):
+            self.offers[name] = Offer(key, uuid4().hex, change, returning, expires, begin,
+                                      now, time.monotonic() + (expires - now))
 
     def hold(self, name: str, offer: Offer) -> None:
         """An answer before the start waits for it. fleet still compares the exact request and checks everything again."""
-        if not offer.returning and time.time() < offer.starts:
-            self.held[name] = offer.key, offer.expires
+        now = time.time()
+        if not offer.returning and now < offer.starts and offer.valid(now):
+            self.held[name] = offer
+
+    def held_intent(self, name: str, now: float) -> str:
+        """Only live consent can be consumed before finish() runs."""
+        offer = self.held.get(name)
+        return offer.key if offer is not None and offer.valid(now) else ""
 
     def answer(self, msg: dict[str, Any]) -> dict[str, Any]:
         name, now = msg["feature"], time.time()
         proposal = self.offers.get(name)
-        require(proposal and now < proposal.expires, "no_current_proposal")
+        require(proposal and proposal.valid(now), "no_current_proposal")
         assert proposal
         if msg["action"] == "function_status":
             service, payload = proposal.change.service(proposal.returning)
@@ -201,7 +213,7 @@ class Live:
 
     def finish(self, results: dict[str, str]) -> None:
         now = time.time()
-        self.held = {name: row for name, row in self.held.items() if results.get(name) in KEEPS and now < row[1]}
+        self.held = {name: row for name, row in self.held.items() if results.get(name) in KEEPS and row.valid(now)}
         self.notice_asks.finish(results, self.held)
         for name in list(self.offers):
             if not results.get(name, "").startswith("ask:"):
@@ -371,7 +383,7 @@ class Adapter:
                         continuity=proof.continuity, exclusive=proof.exclusive, independent=proof.independent,
                         drained=True, permitted=proof.permitted is True and ready and not protected, reserve=reserve,
                         generation=int(observed*1000000), approved=key, approved_at=approved, approved_intent=intent,
-                        held_intent=self.owner.held.get(name, ("", 0.))[0],
+                        held_intent=self.owner.held_intent(name, now),
                         return_due=proof.release or cancelled, rollback=proof.rollback,
                         paused=native_pause.paused(runtime, name, now),
                         editor_revision=revision, cleanup_reason=reason,

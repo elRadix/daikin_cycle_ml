@@ -40,12 +40,24 @@ def _opt(coordinator: Any, key: str) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
+def fixed_number(value: Any) -> float | None:
+    """Fixed tariff numbers must be real and finite, including zero and negatives."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        result = float(value)
+    except OverflowError:
+        return None
+    return result if math.isfinite(result) else None
+
+
 def price_source(coordinator: Any) -> dict[str, Any] | None:
     """The import price: a fixed tariff, or a price entity with the
     tariff formula (#643; only when it is not 1 x price + 0)."""
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("import_price") or {})
     if isinstance(line.get("number"), (int, float)):
-        return {"kind": "fixed", "number": float(line["number"])}
+        number = fixed_number(line["number"])
+        return {"kind": "fixed", "number": number} if number is not None else None
     if isinstance(line.get("entity"), str):
         src: dict[str, Any] = {"kind": "entity", "entity": line["entity"]}
         # Belgian Electricity Prices already includes variable network charges,

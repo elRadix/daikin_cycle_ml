@@ -936,8 +936,8 @@ def _safe_size(path: Path) -> int:
         return 0
 
 
-async def _enum_db_files(hass: HomeAssistant) -> dict[str, Any]:
-    """Enumerate per-entry DB files + legacy DB in .storage/. Never raises."""
+async def _enum_db_files(hass: HomeAssistant, own_entry: str | None = None) -> dict[str, Any]:
+    """Read only the selected entry for a shared export; legacy presence is unassigned."""
     storage = Path(hass.config.config_dir) / ".storage"
     pattern = DB_FILENAME_TEMPLATE.format(entry_id="*")
 
@@ -945,6 +945,8 @@ async def _enum_db_files(hass: HomeAssistant) -> dict[str, Any]:
         per_entry: dict[str, Any] = {}
         for f in storage.glob(pattern):
             entry_id = f.stem.removeprefix("daikin_cycle_ml_")
+            if own_entry is not None and entry_id != own_entry:
+                continue
             size = _safe_size(f)
             per_entry[entry_id] = {
                 "path": str(f),
@@ -953,7 +955,9 @@ async def _enum_db_files(hass: HomeAssistant) -> dict[str, Any]:
             }
         legacy_path = storage / DB_FILENAME
         legacy: dict[str, Any] | None = None
-        if legacy_path.exists():
+        if legacy_path.exists() and own_entry is not None:
+            legacy = {"present": True}  # ownership of old unscoped DB is not established
+        elif legacy_path.exists():
             size = _safe_size(legacy_path)
             legacy = {
                 "path": str(legacy_path),
@@ -1082,7 +1086,7 @@ async def async_get_config_entry_diagnostics(
     attrs = getattr(snap, "attrs", {}) or {}
     attrs_sample = dict(list(attrs.items())[:ATTRS_SAMPLE_CAP])
 
-    db_files = await _enum_db_files(hass)
+    db_files = await _enum_db_files(hass, entry.entry_id)
     source_resolution = dict(getattr(coord, "_source_resolution", {}) or {})
     is_p1p2 = getattr(coord, "source_type", None) == SOURCE_TYPE_P1P2
     if is_p1p2:

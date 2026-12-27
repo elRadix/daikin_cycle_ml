@@ -72,13 +72,16 @@
   };
   const DCM_DIAG_DROP = ["custom_components", "integration_manifest", "setup_times"];
   function dcmDiagEntry(hass, ids) {
+    const found = new Set();
     for (const id of Object.values(ids || {})) {
       const e = id && hass && hass.entities && hass.entities[id];
-      const d = e && e.device_id && hass.devices && hass.devices[e.device_id];
-      if (d && typeof d.config_entry_id === "string" && d.config_entry_id) return d.config_entry_id;   /* HA 2026.8+ (config_entries removed in 2027.8) */
-      if (d && Array.isArray(d.config_entries) && d.config_entries.length) return d.config_entries[0];
+      if (!e || (e.platform && e.platform !== "daikin_cycle_ml")) continue;
+      const d = e.device_id && hass.devices && hass.devices[e.device_id];
+      const entry = e.config_entry_id || d?.config_entry_id
+        || (Array.isArray(d?.config_entries) && d.config_entries.length === 1 ? d.config_entries[0] : null);
+      if (typeof entry === "string" && entry) found.add(entry);
     }
-    return null;
+    return found.size === 1 ? [...found][0] : null;
   }
   const dcmDiagText = (raw) => JSON.stringify(Object.fromEntries(Object.entries(raw).filter(([k]) => !DCM_DIAG_DROP.includes(k))), null, 2);
   const dcmDiagName = (ms, d = new Date(ms), p = (n) => String(n).padStart(2, "0")) =>
@@ -151,7 +154,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.12.0";
+  const CARD_VERSION = "1.12.1";
   const TAG = "daikin-performance-card";
   const EDITOR_TAG = "daikin-performance-card-editor";
   const PARTS = ["model", "render"];
@@ -295,17 +298,18 @@
           });
         }
         this._m = M.buildModel(this._hass, this._config);
-        const binding = JSON.stringify([this._m.entryId, this._m.ids.hp_specs, this._hass.user?.id, this._hass.user?.is_admin === true]);
+        const binding = JSON.stringify([this._m.entryId, this._m.ids.hp_specs, this._hass.user?.id, this._hass.user?.is_admin === true, this._hass.connected === false]);
         if (binding !== this._profileBinding) {
           this._profileBinding = binding;
           this._profileSave = this._pointDraft = {};
           this._ui.msg = "";
+          this._ui.msgErr = false;
           this.shadowRoot.getElementById("root").replaceChildren();
         }
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
         dcmPatch(root, R.render(this._m, this._config, { ...this._ui,
-          writable: this._hass.user?.is_admin === true && this._hass.connected !== false, headerSettings: Boolean(window.DcmSetup), settingsOpen: this._setup?.state.open }));
+          writable: this._hass.user?.is_admin === true && !!this._m.entryId && this._hass.connected !== false, headerSettings: Boolean(window.DcmSetup), settingsOpen: this._setup?.state.open }));
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
@@ -316,13 +320,13 @@
       }
 
       async _save(data) {
-        if (this._hass?.user?.is_admin !== true || this._hass.connected === false) return false;
+        if (this._hass?.user?.is_admin !== true || !this._m?.entryId || this._hass.connected === false) return false;
         const { lang, entryId } = this._m, t = R.I18N[lang] || R.I18N.en;
         const request = this._profileSave = {};
         let msg = t.saved, ok = true;
         try {
           /* several Daikin Cycle ML entries: name the one shown */
-          await this._hass.callService(M.DOMAIN, "set_model_profile", entryId ? Object.assign({ entry_id: entryId }, data) : data);
+          await this._hass.callService(M.DOMAIN, "set_model_profile", Object.assign({ entry_id: entryId }, data));
         } catch (err) {
           msg = R.makeFmt(lang).fill(t.error, { msg: (err && err.message) || String(err) });
           ok = false;
