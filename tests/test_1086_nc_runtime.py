@@ -333,7 +333,7 @@ async def test_advisory_sources(hass):
     state = hass.states.get("sensor.hp")
 
     def get():
-        return opportunities(hass, {}, state, (HEAT, WATER), battery_clear=True, peak_clear=True)
+        return opportunities(hass, {}, state, (HEAT, WATER), battery_clear=True, solar_clear=True, price_clear=True)
 
     assert not get()
     er.async_get(hass).async_get_or_create("number", "daikin_onecta", "hp_offset", suggested_object_id="hp_offset")

@@ -202,7 +202,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         latched = bool(adapter.permit) and set(gate["reasons"]) <= {"advise_days", "shadow_score"}
         same = not adapter.permit or adapter.permit.get("basis", "dynamic") == basis
         require((same and eligible and (gate["allowed"] or latched)) or live.rollback or (adapter.permit and adapter.permit["stopping"]),
-                "readiness_required")
+                "peak_limit" if c.veto == "peak_limit" else "readiness_required")
     # Permission to stop heating may be given at any moment. The stop still waits for a safe one (#1671).
     require(((permitted or name in STOPS) and live.reserve >= 2*len(c.targets) + int(dict(adapter.item.inputs).get("min_write_budget", 0)))
             or adapter.permit, "not_ready" if not live.slow or c.role != "schedule"
