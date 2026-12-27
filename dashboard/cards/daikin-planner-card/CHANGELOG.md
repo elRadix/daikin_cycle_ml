@@ -1,6 +1,11 @@
 # Changelog · Planner card (native)
 
 
+## [2.61.2] - Unreleased
+
+- Today and Savings withhold unsupported proposals and modeled savings when the required input coverage has expired, consistent with Plan (#1748).
+- Today price bars use actual civil-day timestamps, including 30-minute daylight-saving transitions (#1750).
+
 ## [2.61.1] - Unreleased
 
 - *Hot water*: a day with only small uses, such as washbasins, shows the number of possible small uses instead of "No draw observed" (#1735).

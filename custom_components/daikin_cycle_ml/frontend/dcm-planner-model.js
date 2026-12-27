@@ -256,6 +256,23 @@
     };
   }
 
+  // A proposal can outlive the input coverage even before the whole plan
+  // expires. Today and Plan must apply the same display-only evidence rule.
+  function sourceExpired(tl, kind, end, now) {
+    const source = tl.freshness?.[kind];
+    if (!source || end <= now) return false; // Historical quotes are not live inputs.
+    const through = source.covered_until_ts;
+    return ["unavailable", "stale"].includes(source.status)
+      || (Number.isFinite(through) && (through <= now || through < end));
+  }
+
+  function actionInputsExpired(tl, action, now) {
+    if (["scheduled", "ask"].includes(action.kind) || !Number.isFinite(action.end) || action.end <= now) return false;
+    const needsPV = action.kind === "solar_boost" || tl.solar.some(r => r.spare > 0 && r.ts < action.end && r.ts + 3600 > action.start);
+    return sourceExpired(tl, "weather", action.end, now) || sourceExpired(tl, "price", action.end, now)
+      || (needsPV && sourceExpired(tl, "pv", action.end, now));
+  }
+
   function actionView(ac, T, hhmm, cash, now, lang, band, priceKind, rates) {
     const bk = Array.isArray(band) && band.length === 2 ? band.map(num) : [0.5, 1.0];   /* #672: the plan's own band */
     const vars = { from: hhmm(ac.start), to: hhmm(ac.end), time: hhmm(ac.start), lo: fmt(bk[0], 1, lang), hi: fmt(bk[1], 1, lang),
@@ -564,7 +581,7 @@
     return m;
   }
 
-  P.model = { currentPrice, priceAmount, priceUntil, noPriceKey, DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
+  P.model = { currentPrice, priceAmount, priceUntil, noPriceKey, DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, sourceExpired, actionInputsExpired, actionView, hourView, hourWindow, tankRows, cacheNote,
     savingsRows, currencyMatches, buildModel, clock, money, costView, measuredTariff, hasMeasuredPeriod, inputFreshness };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

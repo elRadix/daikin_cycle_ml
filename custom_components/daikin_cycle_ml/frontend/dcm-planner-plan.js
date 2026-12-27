@@ -378,20 +378,8 @@
   };
   const evidenceWords = m => EVIDENCE_COPY[m.lang] || EVIDENCE_COPY.en;
 
-  function sourceExpired(m, kind, end) {
-    const source = m.planTimeline.freshness?.[kind];
-    if (!source || end <= m.waterClock) return false; // Historical quotes are not live inputs.
-    const through = source.covered_until_ts;
-    return ["unavailable", "stale"].includes(source.status)
-      || (finite(through) && (through <= m.waterClock || through < end));
-  }
-
-  function actionInputsExpired(m, action) {
-    if (["scheduled","ask"].includes(action.kind) || !finite(action.end) || action.end <= m.waterClock) return false;
-    const needsPV = action.kind === "solar_boost" || m.planTimeline.solar.some(r => r.spare > 0 && r.ts < action.end && r.ts + 3600 > action.start);
-    return sourceExpired(m,"weather",action.end) || sourceExpired(m,"price",action.end)
-      || (needsPV && sourceExpired(m,"pv",action.end));
-  }
+  const sourceExpired = (m, kind, end) => P.model.sourceExpired(m.planTimeline, kind, end, m.waterClock);
+  const actionInputsExpired = (m, action) => P.model.actionInputsExpired(m.planTimeline, action, m.waterClock);
 
   function intervalEvidence(m, selected, active) {
     const tl = m.planTimeline, ts = selected.ts, end = ts + 3600;
