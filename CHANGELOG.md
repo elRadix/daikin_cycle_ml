@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-27
+
 ### Added
 
 - Scheduled and manual Home Assistant compatibility CI for main and beta follows every monthly official stable release and any newer official prerelease, pinning the exact image and DCM revisions. Run twice weekly or manually; unavailable prereleases are explicitly pending. Existing required checks are unchanged (#1540).
@@ -18,6 +20,8 @@ All notable changes to this project are documented here. The format is based on
 - **ESPAltherma 2.0 is released, and DCM follows its main branch.** Nothing changes for your sensors, learned data or settings: all value names are the same as in the last beta that DCM was checked with. The settings no longer call v2 a beta (#1647).
 
 ### Fixed
+
+- Daily Summary card: shows compressor status as unknown when the current cycle is unavailable, rather than reporting it as stopped (#1799, #1802).
 
 - Preserve the saved behaviour baseline and adaptive thresholds when the database cannot read them during startup. Retry restoration before learning or saving instead of replacing existing observations with an empty model (#1834).
 - Today's forecast progress can recover after a temporary database read failure without erasing the earlier electricity, heat and hourly totals. An uncertain intervening gap is shown as partial rather than counted as complete (#1834).
@@ -6261,7 +6265,8 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.43.0...HEAD
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.44.0...HEAD
+[1.44.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.43.0...v1.44.0
 [1.43.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.42.1...v1.43.0
 [1.42.1]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.42.0...v1.42.1
 [1.42.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.41.1...v1.42.0
