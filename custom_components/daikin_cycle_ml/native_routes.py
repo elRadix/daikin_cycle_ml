@@ -54,6 +54,7 @@ from .native_suitability import quiet
 from .native_unit import same_source
 from .temperature_sensor import celsius_temperature_action
 
+ASK_AHEAD_S = 3600          # a planned window is prepared, and asked about, this long before it starts (#1847)
 MOVE_AHEAD_S = 3 * 3600      # a hot-water reheat is moved at most this long before it runs
 
 
@@ -872,10 +873,16 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                                         sched_id=cur.get("id"), boost=boost, day_start=day, held=None))
     solar = auto.get("solar_boost") or {}
     signal = {HOT: auto.get("dhw_boost"), SUN: solar, PRICE: auto.get("price_shift")}[name] or {}
-    kind: Any = {HOT: "boost", SUN: "solar", PRICE: signal.get("want")}[name]
     slot = signal.get("window" if name == PRICE else "boost") or {}
-    if not slot or (kind not in ("coast", "preheat") if name == PRICE else signal.get("want") is not True):
+    ahead = (name in (SUN, PRICE) and signal.get("reason") == "not_yet" and finite(slot.get("start"))
+             and 0 < slot["start"] - now <= ASK_AHEAD_S)
+    kind: Any = {HOT: "boost", SUN: "solar", PRICE: slot.get("kind") if ahead else signal.get("want")}[name]
+    if not slot or (kind not in ("coast", "preheat") if name == PRICE else signal.get("want") is not True and not ahead):
         return c
+    sunny = solar.get("want") is True
+    if ahead:
+        sun = solar.get("boost") or {}
+        sunny = finite(sun.get("start"), sun.get("end")) and sun["start"] <= slot["start"] < sun["end"]
     temp = target.domain == "climate"
     limits = ("min_temp", "max_temp") if temp else ("min", "max")
     low, high = (float(target.attributes[key]) for key in limits)
@@ -893,7 +900,7 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
     chance = Opportunity(c.backend, c.role, aims, low, high, slot[start], slot[end], kind, True, peak,
                          finite(soc) and 0 <= soc <= 100, slot.get("window_spare_kwh", 0), slot.get("boost_kwh", 0),
                          slot.get("heat_kwh", 0), slot.get("extra_k", 0), water.get("tank_c"), name == HOT,
-                         budget, solar.get("want") is True)
+                         budget, sunny)
     veto = ""
     if name in (SUN, PRICE):
         veto = defer(c.day, water, now, dict(item.inputs)["max_room_c"], 0, chance.end-now, 1) or ""
@@ -906,8 +913,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         if degraded_signal(c.day, name):
             veto = "unverified_prediction"
         if name == PRICE and c.day.get("delayed_heat_advice"):
-            prediction = forecast(c.day, now, dict(item.inputs))
-            if not prediction or chance.end > prediction["through"]:
+            prediction = forecast(c.day, now, dict(item.inputs), max(now, chance.start))
+            if not prediction or chance.end > prediction["agreed"]:
                 veto = "unverified_prediction"
             elif (prediction["heat_kw"] > 0) != (kind == "preheat"):
                 veto = "forecast_conflict"

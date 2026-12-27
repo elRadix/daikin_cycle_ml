@@ -60,6 +60,7 @@
     schedule_to: ["Your own schedule, up to {t}", "Je eigen schema, tot {t}", "Votre programme, jusqu’à {t}", "Il tuo programma, fino a {t}", "Dein Zeitplan, bis {t}", "Twój harmonogram, do {t}"],
     proposal: ["Suggestion", "Voorstel", "Proposition", "Proposta", "Vorschlag", "Propozycja"],
     plan_ends: ["expires at {t} ({d} left)", "vervalt om {t} (nog {d})", "expire à {t} (encore {d})", "scade alle {t} (ancora {d})", "läuft um {t} ab (noch {d})", "wygasa o {t} (jeszcze {d})"],
+    approved_at: ["Approved · starts by itself at about {t}", "Goedgekeurd · start vanzelf rond {t}", "Approuvé · démarre seul vers {t}", "Approvato · parte da solo verso le {t}", "Genehmigt · startet von selbst gegen {t}", "Zatwierdzono · ruszy samo około {t}"],
     hours_min: ["{h} h {m} min", "{h} u {m} min", "{h} h {m} min", "{h} h {m} min", "{h} Std. {m} Min.", "{h} godz. {m} min"],
     only_min: ["{m} min", "{m} min", "{m} min", "{m} min", "{m} Min.", "{m} min"],
     room_decides: ["When the heating starts depends on the room, so there is no fixed time.", "Wanneer de verwarming aangaat, hangt af van de kamer. Daarom staat er geen vaste tijd.", "Le démarrage du chauffage dépend de la pièce : il n’y a donc pas d’heure fixe.", "L’avvio del riscaldamento dipende dalla stanza, quindi non c’è un orario fisso.", "Wann die Heizung startet, hängt vom Raum ab. Deshalb gibt es keine feste Zeit.", "Start ogrzewania zależy od pokoju, więc nie ma stałej godziny."],

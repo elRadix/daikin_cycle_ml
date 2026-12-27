@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Preheating, coasting and the solar boost ask up to 1 hour before the plan starts. DCM keeps your approval, checks
+  everything again and starts by itself. A changed plan needs a new answer. The command leaves 5 minutes before the
+  start, also in Automatic, so the heat pump runs on time (#1847).
 - Planner: every suggestion shows when it expires and how long that still is. A request from the plan can be answered
   until 45 minutes before the plan ends (a moved hot-water run: until 5 minutes before it), with a clear timer. The
   message names the time window too. Other requests still lapse after 30 minutes (#1845).
@@ -32,6 +35,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- *Heating at the right hour* no longer waits for the last hour of a plan of several hours when a heat model is used (#1847).
 - The Planner's heating plan with a fixed price or a price sensor (#1839):
   - It looks to the end of tomorrow instead of only to midnight, so cold weather tomorrow already counts this evening. The
     chart still shows the same hours, and a saving that belongs to tomorrow is not added to today.

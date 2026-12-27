@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.64.0] - Unreleased
+
+### Added
+
+- *Today* and *Control* show a plan you approved before its start: *Approved · starts by itself at about 12:55* (#1847).
+
 ## [2.63.0] - Unreleased
 
 ### Added

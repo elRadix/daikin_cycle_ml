@@ -646,7 +646,11 @@ require deleting the integration or disabling monitoring.
 The administrator's enrollment review and each proposed change in Ask
 stay valid for 30 minutes and then expire. A change from the plan stays open
 until 45 minutes before the plan ends, or 5 minutes before a hot-water run
-that is moved. Reopen the
+that is moved. Preheating, coasting and the solar boost ask up to 1 hour before
+the start. DCM keeps that approval in memory, checks everything again and sends
+the command 5 minutes before the start. A changed plan, a pause, a stop or a
+restart cancels it. In Automatic the command also leaves 5 minutes early. The
+heat pump must be heating when DCM asks and when it sends. Reopen the
 proposal after expiry. Declining a request leaves the equipment unchanged.
 For curve sync, verify each point separately. Stop cancels further
 adjustments and permits a controlled return. Wait for fresh confirmation
