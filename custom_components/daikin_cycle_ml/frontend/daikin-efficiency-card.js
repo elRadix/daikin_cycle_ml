@@ -296,6 +296,8 @@
       }
       set hass(hass) {
         this._hass = hass;
+        /* #1784: another user or another registry binding of a source: forget the old history */
+        if (this._config && this._ids && this._scopeKey() !== this._scope) this._resetScope();
         if (this._config && !this._histAsked) this._loadHistory();
         if (this._config && this._ids) D.appendLive(this._buf, hass, this._ids, Date.now() / 1000);
         this._draw();
@@ -325,10 +327,31 @@
         return w > 0 ? Math.round((w - 24) / 20) * 20 : 360;   /* 20 px steps: no redraw per pixel */
       }
 
+      /* #1784: the history of one signed-in user and one set of registry bindings.
+         Key: user id and role, the heat pump picked, and device / config entry / registry
+         entry of every source read (the sources resolved at the last load). */
+      _scopeKey() {
+        const hass = this._hass || {}, user = hass.user || {}, ents = hass.entities || {};
+        const bind = (id) => { const e = id && ents[id]; return (id || "") + "@" + (e ? (e.device_id || "") + "/" + (e.config_entry_id || "") : "-"); };
+        const room = typeof this._config.room_entity === "string" ? this._config.room_entity : null;
+        const roles = D.HISTORY_ROLES.map((r) => bind(this._ids && this._ids[r])).join("|");
+        return [user.id || "", user.is_admin ? "admin" : "user", this._config.device_id || "", room ? bind(room) : "", roles].join("#");
+      }
+      /* Another scope: the local history goes, a reply still on its way is dropped (generation). */
+      _resetScope() {
+        this._gen = (this._gen || 0) + 1;
+        this._histAsked = false;
+        this._ids = null;
+        this._scope = null;
+        this._buf = { samples: [], spans: {} };
+        this._ui.historyFailed = false;
+        this._sig = null;
+      }
       async _loadHistory() {
         this._histAsked = true;
-        const hass = this._hass;
+        const hass = this._hass, gen = this._gen || 0;
         this._ids = D.resolveEntities(hass, this._config);
+        this._scope = this._scopeKey();
         const room = typeof this._config.room_entity === "string" ? this._config.room_entity : null;
         const ids = D.HISTORY_ROLES.map((r) => this._ids[r]).concat(room ? [room] : []).filter(Boolean);
         if (!ids.length || typeof hass.callWS !== "function") { this._ui.historyFailed = true; return; }
@@ -339,12 +362,14 @@
             start_time: new Date(now - 86400000).toISOString(), end_time: new Date(now).toISOString(),
             minimal_response: false, no_attributes: false, significant_changes_only: false,
           });
+          if (gen !== (this._gen || 0)) return;   /* #1784: asked by a scope that is gone */
           const parsed = D.parseHistory(res, this._ids, room);
           const live = this._buf.samples.filter((s) => !parsed.samples.length || s.t > parsed.samples[parsed.samples.length - 1].t);
           parsed.samples = parsed.samples.concat(live);
           P.assess.retainLivePhases(parsed, this._buf); D.appendLive(parsed, this._hass, this._ids, Date.now() / 1000);
           this._buf = parsed;
         } catch (err) {
+          if (gen !== (this._gen || 0)) return;
           this._ui.historyFailed = true;
           console.debug("daikin-efficiency-card: history unavailable", err);
         }
