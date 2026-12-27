@@ -30,6 +30,9 @@ and improved hot-water forecast evidence. Control still requires independent fee
 [See the beta tests](docs/BETA.md#check-in-beta17), [Zonneplan setup](docs/ZONNEPLAN_INTEGRATION.md)
 and [full changelog](CHANGELOG.md#200-beta17---2026-12-26).
 
+**On the `beta` branch, for the next beta** · A simpler Planner & Control, requests on time,
+P1/P2 as reserve and Belgian electricity contracts. [What to test](docs/BETA.md#added-since-beta17).
+
 [![Planner Zonneplan hourly rates with synthetic data](docs/images/zonneplan/zonneplan-planner-plan-nl.png)](docs/ZONNEPLAN_INTEGRATION.md)
 
 **New installation?** Add Planner & Control and try **Today** with native

@@ -71,7 +71,7 @@ the same meters again.
 1. Add **Daikin Cycle ML · Planner & Control** to your dashboard if you do not
    have the card yet: **Edit dashboard → Add card → Daikin**. Select the right
    heat pump if you have more than one.
-2. Open the **Settings** gear (Instellingen) → **Energy sources** (Energiebronnen)
+2. Open the **Settings** gear (Instellingen) → **Sensors** (Sensoren)
    → **Source settings** (Broninstellingen). The **Import price** setting
    should identify the correct Zonneplan sensor from step 1. You can also
    change it under **Settings → Devices & services → Daikin Cycle ML →
@@ -83,40 +83,40 @@ the same meters again.
    **Price formula: adder** at 0 for the already tax-inclusive modern
    Zonneplan rates. Adding VAT or the same supplier mark-up again would
    double-count it; this is not a way to reproduce the full supplier bill.
-4. Expand **Zonneplan sources** (Zonneplan-bronnen) under Energy sources.
+4. Expand **Zonneplan sources** (Zonneplan-bronnen) under **Settings → Sensors**.
    It shows detected options from linked devices, such as **Quarter-hour
    import**, **Hourly import**, **Battery SoC**, **PV total** and **EV power**.
    This is a read-only inventory, not a list of selected meters or a control
    panel. If an asset is not listed, link the appropriate Energy statistic
    for that asset first. DCM deliberately does not infer a shared home from
    a provider account.
-5. Return to **Today** and open **Planner health check**. Check **Import
+5. Return to **Today** and open **Details → Data and sources → Planner health check**. Check **Import
    tariff**, weather, room and target. PV is optional. Allow up to 15 minutes
    for the first plan. In **Control**, leave the functions in Off or Advice
    while you test data.
 
 ## What you see in Planner
 
-These Dutch mobile screenshots are from the actual beta card at `8c3f4a9`,
+These Dutch mobile screenshots are from the actual beta card 2.64.2,
 mounted in Chromium with **synthetic** Home Assistant Zonneplan One data.
 They are not real household measurements or an equipment-control test.
 
-| Plan (select an hour) | Settings (detected Zonneplan sources) |
+| Today → Details → Hour by hour (12:00 selected) | Settings (detected Zonneplan sources) |
 | --- | --- |
 | [![Planner timeline and interval explanation](images/zonneplan/zonneplan-planner-plan-nl.png)](images/zonneplan/zonneplan-planner-plan-nl.png) | [![Zonneplan source inventory](images/zonneplan/zonneplan-planner-settings-nl.png)](images/zonneplan/zonneplan-planner-settings-nl.png) |
 
 In this example, four quarter-hour rates (15, 18, 25 and 33 ct/kWh)
 average **22.75 ct/kWh** for 12:00–13:00 while the first quarter's active
-rate is 15 ct/kWh. PV production is detected, but no forecast is
-configured. Cost and battery estimates are withheld when their evidence or
+rate is 15 ct/kWh. PV production is detected, but the solar forecast
+covers one hour only. Cost and battery estimates are withheld when their evidence or
 reserve/efficiency inputs are missing. Notice the separate read-only
-source inventory and the “Alleen advies” footer: no asset is controlled.
+source inventory: no asset is controlled.
 
-- **Settings → Energy sources → Zonneplan sources** shows the actual detected
+- **Settings → Sensors → Zonneplan sources** shows the actual detected
   entity names for your linked devices. It also distinguishes estimated
   return compensation from retail import rates and measured PV from
   forecast PV.
-- **Today → Details → Planner health check** shows availability, gaps and learning
+- **Today → Details → Data and sources → Planner health check** shows availability, gaps and learning
   dependencies. If the learned house or hot-water model is not ready, the
   missing estimates are not shown as zero. Weather and tariff data can
   still be visible while learning continues.
@@ -140,7 +140,7 @@ control permission.
 The Zonneplan entity state is the currently active contract interval.
 The Planner normally displays **complete hourly planning slots**, using
 a time-weighted average of the published intervals that cover each hour.
-The **Price now** (Prijs nu) tile in Today is separate: it shows the
+The **Price now** (Prijs nu) tile under **Today → Details → Data and sources** is separate: it shows the
 verified active interval from the selected provider, with the time when
 that quote ends. At that boundary the old quote becomes unavailable until
 a new matching provider observation is incorporated. It never substitutes
@@ -281,8 +281,8 @@ per-function consent and safety gates.
 
 If something remains wrong, share the installed DCM and Zonneplan One
 versions, the actual tariff entity's unit, screenshots of **Planner →
-Settings → Zonneplan sources**, **Today → Details → Planner health check**, and the
-affected hour in Plan. Use the [DCM diagnostic instructions](DIAGNOSTICS.md)
+Settings → Sensors → Zonneplan sources**, **Today → Details → Data and sources → Planner health check**, and the
+affected hour under **Hour by hour**. Use the [DCM diagnostic instructions](DIAGNOSTICS.md)
 without sharing credentials, account identifiers, addresses or private
 billing information.
 

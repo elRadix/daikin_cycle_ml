@@ -106,15 +106,15 @@ before changing modes.
 
 ### Example screens
 
-All screenshots in this example are in English and use synthetic data for one installation. A user who is not an
+The screenshots are in English and come from one real installation. A user who is not an
 administrator sees the same page without the buttons.
 
 | Screen | Light | Dark |
 |---|---|---|
-| Phone · 390 px | [Light](images/control/guide/en-360-light.png) | [Dark](images/control/guide/en-360-dark.png) |
-| Desktop · 1040 px | [Light](images/control/guide/en-1040-light.png) | [Dark](images/control/guide/en-1040-dark.png) |
+| Phone | [Light](images/control/guide/en-360-light.png) | [Dark](images/control/guide/en-360-dark.png) |
+| Desktop | [Light](images/control/guide/en-1040-light.png) | [Dark](images/control/guide/en-1040-dark.png) |
 
-![Administrator reviewing the Onecta offset with no eligible sensor](images/control/guide/connections.png)
+![Comfort trim with the P1/P2 and Onecta connections that can confirm its change](images/control/guide/connections.png)
 
 **Show more info by default** remembers the choice per user in
 the current browser when local storage is available. You can reopen
@@ -732,9 +732,9 @@ a change.
 | You choose another offset yourself, for example in the Onecta app | Leaves your choice as it is and stops |
 | The controller is offline | Waits, and sends your own offset back when it returns |
 
-![Administrator checking a confirmed adjustment and the original setting before stopping automatic control](images/control/guide/en-360-return.png)
+![Today with the question to go back from 1 K to your own setting of 0 K](images/control/guide/en-360-return.png)
 
-*Simulated adjustment from 0 K to 1 K. The device confirmed 1 K. A return to 0 K is still pending. Stop automatic control remains available to the administrator.*
+*Example in Ask. The device confirmed 1 K, and the return to 0 K waits for your answer. In Automatic the return needs no answer. **Stop automatic control** is on the page of the function.*
 
 ESPAltherma v1 remains
 read-only. Existing installations with a linked automation follow the handover below.
@@ -816,14 +816,14 @@ can qualify a physical connection. ESPAltherma v1 remains read-only.
 
 ## 2. Review one change with Ask
 
-These Planner screenshots use demo data. The example changes the offset by
+The questions are on **Today** in the Planner. These screenshots use example values and change the offset by
 1 K. Your values may differ. Stay with the equipment until the return is verified.
 
 1. Review the installation, current value, proposed value and return conditions.
    Approve only the exact change you expect. The timer shows until when you can answer.
    An approved step must start within 30 seconds.
 
-   ![Ask offers a change from 0 to 1 K after automatic checks](images/control/ask.png)
+   ![Ask offers a change from 0 to 1 K, with a timer and the buttons Approve and Decline](images/control/ask.png)
 
 2. Wait for the independent reading. When it confirms the adjustment, review
    and approve the return separately. Declining the return leaves the change in place.
@@ -840,7 +840,7 @@ DCM checks the first permitted adjustment without sending a separate test comman
 Use **Stop automatic control** to stop new adjustments and request a return.
 Check the original value and owner again.
 
-![Comfort Trim in Act with Stop automatic control available](images/control/stop.png)
+![The page of a function in Automatic with the button Stop automatic control](images/control/stop.png)
 
 ## If the connection drops or the reading is wrong
 

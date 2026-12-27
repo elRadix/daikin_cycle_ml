@@ -4,7 +4,7 @@
 solar forecasts and costs without giving DCM permission to change your pump.
 This is an opt-in prerelease for Home Assistant 2026.9 or newer.
 
-[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta17) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
+[Install](#install-the-beta) · [New users](#new-installation) · [Upgrade](#existing-installation) · [New features to test](#check-in-beta17) · [Added since beta.17](#added-since-beta17) · [Nine functions](#which-functions-can-i-test) · [Quiet Hours](#quiet-hours) · [Connections](#check-the-control-route) · [Zonneplan One](#connect-zonneplan-one) · [EMHASS](#connect-emhass) · [Rollback](#going-back-to-stable) · [Feedback](#reporting-a-problem)
 
 **Check availability first.** Look for **v2.0.0-beta.17** marked **Pre-release**
 on [GitHub Releases](https://github.com/elRadix/daikin_cycle_ml/releases).
@@ -92,7 +92,7 @@ Use **Edit dashboard → Add card → Daikin Cycle ML · Planner & Control**.
 For manual setup use `type: custom:daikin-planner-card`. Select the correct
 pump and allow up to 15 minutes for the first plan.
 
-[![Planner Today with the live readings, the next step and the weather](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)
+[![Planner Today with what the heat pump does now, the day and what comes next](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)
 
 1. In **Today**, compare the room and outdoor readings with the sensors.
 2. In **Today → Details → Hour by hour**, select an hour. Compare the price, weather and solar forecast
@@ -109,12 +109,12 @@ section. The integration is read-only for Zonneplan equipment.
    electricity contract and matching **Current quarter hourly electricity
    tariff** or **Current hourly electricity tariff** in
    **Settings → Dashboards → Energy**.
-2. In **Planner & Control → Settings → Energy sources → Source settings**,
+2. In **Planner & Control → Settings → Sensors → Source settings**,
    verify **Import price**. Leave the factor at 1 and adder at 0 for the
    already tax-inclusive Zonneplan tariff. Expand **Zonneplan sources**
    (**Zonneplan-bronnen** in Dutch) to inspect the detected optional
    meter, PV, battery, EV and gas sources for your linked devices.
-3. In **Today → Details**, expand **Planner health check**. Under **Hour by hour**, tap an hour
+3. In **Today → Details → Data and sources**, expand **Planner health check**. Under **Hour by hour**, tap an hour
    to inspect its verified hourly tariff, weather and PV data if available.
    Quarter-hour forecasts are averaged over complete hourly planning slots;
    the current hour's planning average may differ from Today's verified active
@@ -139,6 +139,59 @@ Choose your installed Belgian supplier or contract directly in Planner Settings.
 See the [Belgian Electricity Prices guide](BELGIAN_ELECTRICITY_PRICES.md).
 All-in rates need no extra factor or surcharge, and DCM never changes your actual energy contract.
 Missing or stale published slots remain unknown.
+
+## Added since beta.17
+
+These features are on the `beta` branch and come with the next beta release. They are not in
+beta.17. What each one changed is in the [changelog](../CHANGELOG.md#unreleased).
+
+| Test | Where | Can it change the pump? |
+|---|---|---|
+| [W. The new Planner look](#w-the-new-planner-look) | Planner & Control | Only **Undo** and **Pause DCM** |
+| [X. Requests on time](#x-requests-on-time) | Planner → Today | Only when you approve |
+| [Y. P1/P2 as reserve](#y-p1p2-as-reserve) | Planner → Control → Room | Only when you allow it |
+| [Z. Prices and savings](#z-prices-and-savings) | Planner → Settings, Savings | No |
+
+### W. The new Planner look
+
+**What is new:** every tab starts with one clear answer, and the details wait behind a line.
+The tab *Plan* is now part of **Today**. The gear at the top opens **Settings**.
+
+| Today | Hot water | Savings | Control |
+|---|---|---|---|
+| [![Today with what the heat pump does, the day and what comes next](../dashboard/cards/daikin-planner-card/preview.png)](../dashboard/cards/daikin-planner-card/preview.png) | [![Hot water with the tank, the next run and the last run](../dashboard/cards/daikin-planner-card/screenshot-hot-water.png)](../dashboard/cards/daikin-planner-card/screenshot-hot-water.png) | [![Savings with the measured cost of the month](../dashboard/cards/daikin-planner-card/screenshot-beta4-savings.png)](../dashboard/cards/daikin-planner-card/screenshot-beta4-savings.png) | [![Control with what DCM controls and where it only advises](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png) |
+
+1. Refresh the browser once after the update.
+2. Open each tab and one line with details. Compare **Today** with the display of the heat pump.
+3. Optional: **Undo** in the Logbook puts back one change, **Pause DCM** in Control puts back everything.
+   The functions then wait a few hours.
+
+**Tell us:** a text you do not understand, or something you could find before and not now.
+
+### X. Requests on time
+
+**What is new:** a suggestion shows until when it counts. A request from the plan stays open until
+45 minutes before the plan ends. Preheating, coasting and the solar boost ask up to 1 hour before the start,
+because a heat pump reacts slowly. DCM keeps your approval, checks everything again and sends the command
+5 minutes before the start. Other requests still stop after 30 minutes. [All rules](CONTROL.md#checking-a-new-installation).
+
+**Tell us:** a request that came too late to be useful, or an approval that was not carried out.
+
+### Y. P1/P2 as reserve
+
+**What is new:** when you have both Onecta and P1/P2, P1/P2 can take over *Room start/stop* and the
+mild-weather guard while Onecta does not answer. It is off by default and needs its own permission.
+[How it works](CONTROL.md#p1p2-as-reserve-when-onecta-does-not-answer).
+
+**Tell us:** your bridge and whether the Logbook showed the switch to P1/P2 and back. Do not cause an outage to test it.
+
+### Z. Prices and savings
+
+**What is new:** choose your [Belgian electricity contract](BELGIAN_ELECTRICITY_PRICES.md) in Settings. With a fixed
+price, *Heating at the right hour* looks for hours with a better COP, and it can work with a power limit. **Savings** then compares in
+kWh, because there are no cheaper hours.
+
+**Tell us:** your contract type and a price that differs from your bill.
 
 ## Check in beta.17
 
@@ -471,7 +524,8 @@ or valves.
 
 These features came with beta.12. The screenshots come from one real
 installation: an all-electric EPRA12EAV3 with a 230 L tank, solar panels, a
-home battery and a fixed tariff. Your own values will differ.
+home battery and a fixed tariff. They show the current card, with an example water use.
+Your own values will differ.
 
 | Test | Where | Can it change the pump? |
 |---|---|---|
@@ -496,9 +550,11 @@ or remove a run and choose **Comfort** or **Eco**. When the same weekday runs
 cold again and again, DCM proposes an extra run. When a run is not needed, it
 proposes to remove it. Onecta stays in charge: nothing changes until you save.
 
-[![Hot-water week with Tuesday open, a run being added at 22:00 and the choice between Comfort and Eco](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)
+[![Hot-water week with Tuesday open, its two runs and the buttons to change, remove or add one](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)](../dashboard/cards/daikin-planner-card/screenshot-hot-water-week.png)
 
 **You need:** a tank and the Daikin Onecta integration with a tank schedule.
+
+Open **Hot water → Details → Your week**.
 
 1. Compare the blue runs with the schedule in the Onecta app.
 2. Compare the purple blocks with when you really shower or do the dishes.
@@ -518,10 +574,10 @@ used from your panels, the battery and the grid.
 
 [![Best time for hot water: the measured run of today next to the expected runs of tomorrow](../dashboard/cards/daikin-planner-card/screenshot-best-time.png)](../dashboard/cards/daikin-planner-card/screenshot-best-time.png)
 
-In this example the run of 11:04 took 2.8 kWh, of which 98 % came from the
-panels and the battery. The COP was 3.5.
+In this example the run of 11:01 took 3.6 kWh, of which 99 % came from the
+panels and the battery. The COP was 2.9.
 
-1. Look at **Best time for hot water** before and after a run.
+1. Look at the line **Why** with the time of the next run, under **Hot water → Details**, before and after a run.
 2. Compare the measured kWh with your own meter and solar app.
 3. Want DCM to move the run? Set **Smart hot water** to **Ask** first. It needs
    Daikin Onecta 6.2 or newer, and it puts your own time back after the run.
@@ -537,7 +593,7 @@ an estimate.
 own weather curve, a temperature set by hand, or Smart hot water. You can set
 another temperature and give the unit its own curve back.
 
-[![Tank target of 58.2 °C from the unit's own curve, with the buttons to set another temperature](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)
+[![Tank target of 51 °C set by hand, with the buttons to change it or go back to the unit's own curve](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)](../dashboard/cards/daikin-planner-card/screenshot-tank-target.png)
 
 1. Compare the target with the display of the heat pump.
 2. Optional: set 1 °C less, wait for *Confirmed by the unit*, then go back to
@@ -559,10 +615,10 @@ your room cools and warms up, so that it does not stop for a few minutes only.
 A stop now also survives a restart of Home Assistant. You can also give it a
 [lower target at night](CONTROL.md#a-lower-target-at-night).
 
-[![Control tab with a colour for each mode, the connection and the reason a function stays on advice](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png)
+[![Control tab with what DCM controls, where it only advises and why](../dashboard/cards/daikin-planner-card/screenshot-control.png)](../dashboard/cards/daikin-planner-card/screenshot-control.png)
 
-Each function has the colour of its mode: green is Automatic, amber is Ask,
-blue is Advise and grey is off.
+**DCM controls** lists what DCM may change, **DCM advises** what it only tells you.
+The label shows the mode: green is Automatic, blue is Advise and grey is off.
 
 1. Connect **Space heating on/off** under **Configure → Main and backup
    controller**. DCM does this itself when there is only one possible match.
@@ -586,14 +642,14 @@ list and stays in the Logbook.
 
 ### 6. Get messages you understand
 
-**What is new:** the **Settings** tab has a Messages section: destination, kinds,
+**What is new:** **Settings** (the gear) has a Notifications section: destination, kinds,
 language and a test message. A message says what changed, with the temperatures
 behind it, and opens your Planner card directly. A message about an automatic
 change has a button to undo it.
 
-[![Messages section with the kinds of messages, the language and the night setting](../dashboard/cards/daikin-planner-card/screenshot-messages.png)](../dashboard/cards/daikin-planner-card/screenshot-messages.png)
+[![Settings with the notifications: the kinds of messages, the language and the night setting](../dashboard/cards/daikin-planner-card/screenshot-messages.png)](../dashboard/cards/daikin-planner-card/screenshot-messages.png)
 
-[![Logbook with an automatic stop confirmed by the heat pump and an advice with its temperatures](../dashboard/cards/daikin-planner-card/screenshot-logbook.png)](../dashboard/cards/daikin-planner-card/screenshot-logbook.png)
+[![Logbook with one line per change confirmed by the heat pump, and per advice](../dashboard/cards/daikin-planner-card/screenshot-logbook.png)](../dashboard/cards/daikin-planner-card/screenshot-logbook.png)
 
 1. Send the test message to your phone or Telegram.
 2. Open the link. It must show the Planner card on the right tab.
@@ -690,7 +746,7 @@ cannot establish who has authority. Keep the existing fallback available.
 Expand **Technical details** or the advice counter for observations and
 the last decision. A learning counter is progress toward a check, never permission.
 
-| All nine functions | Quiet Hours settings |
+| What DCM controls and advises | Quiet Hours settings (hybrid, example) |
 |---|---|
 | [![Control with the functions that DCM controls and advises](images/control/guide/en-functions.png)](images/control/guide/en-functions.png) | [![Separate Quiet Hours profile with a local schedule and limits](images/control/guide/en-quiet-hours.png)](images/control/guide/en-quiet-hours.png) |
 
@@ -749,7 +805,7 @@ control the installation together.
    An enrolled action or pending return stays on its original route. Never switch
    adapters to force recovery.
 
-[![Missing Onecta feedback and the Check connections link](images/control/guide/connections.png)](images/control/guide/connections.png)
+[![Comfort trim with the two connections that can confirm its change and the Check connections link](images/control/guide/connections.png)](images/control/guide/connections.png)
 
 The observation days depend on the function: 3 for Room start/stop, the
 mild-weather guard and Quiet Hours, 7 for hot water and solar boost, 14 for
@@ -763,15 +819,17 @@ main sensor starts again. Your own permission is always needed as well. See the
 Only proceed with an administrator, a qualified installation, a reading that confirms
 the change (see [test D](#d-try-comfort-trim-without-a-gateway)) and a way to restore the original value on the pump. If any check is missing,
 stay in Advise. The values in these screenshots are examples.
+Both questions are on **Today**, with a timer.
 
 | 1. Review the change | 2. Verify and return |
 |---|---|
 | ![Approve a proposed change from zero to one kelvin](images/control/ask.png) | ![Independent confirmation and approval to return to zero](images/control/return.png) |
 | Check the baseline and proposed adjustment before approving. | Check the device reading, approve the normal return separately and confirm the baseline on the pump. |
 
-![Stop automatic control for Comfort Trim](images/control/stop.png)
+![Stop automatic control on the page of a function](images/control/stop.png)
 
-Open **Review or stop → Stop automatic control** to withdraw ongoing permission.
+Open the function under **Control** and press **Stop automatic control** to withdraw ongoing permission.
+The picture shows Room start/stop; the button is the same for every function.
 A [return can still be pending](images/control/guide/en-360-return.png).
 Check the original value locally and wait for confirmation before
 switching controllers. If feedback is missing, avoid repeated commands.
