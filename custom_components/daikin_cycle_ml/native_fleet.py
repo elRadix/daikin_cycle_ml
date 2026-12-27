@@ -136,6 +136,11 @@ class State:
     returning: bool = False
 
 
+def bound(name: str, entry: str, device: str, scope: str, targets: tuple[str, ...], role: str, backend: str) -> str:
+    """The one connection a function's record belongs to."""
+    return digest(encode([name, entry, device, scope, targets, role, backend]))
+
+
 def record(journal: Journal, name: str, live: Evidence) -> tuple[FeatureCopy, dict[str, Any], State]:
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True)) as db:
         native = live.legacy == "standalone"
@@ -167,7 +172,7 @@ def record(journal: Journal, name: str, live: Evidence) -> tuple[FeatureCopy, di
     require(live.entry == journal.entry and live.mode == inputs["run_mode"] and live.device
             and live.mode in ("advise", "act", "ask"), "authority_changed")
     c = live.conditions
-    binding = digest(encode([name, live.entry, live.device, live.scope, c.targets, c.role, c.backend]))
+    binding = bound(name, live.entry, live.device, live.scope, c.targets, c.role, c.backend)
     require(supported(item, c), "unsupported_mapping")
     state = State(binding, phase="standalone" if native else "legacy")
     if saved:

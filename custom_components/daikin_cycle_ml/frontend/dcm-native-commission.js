@@ -602,6 +602,37 @@
       if (draft) this.apply?.(draft);
       if (focus) (this.querySelector(focus + ":not(:disabled)") || this.querySelector("[data-profile-heading]"))?.focus({preventScroll:true});
     }
+    // P1/P2 as a reserve for heating on/off (#1823). Its own permission, off by default.
+    reserve(parent, info, payload, language) {
+      const T = {
+        en: ["P1/P2 as reserve", "Off. If the first connection stays silent, this function waits and heating comes back on when that connection returns.", "On. P1/P2 takes over when the first connection does not answer for 10 minutes. DCM goes back after 30 stable minutes, never during a change.", "In use now: the first connection stopped answering.", "Both connections control the same heat pump", "Allow P1/P2 as reserve", "Stop the reserve", "Not possible now"],
+        pl: ["P1/P2 jako rezerwa", "Wyłączone. Gdy pierwsze połączenie milczy, funkcja czeka, a ogrzewanie włączy się po jego powrocie.", "Włączone. P1/P2 przejmuje sterowanie, gdy pierwsze połączenie nie odpowiada przez 10 minut. DCM wraca po 30 stabilnych minutach, nigdy w trakcie zmiany.", "Teraz w użyciu: pierwsze połączenie przestało odpowiadać.", "Oba połączenia sterują tą samą pompą ciepła", "Zezwól na P1/P2 jako rezerwę", "Wyłącz rezerwę", "Teraz niemożliwe"],
+        nl: ["P1/P2 als reserve", "Uit. Zwijgt de eerste verbinding, dan wacht deze functie en gaat de verwarming pas weer aan als die verbinding terug is.", "Aan. P1/P2 neemt over als de eerste verbinding 10 minuten niet antwoordt. DCM gaat terug na 30 stabiele minuten, nooit tijdens een wijziging.", "Nu in gebruik: de eerste verbinding viel weg.", "Beide verbindingen bedienen dezelfde warmtepomp", "P1/P2 als reserve toestaan", "Reserve stoppen", "Nu niet mogelijk"],
+        fr: ["P1/P2 en réserve", "Désactivé. Si la première connexion ne répond plus, la fonction attend et le chauffage ne revient qu’avec cette connexion.", "Activé. P1/P2 prend le relais si la première connexion ne répond pas pendant 10 minutes. DCM y revient après 30 minutes stables, jamais pendant un changement.", "Utilisé maintenant : la première connexion ne répondait plus.", "Les deux connexions commandent la même pompe à chaleur", "Autoriser P1/P2 en réserve", "Arrêter la réserve", "Impossible pour l’instant"],
+        it: ["P1/P2 come riserva", "Disattivato. Se la prima connessione tace, la funzione attende e il riscaldamento si riaccende solo quando torna.", "Attivo. P1/P2 subentra se la prima connessione non risponde per 10 minuti. DCM torna dopo 30 minuti stabili, mai durante una modifica.", "In uso ora: la prima connessione non rispondeva più.", "Entrambe le connessioni comandano la stessa pompa di calore", "Consenti P1/P2 come riserva", "Ferma la riserva", "Ora non possibile"],
+        de: ["P1/P2 als Reserve", "Aus. Schweigt die erste Verbindung, wartet die Funktion und die Heizung geht erst mit deren Rückkehr wieder an.", "Ein. P1/P2 übernimmt, wenn die erste Verbindung 10 Minuten nicht antwortet. DCM kehrt nach 30 stabilen Minuten zurück, nie während einer Änderung.", "Jetzt in Gebrauch: Die erste Verbindung ist ausgefallen.", "Beide Verbindungen steuern dieselbe Wärmepumpe", "P1/P2 als Reserve erlauben", "Reserve beenden", "Jetzt nicht möglich"],
+      };
+      const t = T[language] || T.en, on = info.state !== "off";
+      const add = (to, tag, text) => { const el = document.createElement(tag); el.textContent = text; to.append(el); return el; };
+      const box = add(parent, "div", "");
+      box.dataset.reserve = info.state;
+      box.style.cssText = "display:grid;gap:8px;justify-items:start;margin-top:8px";
+      add(box, "strong", t[0]);
+      add(box, "p", on ? t[2] : t[1]);
+      if (info.state === "active") add(box, "p", t[3]);
+      if (!on && !info.ticket) { add(box, "small", t[7] + " · " + display(info.reason, language)); return; }
+      const button = document.createElement("button");
+      button.type = "button"; button.textContent = on ? t[6] : t[5];
+      if (!on) {
+        const line = add(box, "label", ""), tick = document.createElement("input");
+        tick.type = "checkbox"; button.disabled = true;
+        tick.onchange = () => { button.disabled = !tick.checked; };
+        line.append(tick, " " + t[4]);
+      }
+      box.append(button);
+      button.onclick = () => this.load(on ? "stop_reserve" : "authorize_reserve",
+        on ? payload : {...payload, ticket: info.ticket, same_physical_pump: true});
+    }
     // Always the same last block: what happened, then the buttons.
     bar(parent, field) {
       const box = document.createElement("div");
@@ -1145,6 +1176,7 @@
             action.onclick = () => row.enrolled ? this.load("stop_function",payload)
               : this.load("authorize_function",{...payload,ticket:info.ticket});
           }
+          if (row.enrolled && info.reserve) this.reserve(review, info.reserve, payload, language);
           if (row.enrolled) {
             for (const control of form.querySelectorAll("input,select,button"))
               if (!review.contains(control)) control.disabled = true;

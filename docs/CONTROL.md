@@ -306,6 +306,23 @@ is off. If it does not, use Onecta.
 On an EPRA12EAV3 it did: the tank kept warming, and Onecta showed the same change
 within seconds.
 
+#### P1/P2 as reserve when Onecta does not answer
+
+Without a reserve, a stop that went through Onecta can only end through Onecta. If you connected both, you can allow
+P1/P2 to help out. This is off by default.
+
+1. Set the function to Ask or Automatic through Onecta and authorize it.
+2. Open its settings, tick **Both connections control the same heat pump** and press **Allow P1/P2 as reserve**.
+
+- P1/P2 takes over after 10 minutes without Onecta, and only when it answers and the heat pump confirms the current
+  state. Heating that DCM switched off can then come back on, with the same rest and run times.
+- A change always belongs to one connection. DCM goes back to Onecta after 30 stable minutes with no change open, or
+  after 10 minutes when P1/P2 itself stops answering.
+- The logbook, a notification and the card say which connection is in use. When neither answers, DCM sends nothing.
+- **Stop the reserve** goes back to Onecta at once. New settings need a new permission.
+- The bridge must already accept commands: DCM never turns its control on or off. Hot water, the water temperature and
+  the heating offset never use this reserve.
+
 DCM learns how fast your room cools and warms up from the pauses and heating runs
 of the last 14 days. It measures this in the room itself, so it fits floor heating,
 radiators and fan coils without a setting. DCM does not stop yet when most of them

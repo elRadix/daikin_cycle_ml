@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
-from . import native_schedule
+from . import native_reserve, native_schedule
 from .backtest_runner import readiness
 from .blueprint_support import installation_source_identity
 from .const import DOMAIN
@@ -249,6 +249,12 @@ async def prepare(runtime: Any, cycle: Any, archive: dict[str, Any], view: dict[
                             pinned=bool(permit or name in runtime.live.field.sources))
                 except (ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError):
                     info["route_options"] = []
+                if permit and name in STOPS:
+                    if reserve := native_reserve.offer(adapter, view["revision"]):
+                        info["reserve"] = reserve
+                    if await native_reserve.follow(adapter, view["revision"]):
+                        errors[name], runtime.dirty = "monitoring", True
+                        continue
                 live = Adapter.read(adapter)
                 route = runtime.live.routes[name]
                 info.update(binding=live.device, targets=route.targets, sensors=route.sensors)

@@ -382,6 +382,18 @@ def _passive(records: dict[str, Any]) -> bool:
     return not hours(values.get(QUIET.name))
 
 
+def store_profiles(db: sqlite3.Connection, data: dict[str, Any]) -> None:
+    """Save a new revision and keep the ones before it, inside the caller's transaction."""
+    data["revision"] += 1
+    payload = encode(data)
+    value = encode([digest(payload), payload])
+    now = time.time()
+    db.execute("INSERT INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+               (KEY+".revision."+str(data["revision"]), value, now))
+    db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+               (KEY, value, now))
+
+
 def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]) -> dict[str, Any]:
     """One per-entry transaction. Keep the initial source and each administrator revision."""
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=5)) as db, db:
@@ -428,6 +440,12 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                 require(record.get("permit"), "not_enrolled")
                 record["permit"]["stopping"] = True
             changed = True
+        if action in ("authorize_reserve", "stop_reserve"):
+            from .native_reserve import change
+            key = request["feature"]
+            require(key in records and request["revision"] == data["revision"] and not changed, "stale_preferences")
+            change(db, journal.entry, key, records[key], request["_grant"] if action == "authorize_reserve" else None)
+            changed = True
         from .native_fleet import finish_stop
         for key, record in records.items():
             if (record.get("permit") or {}).get("stopping") and finish_stop(db, key):
@@ -461,14 +479,7 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
                 record["sensor"] = src.sensor
             changed = True
         if changed:
-            data["revision"] += 1
-            payload = encode(data)
-            value = encode([digest(payload), payload])
-            now = time.time()
-            db.execute("INSERT INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
-                       (KEY+".revision."+str(data["revision"]), value, now))
-            db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
-                       (KEY, value, now))
+            store_profiles(db, data)
     return data
 
 
