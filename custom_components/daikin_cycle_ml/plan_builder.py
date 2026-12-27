@@ -54,7 +54,7 @@ from .engine import energy_detect as ed
 from .engine import heat_model as hm
 from .engine import price_shift as ps
 from .engine import weather_forecast as wf
-from .engine import zonneplan
+from .engine import be_electricity_prices, zonneplan
 from .engine.trim_arrival_shadow import Snapshot as TrimArrivalSnapshot
 from .storage import dhw_samples as ds
 
@@ -82,6 +82,26 @@ def _num(v: Any) -> float | None:
     return x if x == x else None
 
 
+def _be_import(hass: HomeAssistant, entity: str, now: float) -> list[be_electricity_prices.Quote]:
+    """Only the chosen contract's live, all-in retail quote can seed a plan."""
+    reg = er.async_get(hass).async_get(entity)
+    state = hass.states.get(entity)
+    if (hass.config.currency != "EUR" or plan_tariff_evidence.be_role(reg) != "import_price"
+            or state is None):
+        return []
+    quotes = be_electricity_prices.import_quotes(state.attributes)
+    return quotes if be_electricity_prices.current_matches(quotes, state.state, now) else []
+
+
+def _quote_steps(quotes: list[be_electricity_prices.Quote]) -> dict[float, float | None]:
+    """A missing interval ends coverage immediately (including the last slot)."""
+    steps: dict[float, float | None] = {}
+    for start, end, rate in quotes:
+        steps[start] = rate
+        steps[end] = None
+    return steps
+
+
 async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[list[tuple[float, float | None]], str | None]:
     """The import price as a step series from ``start`` on, and its kind."""
     src = price_source(coordinator)
@@ -93,6 +113,19 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
     past = await _points(hass, ent, start)
     st = hass.states.get(ent)
     reg = er.async_get(hass).async_get(ent)
+    if reg is not None and reg.platform == be_electricity_prices.DOMAIN:
+        now = time.time()
+        quotes = _be_import(hass, ent, now)
+        if not quotes:
+            # Even a numeric stale scalar cannot be used for future planning.
+            return [], "dynamic"
+        cutoff = min(quotes[0][0], now)
+        # Recorder observations are display-only and never extend the provider
+        # horizon. No generic price adder or factor on an all-in contract.
+        paid = {t: value for t, value in past if t < cutoff}
+        paid[cutoff] = None
+        paid.update(_quote_steps(quotes))
+        return sorted(paid.items()), "dynamic" if len({v for _, _, v in quotes}) > 1 else "entity"
     ahead = (ed.price_intervals(reg.platform, dict(st.attributes))
              if reg is not None and st is not None and st.state not in ("unavailable", "unknown") else [])
     if reg is not None and reg.platform == zonneplan.DOMAIN and st is not None:
@@ -142,6 +175,8 @@ def published_prices(hass: HomeAssistant, coordinator: Any) -> list[tuple[float,
     st, reg = hass.states.get(ent), er.async_get(hass).async_get(ent)
     if st is None or reg is None or st.state in ("unavailable", "unknown"):
         return []
+    if reg.platform == be_electricity_prices.DOMAIN:
+        return sorted(_quote_steps(_be_import(hass, ent, time.time())).items())
     steps: dict[float, float | None] = {}
     for start, end, value in ed.price_intervals(reg.platform, dict(st.attributes)):
         steps[start] = tariff(src, value)
@@ -166,7 +201,12 @@ def _live_entity_price(hass: HomeAssistant, coordinator: Any, kind: str | None) 
     src = price_source(coordinator)
     if src is None or src["kind"] != "entity":
         return None
-    state = hass.states.get(str(src["entity"]))
+    entity = str(src["entity"])
+    state = hass.states.get(entity)
+    reg = er.async_get(hass).async_get(entity)
+    if reg is not None and reg.platform == be_electricity_prices.DOMAIN:
+        now = time.time()
+        return next((v for a, b, v in _be_import(hass, entity, now) if a <= now < b), None)
     quote = _num(state.state) if state is not None else None
     if quote is None or not math.isfinite(quote):
         return None
@@ -181,7 +221,43 @@ def _estimated_zonneplan_export(hass: HomeAssistant, entity: Any) -> bool:
                 zonneplan.ROLE_KEYS.get(str(reg.translation_key)) in ("export_estimate", "market_only"))
 
 
-def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
+def _be_export_flat(hass: HomeAssistant, coordinator: Any, entity: str, now: float) -> float | None:
+    """The current model accepts a scalar export opportunity cost, not a series.
+
+    Only treat the paired injection contract as scalar if it independently
+    confirms the same rate across the full rolling plan. A varying or missing
+    injection curve is unknown, never today's rate repeated into the future.
+    """
+    src = price_source(coordinator)
+    if src is None or src.get("kind") != "entity":
+        return None
+    import_entity = str(src["entity"])
+    registry = er.async_get(hass)
+    imp, exp = registry.async_get(import_entity), registry.async_get(entity)
+    if (imp is None or exp is None or plan_tariff_evidence.be_role(exp) != "export_price"
+            or imp.config_entry_id != exp.config_entry_id or imp.device_id != exp.device_id
+            or not _be_import(hass, import_entity, now)):
+        return None
+    state = hass.states.get(entity)
+    if state is None:
+        return None
+    quotes = be_electricity_prices.export_quotes(state.attributes)
+    if not be_electricity_prices.current_matches(quotes, state.state, now):
+        return None
+    cursor = now
+    rate = next(v for a, b, v in quotes if a <= now < b)
+    for a, b, v in quotes:
+        if b <= cursor:
+            continue
+        if a > cursor or v != rate:
+            return None
+        cursor = b
+        if cursor >= now + 24 * dp.H:
+            return rate
+    return None
+
+
+def export_price(hass: HomeAssistant, coordinator: Any, *, now: float | None = None) -> float | None:
     """The feed-in price: the Energy dashboard's number, or a sensor's state
     now (an entity there, or set in Configure -> Energy)."""
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("export_price") or {})
@@ -195,6 +271,9 @@ def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
     # neither that estimate nor EPEX is a fixed future export rate.
     if _estimated_zonneplan_export(hass, entity):
         return None
+    reg = er.async_get(hass).async_get(entity)
+    if reg is not None and reg.platform == be_electricity_prices.DOMAIN:
+        return _be_export_flat(hass, coordinator, entity, time.time() if now is None else now)
     return _num(st.state) if st is not None else None
 
 
@@ -461,7 +540,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
     from .coordinator import _open_cycle_from_detector  # pylint: disable=import-outside-toplevel
     listed = published_prices(hass, coordinator) if kind == "entity" else []
-    inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "published": listed, "export_price": export_price(hass, coordinator),
+    inp: dict[str, Any] = {"prices": pr, "price_kind": kind, "published": listed, "export_price": export_price(hass, coordinator, now=now),
            "solar_wh": pv.watt_hours, "measured_out": measured,
            "forecast_t": forecast_at,
            "runs": await _runs(conn, hours[0], civil_end, now,
@@ -546,6 +625,23 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             res.setdefault("input_freshness", {})["price"] = freshness
         if preview.get("status"):
             res["tariff_preview"] = preview
+    if (original_prices.get("import_price") or {}).get("provider_domain") == be_electricity_prices.DOMAIN:
+        # A local installed contract is the chosen source. Show whether it has
+        # a proven live quote and continuous coverage; no automatic API fallback.
+        coverage = now
+        if (import_quote is not None and original_source is not None and original_source == price_source(coordinator)
+                and plan_tariff_evidence.unchanged(hass, import_quote)):
+            for a, b, _ in sorted(plan_tariff_evidence.declared(import_quote, original_source, now)):
+                if b <= coverage:
+                    continue
+                if a > coverage:
+                    break
+                coverage = b
+        res.setdefault("input_freshness", {})["price"] = {
+            "status": "fresh" if coverage > now else "unavailable",
+            "updated_ts": import_quote.state.last_updated.timestamp() if import_quote is not None and coverage > now else None,
+            "covered_until_ts": coverage if coverage > now else None,
+        }
     res["defrost_outlook"] = [indexed[h] for h in hours if h in indexed]
     future_water = dhw_inputs(coordinator, outlook_start)
     rolling_input = dict(inp, forecast_t=lambda t: complete_forecast(t-dp.H/2, t+dp.H/2))
@@ -560,6 +656,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     current = lines.get("import_price") or {}
     feed = lines.get("export_price") or {}
     export_status = "estimated" if _estimated_zonneplan_export(hass, feed.get("entity")) else None
+    if feed.get("provider_domain") == be_electricity_prices.DOMAIN:
+        export_status = "unconfirmed"
     if inp["export_price"] is not None:
         export_status = "unconfirmed"
         if feed != original_prices.get("export_price"):
@@ -574,7 +672,11 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                     and inp["export_price"] == feed.get("number")):
                 export_status = "confirmed"
         elif export_quote is not None and plan_tariff_evidence.unchanged(hass, export_quote):
-            if export_quote.currency == hass.config.currency and inp["export_price"] == _num(export_quote.state.state):
+            if (export_quote.currency == hass.config.currency
+                    and inp["export_price"] == _num(export_quote.state.state)
+                    and (export_quote.platform != be_electricity_prices.DOMAIN
+                         or (import_quote is not None and original_source == price_source(coordinator)
+                             and plan_tariff_evidence.unchanged(hass, import_quote)))):
                 export_status = "confirmed"
     if kind == "fixed":
         proof = dict(current.get("price_evidence") or {"status": "unconfirmed"})
@@ -595,8 +697,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                     and plan_tariff_evidence.unchanged(hass, import_quote)):
                 view["price_evidence"] = plan_tariff_evidence.evidence(
                     import_quote, original_source, hass.config.currency, pr, view, now, export_status,
-                    dynamic=kind == "dynamic" and view is not res["outlook"])
-                if kind == "dynamic" and view is not res["outlook"]:
+                    dynamic=(kind == "dynamic" or import_quote.platform == be_electricity_prices.DOMAIN)
+                            and view is not res["outlook"])
+                if (kind == "dynamic" or import_quote.platform == be_electricity_prices.DOMAIN) and view is not res["outlook"]:
                     view["price_now"] = view["price_evidence"].get("current_rate")
             else:
                 view["price_evidence"] = {"status": "unconfirmed", "verified_price_ts": [],

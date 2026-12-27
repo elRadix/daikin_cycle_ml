@@ -21,7 +21,7 @@ from . import control_ledger as cl
 from . import quote_currency
 from .engine import day_plan as dp
 from .engine import energy_detect as ed
-from .engine import zonneplan
+from .engine import be_electricity_prices, be_price_sources, zonneplan
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,14 @@ class QuoteSource:
     platform: str
     state: State
     currency: str
+    role: str | None = None
+
+
+def be_role(reg: Any) -> str | None:
+    """Canonical provider role, never infer from a mutable entity ID."""
+    if reg is None or reg.disabled:
+        return None
+    return be_price_sources.role(reg.platform, reg.translation_key, reg.unique_id, reg.config_entry_id)
 
 
 def _observation_ok(platform: str, attrs: Mapping[str, Any], currency: str) -> bool:
@@ -51,7 +59,12 @@ def snapshot(hass: HomeAssistant, entity: Any) -> QuoteSource | None:
     currency = quote_currency.unit_currency(state.attributes.get("unit_of_measurement"))
     if currency is None or not _observation_ok(reg.platform, state.attributes, currency):
         return None
-    return QuoteSource(entity, reg.id, reg.platform, state, currency)
+    role = be_role(reg) if reg.platform == be_electricity_prices.DOMAIN else None
+    if reg.platform == be_electricity_prices.DOMAIN and (
+            role is None or currency != "EUR"
+            or (role == "import_price" and state.attributes.get("snapshot_stale") is not False)):
+        return None
+    return QuoteSource(entity, reg.id, reg.platform, state, currency, role)
 
 
 def unchanged(hass: HomeAssistant, source: QuoteSource) -> bool:
@@ -110,6 +123,16 @@ def declared(source: QuoteSource, rate: Mapping[str, Any], now: float | None = N
     if not _observation_ok(source.platform, attrs, source.currency):
         return set()
     quotes: set[tuple[float, float, float]] = set()
+    if source.platform == be_electricity_prices.DOMAIN:
+        # All-in contract values are already retail quotes. Require one
+        # current, matching interval and its native currency, not a scalar
+        # carried past an unavailable or unpublished slot.
+        if source.role != "import_price" or now is None or source.currency != "EUR" or rate.get("formula"):
+            return set()
+        contract = be_electricity_prices.import_quotes(attrs)
+        if not be_electricity_prices.current_matches(contract, source.state.state, now):
+            return set()
+        return set(contract)
     if source.platform == zonneplan.DOMAIN and (modern := zonneplan.modern_quotes(attrs)) is not None:
         if (now is None or not zonneplan.current_matches(modern, source.state.state, now)
                 or any(a[1] != b[0] for a, b in pairwise(modern))):
@@ -194,7 +217,16 @@ def evidence(source: QuoteSource, rate: Mapping[str, Any], currency: str,
     verified = [ts for ts in matched if ts + dp.H > now]
     proof["verified_price_ts"] = verified
     proof["verified_history_ts"] = [ts for ts in matched if ts + dp.H <= now]
-    if needed and len(needed) == len(verified) and export_status in (None, "confirmed"):
+    complete = True
+    if source.platform == be_electricity_prices.DOMAIN:
+        proof["attribution"] = ("Belgian Electricity Prices · day-ahead fallback: energy-charts.info / "
+                                "Bundesnetzagentur | SMARD.de · CC BY 4.0")
+        # A known subset does not substantiate a complete forecast cost.
+        # Missing tomorrow or a gap in today's rows stays explicitly unknown.
+        complete = all(_number(row.get("v")) is not None for row in view.get("price") or []
+                       if isinstance(row, Mapping) and (ts := _number(row.get("ts"))) is not None
+                       and ts + dp.H > now)
+    if complete and needed and len(needed) == len(verified) and export_status in (None, "confirmed"):
         proof["cost_status"] = "confirmed"
     current = _number(view.get("price_now"))
     quote = cl.tariff(rate, _number(source.state.state))

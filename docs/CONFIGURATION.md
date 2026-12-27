@@ -348,8 +348,11 @@ historical relabelling is performed.
 
 **Price lists.** When the import price is a sensor that lists its coming
 hours, the plan uses those hours and nothing after the last one. The Belgian
-Electricity Prices integration (`be_electricity_prices`) is read with network
-costs and taxes included. Leave the price factor and extra cost empty for it.
+Electricity Prices integration (`be_electricity_prices`) provides all-in
+retail prices including per-kWh network costs and taxes. DCM does not apply
+its generic price factor or adder again. See the [Belgian contract selection
+guide](BELGIAN_ELECTRICITY_PRICES.md) to choose or switch an installed
+supplier/contract.
 
 **Solar forecast.** The plan corrects the solar forecast per hour of the day
 with what your panels really made, after 7 learned days for that hour and

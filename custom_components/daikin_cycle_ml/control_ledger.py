@@ -48,6 +48,12 @@ def price_source(coordinator: Any) -> dict[str, Any] | None:
         return {"kind": "fixed", "number": float(line["number"])}
     if isinstance(line.get("entity"), str):
         src: dict[str, Any] = {"kind": "entity", "entity": line["entity"]}
+        # Belgian Electricity Prices already includes variable network charges,
+        # levies and VAT. A previously configured generic surcharge must not
+        # be added again when a user explicitly changes their source.
+        if line.get("provider_domain") == "be_electricity_prices" and line.get("all_in") is True:
+            src["all_in"] = True
+            return src
         a, b = _opt(coordinator, CONF_PRICE_FACTOR), _opt(coordinator, CONF_PRICE_ADDER)
         if (a is not None and a != 1.0) or b:
             src["formula"] = {"a": 1.0 if a is None else a, "b": b or 0.0}

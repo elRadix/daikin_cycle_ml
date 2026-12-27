@@ -284,6 +284,9 @@
     const after = [band("plan_preheat_k", draft), band("plan_coast_k", draft)];
     const house = (m.house || {});
     v.fields = fields; v.by = by; v.draft = draft;
+    const imp = by.energy_import_price;
+    const selected = imp && (imp.key in draft ? shown(imp, draft) : imp.value || imp.selected_source);
+    v.beAllIn = (d.rules?.be_price_contracts || []).some(c => c.import_entity === selected);
     v.before = before; v.after = after;
     v.profile = before[0] === null ? null : profileOf(after[0], after[1]);
     v.target = P.model.num(house.target_c);
@@ -294,7 +297,7 @@
 
   function fieldHtml(f, v, lang) {
     const esc = P.model.esc, T = v.T, val = shown(f, v.draft), err = (v.errs || {})[f.key];
-    const id = "stf-" + f.key, dis = (v.admin && !v.st.busy ? "" : " disabled") + (err ? ` aria-invalid="true" aria-describedby="${id}-e"` : "");
+    const id = "stf-" + f.key, dis = (v.admin && !v.st.busy && !(v.beAllIn && ["price_factor", "price_adder"].includes(f.key)) ? "" : " disabled") + (err ? ` aria-invalid="true" aria-describedby="${id}-e"` : "");
     const nw = NOTIFY_WORDS[lang] || NOTIFY_WORDS.en, own = nw.f[NOTIFY.indexOf(f.key)];
     if (own) f = Object.assign({}, f, { label: own[0], help: own[1], choices: f.key === "notification_language" ? LANGUAGE_NAMES : f.choices });
     if (f.kind === "switch") {
@@ -371,6 +374,30 @@
   }
 
 
+  const BE_CONTRACTS = {
+    en: ["Belgian electricity contract", "Choose an installed contract for DCM's pricing and press Save. This does not change your actual supplier. The matched injection tariff is used if available; a separately selected non-Belgian export source is kept. Import prices already include charges; DCM does not add another factor or surcharge. Variable injection is not treated as a fixed export price.", "Other / choose a contract", "No injection tariff"],
+    nl: ["Belgisch elektriciteitscontract", "Kies een geïnstalleerd contract voor de prijzen in DCM en druk op Opslaan. Je werkelijke leverancier verandert niet. Het bijbehorende injectietarief wordt gebruikt indien beschikbaar; een afzonderlijk gekozen niet-Belgische terugleverbron blijft behouden. Aankoopprijzen zijn inclusief kosten; DCM past geen extra factor of toeslag toe. Variabele injectie geldt niet als vaste terugleverprijs.", "Andere / kies een contract", "Geen injectietarief"],
+    fr: ["Contrat d’électricité belge", "Sélectionnez un contrat installé pour les prix DCM puis enregistrez. Votre fournisseur réel ne change pas. Le tarif d’injection correspondant est utilisé si disponible ; une source d’injection non belge sélectionnée séparément est conservée. Les prix d’achat incluent déjà les frais ; DCM ignore tout supplément ou coefficient. Une injection variable n’est pas assimilée à un prix fixe.", "Autre / choisir un contrat", "Pas de tarif d’injection"],
+    it: ["Contratto elettrico belga", "Scegli un contratto installato per i prezzi DCM e salva. Il tuo fornitore effettivo non cambia. Viene usata la tariffa di immissione corrispondente, se disponibile; una fonte non belga scelta separatamente viene mantenuta. I prezzi di acquisto includono già gli oneri; DCM non applica altri coefficienti o supplementi. La tariffa variabile di immissione non vale come prezzo fisso.", "Altro / scegli un contratto", "Nessuna tariffa di immissione"],
+    de: ["Belgischer Stromvertrag", "Wähle einen installierten Vertrag für DCM-Preise und speichere. Dein tatsächlicher Anbieter ändert sich nicht. Der passende Einspeisetarif wird verwendet, falls vorhanden; eine separat gewählte nicht belgische Einspeisequelle bleibt erhalten. Bezugspreise enthalten bereits Gebühren; DCM ignoriert weitere Faktoren oder Aufschläge. Variable Einspeisepreise gelten nicht als Festpreis.", "Andere / Vertrag wählen", "Kein Einspeisetarif"],
+    pl: ["Belgijska umowa na energię", "Wybierz zainstalowaną umowę dla cen DCM i zapisz. Faktyczny dostawca pozostaje bez zmian. Pasująca stawka za oddawanie energii zostanie użyta, jeśli jest dostępna; osobno wybrane źródło spoza Belgii zostanie zachowane. Ceny zakupu zawierają już opłaty; DCM pomija dodatkowy współczynnik i dopłatę. Zmienna stawka za oddawanie energii nie jest ceną stałą.", "Inna / wybierz umowę", "Brak stawki za oddawanie energii"]
+  };
+
+  function belgianContracts(m, v) {
+    const contracts = v.st.data?.rules?.be_price_contracts, esc = P.model.esc;
+    if (!Array.isArray(contracts) || !contracts.length || !v.by.energy_import_price || !v.by.energy_export_price) return "";
+    const [title, note, empty, none] = BE_CONTRACTS[m.lang] || BE_CONTRACTS.en;
+    const field = v.by.energy_import_price;
+    const selected = field.key in v.draft ? shown(field, v.draft) : field.value || field.selected_source;
+    const dis = v.admin && !v.st.busy ? "" : " disabled";
+    return `<div class="sf" data-be-contracts><label for="stf-be-contract">${esc(title)}</label>`
+      + `<select id="stf-be-contract" data-sf="be_contract"${dis}><option value="">${esc(empty)}</option>`
+      + contracts.map(c => `<option value="${esc(c.import_entity)}"${selected === c.import_entity ? " selected" : ""}>`
+        + `${esc([c.supplier, c.name, c.import_entity].filter(Boolean).join(" · "))}${c.export_entity ? "" : " · " + esc(none)}</option>`).join("")
+      + `</select><small>${esc(note)}</small></div>`;
+  }
+
+
   function render(m, help = "") {
     const support = (P.tour?.footer(m) || "") + help;
     const esc = P.model.esc, v = model(m), T = v.T, st = v.st;
@@ -428,7 +455,7 @@
     let h = "";
     if (!v.admin) h += `<div class="note" role="note">${esc(T.admin)}</div>`;
     const sources = !overview ? "" : `<section class="sg">${overview}`
-      + fold("sources", T.sources_edit, sourceKeys, sectionFields("prices") + sectionFields("sensors", ["weather_entity"])) + zonneplanSources(m, st.data) + `</section>`;
+      + belgianContracts(m, v) + fold("sources", T.sources_edit, sourceKeys, sectionFields("prices") + sectionFields("sensors", ["weather_entity"])) + zonneplanSources(m, st.data) + `</section>`;
     const nw = NOTIFY_WORDS[m.lang] || NOTIFY_WORDS.en;
     if (v.by.native_notifications_enabled) {
       const notify = `<section class="sg" data-settings-notify><div class="sfs">`
@@ -600,6 +627,18 @@
     const st = card._stg;
     if (syncEntry(card, st.entry) !== st) { card._draw(true); return; }
     if (st.busy) return;
+    if (key === "be_contract") {
+      if (!redraw) return;
+      const all = st.data?.rules?.be_price_contracts || [], choice = all.find(c => c.import_entity === el.value);
+      if (!choice) { card._draw(true); return; }
+      const fields = st.data.fields, exp = fields.find(f => f.key === "energy_export_price");
+      if (!exp) return;
+      const old = exp.key in st.draft ? shown(exp, st.draft) : exp.value || exp.selected_source;
+      st.draft.energy_import_price = choice.import_entity;
+      delete st.draft.price_factor; delete st.draft.price_adder;
+      if (!old || old === st.data.rules.be_price_previous_export || all.some(c => c.export_entity === old)) st.draft.energy_export_price = choice.export_entity || "";
+      st.msg = null; card._draw(true); return;
+    }
     if (el.type === "checkbox") {
       const f = card._stg.data?.fields?.find((x) => x.key === key), choice = el.getAttribute("data-choice");
       if (!f || !redraw) return;

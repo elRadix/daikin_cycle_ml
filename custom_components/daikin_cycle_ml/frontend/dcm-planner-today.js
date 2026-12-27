@@ -446,6 +446,7 @@
       ? `<p class="tariff-summary">${esc(M.fill(T.td.flat_all, { p: m.cash(td.win.flat) }))}</p>`
       : `<section class="sect today-prices"><div class="sh"><h4>${esc(T.td.price_head)}</h4></div>${priceChart(m)}`
         + td.caps.map((c) => `<div class="muted">${esc(c)}</div>`).join("") + `</section>`;
+    if (m.planAttributes?.price_evidence?.attribution) h += `<p class="muted">${esc(m.planAttributes.price_evidence.attribution)}</p>`;
     h += R.notes({ ...m, notes: m.notes.filter((n) => n !== houseWaiting && (n !== warning || m.powerLimitBlocked)) });
     if (m.tabs.includes("control")) h += `<button class="btn" type="button" data-tab="control">${esc(native.owner)}</button>`;
     h += "</div></details>";

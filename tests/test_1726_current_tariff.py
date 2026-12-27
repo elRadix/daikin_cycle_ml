@@ -63,14 +63,21 @@ async def test_fixture(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> 
         else:
             invalid["states"][pid]["attributes"]["rolling"]["price_kind"] = "entity"
         cases[key] = {**invalid, "lang": "en", "clock": NOON + 60}
+    flat = copy.deepcopy(base)
+    flat["states"][pid]["attributes"]["price_kind"] = "entity"
+    flat["states"][pid]["attributes"]["rolling"]["price_kind"] = "entity"
+    cases["flat"] = {**flat, "lang": "en", "clock": NOON + 60}
+    cases["flat_expired"] = {**flat, "lang": "en", "clock": NOON + 900}
     rendered = card._node(cases)
+    assert "15" in rendered["cases"]["flat"]["model"]["tiles"][2]["v"]
+    assert "12:15" in rendered["cases"]["flat"]["model"]["tiles"][2]["sub"]
     for lang in card.LANGS:
         value = rendered["cases"][lang]["model"]["tiles"][2]
         assert "15" in value["v"] and "23" not in value["v"]
         assert "12:15" in value["sub"]
         td = rendered["i18n"][lang]["td"]
         assert td["price_until"].replace("{until}", "12:15") in card._text(rendered["cases"][lang]["html"]["today"])
-    for key in set(cases) - set(card.LANGS):
+    for key in set(cases) - set(card.LANGS) - {"flat"}:
         assert rendered["cases"][key]["model"]["tiles"][2]["v"] == "—", key
         assert "Price now —" in card._text(rendered["cases"][key]["html"]["today"]), key
 

@@ -15,20 +15,35 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .engine import energy_detect as ed
 from . import fixed_tariff
+from .engine import be_price_sources
+from .engine import energy_detect as ed
 
 _LOGGER = logging.getLogger(__name__)
 SOLAR_PROVIDER_TIMEOUT_S = 10.0
 
 
 def _entities(hass: HomeAssistant) -> list[dict[str, Any]]:
-    return [{"entity_id": e.entity_id, "platform": e.platform, "device_id": e.device_id,
-             "device_class": e.device_class or e.original_device_class,
-             "translation_key": e.translation_key}
-            for e in er.async_get(hass).entities.values() if e.disabled_by is None]
+    devices = dr.async_get(hass)
+    rows: list[dict[str, Any]] = []
+    for e in er.async_get(hass).entities.values():
+        if e.disabled_by is not None:
+            continue
+        row: dict[str, Any] = {"entity_id": e.entity_id, "platform": e.platform, "device_id": e.device_id,
+               "device_class": e.device_class or e.original_device_class,
+               "translation_key": e.translation_key}
+        if e.platform == be_price_sources.DOMAIN:
+            dev = devices.async_get(e.device_id) if e.device_id else None
+            row.update(config_entry_id=e.config_entry_id, unique_id=e.unique_id,
+                       contract_device=bool(dev and (be_price_sources.DOMAIN, e.config_entry_id) in dev.identifiers
+                                            and e.config_entry_id in dev.config_entries),
+                       device_name=(dev.name_by_user or dev.name) if dev else None,
+                       supplier=getattr(dev, "manufacturer", None))
+        rows.append(row)
+    return rows
 
 
 async def async_preferences(hass: HomeAssistant) -> dict[str, Any] | None:
