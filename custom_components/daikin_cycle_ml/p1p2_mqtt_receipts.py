@@ -10,6 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from .native_trim_discovery import device_belongs_to
+
 _KEYS = {
     "compressor_on": "Compressor",
     "gasboiler_active": "Gasboiler_Active",
@@ -73,7 +75,7 @@ def _subdevice_stem(
     if not isinstance(token, str) or not token.endswith(suffix) or len(token) <= len(suffix):
         return None
     device = dr.async_get(hass).async_get(device_id)
-    if (device is None or config not in device.config_entries
+    if (device is None or not device_belongs_to(device, config)
             or ("mqtt", token) not in device.identifiers):
         return None
     return token.removesuffix(suffix)

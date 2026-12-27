@@ -21,6 +21,7 @@ from homeassistant.helpers import entity_registry as er
 from . import fixed_tariff
 from .engine import be_price_sources
 from .engine import energy_detect as ed
+from .native_trim_discovery import device_belongs_to
 
 _LOGGER = logging.getLogger(__name__)
 SOLAR_PROVIDER_TIMEOUT_S = 10.0
@@ -39,7 +40,7 @@ def _entities(hass: HomeAssistant) -> list[dict[str, Any]]:
             dev = devices.async_get(e.device_id) if e.device_id else None
             row.update(config_entry_id=e.config_entry_id, unique_id=e.unique_id,
                        contract_device=bool(dev and (be_price_sources.DOMAIN, e.config_entry_id) in dev.identifiers
-                                            and e.config_entry_id in dev.config_entries),
+                                            and device_belongs_to(dev, e.config_entry_id)),
                        device_name=(dev.name_by_user or dev.name) if dev else None,
                        supplier=getattr(dev, "manufacturer", None))
         rows.append(row)
