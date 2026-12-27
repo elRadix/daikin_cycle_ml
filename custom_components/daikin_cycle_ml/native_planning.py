@@ -67,7 +67,8 @@ def horizon(hass: HomeAssistant, coordinator: Any, frame: Frame, items: tuple[Fe
 
 
 def opportunities(hass: HomeAssistant, cycles: dict[str, State], cycle: State,
-                  items: tuple[FeatureCopy, ...], *, battery_clear: bool, peak_clear: bool) -> dict[str, Opportunity]:
+                  items: tuple[FeatureCopy, ...], *, battery_clear: bool, peak_clear: bool,
+                  solar_clear: bool = False) -> dict[str, Opportunity]:
     from .blueprint_support import _num
     from .planner_automation import _target, _TARGET_ROLES
 
@@ -105,7 +106,7 @@ def opportunities(hass: HomeAssistant, cycles: dict[str, State], cycle: State,
         available = _num(budget.state) if budget else None
         result[item.instance] = Opportunity(
             routes[0], method, current, lo, hi, when["start"], when["end"],
-            "solar" if sun else price["want"], True, peak_clear,
+            "solar" if sun else price["want"], True, peak_clear or (sun and solar_clear),
             battery_ready=battery_clear, spare_kwh=when.get("window_spare_kwh", 0),
             demand_kwh=when.get("boost_kwh", 0), heat_kwh=when.get("heat_kwh", 0), extra_k=when.get("extra_k", 0),
             bridge_budget=int(available) if available is not None and available.is_integer() else None,

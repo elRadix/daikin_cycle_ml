@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- A power limit (`capacity_limit_kw` or the month's peak) no longer blocks every hot-water schedule move and Solar
+  boost: DCM allows them when the heat pump and the usual house load together stay within the limit, and otherwise says
+  that the limit is the reason (#1818).
+
 - Reports → *Solar* shows the money saved on electricity again: DCM now records the currency of each day from the
   recorded import and export prices, adds it to recent days without changing their value, and says how many days
   could not be proven. Planner: a room reading no longer turns "Stale" while the plan that uses it is still current,

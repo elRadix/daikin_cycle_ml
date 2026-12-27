@@ -23,6 +23,7 @@ from .native_decisions import (
     defrost_delay,
     degraded_signal,
     finite,
+    fits_limit,
     forecast,
     idle_room,
     rolling_priority,
@@ -757,7 +758,9 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
            manual: dict[str, Any] | None = None, connection: tuple[str, str, int | None] = ("", "", None)) -> Conditions:
     name = item.feature
     water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
-    peak = not (c.day.get("house") or {}).get("cap")
+    # Moving a run or using spare sun is one compressor run that can be sized. The rest stays blocked by any limit.
+    peak = (fits_limit(c.day, getattr(coordinator, "solar_plan", None)) if name == SUN or (name == HOT and c.role == "schedule")
+            else not (c.day.get("house") or {}).get("cap"))
     if name == ROOM or (name == MILD and c.stop_only):
         prefs = stop_prefs(item)
         target_c = room_target(c.frame, prefs)
@@ -775,6 +778,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         usage = getattr(coordinator, "dhw_usage", None) or {}
         if usage.get("pause_reason"):
             return replace(c, veto="dhw_absent", reserve_clear=False, restore_schedule=True)
+        if not peak and c.role != "schedule":
+            return replace(c, veto="peak_limit", reserve_clear=False)
         sample: Any = water.get("tank_sample_ts")
         c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
                     and 0 <= now - sample <= 120)
@@ -785,7 +790,7 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
             if dhw_revision is not None:
                 return replace(c, veto="dhw_competing_plan", reserve_clear=False, restore_schedule=True)
             if not c.reserve_clear or (usage.get("extra_boost") or {}).get("state") in ("scheduled", "active"):
-                return replace(c, veto="dhw_reserve_required", reserve_clear=False, restore_schedule=True)
+                return replace(c, veto="dhw_reserve_required" if peak else "peak_limit", reserve_clear=False, restore_schedule=True)
         tank = getattr(coordinator, "dhw_tank", None)
         current_schedule = (getattr(coordinator, "dhw_schedule", None) or {}).get("current") or {}
         learned_extra = (usage.get("profile") or {}).get("ready") and dhw_revision is None and not mode_boost
@@ -850,7 +855,9 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
                     return replace(c, veto="dhw_demand_unverified", reserve_clear=False)
             elif boost and min(boost["start_ts"], boost["reheat_ts"]) - now > MOVE_AHEAD_S:
                 boost = None        # the forecast still changes: decide shortly before the run
-            elif boost and peak and finite(sample) and 0 <= now - sample <= 120 and (
+            elif boost and not peak:
+                c = replace(c, veto="peak_limit")
+            elif boost and finite(sample) and 0 <= now - sample <= 120 and (
                     boost["start_ts"] < boost["reheat_ts"]          # heating earlier cannot leave the tank short
                     or (water.get("status") == "low" and sched["move_plan"].get("quiet") is True)):    # #1612: nobody needs it
                 c = replace(c, reserve_clear=True)
@@ -908,6 +915,8 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         veto = rolling_priority(c.day, now, chance.end, name) or veto
         if (auto.get("dhw_boost") or {}).get("want") or (auto.get("dhw_move") or {}).get("active"):
             veto = "hot_water_priority"
+        if not peak:
+            veto = "peak_limit"
     return replace(c, slot=chance, battery_soc=soc, veto=veto)
 
 

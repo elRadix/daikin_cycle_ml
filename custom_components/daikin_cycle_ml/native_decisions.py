@@ -40,6 +40,17 @@ def rolling_priority(day: dict[str, Any], now: float, end: float, name: str) -> 
     return ""
 
 
+def fits_limit(day: dict[str, Any], solar_plan: dict[str, Any] | None) -> bool:
+    """The planner's heat-pump power on top of the busiest usual hour of the house stays within the user's limit."""
+    from .plan_builder import BASE_LOAD_KW, DEFAULT_HP_KW
+
+    cap = (day.get("house") or {}).get("cap")
+    if not cap:
+        return True
+    usual = [kw for hours in ((solar_plan or {}).get("base_load") or {}).values() for kw in hours if kw is not None]
+    return bool(DEFAULT_HP_KW + max([BASE_LOAD_KW, *usual]) <= cap["limit_kw"])
+
+
 def defrost_delay(day: dict[str, Any], now: float) -> bool:
     return any(_delayed(plan, now) for plan in (day, day.get("rolling") or {}))
 
