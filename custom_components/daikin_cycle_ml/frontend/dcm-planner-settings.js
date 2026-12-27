@@ -371,12 +371,13 @@
   }
 
 
-  function render(m) {
+  function render(m, help = "") {
+    const support = (P.tour?.footer(m) || "") + help;
     const esc = P.model.esc, v = model(m), T = v.T, st = v.st;
     if (st.error) {
-      return `<div class="note warn" role="alert">${esc(st.error)}</div><button type="button" class="btn" data-st="retry">${esc(T.retry)}</button>`;
+      return `<div class="note warn" role="alert">${esc(st.error)}</div><button type="button" class="btn" data-st="retry">${esc(T.retry)}</button>` + support;
     }
-    if (!st.data) return `<div class="muted" role="status">${esc(T.loading)}</div>`;
+    if (!st.data) return `<div class="muted" role="status">${esc(T.loading)}</div>` + support;
     const dis = v.admin && !st.busy ? "" : " disabled";
     const profiles = v.profile === null ? "" : `<div class="prof" role="radiogroup" aria-label="${esc(T.g.band)}">` + PROFILE_ORDER.map((k) => {
       const on = v.profile === k, p = PROFILES[k];
@@ -423,23 +424,29 @@
         ? ` <span class="settings-source-status">${esc(status)}</span>` : ""}</dd></div>`).join("") + `</dl>` : "";
     const sourceKeys = [...groups.prices, "weather_entity"];
     const comfortSensorKeys = groups.sensors.filter((k) => k !== "weather_entity");
-    let h = `<section class="hero settings-hero"><div class="hk">${esc(T.eyebrow)}</div>`
-      + `<h3 class="hv">${esc(T.title)}</h3><div class="hw">${esc(T.intro)}</div></section>`;
+    const L = P.words(m.lang), K = P.look, wrong = (keys) => keys.some((k) => v.errs[k]);
+    let h = "";
     if (!v.admin) h += `<div class="note" role="note">${esc(T.admin)}</div>`;
-    if (overview) h += `<section class="sg"><h4>${esc(T.sources)}</h4>${overview}`
+    const sources = !overview ? "" : `<section class="sg">${overview}`
       + fold("sources", T.sources_edit, sourceKeys, sectionFields("prices") + sectionFields("sensors", ["weather_entity"])) + zonneplanSources(m, st.data) + `</section>`;
-    h += sect("band", bandHtml(v, m.lang) + profiles + `<div class="sfs">${bandFields}</div>`);
     const nw = NOTIFY_WORDS[m.lang] || NOTIFY_WORDS.en;
     if (v.by.native_notifications_enabled) {
-      h += `<section class="sg" data-settings-notify><h4>${esc(nw.h)}</h4><div class="sfs">`
+      const notify = `<section class="sg" data-settings-notify><div class="sfs">`
         + NOTIFY.filter((k) => v.by[k]).map((k) => fieldHtml(v.by[k], v, m.lang)).join("") + `</div>${muted(nw.note)}`
         + (v.admin && v.by.native_notify_target.value ? `<div class="sbar"><button type="button" class="btn" data-st="notify"${dis}>${esc(nw.test)}</button>`
           + (st.note ? `<div class="smsg ${st.noteErr ? "err" : "ok"}" role="status">${esc(st.note)}</div>` : "") + `</div>` : "") + `</section>`;
+      h += K.fold(m, "s-notify", L.f_notify, L.f_notify_s, K.old(notify), true);
     }
-    h += sectionFields("grid", groups.grid, muted(T.grid_note));
-    h += fold("storage", T.water_storage, [...groups.solar, ...groups.water],
-      sectionFields("solar") + sectionFields("water", groups.water, muted(T.water_ro)));
-    h += fold("advanced", T.advanced, comfortSensorKeys, sectionFields("sensors", comfortSensorKeys) + muted(T.more));
+    const roles = m.hass?.states?.[m.ids?.cycle_state]?.attributes?.controls || {}, names = { espaltherma_v2: "ESPAltherma", onecta: "Onecta", p1p2: "P1/P2" };
+    const links = Object.entries(names).filter(([key]) => Object.values(roles[key] || {}).some((id) => typeof id === "string" && id));
+    const status = P.render.nativePresentation(m), guide = m.status === "ok" && P.control?.commissioningGuide;
+    h += K.fold(m, "s-links", L.f_links, links.length ? P.model.fill(L.f_links_s, { n: links.length }) : L.f_links_none, K.table(links.map(([, name]) => [name, L.can_control]))
+      + (guide ? `<button type="button" class="btn" data-tab="control">${esc(status.owner)}</button><a class="pc-action" href="${guide}" target="_blank" rel="noopener noreferrer">${esc(status.guide)} ↗</a>` : ""), true);
+    h += K.fold(m, "s-sensors", L.f_sensors, L.f_sensors_s, K.old(sources + fold("advanced", T.advanced, comfortSensorKeys, sectionFields("sensors", comfortSensorKeys) + muted(T.more))), wrong([...sourceKeys, ...comfortSensorKeys]));
+    h += K.fold(m, "s-comfort", L.f_comfort, L.f_comfort_s, K.old(`<section class="sg">${bandHtml(v, m.lang)}${profiles}<div class="sfs">${bandFields}</div></section>`), wrong(BAND));
+    h += K.fold(m, "s-grid", L.f_grid, L.f_grid_s, K.old(sectionFields("solar") + sectionFields("water", groups.water, muted(T.water_ro)) + sectionFields("grid", groups.grid, muted(T.grid_note))), wrong([...groups.solar, ...groups.water, ...groups.grid]));
+    h += K.fold(m, "s-view", L.f_view, L.f_view_s, `<p>${esc(L.f_view_p)}</p>`);
+    h += K.fold(m, "s-help", L.f_help, L.f_help_s, `<p>${esc(T.more)}</p>${support}`);
     const doms = Array.from(new Set(v.fields.filter((f) => f.kind === "entity").map((f) => f.domain)));
     h += doms.map((dm) => `<datalist id="stl-${esc(dm)}">` + Object.keys((m.hass && m.hass.states) || {}).filter((e) => e.startsWith(dm + "."))
       .sort().map((e) => `<option value="${esc(e)}"></option>`).join("") + `</datalist>`).join("");
@@ -452,13 +459,7 @@
         + (st.msg ? `<div class="smsg ${st.err ? "err" : "ok"}" role="status">${esc(st.msg)}</div>` : "")
         + `<div class="muted">${esc(T.reset_note)}</div>`;
     }
-    const status = P.render.nativePresentation(m);
-    if (m.status === "ok" && P.control?.commissioningGuide) {
-      h += `<section class="sg"><h4>${esc(status.heading)}</h4><div class="planner-today-authority">`
-        + `<div><b>${esc(status.label)}</b><small>${esc(status.advice)}</small></div>`
-        + `<button type="button" class="btn" data-tab="control">${esc(status.owner)}</button>`
-        + `<a class="pc-action" href="${P.control.commissioningGuide}" target="_blank" rel="noopener noreferrer">${esc(status.guide)} ↗</a></div></section>`;
-    }
+    h += `<p class="dp-note">${esc([m.today?.updated, P.model.fill(L.version, { v: window.DaikinPlannerCard?.version || "" })].filter(Boolean).join(" · "))}</p>`;
     return h;
   }
 

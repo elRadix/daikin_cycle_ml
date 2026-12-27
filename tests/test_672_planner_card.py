@@ -42,16 +42,19 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
         assert set(out["i18n"][k]["tabs"]) == {"today", "plan", "water", "savings", "advice", "control", "emhass", "settings"}, k
     html = out["cases"]["en"]["html"]["today"]
     t = card._text(html)
-    assert "Advice only" in t and "updated 12:00" in t and "not updated" not in t       # fresh plan
+    assert "Advice only" in t and "older than an hour" not in t       # fresh plan
     assert "Next recommendation · 13:00–14:00 Hot water at 13:00 instead of 19:00" in t
     assert "saves €0.21 · modelled" in t and "No effect on the room" in t
     assert "Room 20.4 °C At plan time Room target 20.5 °C At plan time · plan 20.0–21.5 °C" in t                      # room_c + band from the plan
     assert "Saving today €0.36 modelled" in t and "Price now €0.17/kWh Current rate · until 13:00" in t
-    assert "Solar now — peak 3.0 kW at 13:00" in t                                       # no forecast for the hour itself
+    assert "Solar now — peak 3.0 kW at 13:00" in t and "Most sun 3.0 kW at 13:00" in t                                       # no forecast for the hour itself
     assert "Cheapest ahead: 12:00–16:00 · €0.17/kWh" in t and "Dearest ahead: 17:00–21:00 · €0.31/kWh" in t
     assert 'class="pc"' in html and 'aria-label="Price per hour today from €0.17 to €0.31 per kWh' in html
     assert "Upcoming actions Open plan 15:00–16:00 Pre-heat 19:00–21:00 Coast" in t
-    assert '<details class="tlx">' in html and 'data-act="tl"' in html                # details are opt-in
+    # #1828: the first page has the state, the day and what comes; the rest is on the details page.
+    first = t[:t.index("Details: weather, cost and use")]
+    assert "Coming up 13:00 Hot water Suggestion 15:00 Pre-heat Suggestion 19:00 Coast Suggestion" in first
+    assert "Next recommendation" not in first and "€" not in first
     assert "Electricity cost Measured €1.95 At the usual hours €2.63" in t and 'class="cb"' in html
     assert "a comparison, not a measurement" in t
     for lang, words in (("nl", ("Volgend advies", "Alleen advies", "Goedkoopst nog: 12:00–16:00", "Komende acties")),
@@ -94,15 +97,14 @@ async def test_today_live_room_without_house_plan(hass: HomeAssistant, monkeypat
         rendered = card._text(html)
         locale = out["i18n"][lang]
         for value in ("22.2", "21.0") if lang == "en" else ("22,2", "21,0"):
-            assert rendered.count(value + " °C") == 2, (lang, rendered)
+            assert value + "°" in rendered and rendered.count(value + " °C") == 1, (lang, rendered)     # first page, and its details
         assert rendered.count(locale["house_waiting"]["cooldown_learning"]) == 1
         # #1712: explicitly tell the user why the remaining-day COP is absent.
         assert "COP" in locale["house_waiting"]["cooldown_learning"]
-        assert html.index("today-house-waiting") < html.index('<details class="tlx"')
         assert locale["td"]["no_room"] not in rendered
     rendered = card._text(out["cases"]["stale"]["html"]["today"])
-    assert "22.2 °C" not in rendered and "21.0 °C" not in rendered
-    assert "Room temperature unavailable" in rendered
+    assert "22.2" not in rendered and "21.0" not in rendered
+    assert "No fresh readings" in rendered and "Room temperature unavailable" in rendered
 
 
 async def test_today_edge_cases(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,18 +145,20 @@ async def test_today_edge_cases(hass: HomeAssistant, monkeypatch: pytest.MonkeyP
                       "variable": {**variable, "lang": "en"}, "gap": {**gap, "lang": "en"},
                       "expired": {**expired, "lang": "en"}})
     old = card._text(out["cases"]["stale"]["html"]["today"])
-    assert "not updated for over an hour" in old and "Plan needs an update" in old and "Hot water at 13:00" not in old
+    assert "The plan is older than an hour." in old and "Plan needs an update" in old
+    old = old[:old.index("Details: weather, cost and use")]                               # the first page: nothing to act on
+    assert "Nothing is planned." in old and "Suggestion" not in old
     n = out["cases"]["neg"]["html"]["today"]
     assert "Below the line: negative prices" in card._text(n) and 'class="z"' in n
     f = out["cases"]["fixed"]["html"]["today"]
     assert "Fixed price: €0.25/kWh all day" in f and "Cheapest ahead" not in f and 'class="pc"' not in f
-    assert "Upcoming actions" not in f and f.count("Nothing planned for the rest of today") == 1
+    assert "Upcoming actions" not in f and f.count("Nothing planned for the rest of today") >= 1
     v = out["cases"]["variable"]["html"]["today"]
     assert 'class="pc"' in v and "Fixed price:" not in v and "-€0.15" in card._text(v)
     g = out["cases"]["gap"]["html"]["today"]
     assert 'class="pc"' in g and "Fixed price:" not in g and "No current recommendation" in g
     x = card._text(out["cases"]["expired"]["html"]["today"])
-    assert "Hot water at 13:00" not in x and "Saving today €0.00 modelled" in x
+    assert "Hot water 13:00" not in x[:x.index("Details: weather, cost and use")] and "Saving today €0.00 modelled" in x
     assert "Earlier recommendations (1)" in out["cases"]["expired"]["html"]["plan"]
     c = card._text(out["cases"]["calm"]["html"]["today"])
     assert "No current recommendation" in c and "Missing data is not zero savings" in c
@@ -176,7 +180,7 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert "Forecast context" in p and "Expensive 17:00–21:00" in p
     assert p.count("Viewing this card does not apply the plan.") == 1
     s = card._text(out["cases"]["en"]["html"]["savings"])
-    assert "Measured electricity cost Week Month Year Measured · Month €10.95 Heat pump electricity cost" in s
+    assert "Week Month Year Electricity for your heat pump, measured" in s and "Measured · Month €10.95 Heat pump electricity cost" in s
     assert "Heat pump electricity 46.5 kWh" in s
     assert "Difference: €0.68 less than at the usual hours" in s
     assert "Measured €10.95 · Usual hours €11.62" in s and "a comparison, not a measurement" in s
@@ -184,9 +188,9 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert "Hot water moves Estimated to cost €0.21 less." in s
     assert "not added to the measured cost" in s and "Water Temperature Comfort Trim" in s
     assert 'data-sp="week"' in out["cases"]["en"]["html"]["savings"]
-    for lang, words in (("nl", ("Waarom:", "Gemeten stroomkosten", "Berekende kansen vandaag")),
-                        ("fr", ("Pourquoi :", "Coût mesuré de l'électricité", "Opportunités modélisées")),
-                        ("it", ("Perché:", "Costo misurato dell'elettricità", "Opportunità modellate"))):
+    for lang, words in (("nl", ("Waarom:", "Stroom voor je warmtepomp, gemeten", "Berekende kansen vandaag")),
+                        ("fr", ("Pourquoi :", "mesur", "Opportunités modélisées")),
+                        ("it", ("Perché:", "misurat", "Opportunità modellate"))):
         h = card._text(out["cases"][lang]["html"]["plan"]) + card._text(out["cases"][lang]["html"]["savings"])
         assert all(w in h for w in words), lang
 
@@ -223,36 +227,41 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
       const tabH = Math.min(...Array.from(R.querySelectorAll('.tab')).map((t) => t.getBoundingClientRect().height));
-      const res = { fits: { today: fits() }, headerFits: q('.hs').scrollHeight <= q('.hs').clientHeight + 1, tabH, open: q('details.tlx').open,
-        fixed: !!q('.tariff-summary') && !q('.pc') && !q('.today-up') && R.querySelectorAll('.hero').length === 1 };
-      const preview = [...R.querySelectorAll('details.tlx')].find((d) => !d.hasAttribute('data-plan-cost') && !d.querySelector('[data-act="tl"]'));
+      const tl = () => q('summary[data-act="tl"]').closest('details');
+      const res = { fits: { today: fits() }, headerFits: q('.dp-hd .ht').scrollWidth <= q('.dp-hd .ht').clientWidth + 1, tabH };
+      const open = () => { for (const d of R.querySelectorAll('details[data-dp-fold]')) if (!d.open) d.querySelector('summary').click(); };
+      q('.dp-more[data-tab="plan"]').focus(); q('.dp-more[data-tab="plan"]').click(); await wait(30); open(); await wait(30);
+      res.focus = q('.dp-back')?.getAttribute('data-tab');
+      Object.assign(res, { open: tl().open,
+        fixed: !!q('.tariff-summary') && !q('.pc') && !q('.today-up') && R.querySelectorAll('.hero').length === 1 });
+      const preview = [...R.querySelectorAll('details.tlx')].find((d) => d.textContent.includes(lang === 'en' ? '0.75 kW' : '0,75 kW'));
       preview.querySelector('summary').click(); await wait(30);
       res.preview = preview.open && preview.textContent.includes(lang === 'en' ? '0.75 kW' : '0,75 kW') && fits();
 
       q('summary[data-act="tl"]').click(); await wait(30);
-      res.toggled = q('details.tlx').open;
-      const picker = q('[data-plan-hour]'); picker.focus();
+      res.toggled = tl().open;
+      const pickers = () => [...R.querySelectorAll('[data-plan-hour]')], picker = pickers()[0]; picker.focus();
       picker.value = '13'; picker.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
       await wait(20);
-      res.hour = picker.value === '13' && R.activeElement === picker && !!q('.hour') && !!q('rect.sel');
+      res.hour = pickers().every((x) => x.value === '13') && R.activeElement?.matches('[data-plan-hour]') && !!q('.hour') && !!q('rect.sel');
       const cost = q('[data-plan-cost]');
       res.costClosed = !cost.open; cost.querySelector('summary').click();
       el.hass = Object.assign({}, el.hass); await wait(30);
       res.costKept = q('[data-plan-cost]').open; cost.querySelector('summary').click();
-      res.kept = q('details.tlx').open === res.toggled;                         /* survives a state update */
+      res.kept = tl().open === res.toggled;                         /* survives a state update */
       q('[data-tab="savings"]').click(); await wait(30);
       res.fits.savings = fits();
       const btn = q('[data-sp="week"]');
       if (btn) { btn.click(); await wait(30); }
       res.week = q('[data-sp="week"]') && q('[data-sp="week"]').getAttribute('aria-pressed');
-      q('[data-tab="plan"]').focus(); q('[data-tab="plan"]').click(); await wait(30);
-      res.focus = R.activeElement && R.activeElement.getAttribute('data-tab');
+      q('[data-tab="today"]').click(); await wait(30); q('.dp-more[data-tab="plan"]').click(); await wait(30);
       res.fits.plan = fits();
       return res;
     }, [D.base, lang, name === 'phone-fixed']);
     out[name].errors = errors;
     const shot = async (tab, file) => {
-      await p.evaluate((t) => { const R = document.querySelector('daikin-planner-card').shadowRoot; R.querySelector(`[data-tab="${t}"]`).click();
+      await p.evaluate((t) => { const R = document.querySelector('daikin-planner-card').shadowRoot; if (t === 'plan') R.querySelector('[data-tab="today"]').click();
+        R.querySelector(`${t === 'plan' ? '.dp-more' : ''}[data-tab="${t}"]`).click();
         if (R.activeElement) R.activeElement.blur(); }, tab);                     /* no focus ring left by the test */
       await p.waitForTimeout(40);
       await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-' + file + '.png' });
@@ -287,7 +296,7 @@ async def test_planner_v2_in_chromium(hass: HomeAssistant, monkeypatch: pytest.M
     for name, r in out.items():
         assert r["errors"] == [] and all(r["fits"].values()) and r["preview"] and r["hour"], (name, r)
         assert r["headerFits"] and r["costClosed"] and r["costKept"] and r["tabH"] >= 44 and r["kept"] and r["toggled"] != r["open"], (name, r)
-        assert r["week"] == "true" and r["focus"] == "plan", (name, r)
+        assert r["week"] == "true" and r["focus"] == "today", (name, r)
     assert out["phone-fixed"]["fixed"]
     assert all(not r["open"] for r in out.values())  # opt-in at every width
 

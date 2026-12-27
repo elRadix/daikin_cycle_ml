@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from typing import Any
 
@@ -107,21 +108,20 @@ async def test_settings_tab_under_node(hass: HomeAssistant, monkeypatch: pytest.
             assert set(out["i18n"][k][sub]) == set(out["i18n"]["en"][sub]), (k, sub)
     assert out["tabs"][-1] == "control"
     t = card._text(out["html"]["en"])
-    assert "+2 K / −1 K" in t and "Comfort or savings" in t and "Electricity price" in t and "Solar and battery" in t and "Grid peak" in t
+    assert "+2 K / −1 K" in t and "Comfort range" in t and "Electricity price" in t and "Solar and battery" in t and "Grid peak" in t
     assert 'aria-checked="true" data-stp="balanced"' in out["html"]["en"]
     assert "Now Room band: 20.0 °C – 21.5 °C" in t and "target 20.5 °C" in t and "After saving" not in t
     assert "Preheat above the target (K)" in t and "Cool below the target (K)" in t      # labels from the integration
     assert "Information only" in t and "never limits the heat pump" in t
-    assert t.index("Installation and diagnostics") < t.index("Energy sources") < t.index("Comfort or savings")
+    assert t.index("Connections") < t.index("Sensors") < t.index("Comfort range") < t.index("Reset to defaults")
     assert "Solar forecast" in t and "Weather source" in t
-    assert 'data-settings-disclosure="storage">' in out["html"]["en"]
     assert 'data-settings-disclosure="advanced">' in out["html"]["en"]
-    assert 'data-settings-disclosure="storage" open>' in out["invalid"]["html"]
-    assert 'data-settings-disclosure="sources" open>' in out["invalid"]["html"]
+    for key in ("s-grid", "s-sensors"):                           # a value that is wrong opens its own fold
+        assert re.search(rf'data-dp-fold="{key}"[^>]* open', out["invalid"]["html"]), key
     assert "Read-only here: the hot-water setpoint" in t and "Unsaved changes" not in t
     assert 'data-st="save"' in out["html"]["en"] and 'data-st="cancel" disabled' in out["html"]["en"]
     nl = card._text(out["html"]["nl"])
-    assert "Comfort of besparing" in nl and "Gebalanceerd" in nl and "Kamerband: 20,0 °C – 21,5 °C" in nl
+    assert "Comfortgrenzen" in nl and "Gebalanceerd" in nl and "Kamerband: 20,0 °C – 21,5 °C" in nl
     assert setup["nl"]["fields"][0]["label"] in nl                                       # Dutch labels from the integration
     assert "Confort maximal" in card._text(out["html"]["fr"]) and "Massimo risparmio" in card._text(out["html"]["it"])
     # a profile only fills the draft: the preview shows the band before and after
@@ -199,7 +199,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
       const before = { tab: q('.tab.on')?.dataset.tab, diagnosticsHidden: !q('[data-diag="save"]').offsetParent };
       q('[data-planner-settings]').click(); await wait(60);
-      const res = { fits: fits(), calls, before, tab: q('[data-planner-settings][aria-selected=true]') ? 'settings' : null };
+      const res = { fits: fits(), calls, before, tab: q('.dp-gear[aria-expanded=true]') ? 'settings' : null };
       res.gets0 = calls.filter((c) => c[0] === 'get').length;     /* the tab and the Setup bar share one request */
       res.bar = R.querySelector('[data-planner-settings]').getAttribute('aria-label');
       res.footerSetup = !!R.querySelector('.dsb [data-ds="toggle"]');
@@ -276,7 +276,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       R.querySelector('[data-planner-settings]').click(); await wait(60);
       res.panelForm = R.querySelectorAll('.dsp [data-sf]').length;
       res.diagShown = !!q('[data-diag="save"]').offsetParent;
-      res.linked = q('[data-planner-settings][aria-selected=true]') ? 'settings' : null;
+      res.linked = q('.dp-gear[aria-expanded=true]') ? 'settings' : null;
       res.fits2 = fits();
       return res;
     }, [D.base, D.resp, lang, admin]);

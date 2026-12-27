@@ -40,7 +40,9 @@ ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js", "dcm-planner-water.js", "dcm-planner-styles.js",
          "dcm-planner-today.js", "dcm-planner-views.js", "dcm-planner-settings.js", "dcm-planner-control.js",
-         "dcm-planner-tour.js", "dcm-planner-plan.js", "dcm-planner-besttime.js", "dcm-planner-advice.js", "dcm-planner-target.js", "dcm-planner-week.js", "dcm-planner-asks.js", "dcm-planner-health.js", "dcm-planner-battery.js", "daikin-planner-card.js"]
+         "dcm-planner-tour.js", "dcm-planner-plan.js", "dcm-planner-besttime.js", "dcm-planner-advice.js", "dcm-planner-target.js", "dcm-planner-week.js", "dcm-planner-asks.js", "dcm-planner-health.js", "dcm-planner-battery.js",
+         "dcm-planner-words.js", "dcm-planner-look.js", "dcm-planner-day.js", "dcm-planner-pages.js", "daikin-planner-card.js",
+         str(ROOT / "tests/fixtures/planner_open_folds.js")]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-planner-shots"
 LANGS = ("en", "nl", "fr", "it", "de", "pl")
 TABS = ["today", "plan", "water", "savings", "advice", "control"]   # #672: "actions" is now "plan" (legacy YAML still maps)
@@ -104,6 +106,8 @@ const ctx = vm.createContext({ window: win, Intl, Date, Math, JSON, Object, Arra
   customElements: { _d: {}, get(n) { return this._d[n]; }, define(n, c) { this._d[n] = c; } } });
 for (const f of D.files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
 const P = win.DaikinPlannerCardParts, M = P.model;
+/* #1828: a tab in one look, followed by its details page: every value has to stay reachable on one of the two */
+const full = (m) => P.render.render(m) + (m.tab === 'today' ? P.render.render({ ...m, tab: 'plan' }) : m.tab === 'water' ? P.render.render({ ...m, waterPage: 'details' }) : '');
 const out = { tags: Object.keys(ctx.customElements._d), picker: win.customCards, i18n: P.i18n, cases: {} };
 for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, config: c.config, language: c.lang, locale: { language: c.lang } };
@@ -111,9 +115,9 @@ for (const [name, c] of Object.entries(D.cases)) {
   /* #672: the card's clock a minute after the plan was made (a stale plan only when a case asks for it) */
   const pid = Object.keys(c.entities || {}).find((k) => c.entities[k].translation_key === 'plan'), plan = pid && c.states[pid];
   const clock = c.clock !== undefined ? c.clock : plan ? plan.attributes.ts + 60 : undefined;
-  for (const tab of D.tabs) res.html[tab] = P.render.render(M.buildModel(hass, c.cfg || {}, { tab, clock }));
+  for (const tab of D.tabs) res.html[tab] = full(M.buildModel(hass, c.cfg || {}, { tab, clock }));
   const m = M.buildModel(hass, c.cfg || {}, { tab: 'today', hour: 13, clock });
-  res.hourHtml = P.render.render(m);
+  res.hourHtml = full(m);
   res.model = { tabs: m.tabs, status: m.status, ids: m.ids, hour: m.hour, tiles: m.tiles, notes: m.notes, planned: m.planned,
     bands: m.bands?.length ?? 0, n: m.hours ? m.hours.length : 0, lanes: m.tl ? P.render.lanes(m).list.map((l) => l.key) : [] };
   out.cases[name] = res;
@@ -243,7 +247,7 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     assert en["model"]["tabs"] == ["today", "plan", "water", "control"] and en["model"]["ids"]["dhw_usage"] == hid   # #1006: Settings moved to the header gear
     w = _text(en["html"]["water"])
     assert "Expected draws" in w and "20% reserve" in w and "Frequency" in w
-    assert w.index("Weekly pattern") < w.index("Safety")
+    assert w.index("Weekly pattern") < w.index("Disinfection: no reading")
     assert "Last stored tank reading 41.0 °C setpoint 43 °C · ESPAltherma" in w and "1 draw · 36 L at 40 °C" in w
     assert "Standing loss 0.16 K/h 0.82 kWh/day" in w
     # Keep model demand for diagnosis without presenting an unreachable target.
@@ -264,7 +268,7 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     e = _text(out["cases"]["early"]["html"]["water"])
     assert "No boost planned" in e and "Too few hot-water runs" in e and "No draws yet today." in e
     assert "Learning your weekly pattern: 3 of 7 days." in e and "60 °C reached 2.4 days ago" in e and "Weekly pattern" in e
-    assert e.index("Weekly pattern") < e.index("Learning your weekly pattern") < e.index("Safety") < e.index("60 °C reached")   # #672: in its section
+    assert e.index("Weekly pattern") < e.index("Learning your weekly pattern") < e.index("60 °C reached")   # #672: in its section
     assert "Darker" not in e and "Needed —" in e and "Next reheat" not in e
     assert out["cases"]["gone"]["model"]["tabs"] == ["today", "plan", "control"]   # no tank: no tab   # #1006: Settings moved to the header gear
 
@@ -299,9 +303,13 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const tog = q('[data-planner-settings]');
       const setup = { button: tog && tog.getAttribute("aria-label"), footerSetup: !!q('.dsb [data-ds="toggle"]'), diagHidden: !q('[data-diag="save"]').offsetParent };
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
-      q('summary[data-act="tl"]').click(); await wait(30);
-      const res = { fits: {}, svgW: q('svg.tl').getBoundingClientRect().width };
+      const plan = async () => { q('[data-tab="today"]').click(); await wait(30); q('.dp-more[data-tab="plan"]').click(); await wait(30); };
+      const res = { fits: {} };
       res.fits.today = fits();
+      await plan();                                          /* #1828: the hours are on the details page of Today */
+      q('summary[data-act="tl"]').click(); await wait(30);
+      Object.assign(res, { svgW: q('svg.tl').getBoundingClientRect().width });
+      res.fits.plan = fits();
       q('rect.hit[data-h="13"]').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await wait(30);
       res.hour = q('.hour') && q('.hour').textContent;
       res.sel = !!q('rect.sel');
@@ -310,11 +318,10 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       res.kept = R.getElementById('root').firstChild === before && !!q('.hour');
       q('[data-act="close"]').click(); await wait(30);
       res.closed = !q('.hour');
-      q('[data-tab="plan"]').click(); await wait(30);
       res.acts = R.querySelectorAll('.act').length; res.fits.actions = fits();
       q('[data-tab="savings"]').click(); await wait(30);
       res.table = !!q('table'); res.fits.savings = fits();
-      q('[data-tab="today"]').click(); await wait(30);
+      await plan();
       const ed = document.createElement('daikin-planner-card-editor'); ed.hass = el.hass; ed.setConfig({});
       res.editor = ed.querySelector('ha-form').schema.map((s) => s.name);
       // Same card and editor across connect, outage and disconnect. Keep timestamps fixed.
@@ -338,7 +345,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
                             {status:"unavailable",api_connected:true}, {status:"unavailable",shared_status:"changed"}, {status:"captured"}, undefined]) checkBridge(bridge);
       el.hass = initial;
       let bad = null; try { el.setConfig({ default_tab: 'nope' }); } catch (e) { bad = e.message; }
-      res.bad = bad; el.setConfig({});
+      res.bad = bad; el.setConfig({}); await wait(30); await plan();
       res.setup = setup; res.calls = calls;
       return res;
     }, [D.base, lang, D.resp[lang]]);
@@ -348,7 +355,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); });
     await p.waitForTimeout(50);
     await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-hour.png' });
-    await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-tab="plan"]').click());
+    await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-tab="today"]').click());
     await p.waitForTimeout(50);
     await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-plan.png' });
     /* Settings is opened from the gear; the diagnostics panel is inline. */
@@ -449,8 +456,10 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
         user: { is_admin: true }, callWS: async () => ({ response: resp }) };
       await wait(60);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
+      q('[data-dp-page="details"]').click(); await wait(30);
+      for (const fold of R.querySelectorAll('details')) fold.open = true;
       const box = (s) => { const e = q(s); return e ? e.getBoundingClientRect().width : 0; };
-      q(".hw-week summary").click();
+      for (const fold of R.querySelectorAll('details')) fold.open = true;
       if (!q(".hw-week details").open || !q(".hw-week tbody tr")) throw new Error("Missing draw forecast");
       return { active: q('[data-tab="water"]') && q('[data-tab="water"]').className, tiles: R.querySelectorAll('.tiles.t4 .tile').length,
         curve: box('svg.wt'), heat: box('svg.wh'), fits: document.documentElement.scrollWidth <= window.innerWidth + 1 };

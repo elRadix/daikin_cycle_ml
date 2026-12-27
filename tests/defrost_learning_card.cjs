@@ -53,6 +53,7 @@ const cfg = JSON.parse(fs.readFileSync(0,'utf8')||'{}');
             const el=document.createElement(`daikin-${kind}-card`);el.style.display='block';el.setConfig({language:lang,default_tab:tab});
             el.hass={...base,connected:true,language:lang,locale:{language:lang},config:{time_zone:'UTC',currency:'EUR'},callWS:async()=>({}),callService:async()=>{throw Error('Read-only test called service');}};
             document.body.append(el);
+            for (const fold of el.shadowRoot.querySelectorAll('[data-dp-fold]')) fold.open = true;   // #1828: the hours stay folded until the user opens them
           },{kind,tab,fixture,lang,plan:cfg.plan,sample});
           const box=p.locator(`daikin-${kind}-card`).locator('[data-defrost-learning]').last();await box.waitFor();
           assert.ok((await box.locator('summary').innerText()).includes(title[i]),`${kind} ${lang}`);

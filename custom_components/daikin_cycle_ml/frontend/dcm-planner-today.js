@@ -78,7 +78,7 @@
       ? ({ heating: 2, dhw: 3, cooling: 6 })[live.mode] ?? 7
       : live?.running === false && cycle.state === "idle" && live.defrost === false ? 5 : 7;
     const number = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
-    return { labels, state: labels[mode], observed: mode !== 7, expires: live ? reported + 300 : null,
+    return { labels, mode, running: live?.running === true, state: labels[mode], observed: mode !== 7, expires: live ? reported + 300 : null,
       room: number(live?.room_c), target: number(live?.room_setpoint_c), outdoor: number(live?.outdoor_c) };
   }
 
@@ -99,9 +99,7 @@
     const condition = typeof d?.condition === "string" && /^[a-z-]+$/.test(d.condition) ? d.condition : "";
     const conditionText = condition && (P.plan?.conditionName?.(m, condition) || m.hass?.localize?.("component.weather.entity_component._.state." + condition) || "");
     const facts = [conditionText, temp, rain].filter(Boolean).join(" · ");
-    return `<section class="summary-panel today-weather"><h3>${esc(labels[10])}</h3><div class="summary-row">`
-      + `<div><b>${esc(facts || missing[m.lang] || missing.en)}</b>${facts ? `<small>${esc(m.planWeather.label || m.T.src.forecast)}</small>` : ""}</div>`
-      + `<button class="btn" type="button" data-tab="plan">${esc(m.T.td.open_plan)}</button></div></section>`;
+    return `<p class="today-weather"><b>${esc(facts || missing[m.lang] || missing.en)}</b>${facts ? " · " + esc(m.planWeather.label || m.T.src.forecast) : ""}</p>`;
   }
 
   function model(m, a, ctx) {
@@ -198,7 +196,7 @@
     const tlOpen = !!(ctx.ui && ctx.ui.tl);
     return { hero, scheduled, decision, inputsExpired, savingKnown, kpis, detailsKpis, detailLabel, live, nextBlock, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
       scalarExpiry: scalar ? Math.min(a.rolling.start + 1800, scalar.until ?? Infinity) : null,
-      selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
+      updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
       alt: tl.displayPriceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.displayPriceMin), hi: cash(tl.displayPriceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };
   }
@@ -398,13 +396,8 @@
   function render(m) {
     const M = P.model, R = P.render, td = m.today, T = m.T, esc = M.esc;
     const native = R.nativePresentation(m);
-    const l = td.live, labels = l.labels, fmt = (v) => v === null ? T.none : M.fmt(v, 1, m.lang) + " °C";
-    const tile = (key, value, sub = "") => `<div class="summary-tile"><small>${esc(key)}</small><b>${esc(value)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
-    let h = `<section class="summary-panel today-now"><div class="summary-head"><h3>${esc(labels[0])}</h3>`
-      + `<span class="summary-badge">${esc(native.label)}</span></div><div class="summary-kpis">`
-      + tile(labels[1], l.state, l.observed ? labels[15] : "") + tile(labels[8], fmt(l.room))
-      + tile((SNAPSHOT[m.lang] || SNAPSHOT.en)[0], fmt(l.target)) + tile(labels[9], fmt(l.outdoor))
-      + `</div></section>`;
+    const labels = td.live.labels;
+    let h = "";
     const next = td.nextBlock;
     const nextHeading = `<h3 class="today-next-heading">${esc(labels[14])}</h3>`;
     if (next?.kind === "proposal") {
@@ -425,9 +418,9 @@
         + `<h4 class="hv">${esc(title)}</h4>` + (why ? `<div class="hw">${esc(why)}</div>` : "")
         + (waiting ? `<button class="btn" type="button" data-tab="advice">${esc(T.tabs.advice)}</button>` : "") + "</section>";
     }
+    // The plan above says why the house plan waits; the chart per hour is there too.
     const houseWaiting = m.notes.find((n) => n.kind === "house_waiting");
-    if (houseWaiting) h += steadyNote(m) || `<div class="note today-house-waiting">${esc(houseWaiting.text)}</div>`;
-    h += dailyWeather(m);
+    if (houseWaiting) h += steadyNote(m);
     const kpis = (items, flavor) => `<div class="kpis ${flavor}">` + items.map((k) =>
       `<div class="kpi c-${k.c}${k.level ? " lv-" + k.level : ""}"><div class="tk">${esc(k.k)}</div>`
       + `<div class="tv">${esc(k.v)}</div>` + (k.sub ? `<div class="ts">${esc(k.sub)}</div>` : "") + `</div>`).join("") + `</div>`;
@@ -453,8 +446,6 @@
       ? `<p class="tariff-summary">${esc(M.fill(T.td.flat_all, { p: m.cash(td.win.flat) }))}</p>`
       : `<section class="sect today-prices"><div class="sh"><h4>${esc(T.td.price_head)}</h4></div>${priceChart(m)}`
         + td.caps.map((c) => `<div class="muted">${esc(c)}</div>`).join("") + `</section>`;
-    h += `<h4>${esc(T.td.tl_head)}</h4><div class="chart">${R.timelineSvg(m)}</div>${R.legend(m)}${hourPicker(m)}${R.hourBox(m)}`;
-    h += costBars(m);
     h += R.notes({ ...m, notes: m.notes.filter((n) => n !== houseWaiting && (n !== warning || m.powerLimitBlocked)) });
     if (m.tabs.includes("control")) h += `<button class="btn" type="button" data-tab="control">${esc(native.owner)}</button>`;
     h += "</div></details>";
@@ -466,19 +457,6 @@
           + `<span class="s" title="${esc(power)}">${esc(kw)}</span></div>`).join("") + `</div></details>`;
     }
     return h;
-  }
-
-  function hourPicker(m) {
-    const esc = P.model.esc, label = m.T.td.pick_hour, selected = m.today.selectedHour;
-    const counts = new Map(), seen = new Map();
-    for (const h of m.hours) counts.set(h.label, (counts.get(h.label) || 0) + 1);
-    const options = m.hours.map((h) => {
-      const n = (seen.get(h.label) || 0) + 1;
-      seen.set(h.label, n);
-      return `<option value="${h.i}"${selected === h.i ? " selected" : ""}>${esc(h.label)}${counts.get(h.label) > 1 ? " (" + n + ")" : ""}</option>`;
-    }).join("");
-    return options ? `<label class="hour-picker"><span>${esc(label)}</span><select data-plan-hour>
-      <option value=""${selected == null ? " selected" : ""}>${esc(m.T.none)}</option>${options}</select></label>` : "";
   }
 
   /* #643: yesterday's measured cost against the same kWh at the usual hours, on one scale */
@@ -498,6 +476,6 @@
       + `</section>`;
   }
 
-  P.today = { STALE_S, model, render, priceChart, costBars, comfort, windows };
+  P.today = { STALE_S, model, render, priceChart, costBars, dailyWeather, comfort, windows };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

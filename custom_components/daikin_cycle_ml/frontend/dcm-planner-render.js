@@ -216,12 +216,6 @@
       + `</table></div><div class="muted">${P.model.esc(T.sv_basis)}</div>`;
   }
 
-  const controlIcons = {
-    calendar: "M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2-2v4m10-4v4M3 9h18m-13 5h3m3 0h3m-9 3h3",
-    settings: "M5 3v18m7-18v18m7-18v18M2 9h6m1 6h6m1-8h6",
-  };
-  const topIcon = (name) => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${controlIcons[name]}"/></svg>`;
   const nativeCopy = {
     en: ["DCM off", "DCM asks first", "DCM automatic", "Control status unavailable", "Recommendations are not commands.",
       "View who is in control", "Native status", "Commissioning guide"],
@@ -248,33 +242,32 @@
   }
 
   function header(m) {
-    const T = m.T, esc = P.model.esc, td = m.today, native = nativePresentation(m);
-    const dev = m.hass?.entities?.[m.ids.cycle_state]?.device_id;
-    const model = m.hass?.devices?.[dev]?.model || m.hass?.states?.[m.ids.cycle_state]?.attributes?.configured_model;
-    const sub = ["Daikin Cycle ML"];
-    if (typeof model === "string" && model.trim()) sub.push(model.trim());
-    if (m.day) sub.push(m.day);
-    if (td?.updated) sub.push(td.updated);
-    return `<div class="head control-head"><div class="ic" aria-hidden="true">${topIcon("calendar")}</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
-      + `<div class="hs">${esc(sub.join(" · "))}${td?.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
-      + (m.status === "ok" ? `<span class="advo planner-native-mode" data-planner-native-mode="${native.mode}">${esc(native.label)}</span>` : "")
-      + (m.status === "ok" || m.settingsAvailable ? `<button type="button" class="planner-gear" data-planner-settings data-card-settings aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}" aria-expanded="${m.tab === "settings"}">${topIcon("settings")}</button>` : "") + "</div>";
+    const T = m.T, L = P.words(m.lang), esc = P.model.esc, native = nativePresentation(m);
+    const label = { act: L.act, ask: L.ask, advise: L.advise, off: L.off }[native.mode] || L.unknown, tone = P.look.TONE[native.mode] || "n";
+    /* same header as the other native cards: icon, name, "Daikin Cycle ML · model", state, settings */
+    const row = m.hass?.states?.[m.ids.cycle_state], dev = m.hass?.entities?.[m.ids.cycle_state]?.device_id;
+    const model = m.hass?.devices?.[dev]?.model || row?.attributes?.configured_model;
+    const sub = ["Daikin Cycle ML", typeof model === "string" ? model.trim() : ""].filter(Boolean).join(" · ");
+    return `<div class="dp-hd head"><div class="ic" aria-hidden="true">${P.look.icon("cal", "currentColor", 22)}</div>`
+      + `<div class="hm"><div class="ht">${esc(m.title)}</div><div class="hs">${esc(sub)}</div></div>`
+      + (m.status === "ok" ? P.look.pill(label, tone, ` data-planner-native-mode="${native.mode}" title="${esc(native.label)}"`) : "")
+      + (m.status === "ok" || m.settingsAvailable ? `<button type="button" class="dp-gear" data-planner-settings data-card-settings aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}" aria-expanded="${m.tab === "settings"}">${P.look.icon("gear", "currentColor", 22)}</button>` : "") + `</div>`;
   }
 
   const connectionBroken = b => b?.status === "unavailable" && b.shared_status !== "changed" && b.api_connected !== true;
   const brokenIcon = '<span class="ti" aria-hidden="true">⛓️‍💥</span>';
-  const visibleTabs = (m) => [...m.tabs.filter((t) => t !== "settings"), "settings"];
+  /* The plan is the details page of Today; Settings opens with the button in the header (#1828). */
+  const visibleTabs = (m) => m.tabs.filter((t) => t !== "settings" && t !== "plan");
+  const barTab = (m) => (m.tab === "plan" ? "today" : m.tab);
   function tabBar(m) {
-    const T = m.T, esc = P.model.esc;
-    const tabs = visibleTabs(m);
-    return `<div class="tabs control-tabs" role="tablist" aria-label="${esc(m.title)}" style="--n:${tabs.length}">` + tabs.map((t) => {
-      const current = t === m.tab;
-      const broken = t === "emhass" && !m.emhassStreamOffline && connectionBroken(m.emhass);
+    const T = m.T, esc = P.model.esc, tabs = visibleTabs(m), shown = barTab(m);
+    // Longer words get slightly smaller letters, so all tabs fit on a phone.
+    const size = Math.max(11.5, Math.min(13.5, 13.5 * 42 / tabs.reduce((n, t) => n + String(T.tabs[t] || "").length, 0))).toFixed(1);
+    return `<div class="tabs dp-tabs" style="font-size:${size}px" role="tablist" aria-label="${esc(m.title)}">` + tabs.map((t) => {
+      const current = t === shown, broken = t === "emhass" && !m.emhassStreamOffline && connectionBroken(m.emhass);
       const label = esc(T.tabs[t]);
-      const accessible = broken ? label + " · " + esc(T.em.offline) : label;
-      return `<button class="tab${current ? " on" : ""}" type="button" role="tab" id="planner-tab-${t}" `
-        + `aria-selected="${current}" aria-controls="planner-tabpanel" aria-label="${accessible}" tabindex="${current ? 0 : -1}" `
-        + `data-tab="${t}"${t === "settings" ? ' data-planner-settings' : ""}>${broken ? brokenIcon : ""}<span class="tn">${label}</span></button>`;
+      return `<button class="tab${current ? " on" : ""}" type="button" role="tab" id="planner-tab-${t}" aria-selected="${current}" aria-controls="planner-tabpanel" `
+        + `aria-label="${broken ? label + " · " + esc(T.em.offline) : label}" tabindex="${current || (!tabs.includes(shown) && t === tabs[0]) ? 0 : -1}" data-tab="${t}">${broken ? brokenIcon : ""}<span class="tn">${label}</span></button>`;
     }).join("") + `</div>`;
   }
 
@@ -448,43 +441,33 @@
   }
 
   function render(m) {
-    const T = m.T, esc = P.model.esc;
+    const T = m.T, esc = P.model.esc, old = P.look.old, back = (label) => P.look.back("data-planner-settings", label, P.words(m.lang).back);
+    const labelled = m.tab === "settings" ? `aria-label="${esc(T.tabs.settings)}"` : `aria-labelledby="planner-tab-${barTab(m)}"`;
+    if (m.today && !m.planTimeline) P.plan.prepare(m, m.planAttributes || {}, null);
     let h = header(m);
     if (m.status !== "ok") {
-      const note = m.status === "no_entity" ? T.no_entity : T.waiting;
+      const note = m.status === "no_entity" ? T.no_entity : T.waiting, health = old(P.health?.render(m) || "");
       const body = m.tab === "emhass" && m.emhass ? emhassView(m)
-        : m.tab === "settings" && m.settingsAvailable ? P.settings.render(m)
-        : `<div class="note${m.status === "no_entity" ? " warn" : ""}" role="status">${esc(note)}</div>` + (P.health?.render(m) || "");
-      if (!m.settingsAvailable) return m.tab === "emhass" ? h + body + (P.health?.render(m) || "") : h + `<div class="body">${body}</div>`;
-      return h + tabBar(m) + `<div class="body" id="planner-tabpanel" role="tabpanel" aria-labelledby="planner-tab-${m.tab}">${body}</div>`;
+        : m.tab === "settings" && m.settingsAvailable ? back(T.tabs.settings) + P.settings.render(m)
+        : `<div class="note${m.status === "no_entity" ? " warn" : ""}" role="status">${esc(note)}</div>` + health;
+      if (!m.settingsAvailable) return m.tab === "emhass" ? h + body + health : h + `<div class="body">${body}</div>`;
+      return h + tabBar(m) + `<div class="body" id="planner-tabpanel" role="tabpanel" ${labelled}>${body}</div>`;
     }
     // The slot stays mounted so an asynchronous invitation cannot replace a focused tab panel.
-    h += tabBar(m) + `<div class="dcm-tour-slot">${P.tour?.render(m) || ""}</div><div class="body" id="planner-tabpanel" role="tabpanel" aria-labelledby="planner-tab-${m.tab}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
-    if (m.tab === "water") h += inputFreshness(m);
-    if (m.tab === "today") h += (P.asks?.render(m) || "") + (P.health?.render(m) || "") + (m.today ? P.today.render(m) : tiles(m));
-    else if (m.tab === "plan") h += m.plan ? (P.plan?.render(m) ?? P.views.renderPlan(m)) : actionList(m) + notes(m);
-    else if (m.tab === "water") h += P.water.render(m);
+    h += tabBar(m) + `<div class="dcm-tour-slot">${P.tour?.render(m) || ""}</div><div class="body" id="planner-tabpanel" role="tabpanel" ${labelled}${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
+    if (m.tab === "today") h += m.today ? P.day.today(m) : old(tiles(m));
+    else if (m.tab === "plan") h += m.today ? P.day.details(m) : old(actionList(m) + notes(m));
+    else if (m.tab === "water") h += P.pages.water(m);
     else if (m.tab === "emhass") h += emhassView(m);
-    else if (m.tab === "savings") h += m.sv ? P.views.renderSavings(m) : savingsTable(m);
-    else if (m.tab === "advice") h += P.views.renderAdvice(m);
+    else if (m.tab === "savings") h += m.sv ? P.pages.savings(m) : old(savingsTable(m));
+    else if (m.tab === "advice") h += P.pages.log(m);
     else if (m.tab === "control") h += P.control.render(m);
-    else h += P.settings.render(m) + exportNote(m) + P.control.diagnostics(m);
-    if (["today", "plan"].includes(m.tab)) {
-      if (m.powerLimitBlocked) h += `<div class="note warn" data-power-limit-warning>${esc(T.powerLimitWarning)}</div>`;
-      const info = inputFreshness(m) + (m.heatingSchedule
-        ? `<div class="note" data-heating-schedule>${esc(m.heatingSchedule)}</div>` : "");
-      if (info) {
-        const labels = { en: "Sources and schedule",
-        pl: "Źródła i harmonogram", nl: "Bronnen en schema",
-          fr: "Sources et programme", it: "Fonti e programma" ,
-          de: "Quellen und Zeitplan" };
-        h += `<details class="tlx planner-context" data-planner-context${m.plannerContextOpen ? " open" : ""}>`
-          + `<summary>${esc(labels[m.lang] || labels.en)}</summary>${info}</details>`;
-      }
-    }
-    return h + `<div class="muted ro planner-footer"><span>${esc(T.read_only)}</span>${P.tour?.footer(m) || ""}</div></div>`;
+    else h += back(T.tabs.settings) + P.settings.render(m, exportNote(m) + old(P.control.diagnostics(m)));
+    // Nothing on this card acts by itself; say so only while that is true.
+    const acts = ["act", "ask"].includes(nativePresentation(m).mode);
+    return h + (m.pc?.profile || acts ? "" : `<div class="ro planner-footer"><span>${esc(T.read_only)}</span></div>`) + `</div>`;
   }
 
-  P.render = { render, topIcon, header, tabBar, visibleTabs, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
+  P.render = { render, inputFreshness, header, tabBar, visibleTabs, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

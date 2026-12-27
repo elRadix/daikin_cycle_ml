@@ -107,8 +107,10 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         user: { is_admin: false }, callWS: async () => ({}) };
     }, D);
     const region = page.getByRole("region", { name: "Prévisions et tarifs" });
-    await page.locator("[data-planner-context] > summary").focus();
+    const folds = () => page.locator("daikin-planner-card").evaluate((el) => el.shadowRoot.querySelectorAll("details[data-dp-fold]").forEach((d) => { d.open = true; }));
+    await page.locator('.dp-more[data-tab="plan"]').focus();       // #1828: inputs are with the details of Today
     await page.keyboard.press("Enter");
+    await folds();
     await region.waitFor();
     assert.equal(await region.count(), 1);
     const rates = page.getByRole("img", { name: /^Prix publiés .*tarifs en cache$/ });
@@ -119,10 +121,6 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     await rates.waitFor();
     assert.equal(await rates.locator("rect").count(), 3);
     assert(await rates.evaluate((svg) => svg.getBoundingClientRect().right <= window.innerWidth));
-    const plan = page.getByRole("tab", { name: "Plan", exact: true });
-    await plan.focus();
-    await page.keyboard.press("Enter");
-    await page.getByRole("tabpanel", { name: "Plan" }).waitFor();
     assert.equal(await region.count(), 1);
     assert(await region.evaluate((r) => r.scrollWidth <= r.clientWidth
       && r.getBoundingClientRect().right <= window.innerWidth && !r.querySelector("button, a, [tabindex]")));
@@ -240,7 +238,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       c.setConfig({});
       c.hass = stale;
     }, D.stale);
-    await p.locator('summary[data-act="tl"]').click();
+    await p.locator('.dp-more[data-tab="plan"]').click();
+    await p.locator("daikin-planner-card").evaluate(el => el.shadowRoot.querySelectorAll("details").forEach(d => { d.open = true; }));
     const tile = p.locator('.today-detail-kpis .c-price');
     assert.match(await p.locator(".today-summary").innerText(),/Plan needs an update/i);
     assert.equal(await tile.locator(".tv").innerText(),"—");
@@ -251,8 +250,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       c.hass = fresh;
     }, D.fresh);
     assert.doesNotMatch(await p.locator(".today-summary").innerText(),/Plan needs an update/i);
-    assert.equal(await tile.locator(".tv").innerText(),"€0.25/kWh");
-    assert.equal(await tile.locator(".ts").innerText(),"fixed price");
+    assert.equal(await tile.locator(".tv").textContent(),"€0.25/kWh");
+    assert.equal(await tile.locator(".ts").textContent(),"fixed price");
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });
 """

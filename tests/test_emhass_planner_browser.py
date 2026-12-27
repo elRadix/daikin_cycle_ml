@@ -13,7 +13,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const front = process.argv[1];
 const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "today", "views",
-  "settings", "control", "tour", "plan", "besttime", "advice", "target", "asks", "week", "health", "battery"].map(s => "dcm-planner-" + s), "daikin-planner-card"];
+  "settings", "control", "tour", "plan", "besttime", "advice", "target", "asks", "week", "health", "battery", "words", "look", "day", "pages"].map(s => "dcm-planner-" + s), "daikin-planner-card"];
 (async () => {
   const b = await chromium.launch(process.env.DCM_TEST_CHROMIUM
     ? {executablePath: process.env.DCM_TEST_CHROMIUM} : {});
@@ -231,7 +231,7 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
       el.hass = {...h, states: {...h.states, [key]: gone}};
     });
     assert.equal(await emTab.count(), 0);
-    assert.equal(await card.locator('[role="tab"][data-tab="plan"]').count(), 1);
+    assert.equal(await card.locator('[role="tab"][data-tab="today"]').count(), 1);
     assert.doesNotMatch(await card.innerText(), /Connection broken|900 W/);
     await card.evaluate(el => {
       const h = el.hass, key = "sensor.dcm_emhass";
@@ -239,8 +239,8 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
       el.hass = {...h, states};
     });
     assert.equal(await emTab.count(), 0);
-    await card.locator('[role="tab"][data-tab="plan"]').click();
-    assert.equal(await card.locator('[role="tab"][data-tab="plan"][aria-selected="true"]').count(), 1);
+    await card.locator('[role="tab"][data-tab="today"]').click();
+    assert.equal(await card.locator('[role="tab"][data-tab="today"][aria-selected="true"]').count(), 1);
     assert.deepEqual(errors, []);
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exit(1); });

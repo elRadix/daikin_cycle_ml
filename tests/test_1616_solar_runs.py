@@ -252,7 +252,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     const card = document.createElement("daikin-planner-card"), states = structuredClone(D.base.states), a = states[D.sensor].attributes;
     a.solar_runs = solar;
     a.schedule = { ...a.schedule, move_plan: plan };
-    card.setConfig({ language: lang, default_tab: "water" });
+    card.setConfig({ language: lang, default_tab: "water" }); card._ui.page = "details";   // #1828: "Details" under the first screen
     document.body.append(card);
     card.hass = { ...D.base, states, language: lang, locale: { language: lang }, connected: true, user: { is_admin: true }, callWS: async () => ({}), callService: async () => {} };
   }; }, D);

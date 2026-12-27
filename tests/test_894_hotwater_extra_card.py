@@ -17,6 +17,7 @@ global.customElements = { get: (name) => els.get(name), define: (name, value) =>
 global.document = { querySelectorAll: () => [] };
 for (const path of JSON.parse(require("fs").readFileSync(0, "utf8"))) require(path);
 const {parts: P, Card} = window.DaikinPlannerCard;
+const allParts = (m) => Object.values(P.water.parts(m)).filter((x) => typeof x === "string").join("");   // #1828: the tab is built from parts
 const now = Date.parse("2026-12-14T12:00:00Z") / 1000;
 const hass = {config: {time_zone: "Europe/Brussels",unit_system: {temperature: "°F"}}};
 const live = {state: "ok", attributes: {extra_boost: {state: "idle", can_preview: true}}};
@@ -27,19 +28,19 @@ const scheduled = {...preview, state:"scheduled", can_preview:false, can_request
 const attrs = extra_boost => ({state:"ok",attributes:{extra_boost}});
 for (const lang of ["en","nl","fr","it"]) {
   const T=P.i18n[lang], labels=T.waterComfort.extraBoost;
-  const draw = (b, entry="entry-A") => P.water.render({T, waterComfort:null, waterClock:now,
+  const draw = (b, entry="entry-A") => allParts({T, waterComfort:null, waterClock:now,
       extraBoost:b, extraBoostEntry:entry});
   const probePlan = {mode:"advice", estimated:true, status:"enough", as_of:now, tank_sample_ts:now, tank_c:24.2,
       reserve_level:"low", second_probe_display:{temp_c:47.6, reported_ts:now-600}};
   const two = P.water.comfortAdvice({state:"ok",attributes:{comfort_plan:probePlan}},T.waterComfort,hass,lang,now);
-  const twoHtml = P.water.render({T, waterComfort:two, waterClock:now});
+  const twoHtml = allParts({T, waterComfort:two, waterClock:now});
   assert.ok(twoHtml.includes(new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(117.7) + " °F"));
   assert.equal(two.reserveLevel, "low");
   assert.doesNotMatch(twoHtml, /R5T|R8T/);
   const documented = P.water.comfortAdvice({state:"ok",attributes:{
       comfort_plan:{...probePlan,tank_layout_r8t_upper:true}}},T.waterComfort,hass,lang,now);
   const vessel = html => html.slice(html.indexOf('<svg class="hw-tank'), html.indexOf("</svg>") + 6);
-  const deployed = P.water.render({T, waterComfort:documented, waterClock:now});
+  const deployed = allParts({T, waterComfort:documented, waterClock:now});
   assert.doesNotMatch(deployed, /R5T|R8T/);
   assert.ok(deployed.includes(T.waterComfort.measuredTank));
   const localized = (n) => new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(n);
@@ -54,7 +55,7 @@ for (const lang of ["en","nl","fr","it"]) {
   assert.match(vessel(deployed), /class="probe-band probe-older" data-tank-probe="top"/);
   const inverted = P.water.comfortAdvice({state:"ok",attributes:{comfort_plan:
     {...probePlan,tank_c:50,second_probe_display:{temp_c:44,reported_ts:now},tank_layout_r8t_upper:true}}},T.waterComfort,hass,lang,now);
-  const inverse = vessel(P.water.render({T,waterComfort:inverted,waterClock:now}));
+  const inverse = vessel(allParts({T,waterComfort:inverted,waterClock:now}));
   // Display the higher current reading in the upper visual slot.
   assert.ok(top(inverse).includes(localized(122.0) + " °F"));
   assert.ok(top(inverse).includes(T.waterComfort.probeUpper));
@@ -63,13 +64,13 @@ for (const lang of ["en","nl","fr","it"]) {
   assert.equal(documented.reserveLevel, two.reserveLevel);
   const unavailable = P.water.comfortAdvice({state:"ok",attributes:{
       comfort_plan:{...probePlan,second_probe_display:{temp_c:47.6,reported_ts:now+60}}}},T.waterComfort,hass,lang,now);
-  assert.match(P.water.render({T, waterComfort:unavailable, waterClock:now}), /data-tank-probe="lower"/);
+  assert.match(allParts({T, waterComfort:unavailable, waterClock:now}), /data-tank-probe="lower"/);
   assert.equal(unavailable.secondProbe.temperature, null);
   const single = P.water.comfortAdvice({state:"ok",attributes:{
       comfort_plan:{...probePlan,second_probe_display:null}}},T.waterComfort,hass,lang,now);
   assert.equal(single.secondProbe, null);
   assert.equal(single.tankTemperature, two.tankTemperature);
-  assert.doesNotMatch(P.water.render({T, waterComfort:single, waterClock:now}), /data-tank-probe/);
+  assert.doesNotMatch(allParts({T, waterComfort:single, waterClock:now}), /data-tank-probe/);
   const idle=P.water.extraBoost(live,labels,hass,lang,now);
   assert.match(draw(idle), /data-hw-boost="preview"/);
   assert.match(draw(idle,null), /data-hw-boost="preview" disabled/);
@@ -259,7 +260,9 @@ const D = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
       document.body.append(card);
     });
     const extra=p.locator(".hw-extra"), button=action=>extra.locator(`[data-hw-boost="${action}"]`);
-    await extra.waitFor();
+    // #1828: asking for extra hot water is a fold on the first page; the probes are on the details page.
+    const page = async (sel) => { await p.locator(sel).click(); await p.locator("daikin-planner-card").evaluate(el => el.shadowRoot.querySelectorAll("details").forEach(d => { d.open = true; })); };
+    await page('[data-dp-page="details"]');
     const probes=p.locator(".hw-tank");
     assert.match(await probes.locator('[data-tank-probe="top"]').textContent(), /Primary\s*40[.,]2 °C/);
     assert.match(await probes.locator('[data-tank-probe="lower"]').textContent(), /Second\s*47[.,]6 °C/);
@@ -271,6 +274,7 @@ const D = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
     await probes.waitFor();
     assert(await probes.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
     await p.setViewportSize({width:390,height:980});
+    await page('.dp-back');
     await button("request").focus();
     await p.keyboard.press("Enter");
     await button("cancel").waitFor();

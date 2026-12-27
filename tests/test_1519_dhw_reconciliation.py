@@ -114,7 +114,7 @@ def test_learning_card_distinguishes_historical_policy_from_recent_model_compari
         const v = {days:14,adaptive:true,seven:history,thirty:history,baseline:history,candidate:comparison};
         const attrs = {tank_c:45,profile:{ready:true,weekdays:{}},learning_v2:v,comfort_plan:{mode:"advice",estimated:true,status:"enough",as_of:now,tank_sample_ts:now,tank_c:45}};
         const hass = {language,config:{time_zone:"UTC"},states:{"sensor.plan":{state:"ok",attributes:{start:now-3600,end:now+23*3600}},"sensor.water":{state:"1",attributes:attrs}},entities:{"sensor.plan":{platform:"daikin_cycle_ml",translation_key:"plan",device_id:"hp"},"sensor.water":{platform:"daikin_cycle_ml",translation_key:"dhw_usage",device_id:"hp"}}};
-        const render = () => P.water.render(P.model.buildModel(hass,{device_id:"hp"},{}));
+        const render = () => Object.values(P.water.parts(P.model.buildModel(hass,{device_id:"hp"},{}))).filter((x) => typeof x === "string").join(""); // #1828: the tab is built from parts
         const fresh = render();
         delete v.baseline; delete v.candidate;
         result[language] = [fresh, render()];

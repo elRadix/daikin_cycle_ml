@@ -11,7 +11,7 @@ _BROWSER = r"""
 const assert = require("node:assert/strict"); const fs = require("node:fs");
 const path = require("node:path"); const { chromium } = require("playwright");
 const FRONT = process.argv[1];
-const parts = ["model","i18n","render","water","styles","today","views","settings","control","tour","plan","besttime","advice","target","asks", "week", "health", "battery"];
+const parts = ["model","i18n","render","water","styles","today","views","settings","control","tour","plan","besttime","advice","target","asks", "week", "health", "battery", "words", "look", "day", "pages"];
 (async () => {
   const b = await chromium.launch();
   try {
@@ -28,7 +28,7 @@ const parts = ["model","i18n","render","water","styles","today","views","setting
       const id = "sensor.dcm_plan", start = ts - 10 * 3600;
       const price = Array.from({length: 24}, (_, h) => ({ts: start + 3600 * h, v: 0.25}));
       const card = document.createElement("daikin-planner-card");
-      card.setConfig({language: "en", default_tab: "today"});
+      card.setConfig({language: "en", default_tab: "plan"});
       document.body.append(card);
       card.hass = {
         states: {[id]: {state: "ready", attributes: {
@@ -44,7 +44,7 @@ const parts = ["model","i18n","render","water","styles","today","views","setting
       let builds = 0;
       M.buildModel = (...args) => { builds += 1; return build(...args); };
       const snapshot = () => ({
-        time: el.shadowRoot.querySelector(".hs").textContent,
+        time: el.shadowRoot.querySelector(".plan-page").textContent,
         prices: el.shadowRoot.querySelector(".today-detail-kpis").textContent,
         builds,
       });

@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Planner & Control has a new, simpler look: one clear answer per tab and the details behind a line. *Today* and *Plan* are
+  one page, *Control* shows what DCM regulates and where it only advises, and the *Logbook* has one line per change.
+  New buttons **Undo** and **Pause DCM** put the original settings back and let the functions wait a few
+  hours (#1828).
+
 - P1/P2 as a reserve for *Room start/stop* and the mild-weather guard when Onecta does not answer. Off by default, with
   its own permission in the function's settings. After 10 minutes without Onecta, DCM moves the permission and an open
   change to P1/P2 in one step, so heating that was switched off through Onecta comes back on in time. It returns to

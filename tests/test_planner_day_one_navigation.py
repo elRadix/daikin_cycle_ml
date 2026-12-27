@@ -60,7 +60,7 @@ async def test_settings_access_during_plan_initialization(
             row = rows[lang + case]
             assert row["status"] in {"waiting", "no_entity"}
             assert row["tab"] == "settings", (lang, case)
-            assert 'data-tab="settings"' in row["html"]
+            assert 'data-planner-settings' in row["html"]
             assert 'id="planner-tabpanel"' in row["html"]
             assert 'data-native-action' not in row["html"]
             assert row["calls"] == 0
@@ -92,14 +92,13 @@ const D = JSON.parse(fs.readFileSync(0,'utf8'));
       el.hass=h;
       const r=el.shadowRoot, q=s=>r.querySelector(s), wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       const waiting = q('.tab.on')?.dataset.tab;
-      q('.tab[data-tab="settings"]').focus();
-      q('.tab[data-tab="settings"]').click();
+      q('.dp-gear').focus();
+      q('.dp-gear').click();                     // #1828: settings open with the gear only
       for(let i=0;i<60&&!q('[data-sf]');i++) await wait(25);
       const data = [...r.querySelectorAll('[data-sf]')];
-      const settings = {tab:q('.tab.on')?.dataset.tab,fields:data.length,enabled:data.filter(f=>!f.disabled).length,
+      const settings = {tab:q('.dp-back')?'settings':q('.tab.on')?.dataset.tab,fields:data.length,enabled:data.filter(f=>!f.disabled).length,
         save:!!q('[data-st="save"]'),noControl:!q('[data-tab="control"]'),fits:document.documentElement.scrollWidth<=innerWidth+1};
-      const tab=q('.tab[data-tab="settings"]');
-      tab.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true,composed:true}));
+      q('.dp-back').click();
       await wait(20);
       const back = q('.tab.on')?.dataset.tab, focus = r.activeElement?.dataset.tab;
       el.hass = {...h,states:D.base.states};

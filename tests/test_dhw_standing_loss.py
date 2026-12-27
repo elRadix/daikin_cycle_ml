@@ -394,6 +394,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const el = document.createElement("daikin-planner-card"); el.setConfig({default_tab:"water"});
       document.body.append(el);
       el.hass = {...base, language:lang, callWS:() => { throw Error("Must stay read-only"); }};
+      el.shadowRoot.querySelector('[data-dp-page="details"]').click();
+      for (const fold of el.shadowRoot.querySelectorAll("details")) fold.open = true;
       const panel = el.shadowRoot.querySelector('[data-standing-loss="elevated"]');
       const root = el.shadowRoot.querySelector("#root"), box = panel.getBoundingClientRect(), boundary = root.getBoundingClientRect();
       const bounds = [...panel.querySelectorAll("*")].every(e => {

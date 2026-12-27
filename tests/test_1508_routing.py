@@ -156,7 +156,7 @@ def test_device_label_instead_of_owner(monkeypatch):
     rendered = card._node(cases)["cases"]
     for mode,label in (("advise","Onecta · geen actieve aansturing"),("act","Aangestuurd via Onecta")):
         html = rendered[mode]["html"]["control"].split('data-pc-feature="smart_hot_water"')[1].split("</li>")[0]
-        assert label in html and "Eigenaar niet geverifieerd" not in html and "Meer info" in html
+        assert label in html and "Eigenaar niet geverifieerd" not in html and "data-pc-disclosure" in html
 
 
 async def test_schedule_requires_matching_independent_snapshot(hass):

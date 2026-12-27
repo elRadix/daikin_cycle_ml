@@ -227,7 +227,7 @@ async def test_header_hot_water_and_savings(hass, monkeypatch):
     out = _node({name: {**case, "lang": "en", "clock": _clock(base)}
                  for name, case in (("idle", base), ("shifted", shifted))})["cases"]
     water = out["idle"]["html"]["water"]
-    assert water.count("data-card-settings") == 1 and 'aria-label="Settings"' in water.split("</button>")[0]
+    assert water.count("data-card-settings") == water.count("dp-hd") and 'aria-label="Settings"' in water.split("</button>")[0]
     text = _text(water)
     assert "Enough for now" in text and "It may run short from" in text and "Low reserve" not in text
     assert "After the expected use" in text and "Protecting your reserve" not in text

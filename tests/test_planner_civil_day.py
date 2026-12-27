@@ -175,7 +175,7 @@ const D = JSON.parse(fs.readFileSync(0,'utf-8'));
       el.hass={...f,language:'en',locale:{language:'en'}, user:{id:'readonly',is_admin:false}};
     },D.fixture);
     const el = p.locator('daikin-planner-card');
-    await el.locator('[data-act="tl"]').click();
+    await el.locator('.dp-more[data-tab="plan"]').click();
     const plot=el.locator('.today-prices svg.pc');
     const bars=plot.locator('rect[opacity="0.35"]');
     assert.equal(await bars.count(),D.count);

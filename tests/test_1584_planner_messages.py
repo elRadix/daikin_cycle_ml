@@ -50,16 +50,18 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       res.fits = document.documentElement.scrollWidth <= innerWidth;
       q('[data-tab="advice"]').click(); await wait(50);
       const log = q('[data-notification-log]');
+      res.closed = Array.from(log.querySelectorAll('.dp-lg')).filter((row) => !row.open).length;
+      for (const row of log.querySelectorAll('details')) row.open = true;
       res.log = log.innerText; res.rows = log.querySelectorAll('.notice-row').length;
-      res.hidden = log.querySelectorAll('details[data-advice-details="notices"] .notice-row').length;
-      q('[data-tab="water"]').click(); await wait(50);
+      q('[data-tab="water"]').click(); await wait(50); q('[data-dp-page="details"]').click(); await wait(50);
+      for (const fold of R.querySelectorAll('details')) fold.open = true;
       res.water = R.querySelector('ha-card').innerText;
       res.tests = calls.filter((c) => c.service === 'send_test_notification').length;
       return res;
     }, [D.base, D.setup[lang], lang]);
     out[lang].errors = errors;
     if (lang === 'nl') for (const [tab, sel] of [['settings', '[data-settings-notify]'], ['advice', '[data-notification-log]'], ['water', 'ha-card']]) {
-      await p.locator(`daikin-planner-card [data-tab="${tab}"]`).first().click(); await p.waitForTimeout(80);
+      await p.locator(`daikin-planner-card ${tab === 'settings' ? '.dp-gear' : `[data-tab="${tab}"]`}`).first().click(); await p.waitForTimeout(80);
       await p.locator(`daikin-planner-card ${sel}`).first().screenshot({ path: `${D.shots}/1584-${tab}.png` });
     }
     await p.close();
@@ -97,21 +99,21 @@ async def test_messages_logbook_and_provisional_draws(hass: HomeAssistant, monke
         "files": [str(card.FRONT / f) for f in card.FILES], "base": base, "setup": setup, "clock": clock, "shots": str(shots)}))
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
-    said = {"en": ("Space heating switched off", "Confirmed by ESPAltherma after 60 s", "Provisional", "Show all (8)", "Automatic actions"),
-            "nl": ("Verwarming uitgeschakeld", "Bevestigd door ESPAltherma na 60 s", "Voorlopig", "Toon alles (8)", "Automatische acties"),
-            "fr": ("Chauffage arrêté", "Confirmé par ESPAltherma après 60 s", "Provisoire", "Tout afficher (8)", "Actions automatiques"),
-            "it": ("Riscaldamento spento", "Confermato da ESPAltherma dopo 60 s", "Provvisorio", "Mostra tutto (8)", "Azioni automatiche"),
-            "de": ("Heizung ausgeschaltet", "Bestätigt von ESPAltherma nach 60 s", "Vorläufig", "Alle anzeigen (8)", "Automatische Aktionen"),
-            "pl": ("Wyłączono ogrzewanie pomieszczeń", "Potwierdzone przez ESPAltherma po 60 s", "Wstępnie", "Pokaż wszystkie (8)", "Działania automatyczne")}
+    said = {"en": ("Space heating switched off", "Confirmed by ESPAltherma after 60 s", "Provisional", "Automatic actions"),
+            "nl": ("Verwarming uitgeschakeld", "Bevestigd door ESPAltherma na 60 s", "Voorlopig", "Automatische acties"),
+            "fr": ("Chauffage arrêté", "Confirmé par ESPAltherma après 60 s", "Provisoire", "Actions automatiques"),
+            "it": ("Riscaldamento spento", "Confermato da ESPAltherma dopo 60 s", "Provvisorio", "Azioni automatiche"),
+            "de": ("Heizung ausgeschaltet", "Bestätigt von ESPAltherma nach 60 s", "Vorläufig", "Automatische Aktionen"),
+            "pl": ("Wyłączono ogrzewanie pomieszczeń", "Potwierdzone przez ESPAltherma po 60 s", "Wstępnie", "Działania automatyczne")}
     for lang, got in out.items():
-        off, by, provisional, every, kind = said[lang]
+        off, by, provisional, kind = said[lang]
         assert got["errors"] == [] and got["fits"], (lang, got)
         assert kind in got["section"]
         assert got["saved"] == [{"native_notifications_enabled": "on", "native_notify_modes": "ask,act"}], (lang, got["saved"])
         assert [t["target"] for t in got["test"]] == ["notify.phone_bot"] * 2 and got["tests"] == 2       # not with a draft
         assert "notify.phone_bot" in got["sent"] and got["sent"] != got["failed"] != got["unsaved"]
-        assert off in got["log"] and by in got["log"] and "Onecta" in got["log"] and every in got["log"]
-        assert (got["rows"], got["hidden"]) == (8, 2) and "future-private" not in got["log"]
+        assert off in got["log"] and by in got["log"] and "Onecta" in got["log"]
+        assert got["rows"] == got["closed"] == 8 and "future-private" not in got["log"]
         words = FACT_LABELS[lang]
         decimal = "." if lang == "en" else ","
         assert f"{words['room_c']}\n21{decimal}9 °C" in got["log"] and f"{words['ran_min']}\n2 h 08 min" in got["log"], got["log"]

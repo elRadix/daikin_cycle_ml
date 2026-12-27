@@ -88,6 +88,14 @@ class Pauses:
         self.until.pop(name, None)
         self.buttons.pop(name, None)
 
+    def start(self, name: str, now: float) -> bool:
+        """Pause without a message. False when this function has no pause or already waits."""
+        if name not in HOURS or name in self.active(now):
+            return False
+        self.buttons.pop(name, None)
+        self.until[name] = now + HOURS[name] * HOUR_S
+        return True
+
     def press(self, name: str, now: float) -> bool | None:
         """True: undo and wait. False: continue. None: nothing to answer."""
         button = self.buttons.pop(name, None)

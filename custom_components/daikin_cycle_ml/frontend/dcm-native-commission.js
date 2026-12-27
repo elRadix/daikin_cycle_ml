@@ -358,12 +358,14 @@
   };
   const barStyle = `
     dcm-native-preferences{display:block;scroll-margin-top:64px}
-    dcm-native-preferences .pf-back{justify-self:stretch;position:sticky;top:var(--header-height,0px);z-index:3;display:flex;align-items:center;gap:8px;min-height:48px;width:calc(100% + 36px);margin:-18px -18px 0;padding:0 14px;
-      border:0;border-bottom:1px solid var(--divider-color,#dce7ef);background:var(--card-background-color,#fff);color:var(--primary-color,#05689d);
-      font:inherit;font-weight:700;font-size:15px;text-align:start;cursor:pointer}
+    dcm-native-preferences .pf-top{position:sticky;top:var(--header-height,0px);z-index:3;display:flex;align-items:center;margin:0 -20px;padding:0 20px;background:var(--ha-card-background,var(--card-background-color,#fff));cursor:pointer}
+    dcm-native-preferences .pf-top h2{flex:1;min-width:0;line-height:1.4}
+    dcm-native-preferences .pf-back{width:34px;height:44px;margin:0 0 0 -10px;padding:0;border:0;background:none;color:var(--dp-link,var(--primary-color,#05689d));font-family:inherit;font-weight:400;font-size:26px;line-height:1;cursor:pointer}
+    dcm-native-preferences h2:focus{outline:none}
+    #root:has(~dcm-native-preferences){padding-bottom:0!important}
     .pf-back:focus-visible,.pf-bar button:focus-visible{outline:2px solid var(--primary-color,#05689d);outline-offset:-2px}
-    .pf-bar{position:sticky;bottom:0;z-index:3;display:grid;gap:8px;margin:0 -18px -18px;padding:10px 18px calc(12px + env(safe-area-inset-bottom,0px));
-      border-top:1px solid var(--divider-color,#dce7ef);background:var(--card-background-color,#fff)}
+    .pf-bar{position:sticky;bottom:0;z-index:3;display:grid;gap:8px;margin:0 -20px -20px;padding:10px 20px calc(12px + env(safe-area-inset-bottom,0px));
+      border-top:1px solid var(--dp-mid,var(--divider-color,#dce7ef));background:var(--ha-card-background,var(--card-background-color,#fff))}
     .pf-bar [data-profile-status]:empty{display:none}
     .pf-bar [data-profile-status]{padding:8px 10px;border-radius:8px;font-weight:600;background:var(--secondary-background-color,#eef5fb)}
     .pf-bar [data-kind=ok]{background:color-mix(in srgb,#20975f 17%,var(--card-background-color,#fff))}
@@ -372,6 +374,29 @@
     .pf-buttons{display:flex;gap:8px}
     .pf-buttons button{flex:1 1 auto;min-height:44px;cursor:pointer}
     .pf-buttons button[data-act=save]{flex:3 1 auto;font-weight:700!important}
+    dcm-native-preferences ha-card.pf-calm{padding:0 20px 20px!important;gap:10px!important;border:0;border-radius:0;box-shadow:none;background:none;font-size:15px!important;line-height:1.4}
+    .pf-calm button:not(.pf-back,.pf-modes button,.dp-btn){border-radius:22px!important}
+    .pf-calm input,.pf-calm select{border-radius:10px!important}
+    .pf-calm [data-profile-form]{gap:0!important}
+    .pf-calm [data-profile-form] .pf-panel{gap:8px;padding:0;border:0;border-radius:0;background:none}
+    .pf-calm [data-profile-form] details.pf-panel,.pf-calm>details.pf-panel{border-top:1px solid var(--dp-mid,#eef1f4)}
+    .pf-calm [data-profile-form] section.pf-panel{padding-bottom:14px}
+    .pf-calm h3{margin:8px 0 0!important;font-size:16px}
+    .pf-calm [data-profile-form] .pf-modes{display:grid;grid-template-columns:repeat(4,minmax(0,auto));gap:0;padding:3px;border-radius:24px;background:var(--dp-mid,#eef1f4)}
+    .pf-calm [data-profile-form] .pf-modes button{min-height:44px;padding:10px 4px;border:0!important;border-radius:22px!important;background:none!important;color:inherit;font-size:13.5px;cursor:pointer;overflow-wrap:normal}
+    .pf-calm [data-profile-form] .pf-modes button[aria-pressed=true]{background:var(--dp-on,#0a5a1c)!important;color:#fff!important;font-weight:700}
+    .pf-calm details.pf-panel>summary{display:flex;align-items:center;gap:12px;min-height:44px;box-sizing:border-box;padding:12px 0;list-style:none;font-weight:700;font-size:15px;cursor:pointer}
+    .pf-calm details.pf-panel>summary::-webkit-details-marker{display:none}
+    .pf-calm details.pf-panel>summary>span{flex:1;min-width:0;overflow-wrap:anywhere}
+    .pf-calm details.pf-panel>summary small{display:block;color:var(--dp-mut,#5f6670);font-size:13px;font-weight:400}
+    .pf-calm details.pf-panel>summary small:empty{display:none}
+    .pf-calm details.pf-panel>summary::after{content:"›";margin-left:auto;font-size:20px;font-weight:400;color:var(--dp-mut,#5f6670)}
+    .pf-calm details.pf-panel[open]>summary::after{transform:rotate(90deg)}
+    .pf-calm details.pf-panel[open]{padding-bottom:14px!important}
+    .pf-calm [data-profile-form] .pf-row{grid-template-columns:minmax(0,1fr) minmax(72px,130px)}.pf-calm .pf-row input[type=checkbox]{justify-self:end;width:22px;height:22px}
+    .pf-calm .dp-db small{display:block;margin-top:6px;color:var(--dp-body);font-size:14px}
+    .pf-calm [data-pf-hero]>.dp-fold{margin-top:12px}
+    .pf-calm .dp-big+div h2{margin:0;font-size:21px;line-height:1.25}
   `;
   class Preferences extends HTMLElement {
     static get version() { return CARD_VERSION; }
@@ -596,9 +621,9 @@
     render(focus = this.focusKey, draft = null) {
       // Rebuild in one go. Focus moves last: focusing a half-built form makes
       // the browser scroll, and the whole card seemed to jump (#1559).
-      const open = new Set([...this.querySelectorAll("details[open] > summary")].map(el => el.textContent));
+      const key = el => el.dataset.fold || el.textContent, was = new Map([...this.querySelectorAll("details > summary")].map(el => [key(el), el.parentElement.open]));
       this.build();
-      for (const el of this.querySelectorAll("details > summary")) if (open.has(el.textContent)) el.parentElement.open = true;
+      for (const el of this.querySelectorAll("details > summary")) if (was.has(key(el))) el.parentElement.open = was.get(key(el));
       if (draft) this.apply?.(draft);
       if (focus) (this.querySelector(focus + ":not(:disabled)") || this.querySelector("[data-profile-heading]"))?.focus({preventScroll:true});
     }
@@ -633,6 +658,24 @@
       button.onclick = () => this.load(on ? "stop_reserve" : "authorize_reserve",
         on ? payload : {...payload, ticket: info.ticket, same_physical_pump: true});
     }
+    // A fold line: what it is, and in small what it says now.
+    title(summary, text, sub, key) {
+      const span = document.createElement("span"), b = document.createElement("b"), small = document.createElement("small");
+      b.textContent = text;
+      small.textContent = sub || "";
+      span.append(b, small);
+      summary.append(span);
+      summary.dataset.fold = key;
+    }
+    // Planner tells what this function does now (#1828); without Planner the line below says it.
+    showHero() {
+      const slot = this.querySelector("[data-pf-hero]"), html = this.hero?.() || "";
+      if (!slot || slot.dataset.shown === html) return;
+      const open = slot.querySelector("details")?.open;
+      slot.innerHTML = html;
+      slot.dataset.shown = html;
+      if (open) slot.querySelector("details").open = true;
+    }
     // Always the same last block: what happened, then the buttons.
     bar(parent, field) {
       const box = document.createElement("div");
@@ -663,11 +706,16 @@
       };
       add(this, "style", barStyle);
       const card = add(this, "ha-card");
+      card.classList.toggle("pf-calm", !!this.fixedFeature);
       card.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:18px;font:14px/1.45 var(--paper-font-body1_-_font-family,sans-serif);overflow-wrap:anywhere;overflow:visible";
       if (this.fixedFeature) {
-        const back = add(card, "button", "‹ " + this.say.back);
+        const top = add(card, "div"), back = add(top, "button", "‹");
+        top.className = "pf-top";
         back.type = "button";
         back.className = "pf-back pc-setup-back";
+        back.title = this.say.back;
+        back.setAttribute("aria-label", this.say.back);
+        top.setAttribute("data-pc-profile", "");      // the name beside the arrow goes back too
         back.setAttribute("data-pc-profile", "");
       }
       const field = (tag, text, parent = card) => {
@@ -675,10 +723,12 @@
         el.style.cssText = "box-sizing:border-box;min-width:0;padding:9px;border:1px solid var(--divider-color,#aaa);border-radius:8px;color:inherit;background:var(--card-background-color,white);font:inherit";
         return el;
       };
-      const heading = add(card, "h2", w[0]);
+      const heading = add(card.querySelector(".pf-top") || card, "h2", w[0]);
       heading.dataset.profileHeading = "";
       heading.tabIndex = -1;
       heading.style.cssText = "font-size:18px;margin:0";
+      if (this.fixedFeature) add(card, "div").dataset.pfHero = "";
+      this.showHero();
       if (!this.entry) { add(card, "span", w[8]); return; }
       if (!this.view) add(card,"span",w[6]);
       if (this.view) {
@@ -709,9 +759,11 @@
         const canAsk = canRequest && !guard;
         const modeName = value => value === "act" ? policy[1] : value === "ask" ? policy[0] : value === "advise" ? w[2] : w[1];
         const words = window.DaikinPlannerCardParts?.control?.detailText;
+        const L = window.DaikinPlannerCardParts?.words?.(language), wfill = window.DaikinPlannerCardParts?.model?.fill;
         const l = words?.[language] || words?.en;
         if (isTrim) add(card, "span", text[1]);
         const status = add(card, "div");
+        status.hidden = this.fixedFeature && row.mode === row.effective;      // the panel above already says it
         status.className = "pf-toolbar";
         add(status, "strong", (row.mode === row.effective ? "" : this.say.chosen + ": " + modeName(row.mode) + " · ")
           + this.say.now + ": " + modeName(row.effective));
@@ -766,7 +818,8 @@
           links = add(card,"details");
           links.className = "pf-panel";
           links.dataset.connectionReview = "";
-          add(links,"summary",guide.routes);
+          const head = add(links,"summary",this.fixedFeature && L ? "" : guide.routes);
+          if (this.fixedFeature && L) this.title(head, L.f_link, [adapterName, targets.join(", ")].filter(Boolean).join(" · ") || missingDevice, "link");
           add(links,"p",guide.caution);
           const ops = {
             "p1p2-heating_offset":["P1/P2",guide.offset], "onecta-heating_offset":["Onecta",guide.offset],
@@ -840,9 +893,10 @@
           add(section, "h3", title);
           return section;
         };
+        const calm = this.fixedFeature && L, room = feature === "room_temp_climate_start_stop";
         const modeTitle = canRequest ? ({nl:"Regelmodus",fr:"Mode de commande",it:"Modalità di controllo",
         de:"Steuerungsmodus"}[language] || "Control mode") : text[2];
-        const modem = panel(modeTitle, form, true);
+        const modem = panel(this.fixedFeature && L ? L.may : modeTitle, form, true);
         const mode = field("select", "", modem);
         mode.setAttribute("aria-label", "Mode");
         add(mode,"option",w[1]).value = "off";
@@ -870,6 +924,9 @@
             return b;
           });
           function updateMode() {
+            // How to give permission only matters once another choice is made.
+            const hint = modem.querySelector("[data-mode-hint]");
+            if (hint) hint.hidden = mode.value === row.mode;
             buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === modes[i])));
           }
           updateMode();
@@ -895,9 +952,20 @@
           ,
             de: ["Speichere Fragen oder Automatisch und aktualisiere. Prüfe das Gerät und gib die Funktion frei. Mit Fragen genehmigst du jede Änderung.", "Pause während des Lernens. Zwei aktuelle Messwerte außerhalb der Lernphase erlauben die Fortsetzung."]
           };
-          add(modem, "small", isTrim ? note[language] || note.en : (guide[language] || guide.en)[guard ? 1 : 0]);
+          add(modem, "small", isTrim ? note[language] || note.en : (guide[language] || guide.en)[guard ? 1 : 0]).dataset.modeHint = "";
+          this.redraw?.();
         } else add(modem, "small", w[6]);
-        const basics = panel(isTrim ? text[3] : name(feature));
+        const group = (title, sub, key) => {
+          const box = add(form, "details");
+          box.className = "pf-panel";
+          this.title(add(box, "summary"), title, sub, key);
+          return box;
+        };
+        const degrees = value => Number(value).toLocaleString(language, {minimumFractionDigits:1, maximumFractionDigits:1}) + "°";
+        const basics = calm ? group(room ? L.f_temp : isTrim ? text[3] : L.f_set, "", "basics") : panel(isTrim ? text[3] : name(feature));
+        if (calm) basics.open = true;
+        const timing = {min_on_minutes:"on", min_off_minutes:"off"}, pace = calm && room && row.values.min_on_minutes && row.values.min_off_minutes
+          ? group(L.f_run, wfill(L.f_run_s, {on:row.values.min_on_minutes, off:row.values.min_off_minutes}), "pace") : null;
         const more = add(form, "details");
         more.className = "pf-panel";
         add(more, "summary", text[10]);
@@ -911,7 +979,7 @@
           "dhw_target_c", "min_surplus_w", "price_threshold"]);
         const wrappers = {};
         for (const [k,spec] of entries) {
-          const home = (isTrim ? comfort.has(k) : primary.has(k) || k === "follow_room_setpoint") ? basics : more;
+          const home = pace && Object.hasOwn(timing, k) ? pace : (isTrim ? comfort.has(k) : primary.has(k) || k === "follow_room_setpoint") ? basics : more;
           const unit = isTrim && k === "deadband" ? "°C" : spec.unit;
           const label = add(home, "label");
           label.className = "pf-row";
@@ -934,7 +1002,7 @@
             control.placeholder = "22:00-06:00";
             if (schedule) control.pattern = "(?!([0-9]{2}:[0-9]{2})-\\1$)" + control.pattern;
           }
-          const timing = {
+          const learnedTiming = {
             en: "Learned timing · move Onecta block later",
             pl: "Wyuczona pora · przesunięcie bloku Onecta na później",
             nl: "Aangeleerd tijdstip · Onecta later starten",
@@ -962,7 +1030,7 @@
             add(control, "option", k === "backend_order" && v === spec.default ? automatic[language] || automatic.en :
               k === "backend_order" ? (v === "p1p2,onecta" ? v + ",espaltherma_v2" : v).split(",").map(key =>
               ({p1p2:"P1/P2",onecta:"Onecta",espaltherma_v2:"ESPAltherma v2"})[key]).join(" → ") : v === "learned" ? learned[language] || learned.en :
-              v === "learned_timing" ? timing[language] || timing.en : option(v, language)).value = v;
+              v === "learned_timing" ? learnedTiming[language] || learnedTiming.en : option(v, language)).value = v;
           else if (spec.grid) {
             control.type = "number";
             [control.min, control.max, control.step] = spec.grid;
@@ -1045,7 +1113,7 @@
               b.setAttribute("aria-pressed", String(chosen));
               b.style.background = chosen ? "var(--secondary-background-color,#e1f1fb)" : "var(--card-background-color,white)";
               b.style.fontWeight = chosen ? "700" : "400";
-              b.style.borderColor = chosen ? "var(--primary-color,#05689d)" : "";
+              b.style.borderColor = chosen ? "var(--primary-color,#05689d)" : "var(--divider-color,#aaa)";
             });
             own.hidden = follow.checked;
             own.style.display = follow.checked ? "none" : "grid";
@@ -1056,6 +1124,10 @@
               && ["entity","controller"].includes(auto?.room_setpoint_source) && !["unknown","unavailable"].includes(state.state)
               ? auto.room_setpoint_c : null;
             const known = Number.isFinite(live), source = auto?.room_setpoint_source;
+            if (calm && room) {
+              const by = follow.checked ? (known ? live : null) : fixed.valueAsNumber, night = inputs.night_hours?.value !== "off" && inputs.night_setpoint?.valueAsNumber;
+              basics.querySelector("summary small").textContent = !Number.isFinite(by) ? "" : Number.isFinite(night) ? wfill(L.f_temp_s, {d:degrees(by), n:degrees(night)}) : degrees(by);
+            }
             target.textContent = text[7] + " · " + (known ? temp(live) + " · " + text[source === "entity" ? 28 : 29] : text[18]);
             // Offline or a stale source says nothing about the setting itself.
             where.textContent = !known && state && ["profile", null, undefined].includes(source) ? text[27] : text[26];
@@ -1074,9 +1146,9 @@
         }
         if (more.children.length === (isTrim ? 2 : 1)) more.remove();
         if (l || summary.priority || summary.forecast) {
-          const read = add(form, "details");
+          const read = add(calm && more.isConnected ? more : form, calm && more.isConnected ? "section" : "details");
           read.className = "pf-panel";
-          add(read, "summary", w[9]);
+          add(read, calm && more.isConnected ? "h3" : "summary", w[9]);
           if (l) add(read,"span",l[10] + " " + (modeName(row.mode))
             + " · " + l[11] + " " + (modeName(row.effective)));
           const decision = summary.decisions?.[feature];
@@ -1245,7 +1317,15 @@
     // Settings first; everything about the connection comes after them, folded.
     tidy(form, {origin, checked, links, review}) {
       const make = tag => document.createElement(tag);
-      if (review) {
+      const about = this.fixedFeature && links ? this.querySelectorAll("[data-control-device],[data-function-guide]") : [];
+      for (const el of about) if (!el.querySelector("[data-function-return]")) links.append(el);
+      if (review && about.length) {
+        const facts = review.querySelector("details");
+        review.querySelector("h3")?.remove();
+        if (facts) { facts.querySelector("summary").remove(); facts.replaceWith(...facts.childNodes); }
+        links.append(...review.childNodes);
+        review.remove();
+      } else if (review) {
         const fold = make("details"), title = make("summary");
         fold.className = "pf-panel";
         title.textContent = this.say.device;

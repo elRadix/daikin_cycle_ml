@@ -55,30 +55,33 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       }, callService: (...args)=>writes.push(args)};
       el.hass = hass;
       await new Promise(resolve=>setTimeout(resolve,30));
-      const q = s => el.shadowRoot.querySelector(s), panel = s => q(`[data-tab="${s}"]`).click();
+      const q = s => el.shadowRoot.querySelector(s);
+      const fitsFirst = document.documentElement.scrollWidth <= innerWidth+1;
+      const panel = s => q(`[data-tab="${s}"]`).click();
       const fits = () => document.documentElement.scrollWidth <= innerWidth+1;
-      const result = {fitsToday: fits(), live: q(".today-now").textContent.includes("Verwarmt"),
-        measuredRoom: q(".today-now").textContent.includes("20,7"), measuredOutdoor: q(".today-now").textContent.includes("8,5"),
-        forecast: q(".today-weather").textContent.includes("7,9–9,7 °C")
-          && q(".today-weather").textContent.includes("100% kans op regen"),
+      const result = {fitsFirst, live: q(".body").textContent.includes("Verwarming is aan"),
+        measuredRoom: q(".body").textContent.includes("20,7"), measuredOutdoor: q(".body").textContent.includes("8,5"),
+        forecast: (panel("today"), q('.dp-more[data-tab="plan"]').click(), q(".body")).textContent.includes("7,9–9,7 °C")
+          && fits() && q(".body").textContent.includes("100% kans op regen"),
         ask: q(".today-summary").textContent.includes("Toestemming nodig"),
-        condensed: q("details.tlx").open === false};
+      };
+      panel("today");
       const changed = structuredClone(clean);
       changed.states[C].attributes.automation.defrost = true;
       changed.states[C].last_updated = new Date(D.clock*1000 + 500).toISOString();
       el.hass = {...hass, states:changed.states};
-      result.defrost = q(".today-now").textContent.includes("Ontdooit");
+      result.defrost = q(".body").textContent.includes("ntdooi");
       const stale = structuredClone(changed);
       stale.states[C].last_updated = new Date((D.clock-301)*1000).toISOString();
       stale.states[C].last_reported = stale.states[C].last_updated;
       el.hass = {...hass, states:stale.states};
-      result.stale = q(".today-now").textContent.includes("Actuele status niet beschikbaar")
-        && !q(".today-now").textContent.includes("Ontdooit") && !q(".today-now").textContent.includes("8,5");
+      result.stale = q(".body").textContent.includes("Geen verse metingen")
+        && !q(".body").textContent.includes("ntdooi") && !q(".body").textContent.includes("8,5");
       const outdated = structuredClone(clean);
       outdated.states[C].attributes.entity_map.binary_sensor.source_stale = "binary_sensor.summary_source_test";
       outdated.states["binary_sensor.summary_source_test"] = {state:"on"};
       el.hass = {...hass, states:outdated.states};
-      result.staleSource = q(".today-now").textContent.includes("Actuele status niet beschikbaar");
+      result.staleSource = q(".body").textContent.includes("Geen verse metingen");
       el.hass = hass;
       panel("savings");
       result.fitsSavings = fits();
@@ -99,7 +102,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const filter = q("[data-advice-status]");
       filter.value = "ask"; filter.dispatchEvent(new Event("change",{bubbles:true}));
       result.filtered = el.shadowRoot.querySelectorAll(".summary-log-row").length === 1
-        && q(".summary-log-row").textContent.includes("Toestemming nodig");
+        && q("details.dp-lg:has(.summary-log-row)").textContent.includes("Toestemming nodig");
       q("[data-advice-details]").open = true;
       const upd = structuredClone(clean); upd.states[L].last_updated = new Date(D.clock*1000 + 900).toISOString();
       el.hass={...hass,states:upd.states};

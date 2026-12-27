@@ -154,7 +154,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       document.body.replaceChildren(el);
       el.hass = {...base, config:{...base.config, currency}, language:"en"};
       const q = sel => el.shadowRoot.querySelector(sel);
-      const today = q("[data-cost]");
+      q('.dp-more[data-tab="plan"]').click();                         // #1828: the costs are with the details of Today
+      const today = q("[data-cost]")?.cloneNode(true);
       const bars = q(".cb");
       const button = q('[data-tab="savings"]');
       if (button) button.click();

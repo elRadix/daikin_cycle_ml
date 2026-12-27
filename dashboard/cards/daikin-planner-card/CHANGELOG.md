@@ -1,5 +1,28 @@
 # Changelog · Planner card (native)
 
+## [2.62.0] - Unreleased
+
+### Changed
+
+- New, simpler look for every tab: one clear answer first, details behind a line or on their own page. *Today* and *Plan*
+  are one page with a **Today / Tomorrow** switch; the hour picker, weather, cost and data are under **Details**.
+  `default_tab: plan` still works and opens that page (#1828).
+- *Hot water* starts with how much there is, the next run and the week. *Savings* starts with the measured cost, with bars
+  per month. *Logbook* has one line per change or advice, by day. *Control* groups what DCM regulates, where it only
+  advises, and the rest; every function has its own page (#1828).
+- The header is the same as on the other native cards: icon, card name, *Daikin Cycle ML · model*, state and settings
+  (#1828).
+- *Settings* is grouped in lines that open. The tour starts again from **Settings → Help** (#1828).
+
+### Added
+
+- **Undo** at the last change in *Logbook*, and **Pause DCM** in *Control*. DCM puts the original setting back
+  and the function waits: hot water 12 hours, the others 4 hours. **Let DCM continue** ends the wait (#1828).
+
+### Fixed
+
+- The logbook no longer puts an unknown function name or status from the backend in the page (#1828).
+
 ## [2.61.7] - Unreleased
 
 - *Today* → Planner health: an unchanged local temperature helper stays available without waiting for a periodic report. A valid but older live reading is not recently confirmed, rather than a definite sensor fault. Missing, invalid and mismatched values remain distinct. The safety and steady-demand checks are unchanged (#1712).

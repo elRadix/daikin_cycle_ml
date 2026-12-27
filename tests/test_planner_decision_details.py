@@ -20,10 +20,10 @@ def test_model_exposes_exact_comparative_solution() -> None:
 
 def _render(monkeypatch, cases):
     monkeypatch.setattr(card, 'RUNNER', card.RUNNER.replace(
-        'for (const tab of D.tabs) res.html[tab] = P.render.render(M.buildModel(hass, c.cfg || {}, { tab, clock }));',
+        'for (const tab of D.tabs) res.html[tab] = full(M.buildModel(hass, c.cfg || {}, { tab, clock }));',
         "for (const tab of D.tabs) { const ui = {tab,clock,hour:c.hour ?? 15,planDay:c.planDay}; "
         "const m = M.buildModel(hass,c.cfg||{},ui); if (m.status === 'ok') P.plan.prepare(m,m.planAttributes,ui); "
-        "res.html[tab] = P.render.render(m); }").replace("language: c.lang, locale:", "connected: c.connected, language: c.lang, locale:"))
+        "res.html[tab] = full(m); }").replace("language: c.lang, locale:", "connected: c.connected, language: c.lang, locale:"))
     return card._node(cases)['cases']
 
 
@@ -320,6 +320,7 @@ const { files, fixture, shot } = JSON.parse(fs.readFileSync(0,'utf-8'));
       el.hass={...f,language:'en',locale:{language:'en'}, user:{id:'readonly',is_admin:false}, callService:(...a)=>window.writes.push(a)};
     },fixture);
     const el = p.locator('daikin-planner-card');
+    await el.locator('.dp-more[data-tab="plan"]').click();       // #1828
     await el.locator('.today-summary.k-preheat').waitFor();
     await p.evaluate(() => {
       const el=document.querySelector('daikin-planner-card'), h=el.hass, id='sensor.daikin_cycle_ml_plan', old=h.states[id];
@@ -330,7 +331,6 @@ const { files, fixture, shot } = JSON.parse(fs.readFileSync(0,'utf-8'));
     await el.locator('.today-summary.decision-uncertain').waitFor();
     assert.match(await el.locator('.today-summary').innerText(),/No current recommendation/i);
     await p.screenshot({path:shot,fullPage:true});
-    await el.locator('[data-tab="plan"]').first().click();
     await el.locator('[data-plan-hour]').first().selectOption('15');
     assert.match(await el.locator('[data-plan-decision]').innerText(),/earlier proposal is not current advice/);
     const more=el.locator('[data-plan-more]');

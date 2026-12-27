@@ -149,6 +149,7 @@ const cfg = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 globalThis.window = globalThis; const vm = require("node:vm"), fs = require("node:fs");
 for (const f of cfg.files) vm.runInThisContext(fs.readFileSync(f, "utf8"), {filename: f});
 const P = window.DaikinPlannerCardParts, now = 1798360000, out = {};
+const allParts = (m) => Object.values(P.water.parts(m)).filter((x) => typeof x === "string").join("");   // #1828: the tab is built from parts
 Date.now = () => now * 1000;
 for (const lang of cfg.langs) for (const mode of ["act", "ask", "advise", "off"]) {
   const e = k => ({platform: "daikin_cycle_ml", translation_key: k, device_id: "hp", config_entry_id: "e"});
@@ -161,7 +162,7 @@ for (const lang of cfg.langs) for (const mode of ["act", "ask", "advise", "off"]
     devices: {hp: {config_entry_id: "e"}}};
   const m = P.model.buildModel(hass, {device_id: "hp"}, {});
   m.hass = hass;
-  out[lang + mode] = {html: P.water.render(m), T: m.T.waterComfort};
+  out[lang + mode] = {html: allParts(m), T: m.T.waterComfort};
 }
 process.stdout.write(JSON.stringify(out));
 """

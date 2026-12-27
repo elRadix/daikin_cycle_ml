@@ -49,7 +49,7 @@ def test_comfort_trim_has_the_same_row_as_the_others(screens):
 
 
 def test_a_function_held_on_advice_says_why(screens):
-    reasons = {lang: _row(screens[lang], SOLAR).split('class="pc-todo"')[1].split("</small>")[0] for lang in card.LANGS}
+    reasons = {lang: _row(screens[lang], SOLAR).split('data-pc-next-check="')[1].split("</small>")[0] for lang in card.LANGS}
     assert "judge one of its own suggestions" in reasons["en"] and "geschikt moment" in reasons["nl"]
     assert len(set(reasons.values())) == len(card.LANGS)
     assert "is still missing" in _row(screens["missing"], SOLAR)

@@ -143,6 +143,8 @@ async def test_cost_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest.M
     month = res["periods"]["month"]
     assert month["days"] >= 1 and month["saved"] == pytest.approx(y["saved"], abs=0.01) and month["days_saved"] >= 1
     assert set(res["periods"]) == {"week", "month", "year"} and len(res["days"]) <= pct.RECENT_DAYS
+    assert res["months"][-1] == {"key": month["key"], "cost": month["cost"], "kwh": month["kwh"]}   # #1828: the month bars
+    assert len(res["months"]) <= pct.MONTHS
     # stored: a second refresh prices nothing again
     calls: list[int] = []
     monkeypatch.setattr(cl, "_points", lambda *a: calls.append(1) or points(*a))
@@ -153,7 +155,7 @@ async def test_cost_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest.M
     assert spec["attr_fn"](None, c)["tariff"] is c.price_cost
     assert "heat_cost_total" in sensor.LARGE_ATTR_SENSORS and "tariff" in sensor.DaikinCycleMLLargeSensor._unrecorded_attributes
     diag = pct.diagnostics(c)
-    assert diag is not None and "days" not in diag and diag["n_days"] == len(c.price_cost["days"])
+    assert diag is not None and "days" not in diag and "months" not in diag and diag["n_days"] == len(c.price_cost["days"])
 
 
 async def test_unverified_price_adder_preserves_ledger_but_not_money_display(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -255,7 +257,7 @@ async def test_cost_on_the_planner_card_in_chromium(hass: HomeAssistant, monkeyp
     shots.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(["node", "-e", card.BROWSER], capture_output=True, text=True, timeout=180, check=False,
                           input=json.dumps({"files": [str(card.FRONT / f) for f in card.FILES],
-                                            "setup": str(card.FRONT / "dcm-setup.js"), "base": base,
+                                            "setup": str(card.FRONT / "dcm-setup.js"), "base": base, "clock": card._clock(base),
                                             "resp": json.loads(json.dumps(resp, default=str)), "shots": str(shots)}))
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)

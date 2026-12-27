@@ -32,6 +32,7 @@ STATE_KEY = "price_cost_v1"
 KEEP_DAYS = 400
 BACKFILL_DAYS = 60
 RECENT_DAYS = 14
+MONTHS = 12          # month rows for the bars on the savings page
 MIDNIGHT_S = 60.0
 PERIODS = ("week", "month", "year")
 H = 3600.0
@@ -258,9 +259,12 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
             key = pr.period_key(ptype, last, ssm)
             lo_d, hi_d = pr.period_bounds(ptype, key, ssm)
             periods[ptype] = {"key": key, **_published_period([v for d, v in days.items() if lo_d <= d <= hi_d], hass.config.currency)}
+    months = {key: _published_period([v for d, v in days.items() if d[:7] == key], hass.config.currency)
+              for key in sorted({d[:7] for d in days})[-MONTHS:]}
     out = {"reason": None, "price": src, "currency": hass.config.currency, "currency_status": "confirmed",
            "yesterday": _published_day(days[last], hass.config.currency) if last in days else None, "periods": periods,
-           "days": [_published_day(days[d], hass.config.currency) for d in sorted(days)[-RECENT_DAYS:]]}
+           "days": [_published_day(days[d], hass.config.currency) for d in sorted(days)[-RECENT_DAYS:]],
+           "months": [{"key": key, "cost": row.get("cost"), "kwh": row.get("kwh")} for key, row in months.items()]}
     coordinator.price_cost = out
     return out
 
@@ -269,4 +273,4 @@ def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     res = getattr(coordinator, "price_cost", None)
     if not isinstance(res, dict):
         return None
-    return {k: v for k, v in res.items() if k != "days"} | {"n_days": len(res.get("days") or [])}
+    return {k: v for k, v in res.items() if k not in ("days", "months")} | {"n_days": len(res.get("days") or [])}

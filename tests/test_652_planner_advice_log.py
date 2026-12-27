@@ -60,10 +60,10 @@ def test_advice_and_solar_potential_in_four_locales(example: dict[str, Any]) -> 
         log = case["html"]["advice"]
         rendered = card._text(log)
         # A recorded automation report is not equipment confirmation.
-        verification = re.findall(r'<span [^>]*data-log-verification[^>]*>([^<]+)</span>', log)
-        assert [card._text(status) for status in verification] == [reported_by_automation[lang]]
+        rows = re.findall(r'<details class="dp-lg".*?</details>', log, re.S)
+        pill = {("verified" if "data-log-verification" in row else "open"): card._text(re.search(r'<i class="dp-pill[^>]*>(.*?)</i>', row).group(1)) for row in rows}
+        assert pill == {"verified": reported_by_automation[lang], "open": proposal[lang]}
         assert labels["al"]["yes"] in rendered
-        assert re.findall(r'<span class="summary-badge status-open">([^<]+)</span>', log) == [proposal[lang]]
         assert labels["al"]["pending"] in rendered
         assert labels["al"]["expected"].split("{v}")[0] in rendered
         assert labels["al"]["roomError"].split("{v}")[0] in rendered
@@ -173,7 +173,7 @@ def test_replaced_advice_is_hidden_and_first_page_is_bounded(example: dict[str, 
     for lang in card.LANGS:
         case, labels = out["cases"][lang], out["i18n"][lang]["al"]
         html = case["html"]["advice"]
-        rows = re.findall(r'<article\b[^>]*class="[^"]*\bsummary-log-row\b[^"]*"[^>]*>(.*?)</article>', html, re.S)
+        rows = re.findall(r'<details class="dp-lg".*?</details>', html, re.S)
         assert len(rows) == 6
         assert [re.search(r"<b>(Advice row \d+)</b>", row).group(1) for row in rows] == [
             f"Advice row {i:02}" for i in range(6)
@@ -204,7 +204,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const hass = { ...base, language: 'en', callWS: () => { throw Error('Must stay read-only'); } };
       el.hass = hass;
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
-      const rows = () => [...R.querySelectorAll('article.summary-log-row .summary-row b')].map(e => e.textContent);
+      const rows = () => [...R.querySelectorAll('.dp-lg > summary b')].map(e => e.textContent);
       const first = rows().length === 6 && rows()[0] === 'Advice row 00';
       q('[data-advice-page="1"]').click();
       const page2 = rows().length === 6 && rows()[0] === 'Advice row 06';
@@ -297,7 +297,7 @@ def test_native_notification_history_locales_and_privacy(notification_example: d
         assert "Preheat early" in log  # Existing advice log is not replaced.
         assert log.index("datetime=") < log.index(no_command)
     for name in ("absent", "foreign", "mismatch"):
-        assert "data-notification-log" not in out["cases"][name]["html"].get("advice", "")
+        assert "notice-row" not in out["cases"][name]["html"].get("advice", "")
     only = out["cases"]["notifications_only"]
     assert "advice" in only["model"]["tabs"]
     assert "data-notification-log" in only["html"]["advice"]
@@ -323,7 +323,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       },{base:D.base,lang});
       const card = p.locator("daikin-planner-card");
       const history = card.locator("[data-notification-log]");
-      assert.equal(await history.locator("article").count(),4);
+      await history.evaluate(n => n.querySelectorAll("details").forEach(d => { d.open = true; }));
+      assert.equal(await history.locator(".notice-row").count(),4);
       const html = await history.innerText();
       assert.match(html, lang === "nl" ? /Uitkomst onzeker/ : /Ausgang unklar/);
       assert.match(html, lang === "nl" ? /geen opdracht verstuurd/ : /Kein Befehl gesendet/);
@@ -339,7 +340,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         el.hass = {...hass, states:{...hass.states, [id]:{...old,last_updated:"later",
           attributes:{...old.attributes, notification_log:[{...shown,status:"confirmed",command:"confirmed",reason:null}]}}}};
       });
-      assert.equal(await history.locator("article").count(),1);
+      await history.evaluate(n => n.querySelectorAll("details").forEach(d => { d.open = true; }));
+      assert.equal(await history.locator(".notice-row").count(),1);
       assert.match(await history.innerText(), lang === "nl" ? /toestel heeft de wijziging bevestigd/ : /Gerät hat die Änderung bestätigt/);
       assert.equal(await p.evaluate(()=>window.calls.some(c=>c.type?.includes("native_commission"))),false);
       assert.deepEqual(errors,[]);

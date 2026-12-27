@@ -50,6 +50,13 @@ def test_a_pause_ends_by_itself_and_can_end_early():
     assert not pauses.active(NOW + 4 * 3600)
 
 
+def test_a_pause_can_start_without_a_message():
+    pauses = np.Pauses()
+    pauses.offer(_change(), NOW)
+    assert pauses.start(ROOM, NOW) is True and not pauses.buttons and pauses.active(NOW) == {ROOM: NOW + 4 * 3600}
+    assert pauses.start(ROOM, NOW) is False and pauses.start("damped_lwt_comfort_trim", NOW) is False
+
+
 def test_only_a_sound_saved_pause_is_used():
     pauses = np.Pauses()
     pauses.load(None, NOW)
@@ -150,7 +157,11 @@ async def test_keep_my_own_time_from_message_to_heat_pump(unit):  # noqa: F811
     assert center.view()[0]["status"] == "resumed" and not center.pauses.until
     await s.command("resume_function", feature=HOT)              # nothing left to end
     assert len(o.writes) == 2 or o.monday() != monday
-    center.pauses.until[HOT] = time.time() + 3600
+    await s.command("pause_function", feature=HOT)               # #1828: "Undo" in the logbook of Planner
+    assert center.view()[0]["status"] == "paused" and center.pauses.until[HOT] > time.time()
+    logged = len(center.view())
+    await s.command("pause_function", feature=HOT)               # already waiting: nothing new
+    assert len(center.view()) == logged
     view = await s.command("read_profiles")
     await s.command("stop_function", feature=HOT, scope=view["profiles"][HOT]["scope"], revision=view["revision"])
     assert not center.pauses.until                               # a new choice in Planner ends the pause

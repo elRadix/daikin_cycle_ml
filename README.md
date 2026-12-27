@@ -32,7 +32,7 @@ and [full changelog](CHANGELOG.md#200-beta17---2026-12-26).
 
 [![Planner Zonneplan hourly rates with synthetic data](docs/images/zonneplan/zonneplan-planner-plan-nl.png)](docs/ZONNEPLAN_INTEGRATION.md)
 
-**New installation?** Add Planner & Control and try **Today → Plan** with native
+**New installation?** Add Planner & Control and try **Today** with native
 control Off. No blueprint or EMHASS server is required. Try [NCO in Advise](docs/BETA.md#native-control-nco)
 to compare recommendations with the pump without sending commands.
 
@@ -99,7 +99,7 @@ v2 and Onecta. ESPAltherma v1 remains read-only. Check each main-zone
 actuator and its separate feedback in [Control readiness](docs/CONTROL.md#what-are-the-nine-safety-checks).
 A software pass grants no permission to operate or remove automations.
 
-Choose **Plan → 24 h** to see a rolling day of heating, tank, solar and tariff windows when fresh data is available. The [route matrix](docs/roadmap/NC_CAPABILITY_MATRIX.md) explains which adjustments each adapter can make and how to verify a return.
+Choose **24 h** under **Today → Details** to see a rolling day of heating, tank, solar and tariff windows when fresh data is available. The [route matrix](docs/roadmap/NC_CAPABILITY_MATRIX.md) explains which adjustments each adapter can make and how to verify a return.
 
 Open **Planner & Control → Control** for your heat pump. Native control (NCO)
 checks which device can accept a change, which sensor can confirm it and
@@ -137,9 +137,9 @@ The integration includes six cards and updates them with each release. **Add car
 English, Dutch, French, Italian, German and Polish, light and dark theme, one heat pump per card
 when you have several.
 
-**[Planner & Control](dashboard/cards/daikin-planner-card/README.md)** shows what comes next. Open **Today** for the next recommendation and **Plan** to see how prices and weather affect timing. You can [review a control request](docs/CONTROL.md) or [connect an existing EMHASS installation](docs/EMHASS_BRIDGE.md) separately.
+**[Planner & Control](dashboard/cards/daikin-planner-card/README.md)** shows what comes next. Open **Today** for what happens now and next, and its details to see how prices and weather affect timing. You can [review a control request](docs/CONTROL.md) or [connect an existing EMHASS installation](docs/EMHASS_BRIDGE.md) separately.
 
-[<img src="docs/images/control/guide/en-1040-light.png" width="520" alt="Planner and Control shows Comfort Trim advice while an independent reading is missing">](docs/BETA.md#check-that-it-works)
+[<img src="docs/images/control/guide/en-1040-light.png" width="520" alt="Control shows what DCM controls and where it only advises">](docs/BETA.md#check-that-it-works)
 
 | Daily summary | Efficiency | Performance | Reports | Building |
 |---|---|---|---|---|

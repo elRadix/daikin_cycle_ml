@@ -468,7 +468,7 @@ const D = JSON.parse(fs.readFileSync(0,'utf8'));
       },dark);
       for(const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,'utf8')});
       const data=await p.evaluate(({D,lang})=>{
-        const el=window.el=document.createElement('daikin-planner-card');el.setConfig({default_tab:'today',language:lang});
+        const el=window.el=document.createElement('daikin-planner-card');el.setConfig({default_tab:'plan',language:lang}); // #1828: the details page of Today
         document.getElementById('card').appendChild(el);
         window.writes=[];
         el.hass={...D.fixture,language:lang,locale:{language:lang},user:{is_admin:false},

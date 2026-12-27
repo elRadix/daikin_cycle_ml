@@ -331,6 +331,8 @@
   const ACTIVE_PHASES = ["active", "sending", "held", "returning"];
   const FUNCTIONS = [TRIM, "smart_hot_water", "solar_boost", "cheap_hours_preheat", "room_temp_climate_start_stop",
     "mild_weather_turnover_guard", "learning_phase_guard", "p1p2_curve_sync", "quiet_hours"];
+  /* What a pause can hold; the same list as HOURS in native_pause.py. Comfort trim has its own stop. */
+  const WAITS = ["smart_hot_water", "room_temp_climate_start_stop", "mild_weather_turnover_guard", "quiet_hours", "solar_boost", "cheap_hours_preheat"];
   const setupText = {
     en: ["Set up built-in functions", "Planner & Control", "Native advice",
       "Choose a function", "Open a function to adjust its advice. Live control is authorized separately.",
@@ -1269,7 +1271,7 @@
       card._profileFooter.remove();
       card._profileFooter = null;
     }
-    const name = m.tab === "settings" || feature ? "dcm-native-preferences" : resume ? "dcm-native-commission" : null;
+    const name = feature ? "dcm-native-preferences" : resume ? "dcm-native-commission" : null;
     const panelKey = JSON.stringify([name, feature, pc.sensor, resume]);
     if (card._nativePanel && card._nativePanelKey !== panelKey) {
       card._nativePanel.remove();
@@ -1288,11 +1290,18 @@
       const panel = card._nativePanel = document.createElement(name);
       panel.dataset.plannerEmbedded = "true";
       panel.setConfig({entity:pc.sensor, feedback:resume, feature, fixedFeature:!!feature,
-        title:feature ? (T[m.lang] || T.en).names[feature] : undefined});
+        title:feature ? P.words(m.lang)["n_" + feature] || (T[m.lang] || T.en).names[feature] : undefined});
       card._nativePanelKey = panelKey;
       card.shadowRoot.querySelector("ha-card").append(panel);
     }
+    // The state of this function on top, and its explanation in a fold (#1828).
+    card._nativePanel.hero = !feature ? null : () => {
+      const now = describe(card._m,feature,[]), L = P.words(card._m.lang), K = P.look, [icon,color] = P.pages.icon(feature);
+      return K.hero(icon,K.C[color],now.chip,"",`<p${now.attrs}>${P.model.esc(now.line)}</p>`) + now.after
+        + `<details class="dp-fold"><summary><span><b>${P.model.esc(L.f_about)}</b><small>${P.model.esc(L.f_about_s)}</small></span></summary><div class="dp-db pc-about">${now.about}</div></details>`;
+    };
     card._nativePanel.hass = card._hass;
+    card._nativePanel.showHero?.();
     card._nativePanel.offline?.(false);
     if (feature) {
       const footer = card.shadowRoot.querySelector("#root .planner-footer");
@@ -1457,6 +1466,8 @@
       feedback: raw.function_feedback || {},
       unsuitable: raw.unsuitable_functions || {},
       paused: raw.paused_functions || {},      /* #1613 */
+      undo: WAITS.filter(id => ["holding","confirmed"].includes(get(raw.functions,id)) && !get(raw.paused_functions,id)
+        && ["ask","act"].includes(get(raw.function_modes,id))),      /* a change that is still in force */
       stopping: Array.isArray(raw.stopping_functions) ? raw.stopping_functions : [],
       advice: raw.native_advice?.decisions || {},
       roomStop: raw.native_advice?.room_stop || null,
@@ -1831,7 +1842,65 @@
       ${recovery ? `<p role="status"><b>${esc(h.recovery)}</b></p>` : ""}${progress}${preference}</section>`;
   }
 
-  function renderNative(m, t, installed) {
+  /* Everything there is to say about one function: a single line for the list, the rest for its own page (#1828). */
+  function describe(m, id, installed) {
+    const {esc, fill} = P.model, t = T[m.lang] || T.en, n = nativeText[m.lang] || nativeText.en, state = nativeStatus(m), check = state?.check;
+    const labels = commissioning[m.lang] || commissioning.en, enabled = id => installed.filter(([, bp]) => bp.blueprint === id && bp.enabled === true).length;
+    const rawMode = get(state?.functions, id);
+    const ownMode = ["off","advise","ask","act"].includes(rawMode) ? rawMode : null;
+    const confirmed = ownMode === "act" || ownMode === "ask" || (state !== null && state.mode !== "off" && id === TRIM);
+    const owner = confirmed ? (id === TRIM && check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
+      : state?.features.has(id) ? n.matched : n.sourceUnknown;
+    const active = confirmed && !state?.stopping.includes(id) && !state?.recovery && !state?.starting;
+    const device = adapterLabel(m.lang, state, id, active);
+    const requested = get(state?.requests, id);
+    const fixedNote = id === "cheap_hours_preheat" && m.priceKind === "fixed"
+      ? `<small data-pc-fixed-tariff>${esc(t.fixedHint)}</small>` : "";
+    const deferredReason = get(state?.preferences?.deferred, id);
+    const effective = ownMode || (confirmed ? state.mode : deferredReason || requested === "off" || state?.mode === "off" ? "off" : "unknown");
+    const phase = get(state?.migration,id), result = get(state?.outcomes,id) || deferredReason || get(state?.advice,id);
+    const why = nextCheck(phase,result);
+    const no = unsuitableText[m.lang] || unsuitableText.en, code = get(state?.unsuitable,id), unfit = get(no,code);
+    const L = P.words(m.lang), name = L["n_" + id] || t.names[id];
+    if (unfit && !confirmed && !state.stopping.includes(id)) return {id, name, mode:"off", unfit:true, chip:no.chip, line:unfit, attrs:" data-pc-unsuitable", after:"", paused:false,
+      about:profileModeText(m.lang,t,requested,"off",id,requested && requested !== "off") + fixedNote};
+    // Comfort trim keeps its observation in its own gate; every function explains itself the same way.
+    const seen = get(state?.progress,id) || (id === TRIM ? state?.trimGate : null);
+    const guide = functionHelp(m.lang,id,result,phase,state?.stopping.includes(id),seen,m.hass?.config?.time_zone);
+    const decisions = advancedText[m.lang] || advancedText.en;
+    const decision = get({ask_pending:2,confirmed:3,restored:4},get(state?.outcomes,id));
+    const last = decision ? `<small>${esc(decisions[1])} · ${esc(decisions[decision])}</small>` : "";
+    const mismatched = ["off","ask","act","advise"].includes(requested) && requested !== effective;
+    const saved = profileModeText(m.lang,t,requested,effective,id,mismatched);
+    // Off needs no to-do line; the setup text stays under More info.
+    const sent = feedbackLine(m,state,id), told = get(state?.feedback,id)?.state;
+    // Waiting has its own line. A confirmed change that DCM still holds needs no action.
+    const settled = !!sent && (told === "waiting" || (!state.stopping.includes(id) && ["holding","confirmed"].includes(result)));
+    const paused = pausedLine(m,state,id);
+    const w = modeDetails[m.lang] || modeDetails.en;
+    const featureNote = paused !== "" || (effective === "off" && (!requested || requested === "off") && !why && !deferredReason) || settled ? ""
+      : guide.next || (mismatched ? w.waiting : "");
+    const learnedRoom = roomLearned(m,state,id), night = effective === "off" ? "" : roomNight(m,state,id), byDay = state?.roomNight?.phase === "day" && !state.roomNight.advice;
+    const days = seen;   // show the count only while it still counts
+    const learningLine = Number.isInteger(days?.advise_days) && days.advise_days < days.need_days ? fill(L.learns,{n:days.advise_days, d:days.need_days}) : "";
+    const code2 = deferredReason || result, stop = id === "room_temp_climate_start_stop" ? state?.roomStop : null, deg = v => P.model.fmt(v,1,m.lang) + "°";
+    const [line, attrs] = sent ? [sent, " data-pc-feedback role=\"status\""]
+      : learningLine && (result === "readiness_required" || (featureNote && !guide.next)) ? [learningLine, " data-pc-learning-progress"]
+      : featureNote ? [featureNote, ` data-pc-next-check="${why}" data-pc-reason="${esc(typeof code2 === "string" && /^[a-z0-9_]+$/.test(code2) ? code2 : "")}"`]
+      : ["ask","act","advise"].includes(effective) && learnedRoom.wait ? [learnedRoom.wait, " data-pc-room-wait"]
+      : night && !byDay ? [night, ` data-pc-room-night="${esc(state.roomNight.phase)}"`]
+      : learningLine ? [learningLine, " data-pc-learning-progress"]
+      : effective !== "off" && Number.isFinite(stop?.on_below_c) && Number.isFinite(stop.stop_c) ? [fill(L.room_range,{on:deg(stop.on_below_c), off:deg(stop.stop_c)}), ""]
+      : [get({act:id === "smart_hot_water" ? L.works_water : L.works, ask:L.asks, advise:id === "solar_boost" && result === "no_opportunity" ? L.waits_sun : L.only_tells, off:L.is_off},effective) || n.unknown, ""];
+    const small = (text, extra = "") => text ? `<small${extra}>${esc(text)}</small>` : "";
+    return {id, name, mode:effective, chip:t.mode[effective] || n.unknown, line, attrs, after:paused ? `<div class="dp-pw">${paused}</div>` : "", paused:paused !== "",
+      about:small(guide.hint) + (line === featureNote ? "" : small(featureNote," data-pc-next-check")) + small(device || owner) + saved + fixedNote + guide.learning.map(x => small(x)).join("") + last
+        + small(learnedRoom.learned," data-pc-room-learned") + small(learnedRoom.wait) + small(night) + nightTips(m,state,id).map(x => small(x," data-pc-night-tip")).join("")
+        /* the internal code is for support: the line already explains it */
+        + (result && advanced(m) ? small(decisions[1] + " · " + result) : "")};
+  }
+
+  function renderNative(m, t, installed, field) {
     const n = nativeText[m.lang] || nativeText.en, {esc, fill} = P.model, state = nativeStatus(m);
     const u = setupText[m.lang] || setupText.en, pc = m.pc;
     const mode = overallMode(state);
@@ -1850,66 +1919,6 @@
     const qualification = check || perFunction ? "" : state?.recovery ? n.recover : state?.starting ? n.pending
       : state?.qualification === "unverified" ? n.unqualified
         : state?.qualification === "requires_current_evidence" ? n.current : "";
-    const enabled = id => installed.filter(([, bp]) => bp.blueprint === id && bp.enabled === true).length;
-    const canEdit = !!(state && !state.starting && pc?.admin && pc.entry && pc.sensor);
-    const row = id => {
-      const rawMode = get(state?.functions, id);
-      const ownMode = ["off","advise","ask","act"].includes(rawMode) ? rawMode : null;
-      const confirmed = ownMode === "act" || ownMode === "ask" || (state !== null && state.mode !== "off" && id === TRIM);
-      const owner = confirmed ? (id === TRIM && check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
-        : state?.features.has(id) ? n.matched : n.sourceUnknown;
-      const active = confirmed && !state?.stopping.includes(id) && !state?.recovery && !state?.starting;
-      const device = adapterLabel(m.lang, state, id, active);
-      const requested = get(state?.requests, id);
-      const fixedNote = id === "cheap_hours_preheat" && m.priceKind === "fixed"
-        ? `<small data-pc-fixed-tariff>${esc(t.fixedHint)}</small>` : "";
-      const deferredReason = get(state?.preferences?.deferred, id);
-      const effective = ownMode || (confirmed ? state.mode : deferredReason || requested === "off" || state?.mode === "off" ? "off" : "unknown");
-      const phase = get(state?.migration,id), result = get(state?.outcomes,id) || deferredReason || get(state?.advice,id);
-      const why = nextCheck(phase,result);
-      const no = unsuitableText[m.lang] || unsuitableText.en, code = get(state?.unsuitable,id), unfit = get(no,code);
-      if (unfit && !confirmed && !state.stopping.includes(id))
-        return `<li data-pc-feature="${id}" data-row-mode="off">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>`
-          + profileModeText(m.lang,t,requested,"off",id,requested && requested !== "off") + fixedNote
-          + `<small data-pc-unsuitable>${esc(unfit)}</small></div><span class="pc-chip" data-native-mode="off">${esc(no.chip)}</span></li>`;
-      // Comfort trim keeps its observation in its own gate; every function explains itself the same way.
-      const seen = get(state?.progress,id) || (id === TRIM ? state?.trimGate : null);
-      const guide = functionHelp(m.lang,id,result,phase,state?.stopping.includes(id),seen,m.hass?.config?.time_zone);
-      const decisions = advancedText[m.lang] || advancedText.en;
-      const decision = get({ask_pending:2,confirmed:3,restored:4},get(state?.outcomes,id));
-      const last = decision ? `<small>${esc(decisions[1])} · ${esc(decisions[decision])}</small>` : "";
-      const mismatched = ["off","ask","act","advise"].includes(requested) && requested !== effective;
-      const saved = profileModeText(m.lang,t,requested,effective,id,mismatched);
-      const learningStatus = guide.learning.length ? `<small data-pc-learning-progress>${esc(guide.learning[0])}</small>` : "";
-      const h = routes[m.lang] || routes.en, key = "why-"+id;
-      // Off needs no to-do line; the setup text stays under More info.
-      const sent = feedbackLine(m,state,id), told = get(state?.feedback,id)?.state;
-      // Waiting has its own line. A confirmed change that DCM still holds needs no action.
-      const settled = !!sent && (told === "waiting" || (!state.stopping.includes(id) && ["holding","confirmed"].includes(result)));
-      const paused = pausedLine(m,state,id);
-      const w = modeDetails[m.lang] || modeDetails.en;
-      const featureNote = paused !== "" || (effective === "off" && (!requested || requested === "off") && !why && !deferredReason) || settled ? ""
-        : guide.next || (mismatched ? w.waiting : "");
-      const title = id !== TRIM && (confirmed || state?.stopping.includes(id)) ? guide.stop : u[5];
-      const action = canEdit ? `<button class="pc-gear" type="button" data-pc-profile="${id}" title="${esc(title)}" aria-label="${esc(title + " · " + t.names[id])}">${P.render.topIcon("settings")}</button>` : "";
-      const expanded = m.controlOpen?.has(key) || (advanced(m) && !m.controlClosed?.has(key));
-      const learnedRoom = roomLearned(m,state,id), night = effective === "off" ? "" : roomNight(m,state,id);
-      const days = seen;   // show the count only while it still counts
-      const learning = guide.learning.length > 0 && days.advise_days < days.need_days;
-      const extra = !state ? "" : `<details data-pc-disclosure="${key}"${expanded ? " open" : ""}>`
-        + `<summary>${esc(learning ? guide.learning[0] : h.details)}</summary>`
-        + `<small>${esc(guide.hint)}</small>`
-        + (learnedRoom.learned ? `<small data-pc-room-learned>${esc(learnedRoom.learned)}</small>` : "")
-        + nightTips(m,state,id).map(line=>`<small data-pc-night-tip>${esc(line)}</small>`).join("")
-        + guide.learning.slice(learning ? 1 : 0).map(line=>`<small>${esc(line)}</small>`).join("")
-        /* the internal code is for support: the line above already explains it */
-        + (result && advanced(m) ? `<small>${esc(decisions[1])} · ${esc(result)}</small>` : "") + "</details>";
-      return `<li data-pc-feature="${id}" data-row-mode="${effective}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(device || owner)}</small>`
-        + saved + fixedNote + learningStatus + (sent ? `<small data-pc-feedback role="status">${esc(sent)}</small>` : last)
-        + (["ask", "act", "advise"].includes(effective) && learnedRoom.wait ? `<small data-pc-room-wait>${esc(learnedRoom.wait)}</small>` : "")
-        + (night ? `<small data-pc-room-night="${esc(state.roomNight.phase)}">${esc(night)}</small>` : "") + paused + (featureNote ? `<small class="pc-todo" data-pc-next-check="${why}" data-pc-reason="${esc(typeof (deferredReason || result) === "string" && /^[a-z0-9_]+$/.test(deferredReason || result) ? deferredReason || result : "")}">${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
-        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}${extra ? `<div class="pc-foot">${extra}</div>` : ""}</li>`;
-    };
     const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
     const installedFeatures = FUNCTIONS.filter(id => legacy(id).length > 0);
     // Journal phases are entry scoped but keyed by function, not automation.
@@ -1953,16 +1962,13 @@
         ...["readiness","backtest","shadow_score"].map((k,i) => gate.reasons?.includes(k) && step[i+1])].filter(Boolean).join(" · ")) + "</p>" : "";
     const urgent = state?.recovery || state?.check?.enrolled || state?.check?.stopping || check?.state === "ready";
     const status = healthPanel(m,state,mode) + (check ? background(m, check) : "");
-    const setup = setupStyle + (urgent ? status : "") + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3></div>
-      <span class="pc-chip" data-pc-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</span></div>
-      <div class="pc-setup-grid${linked ? "" : " pc-one"}"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
-      <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
-      ${linked ? `<div class="pc-setup-aside">${linked}</div>` : ""}</div>` + (urgent ? "" : status);
-    return setup + `<section class="pc-hero" data-pc-native-status>${progress}<small>${esc(n.title)} · ${esc(n.mode)}</small>`
+    const tech = (urgent ? "" : status) + linked + `<section class="pc-hero" data-pc-native-status>${progress}<small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
       + "</section>"
-      + (check || perFunction ? "" : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`);
+      + (check || perFunction ? "" : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`) + field;
+    return setupStyle + P.pages.control(m, FUNCTIONS.map(id => describe(m,id,installed)),
+      {urgent:urgent ? `<div class="dp-old pc-hub">${status}</div>` : "", none:state ? "" : n.missing, tech});
   }
 
   const incomplete = pc => ["unavailable", "partial"].includes(pc.inventory?.status);
@@ -2285,9 +2291,9 @@
       return `<div class="pc-hub">${setupStyle}${essential}${pending}${customElements.get("dcm-native-preferences") ? ""
         : `<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button>`}</div>`;
     }
-    const native = renderNative(m, t, nativeStatus(m) ? installed : []);
-    if (!installed.length) return `<div class="pc-hub">${native}${fieldPanel(m,t,open)}</div>`;
-    return `<div class="pc-hub">${native}${fieldPanel(m,t,open)}<details class="pc-more" data-pc-disclosure="legacy"${open("legacy")}>`
+    const field = fieldPanel(m,t,open), linkedOnly = nativeStatus(m) ? installed : [];
+    if (!installed.length) return renderNative(m, t, linkedOnly, field);
+    return renderNative(m, t, linkedOnly, field + `<details class="pc-more" data-pc-disclosure="legacy"${open("legacy")}>`
       + `<summary><b>${esc(legacy)}</b><small>${esc(fill(t.summary, {n: installed.length}))} ›</small></summary>`
       + `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
       + (updates ? " · " + esc(fill(t.updates, {n: updates})) : "") + `</h3><p title="${esc(status)}">${esc(manage)} ${esc(t.ha)}</p>`
@@ -2297,7 +2303,7 @@
       + (pick ? `<section><h4>${esc(t.next)}<small>${esc(one)}</small></h4>${candidate(pick)}</section>` : "")
       + (more.length ? `<details class="pc-more" data-pc-disclosure="more"${open("more")}><summary><b>${esc(t.more)}</b><small>${esc(collapsed)} ›</small></summary>${more.map(candidate).join("")}</details>` : "")
       + `<p class="pc-note">${esc(t.previewFooter)}</p>`
-      + `</div></details><footer class="pc-footer"><small>${esc(history)}</small></footer></div>`;
+      + `</div></details><footer class="pc-footer"><small>${esc(history)}</small></footer>`);
   }
 
   // Construct the preview from an allowlist. Neither the full diagnostic
@@ -2406,6 +2412,17 @@
         .finally(() => card._draw(true));
       return true;
     }
+    if (el.hasAttribute("data-pc-wait")) {            /* #1828: undo one change, or give everything back for a while */
+      const pc = card._pc, id = el.getAttribute("data-pc-wait"), state = nativeStatus(card._m);
+      if (!pc?.admin || !pc.entry || !state || card._hass?.user?.is_admin !== true || pc.wait?.state === "sending") return true;
+      const ids = WAITS.filter(x => id === "all" ? ["ask","act"].includes(get(state.functions,x)) && !get(state.paused,x) : x === id && state.undo.includes(x));
+      if (!ids.length) return true;
+      const wait = pc.wait = { id, all: id === "all", state: "sending" };
+      card._draw(true);
+      Promise.allSettled(ids.map(async feature => card._hass.callWS({ type: "daikin_cycle_ml/native_commission", entry_id: pc.entry, action: "pause_function", feature })))
+        .then(done => { wait.state = done.some(r => r.status === "rejected") ? "failed" : "done"; card._draw(true); });
+      return true;
+    }
     if (el.hasAttribute("data-pc-profile")) {
       const pc = card._pc, id = el.getAttribute("data-pc-profile");
       if (!pc?.admin || card._m?.tab !== "control" || card._hass?.user?.is_admin !== true
@@ -2466,6 +2483,6 @@
     });
     return true;
   }
-  P.control = {routes, functionHelp, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, actingMode, attributionCost, commissioningGuide: COMMISSIONING_GUIDE};
+  P.control = {routes, functionHelp, mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, overallMode, actingMode, waits: WAITS, attributionCost, commissioningGuide: COMMISSIONING_GUIDE};
   window.__dcmPlannerBoot?.();
 })();

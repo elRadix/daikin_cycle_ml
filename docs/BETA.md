@@ -95,7 +95,7 @@ pump and allow up to 15 minutes for the first plan.
 [![Planner Today with the live readings, the next step and the weather](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)](../dashboard/cards/daikin-planner-card/screenshot-today-wide.png)
 
 1. In **Today**, compare the room and outdoor readings with the sensors.
-2. In **Plan**, select an hour. Compare the price, weather and solar forecast
+2. In **Today → Details → Hour by hour**, select an hour. Compare the price, weather and solar forecast
    with their sources. Check the Home Assistant time zone if midnight looks wrong.
 3. In **Control**, check the mode of each function before you change anything.
 
@@ -114,14 +114,14 @@ section. The integration is read-only for Zonneplan equipment.
    already tax-inclusive Zonneplan tariff. Expand **Zonneplan sources**
    (**Zonneplan-bronnen** in Dutch) to inspect the detected optional
    meter, PV, battery, EV and gas sources for your linked devices.
-3. In **Today**, expand **Planner health check**. In **Plan**, tap an hour
+3. In **Today → Details**, expand **Planner health check**. Under **Hour by hour**, tap an hour
    to inspect its verified hourly tariff, weather and PV data if available.
    Quarter-hour forecasts are averaged over complete hourly planning slots;
    the current hour's planning average may differ from Today's verified active
    quarter price. Today shows the active interval and expires the quote at
    its end. Missing or unverified slots stay blank. Do not change
    a controller or overwrite a tariff to make the graph complete.
-4. If you use batteries, open **Plan → Today → Battery tonight**. Its comparison
+4. If you use batteries, open **Today → Details → Hour by hour → Battery tonight**. Its comparison
    is read-only and requires complete source evidence and configured
    reserve/efficiency. Zonneplan Powerplay and EV schedules stay in
    Zonneplan; EMHASS is optional.
@@ -684,7 +684,7 @@ the last decision. A learning counter is progress toward a check, never permissi
 
 | All nine functions | Quiet Hours settings |
 |---|---|
-| [![Nine native profiles and their effective modes](images/control/guide/en-functions.png)](images/control/guide/en-functions.png) | [![Separate Quiet Hours profile with a local schedule and limits](images/control/guide/en-quiet-hours.png)](images/control/guide/en-quiet-hours.png) |
+| [![Control with the functions that DCM controls and advises](images/control/guide/en-functions.png)](images/control/guide/en-functions.png) | [![Separate Quiet Hours profile with a local schedule and limits](images/control/guide/en-quiet-hours.png)](images/control/guide/en-quiet-hours.png) |
 
 | Function | What to check in Off or Advise | If the function is blocked or stops |
 |---|---|---|

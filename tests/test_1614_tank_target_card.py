@@ -34,7 +34,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     window.mount = (lang) => {
       document.querySelector("daikin-planner-card")?.remove();
       const card = document.createElement("daikin-planner-card");
-      card.setConfig({ language: lang, default_tab: "water" });
+      card.setConfig({ language: lang, default_tab: "water" }); card._ui.page = "details";   // #1828: "Details" under the first screen
       document.body.append(card);
       window.states = structuredClone(D.base.states);
       window.push = (patch = {}) => {
@@ -52,17 +52,14 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   out.text = {}; out.released = {};
   for (const lang of D.langs) {
     await p.evaluate((l) => window.mount(l), lang);
-    await goal.locator("summary").click();
     out.text[lang] = await goal.innerText();
     assert.ok(await p.evaluate(() => { const c = document.querySelector("daikin-planner-card").shadowRoot.querySelector(".hw-goal"); return c.scrollWidth <= c.clientWidth + 1; }), lang);
     if (D.shots && ["nl", "en", "de"].includes(lang)) await p.screenshot({ path: `${D.shots}/target-${lang}.png`, fullPage: true });
   }
   await p.evaluate(() => window.mount("en"));
-  await goal.locator("summary").click();
   assert.equal(await p.evaluate(() => window.calls.length), 0);
   await act("less").click(); await act("less").click(); await act("less").click();
   assert.match(await act("set").innerText(), /55 °C/);
-  assert.equal(await goal.locator("details[open]").count(), 1);          // stays open while choosing
   await act("set").click();
   assert.match(await goal.innerText(), /Waiting until the unit confirms/);
   await p.evaluate(() => window.push({ target_c: 55 }));                  // an equal number is no confirmation
@@ -95,7 +92,6 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     out[reason] = await goal.innerText();
   }
   await p.evaluate(() => { window.refuse = ""; window.calls.length = 0; window.push({ reason: null, by: "set", entity: "water_heater.tank", route: "onecta", target_c: 52 }); });
-  await goal.locator("summary").click();
   await act("more").click(); await act("set").click();
   out.onecta = await p.evaluate(() => window.calls);
   for (const lang of D.langs) {                                         // #1623: the target ended by itself
@@ -147,7 +143,7 @@ async def test_the_user_sees_and_changes_the_tank_target(hass: Any, monkeypatch:
     assert len(set(out["released"].values())) == len(LANGS)
     for text in out["released"].values():
         assert "51" in text and "Release a held target after" in text and "{" not in text and "—" not in text
-    assert "58 °C" in out["text"]["nl"] and "eigen curve" in out["text"]["nl"] and "Zelf aanpassen" in out["text"]["nl"]
+    assert "58 °C" in out["text"]["nl"] and "eigen curve" in out["text"]["nl"]
     assert len(set(out["text"].values())) == len(LANGS) and not any("{" in t or "undefined" in t for t in out["text"].values())
     assert "pause Smart hot water" in out["smart"] and "own curve back" in out["restoring"] and "on the heat pump itself" in out["no_control"]
 

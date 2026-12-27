@@ -274,12 +274,12 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
       card.hass = { ...d, locale:{language:"fr"}, user:{is_admin:false}, callWS:async()=>({}) };
     }, d);
     const note = p.locator("[data-heating-schedule]");
-    await p.locator("[data-planner-context] > summary").click();
+    await p.locator('.dp-more[data-tab="plan"]').click();       // #1828: with the details of Today
+    await p.locator("daikin-planner-card").evaluate(el => el.shadowRoot.querySelectorAll("details").forEach(d => { d.open = true; }));
     await note.waitFor({timeout:5000});
     assert.match(await note.innerText(), /Confort.*21 °C.*22:00/);
     assert(await note.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
     await p.screenshot({path:d.screenshot});
-    await p.getByRole("tab", {name:"Plan",exact:true}).click();
     assert.equal(await note.count(), 1);
     assert(await note.isVisible());
   } finally { await b.close(); }
