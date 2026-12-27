@@ -48,7 +48,11 @@
     "controller_none": "Aucun régulateur trouvé. DCM donne seulement des conseils.",
     "controller_fixed": "Conseils seulement. Cette pompe à chaleur utilise une température d’eau fixe : il n’y a pas de décalage à régler. Chauffage marche/arrêt et eau chaude fonctionnent sans lui.",
     "controller_mixed": "Les fonctions utilisent actuellement des ordres différents. L’enregistrement leur donne le même.",
-    "controller_offline": "L’ordre enregistré n’est pas encore disponible. DCM démarre."
+    "controller_offline": "L’ordre enregistré n’est pas encore disponible. DCM démarre.",
+    "offset_shadow_disabled": "Désactivé",
+    "offset_shadow_waiting": "Attente de mesures fraîches distinctes",
+    "offset_shadow_correlated": "Dernière étape corrélée ; pas de preuve",
+    "offset_shadow_unconfirmed": "Mesure inutilisable ou étape non confirmée"
   },
     "config": {
         "step": {
@@ -408,7 +412,8 @@
                     "home_profile": "Profil du logement",
                     "energy": "Énergie",
                     "trim_settings": "Préférences de confort (aperçu)",
-                    "emhass": "EMHASS"
+                    "emhass": "EMHASS",
+                    "offset_shadow": "Observation du décalage Onecta (expérimental)"
                 },
                 "menu_option_descriptions": {
                     "controllers": "Choisir l’adaptateur qui pilote le chauffage et l’eau chaude, et celui qui prend le relais",
@@ -424,7 +429,8 @@
                     "home_profile": "Surface, type de logement, émetteurs, température de base",
                     "energy": "Solaire, prix, batterie, gaz et pointe P1, trouvés automatiquement",
                     "trim_settings": "Consultez la copie P1/P2 séparée. La commande intégrée reste désactivée.",
-                    "emhass": "Connecter EMHASS et comparer le plan au compteur"
+                    "emhass": "Connecter EMHASS et comparer le plan au compteur",
+                    "offset_shadow": "Comparaison en lecture seule avec ESPAltherma v2 local. Aucun contrôle activé."
                 }
             },
             "device": {
@@ -1157,6 +1163,32 @@
                 "data_description": {
                     "route": "Vous pouvez l’associer à nouveau à tout moment."
                 }
+            },
+            "offset_shadow": {
+                "title": "Observation du décalage Onecta (expérimental)",
+                "description": "État : {status}. Observer les changements naturels du décalage Onecta avec la courbe réelle saisie depuis la pompe à chaleur. Corrélation uniquement, pas de retour indépendant. Un changement de la courbe physique peut être invisible. Fenêtres concordantes depuis le rechargement : {correlated} ; non confirmées : {unconfirmed}. Aucune commande envoyée. Désactiver et reconfigurer si la courbe ou les limites changent.",
+                "data": {
+                    "enabled": "Activer l’observation passive",
+                    "same_pump": "Je confirme la même pompe et la zone principale ; la courbe et les limites saisies sont les réglages réels, pas un conseil DCM.",
+                    "target": "Décalage Onecta, zone principale",
+                    "cold_out": "Point extérieur froid (°C)",
+                    "mild_out": "Point extérieur doux (°C)",
+                    "cold_water": "Eau au point froid (°C)",
+                    "mild_water": "Eau au point doux (°C)",
+                    "minimum_water": "Consigne eau minimale (°C)",
+                    "maximum_water": "Consigne eau maximale (°C)"
+                },
+                "data_description": {
+                    "enabled": "Recueille uniquement des observations lors de changements naturels ou manuels du décalage. N’envoie aucune commande et n’autorise aucun contrôle.",
+                    "same_pump": "Confirmez que la zone principale physique correspond à la source ESPAltherma configurée. Saisissez la courbe réelle et les limites de la pompe.",
+                    "target": "Choisissez l’entité numérique Onecta qui affiche le décalage de la température de départ de la zone principale.",
+                    "cold_out": "Température extérieure au point froid de la courbe de chauffe réelle dépendante de la météo.",
+                    "mild_out": "Température extérieure au point doux de la courbe de chauffe réelle dépendante de la météo.",
+                    "cold_water": "Consigne de départ réelle de la zone principale au point extérieur froid.",
+                    "mild_water": "Consigne de départ réelle de la zone principale au point extérieur doux.",
+                    "minimum_water": "Limite inférieure réelle de la consigne de départ configurée sur la pompe.",
+                    "maximum_water": "Limite supérieure réelle de la consigne de départ configurée sur la pompe."
+                }
             }
         },
         "error": {
@@ -1189,7 +1221,8 @@
             "controllers_same": "Choisissez deux régulateurs différents.",
             "controllers_in_use": "Le pilotage natif est actif ou rétablit une valeur. Arrêtez-le d’abord dans Planification et pilotage.",
             "controllers_imported": "Ces fonctions viennent d’une automatisation importée et gardent leur propre adaptateur.",
-            "controllers_failed": "Non enregistré. Attendez le démarrage de DCM, vérifiez les fonctions dans Planification et pilotage, puis réessayez."
+            "controllers_failed": "Non enregistré. Attendez le démarrage de DCM, vérifiez les fonctions dans Planification et pilotage, puis réessayez.",
+            "offset_shadow_inputs": "Vérifier la pompe, la courbe et les limites réelles, et les sources ESPAltherma v2 requises (consigne principale, extérieur, chauffage, dégivrage et silence)."
         },
         "abort": {
             "native_pairing_expired": "La vérification a expiré ou les entités ont changé. Recommencez.",

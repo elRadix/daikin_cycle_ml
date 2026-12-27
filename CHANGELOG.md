@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 - Planner health distinguishes local static room targets, valid older live reports, missing/invalid and mismatched data; an unchanged source is not presumed faulty or freshly measured. Existing control and live steady-demand evidence rules are unchanged (#1712).
 
+- Add an opt-in, read-only Onecta/ESPAltherma curve-residual observation. Correlation is not feedback, commissioning, or permission to write; all existing control gates remain unchanged (#1439, #1651).
+
 ### Added
 
 - P1/P2 as a reserve for *Room start/stop* and the mild-weather guard when Onecta does not answer. Off by default, with

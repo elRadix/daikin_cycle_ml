@@ -1463,10 +1463,53 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 "energy",
                 "emhass",
                 "controllers",
+                "offset_shadow",
                 "test_notification",
                 "test_all_notifications",
             ],
         )
+
+    async def async_step_offset_shadow(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Explicit opt-in to a passive comparison, never a controller connection."""
+        from . import native_offset_shadow as shadow
+
+        entry = self.config_entry
+        current = entry.options.get(shadow.KEY, {})
+        if not isinstance(current, dict):
+            current = {}
+        errors = {}
+        if user_input is not None:
+            options = dict(entry.options)
+            if not user_input.get("enabled"):
+                options.pop(shadow.KEY, None)
+                return self.async_create_entry(title="", data=options)
+            try:
+                if user_input.get("same_pump") is not True:
+                    raise ValueError("explicit association required")
+                shadow.curve_from(user_input)
+                route = shadow.bind(self.hass, entry, user_input.get("target", ""))
+                if route is None:
+                    raise ValueError("missing exact source")
+                options[shadow.KEY] = {"enabled": True, "target": route.target, "signature": route.signature,
+                                       **{key: float(user_input[key]) for key in shadow.FIELDS}}
+                return self.async_create_entry(title="", data=options)
+            except (ValueError, KeyError, TypeError, OverflowError):
+                errors["base"] = "offset_shadow_inputs"
+        current = {**current, **(user_input or {})}
+        fields: dict[Any, Any] = {
+            vol.Required("enabled", default=bool(current.get("enabled"))): bool,
+            vol.Required("same_pump", default=False): bool,
+        }
+        def optional(key: str) -> Any:
+            return vol.Optional(key, default=current[key]) if key in current else vol.Optional(key)
+        fields[optional("target")] = selector.EntitySelector(selector.EntitySelectorConfig(domain="number", integration="daikin_onecta"))
+        for key in shadow.FIELDS:
+            fields[optional(key)] = vol.Coerce(float)
+        state, correlated, unconfirmed = shadow.status(self.hass, entry)
+        labels = await self._pairing_labels("offset_shadow_")
+        return self.async_show_form(step_id="offset_shadow", data_schema=vol.Schema(fields), errors=errors,
+                                    description_placeholders={"correlated": str(correlated), "unconfirmed": str(unconfirmed),
+                                                              "status": labels.get(state, state)})
 
     async def _controller_lines(self, *groups: str) -> dict[str, str]:
         """Main, backup and last adapter of each group with their connection (#1527)."""
