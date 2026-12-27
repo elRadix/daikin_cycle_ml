@@ -451,9 +451,16 @@
      month (or else the season) is measured with medium or high confidence */
   function svOf(hass, ids) {
     const id = entityOf(hass, ids, "savings"), st = id && hass.states[id];
-    if (!st || typeof st.state !== "string" || !st.state.trim() || !Number.isFinite(Number(st.state))) return null;
-    const per = st.attributes?.periods || {};
-    const k = ["month", "season"].find((x) => per[x] && per[x].shown && Number.isFinite(per[x].saved_pct));
+    if (!st || hass.connected === false || typeof st.state !== "string" || st.state === "unavailable") return null;
+    const a = st.attributes || {}, per = a.periods || {};
+    // The sensor's native value is monthly kWh only; an unmeasured month
+    // is unknown even when the independently assessed season is measured.
+    // Do not mistake retained measured-month attributes for this exception.
+    const numeric = st.state.trim() && Number.isFinite(Number(st.state));
+    const seasonOnly = st.state === "unknown" && per.month?.shown === false
+      && typeof a.status === "string" && a.status === per.month.status && Number.isFinite(a.ts) && a.ts > 0;
+    if (!numeric && !seasonOnly) return null;
+    const k = (seasonOnly ? ["season"] : ["month", "season"]).find((x) => per[x] && per[x].shown && Number.isFinite(per[x].saved_pct));
     if (!k) return null;
     const g = per[k].cop_gain;
     return { id, per: k, pct: per[k].saved_pct, cop: Number.isFinite(g) && Math.abs(g) >= 0.05 ? g : null };
@@ -498,6 +505,7 @@
   }
 
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
+  const permissionKey = hass => JSON.stringify([hass?.user?.id ?? null, hass?.user?.is_admin === true, hass?.connected === false]);
 
   /* card: the element (card._hass); opts: { card, version, root, host, info() -> { lang, ids }, entry(hass, ids), diagBox }
      host: the ha-card; root: the card's own content, hidden while the panel is open; diagBox moves under the panel */
@@ -514,11 +522,11 @@
     const st = { open: false, data: null, error: null, form: null, at: 0, entry: null };
     const pending = new Set(); // Save belongs to the entry, not to the visible form.
     let entryVersion = 0, requestVersion = 0, actor = null;
-    const permissionKey = () => JSON.stringify([el._hass?.user?.id ?? null, el._hass?.user?.is_admin === true, el._hass?.connected === false]);
+    const actorKey = () => permissionKey(el._hass);
     const ids = () => (opts.info() || {}).ids;
     const currentEntry = () => el._hass ? opts.entry(el._hass, ids()) || null : null;
     const syncEntry = () => {
-      const entry = currentEntry(), key = permissionKey();
+      const entry = currentEntry(), key = actorKey();
       if (entry === st.entry && key === actor) return false;
       actor = key;
       entryVersion += 1;
@@ -553,7 +561,7 @@
       if (!entry) { st.error = T.noentry; draw(); return; }
       st.at = Date.now();
       const version = entryVersion, request = ++requestVersion;
-      const isCurrent = () => version === entryVersion && request === requestVersion && entry === currentEntry() && actor === permissionKey();
+      const isCurrent = () => version === entryVersion && request === requestVersion && entry === currentEntry() && actor === actorKey();
       try {
         const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
           service_data: Object.assign({ card: opts.card, language: lang(), entry_id: entry }, rescan === true ? { rescan: true } : {}), return_response: true });
@@ -576,7 +584,7 @@
       if (syncEntry()) { draw(); load(); return; }
       const entry = st.entry, version = entryVersion;
       if (!entry || !st.data || st.error || pending.has(entry)) return;
-      const isCurrent = () => version === entryVersion && entry === currentEntry() && actor === permissionKey();
+      const isCurrent = () => version === entryVersion && entry === currentEntry() && actor === actorKey();
       const T = tr(lang()), values = {};
       for (const inp of panel.querySelectorAll("[data-sf]")) {
         // Number controls expose malformed input as an empty value, but
@@ -648,7 +656,7 @@
     panel.addEventListener("click", click);
     draw();
     return { draw: refresh, state: st, load, open, close, toggle, isOpen: () => st.open || opts.inlineSettings?.() === true,
-      refreshPermissions: () => { if (actor !== permissionKey()) refresh(); } };
+      refreshPermissions: () => { if (actor !== actorKey()) refresh(); } };
   }
 
   /* the same node-by-node update as the cards' DCM-PATCH block (#488) */
@@ -738,7 +746,7 @@
   const editorLabel = (language, key) => (language === "pl" ? editorPL : language === "de" ? editorDE : {})[key];
   const editorOption = (language, key) => (language === "pl" ? editorOptionsPL : language === "de" ? editorOptionsDE : {})[key] || key;
 
-  window.DcmSetup = { editorLanguage, editorLabel, editorOption, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf, nativeState, svOf, svText, soOf };
+  window.DcmSetup = { editorLanguage, editorLabel, editorOption, editorDE, editorOptionsDE, I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, permissionKey, ctlEntity, ctlOf, nativeState, svOf, svText, soOf };
   /* cards loaded before this file mount it on their next redraw */
   window.dispatchEvent && window.dispatchEvent(new Event("dcm-setup-ready"));
 })();

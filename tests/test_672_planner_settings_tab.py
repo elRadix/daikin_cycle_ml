@@ -405,3 +405,30 @@ async def test_zonneplan_provider_sources_are_local_and_unselected(hass, monkeyp
         assert 'data-zonneplan-role="ev_power"' in html
         assert "sensor.foreign_" not in html
     assert out["changes"]["none"] == {}
+
+
+def test_planner_settings_share_connection_scope_and_retire_late_reply() -> None:
+    """The planner and shared Setup must have identical connection generations."""
+    proc = subprocess.run(["node", "-e", r"""
+const assert = require('node:assert/strict'), fs = require('node:fs');
+const files = JSON.parse(fs.readFileSync(0, 'utf8'));
+global.window = {}; for (const file of files) require(file);
+const S = window.DaikinPlannerCardParts.settings, setup = window.DcmSetup;
+(async () => {
+  const data = {entry_id:'entry', fields:[{key:'x', value:1}]};
+  let gets = 0;
+  const hass = {connected:true,user:{id:'u',is_admin:true},callWS:async()=>{gets++;return {response:data};}};
+  const card = {_hass:hass,_m:{lang:'en'},_draw(){},_setup:{state:{entry:'entry',actor:JSON.stringify(['u',true,false]),data}}};
+  S.ensure(card,'entry'); assert.equal(gets,0); assert.equal(card._stg.data,data);
+  card._hass={...hass,connected:false}; S.ensure(card,'entry');
+  assert.equal(card._stg.data,undefined); await S.load(card,'entry'); assert.equal(gets,0);
+  card._hass=hass; card._setup.state={entry:'entry',actor:setup.permissionKey(hass),data};
+  S.ensure(card,'entry'); assert.equal(card._stg.data,data); assert.equal(gets,0);
+  let resolve;
+  card._setup=null; card._hass={...hass,user:{id:'other',is_admin:true},callWS:()=>new Promise(r=>resolve=r)};
+  const late=S.load(card,'entry'); card._hass={...card._hass,connected:false}; S.ensure(card,'entry');
+  resolve({response:data}); await late; assert.equal(card._stg.data,undefined);
+})().catch(err=>{console.error(err);process.exitCode=1;});
+"""], input=json.dumps([str(card.FRONT / "dcm-setup.js"), str(card.FRONT / "dcm-planner-settings.js")]),
+        capture_output=True, text=True, timeout=60, check=False)
+    assert proc.returncode == 0, proc.stderr
