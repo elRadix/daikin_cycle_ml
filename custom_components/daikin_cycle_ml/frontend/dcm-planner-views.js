@@ -526,7 +526,7 @@
         return state ? `<li>${esc(text)}: ${esc(state)}</li>` : "";
       }).filter(Boolean).join("");
       const done = row.command === "confirmed" ? did : "";   // a planned or refused change is not told as done
-      return { ts: row.ts, key: "notice-" + [row.ts, label("feature", row.feature) && row.feature, label("status", row.status) && row.status].join("-"), type: advise ? "advice" : "action", feature: row.feature, action: done ? row.action : null, confirmed: row.status === "confirmed",
+      return { ts: row.ts, key: "notice-" + [row.ts, label("feature", row.feature) && row.feature, label("status", row.status) && row.status].join("-"), type: advise || row.mode === "plan" ? "advice" : "action", plan: row.mode === "plan", same: Boolean(advise && said), feature: row.feature, action: done ? row.action : null, confirmed: row.status === "confirmed",
           title: done || (advise && said ? said : title), sub: done && reason(row) || (done || (advise && said) ? label("feature", row.feature) : ""), status,
           tone: advise ? "b" : ["confirmed", "return_confirmed", "approved", "resumed"].includes(row.status) ? "g" : "n",
           body: `<article class="summary-log-row notice-row"><p><b>${esc(title)}</b></p><p>${timeTag(row.ts)}${from ? " · " + esc(from) : ""}</p>`

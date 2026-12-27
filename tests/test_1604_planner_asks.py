@@ -90,7 +90,7 @@ async def test_answer_on_the_today_tab(hass, monkeypatch) -> None:
     for lang, got in out.items():
         approve, change, left, later = said[lang]
         assert got["errors"] == [] and got["fits"], (lang, got)
-        assert approve not in got["none"] and approve not in got["guest"] and got["guestCalls"] == 0
+        assert got["none"] is None and approve not in got["guest"] and got["guestCalls"] == 0
         assert all(text in got["asked"] for text in (approve, change, left, "Fixture heating")), got["asked"]
         assert later in got["later"] and approve in got["failed"]
         assert got["sent"][-1]["ticket"] == "a" and got["sent"][-1]["feature"] == "room_temp_climate_start_stop"
