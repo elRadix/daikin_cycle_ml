@@ -94,6 +94,7 @@ _REPLY_COPY = {
 }
 _MAX_LOG = 120
 _MAX_VIEW = 40
+_MAX_PLAN = 20          # a plan that keeps moving must not push the real actions out
 _GONE_S = 300
 _AGE = 30 * 86400
 
@@ -275,6 +276,8 @@ class NotificationCenter:
         else:
             self.log = [row for row in self.log if row["ts"] >= notice.ts - _AGE][1-_MAX_LOG:]
             self.log.append(saved)
+            old = [row.get("_audit") for row in self.log if row.get("mode") == "plan"][:-_MAX_PLAN]
+            self.log = [row for row in self.log if row.get("_audit") not in old]
         self._save()
 
     def emit(self, notice: Entry, key: str = "", *, replace_card: bool = False) -> None:

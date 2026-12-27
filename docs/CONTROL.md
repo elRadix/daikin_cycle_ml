@@ -193,7 +193,7 @@ The [function list](images/control/guide/en-functions.png) separates the
 requested mode from the effective mode. The adapter line indicates whether
 DCM has active control. Press a function
 to check the last decision and available evidence, and see
-for the matching controls and feedback on this pump.
+the matching controls and feedback on this pump.
 Pick one function, check its limits and save **Ask** or **Automatic**. This only requests control.
 Refresh the profile to see the target and feedback. Confirm **Authorize
 automatic control** for that function once the checks pass. Comfort Trim has

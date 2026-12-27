@@ -183,8 +183,8 @@ async def test_the_logbook_says_what_is_new_and_what_is_the_same(hass: Any, monk
     out = json.loads(run.stdout)
     for lang in LANGS:
         words = WORDS[lang]
-        assert out[lang].count(words["room_warm"]) == 3 and out[lang].count(words["room_cold"]) == 1        # once as the previous advice
-        assert out[lang].count(words["unchanged"]) == 3 and "undefined" not in out[lang] and "{" not in out[lang]
+        assert out[lang].count(words["room_warm"]) == 2 and out[lang].count(words["room_cold"]) == 1        # once as the previous advice
+        assert out[lang].count(words["unchanged"]) == 2 and "2×" in out[lang] and "undefined" not in out[lang] and "{" not in out[lang]
         assert REASONS[lang] not in out[lang]                                                              # the proposal says it already
     for part in ("Zelfde advies", "Ander advies", "22,2", "21,5", "26,1"):
         assert part in out["nl"]

@@ -88,7 +88,7 @@
     return (P.asks?.render(m) || "") + (tomorrow ? "" : nowPanel(m)) + warnings(m)
       + `<div class="dp-sw"><h3 class="dp-h">${E(L.day)}</h3>${K.seg(L.day, [day("today", L.today, !tomorrow), day("tomorrow", L.tomorrow, tomorrow, m.planOutlook ? "" : L.no_tomorrow)])}</div>`
       + strip(m, tl, slots, !tomorrow) + `<h3 class="dp-h">${E(tomorrow ? L.planned : L.soon)}</h3>`
-      + (rows.length ? rows.map((r) => K.row(r.icon, C[r.color], m.hhmm(r.ts), r.title, r.sub)).join("") : late ? "" : `<p class="dp-note">${E(L.nothing)}</p>`)
+      + (rows.length ? rows.map((r) => K.row(r.icon, C[r.color], tomorrow || r.ts > m.waterClock ? m.hhmm(r.ts) : F(L.now, { t: "" }).trim(), r.title, r.sub)).join("") : late ? "" : `<p class="dp-note">${E(L.nothing)}</p>`)
       + late + (tomorrow ? `<p class="dp-note">${E(L.room_decides)}</p>` : "") + K.more('data-tab="plan"', L.more_day);
   }
 
