@@ -1,6 +1,10 @@
 # Changelog · Planner card (native)
 
 
+## [2.61.2] - Unreleased
+
+- Isolate Ask answers by exact ticket and user/entry; display valid native Extra hot water return and recovery states (#1761, #1762).
+
 ## [2.61.1] - Unreleased
 
 - *Hot water*: a day with only small uses, such as washbasins, shows the number of possible small uses instead of "No draw observed" (#1735).

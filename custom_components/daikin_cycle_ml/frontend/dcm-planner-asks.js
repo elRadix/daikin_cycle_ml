@@ -93,14 +93,15 @@
       const row = rows[name];
       if (row && (row.busy || row.stamp === stamp)) continue;
       // What was answered stays away; only another request (another ticket) shows again.
-      const next = rows[name] = { offer: row?.offer, said: row?.said, answered: row?.answered, gone: row?.gone, failed: row?.failed, busy: true, stamp };
+      const next = rows[name] = { offer: row?.offer, said: row?.said, answered: row?.answered, gone: row?.gone, failed: row?.failed, sending: row?.sending, busy: true, stamp };
       const trim = name === TRIM;
       Promise.resolve().then(() => card._hass.callWS({ type: COMMAND, entry_id: pc.entry,
         ...(trim ? { action: "planner_status" } : { action: "function_status", feature: name }) }))
         .then((data) => {
           const offer = trim ? trimOffer(data) : data;
           if (offer && offer.ticket === next.answered) return;
-          Object.assign(next, { offer, said: null, answered: null, gone: !offer });
+          const sending = next.sending && offer?.ticket === next.offer?.ticket;
+          Object.assign(next, { offer, said: null, answered: null, gone: !offer, sending });
         }, () => { if (!next.answered) Object.assign(next, { offer: null, error: true }); })
         .finally(() => { next.busy = false; if (card._asks?.rows[name] === next) card._draw(true); });
     }
@@ -166,29 +167,39 @@
   function click(card, el) {
     const answer = el.getAttribute("data-ask-answer");
     if (!answer) return false;
-    const name = el.closest("[data-ask]")?.getAttribute("data-ask"), r = card._asks?.rows[name], pc = card._pc, offer = r?.offer;
+    const context = card._asks, pc = card._pc;
+    const name = el.closest("[data-ask]")?.getAttribute("data-ask"), r = context?.rows[name], offer = r?.offer;
     if (!offer || r.sending || r.said || !pc?.admin || !pc.entry) return true;
     if (offer.expires <= Date.now() / 1000) { card._draw(true); return true; }
+    const current = () => card._asks === context && card._pc === pc && card.isConnected
+      && card._hass?.connected !== false && card._hass?.user?.is_admin === true && card._hass.user.id === pc.user;
+    const matching = () => current() && context.rows[name]?.offer?.ticket === offer.ticket ? context.rows[name] : null;
     const approve = answer === "approve";
     const action = offer.actions ? offer.actions[approve ? 0 : 1] : approve ? "function_approve" : "function_decline";
     r.sending = true; r.failed = false;
     card._draw(true);
-    Promise.resolve().then(() => card._hass.callWS({ type: COMMAND, entry_id: pc.entry, action, ticket: offer.ticket,
-      ...(offer.actions ? {} : { feature: name }) }))
-      .then(() => {
-        r.said = approve ? "approved" : "declined";
-        r.answered = offer.ticket;
-        setTimeout(() => {              // seen; then it leaves the list
-          const last = card._asks?.rows[name];
-          if (last?.answered === offer.ticket) { last.gone = true; card._draw(true); }
-        }, SEEN_MS);
-      }, () => { r.failed = true; r.stamp = null; })
-      .finally(() => {
-        r.sending = false;
-        const last = card._asks?.rows[name];
-        if (last && last !== r && r.said) Object.assign(last, { said: r.said, answered: r.answered });
-        card._draw(true);
-      });
+    Promise.resolve().then(() => {
+      if (!matching() || offer.expires <= Date.now() / 1000) return false;
+      return Promise.resolve(card._hass.callWS({ type: COMMAND, entry_id: pc.entry, action, ticket: offer.ticket,
+        ...(offer.actions ? {} : { feature: name }) })).then(() => true);
+    }).then(sent => {
+      const last = matching();
+      if (!sent || !last) return;
+      last.said = approve ? "approved" : "declined";
+      last.answered = offer.ticket;
+      setTimeout(() => {              // seen; then it leaves this ticket's list
+        const same = matching();
+        if (same?.answered === offer.ticket) { same.gone = true; card._draw(true); }
+      }, SEEN_MS);
+    }, () => {
+      const last = matching();
+      if (last) { last.failed = true; last.stamp = null; }
+    }).finally(() => {
+      r.sending = false;
+      const last = matching();
+      if (last) last.sending = false;
+      if (current()) card._draw(true);
+    });
     return true;
   }
 
