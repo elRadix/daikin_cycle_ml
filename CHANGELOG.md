@@ -32,6 +32,10 @@ All notable changes to this project are documented here. The format is based on
 - Notifications respect each individual alert switch, including source outages and pending delivery retries. The source
   Repair shares the confirmed-outage and mute checks without disabling freshness monitoring or control safety (#1831).
 
+- Planner & Control: the *Logbook* shows the same advice on one day once, and changes in the plan behind one line. A plan
+  that keeps moving no longer pushes the real actions out of the logbook. The **Extra hot water** button, the proposal in
+  the hot-water week and a moment that already started are shown correctly (#1828).
+
 - Reports → *Savings* counts days on which a Planner function was on Automatic as controlled, also in the past, and
   calls the other days "without control" instead of "manual". The hot-water part of the savings reference uses the
   average of the same weekday again: after a restart it silently fell back to the overall average, so daily savings

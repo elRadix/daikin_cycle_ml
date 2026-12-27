@@ -94,17 +94,23 @@
   function log(m) {
     const L = P.words(m.lang), K = P.look, advice = P.views.adviceItems(m), kind = ["action", "advice"].includes(m.logKind) ? m.logKind : "all", now = m.waterClock ?? Date.now() / 1000;
     const undo = P.control.nativeStatus(m)?.undo || [], offered = new Set(), wait = m.pc?.wait, admin = m.pc?.admin && m.pc.entry;
-    const items = [...P.views.noticeItems(m), ...advice.items].filter((r) => kind === "all" || r.type === kind).sort((a, b) => b.ts - a.ts);
+    const first = new Map();   // the same advice on one day is one line, with its times inside
+    const items = [...P.views.noticeItems(m), ...advice.items].filter((r) => kind === "all" || r.type === kind).sort((a, b) => b.ts - a.ts).filter((r) => {
+      const key = r.same && [dayOf(m, r.ts), r.feature, r.title].join("|"), top = key && first.get(key);
+      if (key && !top) first.set(key, Object.assign(r, { times: [m.hhmm(r.ts)] }));
+      return !top || m.adviceDetailsOpen?.has(r.key) || !top.times.push(m.hhmm(r.ts));
+    });
     const line = (r) => {
       const [name, color] = icon(r.feature), ask = admin && r.action && r.confirmed && undo.includes(r.feature) && !offered.has(r.feature) && offered.add(r.feature);
       const failed = wait?.state === "failed" && wait.id === r.feature ? `<p role="status">${E(L.failed)}</p>` : "";
-      return `<details class="dp-lg" data-advice-details="${E(r.key)}"${m.adviceDetailsOpen?.has(r.key) ? " open" : ""}><summary>${K.round(DONE[r.action] || name, r.action === "heating_off" ? K.C.water : K.C[color])}<span><b>${E(r.title)}</b><small>${E(m.hhmm(r.ts) + (r.sub ? " · " + r.sub : ""))}</small></span>${K.pill(r.status, r.tone)}</summary>`
-        + `<div class="dp-db">${r.body}${ask ? `<button type="button" class="dp-btn" data-pc-wait="${E(r.feature)}"${wait?.state === "sending" ? " disabled" : ""}>${E(L.undo)}</button>${failed}` : ""}</div></details>`;
+      return `<details class="dp-lg" data-advice-details="${E(r.key)}"${m.adviceDetailsOpen?.has(r.key) ? " open" : ""}><summary>${K.round(DONE[r.action] || name, r.action === "heating_off" ? K.C.water : K.C[color])}<span><b>${E(r.title)}</b><small>${E(m.hhmm(r.ts) + (r.sub ? " · " + r.sub : "") + (r.times?.length > 1 ? " · " + r.times.length + "×" : ""))}</small></span>${K.pill(r.status, r.tone)}</summary>`
+        + `<div class="dp-db">${r.body}${r.times?.length > 1 ? `<p>${E(r.times.join(" · "))}</p>` : ""}${ask ? `<button type="button" class="dp-btn" data-pc-wait="${E(r.feature)}"${wait?.state === "sending" ? " disabled" : ""}>${E(L.undo)}</button>${failed}` : ""}</div></details>`;
     };
-    const today = dayOf(m, now), yesterday = dayOf(m, now - 86400), groups = { today: [], yesterday: [], older: [] };
-    for (const r of items) (dayOf(m, r.ts) >= today ? groups.today : dayOf(m, r.ts) === yesterday ? groups.yesterday : groups.older).push(line(r));
+    const today = dayOf(m, now), yesterday = dayOf(m, now - 86400), groups = { today: [], yesterday: [], older: [], plan: [] };   // the plan moves often and sends nothing: one fold
+    for (const r of items) (r.plan ? groups.plan : dayOf(m, r.ts) >= today ? groups.today : dayOf(m, r.ts) === yesterday ? groups.yesterday : groups.older).push(line(r));
     return `<section data-notification-log><div class="dp-sw"><h3 class="dp-h">${E(L.today)}</h3>${K.seg(m.T.tabs.advice, [["all", L.all], ["action", L.actions], ["advice", L.advice]].map(([k, t]) => [`data-log-kind="${k}"`, t, k === kind]))}</div>`
       + (groups.today.join("") || `<p class="dp-note">${E(L.log_none)}</p>`) + (groups.yesterday.length ? `<h3 class="dp-h">${E(L.yesterday)}</h3>${groups.yesterday.join("")}` : "")
+      + (groups.plan.length ? K.fold(m, "plan", F(L.plan_log, { n: groups.plan.length }), L.plan_log_s, groups.plan.join("")) : "")
       + K.fold(m, "older", L.older, "", groups.older.join(""), !groups.today.length && !groups.yesterday.length)
       + (kind === "action" ? "" : K.fold(m, "filter", L.f_filter, L.f_filter_s, K.old(advice.filters + advice.none + advice.pages + advice.caption), !!(m.adviceView.kind || m.adviceView.status))) + "</section>";
   }

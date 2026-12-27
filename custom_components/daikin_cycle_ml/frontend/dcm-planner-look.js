@@ -117,8 +117,8 @@
       background:var(--dp-paper);color:var(--dp-ink);font-family:inherit;font-weight:600;font-size:15px;line-height:1.3;cursor:pointer;text-decoration:none}
     #root a.pc-action{line-height:42px}#root .btn:disabled,#root .dp-btn:disabled{opacity:.5;cursor:default}
     #root .btn.pri,#root .dp-btn.pri,#root .pc-action-primary{background:#1b64be;border-color:#1b64be;color:#fff}
-    #root .dp-full,.dp-boost>summary{display:grid;place-items:center;width:100%;margin:14px 0 0}
-    .dp-boost>summary{list-style:none;margin-bottom:12px!important}.dp-boost>summary::-webkit-details-marker{display:none}.dp-boost>summary::before{content:none!important}
+    #root .dp-full,#root .dp-boost>summary{display:grid;place-items:center;width:100%;margin:14px 0 0}
+    #root .dp-boost>summary{list-style:none;margin-bottom:12px!important}.dp-boost>summary::-webkit-details-marker{display:none}.dp-boost>summary::before{content:none!important}
     #root :is(button,summary,select,input,a):focus-visible{outline:2px solid var(--dp-link);outline-offset:2px}
     .dp-gap{height:12px}[data-dp-fold=rest]>summary b{color:var(--dp-link);font-weight:600;font-size:14px}[data-dp-fold=rest]:not([open])>summary::after{color:var(--dp-link)}
     #root .sbar .btn{margin:0;padding:0 14px}.sbar .sp{display:none}.sbar .pri{order:-1}.dp-old .sf{font-size:14px}.dp-old .sf small{font-size:13px}.dp-old .sf>span{font-weight:600}
@@ -142,7 +142,7 @@
     .dp-old summary>*{color:var(--dp-ink)}
     .dp-old .hw-goal:has(.hw-goal-pick)>.hw-goal-head{display:none}#root .hw-goal-pick{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:0 0 8px}#root .hw-goal-pick .btn{margin:0}
     #root .hw-goal-pick .btn:is([data-hw-target=less],[data-hw-target=more]){width:44px;padding:0;font-size:20px}#root .hw-goal-pick output{min-width:0;font-size:24px;font-weight:700}
-    #root .hw-plan7>h4:first-of-type,#root .hw-plan7-row>small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    #root .hw-plan7>h4:first-of-type,#root .hw-plan7-row>:is(small,.hw-plan7-badge){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     #root .hw-plan7{display:flex;flex-direction:column}.dp-old .hw-plan7>p{order:9}.dp-old .hw-plan7>.hw-plan7-axis{order:7}.dp-old .hw-plan7>.hw-plan7-key{order:8}
     #root .hw-plan7-day{margin:0}#root .hw-plan7-row{position:relative;grid-template-columns:28px minmax(0,1fr);column-gap:0;min-height:28px;padding:4px 0;border-radius:6px}
     #root .hw-plan7-row b{font-size:13px;font-weight:400;color:var(--dp-mut)}#root .hw-plan7-row b::first-letter{text-transform:lowercase}#root .hw-plan7-day.is-today b{font-weight:700;color:var(--dp-ink)}

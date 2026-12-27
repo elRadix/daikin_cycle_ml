@@ -124,6 +124,16 @@ async def test_callbacks_correlate_once_and_keep_command_unsent(hass, monkeypatc
     assert rt.live.notification_answer.call_count == 1
 
 
+async def test_a_moving_plan_does_not_push_a_real_action_out_of_the_logbook(hass, monkeypatch):
+    """27 December: 31 of the 40 lines were plan changes since 04:32, and the night's actions were gone."""
+    center, _ = _runtime(hass, monkeypatch)
+    center.record(Entry("act", "confirmed", NOW, feature=FUNCTION, action="heating_off", command="confirmed"))
+    for n in range(1, 60):
+        center.record(Entry("plan", "rescheduled", NOW + n, feature="solar_boost", start=NOW + 60 * n, command="not_sent"))
+    rows = center.view()
+    assert rows[-1]["action"] == "heating_off" and len(rows) == 21 and rows[0]["ts"] == NOW + 59
+
+
 async def test_nco_planning_and_readback_states_remain_separate(hass, monkeypatch):
     center, _ = _runtime(hass, monkeypatch)
     advised = {"requested_modes": {FUNCTION: "advise"}, "native_advice": {"decisions": {FUNCTION: "review_boost"}}}

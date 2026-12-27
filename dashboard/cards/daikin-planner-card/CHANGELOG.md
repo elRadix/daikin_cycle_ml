@@ -1,5 +1,16 @@
 # Changelog · Planner card (native)
 
+## [2.62.1] - Unreleased
+
+### Fixed
+
+- *Logbook*: changes in the plan, for which DCM sends nothing, are together behind one line instead of between the real
+  actions. The same advice on one day is one line, for example *9×*, with the times inside (#1828).
+- *Hot water*: the **Extra hot water** button has its text in the middle, and the word *Proposal* no longer covers the
+  proposed run in the week (#1828).
+- *Today*: the line *Nothing is waiting for your answer* is gone; a request still shows at the top (#1828).
+- *Today*: a moment that already started says **Now** instead of a time in the past (#1828).
+
 ## [2.62.0] - Unreleased
 
 ### Changed

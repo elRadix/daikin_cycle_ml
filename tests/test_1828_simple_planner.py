@@ -35,7 +35,11 @@ def _case() -> dict:
     fixture["states"][CONTROL]["attributes"].update(blueprints={}, blueprint_catalog={}, notification_log=[
         {**row, "ts": now - 60, "status": "confirmed", "action": "heating_off"},
         {**row, "ts": now - 90, "status": "private-status", "feature": "private-feature", "action": "private-action"},
-        {**row, "ts": now - 7200, "status": "confirmed", "action": "heating_off"}], native_control={
+        {**row, "ts": now - 7200, "status": "confirmed", "action": "heating_off"},
+        *({"mode": "advise", "feature": "damped_lwt_comfort_trim", "status": "repeated", "command": "not_sent", "reason": "room_cold", "proposal": "room_cold",
+           "ts": now - age, "facts": {"room_c": 21.0, "room_target_c": 21.5, "flow_target_c": 28.4, "flow_new_c": 29.4}} for age in (100, 101, 102)),
+        *({"mode": "plan", "feature": "solar_boost", "status": "rescheduled", "command": "not_sent", "proposal": "plan_solar_boost", "start": now, "end": now + 3600,
+           "ts": now - age} for age in (103, 104))], native_control={
         "mode": "off", "phase": "shadow", "planner_api": 1, "requested_modes": {ROOM: "act", HOT: "ask"}, "function_modes": {ROOM: "act", HOT: "ask"},
         "functions": {ROOM: "holding", HOT: "no_opportunity"}, "function_backends": {ROOM: "onecta"}, "native_advice": {"decisions": {}}})
     return fixture
@@ -114,6 +118,7 @@ def test_one_look_per_tab_and_undo_in_one_press():
         assert got["wide"] <= 0 and not re.search(r"undefined|NaN|\[object|\{\w+\}", got["text"]), name
         assert "private-" not in got["html"], name
         assert re.search(r'class="ic".*class="hs">Daikin Cycle ML', got["html"][:1500], re.S), name     # same header as the other cards
+    assert "3×" in out["tabs"]["nl.advice"]["text"] and "Wijzigingen in het plan (2)" in out["tabs"]["nl.advice"]["text"]     # no flood of the same line
     assert out["undoCount"] == 1                                        # only the last change, while it is in force
     assert out["undo"][0] == [ROOM] and out["undo"][1] is True
     assert sorted(out["all"][0]) == sorted([HOT, ROOM])
