@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Planner → *Hot water* no longer says "No normal schedule is known" when the next scheduled run is more than 24 hours
+  away. A day with only small uses, such as hand washing, is learned as a day of little use and no longer as an empty
+  home (#1820).
+
 - A power limit (`capacity_limit_kw` or the month's peak) no longer blocks every hot-water schedule move and Solar
   boost: DCM allows them when the heat pump and the usual house load together stay within the limit, and otherwise says
   that the limit is the reason (#1818).

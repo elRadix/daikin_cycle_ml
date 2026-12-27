@@ -24,7 +24,7 @@ Pure: no Home Assistant import (engine rule).
 """
 from __future__ import annotations
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Mapping, Sequence
 from itertools import pairwise
 from typing import Any
@@ -121,7 +121,8 @@ def weak_use_candidates(samples: Sequence[tank.Sample], draws: Sequence[Mapping[
 
     No quantity or shower count follows from this: stratification, mixing and
     sensor steps can mimic small uses. These windows must never enter learning
-    or reserve calculations. Only continuous direct observations qualify.
+    or reserve calculations; two of them only prove that someone is home
+    (``someone_home``). Only continuous direct observations qualify.
     """
     if loss_kph is None:
         return []
@@ -153,6 +154,27 @@ def weak_use_candidates(samples: Sequence[tank.Sample], draws: Sequence[Mapping[
         else:
             out.append({"start_ts": start, "end_ts": ts, "fall_k": round(fall, 2)})
     return out[-48:]  # bounded diagnostic for the selected local day
+
+
+def someone_home(samples: Sequence[tank.Sample], draws: Sequence[Mapping[str, Any]],
+                 loss_kph: float | None, since: float) -> bool:
+    """#1735: a day of only washbasins draws too little for a detected draw, but someone is home."""
+    # shortcut: one fall can be the tank settling after a reheat, so two are needed; a flow meter would settle it.
+    return len(weak_use_candidates(samples, draws, loss_kph, since)) >= 2
+
+
+def home_days(samples: Sequence[tank.Sample], draws: Sequence[dict[str, Any]],
+              bounds: Mapping[str, tuple[float, float]]) -> set[str]:
+    """#1820: the dates in ``bounds`` (their first and last moment) without a draw but with small uses."""
+    loss = tank.standing_loss(samples, draws)
+    out = set()
+    for day, (first, end) in bounds.items():
+        if loss and not any(first <= (d.get("onset_ts") or d["ts"]) < end for d in draws):
+            # the day before too: a fall only counts after a known reheat
+            a, b = (bisect_left(samples, at, key=lambda s: s[0]) for at in (first - 86400, end))
+            if someone_home(samples[a:b], draws, loss["k_per_h"], first):
+                out.add(day)
+    return out
 
 
 def _shares(mine: Sequence[Mapping[str, Any]], samples: Sequence[tank.Sample], start: float, top: float,

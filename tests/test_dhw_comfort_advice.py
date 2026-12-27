@@ -113,7 +113,7 @@ async def test_real_monitor_refresh_never_restamps_a_replayed_tank_value(hass):
 def test_malformed_and_wrong_weekday_schedule_rows_are_not_native_runs():
     args = _inputs()
     args["schedule"]["reheats"] = [
-        {"weekday": "tuesday", "time_s": 9*H},  # outside the 24h horizon
+        {"weekday": "someday", "time_s": 9*H},  # #1820: Tuesday itself is now a known run
         {"weekday": "monday", "time_s": None},
         {"weekday": "daily", "time_s": 86400},
     ]
