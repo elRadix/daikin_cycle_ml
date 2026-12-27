@@ -306,3 +306,25 @@ async def test_1446_daily_cards_preserve_explicit_count_only(tmp_path, recorded)
         )
     finally:
         await _close(db)
+
+
+@pytest.mark.parametrize("bad_count", [float("nan"), float("inf"), True, -2, 0.5, 2**53])
+async def test_invalid_runtime_history_does_not_hide_other_days(tmp_path, bad_count):
+    db = await _mk_db(tmp_path)
+    try:
+        await db.async_set_model_state("runtime_acc." + D0, {
+            "defrost_count": bad_count, "buh_total_s": 10**400,
+            "buh_step1_s": 300, "buh_step2_s": -20, "buh_defrost_s": float("inf"),
+        })
+        await db.async_set_model_state("runtime_acc." + D1, {
+            "defrost_count": 6, "buh_total_s": 600, "buh_defrost_s": 120,
+        })
+        legacy = await db.async_runtime_events_by_day()
+        preserved = await db.async_runtime_events_by_day(preserve_unknown_defrost=True)
+        assert legacy[D0] == {"defrost_events": 0, "buh_min": 5.0, "buh_defrost_min": 0.0}
+        assert preserved[D0]["defrost_events"] is None
+        assert legacy[D1] == preserved[D1] == {
+            "defrost_events": 6, "buh_min": 10.0, "buh_defrost_min": 2.0,
+        }
+    finally:
+        await _close(db)

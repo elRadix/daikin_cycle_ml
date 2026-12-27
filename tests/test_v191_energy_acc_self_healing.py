@@ -73,6 +73,7 @@ async def test_persist_energy_overwrites_when_mem_higher():
     db.async_set_model_state = AsyncMock()
     c = _bare(db=db, energy_day_key="2026-10-05")
     c._energy_acc["heating"]["th"] = 9.0
+    c._energy_acc["heating"]["el"] = 0.3  # independent electrical evidence is not lost
     await c._persist_energy_acc()
     db.async_set_model_state.assert_awaited_once()
 
@@ -189,6 +190,9 @@ async def test_persist_runtime_overwrites_when_mem_higher():
     db.async_set_model_state = AsyncMock()
     c = _bare(db=db, runtime_day_key="2026-10-05")
     c._buh_step1_s = 999.0
+    c._buh_step2_s = 20.0
+    c._defrost_count_today = 3
+    c._defrost_duration_s = 300.0
     await c._persist_runtime_acc()
     db.async_set_model_state.assert_awaited_once()
     key, payload = db.async_set_model_state.call_args[0]

@@ -655,6 +655,8 @@ class CycleDetector:
         # #421: time this sample stands for (a gap > 5 min counts nothing)
         gap = now - prev_seen if prev_seen is not None else 0.0
         self._tick_dt = gap if 0.0 < gap <= MAX_TICK_GAP_S else 0.0
+        if prev_seen is None or gap < 0 or gap > MAX_TICK_GAP_S:
+            self._pump_off_count = 0
         self._now = now
         """Process one sample. Returns cycle record on close, else None.
 
