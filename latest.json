@@ -3,18 +3,18 @@
   "1d": {
    "base": 44,
    "delta": 0,
-   "from": "2026-12-25",
+   "from": "2026-12-26",
    "pct": 0.0,
-   "to": "2026-12-26"
+   "to": "2026-12-27"
   },
   "30d": null,
   "365d": null,
   "7d": {
    "base": 40,
    "delta": 4,
-   "from": "2026-12-19",
+   "from": "2026-12-20",
    "pct": 10.0,
-   "to": "2026-12-26"
+   "to": "2026-12-27"
   },
   "90d": null,
   "all": {
@@ -22,7 +22,7 @@
    "delta": 4,
    "from": "2026-12-15",
    "pct": 10.0,
-   "to": "2026-12-26"
+   "to": "2026-12-27"
   }
  },
  "ecosystem": {
@@ -44,7 +44,7 @@
    "ha_daikin_altherma4_modbus": 85,
    "local_daikin": 69
   },
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "discovered": {},
   "missing": [
    "daikinskyport"
@@ -62,39 +62,39 @@
  },
  "github": {
   "downloads": {
-   "date": "2026-12-26",
+   "date": "2026-12-27",
    "total": 0
   },
   "downloads_delta": {
    "deleted": [],
    "delta": 0,
-   "from": "2026-12-25",
+   "from": "2026-12-26",
    "resets": [],
-   "to": "2026-12-26"
+   "to": "2026-12-27"
   },
   "forks_30d": null,
   "latest": {
    "assets": {},
-   "closed_issues": 618,
+   "closed_issues": 628,
    "contributors": 4,
-   "date": "2026-12-26",
+   "date": "2026-12-27",
    "downloads": 0,
    "forks": 6,
-   "open_issues": 58,
+   "open_issues": 77,
    "releases": 149,
    "stars": 32
   },
   "stars_30d": null,
   "stars_7d": {
-   "base": 30,
-   "delta": 2,
-   "from": "2026-12-19",
-   "pct": 6.7,
-   "to": "2026-12-26"
+   "base": 31,
+   "delta": 1,
+   "from": "2026-12-20",
+   "pct": 3.2,
+   "to": "2026-12-27"
   }
  },
  "kpi": {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "prerelease": 3,
   "prerelease_pct": 6.8,
   "stable": 41,
@@ -113,7 +113,7 @@
  },
  "monthly": [
   {
-   "date": "2026-12-26",
+   "date": "2026-12-27",
    "month": "2026-12",
    "total": 44
   }
@@ -1908,18 +1908,18 @@
    "version": "2.0.0-beta.17"
   }
  ],
- "rolling_mean_7d": 42.3,
+ "rolling_mean_7d": 42.9,
  "status": {
   "consecutive_failures": 0,
   "ha_etag": "W/\"1dbff323756e8bf0176f3a5aad0e426a-ssl\"",
-  "last_attempt_utc": "2026-12-26T18:14:09Z",
-  "last_success_utc": "2026-12-26T18:14:09Z",
+  "last_attempt_utc": "2026-12-27T00:57:21Z",
+  "last_success_utc": "2026-12-27T00:57:21Z",
   "sources": {
    "github": "ok",
    "ha": "ok",
    "traffic": "not_configured"
   },
-  "unchanged_runs": 0
+  "unchanged_runs": 1
  },
  "traffic": null,
  "unusual": [],
