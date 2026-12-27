@@ -1177,6 +1177,17 @@
           "mild_water": "Water temperature at mild point (°C)",
           "minimum_water": "Minimum water setpoint (°C)",
           "maximum_water": "Maximum water setpoint (°C)"
+        },
+        "data_description": {
+          "enabled": "Collect read-only observations of natural or manual offset changes. Never sends commands or grants control.",
+          "same_pump": "Confirm the physical main zone matches the configured ESPAltherma source. Enter the actual heating curve and limits from the unit.",
+          "target": "Choose the Onecta number entity that displays the main-zone leaving-water offset.",
+          "cold_out": "Outdoor temperature at the colder endpoint of the unit’s actual weather-dependent heating curve.",
+          "mild_out": "Outdoor temperature at the warmer endpoint of the unit’s actual weather-dependent heating curve.",
+          "cold_water": "Actual main-zone leaving-water target configured at the colder outdoor endpoint.",
+          "mild_water": "Actual main-zone leaving-water target configured at the warmer outdoor endpoint.",
+          "minimum_water": "Actual lower leaving-water setpoint limit configured on the unit.",
+          "maximum_water": "Actual upper leaving-water setpoint limit configured on the unit."
         }
       }
     },

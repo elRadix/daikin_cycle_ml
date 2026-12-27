@@ -1177,6 +1177,17 @@
           "mild_water": "Woda w łagodnym punkcie (°C)",
           "minimum_water": "Minimalna nastawa wody (°C)",
           "maximum_water": "Maksymalna nastawa wody (°C)"
+        },
+        "data_description": {
+          "enabled": "Zbiera wyłącznie obserwacje naturalnych lub ręcznych zmian przesunięcia. Nie wysyła poleceń ani nie zezwala na sterowanie.",
+          "same_pump": "Potwierdź, że fizyczna strefa główna odpowiada skonfigurowanemu źródłu ESPAltherma. Wpisz rzeczywistą krzywą i limity pompy.",
+          "target": "Wybierz encję liczbową Onecta wyświetlającą przesunięcie temperatury zasilania strefy głównej.",
+          "cold_out": "Temperatura zewnętrzna w zimnym punkcie rzeczywistej pogodowej krzywej grzewczej.",
+          "mild_out": "Temperatura zewnętrzna w łagodnym punkcie rzeczywistej pogodowej krzywej grzewczej.",
+          "cold_water": "Rzeczywista nastawa temperatury zasilania strefy głównej w zimnym punkcie.",
+          "mild_water": "Rzeczywista nastawa temperatury zasilania strefy głównej w łagodnym punkcie.",
+          "minimum_water": "Rzeczywista dolna granica nastawy temperatury zasilania na pompie.",
+          "maximum_water": "Rzeczywista górna granica nastawy temperatury zasilania na pompie."
         }
       }
     },

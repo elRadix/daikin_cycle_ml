@@ -1177,6 +1177,17 @@
           "mild_water": "Acqua al punto mite (°C)",
           "minimum_water": "Setpoint acqua minimo (°C)",
           "maximum_water": "Setpoint acqua massimo (°C)"
+        },
+        "data_description": {
+          "enabled": "Raccoglie soltanto osservazioni sulle variazioni naturali o manuali dell’offset. Non invia comandi e non autorizza il controllo.",
+          "same_pump": "Confermare che la zona principale fisica corrisponde alla fonte ESPAltherma configurata. Inserire la curva reale e i limiti della pompa.",
+          "target": "Scegliere l’entità numerica Onecta che mostra l’offset della temperatura di mandata della zona principale.",
+          "cold_out": "Temperatura esterna al punto freddo della curva climatica reale.",
+          "mild_out": "Temperatura esterna al punto mite della curva climatica reale.",
+          "cold_water": "Setpoint reale di mandata della zona principale al punto esterno freddo.",
+          "mild_water": "Setpoint reale di mandata della zona principale al punto esterno mite.",
+          "minimum_water": "Limite inferiore reale del setpoint di mandata impostato sulla pompa.",
+          "maximum_water": "Limite superiore reale del setpoint di mandata impostato sulla pompa."
         }
       }
     },

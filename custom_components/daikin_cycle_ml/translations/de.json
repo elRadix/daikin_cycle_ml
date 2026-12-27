@@ -1177,6 +1177,17 @@
           "mild_water": "Wasser am milden Punkt (°C)",
           "minimum_water": "Minimaler Wassersollwert (°C)",
           "maximum_water": "Maximaler Wassersollwert (°C)"
+        },
+        "data_description": {
+          "enabled": "Erfasst ausschließlich Beobachtungen natürlicher oder manueller Offsetänderungen. Sendet keine Befehle und erteilt keine Steuerfreigabe.",
+          "same_pump": "Bestätigen Sie, dass die physische Hauptzone zur konfigurierten ESPAltherma-Quelle gehört. Geben Sie die tatsächliche Heizkurve und die Grenzwerte der Wärmepumpe ein.",
+          "target": "Wählen Sie die Onecta-Zahlenentität, die den Vorlauftemperatur-Offset der Hauptzone anzeigt.",
+          "cold_out": "Außentemperatur am kalten Endpunkt der tatsächlichen witterungsabhängigen Heizkurve.",
+          "mild_out": "Außentemperatur am milden Endpunkt der tatsächlichen witterungsabhängigen Heizkurve.",
+          "cold_water": "Tatsächlicher Vorlaufsollwert der Hauptzone am kalten Außentemperaturpunkt.",
+          "mild_water": "Tatsächlicher Vorlaufsollwert der Hauptzone am milden Außentemperaturpunkt.",
+          "minimum_water": "Tatsächliche Untergrenze des Vorlaufsollwerts an der Wärmepumpe.",
+          "maximum_water": "Tatsächliche Obergrenze des Vorlaufsollwerts an der Wärmepumpe."
         }
       }
     },

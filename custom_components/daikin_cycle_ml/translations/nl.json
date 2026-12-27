@@ -1177,6 +1177,17 @@
           "mild_water": "Watertemperatuur bij zacht punt (°C)",
           "minimum_water": "Minimale waterinstelwaarde (°C)",
           "maximum_water": "Maximale waterinstelwaarde (°C)"
+        },
+        "data_description": {
+          "enabled": "Verzamel alleen leesgegevens rond natuurlijke of handmatige offsetwijzigingen. Verstuurt nooit opdrachten en verleent geen regeltoestemming.",
+          "same_pump": "Bevestig dat de fysieke hoofdzone overeenkomt met de ingestelde ESPAltherma-bron. Vul de werkelijke stooklijn en grenzen van de warmtepomp in.",
+          "target": "Kies de Onecta-getalentiteit die de aanvoerwatertemperatuuroffset van de hoofdzone toont.",
+          "cold_out": "Buitentemperatuur bij het koudere eindpunt van de werkelijke weersafhankelijke stooklijn.",
+          "mild_out": "Buitentemperatuur bij het warmere eindpunt van de werkelijke weersafhankelijke stooklijn.",
+          "cold_water": "Werkelijke ingestelde aanvoerwatertemperatuur van de hoofdzone bij het koudere buitenpunt.",
+          "mild_water": "Werkelijke ingestelde aanvoerwatertemperatuur van de hoofdzone bij het warmere buitenpunt.",
+          "minimum_water": "Werkelijke ondergrens van de aanvoerwaterinstelwaarde op de warmtepomp.",
+          "maximum_water": "Werkelijke bovengrens van de aanvoerwaterinstelwaarde op de warmtepomp."
         }
       }
     },
