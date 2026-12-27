@@ -131,7 +131,7 @@
     if (fin(a.heating_el_kwh)) rows.push([L.expected_heat, kwh(a.heating_el_kwh) + (fin(a.heating_cost) ? " · " + m.cash(a.heating_cost) : "")]);
     if (fin(a.dhw_el_kwh)) rows.push([L.expected_water, kwh(a.dhw_el_kwh)]);
     if (fin(a.cop)) rows.push([L.cop, P.model.fmt(a.cop, 1, m.lang)]);
-    const sub = fin(y?.cost) && fin(y?.kwh) ? F(L.f_cost_y, { c: m.cash(y.cost), k: kwh(y.kwh) })
+    const sub = fin(y?.cost) && fin(y?.kwh) ? F(L.f_cost_y, { d: new Date(y.day + "T12:00:00Z").toLocaleDateString(m.lang, { day: "numeric", month: "long", timeZone: "UTC" }), c: m.cash(y.cost), k: kwh(y.kwh) })
       : el.length ? F(L.f_cost_e, { k: kwh(el.reduce((x, v) => x + v, 0)) }) : L.f_cost_none;
     return K.fold(m, "cost", L.f_cost, sub, (K.table(rows) + K.old(P.today.costBars(m))) || `<p>${E(L.f_cost_none)}</p>`, true);
   }

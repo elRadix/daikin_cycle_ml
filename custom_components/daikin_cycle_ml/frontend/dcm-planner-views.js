@@ -606,6 +606,17 @@
 
   /* ---------- Savings ---------- */
 
+  /* The measured kWh against the owner's own earlier days: the only comparison a price without cheap hours has. */
+  function energySaving(m, sp) {
+    const M = P.model, L = P.words(m.lang), a = m.hass?.states?.[m.ids?.savings]?.attributes, row = a?.periods?.[sp === "year" ? "since_freeze" : sp];
+    // "Since the start" is this year's figure only when the comparison started this year.
+    const per = sp === "year" && String(a?.baseline?.freeze_day).slice(0, 4) !== String(a?.periods?.month?.key).slice(0, 4) ? null : row, days = M.num(per?.days), kwh = M.num(per?.saved_kwh);
+    if (!days || kwh === null) return null;
+    const v = M.fmt(Math.abs(kwh), 0, m.lang) + " kWh";
+    return { title: per.shown === true ? M.fill(kwh >= 0 ? L.saves_kwh : L.saves_kwh_more, { v }) : per.status === "no_difference" ? L.saves_same : L.saves_none,
+      sub: M.fill(L.saves_kwh_how, { n: days }), good: per.shown === true && kwh >= 0 };
+  }
+
   function savingsModel(m, a, ui) {
     const M = P.model, T = m.T.s2;
     const periods = M.measuredTariff(m.hass, m.ids)?.periods || {};
@@ -628,7 +639,7 @@
     const shifts = m.planned.some((p) => ["preheat", "coast"].includes(p.kind));
     if (!stale && hs !== null && (shifts || hs < 0) && Math.abs(hs) >= 0.005) modelled.push({ kind: "house", label: T.m_house, delta: hs });
     if (!stale && Math.abs(dhw) >= 0.005) modelled.push({ kind: "dhw", label: T.m_dhw, delta: dhw });
-    return { periods: PERIODS, sp, measured, modelled, stale, savingKnown: m.today?.savingKnown === true, currencyExcluded: M.num(per?.days_unpriced_currency) || 0, total: M.num(a.saving_cost) };
+    return { periods: PERIODS, sp, measured, energy: energySaving(m, sp), modelled, stale, savingKnown: m.today?.savingKnown === true, currencyExcluded: M.num(per?.days_unpriced_currency) || 0, total: M.num(a.saving_cost) };
   }
 
   function controllerLabel(m, key) {
@@ -654,7 +665,7 @@
           + `<div class="muted">${esc(S.actual)} ${esc(m.cash(actual))} · ${esc(S.usual)} ${esc(m.cash(ms.normal))}</div>`
           + `<div class="muted">${esc(M.fill(S.days, { n: ms.days, d: ms.compared, key: ms.key }))} ${esc(S.basis)}</div></div>`;
       } else {
-        how += `<div class="note savings-comparison"><strong>${esc(S.not_established)}</strong><div class="muted">${esc(S.no_comparison)}</div></div>`;
+        how += `<div class="note savings-comparison"><strong>${esc(sv.energy?.title || S.not_established)}</strong><div class="muted">${esc(sv.energy?.sub || S.no_comparison)}</div></div>`;
       }
       if (ms.partial) how += `<div class="muted">${esc(M.fill(T.cost.partial_days, { n: ms.partial }))}</div>`;
     }

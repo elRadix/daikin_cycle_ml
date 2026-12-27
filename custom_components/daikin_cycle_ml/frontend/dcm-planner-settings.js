@@ -438,7 +438,9 @@
       h += K.fold(m, "s-notify", L.f_notify, L.f_notify_s, K.old(notify), true);
     }
     const roles = m.hass?.states?.[m.ids?.cycle_state]?.attributes?.controls || {}, names = { espaltherma_v2: "ESPAltherma", onecta: "Onecta", p1p2: "P1/P2" };
-    const links = Object.entries(names).filter(([key]) => Object.values(roles[key] || {}).some((id) => typeof id === "string" && id));
+    const native = m.hass?.states?.[m.ids?.control]?.attributes?.native_control || {};
+    const used = [...Object.values(native.function_backends || {}), ...Object.values(native.function_connections || {}).flat()];
+    const links = Object.entries(names).filter(([key]) => used.includes(key) || Object.values(roles[key] || {}).some((id) => typeof id === "string" && id));
     const status = P.render.nativePresentation(m), guide = m.status === "ok" && P.control?.commissioningGuide;
     h += K.fold(m, "s-links", L.f_links, links.length ? P.model.fill(L.f_links_s, { n: links.length }) : L.f_links_none, K.table(links.map(([, name]) => [name, L.can_control]))
       + (guide ? `<button type="button" class="btn" data-tab="control">${esc(status.owner)}</button><a class="pc-action" href="${guide}" target="_blank" rel="noopener noreferrer">${esc(status.guide)} ↗</a>` : ""), true);
