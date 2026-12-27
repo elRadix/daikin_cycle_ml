@@ -87,7 +87,7 @@
     return known && ["wait", "done", "late", "released"].includes(known.state) ? known.state : null;
   }
 
-  function render(m, disclosure = () => "") {
+  function render(m) {
     const d = facts(m), L = WORDS[m.lang] || WORDS.en, E = P.model.esc, fill = P.model.fill, ui = local(m, m.tankTarget);
     if (!d || (num(d.target_c) === null && !d.entity)) return "";
     const t = (v) => deg(v, m.lang), curve = Array.isArray(d.curve) && d.curve.every((v) => num(v) !== null) ? d.curve : null;
@@ -102,7 +102,7 @@
     const value = draft(d, ui), off = ui?.busy ? " disabled" : "";
     const advice = num(m.hw.attributes.setpoint_advice?.advice?.setpoint_c);
     const button = (act, label, extra = "", cls = "") => `<button type="button" class="btn${cls}" data-hw-target="${act}" data-entry="${E(m.hwEntry || "")}"${extra}${off}>${E(label)}</button>`;
-    html += status + `<details ${disclosure("target")}><summary>${E(L.change)}</summary><div class="hw-goal-pick">`
+    html += status + `<div class="hw-goal-pick" role="group" aria-label="${E(L.change)}">`
       + `<button type="button" class="btn" data-hw-target="less" aria-label="${E(L.less)}"${value <= d.min ? " disabled" : off}>−</button>`
       + `<output aria-live="polite">${E(t(value))}</output>`
       + `<button type="button" class="btn" data-hw-target="more" aria-label="${E(L.more)}"${value >= d.max ? " disabled" : off}>+</button>`
@@ -110,7 +110,7 @@
       + (advice !== null && advice >= d.min && advice <= d.max && advice !== value ? button("advice", fill(L.advice, { t: t(advice) }), ` data-value="${advice}"`) : "")
       + (d.restore ? button("restore", L.restore) : "")
       + `<p class="muted">${E(fill(L.range, { low: t(d.min), high: t(d.max) }))}${d.route === "espaltherma" ? " " + E(d.saved === false ? L.held : L.saved) : ""}</p>`
-      + `<p class="muted">${E(L.smart)}</p></details>`;
+      + `<p class="muted">${E(L.smart)}</p>`;
     return html + "</section>";
   }
 

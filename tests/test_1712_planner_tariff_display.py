@@ -56,9 +56,9 @@ def _case(lang: str, *, missing=False, currency="EUR", kind="dynamic", house=Non
 def test_planner_charts_and_savings_use_distinct_history_proof(monkeypatch) -> None:
     # The card prepares the Plan view before rendering, unlike the legacy runner.
     monkeypatch.setattr(card_tests, "RUNNER", card_tests.RUNNER.replace(
-        "for (const tab of D.tabs) res.html[tab] = P.render.render(M.buildModel(hass, c.cfg || {}, { tab, clock }));",
+        "for (const tab of D.tabs) res.html[tab] = full(M.buildModel(hass, c.cfg || {}, { tab, clock }));",
         "for (const tab of D.tabs) { const ui = {tab,clock}; const m = M.buildModel(hass,c.cfg||{},ui); "
-        "if (m.status === 'ok') P.plan.prepare(m,m.planAttributes,ui); res.html[tab] = P.render.render(m); }"))
+        "if (m.status === 'ok') P.plan.prepare(m,m.planAttributes,ui); res.html[tab] = full(m); }"))
     out = _node({**{lang: _case(lang) for lang in LANGS}, "missing": _case("en", missing=True),
                  "mismatch": _case("en", currency="GBP"), "fixed": _case("en", kind="fixed"),
                  "known": _case("en", house={"ok": True, "saving_cost": 0.}), "null": _case("en", saved=None)})

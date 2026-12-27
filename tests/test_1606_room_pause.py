@@ -120,7 +120,7 @@ LINE = PRELUDE + r"""
         document.body.replaceChildren();
         const el=window.el=document.body.appendChild(document.createElement("daikin-planner-card"));
         el.setConfig({default_tab:"control",language:lang});
-        el.hass={...D.fixture,language:lang,connected:true,user:{id:"a",is_admin:true},callWS:async()=>({})};
+        el.hass={...D.fixture,language:lang,connected:true,user:{id:"a",is_admin:false},callWS:async()=>({})};   // #1828: without settings the row itself unfolds
         const row=el.shadowRoot.querySelector('[data-pc-feature="room_temp_climate_start_stop"]');
         row.querySelectorAll("details").forEach(d=>d.open=true);
         return ["wait","learned"].map(k=>row.querySelector("[data-pc-room-"+k+"]")?.innerText||"");

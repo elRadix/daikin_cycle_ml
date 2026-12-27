@@ -449,7 +449,6 @@
     de: ["Heizung ausgeschaltet", "Heizung wieder eingeschaltet", "Warmwasser-Zeitplan verschoben", "Eigener Warmwasser-Zeitplan wiederhergestellt", "Eigene Warmwasserkurve des Geräts wiederhergestellt", "Einstellung geändert", "Ursprüngliche Einstellung wiederhergestellt", "Eingeschaltet", "Ausgeschaltet", "P1/P2 hat übernommen: Die erste Verbindung hat 10 Minuten nicht geantwortet", "Zurück auf der ersten Verbindung: Sie antwortet wieder", "Über", "Bestätigt von", "nach {s} s", "Alle anzeigen ({n})"],
   };
   const CONTROLLERS = { onecta: "Onecta", p1p2: "P1/P2", espaltherma: "ESPAltherma", espaltherma_v2: "ESPAltherma" };
-  const NOTICE_FIRST = 6;
   // The same facts and words as engine/native_action_facts.py; a test compares them.
   const FACTS = {"room_c": ["°C", 1], "room_target_c": ["°C", 1], "comfort_low_c": ["°C", 1], "comfort_high_c": ["°C", 1], "outdoor_c": ["°C", 1], "flow_target_c": ["°C", 1], "flow_new_c": ["°C", 1], "off_min": ["min", 0], "ran_min": ["min", 0], "held_min": ["min", 0], "tank_c": ["°C", 1], "tank_target_c": ["°C", 0], "usual": ["", 0], "moved": ["", 0], "before_k": ["K", 1], "after_k": ["K", 1], "before_c": ["°C", 1], "after_c": ["°C", 1], "cop": ["", 1], "use_kwh": ["kWh", 1], "solar_kwh": ["kWh", 1], "saving_kwh": ["kWh", 1], "spare_kwh": ["kWh", 1], "battery_pct": ["%", 0], "window": ["", 0]};
   const FACT_WORDS = {
@@ -490,9 +489,8 @@
       : [];
   }
 
-  function notificationHistory(m) {
-    const rows = m.notifications;
-    if (!rows?.length) return "";
+  /* One item per message or action; the title says what happened, the rest is folded (#1828). */
+  function noticeItems(m) {
     const copy = NOTICE_WORDS[m.lang] || NOTICE_WORDS.en, esc = P.model.esc;
     const words = ACTION_WORDS[m.lang] || ACTION_WORDS.en;
     const label = (family, key) => copy[family][NOTICE_KEYS[family].indexOf(NOTICE_ALIASES.get(key) || key)] || "";
@@ -502,39 +500,42 @@
     catch (e) { date = new Intl.DateTimeFormat(m.lang, {...opts, timeZone: undefined}); }
     const when = ts => date.format(ts * 1000);
     const timeTag = ts => `<time datetime="${new Date(ts * 1000).toISOString()}">${esc(when(ts))}</time>`;
-    return `<section class="summary-panel summary-log" data-notification-log aria-label="${esc(copy.heading[0])}">`
-      + `<h4 class="summary-title">${esc(copy.heading[0])}</h4>` + ((items) => items.slice(0, NOTICE_FIRST).join("")
-        + (items.length > NOTICE_FIRST ? `<details data-advice-details="notices"${m.adviceDetailsOpen?.has("notices") ? " open" : ""}><summary>`
-          + `${esc(P.model.fill(words[14], { n: items.length }))}</summary>${items.slice(NOTICE_FIRST).join("")}</details>` : ""))(rows.map(row => {
-        const status = label("status", row.status) || copy.heading[1];
-        const from = label("source", row.source);
-        const title = [label("mode", row.mode), label("feature", row.feature), row.stage === "return" ? copy.heading[4] : ""]
-          .filter(Boolean).join(" · ") || status;
-        const window = noticeTime(row.start) ? `<p>${esc(copy.heading[2])}: ${timeTag(row.start)}`
-          + (noticeTime(row.end) && row.end > row.start ? ` – ${timeTag(row.end)}` : "") + "</p>" : "";
-        const prior = noticeTime(row.prior_start) ? `<p>${esc(copy.heading[3])}: ${timeTag(row.prior_start)}</p>` : "";
-        const deadline = row.status === "pending" && noticeTime(row.deadline)
-          ? `<p>${esc(copy.heading[5])}: ${timeTag(row.deadline)}</p>` : "";
-        const advise = row.mode === "advise", said = P.advice.sentence(m.lang, row), earlier = P.advice.before(m.lang, row, when);
-        const proposal = said ? `<p class="notice-proposal"><b>${esc(P.advice.word(m.lang, advise ? "advice" : "proposal"))}:</b> ${esc(said)}</p>`
-          + (earlier ? `<p>${esc(earlier)}</p>` : "") : "";
-        const why = said ? "" : label("reason", row.reason);
-        const outcome = advise ? P.advice.word(m.lang, "unchanged") : label("command", row.command);
-        const did = words[ACTION_KEYS.indexOf(row.action)] || "", by = CONTROLLERS[row.by], via = CONTROLLERS[row.via];
-        const route = did ? [via ? `${words[11]} ${via}` : "", by && row.command === "confirmed" ? `${words[12]} ${by}`
-          + (Number.isFinite(row.seconds) ? " " + P.model.fill(words[13], { s: Math.round(row.seconds) }) : "") : ""].filter(Boolean).join(" · ") : "";
-        const channels = Object.entries(NOTICE_CHANNELS).map(([name, text]) => {
-          const state = label("delivery", row.channels?.[name]);
-          return state ? `<li>${esc(text)}: ${esc(state)}</li>` : "";
-        }).filter(Boolean).join("");
-        return `<article class="summary-log-row notice-row"><div class="summary-row"><b>${esc(title)}</b>`
-          + `<span class="summary-badge">${esc(status)}</span></div><p>${timeTag(row.ts)}${from ? " · " + esc(from) : ""}</p>`
-          + (did ? `<p><b>${esc(did)}</b>${route ? "<br>" + esc(route) : ""}</p>` : "") + proposal + factRows(row, m) + prior + window + deadline + (why ? `<p>${esc(why)}</p>` : "") + (outcome && !(did && row.command === "confirmed") ? `<p><b>${esc(outcome)}</b></p>` : "")
-          + (channels ? `<ul class="notice-channels">${channels}</ul>` : "") + "</article>";
-      })) + "</section>";
+    const L = P.words(m.lang), short = (n) => P.model.fmt(n, 1, m.lang) + "°";
+    const reason = (row) => (row.action === "schedule_moved" && noticeTime(row.prior_start) && noticeTime(row.start) ? P.model.fill(L.moved, { a: m.hhmm(row.prior_start), b: m.hhmm(row.start) })
+      : ["heating_off", "heating_on"].includes(row.action) && Number.isFinite(row.facts?.room_c) ? L.room + " " + short(row.facts.room_c) : "");
+    return (m.notifications || []).map(row => {
+      const status = label("status", row.status) || copy.heading[1];
+      const from = label("source", row.source);
+      const title = [label("mode", row.mode), label("feature", row.feature), row.stage === "return" ? copy.heading[4] : ""]
+        .filter(Boolean).join(" · ") || status;
+      const window = noticeTime(row.start) ? `<p>${esc(copy.heading[2])}: ${timeTag(row.start)}`
+        + (noticeTime(row.end) && row.end > row.start ? ` – ${timeTag(row.end)}` : "") + "</p>" : "";
+      const prior = noticeTime(row.prior_start) ? `<p>${esc(copy.heading[3])}: ${timeTag(row.prior_start)}</p>` : "";
+      const deadline = row.status === "pending" && noticeTime(row.deadline)
+        ? `<p>${esc(copy.heading[5])}: ${timeTag(row.deadline)}</p>` : "";
+      const advise = row.mode === "advise", said = P.advice.sentence(m.lang, row), earlier = P.advice.before(m.lang, row, when);
+      const proposal = said ? (advise ? "" : `<p class="notice-proposal"><b>${esc(P.advice.word(m.lang, "proposal"))}:</b> ${esc(said)}</p>`)
+        + (earlier ? `<p>${esc(earlier)}</p>` : "") : "";   // advice is already the title of its line
+      const why = said ? "" : label("reason", row.reason);
+      const outcome = advise ? P.advice.word(m.lang, "unchanged") : label("command", row.command);
+      const did = words[ACTION_KEYS.indexOf(row.action)] || "", by = CONTROLLERS[row.by], via = CONTROLLERS[row.via];
+      const route = did ? [via ? `${words[11]} ${via}` : "", by && row.command === "confirmed" ? `${words[12]} ${by}`
+        + (Number.isFinite(row.seconds) ? " " + P.model.fill(words[13], { s: Math.round(row.seconds) }) : "") : ""].filter(Boolean).join(" · ") : "";
+      const channels = Object.entries(NOTICE_CHANNELS).map(([name, text]) => {
+        const state = label("delivery", row.channels?.[name]);
+        return state ? `<li>${esc(text)}: ${esc(state)}</li>` : "";
+      }).filter(Boolean).join("");
+      const done = row.command === "confirmed" ? did : "";   // a planned or refused change is not told as done
+      return { ts: row.ts, key: "notice-" + [row.ts, label("feature", row.feature) && row.feature, label("status", row.status) && row.status].join("-"), type: advise ? "advice" : "action", feature: row.feature, action: done ? row.action : null, confirmed: row.status === "confirmed",
+          title: done || (advise && said ? said : title), sub: done && reason(row) || (done || (advise && said) ? label("feature", row.feature) : ""), status,
+          tone: advise ? "b" : ["confirmed", "return_confirmed", "approved", "resumed"].includes(row.status) ? "g" : "n",
+          body: `<article class="summary-log-row notice-row"><p><b>${esc(title)}</b></p><p>${timeTag(row.ts)}${from ? " · " + esc(from) : ""}</p>`
+            + (did ? `<p>${done ? "" : `<b>${esc(did)}</b>`}${route ? (done ? "" : "<br>") + esc(route) : ""}</p>` : "") + proposal + factRows(row, m) + prior + window + deadline + (why ? `<p>${esc(why)}</p>` : "") + (outcome && !(did && row.command === "confirmed") ? `<p><b>${esc(outcome)}</b></p>` : "")
+            + (channels ? `<ul class="notice-channels">${channels}</ul>` : "") + "</article>" };
+    });
   }
 
-  function renderAdvice(m) {
+  function adviceItems(m) {
     const M = P.model, T = m.T.al, esc = M.esc, labels = labelsFor(m), uiText = SUMMARY[m.lang] || SUMMARY.en;
     const amount = (e) => {
       if (!e) return "";
@@ -561,42 +562,38 @@
       + `<button type="button" class="btn" data-advice-page="${v.page - 1}"${v.page === 0 ? " disabled" : ""}>${esc(T.previous)}</button>`
       + `<span aria-live="polite">${esc(M.fill(T.page, { n: v.page + 1, total: v.pages }))}</span>`
       + `<button type="button" class="btn" data-advice-page="${v.page + 1}"${v.page === v.pages - 1 ? " disabled" : ""}>${esc(T.next)}</button></div>` : "";
-    return notificationHistory(m) + `<section class="sect summary-panel summary-log"><div class="summary-head"><div>`
-      + `<h3>${esc(m.T.tabs.advice)}</h3><small>${esc(labels.log)}</small></div></div>${filters}<div class="acts">`
-      + (v.rows.length ? v.rows.map((r) => {
-        const fn = typeof r.automation === "string" && Object.hasOwn(m.hass.states, r.automation)
-          ? m.hass.states[r.automation]?.attributes?.friendly_name : null;
-        const kind = adviceKind(r), feature = nameFor(kind);
-        const name = typeof fn === "string" && fn.trim() && fn !== r.automation ? fn : feature === T.other ? labels.missingActor : feature;
-        const actor = feature !== T.other && feature !== name ? name + " · " + feature : name;
-        const expected = amount(r.expected), lost = amount(r.lost);
-        const code = adviceStatus(r), status = statusLabel(m, code);
-        const verification = code === "followed" || code === "approved";
-        const right = r.outcome && r.outcome.right;
-        const result = right === true ? T.yes : right === false ? T.no : r.outcome ? T.unscored : T.pending;
-        const outcome = r.outcome || {};
-        const observed = (key, label, unit) => typeof outcome[key] === "number" && Number.isFinite(outcome[key])
-          ? M.fill(label, { v: M.fmt(outcome[key], 1, m.lang) + " " + unit }) : "";
-        const readings = [observed("err_after_k", T.roomError, "K"), observed("gain_k", T.outdoorGain, "K"),
-          observed("export_kwh", T.solarExport, "kWh")].filter(Boolean);
-        if (M.currencyMatches(outcome, m.hass) && Number.isFinite(outcome.price_window)) {
-          readings.push(M.fill(T.windowPrice, { v: m.cash(outcome.price_window) + "/kWh" }));
-        }
-        const parts = [result, expected ? M.fill(T.expected, { v: expected }) : "",
-          lost ? M.fill(T.lost, { v: lost }) : ""].filter(Boolean);
-        const key = String(r.id || (r.ts + ":" + code + ":" + r.action));
-        const start = Number.isFinite(r.slot_ts) ? r.slot_ts : r.ts;
-        const hour = m.today?.stale ? null : m.hours.find((h) => start >= h.ts && start < h.ts + 3600);
-        return `<article class="act summary-log-row"><div class="summary-row">`
-          + `<div><b>${esc(r.action)}</b><small data-log-actor>${esc(actor)} · ${esc(r.when)}</small></div>`
-          + `<span class="summary-badge status-${code}"${verification ? " data-log-verification" : ""}>${esc(status)}</span></div>`
-          + (r.why ? `<div class="summary-log-reason">${esc(r.why)}</div>` : "")
-          + `<details data-advice-details="${esc(key)}"${m.adviceDetailsOpen?.has(key) ? " open" : ""}><summary>${esc(uiText[4])}</summary>`
-          + `<div class="aw" aria-label="${esc(labels.outcome)}">${parts.map(esc).join(" · ")}</div>`
-          + (readings.length ? `<div class="muted">${readings.map(esc).join(" · ")}</div>` : "")
-          + (hour ? `<button class="btn" type="button" data-log-hour="${hour.i}">${esc(uiText[5])}</button>` : "")
-          + `</details></article>`;
-      }).join("") : `<div class="note">${esc(T.noneShown)}</div>`) + `</div>${pages}<p class="summary-caption">${esc(T.help)} ${esc(labels.cannotConfirm)}</p></section>`;
+    const items = v.rows.map((r) => {
+      const fn = typeof r.automation === "string" && Object.hasOwn(m.hass.states, r.automation)
+        ? m.hass.states[r.automation]?.attributes?.friendly_name : null;
+      const kind = adviceKind(r), feature = nameFor(kind);
+      const name = typeof fn === "string" && fn.trim() && fn !== r.automation ? fn : feature === T.other ? labels.missingActor : feature;
+      const actor = feature !== T.other && feature !== name ? name + " · " + feature : name;
+      const expected = amount(r.expected), lost = amount(r.lost);
+      const code = adviceStatus(r), status = statusLabel(m, code);
+      const verification = code === "followed" || code === "approved";
+      const right = r.outcome && r.outcome.right;
+      const result = right === true ? T.yes : right === false ? T.no : r.outcome ? T.unscored : T.pending;
+      const outcome = r.outcome || {};
+      const observed = (key, label, unit) => typeof outcome[key] === "number" && Number.isFinite(outcome[key])
+        ? M.fill(label, { v: M.fmt(outcome[key], 1, m.lang) + " " + unit }) : "";
+      const readings = [observed("err_after_k", T.roomError, "K"), observed("gain_k", T.outdoorGain, "K"),
+        observed("export_kwh", T.solarExport, "kWh")].filter(Boolean);
+      if (M.currencyMatches(outcome, m.hass) && Number.isFinite(outcome.price_window)) {
+        readings.push(M.fill(T.windowPrice, { v: m.cash(outcome.price_window) + "/kWh" }));
+      }
+      const parts = [result, expected ? M.fill(T.expected, { v: expected }) : "",
+        lost ? M.fill(T.lost, { v: lost }) : ""].filter(Boolean);
+      const key = String(r.id || (r.ts + ":" + code + ":" + r.action));
+      const start = Number.isFinite(r.slot_ts) ? r.slot_ts : r.ts;
+      const hour = m.today?.stale ? null : m.hours.find((h) => start >= h.ts && start < h.ts + 3600);
+      return { ts: r.ts, key, type: "advice", feature: kind, title: r.action, sub: name, status, tone: "b",
+          body: `<article class="summary-log-row"><small data-log-actor>${esc(actor)} · ${esc(r.when)}</small>`
+            + (r.why ? `<div class="summary-log-reason">${esc(r.why)}</div>` : "")
+            + `<div class="aw" aria-label="${esc(labels.outcome)}"${verification ? " data-log-verification" : ""}>${parts.map(esc).join(" · ")}</div>`
+            + (readings.length ? `<div class="muted">${readings.map(esc).join(" · ")}</div>` : "")
+            + (hour ? `<button class="btn" type="button" data-log-hour="${hour.i}">${esc(uiText[5])}</button>` : "") + "</article>" };
+    });
+    return { items, filters, pages, none: v.rows.length ? "" : `<div class="note">${esc(T.noneShown)}</div>`, caption: `<p class="summary-caption">${esc(T.help)} ${esc(labels.cannotConfirm)}</p>` };
   }
 
   function renderPotential(m) {
@@ -641,52 +638,41 @@
     return typeof label === "string" ? label : String(key).split(".").pop().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
   }
 
-  function renderSavings(m) {
-    const M = P.model, T = m.T, S = T.s2, esc = M.esc, sv = m.sv, labels = labelsFor(m);
-    let h = `<section class="sect summary-panel"><div class="sh"><h4>${esc(S.measured_head)}</h4>`;
-    if (sv.periods.length > 1) {
-      h += `<div class="seg" role="group" aria-label="${esc(S.period)}">` + sv.periods.map((k) => `<button type="button" data-sp="${k}"`
-        + ` aria-pressed="${k === sv.sp}" class="${k === sv.sp ? "on" : ""}">${esc(S.per[k])}</button>`).join("") + `</div>`;
-    }
-    h += `</div>`;
-    const ms = sv.measured;
-    if (!ms) h += `<div class="note">${esc(S.no_cost)}</div>`;
-    else {
+  /* The facts of the Savings page; dcm-planner-pages.js puts them in place (#1828). */
+  function savingsParts(m) {
+    const M = P.model, T = m.T, S = T.s2, esc = M.esc, sv = m.sv, labels = labelsFor(m), ms = sv.measured;
+    let how = "";
+    if (ms) {
       const measured = (name, value, detail = "") => `<div class="summary-tile"><small>${esc(name)}</small><b>${esc(value)}</b>${detail ? `<small>${esc(detail)}</small>` : ""}</div>`;
-      h += `<div class="summary-kpis savings-headline" data-savings="measured">`
+      how = `<div class="summary-kpis savings-headline" data-savings="measured">`
         + measured(S.actual + " · " + S.per[sv.sp], m.cash(ms.cost), S.hp_cost + " · " + M.fill(S.coverage, { n: ms.days }))
         + measured(S.kwh, ms.kwh === null ? labels.energyMissing : M.fmt(ms.kwh, 1, m.lang) + " kWh")
         + measured(S.paid, ms.paid === null ? labels.energyMissing : m.cash(ms.paid) + "/kWh") + "</div>";
       if (ms.compared > 0 && ms.normal !== null && ms.saved !== null) {
         const actual = ms.compared >= ms.days ? ms.cost : ms.normal - ms.saved;
-        h += `<div class="note savings-comparison"><strong>${esc(M.fill(ms.saved >= 0 ? S.diff_saved : S.diff_more, { v: m.cash(Math.abs(ms.saved)) }))}</strong>`
+        how += `<div class="note savings-comparison"><strong>${esc(M.fill(ms.saved >= 0 ? S.diff_saved : S.diff_more, { v: m.cash(Math.abs(ms.saved)) }))}</strong>`
           + `<div class="muted">${esc(S.actual)} ${esc(m.cash(actual))} · ${esc(S.usual)} ${esc(m.cash(ms.normal))}</div>`
           + `<div class="muted">${esc(M.fill(S.days, { n: ms.days, d: ms.compared, key: ms.key }))} ${esc(S.basis)}</div></div>`;
       } else {
-        h += `<div class="note savings-comparison"><strong>${esc(S.not_established)}</strong><div class="muted">${esc(S.no_comparison)}</div></div>`;
+        how += `<div class="note savings-comparison"><strong>${esc(S.not_established)}</strong><div class="muted">${esc(S.no_comparison)}</div></div>`;
       }
-      if (ms.partial) h += `<div class="muted">${esc(M.fill(T.cost.partial_days, { n: ms.partial }))}</div>`;
+      if (ms.partial) how += `<div class="muted">${esc(M.fill(T.cost.partial_days, { n: ms.partial }))}</div>`;
     }
-    if (sv.currencyExcluded > 0) h += `<div class="muted">${esc(M.fill(T.cost.currency_excluded, { n: sv.currencyExcluded }))}</div>`;
-    h += `</section><section class="sect"><div class="sh"><h4>${esc(S.modelled_head)}</h4><span class="bs">${esc(T.basis.modelled)}</span></div>`;
-    h += sv.stale ? `<div class="note">${esc(S.stale_plan)}</div>` : sv.modelled.length ? sv.modelled.map(({kind, label, delta}) =>
+    if (sv.currencyExcluded > 0) how += `<div class="muted">${esc(M.fill(T.cost.currency_excluded, { n: sv.currencyExcluded }))}</div>`;
+    how += `<section class="sect"><div class="sh"><h4>${esc(S.modelled_head)}</h4><span class="bs">${esc(T.basis.modelled)}</span></div>`;
+    how += sv.stale ? `<div class="note">${esc(S.stale_plan)}</div>` : sv.modelled.length ? sv.modelled.map(({kind, label, delta}) =>
       `<div class="note savings-opportunity${delta < 0 ? " more" : ""}"><strong>${esc(delta < 0 && kind === "house" ? S.keep_heat : label)}</strong>`
       + `<div class="muted">${esc(M.fill(delta < 0 ? S.estimate_extra : S.estimate_less, { v: m.cash(Math.abs(delta)) }))}</div></div>`).join("")
       : `<div class="note">${esc(sv.savingKnown ? S.modelled_none : T.td.saving_unknown)}</div>`;
-    h += `<div class="muted">${esc(S.modelled_basis)}</div><p class="summary-caption">${esc((SUMMARY[m.lang] || SUMMARY.en)[6])}</p></section>`;
-    const ledger = sv.sp !== "year" ? m.savings.filter((row) => row[sv.sp].cost !== null || row[sv.sp].kwh !== null) : [];
-    h += `<section class="sect"><div class="sh"><h4>${esc(T.sv_head)}</h4><span class="bs">${esc(T.basis.modelled)}</span></div>`;
-    h += ledger.length ? ledger.map((row) => {
+    how += `<div class="muted">${esc(S.modelled_basis)}</div><p class="summary-caption">${esc((SUMMARY[m.lang] || SUMMARY.en)[6])}</p></section>` + renderPotential(m);
+    const ledger = (sv.sp !== "year" ? m.savings.filter((row) => row[sv.sp].cost !== null || row[sv.sp].kwh !== null) : []).map((row) => {
       const current = row[sv.sp];
-      const parts = [current.cost === null ? "" : m.cash(current.cost),
-        current.kwh === null ? "" : M.fmt(current.kwh, 1, m.lang) + " kWh"].filter(Boolean);
-      return `<div class="kv"><span>${esc(controllerLabel(m, row.name))}</span><b>${parts.map(esc).join(" · ")}</b></div>`;
-    }).join("") : `<div class="muted">${esc(S.no_blueprint_period)}</div>`;
-    if (m.savings.length) {
-      h += `<details class="tlx" data-savings-history${m.savingsHistoryOpen ? " open" : ""}><summary>${esc(S.other_periods)}</summary>`
-        + P.render.savingsTable(m, (row) => controllerLabel(m, row.name)) + `</details>`;
-    }
-    return h + `</section>` + renderPotential(m);
+      return [controllerLabel(m, row.name), [current.cost === null ? "" : m.cash(current.cost),
+        current.kwh === null ? "" : M.fmt(current.kwh, 1, m.lang) + " kWh"].filter(Boolean).join(" · ")];
+    });
+    const other = m.savings.length ? `<details class="tlx" data-savings-history${m.savingsHistoryOpen ? " open" : ""}><summary>${esc(S.other_periods)}</summary>`
+      + P.render.savingsTable(m, (row) => controllerLabel(m, row.name)) + `</details>` : "";
+    return { how, ledger, functions: P.look.table(ledger) + (ledger.length ? "" : `<p>${esc(S.no_blueprint_period)}</p>`) + other };
   }
 
   function summaryCss() {
@@ -732,6 +718,6 @@
     return (NOTICE_WORDS[lang] || NOTICE_WORDS.en).feature[NOTICE_KEYS.feature.indexOf(id)] || id;
   }
 
-  P.views = { featureName, summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, notificationRows, renderAdvice, potentialModel, details, PERIODS };
+  P.views = { featureName, summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, savingsParts, adviceModel, advicePage, notificationRows, noticeItems, adviceItems, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

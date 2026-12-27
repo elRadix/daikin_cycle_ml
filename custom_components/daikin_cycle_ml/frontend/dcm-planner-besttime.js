@@ -115,7 +115,7 @@
     return (data && Array.isArray(data.runs) ? data.runs : []).filter((r) => r && r.end_ts > r.start_ts && r.kwh && r.kwh.hp > 0
       && ["solar", "direct", "battery", "grid"].every((k) => r.kwh[k] === null || num(r.kwh[k]) !== null)).map((r) => {
       const k = r.kwh, known = k.direct !== null, own = known ? Math.min(100, Math.floor((100 * (k.direct + k.battery)) / k.hp + 0.01)) : null, day = data.today === false ? weekday.format(new Date(r.start_ts * 1000)) : null;
-      return { ...k, known, own, sun: Math.min(own, Math.round((100 * k.direct) / k.hp)), stored: k.battery > 0.004, live: r.live === true, cop: num(r.cop), out: num(r.outdoor),
+      return { ...k, start: r.start_ts, known, own, sun: Math.min(own, Math.round((100 * k.direct) / k.hp)), stored: k.battery > 0.004, live: r.live === true, cop: num(r.cop), out: num(r.outdoor),
         from: clock.format(new Date(r.start_ts * 1000)), to: clock.format(new Date(r.end_ts * 1000)), label: day ? F(D.day, { day }) : D.today };
     });
   }
@@ -227,6 +227,6 @@
       + `<p class="muted">${E([v ? L.how : "", last ? D.how : ""].filter(Boolean).join(" "))}</p></section>`;
   }
 
-  P.besttime = { render, view, WORDS };
+  P.besttime = { render, view, runs, WORDS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

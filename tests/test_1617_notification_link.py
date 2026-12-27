@@ -107,10 +107,10 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   const at = async (tab) => p.waitForFunction((t) => document.querySelector("daikin-planner-card").shadowRoot.querySelector(".tab[aria-selected=true]")?.dataset.tab === t, tab);
   await at("advice");
   assert.ok(await p.evaluate(() => scrollY) > 400);                       // the card is in view
-  await p.locator("daikin-planner-card .tab[data-tab=plan]").click();
+  await p.locator("daikin-planner-card .tab[data-tab=today]").click();
   await p.evaluate(() => window.push());
   await p.waitForTimeout(50);
-  assert.equal(await open(), "plan");                                     // the user's own choice stays
+  assert.equal(await open(), "today");                                     // the user's own choice stays
   await p.evaluate(() => window.go("/lovelace/heat?dcm_tab=water&dcm_at=2"));
   await at("water");
   await p.evaluate(() => window.go("/lovelace/heat?dcm_tab=today&dcm_at=3&dcm_entry=another-pump"));
@@ -155,6 +155,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       card.hass = { ...base, language: lang, locale: { language: lang }, config: { time_zone: "Europe/Brussels" }, connected: true, user: { is_admin: true }, callWS: async () => ({}) };
     }, [D.base, lang]);
     const log = p.locator("daikin-planner-card [data-notification-log]");
+    await log.locator("details").evaluateAll((rows) => rows.forEach((row) => { row.open = true; }));
     out[lang] = await log.innerText();
     if (D.shots) await log.screenshot({ path: `${D.shots}/advice-${lang}.png` });
   }

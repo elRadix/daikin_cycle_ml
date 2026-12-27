@@ -37,7 +37,7 @@ def test_control_preview_has_no_attachment_dependency_and_localized_tabs():
     for lang in card.LANGS:
         html = cases[lang]["html"]["control"]
         assert 'data-control-panel' in html and 'data-planner-settings' in html
-        assert 'data-tab="settings"' in html and 'data-tab="control"' in html
+        assert 'data-tab="control"' in html
         assert 'data-pc-disclosure="candidate-cheap_hours_preheat"' in html
         assert 'data-pc-blueprint=' not in html and '&lt;Room control&gt;' in html
         assert 'data-pc-mode="advise"' in html
@@ -72,8 +72,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     el.hass = hass;
     const q = s => el.shadowRoot.querySelector(s), wait = () => new Promise(r=>setTimeout(r,60));
     await wait();
-    uiStates.push(q('[data-tab="settings"]').getAttribute("aria-selected"));
-    q("[data-planner-settings]").focus(); q('[data-tab="today"]').click();
+    uiStates.push(q(".dp-back") ? "settings" : "");
+    q('.tab[data-tab="today"]').click();
     uiStates.push(q(".tab.on").dataset.tab);
     const go = entry => window.dispatchEvent(new CustomEvent("dcm-open-planner-control", {cancelable:true,detail:{entry}}));
     const mismatched = go("sensor.other_cycle_state"), matched = go(D.sensor);
@@ -114,7 +114,7 @@ def test_planner_control_entry_path_and_legacy_settings_in_chromium(tmp_path):
     assert proc.returncode == 0, proc.stderr
     result = json.loads(proc.stdout)
     assert result["errors"] == [] and result["writes"] == []
-    assert result["uiStates"] == ["true", "today"]
+    assert result["uiStates"] == ["settings", "today"]
     assert result["mismatched"] is True and result["matched"] is False
     assert result["focus"] and result["fits"] and result["hidden"]
     assert not result.get("native")
@@ -145,7 +145,7 @@ const rows = [{...valid, snapshot:"saved"}, {...valid, snapshot:"changed", versi
               {...valid, version:"<script>"}, {...valid, effective:"act"}, undefined, {...valid, snapshot:"unverified"}];
 process.stdout.write(JSON.stringify(D.langs.map(lang => rows.map(row => render(lang,row)))));
 """
-    payload = {"files": [str(card.FRONT / f) for f in ("dcm-planner-model.js", "dcm-planner-control.js")],
+    payload = {"files": [str(card.FRONT / f) for f in ("dcm-planner-model.js", "dcm-planner-words.js", "dcm-planner-look.js", "dcm-planner-pages.js", "dcm-planner-control.js")],
                "langs": card.LANGS}
     proc = subprocess.run(["node", "-e", script], input=json.dumps(payload),
                           capture_output=True, text=True, timeout=15, check=True)

@@ -41,9 +41,13 @@ const waitForRequest = async (user, type) => {
   }
   assert.ok(calls.some(x=>x.user===user && x.request.type===type), user+" "+type);
 };
-const current = (p, tab) => p.locator(tab === "settings"
-  ? '[data-planner-settings][aria-selected="true"]'
-  : `[data-tab="${tab}"][aria-selected="true"]`).waitFor({timeout: 3000});
+// #1828: Settings is the gear and the plan page belongs to Today: neither is a tab.
+const current = (p, tab) => p.locator(tab === "settings" ? '[data-planner-settings][aria-expanded="true"]'
+  : tab === "plan" ? '.plan-page' : `[role="tab"][data-tab="${tab}"][aria-selected="true"]`).first().waitFor({timeout: 3000});
+// #1828: a tour can be started again from Settings -> Help.
+const settled = p => p.waitForFunction(() => window.getCompleted === true).then(() => missing(p,"start"));
+const replay = async p => { if (!await p.locator('[data-planner-settings][aria-expanded="true"]').count()) await p.locator("[data-planner-settings]").click();
+  await button(p,"replay").click(); };
 const leave = p => p.context().close();
 
 (async () => {
@@ -119,39 +123,38 @@ const leave = p => p.context().close();
       second.hass = first.hass;
     });
     assert.equal(await button(p,"start").count(),1);
-    assert.equal(await button(p,"replay").count(),2);
     await p.locator("daikin-planner-card").last().evaluate(el=>el.remove());
     const secondary = await open(server,"alice");
-    await ready(secondary,"replay");
+    await settled(secondary);
     await secondary.waitForFunction(() => window.getCompleted === true);
     assert.equal(await button(secondary,"start").count(),0);
     await leave(secondary);
     await button(p,"skip").click();
     await missing(p,"start");
-    await ready(p,"replay");
+    assert.ok(await p.locator("[data-planner-settings]").evaluate(el=>el.getRootNode().activeElement===el));
+    await settled(p);
     await current(p,"water");
-    await button(p,"replay").click();
+    await replay(p);
     await button(p,"next").click();
     await button(p,"next").click();
     await current(p,"water");
     await capture(p,"02-Rondleiding-warm-water");
-    await p.locator('[data-tab="plan"]').click();
-    await current(p,"plan");
+    await p.locator('[role="tab"][data-tab="savings"]').click();
+    await current(p,"savings");
     await missing(p,"stop");
     await leave(p);
     assert.equal(memory.get(JSON.stringify([server,"alice"])),true);
 
     const otherDevice = await open(server,"alice");
-    await ready(otherDevice,"replay");
+    await settled(otherDevice);
     await otherDevice.waitForFunction(() => window.getCompleted === true);
     assert.equal(await button(otherDevice,"start").count(),0);
-    await button(otherDevice,"replay").click();
+    await replay(otherDevice);
     for (const [i, tab] of tabs.entries()) {
       await current(otherDevice,tab);
       const step = otherDevice.locator(`[data-tour-step="${i}"]`);
       await step.waitFor({timeout: 3000});
       assert.ok((await panel(otherDevice).innerText()).trim().length > 20);
-      assert.equal(await button(otherDevice,"replay").count(),1, tab);
       assert.equal(await otherDevice.evaluate(() => {
         const el = document.querySelector("daikin-planner-card");
         const area = el.shadowRoot.querySelector(".dcm-planner-tour");
@@ -176,27 +179,26 @@ const leave = p => p.context().close();
     }
     await button(otherDevice,"finish").click();
     await missing(otherDevice,"finish");
-    await ready(otherDevice,"replay");
-    await button(otherDevice,"replay").click();
+    await settled(otherDevice);
+    await replay(otherDevice);
     await current(otherDevice,"today");
     await otherDevice.keyboard.press("Escape");
     await missing(otherDevice,"stop");
-    await current(otherDevice,"water");
+    await current(otherDevice,"settings");                      // back where the tour was started
     assert.equal(await button(otherDevice,"replay").evaluate(el=>
       el.getRootNode().activeElement===el),true);
-    await ready(otherDevice,"replay");
-    const waterTab = otherDevice.locator('[data-tab="water"]');
-    await waterTab.press("End");
-    await current(otherDevice,"settings");
-    const settingsTab = otherDevice.locator('[data-tab="settings"]');
-    assert.equal(await settingsTab.getAttribute("tabindex"),"0");
-    assert.equal(await settingsTab.evaluate(el=>el.getRootNode().activeElement===el),true);
-    assert.equal(await otherDevice.locator('#planner-tabpanel').getAttribute('aria-labelledby'),'planner-tab-settings');
-    await settingsTab.press("ArrowRight");
+    await settled(otherDevice);
+    const roleTab = tab => otherDevice.locator(`[role="tab"][data-tab="${tab}"]`);
+    await roleTab("water").press("End");
+    await current(otherDevice,"control");
+    assert.equal(await roleTab("control").getAttribute("tabindex"),"0");
+    assert.equal(await roleTab("control").evaluate(el=>el.getRootNode().activeElement===el),true);
+    assert.equal(await otherDevice.locator('#planner-tabpanel').getAttribute('aria-labelledby'),'planner-tab-control');
+    await roleTab("control").press("ArrowRight");
     await current(otherDevice,"today");
-    await otherDevice.locator('[data-tab="today"]').press("End");
-    await current(otherDevice,"settings");
-    await settingsTab.press("Home");
+    await roleTab("today").press("End");
+    await current(otherDevice,"control");
+    await roleTab("control").press("Home");
     await current(otherDevice,"today");
     await leave(otherDevice);
 
@@ -227,7 +229,7 @@ const leave = p => p.context().close();
       });
       // Alice already saw the tour. A late old-account reply must not offer it.
       release();
-      await ready(changing,"replay");
+      await settled(changing);
       await changing.evaluate(() => new Promise(resolve=>requestAnimationFrame(
         ()=>requestAnimationFrame(resolve))));
       assert.equal(await button(changing,"start").count(),0);

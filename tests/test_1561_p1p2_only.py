@@ -510,7 +510,7 @@ def test_the_card_says_who_confirmed_and_how_long_it_took(monkeypatch):
         rows = lines(lang + "told")
         assert "P1/P2" in rows[SUN][0] and "2 s · P1/P2" in rows[PRICE][0] and "28 s · ESPAltherma" in rows[ROOM][0]
         # A change that DCM holds needs no action from the user. A deviation does.
-        assert "pc-todo" not in rows[PRICE][0] + rows[SUN][0] and "pc-todo" in rows[ROOM][0]
+        assert "data-pc-next-check" not in rows[PRICE][0] + rows[SUN][0] and "data-pc-next-check" in rows[ROOM][0]
         waits.add(rows[SUN][0])
         rows = lines(lang + "late")
         assert "30" in rows[SUN][0] and "30" not in rows[ROOM][0].split("</small>")[0]

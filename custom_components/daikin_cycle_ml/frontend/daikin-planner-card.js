@@ -150,10 +150,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.61.6";
+  const CARD_VERSION = "2.62.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks", "health", "batteryAdvice"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks", "health", "batteryAdvice", "words", "look", "day", "pages"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -228,10 +228,11 @@
         if (!this._config || !this._hass) return;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${P.styles}${P.views?.summaryCss?.() || ""}${P.plan.style}${P.asks.style}${P.target.style}${P.week.style}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${P.styles}${P.views?.summaryCss?.() || ""}${P.plan.style}${P.asks.style}${P.target.style}${P.week.style}${P.look.style}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
           diagBox.hidden = true; // Settings owns the export controls, including during lazy setup.
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
+          this.shadowRoot.querySelector("#root").addEventListener("toggle", () => this._helpFold(), true);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
           this._diagBox = diagBox;
           /* #588: the Setup tab (dcm-setup.js) mounts on the next redraw once loaded */
@@ -331,9 +332,13 @@
           this._emhassExpiry = setTimeout(() => this._draw(true), delay);
         }
         this._m.stg = this._stg;
+        this.classList.toggle("dp-dark", this._hass.themes?.darkMode === true);
+        this._m.waterPage = this._ui.page;
+        this._m.logKind = this._ui.logKind;
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
         // Keep native disclosure state across a normal HA sensor refresh.
+        this._m.folds = new Map(Array.from(root.querySelectorAll("details[data-dp-fold]"), (node) => [node.getAttribute("data-dp-fold"), node.open]));
         this._m.hwOpen = new Set(Array.from(root.querySelectorAll("details[data-hw-disclosure][open]"),
           (node) => node.getAttribute("data-hw-disclosure")));
         this._m.emhassOpen = new Set(emhassScope && this._emhassScope === emhassScope
@@ -411,14 +416,23 @@
             onSettings: () => this._set({ tab: "settings" }), onControl: () => this._set({ tab: "control" }) });      /* #672: the panel links to the Settings tab */
         }
         if (this._setup) this._setup.draw();
+        const bar = root.querySelector(".dp-tabs"), on = bar?.querySelector("[aria-selected=true]");
+        if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+        this._helpFold();
         /* after the Setup panel: the tab reuses its get_card_setup response */
         if (this._m.tab === "settings") P.settings.ensure(this, entry);
         if (this.isConnected && this._m.status === "ok") P.advice.follow(this, entry);
       }
 
+      /* The checks, documents and diagnostics below the card belong to the Help fold of Settings (#1828). */
+      _helpFold() {
+        const root = this.shadowRoot, fold = root.querySelector('[data-dp-fold="s-help"]');
+        root.querySelector("ha-card").classList.toggle("dp-shut", !!fold && !fold.open);
+      }
+
       /* keyboard: the selected tab keeps the focus after the redraw */
       _focusTab(tab) {
-        const b = this.shadowRoot && this.shadowRoot.querySelector(`.tab[data-tab="${tab}"]`);
+        const b = this.shadowRoot?.querySelector(`.tab[data-tab="${tab === "plan" ? "today" : tab}"]`);   /* the plan is a page of Today */
         if (b && b.focus) b.focus({ preventScroll: true });
       }
 
@@ -444,6 +458,7 @@
       _set(patch) {
         if (patch.tab && this._tour?.step !== patch.tab) P.tour.leave(this);
         if (patch.tab === "settings" && this._m?.tab !== "settings") this._previousPlannerTab = this._m?.tab;
+        if (patch.tab) this._ui.page = "";
         Object.assign(this._ui, patch);
         this._draw(true);
       }
@@ -534,6 +549,9 @@
             this._focusTab("plan");
             return;
           }
+          const page = el.getAttribute("data-dp-page"), logKind = el.getAttribute("data-log-kind");      /* #1828 */
+          if (page !== null) { this._set({ page }); this.shadowRoot.querySelector("[data-dp-page]")?.focus?.({ preventScroll: true }); return; }
+          if (logKind) { this._set({ logKind, advicePage: 0 }); return; }
           const sp = el.getAttribute("data-sp");                 /* #672: the Savings period */
           if (sp) { this._set({ sp }); return; }
           if (el.getAttribute("data-act") === "tl") {            /* the timeline folds; the state survives redraws */
@@ -566,7 +584,7 @@
           { name: "device_id", selector: { device: { integration: M.DOMAIN } } },
           { name: "title", selector: { text: {} } },
           { name: "default_tab", selector: { select: { mode: "dropdown", options: tabs.map((t) => opt(t, T.tabs[t])) } } },
-          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano")] } } },
+          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano"), opt("de", "Deutsch"), opt("pl", "Polski")] } } },
         ];
       }
 

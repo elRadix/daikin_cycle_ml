@@ -166,7 +166,7 @@ BROWSER = PRELUDE + r"""
         assert(await stop.isVisible());
         await p.locator('[data-pc-profile="'+trim+'"]').click();
         assert(await stop.isVisible());
-        await p.locator(".pc-setup-back").click();
+        await p.locator(".pf-back").click();
         await p.locator("[data-pc-advanced]").press("Space");
         await change(null);
       }
@@ -191,14 +191,14 @@ BROWSER = PRELUDE + r"""
       if(admin){
         await p.locator('[data-pc-profile="'+trim+'"]').click();
         const links=p.locator("[data-connection-review]");
-        await links.locator("summary").click();
+        await links.locator(":scope > summary").click();
         assert.match(await links.innerText(),/Onecta/);
         assert(!/undefined|NaN/.test(await links.innerText()));
         if(lang==="en"&&width===1040) {
           assert.match(await links.innerText(),/ESPAltherma/);
-          await p.locator(".pc-setup-back").click();
+          await p.locator(".pf-back").click();
           await p.locator('[data-pc-profile="solar_boost"]').click();
-          await links.locator("summary").click();
+          await links.locator(":scope > summary").click();
           assert.match(await links.innerText(),/Onecta/);
           assert.doesNotMatch(await links.innerText(),/ESPAltherma/);
         }
@@ -209,7 +209,7 @@ BROWSER = PRELUDE + r"""
           window.copies=[];
           Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>copies.push(text)}});
         });
-        await p.locator('[role="tab"][data-tab="settings"]').click();
+        await p.locator(".dp-gear").click();
         const support=p.locator('[data-pc-disclosure="support"]');
         await support.locator("summary").press("Enter");
         const preview=await support.locator("[data-pc-preview]").textContent();
@@ -338,11 +338,14 @@ def test_nine_guided_profiles(tmp_path):
 
 
 NINE = PRELUDE + r"""
-    const list=p.locator("ul.pc-versions").filter({has:p.locator("[data-pc-feature]")});
+    const list=p.locator('#planner-tabpanel');
     const editor=p.locator("dcm-native-preferences");
-    const back=()=>p.locator(".pc-setup-back").click();
+    const back=()=>p.locator(".pf-back").click();
     const show=async id=>{
       await p.locator('[data-pc-profile="'+id+'"]').click();
+      const link=editor.locator("[data-connection-review]");       // #1828: how it works is folded under the connection
+      await link.locator(":scope > summary").waitFor();
+      if (!await link.evaluate(n=>n.open)) await link.locator(":scope > summary").click();
       await editor.locator('[data-function-guide="'+id+'"]').waitFor();
       assert(!/undefined|NaN|\[object Object\]/.test(await editor.innerText()),id);
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id);
@@ -368,11 +371,10 @@ NINE = PRELUDE + r"""
           }};
       },{D,lang});
       await list.waitFor();
-      assert.deepEqual(await list.locator("[data-pc-feature]").evaluateAll(ns=>ns.map(n=>n.dataset.pcFeature)),D.keys);
-      assert.match(await list.innerText(),/6\/14/);
+      assert.deepEqual(await list.locator("[data-pc-feature]").evaluateAll(ns=>ns.map(n=>n.dataset.pcFeature).sort()),[...D.keys].sort());
+      assert.match(await list.innerText(),/6 \D+ 14/);
       if(lang==="en"){
         assert.equal(await p.evaluate(()=>el._m.lang),"en");
-        assert.match(await list.innerText(),/Onecta · no active control/);
         assert.doesNotMatch(await list.innerText(),/Control owner not verified/);
         await list.screenshot({path:D.out+"/en-functions.png"});
         await p.setViewportSize({width:360,height:980});
@@ -394,7 +396,6 @@ NINE = PRELUDE + r"""
           assert.equal(await hours.inputValue(),"22:00-06:00");
           assert(await hours.evaluate(n=>n.validity.valid));
           const links=editor.locator("[data-connection-review]");
-          await links.locator("summary").click();
           assert.match(await links.innerText(),/P1\/P2/);
           assert.doesNotMatch(await links.innerText(),/Onecta|wrong/);
           if(lang==="en"){

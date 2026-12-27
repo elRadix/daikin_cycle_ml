@@ -222,7 +222,7 @@
     const scheduleExpiry = scheduledAsOf === null ? null : scheduledAsOf + 6 * 3600;
     const normal = connected && scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
       && now < scheduleExpiry ? {start: scheduledAt, time: when(scheduledAt),
-        target: temperature(temp(scheduled.target_c)), fallback: true} : null;
+        target: temperature(temp(scheduled.target_c)), short: temp(scheduled.target_c) === null ? null : temperature(temp(scheduled.target_c), 0).replace(/ °[CF]$/, "°"), fallback: true} : null;
     // A native setpoint event does not imply a run duration. Retain an
     // overlapping window only when the schedule source reports both bounds.
     const scheduledEnd = timestamp(scheduled.end_ts);
@@ -900,7 +900,7 @@
       + '<p class="hw-loss-note muted">' + E(T[12] + " " + T[15]) + "</p></section>";
   }
 
-  function render(m) {
+  function parts(m) {
     const w = m.water, L = m.T.waterComfort, E = P.model.esc;
     const c = m.waterComfort || {
       status: "unavailable", title: L.status.unavailable, badge: L.advice,
@@ -1057,15 +1057,15 @@
     ].map(([label, value, basis]) => `<div><dt>${E(label)}</dt><dd>${E(value)}</dd><small>${E(basis)}</small></div>`).join("") + "</dl>" : "";
     const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker" data-hw-mode="${acting ? acting.mode : "advice"}">${E(acting ? acting.label : c.badge)}</span>` : "") + "</div>";
-    const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>` + (P.target ? P.target.render(m, disclosure) : "");
-    const plan7 = P.week ? P.week.render({ ...m, waterWeek: w?.hm }) : "";              /* #1619 */
-    if (!m.waterComfort && w) return overview + w.bestTime(m.narrow) + plan7 + boostPanel(m) + standingLoss(m, w) + weekly(w, disclosure, m.narrow) + detail(m) + controlLink;
-    return overview + (w ? w.bestTime(m.narrow) : "") + plan7 + boostPanel(m) + stats + standingLoss(m, w) + (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + learningPanel(w, c, disclosure)
-      + `<p class="muted hw-explain">${E(acting ? acting.text : c.explanation)}</p>` + controlLink
-      + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
+    const chart = w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "";
+    // The page itself, in dcm-planner-pages.js, decides what comes first and what stays folded (#1828).
+    return { comfort: c, style: `<style>${HOT_WATER_DESIGN_STYLE}</style>`, mode: heading, use: timeline + (m.waterComfort || !w ? stats : ""), target: P.target ? P.target.render(m, disclosure) : "",
+      best: w ? w.bestTime(m.narrow) : "", week: P.week ? P.week.render({ ...m, waterWeek: w?.hm }) : "", boost: boostPanel(m),
+      learned: (w ? weekly(w, disclosure, m.narrow, c.next?.planWindow, c.week) : "") + (m.waterComfort ? learningPanel(w, c, disclosure) : "") + `<p class="muted hw-explain">${E(acting ? acting.text : c.explanation)}</p>`,
+      tank: `<div class="hw-design${m.narrow ? " hw-narrow" : ""}">${status}${next}</div>` + standingLoss(m, w) + (m.waterComfort || !w ? chart : detail(m)) + controlLink };
   }
 
   const hm = (sec) => String(Math.floor(sec / 3600) % 24 === 0 && sec >= 86400 ? 24 : Math.floor(sec / 3600)).padStart(2, "0") + ":" + String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
-  P.water = { model, comfortAdvice, extraBoost, render, heatmap, adviceText, weekdayNames, scheduleModel, hm };
+  P.water = { model, comfortAdvice, extraBoost, parts, heatmap, adviceText, weekdayNames, scheduleModel, hm };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

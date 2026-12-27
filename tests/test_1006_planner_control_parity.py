@@ -105,7 +105,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const root=el.shadowRoot, q=s=>root.querySelector(s);
       await new Promise(r=>setTimeout(r,90));
       return {tabs:[...root.querySelectorAll(".tab .tn")].map(e=>e.textContent),
-        heading:q(".head .hs").textContent, updates:q(".pc-update summary")?.textContent,
+        heading:q(".dp-hd .ht").textContent, updates:q(".pc-update summary")?.textContent,
         mode:q("[data-pc-native-status] [data-native-mode]")?.dataset.nativeMode,
         guide:q("[data-pc-native-status] a")?.getAttribute("href"),
         nativeButtons:q("[data-pc-native-status]").querySelectorAll("button").length,
@@ -143,15 +143,16 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     for (const key of keys) {
       const row = await p.evaluate(async (key) => {
         const {el}=window.hub, root=el.shadowRoot, q=s=>root.querySelector(s);
-        const selector='.tab[data-tab="'+key+'"]';
-        q(selector).click();
+        // #1828: the plan is the details page of Today and settings open with the gear.
+        if (key==="plan") q('.tab[data-tab="today"]').click();
+        q(({plan:'.dp-more[data-tab="plan"]',settings:".dp-gear"})[key]||'.tab[data-tab="'+key+'"]').click();
         await new Promise(r=>setTimeout(r,140));
         return {
           key, rendered:(panel => panel.getAttribute("aria-label")
             || root.getElementById(panel.getAttribute("aria-labelledby"))?.textContent)(q("[role=tabpanel]")),
-          header:q(".head .hs").textContent, mode:q("[data-planner-native-mode]").dataset.plannerNativeMode,
+          header:q(".dp-hd .ht").textContent, mode:q("[data-planner-native-mode]").dataset.plannerNativeMode,
           fits:document.documentElement.scrollWidth <= innerWidth+1,
-          guide:Boolean(q(".sg a[href$='NC_COMMISSIONING.md#automatic-checks-in-planner--control']")),
+          guide:Boolean(q("[data-dp-fold=s-links] a[href*='NC_COMMISSIONING.md']")),
         };
       },key);
       result[name].screens.push(row);
@@ -181,15 +182,15 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
     result = json.loads(process.stdout)
     for screen in result.values():
         assert screen["errors"] == [] and screen["fits"] and screen["noDiagFooter"]
-        assert screen["heading"].startswith("Daikin Cycle ML · EPRA12EAV3")
-        assert screen["tabs"] == ["Vandaag", "Plan", "Warm water", "Besparing", "Logboek", "Regeling", "Instellingen"]
+        assert screen["heading"] == "Warmtepomp"
+        assert screen["tabs"] == ["Vandaag", "Warm water", "Besparing", "Logboek", "Regeling"]
         assert "Alle updates bekijken (2)" in screen["updates"]
         assert screen["mode"] == "off" and screen["legacyClosed"] and screen["nativeButtons"] == 0
         assert "guide" not in screen      # the setup guide is in the Settings tab (#1578)
 
         assert screen["chips"][:4] == ["Advies", "Automatisch", "Uit", "Voorbeeld"]
         assert screen["icons"] >= 4
-        assert [row["rendered"] for row in screen["screens"]] == screen["tabs"]
+        assert [row["rendered"] for row in screen["screens"]] == ["Vandaag", *screen["tabs"], "Instellingen"]
         assert all(row["fits"] and row["mode"] == "off" and row["header"] == screen["heading"]
                    for row in screen["screens"])
         assert screen["screens"][-1]["guide"]
@@ -219,8 +220,8 @@ for (const lang of D.langs) {
   Object.assign(status(linked), {mode:"off", phase:"monitoring", function_modes:{smart_hot_water:"advise",learning_phase_guard:"advise"},
     function_connections:{smart_hot_water:["Onecta-invalid","onecta"], learning_phase_guard:["ha"]}});
   const disclosed = render(linked, lang);
-  assert.match(disclosed, /data-pc-feature="smart_hot_water"(?:(?!data-pc-feature).)*?Onecta(?:(?!data-pc-feature).)*?data-native-mode="advise"/s);
-  assert.match(disclosed, /data-pc-feature="learning_phase_guard"(?:(?!data-pc-feature).)*?Home Assistant(?:(?!data-pc-feature).)*?data-native-mode="advise"/s);
+  assert.match(disclosed, /data-pc-feature="smart_hot_water"(?:(?!data-pc-feature).)*?data-native-mode="advise"(?:(?!data-pc-feature).)*?Onecta/s);
+  assert.match(disclosed, /data-pc-feature="learning_phase_guard"(?:(?!data-pc-feature).)*?data-native-mode="advise"(?:(?!data-pc-feature).)*?Home Assistant/s);
   assert.doesNotMatch(disclosed,/Onecta-invalid/);
   const review = copy();
   Object.assign(status(review), {mode:"ask", phase:"active", function_modes:{smart_hot_water:"advise",learning_phase_guard:"advise"},
@@ -233,7 +234,7 @@ for (const lang of D.langs) {
   assert.match(feature("smart_hot_water"), /data-pc-requested="act"/);
   assert.match(feature("smart_hot_water"), /data-pc-effective="advise"/);
   assert.match(feature("smart_hot_water"), /data-pc-blocked/);
-  assert.match(feature("smart_hot_water"), /data-pc-learning-progress[^>]*>[^<]*2\/7/);
+  assert.match(feature("smart_hot_water"), /data-pc-learning-progress[^>]*>[^<]*2 \D+ 7\b/);
   assert.match(feature("learning_phase_guard"), /data-pc-requested="advise"/);
   assert.match(feature("learning_phase_guard"), /data-pc-effective="advise"/);
   assert.doesNotMatch(feature("learning_phase_guard"), /data-pc-blocked/);
@@ -488,13 +489,14 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.deepEqual(await others.locator("li").allInnerTexts(),["ESPAltherma v2 · "+unused,"Onecta · "+unused]);
     assert.equal(await field.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
     await field.locator(":scope > summary").click();
-    await p.evaluate(()=>ctx.el._set({tab:"settings"}));
-    await editor.locator("form select").selectOption("advise");
-    await editor.locator("form button").first().click();
+    // #1828: the functions are set in Control only, one page per function.
+    await p.locator('[data-pc-profile="solar_boost"]').click();
+    await editor.locator(".pf-modes button").nth(1).click();
+    await editor.locator(".pf-bar button").first().click();
     await editor.locator('[role="status"]').waitFor();
     await p.evaluate(()=>ctx.el._draw(true));
-    assert.equal(await editor.locator("form select").inputValue(),"advise");
-    await p.evaluate(()=>ctx.el._set({tab:"control"}));
+    assert.equal(await editor.locator(".pf-modes button").nth(1).getAttribute("aria-pressed"),"true");
+    await editor.locator(".pf-back").click();
     await p.locator('[data-pc-native="decline"]').waitFor();
     if(width===360 && language==="en") await check.screenshot({path:D.out+"/planner-"+language+".png"});
     await p.evaluate(()=>ctx.render("first",false));

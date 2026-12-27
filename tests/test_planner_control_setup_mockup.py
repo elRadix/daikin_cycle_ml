@@ -102,7 +102,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           return {};
         }};
       }, D);
-      await p.getByText("Ingebouwde functies instellen", {exact:true}).waitFor();
+      await p.locator(".pc-setup-title, [data-pc-native-status]").first().waitFor();
       await p.getByText("Wacht op veilige overdracht", {exact:true}).waitFor();
       const edit = p.locator('[data-pc-profile="damped_lwt_comfort_trim"]');
       await edit.click();
@@ -142,8 +142,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
       assert(await p.evaluate(() => {
         const card = document.querySelector("daikin-planner-card");
-        return card.shadowRoot.querySelector("dcm-native-preferences").getBoundingClientRect().bottom
-          <= card.shadowRoot.querySelector(".planner-footer").getBoundingClientRect().top + 1;
+        const editor = card.shadowRoot.querySelector("dcm-native-preferences"), below = editor.nextElementSibling;
+        return editor.getBoundingClientRect().height > 0 && !below;       // #1828: nothing sits under the save bar
       }));
       await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
       await editor.getByText("Instellingen opgeslagen",{exact:true}).waitFor();
@@ -156,7 +156,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(writes[1].scope,"bound");
       assert.equal(writes[1].mode,"advise");
       assert.deepEqual(writes[1].values,{follow_room_setpoint:false,target_temp:21.5,deadband:.3,min_offset:-2,max_lwt:42});
-      await p.getByText("‹ Terug naar Regeling",{exact:true}).click();
+      await editor.locator(".pf-back").click();
       assert.equal(await editor.count(),0);
       assert(await edit.isVisible());
       const handoff = p.locator("[data-pc-handoff]");
@@ -201,8 +201,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         card.hass = {...hass,states:{...hass.states,[control]:{...old,state:"manual",
           last_updated:"2026-12-17T22:00:00Z",attributes:{native_control}}}};
       }, D);
-      await p.getByText("Kies een functie",{exact:true}).waitFor();
-      await p.getByText(/Adviesdagen 5\/14/).waitFor();
+      await p.locator("[data-pc-feature]").first().waitFor();
+      await p.getByText(/Leert nog · 5 van 14 dagen/).waitFor();
       assert.equal(await p.locator("[data-pc-feature]").count(),9);
       assert.equal(await p.locator('[data-pc-disclosure="legacy"],[data-pc-blueprint],[data-pc-handoff]').count(),0);
       await edit.click();
@@ -220,7 +220,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert(!await p.evaluate(() => calls.some(m => m.action === "select_act")));
       assert.equal(await p.evaluate(() => calls.some(m => m.type.startsWith("blueprint/") ||
         m.type === "daikin_cycle_ml/planner_automation")),false);
-      await p.getByText("‹ Terug naar Regeling",{exact:true}).click();
+      await editor.locator(".pf-back").click();
       const names = await p.locator("[data-pc-profile]").evaluateAll(nodes=>nodes.map(b=>b.dataset.pcProfile));
       assert.equal(names.length,9);
       for (const feature of names.filter(n=>n!=="damped_lwt_comfort_trim")) {
@@ -251,7 +251,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         assert.equal(actions[1].mode,"act");
         assert.equal(actions[2].feature,feature);
         assert.equal(actions[2].ticket,"a".repeat(32));
-        await p.getByText("‹ Terug naar Regeling",{exact:true}).click();
+        await editor.locator(".pf-back").click();
       }
       // Native Ask: same enrollment, each proposed change is shown with Approve and Decline.
       await p.evaluate(()=>{window.feature="solar_boost";window.calls=[];window.mode=window.enrolled=undefined;
@@ -278,7 +278,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         width === 390 ? "function_decline" : "function_approve","read_profiles","function_status"]);
       assert.equal(asked[1].mode,"ask");
       assert.equal(asked[4].ticket,"b".repeat(32));
-      await p.getByText("‹ Terug naar Regeling",{exact:true}).click();
+      await editor.locator(".pf-back").click();
       const profileHass = await p.evaluateHandle(()=>document.querySelector("daikin-planner-card").hass);
       await p.clock.install({time:new Date(D.now * 1000)});
       for (const language of ["en","nl","fr","it"]) {
@@ -293,10 +293,11 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
               learning_phase_guard:"learning_paused",p1p2_curve_sync:"p1p2_capability_unverified"},migration_phases:{smart_hot_water:innerWidth>600?"held":"recovery",
               cheap_hours_preheat:"readback_pending",room_temp_climate_start_stop:"return_pending"}
           });
-          el.hass = {...fixture,language,locale:{language},user:{id:"local",is_admin:true},
+          el.hass = {...fixture,language,locale:{language},user:{id:"local",is_admin:false},          // #1828: the notes unfold here; an administrator opens the function
             callWS:async m=>m.type==="frontend/get_user_data" ? {value:true} : {}};
         }, {fixture:D.fixture,language,control:D.control});
-        await p.locator('[data-pc-profile="damped_lwt_comfort_trim"]').waitFor();
+        await p.locator("[data-pc-feature]").first().waitFor();
+        await p.locator("daikin-planner-card").evaluate(el=>el.shadowRoot.querySelectorAll("[data-pc-feature] details").forEach(d=>{ d.open=true; }));
         const card = p.locator("daikin-planner-card");
         await card.locator('[data-pc-feature="solar_boost"] [data-pc-requested]').waitFor();
         for (const code of [2,3,4,5,11,14,15]) {
@@ -305,7 +306,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           assert.doesNotMatch(await note.innerText(), /undefined|manual_takeover|recovery_required|resource_in_use|readback_pending|forecast_conflict|learning_paused|capability_unverified/);
         }
         assert.equal(await card.locator('[data-pc-feature="cheap_hours_preheat"] [data-native-mode="ask"]').count(),1);
-        const badge = card.locator('.pc-setup-title [data-pc-mode="ask"]');
+        const badge = card.locator('[data-planner-native-mode="ask"]');
         assert.equal(await badge.count(),1);
         assert(await badge.evaluate(el=>{
           const range=document.createRange();
@@ -316,7 +317,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         assert.equal(await card.locator('[data-pc-native-status] + section.pc-update-head').count(),0);
         for (const tab of ["control","plan"]) {
           if (tab==="plan") {
-            await card.locator('.tab[data-tab="plan"]').press("Enter");
+            await card.locator('.tab[data-tab="today"]').press("Enter");
+            await card.locator('.dp-more[data-tab="plan"]').press("Enter");
             await card.locator(".plan-page").waitFor();
           }
           assert.equal(await card.locator('[data-planner-native-mode="ask"]').count(),1);

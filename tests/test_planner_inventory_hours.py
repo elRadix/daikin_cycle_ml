@@ -35,7 +35,7 @@ NODE = r"""
 const assert = require("node:assert/strict"), fs = require("fs");
 const D = JSON.parse(fs.readFileSync(0,"utf8"));
 global.window = global;
-for (const f of D.scripts.slice(0,-1)) require(f);
+for (const f of D.scripts.filter((f) => !f.endsWith("daikin-planner-card.js"))) require(f);
 const P = DaikinPlannerCardParts;
 function inspect(iso, hours, i, extra, language="en") {
   const start = Date.parse(iso)/1000, now = start+i*3600+600;

@@ -455,6 +455,12 @@ class NotificationCenter:
             self.pauses.clear(feature)
             self._answered(feature, now)
 
+    def pause(self, feature: str) -> None:
+        """Asked in Planner: the function puts back what it stored and waits, as after "undo" in a message (#1828)."""
+        now = time.time()
+        if self.pauses.start(feature, now):
+            self._answered(feature, now)
+
     def _answered(self, feature: str, now: float) -> None:
         until = self.pauses.until.get(feature)
         self.record(Entry("act", "resumed" if until is None else "paused", now, feature=feature, command="not_sent", end=until))

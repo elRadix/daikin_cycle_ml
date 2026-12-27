@@ -23,6 +23,7 @@ CHECK = r"""
 () => {
   const P = window.DaikinPlannerCardParts;
   const now = Date.parse("2026-10-25T00:00:00Z") / 1000;
+  const allParts = (m) => Object.values(P.water.parts(m)).filter((x) => typeof x === "string").join("");   // #1828: the tab is built from parts
   const before = Date.now; Date.now = () => now * 1000;
   const model = (lang, plan, options = {}) => {
     const usage = "sensor.test_hotwater", other = "sensor.other_hotwater";
@@ -49,13 +50,13 @@ CHECK = r"""
     };
     const card = P.model.buildModel(hass, {device_id: "right"}, {});
     if (options.renderRail) {
-      const html = P.water.render(card);
+      const html = allParts(card);
       return {display: card.waterComfort.next.time, html};
     }
     if (options.renderTank) return { comfort: card.waterComfort,
-      html: P.water.render(card).match(/<section class="hw-summary hw-tank-panel".*?<\/section>/s)?.[0] };
+      html: allParts(card).match(/<section class="hw-summary hw-tank-panel".*?<\/section>/s)?.[0] };
     if (options.renderTarget) return {target:card.waterComfort.next.target,
-      text:card.waterComfort.next.targetText, html:P.water.render(card)};
+      text:card.waterComfort.next.targetText, html:allParts(card)};
     return options.emptyCache ? card.tabs : card.waterComfort;
   };
   const mk = (changes = {}) => ({
@@ -376,13 +377,12 @@ const assert = require("node:assert/strict");
       };
     }, {mobile, NOW, learning:cfg.learning});
     const card = page.locator("daikin-planner-card");
-    await card.locator(".hw-layout").waitFor();
+    await card.locator('[data-dp-page="details"]').click();     // #1828: the measurements are on the details page
+    await card.locator(".hw-tank").waitFor();
     assert.equal(await card.locator(".hw-tank.heating").count(),0);
-    const geometry = await card.locator(".hw-layout").evaluate(el=>({
-      display:getComputedStyle(el).gridTemplateColumns.split(" ").length,
+    const geometry = await card.locator(".dp-old.hw-design, .hw-design").first().evaluate(el=>({
       scroll:el.scrollWidth, client:el.clientWidth
     }));
-    assert.equal(geometry.display, 2);
     assert.ok(geometry.scroll <= geometry.client + 1);
     assert.equal(await card.locator(".hw-stats dd").count(),3);
     assert.equal(await card.locator(".hw-rail time").count(),3);
@@ -555,7 +555,9 @@ const assert = require("node:assert/strict");
     assert.match(await card.locator(".hw-details").innerText(), /240 L.*40 °C/);
     assert.equal(await card.locator("button[data-action='boost']").count(),0);
     assert.equal(await card.locator("[data-hw-boost]").count(),0);
+    await card.locator(".dp-back").click();                      // asking for extra hot water is on the first page
     await page.evaluate(() => window.enableBoostPreview(false));
+    await card.locator(".dp-boost > summary").click();
     const extra = card.locator(".hw-extra");
     const button = extra.locator('[data-hw-boost="preview"]');
     assert.ok(await button.isDisabled());

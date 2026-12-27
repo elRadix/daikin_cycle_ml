@@ -345,6 +345,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
   const b = await chromium.launch(); const out = {};
   for (const [name, w, dark, lang] of [['planner_en', 390, false, 'en'], ['planner_fr_dark', 900, true, 'fr']]) {
     const p = await b.newPage({ viewport: { width: w, height: 1300 }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light' });
+    if (D.clock) await p.clock.setFixedTime(new Date(D.clock * 1000));
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     const css = dark ? ':root{--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--secondary-background-color:#282828;--divider-color:#3a3a3a}body{background:#111}'
       : ':root{--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#727272;--secondary-background-color:#f3f3f3;--divider-color:#e0e0e0}body{background:#fafafa}';
@@ -361,6 +362,8 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
         callWS: async () => { throw new Error('no setup here'); } };
       await wait(120);
       const R = el.shadowRoot;
+      if (tab === 'today') { R.querySelector('.dp-more[data-tab="plan"]').click(); await wait(40); }
+      for (const d of R.querySelectorAll('details')) d.open = true;
       return { text: R.querySelector('.body').textContent, spare: R.querySelectorAll('rect[fill="#7CB342"]').length,
         fits: document.documentElement.scrollWidth <= window.innerWidth + 1 };
     }, [D.base, lang, name === 'planner_en' ? 'today' : 'actions']);
@@ -375,11 +378,11 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 
 
 def _planner_chromium(base: dict[str, Any]) -> None:
-    from tests.test_652_planner_card import FILES as PFILES
+    from tests.test_652_planner_card import FILES as PFILES, _clock
     SHOTS.mkdir(exist_ok=True)
     proc = subprocess.run(["node", "-e", PLANNER_BROWSER], capture_output=True, text=True, timeout=180, check=False,
                           input=json.dumps({"files": [str(FRONT / f) for f in [*PFILES, "dcm-setup.js"]],
-                                            "base": base, "shots": str(SHOTS)}))
+                                            "base": base, "shots": str(SHOTS), "clock": _clock(base)}))
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
     for name, res in out.items():

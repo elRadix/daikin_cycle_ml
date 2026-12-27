@@ -702,6 +702,6 @@
     .plan-narrow .plan-table td:nth-child(3){grid-column:2 / -1;grid-row:2;color:var(--secondary-text-color)}
     .plan-narrow .plan-table td:nth-child(4){grid-column:3;grid-row:1;max-width:95px}
   `;
-  P.plan = { sync, release, prepare, render, normalize, conditionName, style };
+  P.plan = { sync, release, prepare, render, slots, normalize, conditionName, style };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

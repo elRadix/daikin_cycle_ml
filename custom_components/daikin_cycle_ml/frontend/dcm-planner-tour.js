@@ -274,7 +274,8 @@
       card._set({ tab: origin.tab, hour: origin.hour });
       card._previousPlannerTab = origin.previousSettingsTab;
     } else card._draw(true);
-    focus(card, '[data-tour-action="replay"]');
+    /* the replay button is in Settings -> Help; the gear that leads there is always visible */
+    focus(card, card._m.tab === "settings" ? '[data-tour-action="replay"]' : "[data-planner-settings]");
   }
 
   function click(card, action) {
