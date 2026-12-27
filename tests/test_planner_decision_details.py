@@ -13,7 +13,8 @@ def test_model_exposes_exact_comparative_solution() -> None:
     hours = [k * H for k in range(24)]
     p = _plan(hours, lambda k: .12 if k < 4 else .30, lambda k: 3., cop_at=lambda _: 4.)
     assert p is not None and p['ok']
-    assert p['hp_plan'][0]['cop'] == 4.
+    assert p['hp_plan'][0]['kw'] > p['hp_plan'][0]['flat_kw'] and p['hp_plan'][0]['cop'] < 4.    # more heat, lower COP (#1839)
+    assert p['hp_plan'][-1]['cop'] == 4.
     assert all(r['flat_kw'] >= 0 for r in p['hp_plan'])
     assert any(r['flat_kw'] != r['kw'] for r in p['hp_plan'])
 

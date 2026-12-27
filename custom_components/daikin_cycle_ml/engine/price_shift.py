@@ -68,6 +68,11 @@ def hhmm(ts: float, tz: dt.tzinfo) -> str:
     return dt.datetime.fromtimestamp(ts, tz).strftime("%H:%M")
 
 
+def tariff_basis(day_plan: Mapping[str, Any]) -> str | None:
+    """How a shift has to prove itself. A sensor that lists one rate is judged as a fixed price (#1839)."""
+    return "fixed" if day_plan.get("flat_price") is True else day_plan.get("price_kind")
+
+
 def windows(day_plan: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     """Today's planned pre-heat and coast windows, by start."""
     acts = (day_plan or {}).get("actions") or []

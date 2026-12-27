@@ -207,8 +207,9 @@ def test_fixed_tariff_can_shift_heating_to_a_better_cop() -> None:
                       hp_max_kw=3.0, max_heat_kw=None)
     assert plan is not None
     assert [(a["kind"], a["start"]) for a in plan["actions"]] == [
-        ("preheat", HOURS[15]), ("coast", HOURS[16])]
-    assert plan["saving_kwh"] == 1.29 and plan["saving_cost"] == 0.323
+        ("preheat", HOURS[12]), ("coast", HOURS[16])]
+    # #1839: 1.29 kWh while more heat in an hour cost no efficiency. Now spread over the four mild hours.
+    assert plan["saving_kwh"] == 0.32 and plan["saving_cost"] == 0.08
 
 
 async def test_energyzero_bounds_and_legacy_hourly_schema(hass, monkeypatch):

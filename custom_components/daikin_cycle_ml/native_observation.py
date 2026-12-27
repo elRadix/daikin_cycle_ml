@@ -17,6 +17,7 @@ from .backtest_runner import readiness
 from .engine import room_night
 from .engine.native_heat_plan import Frame
 from .engine.native_trim_advice import room_target
+from .engine.price_shift import tariff_basis
 from .engine.readiness import MIN_ADVISE_DAYS, act_allowed
 from .native_journal import Journal, digest, encode
 from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SCHEDULE, SUN, TRIM, installation
@@ -41,7 +42,7 @@ def key_for(name: str, day: dict[str, Any]) -> str:
     """Fixed-rate efficiency is scored apart from dynamic prices."""
     if name == TRIM:
         return KEY
-    return PREFIX + name + (".efficiency" if name == PRICE and day.get("price_kind") == "fixed" else "")
+    return PREFIX + name + (".efficiency" if name == PRICE and tariff_basis(day) == "fixed" else "")
 
 
 def settings(values: dict[str, Any]) -> str:
@@ -237,7 +238,7 @@ async def record(runtime: Any, cycle: Any, rows: dict[str, Any], status: dict[st
             valid, band = _usable(auto), 0
             decision = str(decisions.get(name))
             error = _PROPOSED.get(decision, 1 if decision.startswith("deferred_for_") and name != ROOM else 0)
-            if name == PRICE and day.get("price_kind") == "fixed":
+            if name == PRICE and tariff_basis(day) == "fixed":
                 error = 0  # Its own check compares two heat plans first.
             if not error and valid and resting(auto):
                 error = warm(name, auto, values)

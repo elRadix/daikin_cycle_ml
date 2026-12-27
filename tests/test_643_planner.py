@@ -81,12 +81,13 @@ def test_measured_cop_and_the_cap() -> None:
     flat = lambda k: 0.25                                                                # noqa: E731
     warm = lambda k: 12.0 if 12 <= k <= 15 else 0.0                                     # noqa: E731
     cop = lambda o: 2.5 + 0.2 * o                                                       # noqa: E731
-    res = _plan(hours, flat, warm, cop_at=cop)
+    fit = {**FIT, "pmin": {"a_kw": 8.0}}         # #1839: a large compressor, so more heat costs little COP
+    res = _plan(hours, flat, warm, cop_at=cop, fit=fit)
     assert res is not None and res["ok"]                                                # one price: COP alone decides
     assert all(12 * H <= a["start"] < 16 * H for a in res["actions"] if a["kind"] == "preheat")
-    capped = _plan(hours, flat, warm, cop_at=cop, hp_max_kw=1.8)
-    assert capped is not None and capped["hp_max_kw"] == 1.8
-    assert max(r["kw"] for r in res["hp_plan"]) > 1.8 >= max(r["kw"] for r in capped["hp_plan"]) - 1e-6
+    capped = _plan(hours, flat, warm, cop_at=cop, hp_max_kw=1.5, fit=fit)
+    assert capped is not None and capped["hp_max_kw"] == 1.5
+    assert max(r["kw"] for r in res["hp_plan"]) > 1.5 >= max(r["kw"] for r in capped["hp_plan"]) - 1e-6
     assert _plan(hours, flat, warm, cop_at=cop, hp_max_kw=0.5) == {"ok": False, "reason": "infeasible"}   # cannot hold
 
 
@@ -178,7 +179,7 @@ def test_modelled_fixed_tariff_shift_survives_but_settles_unscored() -> None:
     assert model is not None and model["saving_kwh"] > 0
     day = {"price_kind": "fixed", "house": {"ok": True}, **model}
     shifts = ps.windows(day)
-    assert [(w["kind"], w["start"]) for w in shifts] == [("preheat", 15 * H), ("coast", 16 * H)]
+    assert [(w["kind"], w["start"]) for w in shifts] == [("preheat", 12 * H), ("coast", 16 * H)]     # #1839: spread, not one hot hour
     pre = ps.decide(day, now=15 * H, defrost=False, solar_want=False)
     assert pre["want"] == "preheat" and "model" in pre["window"]["text"]
     book: dict[str, Any] = {}

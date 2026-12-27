@@ -45,7 +45,8 @@ def test_adapter_uses_remaining_tariff_and_never_models_elapsed_heat(monkeypatch
     assert windows[0] == (now, hours[1]) and windows[1] == (hours[1], hours[2])
     assert calls[0]["price"][0] == .01 and calls[0]["first_step_h"] == .5
     assert calls[0]["pending_kw"] == (2.6, 2.9)
-    assert calls[0]["heat_cap_kw"] == [7.0] * len(hours)
+    # 2 kW at COP 3.5 is 7 kW of heat. Asking for that much lowers the COP (#1839).
+    assert calls[0]["heat_cap_kw"] == pytest.approx([5.87] * len(hours), abs=0.01)
     assert "next" not in result and "actions" not in result
 
 

@@ -145,7 +145,7 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.match(await el.locator(".plan-table tr").filter({hasText:"Comfortbijsturing"}).textContent(), /14:30.*Toestemming nodig/);
     assert.equal(await el.locator(".plan-table tr").filter({hasText:"Oud verzoek"}).count(), 0);
     await el.locator(".plan-table button").first().click();
-    assert.equal(await el.locator(".plan-table tr.selected").count(), 1);
+    assert.equal(await el.locator(".plan-table tr.selected").count(), 2);   // hot water and pre-heat share the hour (#1839)
     await el.locator("[data-h='2']").first().dispatchEvent("click");
     assert.match(await el.locator(".plan-hour").textContent(), /5,0 °C · Gemeten/);
     assert.doesNotMatch(await el.locator(".plan-hour").textContent(), /Verwacht/);

@@ -48,6 +48,7 @@ Added for Daikin Cycle ML:
 - ``floor_temp``: a priced minimum per step (a legionella window, a comfort
   floor) and a start below ``min_temp`` priced as a recovery instead of an
   infeasible plan (EMHASS optimization.py, SHARED_TANK_START_RECOVERY_PENALTY);
+- ``loads``: a step that asks for more heat than usual runs at a lower COP;
 - ``backup_price`` per step (an electric element pays the grid price).
 
 No Home Assistant import (engine rule).
@@ -57,6 +58,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
+
+from .heat_load import Load, cop_at, heat_cap
 
 MAX_STATES = 200            # EMHASS MAX_TANK_STATES
 RECOVERY_PENALTY = 1000.0   # per K below a floor per step (EMHASS SHARED_TANK_START_RECOVERY_PENALTY)
@@ -91,6 +94,7 @@ class Params:
     supply_temp: Series = None          # COP at this supply instead of state + approach
     cop_fn: Callable[[float, float], float | None] | None = None
     floor_temp: Series = None           # priced minimum per step (end of step)
+    loads: Sequence[Load] | None = None  # #1839: the COP falls when a step asks for more heat
 
 
 def carnot_cop(supply_c: float, outdoor_c: float, efficiency: float = 0.45,
@@ -169,7 +173,8 @@ def solve(price: Sequence[float], outdoor: float | Sequence[float], p: Params, *
     for t in range(n):
         row = []
         for j, g in enumerate(grid):
-            cap = p.hp_max_power * cop[t][j] * dt
+            cap = (p.hp_max_power * cop[t][j] if p.loads is None
+                   else heat_cap(cop[t][j], p.hp_max_power, p.loads[t])) * dt
             if p.max_thermal_power is not None:
                 cap = min(cap, p.max_thermal_power * dt)
             if (c := ceiling[t]) is not None and g > c + EPS:
@@ -199,6 +204,8 @@ def solve(price: Sequence[float], outdoor: float | Sequence[float], p: Params, *
                     continue
                 q = max(qin, 0.0)
                 c = cop[t][j]
+                if p.loads is not None:
+                    c = cop_at(c, min(q, hp_cap[t][j]) / dt, p.loads[t])
                 qhp = min(q, hp_cap[t][j]) if price[t] / c <= cpb else max(q - bk_cap, 0.0)
                 v = qhp / c * price[t] + (q - qhp) * cpb + penalty[t][j] + value[j]
                 if v < best:
@@ -215,6 +222,8 @@ def solve(price: Sequence[float], outdoor: float | Sequence[float], p: Params, *
         q = max(0.0, (grid[j] - grid[it]) * p.heat_capacity + demand[t] * dt
                 + p.loss_coeff * (grid[it] - amb[t]) * dt)
         c = cop[t][j]
+        if p.loads is not None:
+            c = cop_at(c, min(q, hp_cap[t][j]) / dt, p.loads[t])
         if price[t] / c <= bprice[t] / p.backup_efficiency:
             qhp = min(q, hp_cap[t][j])
             qbk = q - qhp
