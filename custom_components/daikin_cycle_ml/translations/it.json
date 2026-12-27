@@ -805,7 +805,7 @@
       },
       "notifications_enabled": {
         "title": "Abilitazione singoli avvisi",
-        "description": "Attiva o disattiva i singoli avvisi. Gli avvisi disattivati rispettano comunque i filtri di gruppo e le ore silenziose.",
+        "description": "Attiva o disattiva i singoli avvisi. Gli avvisi attivati rispettano ancora le regole del gruppo e delle ore silenziose.",
         "data": {
           "alert_enabled_cop_degradation": "Attiva avviso degrado COP",
           "alert_enabled_defrost_excessive": "Attiva avviso sbrinamento eccessivo",
@@ -823,7 +823,7 @@
           "alert_enabled_cop_degradation": "Si attiva quando il COP settimanale scende sotto il -15%.",
           "alert_enabled_defrost_excessive": "Si attiva quando il conteggio sbrinamenti su 7g supera la soglia.",
           "alert_enabled_buh_excessive": "Si attiva quando il rapporto cicli con resistenza ausiliaria su 7g supera la soglia.",
-          "alert_enabled_source_stale": "Avviso critico se la sorgente selezionata non è disponibile per oltre due minuti. I soli valori invariati non attivano l’avviso.",
+          "alert_enabled_source_stale": "Avviso critico e relativa riparazione di Home Assistant se la sorgente prima funzionante non è disponibile per oltre due minuti. La disattivazione non interrompe il monitoraggio della validità temporale delle misure né i controlli di sicurezza.",
           "alert_enabled_missing_attributes": "Si attiva quando mancano attributi sorgente richiesti.",
           "alert_enabled_dhw_pendulum": "Si attiva quando i cicli ACS all'ora raggiungono l'obiettivo.",
           "alert_enabled_high_cycle_rate": "Si attiva quando la frequenza cicli supera 1,5× l'obiettivo orario.",
@@ -1538,8 +1538,8 @@
   },
   "issues": {
     "source_stale": {
-      "title": "Il sensore sorgente è obsoleto",
-      "description": "Home Assistant non ha letture recenti. I valori potrebbero essere rimasti invariati. Controlla le entità selezionate e i messaggi MQTT."
+      "title": "Sorgente non disponibile in Home Assistant",
+      "description": "La sorgente prima funzionante non è disponibile in Home Assistant da oltre due minuti. Controlla le entità selezionate e i messaggi MQTT."
     },
     "missing_attrs": {
       "title": "Attributi richiesti mancanti",

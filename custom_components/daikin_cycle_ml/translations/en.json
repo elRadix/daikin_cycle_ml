@@ -805,7 +805,7 @@
       },
       "notifications_enabled": {
         "title": "Per-alert enable",
-        "description": "Enable or disable individual alerts. Disabled alerts still respect group and quiet-hours gating.",
+        "description": "Enable or disable individual alerts. Enabled alerts still respect group and quiet-hours rules.",
         "data": {
           "alert_enabled_cop_degradation": "Enable COP degradation alert",
           "alert_enabled_defrost_excessive": "Enable defrost excessive alert",
@@ -823,7 +823,7 @@
           "alert_enabled_cop_degradation": "Fires when week-over-week COP drops below -15%.",
           "alert_enabled_defrost_excessive": "Fires when 7d defrost count exceeds the threshold.",
           "alert_enabled_buh_excessive": "Fires when 7d backup-heater cycle ratio exceeds the threshold.",
-          "alert_enabled_source_stale": "Critical alert when the selected source is unavailable for over two minutes. Unchanged readings alone do not trigger it.",
+          "alert_enabled_source_stale": "Critical alert and associated Home Assistant Repair when the previously working source is unavailable for over two minutes. Turning this off does not disable freshness monitoring or control safety.",
           "alert_enabled_missing_attributes": "Fires when required source attributes are absent.",
           "alert_enabled_dhw_pendulum": "Fires when DHW cycles per hour reach the target.",
           "alert_enabled_high_cycle_rate": "Fires when cycle rate exceeds 1.5× the hourly target.",
@@ -1538,8 +1538,8 @@
   },
   "issues": {
     "source_stale": {
-      "title": "Source sensor is stale",
-      "description": "Home Assistant has no fresh source readings. Values may be unchanged. Check the selected entities and MQTT messages."
+      "title": "Source unavailable in Home Assistant",
+      "description": "The previously working source has remained unavailable in Home Assistant for over two minutes. Check the selected entities and MQTT messages."
     },
     "missing_attrs": {
       "title": "Missing required attributes",
