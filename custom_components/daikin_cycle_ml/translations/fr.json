@@ -1390,13 +1390,14 @@
             "control": {
                 "name": "Pilotage",
                 "state": {
-                    "manual": "Manuel",
-                    "blueprint": "Blueprint",
+                    "manual": "Aucun pilotage automatique",
+                    "blueprint": "Automatisation",
                     "external": "Externe",
-                    "mixed": "Blueprint + manuel",
+                    "mixed": "Automatisation + manuel",
                     "native": "Piloté par DCM",
                     "native_ready": "Mode automatique DCM activé",
-                    "native_wait": "DCM attend la confirmation"
+                    "native_wait": "DCM attend la confirmation",
+                    "native_blocked": "Mode automatique DCM bloqué"
                 }
             },
             "dhw_usage": {

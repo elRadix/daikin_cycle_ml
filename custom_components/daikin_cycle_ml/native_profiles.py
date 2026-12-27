@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import math
+from collections.abc import Iterable
 from itertools import permutations
 import sqlite3
 import time
@@ -351,6 +353,25 @@ def _profile_snapshot(db: sqlite3.Connection, entry: str) -> dict[str, Any]:
     data: dict[str, Any] = json.loads(payload)
     require(digest(payload) == checksum and data["entry"] == entry, "profile_recovery")
     return data
+
+
+def automatic_spans(rows: Iterable[Iterable[Any]], entry: str) -> list[tuple[float, float]]:
+    """#1822: when an authorised function was on Automatic, from the saved revisions
+    (value, time) in order of time. A span that still runs has no end."""
+    out: list[tuple[float, float]] = []
+    since: float | None = None
+    for raw, ts in rows:
+        checksum, payload = json.loads(raw)
+        data = json.loads(payload)
+        if digest(payload) != checksum or data["entry"] != entry:
+            continue
+        on = any(p.get("permit") and p["current"]["mode"] == "act" for p in data["profiles"].values())
+        if on and since is None:
+            since = float(ts)
+        elif not on and since is not None:
+            out.append((since, float(ts)))
+            since = None
+    return [*out, (since, math.inf)] if since is not None else out
 
 
 def _passive(records: dict[str, Any]) -> bool:

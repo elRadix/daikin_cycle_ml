@@ -15,6 +15,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Reports → *Savings* counts days on which a Planner function was on Automatic as controlled, also in the past, and
+  calls the other days "without control" instead of "manual". The hot-water part of the savings reference uses the
+  average of the same weekday again: after a restart it silently fell back to the overall average, so daily savings
+  shift a little. When an Automatic function loses its connection, *Control* says that DCM is blocked instead of
+  "Manual". Texts no longer present blueprints as the way DCM controls the heat pump (#1822).
+
 - Planner → *Hot water* no longer says "No normal schedule is known" when the next scheduled run is more than 24 hours
   away. A day with only small uses, such as hand washing, is learned as a day of little use and no longer as an empty
   home (#1820).

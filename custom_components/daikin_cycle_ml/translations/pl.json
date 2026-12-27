@@ -1390,13 +1390,14 @@
       "control": {
         "name": "Sterowanie",
         "state": {
-          "manual": "Ręczne",
-          "blueprint": "Automatyzacja z szablonu",
+          "manual": "Brak automatycznego sterowania",
+          "blueprint": "Automatyzacja",
           "external": "Zewnętrzne",
           "mixed": "Automatyzacja i zmiany ręczne",
           "native": "Sterowanie przez DCM",
           "native_ready": "Tryb automatyczny DCM włączony",
-          "native_wait": "DCM czeka na potwierdzenie"
+          "native_wait": "DCM czeka na potwierdzenie",
+          "native_blocked": "Automatyka DCM zablokowana"
         }
       },
       "dhw_usage": {

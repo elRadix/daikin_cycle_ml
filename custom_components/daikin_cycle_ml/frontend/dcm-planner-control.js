@@ -527,7 +527,7 @@
     return `<span class="pc-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${GLYPH[key]}"/></svg></span>`;
   };
-  const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external", "native", "native_ready", "native_wait"].includes(state) ? state : "unknown";
+  const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external", "native", "native_ready", "native_wait", "native_blocked"].includes(state) ? state : "unknown";
   const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
   const deviceNames = {
     en:["Controlled via ","no active control"],

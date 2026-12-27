@@ -1,5 +1,11 @@
 # Changelog · Reports card (native)
 
+## [1.9.15] - Unreleased
+
+### Fixed
+
+- *Savings*: judged days are counted as "with a function in control", "mixed" or "without control" (#1822).
+
 ## [1.9.14] - Unreleased
 
 ### Fixed

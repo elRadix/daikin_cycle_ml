@@ -396,9 +396,13 @@ The daily differences give the confidence:
 | `measured` | Confidence `high` (28 days or more, over three standard errors), `medium` (14 days or more) or `low` |
 
 A figure is shown (`shown: true`) only when it is measured with medium or
-high confidence. Blueprint, mixed and manual days are counted apart
-(`control_days`): a saving in a period with a blueprint is a difference in
-that period, not proof that the blueprint caused it.
+high confidence. Days with a function in control (`blueprint` in the data),
+mixed days and days without control (`manual` in the data) are counted apart
+(`control_days`). A day counts as controlled when an authorised Planner
+function was on Automatic, or an older blueprint automation reported, for at
+least 90 % of the day ([#1822](https://github.com/elRadix/daikin_cycle_ml/issues/1822)).
+A saving in such a period is a difference in that period, not proof that the
+function caused it.
 
 The Reports card's **Savings** tab shows the period's figures, a running
 total per day, the best and weakest day and the days not judged with the

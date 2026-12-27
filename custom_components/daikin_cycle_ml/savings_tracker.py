@@ -26,7 +26,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import (backtest_runner, control_ledger, cooldown_learner, energy_statistics, heat_arrival_tracker, hybrid_cost_tracker,
-               price_cost_tracker,
+               native_profiles, price_cost_tracker,
                solar_tracker)
 from .dhw_usage import DB_ERRORS
 from .engine import period_reports as pr
@@ -142,7 +142,10 @@ async def _refresh_locked(hass: HomeAssistant, coordinator: Any, *, now: float |
     if base is not None and base != stored:
         await db.async_set_model_state(BASELINE_KEY, base)
 
-    spans = sv.spans_of(ctrls, now)
+    revisions = await conn.execute_fetchall("SELECT value_json, updated_ts FROM model_state WHERE key GLOB ? "
+                                            "ORDER BY updated_ts", (native_profiles.KEY + ".revision.*",))
+    spans = sv.spans_of(ctrls, now) + await hass.async_add_executor_job(
+        native_profiles.automatic_spans, revisions, coordinator.entry.entry_id)   # #1822: the built-in functions too
     solar = await solar_tracker.day_blocks(hass, coordinator, final=final, by_day=by_day, tz=tz)   # #641
     blocks: dict[str, dict[str, Any]] = {}
     updates: list[tuple[str, str, dict[str, Any]]] = []

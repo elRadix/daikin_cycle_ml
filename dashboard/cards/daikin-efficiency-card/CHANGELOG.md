@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.33.7] - Unreleased
+
+### Fixed
+
+- *Control*: a function on Automatic without a connection is shown as blocked, and the texts name the built-in functions
+  first instead of blueprints (#1822).
+
 ## [1.33.6] - Unreleased
 
 - Show learned reversal/icing evidence, measured event energy and recovery, validation status and advisory timing review where available without adding entities (#1523).
