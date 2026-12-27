@@ -8423,10 +8423,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # Reuse the same debounced outage result on normal and frozen ticks.
             # A quiet but available source can still be stale for analytics,
             # without a user-visible Repair or a control-authority change.
-            update_source_stale_repair(
-                self.hass, self.entry.entry_id, self.options,
-                outage=bool(states.get("source_stale", False)),
-            )
+            entry_id = getattr(getattr(self, "entry", None), "entry_id", None)
+            if isinstance(entry_id, str):
+                update_source_stale_repair(
+                    self.hass, entry_id, self.options,
+                    outage=bool(states.get("source_stale", False)),
+                )
             skip = await self._retry_alerts(states, now, source_only)
             alerts = evaluate_alerts(
                 states, self.options, now, self._last_alert_sent,
