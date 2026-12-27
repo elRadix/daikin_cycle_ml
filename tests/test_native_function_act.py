@@ -19,14 +19,15 @@ from tests.test_1086_fleet import CASES
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize("name,decision", [
-    *((GUARD, b) for b in (P12, V2, "onecta")), ("fixed", "act"), ("flat", "act"),
+    *((GUARD, b) for b in (P12, V2, "onecta")), ("fixed", "act"), ("flat", "act"), ("limited", "act"),
     (SUN, "reviewed"), (PRICE, "reviewed"),
     *((feature, choice) for feature in (ROOM, MILD, SCHEDULE, HOT, SUN, PRICE, CURVE)
       for choice in ("act", "approve", "decline")),
 ])
 async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name, decision):
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
-    flat = name == "flat"
+    limited = name == "limited"      # #1843: a flat price and a power limit that the run fits in
+    flat = limited or name == "flat"
     fixed = flat or name == "fixed"
     reviewed = decision == "reviewed"
     if reviewed:
@@ -81,6 +82,9 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                     reference_feasible=True, modeled_saving=.03, starts=[now-50], ends=[now+500],
                     room_low_c=[20.0], room_high_c=[20.5], heat_kw=[2.5]))
             coordinator.day_plan["house"]["saving_kwh"] = .12
+        if limited:
+            coordinator.day_plan["house"]["cap"] = {"limit_kw": 5.0, "source": "option"}
+            coordinator.solar_plan["base_load"] = {"workday": [.4, 1.2], "weekend": [None]}
         coordinator.dhw_schedule = {"cop_model":{"ok":True}}
         coordinator.dhw_usage = {"comfort_plan":dict(status="enough",tank_c=40,tank_sample_ts=now)}
         unit = {"target":"°C","curve":"°C","offset":"K"}.get(role,"state")
@@ -340,12 +344,15 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                     await report(intermediate)
                 assert len(calls) == 4
         if fixed:
-            coordinator.day_plan["price_kind"] = "dynamic"
-            coordinator.day_plan.pop("flat_price", None)
+            if limited:
+                coordinator.solar_plan["base_load"]["workday"] = [.4, 2.1]      # the house now uses too much
+            else:
+                coordinator.day_plan["price_kind"] = "dynamic"
+                coordinator.day_plan.pop("flat_price", None)
             await scan()
             assert len(calls) == 2 and calls[-1].data["value"] == initial[0]
             await report(initial)
-            assert await scan() == "readiness_required" and len(calls) == 2
+            assert await scan() == ("peak_limit" if limited else "readiness_required") and len(calls) == 2
         if name == MILD and mode == "act":
             await report(intermediate, rollback=True)
             assert len(calls) == 2

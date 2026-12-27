@@ -36,7 +36,11 @@ All notable changes to this project are documented here. The format is based on
     temperatures for this. Preheating is spread over more hours and its saving is smaller and more realistic.
   - A room that is colder than the target no longer makes the plan look like a loss.
   - *Cheap-hours preheat* treats a price sensor that lists the same rate for a whole day as a fixed price, so it can earn
-    **Automatic**. A power limit still keeps this function on advice.
+    **Automatic**.
+
+- *Cheap-hours preheat* also works with a power limit, as long as 3 kW for the heat pump plus the busiest usual hour of your
+  house fits within it. The use of the house must be measured. When it no longer fits, DCM returns the change and names the
+  limit as the reason (#1843).
 
 - *Solar boost* can earn **Automatic** on the same sunny day. An advice whose window had just started was never kept to
   be judged; now it is, and it counts as soon as enough unused solar was measured instead of after the window (#1837).
