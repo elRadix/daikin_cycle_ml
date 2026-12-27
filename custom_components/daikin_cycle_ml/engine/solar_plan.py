@@ -74,7 +74,8 @@ def restore(payload: Any) -> dict[str, Any]:
         return new_state()
     return {"v": LEARN_VERSION, "pending": dict(payload.get("pending") or {}),
             "slots": {str(k): dict(v) for k, v in (payload.get("slots") or {}).items() if isinstance(v, dict)},
-            "boosts": [dict(b) for b in payload.get("boosts") or [] if isinstance(b, dict)]}   # #641 PR 4
+            "boosts": [dict(b) for b in payload.get("boosts") or [] if isinstance(b, dict)],   # #641 PR 4
+            "advice": payload.get("advice"), "advice_right": payload.get("advice_right") is True}   # #1766
 
 
 def remember(state: dict[str, Any], forecast_kwh: Mapping[float, float], now: float) -> None:

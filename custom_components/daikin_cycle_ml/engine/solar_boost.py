@@ -144,3 +144,27 @@ def advice_outcome(rec: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str
         return None
     got = sum(v for _h, v in hours)
     return {"right": got >= ADVICE_RIGHT_SHARE * kwh, "export_kwh": round(got, 2)}
+
+
+def follow_advice(state: dict[str, Any], plan: Mapping[str, Any], now: float) -> bool:
+    """#1766: freeze the advice of the next hour. A later plan cannot change what is scored.
+
+    The solar the plan kept for the battery in that window has to be there as well."""
+    if state.get("advice") or not plan.get("ok") or not now < plan["start"] <= now + H:
+        return False
+    battery = sum(r["battery"] for r in plan["rows"] if plan["start"] - H < r["ts"] < plan["end"])
+    state["advice"] = {"slot_ts": plan["start"], "check_ts": plan["end"], "expected": {"kwh": plan["boost_kwh"] + battery}}
+    return True
+
+
+def check_advice(state: dict[str, Any], series: Mapping[str, Mapping[float, float]], now: float) -> bool:
+    """Was one advice borne out by measured solar the house did not use: exported or charged. No heating run needed."""
+    rec = state.get("advice")
+    if rec and now >= rec["check_ts"]:
+        export, charge = series.get("export") or {}, series.get("b_in") or {}
+        out = advice_outcome(rec, {"solar_export": [(h, v + charge.get(h, 0.0)) for h, v in export.items()]})
+        if out and out["right"]:
+            state["advice_right"] = True
+        if out or now - rec["check_ts"] > 24 * H:
+            del state["advice"]
+    return state.get("advice_right") is True

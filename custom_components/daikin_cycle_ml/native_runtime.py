@@ -145,6 +145,7 @@ class NativeRuntime:
         # No HA setting, blueprint input or dashboard request can populate this map.
         self.function_reviews: dict[str, dict[str, Any]] = {}
         self.guard_pause = False
+        self.rest_proposals: dict[str, str] = {}
         self.supervised = dict.fromkeys(native_self_check.FUNCTIONS, time.time())
         self.reserved = False
         self.water_binding = self.water_sensor = self.water_target = ""
@@ -581,6 +582,7 @@ class NativeRuntime:
             trim_scope = trim_advice_cooldown.advice_scope(rows[FEATURE])
             if not trim_scope:
                 self._trim_advice_pending = None
+            self.rest_proposals = {}
             if enabled:
                 status["native_advice"] = self.evaluate(
                     cycles, cycle, enabled, native=True, trim_scope=trim_scope,
@@ -641,6 +643,11 @@ class NativeRuntime:
                 frame, now, items, blocked, result, auto, day, water, hybrid, curve, reason,
                 bool(self.tracker.state.get("held")), trim_scope=trim_scope, previous_trim=self._trim_advice)
             coordinated = result["coordination"]
+            seen = native_observation.at_rest(frame, auto, bool(self.tracker.state.get("held")))
+            # Evidence for permission only: never shown as advice, never sent.
+            self.rest_proposals = {} if seen is frame else {k: v for k, v in native_decisions.review(
+                seen, now, items, blocked, _advice(seen, items, now, blocked, signals, forecast), auto, day, water,
+                hybrid, curve, reason)["decisions"].items() if k != profiles.HOT}
             coordinated["room_stop"] = native_decisions.room_stop(frame, items, auto)
             if profiles.ROOM in coordinated["decisions"] and not blocked:
                 known = {**auto, "mode": "idle"} if auto.get("mode") == "unknown" else auto     # as in frame_for
