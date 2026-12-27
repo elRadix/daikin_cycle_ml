@@ -17,7 +17,9 @@ def ask_until(c: Conditions, returning: bool, now: float) -> float:
     """#1845: a plan can be answered while it is still useful, every other request for CONSENT_S."""
     boost = c.move.get("boost")
     if not returning and boost:
-        return float(min(boost["start_ts"], boost["reheat_ts"])) - WRITE_BEFORE_S
+        # An original run that already passed no longer sets the limit.
+        own = boost["reheat_ts"] if boost["reheat_ts"] - WRITE_BEFORE_S > now else boost["start_ts"]
+        return float(min(boost["start_ts"], own)) - WRITE_BEFORE_S
     if not returning and c.slot and not c.tank_request.startswith("tank:learned:"):
         return c.slot.end - min(REACT_S, (c.slot.end - c.slot.start) / 2)
     return now + CONSENT_S

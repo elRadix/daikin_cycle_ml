@@ -69,3 +69,5 @@ def test_what_decides_the_time_to_answer():
     assert ask_until(plan, False, now) == now + 1800
     move = {"boost": {"start_ts": now + 2 * HOUR, "reheat_ts": now + HOUR}}
     assert ask_until(NS(slot=None, move=move, tank_request=""), False, now) == now + HOUR - 300
+    move["boost"]["reheat_ts"] = now - HOUR                                   # that run has passed
+    assert ask_until(NS(slot=None, move=move, tank_request=""), False, now) == now + 2 * HOUR - 300
