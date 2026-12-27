@@ -74,9 +74,10 @@ async def usage(hass: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> An
 
     units["sensor.empty"] = ("kWh", [(DAY - 9 * 86400, 5.0)])           # a battery that was not used
 
-    async def points(_h: Any, entity: str, attr: bool, start: float, end: float) -> Any:
+    async def points(_h: Any, entity: str, attr: bool, start: float, end: float, *, energy_unit: str) -> Any:
         assert attr is False
-        rows = [p for p in units.get(entity, ("", []))[1] if p[0] <= end]
+        rows = [(t, v / 1000 if v is not None and energy_unit == "Wh" else v)
+                for t, v in units.get(entity, ("", []))[1] if t <= end]
         return [p for p in rows if p[0] < start][-1:] + [p for p in rows if p[0] >= start]
 
     for entity, (unit, _) in units.items():

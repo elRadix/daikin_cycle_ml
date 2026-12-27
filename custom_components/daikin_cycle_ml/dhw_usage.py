@@ -25,9 +25,11 @@ from typing import Any, cast
 
 import aiosqlite
 
+from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import EnergyConverter
 
 from . import dhw_best_inputs as best_in
 from . import dhw_target
@@ -239,7 +241,8 @@ def _attribute_points(hass: HomeAssistant, entity: str, start: float, end: float
 
 
 async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: float,
-                           end: float | None = None) -> list[tuple[float, float | None]]:
+                           end: float | None = None, *, energy_unit: str | None = None) -> list[tuple[float, float | None]]:
+    """Read Celsius temperatures by default, or kWh for a cumulative energy meter."""
     if "recorder" not in hass.config.components:
         return []
     from homeassistant.components.recorder import history  # pylint: disable=import-outside-toplevel
@@ -255,11 +258,24 @@ async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: 
     out: list[tuple[float, float | None]] = []
     for st in res.get(entity, []):
         attrs = getattr(st, "attributes", {})
-        v = None if attrs.get("restored") is True else temperature_to_celsius(st.state, attrs.get("unit_of_measurement"))
+        v = None if attrs.get("restored") is True else (
+            _recorded_energy_kwh(st.state, attrs.get("unit_of_measurement", energy_unit))
+            if energy_unit is not None else temperature_to_celsius(st.state, attrs.get("unit_of_measurement")))
         if v is not None and v < -20.0:
             v = None
         out.append((st.last_updated.timestamp(), v if v is not None and math.isfinite(v) else None))
     return out
+
+
+def _recorded_energy_kwh(raw: Any, unit: Any) -> float | None:
+    """Convert each historical meter state in its own recorded energy unit."""
+    if not isinstance(unit, str) or unit not in EnergyConverter.VALID_UNITS:
+        return None
+    try:
+        value = float(raw)
+    except (ValueError, TypeError, OverflowError):
+        return None
+    return EnergyConverter.convert(value, unit, UnitOfEnergy.KILO_WATT_HOUR)
 
 
 TANK_STEP_K = 2.0         # the most a tank changes between two ticks
