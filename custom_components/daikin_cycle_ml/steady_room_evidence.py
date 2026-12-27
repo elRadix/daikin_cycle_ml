@@ -32,8 +32,11 @@ def _entry_id(hass: HomeAssistant, entity: str) -> str | None:
     return record.id if record is not None else None
 
 
-def observation(hass: HomeAssistant, entity: str, now: float, *, target: bool = False) -> tuple[str, float | None, float | None]:
-    """One observation with explicit quality; stale values are not returned."""
+def temperature_snapshot(hass: HomeAssistant, entity: str, *, target: bool = False) -> tuple[str, float | None, float | None]:
+    """Parse the selected HA value and its own report, without establishing freshness.
+
+    Used by the display health check. Never a source of live control evidence.
+    """
     state = hass.states.get(entity)
     stamp = latest_source_report(hass.states, (entity,)) or None
     if state is None or state.state in ("unknown", "unavailable"):
@@ -51,6 +54,14 @@ def observation(hass: HomeAssistant, entity: str, now: float, *, target: bool = 
     value = temperature_to_celsius(raw, unit)
     if value is None or not 5 <= value <= 35:
         return "invalid", None, stamp
+    return "valid", value, stamp
+
+
+def observation(hass: HomeAssistant, entity: str, now: float, *, target: bool = False) -> tuple[str, float | None, float | None]:
+    """One strict observation; stale values are not returned to live estimates."""
+    status, value, stamp = temperature_snapshot(hass, entity, target=target)
+    if status != "valid":
+        return status, value, stamp
     if stamp is None or not 0 <= now - stamp <= SOURCE_MAX_AGE_S:
         return "stale", None, stamp
     return "fresh", value, stamp

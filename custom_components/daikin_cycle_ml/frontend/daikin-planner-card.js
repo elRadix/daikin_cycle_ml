@@ -150,7 +150,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.61.6";
+  const CARD_VERSION = "2.61.7";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan", "besttime", "advice", "target", "week", "asks", "health", "batteryAdvice"];
@@ -287,7 +287,17 @@
           emhassReg?.config_entry_id, emhassMapping?.entry_id, emhassMapping?.revision]) : null;
         const zone = this._hass.config?.time_zone;
         const currency = this._hass.config?.currency;
-        const sig = JSON.stringify([this._hass.connected, zone, currency, emhassScope, emhass?.status, emhass?.api_connected, emhassState?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
+        // A selected room or helper can become invalid before DCM publishes
+        // its next plan. Only these two bounded health inputs affect redraw;
+        // unrelated HA state updates must not invalidate the entire card.
+        const healthInputs = ["room", "target"].map(kind => {
+          const id = st?.attributes?.planner_health?.[kind]?.entity;
+          const source = id && this._hass.states[id];
+          const reg = id && this._hass.entities?.[id];
+          return [id, source?.state, source?.attributes?.unit_of_measurement, source?.attributes?.temperature,
+            source?.attributes?.temperature_unit, source?.attributes?.restored, reg?.platform, reg?.id];
+        });
+        const sig = JSON.stringify([this._hass.connected, zone, currency, this._hass.config?.unit_system?.temperature, healthInputs, emhassScope, emhass?.status, emhass?.api_connected, emhassState?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
           cycle?.last_reported, liveFlags, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (weather?.last_updated || "-") + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");

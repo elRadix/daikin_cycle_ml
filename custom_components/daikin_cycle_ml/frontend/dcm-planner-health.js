@@ -15,7 +15,7 @@
       "Check room history and the building profile in DCM Configure.", "Learning needs normal operation and usable room history.",
       "Source settings", "Home Assistant → Settings → Devices & services → Daikin Cycle ML → Configure",
       "Last plan snapshot: {time}", "No plan snapshot yet. Source health is not yet known.", "Check the integration and its data sources.",
-      "Current tariff known; hourly coverage not proven", "Room history unavailable", "Available checks: {ok} · Need attention: {attention} · Saved forecasts: {cached}", "Temperature or unit is not independently verified.", "Source reading does not match the latest plan snapshot."],
+      "Current tariff known; hourly coverage not proven", "Room history unavailable", "Available checks: {ok} · Need attention: {attention} · Saved forecasts: {cached}", "Temperature or unit is not independently verified.", "Source reading does not match the latest plan snapshot.", "Not recently confirmed", "No recent report. An unchanged value may not be sent again; this does not prove a sensor fault or a fresh measurement.", "Local setting: no periodic report required.", "Waiting for a new report: {n}"],
     nl: ["Planner-gezondheidscheck", "Gegevens voor planning, geen toestemming om de warmtepomp te sturen.",
       "Weersverwachting", "Afnametarief", "Zonneprognose", "Kamertemperatuur", "Gewenste kamertemperatuur", "Warmteverliesmodel", "Warmteopslag",
       "Beschikbaar", "Onvolledig", "Ontbreekt", "Verouderd", "Leert nog", "Opgeslagen prognose", "Niet ingesteld", "Wacht op gegevens",
@@ -28,7 +28,7 @@
       "Controleer de kamergeschiedenis en het woningprofiel bij DCM Configureren.", "Het model leert bij normaal gebruik en bruikbare kamergeschiedenis.",
       "Broninstellingen", "Home Assistant → Instellingen → Apparaten & diensten → Daikin Cycle ML → Configureren",
       "Laatste planmoment: {time}", "Nog geen planmoment. De toestand van de bronnen is nog onbekend.", "Controleer de integratie en gegevensbronnen.",
-      "Huidig tarief bekend; uurdekking niet bewezen", "Kamergeschiedenis ontbreekt", "Beschikbare controles: {ok} · Aandacht nodig: {attention} · Opgeslagen prognoses: {cached}", "Temperatuur of eenheid is niet onafhankelijk bevestigd.", "Bronmeting komt niet overeen met het laatste planmoment."],
+      "Huidig tarief bekend; uurdekking niet bewezen", "Kamergeschiedenis ontbreekt", "Beschikbare controles: {ok} · Aandacht nodig: {attention} · Opgeslagen prognoses: {cached}", "Temperatuur of eenheid is niet onafhankelijk bevestigd.", "Bronmeting komt niet overeen met het laatste planmoment.", "Niet recent bevestigd", "Geen recente rapportage. Een ongewijzigde waarde wordt mogelijk niet opnieuw verzonden; dit bewijst geen sensorstoring of verse meting.", "Lokale instelling: geen periodieke rapportage nodig.", "Wachten op nieuwe rapportage: {n}"],
     fr: ["Bilan de santé du planificateur", "Données de planification, pas une autorisation de piloter la pompe à chaleur.",
       "Prévisions météo", "Tarif d’achat", "Prévisions solaires", "Température intérieure", "Consigne intérieure", "Modèle de déperditions", "Stockage thermique",
       "Disponible", "Incomplet", "Manquant", "Périmé", "En apprentissage", "Prévision enregistrée", "Non configuré", "En attente de données",
@@ -41,7 +41,7 @@
       "Vérifiez l’historique intérieur et le profil du logement dans la configuration DCM.", "L’apprentissage nécessite un usage normal et un historique intérieur exploitable.",
       "Réglages des sources", "Home Assistant → Paramètres → Appareils et services → Daikin Cycle ML → Configurer",
       "Dernier instantané du plan : {time}", "Aucun instantané du plan. L’état des sources reste inconnu.", "Vérifiez l’intégration et ses sources de données.",
-      "Tarif actuel connu ; couverture horaire non prouvée", "Historique intérieur indisponible", "Contrôles disponibles : {ok} · À vérifier : {attention} · Prévisions enregistrées : {cached}", "La température ou son unité n’est pas vérifiée indépendamment.", "La mesure ne correspond pas au dernier instantané du plan."],
+      "Tarif actuel connu ; couverture horaire non prouvée", "Historique intérieur indisponible", "Contrôles disponibles : {ok} · À vérifier : {attention} · Prévisions enregistrées : {cached}", "La température ou son unité n’est pas vérifiée indépendamment.", "La mesure ne correspond pas au dernier instantané du plan.", "Non confirmé récemment", "Aucun rapport récent. Une valeur inchangée peut ne pas être renvoyée ; cela ne prouve ni une panne de sonde ni une mesure récente.", "Réglage local : aucun rapport périodique nécessaire.", "En attente d’un nouveau rapport : {n}"],
     de: ["Planer-Gesundheitscheck", "Daten für die Planung, keine Freigabe zur Steuerung der Wärmepumpe.",
       "Wettervorhersage", "Bezugspreis", "Solarprognose", "Raumtemperatur", "Raumsollwert", "Wärmeverlustmodell", "Wärmespeicher",
       "Verfügbar", "Unvollständig", "Fehlt", "Veraltet", "Lernt noch", "Gespeicherte Prognose", "Nicht eingerichtet", "Wartet auf Daten",
@@ -54,7 +54,7 @@
       "Prüfe Raumverlauf und Gebäudedaten in der DCM-Konfiguration.", "Das Lernen braucht normalen Betrieb und einen nutzbaren Raumverlauf.",
       "Quelleneinstellungen", "Home Assistant → Einstellungen → Geräte & Dienste → Daikin Cycle ML → Konfigurieren",
       "Letzter Planstand: {time}", "Noch kein Planstand. Der Zustand der Quellen ist unbekannt.", "Prüfe die Integration und ihre Datenquellen.",
-      "Aktueller Tarif bekannt; Stundenabdeckung nicht belegt", "Raumverlauf fehlt", "Verfügbare Prüfungen: {ok} · Prüfen: {attention} · Gespeicherte Prognosen: {cached}", "Temperatur oder Einheit ist nicht unabhängig bestätigt.", "Quellmessung stimmt nicht mit dem letzten Planstand überein."],
+      "Aktueller Tarif bekannt; Stundenabdeckung nicht belegt", "Raumverlauf fehlt", "Verfügbare Prüfungen: {ok} · Prüfen: {attention} · Gespeicherte Prognosen: {cached}", "Temperatur oder Einheit ist nicht unabhängig bestätigt.", "Quellmessung stimmt nicht mit dem letzten Planstand überein.", "Nicht kürzlich bestätigt", "Keine neue Meldung. Ein unveränderter Wert wird möglicherweise nicht erneut gesendet; das beweist weder einen Sensorfehler noch eine frische Messung.", "Lokaler Sollwert: keine periodische Meldung nötig.", "Warte auf neue Meldung: {n}"],
     it: ["Controllo salute del Planner", "Dati per la pianificazione, non un’autorizzazione a controllare la pompa di calore.",
       "Previsioni meteo", "Tariffa di acquisto", "Previsioni solari", "Temperatura ambiente", "Temperatura desiderata", "Modello dispersioni", "Accumulo termico",
       "Disponibile", "Incompleto", "Mancante", "Obsoleto", "In apprendimento", "Previsione salvata", "Non configurato", "In attesa di dati",
@@ -67,7 +67,7 @@
       "Verifica lo storico ambiente e il profilo abitazione nella configurazione DCM.", "L’apprendimento richiede un funzionamento normale e uno storico ambiente utilizzabile.",
       "Impostazioni delle fonti", "Home Assistant → Impostazioni → Dispositivi e servizi → Daikin Cycle ML → Configura",
       "Ultimo piano: {time}", "Nessun piano ancora disponibile. Lo stato delle fonti è sconosciuto.", "Verifica l’integrazione e le sue fonti di dati.",
-      "Tariffa corrente nota; copertura oraria non dimostrata", "Storico ambiente non disponibile", "Controlli disponibili: {ok} · Da verificare: {attention} · Previsioni salvate: {cached}", "Temperatura o unità non verificata in modo indipendente.", "La lettura non corrisponde all’ultimo piano."],
+      "Tariffa corrente nota; copertura oraria non dimostrata", "Storico ambiente non disponibile", "Controlli disponibili: {ok} · Da verificare: {attention} · Previsioni salvate: {cached}", "Temperatura o unità non verificata in modo indipendente.", "La lettura non corrisponde all’ultimo piano.", "Non confermato di recente", "Nessun rapporto recente. Un valore invariato potrebbe non essere trasmesso nuovamente; ciò non prova un guasto né una misura recente.", "Impostazione locale: nessun rapporto periodico necessario.", "In attesa di un nuovo rapporto: {n}"],
     pl: ["Kontrola stanu planera", "Dane do planowania, nie zgoda na sterowanie pompą ciepła.",
       "Prognoza pogody", "Cena zakupu prądu", "Prognoza słoneczna", "Temperatura pomieszczenia", "Temperatura zadana", "Model strat ciepła", "Pojemność cieplna",
       "Dostępne", "Niepełne", "Brak", "Nieaktualne", "Uczenie", "Zapisana prognoza", "Nieskonfigurowane", "Oczekiwanie na dane",
@@ -80,13 +80,13 @@
       "Sprawdź historię pomieszczenia i profil domu w konfiguracji DCM.", "Uczenie wymaga normalnej pracy i odpowiedniej historii pomieszczenia.",
       "Ustawienia źródeł", "Home Assistant → Ustawienia → Urządzenia i usługi → Daikin Cycle ML → Konfiguruj",
       "Ostatni stan planu: {time}", "Brak stanu planu. Stan źródeł jest jeszcze nieznany.", "Sprawdź integrację i jej źródła danych.",
-      "Aktualna taryfa znana; brak potwierdzenia godzinowego", "Historia pomieszczenia niedostępna", "Dostępne kontrole: {ok} · Do sprawdzenia: {attention} · Zapisane prognozy: {cached}", "Temperatura lub jednostka niepotwierdzona niezależnie.", "Odczyt nie odpowiada ostatniemu stanowi planu."],
+      "Aktualna taryfa znana; brak potwierdzenia godzinowego", "Historia pomieszczenia niedostępna", "Dostępne kontrole: {ok} · Do sprawdzenia: {attention} · Zapisane prognozy: {cached}", "Temperatura lub jednostka niepotwierdzona niezależnie.", "Odczyt nie odpowiada ostatniemu stanowi planu.", "Brak niedawnego potwierdzenia", "Brak nowego raportu. Niezmieniona wartość może nie zostać wysłana ponownie; nie dowodzi to awarii ani świeżego pomiaru.", "Ustawienie lokalne: raport okresowy nie jest wymagany.", "Oczekiwanie na nowy raport: {n}"],
   };
   const labels = ["title", "scope", "weather", "price", "pv", "room", "target", "heat_loss", "storage",
     "available", "partial", "missing", "stale", "learning", "cached", "optional", "unknown",
     "heating", "tariff", "solar", "source_unknown", "coverage", "updated", "reported", "fixed", "profile", "configured",
     "nights", "nights_unknown", "no_stop", "weather_help", "price_help", "pv_help", "room_help", "target_help", "heat_loss_help", "storage_help",
-    "settings", "configure", "snapshot", "no_snapshot", "check", "current_only", "history_missing", "summary", "invalid_temperature", "snapshot_mismatch"];
+    "settings", "configure", "snapshot", "no_snapshot", "check", "current_only", "history_missing", "summary", "invalid_temperature", "snapshot_mismatch", "unconfirmed", "unconfirmed_help", "local_setting", "unconfirmed_count"];
   const TEXT = Object.fromEntries(Object.entries(COPY).map(([lang, vals]) => [lang, Object.fromEntries(labels.map((label, i) => [label, vals[i]]))]));
   const finite = v => typeof v === "number" && Number.isFinite(v);
   const object = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
@@ -147,16 +147,46 @@
     const observed = (kind, rec) => {
       const selected = entity(rec.entity), report = stamp(rec.reported_ts, now);
       const expires = stamp(rec.expires_ts, 8640000000000);
+      const staticTarget = kind === "target" && !!selected?.startsWith("input_number.") && rec.static === true;
+      const states = m.hass?.states, live = selected && states?.[selected];
+      let reason = rec.reason;
       let status = !hasPlan ? "unknown" : stale ? "stale"
-        : ["available", "partial", "missing", "stale", "unknown"].includes(rec.status) ? rec.status : "unknown";
-      // Dynamic readings expire even when the last plan snapshot is still current.
-      // Static configured/profile targets never require an HA report or timer.
-      if (status === "available" && (selected || kind === "room")) {
-        if (report === null || expires === null || expires <= report) status = "unknown";
-        else if (now >= expires) status = "stale";
-        else if (["unavailable", "unknown"].includes(m.hass?.states?.[selected]?.state)) status = "missing";
+        : ["available", "partial", "missing", "stale", "unknown", "unconfirmed"].includes(rec.status) ? rec.status : "unknown";
+      // HA's card hass.states is the current full visible state map, not an
+      // event delta. A disappeared selected state is missing, even before a
+      // new plan. In standalone models without HA, retain the snapshot only.
+      let liveValue = null;
+      if (hasPlan && !stale && selected && states) {
+        if (!live || ["unavailable", "unknown"].includes(live.state)) {
+          status = "missing"; reason = null;
+        } else {
+          const attrs = live.attributes || {}, climate = kind === "target" && selected.startsWith("climate.");
+          const unit = climate ? (attrs.temperature_unit === undefined ? m.hass.config?.unit_system?.temperature : attrs.temperature_unit) : attrs.unit_of_measurement;
+          const raw = climate ? attrs.temperature : live.state;
+          const numeric = typeof raw === "number" ? raw : typeof raw === "string" && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw.trim()) ? Number(raw) : NaN;
+          const c = unit === "°C" ? numeric : unit === "°F" ? (numeric - 32) * 5 / 9 : unit === "K" ? numeric - 273.15 : NaN;
+          if (attrs.restored === true || !finite(c) || c < 5 || c > 35) {
+            status = "missing"; reason = "invalid_temperature";
+          } else liveValue = c;
+        }
       }
-      return { kind, status, selected, report, expires: status === "available" && selected ? expires : null, reason: rec.reason };
+      // A local setting need not get a new report until it is changed. Its
+      // unchanged value must still match the saved plan. A live measurement
+      // changing normally is not a mismatch with a past plan snapshot.
+      if (status === "available" && staticTarget) {
+        if (report === null || !finite(rec.static_value_c) || rec.static_value_c < 5 || rec.static_value_c > 35) status = "unknown";
+        else if (typeof m.hass?.entities?.[selected]?.platform === "string" && m.hass.entities[selected].platform !== "input_number") {
+          status = "partial"; reason = "snapshot_mismatch";
+        } else if (liveValue !== null && Math.abs(liveValue - rec.static_value_c) > 1e-6) {
+          status = "partial"; reason = "snapshot_mismatch";
+        }
+      } else if (status === "available" && (selected || kind === "room")) {
+        if (report === null || expires === null || expires <= report) status = "unknown";
+        else if (now >= expires) status = "unconfirmed";
+      }
+      if (status === "unconfirmed" && (report === null || !selected)) status = "unknown";
+      return { kind, status, selected, report, static: staticTarget,
+        expires: status === "available" && selected && !staticTarget ? expires : null, reason };
     };
     const room = observed("room", rs);
     const goal = observed("target", target);
@@ -193,19 +223,23 @@
       if (r.updated !== null && r.updated !== undefined) lines.push(M.fill(T.updated,{time:when(r.updated)}));
       else if (r.report !== null && r.report !== undefined) lines.push(M.fill(T.reported,{time:when(r.report)}));
       if (r.currentOnly) lines.push(T.current_only);
+      if (r.static) lines.push(T.local_setting);
+      if (r.status === "unconfirmed") lines.push(T.unconfirmed_help);
       if (["invalid_temperature", "snapshot_mismatch"].includes(r.reason)) lines.push(T[r.reason]);
       if (r.kind === "storage") {
         lines.push(r.nights !== null && r.required !== null ? M.fill(T.nights,{n:r.nights,total:r.required}) : T.nights_unknown);
         if (r.historyMissing) lines.push(T.history_missing);
         if (!good(r)) lines.push(T.no_stop);
       }
-      if (!good(r) || r.status === "optional") lines.push(T[r.kind + "_help"]);
+      if (r.status !== "unconfirmed" && (!good(r) || r.status === "optional")) lines.push(T[r.kind + "_help"]);
       return `<div class="ph-row" data-health-kind="${r.kind}" data-health-status="${r.status}"><div class="ph-line"><b>${esc(T[r.kind])}</b><span class="ph-state ph-${r.status}">${esc(T[r.status])}</span></div><small>${esc(scope)}</small>${lines.map(text => `<div class="ph-detail">${esc(text)}</div>`).join("")}</div>`;
     }).join("");
     // Count input checks, not observations; PV is optional for the heating plan.
     const required = h.rows.filter(r => r.kind !== "pv");
     const counts = {ok:required.filter(r => r.status === "available").length,
-      attention:required.filter(r => !good(r)).length, cached:required.filter(r => r.status === "cached").length};
+      attention:required.filter(r => !good(r) && r.status !== "unconfirmed").length, cached:required.filter(r => r.status === "cached").length,
+      unconfirmed:required.filter(r => r.status === "unconfirmed").length};
+    const summary = M.fill(T.summary,counts) + (counts.unconfirmed ? " · " + M.fill(T.unconfirmed_count, {n:counts.unconfirmed}) : "");
     const open = typeof m.healthOpen === "boolean" ? m.healthOpen : h.ts === null || required.some(r => ["missing", "stale"].includes(r.status));
     return `<section class="planner-health" aria-label="${esc(T.title)}" data-planner-health><style>
       .planner-health{margin:0 0 14px;padding:12px;border:1px solid var(--divider-color,#dce7f0);border-radius:12px;min-width:0}
@@ -216,10 +250,10 @@
       .ph-row small,.ph-detail{display:block;color:var(--secondary-text-color);font-size:.79rem;line-height:1.35;margin-top:3px}
       .ph-state{font-size:.78rem;font-weight:600;border:1px solid currentColor;border-radius:6px;padding:1px 5px}
       .ph-available{color:var(--success-color,#238341)}.ph-partial,.ph-stale,.ph-learning,.ph-cached{color:var(--warning-color,#b56c15)}
-      .ph-missing{color:var(--error-color,#b53b38)}.ph-optional,.ph-unknown{color:var(--secondary-text-color)}
+      .ph-missing{color:var(--error-color,#b53b38)}.ph-optional,.ph-unknown,.ph-unconfirmed{color:var(--secondary-text-color)}
       .ph-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;min-width:0}
       .ph-actions button{min-height:44px;max-width:100%;white-space:normal;text-align:left}
-      </style><details data-planner-health-disclosure${open ? " open" : ""}><summary class="ph-summary"><strong>${esc(T.title)}</strong><span class="ph-sub">${esc(h.ts === null ? T.no_snapshot : M.fill(T.summary,counts))}</span></summary><p class="ph-sub">${esc(T.scope)}</p><p class="ph-sub">${esc(h.ts === null ? T.no_snapshot : M.fill(T.snapshot,{time:when(h.ts)}))}</p>
+      </style><details data-planner-health-disclosure${open ? " open" : ""}><summary class="ph-summary"><strong>${esc(T.title)}</strong><span class="ph-sub">${esc(h.ts === null ? T.no_snapshot : summary)}</span></summary><p class="ph-sub">${esc(T.scope)}</p><p class="ph-sub">${esc(h.ts === null ? T.no_snapshot : M.fill(T.snapshot,{time:when(h.ts)}))}</p>
       <div class="ph-grid">${html}</div><div class="ph-actions">${m.settingsAvailable === true ? `<button class="btn" type="button" data-tab="settings">${esc(T.settings)}</button>` : ""}<span class="ph-sub">${esc(T.configure)}</span></div></details></section>`;
   }
   P.health = { model, render, text:TEXT };

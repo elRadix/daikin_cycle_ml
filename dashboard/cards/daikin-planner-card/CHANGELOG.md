@@ -1,5 +1,9 @@
 # Changelog · Planner card (native)
 
+## [2.61.7] - Unreleased
+
+- *Today* → Planner health: an unchanged local temperature helper stays available without waiting for a periodic report. A valid but older live reading is not recently confirmed, rather than a definite sensor fault. Missing, invalid and mismatched values remain distinct. The safety and steady-demand checks are unchanged (#1712).
+
 ## [2.61.6] - Unreleased
 
 ### Added
