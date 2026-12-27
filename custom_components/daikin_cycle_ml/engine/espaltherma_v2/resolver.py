@@ -42,8 +42,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.util.unit_conversion import VolumeFlowRateConverter
 
-from ...const import CONSUMED_ATTRIBUTES, REQUIRED_ATTRIBUTES
+from ...const import ATTR_FLOW_SENSOR, CONSUMED_ATTRIBUTES, REQUIRED_ATTRIBUTES
 from ..attribute_compat import (  # v1.20.0: alias-aware lookup
     ALIAS_GROUPS,
     side_names,
@@ -143,6 +144,9 @@ def to_label_unit(value: Any, unit: Any, label: str | None) -> Any:
     if isinstance(value, bool) or not isinstance(value, float) or not isinstance(unit, str):
         return value
     u = unit.strip()
+    if label == ATTR_FLOW_SENSOR and u in VolumeFlowRateConverter.VALID_UNITS:
+        converted_flow = VolumeFlowRateConverter.convert(value, u, "L/min")
+        return converted_flow if math.isfinite(converted_flow) else None
     if u == "°F":
         return round((value - 32.0) * (5.0 / 9.0), 3)
     want = "kWh" if (label or "").endswith("(kWh)") else "kW" if (label or "").endswith("(kW)") else None

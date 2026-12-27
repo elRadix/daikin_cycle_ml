@@ -19,6 +19,24 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Request Celsius for Recorder temperature histories without changing other statistic units (#1809).
+
+- Compare completed, disjoint hourly COP degradation and reference windows (#1807).
+
+- Convert valid meter power units, reject invalid readings and do not count a duplicate backup meter twice (#1806).
+
+- Do not count historical backup-heater time during defrost twice in cycle quality scoring (#1801).
+
+- A malformed retained ML weather-band key no longer hides diagnostics for valid learned modes (#1800).
+
+- P1/P2 read-only temperature, power and volume-flow telemetry respects compatible HA display units and rejects incompatible units (#1798).
+
+- ESPAltherma individual volume-flow readings are converted to canonical litres per minute when Home Assistant changes their units (#1796).
+
+- Minimum compressor-output learning excludes future-dated samples until their observation time (#1785).
+
+- Closed-cycle thermal output no longer credits observed reverse-direction defrost heat as positive delivery (#1780).
+
 - Pump-off debounce starts fresh after a telemetry interruption rather than treating disconnected observations as consecutive (#1779).
 
 - A known reversed water-temperature delta can no longer produce positive speed-estimated heat when flow and COP are unavailable (#1775).

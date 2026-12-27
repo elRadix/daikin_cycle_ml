@@ -164,6 +164,17 @@ def test_rescore_history_prod1_day():
     assert scores[6] < 100
 
 
+def test_rescore_history_defrost_only_buh_not_penalized_twice():
+    row = _row(1, _t(0), _t(1), buh_used=1, defrost_used=1)
+    observed = {D0: {"buh_min": 6.0, "buh_defrost_min": 6.0}}
+    expected = score_cycle(dict(row, buh_used=0, defrost_s=DEFROST_UNKNOWN_S))
+    assert expected == 95
+    assert rescore_history([row], {}, observed)[1] == expected
+    # No measured overlap must not waive genuinely unknown auxiliary use.
+    assert rescore_history([row], {}, {})[1] < expected
+    assert row["buh_used"] == 1 and row["buh_s"] is None
+
+
 def test_rescore_history_defaults():
     rows = [_row(1, _t(0), _t(1), buh_used=1, defrost_used=1),
             _row(2, _t(0.5), _t(2))]                               # overlap: no pause

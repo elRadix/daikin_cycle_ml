@@ -19,7 +19,7 @@ import datetime
 from datetime import timedelta
 from typing import Any, Concatenate, ParamSpec, TypeVar, cast
 
-from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT, UnitOfPower
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT, UnitOfPower, UnitOfTemperature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
@@ -32,7 +32,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
-from homeassistant.util.unit_conversion import PowerConverter
+from homeassistant.util.unit_conversion import PowerConverter, TemperatureConverter
 
 # v1.4.1 BUG-2 / BUG-3: score wiring + threshold.
 from .const import (
@@ -157,6 +157,7 @@ from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
 from .engine import hybrid_activity as _hybrid_stats
 from .p1p2_mqtt_receipts import exact_phase_reports
+from . import p1p2_telemetry_units
 from .engine.lwt_tracking import LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
@@ -454,12 +455,15 @@ ENERGY_UNITS = frozenset({"Wh", "kWh", "MWh", "GJ", "MJ"})
 
 
 def _normalize_power_w(value: float | None, unit: str | None) -> float | None:
-    """Normalize power reading to Watt (kW -> W, W/unknown stays W)."""
-    if value is None:
+    """Finite watts; legacy unitless templates use watts, not unknown units."""
+    if value is None or not math.isfinite(value):
         return None
-    if unit == "kW":
-        return value * 1000.0
-    return value
+    if unit is None:
+        return value
+    if unit not in PowerConverter.VALID_UNITS:
+        return None
+    watts = PowerConverter.convert(value, unit, UnitOfPower.WATT)
+    return watts if math.isfinite(watts) else None
 
 
 
@@ -1053,7 +1057,8 @@ async def _room_statistics(hass: Any, entity_id: str, days: int) -> list[Mapping
     )
     start = dt_util.utcnow() - timedelta(days=days)
     res = await get_instance(hass).async_add_executor_job(
-        statistics_during_period, hass, start, None, {entity_id}, "hour", None, {"mean"})
+        statistics_during_period, hass, start, None, {entity_id}, "hour",
+        {TemperatureConverter.UNIT_CLASS: UnitOfTemperature.CELSIUS}, {"mean"})
     return list((res or {}).get(entity_id) or [])
 
 
@@ -1876,19 +1881,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         win_s = float(DEGRADATION_WINDOW_DAYS) * 86400.0
         base_s = float(DEGRADATION_BASELINE_DAYS) * 86400.0
-        recent_since = now - win_s
-        prev_since = now - 2.0 * win_s
-        baseline_since = now - (base_s + win_s)
+        # The hourly API includes both bucket bounds. Only compare completed,
+        # disjoint UTC hours, never the same boundary or current partial hour.
+        boundary = (now // 3600) * 3600
+        recent_since = boundary - win_s
+        prev_since = boundary - 2.0 * win_s
+        baseline_since = boundary - (base_s + win_s)
         try:
             recent_rows = await self.db.async_query_cop_hourly(
-                since_ts=recent_since, until_ts=now, mode="heating"
+                since_ts=recent_since, until_ts=boundary - 1, mode="heating"
             )
             prev_rows = await self.db.async_query_cop_hourly(
-                since_ts=prev_since, until_ts=recent_since,
+                since_ts=prev_since, until_ts=recent_since - 1,
                 mode="heating",
             )
             baseline_rows = await self.db.async_query_cop_hourly(
-                since_ts=baseline_since, until_ts=recent_since,
+                since_ts=baseline_since, until_ts=recent_since - 1,
                 mode="heating",
             )
             cycles_all = await self.db.async_fetch_cycles(
@@ -2395,7 +2403,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     def _power_from_buh_meter(self) -> float | None:
         """Instantaneous backup-heater power in W, None if unset/invalid."""
         bs = getattr(self, "buh_power_sensor", None)
-        if not bs:
+        if not bs or bs == getattr(self, "power_sensor", None):
             return None
         st = self.hass.states.get(bs)
         if st is None:
@@ -3864,7 +3872,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             st = self.hass.states.get(eid)
             return st.state if st is not None else None
 
-        res = _p1p2.resolve(mapping, state_of)
+        units = p1p2_telemetry_units.targets(mapping)
+        res = _p1p2.resolve(
+            mapping, lambda eid: p1p2_telemetry_units.value(self.hass.states.get(eid), units.get(eid, set())),
+        )
         prefix = self._p1p2_detected_prefix if not self.p1p2_map else self.p1p2_prefix
         if prefix is None and self.p1p2_map:
             # Infer only from this user's mapped entities, never other bridges.

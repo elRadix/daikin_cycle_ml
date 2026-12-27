@@ -149,3 +149,34 @@ async def test_coordinator_no_db_mock_and_failure(tmp_path):
     await db.async_close()                      # closed: the fill fails, never raises
     assert await _coord(db)._maybe_fill_room_statistics() is False
 
+
+
+@pytest.fixture
+def mock_recorder_before_hass(request):
+    # The repository's autouse options fixture initializes HA before explicit
+    # test dependencies; Recorder needs its DB fixture first.
+    if "recorder_mock" in request.fixturenames:
+        request.getfixturevalue("recorder_db_url")
+
+
+@pytest.mark.expected_lingering_timers(True)
+@pytest.mark.expected_lingering_tasks(True)
+async def test_recorder_temperature_history_is_celsius_but_soc_stays_percent(recorder_mock, hass):
+    from homeassistant.components.recorder.statistics import StatisticMeanType, async_import_statistics
+
+    start = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=3)
+    for entity, unit_class, unit, value in (
+        ("sensor.room_f", "temperature", "°F", 68.0),
+        ("sensor.battery_soc", None, "%", 60.0),
+    ):
+        hass.states.async_set(entity, str(value), {"unit_of_measurement": unit})
+        async_import_statistics(hass, {
+            "source": "recorder", "statistic_id": entity, "name": entity,
+            "has_sum": False, "mean_type": StatisticMeanType.ARITHMETIC,
+            "unit_class": unit_class, "unit_of_measurement": unit,
+        }, [{"start": start, "mean": value}])
+    await recorder_mock.async_block_till_done()
+    room = await co._room_statistics(hass, "sensor.room_f", 1)
+    soc = await co._room_statistics(hass, "sensor.battery_soc", 1)
+    assert room[0]["mean"] == pytest.approx(20.0)
+    assert soc[0]["mean"] == pytest.approx(60.0)

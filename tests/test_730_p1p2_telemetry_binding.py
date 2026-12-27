@@ -111,3 +111,52 @@ def test_alias_duplicates_do_not_outvote_bridge_with_more_distinct_roles():
     second = p1p2.detect(reversed(crowded + better))
     assert first.prefix == second.prefix == "b_"
     assert first.mapping == second.mapping
+
+
+async def test_read_only_bridge_telemetry_preserves_canonical_units(hass):
+    mapping = {
+        "outdoor": "sensor.bridge0_sensors_temperature_outside_unit",
+        "flow": "sensor.bridge0_sensors_flow",
+        "heat_power": "sensor.bridge0_power_production_heatpump",
+        "hp_power": "sensor.bridge0_power_consumption_heatpump",
+    }
+    for role, value, unit in [
+        ("outdoor", "50", "°F"), ("flow", "5", "gal/min"),
+        ("heat_power", "3.5", "kW"), ("hp_power", "1.2", "kW"),
+    ]:
+        hass.states.async_set(mapping[role], value, {"unit_of_measurement": unit})
+    entry = _entry(hass, "p1p2_units", "epra12eav3", {CONF_P1P2_MAP: mapping})
+    try:
+        assert await async_setup_entry(hass, entry)
+        coord = entry.runtime_data
+        result = coord._read_p1p2(1000)
+        assert result.values == pytest.approx({
+            "outdoor": 10.0, "flow": 18.92705892, "heat_power": 3500.0, "hp_power": 1200.0,
+        })
+        hass.states.async_set(mapping["heat_power"], "-0.5", {"unit_of_measurement": "kW"})
+        assert coord._read_p1p2(1030).values["heat_power"] == -500.0
+        hass.states.async_set(mapping["flow"], "18", {"unit_of_measurement": "°F"})
+        assert "flow" not in coord._read_p1p2(1060).values
+        hass.states.async_set(mapping["flow"], "18")
+        assert coord._read_p1p2(1090).values["flow"] == 18.0
+    finally:
+        await _teardown(hass, entry)
+
+
+def test_p1p2_telemetry_unit_metadata_contract():
+    from types import SimpleNamespace
+    from custom_components.daikin_cycle_ml import p1p2_telemetry_units as units
+
+    assert units.targets({"flow": "x", "outdoor": "x", "unknown": "y", "pump": "z"}) == {"x": {"L/min", "°C"}}
+    assert units.value(None, {"W"}) is None
+    def state(raw, unit):
+        return SimpleNamespace(state=raw, attributes={"unit_of_measurement": unit})
+    for raw, unit, expected, want in [
+        ("1", "kW", set(), "1"), ("1", None, {"W"}, "1"),
+        ("unavailable", "kW", {"W"}, "unavailable"), ("unknown", "kW", {"W"}, "unknown"),
+        ("1", "kW", {"W", "°C"}, "invalid unit"), ("1", 42, {"W"}, "invalid unit"),
+        ("18", "l/min", {"L/min"}, "18"), ("18", "L/min", {"L/min"}, "18"),
+        ("18", "°F", {"L/min"}, "invalid unit"), ("1", "kW", {"W"}, 1000.0),
+        ("bad", "kW", {"W"}, "bad"),
+    ]:
+        assert units.value(state(raw, unit), expected) == want
