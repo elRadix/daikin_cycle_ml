@@ -46,14 +46,14 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
     assert "Next recommendation · 13:00–14:00 Hot water at 13:00 instead of 19:00" in t
     assert "saves €0.21 · modelled" in t and "No effect on the room" in t
     assert "Room 20.4 °C At plan time Room target 20.5 °C At plan time · plan 20.0–21.5 °C" in t                      # room_c + band from the plan
-    assert "Saving today €0.36 modelled" in t and "Price now €0.17/kWh Current rate · until 13:00" in t
+    assert "Saving today €0.24 modelled" in t and "Price now €0.17/kWh Current rate · until 13:00" in t
     assert "Solar now — peak 3.0 kW at 13:00" in t and "Most sun 3.0 kW at 13:00" in t                                       # no forecast for the hour itself
     assert "Cheapest ahead: 12:00–16:00 · €0.17/kWh" in t and "Dearest ahead: 17:00–21:00 · €0.31/kWh" in t
     assert 'class="pc"' in html and 'aria-label="Price per hour today from €0.17 to €0.31 per kWh' in html
-    assert "Upcoming actions Open plan 15:00–16:00 Pre-heat 19:00–21:00 Coast" in t
+    assert "Upcoming actions Open plan 13:00–16:00 Pre-heat 18:00–20:00 Coast" in t
     # #1828: the first page has the state, the day and what comes; the rest is on the details page.
     first = t[:t.index("Details: weather, cost and use")]
-    assert "Coming up 13:00 Hot water Suggestion 15:00 Pre-heat Suggestion 19:00 Coast Suggestion" in first
+    assert "Coming up 13:00 Hot water Suggestion 13:00 Pre-heat Suggestion 18:00 Coast Suggestion" in first
     assert "Next recommendation" not in first and "€" not in first
     assert "Electricity cost Measured €1.95 At the usual hours €2.63" in t and 'class="cb"' in html
     assert "a comparison, not a measurement" in t
@@ -172,7 +172,7 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     out = card._node({**{lang: {**base, "lang": lang} for lang in card.LANGS}, "legacy": legacy})
     assert out["cases"]["legacy"]["model"]["tabs"] == ["today", "plan", "water", "savings", "control"]   # #1006: Settings moved to the header gear
     p = card._text(out["cases"]["en"]["html"]["plan"])
-    i1, i2, i3 = p.index("13:00–14:00 · Hot water"), p.index("15:00–16:00 · Pre-heat"), p.index("19:00–21:00 · Coast")
+    i1, i2, i3 = p.index("13:00–14:00 · Hot water"), p.index("13:00–16:00 · Pre-heat"), p.index("18:00–20:00 · Coast")
     assert i1 < i2 < i3                                                          # time order
     assert "Why: Heating the tank earlier costs less" in p and "Room may rise up to +1.0 °C (21.5 °C)" in p
     assert "Room may drop up to −0.5 °C (20.0 °C)" in p and "the room may rise up to 1.0 °C above your setpoint" in p
@@ -184,7 +184,7 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert "Heat pump electricity 46.5 kWh" in s
     assert "Difference: €0.68 less than at the usual hours" in s
     assert "Measured €10.95 · Usual hours €11.62" in s and "a comparison, not a measurement" in s
-    assert "Modelled opportunities today" in s and "Pre-heat and coast Estimated to cost €0.15 less." in s
+    assert "Modelled opportunities today" in s and "Pre-heat and coast Estimated to cost €0.03 less." in s
     assert "Hot water moves Estimated to cost €0.21 less." in s
     assert "not added to the measured cost" in s and "Water Temperature Comfort Trim" in s
     assert 'data-sp="week"' in out["cases"]["en"]["html"]["savings"]

@@ -29,6 +29,15 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- The Planner's heating plan with a fixed price or a price sensor (#1839):
+  - It looks to the end of tomorrow instead of only to midnight, so cold weather tomorrow already counts this evening. The
+    chart still shows the same hours, and a saving that belongs to tomorrow is not added to today.
+  - More heat in one hour now lowers the calculated COP, because it needs warmer water. DCM uses your own water
+    temperatures for this. Preheating is spread over more hours and its saving is smaller and more realistic.
+  - A room that is colder than the target no longer makes the plan look like a loss.
+  - *Cheap-hours preheat* treats a price sensor that lists the same rate for a whole day as a fixed price, so it can earn
+    **Automatic**. A power limit still keeps this function on advice.
+
 - *Solar boost* can earn **Automatic** on the same sunny day. An advice whose window had just started was never kept to
   be judged; now it is, and it counts as soon as enough unused solar was measured instead of after the window (#1837).
 

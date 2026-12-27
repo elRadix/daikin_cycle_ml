@@ -13,6 +13,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from .heat_load import Load, cop_at
+
 MAX_STEPS = 100
 BEAM = 48
 EPS = 1e-8
@@ -41,6 +43,11 @@ class Slot:
     thermal_cap_kw: float
     gains_kw: float
     reference_kw: float
+    load: Load | None = None
+
+    def hp_kw(self, heat_kw: float) -> float:
+        """The electric power for this heat: more heat needs warmer water (#1839)."""
+        return heat_kw / (self.cop if self.load is None else cop_at(self.cop, heat_kw, self.load))
 
 
 @dataclass(frozen=True)
@@ -166,7 +173,7 @@ def plan(*, step_h: float, room_c: float, band_c: tuple[float, float], target_c:
          pending_kw: tuple[float, float], ua_w_k: float, capacity_kwh_k: float,
          price: Sequence[float], outdoor_c: Sequence[float], cop: Sequence[float],
          heat_cap_kw: Sequence[float], gains_kw: Sequence[float], reference_heat_kw: Sequence[float],
-         first_step_h: float | None = None) -> dict[str, Any] | None:
+         first_step_h: float | None = None, loads: Sequence[Load] | None = None) -> dict[str, Any] | None:
     """Search only when both the measured state and every forward input are usable.
 
     `pending_kw` bounds the arriving power at the first planning boundary.
@@ -186,14 +193,16 @@ def plan(*, step_h: float, room_c: float, band_c: tuple[float, float], target_c:
             or not _inside(target_c, *band_c) or not _inside(room_c, *band_c)
             or not _inside(pending_kw[0], 0.0, 100.0) or not _inside(pending_kw[1], pending_kw[0], 100.0)):
         return None
-    slots = [Slot(*r) for r in zip(price, outdoor_c, cop, heat_cap_kw, gains_kw, reference_heat_kw, strict=True)]
+    asked: Sequence[Load | None] = loads or [None] * n
+    slots = [Slot(*r) for r in zip(price, outdoor_c, cop, heat_cap_kw, gains_kw, reference_heat_kw,
+                                   asked, strict=True)]
     if not all(_slot_valid(s) for s in slots):
         return None
     physics = Physics(step_h, delay_h, ua_w_k / 1000.0, capacity_kwh_k)
     initial = Bounds(State(room_c, pending_kw[0]), State(room_c, pending_kw[1]))
     durations = [first, *([step_h] * (n - 1))]
     ref_end, ref_safe, _, _ = _project(initial, physics, durations, slots, reference_heat_kw, band_c, target_c)
-    ref_cost = sum(s.price * s.reference_kw * h / s.cop for h, s in zip(durations, slots, strict=True))
+    ref_cost = sum(s.price * s.hp_kw(s.reference_kw) * h for h, s in zip(durations, slots, strict=True))
     ref_energy = _energy(ref_end.low, physics)
 
     paths = [Path(initial, 0.0)]
@@ -211,7 +220,7 @@ def plan(*, step_h: float, room_c: float, band_c: tuple[float, float], target_c:
                                                     or b.high.arriving_kw > ref_end.high.arriving_kw + EPS))):
                     continue
                 key = _key(b)
-                cost = path.cost + slot.price * kw * h / slot.cop
+                cost = path.cost + slot.price * slot.hp_kw(kw) * h
                 if key not in nxt or cost < nxt[key].cost - EPS:
                     nxt[key] = Path(b, cost, (*path.schedule, kw))
         if not nxt:
@@ -240,7 +249,7 @@ def plan(*, step_h: float, room_c: float, band_c: tuple[float, float], target_c:
         return None
     return {
         "heat_kw": list(best.schedule),
-        "hp_kw": [kw / s.cop for s, kw in zip(slots, best.schedule, strict=True)],
+        "hp_kw": [s.hp_kw(kw) for s, kw in zip(slots, best.schedule, strict=True)],
         "room_low_c": low[1:],
         "room_high_c": high[1:],
         "cost": best.cost,
