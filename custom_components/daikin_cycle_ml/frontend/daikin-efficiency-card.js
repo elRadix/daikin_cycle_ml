@@ -3,18 +3,13 @@
  *
  *   type: custom:daikin-efficiency-card
  *
- * Served by the integration itself, no extra frontend cards needed.
- * Live hero (COP, power, heat) and five tabs: Live (setpoint tracker,
- * water, compressor, flow / ΔT and comfort graphs), Today, Efficiency,
- * Curve (heating curve, Carnot, heat balance, defrost, specifications)
- * and Advice. Every graph and tab says whether the current state is
- * good, worth watching or needs action, within the datasheet limits of
- * the configured model. English / Dutch / French / Italian / German, light and dark theme.
+ * Served by the integration itself. Live hero (COP, power, heat) and five
+ * tabs: Live, Today, Efficiency, Curve and Advice. Every graph and tab says
+ * whether the state is good, worth watching or needs action, within the
+ * datasheet limits of the model. EN / NL / FR / IT / DE, light and dark.
  *
- * Files: this one (element, editor, style) + dcm-efficiency-data.js,
- * -assess.js, -charts.js, -verdicts.js, -i18n.js, -render.js, -diagnose.js. Each
- * file registers itself on window.DaikinEfficiencyCardParts; the
- * element is defined once all parts are loaded (any order).
+ * Files: this one + the dcm-efficiency-*.js parts, each registered on
+ * window.DaikinEfficiencyCardParts; defined once all parts are loaded.
  *
  * Config (all optional):
  *   device_id:   pick the heat pump when there are several
@@ -296,8 +291,8 @@
       }
       set hass(hass) {
         this._hass = hass;
-        /* #1784: another user or another registry binding of a source: forget the old history */
-        if (this._config && this._ids && this._scopeKey() !== this._scope) this._resetScope();
+        /* #1784: another user or registry binding of a source: forget the old history */
+        if (this._config && this._ids && P.ui.scopeKey(hass, this._config, this._ids) !== this._scope) P.ui.resetScope(this);
         if (this._config && !this._histAsked) this._loadHistory();
         if (this._config && this._ids) D.appendLive(this._buf, hass, this._ids, Date.now() / 1000);
         this._draw();
@@ -327,31 +322,11 @@
         return w > 0 ? Math.round((w - 24) / 20) * 20 : 360;   /* 20 px steps: no redraw per pixel */
       }
 
-      /* #1784: the history of one signed-in user and one set of registry bindings.
-         Key: user id and role, the heat pump picked, and device / config entry / registry
-         entry of every source read (the sources resolved at the last load). */
-      _scopeKey() {
-        const hass = this._hass || {}, user = hass.user || {}, ents = hass.entities || {};
-        const bind = (id) => { const e = id && ents[id]; return (id || "") + "@" + (e ? (e.device_id || "") + "/" + (e.config_entry_id || "") : "-"); };
-        const room = typeof this._config.room_entity === "string" ? this._config.room_entity : null;
-        const roles = D.HISTORY_ROLES.map((r) => bind(this._ids && this._ids[r])).join("|");
-        return [user.id || "", user.is_admin ? "admin" : "user", this._config.device_id || "", room ? bind(room) : "", roles].join("#");
-      }
-      /* Another scope: the local history goes, a reply still on its way is dropped (generation). */
-      _resetScope() {
-        this._gen = (this._gen || 0) + 1;
-        this._histAsked = false;
-        this._ids = null;
-        this._scope = null;
-        this._buf = { samples: [], spans: {} };
-        this._ui.historyFailed = false;
-        this._sig = null;
-      }
       async _loadHistory() {
         this._histAsked = true;
         const hass = this._hass, gen = this._gen || 0;
         this._ids = D.resolveEntities(hass, this._config);
-        this._scope = this._scopeKey();
+        this._scope = P.ui.scopeKey(hass, this._config, this._ids);   /* #1784 */
         const room = typeof this._config.room_entity === "string" ? this._config.room_entity : null;
         const ids = D.HISTORY_ROLES.map((r) => this._ids[r]).concat(room ? [room] : []).filter(Boolean);
         if (!ids.length || typeof hass.callWS !== "function") { this._ui.historyFailed = true; return; }
