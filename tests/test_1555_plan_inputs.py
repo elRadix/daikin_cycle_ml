@@ -54,6 +54,22 @@ def _coordinator(eid: str) -> Any:
     return NS(energy_setup={"lines": {"import_price": {"entity": eid}}}, options={})
 
 
+async def test_generic_published_prices_keep_provider_bounds(hass: HomeAssistant) -> None:
+    eid = er.async_get(hass).async_get_or_create("sensor", "nordpool", "generic_contract").entity_id
+    hass.states.async_set(eid, "0.2", {
+        "unit_of_measurement": "EUR/kWh",
+        "raw_today": [
+            {"start": dt.datetime.fromtimestamp(MIDNIGHT, TZ).isoformat(),
+             "end": dt.datetime.fromtimestamp(MIDNIGHT + H, TZ).isoformat(), "value": 0.2},
+            {"start": dt.datetime.fromtimestamp(MIDNIGHT + H, TZ).isoformat(),
+             "end": dt.datetime.fromtimestamp(MIDNIGHT + 2 * H, TZ).isoformat(), "value": 0.3},
+        ],
+    })
+    assert pb.published_prices(hass, _coordinator(eid)) == [
+        (MIDNIGHT, 0.2), (MIDNIGHT + H, 0.3), (MIDNIGHT + 2 * H, None)
+    ]
+
+
 async def test_contract_list_is_read_and_ends_with_its_last_row(hass: HomeAssistant, monkeypatch) -> None:
     monkeypatch.setattr(pb.time, "time", lambda: NOW)
     eid = _contract(hass, [RATE] * 24, [RATE] * 24)

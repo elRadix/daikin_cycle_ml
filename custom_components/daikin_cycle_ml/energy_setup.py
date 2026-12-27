@@ -41,7 +41,7 @@ def _entities(hass: HomeAssistant) -> list[dict[str, Any]]:
                        contract_device=bool(dev and (be_price_sources.DOMAIN, e.config_entry_id) in dev.identifiers
                                             and e.config_entry_id in dev.config_entries),
                        device_name=(dev.name_by_user or dev.name) if dev else None,
-                       supplier=dev.manufacturer if dev else None)
+                       supplier=getattr(dev, "manufacturer", None))
         rows.append(row)
     return rows
 
