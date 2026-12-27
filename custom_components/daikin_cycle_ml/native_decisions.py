@@ -67,8 +67,11 @@ def _delayed(day: dict[str, Any], now: float) -> bool:
                 and any(finite(t) and t <= now < t+3600 for t in shift.get("reduced_hours", ())))
 
 
-def forecast(day: dict[str, Any], now: float, prefs: dict[str, Any]) -> dict[str, Any] | None:
-    """Use only the planner's bounded heat-arrival comparison against a feasible reference."""
+def forecast(day: dict[str, Any], now: float, prefs: dict[str, Any], at: float | None = None) -> dict[str, Any] | None:
+    """Use only the planner's bounded heat-arrival comparison against a feasible reference.
+
+    ``at``: the moment to look at, when that is not now. ``agreed``: until when it keeps heating, or not (#1847)."""
+    at = now if at is None else at
     model = day.get("delayed_heat_advice") or {}
     weather = (day.get("input_freshness") or {}).get("weather") or {}
     if (model.get("model") != "measured_heat_arrival" or model.get("reference_feasible") is not True
@@ -84,8 +87,10 @@ def forecast(day: dict[str, Any], now: float, prefs: dict[str, Any]) -> dict[str
         if (not finite(start, end, lo, hi, heat) or not start < end <= start + 3600 or heat < 0
                 or (prior is not None and prior != start) or not prefs["min_room_c"] <= lo <= hi <= prefs["max_room_c"]):
             return None
-        if start <= now < end:
-            active = {"through": end, "low_c": lo, "high_c": hi, "heat_kw": heat}
+        if start <= at < end:
+            active = {"through": end, "agreed": end, "low_c": lo, "high_c": hi, "heat_kw": heat}
+        elif active and active["agreed"] == start and (heat > 0) == (active["heat_kw"] > 0):
+            active["agreed"] = end
         prior = end
     return active
 
@@ -235,7 +240,7 @@ def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: fr
             window = signal.get("boost" if name == SUN else "window") or {}
             end = window.get("end", now + 1)
             if degraded_signal(day, name) or not finite(end) or (
-                    name == PRICE and out.get("forecast") and end > out["forecast"]["through"]):
+                    name == PRICE and out.get("forecast") and end > out["forecast"]["agreed"]):
                 decisions[name] = "unverified_prediction"
                 continue
             reservation = rolling_priority(day, now, end, name)

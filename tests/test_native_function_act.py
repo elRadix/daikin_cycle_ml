@@ -20,6 +20,7 @@ from tests.test_1086_fleet import CASES
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize("name,decision", [
     *((GUARD, b) for b in (P12, V2, "onecta")), ("fixed", "act"), ("flat", "act"), ("limited", "act"),
+    ("ahead", "act"), ("ahead", "approve"),
     (SUN, "reviewed"), (PRICE, "reviewed"),
     *((feature, choice) for feature in (ROOM, MILD, SCHEDULE, HOT, SUN, PRICE, CURVE)
       for choice in ("act", "approve", "decline")),
@@ -27,7 +28,8 @@ from tests.test_1086_fleet import CASES
 async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_user, name, decision):
     monkeypatch.setattr(hass.loop, "time", loop_clock.moving())
     limited = name == "limited"      # #1843: a flat price and a power limit that the run fits in
-    flat = limited or name == "flat"
+    ahead = name == "ahead"          # #1847: the plan of two hours starts in 15 minutes
+    flat = limited or ahead or name == "flat"
     fixed = flat or name == "fixed"
     reviewed = decision == "reviewed"
     if reviewed:
@@ -82,6 +84,12 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                     reference_feasible=True, modeled_saving=.03, starts=[now-50], ends=[now+500],
                     room_low_c=[20.0], room_high_c=[20.5], heat_kw=[2.5]))
             coordinator.day_plan["house"]["saving_kwh"] = .12
+        if ahead:
+            begin = now + 900
+            coordinator.day_plan["actions"] = [dict(kind="preheat", start=begin, end=begin+7200)]
+            coordinator.day_plan["delayed_heat_advice"].update(
+                starts=[now-50, begin, begin+3600], ends=[begin, begin+3600, begin+7200],
+                room_low_c=[20.0]*3, room_high_c=[20.5]*3, heat_kw=[0, 2.5, 2.5])
         if limited:
             coordinator.day_plan["house"]["cap"] = {"limit_kw": 5.0, "source": "option"}
             coordinator.solar_plan["base_load"] = {"workday": [.4, 1.2], "weekend": [None]}
@@ -112,6 +120,10 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                     solar_boost={"want":name == SUN,"boost":dict(start=now-20,end=now+7200,extra_k=.6,
                         heat_kwh=6,boost_kwh=1.5,window_spare_kwh=4.2)},
                     dhw_boost={"want": name == HOT,"boost":{"start_ts":now-50,"end_ts":now+1000}})
+
+        if ahead:
+            auto["solar_boost"] = {"want": False}       # a solar window at that time goes first
+            auto["price_shift"] = {"want": None, "reason": "not_yet", "window": coordinator.day_plan["actions"][0]}
 
         def publish(values):
             coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
@@ -173,7 +185,7 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
         assert state == "awaiting_consent", (state,runtime.function_reviews)
         if fixed:
             for field, invalid in (("measured_cop_only", False), ("reference_feasible", False),
-                                   ("modeled_saving", 0), ("heat_kw", [0]), ("room_high_c", [40])):
+                                   ("modeled_saving", 0), ("heat_kw", [2.5, 2.5, 0] if ahead else [0]), ("room_high_c", [40])):
                 with monkeypatch.context() as patch:
                     patch.setitem(coordinator.day_plan["delayed_heat_advice"], field, invalid)
                     assert await scan() == "readiness_required"
@@ -273,6 +285,28 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
                 assert not (await command("read_profiles"))["profiles"][name]["enrolled"]
                 return
             state = await scan()
+        if ahead:
+            waiting = "idle" if mode == "act" else "approved_waiting"
+            assert state == waiting and not calls and runtime.status["function_modes"][name] == mode
+            if mode == "ask":
+                # Another window is another request: the approval does not cover it.
+                action = coordinator.day_plan["actions"][0]
+                action["end"] -= 3600
+                publish(initial)
+                assert await scan() == "ask_pending" and not runtime.live.held
+                action["end"] += 3600
+                publish(initial)
+                assert await scan() == "ask_pending" and not calls
+                current = await command("function_status", feature=name)
+                assert current["expires"] == begin + 7200 - 2700
+                await command("function_approve", feature=name, ticket=current["ticket"])
+            for _ in range(2):
+                assert await report(initial) == waiting and not calls
+            # The command is due. Jumping the clock would let unrelated refreshes replace the sample.
+            monkeypatch.setattr("custom_components.daikin_cycle_ml.native_ask_intent.LEAD_S", 900.0)
+            await report(initial)
+            state = runtime.status["functions"][name]
+            assert time.time() < begin and calls and not runtime.live.held
         if name == GUARD:
             assert runtime.guard_pause and state == "learning_paused"
             for turn in range(3):
@@ -349,7 +383,10 @@ async def test_native_function(hass, tmp_path, monkeypatch, freezer, hass_admin_
             else:
                 coordinator.day_plan["price_kind"] = "dynamic"
                 coordinator.day_plan.pop("flat_price", None)
-            await scan()
+            if await scan() == "ask_pending":          # putting it back is a request of its own
+                back = await command("function_status", feature=name)
+                assert back["returning"]
+                await command("function_approve", feature=name, ticket=back["ticket"])
             assert len(calls) == 2 and calls[-1].data["value"] == initial[0]
             await report(initial)
             assert await scan() == ("peak_limit" if limited else "readiness_required") and len(calls) == 2

@@ -15,6 +15,7 @@ from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import _fresh
 from .engine.price_shift import tariff_basis
 from .native_actions import ORDER, plan
+from .native_ask_intent import WAITS, starts
 from .native_coordination import coupled
 from .native_decisions import finite, forecast
 from .native_fleet import Evidence, Port, Services, announcer, holding
@@ -47,13 +48,14 @@ def efficient_window(live: Evidence, item: FeatureCopy, now: float) -> bool:
     day = c.day
     house = day.get("house") or {}
     arrival = day.get("delayed_heat_advice") or {}
-    active = forecast(day, now, dict(item.inputs))
     slot = c.slot
+    at = max(now, slot.start) if slot else now
+    active = forecast(day, now, dict(item.inputs), at)
     return bool(active and slot and not c.veto and not slot.solar_active and slot.peak_clear
                 and house.get("ok") is True and house.get("cop") == "measured"
                 and arrival.get("measured_cop_only") is True and arrival["modeled_saving"] > 0
                 and finite(house.get("saving_kwh")) and house["saving_kwh"] > 0
-                and slot.start <= now < slot.end <= active["through"]
+                and slot.start <= at < slot.end <= active["agreed"]
                 and slot.kind in ("preheat", "coast") and (active["heat_kw"] > 0) == (slot.kind == "preheat")
                 and any(a.get("kind") == slot.kind and a.get("start") == slot.start
                         and a.get("end") == slot.end for a in day.get("actions") or []))
@@ -111,12 +113,6 @@ class NativeAdapter(Adapter):
             rollback = rollback or (self.permit or {}).get("basis", "dynamic") != basis or (
                 basis == "fixed" and not efficient_window(live, self.item, time.time()))
         return replace(live, rollback=rollback, stopping=stopping, cleanup=False)
-
-
-# In charge, with a reason not to change anything at this moment. It is not back on advice.
-WAITS = frozenset({"protect_tank_reserve", "scheduled_reheat_overlap", "predicted_comfort_recovery", "hot_water_priority",
-                   "heating_schedule", "defrost_rescheduled", "forecast_conflict", "unverified_prediction",
-                   "dhw_reserve_required", "dhw_competing_plan", "dhw_absent", "peak_limit"})
 
 
 def mode(row: dict[str, Any], state: str | None) -> str:
@@ -184,7 +180,7 @@ async def qualify(adapter: NativeAdapter, live: Evidence, info: dict[str, Any], 
         eligible = basis == "dynamic" or (fixed and efficient_window(live, adapter.item, now))
         steps = plan(adapter.item, replace(c, frame=seen), now)
         direction = 0
-        if steps and eligible:
+        if steps and eligible and now >= starts(c, name):        # what is only prepared counts from its start
             first = steps[0]
             direction = -1 if (str(first.after) == "off" and name != MILD) or (
                 isinstance(first.after, (int, float)) and first.after < first.before) else 1
