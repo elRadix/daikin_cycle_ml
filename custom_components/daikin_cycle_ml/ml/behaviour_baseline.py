@@ -217,7 +217,15 @@ class BehaviourBaseline:
         out: dict[int, int] = {}
         for key, g in self._groups.items():
             if key.startswith(prefix):
-                out[int(key[len(prefix):])] = max((s.n for s in g.values()), default=0)
+                suffix = key[len(prefix):]
+                try:
+                    band = int(suffix)
+                except ValueError:
+                    continue
+                # A malformed archive group must not hide valid modes or
+                # claim coverage for a band the learner never produces.
+                if suffix == str(band) and band % int(BAND_K) == 0:
+                    out[band] = max((s.n for s in g.values()), default=0)
         return dict(sorted(out.items()))
 
     def reset(self, mode: str | None = None) -> None:

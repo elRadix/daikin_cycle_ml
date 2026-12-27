@@ -82,3 +82,20 @@ def test_to_label_unit():
     assert to_label_unit("ON", "W", kw) == "ON" and to_label_unit(True, "W", kw) is True
     assert to_label_unit(5.0, "W", "INV frequency (rps)") == 5.0     # label without kW
     assert to_label_unit(5.0, "W", None) == 5.0
+
+
+@pytest.mark.parametrize(("state", "unit", "expected"), [
+    ("5", "gal/min", 18.92705892),
+    ("1.2", "m³/h", 20.0),
+    ("0.3", "L/s", 18.0),
+    ("1200", "L/h", 20.0),
+    ("19.8", "L/min", 19.8),
+    ("19.8", "l/min", 19.8),
+])
+async def test_v2_resolver_reads_flow_in_canonical_litres_per_minute(hass, state, unit, expected):
+    from custom_components.daikin_cycle_ml.const import ATTR_FLOW_SENSOR
+    from custom_components.daikin_cycle_ml.engine.espaltherma_v2.resolver import resolve_attrs
+
+    hass.states.async_set(f"{P}{make_json_key(ATTR_FLOW_SENSOR)}", state, {"unit_of_measurement": unit})
+    result = resolve_attrs(hass, prefix=P)
+    assert result.attrs[ATTR_FLOW_SENSOR] == pytest.approx(expected)

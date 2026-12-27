@@ -499,3 +499,28 @@ async def test_publish_kmeans_supports_in_memory_database():
         assert await db.async_get_model_state("kmeans_state") == {"version": 2}
     finally:
         await db.async_close()
+
+
+async def test_bad_persisted_baseline_band_does_not_hide_valid_diagnostics(db):
+    from custom_components.daikin_cycle_ml.diagnostics import _baseline_summary
+
+    payload = {
+        "type": "behaviour", "version": ML_VERSION,
+        "groups": {
+            "heating": {"cop_avg": [30, 4.0, 0.1]},
+            "heating|4": {"cop_avg": [30, 4.0, 0.1]},
+            "heating|broken": {"cop_avg": [50, 9.0, 0.1]},
+            "heating|7": {"cop_avg": [50, 9.0, 0.1]},
+            "dhw": {"cop_avg": [30, 3.0, 0.1]},
+            "dhw|-4": {"cop_avg": [30, 3.0, 0.1]},
+        },
+    }
+    await db.async_set_model_state("baseline_state", payload)
+    c = _coord(db)
+    c.baseline = BehaviourBaseline.from_dict(await db.async_get_model_state("baseline_state"))
+    assert c.baseline.total_samples() == 60
+    summary = _baseline_summary(c)
+    assert summary["total_samples"] == 60
+    assert summary["modes"]["heating"]["bands"] == {4: 30}
+    assert summary["modes"]["dhw"]["bands"] == {-4: 30}
+    assert c.baseline.to_dict()["groups"]["heating"]["cop_avg"] == [30, 4.0, 0.1]
