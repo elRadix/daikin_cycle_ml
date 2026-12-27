@@ -78,6 +78,7 @@
     when_week: ["this week", "deze week", "cette semaine", "questa settimana", "diese Woche", "w tym tygodniu"],
     when_month: ["this month", "deze maand", "ce mois-ci", "questo mese", "diesen Monat", "w tym miesiącu"],
     when_year: ["this year", "dit jaar", "cette année", "quest’anno", "dieses Jahr", "w tym roku"],
+    cost_part: ["Cost known for {n} of {d} days: {v} ({kwh})", "Kosten bekend voor {n} van {d} dagen: {v} ({kwh})", "Coût connu pour {n} jours sur {d} : {v} ({kwh})", "Costo noto per {n} giorni su {d}: {v} ({kwh})", "Kosten bekannt für {n} von {d} Tagen: {v} ({kwh})", "Koszt znany dla {n} z {d} dni: {v} ({kwh})"],
     saves_how: ["Estimated: the same power at your usual hours, over {n} days.", "Geschat: dezelfde stroom op je gewone uren, over {n} dagen.", "Estimation : le même courant à vos heures habituelles, sur {n} jours.", "Stima: la stessa energia alle ore abituali, su {n} giorni.", "Geschätzt: derselbe Strom zu deinen üblichen Zeiten, über {n} Tage.", "Szacunek: ten sam prąd w zwykłych godzinach, z {n} dni."],
     details: ["Details", "Details", "Détails", "Dettagli", "Details", "Szczegóły"],
     f_weather: ["Weather and sun", "Weer en zon", "Météo et soleil", "Meteo e sole", "Wetter und Sonne", "Pogoda i słońce"],

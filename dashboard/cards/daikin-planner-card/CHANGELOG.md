@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.64.3] - Unreleased
+
+### Fixed
+
+- *Savings*: the electricity counts every finished day. When the cost of some days is unknown, the card says how many
+  days the amount covers instead of showing their kWh as the whole period (#1855).
+
 ## [2.64.2] - Unreleased
 
 ### Fixed
