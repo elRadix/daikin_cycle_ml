@@ -21,7 +21,7 @@ def test_prospective_aggregate_is_separate_and_localised_for_all_languages():
         const v = {days:14,adaptive:true,seven:history,thirty:history,baseline:history,candidate:history,prospective:future};
         const attrs = {tank_c:45,profile:{ready:true,weekdays:{}},learning_v2:v,comfort_plan:{mode:"advice",estimated:true,status:"enough",as_of:now,tank_sample_ts:now,tank_c:45}};
         const hass = {language,config:{time_zone:"UTC"},states:{"sensor.plan":{state:"ok",attributes:{start:now-3600,end:now+23*3600}},"sensor.water":{state:"1",attributes:attrs}},entities:{"sensor.plan":{platform:"daikin_cycle_ml",translation_key:"plan",device_id:"hp"},"sensor.water":{platform:"daikin_cycle_ml",translation_key:"dhw_usage",device_id:"hp"}}};
-        const render = () => P.water.render(P.model.buildModel(hass,{device_id:"hp"},{}));
+        const render = () => Object.values(P.water.parts(P.model.buildModel(hass,{device_id:"hp"},{}))).filter((x) => typeof x === "string").join(""); // #1828: the tab is built from parts
         const pending = render();
         future.current_epoch={days:3,predictions:5,draws:5,hits:4,precision:.8,recall:.8,mae:1.32};
         future.paired={basis:"prospective_reconciled_inferred_draws",days:3,incumbent:{...future.current_epoch,mae:2.12},candidate:{...future.current_epoch,mae:0.72},pending:2,missing:1,unreconciled:4,unpaired:8};
