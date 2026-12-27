@@ -43,6 +43,7 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
       await p.locator('[data-pc-profile="room_temp_climate_start_stop"]').click();
       const box=p.locator("[data-reserve]"), button=box.locator("button"), tick=box.locator("input");
       await box.waitFor();
+      assert.equal(await button.getAttribute("class"),"btn");
       assert(await button.isDisabled(),"nothing is allowed without the confirmation");
       if(D.out) await box.screenshot({path:`${D.out}/${lang}-off.png`});
       await tick.check(); await button.click();

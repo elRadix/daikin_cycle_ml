@@ -36,6 +36,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Energy sources and the P1/P2 message check no longer read a device field that Home Assistant removes in 2027.10, and
+  the button for the P1/P2 reserve looks like the other buttons (#1851).
+
 - Planner: the last measured cost shows its own date instead of *Yesterday*, Settings lists the connections your functions
   use, and *Savings* compares in kWh when a fixed price leaves nothing to compare in money (#1849).
 

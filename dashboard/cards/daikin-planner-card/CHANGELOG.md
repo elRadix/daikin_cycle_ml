@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.64.2] - Unreleased
+
+### Fixed
+
+- *Control*, P1/P2 as reserve: the button has the same look as the other buttons (#1851).
+
 ## [2.64.1] - Unreleased
 
 ### Fixed

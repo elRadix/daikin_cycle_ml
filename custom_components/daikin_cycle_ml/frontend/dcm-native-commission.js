@@ -647,7 +647,7 @@
       if (info.state === "active") add(box, "p", t[3]);
       if (!on && !info.ticket) { add(box, "small", t[7] + " · " + display(info.reason, language)); return; }
       const button = document.createElement("button");
-      button.type = "button"; button.textContent = on ? t[6] : t[5];
+      button.type = "button"; button.className = "btn"; button.textContent = on ? t[6] : t[5];
       if (!on) {
         const line = add(box, "label", ""), tick = document.createElement("input");
         tick.type = "checkbox"; button.disabled = true;
