@@ -7,7 +7,8 @@ Phase 2, learn the pattern:
 - Every draw found in the tank series (``dhw_tank.draws``) is put in a
   30-min slot of its local weekday. A day counts only when the series
   covers most of it (``MIN_COVER``); a covered day without a single draw
-  is an *away* day and is not learned from (holiday, weekend away).
+  is an *away* day and is not learned from (holiday, weekend away), unless
+  small uses show that someone was home: then it is a day of little use.
 - Per weekday and slot: the weighted mean of the energy drawn (kWh), the
   chance of a draw (``p``) and the energy of a draw when there is one.
   Weeks weigh ``WEEK_DECAY`` per week of age over ``WEEKS`` weeks, so one
@@ -19,7 +20,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from itertools import pairwise
 from typing import Any
 
@@ -68,7 +69,7 @@ def _pattern(days: Sequence[tuple[str, float]], by_day: Mapping[str, Sequence[tu
     slots: dict[int, list[float]] = {}               # slot -> [weighted kWh, weighted hits]
     for day, w in days:
         seen: dict[int, float] = {}
-        for s, k in by_day[day]:
+        for s, k in by_day.get(day, ()):
             seen[s] = seen.get(s, 0.0) + k
         for s, k in seen.items():
             acc = slots.setdefault(s, [0.0, 0.0])
@@ -83,8 +84,10 @@ def _pattern(days: Sequence[tuple[str, float]], by_day: Mapping[str, Sequence[tu
 
 def profile(draws: Sequence[Mapping[str, Any]], covered: Mapping[str, tuple[int, float]],
             day_of: Callable[[float], Day], slot_of: Callable[[float], int], *, today: str,
-            week_of: Callable[[str], int]) -> dict[str, Any]:
+            week_of: Callable[[str], int], home: Collection[str] = ()) -> dict[str, Any]:
     """The weekly profile from ``draws`` over the covered days.
+
+    ``home``: dates without a draw on which small uses were seen (#1820).
 
     ``week_of(date)`` is the age of a date in whole weeks (0 = this week);
     ``today`` is excluded (still open)."""
@@ -98,7 +101,7 @@ def profile(draws: Sequence[Mapping[str, Any]], covered: Mapping[str, tuple[int,
         age = week_of(day)
         if day >= today or share < MIN_COVER or age >= WEEKS:      # ISO dates: today and later are open
             continue
-        if not by_day.get(day):
+        if not by_day.get(day) and day not in home:
             away.append(day)
             continue
         learned.append((day, wd, WEEK_DECAY ** age))
@@ -108,12 +111,13 @@ def profile(draws: Sequence[Mapping[str, Any]], covered: Mapping[str, tuple[int,
                            "weekdays": {}}
     for wd in range(7):
         days = [(day, w) for day, d_wd, w in learned if d_wd == wd]
-        if days:
+        if any(day in by_day for day, _ in days):       # no pattern without a draw
             out["weekdays"][WEEKDAYS[wd]] = _pattern(days, by_day)
     # #1548: a weekday needs three weeks before it stands on its own. Until then
     # the planner also uses the other days of the same kind.
     out["similar"] = {kind: _pattern(days, by_day) for kind, weekend in (("workday", False), ("weekend", True))
-                      if (days := [(day, w) for day, wd, w in learned if (wd >= 5) is weekend])}
+                      if (days := [(day, w) for day, wd, w in learned if (wd >= 5) is weekend])
+                      and any(day in by_day for day, _ in days)}
     return out
 
 

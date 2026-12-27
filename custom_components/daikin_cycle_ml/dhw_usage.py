@@ -690,9 +690,7 @@ class DhwUsage:
 
     def _small_uses(self, res: Mapping[str, Any], now: float) -> bool:
         """#1735: a day of only washbasins draws too little for a detected draw, but someone is home."""
-        # shortcut: one fall can be the tank settling after a reheat, so two are needed; a flow meter would settle it.
-        return len(balance.weak_use_candidates(self.cache, res.get("draws") or [],
-                                               res.get("standing_loss_k_per_h"), now - 86400)) >= 2
+        return balance.someone_home(self.cache, res.get("draws") or [], res.get("standing_loss_k_per_h"), now - 86400)
 
     def refresh(self, now: float) -> None:
         local_date = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
@@ -843,9 +841,11 @@ class DhwUsage:
         for day in excluded:
             covered.pop(day, None)
 
+        home = balance.home_days(samples, draws, {d: dprof._day_bounds(date.fromisoformat(d), zone) for d in covered})
+
         def learn(events: list[dict[str, Any]]) -> dict[str, Any]:
             return dprof.profile(events, covered, _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S,
-                                 today=today, week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7)
+                                 today=today, week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7, home=home)
 
         self.profile = learn(draws)
         self.volume_training = None
