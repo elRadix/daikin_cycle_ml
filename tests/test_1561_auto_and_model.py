@@ -214,7 +214,7 @@ def test_which_heating_connection_the_guard_uses(monkeypatch):
     offered.append(1)
     with pytest.raises(Blocked, match="review_required"):           # it only has to be connected
         pick()
-    cloud, bus = SimpleNamespace(binding="cloud"), SimpleNamespace(binding="bus")
+    cloud, bus = SimpleNamespace(binding="cloud", former=""), SimpleNamespace(binding="bus", former="")
     answers.update(onecta=Blocked("untrusted_feedback"), p1p2=bus)
     assert pick() is bus
     reasons["bus"] = "device_unavailable"
