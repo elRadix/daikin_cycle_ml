@@ -93,7 +93,7 @@ def _case(lang: str) -> dict[str, Any]:
                            "target": {"origin": "profile", "status": "available"},
                            "learning": {"heat_loss_ready": True, "capacity_ready": True, "room_history": True,
                                         "nights": 4, "required_nights": 3}},
-    }}}, "entities": {plan: {"translation_key": "plan", "platform": "daikin_cycle_ml", "device_id": "test"}},
+    }}, "sensor.room": {"state": "20.4", "attributes": {"unit_of_measurement": "°C"}}}, "entities": {plan: {"translation_key": "plan", "platform": "daikin_cycle_ml", "device_id": "test"}},
         "config": {"currency": "EUR", "time_zone": "Europe/Brussels"}, "lang": lang, "clock": now}
 
 
@@ -360,7 +360,7 @@ def _neutral_cases():
 
 def test_quiet_input_display_is_neutral_and_static_helper_is_checked():
     cases = _neutral_cases()
-    for name in ("unavailable", "invalid", "restored", "mismatch", "recreated", "overdue", "quiet_missing", "late", "wrong_scope", "no_proof"):
+    for name in ("unavailable", "invalid", "restored", "mismatch", "recreated", "overdue", "quiet_missing", "late", "wrong_scope", "no_proof", "deleted_goal", "deleted_room", "invalid_room", "changed_room", "invalid_climate", "valid_climate", "changed_dynamic_goal"):
         cases[name] = deepcopy(cases["en"])
     goal = "input_number.comfort_goal"
     cases["unavailable"]["states"][goal]["state"] = "unavailable"
@@ -373,6 +373,20 @@ def test_quiet_input_display_is_neutral_and_static_helper_is_checked():
     cases["late"]["clock"] = NOON + 1200
     a = next(iter(cases["wrong_scope"]["states"].values()))["attributes"]
     a["planner_health"]["target"]["entity"] = "number.other"
+    cases["wrong_scope"]["states"]["number.other"] = {"state": "21", "attributes": {"unit_of_measurement": "°C"}}
+    del cases["deleted_goal"]["states"][goal]
+    del cases["deleted_room"]["states"]["sensor.room"]
+    cases["invalid_room"]["states"]["sensor.room"]["state"] = "nan"
+    cases["changed_room"]["states"]["sensor.room"]["state"] = "22"
+    for name in ("invalid_climate", "valid_climate", "changed_dynamic_goal"):
+        a = next(iter(cases[name]["states"].values()))["attributes"]
+        a["planner_health"]["target"] = {"entity": "climate.room", "status": "available",
+                                           "reported_ts": NOON - 40, "expires_ts": NOON + 140}
+        cases[name]["states"]["climate.room"] = {"state": "heat", "attributes": {"temperature": 70, "temperature_unit": "°F"}}
+    cases["invalid_climate"]["states"]["climate.room"]["attributes"]["temperature_unit"] = "W"
+    cases["valid_climate"]["states"]["climate.room"]["attributes"].pop("temperature_unit")
+    cases["valid_climate"]["config"]["unit_system"] = {"temperature": "°F"}
+    cases["changed_dynamic_goal"]["states"]["climate.room"]["attributes"]["temperature"] = 73
     a = next(iter(cases["no_proof"]["states"].values()))["attributes"]
     del a["planner_health"]["target"]["static_value_c"]
     result = _run(cases)
@@ -391,7 +405,13 @@ def test_quiet_input_display_is_neutral_and_static_helper_is_checked():
     for name, status in (("unavailable", "missing"), ("invalid", "missing"), ("restored", "missing"), ("mismatch", "partial"),
                          ("recreated", "partial"), ("overdue", "stale"), ("late", "available"), ("wrong_scope", "unknown"), ("no_proof", "unknown")):
         assert result["cases"][name]["healthModel"]["rows"][4]["status"] == status
-    assert result["cases"]["quiet_missing"]["healthModel"]["rows"][3]["status"] == "missing"
+    for name in ("quiet_missing", "deleted_room", "invalid_room"):
+        assert result["cases"][name]["healthModel"]["rows"][3]["status"] == "missing"
+    assert result["cases"]["changed_room"]["healthModel"]["rows"][3]["status"] == "unconfirmed"
+    for name in ("deleted_goal", "invalid_climate"):
+        assert result["cases"][name]["healthModel"]["rows"][4]["status"] == "missing"
+    for name in ("valid_climate", "changed_dynamic_goal"):
+        assert result["cases"][name]["healthModel"]["rows"][4]["status"] == "available"
 
 
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
@@ -477,10 +497,17 @@ const D = JSON.parse(fs.readFileSync(0,'utf8'));
         update(goal,{...initial,state:'22'});const changed=row('target');
         update(goal,{...initial,state:'unavailable'});const missing=row('target');
         update(goal,initial);const restored=row('target');
-        update(room,{...el.hass.states[room],state:'unavailable'});const roomMissing=row('room');
-        return [changed,missing,restored,roomMissing,writes.length];
+        const roomInitial=el.hass.states[room];
+        update(room,{...roomInitial,state:'unavailable'});const roomMissing=row('room');
+        update(room,{...roomInitial,state:'22'});const roomChanged=row('room');
+        update(room,{...roomInitial,state:'Infinity'});const roomInvalid=row('room');
+        update(room,roomInitial);
+        const remove=id=>{const states={...el.hass.states};delete states[id];el.hass={...el.hass,states};};
+        remove(room);const roomDeleted=row('room');
+        update(room,roomInitial);remove(goal);const goalDeleted=row('target');
+        return [changed,missing,restored,roomMissing,roomChanged,roomInvalid,roomDeleted,goalDeleted,writes.length];
       },D);
-      assert.deepEqual(statuses,['partial','missing','available','missing',0]);assert.deepEqual(errors,[]);
+      assert.deepEqual(statuses,['partial','missing','available','missing','unconfirmed','missing','missing','missing',0]);assert.deepEqual(errors,[]);
       cases++;await p.close();
     }
   } finally {await b.close();}

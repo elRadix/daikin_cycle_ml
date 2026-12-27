@@ -297,7 +297,7 @@
           return [id, source?.state, source?.attributes?.unit_of_measurement, source?.attributes?.temperature,
             source?.attributes?.temperature_unit, source?.attributes?.restored, reg?.platform, reg?.id];
         });
-        const sig = JSON.stringify([this._hass.connected, zone, currency, healthInputs, emhassScope, emhass?.status, emhass?.api_connected, emhassState?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
+        const sig = JSON.stringify([this._hass.connected, zone, currency, this._hass.config?.unit_system?.temperature, healthInputs, emhassScope, emhass?.status, emhass?.api_connected, emhassState?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
           cycle?.last_reported, liveFlags, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (weather?.last_updated || "-") + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");

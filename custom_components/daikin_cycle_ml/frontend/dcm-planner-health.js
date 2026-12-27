@@ -148,34 +148,43 @@
       const selected = entity(rec.entity), report = stamp(rec.reported_ts, now);
       const expires = stamp(rec.expires_ts, 8640000000000);
       const staticTarget = kind === "target" && !!selected?.startsWith("input_number.") && rec.static === true;
-      const live = m.hass?.states?.[selected];
+      const states = m.hass?.states, live = selected && states?.[selected];
       let reason = rec.reason;
       let status = !hasPlan ? "unknown" : stale ? "stale"
         : ["available", "partial", "missing", "stale", "unknown", "unconfirmed"].includes(rec.status) ? rec.status : "unknown";
-      // A local setting need not get a new report until it is changed. Validate
-      // its actual present value against the saved plan if HA has it now.
+      // HA's card hass.states is the current full visible state map, not an
+      // event delta. A disappeared selected state is missing, even before a
+      // new plan. In standalone models without HA, retain the snapshot only.
+      let liveValue = null;
+      if (hasPlan && !stale && selected && states) {
+        if (!live || ["unavailable", "unknown"].includes(live.state)) {
+          status = "missing"; reason = null;
+        } else {
+          const attrs = live.attributes || {}, climate = kind === "target" && selected.startsWith("climate.");
+          const unit = climate ? (attrs.temperature_unit === undefined ? m.hass.config?.unit_system?.temperature : attrs.temperature_unit) : attrs.unit_of_measurement;
+          const raw = climate ? attrs.temperature : live.state;
+          const numeric = typeof raw === "number" ? raw : typeof raw === "string" && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw.trim()) ? Number(raw) : NaN;
+          const c = unit === "°C" ? numeric : unit === "°F" ? (numeric - 32) * 5 / 9 : unit === "K" ? numeric - 273.15 : NaN;
+          if (attrs.restored === true || !finite(c) || c < 5 || c > 35) {
+            status = "missing"; reason = "invalid_temperature";
+          } else liveValue = c;
+        }
+      }
+      // A local setting need not get a new report until it is changed. Its
+      // unchanged value must still match the saved plan. A live measurement
+      // changing normally is not a mismatch with a past plan snapshot.
       if (status === "available" && staticTarget) {
         if (report === null || !finite(rec.static_value_c) || rec.static_value_c < 5 || rec.static_value_c > 35) status = "unknown";
         else if (typeof m.hass?.entities?.[selected]?.platform === "string" && m.hass.entities[selected].platform !== "input_number") {
           status = "partial"; reason = "snapshot_mismatch";
-        } else if (live && !["unknown", "unavailable"].includes(live.state)) {
-          const unit = live.attributes?.unit_of_measurement, raw = live.state;
-          const numeric = typeof raw === "string" && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw.trim()) ? Number(raw) : NaN;
-          const c = unit === "°C" ? numeric : unit === "°F" ? (numeric - 32) * 5 / 9 : unit === "K" ? numeric - 273.15 : NaN;
-          if (!finite(c) || c < 5 || c > 35) { status = "missing"; reason = "invalid_temperature"; }
-          else if (Math.abs(c - rec.static_value_c) > 1e-6) { status = "partial"; reason = "snapshot_mismatch"; }
+        } else if (liveValue !== null && Math.abs(liveValue - rec.static_value_c) > 1e-6) {
+          status = "partial"; reason = "snapshot_mismatch";
         }
       } else if (status === "available" && (selected || kind === "room")) {
         if (report === null || expires === null || expires <= report) status = "unknown";
         else if (now >= expires) status = "unconfirmed";
       }
       if (status === "unconfirmed" && (report === null || !selected)) status = "unknown";
-      // Missing live data is an immediate issue even if the previous source
-      // was quiet or was a static helper. An overdue plan remains overdue.
-      if (hasPlan && !stale && live) {
-        if (["unavailable", "unknown"].includes(live.state)) { status = "missing"; reason = null; }
-        else if (live.attributes?.restored === true) { status = "missing"; reason = "invalid_temperature"; }
-      }
       return { kind, status, selected, report, static: staticTarget,
         expires: status === "available" && selected && !staticTarget ? expires : null, reason };
     };
