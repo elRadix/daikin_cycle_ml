@@ -127,11 +127,11 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
     auto = dict(cycle.attributes["automation"], room_c=20, outdoor_c=8, running=True, run_min=90, defrost=False,
                 curve_learning=False, safe_to_adjust=True, solar_boost={"want": True, "boost": dict(
                     start=now - 20, end=now + 7200, extra_k=.6, heat_kwh=6, boost_kwh=1.5, window_spare_kwh=4.2)})
-    s = NS(entry=entry, runtime=runtime, auto=auto, offset=offset, bridge=bridge)
+    s = NS(entry=entry, runtime=runtime, auto=auto, offset=offset, bridge=bridge, day={})
 
     async def scan(cloud=None, bus=None, tick=2):
         freezer.tick(tick)
-        coordinator.day_plan = {"now": time.time()}
+        coordinator.day_plan = {"now": time.time(), **s.day}
         coordinator.dhw_usage = {"comfort_plan": dict(status="enough", tank_c=45, tank_sample_ts=time.time())}
         coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
         if cloud is not None:

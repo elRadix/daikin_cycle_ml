@@ -107,11 +107,11 @@ async def unit(hass, tmp_path, monkeypatch, freezer, hass_admin_user, request):
     auto = dict(cycle.attributes["automation"], room_c=20, outdoor_c=8, running=True, run_min=90, defrost=False,
                 curve_learning=False, safe_to_adjust=True)
     s = NS(entry=entry, runtime=runtime, onecta=onecta, tank=tank, select=select, today=today, plan=True,
-           hygiene="ok", boost=boost, coordinator=coordinator)
+           hygiene="ok", boost=boost, coordinator=coordinator, day={})
 
     async def scan(tick=2, poll=True):
         freezer.tick(tick)
-        coordinator.day_plan = {"now": time.time()}
+        coordinator.day_plan = {"now": time.time(), **s.day}
         coordinator.dhw_usage = {"comfort_plan": dict(status="enough", tank_c=50, tank_sample_ts=time.time())}
         coordinator.data.last_sample_ts = coordinator.data.last_success_ts = time.time()
         if poll:

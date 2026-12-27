@@ -115,7 +115,7 @@ class NativeAdapter(Adapter):
 # In charge, with a reason not to change anything at this moment. It is not back on advice.
 WAITS = frozenset({"protect_tank_reserve", "scheduled_reheat_overlap", "predicted_comfort_recovery", "hot_water_priority",
                    "heating_schedule", "defrost_rescheduled", "forecast_conflict", "unverified_prediction",
-                   "dhw_reserve_required", "dhw_competing_plan", "dhw_absent"})
+                   "dhw_reserve_required", "dhw_competing_plan", "dhw_absent", "peak_limit"})
 
 
 def mode(row: dict[str, Any], state: str | None) -> str:
