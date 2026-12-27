@@ -21,6 +21,7 @@ ESP_LABELS = (ATTR_INV_FREQUENCY_RPS, ATTR_BOILER_OPERATION_DEMAND, ATTR_BOILER_
               ATTR_DEFROST_OPERATION, ATTR_IU_OPERATION_MODE, ATTR_OPERATION_MODE)
 MAX_SESSIONS = 12
 MAX_SEGMENTS = 32
+MAX_OTHERS = 2             # other sources of the same day kept for their return
 EVIDENCE_TTL_S = 90.0
 MAX_INTERVAL_S = 90.0  # allow two missed 30s polls, never bridge a longer gap
 
