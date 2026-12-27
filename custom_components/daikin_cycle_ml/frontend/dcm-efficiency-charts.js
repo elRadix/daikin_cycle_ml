@@ -262,11 +262,11 @@
       if (o === null || l === null) return;
       /* hollow rings (one per hour of heating), newest darkest: never
          mistaken for the filled band averages or a band without COP */
-      const cx = x(clampX(o)).toFixed(1), cy = y(l).toFixed(1), on = sel === "r" + i;
-      at["r" + i] = [+cx, +cy];
+      const cx = x(clampX(o)).toFixed(1), cy = y(l).toFixed(1), key = P.data.recentKey(p, i), on = sel === key;
+      at[key] = [+cx, +cy];
       const age = Cv.recent.length > 1 ? i / (Cv.recent.length - 1) : 1;
       s += `<circle cx="${cx}" cy="${cy}" r="${on ? 5 : 3.5}" fill="none" stroke="${on ? "#AD1457" : RING}" stroke-width="${on ? 2.5 : 1.5}" opacity="${on ? 1 : (0.3 + 0.7 * age).toFixed(2)}"/>`
-        + `<circle cx="${cx}" cy="${cy}" r="7" fill="transparent" data-act="bucket" data-key="r${i}" class="pt" ${dotKey("r" + i, t.pt_hour_title + " · " + f.n1(o) + "° → " + f.n1(l) + "°")}><title>${esc(f.n1(o))}° → ${esc(f.n1(l))}°</title></circle>`;
+        + `<circle cx="${cx}" cy="${cy}" r="7" fill="transparent" data-act="bucket" data-key="${key}" class="pt" ${dotKey(key, t.pt_hour_title + " · " + f.n1(o) + "° → " + f.n1(l) + "°")}><title>${esc(f.n1(o))}° → ${esc(f.n1(l))}°</title></circle>`;
     });
     /* #660: daily points (squares). The curves are in the controller's graph below (curve2, #1572) */
     for (const d of two.points || []) if (fin(d.t_out) && fin(d.lwt)) s += `<rect x="${(x(clampX(d.t_out)) - 2.5).toFixed(1)}" y="${(y(d.lwt) - 2.5).toFixed(1)}" width="5" height="5" fill="${C2[d.room] || C2.ok}" opacity="0.7" data-room="${esc(d.room || "")}"><title>${esc(d.day)}: ${esc(Number(d.t_out).toFixed(1))}° → ${esc(Number(d.lwt).toFixed(1))}°</title></rect>`;

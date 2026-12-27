@@ -356,7 +356,7 @@
         /* redraw only when one of the card's own entities changed */
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
         const extra = [this._config.pv_entity, "sun.sun"].map((id) => (id && this._hass.states[id] && this._hass.states[id].last_updated) || "-");
-        return JSON.stringify(this._ui) + "#" + lang + "#" + Object.values(ids).concat(extra)
+        return JSON.stringify(this._ui) + "#" + lang + "#" + (this._hass.connected === false) + "#" + Object.values(ids).concat(extra)
           .map((id) => (id && this._hass.states[id] && this._hass.states[id].last_updated) || id).join(",");
       }
 
@@ -382,7 +382,7 @@
           });
         }
         const ids = M.resolveEntities(this._hass, this._config);
-        const scope = JSON.stringify([M.entryOf(this._hass, ids), this._config.device_id, ids.building_heat_loss]);
+        const scope = JSON.stringify([M.entryOf(this._hass, ids), this._config.device_id, ids.building_heat_loss, this._hass.user?.id, this._hass.user?.is_admin === true]);
         const root = this.shadowRoot.getElementById("root");
         if (scope !== this._profileScope) {
           this._profileScope = scope;
@@ -407,7 +407,7 @@
       }
 
       async _saveProfile() {
-        if (this._ui.form?.busy) return;
+        if (this._ui.form?.busy || this._hass?.user?.is_admin !== true || !this._m?.entryId || this._hass.connected === false) return;
         const T = (P.i18n[this._m.lang] || P.i18n.en).form;
         const values = {};
         for (const el of this.shadowRoot.querySelectorAll("[data-pf]")) values[el.getAttribute("data-pf")] = el.value;

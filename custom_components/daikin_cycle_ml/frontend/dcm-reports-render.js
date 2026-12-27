@@ -417,10 +417,12 @@
       h += `<div class="note" data-so="${p.green_pct === null ? "low" : "share"}">${E(p.green_pct === null ? S.low
         : fill(S.head, { p: f(p.green_pct, 0), kwh: f(p.green_kwh, 1), hp: f(p.hp_kwh, 1) }))}</div>`;
       const money = (v) => (m.currency ? new Intl.NumberFormat(m.lang, { style: "currency", currency: m.currency }).format(v) : f(v, 2));
+      const valueConfirmed = Number.isFinite(p.value) && p.currency_status === "confirmed"
+        && /^[A-Z]{3}$/.test(p.currency || "") && p.currency === m.currency;
       h += `<div class="kvs">` + kv(S.direct, p.direct_kwh, kwh(p.direct_kwh)) + kv(S.battery, p.battery_kwh, kwh(p.battery_kwh))
         + kv(S.grid_hp, p.hp_kwh, kwh(Math.max(0, p.hp_kwh - (p.green_kwh || 0)))) + kv(S.solar, p.solar_kwh, kwh(p.solar_kwh))
         + kv(S.export, p.export_kwh, kwh(p.export_kwh)) + kv(S.import, p.import_kwh, kwh(p.import_kwh))
-        + kv(S.value, p.value, money(p.value)) + `</div>`;
+        + kv(S.value, p.value, valueConfirmed ? money(p.value) : S.value_unverified) + `</div>`;
       const days = m.days.map((x, i) => ({ day: x.day, b: so.days[i]?.coverage_complete === false ? null : so.days[i] }));
       if (m.ptype !== "day" && days.filter((x) => x.b).length > 1) {
         const val = (k) => days.map((x) => (x.b && x.b[k] !== undefined ? x.b[k] : null));

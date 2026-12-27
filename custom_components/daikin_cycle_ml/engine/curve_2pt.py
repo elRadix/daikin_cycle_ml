@@ -69,8 +69,10 @@ def day_point(all_: Mapping[str, Any], heating: Mapping[str, Any] | None) -> dic
         return None
     p = {"t_out": float(t_out), "t_in": float(t_in), "lwt": float(lwt), "dt": abs(float(dt))}  # type: ignore[arg-type]
     heat = all_.get("heat_sh_signed_kwh")
-    if heat is not None and float(heat) > 0:
-        p["q_meas"] = float(heat) / 24.0
+    day_s = all_.get("day_len_s", 86400.0)
+    if (heat is not None and float(heat) > 0 and type(day_s) in (int, float)
+            and math.isfinite(day_s) and day_s > 0):
+        p["q_meas"] = float(heat) * 3600.0 / day_s
     return p
 
 

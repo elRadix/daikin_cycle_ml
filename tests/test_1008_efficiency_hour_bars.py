@@ -65,13 +65,16 @@ def test_hour_bar_uses_actual_stored_bucket_and_never_live_fallback(language: st
 def test_curve_popup_keeps_band_hour_live_and_fit_distinct() -> None:
     live = _case(ui={"bucket": "now"}, hass_config={"time_zone": "Europe/Brussels"})
     band = {**live, "ui": {"bucket": "2-4"}}
-    recent = {**live, "ui": {"bucket": "r0"}}
+    sensor = next(k for k, v in live["entities"].items() if v["translation_key"] == "cop_curve_recent")
+    first = next(row for row in live["states"][sensor]["attributes"]["points"] if row["mode"] == "heating")
+    key = f'r{first["ts"]}'
+    recent = {**live, "ui": {"bucket": key}}
     closed = {**live, "ui": {"bucket": "off"}}
     output = _run({"live": live, "recent": recent, "band": band, "closed": closed})
     rows = {name: case["html"]["curve"] for name, case in output["cases"].items()}
     assert 'class="pop"' not in rows["closed"]
     assert 'data-key="now" role="region"' in rows["live"]
-    assert 'data-key="r0" role="region"' in rows["recent"]
+    assert f'data-key="{key}" role="region"' in rows["recent"]
     assert 'data-key="2-4" role="region"' in rows["band"]
     for row in (rows["live"], rows["recent"], rows["band"]):
         assert '<dl ' in row

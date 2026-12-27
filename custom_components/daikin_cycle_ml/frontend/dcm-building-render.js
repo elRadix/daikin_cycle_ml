@@ -184,12 +184,12 @@
     };
     let html = m.profileSet ? "" : note(T.profile_empty);
     /* #571: the groups of Configure → Home profile, each with its heading */
-    html += P.model.GROUPS.map(([g, keys]) => `<fieldset class="pfg"><legend>${E(T.form.grp[g])}</legend>`
+    html += P.model.GROUPS.map(([g, keys]) => `<fieldset class="pfg"${m.profileWritable ? "" : " disabled"}><legend>${E(T.form.grp[g])}</legend>`
       + `<div class="pfs">` + keys.map(field).join("") + `</div>`
       + (g === "house" ? `<div id="pf-area-guide" class="muted">${E(T.area_guide)}</div>`
         + `<details><summary>${E(T.tabs.heat_loss)} · W/K · W/m²</summary><p>${E(T.area_compare)}</p></details>` : "")
       + `</fieldset>`).join("");
-    html += `<div class="pfa"><button type="button" class="btn" data-act="save-profile"${fm.busy ? " disabled" : ""}>${E(fm.busy ? T.form.saving : T.form.save)}</button>`
+    html += `<div class="pfa"><button type="button" class="btn" data-act="save-profile"${fm.busy || !m.profileWritable ? " disabled" : ""}>${E(fm.busy ? T.form.saving : T.form.save)}</button>`
       + (fm.msg ? `<span role="status" class="${fm.err ? "err" : "ok"}">${E(fm.msg)}</span>` : "") + `</div>`;
     return html + `<div class="muted">${E(T.form.hint)} ${E(T.profile_hint)}</div>`;
   }

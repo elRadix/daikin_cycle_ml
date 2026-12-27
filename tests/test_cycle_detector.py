@@ -232,3 +232,33 @@ def test_new_mode_segment_does_not_inherit_elapsed_tick():
     detector.update(dhw, now=1020)
     assert detector.update({**dhw, ATTR_BUH_STEP1: True}, now=1050)["ended_by"] == "split"
     assert detector.update(_on(rps=0), now=1055)["buh_s"] == 0
+
+
+@pytest.mark.parametrize("mode", [OP_MODE_HEATING, OP_MODE_DHW])
+def test_cycle_thermal_average_does_not_count_observed_reverse_defrost_as_heat(mode):
+    from custom_components.daikin_cycle_ml.const import ATTR_FLOW_SENSOR
+
+    d = CycleDetector()
+    forward = dict(_on(mode=mode, leaving=35.0, inlet=30.0), **{ATTR_FLOW_SENSOR: 20.0})
+    for at in (1000.0, 1030.0, 1060.0):
+        assert d.update(forward, at) is None
+    reverse = dict(forward, **{ATTR_LEAVING_WATER_AFTER_BUH: 25.0, ATTR_DEFROST_OPERATION: True})
+    assert d.update(reverse, 1090.0) is None
+    assert d.partial_record(1090.0)["thermal_kw_avg"] == pytest.approx((20 / 60) * 4.18 * 5 * .75)
+    record = d.update({ATTR_INV_FREQUENCY_RPS: 0}, 1120.0)
+    assert record is not None
+    assert record["thermal_kw_avg"] == pytest.approx((20 / 60) * 4.18 * 5 * .75)
+    assert record["defrost_used"] is True
+    assert record["dT_avg"] == 5.0
+
+
+def test_cycle_thermal_average_still_counts_normal_cooling_output():
+    from custom_components.daikin_cycle_ml.const import ATTR_FLOW_SENSOR
+
+    d = CycleDetector()
+    forward = dict(_on(mode=OP_MODE_COOLING, leaving=25.0, inlet=30.0), **{ATTR_FLOW_SENSOR: 20.0})
+    for at in (1000.0, 1030.0, 1060.0):
+        assert d.update(forward, at) is None
+    record = d.update({ATTR_INV_FREQUENCY_RPS: 0}, 1090.0)
+    assert record is not None
+    assert record["thermal_kw_avg"] == pytest.approx((20 / 60) * 4.18 * 5)

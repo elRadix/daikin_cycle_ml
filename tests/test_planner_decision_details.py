@@ -279,6 +279,13 @@ def test_today_withholds_expired_input_proposals_and_savings(monkeypatch):
     assert 'today-summary k-coast' in result['mixed']['html']['today']
     assert 'today-up' not in result['mixed']['html']['today']
     assert 'savings-opportunity' not in result['mixed']['html']['savings']
+    # Expanded Plan must preserve a valid neighboring proposal.
+    mixed_plan = result['mixed']['html']['plan']
+    legacy = mixed_plan.split('data-plan-more', 1)[-1]
+    assert 'k-coast' in legacy and 'data-plan-history' in legacy
+    current, history = legacy.split('data-plan-history', 1)
+    assert 'k-coast' in current and 'k-preheat' not in current
+    assert 'k-preheat' in history
 
 
 def test_today_retires_expired_proposal_in_mounted_card(tmp_path):
@@ -293,6 +300,7 @@ def test_today_retires_expired_proposal_in_mounted_card(tmp_path):
         pytest.skip('Playwright unavailable')
     fixture = _details_case()
     a = fixture['states']['sensor.daikin_cycle_ml_plan']['attributes']
+    a['actions'][0]['saving_cost'] = 1.23
     a['input_freshness'] = {'weather': {'status': 'cached', 'covered_until_ts': a['actions'][0]['end']}}
     script = r"""
 const assert = require('node:assert/strict'), fs = require('node:fs');
@@ -325,6 +333,12 @@ const { files, fixture, shot } = JSON.parse(fs.readFileSync(0,'utf-8'));
     await el.locator('[data-tab="plan"]').first().click();
     await el.locator('[data-plan-hour]').first().selectOption('15');
     assert.match(await el.locator('[data-plan-decision]').innerText(),/earlier proposal is not current advice/);
+    const more=el.locator('[data-plan-more]');
+    await more.locator('summary').first().click();
+    assert.match(await more.locator('.plan-summary').innerText(),/No current recommendation/i);
+    assert.equal(await more.locator('[data-plan-history] article.k-preheat').count(),1,
+      "expired proposal belongs to previous plan history");
+    assert.doesNotMatch(await more.innerText(),/€1.23/,"no current savings from expired proposal");
     assert.deepEqual(await p.evaluate(()=>window.writes),[]);
     assert.deepEqual(errors,[]);
   } finally { await b.close(); }

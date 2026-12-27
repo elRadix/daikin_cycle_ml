@@ -197,18 +197,20 @@
     const M = P.model, T = m.T, esc = M.esc, labels = labelsFor(m);
     const items = m.plan || [];
     const stale = !!m.today?.stale;
-    const upcoming = stale ? [] : items.filter((p) => !p.past);
-    const earlier = stale ? items : items.filter((p) => p.past);
+    const expired = p => planStatus(m, p) !== "scheduled" && M.actionInputsExpired(m.tl, p, m.waterClock);
+    const upcoming = stale ? [] : items.filter((p) => !p.past && !expired(p));
+    const earlier = stale ? items : items.filter((p) => p.past || expired(p));
+    const hasExpired = items.some(expired);
     const basisFor = (p) => ({scheduled: labels.scheduled, forecast: labels.forecast, proposal: labels.proposed})[planStatus(m, p)];
     const cards = (rows) => `<div class="acts">` + rows.map((p) => `<article class="act k-${esc(p.kind)}${p.past ? " past" : ""}" data-plan-kind="${planStatus(m, p)}">`
       + `<div class="ah"><b><span aria-hidden="true">${ICON[p.kind] || "•"}</span> ${esc(p.when)} · ${esc(T.td.kind[p.kind] || p.kind)}</b>`
-      + `<span class="bs">${esc(stale ? T.td.previous_plan : p.past ? labels.prior : basisFor(p))}</span></div>`
+      + `<span class="bs">${esc(stale || expired(p) ? T.td.previous_plan : p.past ? labels.prior : basisFor(p))}</span></div>`
       + (p.kind === "preheat" || p.kind === "coast" ? "" : `<div class="aw"><b>${esc(p.title)}</b></div>`)
       + (p.why && planStatus(m, p) !== "forecast" ? `<div class="aw">${esc(T.pl.why)} ${esc(p.why)}</div>` : "")
-      + `<div class="hm2">` + (p.saving ? `<span class="sv${p.cost !== null && p.cost < 0 ? " neg" : ""}">${esc(p.saving)}</span>` : "")
-      + (p.comfort ? `<span class="cf">${esc(p.comfort)}</span>` : "") + `</div>`
-      + (!stale && !p.past ? nativeHint(m, p.recommendation) : "")
-      + (p.details.length ? `<details><summary class="muted">${esc(T.pl.det)}</summary><div class="kvs">`
+      + `<div class="hm2">` + (p.saving && !expired(p) ? `<span class="sv${p.cost !== null && p.cost < 0 ? " neg" : ""}">${esc(p.saving)}</span>` : "")
+      + (p.comfort && !expired(p) ? `<span class="cf">${esc(p.comfort)}</span>` : "") + `</div>`
+      + (!stale && !p.past && !expired(p) ? nativeHint(m, p.recommendation) : "")
+      + (p.details.length && !expired(p) ? `<details><summary class="muted">${esc(T.pl.det)}</summary><div class="kvs">`
         + p.details.map((d) => `<div class="kv"><span>${esc(d[0])}</span><b>${esc(d[1])}</b></div>`).join("") + `</div></details>` : "")
       + `</article>`).join("") + `</div>`;
     const text = PLANTEXT[m.lang] || PLANTEXT.en;
@@ -221,7 +223,7 @@
     const sub = first ? native ? text.scheduleKept : planStatus(m, first) === "forecast" ? "" : first.why || first.title : explain;
     let h = `<section class="planner-overview plan-summary"><span class="bs">${esc(first ? basisFor(first) : T.tabs.plan)}</span>`
       + `<h3>${esc(heading)}</h3><p>${esc(sub)}</p></section>`
-      + (stale ? "" : planTimeline(m, text, labels))
+      + (stale || hasExpired ? "" : planTimeline(m, text, labels))
       + (upcoming.length ? `<section class="sect"><h4>${esc(T.pl.windows)}</h4>${cards(upcoming)}</section>` : "");
     if (!stale && m.jointSolar) {
       h += `<section class="sect" data-joint-solar-status><div class="sh"><h4>${esc(m.jointSolar.title)}</h4></div>`
@@ -233,7 +235,7 @@
         + bands.map((b) => `<li><strong>${esc(b.title)}</strong>${b.kind === "mild" ? " · " + esc(text.mild) : ""}</li>`).join("")
         + `</ul></details>`;
     }
-    if (earlier.length) h += `<details class="tlx" data-plan-history${m.planHistoryOpen ? " open" : ""}><summary>${esc(stale ? T.td.previous_plan : T.td.past_head)} (${earlier.length})</summary><div>${cards(earlier)}</div></details>`;
+    if (earlier.length) h += `<details class="tlx" data-plan-history${m.planHistoryOpen ? " open" : ""}><summary>${esc(stale || hasExpired ? T.td.previous_plan : T.td.past_head)} (${earlier.length})</summary><div>${cards(earlier)}</div></details>`;
     return h + P.render.notes(m);
   }
 

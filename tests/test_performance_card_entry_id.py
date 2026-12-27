@@ -40,7 +40,7 @@ const hass = (devices) => ({ states: { 'sensor.daikin_cycle_ml_hp_specs': { stat
     const el = new Card();
     el._ui = { msg: '' }; el._draw = () => {};
     el._m = { lang: 'en', entryId };
-    el._hass = { callService: async (d, s, data) => out.calls.push([d, s, data]) };
+    el._hass = { user:{id:"admin",is_admin:true}, callService: async (d, s, data) => out.calls.push([d, s, data]) };
     await el._save({ fields: { rps_min: 8 } });
   }
   process.stdout.write(JSON.stringify(out));

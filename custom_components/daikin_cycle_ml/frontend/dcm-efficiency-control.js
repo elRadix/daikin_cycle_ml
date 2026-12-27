@@ -242,7 +242,8 @@
         : f.fill(x.cmp, { a: sh.agree, n: sh.steps, d: sh.disagree }))}</div>`;
     }
     const btn = (act, txt) => `<button class="go" data-act="${act}">${esc(txt)}</button>`;
-    s += `<div class="bpb">${ui.fcBusy ? `<span class="muted">${esc(t.busy)}</span>`
+    s += `<div class="bpb">${m.admin !== true ? `<span class="muted">${esc(x.admin)}</span>`
+      : ui.fcBusy ? `<span class="muted">${esc(t.busy)}</span>`
       : mode === "off" ? btn("fc-on", x.turn_on)
         : (mode === "follow" ? btn("fc-on", x.advise_btn) : btn("fc-follow", x.follow_btn)) + btn("fc-off", x.turn_off)}</div>`;
     if (ui.fcMsg) s += `<div class="note warn" role="status">${esc(ui.fcMsg)}</div>`;
@@ -358,7 +359,7 @@
     const data = { card: "efficiency", settings: { lwt_trim_forecast: mode } };
     const entry = card._ctlEntry ? card._ctlEntry() : null;
     if (entry) data.entry_id = entry;
-    const admin = !card._hass.user || card._hass.user.is_admin !== false;
+    const admin = card._hass.user?.is_admin === true;
     const call = admin ? card._hass.callService(P.data.DOMAIN, "set_card_settings", data) : Promise.reject(new Error(t.fc.admin));
     return Promise.resolve(call)
       .then(() => { ui.fcBusy = false; }, (err) => { ui.fcBusy = false; ui.fcMsg = t.failed.replace("{msg}", errText(err)); })

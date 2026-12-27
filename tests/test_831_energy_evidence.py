@@ -72,7 +72,7 @@ async def test_provenance_source_switch_gap_and_calendar(tmp_path, zone, day, ho
 def test_fresh_meter_and_explicit_units():
     c = _coord()
     now = datetime.now(UTC)
-    state = SimpleNamespace(attributes={"unit_of_measurement": "kW"}, last_reported=now)
+    state = SimpleNamespace(entity_id="sensor.fixture_power", state="1.5", attributes={"unit_of_measurement": "kW"}, last_reported=now)
     c.power_sensor = "sensor.fixture_power"
     c.hass = SimpleNamespace(states={c.power_sensor: state})
     assert c._fresh_energy_meter(now.timestamp(), 1500)
@@ -160,7 +160,7 @@ def test_snapshot_flags_only_attribute_fresh_matched_inputs():
     c.power_sensor = "sensor.fixture_power"
     bridge = SimpleNamespace(last_reported=now)
     c.hass = SimpleNamespace(states={
-        c.power_sensor: SimpleNamespace(attributes={"unit_of_measurement": "W"}, last_reported=now),
+        c.power_sensor: SimpleNamespace(entity_id=c.power_sensor, state="1000", attributes={"unit_of_measurement": "W"}, last_reported=now),
         c.source_entity: bridge,
     })
     for ids, expected in ((None, False), (("sensor.other",), False), ((c.source_entity,), True)):
@@ -198,3 +198,45 @@ def test_thermal_power_rounded_to_zero_is_not_inferred_heat_coverage():
     assert c._energy_evidence["th_s"] == {"unverified": 30}
     assert c._energy_acc["heating"]["th"] == 0
     assert c._energy_acc["heating"]["el"] == pytest.approx((1.0 / 1000) * (60 / 3600))
+
+
+def test_energy_evidence_cannot_relabel_an_old_power_value_with_a_new_report():
+    from homeassistant.core import State
+
+    c = _coord()
+    now = datetime.now(UTC)
+    c.power_sensor = "sensor.fixture_power"
+    fresh = State(c.power_sensor, "1.5", {"unit_of_measurement": "kW"}, last_reported=now)
+    c.hass = SimpleNamespace(states={c.power_sensor: fresh})
+    # The previously captured scalar belongs to a different or older report.
+    assert not c._fresh_energy_meter(now.timestamp(), 1000)
+    assert c._fresh_energy_meter(now.timestamp(), 1500)
+
+
+def test_energy_evidence_uses_captured_reports_not_replacements():
+    from homeassistant.core import State
+
+    c = _coord()
+    now = datetime.now(UTC)
+    old = now - timedelta(minutes=10)
+    c.source_entity, c.power_sensor = "sensor.fixture_bridge", "sensor.fixture_power"
+    attrs = {"unit_of_measurement": "W"}
+    meter = State(c.power_sensor, "1000", attrs, last_reported=old)
+    source = State(c.source_entity, "online", last_reported=old)
+    c.hass = SimpleNamespace(states={
+        c.power_sensor: State(c.power_sensor, "1000", attrs, last_reported=now),
+        c.source_entity: State(c.source_entity, "online", last_reported=now),
+    })
+    snap = SimpleNamespace(source_entity_ids=(c.source_entity,), power_w=1000)
+    assert c._energy_observation_flags(now.timestamp(), snap, meter_state=meter, source_state=source) == {
+        "meter_observed": False, "thermal_observed": False,
+    }
+    assert c._energy_observation_flags(
+        now.timestamp(), snap, meter_state=c.hass.states[c.power_sensor],
+        source_state=c.hass.states[c.source_entity],
+    ) == {"meter_observed": True, "thermal_observed": True}
+    assert c._energy_observation_flags(now.timestamp(), snap, meter_state=None, source_state=None) == {
+        "meter_observed": False, "thermal_observed": False,
+    }
+    assert not c._fresh_energy_meter(now.timestamp(), 1000, State("sensor.other", "1000", attrs, last_reported=now))
+    assert not c._fresh_energy_meter(now.timestamp(), 1000, State(c.power_sensor, "unknown", attrs, last_reported=now))

@@ -159,3 +159,24 @@ async def test_setup_without_a_real_database_and_on_error(hass: HomeAssistant, m
     monkeypatch.setattr(ca, "async_setup_curve_advice", boom)
     await _setup(hass)
     assert "two-point curve advice not started" in caplog.text
+
+
+@pytest.mark.parametrize(("seconds", "heat_kwh"), [(23 * 3600, 115.0), (25 * 3600, 125.0)])
+def test_measured_curve_points_use_actual_civil_day_duration(seconds, heat_kwh):
+    day = "2026-10-25"
+    points = ca.points([
+        {"day": day, "mode": "all", "finalised": True, "data": {
+            "outdoor_mean": 3.0, "indoor_mean": 21.5, "coverage": 1.0,
+            "heat_sh_signed_kwh": heat_kwh, "day_len_s": seconds}},
+        {"day": day, "mode": "heating", "finalised": True,
+         "data": {"lwt_mean": 31.0, "dt_mean": 4.0}},
+    ])
+    assert points[0]["q_meas"] == pytest.approx(5.0)
+
+
+@pytest.mark.parametrize("seconds", [None, "86400", True, 0, -3600, float("nan"), float("inf")])
+def test_invalid_civil_day_duration_has_no_measured_power(seconds):
+    p = c2.day_point({"outdoor_mean": 3.0, "indoor_mean": 21.5, "coverage": 1.0,
+                      "heat_sh_signed_kwh": 120.0, "day_len_s": seconds},
+                     {"lwt_mean": 31.0, "dt_mean": 4.0})
+    assert p is not None and "q_meas" not in p

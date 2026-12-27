@@ -337,3 +337,33 @@ def test_mounted_cards_tell_enabled_held_waiting_and_external_apart(tmp_path):
         assert out[name]["errors"] == [] and badge in out[name]["badge"], (name, out[name]["badge"])
         assert "Who controls the heat pump: " + who in out[name]["text"], name
     assert "DCM automatic" in out["other"]["text"] or "DCM automatisch aan" in out["other"]["text"]
+
+
+@pytest.mark.usefixtures("at_noon")
+async def test_custom_today_range_uses_same_live_refresh_and_incomplete_verdict(history):
+    coord = _coord(history)
+    coord.async_refresh_report_summary = AsyncMock()
+    today = _day(0)
+    hass = _hass(coord)
+    ask = _call({"period_type": "range", "start": today, "end": today})
+    await history.async_set_model_state(f"energy_acc.{today}", {
+        "day": today, "heating_el_kwh": 1.0, "heating_th_kwh": 4.0,
+    })
+    first = await sr._handle_get_report(hass, ask)
+    assert first["found"] and first["data"]["el_kwh"] == 1.0
+    assert first["compare"]["running"]
+    assert first["compare"]["verdicts"]["overall"] == rc.INCOMPLETE
+    await history.async_set_model_state(f"energy_acc.{today}", {
+        "day": today, "heating_el_kwh": 2.0, "heating_th_kwh": 8.0,
+    })
+    assert (await sr._handle_get_report(hass, ask))["data"]["el_kwh"] == 1.0
+    coord._reports_built_at = time.monotonic() - co.REPORTS_TODAY_S
+    assert (await sr._handle_get_report(hass, ask))["data"]["el_kwh"] == 2.0
+    combined = await sr._handle_get_report(hass, _call({
+        "period_type": "range", "start": _day(2), "end": today,
+    }))
+    assert combined["compare"]["running"] and combined["compare"]["partial"]
+    past = await sr._handle_get_report(hass, _call({
+        "period_type": "range", "start": _day(4), "end": _day(4),
+    }))
+    assert not past["compare"]["running"]

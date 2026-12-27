@@ -109,6 +109,20 @@ async def test_solar_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
     assert "Straight from the panels" in en and "Through the battery" in en and "Fed into the grid" in en
     assert "Heat pump electricity per day: own solar and total (kWh)" in html and "Best solar days" in en
     assert "kWh green (" in en and "Saved on electricity" in en
+    # A confirmed matching currency can be displayed, but a legacy value is
+    # never silently re-denominated. Preserve the observed solar share.
+    cases = {}
+    for currency, evidence in (("matching", {"currency":"EUR","currency_status":"confirmed"}),
+                               ("mismatch", {"currency":"GBP","currency_status":"confirmed"}),
+                               ("legacy", {}), ("unknown", {"currency":"EUR"})):
+        resp = {**r["month"], "data": {**r["month"]["data"],
+               "solar": {**period, "value":10.50, **evidence}}}
+        cases[currency] = {**_case("en", r, resp), "ha_config":{"currency":"EUR"}}
+    monetary = _node(cases)["cases"]
+    assert "€10.50" in _text(monetary["matching"]["solar"])
+    for key in ("mismatch", "legacy", "unknown"):
+        assert "Currency unknown or different" in _text(monetary[key]["solar"])
+        assert "€10.50" not in _text(monetary[key]["solar"])
     m = attrs["missed"]
     assert f"kWh of solar went to the grid while the heat pump took {m['grid_kwh']:.1f} kWh" in en
     assert f"a solar boost could have used {m['could_kwh']:.1f} kWh of it" in en
@@ -236,7 +250,12 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const before = R.querySelector('.tab.on').getAttribute('data-tab');
       (badge || R.querySelector('[data-tab="solar"]')).click();
       await wait(150);
-      return { badge: badge ? badge.textContent : null, before, on: R.querySelector('.tab.on').getAttribute('data-tab'),
+      const h=el.hass;
+      el.hass={...h,config:{...h.config,currency:"GBP"},locale:{language:A.lang},language:A.lang};
+      await wait(20);
+      const switched=R.querySelector('.panel').textContent;
+      el.hass=h;
+      return { switched, badge: badge ? badge.textContent : null, before, on: R.querySelector('.tab.on').getAttribute('data-tab'),
         text: R.querySelector('.panel').textContent, svg: R.querySelectorAll('.panel svg').length,
         fits: document.documentElement.scrollWidth <= window.innerWidth + 1 };
     }, { cases: D.cases, lang });
@@ -269,7 +288,9 @@ def _chromium(r: dict[str, Any]) -> None:
         pct = round(float(state))
         assert out["solar_en"]["badge"] == f"☀ {pct} % green this month"
         assert out["solar_nl_dark"]["badge"] == f"☀ {pct} % groen deze maand"
-    assert "€" in out["solar_en"]["text"]
+    assert "£" not in out["solar_en"]["switched"]
+    assert "€" not in out["solar_en"]["text"]
+    assert "currency" in out["solar_en"]["text"].lower()
     assert "Zonneplan van vandaag" in out["solar_nl_dark"]["text"]
     assert (SHOTS / "solar_en.png").exists() and (SHOTS / "solar_nl_dark.png").exists()
 

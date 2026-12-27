@@ -138,10 +138,14 @@ async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str
         start, end = call.data.get("start"), call.data.get("end")
         if not start or not end:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="report_range_needs_dates")
+        tz = report_zone(hass)
+        today = dt.datetime.now(tz).date().isoformat()
+        if min(start, end) <= today <= max(start, end):
+            await coord.async_refresh_reports_today()
         return await rq.get_range_report(
             _conn(coord), start=start, end=end, mode=call.data.get("mode", pr.ALL),
             against=call.data.get("compare", "previous"), include_days=call.data.get("include_days", False),
-            scheme=coord.degree_day_scheme, tz=report_zone(hass),
+            scheme=coord.degree_day_scheme, tz=tz, today=today,
         )
     await coord.async_refresh_reports_today()
     report = await rq.get_report(

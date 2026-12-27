@@ -268,3 +268,34 @@ async def test_history_entity_and_recorder_points(hass: HomeAssistant, monkeypat
     assert await du._recorder_points(hass, "sensor.mono", True, since) == [
         (pytest.approx(since + 100), 48.0), (pytest.approx(since + 100), None)]
     assert await du._recorder_points(hass, "sensor.r5t", False, 0.0) == [(100.0, 46.5), (100.0, None), (100.0, None)]
+
+
+async def test_combined_recorder_history_never_uses_retained_values_on_unavailable_state(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from homeassistant.components.recorder import history
+    from homeassistant.helpers import recorder as rec
+
+    start = time.time() - 3 * 3600
+    end = start + 600
+    entity = "sensor.combined"
+    queried = []
+
+    def reports(_hass, first, last, ids, **kwargs):
+        queried.append((first.timestamp(), last.timestamp()))
+        return {entity: [
+            State(entity, state, {ATTR_DHW_TANK_TEMP: temp},
+                  last_updated=first + timedelta(seconds=offset))
+            for state, temp, offset in [("on", 48, 0), ("unavailable", 60, 60), ("unknown", 55, 120), ("on", 47, 180)]
+        ]}
+
+    class Inst:
+        async def async_add_executor_job(self, fn, *args):
+            return fn(*args)
+
+    monkeypatch.setattr(history, "get_significant_states", reports)
+    monkeypatch.setattr(rec, "get_instance", lambda _h: Inst())
+    hass.config.components.add("recorder")
+    got = await du._recorder_points(hass, entity, True, start, end)
+    assert [v for _, v in got] == [48.0, None, None, 47.0]
+    assert queried == [(pytest.approx(start), pytest.approx(end))]

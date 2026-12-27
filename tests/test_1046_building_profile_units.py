@@ -51,7 +51,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8")); const {chromium} = require("pl
         const el = document.createElement("daikin-building-card");
         el.setConfig({default_tab:"profile"}); document.body.append(el);
         window.calls = [];
-        el.hass = {...c, language:c.lang, callService:async (...args)=>window.calls.push(args)};
+        el.hass = {...c, language:c.lang, user:{id:"admin",is_admin:true}, callService:async (...args)=>window.calls.push(args)};
       }, c);
       const card = p.locator("daikin-building-card");
       const labels = await p.evaluate(lang => window.DaikinBuildingCardParts.i18n[lang].p, lang);

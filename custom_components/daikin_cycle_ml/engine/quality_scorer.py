@@ -240,6 +240,10 @@ def rescore_history(
         rec = dict(r)
         if rec.get("id") in buh_est:
             rec["buh_s"] = buh_est[rec["id"]]
+            if rec["buh_s"] == 0.0:
+                # The allocator confirmed only defrost overlap; zero here
+                # is evidence, not the legacy unknown-duration sentinel.
+                rec["buh_used"] = False
         if rec.get("defrost_used") and _num(rec.get("defrost_s")) is None:
             rec["defrost_s"] = DEFROST_UNKNOWN_S
         off = None if continued or gap_before is None or gap_before < 0 else gap_before

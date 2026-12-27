@@ -196,10 +196,23 @@ const c = JSON.parse(fs.readFileSync(0, 'utf8'));
     const el = document.createElement('daikin-efficiency-card'); el.setConfig(Object.assign({ default_tab: 'advice' }, c.config));
     document.getElementById('c').appendChild(el);
     el.hass = { states: c.states, entities: c.entities, language: 'en', locale: { language: 'en' }, config: c.hass_config, callWS: async () => c.history || ({}),
-      callService: async (d, s, data) => calls.push([d, s, data]) };
+      callService: async (d, s, data) => {calls.push([d,s,data]); if(c.rejectWrite) throw Error('unavailable'); if(c.deferWrite) return new Promise(resolve=>window.finishWrite=resolve);} };
     await new Promise((r) => setTimeout(r, 100));
     const apply = el.shadowRoot.querySelector('.ctl.apply');
     if (apply) apply.click();
+    if(c.deferWrite) {
+      const disabled=el.shadowRoot.querySelector('.ctl.apply')?.disabled;
+      el.shadowRoot.querySelector('.ctl.apply')?.click();
+      const pending=el.shadowRoot.querySelector('[data-lwt-feedback]')?.textContent;
+      if(c.changeUser) el.hass={...el.hass,user:{id:'other',is_admin:false}};
+      window.finishWrite(); await new Promise(r=>setTimeout(r,60));
+      return {calls,disabled,pending,status:el.shadowRoot.querySelector('[data-lwt-feedback]')?.textContent || null};
+    }
+    if(c.rejectWrite) {
+      await new Promise(r=>setTimeout(r,60));
+      const status=el.shadowRoot.querySelector('[data-lwt-feedback]');
+      return {calls,status:status?.textContent || null};
+    }
     return c.inspect ? { calls, label: apply && apply.textContent, disabled: apply && apply.disabled,
       note: el.shadowRoot.querySelector('#root').textContent } : calls;
   }, c);
@@ -318,7 +331,9 @@ def test_apply_advice_converts_delta_and_snaps_to_native_step(scenario, expected
 @pytest.fixture(scope="module")
 def pops() -> dict:
     c = _case("en")
-    return eff_run({k: {**c, "ui": {"bucket": k}} for k in ("r0", "now", "2-4", "r999")})
+    sensor = next(k for k, v in c["entities"].items() if v["translation_key"] == "cop_curve_recent")
+    first = next(row for row in c["states"][sensor]["attributes"]["points"] if row["mode"] == "heating")
+    return eff_run({k: {**c, "ui": {"bucket": "r"+str(first["ts"]) if k == "r0" else k}} for k in ("r0", "now", "2-4", "r999")})
 
 
 @node
@@ -333,7 +348,10 @@ def test_every_curve_dot_has_a_pop_up_with_its_explanation(pops):
         match = re.search(r'<div class="pop"[^>]*>.*?</button>', chart)
         assert match is not None, key
         detail = match.group()
-        assert f'data-key="{key}" role="region"' in detail
+        if key == "r0":
+            assert re.search(r'data-key="r\d+" role="region"', detail)
+        else:
+            assert f'data-key="{key}" role="region"' in detail
         assert 'aria-label="Close point details"' in detail
         return _text(detail)
 
@@ -347,3 +365,53 @@ def test_every_curve_dot_has_a_pop_up_with_its_explanation(pops):
     assert "Outdoor band: 2-4 °C" in band and "samples 219" in band
     assert "Measured average during steady heating" in band
     assert 'class="pop"' not in pops["cases"]["r999"]["html"]["curve"]   # unknown dot: no pop-up
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_manual_apply_failed_service_reports_uncertain_result():
+    case = _apply_case("number_f")
+    proc = subprocess.run(["node", "-e", CLICK], capture_output=True, text=True, timeout=120, check=False,
+                          input=json.dumps({**case, "rejectWrite": True, "files": [str(FRONT / f) for f in ORDER]}))
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)
+    assert len(result["calls"]) == 1
+    assert "not certain" in result["status"].lower()
+    assert "check" in result["status"].lower()
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+@pytest.mark.parametrize("switch_user", [False, True])
+def test_manual_apply_pending_waits_and_old_feedback_isolated(switch_user):
+    case = _apply_case("number_f")
+    proc = subprocess.run(["node", "-e", CLICK], capture_output=True, text=True, timeout=120, check=False,
+                          input=json.dumps({**case, "deferWrite": True, "changeUser": switch_user, "files": [str(FRONT / f) for f in ORDER]}))
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)
+    assert len(result["calls"]) == 1 and result["disabled"] is True
+    assert "Sending" in result["pending"]
+    if switch_user:
+        assert result["status"] is None
+    else:
+        assert "Request sent" in result["status"] and "Check" in result["status"]
+
+
+@node
+def test_selected_recent_curve_hour_is_stable_when_older_hours_drop_or_arrive():
+    case = _case("en")
+    chart = eff_run({"initial": case})["cases"]["initial"]["html"]["curve"]
+    key = re.search(r'data-act="bucket" data-key="(r[^" ]+)"', chart).group(1)
+    sensor = next(k for k, v in case["entities"].items() if v["translation_key"] == "cop_curve_recent")
+    rows = case["states"][sensor]["attributes"]["points"]
+    original = next(row for row in rows if row["mode"] == "heating")
+    selected = {**case, "ui": {"bucket": key}}
+    altered = json.loads(json.dumps(selected))
+    altered["states"][sensor]["attributes"]["points"].insert(0, {**original, "ts": original["ts"]-3600,
+        "outdoor_mean": -9, "lwt_mean": 47})
+    charts = eff_run({"before": selected, "after": altered})["cases"]
+    def popup(name):
+        return _text(re.search(r'<div class="pop"[^>]*>.*?</button>', charts[name]["html"]["curve"]).group())
+    assert popup("before") == popup("after")
+    altered["states"][sensor]["attributes"]["points"] = [row for row in altered["states"][sensor]["attributes"]["points"]
+        if row["ts"] != original["ts"]]
+    gone = eff_run({"gone": altered})["cases"]["gone"]["html"]["curve"]
+    assert 'class="pop"' not in gone

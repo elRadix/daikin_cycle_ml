@@ -29,7 +29,9 @@ def _cards(node: Any) -> Iterator[dict[str, Any]]:
 async def find(hass: HomeAssistant, entry_id: str) -> str | None:
     """The first dashboard view with a Planner card of this heat pump."""
     boards = getattr(hass.data.get("lovelace"), "dashboards", None) or {}
-    own = {None, "", *(device.id for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id))}
+    own: set[str | None] = {device.id for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id)}
+    if len(hass.config_entries.async_entries(DOMAIN)) == 1:
+        own.update((None, ""))
     for key, board in sorted(boards.items(), key=lambda item: (item[0] not in (None, "lovelace"), str(item[0]))):
         try:
             config = await board.async_load(False)
